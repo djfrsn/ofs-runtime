@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { reworkCount, taskFacts } from "../../src/numbers/index.js";
+import { BESIDE } from "../helpers/beside.js";
 import { git } from "../helpers/delivery.js";
 import {
   baseOf,
@@ -23,13 +24,14 @@ import {
 } from "./deliver-sync-setup.js";
 import { cli, present, useTemp } from "./helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 
 /** The conflict: the task and the target change the same file, the target a large file besides. */
 const CONFLICT = (visit: number): Record<string, string> =>
   visit === 1 ? { "shared.txt": "ours\n", "feature1.txt": "f\n" } : {};
 
-describe("a delivery that syncs with its target branch", () => {
+describe("a delivery that syncs with its target branch", BESIDE, () => {
   it("merges nothing when the target has not moved, and pushes the reviewed commit", async () => {
     const s = await setup(temp, { files: FEATURE });
     const id = await runTask(s);

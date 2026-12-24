@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
+import { BESIDE } from "../helpers/beside.js";
 import { git, refsOf } from "../helpers/delivery.js";
 import {
   declareIdentity,
@@ -24,7 +25,8 @@ import {
 } from "../helpers/identity.js";
 import { cli, present, taskIdFrom, useTemp } from "./helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 const FACTORY = "deliver-identity";
 
 function setup(options: Omit<IdentitySetupOptions, "name">) {
@@ -43,7 +45,7 @@ function logOf(home: string, factory: string, taskId: string): OfsEvent[] {
   }
 }
 
-describe("a delivery that acts as a named identity", () => {
+describe("a delivery that acts as a named identity", BESIDE, () => {
   it("gives the App's token to the gh processes of that delivery and to nothing else", async () => {
     const s = await setup({ as: "team-bot", declare: "app" });
     const run = await cli(["run", "Add a greeting."], s.opts);
@@ -182,7 +184,7 @@ describe("a delivery that acts as a named identity", () => {
  * without that variable, and the task's branch reaches the remote on git's own credentials.
  * Which names are taken away is `test/deliver/identity-env.test.ts`.
  */
-describe("the git of a delivery that names an identity", () => {
+describe("the git of a delivery that names an identity", BESIDE, () => {
   it("delivers with the token in gh and pushes without it in git", async () => {
     const token = "token-from-the-machines-own-environment";
     const s = await setup({
@@ -211,7 +213,7 @@ describe("the git of a delivery that names an identity", () => {
   });
 });
 
-describe("an identity a delivery cannot act as", () => {
+describe("an identity a delivery cannot act as", BESIDE, () => {
   it("fails the attempt before anything is pushed when the machine declares no such name", async () => {
     const s = await setup({ as: "team-bot" });
     const before = refsOf(s.remote);

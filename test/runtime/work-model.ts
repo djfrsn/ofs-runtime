@@ -137,13 +137,38 @@ export const isLate = (row: PoolRow): boolean => row.enqueuedAt <= -LATE;
 /** Whether it is past the bound on being passed by commands of known time. */
 export const isShut = (row: PoolRow): boolean => row.enqueuedAt <= -SHUT;
 
+const NO_STAGES: readonly number[] = [];
+const stages = new WeakMap<readonly number[], readonly number[]>();
+
 /** The different times the earlier runs of a requester took, the shortest first. */
-const stagesOf = (bounds: Bounds, r: number): number[] =>
-  [...new Set(bounds.requesters[r]?.walls)].toSorted((a, b) => a - b);
+function stagesOf(bounds: Bounds, r: number): readonly number[] {
+  const walls = bounds.requesters[r]?.walls;
+  if (walls === undefined) return NO_STAGES;
+  const known = stages.get(walls);
+  if (known !== undefined) return known;
+  const made = [...new Set(walls)].toSorted((a, b) => a - b);
+  stages.set(walls, made);
+  return made;
+}
+
+/**
+ * `of` with its last answer kept: the explorer asks the same of one state many times in a row, and
+ * neither a state nor its bounds ever change.
+ */
+export function lastKept<T>(
+  of: (state: State, bounds: Bounds) => T,
+): (state: State, bounds: Bounds) => T {
+  let last: { state: State; bounds: Bounds; is: T } | undefined;
+  return (state, bounds) => {
+    if (last?.state !== state || last.bounds !== bounds)
+      last = { state, bounds, is: of(state, bounds) };
+    return last.is;
+  };
+}
 
 /** The state as the pool's code reads it: rows, and the rule of one look. */
-export function poolRows(state: State, bounds: Bounds): PoolRow[] {
-  return state.rows.map((row) => {
+export const poolRows = lastKept((state, bounds): readonly PoolRow[] =>
+  state.rows.map((row) => {
     const out: PoolRow = {
       id: idOf(row.r),
       seq: row.seq,
@@ -160,11 +185,11 @@ export function poolRows(state: State, bounds: Bounds): PoolRow[] {
       out.grantedAt = 0 - (stagesOf(bounds, row.r)[row.ran - 1] ?? 0);
     }
     return out;
-  });
-}
+  }),
+);
 
-export function ruleOf(state: State, bounds: Bounds): PoolRule {
-  return {
+export const ruleOf = lastKept(
+  (state, bounds): PoolRule => ({
     size: state.size,
     now: 0,
     passMs: bounds.neverAges === true ? Infinity : AGED,
@@ -176,8 +201,8 @@ export function ruleOf(state: State, bounds: Bounds): PoolRule {
     backfillMs: bounds.neverShut === true ? Infinity : SHUT,
     staleMs: 1,
     alive: (pid) => state.requesters[pid]?.status !== "dead",
-  };
-}
+  }),
+);
 
 export function startOf(bounds: Bounds): State {
   return {
@@ -192,20 +217,11 @@ export function startOf(bounds: Bounds): State {
 }
 
 /** Arrival order as ranks from 0, so that two states that differ only in old numbers are one. */
-function ranked(rows: readonly ModelRow[]): ModelRow[] {
+function ranked(rows: readonly ModelRow[]): readonly ModelRow[] {
+  if (rows.every((row, at) => row.seq === at)) return rows;
   return rows
     .toSorted((a, b) => a.seq - b.seq)
     .map((row, seq) => ({ ...row, seq }));
-}
-
-/** One string for one state. */
-export function keyOf(state: State): string {
-  let key = `${state.size}/${state.deaths}${state.silences}${state.resizes}`;
-  for (const row of state.rows)
-    key += `|${row.r},${row.granted ?? "-"},${row.aged ? "a" : ""}${row.late ? "l" : ""}${row.shut ? "b" : ""}${row.silent ? "s" : ""}${row.ran}`;
-  for (const q of state.requesters)
-    key += `;${q.status[0] ?? ""}${q.told ?? "-"},${q.asked}`;
-  return `${key}/${state.turns.join()}`;
 }
 
 /**
@@ -267,6 +283,27 @@ const arrived = (rows: readonly ModelRow[], r: number): ModelRow[] => [
   },
 ];
 
+/** What a look finds: the rows it leaves, and the units it may take. */
+interface Found {
+  rows: readonly ModelRow[];
+  units: number | undefined;
+}
+
+/** What the pool's code says to a look of `r`. */
+export function lookOf(state: State, bounds: Bounds, r: number): Found {
+  const id = idOf(r);
+  const rule = ruleOf(state, bounds);
+  let found = lookAt(poolRows(state, bounds), id, rule);
+  let rows = state.rows;
+  if (found.gone.length > 0)
+    rows = rows.filter((row) => !found.gone.includes(idOf(row.r)));
+  if (found.missing) {
+    rows = arrived(rows, r);
+    found = lookAt(poolRows({ ...state, rows }, bounds), id, rule);
+  }
+  return { rows, units: found.units };
+}
+
 /**
  * One look of a waiter, as `WorkPool.look` does it: the stale rows go, a row that was taken for
  * stale is written again, the units are taken when the rule gives them, and the look is a
@@ -274,14 +311,7 @@ const arrived = (rows: readonly ModelRow[], r: number): ModelRow[] => [
  */
 export function looked(state: State, bounds: Bounds, r: number): Step {
   const id = idOf(r);
-  const rule = ruleOf(state, bounds);
-  let found = lookAt(poolRows(state, bounds), id, rule);
-  let rows = state.rows.filter((row) => !found.gone.includes(idOf(row.r)));
-  if (found.missing) {
-    rows = arrived(rows, r);
-    found = lookAt(poolRows({ ...state, rows }, bounds), id, rule);
-  }
-  const { units } = found;
+  const { rows, units } = lookOf(state, bounds, r);
   const asked = state.requesters[r]?.asked ?? 0;
   if (units === undefined) {
     const beaten = rows.map((row) =>

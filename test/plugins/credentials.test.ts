@@ -6,13 +6,15 @@ import { z } from "zod";
 import { PLUGIN_LIMITS } from "../../src/plugins/connection.js";
 import { readRecords } from "../../src/plugins/extension-store.js";
 import { Secrets } from "../../src/plugins/secrets.js";
+import { BESIDE } from "../helpers/beside.js";
 import { gone, pidWritten } from "../helpers/pid-file.js";
 import { cli, parseJson, useTemp } from "../runtime/helpers.js";
 import type { Home } from "./deliver-helpers.js";
 import type { Fields } from "./helpers.js";
 import { Clock, homeWithJob, ID, runner } from "./jobs-helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 
 /** With characters that JSON writes in another way than they are. */
 const VALUE = String.raw`tok"en\of-the-tracker-41c7`;
@@ -101,7 +103,7 @@ const bodies = (at: Home) =>
     record.record === "view" ? record.view.body : record,
   );
 
-describe("a credential", () => {
+describe("a credential", BESIDE, () => {
   it.each(["a variable", "a command"])(
     "from %s is handed to a job, and is in no file, log or output",
     async (from) => {
@@ -187,7 +189,7 @@ describe("a credential", () => {
   );
 });
 
-describe("a credential of several lines", () => {
+describe("a credential of several lines", BESIDE, () => {
   /** Lines of 8 characters and more, one with a quote and one set in, and one that is shorter. */
   const KEY = '-----BEGIN KEY-----\nmII"evAIBADAN\n  bgkqhkiG\nQC7==';
   /** A part of each long line, which neither JSON nor a trim changes. */
@@ -239,7 +241,7 @@ describe("a credential of several lines", () => {
   );
 });
 
-describe("when a credential is handed over", () => {
+describe("when a credential is handed over", BESIDE, () => {
   it("is for a delivery too, and not at the start of doctor", async () => {
     const files = temp("files");
     const { at } = await homeWithJob(temp, {
@@ -325,7 +327,7 @@ describe("when a credential is handed over", () => {
   });
 });
 
-describe("a source that gives no credential", () => {
+describe("a source that gives no credential", BESIDE, () => {
   const SECOND = `return { records: [], checkpoint: (checkpoint ?? 0) + 1 };`;
 
   it.each([
@@ -437,7 +439,7 @@ describe("a source that gives no credential", () => {
   });
 });
 
-describe("Secrets", () => {
+describe("Secrets", BESIDE, () => {
   it("finds and hides a value as it is and as JSON writes it, the longer one first", () => {
     const secrets = new Secrets({ short: "abcdefgh", long: "abcdefgh-ijk" });
     expect(secrets.hide("x abcdefgh-ijk abcdefgh")).toBe(

@@ -12,6 +12,7 @@ import {
   readRecords,
 } from "../../src/plugins/extension-store.js";
 import type { PluginRecord } from "../../src/plugins/protocol.js";
+import { BESIDE } from "../helpers/beside.js";
 import { cli, parseJson, useTemp } from "../runtime/helpers.js";
 import {
   builtExample,
@@ -22,7 +23,8 @@ import {
 } from "./deliver-helpers.js";
 import { Clock, homeWithJob, HOUR, ID, runner } from "./jobs-helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 
 const observation = (
   id: string,
@@ -86,7 +88,7 @@ const READS = (query: string) => `{
   } while (cursor !== undefined);
 }`;
 
-describe("records.read", () => {
+describe("records.read", BESIDE, () => {
   it("gives a plugin all of its own records a page at a time, and none of another's, by id, task and kind", async () => {
     const queries = [
       {},
@@ -224,7 +226,7 @@ describe("records.read", () => {
   });
 });
 
-describe("the example with a setting", () => {
+describe("the example with a setting", BESIDE, () => {
   it("greets with it and counts the observations it reads back", async () => {
     const at = await newHome(temp);
     await at.ofs(["plugin", "link", await builtExample(temp, "hello")]);
@@ -250,66 +252,70 @@ describe("the example with a setting", () => {
   });
 });
 
-describe("a plugin written before settings, credentials and records.read", () => {
-  it("bundled with the SDK of then is delivered its events, and its job runs", async () => {
-    const at = await newHome(temp);
-    // `examples/plugins/hello` 0.3.0 with the SDK of that commit, as its build.mjs bundled it.
-    const fixture = fileURLToPath(
-      new URL("fixtures/hello-0.3.0", import.meta.url),
-    );
-    const folder = temp("p");
-    cpSync(join(fixture, "ofs-plugin.json"), join(folder, "ofs-plugin.json"));
-    mkdirSync(join(folder, "dist"));
-    cpSync(join(fixture, "index.mjs.txt"), join(folder, "dist", "index.mjs"));
-    await at.ofs(["plugin", "install", folder]);
-    const enable = ["plugin", "enable", "example.hello"];
-    await at.ofs([...enable, "--factory", "deliveries"]);
-    const { taskId } = await runTask(at);
-    expect((await deliveries(at))["example.hello"]).toMatchObject({
-      delivered: 2,
-      failures: 0,
+describe(
+  "a plugin written before settings, credentials and records.read",
+  BESIDE,
+  () => {
+    it("bundled with the SDK of then is delivered its events, and its job runs", async () => {
+      const at = await newHome(temp);
+      // `examples/plugins/hello` 0.3.0 with the SDK of that commit, as its build.mjs bundled it.
+      const fixture = fileURLToPath(
+        new URL("fixtures/hello-0.3.0", import.meta.url),
+      );
+      const folder = temp("p");
+      cpSync(join(fixture, "ofs-plugin.json"), join(folder, "ofs-plugin.json"));
+      mkdirSync(join(folder, "dist"));
+      cpSync(join(fixture, "index.mjs.txt"), join(folder, "dist", "index.mjs"));
+      await at.ofs(["plugin", "install", folder]);
+      const enable = ["plugin", "enable", "example.hello"];
+      await at.ofs([...enable, "--factory", "deliveries"]);
+      const { taskId } = await runTask(at);
+      expect((await deliveries(at))["example.hello"]).toMatchObject({
+        delivered: 2,
+        failures: 0,
+      });
+      const kept = readRecords(at.factory.id, {}, at.env).map(
+        ({ record }) => record,
+      );
+      expect(kept).toHaveLength(2);
+      expect(kept).toContainEqual(
+        expect.objectContaining({ task: taskId, kind: "hello.ended" }),
+      );
+      expect(JSON.stringify(kept)).toContain(
+        "hello, deliveries: greeting number 1",
+      );
+      expect((await cli(["plugin", "doctor"], at)).code).toBe(0);
+      // What is kept of it has no field an older runtime would refuse.
+      const record = join(at.home, "plugins", "installed", "example.hello");
+      const { manifest } = parseJson(
+        z.object({ manifest: z.record(z.string(), z.json()) }),
+        readFileSync(join(record, "record.json"), "utf8"),
+      );
+      expect(Object.keys(manifest).toSorted()).toEqual([
+        "apiVersion",
+        "entrypoint",
+        "events",
+        "id",
+        "name",
+        "permissions",
+        "version",
+      ]);
     });
-    const kept = readRecords(at.factory.id, {}, at.env).map(
-      ({ record }) => record,
-    );
-    expect(kept).toHaveLength(2);
-    expect(kept).toContainEqual(
-      expect.objectContaining({ task: taskId, kind: "hello.ended" }),
-    );
-    expect(JSON.stringify(kept)).toContain(
-      "hello, deliveries: greeting number 1",
-    );
-    expect((await cli(["plugin", "doctor"], at)).code).toBe(0);
-    // What is kept of it has no field an older runtime would refuse.
-    const record = join(at.home, "plugins", "installed", "example.hello");
-    const { manifest } = parseJson(
-      z.object({ manifest: z.record(z.string(), z.json()) }),
-      readFileSync(join(record, "record.json"), "utf8"),
-    );
-    expect(Object.keys(manifest).toSorted()).toEqual([
-      "apiVersion",
-      "entrypoint",
-      "events",
-      "id",
-      "name",
-      "permissions",
-      "version",
-    ]);
-  });
 
-  it("is told at its start what it was told before, and nothing more", async () => {
-    const { at, lines } = await homeWithJob(temp, {
-      run: `note("told", told); return { records: [], checkpoint: null };`,
+    it("is told at its start what it was told before, and nothing more", async () => {
+      const { at, lines } = await homeWithJob(temp, {
+        run: `note("told", told); return { records: [], checkpoint: null };`,
+      });
+      const clock = new Clock();
+      await runner(at, clock).pass();
+      clock.now += HOUR;
+      const [told] = lines().filter(([what]) => what === "told");
+      expect(told?.[1]).toEqual({
+        apiVersion: 0,
+        factory: { id: at.factory.id, name: "deliveries" },
+        permissions: ["jobs:sync", "ui:contribute", "storage:own"],
+        limits: { messageBytes: 1024 * 1024, requestMs: 10_000, graceMs: 5000 },
+      });
     });
-    const clock = new Clock();
-    await runner(at, clock).pass();
-    clock.now += HOUR;
-    const [told] = lines().filter(([what]) => what === "told");
-    expect(told?.[1]).toEqual({
-      apiVersion: 0,
-      factory: { id: at.factory.id, name: "deliveries" },
-      permissions: ["jobs:sync", "ui:contribute", "storage:own"],
-      limits: { messageBytes: 1024 * 1024, requestMs: 10_000, graceMs: 5000 },
-    });
-  });
-});
+  },
+);

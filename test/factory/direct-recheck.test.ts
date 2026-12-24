@@ -4,29 +4,13 @@
  * a failed check is `failed`, as `direct.test.ts` has it. This repository's own recheck command is
  * in `recheck.test.ts`.
  */
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 import { z } from "zod";
 import { REASON_LIMIT } from "../../factory/land/direct.mjs";
-import {
-  CHECK,
-  git,
-  type Landing,
-  makeLanding,
-  refuseUpdates,
-} from "./direct-repos.js";
-
-let dir = "";
-let at: Landing;
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "ofs-direct-recheck-"));
-  at = makeLanding(dir);
-});
-afterEach(() => {
-  at.cleanUp();
-});
+import { BESIDE } from "../helpers/beside.js";
+import { CHECK, git, it, type Landing, refuseUpdates } from "./direct-repos.js";
 
 const RECHECK = 'node -e "require(process.env.RECHECK_FILE)"';
 /** Fails when a file `bad` is in the worktree, whatever else is there. */
@@ -52,8 +36,8 @@ const Seen = z.object({
  * The settings of a landing whose check runs `check` and whose recheck notes what it was given
  * and then runs `recheck`; `runs` are the notes.
  */
-function looking(check: string, recheck: string) {
-  const notes = join(dir, "notes");
+function looking(at: Landing, check: string, recheck: string) {
+  const notes = join(at.dir, "notes");
   writeFileSync(notes, "");
   const note = `
     const fs = require("node:fs");
@@ -82,11 +66,14 @@ function looking(check: string, recheck: string) {
   };
 }
 
-describe("a landing check that fails, with LAND_RECHECK", () => {
-  it("lands a change whose failure was flaky, and names what was", async () => {
+describe("a landing check that fails, with LAND_RECHECK", BESIDE, () => {
+  it("lands a change whose failure was flaky, and names what was", async ({
+    at,
+  }) => {
     const before = at.tip();
     const a = at.task("task-a", { "a.txt": "a\n" });
     const { env, runs } = looking(
+      at,
       FAILS,
       'console.log("flaky: test/greeting.test.ts");',
     );
@@ -112,15 +99,17 @@ describe("a landing check that fails, with LAND_RECHECK", () => {
 
     // A command that names nothing: the end of the failed check says what it was.
     const b = at.task("task-b", { "b.txt": "b\n" });
-    const silent = await at.run(b, looking(FAILS, "").env);
+    const silent = await at.run(b, looking(at, FAILS, "").env);
     expect(silent.outputs?.note, silent.err).toMatch(/the greeting failed$/);
   });
 
-  it("waits when the base's tip fails too, and checks again when the base has moved", async () => {
+  it("waits when the base's tip fails too, and checks again when the base has moved", async ({
+    at,
+  }) => {
     const breaker = at.task("breaker", { bad: "x\n" });
     const red = at.putOnBase(breaker);
     const a = at.task("task-a", { "a.txt": "a\n" });
-    const { env, runs } = looking(NOT_BAD, NOT_BAD);
+    const { env, runs } = looking(at, NOT_BAD, NOT_BAD);
 
     const ran = await at.run(a, env);
 
@@ -144,11 +133,13 @@ describe("a landing check that fails, with LAND_RECHECK", () => {
     expect((await at.run(a, env)).outputs?.result).toBe("merged");
   });
 
-  it("says broken with the end of the output when the base passes", async () => {
+  it("says broken with the end of the output when the base passes", async ({
+    at,
+  }) => {
     const other = at.task("other", { "other.txt": "o\n" });
     const a = at.task("task-a", { bad: "x\n" });
     const before = at.putOnBase(other);
-    const { env, runs } = looking(FAILS, NOT_BAD);
+    const { env, runs } = looking(at, FAILS, NOT_BAD);
 
     const ran = await at.run(a, env);
 
@@ -177,10 +168,12 @@ describe("a landing check that fails, with LAND_RECHECK", () => {
     expect(at.leftovers()).toEqual([]);
   });
 
-  it("says broken for a check stopped at its limit, and does not run it again", async () => {
+  it("says broken for a check stopped at its limit, and does not run it again", async ({
+    at,
+  }) => {
     const before = at.tip();
     const a = at.task("task-a", { "a.txt": "a\n" });
-    const { env, runs } = looking("setInterval(() => {}, 1000);", "");
+    const { env, runs } = looking(at, "setInterval(() => {}, 1000);", "");
     const ran = await at.run(a, { ...env, LAND_CHECK_TIMEOUT_SECONDS: "1" });
     expect(ran.outputs?.result, ran.err).toBe("broken");
     expect(ran.outputs?.reason).toContain("did not end within 1 seconds");
@@ -190,12 +183,14 @@ describe("a landing check that fails, with LAND_RECHECK", () => {
   });
 });
 
-describe("what stays failed with LAND_RECHECK", () => {
-  it("is a push the remote refuses to a base that has not moved", async () => {
+describe("what stays failed with LAND_RECHECK", BESIDE, () => {
+  it("is a push the remote refuses to a base that has not moved", async ({
+    at,
+  }) => {
     const before = at.tip();
     const a = at.task("task-a", { "a.txt": "a\n" });
     refuseUpdates(at.origin, "no");
-    const { env } = looking("", "");
+    const { env } = looking(at, "", "");
     for (const settings of [{ ...env, LAND_RECHECK: "" }, env]) {
       const ran = await at.run(a, settings);
       expect(ran.outputs?.result, ran.err).toBe("failed");
@@ -204,9 +199,9 @@ describe("what stays failed with LAND_RECHECK", () => {
     expect(at.tip()).toBe(before);
   });
 
-  it("is a check or a recheck the shell does not find", async () => {
+  it("is a check or a recheck the shell does not find", async ({ at }) => {
     const a = at.task("task-a", { "a.txt": "a\n" });
-    const { env, runs } = looking(FAILS, "");
+    const { env, runs } = looking(at, FAILS, "");
     const missing = "no-such-command-of-ofs";
     const check = await at.run(a, { ...env, LAND_CHECK: missing });
     const recheck = await at.run(a, { ...env, LAND_RECHECK: missing });
@@ -222,10 +217,13 @@ describe("what stays failed with LAND_RECHECK", () => {
     expect(at.leftovers()).toEqual([]);
   });
 
-  it("is a stage's limit that does not cover the check and both runs after it", async () => {
+  it("is a stage's limit that does not cover the check and both runs after it", async ({
+    at,
+  }) => {
     const a = at.task("task-a", { "a.txt": "a\n" });
-    const ranFile = join(dir, "ran");
+    const ranFile = join(at.dir, "ran");
     const { env } = looking(
+      at,
       `require("node:fs").writeFileSync(${JSON.stringify(ranFile)}, "");`,
       "",
     );

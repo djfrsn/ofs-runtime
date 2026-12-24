@@ -9,7 +9,8 @@ import { inUse, unitsOf } from "../../src/runtime/work-rule.js";
 import {
   isLate,
   isShut,
-  looked,
+  lastKept,
+  lookOf,
   poolRows,
   ruleOf,
   type Bounds,
@@ -17,9 +18,10 @@ import {
 } from "./work-model.js";
 
 /** The rows no look would remove, whoever looks. */
-export function liveRows(state: State, bounds: Bounds): PoolRow[] {
-  return reap(poolRows(state, bounds), undefined, ruleOf(state, bounds)).live;
-}
+export const liveRows = lastKept(
+  (state, bounds): readonly PoolRow[] =>
+    reap(poolRows(state, bounds), undefined, ruleOf(state, bounds)).live,
+);
 
 const seen = new WeakMap<State, Map<number, number>>();
 
@@ -36,9 +38,8 @@ export function grantsIn(state: State, bounds: Bounds): Map<number, number> {
   const out = new Map<number, number>();
   state.requesters.forEach((q, r) => {
     if (q.status !== "waiting") return;
-    const step = looked(state, bounds, r);
-    const told = step.to.requesters[r]?.told;
-    if (step.kind === "grant" && told !== undefined) out.set(r, told);
+    const { units } = lookOf(state, bounds, r);
+    if (units !== undefined) out.set(r, units);
   });
   return out;
 }

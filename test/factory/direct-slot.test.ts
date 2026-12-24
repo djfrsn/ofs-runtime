@@ -4,16 +4,9 @@
  * blocked one, never a forced push.
  */
 import { spawn } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  utimesSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 import { parse } from "yaml";
 import { z } from "zod";
 import {
@@ -24,6 +17,7 @@ import {
 } from "../../factory/land/direct.mjs";
 import type { RetrySpec } from "../../src/exec/config.js";
 import { retryInterval } from "../../src/exec/retry.js";
+import { BESIDE } from "../helpers/beside.js";
 import { DEAD_PID } from "../helpers/dead-pid.js";
 import { fakeGh } from "../helpers/fake-gh.js";
 import { refOf } from "../helpers/repo-again.js";
@@ -32,40 +26,35 @@ import {
   CHECK,
   git,
   isRunning,
+  it,
   type Landing,
-  makeLanding,
   until,
 } from "./direct-repos.js";
 import { PR_URL } from "./queue-forge.js";
 
-let dir = "";
-let at: Landing;
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "ofs-direct-slot-"));
-  at = makeLanding(dir);
-});
-afterEach(() => {
-  at.cleanUp();
-});
-
-function holdSlot(holder: {
-  pid: number;
-  at: number;
-  task: string;
-  check?: number;
-  checkStarted?: string;
-}): void {
+function holdSlot(
+  at: Landing,
+  holder: {
+    pid: number;
+    at: number;
+    task: string;
+    check?: number;
+    checkStarted?: string;
+  },
+): void {
   mkdirSync(dirname(at.slot), { recursive: true });
   writeFileSync(at.slot, JSON.stringify(holder));
 }
 
-describe("the landing slot", () => {
-  it("makes a second landing wait, without blocking it, and lets it land on top afterwards", async () => {
+describe("the landing slot", BESIDE, () => {
+  it("makes a second landing wait, without blocking it, and lets it land on top afterwards", async ({
+    at,
+  }) => {
     const before = at.tip();
     const a = at.task("task-a", { "a.txt": "a\n" });
     const b = at.task("task-b", { "b.txt": "b\n" });
-    const started = join(dir, "started");
-    const release = join(dir, "release");
+    const started = join(at.dir, "started");
+    const release = join(at.dir, "release");
     // Says it started, then waits until the test lets it go.
     const waits = at.checkFile(
       "waits.cjs",
@@ -85,7 +74,7 @@ describe("the landing slot", () => {
     await appears(started);
 
     // A `gh` that answers nothing it was not told: any call of the waiting run is recorded.
-    const gh = fakeGh(dir, []);
+    const gh = fakeGh(at.dir, []);
     const waiting = await at.run(b, {
       ...gh.env,
       PULL_REQUEST: PR_URL,
@@ -148,15 +137,17 @@ describe("the landing slot", () => {
   });
 });
 
-describe("a slot that is held or was left", () => {
-  it("takes over the slot of a process that is gone, another task's or its own", async () => {
+describe("a slot that is held or was left", BESIDE, () => {
+  it("takes over the slot of a process that is gone, another task's or its own", async ({
+    at,
+  }) => {
     const a = at.task("task-a", { "a.txt": "a\n" });
-    holdSlot({ pid: DEAD_PID, at: Date.now(), task: "gone" });
+    holdSlot(at, { pid: DEAD_PID, at: Date.now(), task: "gone" });
     const ran = await at.run(a);
     expect(ran.outputs?.result, ran.err).toBe("merged");
 
     const b = at.task("task-b", { "b.txt": "b\n" });
-    holdSlot({ pid: DEAD_PID, at: Date.now(), task: "task-b" });
+    holdSlot(at, { pid: DEAD_PID, at: Date.now(), task: "task-b" });
     const own = await at.run(b, {
       OFS_TASK_ID: "task-b",
       LAND_CHECK: CHECK,
@@ -166,10 +157,12 @@ describe("a slot that is held or was left", () => {
     expect(at.leftovers()).toEqual([]);
   });
 
-  it("never says it waits for its own task, and takes its slot over when the process id is another program's", async () => {
+  it("never says it waits for its own task, and takes its slot over when the process id is another program's", async ({
+    at,
+  }) => {
     const a = at.task("task-a", { "a.txt": "a\n" });
     // This test's process stands for the landing from before a restart: still ending.
-    holdSlot({ pid: process.pid, at: Date.now(), task: "task-a" });
+    holdSlot(at, { pid: process.pid, at: Date.now(), task: "task-a" });
     const ending = await at.run(a, { OFS_TASK_ID: "task-a" });
     expect(ending.code).toBe(75);
     expect(ending.outputs).toEqual({ waiting: SLOT_OWN });
@@ -179,7 +172,7 @@ describe("a slot that is held or was left", () => {
     if (process.platform === "win32") return;
     // Taken before this process started, so the id was another process's then.
     const earlier = Date.now() - process.uptime() * 1000 - 60_000;
-    holdSlot({ pid: process.pid, at: earlier, task: "task-a" });
+    holdSlot(at, { pid: process.pid, at: earlier, task: "task-a" });
     const ran = await at.run(a, {
       OFS_TASK_ID: "task-a",
       LAND_SLOT_STALE_SECONDS: "86400",
@@ -188,10 +181,12 @@ describe("a slot that is held or was left", () => {
     expect(at.leftovers()).toEqual([]);
   });
 
-  it("waits on a slot a running process holds, and takes it over past its bound", async () => {
+  it("waits on a slot a running process holds, and takes it over past its bound", async ({
+    at,
+  }) => {
     const before = at.tip();
     const a = at.task("task-a", { "a.txt": "a\n" });
-    holdSlot({ pid: process.pid, at: Date.now() - 5000, task: "slow" });
+    holdSlot(at, { pid: process.pid, at: Date.now() - 5000, task: "slow" });
 
     const waiting = await at.run(a);
     expect(waiting.code).toBe(75);
@@ -204,7 +199,9 @@ describe("a slot that is held or was left", () => {
     expect(at.leftovers()).toEqual([]);
   });
 
-  it("waits on a slot that was made and not written, and takes it over past its bound", async () => {
+  it("waits on a slot that was made and not written, and takes it over past its bound", async ({
+    at,
+  }) => {
     const a = at.task("task-a", { "a.txt": "a\n" });
     mkdirSync(dirname(at.slot), { recursive: true });
     writeFileSync(at.slot, "");
@@ -222,11 +219,13 @@ describe("a slot that is held or was left", () => {
   });
 });
 
-describe("what a killed landing leaves", () => {
-  it("ends the check of a landing that was killed before the next one checks", async () => {
+describe("what a killed landing leaves", BESIDE, () => {
+  it("ends the check of a landing that was killed before the next one checks", async ({
+    at,
+  }) => {
     const before = at.tip();
     const a = at.task("task-a", { "a.txt": "a\n" });
-    const started = join(dir, "started");
+    const started = join(at.dir, "started");
     // Writes its own process id and never ends.
     const hangs = at.checkFile(
       "hangs.cjs",
@@ -279,7 +278,9 @@ describe("what a killed landing leaves", () => {
     }
   });
 
-  it("does not end a process the slot names that is not shown to be its check", async () => {
+  it("does not end a process the slot names that is not shown to be its check", async ({
+    at,
+  }) => {
     const a = at.task("task-a", { "a.txt": "a\n" });
     // A person's program that was given the id of a check long gone; it leads its own group.
     const theirs = spawn(
@@ -293,7 +294,7 @@ describe("what a killed landing leaves", () => {
     const pid = theirs.pid ?? 0;
     at.mine(pid);
     try {
-      holdSlot({
+      holdSlot(at, {
         pid: DEAD_PID,
         at: Date.now(),
         task: "long-ago",
@@ -315,11 +316,13 @@ describe("what a killed landing leaves", () => {
     }
   });
 
-  it("removes the worktree a killed landing left before it checks", async () => {
+  it("removes the worktree a killed landing left before it checks", async ({
+    at,
+  }) => {
     const a = at.task("task-a", { "a.txt": "a\n" });
     git(at.work, "worktree", "add", "-q", "--detach", at.tree, "main");
     writeFileSync(join(at.tree, "left-behind.txt"), "half a check\n");
-    holdSlot({ pid: DEAD_PID, at: Date.now(), task: "killed" });
+    holdSlot(at, { pid: DEAD_PID, at: Date.now(), task: "killed" });
     // Fails where the old worktree's file is still there.
     const clean = at.checkFile(
       "clean.cjs",
@@ -335,11 +338,13 @@ describe("what a killed landing leaves", () => {
   });
 });
 
-describe("a base that moves while a change is checked", () => {
-  it("is not pushed over: with no room in the stage's limit the landing waits, and the next run lands on the new tip", async () => {
+describe("a base that moves while a change is checked", BESIDE, () => {
+  it("is not pushed over: with no room in the stage's limit the landing waits, and the next run lands on the new tip", async ({
+    at,
+  }) => {
     const a = at.task("task-a", { "a.txt": "a\n" });
     const other = at.task("other", { "other.txt": "a person's change\n" });
-    const pushed = join(dir, "pushed");
+    const pushed = join(at.dir, "pushed");
     // The first time it runs, somebody else's commit reaches the base.
     const moves = at.checkFile(
       "moves.cjs",

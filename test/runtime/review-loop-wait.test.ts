@@ -20,9 +20,11 @@ import {
   reviewState,
   setupLoop,
 } from "../helpers/review-loop.js";
+import { BESIDE } from "../helpers/beside.js";
 import { cli, personEnv, present, taskIdFrom, useTemp } from "./helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 
 /** The reason the task failed with. */
 function failure(events: readonly OfsEvent[]): string {
@@ -53,7 +55,7 @@ function commandOutput(home: string, factory: string, taskId: string): string {
   }
 }
 
-describe("the wait of examples/review-loop-factory", () => {
+describe("the wait of examples/review-loop-factory", BESIDE, () => {
   it("runs again after a failed gh call and a stale request for changes, and fails the task when the pull request is merged without an approval", async () => {
     const s = await setupLoop(temp, {
       replies: [
@@ -140,77 +142,83 @@ describe("the wait of examples/review-loop-factory", () => {
   });
 });
 
-describe("the wait of examples/review-loop-factory, across a restart", () => {
-  it("is picked up by the next process at the time the log holds", async () => {
-    const s = await setupLoop(temp, {
-      replies: [
-        ...noPrThen(PR_NUMBER, PR_URL),
-        createsPr(PR_URL),
-        reviewState({ decision: "REVIEW_REQUIRED" }, { once: true }),
-        reviewState(APPROVED),
-      ],
+describe(
+  "the wait of examples/review-loop-factory, across a restart",
+  BESIDE,
+  () => {
+    it("is picked up by the next process at the time the log holds", async () => {
+      const s = await setupLoop(temp, {
+        replies: [
+          ...noPrThen(PR_NUMBER, PR_URL),
+          createsPr(PR_URL),
+          reviewState({ decision: "REVIEW_REQUIRED" }, { once: true }),
+          reviewState(APPROVED),
+        ],
+      });
+      // This test moves time by hand: a process that stops while a task waits, and another that
+      // starts in the middle of that wait.
+      s.clock.stop();
+      const queued = await cli(["run", "Add a greeting.", "--detach"], s.opts);
+      const taskId = taskIdFrom(queued.out);
+      const clock = { now: 1_700_000_000_000 };
+      const options: RuntimeOptions = {
+        // The environment a person's shell gives the runtime, as `cli` passes it: the commands the
+        // runtime starts get their cleaned environment from it, and on Windows a program started
+        // without the system's own variables does not run.
+        env: personEnv({ ...s.gh.env, OFS_HOME: s.home }),
+        driverFactory: present(s.opts.driverFactory, "the scripted driver"),
+        now: () => clock.now,
+        cwd: s.checkout,
+        pollMs: 2,
+      };
+
+      // The first process runs the task up to the wait and stops there.
+      const first = openRuntime(options);
+      let due = 0;
+      try {
+        const entry = first.factory("review-loop-factory");
+        const used = await first.use(entry);
+        const result = await used.build.executor.run(taskId);
+        expect(result.failureReason).toBeUndefined();
+        expect(result.status).toBe("waiting_retry");
+        due = used.build.store.getTask(taskId)?.retryDueAt ?? 0;
+        expect(due).toBe(clock.now + 300_000);
+        await used.done();
+      } finally {
+        await first.close();
+      }
+
+      // A second process, two of the five minutes in: it reads the due time from the task's log,
+      // so nothing runs yet and the time does not start again from its own start.
+      const second = openRuntime(options);
+      try {
+        const entry = second.factory("review-loop-factory");
+        clock.now += 120_000;
+        const build = (await second.use(entry)).build;
+        expect((await build.executor.run(taskId)).status).toBe("waiting_retry");
+        expect(build.store.getTask(taskId)?.retryDueAt).toBe(due);
+        // At the recorded time the command runs, and this run carries the task to its end.
+        clock.now = due;
+        const done = await build.executor.run(taskId);
+        expect(done.failureReason).toBeUndefined();
+        expect(done.status).toBe("completed");
+      } finally {
+        await second.close();
+      }
+
+      const events = logOf(s.home, s.factory, taskId);
+      expect(events.filter((e) => e.type === "command.started")).toHaveLength(
+        2,
+      );
+      expect(
+        events.filter((e) => e.type === "command.retry_scheduled"),
+      ).toHaveLength(1);
+      // The task ran under two processes and its rows still say what its log says.
+      const verified = await cli(["verify", taskId], {
+        home: s.home,
+        cwd: s.checkout,
+      });
+      expect(verified.out, verified.err).toContain("consistent");
     });
-    // This test moves time by hand: a process that stops while a task waits, and another that
-    // starts in the middle of that wait.
-    s.clock.stop();
-    const queued = await cli(["run", "Add a greeting.", "--detach"], s.opts);
-    const taskId = taskIdFrom(queued.out);
-    const clock = { now: 1_700_000_000_000 };
-    const options: RuntimeOptions = {
-      // The environment a person's shell gives the runtime, as `cli` passes it: the commands the
-      // runtime starts get their cleaned environment from it, and on Windows a program started
-      // without the system's own variables does not run.
-      env: personEnv({ ...s.gh.env, OFS_HOME: s.home }),
-      driverFactory: present(s.opts.driverFactory, "the scripted driver"),
-      now: () => clock.now,
-      cwd: s.checkout,
-      pollMs: 2,
-    };
-
-    // The first process runs the task up to the wait and stops there.
-    const first = openRuntime(options);
-    let due = 0;
-    try {
-      const entry = first.factory("review-loop-factory");
-      const used = await first.use(entry);
-      const result = await used.build.executor.run(taskId);
-      expect(result.failureReason).toBeUndefined();
-      expect(result.status).toBe("waiting_retry");
-      due = used.build.store.getTask(taskId)?.retryDueAt ?? 0;
-      expect(due).toBe(clock.now + 300_000);
-      await used.done();
-    } finally {
-      await first.close();
-    }
-
-    // A second process, two of the five minutes in: it reads the due time from the task's log,
-    // so nothing runs yet and the time does not start again from its own start.
-    const second = openRuntime(options);
-    try {
-      const entry = second.factory("review-loop-factory");
-      clock.now += 120_000;
-      const build = (await second.use(entry)).build;
-      expect((await build.executor.run(taskId)).status).toBe("waiting_retry");
-      expect(build.store.getTask(taskId)?.retryDueAt).toBe(due);
-      // At the recorded time the command runs, and this run carries the task to its end.
-      clock.now = due;
-      const done = await build.executor.run(taskId);
-      expect(done.failureReason).toBeUndefined();
-      expect(done.status).toBe("completed");
-    } finally {
-      await second.close();
-    }
-
-    const events = logOf(s.home, s.factory, taskId);
-    expect(events.filter((e) => e.type === "command.started")).toHaveLength(2);
-    expect(
-      events.filter((e) => e.type === "command.retry_scheduled"),
-    ).toHaveLength(1);
-    // The task ran under two processes and its rows still say what its log says.
-    const verified = await cli(["verify", taskId], {
-      home: s.home,
-      cwd: s.checkout,
-    });
-    expect(verified.out, verified.err).toContain("consistent");
-  });
-});
+  },
+);

@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { OfsEvent } from "../../src/exec/events.js";
+import { BESIDE } from "../helpers/beside.js";
 import { git, refsOf } from "../helpers/delivery.js";
 import {
   createsPr,
@@ -26,7 +27,8 @@ import {
 } from "../helpers/stack.js";
 import { present, taskIdFrom, useTemp } from "./helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 
 /** The URL of a pull request of the demo repository. */
 function prUrl(number: number): string {
@@ -129,7 +131,7 @@ async function expectReaderSeesTheStack(
   expect(log.out).toContain("stack created with 2 pull requests");
 }
 
-describe("a task on top of another task", () => {
+describe("a task on top of another task", BESIDE, () => {
   it("is prepared from the parent's branch and stacked on its pull request", async () => {
     const s = await setupStack(temp, {
       name: "deliver-stack",
@@ -231,7 +233,7 @@ describe("a task on top of another task", () => {
   });
 });
 
-describe("a delivery without a stack", () => {
+describe("a delivery without a stack", BESIDE, () => {
   it("delivers against the default base when the parent's pull request is merged", async () => {
     const s = await setupStack(temp, {
       name: "deliver-merged",

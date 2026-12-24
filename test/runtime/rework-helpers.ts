@@ -28,7 +28,8 @@ import {
   type CliRun,
 } from "./helpers.js";
 
-export const temp = useTemp();
+/** Kept until the file ends: the tests of the files that use this run beside each other. */
+export const temp = useTemp("file");
 
 export const OLD = "Given a name, then the greeting is formal.";
 export const NEW = "Given a name, then the greeting is short.";

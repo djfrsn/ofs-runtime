@@ -12,6 +12,7 @@ import { reply } from "../../src/exec/fake-agent.js";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
+import { BESIDE } from "../helpers/beside.js";
 import { makeDeliveryRepos, mapRoles, setupGh } from "../helpers/delivery.js";
 import { createsPr, NO_OPEN_PR } from "../helpers/fake-gh.js";
 import { reviewResult } from "../review/helpers.js";
@@ -25,7 +26,8 @@ import {
   type CliRun,
 } from "./helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 const EXAMPLE = fileURLToPath(
   new URL("../../examples/deliver-factory", import.meta.url),
 );
@@ -163,7 +165,7 @@ const TO_THE_GATE = [
   "stuck 1",
 ];
 
-describe("a review that asks again on the same commit", () => {
+describe("a review that asks again on the same commit", BESIDE, () => {
   it("takes the task to the gate, and `again` takes its text to the implementer", async () => {
     const s = await start(STUCK);
     expect(s.entered()).toEqual(TO_THE_GATE);
@@ -224,7 +226,7 @@ describe("a review that asks again on the same commit", () => {
   });
 });
 
-describe("a round that is no deadlock", () => {
+describe("a round that is no deadlock", BESIDE, () => {
   it("goes on when nothing changed and the review then approves", async () => {
     const s = await start({ changes: [true, false], approves: [false, true] });
     expect(s.first.out).toContain(`task ${s.taskId} completed`);

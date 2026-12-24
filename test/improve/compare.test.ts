@@ -20,6 +20,7 @@ import type { FakeRule } from "../../src/exec/fake-agent.js";
 import { listProposals, proposalFolder } from "../../src/improve/read.js";
 import type { ProposalRecord } from "../../src/improve/records.js";
 import { readConfig } from "../../src/registry/config.js";
+import { BESIDE } from "../helpers/beside.js";
 import { cli, fakeDrivers, personEnv, useTemp } from "../runtime/helpers.js";
 import {
   GOOD,
@@ -31,7 +32,8 @@ import {
   type Setup,
 } from "./propose-helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 
 interface Proposed {
   s: Setup;
@@ -88,7 +90,7 @@ const compare = (
 const registeredPaths = (p: Proposed) =>
   readConfig(p.env).factories.map((f) => f.path);
 
-describe("ofs improve compare", () => {
+describe("ofs improve compare", BESIDE, () => {
   it("runs the benchmark on both factories from any folder, writes both reports beside the record and leaves nothing registered", async () => {
     const p = await proposed();
     const before = registeredPaths(p);
@@ -173,7 +175,7 @@ describe("ofs improve compare", () => {
   });
 });
 
-describe("ofs improve dismiss", () => {
+describe("ofs improve dismiss", BESIDE, () => {
   it("finds the proposal's factory from any folder", async () => {
     const p = await proposed({ git: false });
     const done = await cli(["improve", "dismiss", p.record.id], {
@@ -185,7 +187,7 @@ describe("ofs improve dismiss", () => {
   });
 });
 
-describe("ofs improve diff", () => {
+describe("ofs improve diff", BESIDE, () => {
   it("prints the change of a branch from any folder, inside an agent too", async () => {
     const p = await proposed();
     const done = await cli(["improve", "diff", p.record.id], {

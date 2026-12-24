@@ -6,6 +6,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { BESIDE } from "../helpers/beside.js";
 import { setupGh } from "../helpers/delivery.js";
 import type { GhReply } from "../helpers/fake-gh.js";
 import type { JsonObject } from "../../src/model/types.js";
@@ -18,7 +19,8 @@ import {
   writeFactory,
 } from "./helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 
 const SIGNED_IN: GhReply = { match: ["auth", "status"], stdout: "ok\n" };
 const SIGNED_OUT: GhReply = {
@@ -134,7 +136,7 @@ async function doctorLine(s: Setup, ...flags: string[]) {
   return found;
 }
 
-describe("ofs doctor: the default branch's checks", () => {
+describe("ofs doctor: the default branch's checks", BESIDE, () => {
   it("is ok when the completed checks of the head passed", async () => {
     const s = await setup([
       SIGNED_IN,

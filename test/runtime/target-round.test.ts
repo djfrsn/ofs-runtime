@@ -6,6 +6,7 @@
  * `failed-check-limit.test.ts`.
  */
 import { describe, expect, it } from "vitest";
+import { BESIDE } from "../helpers/beside.js";
 import { logOf, pushed } from "./deliver-sync-setup.js";
 import { cli, present, useTemp } from "./helpers.js";
 import {
@@ -20,9 +21,10 @@ import {
   start,
 } from "./target-round-setup.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 
-describe("a conflict with the target at the visit limit", () => {
+describe("a conflict with the target at the visit limit", BESIDE, () => {
   it.each(["{ maxVisits: 1 }", `{ maxVisits: 1, ${GATE} }`])(
     "is repaired, reviewed and delivered, with every stage at its limit: %s",
     async (implement) => {
@@ -76,7 +78,7 @@ describe("a conflict with the target at the visit limit", () => {
   });
 });
 
-describe("conflicts past their own bound", () => {
+describe("conflicts past their own bound", BESIDE, () => {
   const limits = {
     ...ONCE,
     implement: `{ maxVisits: 9, maxTargetRounds: 1, ${GATE} }`,

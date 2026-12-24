@@ -10,6 +10,7 @@ import { updateConfig } from "../../src/registry/config.js";
 import { getTask } from "../../src/runtime/read.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { logOf } from "../review/helpers.js";
+import { BESIDE } from "../helpers/beside.js";
 import { gateIdFrom, personEnv, present } from "./helpers.js";
 import {
   criteriaFile,
@@ -40,7 +41,7 @@ const AFTER = [
   { id: "AC3", text: NEW },
 ];
 
-describe("a factory with x-ofs.request.maxCriteria", () => {
+describe("a factory with x-ofs.request.maxCriteria", BESIDE, () => {
   it("refuses a request with more, and an answer that would leave more, and takes one within it", async () => {
     const over = await waiting({ given: [OLD] }).then((w) =>
       w.run(["run", "More.", "--criteria", criteriaFile(OLD, STAYS, NEW)]),
@@ -84,7 +85,7 @@ describe("a factory with x-ofs.request.maxCriteria", () => {
   });
 });
 
-describe("a rework with single changes to the criteria", () => {
+describe("a rework with single changes to the criteria", BESIDE, () => {
   it("records them, says them before it records, and tells the reviewer what changed since its review", async () => {
     const w = await waiting({ given: [OLD, STAYS] });
     const answer = await w.run(["answer", w.gateId, ...EDITS]);
@@ -194,7 +195,7 @@ describe("a rework with single changes to the criteria", () => {
   });
 });
 
-describe("single changes refused, with nothing logged", () => {
+describe("single changes refused, with nothing logged", BESIDE, () => {
   it("an id that is not in force, one named twice, and a list left empty", async () => {
     const w = await waiting();
     await refused(

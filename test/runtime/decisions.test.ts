@@ -15,6 +15,7 @@ import { ReadHome } from "../../src/runtime/read.js";
 import { logOf } from "../review/helpers.js";
 import { startAppServer } from "../../src/app/server/server.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
+import { BESIDE } from "../helpers/beside.js";
 import { gateIdFrom, parseJson, present } from "./helpers.js";
 import { waiting, type Waiting } from "./rework-helpers.js";
 
@@ -71,7 +72,7 @@ const accepted = async (w: Waiting) =>
     (e) => e.type === "output.accepted" && e.stage === "implement",
   );
 
-describe("a stage that declares x-ofs.decisions", () => {
+describe("a stage that declares x-ofs.decisions", BESIDE, () => {
   it("records two decisions with ids and who decided, and shows them to the reviewer, at the gate and in every read", async () => {
     const w = await waiting({
       implement: { decisions: true },
@@ -197,7 +198,7 @@ describe("a stage that declares x-ofs.decisions", () => {
   });
 });
 
-describe("a list of decisions the runtime does not take", () => {
+describe("a list of decisions the runtime does not take", BESIDE, () => {
   it("asks again for a list of the wrong shape, one too long, one left out and one that replaces no open decision; an empty list is accepted and shown nowhere", async () => {
     const many = Array.from({ length: 21 }, () => QUIET);
     const w = await waiting({
@@ -240,7 +241,7 @@ const review = (w: Waiting) =>
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-describe("a stage that does not declare x-ofs.decisions", () => {
+describe("a stage that does not declare x-ofs.decisions", BESIDE, () => {
   it("is as it was: its prompt is the declaring stage's without the section and the schema, and an output called decisions is no record", async () => {
     const forged = [{ id: "D1", ...QUIET }];
     const plain = await waiting({ extra: [implement(forged)] });

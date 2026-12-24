@@ -15,6 +15,7 @@ import type { OfsEvent } from "../../src/exec/events.js";
 import type { Json } from "../../src/model/types.js";
 import { startAppServer } from "../../src/app/server/server.js";
 import { ReadHome } from "../../src/runtime/read.js";
+import { BESIDE } from "../helpers/beside.js";
 import { git } from "../helpers/delivery.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
 import {
@@ -29,7 +30,8 @@ import { z } from "zod";
 import { cli, parseJson, present, useTemp } from "./helpers.js";
 import { MINUTE, setup, type Setup } from "./landing-setup.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 const MERGED = "d".repeat(40);
 const FEATURE = (visit: number) => ({
   [`feature${visit}.txt`]: `f ${visit}\n`,
@@ -85,7 +87,7 @@ async function minutes(s: Setup, id: string, times: number) {
   return result;
 }
 
-describe("a task that lands its pull request", () => {
+describe("a task that lands its pull request", BESIDE, () => {
   it("waits for the checks, adds it to the queue and is completed when the change is on the target branch, saying where it stands on the way", async () => {
     const s = await setup(temp, { files: FEATURE });
     const id = await shipped(s);
@@ -189,7 +191,7 @@ describe("a task that lands its pull request", () => {
   });
 });
 
-describe("a landing the queue does not take", () => {
+describe("a landing the queue does not take", BESIDE, () => {
   it("sends a real conflict back to the implementer, counted, then through the review to the landing again", async () => {
     const s = await setup(temp, {
       files: (visit): Record<string, string> =>
@@ -298,119 +300,135 @@ describe("a landing the queue does not take", () => {
   });
 });
 
-describe("a landing a person takes part in, or a factory declares otherwise", () => {
-  it("is completed when a person merged the pull request by hand meanwhile", async () => {
-    const s = await setup(temp, { files: FEATURE });
-    const id = await shipped(s);
-    s.forge([
-      pull({ checks: "PENDING", once: true }),
-      pull({ state: "MERGED", commit: MERGED }),
-    ]);
-    const done = await minutes(s, id, 2);
-    expect(done.status, done.failureReason).toBe("completed");
-    expect(callsOf(s.gh)).not.toContain("add");
-    expect(landed(s.events(id))).toMatchObject({
-      result: "merged",
-      commit: MERGED,
+describe(
+  "a landing a person takes part in, or a factory declares otherwise",
+  BESIDE,
+  () => {
+    it("is completed when a person merged the pull request by hand meanwhile", async () => {
+      const s = await setup(temp, { files: FEATURE });
+      const id = await shipped(s);
+      s.forge([
+        pull({ checks: "PENDING", once: true }),
+        pull({ state: "MERGED", commit: MERGED }),
+      ]);
+      const done = await minutes(s, id, 2);
+      expect(done.status, done.failureReason).toBe("completed");
+      expect(callsOf(s.gh)).not.toContain("add");
+      expect(landed(s.events(id))).toMatchObject({
+        result: "merged",
+        commit: MERGED,
+      });
+      expect(noticed(s.events(id))).toMatchObject([
+        { kind: "merge", by: "runtime", noticed: { commit: MERGED } },
+      ]);
     });
-    expect(noticed(s.events(id))).toMatchObject([
-      { kind: "merge", by: "runtime", noticed: { commit: MERGED } },
-    ]);
-  });
 
-  it("fails, and says so, when the pull request was closed without being merged", async () => {
-    const s = await setup(temp, { files: FEATURE });
-    const id = await shipped(s);
-    s.forge([pull({ state: "CLOSED" })]);
-    const closed = await s.run(id);
-    expect(closed.status).toBe("failed");
-    // The reason is the script's own sentence, where a person reads the task.
-    expect(await s.show(id)).toMatch(
-      /status: failed \(stage land: .*closed without being merged; reopen it and run ofs retry/,
-    );
-    // Reopened and retried: the command runs again and reads the forge anew.
-    s.forge([pull({ state: "MERGED", commit: MERGED })]);
-    const retried = await s.retry(id);
-    expect(retried.status, retried.failureReason).toBe("completed");
-  });
-
-  it("asks a person at the visit limit of the landing instead of going round again", async () => {
-    const s = await setup(temp, { files: FEATURE }, { maxVisits: 1 });
-    const id = await shipped(s);
-    const target = s.moveMain({ "other.txt": "theirs\n" });
-    s.forge([pull({ mergeable: "CONFLICTING", base: target })]);
-    const held = await s.run(id);
-    expect(held.status, held.failureReason).toBe("waiting_gate");
-    const opened = s.events(id).findLast((e) => e.type === "gate.opened");
-    expect(opened?.payload).toMatchObject({ gate: "visit-limit" });
-    expect(visits(s.events(id)).slice(-2)).toEqual(["land 1", "deliver 2"]);
-  });
-
-  it("goes round again at that limit when the way back says that the target moved", async () => {
-    const landing = { maxVisits: 1, targetMoved: true } as const;
-    const s = await setup(temp, { files: FEATURE }, landing);
-    const id = await shipped(s);
-    const base = s.moveMain({ "other.txt": "theirs\n" });
-    s.forge([
-      pull({ mergeable: "CONFLICTING", base, once: true }),
-      pull({ state: "MERGED", commit: MERGED }),
-    ]);
-    const done = await s.run(id);
-    expect(done.status, done.failureReason).toBe("completed");
-    const events = s.events(id);
-    expect(visits(events).slice(-3)).toEqual(["land 1", "deliver 2", "land 2"]);
-    expect(events.filter((e) => e.type === "gate.opened")).toHaveLength(1);
-  });
-
-  it("is sent by the control room's server with what it waits for, in its row and in its read", async () => {
-    const s = await setup(temp, { files: FEATURE });
-    const id = await shipped(s);
-    s.forge([pull({ checks: "PENDING" })]);
-    expect((await s.run(id)).status).toBe("waiting_retry");
-    const home = new ReadHome({ env: { ...process.env, OFS_HOME: s.home } });
-    const server = await startAppServer({ home, port: 0, webRoot: PAGE_ROOT });
-    try {
-      const read = await json<{ task: { waiting?: string } }>(
-        server.port,
-        `/api/task/${id}`,
+    it("fails, and says so, when the pull request was closed without being merged", async () => {
+      const s = await setup(temp, { files: FEATURE });
+      const id = await shipped(s);
+      s.forge([pull({ state: "CLOSED" })]);
+      const closed = await s.run(id);
+      expect(closed.status).toBe("failed");
+      // The reason is the script's own sentence, where a person reads the task.
+      expect(await s.show(id)).toMatch(
+        /status: failed \(stage land: .*closed without being merged; reopen it and run ofs retry/,
       );
-      expect(read.task.waiting).toBe("landing: checks running");
-      const list = await json<{ tasks: { id: string; waiting?: string }[] }>(
-        server.port,
-        "/api/tasks",
-      );
-      expect(list.tasks.find((t) => t.id === id)?.waiting).toBe(
-        "landing: checks running",
-      );
-    } finally {
-      await server.close();
-      home.close();
-    }
-  });
-
-  it("is completed with the pull request open after one step when the factory declares completed as delivered", async () => {
-    const s = await setup(temp, { files: FEATURE }, { complete: "delivered" });
-    const id = await shipped(s);
-    s.forge([pull(), adds()]);
-    const done = await s.run(id);
-    expect(done.status, done.failureReason).toBe("completed");
-    expect(landed(s.events(id))).toMatchObject({
-      result: "delivered",
-      landing: "landing: in the merge queue, position 3, queued",
+      // Reopened and retried: the command runs again and reads the forge anew.
+      s.forge([pull({ state: "MERGED", commit: MERGED })]);
+      const retried = await s.retry(id);
+      expect(retried.status, retried.failureReason).toBe("completed");
     });
-  });
 
-  it("is completed at the answer, and asks the forge nothing, in a factory that declares no landing", async () => {
-    const s = await setup(temp, { files: FEATURE }, { none: true });
-    const id = await shipped(s);
-    const done = await s.run(id);
-    expect(done.status, done.failureReason).toBe("completed");
-    expect(callsOf(s.gh)).not.toContain("read");
-    expect(notes(s.events(id))).toEqual([]);
-  });
-});
+    it("asks a person at the visit limit of the landing instead of going round again", async () => {
+      const s = await setup(temp, { files: FEATURE }, { maxVisits: 1 });
+      const id = await shipped(s);
+      const target = s.moveMain({ "other.txt": "theirs\n" });
+      s.forge([pull({ mergeable: "CONFLICTING", base: target })]);
+      const held = await s.run(id);
+      expect(held.status, held.failureReason).toBe("waiting_gate");
+      const opened = s.events(id).findLast((e) => e.type === "gate.opened");
+      expect(opened?.payload).toMatchObject({ gate: "visit-limit" });
+      expect(visits(s.events(id)).slice(-2)).toEqual(["land 1", "deliver 2"]);
+    });
 
-describe("this repository's own factory", () => {
+    it("goes round again at that limit when the way back says that the target moved", async () => {
+      const landing = { maxVisits: 1, targetMoved: true } as const;
+      const s = await setup(temp, { files: FEATURE }, landing);
+      const id = await shipped(s);
+      const base = s.moveMain({ "other.txt": "theirs\n" });
+      s.forge([
+        pull({ mergeable: "CONFLICTING", base, once: true }),
+        pull({ state: "MERGED", commit: MERGED }),
+      ]);
+      const done = await s.run(id);
+      expect(done.status, done.failureReason).toBe("completed");
+      const events = s.events(id);
+      expect(visits(events).slice(-3)).toEqual([
+        "land 1",
+        "deliver 2",
+        "land 2",
+      ]);
+      expect(events.filter((e) => e.type === "gate.opened")).toHaveLength(1);
+    });
+
+    it("is sent by the control room's server with what it waits for, in its row and in its read", async () => {
+      const s = await setup(temp, { files: FEATURE });
+      const id = await shipped(s);
+      s.forge([pull({ checks: "PENDING" })]);
+      expect((await s.run(id)).status).toBe("waiting_retry");
+      const home = new ReadHome({ env: { ...process.env, OFS_HOME: s.home } });
+      const server = await startAppServer({
+        home,
+        port: 0,
+        webRoot: PAGE_ROOT,
+      });
+      try {
+        const read = await json<{ task: { waiting?: string } }>(
+          server.port,
+          `/api/task/${id}`,
+        );
+        expect(read.task.waiting).toBe("landing: checks running");
+        const list = await json<{ tasks: { id: string; waiting?: string }[] }>(
+          server.port,
+          "/api/tasks",
+        );
+        expect(list.tasks.find((t) => t.id === id)?.waiting).toBe(
+          "landing: checks running",
+        );
+      } finally {
+        await server.close();
+        home.close();
+      }
+    });
+
+    it("is completed with the pull request open after one step when the factory declares completed as delivered", async () => {
+      const s = await setup(
+        temp,
+        { files: FEATURE },
+        { complete: "delivered" },
+      );
+      const id = await shipped(s);
+      s.forge([pull(), adds()]);
+      const done = await s.run(id);
+      expect(done.status, done.failureReason).toBe("completed");
+      expect(landed(s.events(id))).toMatchObject({
+        result: "delivered",
+        landing: "landing: in the merge queue, position 3, queued",
+      });
+    });
+
+    it("is completed at the answer, and asks the forge nothing, in a factory that declares no landing", async () => {
+      const s = await setup(temp, { files: FEATURE }, { none: true });
+      const id = await shipped(s);
+      const done = await s.run(id);
+      expect(done.status, done.failureReason).toBe("completed");
+      expect(callsOf(s.gh)).not.toContain("read");
+      expect(notes(s.events(id))).toEqual([]);
+    });
+  },
+);
+
+describe("this repository's own factory", BESIDE, () => {
   it("is valid with the landing wired in behind the ship gate", async () => {
     const factory = fileURLToPath(new URL("../../factory", import.meta.url));
     const home = temp("home");
