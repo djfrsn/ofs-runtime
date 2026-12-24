@@ -44,7 +44,7 @@ export const NUMBER_DEFINITIONS = {
   retries: "task.retried events: a person made a failed task runnable again.",
   cancels: "task.cancelled events: a person stopped a task.",
   clean:
-    "Of every task that ended in the range (completed, failed or cancelled), the share that completed without a person stepping in, an act that only exists when something went wrong (an answer to a gate opened at a limit, a retry, a resolution by a person, or work done on the task from outside the factory): a failed or cancelled task counts against it.",
+    "Of every task that ended in the range (completed, failed or cancelled), the share that completed without needing a person: no act that only exists when something went wrong (an answer to a gate opened at a limit, a retry, a resolution by a person, or work done on the task from outside the factory): a failed or cancelled task counts against it.",
   ...HAND_DEFINITIONS,
   ttcMedian:
     "The middle time from task.created to the completing event, over the completed tasks in the range.",

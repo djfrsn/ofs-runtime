@@ -1,0 +1,35 @@
+/*
+ * Layer 3, for one part: what `kit/day-chart.css` alone uses. The design draws the chart 1053 wide
+ * from a drawing of 1000, so its sizes there are these.
+ */
+:root {
+  --ofs-size-day-chart-over: 35.8px;
+  --ofs-size-day-chart: 185.3px;
+  --ofs-size-day-chart-under: 31.6px;
+  --ofs-size-day-chart-before: 46.3px;
+  --ofs-size-day-chart-after: 42.1px;
+  --ofs-size-day-chart-gap: 8.4px;
+  --ofs-size-day-chart-tick-line: 14px;
+  --ofs-size-day-chart-head: 9.9px;
+  --ofs-size-day-chart-time: 12px;
+  --ofs-size-day-chart-none: 5.6px;
+  --ofs-size-day-chart-values: 34.2px;
+  --ofs-size-day-chart-aside: 14px;
+  --ofs-text-day-chart-tick:
+    400 0.724rem / 14px var(--ofs-font-sans); /* 11.58px */
+  --ofs-text-day-chart-values:
+    400 0.78125rem / 1.45 var(--ofs-font-sans); /* 12.5px */
+  --ofs-pad-day-chart-values: 8px 12px;
+  --ofs-size-day-chart-line: 2.1px;
+  --ofs-size-day-chart-alone: 6px;
+  --ofs-size-day-chart-dash: 4.2 4.2;
+  --ofs-size-day-chart-bar-radius: 1.6px;
+  --ofs-opacity-day-chart-bar: 0.9;
+  --ofs-opacity-day-chart-faint: 0.55;
+  --ofs-pad-day-chart-hit: -6.5px 0;
+  --ofs-space-day-chart-legend: 8px 18px;
+  --ofs-size-day-chart-swatch: 14px;
+  --ofs-size-day-chart-bar-swatch: 10px;
+  --ofs-border-day-chart-marker: 1.2px;
+  --ofs-text-day-chart-marker: 600 0.5625rem / 1 var(--ofs-font-sans); /* 9px */
+}

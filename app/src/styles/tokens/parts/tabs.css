@@ -9,4 +9,8 @@
   --ofs-pad-tab-line-start: 33px;
   --ofs-pad-tab-line-end: 31px;
   --ofs-size-tab-place-under: 24px;
+  /* The least the title of a page has beside its tabs, before they go to a line of their own. */
+  --ofs-size-tab-head-title: 200px;
+  --ofs-pad-tab-head: 16px;
+  --ofs-size-tab-head-icon: 12px;
 }

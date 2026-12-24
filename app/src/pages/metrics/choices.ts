@@ -1,6 +1,6 @@
 /**
  * What the reader chose on the Metrics page: the tab, the range, the worker the numbers are
- * narrowed to, and the split. The address is where they are kept (`?range=30d&split=model`), so a
+ * narrowed to, whether they are compared, and the split. The address is where they are kept (`?range=30d&split=model`), so a
  * reload and a link keep them.
  */
 import { useSyncExternalStore } from "react";
@@ -29,6 +29,9 @@ export type SplitId = (typeof SPLITS)[number]["value"];
 const FIRST_RANGE: RangeId = "90d";
 const FIRST_SPLIT: SplitId = "adapter";
 
+/** What the address says when the numbers are compared: `?compare=previous`. */
+const COMPARED = "previous";
+
 export interface Choices {
   /** The id of a tab; one that is not there is read as the first. */
   readonly tab: string;
@@ -36,6 +39,8 @@ export interface Choices {
   readonly split: SplitId;
   /** The name of a worker; empty for the tasks of every worker. */
   readonly worker: string;
+  /** Whether the numbers are compared with the period before. */
+  readonly compare: boolean;
 }
 
 /** Stands for the control room's own origin while an address is read. */
@@ -51,6 +56,7 @@ export function readChoices(search: string): Choices {
     range: range?.value ?? FIRST_RANGE,
     split: split?.value ?? FIRST_SPLIT,
     worker: query.get("worker") ?? "",
+    compare: query.get("compare") === COMPARED,
   };
 }
 
@@ -67,6 +73,7 @@ export function withChoice(address: string, change: Partial<Choices>): string {
   put("range", next.range, FIRST_RANGE);
   put("split", next.split, FIRST_SPLIT);
   put("worker", next.worker, "");
+  put("compare", next.compare ? COMPARED : "", "");
   return query.size === 0 ? pathname : `${pathname}?${query.toString()}`;
 }
 

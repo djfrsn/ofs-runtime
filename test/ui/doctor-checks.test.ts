@@ -1,149 +1,26 @@
 /**
  * The checks of `ofs doctor` in `GET /api/doctor`: the same as the command's, without a folder or
- * a credential, few enough to send, kept for a short time, and with the sign-in probes only for
- * `?probe=1`. The agents are the scripted ACP agent of `test/harness/fixtures/mock-agent.ts` and a
- * small program that refuses with an error of its own; `gh` is the fake one.
+ * a credential, few enough to send, and made again when the config changed. What `?probe=1` adds
+ * is in `doctor-probes.test.ts` and `doctor-probes-gh.test.ts`.
  */
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import {
-  defaultConfig,
-  readConfig,
-  writeConfig,
-  type MachineConfig,
-} from "../../src/registry/config.js";
-import { ReadHome } from "../../src/runtime/read.js";
-import { doctorAnswer } from "../../src/ui/server/api/doctor-types.js";
+import { defaultConfig, writeConfig } from "../../src/registry/config.js";
 import { messageAndFix } from "../../src/ui/server/doctor-text.js";
-import { MOCK_AGENT } from "../harness/helpers.js";
-import { ghCalls, setupIdentity } from "../helpers/identity.js";
 import {
   cli,
   gitIn,
   makeRepo,
   parseJson,
-  personEnv,
   present,
   useTemp,
   writeFactory,
 } from "../runtime/helpers.js";
-import { http, PAGE_ROOT, startUiServer } from "./helpers.js";
+import { edit, machine, serveHome } from "./doctor-home.js";
 
 const temp = useTemp();
-const SECRET = "tok_of_the_agent_3f9a1c2e8b07d4aa";
-const KEY = "value-of-a-key-in-the-env-file";
-
-/** Answers the first request with an error that quotes a file with a space in its path and a key. */
-const REFUSES = `process.stdin.once("data", (data) => {
-  const { id } = JSON.parse(String(data).split("\\n")[0]);
-  const message = "cannot use " + process.env.AGENT_SETTING + " from " + process.argv[1];
-  process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32603, message } }) + "\\n");
-});
-`;
-
-const stops: Array<() => Promise<void>> = [];
-afterEach(async () => {
-  for (const stop of stops.splice(0)) await stop();
-});
-
-/** A server over `home` whose clock the test moves. */
-async function serveHome(home: string, extra: NodeJS.ProcessEnv = {}) {
-  const clock = { now: Date.parse("2026-12-23T12:00:00Z") };
-  const now = () => clock.now;
-  const read = new ReadHome({
-    env: personEnv({ ...extra, OFS_HOME: home }),
-    now,
-  });
-  const server = await startUiServer({
-    home: read,
-    port: 0,
-    webRoot: PAGE_ROOT,
-    now,
-  });
-  stops.push(async () => {
-    await server.close();
-    read.close();
-  });
-  const ask = async (query = "") => {
-    const reply = await http(server.port, `/api/doctor${query}`);
-    expect(reply.status, reply.body).toBe(200);
-    const answer = doctorAnswer.parse(JSON.parse(reply.body));
-    const check = (name: string) =>
-      present(
-        answer.checks.find((one) => one.name === name),
-        `the check ${name} in ${reply.body}`,
-      );
-    return { body: reply.body, answer, check };
-  };
-  return { port: server.port, clock, ask };
-}
-
-function edit(home: string, change: (config: MachineConfig) => void): void {
-  const config = readConfig({ OFS_HOME: home });
-  change(config);
-  writeConfig(config, { OFS_HOME: home });
-}
-
-/** A machine with checks of every state, in folders whose names hold a space. */
-async function machine() {
-  const dir = join(temp("machine"), "of a person");
-  const home = join(dir, "state home");
-  const sessions = join(dir, "sessions");
-  for (const folder of [home, sessions]) mkdirSync(folder, { recursive: true });
-  const refuses = join(dir, "refuses.mjs");
-  writeFileSync(refuses, REFUSES);
-  const config = defaultConfig();
-  config.defaultHarness = "mock";
-  const can = { capabilities: { modelSelection: true } };
-  config.adapters = {
-    mock: {
-      command: process.execPath,
-      args: [MOCK_AGENT],
-      env: { MOCK_STATE_DIR: sessions },
-      capabilities: { modelSelection: true, permissionRequests: true },
-    },
-    refuses: {
-      ...can,
-      command: process.execPath,
-      args: [refuses],
-      env: { AGENT_SETTING: SECRET },
-    },
-    absent: { ...can, command: join(dir, "bin", "absent-agent") },
-  };
-  config.roles = { reviewer: { adapter: "refuses", model: "some-model" } };
-  writeConfig(config, { OFS_HOME: home });
-  writeFileSync(join(home, ".env"), `SOME_API_KEY=${KEY}\n`);
-  const repo = makeRepo(
-    join(dir, "a checkout"),
-    "git@github.com:acme-test/web.git",
-  );
-  const register = async (
-    name: string,
-    repositories: Parameters<typeof writeFactory>[1]["repositories"],
-  ) => {
-    const at = writeFactory(join(dir, "factories", name), {
-      name,
-      repositories,
-    });
-    const run = await cli(["register", at], { home });
-    expect(run.code, run.out + run.err).toBe(0);
-    return at;
-  };
-  await register("good", [{ owner: "acme-test", name: "web" }]);
-  await register("unmapped", [{ owner: "acme-test", name: "api" }]);
-  rmSync(await register("gone", []), { recursive: true });
-  edit(home, (c) => void (c.checkouts = { "acme-test/web": repo }));
-  return { dir, home, sessions };
-}
 
 /** What `ofs doctor --json` prints of its checks. */
 const Printed = z.object({
@@ -154,7 +31,7 @@ const Printed = z.object({
 
 describe("the checks of GET /api/doctor", () => {
   it("are those of ofs doctor --offline, each with its state, one line and the fix", async () => {
-    const { home, dir } = await machine();
+    const { home, dir } = await machine(temp);
     const { ask } = await serveHome(home);
     const { answer, check, body } = await ask();
     const printed = parseJson(
@@ -204,7 +81,7 @@ describe("the checks of GET /api/doctor", () => {
   });
 
   it("says that a config cannot be used, and how to learn why", async () => {
-    const { home, dir } = await machine();
+    const { home, dir } = await machine(temp);
     writeFileSync(join(home, "config.yaml"), `factories: [\n  at: ${dir}\n`);
     const { ask } = await serveHome(home);
     const { answer, check, body } = await ask();
@@ -246,165 +123,13 @@ describe("the checks of GET /api/doctor", () => {
   });
 });
 
-describe("the probes of GET /api/doctor", () => {
-  it("open a session with each agent only for ?probe=1, and neither answer stands in for the other", async () => {
-    const { home, sessions } = await machine();
-    const { ask } = await serveHome(home);
-    const plain = await ask();
-    expect(plain.check("sign-in").message).toBe("not checked (no ?probe=1)");
-    await ask("?probe=0");
-    expect(readdirSync(sessions)).toEqual([]);
-
-    const probed = await ask("?probe=1");
-    expect(probed.answer.probed).toBe(true);
-    expect(probed.check("sign-in mock")).toMatchObject({
-      state: "ok",
-      message: "signed in and usable (2 models offered)",
-    });
-    expect(probed.check("sign-in refuses").state).toBe("warn");
-    expect(readdirSync(sessions)).toHaveLength(1);
-    expect((await ask()).answer).toMatchObject({
-      probed: false,
-      checks: plain.answer.checks,
-    });
-  });
-
-  it("run gh and the program that prints a token only for ?probe=1", async () => {
-    const ran = join(temp("bin"), "it-ran.txt");
-    const program = join(temp("bin"), "print-token.cjs");
-    writeFileSync(
-      program,
-      `require("node:fs").writeFileSync(${JSON.stringify(ran)}, "ran");process.stdout.write("printed-token");`,
-    );
-    const s = await setupIdentity(temp, {
-      name: "read-identity",
-      as: "vault",
-      declare: { source: "command", run: [process.execPath, program] },
-    });
-    s.gh.script([{ match: ["auth", "status"], exitCode: 1 }]);
-    // No real agent is probed: the only one a worker would use is the scripted one.
-    edit(s.home, (config) => {
-      config.defaultHarness = "mock";
-      config.adapters = {
-        mock: {
-          command: process.execPath,
-          args: [MOCK_AGENT],
-          env: { MOCK_STATE_DIR: temp("state") },
-          capabilities: { modelSelection: true, permissionRequests: true },
-        },
-      };
-      config.roles = Object.fromEntries(
-        ["implementer", "reviewer", "foreman"].map((role) => [
-          role,
-          { adapter: "mock", model: "mock-small" },
-        ]),
-      );
-    });
-    const { ask } = await serveHome(s.home, s.opts.env);
-    const plain = await ask();
-    const ends = (answer: typeof plain.answer, end: string) =>
-      present(
-        answer.checks.find(({ name }) => name.endsWith(end)),
-        `${end} in ${plain.body}`,
-      );
-    expect(ends(plain.answer, " delivery").message).toBe(
-      "not checked (no ?probe=1): it asks the host: gh auth status",
-    );
-    expect(ends(plain.answer, " identity vault").message).toContain(
-      "was not run (no ?probe=1)",
-    );
-    // Whether the default branch is green is the forge's to say: asked only with the probe.
-    expect(plain.check("default branch checks")).toMatchObject({
-      state: "ok",
-      message: "not checked (no ?probe=1): it asks the host: gh api graphql",
-    });
-    expect(ghCalls(s.gh.calls())).toEqual([]);
-    expect(existsSync(ran)).toBe(false);
-
-    const probed = await ask("?probe=1");
-    expect(ends(probed.answer, " delivery")).toMatchObject({
-      state: "fail",
-      message: "gh is not signed in",
-      fix: "run: gh auth login",
-    });
-    expect(ends(probed.answer, " identity vault").state).toBe("ok");
-    expect(probed.check("default branch checks").message).not.toContain(
-      "?probe=1",
-    );
-    expect(existsSync(ran)).toBe(true);
-    expect(probed.body).not.toContain("printed-token");
-
-    s.gh.script([{ match: ["auth", "status"], exitCode: 0 }]);
-    const { ask: askAgain } = await serveHome(s.home, s.opts.env);
-    const signedIn = (await askAgain("?probe=1")).answer;
-    expect(ends(signedIn, " delivery").message).toBe("gh, signed in");
-  });
-
-  it("are refused to the page of another site, which starts no agent", async () => {
-    const { home, sessions } = await machine();
-    const { port } = await serveHome(home);
-    const from = (site: string, path: string) =>
-      http(port, path, { headers: { "Sec-Fetch-Site": site } });
-    expect((await from("cross-site", "/api/doctor?probe=1")).status).toBe(403);
-    expect(readdirSync(sessions)).toEqual([]);
-    expect((await from("cross-site", "/api/doctor")).status).toBe(200);
-    expect((await from("same-origin", "/api/doctor?probe=1")).status).toBe(200);
-  });
-});
-
 describe("how long the checks of GET /api/doctor are kept", () => {
-  it("makes them once for requests close together, and again after the time is over", async () => {
-    const { home, sessions } = await machine();
-    const { ask, clock } = await serveHome(home);
-    const [first, beside] = await Promise.all([
-      ask("?probe=1"),
-      ask("?probe=1"),
-    ]);
-    clock.now += 29_000;
-    const later = await ask("?probe=1");
-    expect(readdirSync(sessions)).toHaveLength(1);
-    for (const one of [beside, later])
-      expect(one.answer.checkedAt).toBe(first.answer.checkedAt);
-    // The rest of the answer is of now.
-    expect(later.answer.now).not.toBe(first.answer.now);
-    clock.now += 2_000;
-    expect((await ask("?probe=1")).answer.checkedAt).not.toBe(
-      first.answer.checkedAt,
-    );
-    expect(readdirSync(sessions)).toHaveLength(2);
-  });
-
   it("makes them again when the machine config changed", async () => {
-    const { home } = await machine();
+    const { home } = await machine(temp);
     const { ask } = await serveHome(home);
     expect((await ask()).check("config").message).toContain("factories: 3");
     edit(home, (config) => void config.factories.pop());
     expect((await ask()).check("config").message).toContain("factories: 2");
-  });
-});
-
-describe("what the checks of GET /api/doctor do not hold", () => {
-  it("name no folder and no credential, though the doctor's lines and an agent's error do", async () => {
-    const { home, dir } = await machine();
-    const { ask } = await serveHome(home);
-    const command = await cli(["doctor"], { home });
-    // What must not be there is in what the command prints.
-    expect(command.out).toContain(dir);
-    expect(command.out).toContain(SECRET);
-    expect(readFileSync(join(home, ".env"), "utf8")).toContain(KEY);
-    for (const query of ["", "?probe=1"]) {
-      const { body, answer } = await ask(query);
-      for (const hidden of [dir, "of a person", SECRET, KEY])
-        expect(body, query).not.toContain(hidden);
-      // Nor what is left of a path whose start was taken out: `<path>/x`.
-      for (const { name, message, fix = "" } of answer.checks)
-        for (const text of [name, message, fix])
-          expect(text).not.toMatch(
-            /(?:^|[\s'"=(>])(?:[\\/][A-Za-z_.]|~[\\/]|[A-Za-z]:[\\/])/,
-          );
-    }
-    const refused = (await ask("?probe=1")).check("sign-in refuses");
-    expect(refused.message).toContain("cannot use <credential> from <path>");
   });
 });
 

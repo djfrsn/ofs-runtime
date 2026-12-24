@@ -89,6 +89,13 @@ describe("GET /api/numbers, how often the factory needed a hand", () => {
         value: 2,
         tasks: [task("cancelled"), task("kickback")].toSorted(),
       });
+      expect(n.total.handKinds).toEqual([
+        { name: "retried", value: 1, tasks: [task("retried")] },
+      ]);
+      expect(n.total.mindKinds?.map((kind) => kind.name)).toEqual([
+        "cancelled",
+        "rework",
+      ]);
       expect(notes?.count.value).toBe(0);
       expect(workBetweenInterrupts?.failed.tasks).toEqual([task("failed")]);
       expect(workBetweenInterrupts?.assisted.tasks).toEqual([task("retried")]);
@@ -105,8 +112,10 @@ describe("GET /api/numbers, how often the factory needed a hand", () => {
         failed: 0,
         cancelled: 0,
         withHand: 0,
+        hands: 0,
         changesOfMind: 0,
         clean: null,
+        cleanWeek: n.total.clean.share.value,
         workBetweenInterrupts: null,
       });
     }
@@ -119,7 +128,9 @@ describe("GET /api/numbers", () => {
     expect(n.definitions).toEqual({ ...NUMBER_DEFINITIONS });
     for (const key of [
       "hands",
+      "handKinds",
       "changesOfMind",
+      "mindKinds",
       "notes",
       "workBetweenInterrupts",
       "interruptsFailed",
@@ -186,6 +197,9 @@ describe("GET /api/numbers", () => {
     expect(week.previous?.total.completed.value).toBe(0);
     expect(week.previous?.total.timeToCompletion.median.value).toBeNull();
     expect(week.previous?.denials).toEqual([]);
+    // Its days, one for each day of the range.
+    expect(week.previous?.days).toHaveLength(week.days?.length ?? 0);
+    expect(week.previous?.days?.[0]?.day).toBe("2026-02-23");
     expect((await numbers("?range=all")).previous).toBeUndefined();
   });
 
