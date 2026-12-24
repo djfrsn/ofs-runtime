@@ -1,7 +1,7 @@
 /**
- * What the files of the model check share: the bounds of the gate and of the full run, and the run
- * of a list of cases (`work-model.test.ts`, `work-model-turns.test.ts`,
- * `work-model-backfill.test.ts`).
+ * What the files of the model check share: the bounds of the gate and of the full run, those of
+ * commands of known time, and the run of a list of cases (`work-model.test.ts`,
+ * `work-model-turns.test.ts`, `work-model-backfill.test.ts`, `work-model-times.test.ts`).
  */
 import type { Weight } from "../../src/exec/work.js";
 import { hasTimes, hasUrgent, type Bounds } from "./work-model.js";
@@ -33,6 +33,35 @@ export function choices(weights: readonly Weight[], count: number): Weight[][] {
 
 export const alone = (weights: readonly Weight[]): Bounds["requesters"] =>
   weights.map((weight, r) => ({ weight, party: `task ${r}` }));
+
+/** How long earlier runs took: of a short command, and of a long one whose runs differ. */
+export const SHORT = [10, 10, 10];
+export const LONG = [20, 50, 50, 50, 50];
+
+/** A command with the times of its earlier runs, undefined when they are not known. */
+export type Command = readonly [
+  weight: Weight,
+  walls: readonly number[] | undefined,
+];
+
+/** Bounds of commands of known time, each of its own task, that ask again for ever. */
+export const known = (
+  size: number,
+  commands: readonly Command[],
+  extra: Partial<Bounds> = {},
+): Bounds => ({
+  requesters: commands.map(([weight, walls], r) => ({
+    weight,
+    party: `task ${r}`,
+    walls,
+  })),
+  sizes: [size],
+  asks: Infinity,
+  deaths: 0,
+  silences: 0,
+  resizes: 0,
+  ...extra,
+});
 
 export interface Total {
   cases: number;
