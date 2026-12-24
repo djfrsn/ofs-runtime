@@ -8,9 +8,12 @@
     "src/ui/server/api/thread-types.ts",
     "src/ui/fixture/make-fixture-home.ts",
     "scripts/*.mjs",
+    "stress/*.mjs",
+    "stress/lib/agent-witness.mjs",
+    "stress/lib/step.mjs",
     "test/**/*.test.ts",
     "test/helpers/*.ts"
   ],
-  "project": ["src/**/*.ts", "test/**/*.ts", "quality/*.ts", "scripts/*.mjs"],
+  "project": ["src/**/*.ts", "test/**/*.ts", "quality/*.ts", "scripts/*.mjs", "stress/**/*.mjs"],
   "ignoreDependencies": ["axe-core", "oxlint", "oxlint-tsgolint"]
 }
