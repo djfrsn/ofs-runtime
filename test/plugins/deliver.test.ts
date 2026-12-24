@@ -84,7 +84,7 @@ describe("the example plugin", () => {
     });
     const doctor = await at.ofs(["plugin", "doctor"]);
     expect(doctor).toMatch(
-      /deliveries: 2 events delivered, the last at \S+ answered in \d+ ms\n {4}waiting to be delivered: 0 events/,
+      /deliveries: 2 events delivered, the last at \S+ answered in \d+ ms\n {4}job greet: last run at \S+ worked, in \d+ ms; due at \S+\n {4}waiting to be delivered: 0 events/,
     );
     expect(await at.ofs(["plugin", "list"])).toContain(
       "deliveries for deliveries: 2 events delivered",
@@ -93,9 +93,10 @@ describe("the example plugin", () => {
     // Uninstalling keeps what it stored; --purge removes it, also afterwards.
     const uninstall = ["plugin", "uninstall", "example.hello"];
     expect(await at.ofs(uninstall)).toContain("the records it stored are kept");
-    expect(readRecords(at.factory.id, {}, at.env)).toHaveLength(1);
+    // The observation, and the greeting of its job.
+    expect(readRecords(at.factory.id, {}, at.env)).toHaveLength(2);
     expect(await at.ofs([...uninstall, "--purge"])).toContain(
-      "example.hello is not installed; removed the 1 records it stored",
+      "example.hello is not installed; removed the 2 records it stored",
     );
     expect(readRecords(at.factory.id, {}, at.env)).toEqual([]);
     expect(readRecords("no-such-factory", {}, at.env)).toEqual([]);
@@ -204,13 +205,13 @@ describe("deliveries", () => {
     });
     // Said once by the runner, and by list and doctor for as long as it lasts.
     expect(out).toContain(
-      `plugin example.a-hangs is paused for deliveries after 2 failed deliveries: did not answer events.deliver within 1500 ms; see: ofs plugin doctor example.a-hangs; resume with: ofs plugin enable example.a-hangs --factory ${at.factory.id}`,
+      `plugin example.a-hangs is paused for deliveries after 2 failures in a row: did not answer events.deliver within 1500 ms; see: ofs plugin doctor example.a-hangs; resume with: ofs plugin enable example.a-hangs --factory ${at.factory.id}`,
     );
     expect(out.indexOf(`deliveries ${taskId} waiting_gate`)).toBeLessThan(
       out.indexOf("plugin example.a-hangs is paused"),
     );
     expect(await at.ofs(["plugin", "list"])).toMatch(
-      /deliveries for deliveries: PAUSED since \S+ after 2 failed deliveries: did not answer/,
+      /deliveries for deliveries: PAUSED since \S+ after 2 failures in a row: did not answer/,
     );
     const doctor = await cli(["plugin", "doctor", "example.a-hangs"], at);
     expect(doctor.code).toBe(1);

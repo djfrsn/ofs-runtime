@@ -12,6 +12,7 @@ import {
   resumeDelivery,
   type DeliveryState,
 } from "../../plugins/extension-store.js";
+import { jobReports, type JobReport } from "../../plugins/job-schedule.js";
 import type { PluginManifest } from "../../plugins/manifest.js";
 import type { Declarations } from "../../plugins/protocol.js";
 import {
@@ -80,7 +81,7 @@ const subscribes = ({ events }: Pick<PluginManifest, "events">) =>
 function deliveryText(id: string, factory: string, d: DeliveryState): string {
   const error = d.lastError === undefined ? "" : `: ${plain(d.lastError)}`;
   if (d.pausedAt !== undefined)
-    return `PAUSED since ${d.pausedAt} after ${d.failures} failed deliveries${error}; resume with: ofs plugin enable ${id} --factory ${factory}`;
+    return `PAUSED since ${d.pausedAt} after ${d.failures} failures in a row${error}; resume with: ofs plugin enable ${id} --factory ${factory}`;
   const last =
     d.lastAt === undefined
       ? ""
@@ -90,6 +91,21 @@ function deliveryText(id: string, factory: string, d: DeliveryState): string {
       ? ""
       : `; ${d.failures} failed since${error}; the next try at ${new Date(d.retryAt ?? 0).toISOString()}`;
   return `${d.delivered} events delivered${last}${failing}`;
+}
+
+/** When a job last ran, how it ended and when it is due, in a line. */
+function jobText(job: JobReport): string {
+  const last = {
+    never: "has not run yet",
+    worked: `last run at ${job.startedAt} worked, in ${job.ms ?? 0} ms`,
+    failed: `last run at ${job.startedAt} FAILED: ${plain(job.error ?? "")}`,
+    unfinished: `last run at ${job.startedAt} has not ended: it runs now, or its runner was stopped`,
+  }[job.outcome];
+  const due =
+    job.due === undefined
+      ? "not due while the plugin is paused"
+      : `due at ${job.due}`;
+  return `job ${job.id}: ${last}; ${due}`;
 }
 
 /** The warning about events that were skipped: one line, or none. */
@@ -196,16 +212,20 @@ export function uninstallAction(
       ? `uninstalled ${id} and disabled it everywhere`
       : `${id} is not installed`;
     return purge
-      ? `${done}; removed the ${purged} records it stored, and how far it was delivered events`
-      : `${done}; the records it stored are kept, and so is how far it was delivered events; remove them with: ofs plugin uninstall ${id} --purge`;
+      ? `${done}; removed the ${purged} records it stored, how far it was delivered events and the checkpoints of its jobs`
+      : `${done}; the records it stored are kept, and so are how far it was delivered events and the checkpoints of its jobs; remove them with: ofs plugin uninstall ${id} --purge`;
   });
 }
 
 /** A plugin as `ofs plugin list` gives it. A link is read as it is now, a copy as it was installed. */
 function listedPlugin(record: PluginRecord, env: NodeJS.ProcessEnv) {
   const enabledFor = bindingsOf(record.manifest.id, env).map((b) => {
-    const delivery = readDelivery(b.factory.id, record.manifest.id, env);
-    return delivery === undefined ? b.factory : { ...b.factory, delivery };
+    const { id } = record.manifest;
+    const delivery = readDelivery(b.factory.id, id, env);
+    const jobs = jobReports(id, b, env);
+    const about =
+      delivery === undefined ? b.factory : { ...b.factory, delivery };
+    return jobs.length === 0 ? about : { ...about, jobs };
   });
   if (record.kind === "installed") {
     const { id, name, version, permissions, events } = record.manifest;
@@ -245,12 +265,16 @@ function listText(plugin: ReturnType<typeof listedPlugin>): string {
     `  subscribes to: ${listed(plugin.events.map(subscribedText))}`,
     `  enabled for: ${listed(factories)}`,
   ];
-  for (const factory of plugin.enabledFor)
+  for (const factory of plugin.enabledFor) {
     if ("delivery" in factory)
       lines.push(
         `  deliveries for ${factory.name}: ${deliveryText(plugin.id, factory.id, factory.delivery)}`,
         ...skippedLines(factory.delivery),
       );
+    if ("jobs" in factory)
+      for (const job of factory.jobs)
+        lines.push(`  for ${factory.name}, ${jobText(job)}`);
+  }
   if ("problem" in plugin) lines.push(`  problem: ${plain(plugin.problem)}`);
   return `${lines.join("\n")}\n`;
 }
@@ -295,6 +319,7 @@ function factoryLines(
       `    deliveries: ${deliveryText(report.id, factory.id, report.delivery)}`,
       ...skippedLines(report.delivery),
     );
+  for (const job of report.jobs ?? []) lines.push(`    ${jobText(job)}`);
   if (report.waiting !== undefined)
     lines.push(
       `    waiting to be delivered: ${report.waiting === WAITING_SHOWN ? `${WAITING_SHOWN} events or more` : `${report.waiting} events`}`,
