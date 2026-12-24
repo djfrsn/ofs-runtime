@@ -298,6 +298,14 @@ change on:
   run, and where the change lands (the merge queue, or a run on main), `node quality/time.ts ask`
   opens an issue with the label `factory`, and the factory starts a task that makes it faster. One
   issue a run for the slowest file and one for the suite, and none while one is open for the same.
+  A file has one issue however many suites it is slow in: while it is open, another suite that
+  finds the file over writes one comment there, with its numbers. A suite over its budget gets no
+  issue when it would be inside it with the files that have an open issue at their cap; when it
+  would not, its issue names those files as worked on elsewhere. CI finds a file's issue by a line
+  it writes into the text, which the forge does not show
+  (`<!-- over its time limit: <file> (<suite>) -->`), or by the exact title it gave. So the title
+  may be changed as long as that line stays; when both are gone, CI opens another issue. A suite's
+  issue is found by its title only.
   A file is named by its path in the repository, also when the report was written on another
   system or in another checkout; one that cannot be placed there is shown by its whole path.
   The three suites are `gate-linux` (the root suite
