@@ -6,6 +6,7 @@
  *
  * A delivery's records and its cursor are committed together, so a record is never kept for a
  * delivery the plugin will be given again without the cursor saying so, and the other way round.
+ * The same holds for a job's records and its checkpoint.
  */
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -13,7 +14,11 @@ import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { ofsHome } from "../exec/home.js";
 import type { UnpublishableEvent } from "../published/read.js";
+import { deliveryStateOf, type DeliveryState } from "./delivery-state.js";
+import { JOBS_SCHEMA, JobTable, type JobRun } from "./job-table.js";
 import type { PluginRecord } from "./protocol.js";
+
+export type { DeliveryState } from "./delivery-state.js";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS deliveries (
@@ -39,55 +44,7 @@ CREATE TABLE IF NOT EXISTS records (
   PRIMARY KEY (plugin, record, id)
 );
 CREATE INDEX IF NOT EXISTS records_by_task ON records (task, time);
-`;
-
-/** The events passed over because they cannot be published, as one column holds them. */
-const skippedSchema = z.object({
-  count: z.number(),
-  last: z.object({
-    id: z.string(),
-    type: z.string(),
-    /** Its number in the factory's log. */
-    seq: z.number(),
-    reason: z.string(),
-    /** When it was skipped. */
-    at: z.string(),
-  }),
-});
-
-const deliveryRow = z.object({
-  cursor: z.string().nullable(),
-  delivered: z.number(),
-  failures: z.number(),
-  retry_at: z.number().nullable(),
-  paused_at: z.string().nullable(),
-  last_error: z.string().nullable(),
-  last_at: z.string().nullable(),
-  last_ms: z.number().nullable(),
-  // Absent in a store from before events were skipped that was only read since.
-  skipped: z.string().nullable().default(null),
-});
-
-/** How far one plugin has been delivered one factory's events, and how that went. */
-export interface DeliveryState {
-  /** The cursor of the last event that was delivered and answered, or skipped. */
-  cursor?: string;
-  /** Events delivered and answered, in all. */
-  delivered: number;
-  /** Deliveries that failed since the last one that worked. */
-  failures: number;
-  /** Not tried again before this time, in milliseconds. */
-  retryAt?: number;
-  /** Since when nothing is delivered to it; a person resumes it by enabling it again. */
-  pausedAt?: string;
-  /** Why the newest failed delivery failed. */
-  lastError?: string;
-  /** When the last delivery was answered, and how long the plugin took for it. */
-  lastAt?: string;
-  lastMs?: number;
-  /** How many events were skipped because they cannot be published, and the last of them. */
-  skipped?: z.infer<typeof skippedSchema>;
-}
+${JOBS_SCHEMA}`;
 
 const recordRow = z.object({
   plugin: z.string(),
@@ -134,7 +91,7 @@ function placeOf(record: PluginRecord) {
     : { id: `${view.id} ${task}`, task };
 }
 
-/** How a failed delivery is followed up. */
+/** How a failed delivery or job is followed up. */
 export interface RetryRule {
   /** The wait after the first failure; it doubles with each further one. */
   readonly backoffMs: number;
@@ -142,17 +99,20 @@ export interface RetryRule {
   readonly failures: number;
 }
 
-/** How deliveries are bounded and followed up. */
+/** How deliveries and jobs are bounded and followed up. */
 export interface DeliveryRule extends RetryRule {
   /** The most events of one `events.deliver`. */
   readonly batch: number;
   /** How long the plugin may take to answer one. */
   readonly answerMs: number;
+  /** How long the plugin may take for one run of a job. */
+  readonly jobMs: number;
 }
 
 export const DELIVERY_RULE: DeliveryRule = {
   batch: 50,
   answerMs: 10_000,
+  jobMs: 60_000,
   backoffMs: 1000,
   failures: 5,
 };
@@ -162,28 +122,14 @@ export const extensionStoreFile = (factoryId: string, env: NodeJS.ProcessEnv) =>
   join(ofsHome(env), "factories", factoryId, "extension.db");
 const fileOf = extensionStoreFile;
 
-/** Fields of a row that are set, under the names of the state. */
-function stateOf(row: z.infer<typeof deliveryRow>): DeliveryState {
-  const state: DeliveryState = {
-    delivered: row.delivered,
-    failures: row.failures,
-  };
-  if (row.cursor !== null) state.cursor = row.cursor;
-  if (row.retry_at !== null) state.retryAt = row.retry_at;
-  if (row.paused_at !== null) state.pausedAt = row.paused_at;
-  if (row.last_error !== null) state.lastError = row.last_error;
-  if (row.last_at !== null) state.lastAt = row.last_at;
-  if (row.last_ms !== null) state.lastMs = row.last_ms;
-  if (row.skipped !== null)
-    state.skipped = skippedSchema.parse(JSON.parse(row.skipped));
-  return state;
-}
-
 export class ExtensionStore {
   private readonly db: DatabaseSync;
+  /** The jobs of the plugins, one by one. */
+  readonly jobs: JobTable;
 
   private constructor(db: DatabaseSync) {
     this.db = db;
+    this.jobs = new JobTable(db);
   }
 
   /** Opens the store of a factory that has a folder under `$OFS_HOME`, and makes it when it is new. */
@@ -220,7 +166,8 @@ export class ExtensionStore {
       const tables = db
         .prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'table'")
         .get();
-      if (tables?.["n"] === 2) return new ExtensionStore(db);
+      // They are made in one step; a store from before jobs ran has two.
+      if (Number(tables?.["n"]) >= 2) return new ExtensionStore(db);
     } catch (error) {
       // A file that is no database stays open until it is closed: nobody could remove it.
       db.close();
@@ -240,7 +187,7 @@ export class ExtensionStore {
       .get(plugin);
     return row === undefined
       ? { delivered: 0, failures: 0 }
-      : stateOf(deliveryRow.parse(row));
+      : deliveryStateOf(row);
   }
 
   /** Does `work` whole or not at all. */
@@ -307,36 +254,89 @@ export class ExtensionStore {
   ): void {
     const at = new Date().toISOString();
     this.atOnce(() => {
-      const put = this.db.prepare(
-        `INSERT INTO records (plugin, record, id, task, time, body, stored_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (plugin, record, id) DO UPDATE SET
-           task = excluded.task, time = excluded.time, body = excluded.body,
-           stored_at = excluded.stored_at`,
-      );
-      for (const record of records) {
-        const { id, task } = placeOf(record);
-        const body = JSON.stringify(record);
-        put.run(plugin, record.record, id, task, record.time, body, at);
-      }
+      this.put(plugin, records, at);
       this.db
         .prepare(
           `INSERT INTO deliveries (plugin, cursor, delivered, last_at, last_ms)
            VALUES (?, ?, ?, ?, ?)
            ON CONFLICT (plugin) DO UPDATE SET
              cursor = excluded.cursor, delivered = delivered + excluded.delivered,
-             failures = 0, retry_at = NULL, last_at = excluded.last_at,
-             last_ms = excluded.last_ms`,
+             last_at = excluded.last_at, last_ms = excluded.last_ms`,
         )
         .run(plugin, delivered.cursor, delivered.events, at, delivered.ms);
       this.countSkipped(plugin, delivered.skipped, at);
+      this.recovered(plugin);
     });
   }
 
-  /** Counts a failed delivery: the cursor stays, and the plugin waits or, after too many, is paused. */
-  failed(plugin: string, why: string, rule: RetryRule): DeliveryState {
+  /** Keeps the records of a job that answered and the checkpoint it gave, as one step. */
+  commitJob(
+    plugin: string,
+    run: JobRun,
+    records: readonly PluginRecord[],
+  ): void {
+    this.atOnce(() => {
+      this.put(plugin, records, run.at);
+      this.jobs.worked(plugin, run);
+      this.recovered(plugin);
+    });
+  }
+
+  private put(
+    plugin: string,
+    records: readonly PluginRecord[],
+    at: string,
+  ): void {
+    const put = this.db.prepare(
+      `INSERT INTO records (plugin, record, id, task, time, body, stored_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (plugin, record, id) DO UPDATE SET
+         task = excluded.task, time = excluded.time, body = excluded.body,
+         stored_at = excluded.stored_at`,
+    );
+    for (const record of records) {
+      const { id, task } = placeOf(record);
+      const body = JSON.stringify(record);
+      put.run(plugin, record.record, id, task, record.time, body, at);
+    }
+  }
+
+  /**
+   * Starts the count of failures again after the plugin did something that was due, unless a job
+   * of it still fails: deliveries that work in between must not keep such a job from ever pausing
+   * the plugin.
+   */
+  recovered(plugin: string): void {
+    this.db
+      .prepare(
+        `UPDATE deliveries SET failures = 0, retry_at = NULL WHERE plugin = ?1
+         AND NOT EXISTS (SELECT 1 FROM jobs WHERE plugin = ?1 AND error IS NOT NULL)`,
+      )
+      .run(plugin);
+  }
+
+  /** Counts a failed job, and keeps with it why it failed, as one step. Its checkpoint stays. */
+  jobFailed(
+    plugin: string,
+    run: { job: string; why: string },
+    rule: RetryRule,
+    now: number,
+  ): DeliveryState {
+    this.atOnce(() => {
+      this.jobs.failed(plugin, { ...run, at: new Date(now).toISOString() });
+      this.failed(plugin, `job ${run.job}: ${run.why}`, rule, now);
+    });
+    return this.delivery(plugin);
+  }
+
+  /** Counts a failure: the cursor stays, and the plugin waits or, after too many, is paused. */
+  failed(
+    plugin: string,
+    why: string,
+    rule: RetryRule,
+    now = Date.now(),
+  ): DeliveryState {
     const failures = this.delivery(plugin).failures + 1;
-    const now = Date.now();
     const paused =
       failures >= rule.failures ? new Date(now).toISOString() : null;
     const wait = rule.backoffMs * 2 ** Math.min(failures - 1, 16);
@@ -352,7 +352,7 @@ export class ExtensionStore {
     return this.delivery(plugin);
   }
 
-  /** Lets deliveries to a plugin go on at once, from its cursor. Its last error stays on record. */
+  /** Lets a plugin go on at once, from its cursor and its checkpoints. Its last error stays on record. */
   resume(plugin: string): void {
     this.db
       .prepare(
@@ -411,9 +411,10 @@ export class ExtensionStore {
     return rows.map((row) => summaryRow.parse(row));
   }
 
-  /** Removes what is kept for a plugin: its cursor, and its records. Returns how many records. */
+  /** Removes what is kept for a plugin: its cursor, its jobs and its records. Returns how many records. */
   purge(plugin: string): number {
     this.db.prepare("DELETE FROM deliveries WHERE plugin = ?").run(plugin);
+    this.jobs.purge(plugin);
     const gone = this.db
       .prepare("DELETE FROM records WHERE plugin = ?")
       .run(plugin);
@@ -481,7 +482,7 @@ export function resumeDelivery(
   withStore([factoryId, "open"], env, (s) => s.resume(plugin));
 }
 
-/** Removes a plugin's records and cursors from every factory of this home. Returns how many records. */
+/** Removes a plugin's records, cursors and checkpoints from every factory of this home. Returns how many records. */
 export function purgePlugin(plugin: string, env: NodeJS.ProcessEnv): number {
   const folder = join(ofsHome(env), "factories");
   const factories = existsSync(folder) ? readdirSync(folder) : [];

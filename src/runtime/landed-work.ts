@@ -16,6 +16,7 @@ import {
   newCommits,
   type TargetCommit,
 } from "./found-work-git.js";
+import { foundNote } from "./found-note.js";
 
 /** What the looks so far found of a task's work in one repository. */
 export interface Tested {
@@ -157,7 +158,7 @@ async function namedIn(
   if (found === undefined) return undefined;
   const { place, commit } = found;
   return {
-    note: `its work is in ${placeText(place, commit.id)}: the commit names the task`,
+    note: foundNote(placeText(place, commit.id), "named"),
     commit: commit.id,
     repo: place.repo.repository,
   };
@@ -197,7 +198,7 @@ export async function foundIn(
     return found.length === 1 ? at : `${at} (${place.repo.repository})`;
   });
   return {
-    note: `its work is in ${where.join(" and ")}: merging the task's branch there changes nothing`,
+    note: foundNote(where.join(" and "), "no-change"),
     commit: first.commit,
     repo: first.place.repo.repository,
   };

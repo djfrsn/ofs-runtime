@@ -50,7 +50,10 @@ it("turns what activate declares into register, and calls no handler", async () 
       ctx.jobs.register({
         id: "sync",
         interval: "6h",
-        run: () => void called.push("job"),
+        run: (checkpoint) => {
+          called.push("job");
+          return { records: [], checkpoint: [checkpoint, "next"] };
+        },
       });
       ctx.views.register({
         id: "example.a/page",
@@ -98,6 +101,29 @@ it("turns what activate declares into register, and calls no handler", async () 
   expect(await plugin.next()).toEqual({ jsonrpc: "2.0", id: 3, result: null });
   expect(await plugin.exitCode).toBe(0);
   expect(called).toEqual(["activate for one-factory: jobs:sync"]);
+});
+
+it("runs a job with the checkpoint it is given, and refuses one it did not register", async () => {
+  const plugin = served({
+    activate(ctx) {
+      ctx.jobs.register({
+        id: "sync",
+        interval: "6h",
+        run: (checkpoint) => ({ records: [], checkpoint: [checkpoint] }),
+      });
+    },
+  });
+  plugin.ask(1, "initialize", START);
+  await plugin.next();
+  await plugin.next();
+  plugin.ask(2, "jobs.run", { job: "sync", checkpoint: { page: 2 } });
+  expect(await plugin.next()).toEqual({
+    jsonrpc: "2.0",
+    id: 2,
+    result: { records: [], checkpoint: [{ page: 2 }] },
+  });
+  plugin.ask(3, "jobs.run", { job: "other", checkpoint: null });
+  expect(await plugin.next()).toMatchObject({ id: 3, error: { code: -32602 } });
 });
 
 it("refuses a version it does not speak", async () => {

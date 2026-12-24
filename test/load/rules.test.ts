@@ -8,7 +8,7 @@ import { CODES, type Code } from "../../src/load/codes.js";
 import { validateFactory } from "../../src/load/index.js";
 import { checkEffective } from "../../src/resolve/check.js";
 import type { EffectiveFactory, Stage } from "../../src/model/types.js";
-import { type Base, Fixture } from "../helpers/fixture.js";
+import { type Base, FixturePool } from "../helpers/fixture.js";
 import { AUTONOMY_CASES } from "./rule-cases/autonomy.js";
 import { CHECKPOINT_CASES } from "./rule-cases/checkpoints.js";
 import { COMMAND_CASES } from "./rule-cases/commands.js";
@@ -48,18 +48,13 @@ function key([code, file]: [string, string]): string {
   return `${code} @ ${file}`;
 }
 
-/**
- * Copies still on disk. A case removes its own as its last step, so the cleanup of a few hundred
- * copies is not one hook that can time out; this removes the copies of the cases that failed.
- */
-const created = new Set<Fixture>();
-afterAll(() => created.forEach((f) => f.cleanup()));
+const fixtures = new FixturePool();
+afterAll(() => fixtures.removeAll());
 
 describe("validateFactory fixture cases", () => {
   for (const c of cases) {
     it.skipIf(c.skip === true)(c.name, async () => {
-      const fixture = Fixture.copy(c.base);
-      created.add(fixture);
+      const fixture = fixtures.take(c.base);
       c.mutate?.(fixture);
       const { diagnostics } = await validateFactory(
         fixture.root,
@@ -78,8 +73,7 @@ describe("validateFactory fixture cases", () => {
         expect(d.message).not.toContain(fixture.root);
         expect(d.message).not.toContain(dirname(fixture.root));
       }
-      fixture.cleanup();
-      created.delete(fixture);
+      fixtures.giveBack(fixture);
     });
   }
 });
@@ -87,9 +81,9 @@ describe("validateFactory fixture cases", () => {
 // ----- graph rules that inline factories cannot reach (the schema rejects them first) -----
 
 async function effectiveOf(base: Base): Promise<EffectiveFactory> {
-  const fixture = Fixture.copy(base);
-  created.add(fixture);
+  const fixture = fixtures.take(base);
   const { effective, diagnostics } = await validateFactory(fixture.root);
+  fixtures.giveBack(fixture);
   expect(diagnostics).toEqual([]);
   if (!effective) throw new Error("no effective factory");
   return effective;

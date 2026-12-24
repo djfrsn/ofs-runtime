@@ -306,8 +306,8 @@ const codeOf = (error: unknown): string =>
   error instanceof Error && "code" in error ? String(error.code) : "";
 
 /**
- * Moves the plugin's folder away. A plugin that runs for a delivery holds its folder on Windows;
- * it is disabled by now and ends with that delivery, so the move is tried again for a while.
+ * Moves the plugin's folder away. A plugin that runs for a delivery or a job holds its folder on
+ * Windows; it is disabled by now and ends with that, so the move is tried again for a while.
  */
 async function moveAway(
   id: string,
@@ -323,7 +323,7 @@ async function moveAway(
       if (!IN_USE.includes(codeOf(error))) throw error;
       if (Date.now() + pause > until)
         throw new PluginError(
-          `cannot remove ${id}: its folder is in use (${codeOf(error)}), most likely because the plugin is still running for a delivery; it is disabled everywhere now and is not started again, so run this once more in a few seconds: ofs plugin uninstall ${id}`,
+          `cannot remove ${id}: its folder is in use (${codeOf(error)}), most likely because the plugin is still running for a delivery or a job; it is disabled everywhere now and is not started again, so run this once more in a few seconds: ofs plugin uninstall ${id}`,
         );
       await new Promise((resolve) => setTimeout(resolve, pause));
     }
@@ -415,7 +415,7 @@ export function writeLastRun(
 }
 
 /**
- * Keeps what a plugin declared in a start for a delivery, beside what `doctor` kept of its last
+ * Keeps what a plugin declared in a start for a delivery or a job, beside what `doctor` kept of its last
  * start; nothing is written when it declares what it did before.
  */
 export function keepDeclared(

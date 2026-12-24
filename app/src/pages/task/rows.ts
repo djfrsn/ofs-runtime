@@ -15,6 +15,7 @@ import type {
 } from "./reads.ts";
 
 export type { Entry } from "./entry.ts";
+import { stepInRows } from "./stepped-in.tsx";
 import { ago, between, costText, durationText } from "./words.ts";
 
 /** Rows that belong together, with the time they are placed by. */
@@ -319,11 +320,38 @@ function heldBefore(task: TaskData): string | undefined {
     : stage;
 }
 
-/** How the task ended or what holds it, after everything that has a time of its own. */
-function lastRows(task: TaskData, now: string): Entry[] {
+/** How the task ended, at the time it did: what somebody did afterwards stands under it. */
+const endRows: Source = (task, now) => {
+  const { status, failureReason, finishedAt, statusSince } = task;
+  const at = finishedAt ?? statusSince ?? now;
+  // The card of whoever cancelled it says so with their name.
+  const named = (task.steppedIn ?? []).some(({ kind }) => kind === "cancel");
+  if (status === "cancelled" && !named) {
+    const since =
+      statusSince === undefined ? "" : ` · ${ago(statusSince, now)}`;
+    const text = `Cancelled${since}`;
+    return [
+      {
+        at,
+        entries: [{ kind: "event", id: "cancelled", icon: "cross", text }],
+      },
+    ];
+  }
+  if (status !== "failed" || failureReason === undefined) return [];
+  const text = failureReason;
+  return [
+    {
+      at,
+      entries: [
+        { kind: "event", id: "failed", icon: "cross", text, fail: true },
+      ],
+    },
+  ];
+};
+
+/** What holds the task, or how it was settled, after everything that has a time of its own. */
+function lastRows(task: TaskData): Entry[] {
   const entries: Entry[] = [];
-  const since =
-    task.statusSince === undefined ? "" : ` · ${ago(task.statusSince, now)}`;
   const before = heldBefore(task);
   if (before !== undefined)
     entries.push({
@@ -336,38 +364,18 @@ function lastRows(task: TaskData, now: string): Entry[] {
   if (!ENDED.has(task.status))
     for (const [at, hold] of (task.holds ?? []).entries())
       entries.push({ kind: "hold", id: `hold/${hold.kind}/${at}`, hold });
-  if (task.status === "cancelled")
-    entries.push({
-      kind: "event",
-      id: "cancelled",
-      icon: "cross",
-      text: `Cancelled${since}`,
-    });
-  if (task.status === "failed" && task.failureReason !== undefined)
-    entries.push({
-      kind: "event",
-      id: "failed",
-      icon: "cross",
-      text: task.failureReason,
-      fail: true,
-    });
-  if (task.resolved !== undefined) {
-    const { by, at, note, actor } = task.resolved;
+  if (task.resolved !== undefined)
     entries.push({
       kind: "resolved",
       id: "resolved",
-      by: actor?.name ?? by,
-      when: ago(at, now),
-      note,
-      commit: task.resolved.commit,
+      resolved: task.resolved,
     });
-  }
   return entries;
 }
 
 /**
  * The rows of every source in the order of their times, oldest first; rows of one time stay in the
- * order of the sources. Then how the task ended, and the stages it has not started.
+ * order of the sources. Then how the task was settled, and the stages it has not started.
  */
 export function entriesOf(
   task: TaskData,
@@ -375,7 +383,8 @@ export function entriesOf(
   sources: readonly Source[],
   idle: readonly string[],
 ): Entry[] {
-  const timed = sources
+  // First of a moment comes the end, then what somebody did about it.
+  const timed = [...sources, endRows, stepInRows]
     .flatMap((source, order) =>
       source(task, now).map((group, place) => ({ ...group, order, place })),
     )
@@ -391,7 +400,7 @@ export function entriesOf(
       task,
       now,
     ),
-    ...lastRows(task, now),
+    ...lastRows(task),
     ...idle
       .filter((name) => name !== heldBefore(task))
       .map(

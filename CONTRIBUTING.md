@@ -37,7 +37,7 @@ Work reaches it in two ways:
 - **An issue with the label `factory`.** The factory polls the open issues every ten minutes and
   starts one task for each labelled issue, once, with the ticket `I-<number>`. Only an issue
   written by an owner, member or collaborator of the repository, or by its own CI workflow (a test
-  file over its time limit), is taken; anybody else's is ignored, label or not. Write what should change and why, and under a heading
+  file or a suite over its time limit), is taken; anybody else's is ignored, label or not. Write what should change and why, and under a heading
   `Acceptance criteria` a numbered list of given/when/then sentences: the review judges the change
   against exactly those. A pull request that says `Closes #<number>` closes the issue when it
   merges. `ofs triggers issues` shows each poll and what it started.
@@ -68,6 +68,7 @@ task itself.
 | `src/app`, `app/` | The control room (`ofs ui`): its server and its page's package |
 | `src/ui`, `ui/` | The API's routes, which both servers use (`src/ui/server/api`), and the classic page (`ofs ui --classic`): its server and its page's package (`ui/`), to be deleted after one release |
 | `bombadil/` | Random exploration of the control room's page, run nightly when main changes or by hand ([`README.md`](bombadil/README.md)) |
+| `guarantees/`, `guarantees.yaml`, `stress/` | The checker of an application's guarantees, this repository's own, and the scenarios that test them under load, run once a day ([`docs/stress.md`](docs/stress.md)) |
 | `quality/`, `tools/oxlint/` | The quality gate: pins, fixtures, and the vendored lint plugin |
 
 [`docs/architecture.md`](docs/architecture.md) explains how the layers fit.

@@ -67,7 +67,7 @@ factory of the address. Under the factories, **Recents** lists up to four tasks 
 and age. No record says which tasks a person opened, so these are the tasks that changed last, in
 any factory. The mark before each is its state: an amber square for one that waits for a person, a
 blue dot for one that runs or waits to try again, a red cross for one that failed, a green dot for
-one that completed, and a grey dot for one that is queued or cancelled.
+one that completed or that a person finished by hand, and a grey dot for one that is queued or cancelled.
 At the foot is the first letter and the name of who is here: the actor name the runtime
 would record for this machine (`OFS_ACTOR`, else the machine config, else the operating system's
 user). Collapsed, the sidebar is a rail with an icon for the Dashboard and one for each factory.
@@ -276,8 +276,8 @@ the inbox*), as the navigation's badge does (*3 open gates*): no number stands o
 (decision 194). Under it: every open gate in every factory, oldest first, with its question, the
 task, the permitted answers and the exact `ofs answer <gate-id> <answer>` command with a copy
 button, followed by the failed tasks. Each failed task carries the exact `ofs retry <task-id>`
-command, with the same copy widget the gates use and the same note that **only a person runs it,
-in their own terminal**.
+command, with the same copy widget the gates use and a note that **a person runs it, in their own
+terminal, or a delegate given the command**.
 
 Then one card per factory: its repositories, how many tasks are running, queued, at a gate,
 failed, completed and cancelled (each number links to the filtered task list), open gates, and the
@@ -677,7 +677,7 @@ cost, [events.md](events.md#what-a-turn-cost)) is shown as an estimate and never
 one: the amount carries a `~` and the note says *~$0.0123 estimated from token prices over 2
 turns*. An estimate is never added into a reported sum, so a mixed sum shows what was reported and
 says beside it how much was estimated. A failed task carries the exact `ofs retry <task-id>` command here too, with
-the note that only a person runs it. An open gate shows its answer commands right there. A task
+the same note of who may run it. An open gate shows its answer commands right there. A task
 whose runtime delivered a **pull request** ([delivery.md](delivery.md)) has one more fact: its
 number as a link, the head and base branches, and *draft* when it is one. There is no view of a
 delivery; the header is where a reader already looks for the task's facts (decision 295). The
@@ -965,7 +965,7 @@ proposed that wait at this gate, else those in force) and the answers that may c
 is asked of the rule the answer itself is held to (`criteriaRefusalAt` in
 `src/exec/rework-criteria.ts`), so the form and the route cannot disagree. `GET
 /api/session/task/<task id>` says what this session may do with one task: `person`, whether it may
-give the commands that are a person's alone (cancel, retry, resolve), and `accept`, whether it may
+give the commands the page gives for a person alone (cancel, retry, resolve, say), and `accept`, whether it may
 accept a change of the factory's files for the task, each with the reason when not. A delegate may
 accept where `delegates.<name>.accept` in the machine config names the task's factory (the check of
 `ofs accept --as`, made by the same function, `acceptEntryOf`), and gives no other command here: `delegates.<name>.commands` is for the CLI only. Whether
@@ -1356,7 +1356,7 @@ into it does not execute) and makes no request outside the origin, that "not liv
 when the stream stops, and that no view scrolls sideways in a window from 1360 px down to 320 px
 wide, under each built-in theme. For what the page says
 in words: that "Needs you" carries what it counts and the document title the same count, that a
-failed task shows its `ofs retry` command with the note that only a person runs it, that the
+failed task shows its `ofs retry` command with the note of who may run it, that the
 overview says whether a runner is alive and the header badge names the event feed, that a
 `running` task with no runner says so in the list, on the board and on its page, that the
 Finished column sorts the list and the address keeps the sort, that no status meaning is cut off,

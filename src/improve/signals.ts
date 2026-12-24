@@ -28,11 +28,11 @@ export interface SignalEvent {
 }
 
 export type SignalKind =
-  /** `edge.chosen` with `kickback: true`: a person sent the work back. */
+  /** `edge.chosen` with `kickback: true`: a person or a delegate sent the work back. */
   | "kickback"
-  /** `task.retried`: a person retried a failed task. */
+  /** `task.retried`: a person or a delegate retried a failed task. */
   | "retried"
-  /** `task.cancelled`: a person cancelled a task. */
+  /** `task.cancelled`: a person or a delegate cancelled a task. */
   | "cancelled"
   /** `check.ran` with `passed: false`. */
   | "check-failed"

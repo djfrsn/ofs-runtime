@@ -131,8 +131,51 @@ const WITH_CRITERIA: GateRights = {
   },
 };
 
+/** The task with other gates open, on a server where a person may answer each. */
+function withGates(openGates: typeof WAITING.openGates): Made {
+  const { at, answers } = acting(PERSON, EVERY_ANSWER);
+  return {
+    at,
+    answers: new Map<string, object>([
+      ...answers,
+      ...openGates.map(
+        ({ id }) => [`${GATE_RIGHTS_PATH}/${id}`, EVERY_ANSWER] as const,
+      ),
+      [taskPath(WAITING.id), answer({ ...WAITING, openGates })],
+    ]),
+  };
+}
+
+/** A second question, asked after the first. */
+const TWO_GATES = WAITING.openGates.flatMap((one) => [
+  {
+    ...one,
+    id: "g-docs1",
+    gate: "docs",
+    question: "Do the docs say enough about the nightly job?",
+    presented: "",
+    openedAt: minutesAgo(4),
+    answerCommands: ["ofs answer g-docs1 approve", "ofs answer g-docs1 reject"],
+  },
+  one,
+]);
+
+/** The gate while a delegate says that it is at it. */
+const LOOKED_AT = WAITING.openGates.map((one) => ({
+  ...one,
+  note: {
+    by: "sam",
+    delegate: "foreman-bot",
+    text: "Reading the diff against the plan.",
+    at: minutesAgo(2),
+    stale: false,
+  },
+}));
+
 export const ACTING_STATES = {
   waiting: acting(PERSON, EVERY_ANSWER),
+  twoGates: withGates(TWO_GATES),
+  lookedAt: withGates(LOOKED_AT),
   readOnly: acting(
     { acts: { kind: "none", reason: READ_ONLY } },
     { may: false, reason: READ_ONLY },

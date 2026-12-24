@@ -475,7 +475,7 @@ that look like paths (absolute, `~`, `..`). The default policy:
   to `$9` always count. Text in backticks is read word by word like the rest of the command, so
   `` `pwd`/../x `` counts for its `/../x`. A redirect that writes nothing
   (`2>/dev/null`, `> /dev/null`, `2>&1`) is not a write (decision 249);
-- deny the other human-only commands (decision 240): `ofs cancel`, `ofs retry`, `ofs accept`
+- deny the other commands that no agent of a task may run (decision 240): `ofs cancel`, `ofs retry`, `ofs accept`
   (decision 257), `ofs say`,
   `ofs improve`, `ofs improve dismiss` and `ofs improve compare` (`dismiss` and `compare`
   whatever follows them); `ofs improve --report`, `ofs improve list` and `ofs improve diff` only
@@ -556,7 +556,7 @@ whole task, and one worker can staff both a scope and a stage.
 These rules only deny, and they are not rules of the policy: **no override can loosen them** —
 neither `x-ofs.permissions` nor the machine config's `permissions`, not with `mode: replace` and
 `default: allow`. A request they let through is decided by the policy as before, so its deny
-rules (the state folder, the human-only commands) still apply to a read-only turn's reads.
+rules (the state folder, the commands no agent of a task may run) still apply to a read-only turn's reads.
 
 A review stage keeps `execute` because a reviewer runs the tests. The command rules then let a
 command write inside the workspace: `sed -i`, `echo … > file`, `git commit`, `git checkout --

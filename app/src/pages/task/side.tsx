@@ -8,7 +8,6 @@ import {
   type FactRow,
   FactRows,
   PathList,
-  PlainPill,
   SideCard,
   SideTabs,
 } from "../../kit/record.tsx";
@@ -17,7 +16,8 @@ import { closedKeys, useClosedGates } from "./closed-gates.tsx";
 import { useCourseFacts } from "./course-facts.tsx";
 import { firstStage, isStarting, pathOf } from "./path.ts";
 import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
-import { short, StatePill } from "./state.tsx";
+import { EndPills, short } from "./state.tsx";
+import { settledFacts, steppedInFacts } from "./stepped-in.tsx";
 import {
   ago,
   costNote,
@@ -105,30 +105,6 @@ function gateFacts(task: TaskData): FactRow[] {
       )),
     },
   ];
-}
-
-/** Who marked it resolved, and the commit they named. */
-function resolvedFacts(task: TaskData, now: string): FactRow[] {
-  const { resolved } = task;
-  if (resolved === undefined) return [];
-  const repo = task.repositories[0]?.repository;
-  const rows: FactRow[] = [
-    {
-      label: "Resolved",
-      value: `by ${resolved.actor?.name ?? resolved.by} · ${ago(resolved.at, now)}`,
-    },
-  ];
-  if (resolved.commit !== undefined)
-    rows.push({
-      label: "Commit",
-      value: (
-        <>
-          <FactCode text={resolved.commit.slice(0, 7)} />
-          {repo === undefined ? "" : ` in ${repo}`}
-        </>
-      ),
-    });
-  return rows;
 }
 
 /** The worker and its model: of the last visit, or of the first stage before any has begun. */
@@ -262,17 +238,7 @@ function factsOf(
   return [
     {
       label: "Status",
-      value: (
-        <>
-          <StatePill task={task} />
-          {task.resolved !== undefined && (
-            <>
-              {" "}
-              <PlainPill icon="check" text="Resolved" />
-            </>
-          )}
-        </>
-      ),
+      value: <EndPills task={task} />,
     },
     ...(who === undefined ? [] : [{ label: "Started by", value: who }]),
     ...queueFacts(task),
@@ -280,9 +246,10 @@ function factsOf(
     ...workFacts(task, blueprint),
     ...course,
     ...costFacts(task),
+    ...steppedInFacts(task),
     ...gateFacts(task),
     ...timeFacts(task, now),
-    ...resolvedFacts(task, now),
+    ...settledFacts(task, now),
   ];
 }
 

@@ -134,6 +134,8 @@ const Frame = z.object({
       title: z.string(),
       status: z.string(),
       changedAt: z.string(),
+      /** A person landed its work, whatever its status. */
+      finishedByHand: z.object({}).optional().catch(undefined),
     }),
   ),
 });

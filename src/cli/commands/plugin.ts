@@ -65,7 +65,7 @@ export const pluginCommand: CliCommand = {
       .argument("<id>", "the plugin's id")
       .option(
         "--purge",
-        "also remove the records it stored and how far it was delivered events",
+        "also remove the records it stored, how far it was delivered events and the checkpoints of its jobs",
       )
       .action(async (id: string, opts: { purge?: boolean }) =>
         (await actions()).uninstallAction(context, id, opts),

@@ -13,7 +13,8 @@ import {
   observationRows,
   visitRows,
 } from "./rows.ts";
-import { MAP, STATES, taskPath } from "./seed.ts";
+import { STATES, taskPath } from "./seed.ts";
+import { MAP } from "./seed-map.ts";
 import { BENCH } from "./task.bench.ts";
 import { durationText, knownAs, nameOf } from "./words.ts";
 
@@ -63,7 +64,7 @@ test.each([
   ],
   [
     "resolved",
-    "Resolved by sam · 2m agoThe work is in example-org/storefront as c41a9b2. Fixed by hand",
+    "Finished by hand · 2m agosam finished the work in example-org/storefront as c41a9b2. Fixed by hand",
   ],
   ["starting", "Starting at plan, the first stage of the storefront blueprint"],
   ["resumed", "implementRunning for 1m"],
@@ -151,7 +152,7 @@ test("a failed task that is resolved has no way to resolve it again", async () =
   cleanup();
   await open("resolved");
   expect(screen.queryByRole("button", { name: "Mark resolved" })).toBeNull();
-  expect(main()).toContain("FailedResolvedManual");
+  expect(main()).toContain("Finished by hand ·c41a9b2Manual");
 });
 
 test("what happened takes rows from more than one source, each at its own time", () => {
