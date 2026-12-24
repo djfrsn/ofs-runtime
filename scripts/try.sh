@@ -13,7 +13,7 @@
 # (docs/config.md, "The model of a role nobody mapped").
 #
 # Everything is in <folder> (default ~/ofs-try/<name>, name "play"): the application (app/, a git
-# repository), the factory's files (factory/), and a home of its own (home/), so nothing here is
+# repository), the factory's files (factory/), and a home of its own (ofs-home/), so nothing here is
 # mixed with the factories in ~/.ofs. It needs `ofs` on the PATH (or OFS_BIN) and a sign-in for
 # Claude Code, and nothing else: no code host.
 set -eu
@@ -87,7 +87,7 @@ make() {
     git -c user.name="${GIT_AUTHOR_NAME:-ofs try}" -c user.email="${GIT_AUTHOR_EMAIL:-try@localhost}" \
       commit -q -m "A small application to try a factory on"
   )
-  mkdir -p "$dir/home"
+  mkdir -p "$dir/ofs-home"
   {
     say "# The machine config of one trial factory (scripts/try.sh). See docs/config.md."
     say "limits:"
@@ -100,8 +100,8 @@ make() {
         say "    model: haiku"
       done
     fi
-  } > "$dir/home/config.yaml"
-  OFS_HOME="$dir/home" "$ofs" register "$dir/factory" --checkout "example/demo-app=$dir/app" > "$dir/register.log" 2>&1 ||
+  } > "$dir/ofs-home/config.yaml"
+  OFS_HOME="$dir/ofs-home" "$ofs" register "$dir/factory" --checkout "example/demo-app=$dir/app" > "$dir/register.log" 2>&1 ||
     { cat "$dir/register.log" >&2; fail "the factory could not be registered"; }
 }
 
@@ -116,7 +116,7 @@ up() {
   fi
   [ -n "$port" ] || port=$(cat "$dir/port" 2>/dev/null || say 0)
   : > "$dir/runner.log"
-  OFS_HOME="$dir/home" nohup "$ofs" start --serve --port "$port" >> "$dir/runner.log" 2>&1 < /dev/null &
+  OFS_HOME="$dir/ofs-home" nohup "$ofs" start --serve --port "$port" >> "$dir/runner.log" 2>&1 < /dev/null &
   say $! > "$dir/runner.pid"
   tries=0
   until [ -n "$(address)" ]; do
@@ -130,7 +130,7 @@ up() {
   say "$url" | sed 's/.*:\([0-9]*\)\/.*/\1/' > "$dir/port"
   say "try-$name is up ($(cat "$dir/$mark") models): $url"
   say "  folder   $dir"
-  say "  command  OFS_HOME=$dir/home ofs run \"<what you want>\" --factory try-$name"
+  say "  command  OFS_HOME=$dir/ofs-home ofs run \"<what you want>\" --factory try-$name"
   say "  down     sh $0 down $name"
   if [ "$open" = yes ]; then
     (command -v open > /dev/null && open "$url") || (command -v xdg-open > /dev/null && xdg-open "$url") || true
@@ -140,7 +140,7 @@ up() {
 down() {
   [ -f "$dir/$mark" ] || fail "there is no trial factory in $dir"
   if is_up; then
-    OFS_HOME="$dir/home" "$ofs" stop > /dev/null 2>&1 || true
+    OFS_HOME="$dir/ofs-home" "$ofs" stop > /dev/null 2>&1 || true
     pid=$(cat "$dir/runner.pid")
     tries=0
     while kill -0 "$pid" 2>/dev/null && [ "$tries" -lt 50 ]; do
