@@ -1320,7 +1320,8 @@ over ends it with what it started, but **only a process it can show is that chec
 with that id that started at that time (`ps -o lstart=` and its own process group; on Windows
 the time the system made it, read by PowerShell). A
 process id is given to another program after a restart or in time, and the script never ends
-one it cannot show is its own. When a process with the id is there and is not shown to be the
+one it cannot show is its own. A check it ended is in the outcome's `note` (`ended the check
+an earlier landing left running (process <id>)`). When a process with the id is there and is not shown to be the
 check (a Windows without PowerShell shows nothing), it is left running and the outcome's
 `note` says `a check of an earlier landing may still be running`. Each landing's temporary
 worktree has a name of its own (the repository's, then the landing's process id, under the

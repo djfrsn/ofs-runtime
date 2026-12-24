@@ -206,6 +206,9 @@ function takeSlot(paths, staleMs, task) {
   return { held: false, by: "" };
 }
 
+/** What a landing says when it ended the check an earlier one left running. */
+export const CHECK_ENDED = "ended the check an earlier landing left running";
+
 /** What a landing says when it could not show that a process is the check an earlier one left. */
 export const CHECK_LEFT =
   "a check of an earlier landing may still be running: it could not be shown to be that check, so it was not stopped; its worktree is removed, so it fails by itself";
@@ -252,7 +255,8 @@ function identity(pid) {
  * Ends the check a slot that was taken over names, only when the process with that id is shown
  * to be that check: it started when the slot says (and leads its own group). A process id is
  * given to another program in time, and this script never ends one it cannot show is its own.
- * Returns what to say when a process is there and was left alone.
+ * Returns what to say: that it was ended, or why a process that is there was left alone.
+ * Nothing when no process has the id any more.
  */
 function endLeftCheck(holder) {
   const pid = holder?.check;
@@ -274,7 +278,7 @@ function endLeftCheck(holder) {
   if (now !== holder.checkStarted)
     return left(`it started at ${now}, the check at ${plain(holder.checkStarted, 40)}`);
   const failed = killTree(pid);
-  return failed === undefined ? undefined : left(failed);
+  return failed === undefined ? `${CHECK_ENDED} (process ${pid})` : left(failed);
 }
 
 /** Notes the running check in the slot, so a landing that takes the slot over can end it. */
@@ -373,7 +377,11 @@ function check(command, cwd, timeoutMs, started) {
     const child = spawn(command, {
       cwd,
       shell: true,
-      detached: process.platform !== "win32",
+      // A process group of its own, so the check can be stopped at its bound with what it
+      // started. On Windows it also keeps the shell out of the job Node puts its children in:
+      // that job ends the shell when this script is killed and leaves what the shell started
+      // running with no parent, where no later landing can find it from the slot.
+      detached: true,
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });

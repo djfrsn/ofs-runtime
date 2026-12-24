@@ -14,7 +14,11 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { CHECK_LEFT, SLOT_HELD } from "../../factory/land/direct.mjs";
+import {
+  CHECK_ENDED,
+  CHECK_LEFT,
+  SLOT_HELD,
+} from "../../factory/land/direct.mjs";
 import {
   appears,
   CHECK,
@@ -190,8 +194,8 @@ describe("what a killed landing leaves", () => {
       // A held folder never stands in the next landing's way: its worktree has its own name.
       expect(ran.outputs?.result, ran.err).toBe("merged");
       // A check that was left alone says why in the note, which is this failure's message.
-      const note = `note: ${ran.outputs?.note}; slot was: ${slotWas}`;
-      expect(ran.outputs?.note, note).toBeUndefined();
+      const note = `outcome: ${JSON.stringify(ran.outputs)}; slot was: ${slotWas}`;
+      expect(ran.outputs?.note, note).toContain(CHECK_ENDED);
       const until = Date.now() + 20_000;
       while (isRunning(check) && Date.now() < until)
         await new Promise((next) => setTimeout(next, 25));
