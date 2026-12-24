@@ -2,7 +2,10 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { PLUGIN_LIMITS } from "../../src/plugins/connection.js";
+import {
+  PLUGIN_LIMITS,
+  type PluginLimits,
+} from "../../src/plugins/connection.js";
 import {
   DELIVERY_RULE,
   type DeliveryRule,
@@ -10,7 +13,7 @@ import {
 import { DeliveryPump } from "../../src/plugins/pump.js";
 import { parseJson } from "../runtime/helpers.js";
 import { newHome, type Home } from "./deliver-helpers.js";
-import { writePlugin } from "./helpers.js";
+import { writePlugin, type Fields } from "./helpers.js";
 
 export const ID = "example.jobs";
 export const SYNC = { id: "sync", interval: "1h" };
@@ -24,13 +27,18 @@ const PAGE = {
 
 /** Bodies of the plugin's functions, and what it asks for. */
 interface JobPlugin {
-  /** Of `run`: `job` and `checkpoint` are given, and `view(text)` makes a valid record. */
+  /**
+   * Of `run`: `job` and `checkpoint` are given, and `view(text)` makes a valid record. There as in
+   * `deliver`, `told` is what `initialize` said and `read(query)` asks for the plugin's records.
+   */
   readonly run: string;
   /** Of `deliver`, which is given `events`. */
   readonly deliver?: string;
   readonly permissions?: string[];
   /** Whether it subscribes to the creation of tasks. */
   readonly events?: boolean;
+  /** More fields of its manifest. */
+  readonly fields?: Fields;
 }
 
 /** An expression of the plugin's code that is true once the test has written the file. */
@@ -54,13 +62,22 @@ const once = (holds) => new Promise((done) => {
   const look = setInterval(() => { if (holds()) { clearInterval(look); done(); } }, 5);
 });
 const view = (text) => ({ record: "view", time: "2026-01-01T00:00:00Z", view: { ...${JSON.stringify(PAGE)}, body: [{ type: "text", text }] } });
+let told;
+const pages = new Map();
+const read = (query) => new Promise((done) => {
+  const id = "read-" + pages.size;
+  pages.set(id, done);
+  send({ id, method: "records.read", params: query });
+});
 const run = async ({ job, checkpoint }) => { ${run} };
 const deliver = async ({ events }) => { ${deliver} };
 const answer = async (id, what, work) => { const result = await work; note(what, "answers"); send({ id, result }); };
 note("starts");
 createInterface({ input: process.stdin }).on("line", (line) => {
-  const { id, method, params } = JSON.parse(line);
-  if (method === "initialize") {
+  const { id, method, params, result } = JSON.parse(line);
+  if (method === undefined) pages.get(id)?.(result);
+  else if (method === "initialize") {
+    told = params;
     send({ id, result: { apiVersion: 0 } });
     send({ id: "r", method: "register", params: { events: ${events ? '["task.created"]' : "[]"}, jobs: [${JSON.stringify(SYNC)}], views: [${JSON.stringify(PAGE)}] } });
   } else if (method === "jobs.run") {
@@ -98,7 +115,10 @@ export async function homeWithJob(
   await at.ofs([
     "plugin",
     "link",
-    writePlugin(temp("p"), ID, code(log, plugin), fields),
+    writePlugin(temp("p"), ID, code(log, plugin), {
+      ...fields,
+      ...plugin.fields,
+    }),
   ]);
   const enable = () =>
     at.ofs(["plugin", "enable", ID, "--factory", "deliveries"]);
@@ -150,7 +170,7 @@ export function runner(
   at: Home,
   clock: Clock,
   rule: Partial<DeliveryRule> = {},
-  graceMs = PLUGIN_LIMITS.graceMs,
+  limits: Partial<PluginLimits> = {},
 ) {
   const log: string[] = [];
   let woken: (() => void) | undefined;
@@ -159,7 +179,7 @@ export function runner(
     log: (line) => log.push(line),
     wake: () => woken?.(),
     now: () => clock.now,
-    limits: { ...PLUGIN_LIMITS, graceMs },
+    limits: { ...PLUGIN_LIMITS, ...limits },
     rule: { ...DELIVERY_RULE, ...rule },
   });
   const look = (lastSeq = 0) => pump.look(at.factory, lastSeq);

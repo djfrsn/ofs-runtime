@@ -28,8 +28,6 @@ wait may need a higher limit to be seen:
 
 ## What a notifier still needs from the host
 
-- **A setting.** A plugin is told its factory and its permissions and nothing else, so a person
-  cannot give it the command to run.
 - **A way to run that command** when a record is added. The host stores what a plugin answers and
   does nothing more with it. A plugin's process could start a program itself, but it would do so
   before its answer is stored, so a repeated delivery would notify twice.
@@ -41,7 +39,10 @@ And to show and keep the list as it should be:
 - **A place for a view's body.** The host takes the declaration of the view and no body, and no page
   shows it. `waitingView` in [`src/waits.js`](src/waits.js) makes the body from the records: what
   waits, oldest first, with the minutes it has waited. Only the tests call it.
-- **Reading its own records.** A plugin cannot, so it does not know whether a task that completed had
-  waited before: such a task gets a `wait.done` record too.
 - **A published event for a retry.** There is none, so a failed task that was retried is still
   recorded as failed until its next gate opens or it ends again.
+
+Two things the host has since are not used here yet: a [setting](../../../docs/plugins.md#settings)
+could name the command to run, and [reading its own records](../../../docs/plugins.md#reading-its-own-records)
+would tell whether a task that completed had waited before. Today such a task gets a `wait.done`
+record too.

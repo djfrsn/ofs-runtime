@@ -7,6 +7,13 @@ import { jobReports, type JobReport } from "./job-schedule.js";
 import type { PluginManifest } from "./manifest.js";
 import type { Declarations, FactoryIdentity } from "./protocol.js";
 import { runPlugin, type PluginRun } from "./run.js";
+import {
+  missingOf,
+  missingText,
+  suppliedTo,
+  valuesOf,
+  type Missing,
+} from "./settings-store.js";
 import { subscribedKey } from "./subscription.js";
 import {
   bindingsOf,
@@ -30,6 +37,8 @@ interface FactoryReport {
   readonly error?: string;
   /** With an error: the end of the plugin's standard error. */
   readonly diagnostics?: string;
+  /** What a person has to supply before it is started. */
+  readonly missing?: readonly Missing[];
   /** The newest failure on record, this start's or an earlier one's. */
   readonly lastError?: { readonly at: string; readonly message: string };
   /**
@@ -110,7 +119,7 @@ interface Settings {
 
 /** Why the plugin may not be started for this factory, though a person enabled it once. */
 export function notStarted(
-  { id, permissions, events }: PluginManifest,
+  { id, permissions, events, credentials = [] }: PluginManifest,
   binding: PluginBinding,
   env: NodeJS.ProcessEnv,
 ): string | undefined {
@@ -125,6 +134,11 @@ export function notStarted(
     .filter((event) => !binding.events.includes(event));
   if (added.length > 0)
     return `not started: it now subscribes to ${added.join(", ")}, which it did not when it was enabled; to grant that, run: ofs plugin enable ${id} --factory ${factory.id}`;
+  const wanted = credentials
+    .map(({ name }) => name)
+    .filter((name) => !binding.credentials.includes(name));
+  if (wanted.length > 0)
+    return `not started: it now asks for the credential ${wanted.join(", ")}, which it did not when it was enabled; to grant that, run: ofs plugin enable ${id} --factory ${factory.id}`;
   return undefined;
 }
 
@@ -158,11 +172,17 @@ async function start(
   state: PackageState,
   binding: PluginBinding,
   { env, limits }: Settings,
-): Promise<PluginRun> {
+): Promise<PluginRun & Pick<FactoryReport, "missing">> {
   if (!state.ok) return { error: `not started: ${state.problem}` };
-  const refused = notStarted(state.package.manifest, binding, env);
+  const { manifest } = state.package;
+  const refused = notStarted(manifest, binding, env);
   if (refused !== undefined) return { error: refused };
-  return runPlugin(state.package, binding.factory, env, limits);
+  const supplied = suppliedTo(manifest, binding.factory.id, env);
+  const missing = missingOf(supplied);
+  if (missing.length > 0) return { error: missingText(missing), missing };
+  // Its credentials are read for a delivery or a job only, and this is neither.
+  const { settings } = valuesOf(supplied);
+  return runPlugin(state.package, binding.factory, { env, limits, settings });
 }
 
 async function checkPlugin(

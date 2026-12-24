@@ -136,7 +136,10 @@ fail when a page is registered by a line in a shared file.
   `src/mcp` must not import `src/runtime/human.ts`, `src/runtime/delegate.ts`,
   `src/runtime/delegate-accept.ts`, `src/runtime/delegate-commands.ts` or
   `src/runtime/task-commands.ts` (a test checks this).
-- **No credentials.** The runtime never reads, stores or logs a credential value.
+- **No credentials.** The runtime never stores or logs a credential value, and reads one only where a
+  person said so, to hand it on: the token of a named GitHub identity to `gh`
+  ([`docs/delivery.md`](docs/delivery.md)), and a plugin's credential to that plugin
+  ([`docs/plugins.md`](docs/plugins.md#credentials)).
 - **Say what was run.** `docs/status.md` and the adapter table in the README list real results
   only. Mark anything not run as not run.
 - Every new CLI command needs a section in `docs/cli.md` (a test checks this).

@@ -3,13 +3,19 @@ import { EventEmitter, once } from "node:events";
 import { z } from "zod";
 import { PluginConnection, type PluginLimits } from "./connection.js";
 import { checkDeclarations } from "./declarations.js";
+import type { JsonObject } from "../model/types.js";
 import { messageOf, PluginError } from "./errors.js";
-import type { PluginPackage } from "./manifest.js";
+import type { PluginManifest, PluginPackage } from "./manifest.js";
+import { checkQuery } from "./own-records.js";
 import {
   API_VERSION,
   type Declarations,
   type FactoryIdentity,
+  type RecordPage,
+  type RecordQuery,
+  type SettingValue,
 } from "./protocol.js";
+import { Secrets } from "./secrets.js";
 
 export interface PluginRun {
   /** From the start of the process to its declarations being accepted. */
@@ -32,6 +38,49 @@ export interface SessionOptions {
   readonly limits: PluginLimits;
   /** As the connection's: false when the host's signals are its own. */
   readonly endWithHost?: boolean;
+  /** The values of its settings, by name. */
+  readonly settings: Readonly<Record<string, SettingValue>>;
+  /** The values of its credentials, by name: for a delivery or a job only. */
+  readonly credentials?: Readonly<Record<string, string>>;
+  /** Reads the plugin's own records for `records.read`: for a delivery or a job only. */
+  readonly records?: (query: RecordQuery) => RecordPage;
+}
+
+/** The answer to `records.read`, still to be made; throws when the plugin may not ask. */
+function readingFor(
+  { permissions }: PluginManifest,
+  params: unknown,
+  records: SessionOptions["records"],
+): () => RecordPage {
+  if (!permissions.includes("storage:own"))
+    throw new PluginError(
+      "called records.read, which needs the permission storage:own",
+    );
+  if (records === undefined)
+    throw new PluginError(
+      "called records.read, which the host answers only while the plugin runs for a delivery or a job",
+    );
+  const query = checkQuery(params);
+  return () => records(query);
+}
+
+/** The parameters of `initialize`. A plugin that declares no setting and no credential is told of none. */
+function toldAtStart(
+  manifest: PluginManifest,
+  factory: FactoryIdentity,
+  { limits, settings, credentials }: SessionOptions,
+): JsonObject {
+  const { messageBytes, requestMs, graceMs } = limits;
+  const told: JsonObject = {
+    apiVersion: API_VERSION,
+    factory: { id: factory.id, name: factory.name },
+    permissions: manifest.permissions,
+    limits: { messageBytes, requestMs, graceMs },
+  };
+  if (manifest.settings !== undefined) told["settings"] = { ...settings };
+  if (manifest.credentials !== undefined && credentials !== undefined)
+    told["credentials"] = { ...credentials };
+  return told;
 }
 
 /**
@@ -42,9 +91,10 @@ export interface SessionOptions {
 export async function openPlugin(
   plugin: PluginPackage,
   factory: FactoryIdentity,
-  { env, limits, endWithHost = true }: SessionOptions,
+  options: SessionOptions,
   opened: (connection: PluginConnection) => void = () => undefined,
 ): Promise<PluginSession> {
+  const { env, limits, endWithHost = true, credentials, records } = options;
   const { manifest } = plugin;
   let declared: Declarations | undefined;
   const accepted = new EventEmitter<{ register: [Declarations] }>();
@@ -54,6 +104,10 @@ export async function openPlugin(
     env,
     limits,
     (method, params) => {
+      if (method === "records.read" && declared !== undefined)
+        return readingFor(manifest, params, records);
+      if (method === "records.read")
+        throw new PluginError("called records.read before it had registered");
       if (method !== "register")
         throw new PluginError(
           `called ${JSON.stringify(method)}, which is no operation of the host`,
@@ -61,19 +115,14 @@ export async function openPlugin(
       if (declared !== undefined) throw new PluginError("registered twice");
       declared = checkDeclarations(params, manifest);
       accepted.emit("register", declared);
+      return undefined;
     },
-    endWithHost,
+    { endWithHost, secrets: new Secrets(credentials) },
   );
   opened(connection);
-  const { messageBytes, requestMs, graceMs } = limits;
   await connection.request(
     "initialize",
-    {
-      apiVersion: API_VERSION,
-      factory: { id: factory.id, name: factory.name },
-      permissions: manifest.permissions,
-      limits: { messageBytes, requestMs, graceMs },
-    },
+    toldAtStart(manifest, factory, options),
     z.object({ apiVersion: z.literal(API_VERSION) }),
   );
   const [registered] = await connection.within(registration, "register");
@@ -84,14 +133,13 @@ export async function openPlugin(
 export async function runPlugin(
   plugin: PluginPackage,
   factory: FactoryIdentity,
-  env: NodeJS.ProcessEnv,
-  limits: PluginLimits,
+  options: Pick<SessionOptions, "env" | "limits" | "settings">,
 ): Promise<PluginRun> {
   const run: PluginRun = {};
   const from = performance.now();
   let connection: PluginConnection | undefined;
   try {
-    const session = await openPlugin(plugin, factory, { env, limits }, (c) => {
+    const session = await openPlugin(plugin, factory, options, (c) => {
       connection = c;
     });
     run.registered = session.registered;

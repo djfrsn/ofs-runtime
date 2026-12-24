@@ -1,0 +1,194 @@
+// src/plugins/sdk/serve.ts
+import { createInterface } from "node:readline";
+
+// src/load/json.ts
+function isObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isString(value) {
+  return typeof value === "string";
+}
+function stringList(value) {
+  return Array.isArray(value) ? value.filter(isString) : [];
+}
+
+// src/plugins/protocol.ts
+var API_VERSION = 0;
+var CHECKPOINT_BYTES = 16 * 1024;
+
+// src/plugins/sdk/serve.ts
+var REGISTER_ID = "register";
+var isPublished = (event) => isObject(event) && isString(event["type"]);
+var Activation = class {
+  factory;
+  permissions;
+  handlers = /* @__PURE__ */ new Map();
+  jobList = [];
+  viewList = [];
+  events = {
+    subscribe: (type, handler) => {
+      if (this.handlers.has(type))
+        throw new Error(`subscribed to ${type} twice`);
+      this.handlers.set(type, handler);
+    }
+  };
+  jobs = {
+    register: (job) => void this.jobList.push(job)
+  };
+  views = {
+    register: (view) => void this.viewList.push(view)
+  };
+  constructor(params) {
+    const { id, name } = isObject(params["factory"]) ? params["factory"] : {};
+    this.factory = {
+      id: isString(id) ? id : "",
+      name: isString(name) ? name : ""
+    };
+    this.permissions = stringList(params["permissions"]);
+  }
+  /** Runs the handlers of a delivery's events, one after the other, and gathers their records. */
+  async deliver(events) {
+    const records = [];
+    for (const event of events) {
+      if (!isPublished(event)) continue;
+      const handled = await this.handlers.get(event.type)?.(event);
+      if (handled !== void 0) records.push(...[handled].flat());
+    }
+    return records;
+  }
+  /** Runs a job; undefined when none of this id is registered. */
+  async runJob(id, checkpoint) {
+    return this.jobList.find((job) => job.id === id)?.run(checkpoint);
+  }
+  /** The parameters of `register`: the declarations, without their functions. */
+  declarations() {
+    return {
+      events: [...this.handlers.keys()],
+      jobs: this.jobList.map(({ id, interval }) => ({ id, interval })),
+      views: this.viewList
+    };
+  }
+};
+function serve(definition, wires) {
+  const send = (message, then) => {
+    const line = `${JSON.stringify({ jsonrpc: "2.0", ...message })}
+`;
+    wires.output.write(line, then);
+  };
+  const crash = (error) => {
+    const text = error instanceof Error ? error.stack ?? error.message : String(error);
+    wires.errors.write(`${text}
+`, () => wires.exit(1));
+  };
+  let activation;
+  const initialize = async (id, given) => {
+    const params = isObject(given) ? given : {};
+    if (params["apiVersion"] !== API_VERSION) {
+      const message = `the plugin speaks version ${API_VERSION} of the interface`;
+      send({ id, error: { code: -32602, message } });
+      return;
+    }
+    send({ id, result: { apiVersion: API_VERSION } });
+    const starting = new Activation(params);
+    await definition.activate(starting);
+    activation = starting;
+    send({
+      id: REGISTER_ID,
+      method: "register",
+      params: starting.declarations()
+    });
+  };
+  const deliver = async (id, given) => {
+    const events = isObject(given) ? given["events"] : void 0;
+    if (activation === void 0 || !Array.isArray(events)) {
+      const message = "events.deliver needs events, after initialize";
+      send({ id, error: { code: -32602, message } });
+      return;
+    }
+    send({ id, result: { records: await activation.deliver(events) } });
+  };
+  const runJob = async (id, given) => {
+    const { job = null, checkpoint = null } = isObject(given) ? given : {};
+    const result = await activation?.runJob(job, checkpoint);
+    if (result !== void 0) {
+      send({ id, result });
+      return;
+    }
+    const message = `no job ${JSON.stringify(job)} is registered that returned { records, checkpoint }`;
+    send({ id, error: { code: -32602, message } });
+  };
+  const take = async (line) => {
+    const message = JSON.parse(line);
+    if (!isObject(message)) return;
+    const { id = null, method, error } = message;
+    if (method === "initialize") await initialize(id, message["params"]);
+    else if (method === "events.deliver") await deliver(id, message["params"]);
+    else if (method === "jobs.run") await runJob(id, message["params"]);
+    else if (method === "shutdown")
+      send({ id, result: null }, () => wires.exit(0));
+    else if (isString(method))
+      send({ id, error: { code: -32601, message: `no method ${method}` } });
+    else if (id === REGISTER_ID && isObject(error))
+      throw new Error(`the host refused register: ${String(error["message"])}`);
+  };
+  const lines = createInterface({ input: wires.input });
+  lines.on("line", (line) => void take(line).catch(crash));
+  lines.on("close", () => wires.exit(0));
+}
+
+// src/plugins/sdk/index.ts
+function definePlugin(definition) {
+  serve(definition, {
+    input: process.stdin,
+    output: process.stdout,
+    errors: process.stderr,
+    exit: (code) => process.exit(code)
+  });
+  return definition;
+}
+
+// examples/plugins/hello/src/index.js
+var GREETING = {
+  id: "example.hello/greeting",
+  attach: "factory",
+  title: "Greeting",
+  components: 0
+};
+var index_default = definePlugin({
+  activate(ctx) {
+    ctx.events.subscribe("task.ended", (event) => ({
+      record: "observation",
+      id: event.id,
+      task: event.task.id,
+      time: event.time,
+      kind: "hello.ended",
+      status: event.outcome === "completed" ? "good" : "warning",
+      text: `hello from ${ctx.factory.name}: the task ${event.outcome}`
+    }));
+    ctx.events.subscribe("gate.opened", (event) => {
+      console.error(`${ctx.factory.name}: the gate ${event.gate} waits`);
+    });
+    ctx.jobs.register({
+      id: "greet",
+      interval: "15m",
+      run: (checkpoint) => {
+        const greeted = (checkpoint?.greeted ?? 0) + 1;
+        const text = `hello, ${ctx.factory.name}: greeting number ${greeted}`;
+        return {
+          records: [
+            {
+              record: "view",
+              time: (/* @__PURE__ */ new Date()).toISOString(),
+              view: { ...GREETING, body: [{ type: "text", text }] }
+            }
+          ],
+          checkpoint: { greeted }
+        };
+      }
+    });
+    ctx.views.register(GREETING);
+  }
+});
+export {
+  index_default as default
+};

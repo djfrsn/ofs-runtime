@@ -16,6 +16,7 @@ import { ofsHome } from "../exec/home.js";
 import type { UnpublishableEvent } from "../published/read.js";
 import { deliveryStateOf, type DeliveryState } from "./delivery-state.js";
 import { JOBS_SCHEMA, JobTable, type JobRun } from "./job-table.js";
+import { OwnRecords } from "./own-records.js";
 import type { PluginRecord } from "./protocol.js";
 
 export type { DeliveryState } from "./delivery-state.js";
@@ -126,10 +127,13 @@ export class ExtensionStore {
   private readonly db: DatabaseSync;
   /** The jobs of the plugins, one by one. */
   readonly jobs: JobTable;
+  /** What a plugin may read back of its records. */
+  readonly own: OwnRecords;
 
   private constructor(db: DatabaseSync) {
     this.db = db;
     this.jobs = new JobTable(db);
+    this.own = new OwnRecords(db);
   }
 
   /** Opens the store of a factory that has a folder under `$OFS_HOME`, and makes it when it is new. */
