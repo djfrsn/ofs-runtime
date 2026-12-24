@@ -137,7 +137,7 @@ export type NewTurn = Omit<TurnRecord, "id" | "createdAt">;
 /**
  * The turn a runner is running at this moment, as that runner's process records it: one row per
  * task and conversation, written when the turn starts and whenever one of its tool calls starts
- * or ends, deleted when the turn returns (394). It is not part of the log: a report
+ * or ends, deleted with the step that stores the turn. It is not part of the log: a report
  * made by another process reads it to split a turn that has not ended, and a row left behind by
  * a runner that died is recognised by its `runner` no longer holding the task's lease.
  */
@@ -1132,12 +1132,7 @@ export class Store {
    * an older runtime's store reads as one with no runner at work, not as an error.
    */
   liveTurns(taskId: string): LiveTurnRecord[] {
-    const table = this.db
-      .prepare(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'live_turns'",
-      )
-      .get();
-    if (!table) return [];
+    if (!this.hasLiveTurns()) return [];
     const rows = this.db
       .prepare(
         "SELECT * FROM live_turns WHERE task_id = ? ORDER BY started_at, session_key",
@@ -1152,6 +1147,27 @@ export class Store {
       updatedAt: num(r["updated_at"]),
       toolCalls: parse<ToolCallRecord[]>(r["tool_calls"]),
     }));
+  }
+
+  /** When the record of each task's running turn was last written, in clock ms, by task. */
+  liveTurnTimes(): Map<string, number> {
+    if (!this.hasLiveTurns()) return new Map();
+    const rows = this.db
+      .prepare(
+        "SELECT task_id, MAX(updated_at) AS at FROM live_turns GROUP BY task_id",
+      )
+      .all();
+    return new Map(rows.map((r) => [str(r["task_id"]), num(r["at"])]));
+  }
+
+  private hasLiveTurns(): boolean {
+    return (
+      this.db
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'live_turns'",
+        )
+        .get() !== undefined
+    );
   }
 
   // -------------------------------------------------------------------------

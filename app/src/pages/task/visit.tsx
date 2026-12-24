@@ -3,7 +3,7 @@
  * event, which opens the visit the event is of with the event in view.
  */
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Content, Empty } from "../../kit/data-state.tsx";
 import { Link } from "../../kit/link.tsx";
 import { StatusPill } from "../../kit/pill.tsx";
@@ -21,7 +21,7 @@ import {
   visitQuery,
 } from "./depth-reads.ts";
 import { readTaskPlace, taskPlaceAddress, useTaskPlace } from "./place.ts";
-import { type BlueprintData, type TaskData, taskQuery } from "./reads.ts";
+import type { BlueprintData, TaskData } from "./reads.ts";
 import { stageLook } from "./stage-look.ts";
 import { VisitDid } from "./visit-parts.tsx";
 import { eventThereQuery } from "./visit-reads.ts";
@@ -164,9 +164,11 @@ function Visit(
     ...visitQuery(ask, factory, task.id, n ?? 0),
     enabled: visit !== undefined,
   });
-  // When the task was last read: it is read again whenever its log grows, and the list of all
-  // its events then asks for what came after its last.
-  const { dataUpdatedAt: asked } = useQuery(taskQuery(ask, factory, task.id));
+  const end =
+    n === undefined ? "idle" : (visitEnds(task, now)[n - 1] ?? "idle");
+  // What is going on comes first while the stage runs, and what it came to once it has ended. As
+  // the page was opened: nothing changes places under a person who watches it end.
+  const [activityFirst] = useState(end === "run");
   if (n !== undefined && visit === undefined)
     return (
       <Empty
@@ -176,18 +178,15 @@ function Visit(
       />
     );
   const depth = visit === undefined ? undefined : read.data;
-  const end =
-    n === undefined ? "idle" : (visitEnds(task, now)[n - 1] ?? "idle");
   const activity = (
     <VisitActivity
       key={n ?? "none"}
       factory={factory}
-      task={task.id}
+      task={task}
       n={n}
       stage={visit?.stage}
-      depth={depth}
-      version={asked}
       named={props.named}
+      now={now}
     />
   );
   return (
@@ -217,8 +216,9 @@ function Visit(
             depth={depth}
             end={end}
           />
+          {activityFirst && activity}
           <Did factory={factory} task={task.id} depth={depth} />
-          {depth !== undefined && activity}
+          {!activityFirst && depth !== undefined && activity}
         </VisitMain>
       )}
     </Record>
@@ -264,7 +264,7 @@ function EventPlace(props: Props & { readonly event: string }) {
     <Visit
       {...props}
       n={of.data.n ?? undefined}
-      named={{ id: event, seq: of.data.seq }}
+      named={{ id: event, kind: of.data.kind, call: of.data.call }}
     />
   );
 }

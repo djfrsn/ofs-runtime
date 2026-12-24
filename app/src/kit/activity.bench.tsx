@@ -3,7 +3,6 @@ import { useHeld } from "../workbench/bench.tsx";
 import {
   Activity,
   ActivityChips,
-  ActivityMore,
   ActivityNote,
   ActivityQuote,
   ActivityRow,
@@ -13,6 +12,15 @@ import {
   RowButton,
   ShowButton,
 } from "./activity.tsx";
+import {
+  CallsBefore,
+  CallsLine,
+  EndLink,
+  HiddenMiddle,
+  LatestButton,
+  MiddleEnd,
+  NowRow,
+} from "./activity-live.tsx";
 import { Switch } from "./choice.tsx";
 import { Choices } from "./choices.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
@@ -53,8 +61,8 @@ const rows = (surface: string) => (
       id={`${surface}-e2`}
       time="09:49:30"
       icon="lock"
-      tone="plain"
-      words={[{ strong: "Denied" }, { code: "bash: npm install" }]}
+      tone="fail"
+      words={[{ fail: "Denied" }, { text: " Run " }, { code: "npm install" }]}
       marked
     />
     <ActivityRow
@@ -88,6 +96,14 @@ const rows = (surface: string) => (
         { fail: "failed" },
         { quiet: "· exit 1 · 41s" },
       ]}
+      end={
+        <EndLink
+          text="Show output"
+          of={`the check of 09:55:02, on ${surface}`}
+          shown={false}
+          onClick={nothing}
+        />
+      }
     />
     <ActivityRow
       id={`${surface}-e5`}
@@ -122,26 +138,108 @@ const rows = (surface: string) => (
   </ActivityRows>
 );
 
+const COMMAND =
+  "npx vitest run test/outline --reporter=dot 2>&1 | grep -aE 'Tests|Error:|expected' | cut -c1-600 | head -50\nls -l test-output/outline.html";
+
+const HOLDS = [
+  { text: "100 tool calls" },
+  { text: "1 turn" },
+  { text: "2 commits" },
+  { text: "2 failed checks", fail: true },
+  { text: "3 denied", fail: true },
+];
+
+function Call(props: { surface: string; time: string; open?: boolean }) {
+  const [open, setOpen] = useHeld(props.open === true);
+  return (
+    <ActivityRow
+      id={`${props.surface}-${props.time}`}
+      time={props.time}
+      icon="code"
+      tone="plain"
+      words={[{ text: "Run " }, { code: COMMAND }]}
+      line={{ open, onOpen: setOpen, title: "Show the whole command" }}
+      end="18s"
+    />
+  );
+}
+
+/** The middle, hidden or between its two ends, and the call that is under way after it. */
+function Long(props: { surface: string; open: boolean; busy?: boolean }) {
+  const [open, setOpen] = useHeld(props.open);
+  const [calls, setCalls] = useHeld(true);
+  const { surface } = props;
+  return (
+    <ActivityRows label={`Events around the middle, on ${surface}`}>
+      <ActivityRow
+        id={`${surface}-turn`}
+        time="09:02:14"
+        icon="worker"
+        tone="stage"
+        hue="implement"
+        words={[
+          { strong: "Agent turn 1" },
+          { text: " · built the collapse toggle" },
+        ]}
+        end="38 tool calls · 7m 26s"
+      />
+      {open ? (
+        <>
+          <MiddleEnd end="top" onClose={() => setOpen(false)} />
+          <CallsLine
+            text="38 tool calls"
+            of="in turn 1"
+            open={false}
+            onOpen={nothing}
+          />
+          <CallsLine
+            text="41 tool calls"
+            of="earlier in turn 3"
+            open={calls}
+            onOpen={setCalls}
+          />
+          {calls && (
+            <>
+              <CallsBefore text="Show 33 before these" onShow={nothing} />
+              <Call surface={surface} time="09:22:44" open />
+            </>
+          )}
+          <MiddleEnd end="bottom" onClose={() => setOpen(false)} />
+        </>
+      ) : (
+        <HiddenMiddle
+          text="Load 106 more"
+          holds={HOLDS}
+          busy={props.busy === true}
+          onOpen={() => setOpen(true)}
+        />
+      )}
+      <Call surface={surface} time="09:22:58" />
+      <NowRow time="09:23:39" what="npm test" beside="15s" />
+    </ActivityRows>
+  );
+}
+
 function Whole(props: {
   name: string;
   surface: string;
   chip: string;
-  off?: boolean;
+  live?: boolean;
   children?: ReturnType<BenchState["draw"]>;
 }) {
   const [chip, setChip] = useHeld(props.chip);
-  const [scope, setScope] = useHeld(props.off ? "task" : "visit");
-  const [runtime, setRuntime] = useHeld(props.off === true);
+  const [scope, setScope] = useHeld("visit");
+  const [runtime, setRuntime] = useHeld(false);
   return (
     <Activity
       title="Activity"
       label={`Activity, ${props.name}, on ${props.surface}`}
-      count="26 events in this visit"
+      live={props.live === true}
+      count={props.live ? "26 events so far" : "26 events in this visit"}
       control={
         <Switch
           label="Runtime steps"
           checked={runtime}
-          disabled={props.off === true}
           onChange={(event) => setRuntime(event.currentTarget.checked)}
         />
       }
@@ -163,14 +261,6 @@ function Whole(props: {
           chips={CHIPS}
           value={chip}
           onChange={setChip}
-          notBuilt={props.off === true}
-        />
-      }
-      foot={
-        <ActivityMore
-          text="Showing 7 of 86 events"
-          more="Show 79 more"
-          onMore={nothing}
         />
       }
     >
@@ -193,19 +283,25 @@ const STATES: readonly BenchState[] = [
     ),
   },
   {
-    name: "kinds switched off",
-    draw: (surface) => <Whole name="off" surface={surface} chip="all" off />,
+    name: "live, with the middle hidden",
+    draw: (surface) => (
+      <Whole name="live" surface={surface} chip="all" live>
+        <Long surface={`${surface}-hidden`} open={false} />
+      </Whole>
+    ),
   },
   {
-    name: "the foot: reading, and all read",
-    draw: () => (
+    name: "the middle being read",
+    draw: (surface) => (
+      <Long surface={`${surface}-reading`} open={false} busy />
+    ),
+  },
+  {
+    name: "the middle open, and new rows",
+    draw: (surface) => (
       <>
-        <ActivityMore
-          text="Showing 100 of 260 events"
-          more="Show 100 more"
-          busy
-        />
-        <ActivityMore text="Showing 24 of 24 events" />
+        <Long surface={`${surface}-open`} open />
+        <LatestButton text="Latest · 3 new" onClick={nothing} />
       </>
     ),
   },

@@ -1300,7 +1300,11 @@ export class Executor {
       if (TERMINAL_STATUSES.includes(task.status)) return false;
       this.store.renewLease(taskId, runner.owner, this.leaseTtlMs);
       if (!runner.started) this.appendRunnerEvent(taskId, runner, "started");
-      if (commit.turn) this.store.insertTurn(commit.turn);
+      if (commit.turn) {
+        const { sessionKey } = commit.turn;
+        this.store.insertTurn(commit.turn);
+        this.store.clearLiveTurn(taskId, sessionKey, runner.owner);
+      }
       const status = commit.status ?? "running";
       this.store.append(
         taskId,
@@ -4064,16 +4068,16 @@ export class Executor {
     // read before the record of the running turn is forgotten, so that waiting for the store's
     // writer never counts as the agent's time.
     const durationMs = Date.now() - began;
-    // The turn has returned: what is left of it is in the log and the transcript. A runner that
-    // is killed before this leaves its record, and the lease it stops renewing is what tells that
-    // record from a turn that is running (`times-running.ts`).
-    live.finish();
+    // The turn has returned. Its record stays until the step that ends the turn is committed
+    // (`commit`), so that whoever reads the task finds the turn's calls there or in the transcript
+    // at every moment. A runner that is killed before this leaves its record too, and the lease it
+    // stops renewing is what tells that record from a turn that is running (`times-running.ts`).
+    live.detach();
     // The model and the reasoning level the agent reported, over what the factory asked for.
     const ctx = reportedContext(context, result);
-    const undone = trees
-      ? await guardAfter(guard, guarded, trees, ctx)
-      : undefined;
-    if (rs.signal.aborted) throw rs.signal.reason;
+    const undone = await this.undoneAfter(live, rs, () =>
+      trees ? guardAfter(guard, guarded, trees, ctx) : undefined,
+    );
 
     const turn = turnRecord(rs.task.id, ask, cleanMeta, result);
     const events = sessionEvents(earlier.at(-1), result, {
@@ -4130,6 +4134,25 @@ export class Executor {
         stopped: () => rs.signal.aborted || startedEvent === undefined,
       }),
     );
+  }
+
+  /**
+   * What the guard undid of a turn that has returned. When it fails, or the task was stopped
+   * meanwhile, no step will end the turn, so its record ends here.
+   */
+  private async undoneAfter(
+    live: LiveTurnWriter,
+    rs: RunState,
+    guard: () => Promise<string | undefined> | undefined,
+  ): Promise<string | undefined> {
+    try {
+      const undone = await guard();
+      if (rs.signal.aborted) throw rs.signal.reason;
+      return undone;
+    } catch (error) {
+      this.endLiveTurn(live, error);
+      throw error;
+    }
   }
 
   /**

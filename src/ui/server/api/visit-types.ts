@@ -136,4 +136,98 @@ export interface VisitEventsResponse {
 export interface VisitOfEventResponse {
   n: number | null;
   seq: number;
+  kind: VisitEventKind;
+  /** For a `permission.decided`: the call it is of, as the activity names it. */
+  call?: { turn: number; n: number };
+}
+
+/** One tool call of a turn: as its runner last recorded it, or as it was stored with the turn. */
+export interface TurnCallView {
+  /** The sequence number of the turn's `turn.started`: it names the turn. */
+  turn: number;
+  /** Its place among the calls of the turn, from 1. The same while the turn runs and after. */
+  n: number;
+  /** The call's kind for the agent protocol: `read`, `edit`, `execute` and the like. */
+  kind: string;
+  title: string;
+  /** Only where it says more than `title`. */
+  command?: string;
+  /** What the permission policy answered, when the agent asked. */
+  decision?: "allowed" | "denied";
+  /** Why it was denied, where the turn's record says. */
+  reason?: string;
+  status?: string;
+  /** When the policy decided, else when the call began. */
+  at?: string;
+  endedAt?: string;
+  /** The id of its `permission.decided`, once the turn has ended. */
+  event?: string;
+}
+
+/** One agent turn, from its two events. */
+export interface TurnView {
+  /** The sequence number of its `turn.started`. */
+  seq: number;
+  /** Its place among the turns that are listed, from 1. */
+  n: number;
+  /** The ids of its `turn.started` and its `turn.completed`. */
+  events: string[];
+  kind: string;
+  attempt: number;
+  stage?: string;
+  startedAt: string;
+  endedAt?: string;
+  /** A runner is running it now. */
+  running: boolean;
+  calls: number;
+}
+
+/** A row of the activity: a turn, a call of one, several calls of one, or any other event. */
+export type ActivityUnit =
+  | { event: EventView & { kind: VisitEventKind } }
+  | { turn: TurnView }
+  | { call: TurnCallView }
+  /** Calls `from` up to `to` of `of` calls, which `/calls/<turn>` gives. */
+  | {
+      calls: { turn: number; n: number; from: number; to: number; of: number };
+    };
+
+/** What is counted of the rows that are not given: how many, and of what. */
+export interface ActivityMiddle {
+  count: number;
+  calls: number;
+  turns: number;
+  commits: number;
+  failedChecks: number;
+  deniedCalls: number;
+  /** Its rows, when they were asked for (`middle=1`): the calls of a turn as one row. */
+  units?: ActivityUnit[];
+}
+
+/**
+ * `GET /api/task/<id>/visit/<n>/activity?kind=&middle=`: what happened in a visit, or with `all`
+ * for `<n>` in the task: how it began and what is newest. What lies between is counted, and given
+ * with `middle=1`. The calls of a turn are there while it runs, from the runner's record of it,
+ * and are the same rows once it has ended.
+ */
+export interface VisitActivityResponse {
+  /** How many rows there are of each kind: the calls of a turn are `permissions`. */
+  counts: Record<VisitEventKind, number>;
+  /** How many rows there are of the kinds asked for. */
+  total: number;
+  /** A turn is running now. */
+  live: boolean;
+  start: ActivityUnit[];
+  /** Absent where so little lies between that `start` and `end` hold it. */
+  middle?: ActivityMiddle;
+  /** The last turn, where it is in the middle and what follows is of it or after it. */
+  current?: TurnView;
+  end: ActivityUnit[];
+}
+
+/** `GET /api/task/<id>/visit/<n>/calls/<turn>?from=&to=`: calls of one turn, by their places. */
+export interface TurnCallsResponse {
+  calls: TurnCallView[];
+  /** How many calls the turn has made. */
+  of: number;
 }

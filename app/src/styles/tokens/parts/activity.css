@@ -13,8 +13,19 @@
   --ofs-size-activity-chip: 28px;
   --ofs-pad-activity-chip: 0 11px;
   --ofs-size-activity-rows-gap: 2px;
-  --ofs-pad-activity-row: 7px 10px;
+  --ofs-pad-activity-row: 6px 10px;
+  /* The words of a row that was opened, over several lines. */
+  --ofs-size-activity-open-line: 1.55;
+  /* The buttons over a row are higher than its line: as far over it as under it. */
+  --ofs-size-activity-actions-lift: calc(
+    (var(--ofs-size-activity-tile) - var(--ofs-size-hit)) /
+    2
+  );
+  /* The mark that an agent is at work. */
+  --ofs-pad-activity-live: 2px 9px;
+  --ofs-size-activity-live: 0.75rem;
   --ofs-size-activity-time: 58px;
+  --ofs-size-activity-face-least: 200px;
   --ofs-size-activity-tile: 22px;
   --ofs-size-activity-icon: 13px;
   --ofs-size-activity-icon-line: 1.7px;

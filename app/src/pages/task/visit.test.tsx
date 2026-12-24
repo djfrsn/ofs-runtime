@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
-import { countAsked, kindsAsked } from "./activity.tsx";
+import { kindsAsked } from "./activity.tsx";
 import type { ListedEventData } from "./depth-reads.ts";
 import type { Payload } from "./event-parts.ts";
 import {
@@ -23,7 +23,6 @@ import {
 } from "./event-words.ts";
 import { readAddress, taskAddress } from "../../shell/address.ts";
 import { readTaskPlace, taskPlaceAddress } from "./place.ts";
-import { EVENTS } from "./seed-visit-events.ts";
 import { checkGlance } from "./stage-open.tsx";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -57,10 +56,30 @@ const event = (type: string, payload: Payload = {}): ListedEventData => ({
   payload,
 });
 
-/** How many events are listed. */
+/** What each row of the activity is known by, in the order they are drawn. */
 const rows = () =>
-  within(screen.getByRole("list", { name: /events/i })).getAllByRole("listitem")
-    .length;
+  [
+    ...screen
+      .getByRole("list", { name: "The events, oldest first" })
+      .querySelectorAll(":scope > li"),
+  ].map((row) => row.id || row.className);
+
+const head = () =>
+  document.querySelector(".ofs-activity-head")?.textContent ?? "";
+
+/** The card of what the visit did. */
+function card(): HTMLElement {
+  const found = document.querySelector<HTMLElement>(".ofs-visit-card");
+  if (found === null) throw new Error("no card of what the visit did");
+  return found;
+}
+
+/** The sections of the card: what each says while it is shut, and whether it is open. */
+const sections = () =>
+  [...card().querySelectorAll(".ofs-visit-fold-row")].map((row) => [
+    row.textContent,
+    row.getAttribute("aria-expanded"),
+  ]);
 
 /** The words of a row as one text. */
 const said = (type: string, payload: Payload = {}) =>
@@ -251,27 +270,13 @@ test("an event of a kind the page does not know has no words and is shown as sen
   expect(rowOf(event("toString"))).toBeUndefined();
 });
 
-test("the kinds asked of the server, and how many events they are", () => {
-  const counts = {
-    turns: 6,
-    checks: 3,
-    permissions: 7,
-    commits: 2,
-    gates: 0,
-    errors: 1,
-    runtime: 2,
-    other: 5,
-  };
+test("the kinds asked of the server: none for all of them, and the runtime's own steps only when they are wanted", () => {
   expect(kindsAsked("all", false)).toEqual([]);
   expect(kindsAsked("checks", false)).toEqual(["checks"]);
   expect(kindsAsked("checks", true)).toEqual(["checks"]);
   expect(kindsAsked("all", true)).toContain("runtime");
   expect(kindsAsked("all", true)).toHaveLength(8);
   expect(kindsAsked("no-such-kind", false)).toEqual([]);
-  expect(countAsked(counts, 26, "all", false)).toBe(24);
-  expect(countAsked(counts, 26, "all", true)).toBe(26);
-  expect(countAsked(counts, 26, "gates", true)).toBe(0);
-  expect(countAsked(counts, 26, "permissions", false)).toBe(7);
 });
 
 test("the place of a visit is read from the address and written to it", () => {
@@ -299,18 +304,32 @@ test("how a check went, in the words of the stage opened in place", () => {
   expect(clockText("not a time")).toBe("not a time");
 });
 
-test("a visit in depth: its head, what it did, and every event of it", async () => {
+test("a visit in depth: its head, what it did, and how its activity began and ended", async () => {
   await open("visit");
   const main = screen.getByRole("main");
   expect(main.textContent).toContain("visit 1 of 4");
   expect(main.textContent).toContain(
     "Implement: toggle, flag and settings copy",
   );
-  expect(main.textContent).toContain("Passed after failing once");
-  expect(main.textContent).toContain("1 denied · 23 allowed");
-  expect(main.textContent).toContain("Session");
-  const shown = EVENTS.filter(({ kind }) => kind !== "runtime");
-  expect(rows()).toBe(shown.length);
+  expect(head()).toContain("27 events in this visit");
+  // How it began, what lies between as one button, and what is newest.
+  expect(rows()).toEqual([
+    "event-e-implement-2",
+    "turn-5",
+    "ofs-middle",
+    "event-e-commit2",
+    "event-e-implement-28",
+    "event-e-unknown1",
+    "turn-30",
+    "event-e-implement-32",
+    "event-e-implement-33",
+  ]);
+  expect(document.getElementById("turn-5")?.textContent).toMatch(
+    /Agent turn 1 · Implement: toggle, flag and settings copy.*7 tool calls · 3m 27s$/,
+  );
+  expect(document.getElementById("turn-30")?.textContent).toContain(
+    "Agent turn 3 · picks an edge",
+  );
   // The event of a kind nobody knows is a row like the others, with its type and what it carries.
   const unknown = document.getElementById("event-e-unknown1");
   expect(unknown?.textContent).toContain("x-review-bot.sampled");
@@ -318,38 +337,60 @@ test("a visit in depth: its head, what it did, and every event of it", async () 
   expect(unknown?.querySelector("pre")?.textContent).toContain(
     '"picked": true',
   );
-  expect(main.textContent).toContain(
-    `Showing ${shown.length} of ${shown.length} events`,
-  );
 });
 
-test("a visit opens on its checks and the reply of its last turn, its permissions and commits shut", async () => {
+test("what a visit did is shut at first, each part with what matters of it beside its name", async () => {
   await open("visit");
-  const card = document.querySelector<HTMLElement>(".ofs-visit-card");
-  if (card === null) throw new Error("no card of what the visit did");
-  const section = (name: RegExp) =>
-    within(card).getByRole("button", { name }).getAttribute("aria-expanded");
-  expect(section(/^Checks/)).toBe("true");
-  expect(section(/^Permissions \d/)).toBe("false");
-  expect(section(/^Commits/)).toBe("false");
-  expect(section(/^Turns/)).toBe("true");
-  // One reply is shown, and it is the last turn's.
-  const replies = within(card).getAllByRole("button", { name: /reply/ });
-  const shown = replies.map((button) => button.textContent);
-  expect(shown.filter((text) => text?.startsWith("Hide"))).toHaveLength(1);
-  expect(shown.at(-1)).toMatch(/^Hide reply/);
+  expect(sections()).toEqual([
+    ["Checks3passed · 1 failed before", "false"],
+    ["Permissions131 denied", "false"],
+    ["Commits2", "false"],
+    ["Turns3414k in / 38k out · $0.62", "false"],
+  ]);
+  // Opened, a part says the rest: the requests that were allowed are in the activity.
+  fireEvent.click(within(card()).getByRole("button", { name: /^Permissions/ }));
+  await pass();
+  expect(card().textContent).toContain(
+    "bash: npm install @example/push-notifications",
+  );
   // A refused request says why.
+  expect(card().textContent).toContain("no new packages without a person");
   fireEvent.click(
-    within(card).getByRole("button", { name: /^Permissions \d/ }),
+    within(card()).getByRole("button", { name: "12 allowed requests" }),
   );
   await pass();
-  expect(card.textContent).toContain("no new packages without a person");
+  expect(card().textContent).toContain(
+    "11 more are listed in the activity, under Tool calls.",
+  );
+  fireEvent.click(within(card()).getByRole("button", { name: /^Checks/ }));
+  await pass();
+  expect(card().textContent).toContain("Passed after failing once");
+  cleanup();
+  await open("visit-long");
+  expect(sections().map(([words]) => words)).toEqual([
+    "Checks5passed · 2 failed before",
+    "Permissions1173 denied",
+    "Commits3",
+    "Turns3423k in / 36k out · $0.60",
+  ]);
+  cleanup();
+  // While it is under way: the checks that failed, and the turn that has not ended.
+  await open("visit-running");
+  expect(sections()).toEqual([
+    ["Checks32 failed", "false"],
+    ["Permissions106all allowed", "false"],
+    ["Commits2", "false"],
+    ["Turns3282k in / 24k out · $0.40 · 1 still going", "false"],
+  ]);
 });
 
-test("the address of an event opens its visit with its row marked", async () => {
+test("the address of a refused request opens its visit and the calls it is among, with its row marked", async () => {
   await open("event");
-  const row = document.getElementById("event-e-denied1");
+  const row = document.getElementById("call-5-7");
   expect(row?.getAttribute("aria-current")).toBe("true");
+  expect(row?.textContent).toContain(
+    "Denied Run npm install @example/push-notifications",
+  );
   expect(
     document.querySelectorAll("[aria-current=true].ofs-activity-row"),
   ).toHaveLength(1);
@@ -404,15 +445,17 @@ test("the events stay when the list is switched to all of the task's and back", 
   );
   await pass();
   await pass();
-  // Every event of the task, the runtime's own steps with them.
-  expect(rows()).toBeGreaterThan(inVisit);
+  // The events of every visit: the newest are those of the review.
+  expect(head()).toContain("35 events in this task");
+  expect(rows().at(-1)).toBe("event-e-review-9");
   expect(screen.getByRole("main").textContent).not.toMatch(/Not available/);
   fireEvent.click(
     screen.getByRole("button", { name: "This visit of implement" }),
   );
   await pass();
   await pass();
-  expect(rows()).toBe(inVisit);
+  expect(head()).toContain("27 events in this visit");
+  expect(rows()).toEqual(inVisit);
   expect(screen.getByRole("main").textContent).not.toMatch(/Not available/);
 });
 
@@ -421,18 +464,28 @@ test("the address of an event of the runtime's own switches its kind on, so its 
   const row = document.getElementById("event-e-step1");
   expect(row?.getAttribute("aria-current")).toBe("true");
   expect(
-    within(screen.getByRole("list", { name: /events/i })).getAllByRole(
-      "listitem",
-    ),
-  ).toHaveLength(EVENTS.length);
+    screen.getByRole<HTMLInputElement>("switch", { name: "Runtime steps" })
+      .checked,
+  ).toBe(true);
+  // Its rows are counted with the others: a turn is one row, whatever events it is made of.
+  expect(head()).toContain("30 events in this visit");
+  expect(rows()[0]).toBe("event-e-implement-1");
 });
 
 test("the address of an event of no visit lists all the task's events, with its row marked", async () => {
   await open("event-no-visit");
   expect(
-    document.getElementById("event-e-denied1")?.getAttribute("aria-current"),
+    document.getElementById("call-5-7")?.getAttribute("aria-current"),
   ).toBe("true");
+  expect(head()).toContain("35 events in this task");
   expect(screen.queryByRole("button", { name: /This visit of/ })).toBeNull();
+});
+
+test("a server that does not list the events of a visit says so in their place", async () => {
+  await open("visit-old-server");
+  expect(
+    document.querySelector(".ofs-activity .ofs-activity-note")?.textContent,
+  ).toBe("Not available: this server does not list the events of a visit.");
 });
 
 test("the link of an event is an address that names the same event", () => {

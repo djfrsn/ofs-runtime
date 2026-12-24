@@ -138,7 +138,7 @@ describe("GET /api/task/<id>/visit/<n>/events and /visit/of/<event>", () => {
         port,
         `/api/task/${task}/visit/of/${inSecond.id}`,
       ),
-    ).toEqual({ n: 2, seq: inSecond.seq });
+    ).toMatchObject({ n: 2, seq: inSecond.seq });
     const log = await json<EventsPageResponse>(
       port,
       `/api/task/${task}/events?limit=1`,
@@ -149,7 +149,7 @@ describe("GET /api/task/<id>/visit/<n>/events and /visit/of/<event>", () => {
         port,
         `/api/task/${task}/visit/of/${created.id}`,
       ),
-    ).toEqual({ n: null, seq: created.seq });
+    ).toEqual({ n: null, seq: created.seq, kind: "other" });
   });
 
   it("passes an event of a type it does not know through, with its payload, as kind other", async () => {
