@@ -111,7 +111,9 @@ describe("docs/events.md", () => {
       const own = sections.filter((section) => named(section).includes(module));
       expect(own.map(named), module).toEqual(own.map(() => [module]));
       const text = readFileSync(new URL(module, EVENTS), "utf8");
-      const types = [...text.matchAll(/^ {2}"([a-z_]+(?:\.[a-z_]+)+)": /gm)];
+      // The keys of the module's map; `error` has no dot, so its key has no quotes.
+      const [, map = ""] = /PayloadMap \{\n(.*?)^\}/ms.exec(text) ?? [];
+      const types = [...map.matchAll(/^ {2}"?([a-z_.]+)"?: /gm)];
       expect(types.length, module).toBeGreaterThan(0);
       const missing = types
         .map(([, type]) => type)

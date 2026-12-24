@@ -74,18 +74,23 @@ function commandFiles(): number {
  * Files that are named beside their area when they load. Most commands load a few files of an area,
  * for the shape of the machine config or the words of an event, so the folder alone says little.
  * These are the files that do an area's work, and those that load only when a task or a command
- * needs them.
+ * needs them. `exec/config` is one because most of what acts on a task imports it: a command that
+ * only reads and starts to load a gate's answer or a delivery is named by it.
  */
 const WORK = [
   "autonomy/gate",
   "deliver/deliver",
   "documents/attach",
+  "exec/closing",
+  "exec/config",
   "exec/decisions",
   "exec/executor",
+  "exec/gates",
   "harness/acp-client",
   "harness/permissions-decide",
   "identity/tokens",
   "load/schemas",
+  "numbers/index",
   "registry/git",
   "registry/worktrees",
   "review/select",
@@ -100,7 +105,7 @@ const STATE =
   "cli deliver exec harness identity model registry registry/git review runtime yaml zod";
 /** What a command that checks a factory's files loads. */
 const CHECKS =
-  "ajv app autonomy cli deliver exec fast-deep-equal fast-uri harness identity improve json-schema-traverse load load/schemas measure model numbers proof registry resolve review semver yaml zod";
+  "ajv app autonomy cli deliver exec exec/config fast-deep-equal fast-uri harness identity improve json-schema-traverse load load/schemas measure model numbers proof registry resolve review semver yaml zod";
 /** What `doctor` loads besides: it puts each factory together as the runner does. */
 const RUNNER =
   "@agentclientprotocol/sdk autonomy/gate deliver/deliver doctor documents documents/attach exec/executor harness/acp-client harness/permissions-decide identity/tokens registry/git registry/worktrees review/select runtime runtime/assembly runtime/factory-runtime";
