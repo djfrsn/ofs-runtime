@@ -30,7 +30,11 @@ import { gateHolds } from "../exec/gate-check.js";
 import { waitingText } from "../exec/retry.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
-import type { TaskResolution } from "../exec/resolution.js";
+import {
+  waitingNearMatch,
+  type NearMatch,
+  type TaskResolution,
+} from "../exec/resolution.js";
 import { answerCommands, type RunTo } from "../exec/run-to.js";
 import type { GateMode, OfsEvent, TaskTrigger } from "../exec/events.js";
 import {
@@ -161,6 +165,8 @@ export interface TaskSummary {
   trigger?: TaskTrigger;
   /** Who created it, from its `task.created`; absent for a task from before that was recorded. */
   createdBy?: Actor;
+  /** The commit that may hold this failed task's work and waits for an answer (docs/cli.md). */
+  nearMatch?: NearMatch;
   createdAt: string;
   updatedAt: string;
 }
@@ -257,6 +263,8 @@ export function taskSummary(
   if (stack !== undefined) out.stack = stack;
   const artifacts = taskArtifacts(events);
   if (artifacts.length > 0) out.artifacts = artifacts;
+  const nearMatch = waitingNearMatch(store, task);
+  if (nearMatch !== undefined) out.nearMatch = nearMatch;
   return Object.assign(out, createdFields(events));
 }
 

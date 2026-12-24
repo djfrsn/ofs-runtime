@@ -1,6 +1,6 @@
 /**
  * The inbox: `GET /api/inbox?answered=&offset=` (every open gate of every factory with what a
- * person needs to answer it, oldest first, and a page of answered gates, most recent first; of one
+ * person needs to answer it, oldest first, the near matches that wait for an answer, and a page of answered gates, most recent first; of one
  * factory with `factory=`, and the answered ones narrowed by `gate=`, `by=`, `started=` and
  * `days=`, `inbox-history.ts`),
  * `GET /api/inbox/count` (open gates only, for the navigation), and
@@ -40,6 +40,7 @@ import { answeredView } from "./answered.js";
 import type {
   HistoryGateView,
   InboxHistoryResponse,
+  WaitingNearMatchView,
 } from "./inbox-history-types.js";
 import {
   answerDirection,
@@ -50,6 +51,7 @@ import {
   whoAnswered,
   startedTask,
 } from "./inbox-history.js";
+import { waitingNearMatches } from "./near-matches.js";
 import { findTask } from "./task.js";
 
 /** Answered gates sent in one page by default, and at most. */
@@ -162,11 +164,13 @@ function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
   const stale = () => noteStaleMinutes(ctx.home);
   const open: InboxGateView[] = [];
   const all: HistoryGateView[] = [];
+  const nearMatches: WaitingNearMatchView[] = [];
   const stores = new Map<string, Store>();
   for (const entry of ctx.home.factories()) {
     if (factory !== undefined && entry.id !== factory) continue;
     const store = ctx.home.store(entry);
     stores.set(entry.id, store);
+    nearMatches.push(...waitingNearMatches(entry, store));
     const index = ctx.index(entry);
     const startedBy = ({ taskId }: { taskId: string }) =>
       startOf(index.task(taskId));
@@ -207,6 +211,10 @@ function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
     answeredTotal: answered.length,
     ...historyChoices(all),
   };
+  if (nearMatches.length > 0)
+    response.nearMatches = nearMatches.toSorted((a, b) =>
+      a.nearMatch.at.localeCompare(b.nearMatch.at),
+    );
   if (offset + page.length < answered.length)
     response.answeredNext = offset + page.length;
   return response;

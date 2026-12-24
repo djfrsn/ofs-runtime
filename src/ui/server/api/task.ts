@@ -162,6 +162,7 @@ async function taskDetailView(
     view.factorySource = { ...detail.factorySource };
   if (detail.createdBy !== undefined) view.createdBy = detail.createdBy;
   view.decisions = detail.decisions;
+  view.nearMatch = detail.nearMatch;
   const startedBy = startOf(facts);
   if (startedBy !== undefined) view.startedBy = startedBy;
   if (detail.delivery !== undefined) {
