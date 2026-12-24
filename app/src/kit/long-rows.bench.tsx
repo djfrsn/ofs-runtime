@@ -39,7 +39,7 @@ const ROWS: readonly LongRow[] = [
     text: "search-index",
     mark: "running",
     state: "Running",
-    back: { count: 2, detail: "Visits of each stage above one" },
+    back: { count: 2, detail: "How often the task was sent back" },
     place: "implement",
     start: { text: "issues", detail: "Started by the poll trigger issues" },
     cost: COST,

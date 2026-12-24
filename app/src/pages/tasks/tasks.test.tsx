@@ -360,7 +360,7 @@ const answerOf = (count: number): TasksResponse => ({
   factories: [{ id: FACTORY, name: "storefront" }],
   stages: ["implement"],
   runtimeAlive: true,
-  definitions: { rework: "Visits above one." },
+  definitions: { rework: "How often a task was sent back." },
 });
 
 test("a task that comes while nobody is at the list is listed at once", async () => {

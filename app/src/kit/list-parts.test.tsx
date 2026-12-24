@@ -187,7 +187,7 @@ test("a row is a link named by its text and its state, with its facts in one ord
       rows={[
         row("1", {
           title: "task 1 · X-1",
-          back: { count: 1200, detail: "Visits above one" },
+          back: { count: 1200, detail: "How often it was sent back" },
           pill: { state: "fail", word: "Failed at check", detail: "why" },
           place: "check",
           start: { text: "Manual", detail: "Started by hand" },

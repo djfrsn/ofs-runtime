@@ -147,7 +147,7 @@ function reworkText(task: TaskDetailView): string {
     .filter(([, visits]) => visits > 1)
     .map(([stage, visits]) => `${stage} ×${visits}`)
     .join(", ");
-  return `${task.rework} (${stages})`;
+  return `sent back ${task.rework}× (visits: ${stages})`;
 }
 
 function facts(
