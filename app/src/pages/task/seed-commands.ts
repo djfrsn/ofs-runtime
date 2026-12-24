@@ -5,6 +5,8 @@
 import {
   type Acted,
   type Refused,
+  type Right,
+  rightsWith,
   type Session,
   SESSION_PATH,
   TASK_RIGHTS_PATH,
@@ -23,16 +25,32 @@ export const DELEGATE: Session = {
   token: "made-up",
 };
 
-export const ALL: TaskRights = { person: { may: true }, accept: { may: true } };
-/** A delegate the machine config lets accept a change of this factory, and nothing else. */
-export const ACCEPT_ONLY: TaskRights = {
-  person: {
+export const ALL = rightsWith(() => ({ may: true }));
+
+/** The sentence `ofs <command> --as foreman-bot` is refused with, where no rule gives it that. */
+const noRuleFor = (command: string, action: string): Right => ({
+  may: false,
+  reason: `refusing to ${action} as foreman-bot: no rule of delegate "foreman-bot" gives it ${command} in factory storefront. The rule that would allow it, which a person declares in config.yaml (docs/config.md): delegates.foreman-bot.commands: [{ factory: storefront, commands: [${command}] }].`,
+});
+const NO_RESOLVE = noRuleFor("resolve", "resolve a task");
+/** A delegate the machine config gives nothing for this factory's tasks. */
+export const NO_RULE: TaskRights = {
+  cancel: noRuleFor("cancel", "cancel a task"),
+  retry: noRuleFor("retry", "retry a task"),
+  resolve: NO_RESOLVE,
+  confirm: NO_RESOLVE,
+  refuse: NO_RESOLVE,
+  say: noRuleFor("say", "write to a task"),
+  accept: {
     may: false,
     reason:
-      'this control room acts as the delegate "foreman-bot", and cancelling, retrying, resolving and writing to a task are a person\'s commands: run them in your own terminal',
+      'delegate "foreman-bot" has no `accept` entry for factory storefront (a person declares it under `delegates` in config.yaml, see docs/config.md)',
   },
-  accept: { may: true },
 };
+/** A delegate the machine config lets accept a change of this factory, and nothing else. */
+export const ACCEPT_ONLY: TaskRights = { ...NO_RULE, accept: { may: true } };
+/** A delegate the machine config gives the four commands for this factory, and no accepting. */
+const COMMANDS_ONLY: TaskRights = { ...ALL, accept: NO_RULE.accept };
 
 type View = typeof FAILED;
 
@@ -116,6 +134,13 @@ const RUN_STOPPED: View = {
 export const COMMAND_STATES = {
   running: commanding(STATES.running, RUNNING, PERSON, ALL, taken(RUN_STOPPED)),
   runningDelegate: commanding(STATES.running, RUNNING, DELEGATE, ACCEPT_ONLY),
+  runningGiven: commanding(
+    STATES.running,
+    RUNNING,
+    DELEGATE,
+    COMMANDS_ONLY,
+    taken(RUN_STOPPED),
+  ),
   // The retry is taken and the task fails at once again: the page shows it failed, as before.
   failedAgain: commanding(STATES.failed, FAILED, PERSON, ALL, taken(FAILED)),
   held: commanding(STATES.held, HELD, PERSON, ALL, taken(ACCEPTED)),
@@ -136,6 +161,13 @@ export const COMMAND_STATES = {
   failed: commanding(STATES.failed, FAILED, PERSON, ALL, taken(RETRIED)),
   failedResolve: commanding(STATES.failed, FAILED, PERSON, ALL, taken(SETTLED)),
   failedDelegate: commanding(STATES.failed, FAILED, DELEGATE, ACCEPT_ONLY),
+  failedGiven: commanding(
+    STATES.failed,
+    FAILED,
+    DELEGATE,
+    COMMANDS_ONLY,
+    taken(RETRIED),
+  ),
   // Somebody retried it first: the server says so, and from then on that the task runs.
   failedTooLate: commanding(STATES.failed, FAILED, PERSON, ALL, {
     status: 409,

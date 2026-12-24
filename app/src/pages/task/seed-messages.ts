@@ -5,10 +5,10 @@
 import {
   type Acted,
   type Refused,
+  rightsWith,
   type Session,
   SESSION_PATH,
   TASK_RIGHTS_PATH,
-  type TaskRights,
 } from "../../../../src/app/act.ts";
 import type {
   TaskMessagesResponse,
@@ -16,7 +16,7 @@ import type {
 } from "../../../../src/ui/server/api/messages-types.ts";
 import { minutesAgo } from "../../data/made-up.ts";
 import type { MadeUpAct, PageState } from "../bench.ts";
-import { COMMAND_STATES } from "./seed-commands.ts";
+import { ALL, COMMAND_STATES } from "./seed-commands.ts";
 import { messagesOf } from "./seed-reply-to.ts";
 import { made, RUNNING, task } from "./seed.ts";
 
@@ -52,11 +52,7 @@ const PERSON: Session = {
 const READ_ONLY =
   "this control room was started with --read-only: it changes nothing. Run the command in a terminal on this machine";
 const NOBODY: Session = { acts: { kind: "none", reason: READ_ONLY } };
-const MAY: TaskRights = { person: { may: true }, accept: { may: true } };
-const MAY_NOT: TaskRights = {
-  person: { may: false, reason: READ_ONLY },
-  accept: { may: false, reason: READ_ONLY },
-};
+const MAY_NOT = rightsWith(() => ({ may: false, reason: READ_ONLY }));
 
 type View = typeof RUNNING;
 
@@ -75,7 +71,7 @@ function writing(
       [SESSION_PATH, session],
       [
         `${TASK_RIGHTS_PATH}/${view.id}`,
-        session.acts.kind === "person" ? MAY : MAY_NOT,
+        session.acts.kind === "person" ? ALL : MAY_NOT,
       ],
     ]),
     ...(act !== undefined && { act }),

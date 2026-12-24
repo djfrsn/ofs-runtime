@@ -169,13 +169,26 @@ export const Started = z.object({
 export type Started = z.infer<typeof Started>;
 
 /**
- * What the session may do with one task. `person` is whether it may give the commands the page
- * gives for a person alone (cancel, retry, resolve, confirm, refuse, say); `accept` whether it may accept a change of the factory's
- * files for the task, which a delegate the machine config names for that factory may do too.
- * Whether the task is in a state that takes the command is the runtime's to say when it is given.
+ * What the session may do with one task: a right for each of `TASK_ACTS`. A person may do all of
+ * them, a delegate those the machine config gives it for the task's factory, by the rule its
+ * command with `--as` is held to. Whether the task is in a state that takes the command is the
+ * runtime's to say when it is given.
  */
-export const TaskRights = z.object({ person: Right, accept: Right });
+export const TaskRights = z.record(z.enum(TASK_ACTS), Right);
 export type TaskRights = z.infer<typeof TaskRights>;
+
+/** The rights of a session with one task, where `right` says each. */
+export const rightsWith = (
+  right: (act: (typeof TASK_ACTS)[number]) => Right,
+): TaskRights => ({
+  cancel: right("cancel"),
+  retry: right("retry"),
+  resolve: right("resolve"),
+  confirm: right("confirm"),
+  refuse: right("refuse"),
+  accept: right("accept"),
+  say: right("say"),
+});
 
 const task = line(64);
 

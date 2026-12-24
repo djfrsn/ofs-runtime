@@ -13,6 +13,7 @@ import {
 } from "../../src/app/act.js";
 import type { NearMatchFound } from "../../src/exec/events/task.js";
 import { recordNearMatch } from "../../src/exec/resolve-task.js";
+import type { DelegableCommand } from "../../src/registry/delegates.js";
 import { locateTask } from "../../src/runtime/records.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import type {
@@ -21,7 +22,7 @@ import type {
   TasksResponse,
 } from "../../src/ui/server/api-types.js";
 import { logOf } from "../review/helpers.js";
-import { personEnv } from "../runtime/helpers.js";
+import { cli, personEnv } from "../runtime/helpers.js";
 import { json } from "../ui/helpers.js";
 import {
   AGENT,
@@ -188,30 +189,60 @@ describe("a near match answered from the control room", () => {
     // The one nobody answered is among what happened; the one that waits is not.
     expect(task.nearMatchSteps?.map(({ commit }) => commit)).toEqual([FIRST]);
   });
+});
 
-  it("is a person's, as resolving is: a delegate and a read-only room give none", async () => {
-    const { s } = await waiting("match-agent");
-    declare(s.home, {
-      "foreman-bot": {
-        commands: [{ factory: s.factory, commands: ["resolve"] }],
-      },
-    });
-    const agent = await room(s.home, AGENT);
-    const readOnly = await room(s.home, PERSON, { readOnly: true });
-    const rights = await agent.get(`${TASK_RIGHTS_PATH}/${s.taskId}`);
-    expect(TaskRights.parse(JSON.parse(rights.body)).person.may).toBe(false);
-    for (const act of ["confirm", "refuse"] as const) {
+describe("a near match and who may answer it", () => {
+  it.each(["confirm", "refuse"] as const)(
+    "%s is a delegate's where the config gives it resolve, as at the command line, and never a read-only room's",
+    async (act) => {
+      const { s } = await waiting(`match-agent-${act}`);
+      const agent = await room(s.home, AGENT);
+      const readOnly = await room(s.home, PERSON, { readOnly: true });
       const body = { task: s.taskId, commit: FIRST };
+      const right = async () => {
+        const rights = await agent.get(`${TASK_RIGHTS_PATH}/${s.taskId}`);
+        return TaskRights.parse(JSON.parse(rights.body))[act];
+      };
+      const gives = (commands: DelegableCommand[]) =>
+        declare(s.home, {
+          "foreman-bot": { commands: [{ factory: s.factory, commands }] },
+        });
+
+      gives(["retry", "cancel", "say"]);
       const refused = await give(agent, act, body);
       expect(refused.status).toBe(403);
-      expect(refusal(refused).error).toContain("only a person may resolve");
-      expect(
-        (await readOnly.act(`${TASK_ACT_PATH}/${act}`, body, "x")).status,
-      ).toBe(403);
-    }
-    expect((await lastOf(s)).payload).toMatchObject({ kind: "found" });
-  });
+      const { error } = refusal(refused);
+      expect(await right()).toEqual({ may: false, reason: error });
+      const command = await cli(
+        ["resolve", s.taskId, `--${act}`, FIRST, "--as", "foreman-bot"],
+        { home: s.home, env: AGENT, interactive: false },
+      );
+      expect(command.code).toBe(2);
+      expect(command.err).toContain(error);
+      const path = `${TASK_ACT_PATH}/${act}`;
+      expect((await readOnly.act(path, body, "x")).status).toBe(403);
+      expect((await lastOf(s)).payload).toMatchObject({ kind: "found" });
 
+      gives(["resolve"]);
+      expect(await right()).toEqual({ may: true });
+      const sent = await give(agent, act, body);
+      expect(sent.status, sent.body).toBe(200);
+      expect(await lastOf(s)).toMatchObject({
+        type: act === "confirm" ? "task.resolved" : "task.near_match",
+        payload: {
+          by: "delegate",
+          delegate: "foreman-bot",
+          rule: { factory: s.factory, commands: ["resolve"] },
+          channel: "control-room",
+          actor: { kind: "delegate", name: "foreman-bot", via: "control-room" },
+          commit: FIRST,
+        },
+      });
+    },
+  );
+});
+
+describe("a near match that another command ends", () => {
   it("ends with a retry, which leaves what was found among what happened", async () => {
     const { s, r } = await waiting("match-retry");
     const sent = await r.act(`${TASK_ACT_PATH}/retry`, { task: s.taskId });
