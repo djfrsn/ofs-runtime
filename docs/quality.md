@@ -291,9 +291,12 @@ change on:
   lower and ends the step as a failure, so the steps after it still run: the time report, and in
   `test-browser` job the issue. `test/quality/time-ci.test.ts` fails when the workflow and the
   pin file differ, so a ceiling is not raised by editing the workflow alone.
-- **A budget for each suite's test files**, read from Vitest's JSON report: no single file's span
-  (its first test's start to its last test's end) may be over `fileSeconds`, and the spans of all
-  files added up may not be over `totalSeconds`. The three suites are `gate-linux` (the root suite
+- **A budget for each suite's test files**, read from Vitest's JSON report. The spans of all files
+  added up (a file's first test's start to its last test's end) may not be over `totalSeconds`, or
+  the job fails. A single file over `fileSeconds` is a warning on the run and does not fail it:
+  where the change lands (the merge queue, or a run on main), `node quality/time.ts ask` opens an
+  issue with the label `factory`, and the factory starts a task that makes the file faster. One
+  issue a run, for the slowest file, and none while one is open for it. The three suites are `gate-linux` (the root suite
   on Linux, with coverage), `gate-windows` (the root suite on Windows) and `browser`. Each is
   spread over runners and held against its pins once, as the reports of all its runners made one,
   so its total is the whole suite's whichever runner a file went to. The tests of `ui/` and `app/`

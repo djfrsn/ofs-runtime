@@ -188,6 +188,12 @@ describe("the time step of each suite", () => {
       expect(
         steps.filter((text) => text.includes("time.ts check")),
       ).toHaveLength(1);
+      // A slow file is asked for after the check, where a change lands and never on a pull request.
+      const ask = steps.indexOf(`node quality/time.ts ask ${suite} ${REPORT}`);
+      expect(ask).toBeGreaterThan(check);
+      expect(stepsOf(job)[ask]?.if).toBe(
+        "always() && github.event_name != 'pull_request'",
+      );
     },
   );
 

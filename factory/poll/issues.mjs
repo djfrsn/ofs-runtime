@@ -4,7 +4,9 @@
 // An issue's text becomes the request of an agent on this machine, on a public repository
 // where anyone can open an issue. So an issue is listed only when both hold:
 // - it carries the label `factory`, which only someone with write access can set, and
-// - it was written by an owner, a member or a collaborator of the repository.
+// - it was written by an owner, a member or a collaborator of the repository, or by this
+//   repository's own workflow (quality/time.ts asks for a fix of a slow test file). The forge
+//   sets the author, and a run on a fork's pull request may not write issues.
 // Its acceptance criteria are the numbered list under a heading "Acceptance criteria"; the
 // request is the title and the text before that heading. An issue without the list is still
 // listed: this factory refuses it, and the poll log then says why.
@@ -14,6 +16,7 @@ import { pathToFileURL } from "node:url";
 const REPOSITORY = "gigabrain-os/ofs-runtime";
 const LABEL = "factory";
 const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+const WORKFLOW = "github-actions[bot]";
 const CRITERIA_HEADING = /^#{1,6}\s*acceptance criteria\s*:?\s*$/i;
 const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
 
@@ -36,12 +39,16 @@ export function splitBody(body) {
   };
 }
 
+const trusted = (issue) =>
+  TRUSTED.has(issue.author_association) ||
+  (issue.user?.type === "Bot" && issue.user.login === WORKFLOW);
+
 /** The items of a listing of issues as the forge's API returns them. */
 export function itemsOf(issues) {
   const items = [];
   for (const issue of issues) {
     if (issue.pull_request) continue; // the API lists pull requests as issues
-    if (!TRUSTED.has(issue.author_association)) continue;
+    if (!trusted(issue)) continue;
     const labels = (issue.labels ?? []).map((label) =>
       typeof label === "string" ? label : label.name,
     );

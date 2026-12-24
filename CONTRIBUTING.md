@@ -36,8 +36,8 @@ Work reaches it in two ways:
 
 - **An issue with the label `factory`.** The factory polls the open issues every ten minutes and
   starts one task for each labelled issue, once, with the ticket `I-<number>`. Only an issue
-  written by an owner, member or collaborator of the repository is taken; anybody else's is
-  ignored, label or not. Write what should change and why, and under a heading
+  written by an owner, member or collaborator of the repository, or by its own CI workflow (a test
+  file over its time limit), is taken; anybody else's is ignored, label or not. Write what should change and why, and under a heading
   `Acceptance criteria` a numbered list of given/when/then sentences: the review judges the change
   against exactly those. A pull request that says `Closes #<number>` closes the issue when it
   merges. `ofs triggers issues` shows each poll and what it started.

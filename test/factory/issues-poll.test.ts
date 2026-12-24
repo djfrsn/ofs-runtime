@@ -39,6 +39,17 @@ describe("factory/poll/issues.mjs", () => {
       expect(itemsOf([issue({ author_association: who })])).toEqual([]);
   });
 
+  it("lists a labelled issue of the repository's own workflow, and of no other bot or namesake", () => {
+    const by = (login: string, type: string, labels = ["factory"]) =>
+      itemsOf([
+        issue({ author_association: "NONE", user: { login, type }, labels }),
+      ]);
+    expect(by("github-actions[bot]", "Bot")).toHaveLength(1);
+    expect(by("github-actions[bot]", "Bot", ["bug"])).toEqual([]);
+    expect(by("other-app[bot]", "Bot")).toEqual([]);
+    expect(by("github-actions", "User")).toEqual([]);
+  });
+
   it("leaves out an issue without the label, and a pull request", () => {
     expect(itemsOf([issue({ labels: [{ name: "bug" }] })])).toEqual([]);
     expect(itemsOf([issue({ pull_request: { url: "x" } })])).toEqual([]);
