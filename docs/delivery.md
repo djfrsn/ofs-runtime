@@ -1569,7 +1569,8 @@ part that did: without that a type error of the change's would read as a broken 
 - When a change is broken and the base fails in another part, the landing waits for the base first.
 - That holds for a task that mends the base too ([below](#when-the-target-branch-is-red)): when its
   own landing fails the check while the base is still red, it waits and keeps the other landings
-  waiting, until the base moves or the stage's `retry` ends.
+  waiting. It checks again when the base has moved or 15 minutes have passed, and the wait ends
+  with another outcome or with the stage's `retry`.
 - The exit codes 126 and 127 are read wherever in the check they come from: a change whose check
   calls a program that is not installed goes to a person as `failed`.
 - `mend.mjs` tells a slot that was left by the check's bound alone, so where it is used the

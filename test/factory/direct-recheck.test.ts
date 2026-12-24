@@ -61,7 +61,7 @@ function looking(check: string, recheck: string) {
     fs.appendFileSync(${JSON.stringify(notes)}, JSON.stringify({
       on: process.env.LAND_RECHECK_ON, cwd: process.cwd(), size: text.length,
       whole: text.trimEnd().endsWith("the greeting failed"),
-      settings: Object.keys(process.env).filter((n) => /^LAND_|^PULL_REQUEST$/.test(n)).sort(),
+      settings: Object.keys(process.env).filter((n) => /^(LAND_|MEND_|PULL_REQUEST$|OFS_OUTPUTS_FILE$)/.test(n)).sort(),
       slot: JSON.parse(fs.readFileSync(${JSON.stringify(at.slot)}, "utf8")), now: Date.now(),
     }) + "\\n");
   `;
@@ -72,6 +72,7 @@ function looking(check: string, recheck: string) {
       LAND_RECHECK: RECHECK,
       RECHECK_FILE: at.checkFile("recheck.cjs", note + recheck),
       OFS_TASK_ID: "t-looks1",
+      MEND_STRATEGY: "strategy.mjs",
     },
     runs: () =>
       readFileSync(notes, "utf8")

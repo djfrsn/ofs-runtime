@@ -754,7 +754,7 @@ async function attempt(env, said) {
       );
 
   // Before the forge is asked anything: a landing that waits its turn costs it no call.
-  const slot = takeSlot(paths, settings.stale,env.OFS_TASK_ID ?? "");
+  const slot = takeSlot(paths, settings.stale, env.OFS_TASK_ID ?? "");
   if (slot.own) return { waiting: SLOT_OWN };
   if (!slot.held)
     return { waiting: slot.by ? `${SLOT_HELD} (task ${slot.by})` : SLOT_HELD };
