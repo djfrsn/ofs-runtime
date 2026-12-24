@@ -5,6 +5,7 @@
  * `ofs start`. The event says where it came from: the starter's `via` is `control-room`.
  */
 import type { StartBody, Started } from "../../act.js";
+import { documentsProblem } from "../../../documents/attach.js";
 import { parseCriteria } from "../../../exec/criteria.js";
 import { RegistryError } from "../../../registry/registry.js";
 import { startTask, type StartOptions } from "../../../runtime/api.js";
@@ -32,7 +33,7 @@ const runCommand = (body: StartBody) =>
 
 const firstLine = (text: string) => text.split("\n", 1)[0] ?? "";
 
-/** What the runtime is asked to start; 422 for criteria it would not read. */
+/** What the runtime is asked to start; 422 for criteria or documents it would not take. */
 function startOf(
   body: StartBody,
   starter: Starter,
@@ -52,6 +53,16 @@ function startOf(
     if (read.criteria === undefined)
       throw new ActRefused(422, `the criteria: text ${read.problem}`, command);
     start.criteria = read.criteria;
+  }
+  if (body.documents !== undefined && body.documents.length > 0) {
+    const documents = body.documents.map((one) => ({
+      ...one,
+      source: one.name,
+    }));
+    // The rules of `ofs run --attach`, before the task is made.
+    const problem = documentsProblem(documents);
+    if (problem !== undefined) throw new ActRefused(422, problem, command);
+    start.documents = documents;
   }
   return start;
 }

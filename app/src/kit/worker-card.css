@@ -439,3 +439,47 @@
   cursor: default;
   text-decoration: none;
 }
+
+/* On a phone the names are whole, and what is said of them goes under them. */
+@container style(--ofs-phone: 1) {
+  :is(
+    .kit-worker-head-name,
+    .kit-worker-staffed-name,
+    .kit-worker-staffed-about,
+    .kit-worker-task-name
+  ) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .kit-worker-staffed > li,
+  .kit-worker-task {
+    flex-wrap: wrap;
+    padding-block: var(--ofs-space-2);
+    gap: var(--ofs-space-1) var(--ofs-space-3);
+  }
+
+  .kit-worker-staffed-name {
+    flex: 1 1 0;
+  }
+
+  .kit-worker-staffed-about {
+    order: 1;
+    flex: 1 1 100%;
+    padding-inline-start: calc(
+      var(--ofs-size-worker-staffed-tile) +
+      var(--ofs-space-3)
+    );
+  }
+
+  .kit-worker-task-name {
+    flex: 1 1 calc(100% - var(--ofs-size-worker-task-mark) - var(--ofs-space-3));
+  }
+
+  .kit-worker-task-stage {
+    margin-inline-start: calc(
+      var(--ofs-size-worker-task-mark) +
+      var(--ofs-space-3)
+    );
+  }
+}

@@ -104,3 +104,11 @@
   :is(.ofs-score-kpi-label, .ofs-score-kpi-value, .ofs-score-kpi-note) {
   color: var(--ofs-ink-disabled);
 }
+
+/* On a phone the name and the line under the number are whole. */
+@container style(--ofs-phone: 1) {
+  :is(.ofs-score-kpi-name, .ofs-score-kpi-note) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

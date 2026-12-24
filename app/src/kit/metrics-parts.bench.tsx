@@ -233,6 +233,38 @@ const METRICS_PARTS_STATES: readonly BenchState[] = [
     ),
   },
   {
+    name: "Table with the trend of each row",
+    draw: () => (
+      <FigureTable
+        label="Quality by worker"
+        empty="No task has a value in this range."
+        columns={[
+          { id: "name", label: "Worker" },
+          { id: "tasks", label: "Tasks reviewed", end: true },
+          { id: "trend", label: "Trend" },
+        ]}
+        rows={[
+          {
+            id: "a",
+            cells: {
+              name: { kind: "mono", text: "implementer" },
+              tasks: { kind: "figure", text: "358", to: TASKS },
+              trend: { kind: "trend", values: [3, 5, 4, null, 6, 9] },
+            },
+          },
+          {
+            id: "b",
+            cells: {
+              name: { kind: "mono", text: UNBROKEN },
+              tasks: { kind: "figure", text: "–" },
+              trend: { kind: "trend", values: [null, null] },
+            },
+          },
+        ]}
+      />
+    ),
+  },
+  {
     name: "Table of a few numbers",
     draw: () => (
       <FigureTable

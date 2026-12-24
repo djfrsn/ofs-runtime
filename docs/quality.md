@@ -296,8 +296,8 @@ change on:
 - **A budget for each suite's test files**, read from Vitest's JSON report. The spans of all files
   added up (a file's first test's start to its last test's end) have a budget, `totalSeconds`, and
   each file has a cap, `fileSeconds`. **Neither stops a change.** What is over is a warning on the
-  run, and where the change lands (the merge queue, or a run on main), `node quality/time.ts ask`
-  opens an issue with the label `factory`, and the factory starts a task that makes it faster. One
+  run, and on main `node quality/time.ts ask` opens an issue with the label `factory` when the
+  median of ten runs is over (below), and the factory starts a task that makes it faster. One
   issue a run for the slowest file and one for the suite, and none while one is open for the same.
   A file has one issue however many suites it is slow in: while it is open, another suite that
   finds the file over writes one comment there, with its numbers. A suite over its budget gets no
@@ -321,6 +321,40 @@ prints the ten slowest files to the log and the job summary on every run, and
 keeps the report as an artifact (`vitest-report-<suite>`) for 14 days. A report that is missing,
 malformed or another suite's fails the step, so that dropping the reporter does not switch the
 budget off.
+
+**Ten runs ask for a fix, not one.** An issue starts a paid task, and one run says as much of its
+runners as of the tests. On 2026-12-24, over 23 runs of main with nearly the same tests, `gate-linux` took 1,003 to 1,377 s
+against its pin of 1,206 and was over it in 7 of them, while the median of all 23 was 1,117 s.
+`gate-windows` took 2,338 to 3,582 s against 3,262 over 22 runs, was over in 6, and its median was
+2,876 s. Two commits that differ in two test files measured 1,114 and 1,294 s. Several issues and
+paid tasks came from a slow set of machines. So `ask` decides like this, for a suite's total and
+for each file alike (`quality/time-median.ts`, D-time-median-1):
+
+- **The median of ten runs of main** is held against the pin: the present run and the nine newest
+  finished ones whose report can be read, among the last 30 runs. Asked after each run of the two
+  series above, this opens no issue; with every figure half as high again it opens one at the
+  tenth run.
+- **Only runs younger than the last closed issue of the same subject count**, so that a fix is not
+  judged by the runs before it. The subject is this suite's total, or this file in any suite, and a
+  run is as old as its creation on the forge. With fewer than ten that count no issue is opened,
+  and the step says how many there are: for the suite always, for a file when it is over its cap
+  in the present run. A closed issue of a file does not take runs from the suite's total. But a
+  suite gets no issue when it would be inside its budget with that file at its cap in the runs
+  from before the issue was closed.
+- **The issue** says the median, the lowest and the highest beside the pin, lists the ten runs with
+  their addresses, and for a suite its slowest files by their median.
+- **What cannot be read is left out and named**, in the log and the job summary, and an older run
+  takes its place: an artifact that is gone, a report that is malformed. When the runs or the
+  issues cannot be listed, nothing is opened and the next run on main asks again. The step
+  succeeds either way.
+
+The earlier reports are the artifacts of those runs, fetched at the same time. That took 2.4 to 3.1 s
+for each suite from one Mac on 2026-12-24, and the summary of each run on main says what it took there.
+Reading them is given up after 45 seconds, because the job has a ceiling of two minutes.
+
+The price: a suite that really grows gets its issue about five runs later than before, and
+after its issue is closed the same suite, or the same file, is not asked for again until ten more
+runs are in. The warning on each run is there from the first.
 
 The pins as they were set on 2026-12-23, from the last ten successful runs on main (13:14 to
 20:26 UTC) and a margin over the highest of the ten:
@@ -369,12 +403,12 @@ minute (it runs one step), `windows-tests` to about 7 minutes with 5 for its tes
 added up to between 2,828 and 3,548 s in the six runs measured before the change. It is now held
 against the whole suite. The suite fits because the temp folder made its files faster: four
 runs had a fifth to spare and one an eighth, where the pin's margin was a half. A slow set of
-runners can put it over, and then the suite gets faster, as for any pin. After five runs on main `fileSeconds` for Windows can
+runners can put one run over, which is a warning and no issue. After five runs on main `fileSeconds` for Windows can
 fall from 179 to about 150. **The Linux total has no room.** It was 1,157 s in one of these runs, 96% of its pin, and
 between 674 and 1,106 s in the six runs measured before the change. Between the lowest and
 the highest of these runs the same files took a fifth longer across the board, which is the
-runner and not a file; five runs do not say whether running on three runners adds to it. A run
-over the pin fails the required check, and the answer is a faster file, not the pin:
+runner and not a file; five runs do not say whether running on three runners adds to it. When the
+median of ten runs is over the pin, the answer is a faster file, not the pin:
 `test/quality/clock.test.ts` and `test/runtime/cli-binary-agent.test.ts` are the two longest.
 
 The browser suite as it is since 2026-12-24, on four runners, from five runs of the whole suite
@@ -416,11 +450,12 @@ by a tenth. It catches one that grows by half, names the files, and the ceiling 
 when it is over `totalSeconds`. A file over its cap is that file's work. A total that is over with
 no file over is the suite: look at the ten slowest and at what the change added. A job that ended
 at its ceiling without a report was stopped while the tests ran: read the last file the log names.
-A runner slower than the ones measured can put a suite over with no fault in any change: compare
-with the same step of the runs before it.
+A runner slower than the ones measured can put a suite over with no fault in any change, which is
+why one run opens no issue: on main, the step after it prints the median.
 
-**A new test should fit.** A change that puts a suite over still lands. The task that follows makes
-something faster or moves what it covers down a level; it does not raise the pin.
+**A new test should fit.** A change that puts a suite over still lands. The task that follows, once
+the median of ten runs is over, makes something faster or moves what it covers down a level; it does
+not raise the pin.
 
 - A permutation of formatting or of a view's state belongs in a component test of `ui/` or `app/`,
   not in a browser test: see the performance study in

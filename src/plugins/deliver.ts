@@ -109,7 +109,7 @@ async function deliverTo(pass: Pass, child: PassProcess): Promise<void> {
     const ms = Math.round(performance.now() - from);
     const records = checkAnswer(answer, {
       plugin: plugin.manifest,
-      views: registered.views,
+      declared: registered,
       events: batch,
     });
     store.commit(id, { cursor, events: batch.length, ms, skipped }, records);

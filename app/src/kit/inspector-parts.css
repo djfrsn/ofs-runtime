@@ -396,3 +396,11 @@ button.kit-way-name:is(:hover, [data-force="hover"] *) {
 .kit-info-note {
   margin-block-end: var(--ofs-space-3);
 }
+
+/* On a phone a name and a label take the lines they need. */
+@container style(--ofs-phone: 1) {
+  :is(.kit-stat-label, .kit-way-name, .kit-step-name, .kit-worker-name) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

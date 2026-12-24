@@ -15,4 +15,6 @@
     var(--ofs-yellow-400),
     var(--ofs-yellow-400)
   );
+  /* The room under what can be done on a card, on a phone. */
+  --ofs-size-waits-foot: 14px;
 }

@@ -1062,7 +1062,7 @@ stop the task (D-run-documents-1). Each file is judged by itself, in the order l
 too large, of another kind, outside the folder, unreadable or over the 8 MiB of the task is left
 out, `document.refused` records its path and the rule, and the others are attached. A person sees
 what is missing and why, a file that was not there included, in `ofs show <task>` (*documents not
-attached*, `documentsLeftOut` with `--json`) and in the Documents tab of the task's page, until a
+attached*, `documentsLeftOut` with `--json`) and among the Artifacts of the task's page, until a
 later visit of the stage attaches it. A factory for which the file is needed lets the
 command check it and exit with a code that fails.
 

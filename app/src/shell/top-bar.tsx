@@ -36,7 +36,7 @@ function RunnerState(props: {
       trigger={
         <button type="button" className="shell-runner" data-runner={runner}>
           <span className="shell-runner-mark" />
-          {WORDS[runner]}
+          <span className="shell-runner-word">{WORDS[runner]}</span>
         </button>
       }
     >

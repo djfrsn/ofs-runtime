@@ -27,6 +27,7 @@ import { routes as courseRoutes } from "./api/course.js";
 import { routes as pullRequestRoutes } from "./api/pull-requests.js";
 import { routes as visitRoutes } from "./api/visit.js";
 import { routes as contributionRoutes } from "./api/contributions.js";
+import { routes as pluginMeasureRoutes } from "./api/plugin-measures.js";
 import { routes as automationsRoutes } from "./api/automations.js";
 import { routes as landingRoutes } from "./api/landing.js";
 import { routes as poolRoutes } from "./api/pool.js";
@@ -79,6 +80,7 @@ const ROUTES: readonly Route[] = [
   ...pullRequestRoutes,
   ...visitRoutes,
   ...contributionRoutes,
+  ...pluginMeasureRoutes,
   ...automationsRoutes,
   ...landingRoutes,
   ...poolRoutes,

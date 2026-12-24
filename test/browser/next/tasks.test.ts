@@ -344,8 +344,10 @@ describe("a row says more of its task when it is pointed at", () => {
       await page.getByRole("button", { name: /^Sort/ }).focus();
       const focused = page.locator(".ofs-long-link:focus");
       while ((await focused.count()) === 0) await page.keyboard.press("Tab");
-      await page.locator(TIP).waitFor();
-      expect(await page.locator(TIP).innerText()).toContain("Queued");
+      // The tip of the control before it may still be closing.
+      await expect
+        .poll(() => page.locator(TIP).allInnerTexts())
+        .toEqual([expect.stringContaining("Queued")]);
       await page.keyboard.press("Escape");
       await expect.poll(() => page.locator(TIP).count()).toBe(0);
       expect(await focused.count()).toBe(1);

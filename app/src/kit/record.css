@@ -842,3 +842,12 @@
 .kit-tab-panel > .ofs-record-page-body {
   margin-top: 0;
 }
+
+/* Out to the edges of the page area on a phone. */
+@container style(--ofs-phone: 1) {
+  .ofs-record-page-strip {
+    padding-inline: var(--ofs-space-4);
+    margin-inline: calc(-1 * var(--ofs-space-4));
+    margin-top: calc(-1 * var(--ofs-space-4));
+  }
+}

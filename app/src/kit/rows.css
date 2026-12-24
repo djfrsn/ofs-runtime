@@ -256,3 +256,21 @@
 .ofs-rows .kit-pill {
   min-height: var(--ofs-size-pill-small);
 }
+
+/* On a phone the columns keep a width that can be read, and the rows scroll in their own box. */
+@container style(--ofs-phone: 1) {
+  .ofs-rows-scroll,
+  .ofs-rows-box {
+    position: relative;
+    overflow-x: auto;
+  }
+
+  .ofs-rows {
+    min-width: var(--ofs-size-rows-least);
+  }
+
+  .ofs-rows-text {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

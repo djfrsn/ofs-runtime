@@ -172,3 +172,20 @@
   outline: var(--ofs-focus-ring);
   outline-offset: var(--ofs-focus-offset);
 }
+
+/* On a phone a name takes the lines it needs. */
+@container style(--ofs-phone: 1) {
+  :is(.ofs-amount-name, .ofs-amount-words) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-amount-name {
+    width: auto;
+    flex: 5 1 0;
+  }
+
+  :is(.ofs-amount-track, .ofs-amount-words) {
+    flex: 3 1 0;
+  }
+}
