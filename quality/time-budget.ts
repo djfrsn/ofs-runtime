@@ -326,6 +326,18 @@ export function overBudget(
   return over;
 }
 
+/** The spans as they would be with each named file at the limit for one file, where it is over it. */
+export function atLimit(
+  spans: readonly FileSpan[],
+  names: ReadonlySet<string>,
+  pin: SuitePin,
+): FileSpan[] {
+  return spans.map(({ name, seconds }) => ({
+    name,
+    seconds: names.has(name) ? Math.min(seconds, pin.fileSeconds) : seconds,
+  }));
+}
+
 function lowered(pinned: number, highest: number, margin: number): number {
   if (highest <= 0) return pinned;
   return Math.min(pinned, Math.ceil(highest * (1 + margin)));
