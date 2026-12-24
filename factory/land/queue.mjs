@@ -104,7 +104,7 @@ function fatal(message) {
  * One call of `gh`, run to its end: what it printed, or an error that says what to do.
  * `advice` is what a person does when the forge itself refuses the call.
  */
-function gh(host, args, advice) {
+export function gh(host, args, advice) {
   const run = spawnSync("gh", args, {
     encoding: "utf8",
     maxBuffer: 16 * 1024 * 1024,
@@ -131,7 +131,7 @@ function gh(host, args, advice) {
 }
 
 /** What `gh api` answered, as JSON. */
-function answer(host, args, advice) {
+export function answer(host, args, advice) {
   const said = gh(host, ["api", ...args, "--hostname", host], advice);
   try {
     return JSON.parse(said);
@@ -141,7 +141,7 @@ function answer(host, args, advice) {
 }
 
 /** One GraphQL call: the answer's `data`. */
-function ask(host, query, variables, advice) {
+export function ask(host, query, variables, advice) {
   const fields = Object.entries(variables).flatMap(([name, value]) => [
     "-f",
     `${name}=${value}`,
@@ -168,7 +168,7 @@ export const rerunCall = (host, repo, run) => [
 ];
 
 /** Whether this conclusion or state, in either case, is a failure. */
-const isFailed = (how) => FAILED.has(String(how ?? "").toUpperCase());
+export const isFailed = (how) => FAILED.has(String(how ?? "").toUpperCase());
 
 /** The names of the checks among `nodes` that failed. */
 function failedNames(nodes) {
@@ -193,8 +193,8 @@ function dropped(host, removal) {
 }
 
 /** The forge said this caller asks too often, or failed by itself (a 5xx answer). */
-const LIMITED = /rate limit|abuse detection|HTTP 429/i;
-const BROKEN = /HTTP 5\d\d/;
+export const LIMITED = /rate limit|abuse detection|HTTP 429/i;
+export const BROKEN = /HTTP 5\d\d/;
 
 /** What the task says while a call the forge did not answer is asked again. */
 function unanswered(error) {
