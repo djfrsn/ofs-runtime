@@ -350,6 +350,20 @@ export const COMPLETE = task("t-done1", {
   cost: madeUpCost(2.31),
 });
 
+/** The work was on main before the task began: no pull request, and the commit that holds it. */
+function unchanged(): TaskDetailView {
+  const { delivery: _none, ...rest } = COMPLETE;
+  return {
+    ...rest,
+    id: "t-done2",
+    nothingDelivered: {
+      base: "main",
+      commit: "8c1d0e47b2a95f3360d1",
+      at: minutesAgo(5),
+    },
+  };
+}
+
 const LONG = "a-task-with-a-name-that-does-not-fit-in-any-one-line-of-the-page";
 
 const LONG_NAMES = task("t-long1", {
@@ -451,6 +465,7 @@ export const STATES = {
   cancelled: made(CANCELLED),
   resolved: made(RESOLVED),
   complete: made(COMPLETE),
+  unchanged: made(unchanged()),
   longNames: made(LONG_NAMES),
   // The files of the factory do not validate: its map has no blueprint.
   fieldsAbsent: older(made(fieldsAbsent(), {})),

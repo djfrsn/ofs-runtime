@@ -4,6 +4,8 @@
  * succeed, what its agent turns cost and the reasoning effort each ran at. What `ofs show`, the MCP tool `get_task` and the
  * control room's task page are built from.
  */
+import { taskNothing } from "../deliver/state.js";
+import type { NothingDelivered } from "../deliver/types.js";
 import {
   documentsLeftOut,
   storedDocuments,
@@ -104,6 +106,11 @@ export interface TaskDetail extends TaskSummary {
    */
   runTo?: RunTo;
   result?: Json;
+  /**
+   * That the task's last delivery had nothing to deliver, and the commit of the base that holds
+   * the work (docs/delivery.md). Absent for a task that delivered a pull request.
+   */
+  nothingDelivered?: NothingDelivered;
   /**
    * The acceptance criteria in force: those given with the request (`ofs run --criteria`), or
    * those of the last answer that replaced them (`ofs answer --criteria`). Absent without any.
@@ -274,7 +281,17 @@ function taskDocumentsLeftOut(
   return leftOut.length === 0 ? {} : { documentsLeftOut: leftOut };
 }
 
-/** Adds what the task's turns say: the effort of each, and the requests that were refused. */
+/** That its delivery had nothing to deliver, or no field at all: also with a pull request. */
+function nothingDelivered(
+  store: Store,
+  { id, delivery }: TaskSummary,
+): Pick<TaskDetail, "nothingDelivered"> {
+  if (delivery !== undefined) return {};
+  const nothing = taskNothing(store.eventsOf(id, ["deliver.nothing"]));
+  return nothing === undefined ? {} : { nothingDelivered: nothing };
+}
+
+/** Adds what the task's turns say:the effort of each, and the requests that were refused. */
 function noteTurns(detail: TaskDetail, store: Store): void {
   detail.reportedEffort = turnEfforts(
     store.eventsOf(detail.id, ["turn.completed"]),
@@ -344,6 +361,7 @@ export function taskDetail(
     ...taskInterventions(store, task.id),
     ...delegatedCommands(store, task.id),
     ...taskFindings(store, task.id),
+    ...nothingDelivered(store, summary),
   };
   if (task.result !== undefined) detail.result = task.result;
   const runTo = taskRunTo(store, task.id);

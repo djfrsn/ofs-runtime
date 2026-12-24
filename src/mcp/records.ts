@@ -308,6 +308,8 @@ interface AgentTaskProgress extends AgentTaskState {
   turnEffort?: string[];
   /** The findings of the last run that recorded any, and how many runs did (docs/guarantees.md). */
   findings?: TaskDetail["findings"];
+  /** That the last delivery had nothing to deliver, and the base's commit that holds the work. */
+  nothingDelivered?: TaskDetail["nothingDelivered"];
 }
 
 /** The effort of the task's turns, counted and per turn, as `get_task` carries them. */
@@ -320,6 +322,14 @@ function effortOf(
     turnEffort: turns.map(turnEffortLine),
   };
 }
+
+/** That a task's delivery had nothing to deliver, or no field at all. */
+const nothingOf = ({
+  nothingDelivered,
+}: Pick<TaskDetail, "nothingDelivered">): Pick<
+  TaskDetail,
+  "nothingDelivered"
+> => (nothingDelivered === undefined ? {} : { nothingDelivered });
 
 /** What `get_task` returns. */
 export interface AgentTaskDetail extends AgentTaskProgress {
@@ -378,6 +388,7 @@ export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
   if (task.findings !== undefined) progress.findings = task.findings;
   return {
     ...progress,
+    ...nothingOf(task),
     ...effortOf(task.reportedEffort),
     workspace: task.workspace,
   };

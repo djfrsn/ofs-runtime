@@ -326,6 +326,14 @@ export const SAYS_WORK = {
       { fail: "Delivery failed" },
       ...quiet(str(p["cause"]), str(p["reason"])),
     ),
+  "deliver.nothing": (p) =>
+    plain(
+      "trigger",
+      "Nothing to deliver: the work is on ",
+      { code: str(p["base"]) ?? "the target" },
+      " as ",
+      { code: shortCommit(str(p["commit"]) ?? "") },
+    ),
   "deliver.synced": (p) =>
     plain(
       "trigger",

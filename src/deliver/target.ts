@@ -12,12 +12,13 @@ import {
   remoteMatches,
   type RemoteRepo,
 } from "../registry/remote.js";
-import type { WorkspacePreparedPayload } from "../exec/events.js";
+import type { NewEvent, WorkspacePreparedPayload } from "../exec/events.js";
 import type { RepoRef } from "../model/types.js";
-import type { DeliverCause } from "./types.js";
+import type { DeliverCause, DeliverRemote } from "./types.js";
 import type { DeliverSpec } from "./settings.js";
 import {
   PROGRAM_TIMEOUT_MS,
+  programPath,
   runProgram,
   tail,
   withoutCredentials,
@@ -70,6 +71,12 @@ export interface DeliveryTarget {
   base: string;
 }
 
+/** The remote of a payload, as the log names it (never a URL). */
+export function remoteOf(target: DeliveryTarget): DeliverRemote {
+  const remote = { repository: target.repository, remote: target.remote };
+  return target.host === undefined ? remote : { ...remote, host: target.host };
+}
+
 /**
  * Builds the runner of `git` and `gh` for one delivery.
  *
@@ -92,6 +99,45 @@ export function toolRunner(
       stderr: withoutCredentials(result.stderr, secrets),
     };
   };
+}
+
+/** The `git` and `gh` of one delivery, and how each is run. */
+export interface DeliveryTools {
+  git: string;
+  gh: string;
+  /**
+   * Runs `git`, with the cleaned environment minus everything a named identity could speak
+   * through: the push is git's own and is never given a token (`gitEnvironment`).
+   */
+  run: RunTool;
+  /** The cleaned environment; the `gh` of a named identity adds its two variables to it. */
+  env: NodeJS.ProcessEnv;
+  /** What the delivery notices that somebody else did: recorded however it ends. */
+  noticed: NewEvent[];
+}
+
+/**
+ * `git` and `gh` as this machine has them, or why the delivery cannot run at all. Both are looked
+ * up on the `PATH` of the cleaned environment; `git` is then run with `gitEnv`, which is that
+ * environment without anything a named identity could speak through (decision 330).
+ */
+export function findTools(
+  env: NodeJS.ProcessEnv,
+  gitEnv: NodeJS.ProcessEnv,
+): Step<DeliveryTools> {
+  const git = programPath("git", env);
+  if (git === undefined)
+    return stop(
+      "git-missing",
+      "git is not on the PATH of the commands the runtime runs, so the task's branch cannot be pushed; install git, or pass its folder through commands.env.pass (docs/config.md)",
+    );
+  const gh = programPath("gh", env);
+  if (gh === undefined)
+    return stop(
+      "gh-missing",
+      "the GitHub CLI (gh) is not on the PATH of the commands the runtime runs, so no pull request can be opened; install it from cli.github.com and sign it in with: gh auth login",
+    );
+  return { git, gh, run: toolRunner(gitEnv), env, noticed: [] };
 }
 
 /**

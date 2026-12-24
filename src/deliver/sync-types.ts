@@ -44,6 +44,8 @@ export interface DeliverSyncedPayload {
   head: string;
   /** The target's head, as fetched (`current`, `merged`, `conflict`, `refused`). */
   target?: string;
+  /** `true` when the target holds every commit of `head` already (`current`, `merged`). */
+  held?: true;
   /** The merge commit the runtime made (`merged`): the commit the checks run on and the push is pinned to. */
   merged?: string;
   /**

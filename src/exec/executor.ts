@@ -108,7 +108,7 @@ import {
 import { stageDelivery, type DeliveryOutcome } from "../deliver/deliver.js";
 import { postStageReview } from "../review/post-step.js";
 import type { Identities } from "../identity/tokens.js";
-import { withPullRequest } from "../deliver/outputs.js";
+import { deliveredOutputs } from "../deliver/outputs.js";
 import { deliverPrompt } from "../deliver/prompt.js";
 import { syncedTarget, taskOnto } from "../deliver/state.js";
 import { syncTarget } from "../deliver/sync.js";
@@ -3523,9 +3523,9 @@ export class Executor {
         ],
       });
     }
-    // What the stage ends with: its turn's words, and the pull request a delivery opened or
-    // updated, which the runtime adds (docs/delivery.md).
-    const ended = withPullRequest(outputs, delivered.pullRequest);
+    // What the stage ends with: its turn's words, and what the runtime adds: the pull request a
+    // delivery opened or updated, or that there was nothing to deliver (docs/delivery.md).
+    const ended = deliveredOutputs(outputs, delivered);
     // The posting of a review stage's result, after the outputs were accepted and nothing can
     // reject the attempt any more: a posting that fails is recorded and the task goes on
     // (docs/review.md).

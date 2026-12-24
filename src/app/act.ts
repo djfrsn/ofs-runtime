@@ -165,6 +165,8 @@ export const Started = z.object({
   task: z.object({ id: z.string(), factory: z.string() }),
   /** Whether a runner is alive to run it; without one it waits for `ofs start`. */
   runnerAlive: z.boolean(),
+  /** One line, when a completed task of the factory carries the same ticket: which, and when. */
+  earlier: z.string().optional(),
 });
 export type Started = z.infer<typeof Started>;
 

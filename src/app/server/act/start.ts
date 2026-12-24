@@ -77,10 +77,14 @@ export async function startFor(
   if ("reason" in starter) throw new ActRefused(403, starter.reason, command);
   const runtime = openRuntime({ env, onNotice: () => {} });
   try {
-    const { task } = await startTask(runtime, startOf(body, starter, command));
+    const { task, earlier } = await startTask(
+      runtime,
+      startOf(body, starter, command),
+    );
     return {
       task: { id: task.id, factory: task.factory.id },
       runnerAlive: runtime.machine.runtimeProcess()?.alive ?? false,
+      ...(earlier !== undefined && { earlier: earlier.text }),
     };
   } catch (error) {
     if (error instanceof ActRefused) throw error;

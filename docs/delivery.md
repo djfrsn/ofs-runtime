@@ -76,7 +76,8 @@ blueprint:
 The stage **ends** with one output more, which no turn writes: `pullRequest`, the address of the
 pull request the runtime opened or updated. It is in `output.accepted` and in the stage's outputs,
 so a stage after the delivery is given it in its prompt like any other output of an earlier stage
-and never has to ask `gh` for it; a stage whose delivery did not finish has no such output, and
+and never has to ask `gh` for it; a stage whose delivery did not finish, or had
+[nothing to deliver](#nothing-to-deliver), has no such output, and
 neither has any other stage (decision 353). A command stage reads it with
 `{{outputs.<the delivering stage>.pullRequest}}` in `x-ofs.run.env`
 ([execution.md](execution.md#a-command-stage)), which is how the wait of
@@ -589,6 +590,62 @@ are open:
   remote, and a server that does not know the route answers 404, which is recorded as
   `publish-failed`.
 
+## Nothing to deliver
+
+A task's work can turn out to be on the target branch already: another task did it, or somebody
+merged it meanwhile. The task's branch then holds no commit its base lacks, and a forge opens no pull
+request for that. The delivery sees it before it asks the forge and records it: the event
+`deliver.nothing`, with the base and the commit of the base that holds the work. It pushes
+nothing, opens no pull request and calls `gh` for nothing (only a task
+[on top of another one](#a-task-on-top-of-another-task) asks first which branch is its base). It is
+not a failure, so the attempt stands and the agent is not asked again (D-nothing-to-deliver-1).
+
+**What is compared.** The last commit of the task with the target. A stage that
+[syncs](#syncing-with-the-target-branch) has compared the two already, and the delivery reads the
+answer from the sync's event (`held`). Without a sync the commit is compared with the checkout's
+remote-tracking branch: one comparison on this machine. A merge of the base that a sync made is no
+work of the task's and does not count. A worker can move the remote-tracking branch, so where that
+one says that commits of the task are on the base, the base is fetched and compared before it is
+believed. When git cannot say, the delivery goes on as ever (D-nothing-to-deliver-3).
+
+**The outputs** of the stage then hold, in place of `pullRequest`:
+
+| Output | Value |
+| --- | --- |
+| `delivered` | `nothing`. A stage that delivered a pull request has no such output |
+| `nothingDelivered` | The same in a sentence: `nothing was delivered: the branch holds what main holds (<commit>)` |
+
+Both are the runtime's, like `pullRequest`: a turn that writes one of them is not believed.
+
+**What follows is the blueprint's.** An edge reads the output like any other
+(D-nothing-to-deliver-2):
+
+```yaml
+to:
+  - stage: end
+    when: There was nothing to deliver.
+    x-ofs:
+      when: { output: delivered, equals: nothing }
+  - stage: ship
+    when: Any other delivery.
+```
+
+`ofs validate` refuses a comparison with another value, since the edge could never be followed, and
+names the edge (`x-ofs/when-delivered`). Without such an edge the task goes on as after any
+delivery. A later command stage that is given `{{outputs.<stage>.pullRequest}}` then fails once,
+before its command starts, with that sentence in its reason.
+
+**This repository's factory** sends such a task from `early_checks` to `review`, which judges the
+criteria on the files as they are. An approval completes the task by way of `nothing_to_land`, with
+no visit to `ship` or `land`; a review that asks for changes goes to `implement` with its findings.
+`deliver` has no such edge: when it is the one that finds nothing (somebody merged the early pull
+request meanwhile, or the early checks are off), the task goes on to `ship`, and the landing, which
+needs the pull request, fails once and says why (D-nothing-to-deliver-4).
+
+`ofs show` then says `status: completed: nothing to change; the work is on main as <commit>`, and
+the task's page says the same. A task that did deliver a pull request, which somebody then merged,
+shows that pull request instead. What the numbers count is in [`numbers.md`](numbers.md).
+
 ## When it cannot be done
 
 The attempt fails and the stage is asked again (within `x-ofs.maxAttempts`), with a message that
@@ -628,7 +685,8 @@ pull request that is open (decision 314). Its causes:
 ## The crash rule
 
 `deliver.started` is written on its own, in its own transaction, right before anything is pushed.
-A log that holds it with no `deliver.pushed`, `deliver.pull_request` or `deliver.failed` after it
+A log that holds it with no `deliver.pushed`, `deliver.pull_request`, `deliver.failed` or
+`deliver.nothing` after it
 says the runtime died mid-delivery. **The next process does the delivery again**, and says so
 (`deliver.started.again: true`): pushing the same branch again changes nothing, and "find, then
 create or edit" finds the pull request the dead process opened and updates it. The log shows
@@ -787,8 +845,8 @@ passes that gate, and what follows it is guarded.
   delivery's round is listed: an older one said what an older commit held.
 - `ofs log <task>` has one line per delivery event.
 - The events and their fields are in [`events.md`](events.md): `deliver.started`,
-  `deliver.pushed`, `deliver.pull_request`, `deliver.failed`, `deliver.stack_linked`,
-  `deliver.stack_skipped`, `deliver.stack_failed`, `deliver.artifact_published`,
+  `deliver.pushed`, `deliver.pull_request`, `deliver.failed`, `deliver.nothing`,
+  `deliver.stack_linked`, `deliver.stack_skipped`, `deliver.stack_failed`, `deliver.artifact_published`,
   `deliver.artifact_skipped` and `deliver.synced`. The task's page knows `deliver.synced` by
   type and shows it with the commits (the overlapping or conflicted files listed);
   `ofs show <task> --times` lists each sync with its time and its fetch's.
@@ -1026,6 +1084,7 @@ what the commit (`author`) and the forge (`mergedBy`) say, never as the one who 
 | A push to the branch on the remote | At a [sync](#syncing-with-the-target-branch), once the task has pushed | The branch's head on the remote with the commits the log names as the task's own and the ones made in its worktree |
 | The same | At the push of a delivery | Where the branch was before the push, as git's own answer says; for a push that was refused, the branch's head on the remote |
 | A merge | When a delivery looks for the branch's pull request | Whether the pull request the task delivered has merged, and no landing of the task can have done it |
+| A merge | When a delivery has [nothing to deliver](#nothing-to-deliver) after the task delivered a pull request | Whether the base holds what that pull request was opened or updated with, and no landing of the task can have done it |
 | A merge | When the [landing](#landing) finds the pull request merged | Whether an earlier run of the landing can have merged or queued it |
 
 A push is recorded once for each newest commit, with how many commits it holds (a merge counts as
@@ -1111,7 +1170,9 @@ would still come back after the gate, which is what the option is there to preve
    pushes the task's branch and opens a draft pull request, or updates the one that is open, as
    any delivery does; only the task's branch is pushed. The forge starts its checks by itself.
    The stage waits for nothing. Its turn writes a few words that `deliver` replaces.
-2. `early_started` writes one output, which the first edge of `review` reads. It is how the
+   When the branch holds nothing `main` lacks there is nothing to check, and the task goes to
+   `review` without the next stage ([Nothing to deliver](#nothing-to-deliver)).
+2. `early_started` writes one output, which the second edge of `review` reads. It is how the
    review's edges know that there are checks to wait for.
 3. The review runs. Whatever its verdict, the task goes to `early_result`, a command stage that
    reads the **required** checks (those the rules of `main` on the forge name) of the reviewed

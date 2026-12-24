@@ -24,6 +24,20 @@ function publishing(f: Fixture, documents: unknown): Fixture {
 
 export const DELIVER_CASES: Case[] = [
   {
+    // What the diagnostic says, and what is valid: `when-delivered.test.ts`.
+    name: "when: delivered of a delivering stage compared with a value it never has",
+    base: "full",
+    mutate: (f) =>
+      publishing(f, true)
+        .set(F, [...STAGES, "triage", "to", 0, "x-ofs"], {
+          when: { output: "delivered", of: "wrapup", equals: "all" },
+        })
+        .set(F, [...STAGES, "triage", "to", 1, "x-ofs"], {
+          when: { output: "risk", equals: "high" },
+        }),
+    expect: [["x-ofs/when-delivered", F]],
+  },
+  {
     name: "deliver: rework requires an actual delivery check",
     base: "full",
     mutate: (f) =>

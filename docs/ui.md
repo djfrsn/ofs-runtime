@@ -554,7 +554,8 @@ names. `documents` is a list of `name` and `content`, the whole text of each fil
 under the rules of `--attach` ([`execution.md`](execution.md)); for them the body of this act alone
 may have 20 MiB. The task is created through the function `ofs run --detach` calls, always detached: the
 server queues it and runs no step of it, and the body has no field that could ask it to. The answer
-is the task's id, its factory's id and `runnerAlive`. What the runtime refuses (a key that is not
+is the task's id, its factory's id and `runnerAlive`, and `earlier`, one line, when a completed task of
+the factory has the same ticket ([`cli.md`](cli.md)); the page does not show that line yet. What the runtime refuses (a key that is not
 one, a factory that requires criteria and got none, a factory that cannot run) is answered 422 in
 its sentence, an unknown factory 404, each with the `ofs run --detach` command for the same task.
 `--stage`, `--risk`, `--effort` and `--onto` are not taken: a task that

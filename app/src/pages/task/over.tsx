@@ -15,6 +15,7 @@ import { LooksFinishedOver } from "./looks-finished.tsx";
 import { ResolveForm } from "./resolve-form.tsx";
 import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
 import { Settled } from "./settled.tsx";
+import { shortCommit } from "./stepped-in.tsx";
 import { sentence } from "./words.ts";
 
 /** The stage the task was at before the one it stopped in: where it would be sent back to. */
@@ -85,6 +86,22 @@ export const Over = (props: OverProps) => (
   </LooksFinishedOver>
 );
 
+/** Of a completed task whose work was on its base before: why it has no pull request. */
+function Unchanged({ task }: { readonly task: TaskData }) {
+  const { status, nothingDelivered: held } = task;
+  if (status !== "completed" || held === undefined) return null;
+  return (
+    <Notice
+      tone="found"
+      label="Nothing to change"
+      title="Completed: nothing to change"
+    >
+      The work is on <code>{held.base}</code> as{" "}
+      <code>{shortCommit(held.commit)}</code>.
+    </Notice>
+  );
+}
+
 /** What stops the task, or how a person ended it. */
 function End(props: OverProps) {
   const { task, blueprint, now } = props;
@@ -93,7 +110,8 @@ function End(props: OverProps) {
   const { status, stage } = task;
   if (task.finishedByHand !== undefined || task.resolved !== undefined)
     return <Settled task={task} now={now} />;
-  if (status !== "failed" && status !== "cancelled") return null;
+  if (status !== "failed" && status !== "cancelled")
+    return <Unchanged task={task} />;
   const at = stage === undefined ? null : <code>{stage}</code>;
   const before = stageBefore(task);
   const kept = <Kept branch={task.repositories[0]?.branch} />;

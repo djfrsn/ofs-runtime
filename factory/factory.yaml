@@ -8,7 +8,8 @@ description: >-
   decides at the `ship` gate whether to merge it, and the runtime then checks it on
   main's newest commit and pushes it: the task is completed when its change is on main. Changes that touch only the
   control room and the documents skip the human question and are landed the same way
-  (see docs/dogfood.md).
+  (see docs/dogfood.md). A task whose work is on main already is reviewed as it is and completed
+  without a pull request.
 
 codeForges:
   - github
@@ -208,7 +209,15 @@ blueprint:
           draft: true
           # A round that changed nothing keeps the words and makes no turn.
           reuse: true
-      to: early_started
+      to:
+        # The branch holds no commit main lacks (docs/delivery.md, "Nothing to deliver"): there is
+        # no pull request and no check to wait for. The review reads the criteria against the tree.
+        - stage: review
+          when: There was nothing to deliver, because main holds everything the branch does.
+          x-ofs:
+            when: { output: delivered, equals: nothing }
+        - stage: early_started
+          when: The draft pull request is open.
 
     # What the edges of `review` read: this stage has outputs only when the early checks are on.
     early_started:
@@ -238,7 +247,11 @@ blueprint:
       to:
         # Every edge carries a condition, so the runtime follows the list itself: nothing but the
         # review, and the forge's checks when they were started early, decides whether the change
-        # is delivered. With the early checks off the first edge never holds.
+        # is delivered. With the early checks off the first two edges never hold.
+        - stage: nothing_to_land
+          when: There was nothing to deliver before this review.
+          x-ofs:
+            when: { output: delivered, of: early_checks, equals: nothing }
         - stage: early_result
           when: The forge's checks were started before this review.
           x-ofs:
@@ -251,6 +264,41 @@ blueprint:
           when: The review approved the change (verdict approved).
           x-ofs:
             when: { output: verdict, equals: approved }
+
+    # No agent turn. A stage of its own because an edge reads one output, and what follows here takes
+    # two: that nothing was delivered, and the verdict. `early_started` cannot tell the first: an
+    # earlier round may have opened a pull request. It carries the review on, as `early_result` does.
+    nothing_to_land:
+      description: >-
+        Runs when the change was on main already. An approving review completes the task; any other
+        sends it back to the implementer.
+      worker: reporter
+      prompt: The runtime notes that the task had nothing to deliver, and what the review said.
+      outputs: >-
+        { "result": "nothing", "reason": "...", "review": { "verdict": "...", "findings": [...] } }.
+      x-ofs:
+        run:
+          shell: sh
+          command: >-
+            node -e "const e=process.env;require('node:fs').writeFileSync(e.OFS_OUTPUTS_FILE,
+            JSON.stringify({result:'nothing',reason:e.NOTHING,
+            review:{verdict:e.REVIEW_VERDICT,findings:JSON.parse(e.REVIEW_FINDINGS)}}))"
+          timeoutSeconds: 60
+          weight: 0
+          rerun: true
+          env:
+            NOTHING: "{{outputs.early_checks.nothingDelivered}}"
+            REVIEW_VERDICT: "{{outputs.review.verdict}}"
+            REVIEW_FINDINGS: "{{outputs.review.findings}}"
+      to:
+        - stage: implement
+          when: The review requested changes.
+          x-ofs:
+            when: { output: verdict, of: review, equals: changes_requested }
+        - stage: end
+          when: The review approved what main holds.
+          x-ofs:
+            when: { output: verdict, of: review, equals: approved }
 
     # No agent turn: the runtime runs the command until the required checks of the reviewed commit
     # have ended or its limit has passed. Failed checks send the task back whatever the review

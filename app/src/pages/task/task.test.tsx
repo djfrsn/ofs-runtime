@@ -73,6 +73,7 @@ test.each([
     "The local runner is offline. Queued tasks start as soon as it is back.",
   ],
   ["complete", "Completed in 58m· 5 stages · 2 gates · 5 workers"],
+  ["unchanged", "Completed: nothing to changeThe work is on main as 8c1d0e4."],
   ["long-names", "a-task-with-a-name-that-does-not-fit"],
   ["fields-absent", "Not available: the factory's files cannot be read"],
   ["no-such-task", "There is no task t-none."],

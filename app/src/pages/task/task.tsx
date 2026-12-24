@@ -273,6 +273,13 @@ function Happened(props: {
   );
 }
 
+/** Whether what the task's end was is said over the page (`Over`). */
+const hasEndToSay = (task: TaskData): boolean =>
+  task.status === "failed" ||
+  task.status === "cancelled" ||
+  task.finishedByHand !== undefined ||
+  (task.status === "completed" && task.nothingDelivered !== undefined);
+
 function Whole(props: {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
@@ -285,10 +292,6 @@ function Whole(props: {
   const views = taskViews(task);
   const shown = useViews(task, evidence, now);
   const queued = task.status === "queued";
-  const ended =
-    task.status === "failed" ||
-    task.status === "cancelled" ||
-    task.finishedByHand !== undefined;
   return (
     <>
       {queued && !task.runtimeAlive && (
@@ -301,7 +304,7 @@ function Whole(props: {
       )}
       <Record
         over={
-          ended ? (
+          hasEndToSay(task) ? (
             <Over task={task} blueprint={blueprint} now={now} />
           ) : undefined
         }

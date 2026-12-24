@@ -687,6 +687,13 @@ reads.
 Several tasks may carry one key — a slice redone, a rework started as a new task — and all of them
 are listed by `ofs tasks --ticket <key>`.
 
+When a task of this factory with the same key has **completed**, the answer says so in one line, on
+standard error and before the task runs: which one (the newest), when, its pull request, and the
+commit its landing recorded or that held its work already, as far as its log holds them. The task is
+created all the same; the line is there so that a person who starts work that was done already sees
+it. `--json` has it as `earlier` (`task`, `completedAt`, `pullRequest?` with `number` and `url`,
+`commit?`, and `text`, the line), and so has the MCP tool `start_task`.
+
 ```console
 $ ofs run "Show a task's ticket key everywhere" --ticket 0.2.5-2
 ```
@@ -1330,7 +1337,9 @@ the result from your checkout — the checkout a worktree that is still there na
 rewritten manifest cannot send that command to another repository; the **pull request** the runtime delivered, when it delivered one
 (`pull request: <url> (#<number>, <head> into <base>, draft|ready, opened|updated at <time>)`;
 field `delivery` with `--json`, and the same record in `ofs tasks --json`, the MCP task record and
-the control room's API — see [`delivery.md`](delivery.md)); the task this one is **on top of**
+the control room's API — see [`delivery.md`](delivery.md)), or, of a completed task whose work was on
+the target already, `status: completed: nothing to change; the work is on <base> as <commit>` (field
+`nothingDelivered`, [`delivery.md`](delivery.md#nothing-to-deliver)); the task this one is **on top of**
 (`on top of: task <id> (branch <branch>)`, field `onto`) and the **stack** its pull request is in,
 the URLs bottom to top or `stack: none` (field `stack`); the **artifacts** the last delivery
 published on that pull request, one per line with the name, the kind, the type, the bytes and

@@ -6,12 +6,20 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { z } from "zod";
+import type { PULL_REQUEST_OUTPUT, REASON_OUTPUT } from "../deliver/outputs.js";
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
 import type { Json, JsonObject } from "../model/types.js";
 import { EXIT_CODE_DEFAULT, type ExitResult, type RunSpec } from "./config.js";
 import type { OfsEvent } from "./events.js";
 import { slugify, type FactoryPaths } from "./home.js";
 import { TASK_BASE_ENV } from "./task-base.js";
+
+/**
+ * Two outputs of a delivery, held to its own words by type: `ofs validate` reads this file and
+ * loads no module of a delivery.
+ */
+const PULL_REQUEST: typeof PULL_REQUEST_OUTPUT = "pullRequest";
+const NOTHING_REASON: typeof REASON_OUTPUT = "nothingDelivered";
 
 /** A larger outputs file is refused rather than parsed: outputs are a result, not a payload. */
 const MAX_OUTPUTS_BYTES = 1024 * 1024;
@@ -130,10 +138,21 @@ function resolveValue(
   const held = outputs.success ? outputs.data[value.key] : undefined;
   if (held === undefined) {
     return {
-      failed: `x-ofs.run.env.${name} reads {{outputs.${value.stage}.${value.key}}}, and stage ${value.stage} has no output ${value.key} in this task`,
+      failed: `x-ofs.run.env.${name} reads {{outputs.${value.stage}.${value.key}}}, and ${whyMissing(value, outputs.data)}`,
     };
   }
   return { text: asText(held) };
+}
+
+/** Why a stage has no such output: for the pull request of a delivery, that there was nothing to deliver. */
+function whyMissing(
+  { stage, key }: { stage: string; key: string },
+  outputs: Record<string, Json> | undefined,
+): string {
+  const nothing = key === PULL_REQUEST ? outputs?.[NOTHING_REASON] : undefined;
+  return nothing === undefined
+    ? `stage ${stage} has no output ${key} in this task`
+    : asText(nothing);
 }
 
 /** When this visit of the stage started, an ISO time: the same for every run of one visit. */

@@ -142,6 +142,10 @@ export const BENCH: PageBench = new Map([
   ["resolved", { name: "Failed, and marked resolved", ...STATES.resolved }],
   ["complete", { name: "Completed", ...STATES.complete }],
   [
+    "unchanged",
+    { name: "Completed with nothing to change", ...STATES.unchanged },
+  ],
+  [
     "gates-not-opened",
     {
       name: "Completed past gates that did not open",
