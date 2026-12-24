@@ -104,7 +104,8 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   const { data, failed, factory, all, groups, frame, viewed, ...known } =
     useKnown(place);
   const shown = placed(known.shown, pages, all[0]?.id);
-  const [rail, turnRail] = useRail(openStorage);
+  const path = address.replace(/[?#].*$/s, "");
+  const [rail, turnRail] = useRail(openStorage, path);
   const area = useRef<HTMLElement>(null);
   // The page area says that it has the focus only to who asked for it there, by the skip link.
   const [skipped, setSkipped] = useState(false);
@@ -116,7 +117,7 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
 
   const live = useLive();
   useLinks();
-  useNewPage(area, address.replace(/[?#].*$/s, ""));
+  useNewPage(area, path);
   useGateNews(data?.gates, factory?.id);
   useWindowTitle(namedBy(crumbs, title), viewed?.name);
 
