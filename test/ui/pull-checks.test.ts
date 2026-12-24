@@ -2,6 +2,7 @@
  * The checks of a pull request as rows: each once, in a state that never claims more than the
  * forge said, the ones that matter first; and what a read that failed leaves.
  */
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { failureOf } from "../../src/ui/server/pull-forge.js";
 import {
@@ -249,7 +250,7 @@ describe("a read that failed", () => {
   it("passes on nothing of what gh printed, and no folder or credential of this machine", async () => {
     const secret = "tok_of_this_machine_5b1d";
     const home = await pullHome([], OPENED, { env: { SOME_TOKEN: secret } });
-    const own = `${home.dir}/home/config.yaml`;
+    const own = join(home.dir, "home", "config.yaml");
     home.gh.script([refused(`token ${secret} in ${own}: Authorization: x`)]);
     const failed = await home.ask();
     expect(failed.raw).not.toContain(secret);
