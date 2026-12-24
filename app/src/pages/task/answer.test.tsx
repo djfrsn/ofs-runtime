@@ -35,11 +35,14 @@ async function open(state: string) {
 
 const gate = () => screen.getByRole("region", { name: /^Human gate: ship/ });
 const button = () => within(gate()).getByRole("button", { name: /^Answer/ });
+/** The gate's own answers; how far one sends the task is chosen under them (`run-until.test.tsx`). */
+const answers = () =>
+  within(within(gate()).getByRole("group", { name: /^Your answer/ }));
 
 test("a person's form has every answer, no command and no mark that it only reads", async () => {
   await open("waiting");
   expect(
-    within(gate())
+    answers()
       .getAllByRole("radio")
       .map((one) => one.hasAttribute("disabled")),
   ).toEqual([false, false]);
@@ -100,7 +103,7 @@ test("an answer the server refuses shows its reason and its command, and the for
   expect(said.textContent).toContain("the answer could not be recorded");
   expect(said.textContent).toContain("ofs answer g-ship1 approve");
   expect(button().getAttribute("aria-busy")).toBeNull();
-  expect(within(gate()).getAllByRole("radio")).toHaveLength(2);
+  expect(answers().getAllByRole("radio")).toHaveLength(2);
   expect(server.sent).toHaveLength(1);
 });
 

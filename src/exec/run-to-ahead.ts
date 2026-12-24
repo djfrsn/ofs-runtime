@@ -130,7 +130,7 @@ function readsNothingNew(stage: Stage, gate: string): boolean {
 }
 
 /** Where the task can go from the gate with `choice`; undefined when that answer ends the task. */
-function nextFrom(
+export function nextFrom(
   store: Store,
   gate: GateRecord,
   graph: BlueprintIndex,

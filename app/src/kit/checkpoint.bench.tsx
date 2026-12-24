@@ -1,9 +1,9 @@
 /**
- * The parts for checkpoints, drawn from made-up answers of the reads that are not served yet
- * (`pages/task/seed-checkpoint.ts`), each through the page's own reading of it
- * (`pages/task/checkpoint-read.ts`): what the workbench shows is what a page will show of a real
- * answer. `live` draws the controls as they will be; the last state of each draws them as a page
- * may show them today, off.
+ * The parts for checkpoints, each through the page's own reading of an answer
+ * (`pages/task/checkpoint-read.ts`): what the workbench shows is what a page shows of a real
+ * answer. The answers are made up (`pages/task/seed-checkpoint.ts`): the one of a gate's ways has
+ * the shape the server gives, the others are of reads that are not served yet, whose controls
+ * `live` draws as they will be and the last state of each draws off, as a page may show them today.
  */
 import { minutesAgo } from "../data/made-up.ts";
 import {
@@ -13,16 +13,18 @@ import {
   readBlueprintCheckpoints,
   readRunUntil,
   readTaskCheckpoints,
+  NO_TARGET,
   runUntilOf,
   stopOf,
 } from "../pages/task/checkpoint-read.ts";
 import {
   BLUEPRINT_CHECKPOINTS,
   RUN_UNTIL,
+  RUN_UNTIL_NONE,
   STOPPED,
 } from "../pages/task/seed-checkpoint.ts";
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
-import { CheckpointCard, RunUntil, RunUntilLater } from "./checkpoint.tsx";
+import { CheckpointCard, RunUntil, RunUntilNone } from "./checkpoint.tsx";
 import { CheckpointsPane } from "./checkpoint-pane.tsx";
 import { CheckpointLine, PreApprovedLine } from "./gate-lines.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
@@ -60,13 +62,37 @@ const Card = (props: { readonly live?: boolean }) => (
   </CheckpointCard>
 );
 
+/** The choice under the answer `choice` with `to` chosen, as the form of a gate draws it. */
+const under = (choice: string, to: string) =>
+  read(runUntilOf(until, choice, to));
+
 const RUN_UNTIL_STATES: readonly BenchState[] = [
-  ...until.targets.map(
-    ({ to }): BenchState => ({
+  {
+    name: "Chosen: no target",
+    draw: () => <RunUntil {...under("approve", NO_TARGET)} />,
+  },
+  ...["next", "ready-for-review", "pull-request"].map(
+    (to): BenchState => ({
       name: `Chosen: ${to}`,
-      draw: () => <RunUntil {...runUntilOf(until, to)} live />,
+      draw: () => <RunUntil {...under("approve", to)} />,
     }),
   ),
+  {
+    name: "A target this answer cannot name",
+    draw: () => <RunUntil {...under("iterate", "ready-for-review")} />,
+  },
+  {
+    name: "Off: only a person chooses",
+    draw: () => (
+      <RunUntil
+        {...under("approve", NO_TARGET)}
+        locked={{
+          why: "Only a person says how far a task runs. From a person's terminal, for example:",
+          command: "ofs answer g-scope1 approve --to next",
+        }}
+      />
+    ),
+  },
   {
     name: "Long text",
     draw: () => (
@@ -74,6 +100,7 @@ const RUN_UNTIL_STATES: readonly BenchState[] = [
         targets={[
           { id: "a", label: UNBROKEN, sub: UNBROKEN, recommended: true },
           { id: "b", label: LONG, sub: LONG },
+          { id: "c", label: UNBROKEN, sub: LONG, off: LONG },
         ]}
         chosen="a"
         summary={LONG}
@@ -87,17 +114,13 @@ const RUN_UNTIL_STATES: readonly BenchState[] = [
           },
           { name: UNBROKEN, kind: "stage", words: "stage", does: "later" },
         ]}
-        live
+        locked={{ why: LONG, command: `ofs answer ${UNBROKEN}` }}
       />
     ),
   },
   {
-    name: "Not built yet: every control off",
-    draw: () => <RunUntil {...runUntilOf(until, undefined)} />,
-  },
-  {
-    name: "Not built yet: as the gate form shows it today",
-    draw: () => <RunUntilLater />,
+    name: "A gate that takes no target",
+    draw: () => <RunUntilNone why={RUN_UNTIL_NONE.none ?? ""} />,
   },
 ];
 

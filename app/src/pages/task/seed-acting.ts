@@ -13,6 +13,7 @@ import {
   TASK_RIGHTS_PATH,
   type TaskRights,
 } from "../../../../src/app/act.ts";
+import type { RunUntilResponse } from "../../../../src/ui/server/api/checkpoint-types.ts";
 import { minutesAgo } from "../../data/made-up.ts";
 import type { MadeUpAct } from "../bench.ts";
 import { ALL, NO_RULE } from "./seed-commands.ts";
@@ -43,6 +44,36 @@ const DELEGATE: Session = {
 const READ_ONLY =
   "this control room was started with --read-only: it changes nothing. Run the command in a terminal on this machine";
 
+/**
+ * How far an answer at the gate sends the task: `approve` goes on to `deliver`, the last stage,
+ * which opens the pull request; `reject` ends the task.
+ */
+const WAYS: RunUntilResponse = {
+  gate: gate?.gate ?? "",
+  answers: [
+    {
+      choice: "approve",
+      without: { steps: [{ name: "deliver", kind: "stage", does: "runs" }] },
+      targets: [
+        {
+          to: "next",
+          kind: "next",
+          steps: [{ name: "deliver", kind: "stage", does: "stops" }],
+        },
+        {
+          to: "pull-request",
+          kind: "end",
+          steps: [
+            { name: "deliver", kind: "stage", does: "runs" },
+            { name: "pull-request", kind: "checkpoint", does: "stops" },
+          ],
+        },
+      ],
+    },
+    { choice: "reject", ends: true, targets: [] },
+  ],
+};
+
 /** What the same session may do with the task: a person all of it, anybody else nothing. */
 const taskRightsOf = ({ acts }: Session): TaskRights =>
   acts.kind === "none"
@@ -63,6 +94,7 @@ const acting = (
     [SESSION_PATH, session],
     [RIGHTS_PATH, rights],
     [`${TASK_RIGHTS_PATH}/${WAITING.id}`, taskRightsOf(session)],
+    [`/api/gate/${GATE}/run-until`, WAYS],
   ]),
   ...(act !== undefined && { act }),
 });

@@ -535,7 +535,8 @@ the task is in a state that takes the command is not said here: the runtime says
 command is given. All three only read.
 
 **The acting route** is `POST /api/act/answer`. Its body is JSON, read by a schema the page
-shares (`src/app/act.ts`): `gate`, and any of `choice`, `text`, and the changes of the criteria
+shares (`src/app/act.ts`): `gate`, and any of `choice`, `text`, `to` (how far the task runs, as
+`ofs answer --to`), and the changes of the criteria
 that `ofs answer` takes (`criteria` for a whole list, or `addCriteria`, `removeCriteria`,
 `changeCriteria`). It is answered only when all of these hold, and each has its own refusal:
 

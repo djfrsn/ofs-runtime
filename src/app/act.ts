@@ -104,8 +104,9 @@ export const GateRights = z.discriminatedUnion("may", [
 export type GateRights = z.infer<typeof GateRights>;
 
 /**
- * An answer to a gate, as `ofs answer` takes one: the choice, the text, and what an answer that
- * sends the task back to work may say of its criteria. `criteria` is the whole list (`--criteria`,
+ * An answer to a gate, as `ofs answer` takes one: the choice, the text, how far the task runs from
+ * it (`to`, as `--to`: `next`, a checkpoint of the factory or `pull-request`), and what an answer
+ * that sends the task back to work may say of its criteria. `criteria` is the whole list (`--criteria`,
  * as texts and never as a file); the three others are single changes (`--remove-criterion`,
  * `--change-criterion`, `--add-criterion`) and do not go with it.
  */
@@ -114,6 +115,7 @@ export const AnswerBody = z
     gate: line(64),
     choice: line(200).optional(),
     text: z.string().max(100_000).optional(),
+    to: line(200).optional(),
     criteria: z.array(z.string().max(8000)).min(1).max(200).optional(),
     removeCriteria: z.array(line(64)).max(200).optional(),
     changeCriteria: z
