@@ -202,6 +202,8 @@ import ${JSON.stringify(base.href)};
     // declares `ofs correct-models`. `doctor`, which loads the agent driver, loads one more on
     // both sides: `model/session-total.ts`, a turn's own share of its session's cost, which the
     // driver and the spend report read alike.
+    // How long a task's agents worked (D-agent-hours-5) raised both sides by one for each command
+    // that loads the task's detail: `model/agent-time.ts`, the sum the numbers read alike.
     // The line `agent watch` (D-agent-children-3) raised both sides of `doctor` by two, on Windows
     // only, where it is listed: `doctor/agent-watch.ts` and `harness/agent-watch-windows.ts`.
     const agentWatch = process.platform === "win32" ? 2 : 0;
@@ -209,15 +211,15 @@ import ${JSON.stringify(base.href)};
       {
         args: ["verify", task],
         output: ": consistent (2 events)",
-        ceilings: [283, 233],
+        ceilings: [284, 234],
       },
-      { args: ["list"], output: "2 queued", ceilings: [282, 232] },
-      { args: ["inbox"], output: "no open gates", ceilings: [282, 232] },
-      { args: ["tasks"], output: "startup task 1", ceilings: [298, 249] },
+      { args: ["list"], output: "2 queued", ceilings: [283, 233] },
+      { args: ["inbox"], output: "no open gates", ceilings: [283, 233] },
+      { args: ["tasks"], output: "startup task 1", ceilings: [299, 250] },
       {
         args: ["log", task],
         output: "task created",
-        ceilings: [294, 244],
+        ceilings: [295, 245],
       },
       {
         args: ["evidence", task, "--no-open"],
@@ -227,7 +229,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["show", task],
         output: "startup task 1",
-        ceilings: [288, 238],
+        ceilings: [289, 239],
       },
       {
         args: ["validate", factory, "--json"],

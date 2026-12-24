@@ -26,6 +26,7 @@ import {
   withTaskDecisions,
   type TaskDetail,
 } from "../../runtime/read.js";
+import { agentTimeText } from "../../model/agent-time.js";
 import type { TaskTimes } from "../../exec/times.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
@@ -123,6 +124,19 @@ function deliveryLine(t: TaskDetail): string {
 function costLine(t: TaskDetail): string {
   if (t.cost === undefined || t.cost.turns === 0) return "";
   return `  cost: ${costTotalsText(t.cost)}\n`;
+}
+
+/**
+ * How long the task's agent turns took together, with the time from its start to its end beside
+ * it. Empty for a task with no agent turn at all, as the cost is.
+ */
+function agentTimeLine(t: TaskDetail): string {
+  if (t.agentTime === undefined || t.agentTime.turns === 0) return "";
+  const elapsed = {
+    ms: t.durationMs ?? 0,
+    ended: TERMINAL_STATUSES.includes(t.status),
+  };
+  return `  agent time: ${agentTimeText(t.agentTime, elapsed)}\n`;
 }
 
 /**
@@ -456,6 +470,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   if (t.repositories.length > 0)
     io.stdout(`  repositories:\n${formatRepositories(t.repositories, "    ")}`);
   io.stdout(costLine(t));
+  io.stdout(agentTimeLine(t));
   io.stdout(reportedEffortLines(t));
   io.stdout(documentLines(t.documents));
   io.stdout(leftOutLines(t.documentsLeftOut));

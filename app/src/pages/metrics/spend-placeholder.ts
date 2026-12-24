@@ -28,6 +28,7 @@ export const SPEND_PLACEHOLDER: SpendData = {
   range: { kind: "", label: "", from: "", to: "" },
   workers: [],
   previous: NO_PERIOD,
+  agentTime: { ms: null, notRecorded: 0, days: 0 },
   weeks: [],
   byModel: [],
   rework: { rounds: 0, tasks: [], cost: NO_COST },
