@@ -124,6 +124,7 @@ const KIND_OF = new Map<string, Kind>([
   ["scope.left", "lifecycle"],
   ["step.committed", "runtime"],
   ["workspace.prepared", "runtime"],
+  ["workspace.lock_removed", "runtime"],
   ["runner.started", "runtime"],
   ["runner.stopped", "runtime"],
   ["work.stopped", "lifecycle"],

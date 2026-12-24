@@ -102,9 +102,9 @@ export interface SeenRow extends Entry {
 
 /**
  * For each waiter that waits for its turn, by its id, the command of another party that asked
- * later and goes first: one that still waits and fits whenever this one does, else one that
- * holds units it was granted when there was room for either of the two and not for both. A
- * waiter that was passed only because it did not fit is not here.
+ * later and goes first: one that still waits and fits whenever this one does, or is urgent, else
+ * one that holds units it was granted when there was room for either of the two and not for both.
+ * A waiter that was passed only because it did not fit is not here.
  */
 export function turnsBehind<Row extends SeenRow>(
   rows: readonly Row[],
@@ -115,7 +115,9 @@ export function turnsBehind<Row extends SeenRow>(
   order.forEach((row, at) => {
     const later = (other: Row): boolean =>
       other.party !== row.party && other.seq > row.seq;
+    // An urgent one is not passed while it is short of units, however wide it is.
     const noWider = (other: Row): boolean =>
+      (rule.urgent?.has(other.party) === true && !rule.urgent.has(row.party)) ||
       unitsOf(other.weight, rule.size) <= unitsOf(row.weight, rule.size);
     const tookRoom = ({ granted, size, others }: Row): boolean => {
       if (granted === undefined || size === undefined || others === undefined)

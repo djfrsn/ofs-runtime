@@ -217,7 +217,9 @@ prices:
   at a gate holds none). Slots live in `$OFS_HOME/runtime.db`, shared by `ofs start` and
   foreground `ofs run`, `ofs answer`, `ofs retry` and `ofs resume`; a foreground command that
   finds no free slot says so and waits. A slot whose process died or whose heartbeat stopped
-  is taken over.
+  is taken over. A task whose automation says `x-ofs.poll.urgent: true` gets the next free slot
+  before the others ([execution.md](execution.md#poll-triggers)). How long a task waited for its
+  slot is in its log (`slot.waited`, [events.md](events.md#runners)).
 
 ### When the config is read
 

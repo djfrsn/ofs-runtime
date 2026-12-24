@@ -86,6 +86,7 @@ describe("people's interventions and the runtime's own events", () => {
             runner: "r1",
             takeover: { previousRunner: "r0" },
           }),
+          newEvent("slot.waited", { waitedMs: 221_040 }),
           newEvent("runner.stopped", { runner: "r1", status: "completed" }),
           newEvent("error", { during: "turn", message: "boom" }),
           newEvent("work.stopped", { during: "turn", reason: "cancelled" }),
@@ -99,6 +100,7 @@ describe("people's interventions and the runtime's own events", () => {
       "task retried by dana via cli",
       'task overridden by dana via cli: "skip it"',
       "runner started (took over a stale lease)",
+      "waited 221.0s for a run slot",
       "runner stopped (completed)",
       "error during turn: boom",
       "turn stopped: the task was cancelled",
@@ -111,6 +113,7 @@ describe("people's interventions and the runtime's own events", () => {
       render([
         newEvent("task.created", { request: "x", position: done }),
         newEvent("runner.started", { runner: "r1" }),
+        newEvent("slot.waited", { waitedMs: 1 }),
         newEvent("error", { during: "turn", message: "boom" }),
         newEvent("task.completed", { result: null }),
       ]),

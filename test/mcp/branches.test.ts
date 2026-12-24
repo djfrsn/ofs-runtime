@@ -98,8 +98,13 @@ describe("a task as the agent sees it", () => {
       });
       const detail = getTask(rt, started.task.id);
       const gate = present(detail.openGates[0], "the open gate");
-      const freeText = { ...gate, answers: [], expectedOutputs: "Say why." };
       const long = "x".repeat(3000);
+      const freeText = {
+        ...gate,
+        question: long,
+        answers: [],
+        expectedOutputs: "Say why.",
+      };
       const view = agentTaskDetail({
         ...detail,
         status: "failed",
@@ -131,6 +136,8 @@ describe("a task as the agent sees it", () => {
       expect(
         view.moreOpenGates?.map((g) => [g.allowedAnswers, g.humanAnswersOnly]),
       ).toEqual([[{ freeText: "Say why." }, HUMAN_ONLY_NOTE]]);
+      // An agent's own question holds what it did so far, and a delegate reads it whole here.
+      expect(view.moreOpenGates?.[0]?.question).toBe(long);
       expect(view.outputs["implement"]?.outputs).toEqual({
         list: [...Array.from({ length: 50 }, (_, i) => i), "… 2 more items"],
         text: cut(long, 1500),

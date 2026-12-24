@@ -37,6 +37,8 @@ export interface PollTrigger {
   leaseSeconds?: number;
   timeoutMs: number;
   maxItems: number;
+  /** The tasks it starts go first, for a run slot and in the work pool. */
+  urgent: boolean;
   /** The schedules: the poll is due when the first of them is. */
   crons: Cron[];
   /** The same schedules as the automation writes them (`schedule.cron`), for a person to read. */
@@ -74,6 +76,7 @@ function pollTrigger(
     run: String(poll["run"]),
     timeoutMs: setting(poll["timeoutSeconds"], DEFAULT_TIMEOUT_SECONDS) * 1000,
     maxItems: setting(poll["maxItems"], DEFAULT_MAX_ITEMS),
+    urgent: poll["urgent"] === true,
     crons,
     schedule,
   };

@@ -29,9 +29,15 @@ export async function headOf(dir: string): Promise<string> {
   return sha;
 }
 
+/**
+ * `--force` twice: git keeps a checkout locked while it makes it, and leaves it so when it is
+ * killed. The folder is the proof's own and nobody works in it, so its lock goes with it.
+ */
+const FORCE = ["--force", "--force"];
+
 /** Removes a proof checkout (registered or not). */
 async function removeCheckout(repoDir: string, path: string): Promise<void> {
-  if (existsSync(path)) await worktree(repoDir, ["remove", "--force", path]);
+  if (existsSync(path)) await worktree(repoDir, ["remove", ...FORCE, path]);
   rmSync(path, { recursive: true, force: true });
 }
 
@@ -44,11 +50,11 @@ export async function withCheckout<T>(
 ): Promise<T> {
   await removeCheckout(repoDir, path);
   mkdirSync(dirname(path), { recursive: true });
-  // `--force`: the path may still be registered by a checkout a crashed run left behind.
+  // The path may still be registered by a checkout a crashed run left behind.
   const added = await worktree(repoDir, [
     "add",
     "--detach",
-    "--force",
+    ...FORCE,
     path,
     commit,
   ]);

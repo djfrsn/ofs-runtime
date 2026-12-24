@@ -21,12 +21,13 @@ import {
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { taskFinallySteps } from "./finally.js";
 import { FoundWork } from "./found-work.js";
-import { slotRequest, type StopHow } from "./machine.js";
+import type { StopHow } from "./machine.js";
 import { RecentMap } from "./recent-map.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { runnable } from "./run.js";
 import { SettledEnds } from "./settled-ends.js";
 import { sleep } from "./sleep.js";
+import { SlotAsker, slotRequestOf, type WaitedSlot } from "./slots.js";
 import { aborted, stepCount, watchStop } from "./stop.js";
 import { PollScheduler } from "./triggers.js";
 
@@ -287,6 +288,56 @@ const followerOf = (
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
+/** A task that could run now, if it had a slot. */
+interface Ready {
+  entry: RegisteredFactory;
+  store: Store;
+  task: TaskRecord;
+}
+
+const taskKey = (entry: RegisteredFactory, task: TaskRecord) =>
+  `${entry.id}/${task.id}`;
+
+/** What `giveSlots` asks and changes of the loop. */
+interface SlotLoop {
+  asker: SlotAsker;
+  limits: MachineConfig["limits"];
+  stop: AbortSignal;
+  held: (entry: RegisteredFactory, task: TaskRecord) => boolean;
+  launch: (
+    entry: RegisteredFactory,
+    task: TaskRecord,
+    slot: WaitedSlot,
+  ) => void;
+}
+
+/**
+ * Asks for a slot for each ready task, those that go first (`slots.ts`) before the others of
+ * every factory, and starts each that gets one. Returns how many still wait for one.
+ */
+function giveSlots(ready: readonly Ready[], loop: SlotLoop): number {
+  const asks = ready.map(({ entry, store, task }) => ({
+    entry,
+    task,
+    request: slotRequestOf(entry, store, task.id, loop.limits),
+  }));
+  const waits = new Set<string>();
+  for (const { entry, task, request } of [
+    ...asks.filter((ask) => ask.request.urgent === true),
+    ...asks.filter((ask) => ask.request.urgent !== true),
+  ]) {
+    if (loop.stop.aborted) break;
+    // A run may have ended, or been set aside, while the list was read.
+    if (loop.held(entry, task)) continue;
+    const slot = loop.asker.tryAcquire(request);
+    if (slot === undefined) waits.add(taskKey(entry, task));
+    else loop.launch(entry, task, slot);
+  }
+  // A task that is not ready any more (cancelled, run by another process) keeps no place.
+  loop.asker.keep(waits);
+  return waits.size;
+}
+
 export async function runStartLoop(
   runtime: Runtime,
   options: StartLoopOptions = {},
@@ -296,6 +347,7 @@ export async function runStartLoop(
   if (!lock.held) throw new RuntimeBusyError(lock.holder?.pid ?? 0);
   runtime.configFile.onNotice = log;
   const inFlight = new Map<string, Promise<void>>();
+  const asker = new SlotAsker(runtime.machine);
   const blockedUntil = new Map<string, number>();
   const ends = new SettledEnds();
   const result: StartLoopResult = { runs: 0, errors: 0, quit: false };
@@ -326,9 +378,9 @@ export async function runStartLoop(
   const launch = (
     entry: RegisteredFactory,
     task: TaskRecord,
-    release: () => void,
+    slot: WaitedSlot,
   ) => {
-    const key = `${entry.id}/${task.id}`;
+    const key = taskKey(entry, task);
     result.runs += 1;
     log(`running ${describeTask(entry, task)} (${task.status})`);
     const run = (async () => {
@@ -341,6 +393,7 @@ export async function runStartLoop(
           outcome = await use.build.executor.run(task.id, {
             ...watch,
             actor: RUNTIME_ACTOR,
+            slotWaitedMs: slot.waitedMs,
           });
         } finally {
           await use.done();
@@ -352,7 +405,7 @@ export async function runStartLoop(
       } catch (error) {
         reportFailure(failures, { entry, task, key }, error);
       } finally {
-        release();
+        slot.release();
         inFlight.delete(key);
         // Close the builds no run holds any more: a commit whose last task ended, or every
         // build of the factory when none of its tasks runs.
@@ -363,17 +416,26 @@ export async function runStartLoop(
     inFlight.set(key, run);
   };
 
-  /** Starts each runnable task of the factory that gets a slot. Returns how many still wait for one. */
-  const scheduleFactory = async (
+  const held = (entry: RegisteredFactory, task: TaskRecord) => {
+    const key = taskKey(entry, task);
+    return (
+      inFlight.has(key) ||
+      (blockedUntil.get(key) ?? 0) > Date.now() ||
+      broken.skipped(entry, sourceKeyOf(runtime, entry, task.id))
+    );
+  };
+
+  /** The tasks of the factory that could run now. Its triggers and other work are looked at too. */
+  const readyOf = async (
     config: MachineConfig,
     entry: RegisteredFactory,
-  ): Promise<number> => {
+  ): Promise<Ready[]> => {
     let store: Store;
     try {
       store = runtime.store(entry);
     } catch (error) {
       broken.skip(entry, messageOf(error));
-      return 0;
+      return [];
     }
     // Poll triggers that are due start polls in the background; their tasks are queued, and
     // picked up below at the next look within the same limits as every other task.
@@ -382,52 +444,39 @@ export async function runStartLoop(
     });
     work.look(entry, store, config);
     deliveries.look(entry, store.maxSeq());
-    const share =
-      config.limits.factories[entry.id] ?? config.limits.factories[entry.name];
-    let pending = 0;
-    const held = (task: TaskRecord) => {
-      const key = `${entry.id}/${task.id}`;
-      return (
-        inFlight.has(key) ||
-        (blockedUntil.get(key) ?? 0) > Date.now() ||
-        broken.skipped(entry, sourceKeyOf(runtime, entry, task.id))
-      );
-    };
-    for (const task of await runnableTasks(runtime, entry, store, ends, held)) {
-      if (watch.stop.aborted) break;
-      // A run may have ended, or been set aside, while the list was read.
-      if (held(task)) continue;
-      pending += 1;
-      const slot = runtime.machine.tryAcquireSlot(
-        slotRequest(entry.id, task.id, config.limits.parallelRuns, share),
-      );
-      if (!slot) continue;
-      pending -= 1;
-      launch(entry, task, () => slot.release());
-    }
-    return pending;
+    const tasks = await runnableTasks(runtime, entry, store, ends, (task) =>
+      held(entry, task),
+    );
+    return tasks.map((task) => ({ entry, store, task }));
   };
 
   try {
     while (!watch.stop.aborted) {
       const config = runtime.config();
-      let pending = 0;
+      // Every factory is read before a slot is given: a task that goes first may be of any.
+      const ready: Ready[] = [];
       for (const entry of config.factories) {
         if (watch.stop.aborted) break;
         if (broken.skipped(entry)) continue;
-        pending += await scheduleFactory(config, entry);
+        ready.push(...(await readyOf(config, entry)));
       }
+      const { limits } = config;
+      const { stop } = watch;
+      const pending = giveSlots(ready, { asker, limits, stop, held, launch });
       // Drained: no run, no task that waits for a slot, and no poll that may queue one.
       if (options.drain && idle(pending)) break;
       const pause = sleep(runtime.pollMs, watch.stop);
       wake = pause.wake;
       await pause.done;
     }
+    // No slot is asked for any more, while the steps that run may take long to end.
+    asker.end();
     const ended = Promise.all([polls.settle(), work.settle()]).then(() =>
       Promise.allSettled(inFlight.values()),
     );
     result.quit = await endWork(runtime, ended, watch.quit);
   } finally {
+    asker.end();
     await deliveries.end();
     watch.end();
     lock.held.release();

@@ -8,6 +8,7 @@
  * `src/numbers` is read: the test would otherwise check the sums against themselves.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { TasksResponse } from "../../src/ui/server/api-types.js";
 import type { SpendResponse } from "../../src/ui/server/api/spend-types.js";
 import {
   FIXTURE_HOOK_MS,
@@ -162,7 +163,7 @@ describe("GET /api/spend over real-shaped records: what the sums are divided by"
 
   it("all time: rework, the automations and the workers", async () => {
     const s = await spend("&range=all");
-    // One visit above one, in a: its second implementer turn reported 0.75.
+    // Sent back once, a alone: its second implementer turn reported 0.75.
     expect(s.rework).toEqual({
       rounds: 1,
       tasks: [ids.a],
@@ -261,6 +262,16 @@ describe("GET /api/spend: what it takes and refuses", () => {
       );
       expect(s.factory).toBe(id);
       expect(Object.keys(s.definitions)).toContain("mergedCost");
+      // Sent back as often as the task list says of the same tasks, the finished ones.
+      const { tasks } = await json<TasksResponse>(
+        port,
+        `/api/tasks?factory=${id}`,
+      );
+      const back = tasks.filter(
+        ({ finishedAt, rework }) => finishedAt !== undefined && rework > 0,
+      );
+      expect(s.rework.rounds).toBe(back.reduce((n, t) => n + t.rework, 0));
+      expect(s.rework.tasks).toEqual(back.map((t) => t.id).toSorted());
       // The fixture's factories have no landing stage: no merge is recorded, and none is made up.
       expect(s.merged.tasks).toEqual([]);
       expect(s.merged.each).toBeNull();

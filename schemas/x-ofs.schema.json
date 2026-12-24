@@ -1155,6 +1155,10 @@
               }
             }
           ]
+        },
+        "urgent": {
+          "type": "boolean",
+          "description": "The tasks this trigger starts go first: for the next free run slot of the machine, and for the next free units of its work pool with every command they run (docs/work-pool.md, \"A task that goes first\"). For work that others wait for. Recorded on the task when it is created. Default false."
         }
       }
     },

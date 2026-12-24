@@ -261,8 +261,8 @@ implement ──▶ (done) ──▶ review
                                                └──▶ (stop) ──▶ cancelled
 ```
 
-- **What the person sees is the question itself**, on the task's page, in `ofs gates` and wherever
-  else the gate is shown. The gate's own `prompt` is for the agent: it stands in the stage's prompt
+- **What the person sees is the question itself**, on the task's page, in `ofs gates` and
+  wherever else the gate's text is shown. The gate's own `prompt` is for the agent: it stands in the stage's prompt
   and says when to ask.
 - **Nothing else starts.** The stage has not ended, so its checks do not run and no edge is
   followed. What the agent changed so far is committed on the task's branch.
