@@ -199,12 +199,7 @@ describe("a failed task, and a server that only reads", () => {
 
     const again = await scratchTask("click-retry", "failed");
     await onTask(again, async ({ page, changing }) => {
-      // The button is off until the server has said what this session may do, and a click on it
-      // then starts nothing: the click waits for the button that is on.
-      const retry = page.getByRole("button", {
-        name: /^Retry from/,
-        disabled: false,
-      });
+      const retry = page.getByRole("button", { name: /^Retry from/ });
       await retry.click();
       await retry.waitFor({ state: "detached" });
       expect(changing).toEqual([`POST ${TASK_ACT_PATH}/retry`]);

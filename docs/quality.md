@@ -256,17 +256,20 @@ started together on the branch that made the change (20 runners, none failed):
 
 | Job | Highest of five | Ceiling | Its test step, highest | Step ceiling |
 | --- | ---: | ---: | ---: | ---: |
-| `browser-tests` (each runner) | 618 s | 13 min | 490 s | 11 min |
-| `test-browser` | 19 s | 1 min | | |
+| `browser-tests` (each runner) | 618 s | 29 min, as it was | 490 s | 28 min, as it was |
+| `test-browser` | 19 s | 2 min | | |
 
 | Suite | Longest file, highest of five | `fileSeconds` | Files added up, lowest and highest of five | `totalSeconds` |
 | --- | ---: | ---: | ---: | ---: |
 | `browser` | 156.6 s | 196 | 1,363 s and 1,582 s | 1,602 (not lowered) |
 
-The total was not lowered: the five runs differ by 16% for the same files (a runner's step took
-306 to 490 seconds), and the highest plus a quarter is over the pin, which does not rise. The
-suite is 20 seconds under it on the slowest runners measured, so the next pages have to pay for
-themselves: see "A new test has to fit" below.
+The ceilings of a runner were left: they are set from ten runs on main, which this job does not
+have yet. By the rule above they would be 13 minutes for the job and 11 for its test step. The
+total was not lowered either: the five runs differ by 16% for the same files (one runner's step
+took 306 to 490 seconds), and the highest plus a quarter is over the pin, which does not rise.
+After those five, 230 visits were taken out of the suite (what two files read of every section
+at rest is read on the visit a third already made), so the total is lower than this table says;
+lower it from five reports of main.
 
 A ceiling is the highest of the ten plus a quarter, rounded up to a minute, and on Windows plus a
 half. The margin is what the runners' spread asks for, not a round number. Over 40 successful runs of

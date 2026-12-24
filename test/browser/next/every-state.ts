@@ -8,9 +8,10 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
-import { SECTIONS } from "./sections.js";
+import { type DrawnSection, SECTIONS } from "./sections.js";
 import { type servedSections, settled } from "./support.js";
 
 const AXE = readFileSync(
@@ -18,15 +19,30 @@ const AXE = readFileSync(
   "utf8",
 );
 
+/**
+ * What else is read of a section on the same visit, once it is at rest and before anything is
+ * added to the page: a visit is what the suite's time is made of, and a second test that only
+ * reads the same page at rest need not load it again.
+ */
+export interface AlsoRead {
+  /** What the test's name says of it, after "each state is drawn, and axe finds nothing". */
+  readonly says: string;
+  /** Before the page is at rest: what is counted while a chart is still drawn. */
+  readonly first: (page: Page, section: DrawnSection) => Promise<void>;
+  readonly atRest: (page: Page, section: DrawnSection) => Promise<void>;
+}
+
 /** The tests of every section in one scheme, on what `servedSections` gave the file. */
 export function everyState(
   onSection: ReturnType<typeof servedSections>,
   colorScheme: "light" | "dark",
+  also?: AlsoRead,
 ): void {
   describe("every state", () => {
     it.each(SECTIONS)(
-      `$id (${colorScheme}): each state is drawn, and axe finds nothing`,
-      async ({ id, surfaces, states, once }) => {
+      `$id (${colorScheme}): each state is drawn, and axe finds nothing${also?.says ?? ""}`,
+      async (section) => {
+        const { id, surfaces, states, once } = section;
         await onSection(
           id,
           async (page) => {
@@ -43,7 +59,9 @@ export function everyState(
               );
             }
             // What appeared with the page (a toast) has come to rest: axe reads colours as drawn.
+            await also?.first(page, section);
             await settled(page);
+            await also?.atRest(page, section);
             mkdirSync(SHOTS, { recursive: true });
             await page.screenshot({
               path: join(SHOTS, `next-${id}-${colorScheme}.png`),

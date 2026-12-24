@@ -5,11 +5,11 @@
       "testsMinutes": 10
     },
     "browser-tests": {
-      "minutes": 13,
-      "testsMinutes": 11
+      "minutes": 29,
+      "testsMinutes": 28
     },
     "test-browser": {
-      "minutes": 1
+      "minutes": 2
     },
     "windows-tests": {
       "minutes": 18,

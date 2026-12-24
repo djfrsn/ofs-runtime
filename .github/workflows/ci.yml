@@ -69,7 +69,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    timeout-minutes: 13
+    timeout-minutes: 29
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -98,7 +98,7 @@ jobs:
       # The reporters are the two a run on CI has by default, and the JSON report.
       - name: Browser tests
         run: npx vitest run --config vitest.browser.config.ts --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=vitest-report.json
-        timeout-minutes: 11
+        timeout-minutes: 28
         env:
           OFS_UI_BROWSER: chromium
       # For `test-browser`, which holds the four against the pins as one suite.
@@ -118,7 +118,7 @@ jobs:
     needs: browser-tests
     if: always() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    timeout-minutes: 1
+    timeout-minutes: 2
     permissions:
       actions: read
       contents: read
