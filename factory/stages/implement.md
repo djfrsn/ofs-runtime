@@ -100,6 +100,25 @@ When a review listed findings, fix each one that blocked, or say in your summary
 wrong. A finding marked as a note is yours to judge: fix it when that is small and plainly
 right, and leave it otherwise.
 
+When a person can see your change on a page of the control room (`app/src`), add `walkthrough` to
+your outputs: the steps this factory plays in a browser and records for whoever follows the task.
+Two to eight, in the order a person would try what is **new**, each with a short caption that says
+what to look at and the criterion it shows, where there is one. Leave it out for any other change.
+On a later visit give it again only when it changed.
+
+```json
+{"kind": "standard", "steps": [
+  {"open": "/{factory.storefront}/tasks", "caption": "The list has a search", "criterion": "AC1"},
+  {"type": {"role": "searchbox", "name": "Search tasks", "text": "cart"}, "caption": "It narrows as you type"},
+  {"press": "Escape", "caption": "Escape clears it"}]}
+```
+
+A step has one of `open`, `click`, `type`, `press` and `wait`; `click` and `wait` take a part by
+its `role` and `name`, and `"in"`, another part, when the page has several. An address is one of the
+workbench (`/workbench?section=<id>`) or of the made-up home of `test/browser/`, whose `manifest`
+gives the names in `{factory.…}`, `{task.…}` and `{gate.…}`. `"kind": "motion"` is for a change of an
+animation.
+
 Before you finish, read the acceptance criteria once more, one by one, and check your diff and
 your tests against each: the reviewer does the same, and a missed criterion costs a whole round.
 

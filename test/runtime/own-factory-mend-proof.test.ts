@@ -56,7 +56,7 @@ describe(
       [
         "is broken on main's newest commit",
         { path: "needs.txt", checked: true },
-        ["implement", "review", "deliver"],
+        ["implement", "review", "pages_changed", "deliver"],
       ],
       ["is behind main's newest commit", { path: "other.txt" }, ["deliver"]],
     ])(

@@ -140,11 +140,13 @@ it("starts an implement visit with the reason when a landing is broken, and land
   ).toEqual([
     "implement",
     "review",
+    "pages_changed",
     "deliver",
     "ship",
     "land",
     "implement",
     "review",
+    "pages_changed",
     "deliver",
     "land",
   ]);

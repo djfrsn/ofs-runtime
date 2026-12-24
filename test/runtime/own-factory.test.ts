@@ -81,6 +81,9 @@ const StageOutputs = z.looseObject({
   note: z.string().optional(),
 });
 
+/** The stages of one approved round, up to its delivery. */
+const ROUND = ["implement", "review", "pages_changed", "deliver"];
+
 /** The change of a task that touches code, and one that touches the documents only. */
 const CODE = (visit: number) => ({
   [`src/exec/greet${visit}.ts`]: "export const greet = () => 'hi';\n",
@@ -261,7 +264,7 @@ describe.concurrent("a task of factory/", () => {
 
     // implement, review, deliver, ship — and the gate is open, so the task is not finished.
     const first = logOf(s, taskId);
-    expect(stagesOf(first)).toEqual(["implement", "review", "deliver", "ship"]);
+    expect(stagesOf(first)).toEqual([...ROUND, "ship"]);
 
     expectBaseCameFromTheLog(s, first);
 
@@ -291,16 +294,7 @@ describe.concurrent("a task of factory/", () => {
     });
     expect(reworked.err).toBe("");
     const again = logOf(s, taskId);
-    expect(stagesOf(again)).toEqual([
-      "implement",
-      "review",
-      "deliver",
-      "ship",
-      "implement",
-      "review",
-      "deliver",
-      "ship",
-    ]);
+    expect(stagesOf(again)).toEqual([...ROUND, "ship", ...ROUND, "ship"]);
     expect(prCalls(s.gh.calls())).toEqual([
       "pr list",
       "pr create",
@@ -376,15 +370,7 @@ describe.concurrent("factory verification", () => {
     });
     const run = await s.run("Fix it.");
     const events = logOf(s, taskIdFrom(run.out));
-    expect(stagesOf(events)).toEqual([
-      "implement",
-      "review",
-      "deliver",
-      "implement",
-      "review",
-      "deliver",
-      "ship",
-    ]);
+    expect(stagesOf(events)).toEqual([...ROUND, ...ROUND, "ship"]);
     expect(
       s.drivers
         .calls()
