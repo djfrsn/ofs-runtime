@@ -78,12 +78,11 @@
 }
 
 .ofs-counts-mark[data-state="fail"] {
-  background: var(--ofs-mark-error);
+  background: var(--ofs-status-fail-mark);
 }
 
-/* Beside the other squares what runs is the accent: orange here is what cannot go on. */
 .ofs-counts-mark[data-state="run"] {
-  background: var(--ofs-accent);
+  background: var(--ofs-status-run);
 }
 
 .ofs-counts-mark[data-state="blocked"] {

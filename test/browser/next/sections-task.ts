@@ -9,6 +9,11 @@ const PAPER = ["window", "card"];
 /** `Record`, `StageList` and `GateCard` of the kit. */
 const RECORD_SECTIONS: DrawnSection[] = [
   {
+    id: "step-in",
+    surfaces: PAPER,
+    states: ["each kind", "a note", "settled, and found", "long text"],
+  },
+  {
     id: "record",
     surfaces: PAPER,
     states: [
@@ -21,6 +26,7 @@ const RECORD_SECTIONS: DrawnSection[] = [
       "notice: failed",
       "notice: quiet",
       "notice: settled",
+      "notice: found",
       "before anything happened",
       "card over the columns",
     ],
@@ -148,6 +154,15 @@ const TASK_SECTION: DrawnSection = {
     "A visit on a server without the visit route",
     "A stage opened in place on a server without the visit route",
     "A visit with long names",
+    "Running: a person stepped in",
+    "Running: a delegate stepped in",
+    "Cancelled by a delegate",
+    "Completed, with a note",
+    "Failed, and finished by hand",
+    "Completed, and merged by hand",
+    "Failed, and found by the name in a commit",
+    "Failed, and found by what its branch changes",
+    "Stepped in: long text",
   ],
 };
 

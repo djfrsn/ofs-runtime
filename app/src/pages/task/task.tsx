@@ -14,7 +14,6 @@ import { Link } from "../../kit/link.tsx";
 import { Chip } from "../../kit/pill.tsx";
 import {
   NothingYet,
-  PlainPill,
   Record,
   RecordBody,
   RecordHead,
@@ -26,7 +25,6 @@ import {
 import {
   EventLine,
   GateLine,
-  SettledLine,
   StageCard,
   StageList,
   StageRow,
@@ -80,7 +78,8 @@ import { stageLook } from "./stage-look.ts";
 import { Starting } from "./starting.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { Worked, Workers } from "./stage-open.tsx";
-import { StatePill } from "./state.tsx";
+import { EndPills } from "./state.tsx";
+import { SettledRow, StepIn } from "./stepped-in.tsx";
 import { useViews } from "./views.tsx";
 import { VisitPage, useVisitCrumb } from "./visit.tsx";
 import { ago, durationText, knownAs, nameOf, startedByWords } from "./words.ts";
@@ -110,21 +109,9 @@ function Row(props: {
     case "course":
       return <CourseBody visit={entry.visit} task={task} now={now} />;
     case "resolved":
-      return (
-        <SettledLine
-          what="Marked resolved"
-          pill={
-            <PlainPill
-              icon="check"
-              text={entry.commit === undefined ? "Resolved" : "Resolved ·"}
-              code={entry.commit?.slice(0, 7)}
-            />
-          }
-          who={entry.by}
-          by={`by ${entry.by} · ${entry.when}`}
-          note={entry.note}
-        />
-      );
+      return <SettledRow task={task} resolved={entry.resolved} now={now} />;
+    case "step-in":
+      return <StepIn step={entry.step} now={now} />;
     case "answered":
       return (
         <GateLine
@@ -246,7 +233,11 @@ function Happened(props: {
         task,
         now,
         [...sourcesOf(course, evidence, messages), closedGateRows(closed)],
-        blueprint === null || starting || task.status === "queued"
+        blueprint === null ||
+          starting ||
+          task.status === "queued" ||
+          // Its work is done: the stages it did not reach are not ahead of it.
+          task.resolved !== undefined
           ? []
           : notStarted(task, blueprint),
       ),
@@ -300,7 +291,10 @@ function Whole(props: {
   const views = taskViews(task);
   const shown = useViews(task, evidence, now);
   const queued = task.status === "queued";
-  const ended = task.status === "failed" || task.status === "cancelled";
+  const ended =
+    task.status === "failed" ||
+    task.status === "cancelled" ||
+    task.finishedByHand !== undefined;
   return (
     <>
       {queued && !task.runtimeAlive && (
@@ -334,10 +328,7 @@ function Whole(props: {
           rename="Rename the task"
           marks={
             <>
-              <StatePill task={task} />
-              {task.resolved !== undefined && (
-                <PlainPill icon="check" text="Resolved" />
-              )}
+              <EndPills task={task} commit />
               <StartedChip task={task} />
             </>
           }

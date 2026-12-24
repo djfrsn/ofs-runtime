@@ -249,7 +249,7 @@ describe("a failed task, and a server that only reads", () => {
       await asked.waitFor();
       expect(changing).toEqual([]);
       await asked.getByRole("button", { name: "Mark resolved" }).click();
-      await expect.poll(() => main(page)).toContain("Resolved");
+      await expect.poll(() => main(page)).toContain("Finished by hand");
       await form.waitFor({ state: "detached" });
       expect(changing).toEqual([`POST ${TASK_ACT_PATH}/resolve`]);
       expect(errors).toEqual([]);

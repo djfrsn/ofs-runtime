@@ -84,3 +84,10 @@ export const knownAs = (task: TaskData) =>
   [...new Set([nameOf(task), task.ticket, task.id])]
     .filter((word) => word !== undefined && word !== "")
     .join(" · ");
+
+/** A reason as the log has it, as a sentence: with a capital, and a full stop where it has no end. */
+export function sentence(text: string): string {
+  const words = text.trim();
+  const start = words.slice(0, 1).toUpperCase() + words.slice(1);
+  return /[.!?]$/.test(start) ? start : `${start}.`;
+}
