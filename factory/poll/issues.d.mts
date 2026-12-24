@@ -4,6 +4,7 @@ export interface Issue {
   title: string;
   html_url: string;
   author_association: string;
+  user?: { login: string; type: string };
   labels: ({ name: string } | string)[];
   body: string | null;
   pull_request?: { url: string };
