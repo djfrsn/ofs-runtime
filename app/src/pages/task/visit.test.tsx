@@ -135,6 +135,36 @@ test("the words of the kinds a visit is made of", () => {
   expect(rowOf(event("message.sent", message))?.quote).toBe(message.text);
 });
 
+const found = (...statuses: string[]) => ({
+  name: "check guarantees",
+  findings: statuses.map((status) => ({ status })),
+  errors: [],
+});
+
+test("the findings of a guarantees checker are counted, or it says why there are none", () => {
+  const look = (payload: Payload) => [
+    said("findings.recorded", payload).replaceAll(" ,", ","),
+    rowOf(event("findings.recorded", payload))?.tone,
+  ];
+  expect(look(found("kept", "kept"))).toEqual([
+    "Guarantees: 2 kept · check guarantees",
+    "ok",
+  ]);
+  expect(look(found("kept", "broken", "error"))).toEqual([
+    "Guarantees: 1 kept, 1 broken, 1 with an error · check guarantees",
+    "fail",
+  ]);
+  expect(look(found("error"))[1]).toBe("plain");
+  expect(look({ ...found(), errors: ["no such file"] })).toEqual([
+    "Guarantees were not checked · check guarantees · no such file",
+    "plain",
+  ]);
+  expect(look({ ...found(), unreadable: "it is not JSON" })).toEqual([
+    "Guarantees could not be read · check guarantees · it is not JSON",
+    "plain",
+  ]);
+});
+
 test("a text an event carries by reference is offered, with its size, and never drawn from the list", () => {
   const row = rowOf(
     event("check.ran", {

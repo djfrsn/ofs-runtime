@@ -289,7 +289,8 @@ repository runs itself with calls the checker yet.
 
 ## Not built
 
-- A page of the control room that shows the findings: its API has them, and no page reads them.
+- A page of the control room that shows the findings. Its API has them; the activity on a task has
+  one line for each run, with how many are kept and broken.
 - Starting a task from a finding.
 - The findings of earlier runs on the task: they are in its log, and the task carries the last.
 - Setting budgets when work is planned.
