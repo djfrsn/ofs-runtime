@@ -64,7 +64,7 @@ task itself.
 | `src/plugins` | The host of runtime plugins, and the SDK a plugin imports ([`docs/plugins.md`](docs/plugins.md)) |
 | `src/published` | The published events: what a plugin may see of a task ([`docs/published-events.md`](docs/published-events.md)) |
 | `schemas/` | The spec's JSON Schemas (vendored, unmodified) and the schema of `x-ofs` |
-| `plugin/` | The Claude Code plugin and its eval suite |
+| `plugin/` | The Claude Code integration and its eval suite |
 | `src/ui`, `ui/` | The control room: its server (`src/ui`) and its page's package (`ui/`) |
 | `src/app`, `app/` | The new control room (`ofs ui --next`), being built beside it: its server and its page's package |
 | `bombadil/` | Random exploration of the control room's page, run nightly when main changes or by hand ([`README.md`](bombadil/README.md)) |

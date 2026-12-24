@@ -238,9 +238,9 @@ All of these runs were on macOS. The table says what was run, not what should wo
 One factory per project, at any path; one runtime for all of them. Inside a checkout, commands
 find the factory that drives that repository. Full reference: [`docs/cli.md`](docs/cli.md).
 
-## Use it from Claude Code (MCP plugin)
+## Use it from Claude Code (the integration)
 
-The plugin lets the Claude Code session you are working in hand work to your factory and check
+The Claude Code integration lets the Claude Code session you are working in hand work to your factory and check
 on it. It can start tasks and read tasks, gates and logs. It cannot answer a gate, cancel, retry,
 resolve or write to a running task: those stay with you.
 
@@ -250,7 +250,7 @@ claude plugin install ofs@ofs-runtime
 ```
 
 `ofs` must be on your `PATH` (see [Install](#install)). Other MCP clients can run `ofs mcp`
-directly. Details and the plugin's evals: [`docs/mcp.md`](docs/mcp.md).
+directly. Details and the integration's evals: [`docs/mcp.md`](docs/mcp.md).
 
 ## Write your own factory
 
@@ -540,7 +540,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/components.md`](docs/components.md) | `extends`, sources, versions, parameters |
 | [`docs/execution.md`](docs/execution.md), [`docs/events.md`](docs/events.md) | How a task runs; the event log |
 | [`docs/harness.md`](docs/harness.md) | ACP adapters, the environment, the permission policy |
-| [`docs/mcp.md`](docs/mcp.md) | The MCP server and the Claude Code plugin |
+| [`docs/mcp.md`](docs/mcp.md) | The MCP server and the Claude Code integration |
 | [`docs/measure.md`](docs/measure.md) | Scorers and benchmarks |
 | [`docs/autonomy.md`](docs/autonomy.md) | The policy that says which changes need no person at a gate, in shadow mode |
 | [`docs/benchmarks.md`](docs/benchmarks.md) | A real run: Claude Opus and Sonnet, a local model through OpenCode, Codex |
