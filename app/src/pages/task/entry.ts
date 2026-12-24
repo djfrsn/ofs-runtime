@@ -2,6 +2,7 @@
 import type { ClosedGateData } from "./closed-gates.tsx";
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import type { CoursePart } from "./course-fold.ts";
+import type { FindingsData } from "./guarantee-reads.ts";
 import type {
   HoldData,
   OpenGateData,
@@ -91,6 +92,12 @@ export type Entry =
       readonly text: string;
       readonly delivered: boolean;
       readonly note: string;
+    }
+  /** The last run of the checks of the application's guarantees (`guarantees.tsx`). */
+  | {
+      readonly kind: "guarantees";
+      readonly id: string;
+      readonly run: FindingsData;
     }
   | { readonly kind: "gate"; readonly id: string; readonly gate: OpenGateData }
   | { readonly kind: "hold"; readonly id: string; readonly hold: HoldData }
