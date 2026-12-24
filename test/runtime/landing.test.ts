@@ -89,7 +89,7 @@ describe("a task that lands its pull request", () => {
       pull({ checks: "PENDING", once: true }),
       pull({ checks: "SUCCESS", once: true }),
       adds(),
-      pull({ queued: true, once: true }),
+      pull({ queued: { position: 1, state: "AWAITING_CHECKS" }, once: true }),
       pull({ state: "MERGED", commit: MERGED }),
     ]);
     // Checks running: the task waits, and a person reads what for.
@@ -105,15 +105,17 @@ describe("a task that lands its pull request", () => {
     expect(callsOf(s.gh)).toHaveLength(asked);
     s.clock.now += MINUTE;
     expect((await minutes(s, id, 2)).status).toBe("waiting_retry");
-    expect(await s.show(id)).toContain("waiting: landing: in the merge queue");
+    expect(await s.show(id)).toContain(
+      "waiting: landing: in the merge queue, position 1, checks running\n",
+    );
     s.clock.now += MINUTE;
     const done = await s.run(id);
     expect(done.status, done.failureReason).toBe("completed");
     const events = s.events(id);
     expect(notes(events)).toEqual([
       "landing: checks running",
-      "landing: in the merge queue",
-      "landing: in the merge queue",
+      "landing: in the merge queue, position 3, queued",
+      "landing: in the merge queue, position 1, checks running",
     ]);
     expect(landed(events)).toMatchObject({ result: "merged", commit: MERGED });
     // No turn was made for the landing: the last one is the note of `ship`.
@@ -176,7 +178,7 @@ describe("a task that lands its pull request", () => {
     expect(events.filter((e) => e.type === "gate.opened")).toHaveLength(1);
     expect(notes(events).slice(-2)).toEqual([
       "landing: took in main, checks running again",
-      "landing: in the merge queue",
+      "landing: in the merge queue, position 3, queued",
     ]);
   });
 });
@@ -247,7 +249,7 @@ describe("a landing the queue does not take", () => {
     s.clock.now += 4 * MINUTE;
     expect((await s.run(id)).status).toBe("waiting_retry");
     expect(await s.show(id)).toContain(
-      "waiting: landing: in the merge queue again, after it dropped the pull request once (failed checks; failed checks: test-windows)",
+      "waiting: landing: in the merge queue again, position 3, queued, after it dropped the pull request once (failed checks; failed checks: test-windows)",
     );
     const twice = [
       ...once,
@@ -367,7 +369,7 @@ describe("a landing a person takes part in, or a factory declares otherwise", ()
     expect(done.status, done.failureReason).toBe("completed");
     expect(landed(s.events(id))).toMatchObject({
       result: "delivered",
-      landing: "landing: in the merge queue",
+      landing: "landing: in the merge queue, position 3, queued",
     });
   });
 

@@ -1041,7 +1041,8 @@ land:
       exitCodes: { 0: success, 75: retry }
       retry:
         intervalSeconds: 30
-        timeoutSeconds: 7200
+        unchangedSeconds: 3600
+        timeoutSeconds: 28800
         backoff: { factor: 1.5, maxSeconds: 300 }
   to:
     - stage: deliver
@@ -1071,7 +1072,8 @@ to the runtime, D-land-2). In order:
 | has merged, by the queue or by a person meanwhile | `{ "result": "merged", "commit" }`, exit 0 | |
 | was closed without being merged | exit 1 with a sentence; the task fails and its reason carries that sentence. `ofs retry` after reopening it goes on | |
 | `LAND_BY: person` | exit 75 | `waiting: a person must merge <address>` |
-| is in the queue, or was added and the forge shows neither an entry nor a removal yet | exit 75 | `landing: in the merge queue` |
+| is in the queue | exit 75 | `landing: in the merge queue, position 2, checks running`: the position and the state of its entry (`queued`, `checks running`, `ready to merge`, `not mergeable`, `locked`) |
+| was added and the forge shows neither an entry nor a removal yet | exit 75 | `landing: in the merge queue` |
 | conflicts with its target (`mergeable: CONFLICTING`), and the task's branch does not hold the target's head | `{ "result": "behind", "reason" }`, exit 0 | |
 | conflicts, and the branch holds the target's head already; or the forge has not worked out yet whether it merges | exit 75: the forge has not caught up | `landing: took in main, the forge is reading the branch again` |
 | was dropped by the queue twice in this visit | `{ "result": "failed", "reason" }` with the forge's reason and the failed checks, exit 0 | |
@@ -1079,7 +1081,7 @@ to the runtime, D-land-2). In order:
 | has failed checks, and a workflow run of that commit has not ended: one job failed and the others go on, or the jobs are being run again and the forge still shows the old failure | exit 75 | `landing: checks failed on <names>; its run has to end before they are run again`, or the line above |
 | has failed checks after they were run again; or `LAND_RERUN: never`; or no workflow run of the commit failed (a check of another service); or the forge refuses to run them again | `{ "result": "failed", "reason" }` with their names, and after a second failure the names of the first, exit 0 | |
 | has checks still running | exit 75 | `landing: checks running`, or `landing: took in main, checks running again` when its newest commit is a merge |
-| is ready | adds it (`enqueuePullRequest`) or merges it; exit 75. A forge that refuses is `failed` with what it said, or asked again while no checks are reported yet | `landing: in the merge queue`; after a drop, `landing: in the merge queue again, after it dropped the pull request once (<reason>)` |
+| is ready | adds it (`enqueuePullRequest`) or merges it; exit 75. A forge that refuses is `failed` with what it said, or asked again while no checks are reported yet | `landing: in the merge queue, position 3, queued`; after a drop, `landing: in the merge queue again, position 3, queued, after it dropped the pull request once (<reason>)` |
 | cannot be read for a moment (a call that failed, a 5xx answer) | exit 75 | `landing: the forge did not answer, asking again (...)` |
 | the forge limits this caller (a rate limit, on the read or on the add) | exit 75; nothing is added and nothing counts as a drop | `landing: the forge is limiting requests (rate limit), asking again later` |
 | no `gh`, no sign-in, no pull request's address, no queue on the target with `LAND_BY: queue` | exit 1 with a sentence that says what is wrong and what to do; the task fails, and `ofs retry` goes on from the pull request's state | |
@@ -1142,9 +1144,18 @@ after a drop in a visit whatever its checks did. The runs of the queue's own mer
 to another commit and are never run again by this script: the second add is what repeats them.
 For one commit that is at most one rerun and one more add without a person.
 
+**A landing waits while something moves.** With `retry.unchangedSeconds` the wait of a visit ends
+when the `waiting` line has stayed the same that long (an hour here), not at a time: a pull
+request that moves up in the queue, or whose entry changes its state, starts the count again, and
+one that stands does not. The line leaves out how long the queue is, because a queue grows behind
+an entry that stands still. Any other change of the line counts too, a forge that does not answer
+for a moment included, so `retry.timeoutSeconds` is the upper bound (eight hours here). Both are
+the runtime's ([execution.md](execution.md#running-a-command-again-later), D-progress-wait-1);
+the script only says where the landing stands.
+
 **Every loop is bounded and in the log.** At most one rerun of a commit's failed checks; at most
-two adds in a visit; the stage's
-`retry.timeoutSeconds` for the waiting of one visit (two hours here), after which the task fails
+two adds in a visit; the stage's `retry.unchangedSeconds` and `retry.timeoutSeconds` for the
+waiting of one visit, after which the task fails
 with the limit named and `ofs retry` lands it again; `maxVisits` of the landing and of the
 delivery for the rounds, with `atVisitLimit` asking a person instead of failing. Every run is a
 `command.started` and a `command.ended` with its output, every wait a `command.retry_scheduled`
@@ -1160,7 +1171,7 @@ the commit's workflow runs, then one for each failed run it has run again, or on
 whose first failure it names; a look that only waits still makes one. With the settings above the looks of a visit are 30, 45, 68, 101, 152 and 228
 seconds apart and then five minutes (`x-ofs.run.retry.backoff`,
 [execution.md](execution.md#running-a-command-again-later)): 16 looks in the first hour of a
-visit, 12 an hour after that, 28 in the two hours a visit lasts at most. A limit or a 5xx answer
+visit, 12 an hour after that, about 100 in the eight hours a visit lasts at most. A limit or a 5xx answer
 of the forge is waited out at the same pace and is never a failed landing.
 
 GitHub gives one sign-in 5,000 points of GraphQL an hour, and this query is one point as GitHub
@@ -1342,7 +1353,9 @@ finds it on the base says `merged` with it. Those references are removed after a
   stage's retry limits. Batching several changes into one check is not built.
 - Landings wait in line for the slot inside the stage's `retry.timeoutSeconds`. With a check
   of 45 minutes and a limit of two hours the third task in line passes the limit and fails
-  with it named (`ofs retry` lands it); a factory with a long check raises the limit.
+  with it named (`ofs retry` lands it); a factory with a long check raises the limit, or sets
+  `retry.unchangedSeconds` above the time of one check: the line of a landing that waits names
+  the task that holds the slot, so it changes when the next task takes it.
 - Until the next landing takes the slot, the check of a killed landing keeps running.
 - The command is not told its stage's `timeoutSeconds`, so the script cannot refuse a
   `LAND_CHECK_TIMEOUT_SECONDS` that is longer: a stage with the default 240 seconds and a check

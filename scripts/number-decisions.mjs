@@ -7,7 +7,7 @@
 // and in every reference to the decision. Nothing is numbered when it is merged. Before a
 // release this script is run once on the main branch: it moves the rows of those files to the
 // end of the table, in the order of the file names, removes the files, gives each row the number
-// after the table's highest, and gives every reference in a tracked file the same number. A
+// after the table's highest, and gives every reference in a file git does not ignore that number. A
 // placeholder row written into the table itself is numbered the same way.
 //
 //   node scripts/number-decisions.mjs           move and number the placeholders
@@ -41,12 +41,19 @@ function rowIds(text) {
   return ids;
 }
 
-/** Tracked files that are text, read as UTF-8. */
-function trackedText(root) {
-  const names = execFileSync("git", ["ls-files", "-z"], {
-    cwd: root,
-    encoding: "utf8",
-  })
+/**
+ * The repository's files that are text, read as UTF-8: the tracked ones and the new ones git does
+ * not ignore, because a change is checked before its files are committed.
+ */
+function repositoryText(root) {
+  const listed = [
+    "ls-files",
+    "-z",
+    "--cached",
+    "--others",
+    "--exclude-standard",
+  ];
+  const names = execFileSync("git", listed, { cwd: root, encoding: "utf8" })
     .split("\0")
     .filter((name) => name !== "" && name !== "package-lock.json");
   const files = new Map();
@@ -128,9 +135,10 @@ function number(root, files, numbers, placeholders) {
 function main() {
   const root = process.cwd();
   const check = process.argv.includes("--check");
-  const files = trackedText(root);
+  const files = repositoryText(root);
   const table = files.get(TABLE);
-  if (table === undefined) fail(`${TABLE} is not a tracked file of ${root}`);
+  if (table === undefined)
+    fail(`${TABLE} is not a file of the repository ${root}`);
 
   const ids = rowIds(table);
   const numbers = ids.filter((id) => /^\d+$/.test(id)).map(Number);

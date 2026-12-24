@@ -63,7 +63,12 @@ import {
   syncRoute,
   TARGET_MOVED,
 } from "./delivery-sync.js";
-import { retryDecision, retryInterval, waitingFor } from "./retry.js";
+import {
+  retryDecision,
+  retryInterval,
+  unchangedSince,
+  waitingFor,
+} from "./retry.js";
 import {
   recordNotRun,
   runFinallySteps,
@@ -559,6 +564,7 @@ interface CommandStart {
 
 /** What `scheduleRetry` needs after a run of a command stage asked to be run again later. */
 interface RetryCommit {
+  taskId: string;
   stage: LeafStage;
   spec: RunSpec;
   exitCode: number | null;
@@ -2518,6 +2524,7 @@ export class Executor {
     ];
     if (end.result === "retry") {
       return this.scheduleRetry(pos, phase, {
+        taskId: rs.task.id,
         stage,
         spec,
         exitCode: result.exitCode,
@@ -2610,12 +2617,20 @@ export class Executor {
       const reason = `internal: stage ${stage.name} maps an exit code to retry without x-ofs.run.retry`;
       return this.fail(pos, pos, reason, events);
     }
+    const now = this.store.now();
+    const line = ask.note;
     const decision = retryDecision({
       spec: retry,
       runs,
       firstStartedAt: startedAt,
-      now: this.store.now(),
+      now,
       exitCode,
+      line,
+      unchangedSince: unchangedSince(this.store, ask.taskId, {
+        runs,
+        line,
+        now,
+      }),
     });
     if ("failed" in decision) {
       return this.fail(
@@ -2638,7 +2653,8 @@ export class Executor {
           firstStartedAt: new Date(startedAt).toISOString(),
           maxRuns: retry.maxRuns,
           timeoutSeconds: retry.timeoutSeconds,
-          note: ask.note,
+          unchangedSeconds: retry.unchangedSeconds,
+          note: line,
         }),
         ctx,
       ),

@@ -48,7 +48,8 @@ export function removed(createdAt: string, reason: string): JsonObject {
 /** What a test says of the pull request; everything left out is "open, ready, not in the queue". */
 export interface PullIs {
   state?: "OPEN" | "MERGED" | "CLOSED";
-  queued?: boolean;
+  /** Its entry in the queue. */
+  queued?: { position: number; state: string };
   queue?: boolean;
   events?: JsonObject[];
   mergeable?: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
@@ -84,7 +85,7 @@ export function pull(is: PullIs = {}): GhReply {
       headRefOid: is.head ?? HEAD,
       mergeCommit: is.commit === undefined ? null : { oid: is.commit },
       mergeQueue: is.queue === false ? null : { id: "MQ_1" },
-      mergeQueueEntry: is.queued === true ? { state: "QUEUED" } : null,
+      mergeQueueEntry: is.queued === undefined ? null : { ...is.queued },
       commits: {
         nodes: [
           {
@@ -113,10 +114,10 @@ export function pull(is: PullIs = {}): GhReply {
   return is.once === true ? { ...reply, once: true } : reply;
 }
 
-/** The forge takes the pull request into the queue. */
+/** The forge takes the pull request into the queue, third in line. */
 export function adds(): GhReply {
   return answers(ADD, {
-    enqueuePullRequest: { mergeQueueEntry: { state: "QUEUED" } },
+    enqueuePullRequest: { mergeQueueEntry: { position: 3, state: "QUEUED" } },
   });
 }
 

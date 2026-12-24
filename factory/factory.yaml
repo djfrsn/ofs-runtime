@@ -293,8 +293,9 @@ blueprint:
             # checks main's tip plus the change on this machine only and pushes that commit to
             # main; the rules of main must allow that push, and while they ask for the queue a
             # direct landing ends as `failed` and says so.
-            # One change is checked at a time and the others wait their turn inside
-            # `retry.timeoutSeconds` below, so raise that too: two hours hold two such checks.
+            # One change is checked at a time and the others wait their turn within the bounds
+            # of `retry` below: the line of a landing that waits its turn names the task that
+            # lands, so it changes with every landing, and one check fits in an hour.
             # LAND_BY: direct
             # LAND_CHECK: ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui && npm ci --no-audit --no-fund --prefix app && npm ci --no-audit --no-fund && npm run check"
             # (`ofs exec` so the check takes its units of the work pool like the delivery's;
@@ -311,11 +312,13 @@ blueprint:
             LAND_RERUN: once
           exitCodes: { 0: success, 75: retry }
           # A look is one call to the forge. Looks start 30 s apart and thin out to one every
-          # five minutes, so a task that waits costs the forge about 12 calls an hour; a visit
-          # waits two hours at most.
+          # five minutes, so a task that waits costs the forge about 12 calls an hour. A visit
+          # waits while the line it shows changes (the position in the queue, the state of the
+          # entry): an hour without a change ends it, and eight hours do in any case.
           retry:
             intervalSeconds: 30
-            timeoutSeconds: 7200
+            unchangedSeconds: 3600
+            timeoutSeconds: 28800
             backoff: { factor: 1.5, maxSeconds: 300 }
       to:
         # A conflict with main: the delivery takes main in, runs the gate again and pushes; a

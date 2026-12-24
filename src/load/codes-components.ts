@@ -118,7 +118,7 @@ export const COMPONENT_CODES = {
     by: "code",
     severity: "error",
     summary:
-      "`x-ofs.run.retry` names neither `maxRuns` nor `timeoutSeconds`: the waiting would never end.",
+      "`x-ofs.run.retry` names none of `maxRuns`, `timeoutSeconds` and `unchangedSeconds`: the waiting would never end.",
   },
   "x-ofs/finally-unknown-key": {
     section: "x-ofs",

@@ -130,6 +130,21 @@ describe("scripts/number-decisions.mjs", () => {
       );
     });
 
+    it("are found before the change is committed, and an ignored file is not read", () => {
+      const e1 = id("early", 1);
+      make(["| 1 | a | b |"], `// ${e1}\n`);
+      mkdirSync(join(repo, "docs", "decisions"));
+      writeFileSync(
+        join(repo, "docs", "decisions", "early.md"),
+        `| ${e1} | new | r |\n`,
+      );
+      writeFileSync(join(repo, ".gitignore"), "out.txt\n");
+      writeFileSync(join(repo, "out.txt"), id("nowhere", 1));
+      const done = run("--check");
+      expect(done.text).toContain("1 waiting in 1 file");
+      expect(done.status).toBe(0);
+    });
+
     it("refuses a file that holds anything but rows with a placeholder id, and changes nothing", () => {
       make(["| 1 | a | b |"], "//\n");
       waiting("gamma.md", `# Notes\n| 2 | numbered by hand | r |\n`);
