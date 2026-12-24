@@ -77,7 +77,8 @@ export async function holdIndex(
   };
   closeBeforeRemoval(kill);
   const lock = indexLock(dir);
-  // As long as git takes to get there: only its end says that it never will.
+  // The lock itself and not a time: a loaded machine can take over a second to start git, and
+  // only git's end says that the lock never comes.
   let over = false;
   void ended.then(() => {
     over = true;

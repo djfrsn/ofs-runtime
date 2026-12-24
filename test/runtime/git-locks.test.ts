@@ -101,7 +101,7 @@ describe("the index lock of a task's own worktree", () => {
   it("is left alone while it is fresh, and removed once it has been quiet", async () => {
     const { cwd, commit } = await withWork();
     leaveLock(indexLock(cwd));
-    const times = { ...FAST, ownQuietMs: 200, waitMs: HOUR };
+    const times = { ...FAST, ownQuietMs: 200, waitMs: 10_000 };
     const locks = asking({ holders: NOBODY, times });
     expect(await commit("t-lock", locks)).toHaveLength(1);
     expect(locks.removed[0]?.ageMs).toBeGreaterThanOrEqual(200);
@@ -114,9 +114,10 @@ describe("the index lock of a task's own worktree", () => {
       const held = await holdIndex(cwd, temp("editor"));
       age(indexLock(cwd), MINUTE);
       const { looks, third, holders } = watched(only(held.pid));
-      const locks = asking({ holders, times: { ...FAST, waitMs: HOUR } });
+      const locks = asking({ holders, times: { ...FAST, waitMs: MINUTE } });
       const committing = commit("t-lock", locks);
-      // The third look, whenever it comes; a commit that ends before it is the failure.
+      // The third look itself and not a time, which a loaded machine lets pass before the first.
+      // It has no limit of its own: the commit gives up after `waitMs`, and that is the failure.
       await Promise.race([third, committing]);
       expect(looks.length).toBeGreaterThan(2);
       expect(looks.every((pids) => pids.includes(held.pid))).toBe(true);
@@ -194,7 +195,7 @@ describe("the index lock of a task's own worktree", () => {
     const { cwd, commit } = await withWork();
     leaveLock(indexLock(cwd));
     const stop = new AbortController();
-    const times = { ...FAST, ownQuietMs: HOUR, waitMs: HOUR };
+    const times = { ...FAST, ownQuietMs: HOUR, waitMs: MINUTE };
     const locks = asking({ holders: NOBODY, times, signal: stop.signal });
     const committing = commit("t-lock", locks);
     setTimeout(() => stop.abort(), 50);

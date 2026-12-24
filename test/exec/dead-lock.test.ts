@@ -220,7 +220,8 @@ describe("a lock that cannot be told to be dead", () => {
 
     const failed = executor.outcome(s.taskId);
     expect(failed.status).toBe("failed");
-    expect(failed.failureReason).toMatch(/last changed \d+ s ago/);
+    const ago = /last changed (\d+) s ago/.exec(failed.failureReason ?? "");
+    expect(Number(ago?.[1])).toBeGreaterThanOrEqual(60);
     expect(failed.failureReason).toContain(file);
     expect(failed.failureReason).toContain("delete that file");
     // It is not tried again by itself, and nothing was removed or committed.
