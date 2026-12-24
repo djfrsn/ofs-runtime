@@ -1,0 +1,263 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/activity-live.css";
+
+/* As wide as the card: out over the room the card keeps at its sides. */
+.ofs-middle {
+  margin: var(--ofs-space-1) calc(-1 * var(--ofs-size-middle-out));
+}
+
+/*
+ * What is pressed is as high as a hand must hit, and the strips are drawn lower than that. The
+ * room over and under them is the button's own and see-through, and the button is drawn back by
+ * it: hidden or shown, the strips stand at the same place.
+ */
+.ofs-middle-hidden,
+button.ofs-middle-strip {
+  box-sizing: border-box;
+  margin-block: var(--ofs-size-middle-hit-lift);
+  border-block: calc(-1 * var(--ofs-size-middle-hit-lift)) solid transparent;
+  background-clip: padding-box;
+  cursor: pointer;
+}
+
+.ofs-middle-hidden {
+  display: block;
+  width: 100%;
+  margin-inline: 0;
+  padding: 0;
+  border-inline: 0;
+  background-color: var(--ofs-surface-card);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+}
+
+.ofs-middle-strip {
+  display: flex;
+  width: 100%;
+  height: var(--ofs-size-middle-strip);
+  box-sizing: content-box;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-block: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-700);
+}
+
+/* The lines at the edges of a strip that is pressed are drawn inside it, at the strip's height. */
+button.ofs-middle-strip {
+  height: var(--ofs-size-hit);
+  box-shadow: var(--ofs-shadow-middle-strip);
+}
+
+.ofs-middle-strip > .kit-icon {
+  width: var(--ofs-size-middle-icon);
+  height: var(--ofs-size-middle-icon);
+  stroke-width: var(--ofs-size-middle-icon-line);
+}
+
+.ofs-middle-holds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ofs-pad-middle-holds);
+  gap: var(--ofs-gap-middle-holds);
+}
+
+.ofs-middle-holds > b {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-middle-holds > [data-tone="fail"] {
+  color: var(--ofs-status-fail-ink);
+}
+
+:is(
+  .ofs-middle-hidden:is(:hover, [data-force="hover"] *) .ofs-middle-strip,
+  button.ofs-middle-strip:is(:hover, [data-force="hover"] *)
+) {
+  background-color: var(--ofs-surface-hover);
+}
+
+.ofs-calls {
+  padding: var(--ofs-pad-calls);
+}
+
+.ofs-calls-line {
+  display: inline-flex;
+  height: var(--ofs-size-hit);
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-calls-line);
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: transparent;
+  color: var(--ofs-ink-700);
+  cursor: pointer;
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-calls-line > span {
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-calls-line:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-calls-line > .kit-icon {
+  width: var(--ofs-size-calls-icon);
+  height: var(--ofs-size-calls-icon);
+  stroke-width: var(--ofs-size-calls-icon-line);
+}
+
+.ofs-calls-line[aria-expanded="true"] > .kit-icon {
+  transform: rotate(90deg);
+}
+
+.ofs-calls-before {
+  padding: var(--ofs-pad-calls-before);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+/* What a hand must hit is at least the hit size; the line it stands in keeps its height. */
+.ofs-text-link {
+  min-height: var(--ofs-size-hit);
+  margin: 0;
+  margin-block: var(--ofs-size-calls-hit-lift);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  background: transparent;
+  color: var(--ofs-accent);
+  cursor: pointer;
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+  white-space: nowrap;
+}
+
+.ofs-text-link:is(:hover, [data-force="hover"] *) {
+  text-decoration: underline;
+}
+
+.ofs-activity-now {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  margin: var(--ofs-space-1) 0 0;
+  padding: var(--ofs-pad-activity-now);
+  border: var(--ofs-border-width) solid var(--ofs-status-run);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-status-run-bg);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-disclosure-gap);
+}
+
+.ofs-activity-now > time {
+  width: var(--ofs-size-activity-now-time);
+  flex: none;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-text-nav-note-size);
+}
+
+.ofs-activity-now > .ofs-activity-words {
+  line-height: inherit;
+}
+
+.ofs-activity-now-mark {
+  display: flex;
+  width: var(--ofs-size-activity-now-tile);
+  flex: none;
+  justify-content: center;
+}
+
+.ofs-activity-now-mark > .kit-live {
+  width: var(--ofs-size-activity-now-dot);
+  height: var(--ofs-size-activity-now-dot);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-run);
+}
+
+.ofs-activity-now-beside {
+  flex: none;
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+/* It stands over the rows and takes no room among them; it goes no further than the card's end. */
+.ofs-latest {
+  position: sticky;
+  z-index: 1;
+  display: flex;
+  height: 0;
+  align-items: flex-end;
+  justify-content: center;
+  inset-block-end: var(--ofs-space-6);
+  pointer-events: none;
+}
+
+.ofs-latest > button {
+  display: inline-flex;
+  height: var(--ofs-size-latest);
+  flex: none;
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-latest);
+  border: 0;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-ink-900);
+  box-shadow: var(--ofs-shadow-latest);
+  color: var(--ofs-ink-inverse);
+  cursor: pointer;
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-card-title-weight);
+  gap: var(--ofs-space-2);
+  pointer-events: auto;
+}
+
+.ofs-latest > button > .kit-icon {
+  width: var(--ofs-size-middle-icon);
+  height: var(--ofs-size-middle-icon);
+}
+
+/*
+ * It stands a little before the end, so that a person who sees the last rows but not the room under
+ * them is at the end; what goes to it shows the room as well.
+ */
+.ofs-list-end {
+  position: relative;
+  height: 0;
+  inset-block-start: calc(-1 * var(--ofs-size-list-end));
+  scroll-margin-block-end: calc(2 * var(--ofs-size-list-end));
+}
+
+:is(
+  .ofs-middle-hidden,
+  .ofs-middle-strip,
+  .ofs-calls-line,
+  .ofs-text-link,
+  .ofs-latest > button
+):focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+/* On a phone what is running has two lines: one would show little more than "Running now". */
+@container style(--ofs-phone: 1) {
+  .ofs-activity-now > .ofs-activity-words[data-line="one"] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

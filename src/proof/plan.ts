@@ -5,11 +5,9 @@
 import { readFileSync } from "node:fs";
 import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import type { OfsEvent } from "../exec/events.js";
-import {
-  commandPaths,
-  defaultPermissionPolicy,
-  evaluatePermission,
-} from "../harness/permissions.js";
+import { defaultPermissionPolicy } from "../harness/permissions.js";
+import { evaluatePermission } from "../harness/permissions-decide.js";
+import { commandPaths } from "../harness/permissions-paths.js";
 import type { Json, JsonObject } from "../model/types.js";
 import { sha256 } from "./hash.js";
 import type {

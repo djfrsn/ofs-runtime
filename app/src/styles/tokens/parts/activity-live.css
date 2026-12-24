@@ -1,0 +1,38 @@
+/* Layer 3, for one part: what `kit/activity-live.css` alone uses. */
+:root {
+  /*
+   * An activity that is long or still going on: the two strips of what is hidden, the line of a
+   * turn's calls, the call that is under way, and the way to the newest rows.
+   */
+  /* The room the activity's card keeps at its sides, which the strips go out over. */
+  --ofs-size-middle-out: 16px;
+  --ofs-size-middle-strip: 24px;
+  /* A strip is drawn lower than a hand must hit: the room a pressed one has over and under it. */
+  --ofs-size-middle-hit-lift: calc(
+    (var(--ofs-size-middle-strip) - var(--ofs-size-hit)) /
+    2
+  );
+  --ofs-shadow-middle-strip:
+    inset 0 var(--ofs-border-width) 0 var(--ofs-line-hairline),
+    inset 0 calc(-1 * var(--ofs-border-width)) 0 var(--ofs-line-hairline);
+  --ofs-size-middle-icon: 14px;
+  --ofs-size-middle-icon-line: 2px;
+  --ofs-pad-middle-holds: 9px 16px;
+  --ofs-gap-middle-holds: 4px 14px;
+  /* In from the time of a row, as its tile is. */
+  --ofs-pad-calls: 2px 10px 2px 78px;
+  --ofs-pad-calls-line: 0 8px 0 4px;
+  --ofs-size-calls-icon: 13px;
+  --ofs-size-calls-icon-line: 2px;
+  --ofs-size-calls-hit-lift: min(0px, calc((1lh - var(--ofs-size-hit)) / 2));
+  --ofs-pad-calls-before: 2px 10px 4px 82px;
+  --ofs-pad-activity-now: 9px 10px;
+  /* As wide as the time and the tile of a row, which it stands under. */
+  --ofs-size-activity-now-time: 58px;
+  --ofs-size-activity-now-tile: 22px;
+  --ofs-size-activity-now-dot: 8px;
+  --ofs-size-list-end: 48px;
+  --ofs-size-latest: 36px;
+  --ofs-pad-latest: 0 16px;
+  --ofs-shadow-latest: 0 6px 20px rgba(0, 0, 0, 0.22);
+}

@@ -1,13 +1,21 @@
 /**
  * What happened in one visit of a stage, event by event: how many there are, the kinds they are
  * narrowed by, and one row for each with its time, a tile and words. An event of a kind the page
- * does not know is a plain row with its type and what it carries, as text. A row that arrives is
- * added after the last, so nothing that is on the screen moves.
+ * does not know is a plain row with its type and what it carries, as text. A command is one line,
+ * and a press shows all of it. What a long or a running activity adds is in `activity-live.tsx`.
  */
-import type { ReactNode, Ref } from "react";
+import {
+  createContext,
+  type ReactNode,
+  type Ref,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./activity.css";
-import { Tooltip } from "./tooltip.tsx";
 
 export function Activity(props: {
   readonly title: string;
@@ -15,19 +23,25 @@ export function Activity(props: {
   readonly label?: string | undefined;
   /** How many events, in words. */
   readonly count: string;
+  /** An agent is at work: more is coming. */
+  readonly live?: boolean;
   /** At the end of the head: what the list hides until it is switched on. */
   readonly control?: ReactNode;
   /** Whose events are listed, and the kinds they are narrowed by. */
   readonly scope: ReactNode;
   readonly chips: ReactNode;
   readonly children: ReactNode;
-  /** Under the rows: how many are shown, and the way to more. */
-  readonly foot?: ReactNode;
 }) {
   return (
     <section className="ofs-activity" aria-label={props.label ?? props.title}>
       <div className="ofs-activity-head">
         <h2>{props.title}</h2>
+        {props.live && (
+          <span className="ofs-activity-live">
+            <span className="kit-live" data-state="run" aria-hidden="true" />
+            Live
+          </span>
+        )}
         <span className="ofs-activity-count">{props.count}</span>
         {props.control !== undefined && (
           <span className="ofs-activity-control">{props.control}</span>
@@ -36,9 +50,6 @@ export function Activity(props: {
       <div className="ofs-activity-scope">{props.scope}</div>
       {props.chips}
       {props.children}
-      {props.foot !== undefined && (
-        <div className="ofs-activity-foot">{props.foot}</div>
-      )}
     </section>
   );
 }
@@ -50,52 +61,55 @@ export interface ActivityChip {
   readonly count?: number | undefined;
 }
 
-/** The kinds the rows are narrowed by. One with nothing in it is quiet, and can still be chosen. */
+/** The kinds the rows are narrowed by. */
 export const ActivityChips = (props: {
   readonly label: string;
   readonly chips: readonly ActivityChip[];
   readonly value: string;
   readonly onChange: (value: string) => void;
-  /** The list cannot be narrowed yet: every chip is off, and its tooltip says so. */
-  readonly notBuilt?: boolean;
 }) => (
   <div role="group" aria-label={props.label} className="ofs-activity-chips">
-    {props.chips.map(({ value, label, count }) => {
-      const chip = (
-        <button
-          key={value}
-          type="button"
-          className="ofs-activity-chip"
-          aria-pressed={!props.notBuilt && value === props.value}
-          aria-disabled={props.notBuilt || undefined}
-          data-quiet={count === 0 || undefined}
-          onClick={() => {
-            if (!props.notBuilt) props.onChange(value);
-          }}
-        >
-          {label}
-          {count !== undefined && <span>{count.toLocaleString("en-US")}</span>}
-        </button>
-      );
-      return props.notBuilt ? (
-        <Tooltip key={value} text="Not built yet">
-          {chip}
-        </Tooltip>
-      ) : (
-        chip
-      );
-    })}
+    {props.chips.map(({ value, label, count }) => (
+      <button
+        key={value}
+        type="button"
+        className="ofs-activity-chip"
+        aria-pressed={value === props.value}
+        data-quiet={count === 0 || undefined}
+        onClick={() => props.onChange(value)}
+      >
+        {label}
+        {count !== undefined && <span>{count.toLocaleString("en-US")}</span>}
+      </button>
+    ))}
   </div>
 );
 
-export const ActivityRows = (props: {
+/** How wide the rows are: a line that was cut is looked at again when it changes. */
+const RowsWidth = createContext(0);
+
+export function ActivityRows(props: {
   readonly label: string;
   readonly children: ReactNode;
-}) => (
-  <ol className="ofs-activity-rows" aria-label={props.label}>
-    {props.children}
-  </ol>
-);
+}) {
+  const list = useRef<HTMLOListElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    if (list.current === null || !("ResizeObserver" in window)) return;
+    const sizes = new ResizeObserver(([entry]) =>
+      setWidth(Math.round(entry?.contentRect.width ?? 0)),
+    );
+    sizes.observe(list.current);
+    return () => sizes.disconnect();
+  }, []);
+  return (
+    <RowsWidth value={width}>
+      <ol ref={list} className="ofs-activity-rows" aria-label={props.label}>
+        {props.children}
+      </ol>
+    </RowsWidth>
+  );
+}
 
 /** What the tile of a row says of its event; `hue` is a stage's own. */
 export type ActivityTone = "plain" | "ok" | "fail" | "stage" | "unknown";
@@ -127,6 +141,69 @@ const wordOf = (word: Word, at: number) => {
   );
 };
 
+/** A row whose words are one line until a person asks for all of them. */
+export interface OneLine {
+  readonly open: boolean;
+  readonly onOpen: (open: boolean) => void;
+  /** What a press does, in words: `Show the whole command`. */
+  readonly title: string;
+}
+
+/** Whether the words are longer than their line; once they are open that is known no more. */
+function useCut(line: OneLine | undefined, words: readonly Word[]) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const width = useContext(RowsWidth);
+  const [cut, setCut] = useState(false);
+  const several = words.some((word) =>
+    String(Object.values(word)[0]).includes("\n"),
+  );
+  useLayoutEffect(() => {
+    const of = ref.current;
+    if (of !== null && line !== undefined && !line.open)
+      setCut(of.scrollWidth > of.clientWidth);
+  }, [line, words, width]);
+  return { ref, cut: line !== undefined && (line.open || cut || several) };
+}
+
+/** The time, the tile and the words of a row; a button where there is more to show of them. */
+function RowFace(props: {
+  readonly line: OneLine | undefined;
+  readonly words: readonly Word[];
+  readonly from: string | undefined;
+  readonly children: ReactNode;
+}) {
+  const { line, words } = props;
+  const { ref, cut } = useCut(line, words);
+  const face = (
+    <>
+      {props.children}
+      <span
+        ref={ref}
+        className="ofs-activity-words"
+        data-line={line && (line.open ? "open" : "one")}
+      >
+        {props.from !== undefined && (
+          <span className="ofs-activity-from">{props.from}</span>
+        )}
+        {words.map(wordOf)}
+      </span>
+    </>
+  );
+  return line !== undefined && cut ? (
+    <button
+      type="button"
+      className="ofs-activity-face"
+      aria-expanded={line.open}
+      title={line.open ? undefined : line.title}
+      onClick={() => line.onOpen(!line.open)}
+    >
+      {face}
+    </button>
+  ) : (
+    <div className="ofs-activity-face">{face}</div>
+  );
+}
+
 export function ActivityRow(props: {
   readonly id: string;
   /** The time of the event, as the row shows it, and whole as its title. */
@@ -139,6 +216,10 @@ export function ActivityRow(props: {
   /** The stage the event is of, where the rows are of more than one. */
   readonly from?: string | undefined;
   readonly words: readonly Word[];
+  /** The words are kept to one line, and a press shows all of them. */
+  readonly line?: OneLine | undefined;
+  /** At the end of the line: how long it took, a link that shows its output. */
+  readonly end?: ReactNode;
   /** What can be done with the row, shown while the pointer or the focus is on it. */
   readonly actions?: ReactNode;
   /** Under the words: a text, a quotation, buttons. */
@@ -156,28 +237,27 @@ export function ActivityRow(props: {
       aria-current={props.marked ? "true" : undefined}
     >
       <div className="ofs-activity-line">
-        <time title={props.at}>{props.time}</time>
-        <span
-          className="ofs-activity-tile"
-          data-tone={props.tone}
-          data-hue={props.hue}
-          aria-hidden="true"
-        >
-          {props.tone === "unknown" || props.icon === undefined ? (
-            "?"
-          ) : (
-            <RecordIcon name={props.icon} />
+        <RowFace line={props.line} words={props.words} from={props.from}>
+          <time title={props.at}>{props.time}</time>
+          <span
+            className="ofs-activity-tile"
+            data-tone={props.tone}
+            data-hue={props.hue}
+            aria-hidden="true"
+          >
+            {props.tone === "unknown" || props.icon === undefined ? (
+              "?"
+            ) : (
+              <RecordIcon name={props.icon} />
+            )}
+          </span>
+        </RowFace>
+        <span className="ofs-activity-end">
+          {props.actions !== undefined && (
+            <span className="ofs-activity-actions">{props.actions}</span>
           )}
+          {props.end}
         </span>
-        <span className="ofs-activity-words">
-          {props.from !== undefined && (
-            <span className="ofs-activity-from">{props.from}</span>
-          )}
-          {props.words.map(wordOf)}
-        </span>
-        {props.actions !== undefined && (
-          <span className="ofs-activity-actions">{props.actions}</span>
-        )}
       </div>
       {props.children}
     </li>
@@ -246,26 +326,4 @@ export const ActivityText = (props: {
 /** In place of the rows: that there are none, or that they cannot be had. */
 export const ActivityNote = (props: { readonly text: string }) => (
   <p className="ofs-activity-note">{props.text}</p>
-);
-
-/** At the card's end: how many rows are shown, and the way to more of them. */
-export const ActivityMore = (props: {
-  readonly text: string;
-  readonly more?: string | undefined;
-  readonly busy?: boolean;
-  readonly onMore?: (() => void) | undefined;
-}) => (
-  <>
-    <span role="status">{props.text}</span>
-    {props.more !== undefined && (
-      <button
-        type="button"
-        className="ofs-activity-more"
-        aria-busy={props.busy || undefined}
-        onClick={props.onMore}
-      >
-        {props.more}
-      </button>
-    )}
-  </>
 );

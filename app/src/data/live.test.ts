@@ -2,6 +2,7 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { followLive, type LiveState } from "./live.ts";
+import { followsWork } from "../pages/task/depth-reads.ts";
 import { EVERYTHING, type LiveKey, staleMarks } from "./stale.ts";
 
 const SHOP = "storefront-00000001";
@@ -147,6 +148,55 @@ test("an event marks the queries of its keys stale, and no other", async () => {
   marks.mark([{ factory: SHOP, kind: "plugin:example.qa" }]);
   expect(await since("nothing")).toEqual(["shop plugin"]);
   stop();
+});
+
+test("a change of a running turn marks what follows that turn stale, and not what follows the task's log alone", async () => {
+  const { since, stop } = await reading({
+    ...KEYS,
+    "shop turn 1": { factory: SHOP, kind: "turn:t-1" },
+    "shop turn 2": { factory: SHOP, kind: "turn:t-2" },
+    "docs turn 1": { factory: DOCS, kind: "turn:t-1" },
+  });
+  const turn = { factoryId: SHOP, taskId: "t-1" };
+  expect(await since("turn", turn)).toEqual(["shop turn 1"]);
+  expect(await since("turn", { factoryId: SHOP })).toEqual([]);
+  expect(await since("turn")).toEqual([]);
+  // An event of the task is no change of its turn: who follows both is told of each.
+  expect(await since("append", { ...turn, type: "check.ran" })).toEqual([
+    "shop task 1",
+    "shop tasks",
+  ]);
+  stop();
+});
+
+test("a read of a task's work follows its log and its running turn, and is asked again for either", async () => {
+  const client = new QueryClient();
+  let reads = 0;
+  const stopReading = new QueryObserver(client, {
+    queryKey: ["work"],
+    queryFn: () => {
+      reads += 1;
+      return reads;
+    },
+    staleTime: Number.POSITIVE_INFINITY,
+    meta: followsWork(SHOP, "t-1"),
+  }).subscribe(() => {});
+  const marks = staleMarks(client);
+  const { latest } = followed(marks.mark);
+  await vi.advanceTimersByTimeAsync(1000);
+  const said = async (type: string, message: Record<string, string>) => {
+    const before = reads;
+    latest()?.say(type, JSON.stringify(message));
+    await vi.advanceTimersByTimeAsync(1000);
+    return reads - before;
+  };
+  const mine = { factoryId: SHOP, taskId: "t-1" };
+  expect(await said("turn", mine)).toBe(1);
+  expect(await said("append", { ...mine, type: "check.ran" })).toBe(1);
+  expect(await said("turn", { factoryId: SHOP, taskId: "t-2" })).toBe(0);
+  expect(await said("turn", { factoryId: DOCS, taskId: "t-1" })).toBe(0);
+  stopReading();
+  marks.stop();
 });
 
 test("a connection marks everything: what happened before it is told by nobody", async () => {

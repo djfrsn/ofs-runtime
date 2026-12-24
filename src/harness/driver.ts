@@ -32,11 +32,13 @@ import { buildAgentEnv, stripFor } from "./env.js";
 import { describeError, HarnessError } from "./errors.js";
 import type { HarnessEventListener } from "./events.js";
 import {
-  canonicalPath,
   defaultPermissionPolicy,
   type PermissionPolicy,
   type PermissionQuery,
 } from "./permissions.js";
+import { permissionAnswer } from "./permissions-answer.js";
+import { canonicalPath } from "./permissions-paths.js";
+import { savedOutputFolder } from "./permissions-saved.js";
 import { decideTurnPermission } from "./permissions-turn.js";
 import { resolvePrices, type PriceTable, type PricesConfig } from "./prices.js";
 import { AgentProcessPool } from "./process-pool.js";
@@ -352,31 +354,15 @@ export class AcpAgentDriver implements AgentDriver {
     };
     if (name !== undefined) query.toolName = name;
     if (command !== undefined) query.command = command;
-    const decision = decideTurnPermission(this.policy, query, request);
-    // Answer with a one-time option only: an "always" answer would let later calls skip the policy.
-    const wanted =
-      decision.action === "allow"
-        ? ["allow_once"]
-        : ["reject_once", "reject_always"];
-    const option = params.options.find((o) => wanted.includes(o.kind));
-    let outcome: RequestPermissionResponse;
-    let recorded: "allowed" | "denied" =
-      decision.action === "allow" ? "allowed" : "denied";
-    let reason = decision.reason;
-    if (option) {
-      outcome = { outcome: { outcome: "selected", optionId: option.optionId } };
-    } else {
-      const reject = params.options.find(
-        (o) => o.kind === "reject_once" || o.kind === "reject_always",
-      );
-      outcome = reject
-        ? { outcome: { outcome: "selected", optionId: reject.optionId } }
-        : { outcome: { outcome: "cancelled" } };
-      if (recorded === "allowed")
-        reason = `${reason}; but the agent offered no one-time allow option`;
-      recorded = "denied";
-    }
-    collector.recordPermission(tool, recorded);
+    const adapter = this.adapterFor(request)[1];
+    const saved = savedOutputFolder(adapter.savedOutput, {
+      id: params.sessionId,
+      cwd,
+      env: { ...this.parentEnv, ...adapter.env },
+    });
+    const decision = decideTurnPermission(this.policy, query, request, saved);
+    const answer = permissionAnswer(decision, params.options);
+    collector.recordPermission(tool, answer);
     this.emit?.({
       type: "permission",
       sessionKey: request.sessionKey,
@@ -384,10 +370,10 @@ export class AcpAgentDriver implements AgentDriver {
       kind,
       title,
       ...(command !== undefined ? { command } : {}),
-      decision: recorded,
-      reason,
+      decision: answer.decision,
+      reason: answer.reason,
     });
-    return outcome;
+    return answer.response;
   }
 
   private async turn(request: TurnRequest): Promise<TurnResult> {

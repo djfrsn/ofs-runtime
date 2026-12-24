@@ -371,7 +371,12 @@ describe("numbers of the report: unit", () => {
         payload: { reason: "check build failed" },
       }),
       ev("permission.decided", "2026-03-01T10:08:00Z", {
-        payload: { tool: "shell", command: "rm -rf /", decision: "denied" },
+        payload: {
+          tool: "shell",
+          command: "rm -rf /",
+          decision: "denied",
+          reason: "destructive",
+        },
       }),
       ev("permission.decided", "2026-03-01T10:09:00Z", {
         payload: { tool: "shell", command: "npm test", decision: "allowed" },
@@ -395,12 +400,19 @@ describe("numbers of the report: unit", () => {
     // Denials group by the class of the request, not by the whole command text, and a request
     // with no command by the tool and where it aimed.
     expect(report.denials).toEqual([
-      { name: "rm", value: 1, tasks: ["t-1"], examples: ["rm -rf /"] },
+      {
+        name: "rm",
+        value: 1,
+        tasks: ["t-1"],
+        examples: ["rm -rf /"],
+        reasons: [{ reason: "destructive", count: 1 }],
+      },
       {
         name: "tool write, no path",
         value: 1,
         tasks: ["t-1"],
         examples: ["write"],
+        reasons: [],
       },
     ]);
     // One turn, no usage: the sum is "not reported", and the turn is counted as such.
@@ -654,12 +666,14 @@ describe("numbers of the report: exact values on the fixture home", () => {
         value: 3,
         tasks: [t("failed")],
         examples: ['echo "<script>alert(1)</script>" > index.html'],
+        reasons: [],
       },
       {
         name: "rm",
         value: 3,
         tasks: [t("failed")],
         examples: ["rm -rf build && npm run build"],
+        reasons: [],
       },
     ]);
   });

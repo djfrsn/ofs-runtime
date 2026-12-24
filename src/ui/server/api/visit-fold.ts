@@ -6,6 +6,7 @@
  * A visit is named by `n`, its place among the task's `stage.started` events counted from 1
  * (`course-types.ts`). Its range runs from its `stage.started` to the next one of the task.
  */
+import type { ToolCallRecord } from "../../../model/types.js";
 import { z } from "zod";
 import {
   addTurnCost,
@@ -62,11 +63,11 @@ const KIND_OF_TYPE = new Map<string, VisitEventKind>([
 
 const KIND_OF_PREFIX: readonly [string, VisitEventKind][] = [
   ["turn.", "turns"],
-  ["session.", "turns"],
   ["command.", "checks"],
   ["gate.", "gates"],
   ["runner.", "runtime"],
   ["scope.", "runtime"],
+  ["session.", "runtime"],
 ];
 
 /**
@@ -274,8 +275,30 @@ const foldPermission: Fold = (detail, event, payload) => {
   };
   setIf(view, "toolKind", textOf(payload["toolKind"]));
   setIf(view, "command", textOf(payload["command"]));
+  setIf(view, "reason", textOf(payload["reason"]));
   detail.permissions.push(view);
 };
+
+/** The requests of a turn that is running, as they are counted once its events are in the log. */
+export function foldLiveCalls(
+  detail: VisitDetail,
+  calls: readonly ToolCallRecord[],
+): void {
+  for (const [at, call] of calls.entries()) {
+    if (call.permission === "allowed") detail.allowed += 1;
+    if (call.permission !== "denied") continue;
+    detail.denied += 1;
+    const view: VisitPermissionView = {
+      at: call.permissionAt ?? call.startedAt ?? "",
+      tool: call.title,
+      toolKind: call.kind,
+      decision: "denied",
+      event: `call-${at + 1}`,
+    };
+    setIf(view, "command", call.command);
+    detail.permissions.push(view);
+  }
+}
 
 /** A commit the runtime made. The worktree's folder (`dir`) is not passed on. */
 const foldCommit: Fold = (detail, event, payload) => {

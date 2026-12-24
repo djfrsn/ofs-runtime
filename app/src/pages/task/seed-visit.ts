@@ -5,13 +5,21 @@ import { madeUpCost } from "../../data/made-up.ts";
 import type { PageState } from "../bench.ts";
 import type { MapData } from "./reads.ts";
 import { made, task } from "./seed.ts";
+import { activityAnswers, type Made, piecesOf } from "./seed-activity.ts";
 import {
-  count,
-  DEPTH,
-  REVIEW_DEPTH,
-  REVIEW_EVENTS,
-} from "./seed-visit-depth.ts";
-import { EVENTS, type Listed, LONG_EVENTS } from "./seed-visit-events.ts";
+  BOARD_DONE,
+  BOARD_DONE_DEPTH,
+  BOARD_ENDED,
+  BOARD_RUNNING,
+  BOARD_RUNNING_DEPTH,
+  boardAttempts,
+  BOARD_THIRD_TURN,
+  callsWhenDone,
+  callsWhileRunning,
+  LONG_CALL,
+} from "./seed-visit-board.ts";
+import { DEPTH, REVIEW_DEPTH, REVIEW_EVENTS } from "./seed-visit-depth.ts";
+import { EVENTS, type Listed } from "./seed-visit-events.ts";
 import { at, MINUTE } from "./seed-visit-time.ts";
 
 const stage = (name: string, description: string) => ({
@@ -148,56 +156,36 @@ const DONE = task("t-depth1", {
   durationMs: 46 * MINUTE * 1000,
 });
 
-const visitPath = (id: string, n: number) => `/api/task/${id}/visit/${n}`;
+const visitPath = (id: string, n: number | "all") =>
+  `/api/task/${id}/visit/${n}`;
 
-/** The pages of a visit's events as the page asks for them: all but the runtime's, 100 at a time. */
-function pages(
-  path: string,
-  events: readonly Omit<Listed, "kind">[],
-  kind?: string,
-): [string, object][] {
-  const out: [string, object][] = [];
-  let after = 0;
-  for (let from = 0; from === 0 || from < events.length; from += 100) {
-    const some = events.slice(from, from + 100);
-    const next = some.at(-1)?.seq ?? after;
-    // As the page writes it: the commas between kinds are written as a search writes them.
-    const search = new URLSearchParams({
-      after: String(after),
-      limit: "100",
-    });
-    if (kind !== undefined) search.set("kind", kind);
-    out.push([
-      `${path}?${search}`,
-      { events: some, next, done: from + 100 >= events.length },
-    ]);
-    after = next;
-  }
-  return out;
-}
+/** The activity of one visit, and of the whole task, from the events of each. */
+const activityOf = (
+  id: string,
+  n: number,
+  events: readonly Listed[],
+  how: Made = {},
+  rest: readonly Listed[] = [],
+): [string, object][] => [
+  ...activityAnswers(visitPath(id, n), piecesOf(events, how)),
+  // The events of a later visit are numbered on, as those of one log are.
+  ...activityAnswers(
+    visitPath(id, "all"),
+    piecesOf(
+      [...events, ...rest.map((one) => ({ ...one, seq: one.seq + 1000 }))],
+      how,
+    ),
+  ),
+];
 
-const shown = (events: readonly Listed[]) =>
-  events.filter(({ kind }) => kind !== "runtime");
-
-const EVERY = "turns,checks,permissions,commits,gates,errors,other,runtime";
+/** The turn of the implement visit whose calls the made-up requests are of. */
+const TURN = EVENTS.find(({ type }) => type === "turn.started")?.seq ?? 0;
 
 const answersOf = (id: string): [string, object][] => [
   [visitPath(id, 4), DEPTH],
-  ...pages(`${visitPath(id, 4)}/events`, shown(EVENTS)),
-  ...pages(`${visitPath(id, 4)}/events`, EVENTS, EVERY),
-  ...pages(`${visitPath(id, 4)}/events`, [], "gates"),
-  ...pages(
-    `${visitPath(id, 4)}/events`,
-    EVENTS.filter(({ kind }) => kind === "checks"),
-    "checks",
-  ),
+  ...activityOf(id, 4, EVENTS, {}, REVIEW_EVENTS),
   [visitPath(id, 6), REVIEW_DEPTH],
-  ...pages(`${visitPath(id, 6)}/events`, shown(REVIEW_EVENTS)),
-  // All the events of the task, as the older route lists them: they carry no kind.
-  ...pages(
-    `/api/task/${id}/events`,
-    [...EVENTS, ...REVIEW_EVENTS].map(({ kind: _kind, ...event }) => event),
-  ),
+  ...activityAnswers(visitPath(id, 6), piecesOf(REVIEW_EVENTS)),
   // Each event as it is stored. The output of the check that failed would be markup, were it drawn as that.
   ...EVENTS.map(({ kind: _kind, ...event }): [string, object] => [
     `/api/task/${id}/event/${event.id}`,
@@ -215,8 +203,12 @@ const answersOf = (id: string): [string, object][] => [
         }
       : event,
   ]),
-  [`/api/task/${id}/visit/of/e-denied1`, { n: 4, seq: 12 }],
-  [`/api/task/${id}/visit/of/e-step1`, { n: 4, seq: 3 }],
+  // The seventh request of the first turn was refused: its event names that call.
+  [
+    `/api/task/${id}/visit/of/e-denied1`,
+    { n: 4, seq: 12, kind: "permissions", call: { turn: TURN, n: 7 } },
+  ],
+  [`/api/task/${id}/visit/of/e-step1`, { n: 4, seq: 3, kind: "runtime" }],
 ];
 
 const state = (
@@ -233,7 +225,7 @@ const state = (
   };
 };
 
-/** A task whose implement visit is under way. */
+/** A task whose implement visit is under way, in its third turn. */
 const { finishedAt: _finished, ...GOING } = DONE;
 const RUNNING = task("t-depth2", {
   ...GOING,
@@ -245,41 +237,42 @@ const RUNNING = task("t-depth2", {
   stageVisits: [
     ...VISITS.slice(0, 3),
     seen("implement", 0, undefined, undefined, {
-      turns: 1,
+      turns: 3,
       cost: madeUpCost(null),
-      checks: [],
+      checks: [
+        { name: "npm test", passed: true, runs: 2, failedBefore: true },
+        { name: "npm run lint", passed: false, runs: 1, failedBefore: true },
+      ],
+      attempts: boardAttempts(true),
     }),
   ],
   turnInProgress: {
     kind: "stage",
     sessionKey: "t-depth2:lifecycle-worker",
-    attempt: 1,
+    attempt: 3,
     stage: "implement",
     worker: "lifecycle-worker",
     model: "opus",
-    startedAt: at(4),
+    startedAt: BOARD_THIRD_TURN,
     runtimeAlive: true,
   },
 });
 
-const RUNNING_EVENTS = EVENTS.slice(0, 4);
-const {
-  endedAt: _ended,
-  headCommit: _head,
-  reviewedBy: _reviewed,
-  ...BEGUN
-} = DEPTH;
-const RUNNING_DEPTH: TaskVisitResponse = {
-  ...BEGUN,
-  checks: [],
-  allowed: 1,
-  denied: 0,
-  permissions: [],
-  commits: [],
-  turns: [{ kind: "stage", attempt: 1, startedAt: at(4) }],
-  counts: count(RUNNING_EVENTS),
-  total: RUNNING_EVENTS.length,
-};
+/** The same visit once it has ended. */
+const MANY = task("t-depth3", {
+  ...DONE,
+  id: "t-depth3",
+  stageVisits: VISITS.map((one) =>
+    one === IMPLEMENT
+      ? {
+          ...one,
+          endedAt: BOARD_ENDED,
+          turns: 3,
+          attempts: boardAttempts(false),
+        }
+      : one,
+  ),
+});
 
 const LONG_NAME =
   "a-stage-with-a-name-that-does-not-fit-in-any-row-and-has-no-place-to-break";
@@ -321,13 +314,46 @@ const LONG_DEPTH: TaskVisitResponse = {
   })),
 };
 
-const longEvents = EVENTS.map((event) => ({ ...event, stage: LONG_NAME }));
+/** The same events, of a stage and with commands that fit in no row. */
+const longEvents = EVENTS.map((event) => ({
+  ...event,
+  stage: LONG_NAME,
+  payload:
+    event.type === "permission.decided" && "command" in event.payload
+      ? { ...event.payload, command: `${LONG_COMMAND}\n${LONG_CALL}` }
+      : event.payload,
+}));
 
-const MANY_DEPTH: TaskVisitResponse = {
-  ...DEPTH,
-  counts: count(LONG_EVENTS),
-  total: LONG_EVENTS.length,
-};
+const running = (id: string): [string, object][] => [
+  [visitPath(id, 4), BOARD_RUNNING_DEPTH],
+  ...activityOf(id, 4, BOARD_RUNNING, {
+    calls: callsWhileRunning,
+    running: true,
+  }),
+];
+
+/** The first turn of the long visit, and one of its calls that an address names. */
+const FIRST_TURN = BOARD_DONE.find(({ type }) => type === "turn.started");
+const NAMED_CALL = 20;
+
+const many = (id: string): [string, object][] => [
+  [visitPath(id, 4), BOARD_DONE_DEPTH],
+  ...activityOf(id, 4, BOARD_DONE, { calls: callsWhenDone }),
+  // A commit that lies in the middle of the list, and a request that lies under its turn's line.
+  [
+    `/api/task/${id}/visit/of/e-board-commit1`,
+    { n: 4, seq: 4, kind: "commits" },
+  ],
+  [
+    `/api/task/${id}/visit/of/e-call-1-${NAMED_CALL}`,
+    {
+      n: 4,
+      seq: 900,
+      kind: "permissions",
+      call: { turn: FIRST_TURN?.seq ?? 0, n: NAMED_CALL },
+    },
+  ],
+];
 
 /** Each state with its id in the address of the workbench. */
 export const VISIT_STATES: readonly (readonly [string, PageState])[] = [
@@ -342,22 +368,11 @@ export const VISIT_STATES: readonly (readonly [string, PageState])[] = [
   ],
   [
     "visit-running",
-    state("A visit that is running", RUNNING, "?stage=4", [
-      [visitPath("t-depth2", 4), RUNNING_DEPTH],
-      ...pages(`${visitPath("t-depth2", 4)}/events`, shown(RUNNING_EVENTS)),
-    ]),
+    state("A visit that is running", RUNNING, "?stage=4", running("t-depth2")),
   ],
   [
     "visit-long",
-    state(
-      "A visit with a long activity",
-      { ...DONE, id: "t-depth3" },
-      "?stage=4",
-      [
-        [visitPath("t-depth3", 4), MANY_DEPTH],
-        ...pages(`${visitPath("t-depth3", 4)}/events`, shown(LONG_EVENTS)),
-      ],
-    ),
+    state("A visit with a long activity", MANY, "?stage=4", many("t-depth3")),
   ],
   [
     "visit-filtered",
@@ -378,6 +393,24 @@ export const VISIT_STATES: readonly (readonly [string, PageState])[] = [
     ),
   ],
   [
+    "event-middle",
+    state(
+      "The address of an event in the middle of a long activity",
+      MANY,
+      "/events/e-board-commit1",
+      many("t-depth3"),
+    ),
+  ],
+  [
+    "event-call",
+    state(
+      "The address of a request under its turn's line",
+      MANY,
+      `/events/e-call-1-${NAMED_CALL}`,
+      many("t-depth3"),
+    ),
+  ],
+  [
     "event-runtime",
     state(
       "The address of an event of the runtime's own",
@@ -394,7 +427,10 @@ export const VISIT_STATES: readonly (readonly [string, PageState])[] = [
       "/events/e-denied1",
       [
         ...answersOf("t-depth6"),
-        ["/api/task/t-depth6/visit/of/e-denied1", { n: null, seq: 12 }],
+        [
+          "/api/task/t-depth6/visit/of/e-denied1",
+          { n: null, seq: 12, kind: "permissions", call: { turn: TURN, n: 7 } },
+        ],
       ],
     ),
   ],
@@ -438,7 +474,7 @@ export const VISIT_STATES: readonly (readonly [string, PageState])[] = [
     "visit-long-names",
     state("A visit with long names", LONG_TASK, "?stage=4", [
       [visitPath("t-depth5", 4), LONG_DEPTH],
-      ...pages(`${visitPath("t-depth5", 4)}/events`, shown(longEvents)),
+      ...activityOf("t-depth5", 4, longEvents),
     ]),
   ],
 ];
