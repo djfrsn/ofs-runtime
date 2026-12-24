@@ -382,7 +382,7 @@ async function checkSessions(
   return results;
 }
 
-/** The checks that need no machine config: the home, Node and git. */
+/** The checks that need no machine config: the home, Node, git and, on Windows, the agents' watch. */
 export async function checkMachine(
   host: MachineHost,
 ): Promise<{ home: HomeFacts; checks: DoctorCheck[] }> {
@@ -391,6 +391,10 @@ export async function checkMachine(
   const home = checkHome(host, add);
   checkNode(add);
   await checkGit(host, add);
+  if (process.platform === "win32") {
+    const { checkAgentWatch } = await import("./agent-watch.js");
+    checks.push(await checkAgentWatch(host.env));
+  }
   return { home, checks };
 }
 

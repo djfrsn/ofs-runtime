@@ -108,7 +108,8 @@ in the order the command prints them (`checks`): the `name` of each, its `state`
 `fail`), a `message` of one line, and the `fix` where the doctor says what to do.
 
 - **`GET /api/doctor`** makes the checks that reach nothing outside this machine, as
-  `ofs doctor --offline` does. It runs `git` on this machine and starts no agent, no `gh` and no
+  `ofs doctor --offline` does. It runs `git` on this machine, and on Windows tries the watch on
+  agents ([harness.md](harness.md#when-the-runner-is-killed)). It starts no agent, no `gh` and no
   program that prints a token; the line of each check it left out says what was not done and
   "(no ?probe=1)", with the state `ok`, as the command has it.
 - **`GET /api/doctor?probe=1`** makes those too: it opens a session with each agent that is used,

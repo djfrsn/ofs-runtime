@@ -374,8 +374,9 @@ program that asks to leave the job (`CREATE_BREAKAWAY_FROM_JOB`) is refused by W
 
 The program is C# source in the runtime, built by the compiler of the .NET Framework 4 that is a part
 of Windows, into `%LOCALAPPDATA%\ofs-runtime`, once for each person and each version of the source.
-Nothing waits for it: the first agent starts, and is watched once the program is built. What
-is not reached:
+Nothing waits for it: the first agent starts, and is watched once the program is built. When the
+program is gone at an agent's start (removed, or taken by a virus scanner), it is built again in the
+same way. What is not reached:
 
 - A runner killed, or an agent that exited, before the watch had hold of the agent: while the
   program is built the first time, and for the moment it takes to start after that.
@@ -386,7 +387,10 @@ is not reached:
 Where the compiler is missing or a policy of the machine forbids the program, the agent runs all the
 same, without a watch, and the runner writes one line to its standard error, `ofs: nothing watches the
 agents of this process`, with the reason. Then Node still ends the agent itself with its runner, and
-what the agent started may go on running.
+what the agent started may go on running. A build that failed is not tried again before the runner is
+started again. `ofs doctor` has a line for it on Windows, `agent watch`, for whoever does not see
+that output: it builds the program if it is not there, starts it on a process of its own, and says
+`held` or, as a warning, the reason (D-agent-children-3).
 
 ### The times of a tool call
 

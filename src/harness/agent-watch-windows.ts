@@ -351,13 +351,17 @@ async function build(program: string, env: NodeJS.ProcessEnv): Promise<void> {
   }
 }
 
-/** The builds of this process: agents that start together wait for one, and a failure is final. */
+/**
+ * The builds of this process: agents that start together wait for one. One that failed is not tried
+ * again; one that succeeded is forgotten, so a program that is gone later is built again.
+ */
 const builds = new Map<string, Promise<void>>();
 
-function built(program: string, env: NodeJS.ProcessEnv): Promise<void> {
+async function built(program: string, env: NodeJS.ProcessEnv): Promise<void> {
   const building = builds.get(program) ?? build(program, env);
   builds.set(program, building);
-  return building;
+  await building;
+  builds.delete(program);
 }
 
 type WatchProcess = ChildProcessByStdio<Writable, Readable, null>;
@@ -445,4 +449,41 @@ export function watchOnWindows(
     }),
     cleared: exited.then(() => ended),
   };
+}
+
+/**
+ * Whether an agent would be watched on this machine, for `ofs doctor`: builds the program when it is
+ * not there and starts it on a process of its own, which ends before this returns. Gives the
+ * reason why nothing would watch, or undefined when the watch took hold.
+ */
+export async function tryWatch(
+  env: NodeJS.ProcessEnv,
+): Promise<string | undefined> {
+  try {
+    const program = watchProgram(env);
+    // Not through `built`: a server that asks again is to see that the reason is gone.
+    if (!existsSync(program)) await build(program, env);
+    const child = spawn(process.execPath, ["-e", "process.stdin.resume()"], {
+      windowsHide: true,
+      stdio: ["pipe", "ignore", "ignore"],
+    });
+    const ends = [over(child)];
+    child.stdin.on("error", () => {
+      // It has ended already.
+    });
+    try {
+      if (child.pid === undefined) return "the check could not start a process";
+      const watch = startWatch(program, child.pid);
+      ends.push(over(watch));
+      const answer = await answerOf(watch);
+      if (answer === "gone")
+        return "the process of the check ended before it was watched";
+      return answer === "held" ? undefined : answer;
+    } finally {
+      child.stdin.end();
+      await Promise.all(ends);
+    }
+  } catch (error) {
+    return describeError(error);
+  }
 }
