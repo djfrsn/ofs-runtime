@@ -346,8 +346,12 @@ jobs:
     runs-on: ${{ fromJSON(needs.windows-where.outputs.runs-on) }}
     timeout-minutes: 7
     steps:
-      - name: Keep line endings as committed
-        run: git config --global core.autocrlf false
+      # No file watcher either: where Git for Windows switches it on for the machine, the
+      # process it leaves behind holds the checkout's temp folder and the checkout step fails.
+      - name: Keep line endings as committed, start no file watcher
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.fsmonitor false
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -403,8 +407,12 @@ jobs:
     runs-on: ${{ fromJSON(needs.windows-where.outputs.runs-on) }}
     timeout-minutes: 18
     steps:
-      - name: Keep line endings as committed
-        run: git config --global core.autocrlf false
+      # No file watcher either: where Git for Windows switches it on for the machine, the
+      # process it leaves behind holds the checkout's temp folder and the checkout step fails.
+      - name: Keep line endings as committed, start no file watcher
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.fsmonitor false
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
