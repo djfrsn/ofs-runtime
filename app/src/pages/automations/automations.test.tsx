@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -290,4 +291,12 @@ test("an answer that cannot be read says so, and names the command that starts t
     "The server's answer about the automations cannot be read.",
   );
   expect(words()).toContain("ofs ui --next");
+});
+
+test("the time to the next poll counts down between two answers of the server", async () => {
+  await open("one");
+  expect(stat("Next poll in")).toContain("3m");
+  await waitFor(() => expect(stat("Next poll in")).toContain("2m 5"), {
+    timeout: 4000,
+  });
 });

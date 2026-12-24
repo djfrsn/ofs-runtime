@@ -2,7 +2,6 @@
  * A command stage among what happened: its row and what it left in the log, the runs of one that
  * was run more than once, and the card of one that waits to be run again.
  */
-import { useEffect, useMemo, useState } from "react";
 import { timeText } from "../../kit/format.ts";
 import { Link } from "../../kit/link.tsx";
 import {
@@ -31,6 +30,7 @@ import {
   WaitTiles,
 } from "../../kit/wait-card.tsx";
 import { taskAddress } from "../../shell/address.ts";
+import { useClock } from "../../shell/clock.ts";
 import { bodyEnd } from "./course-delivery.tsx";
 import type { CoursePart } from "./course-fold.ts";
 import type { CommandData } from "./depth-reads.ts";
@@ -42,23 +42,6 @@ type WaitData = NonNullable<CommandData["wait"]>;
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
-
-/**
- * The server's time, carried on by this machine's clock since the answer came: a time that counts
- * down goes on between two answers. Each second it is read again.
- */
-export function useClock(now: string): number {
-  const from = useMemo(
-    () => ({ server: Date.parse(now) || Date.now(), here: Date.now() }),
-    [now],
-  );
-  const [, beat] = useState(0);
-  useEffect(() => {
-    const beating = setInterval(() => beat((count) => count + 1), SECOND);
-    return () => clearInterval(beating);
-  }, []);
-  return from.server + (Date.now() - from.here);
-}
 
 /** `14:20`, where the reader is. */
 const clock = (at: string) => timeText(at).slice(11, 16);
