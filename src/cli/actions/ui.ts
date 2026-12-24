@@ -1,5 +1,5 @@
 /**
- * The work of `ofs ui`: the control room, a local web page over every registered factory
+ * The work of `ofs ui`: the control room, local and read-only, over every registered factory
  * (docs/ui.md). `src/cli/commands/ui.ts` declares the command.
  *
  * Like `mcp.ts`, this module imports neither `../shared.js` nor `../exit.js` (they reach the

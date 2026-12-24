@@ -1,5 +1,5 @@
 /**
- * The control room's server (`ofs ui`): a read-only web page over the event logs of every
+ * The control room's server (`ofs ui`): a read-only control room over the event logs of every
  * factory registered in `$OFS_HOME`. See docs/ui.md.
  *
  * - Listens on loopback only: 127.0.0.1, and ::1 on the same port when the machine has it.

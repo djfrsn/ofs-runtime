@@ -64,7 +64,7 @@ export function isBenchRunId(value: string): boolean {
 
 /**
  * Opens the benchmark store of a factory: a separate database under `factories/<id>/bench/`.
- * Trials are tasks there, so they never show in the factory's task list or gate inbox.
+ * Trials are tasks there, so they never show in the factory's task list or list of gates.
  */
 export function openBenchStore(
   factory: Pick<EffectiveFactory, "name" | "root">,

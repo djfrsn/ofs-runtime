@@ -1,4 +1,4 @@
-# Improve
+# Self-improvement
 
 `ofs improve` reads a factory's own event log, finds the problems that repeat, and proposes a
 change to the factory's files. A person starts it, reads the proposal, tests it with
