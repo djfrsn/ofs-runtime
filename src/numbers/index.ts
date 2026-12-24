@@ -22,6 +22,7 @@ export * from "./decisions.js";
 export * from "./gates.js";
 export * from "./hands.js";
 export * from "./measure.js";
+export * from "./plugin-measures.js";
 export * from "./range.js";
 export * from "./report.js";
 export * from "./task-numbers.js";

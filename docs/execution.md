@@ -25,8 +25,10 @@ choice the spec does not make is marked **Choice**.
 | `edge-when.ts` | `x-ofs.when` on an edge, as the runtime reads it |
 | `edge-output.ts` | Edges the runtime follows from a stage's outputs or from a gate's answer, and whether the task's work is the same as when a stage was last left with the same value ([below](#when-the-work-has-not-changed)) |
 | `edge-gate.ts` | The gate answers such an edge reads, taken from the log alone (decision 254), and the texts of the answers that led the task to a stage, for its worker's prompt |
-| `edge-log.ts` | How an edge was chosen, in one phrase, for the text log |
-| `visit-limit.ts`, `visit-limit-types.ts` | `x-ofs.atVisitLimit`: the gate the runtime opens at a stage's visit limit, what it shows, what each answer does, the round one `again` allows, and which stages are in the loop it covers |
+| `edge-log.ts` | How an edge was chosen, and what let a stage be entered, in one phrase each, for the text log |
+| `visit-entry.ts` | Whether a stage may be entered once more, from the log: `maxVisits`, the rounds the target caused, and the one more round an `again` or a retry allows |
+| `target-round.ts` | The rounds only the moved target caused: which entries the limit does not count, and `x-ofs.maxTargetRounds` |
+| `visit-limit.ts`, `visit-limit-types.ts` | `x-ofs.atVisitLimit`: the gate the runtime opens at a stage's visit limit, what it shows, what each answer does, the round one `again` or a retry allows, and which stages are in the loop it covers |
 | `run-to.ts`, `run-to-ahead.ts`, `run-to-stop.ts`, `run-to-types.ts` | How far an answer lets a task run: the target as the log says it, whether it is still ahead of the gate, and where the executor stops and which gates it answers ([below](#running-to-a-checkpoint)) |
 | `workspace.ts` | `WorkspaceProvider` and the plain-folder provider |
 | `fake-agent.ts` | A scripted `AgentDriver` for deterministic tests |
@@ -718,7 +720,8 @@ validated after the output schema and recorded (`proof.plan.recorded`) with `out
 **Documents** (see [Documents of a task](#documents-of-a-task) below). A stage with
 `x-ofs.documents` has each listed file read and attached in the same step, after its
 commit and before `stage.ended`. A file of a kind or size the runtime does not accept
-fails the attempt like a failed check; a file that is not there is logged and is no error.
+fails the attempt of an agent's stage like a failed check, and is left out, with the reason in the
+log, on a command stage; a file that is not there is logged and is no error.
 
 **Delivery** ([`delivery.md`](delivery.md)). A stage with `x-ofs.deliver` is delivered by the
 runtime in the same step, last: the task's branch is pushed and the pull request is opened, or the
@@ -931,6 +934,11 @@ command stage. A command that needs the task routed on its result exits with a
 code mapped to success and writes the result to its outputs file, where an edge
 condition can read it.
 
+**A file to show on the task.** A command stage can list files its command writes in
+`x-ofs.documents`, beside `run`: a report, a chart, a recording inside an HTML page. They are
+attached when the command ended the stage, never for a run that asks to be run again later
+([Documents of a task](#documents-of-a-task)).
+
 **A crash while the command ran.** `command.started` is logged before the command
 starts and `command.ended` after it ends. When a task is continued and the log
 holds a start with no end for the current visit, the runtime does **not** run the
@@ -1004,7 +1012,8 @@ stages as text.
    (not absolute, no `..` segment). When the stage completes — after its checks
    pass, with the stage's commit, so the file is in that commit — the runtime
    reads each listed file and attaches it, as
-   `by: { kind: "stage", stage, visit }`.
+   `by: { kind: "stage", stage, visit }`. A [command stage](#a-command-stage)
+   does the same with the files its command wrote (below).
 
 ```yaml
 design:
@@ -1027,7 +1036,7 @@ title is read from the text). What a document is follows the file it was read
 from, not the name a stage gives it: `path: design.html` under `name: design`
 is an HTML document. For `ofs run` and `start_task` a file that breaks
 one of these is a usage error naming the file and the rule, before the task
-exists. For a stage it fails the stage's **attempt** with a message the agent can
+exists. For a stage an agent works it fails the stage's **attempt** with a message the agent can
 act on, the way a failed check does, so the agent can write a shorter or a
 differently named one. A listed file that is **not there** is no error — the
 stage may have had nothing to write — and is logged as `document.not_found`
@@ -1040,10 +1049,27 @@ the file only when its real path is inside the real folder the stage works in, s
 a link the stage made inside its own workspace cannot reach a file outside it. A
 path that resolves to nothing is "not found" (decision 268).
 
-`x-ofs.documents` on a stage that holds nested stages, or beside `x-ofs.run`, is
-a validation error with its own code ([validation.md](validation.md)): the
-runtime reads the files where a leaf stage's checks pass, and a command stage
-runs no agent to write one.
+**The documents of a command stage.** The files are read once the command ended the
+stage: its exit code is mapped to `success` and its outputs are accepted. A run that asks to be
+run again later (exit 75 in the example [below](#running-a-command-again-later)) attaches nothing,
+and neither does one that fails the task. The paths are relative to the task's workspace,
+also when `run.cwd` names another folder. The end of the command and its documents are
+recorded in one step: a runner killed before that step leaves neither in the log, the crash rule of
+the stage decides whether the command runs again, and its document is attached once. A
+listed file is in the stage's commit unless the repository ignores its path; an ignored one is
+attached all the same.
+
+A command cannot be asked for a shorter file, so a file that breaks a rule does not
+stop the task (D-run-documents-1). Each file is judged by itself, in the order listed: one that is
+too large, of another kind, outside the folder, unreadable or over the 8 MiB of the task is left
+out, `document.refused` records its path and the rule, and the others are attached. A person sees
+what is missing and why, a file that was not there included, in `ofs show <task>` (*documents not
+attached*, `documentsLeftOut` with `--json`) and among the Artifacts of the task's page, until a
+later visit of the stage attaches it. A factory for which the file is needed lets the
+command check it and exit with a code that fails.
+
+`x-ofs.documents` on a stage that holds nested stages is a validation error with its own code
+([validation.md](validation.md)): the runtime reads the files where a leaf stage completes.
 
 **How it is stored.** One `document.attached` event per attachment, with the
 name, title, kind, size, sha256, version and who attached it
@@ -1504,6 +1530,41 @@ Entering beyond `x-ofs.maxVisits` (default 5, factory default
 `x-ofs.defaults.maxVisits`) fails the task. Counters are per task, across scope
 runs, so they bound review loops even when a nested scope is entered again.
 
+**What counts toward the limit.** Every entry does, with one exception: a round that only the
+**target branch** caused (D-target-round-1). Such a round starts when
+
+- a delivery goes back through [`x-ofs.deliver.rework`](delivery.md#syncing-with-the-target-branch)
+  because its target moved and conflicts with the work, or would overwrite files in the worktree
+  that git does not track; or
+- the task takes an edge the factory marks `x-ofs: { targetMoved: true }`, as the way back of a
+  [landing](delivery.md#landing) whose pull request conflicts with its target. The mark does
+  nothing on an edge of `start` or to `end`.
+
+In it, the first entry of each stage is not counted, up to and with the stage that sent the task
+back. So with `implement`, `review` and `deliver` all at their limits, a conflict is repaired,
+reviewed and delivered. The round is over early when something else sends the work back: an edge to
+a stage the task entered earlier, such as a review that asks for changes, or a delivery that failed for
+another reason. What follows counts again. A failed check always counts, also when the target's
+new commits broke it, and so does a target that shares no history with the branch.
+
+`x-ofs.maxTargetRounds` of a stage (default 3, at least 1) is how many of these rounds may start at
+it in one task. One conflict is ordinary where several tasks land beside each other, and two happen;
+at a fourth the task keeps losing the same race, and another round of the same kind does not change
+that (D-target-round-2). Past the bound a stage with `atVisitLimit` asks a person (below). In a
+stage without it the entry counts toward `maxVisits` like any other, so the bound never fails a task
+sooner than `maxVisits` alone would.
+
+The number of a visit stays the number of entries, everywhere it is shown. When the limit counts
+fewer, `visit.counted` says how many in `towardLimit`, and marks an entry it leaves out with
+`targetMoved`. A log written before these fields existed counts every entry it holds.
+
+**What a retry allows.** `ofs retry` of a task that failed at a visit limit allows one more round of
+the whole loop (D-target-round-4): the stage that ended the task, and each other stage of the loop,
+may be entered once past its limit (`afterRetry` on `visit.counted`) until the task is back at
+the stage that ended it, or has left the loop. There a second round fails it as before. The loop of
+a retry holds every way back to that stage, through an answered gate and through
+`x-ofs.deliver.rework` too.
+
 ### The gate at a visit limit
 
 A stage can ask for a **person** at its limit instead of failing the task:
@@ -1527,7 +1588,7 @@ the limited stage's own scope, or `end`, and never that stage itself
 (`x-ofs/at-visit-limit-accept-unknown`, `x-ofs/at-visit-limit-accept-self`).
 
 With `gate: true`, an edge that would enter the stage one more time than
-`maxVisits` allows is **held before it is taken** (decision 338): no
+`maxVisits` allows ([what counts](#visits)) is **held before it is taken** (decision 338): no
 `edge.chosen` is written, and the runtime opens a gate named **`visit-limit`** on
 the stage the edge **leaves**, with the answers `accept`, `again` and `stop`. It
 is the runtime's own gate — `mode: limit`, a mode and a name no factory may
@@ -1551,6 +1612,21 @@ The three answers:
 | `again` | Takes the edge that was held and allows **one more round** (below): the limited stage is entered once more, `visit.counted` records that extra visit (`atLimitGate: true`), and `ofs log` shows *visit implement #5 of 4, allowed at the visit-limit gate*. The limit itself is unchanged, so reaching it again opens the gate again |
 | `stop` | The task fails with the reason it fails with today, plus *after the visit-limit gate*. `ofs retry` continues from the step the gate replaced: the edge is chosen again and, with the limit still reached, the gate opens again for a new decision |
 
+**When nobody may accept** (D-target-round-3). The gate has only the answers `again` and `stop` in
+two cases:
+
+- **A delivery's return**: a delivery that would send the task back through `x-ofs.deliver.rework`
+  into the stage past its limit. The gate opens on the delivering stage, says what sent the task back (the
+  failed check, or the conflict with its files) and shows the last 4000 characters of what the
+  delivery reported. `again` enters the stage with the repair the delivery wrote, and `stop` fails
+  the task; `ofs retry` then opens the gate again.
+- **The bound of rounds the target caused** (`x-ofs.maxTargetRounds`): one more such round, by a
+  delivery's return or by an edge marked `targetMoved`, also when `maxVisits` is not reached. The
+  bound stays, so the next conflict asks again.
+
+Such work failed its check or does not merge, so no answer takes it on. A stage without
+`atVisitLimit` fails as it always did.
+
 **What one more round covers** (D-again-round-2). The round starts with the extra visit of the
 limited stage. Until it is over, each other stage the task comes to, nested ones included, may be
 entered **once** past its own limit: its `visit-limit` gate does not open, the task does not fail,
@@ -1565,12 +1641,15 @@ own limit holds as if no `again` had been given, and entering it ends the round.
 after the review whose way back to `implement` goes through the answer at a `ship` gate, `again` at
 `implement` covers `review` and not `land`. A gate that always opens has to be answered whatever
 edge follows; one with a `when` or an `x-ofs.openIf` only for an edge whose condition reads it. The
-return of a failed delivery check (`x-ofs.deliver.rework`) is not an edge and is not followed. A stage the task comes to a second time in one round is held to its limit there: its gate
+return of a delivery (`x-ofs.deliver.rework`) is not an edge and is not followed. After `again` at
+a gate that held such a return, the loop is the whole one, as after a retry ([above](#visits)):
+those ways are followed too. A stage the task comes to a second time in one round is held to its limit there: its gate
 opens, or the task fails. After the round every limit is as before, and the visits made in it
 count. An `again` at another stage's gate during a round starts a new round, of that stage.
 
 The edge taken after the answer carries `atVisitLimit` on its `edge.chosen`: the
-answer, the stage that had reached its limit, the visit and the limit. The
+answer, the stage that had reached its limit, the visit and the limit. After a
+delivery's return no edge is taken, and `gate.resumed` carries it. The
 answer is **not** a gate answer of the stage it was shown on: no edge condition
 reads it, and it does not make the edge a kickback (decision 339). The
 task leaves the gate on the event in the log like any other gate (decision 254),
@@ -2115,7 +2194,8 @@ message, and the fetch of target branches is tried again at its interval.
   continues from the failed step: attempts start again at 1, so a stage gets
   `maxAttempts + 1` more turns (the first carries the feedback it would have got
   next), and a stage that hit its visit limit may be
-  entered once more. Status goes back to `queued`. A stage that asks for a person
+  entered once more, with each other stage of its loop ([Visits](#visits)).
+  Status goes back to `queued`. A stage that asks for a person
   at its limit ([above](#the-gate-at-a-visit-limit)) rarely gets this far: such a
   task waits at the gate instead of failing.
 - `task.override` is a reserved event type; no function writes it yet.

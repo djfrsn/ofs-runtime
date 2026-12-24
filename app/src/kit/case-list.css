@@ -193,3 +193,22 @@
     translate: 0 var(--ofs-space-2);
   }
 }
+
+/* On a phone what can be done with a case goes under its words. */
+@container style(--ofs-phone: 1) {
+  .kit-case {
+    flex-wrap: wrap;
+  }
+
+  .kit-case-words {
+    flex: 1 1 calc(100% - var(--ofs-size-tile) - var(--ofs-space-3));
+  }
+
+  .kit-case-end {
+    margin-inline-start: calc(var(--ofs-size-tile) + var(--ofs-space-3));
+  }
+
+  .kit-cases-done-beside {
+    white-space: normal;
+  }
+}

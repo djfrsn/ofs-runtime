@@ -6,6 +6,8 @@ import { serve, type PluginDefinition } from "./serve.js";
 
 export type {
   JobAnswer,
+  MeasureDeclaration,
+  MeasureRecord,
   RecordPage,
   RecordQuery,
   SettingValue,

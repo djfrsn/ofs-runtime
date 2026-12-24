@@ -479,3 +479,26 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* On a phone what is said of a stage goes under its name, whole. */
+@container style(--ofs-phone: 1) {
+  .ofs-body-row {
+    flex-wrap: wrap;
+    padding-inline-start: calc(
+      var(--ofs-size-body-tile) +
+      var(--ofs-size-disclosure-gap)
+    );
+  }
+
+  :is(.ofs-body-name, .ofs-body-words, .ofs-body-log > p > span:last-child) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-body-tile {
+    margin-inline-start: calc(
+      -1 *
+      (var(--ofs-size-body-tile) + var(--ofs-size-disclosure-gap))
+    );
+  }
+}

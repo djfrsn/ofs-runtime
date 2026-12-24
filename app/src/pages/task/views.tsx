@@ -1,16 +1,14 @@
-/** The views of a task beside its timeline, as the tabs under its head: Evidence and Documents. */
+/** The view of a task beside its timeline, as a tab under its head: Evidence. */
 import type { ReactNode } from "react";
 import { EvidenceView } from "./evidence.tsx";
-import { DocumentsView } from "./documents.tsx";
 import type { EvidenceData } from "./evidence-reads.ts";
-import { type TaskView, useTaskPlace, VIEWS } from "./place.ts";
+import { useTaskPlace } from "./place.ts";
 import type { TaskData } from "./reads.ts";
 
 interface ViewTab {
   readonly value: string;
   readonly label: string;
   readonly content: ReactNode;
-  readonly count?: number | undefined;
   readonly disabled?: boolean;
   readonly hint?: string;
 }
@@ -18,10 +16,7 @@ interface ViewTab {
 const LABELS = {
   timeline: "Timeline",
   evidence: "Evidence",
-  documents: "Documents",
-} satisfies Record<TaskView, string>;
-
-/** What shows that the task did what was asked: its criteria, each with what is known of it. */
+} as const;
 
 /**
  * The tab that is open, how another is opened, and the tabs after the timeline's. A server that
@@ -47,22 +42,17 @@ export function useViews(
           label: LABELS.evidence,
           content: <EvidenceView task={task} evidence={evidence} now={now} />,
         },
-    {
-      value: LABELS.documents,
-      label: LABELS.documents,
-      content: <DocumentsView task={task} now={now} />,
-      count: task.documents?.length,
-    },
   ];
   const open = more.find(
-    (tab) => tab.value === LABELS[place.view] && tab.disabled !== true,
+    (tab) => tab.label.toLowerCase() === place.view && tab.disabled !== true,
   );
   return {
     value: open?.value ?? LABELS.timeline,
     onChange: (label: string) => {
-      const view = VIEWS.find((one) => LABELS[one] === label);
-      if (view !== undefined) go({ view });
+      go({ view: label === LABELS.evidence ? "evidence" : "timeline" });
     },
     more,
+    /** The document that is open in the place of the tabs. */
+    document: place.view === "documents" ? place.doc : undefined,
   };
 }

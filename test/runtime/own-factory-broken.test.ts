@@ -37,7 +37,10 @@ const temp = useTemp();
 const PR_URL = "https://github.com/gigabrain-os/ofs-runtime/pull/42";
 const REASON = "the greeting of main is not polite";
 
-/** The copy whose landing check, and the run after it, fail while the change is not polite. */
+/**
+ * The copy whose landing check, and the run after it, fail while the change is not polite and main
+ * holds the other change: nothing before the landing can see it.
+ */
 function landingCopy(): string {
   const root = factoryCopy(temp("factory"), join(temp("checks"), "log"));
   const check = join(root, "landing-check.cjs");
@@ -45,7 +48,7 @@ function landingCopy(): string {
     check,
     `const fs = require("node:fs");
      const file = "src/exec/greet.ts";
-     if (fs.existsSync(file) && fs.readFileSync(file, "utf8").includes("rude")) {
+     if (fs.existsSync("other.txt") && fs.existsSync(file) && fs.readFileSync(file, "utf8").includes("rude")) {
        console.log(${JSON.stringify(REASON)});
        process.exit(1);
      }`,

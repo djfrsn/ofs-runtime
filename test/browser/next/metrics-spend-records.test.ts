@@ -143,7 +143,7 @@ describe("over a home with real-shaped records", () => {
         "claude-opus-5-5 $7.50",
         "claude-sonnet-5-5 ≥ $0.40",
         "claude-haiku-5-5 $0.15",
-        "Not reported 1 turn",
+        "gpt-5.6-luna 1 turn reported no cost",
       ]);
       await expect
         .poll(() => page.locator("main .ofs-amount-foot").innerText())

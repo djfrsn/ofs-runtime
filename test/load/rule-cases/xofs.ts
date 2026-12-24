@@ -416,14 +416,14 @@ export const XOFS_CASES: Case[] = [
     expect: [["x-ofs/documents-on-scope-stage", F]],
   },
   {
-    name: "documents: next to a command stage",
+    name: "documents: next to a command stage is valid",
     base: "full",
     mutate: (f) =>
       f.set(F, [...STAGES, "wrapup", "x-ofs"], {
         run: { shell: "sh", command: "report --task" },
         documents: [{ path: "design.html" }],
       }),
-    expect: [["x-ofs/documents-with-run", F]],
+    expect: [],
   },
   {
     name: "documents: an absolute path",

@@ -90,7 +90,7 @@ function files(names: readonly string[] = [], count?: number): string {
  * A file name as a log line shows it: a JSON string, with every control character, line or
  * paragraph separator escaped, so a name of the repository can never start a line of its own.
  */
-function quoted(name: string): string {
+export function quoted(name: string): string {
   return JSON.stringify(name).replace(
     /[\u007f-\u009f\u2028\u2029]/g,
     (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,

@@ -104,6 +104,8 @@ export interface TaskFacts {
    * item. Absent for a task a person or an agent started. It is no number: folded as the key is.
    */
   trigger?: { automation: string; key: string };
+  /** Who started it, from `task.created`; absent in a log written before that was recorded. */
+  startedBy?: { kind: string; name: string; via: string };
   createdAt?: string;
   /** Latest status in the log (`queued` after `task.created`). */
   status?: TaskStatusName;
@@ -146,7 +148,7 @@ function setStatus(
   }
 }
 
-/** `task.created`: when, its ticket key, its name and what started it. */
+/** `task.created`: when, its ticket key, its name, what started it and who. */
 function foldTaskCreated(facts: TaskFacts, event: NumbersEvent): void {
   facts.createdAt = event.time;
   const payload = fieldsOf(event.payload);
@@ -158,6 +160,12 @@ function foldTaskCreated(facts: TaskFacts, event: NumbersEvent): void {
   const automation = textOf(trigger["automation"]);
   if (automation !== undefined)
     facts.trigger = { automation, key: textOf(trigger["key"]) ?? "" };
+  const actor = fieldsOf(payload["actor"]);
+  const [kind, who, via] = [actor["kind"], actor["name"], actor["via"]].map(
+    textOf,
+  );
+  if (kind !== undefined && who !== undefined && via !== undefined)
+    facts.startedBy = { kind, name: who, via };
   setStatus(facts, "queued", event.time);
 }
 

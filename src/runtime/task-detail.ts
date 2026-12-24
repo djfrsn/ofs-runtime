@@ -4,7 +4,12 @@
  * succeed, what its agent turns cost and the reasoning effort each ran at. What `ofs show`, the MCP tool `get_task` and the
  * control room's task page are built from.
  */
-import { storedDocuments, type DocumentVersion } from "../documents/log.js";
+import {
+  documentsLeftOut,
+  storedDocuments,
+  type DocumentLeftOut,
+  type DocumentVersion,
+} from "../documents/log.js";
 import { noteActor } from "../exec/actor.js";
 import {
   approvalText,
@@ -129,6 +134,8 @@ export interface TaskDetail extends TaskSummary {
   repositories: TaskWorktree[];
   /** The newest version of each document attached to the task (docs/execution.md). */
   documents: DocumentVersion[];
+  /** What a command stage listed and could not attach, and why; absent when there is nothing. */
+  documentsLeftOut?: DocumentLeftOut[];
   /**
    * The conversations a person wrote into (`ofs say`, docs/execution.md): their messages and
    * those conversations' turns, in log order. Absent for a task nobody wrote to.
@@ -248,6 +255,15 @@ function noteAssessments(
   }
 }
 
+/** The documents its command stages could not attach, or no field at all. */
+function taskDocumentsLeftOut(
+  store: Store,
+  taskId: string,
+): Pick<TaskDetail, "documentsLeftOut"> {
+  const leftOut = documentsLeftOut(store, taskId);
+  return leftOut.length === 0 ? {} : { documentsLeftOut: leftOut };
+}
+
 /**
  * A task's detail. `transcriptCost: false` skips the cost sum, which reads every turn's full
  * transcript (the control room computes cost from the events instead).
@@ -304,6 +320,7 @@ export function taskDetail(
       loggedWorktrees(store, task.id),
     ),
     documents: storedDocuments(store, task.id),
+    ...taskDocumentsLeftOut(store, task.id),
     finallyProblems: finallyProblems(store, task.id),
     ...taskInterventions(store, task.id),
     ...delegatedCommands(store, task.id),

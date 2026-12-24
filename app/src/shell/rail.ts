@@ -27,13 +27,22 @@ function remember(rail: boolean, open: OpenStorage): void {
   }
 }
 
-/** Whether the sidebar is a rail, and what turns it. */
+/** Under it the opened sidebar lies over the page: the width that sets `--ofs-phone`. */
+const PHONE = 640;
+
+/** Whether the sidebar is a rail, and what turns it. On a phone it is one again at a new `path`. */
 export function useRail(
   open: OpenStorage,
+  path: string,
 ): readonly [rail: boolean, turn: () => void] {
   const [chosen, setChosen] = useState(() => remembered(open));
   const [narrow, setNarrow] = useState(() => window.innerWidth < NARROW);
   const [openedNarrow, setOpenedNarrow] = useState(false);
+  const [at, setAt] = useState(path);
+  if (at !== path) {
+    setAt(path);
+    if (window.innerWidth < PHONE) setOpenedNarrow(false);
+  }
   useEffect(() => {
     const measure = () => {
       const next = window.innerWidth < NARROW;

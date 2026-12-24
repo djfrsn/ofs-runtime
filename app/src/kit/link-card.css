@@ -96,3 +96,24 @@
 .ofs-link-card .ofs-facts {
   --ofs-size-fact-gap: var(--ofs-size-fact-close);
 }
+
+/* On a phone the words of a card are whole. */
+@container style(--ofs-phone: 1) {
+  :is(
+    .ofs-link-card-name,
+    .ofs-link-card-note,
+    .ofs-link-card-foot > :last-child:not(:first-child)
+  ) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-link-card-words {
+    min-height: 0;
+    -webkit-line-clamp: none;
+  }
+
+  .ofs-link-card-foot {
+    flex-wrap: wrap;
+  }
+}

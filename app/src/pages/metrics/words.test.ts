@@ -90,6 +90,8 @@ test("the address keeps the choices, and leaves out the first of each", () => {
     range: "90d",
     split: "adapter",
     worker: "",
+    measure: "",
+    row: "",
     compare: false,
   });
   expect(readChoices("?range=7d&split=model&worker=reviewer&tab=x")).toEqual({
@@ -97,6 +99,8 @@ test("the address keeps the choices, and leaves out the first of each", () => {
     range: "7d",
     split: "model",
     worker: "reviewer",
+    measure: "",
+    row: "",
     compare: false,
   });
   expect(readChoices("?compare=previous").compare).toBe(true);

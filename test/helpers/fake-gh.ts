@@ -100,6 +100,10 @@ export interface GhReply {
   stdout?: string;
   stderr?: string;
   exitCode?: number;
+  /** Writes this file into the folder the call names with `--dir`, as `gh run download` does. */
+  download?: { name: string; text: string };
+  /** Never answers: the call lasts until it is ended. */
+  hangs?: boolean;
   /**
    * Answer with this once; a later call that matches falls through to the next reply. This is how
    * a test says "no pull request yet, and one after it was opened".
@@ -154,6 +158,13 @@ appendFileSync(log, JSON.stringify({ args, cwd: process.cwd(), reply: index, env
 if (reply === undefined) {
   process.stderr.write("fake gh: no scripted reply for: " + args.join(" ") + "\\n");
   process.exit(9);
+}
+if (reply.hangs) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
+if (reply.download) {
+  const { mkdirSync, writeFileSync } = require("node:fs");
+  const dir = args[args.indexOf("--dir") + 1];
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(require("node:path").join(dir, reply.download.name), reply.download.text);
 }
 if (reply.stdout) process.stdout.write(reply.stdout);
 if (reply.stderr) process.stderr.write(reply.stderr);

@@ -146,6 +146,8 @@ function Drawing(props: {
  */
 export function Chart(props: {
   readonly title: string;
+  /** False where the heading of its card says it: the title is then only spoken. */
+  readonly titled?: boolean;
   readonly data: ChartData;
   /** What the categories are, the heading of their column in the table: `Day`. */
   readonly axis: string;
@@ -165,7 +167,9 @@ export function Chart(props: {
   const ready = state.kind === "ready" && plot.points.length > 0;
   return (
     <figure className="ofs-chart" aria-busy={state.kind === "loading"}>
-      <figcaption>{title}</figcaption>
+      <figcaption className={props.titled === false ? "kit-spoken" : undefined}>
+        {title}
+      </figcaption>
       <Patterns
         chart={chart}
         count={Math.min(plot.labels.length, MOST_SERIES)}

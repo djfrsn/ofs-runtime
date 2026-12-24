@@ -786,9 +786,14 @@ Generated files should be ignored. Git cleanliness does not certify installed de
 The rejected delivery neither pushes nor closes the stage as successful. The repair stage
 gets the failure and command output with its usual instructions on a new, counted visit.
 Its ordinary outgoing edges apply. Route repairs through review. Missing prior work fails
-the task. Repair entry past the visit limit fails like direct entry, without offering an
-acceptance path around a failed check. A human retry can grant another visit. Rejected
-reporter output and forge errors still use normal attempt limits.
+the task. Rejected reporter output and forge errors still use normal attempt limits.
+
+**At the visit limit of the repair stage** the task fails like at a direct entry, and `ofs retry`
+allows one more round of the loop ([execution.md](execution.md#visits)). When the stage carries
+`x-ofs.atVisitLimit`, the runtime opens its `visit-limit` gate instead, on the delivering stage: it
+names the failed check, and its answers are `again` (one more round) and `stop`. None accepts, so
+there is no way around a failed check
+([execution.md](execution.md#the-gate-at-a-visit-limit), D-target-round-3).
 
 When the delivering stage syncs with its target ([below](#syncing-with-the-target-branch)), the
 starting commit is followed by the merge the runtime made in that visit: the checks expect the
@@ -887,8 +892,11 @@ Off unless a factory asks for it, and only beside `rework` (`x-ofs/deliver-sync`
    the delivered commit was last looked at and checked with.
 
 **A conflict is not a failure of the task.** Nothing was changed — the branch is as the review saw
-it — and the work goes back through `rework` exactly as a failed delivery check does: a new,
-counted visit of the repair stage whose repair text names the target's commit and asks for `git
+it — and the work goes back through `rework` as a failed delivery check does, but the round it
+starts does not count toward `x-ofs.maxVisits`, because only the target caused it. How many such
+rounds there may be is bounded by `x-ofs.maxTargetRounds` of the repair stage (default 3); past
+it a stage with `x-ofs.atVisitLimit` asks a person, with the conflicting files and no answer that
+accepts ([execution.md](execution.md#visits)). It is a new visit of the repair stage whose repair text names the target's commit and asks for `git
 merge <commit>` — the commit is fetched already — with the conflicts resolved; the runtime's
 commit of the stage's work concludes the merge, even when the resolution keeps the branch's own
 files and so changes none (a merge in progress is always committed). A factory that turns that
@@ -897,8 +905,8 @@ commit off (`x-ofs.defaults.commit: off`) is asked in the repair to conclude the
 the repair that is untrusted output, so a file's name cannot pose as an instruction. Its ordinary
 edges apply, so a review follows, and the next delivery syncs again (`conflict`, decision
 410). A target that shares no history with the branch (it was replaced) cannot be merged at
-all, and is sent through `rework` the same way with the reason (`refused`): delivering a branch
-known not to hold its target is what the setting is there to prevent.
+all, and is sent through `rework` with the reason (`refused`), on a visit that counts: delivering a
+branch known not to hold its target is what the setting is there to prevent.
 
 **A sync that cannot happen does not stop the delivery**: a fetch that fails (no network, no
 remote, no such branch), no `gh` to read a parent's pull request, a task with no single worktree.
@@ -1241,6 +1249,7 @@ land:
       when: The pull request conflicts with its target.
       x-ofs:
         when: { output: result, equals: behind }
+        targetMoved: true        # not a round that maxVisits counts (docs/execution.md, "Visits")
     - stage: ship
       when: Its checks failed twice, or the queue dropped it twice.
       x-ofs:
@@ -1290,7 +1299,7 @@ merge git can make is checked by the stage's checks and pushed, and the stage's 
 to the landing: no person is asked and, with `reuse: true` (D-land-3; this repository's factory
 leaves it out, D-early-checks-4), no turn is made — the
 stage is at the commit it delivered last, so it delivers with the words of that delivery. A real
-conflict goes through `rework` to the implementer on a counted visit, then through the factory's
+conflict goes through `rework` to the implementer, then through the factory's
 review and the delivery (which writes its words again: the commit changed) and back to the
 landing. The person who answered `ship` is not asked again on this path; a factory that wants
 that leaves the first edge of `deliver` out. In this repository's factory that edge holds only when a
@@ -1353,7 +1362,9 @@ the script only says where the landing stands.
 two adds in a visit; the stage's `retry.unchangedSeconds` and `retry.timeoutSeconds` for the
 waiting of one visit, after which the task fails
 with the limit named and `ofs retry` lands it again; `maxVisits` of the landing and of the
-delivery for the rounds, with `atVisitLimit` asking a person instead of failing. Every run is a
+delivery for the rounds, with `atVisitLimit` asking a person instead of failing. The rounds of
+`behind`, on an edge marked `targetMoved`, do not count toward `maxVisits` and are bounded by
+`maxTargetRounds` of the delivery ([execution.md](execution.md#visits)). Every run is a
 `command.started` and a `command.ended` with its output, every wait a `command.retry_scheduled`
 with what was waited for, every round a `visit.counted`, and every merge a `deliver.synced`
 ([`events.md`](events.md)).
@@ -1600,6 +1611,40 @@ finds it on the base says `merged` with it. Those references are removed after a
 - A push the remote refuses for a sign-in that may not push reads as a refusal by its rules.
 - The slot is one machine's. Two machines landing on one remote are kept right by the push and
   not kept from checking side by side.
+
+#### This factory's delivery check
+
+The landing runs the whole check on main's newest commit plus the change before it pushes, so this
+factory's delivery does not prove the same first (D-light-delivery-1). Until 2026-12-24 it did, and
+again each time main moved while its check ran: between 07:30 and 14:25 UTC that day 23 tasks ran
+60 of these checks, 23 of them only because main had moved, for 215 minutes of checks and 175
+minutes of waiting for the work pool. After three such rounds the runtime refuses the attempt.
+
+Now the delivery installs the three packages and runs `npm run check:delivery`
+([`quality/delivery-check.ts`](../quality/delivery-check.ts)): the types and the format of every
+package, the pins, and the tests that hold the whole repository to a rule, which
+[`quality/repository-rules.ts`](../quality/repository-rules.ts) lists. That is what mostly breaks
+only together with main: of the 60 checks three failed, two of them for an event type without its
+words. Such a failure goes back to `implement`, as before. On the 30-core machine the installs took
+19 seconds and the check 28, at a weight of 6 units where the whole check has 15.
+
+| Where | What runs |
+| --- | --- |
+| After `implement`, before the review | the checkpoint and the whole check |
+| The forge, on the draft pull request and on main after the push | the whole check, on Linux and Windows |
+| `deliver`, with main merged in | the quick check |
+| `land`, on what will be on main | the whole check (`LAND_CHECK`), or what stands for it: the short check [below](#when-the-base-moves-during-a-landing) after a whole one, or [a tree that was checked](#a-tree-is-checked-once) |
+
+A change that passes the quick check and breaks another test only together with main is stopped at
+the landing, which looks into it ([below](#when-the-landing-check-fails)) and sends it to
+`implement` as `broken`. Nothing that ran at the delivery stands for the whole check there. A
+mending is no exception: its revert is proven by the forge's required checks on the same tree, or
+passed `LAND_CHECK` in the stage `mend` or `mend_revert`, or gets it at the landing, and a fix gets
+it at the landing like any change.
+
+**Only together with `LAND_BY: direct`.** Where the delivery's check is the last whole one before
+the target, as in a factory without `LAND_CHECK`, keep it whole. The comments in
+[`factory.yaml`](../factory/factory.yaml) at the check and at `LAND_BY` say so.
 
 #### When the base moves during a landing
 

@@ -24,6 +24,12 @@ const HOW = new Map([
   ["limit", "by a limit"],
 ]);
 
+/** How many visits the limit counts, when a round the target caused left some out. */
+const toward = (counted: unknown): string | undefined =>
+  num(counted) === undefined
+    ? undefined
+    : `${num(counted)} count toward the limit`;
+
 export const SAYS_FLOW = {
   "task.created": (p) => ({
     ...plain(
@@ -115,6 +121,14 @@ export const SAYS_FLOW = {
       "info",
       `Visit ${num(p["visit"]) ?? 1}${num(p["maxVisits"]) === undefined ? "" : ` of ${num(p["maxVisits"])}`} to `,
       stageOf(event),
+      ...quiet(
+        p["targetMoved"] === true
+          ? "not counted toward the limit: the target moved"
+          : undefined,
+        p["atLimitGate"] === true ? "allowed at the visit limit" : undefined,
+        p["afterRetry"] === true ? "allowed by the retry" : undefined,
+        toward(p["towardLimit"]),
+      ),
     ),
   "visit.limit": (p, event) =>
     failed(

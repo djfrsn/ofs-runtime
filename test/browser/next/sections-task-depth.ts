@@ -19,12 +19,21 @@ export const SECTIONS: DrawnSection[] = [
     ],
   },
   {
+    id: "artifacts",
+    surfaces: ["window", "card"],
+    states: [
+      "a pull request and documents, one of them open",
+      "nothing yet",
+      "long text",
+    ],
+  },
+  {
     id: "documents",
     surfaces: ["window", "card"],
     states: [
       "a text document",
       "framed, and what is said in place of it",
-      "none",
+      "none of that name",
       "long text",
     ],
   },

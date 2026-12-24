@@ -68,8 +68,11 @@ export function historyQuery(url: URL): HistoryQuery {
   }
   const started = text("started");
   if (started !== undefined) {
-    if (started !== "manual" && !/^by:./.test(started))
-      throw new HttpError(400, "started must be manual or by:<automation>");
+    if (!["manual", "agent"].includes(started) && !/^by:./.test(started))
+      throw new HttpError(
+        400,
+        "started must be manual, agent or by:<automation>",
+      );
     query.started = started;
   }
   const days = intParam(url, "days", 0, MAX_DAYS);
@@ -104,9 +107,13 @@ export function whoAnswered(gate: AnsweredGateView): AnswererView {
   };
 }
 
+/** Whoever a task of nobody known was started by, it was by hand: `manual`, as for a person. */
 const startKey = (start: TaskStartView | undefined) => {
   if (start === undefined) return undefined;
-  return start.kind === "manual" ? "manual" : `by:${start.automation}`;
+  if (start.kind === "trigger") return `by:${start.automation}`;
+  return ["agent", "delegate"].includes(start.by?.kind ?? "")
+    ? "agent"
+    : "manual";
 };
 
 /** Whether `gate` is one the query asks for; the factory is the caller's to narrow by. */

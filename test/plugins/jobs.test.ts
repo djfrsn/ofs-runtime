@@ -46,7 +46,11 @@ const checkpointOf = (n: number) => ({ n, more: ["é", null, 1.5] });
 /** The texts of the records the host keeps. */
 const kept = (at: Home) =>
   readRecords(at.factory.id, {}, at.env).map(({ record }) =>
-    record.record === "view" ? record.view.body : record.text,
+    record.record === "view"
+      ? record.view.body
+      : "text" in record
+        ? record.text
+        : record,
   );
 
 /** What is kept after the example's job ran `n` times. */

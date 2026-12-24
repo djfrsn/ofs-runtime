@@ -1,6 +1,7 @@
 /** The gates as the kit draws them: one that waits as a card, one that was answered as a row with its answer. */
 import type { AnswerRow, Answerer } from "../../kit/answer-list.tsx";
 import type { OpenGate } from "../../kit/open-gates.tsx";
+import { startKey, startWord } from "../../data/start.ts";
 import { taskAddress } from "../../shell/address.ts";
 import type {
   AnsweredGateData,
@@ -8,18 +9,6 @@ import type {
   OpenGateData,
   WhoData,
 } from "./reads.ts";
-
-/** How the task was started, in a word; nothing where the server does not say. */
-function startedOf(startedBy: OpenGateData["startedBy"]): AnswerRow["start"] {
-  if (startedBy === undefined) return undefined;
-  if (startedBy.kind === "manual")
-    return { text: "Manual", detail: "Started by hand" };
-  const { automation, key } = startedBy;
-  return {
-    text: automation,
-    detail: `Started by the poll trigger ${automation} for ${key}`,
-  };
-}
 
 /**
  * What every row has of its task. It goes by its name alone, or by the key people report it by, or
@@ -46,12 +35,6 @@ const openRow = (gate: OpenGateData): OpenGate => ({
   question: gate.question,
   at: gate.openedAt,
 });
-
-/** `manual`, or `by:<automation>`, as the server names how a task was started. */
-const startKey = (startedBy: OpenGateData["startedBy"]) => {
-  if (startedBy === undefined) return undefined;
-  return startedBy.kind === "manual" ? "manual" : `by:${startedBy.automation}`;
-};
 
 /**
  * The gates that wait, newest first. They are narrowed here
@@ -146,7 +129,7 @@ function chipOf(gate: AnsweredGateData): AnswerRow["start"] {
       detail: "An agent started the task",
     };
   }
-  return startedBy?.kind === "trigger" ? startedOf(startedBy) : undefined;
+  return startedBy?.kind === "trigger" ? startWord(startedBy) : undefined;
 }
 
 function answerRow(gate: AnsweredGateData): AnswerRow {

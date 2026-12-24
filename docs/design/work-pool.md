@@ -70,16 +70,18 @@ A weight over the pool's size is granted the whole pool, so a shrunken pool stil
 **Who goes next.** Waiters are ordered by *their task's last grant* (the one longest ago first,
 a task never granted before all others; D-work-turns-1), then by arrival. The first waiter in
 that order goes as soon as its units are free. A later waiter may **pass** it when it fits in
-the free units, but only until the first waiter has waited 60 s; from then on nothing passes it,
-and the pool drains until it fits.
+the free units, but only until the first waiter has waited 60 s; from then on the pool drains
+until it fits, and only a command that is expected to have ended before it could start, and takes
+units it can do without, passes it, for at most 10 minutes from when it asked (D-backfill-1;
+[`../work-pool.md`](../work-pool.md#while-a-heavy-command-cannot-start-anyway)).
 
 - The turns are the fairness across tasks: a task that asks again and again does not get its
   next command in before a waiting task that fits and was granted nothing since its last grant,
   until the 60 s bound decides.
 - Passing keeps one test file from sitting behind a whole-pool check while 20 units are free.
 - The 60 s bound keeps the whole-pool check from starving behind an endless stream of small
-  commands. It is one number and a person can say why a command waits: "behind X", "its turn
-  is after X" or "passed by nobody since 60 s".
+  commands. A person can say why a command waits: "behind X", "its turn is after X" or "past 60 s,
+  and passed only by what ends before it could start".
 
 Rejected: strict first-in-first-out (a small command waits behind a large one with units free);
 smallest-first (starves the large one); a priority per stage (a second knob nobody can set well).

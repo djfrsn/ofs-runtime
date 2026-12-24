@@ -1,4 +1,4 @@
-/** Made-up answers for the Documents view of a task. Every name is made up. */
+/** Made-up answers for the documents of a task. Every name is made up. */
 import { minutesAgo } from "../../data/made-up.ts";
 import { LONG, UNBROKEN } from "../../kit/samples.ts";
 import { type PageState, PlainText } from "../bench.ts";
@@ -42,11 +42,12 @@ const documentPath = (id: string, { name, version }: Attached) =>
 function state(
   name: string,
   id: string,
-  documents: Attached[],
+  has: Attached[] | Pick<TaskDetailView, "documents" | "documentsLeftOut">,
   search: string,
   texts: readonly (readonly [Attached, string])[] = [],
 ): PageState {
-  const { at, answers } = made({ ...WAITING, id, documents });
+  const listed = Array.isArray(has) ? { documents: has } : has;
+  const { at, answers } = made({ ...WAITING, id, ...listed });
   return {
     name,
     at: at + search,
@@ -78,7 +79,7 @@ export const DOCUMENT_STATES: readonly (readonly [string, PageState])[] = [
       "Documents: a text document, and an HTML one beside it",
       "t-doc1",
       [NOTES, DESIGN],
-      "?view=documents",
+      "?view=documents&doc=notes.md",
       [[NOTES, NOTES_TEXT]],
     ),
   ],
@@ -97,12 +98,39 @@ export const DOCUMENT_STATES: readonly (readonly [string, PageState])[] = [
     state("Documents: none attached", "t-doc3", [], "?view=documents"),
   ],
   [
+    "documents-left-out",
+    state(
+      "Documents: files a command stage could not attach",
+      "t-doc6",
+      {
+        documents: [NOTES],
+        documentsLeftOut: [
+          {
+            stage: "record",
+            visit: 1,
+            path: "recording.html",
+            reason:
+              "recording.html is 3400000 bytes, and a document is at most 2097152 bytes. Write a shorter one.",
+          },
+          {
+            stage: "record",
+            visit: 1,
+            path: "chart.html",
+            reason: "no such file was there when the command ended",
+          },
+        ],
+      },
+      "?view=documents",
+      [[NOTES, NOTES_TEXT]],
+    ),
+  ],
+  [
     "documents-unread",
     state(
       "Documents: one that cannot be read",
       "t-doc4",
       [NOTES],
-      "?view=documents",
+      "?view=documents&doc=notes.md",
     ),
   ],
   [
@@ -111,7 +139,7 @@ export const DOCUMENT_STATES: readonly (readonly [string, PageState])[] = [
       "Documents: long names",
       "t-doc5",
       [LONG_DOC, DESIGN],
-      "?view=documents",
+      `?view=documents&doc=${UNBROKEN}.md`,
       [[LONG_DOC, `${LONG}\n${UNBROKEN}`]],
     ),
   ],

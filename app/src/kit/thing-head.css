@@ -169,3 +169,14 @@
 .ofs-thing-top[data-beside] > .ofs-thing-action {
   padding-top: var(--ofs-space-1);
 }
+
+/* On a phone the buttons go to a next line too, and the title does not begin under them. */
+@container style(--ofs-phone: 1) {
+  .ofs-thing-action {
+    flex: 0 1 auto;
+  }
+
+  .ofs-thing-first + .ofs-thing-top {
+    margin-top: 0;
+  }
+}

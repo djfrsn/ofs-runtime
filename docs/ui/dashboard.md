@@ -25,8 +25,8 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   name, the key and the id are the title of the name), and its state in words, without a second mark:
   **Waiting on you**, **Held**, or **Failed at** with the stage's name (**Failed** alone when the task
   started no stage), with what it waits for as the title. After the state stand the stage of a gate or
-  of a held task, and a small chip that says how the task was started: **Manual** for a person's or an
-  agent's `ofs run` or `start_task`, or the name of the automation whose poll trigger started it, with
+  of a held task, and a small chip that says how the task was started: **Manual** for a person,
+  **Agent** for an agent's `ofs run` or `start_task` (its title says who and where), or the name of the automation whose poll trigger started it, with
   the item's key in its title. Last are the factory and how long ago it began to wait. The row leads to
   the task. A row has no read state, and cannot be archived or dismissed. A long list scrolls in place.
   A failed or cancelled task whose work [seems to have landed](task.md#a-task-that-looks-finished) is
@@ -37,6 +37,8 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   counts as one in the number beside the title.
   While the pointer or the keyboard is in the list, or at a link or a button of the factories under
   it, rows that come or go wait until it leaves. With no row it says "Nothing waiting on you".
+- **All tasks**, a link beside the heading of the factories: the tasks of every factory as one list
+  ([All tasks](all-tasks.md)). The design does not have it.
 - **Factories**: a card over the full width for each, one under the other, in the order the server
   gives them. A factory that something stops has its card in that same place, and keeps it when it can
   work again. The card of one that can work begins with a tinted tile with the factory
@@ -82,7 +84,7 @@ tooltip "Not built yet":
 
 For the row and the card of a factory that something stops the overview says four things more, each optional, so that an older
 server's answer is still read: `stage` of a failed and of a held task (the stage it last started),
-`startedBy` of every task that waits (`{ kind: "manual" }` or `{ kind: "trigger", automation, key }`),
+`startedBy` of every task that waits (`{ kind: "manual", by }` or `{ kind: "trigger", automation, key }`),
 and `lastTaskAt` of a factory. Where one is absent its chip, or that part of the line, is left out.
 
 Four things of the design are not there, or not as the design has them:

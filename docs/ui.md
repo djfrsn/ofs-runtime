@@ -77,9 +77,21 @@ At the foot is the first letter and the name of who is here: the actor name the 
 would record for this machine (`OFS_ACTOR`, else the machine config, else the operating system's
 user). Collapsed, the sidebar is a rail with an icon for the Dashboard and one for each factory.
 
-**The top bar** says the factory and the page, or the page alone on the Dashboard; then whether a
+**The top bar** says the factory and the page, or the page alone on the Dashboard and on All tasks; then whether a
 runner is online, which opens what that means and the command that starts one; then the runtime's
 version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
+
+**The window's title** begins with how many gates wait, in every factory together: "(3) Tasks ·
+storefront · ofs control room". It is the sum of what the heads of the groups say, `99+` over 99,
+and nothing when no gate waits. The [first-run pages](first-run.md), outside the frame, say it too;
+they follow no stream, so they ask for the overview again every 30 seconds. The page before this one
+counted failed tasks there too; here they are in the Inbox of the Dashboard.
+
+**What is of every factory at once** is the Dashboard, whose Inbox lists every open gate, failed task
+and held task of the machine ([`ui/dashboard.md`](ui/dashboard.md)), and [All tasks](ui/all-tasks.md),
+the list of tasks that the Dashboard leads to. An old address of the Inbox or of the tasks that names
+no factory leads to them, unless it names tasks (`ids=`): then it leads to the factory of the first of
+those that exists.
 
 **Drawn and not built yet.** These are where the design has them, greyed, with the tooltip "Not
 built yet", and lead nowhere: the search beside the Dashboard.
@@ -746,7 +758,7 @@ the status last changed.
 
 Under the header stands a **Documents** block when the task has any
 ([execution.md](execution.md#documents-of-a-task)): a spec, a design or a mock-up
-attached by the person who started the task or by an agent of one of its stages. It lists them —
+attached by the person who started the task or by one of its stages. It lists them —
 title, kind, size, who attached it, version and when — and shows the chosen one below, with a link
 that opens it in its own tab. The newest version of each name is what the page shows; an earlier
 one is read with `ofs document <task> <name> --version n`.
@@ -754,8 +766,9 @@ one is read with `ofs document <task> <name> --version n`.
 A document is a page written by a person or by an agent, so it is **never part of the control
 room's own page**. It is served the way the evidence sheet is: from its own address under the task
 (`/api/task/<id>/document/<name>`, `?version=n`) as its own document, under its own policy —
-`sandbox` with no allowances, `default-src 'none'`, `style-src 'unsafe-inline'` and `img-src
-data:` so a self-contained page still looks right, `script-src 'none'`, `connect-src 'none'`,
+`sandbox` with no allowances, `default-src 'none'`, `style-src 'unsafe-inline'`, `img-src
+data:` and `media-src data:` so a self-contained page still looks right and a video it holds itself
+plays with the browser's controls, `script-src 'none'`, `connect-src 'none'`,
 `form-action 'none'`, `frame-ancestors 'self'` — with `X-Content-Type-Options: nosniff` and
 `Cache-Control: no-store`, and never with a cookie or any header that would let it act as the
 page. **Markdown and plain text are served as text** (`text/plain`), never rendered as HTML by the
@@ -891,7 +904,7 @@ pages where it does not name one. What it does:
   by an agent ([execution.md](execution.md#documents-of-a-task)), never built from log text by the
   page. It is served from `/api/task/<id>/document/<name>` (`?version=n`) as its own document
   under its own policy — `sandbox` with no allowances, `default-src 'none'; style-src
-  'unsafe-inline'; img-src data:; script-src 'none'; connect-src 'none'; object-src 'none';
+  'unsafe-inline'; img-src data:; media-src data:; script-src 'none'; connect-src 'none'; object-src 'none';
   base-uri 'none'; form-action 'none'; frame-ancestors 'self'` — and the page frames it with an
   empty `sandbox` attribute. Markdown and plain text are served as `text/plain` and are never
   rendered as HTML by the server. The name never reaches the file system: it is looked up in this
@@ -1021,7 +1034,7 @@ that `ofs answer` takes (`criteria` for a whole list, or `addCriteria`, `removeC
 | has an `Origin` that is the server's own (`http://` and the `Host` it was asked by) | 403 |
 | carries the session's token in the header `x-ofs-act-token` (compared in constant time) | 403 |
 | has `Content-Type: application/json` | 415 |
-| has a body of at most 256 KiB | 413 |
+| has a body of at most 256 KiB (a start: 20 MiB) | 413 |
 | has a body the schema reads | 400 |
 | comes from a session that acts as somebody, who may give this answer at this gate | 403, with the reason and the command |
 | names a gate that is open, of a task that still runs, with an answer the gate takes | 404, 409 or 422, with the runtime's sentence |
@@ -1031,14 +1044,16 @@ command that gives the same answer from a terminal. No answer carries a CORS hea
 set, `form-action 'none'` stays in the policy, and no answer names a path of this machine.
 
 **Starting a task** is `POST /api/act/start`, behind the same checks. Its body is `factory` (the
-id), `request`, and any of `ticket`, `name` and `criteria`. The criteria are text, in the format of
+id), `request`, and any of `ticket`, `name`, `criteria` and `documents`. The criteria are text, in the format of
 a criteria file ([`cli.md`](cli.md)), and never the path of one: the server opens no file a page
-names. The task is created through the function `ofs run --detach` calls, always detached: the
+names. `documents` is a list of `name` and `content`, the whole text of each file a person chose,
+under the rules of `--attach` ([`execution.md`](execution.md)); for them the body of this act alone
+may have 20 MiB. The task is created through the function `ofs run --detach` calls, always detached: the
 server queues it and runs no step of it, and the body has no field that could ask it to. The answer
 is the task's id, its factory's id and `runnerAlive`. What the runtime refuses (a key that is not
 one, a factory that requires criteria and got none, a factory that cannot run) is answered 422 in
 its sentence, an unknown factory 404, each with the `ofs run --detach` command for the same task.
-Documents (`--attach`), `--stage`, `--risk`, `--effort` and `--onto` are not taken: a task that
+`--stage`, `--risk`, `--effort` and `--onto` are not taken: a task that
 needs one is started from a terminal.
 
 **A person's commands for a task** are `POST /api/act/task/cancel`, `.../retry`, `.../resolve`,

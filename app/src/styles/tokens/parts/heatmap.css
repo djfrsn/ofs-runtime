@@ -8,4 +8,6 @@
   --ofs-size-heat-cell: 32px;
   --ofs-size-heat-head: 20px;
   --ofs-size-heat-axis: 107px;
+  /* The least a column has on a phone, where the table scrolls in its own box. */
+  --ofs-size-heat-least: 48px;
 }

@@ -121,7 +121,7 @@ asks too. For this page it takes, beside `answered` (how many answered gates, 20
 | `factory` | The gates of the factory with that id, open and answered. An id that is not registered is a 404 |
 | `gate` | Answered gates of that name |
 | `by` | `person`, `delegate`, `script` (a script, the runtime or an agent) or `unrecorded` |
-| `started` | `manual`, or `by:<automation>` |
+| `started` | `manual` (a person), `agent`, or `by:<automation>` |
 | `days` | Answered in the last so many days, 3660 at most; 0 is no range |
 
 A value that names nothing is a 400. Its answer says more than before, all of it in fields an older

@@ -4,6 +4,7 @@
  * room, each of which names the plugin it is from. A row that arrives is added at its time.
  */
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { After } from "./after.tsx";
 import { StateMark } from "./state-mark.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./stage-list.css";
@@ -318,7 +319,9 @@ export const StageStrip = (props: {
   <p className="ofs-stage-strip">
     <RecordIcon name="done" />
     <b>{props.text}</b>
-    <span>{props.more}</span>
+    <span>
+      <After text={props.more} />
+    </span>
   </p>
 );
 

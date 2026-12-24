@@ -6,6 +6,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import type { Weight } from "../exec/work.js";
 import { URGENT_TABLES } from "./slots.js";
+import type { Passed } from "./work-backfill.js";
+import type { PoolRow } from "./work-core.js";
 import { KEEP_KEYS, KEEP_MS, KEEP_RUNS } from "./work-history.js";
 
 export const WORK_TABLES = `
@@ -130,6 +132,53 @@ export function allEntries(db: DatabaseSync): EntryRow[] {
     .parse(db.prepare("SELECT * FROM work_entries ORDER BY seq").all());
 }
 
+/** How long the kept runs of every command that is in the pool now took, by its key. */
+function wallsInPool(db: DatabaseSync): Map<string, number[]> {
+  const rows = z
+    .array(z.object({ key: z.coerce.string(), wall_ms: z.coerce.number() }))
+    .parse(
+      db
+        .prepare(
+          "SELECT key, wall_ms FROM work_runs WHERE key IN (SELECT key FROM work_entries)",
+        )
+        .all(),
+    );
+  const walls = new Map<string, number[]>();
+  for (const { key, wall_ms } of rows) {
+    const known = walls.get(key);
+    if (known === undefined) walls.set(key, [wall_ms]);
+    else known.push(wall_ms);
+  }
+  return walls;
+}
+
+/**
+ * The rows as one look reads them. How long earlier runs took decides something only while a
+ * waiter is past the pass limit, so it is read only then.
+ */
+export function rowsToLookAt(
+  db: DatabaseSync,
+  at: { now: number; passMs: number },
+): PoolRow[] {
+  const rows = allEntries(db);
+  const aged = rows.some(
+    (row) => row.granted === undefined && at.now - row.enqueuedAt >= at.passMs,
+  );
+  const walls = aged ? wallsInPool(db) : undefined;
+  return rows.map((row) => ({
+    id: row.id,
+    seq: row.seq,
+    party: row.party,
+    weight: row.weight,
+    granted: row.granted,
+    enqueuedAt: row.enqueuedAt,
+    grantedAt: row.grantedAt,
+    walls: walls?.get(row.key),
+    pid: row.pid,
+    heartbeatAt: row.heartbeatAt,
+  }));
+}
+
 export function deleteEntry(db: DatabaseSync, id: string): void {
   db.prepare("DELETE FROM work_entries WHERE id = ?").run(id);
 }
@@ -237,6 +286,46 @@ export function readState<T>(
 /** The tasks that were granted units, the one granted longest ago first (`turnTaken`). */
 export function readTurns(db: DatabaseSync): string[] {
   return readState(db, "turns", z.array(z.string())) ?? [];
+}
+
+/** Why a command that holds units went before a waiter past the pass limit. */
+const wentBefore = z.object({
+  label: z.string(),
+  taskId: z.string().optional(),
+  longestMs: z.number(),
+  startsInMs: z.number(),
+});
+
+const wentBeforeById = z.record(z.string(), wentBefore);
+
+/** The commands that were let through, by the id of their row. A row that is gone may be named. */
+export function readWentBefore(
+  db: DatabaseSync,
+): z.infer<typeof wentBeforeById> {
+  return readState(db, "went-before", wentBeforeById) ?? {};
+}
+
+/**
+ * Keeps why the command of row `id` was let through, for `ofs pool`. What is kept of rows that
+ * are gone is dropped here, so the value is no longer than the pool. Inside a transaction.
+ */
+export function noteWentBefore(
+  db: DatabaseSync,
+  id: string,
+  why: Passed,
+): void {
+  const rows = new Map(allEntries(db).map((row) => [row.id, row]));
+  const waiter = rows.get(why.id);
+  if (waiter === undefined) return;
+  const kept = Object.entries(readWentBefore(db)).filter(([other]) =>
+    rows.has(other),
+  );
+  const { longestMs, startsInMs } = why;
+  const { label, taskId } = waiter;
+  writeState(db, "went-before", {
+    ...Object.fromEntries(kept),
+    [id]: { label, taskId, longestMs, startsInMs },
+  });
 }
 
 export function writeState(

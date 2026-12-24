@@ -12,16 +12,19 @@
 import { idOf } from "./work-model.js";
 import { traceTo, type Failure, type Node } from "./work-model-check.js";
 
+/** A limit a waiter gets past: the pass limit, or a bound that comes after it. */
+export type Limit = "aged" | "shut" | "late";
+
 /**
- * Whether requester `w` waits in this state with a row that is not silent and has aged; with
- * `late`, that is past the bound on urgent tasks too, since time passes for it.
+ * Whether requester `w` waits in this state with a row that is not silent and is past the last
+ * limit there is in these bounds, since time passes for it.
  */
-function waitsAged(node: Node, w: number, late: boolean): boolean {
+function waitsAged(node: Node, w: number, last: Limit): boolean {
   const row = node.state.rows.find((x) => x.r === w);
   return (
     node.state.requesters[w]?.status === "waiting" &&
     row !== undefined &&
-    (late ? row.late : row.aged) &&
+    row[last] &&
     !row.silent
   );
 }
@@ -96,7 +99,7 @@ function fairTo(
   nodes: Map<string, Node>,
   component: string[],
   v: number,
-  late: boolean,
+  last: Limit,
 ): boolean {
   const all = component.flatMap((key) => {
     const node = nodes.get(key);
@@ -105,7 +108,7 @@ function fairTo(
   const status = (node: Node) => node.state.requesters[v]?.status;
   if (all.every(({ node }) => status(node) === "holding")) return false;
   if (!all.every(({ node }) => status(node) === "waiting")) return true;
-  if (!all.every(({ node }) => waitsAged(node, v, late))) return false;
+  if (!all.every(({ node }) => waitsAged(node, v, last))) return false;
   return all.some(({ key, node }) =>
     node.edges.some((e) => e.r === v && e.kind === "look" && e.to === key),
   );
@@ -113,21 +116,21 @@ function fairTo(
 
 /**
  * The first fair round in which a requester waits for ever, as a failure; undefined when none.
- * `late`: a task of these bounds is urgent, so each waiter also gets past the bound on those.
+ * `last`: the last limit that each waiter of these bounds gets past.
  */
 export function starvation(
   nodes: Map<string, Node>,
-  late = false,
+  last: Limit = "aged",
 ): Failure | undefined {
   const count = nodes.values().next().value?.state.requesters.length ?? 0;
   for (let w = 0; w < count; w += 1) {
     const within = new Set<string>();
     for (const [key, node] of nodes)
-      if (waitsAged(node, w, late)) within.add(key);
+      if (waitsAged(node, w, last)) within.add(key);
     for (const component of components(nodes, within)) {
       if (!goesRound(nodes, component)) continue;
       const fair = Array.from({ length: count }, (_, v) => v).every((v) =>
-        fairTo(nodes, component, v, late),
+        fairTo(nodes, component, v, last),
       );
       const [first] = component;
       if (fair && first !== undefined)

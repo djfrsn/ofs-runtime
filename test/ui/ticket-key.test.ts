@@ -118,10 +118,11 @@ describe("a task's ticket key in the control room's API", () => {
       expect(list.tasks.find((t) => t.id === keyed)?.ticket).toBe(KEY);
       expect(list.tasks.find((t) => t.id === plain)?.ticket).toBeUndefined();
       // The list says of each task how it was started, and of the failed one why it failed.
+      const by = { kind: "person", name: expect.any(String), via: "cli" };
       expect(list.tasks.map(({ startedBy }) => startedBy)).toEqual([
-        { kind: "manual" },
-        { kind: "manual" },
-        { kind: "manual" },
+        { kind: "manual", by },
+        { kind: "manual", by },
+        { kind: "manual", by },
       ]);
       expect(list.tasks.find((t) => t.id === failed)?.failureReason).toEqual(
         expect.any(String),

@@ -190,6 +190,9 @@ import ${JSON.stringify(base.href)};
     // What the runtime notices of a push and a merge (D-noticed-1) raised `doctor`, which loads the
     // executor and the delivery, by the three files that hold it: `exec/intervention-noticed.ts`,
     // `exec/intervention-landing.ts` and `deliver/pushed.ts`.
+    // The rounds the target caused (D-target-round-1) raised both sides of `doctor`, which loads
+    // the executor, by two: `exec/visit-entry.ts`, whether a stage may be entered once more, and
+    // `exec/target-round.ts`, which entries the limit does not count.
     const commands = [
       {
         args: ["verify", task],
@@ -227,7 +230,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [588, 540],
+        ceilings: [590, 542],
         statuses: [0, 1],
       },
     ] as const;

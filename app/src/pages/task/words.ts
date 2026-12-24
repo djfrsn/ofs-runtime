@@ -1,6 +1,7 @@
 /** How the page of a task says a duration, a time ago, a cost and who did something. */
+import { viaWords } from "../../data/start.ts";
 import { agoText, moneyText } from "../../kit/format.ts";
-import type { CostData, TaskData } from "./reads.ts";
+import type { CostData, DocumentData, TaskData } from "./reads.ts";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -50,16 +51,6 @@ export function costNote({ notReported, estimated }: CostData): string {
     : `${silent} turns did not report cost`;
 }
 
-const VIA = new Map([
-  ["cli", "in a terminal"],
-  ["mcp", "through an agent's session"],
-  ["control-room", "in the control room"],
-  ["poll", "by a poll trigger"],
-  ["runtime", "by the runtime"],
-]);
-
-const viaWords = (via: string) => VIA.get(via) ?? `through ${via}`;
-
 /** Who started the task, in words; nothing where its log does not say. */
 export function startedByWords({
   createdBy,
@@ -90,4 +81,25 @@ export function sentence(text: string): string {
   const words = text.trim();
   const start = words.slice(0, 1).toUpperCase() + words.slice(1);
   return /[.!?]$/.test(start) ? start : `${start}.`;
+}
+
+const KINDS = new Map([
+  ["html", "HTML"],
+  ["markdown", "Markdown"],
+  ["text", "Text"],
+]);
+
+/** `Markdown · attached by sam at start`, `HTML · from plan · v2`: what a document is, and whose. */
+export function documentWords(one: DocumentData): string {
+  const from =
+    one.by?.stage !== undefined
+      ? `from ${one.by.stage}`
+      : one.actor === undefined
+        ? "attached at start"
+        : `attached by ${one.actor.name} at start`;
+  return [
+    KINDS.get(one.kind) ?? one.kind,
+    from,
+    ...(one.version > 1 ? [`v${one.version}`] : []),
+  ].join(" · ");
 }

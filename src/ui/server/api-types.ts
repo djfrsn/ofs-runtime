@@ -73,10 +73,11 @@ export interface GateNoteView {
 
 /**
  * How a task was started: by a poll trigger (docs/execution.md), with its automation and the key of
- * the item, or by hand, which is a person's or an agent's `ofs run` or `start_task`.
+ * the item, or by somebody's `ofs run`, `start_task` or click: `by` says whose, a person's or an
+ * agent's, and is absent for a log written before that was recorded.
  */
 export type TaskStartView =
-  | { kind: "manual" }
+  | { kind: "manual"; by?: { kind: string; name: string; via: string } }
   | { kind: "trigger"; automation: string; key: string };
 
 export interface GateView {
@@ -615,6 +616,8 @@ export interface TaskDetailView
   eventCount: number;
   /** The newest version of each document attached to the task, oldest name first. */
   documents: TaskDocumentView[];
+  /** What a command stage listed and could not attach, and why; absent when there is nothing. */
+  documentsLeftOut?: DocumentLeftOutView[] | undefined;
   /** Absent unless a turn is in flight (the task runs and its latest turn has no answer yet). */
   turnInProgress?: TurnInProgressView;
   /** The pull request the task delivered; absent until it has one. */
@@ -692,6 +695,15 @@ export interface TaskDocumentView {
   at: string;
   /** Who gave it with the task; absent for a stage's document. */
   actor?: ActorView;
+}
+
+/** A file one visit of a command stage listed as a document and could not attach. */
+interface DocumentLeftOutView {
+  stage: string;
+  visit: number;
+  /** The path as the stage lists it. */
+  path: string;
+  reason: string;
 }
 
 export interface TaskResponse {

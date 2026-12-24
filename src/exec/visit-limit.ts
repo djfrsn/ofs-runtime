@@ -5,18 +5,25 @@
  * made to open the gate: everything here is built from the task's own log and position.
  */
 import { z } from "zod";
+import { deliverSettings } from "../deliver/settings.js";
+import { quoted } from "../deliver/sync-log.js";
 import type { Json, Stage } from "../model/types.js";
 import { ConfigError, gateCondition, gateSettings, xofs } from "./config.js";
 import { onlyOnRequest } from "./edge-gate.js";
 import { edgeCondition } from "./edge-when.js";
-import type { EventType, OfsEvent, PayloadMap } from "./events.js";
+import type { EdgeChoice } from "./event-payloads.js";
+import type { EventType, OfsEvent, PayloadMap, TextRef } from "./events.js";
 import type { BlueprintIndex } from "./graph.js";
+import type { Phase } from "./position.js";
 import {
   VISIT_LIMIT_ANSWERS,
   VISIT_LIMIT_GATE,
   type PendingLimitEdge,
   type VisitLimitAnswer,
 } from "./visit-limit-types.js";
+
+/** Most characters of a delivery's report that the gate shows. */
+const MAX_REPORTED = 4000;
 
 /** A YAML mapping: not a list, a scalar or null (as `config.ts` reads one). */
 const Mapping = z.record(z.string(), z.unknown());
@@ -81,22 +88,39 @@ export function atVisitLimit(stage: Stage): VisitLimitSettings {
     : { gate: gate.data };
 }
 
+/** Which limit a stage reached, and the entry it was reached at. */
+type LimitReached = Pick<
+  PendingLimitEdge,
+  "visit" | "towardLimit" | "maxVisits" | "maxTargetRounds"
+>;
+
 /** The visit limit of a stage, in the words the task fails with and the gate shows. */
 export function visitLimitReason(
   stage: string,
-  visit: number,
-  maxVisits: number,
+  reached: LimitReached,
   afterGate = false,
 ): string {
-  const reason = `stage ${stage} would be entered a ${ordinal(visit)} time (maxVisits ${maxVisits})`;
+  const { visit, towardLimit, maxVisits } = reached;
+  const counted =
+    towardLimit === undefined
+      ? ""
+      : `, which counts ${towardLimit}: the others were rounds the target caused`;
+  const limit =
+    reached.maxTargetRounds === undefined
+      ? `maxVisits ${maxVisits}${counted}`
+      : `maxTargetRounds ${reached.maxTargetRounds}: its target moved again`;
+  const reason = `stage ${stage} would be entered a ${ordinal(visit)} time (${limit})`;
   return afterGate ? `${reason} after the ${VISIT_LIMIT_GATE} gate` : reason;
 }
 
 /** Who or what chose the edge that was about to be taken, in one sentence for the person. */
-function chosenBy(pending: PendingLimitEdge, worker: string): string {
-  const { choice, options } = pending;
+function chosenBy(
+  { from, options }: PendingLimitEdge,
+  choice: EdgeChoice,
+  worker: string,
+): string {
   if (choice.how === "code")
-    return `by the runtime: it is the only edge after ${pending.from}`;
+    return `by the runtime: it is the only edge after ${from}`;
   if (choice.how === "model") {
     const reason = choice.reason === undefined ? "" : `: ${choice.reason}`;
     return `by ${worker}, edge ${choice.choice ?? "?"} of ${options.length}${reason}`;
@@ -120,20 +144,68 @@ function chosenBy(pending: PendingLimitEdge, worker: string): string {
   return `by the runtime: ${read} is ${saw}${unchanged}`;
 }
 
-/** What the person is asked at the gate: the limit, the edge, and what each answer does. */
-function visitLimitPrompt(pending: PendingLimitEdge, worker: string): string {
-  const { to, from, visit, maxVisits, accept } = pending;
+/** The limit the stage reached, in the first sentence the person reads. */
+function limitText(pending: PendingLimitEdge): string {
+  const { to, visit, towardLimit, maxVisits, maxTargetRounds } = pending;
+  const nth = `${pending.sentBack === undefined ? "the edge below" : "the return below"} would be its ${ordinal(visit)}`;
+  if (maxTargetRounds !== undefined)
+    return `Stage ${to} has reached the bound of rounds its target caused: the task may go back to it ${maxTargetRounds} time(s) because the target branch moved, and it moved again. The entry would be its ${ordinal(visit)}.`;
+  const counted =
+    towardLimit === undefined
+      ? ""
+      : ` The limit counts ${towardLimit} of them: the others were in rounds the target caused.`;
+  return `Stage ${to} has reached its visit limit: the task may enter it ${maxVisits} time(s), and ${nth}.${counted}`;
+}
+
+/** What was about to lead to the stage, and what is shown with the gate. */
+function heldText(pending: PendingLimitEdge, worker: string): string[] {
+  const { from, to, choice, sentBack } = pending;
+  if (sentBack !== undefined) {
+    const { files, fileCount } = sentBack;
+    const more = (fileCount ?? 0) - (files?.length ?? 0);
+    return [
+      `The delivery at ${from} sent the task back to ${to}: ${sentBack.reason}.`,
+      ...(files ?? []).map((file) => `- ${quoted(file)}`),
+      ...(more > 0 ? [`- and ${more} more`] : []),
+      "",
+      "The end of what the delivery reported is shown with this gate.",
+    ];
+  }
+  const by =
+    choice === undefined ? "" : `, chosen ${chosenBy(pending, choice, worker)}`;
   return [
-    `Stage ${to} has reached its visit limit: the task may enter it ${maxVisits} time(s), and the edge below would be its ${ordinal(visit)}. This gate was opened by the runtime, with no turn of any agent.`,
-    "",
-    `The edge that was about to be taken: ${from} -> ${to}, chosen ${chosenBy(pending, worker)}.`,
+    `The edge that was about to be taken: ${from} -> ${to}${by}.`,
     "",
     `The outputs of ${from}, as they are in the task's log, are shown with this gate.`,
+  ];
+}
+
+/** What the person is asked at the gate: the limit, the entry, and what each answer does. */
+function visitLimitPrompt(pending: PendingLimitEdge, worker: string): string {
+  const { to, from, maxVisits, maxTargetRounds, accept } = pending;
+  const stays =
+    maxTargetRounds === undefined
+      ? `The limit stays ${maxVisits}`
+      : `The bound stays ${maxTargetRounds}`;
+  return [
+    `${limitText(pending)} This gate was opened by the runtime, with no turn of any agent.`,
+    "",
+    ...heldText(pending, worker),
     "",
     "What each answer does:",
-    `- accept: the task goes on as if ${from} had chosen the forward edge of ${to}, ${from} -> ${accept}.`,
-    `- again: one more round. ${to} is entered one more time, and until the task is back at ${to} or has left its loop, each other stage may be entered once past its own limit too. The limit stays ${maxVisits}, so reaching it again opens this gate again.`,
+    ...(accept === undefined
+      ? []
+      : [
+          `- accept: the task goes on as if ${from} had chosen the forward edge of ${to}, ${from} -> ${accept}.`,
+        ]),
+    `- again: one more round. ${to} is entered one more time, and until the task is back at ${to} or has left its loop, each other stage may be entered once past its own limit too. ${stays}, so reaching it again opens this gate again.`,
     "- stop: the task fails, with the reason it fails with when no gate is declared.",
+    ...(accept === undefined
+      ? [
+          "",
+          "The work cannot be accepted here: a delivery that failed, or a conflict with the target, has to be repaired.",
+        ]
+      : []),
   ].join("\n");
 }
 
@@ -144,16 +216,46 @@ export function visitLimitGate(
   worker: string,
   presented: string,
 ): PayloadMap["gate.opened"] {
+  const answers = VISIT_LIMIT_ANSWERS.filter(
+    (answer) => answer !== "accept" || pending.accept !== undefined,
+  );
   return {
     gateId,
     gate: VISIT_LIMIT_GATE,
     mode: "limit",
     prompt: visitLimitPrompt(pending, worker),
-    expectedOutputs: `One of ${VISIT_LIMIT_ANSWERS.join(", ")}.`,
-    answers: [...VISIT_LIMIT_ANSWERS],
+    expectedOutputs: `One of ${answers.join(", ")}.`,
+    answers,
     presented,
     visitLimit: pending,
   };
+}
+
+/** The wait at that gate, opened on stage `on` in its visit `visit`. */
+export function visitLimitWait(
+  opened: PayloadMap["gate.opened"],
+  pending: PendingLimitEdge,
+  at: { stage: string; visit: number; repair?: TextRef | undefined },
+): Extract<Phase, { kind: "wait" }> {
+  return {
+    kind: "wait",
+    gateId: opened.gateId,
+    gate: VISIT_LIMIT_GATE,
+    mode: "limit",
+    attempt: 1,
+    index: 0,
+    requested: [],
+    skip: [],
+    limit: pending,
+    ...at,
+  };
+}
+
+/** The end of what a delivery reported, as the gate shows it: a check's output can be long. */
+export function reportedEnd(details: string): string {
+  return details.length > MAX_REPORTED
+    ? `…${details.slice(-MAX_REPORTED)}`
+    : details;
 }
 
 /**
@@ -165,7 +267,7 @@ export function visitLimitAction(
   choice: string | undefined,
 ): VisitLimitAction | undefined {
   if (choice === "stop") return { kind: "stop" };
-  if (choice === "accept")
+  if (choice === "accept" && pending.accept !== undefined)
     return { kind: "edge", to: pending.accept, answer: "accept", again: false };
   if (choice === "again")
     return { kind: "edge", to: pending.to, answer: "again", again: true };
@@ -190,20 +292,31 @@ function ungatedTargets(stage: Stage): string[] {
   });
 }
 
+/** Every stage the task can go to from `stage`: by an edge, or by the return of its delivery. */
+function everyTarget(stage: Stage): string[] {
+  const where = `stage ${stage.name}`;
+  const deliver = deliverSettings(xofs(stage.ext, where)["deliver"], where);
+  const back = deliver?.rework === undefined ? [] : [deliver.rework];
+  return [...stage.to.map((edge) => edge.to), ...back];
+}
+
 /**
  * Whether `name` is in the loop of `limited`: it is nested in that stage, or the edges lead from it
  * back there on a way that needs no gate answered and does not end the task. Only edges count: the
- * return of a failed delivery check (`x-ofs.deliver.rework`) is none.
+ * return of a failed delivery check (`x-ofs.deliver.rework`) is none. With `whole`, a way through
+ * an answered gate and that return count too.
  */
 export function inLoopOf(
   graph: BlueprintIndex,
   limited: string,
   name: string,
+  whole = false,
 ): boolean {
   if (graph.pathTo(name).includes(limited)) return true;
+  const targets = whole ? everyTarget : ungatedTargets;
   const entered = new Set<string>();
   const leaves = (stage: Stage): boolean =>
-    ungatedTargets(stage).some((target) => {
+    targets(stage).some((target) => {
       if (target !== "end") return enters(target);
       // The end of a nested scope ends the stage that holds it.
       const holder = graph.pathTo(stage.name).at(-2);
@@ -222,22 +335,64 @@ export function inLoopOf(
   return enters(name);
 }
 
-/** The event types `inExtraRound` reads; `store.eventsOf` is given this list. */
+/** The event types `extraRound` reads; `store.eventsOf` is given this list. */
 export const ROUND_EVENTS = [
   "edge.chosen",
   "gate.opened",
+  "gate.resumed",
   "stage.started",
+  "task.retried",
+  "visit.limit",
 ] as const satisfies readonly EventType[];
 
+/** What allowed one more round: `again` at the gate, or a retry of a task that failed at a limit. */
+export type RoundBy = "again" | "retry";
+
 /**
- * The round the last `again` allowed, while the task has neither come back to its stage nor left
- * that stage's loop (`inLoopOf`). Read from the task's log and the blueprint's edges.
+ * The round the last `again` or retry allowed, while the task has neither come back to its stage
+ * nor left that stage's loop (`inLoopOf`). Read from the task's log and the blueprint's edges.
  */
 interface Round {
-  /** The stage the `again` was given for. */
+  by: RoundBy;
+  /** The stage the round was allowed for: the one that had reached its limit. */
   limited: string;
+  /**
+   * The loop holds every way back to that stage: a person said once more for the whole of it, and
+   * the way that ended the task may be the return of a delivery.
+   */
+  whole: boolean;
   /** The stages entered since. */
   entered: Set<string>;
+}
+
+/** The round an event allows; `failedAt` is the stage whose limit the task last failed at. */
+function roundFrom(
+  event: OfsEvent,
+  failedAt: string | undefined,
+): Round | undefined {
+  if (event.type === "task.retried")
+    return failedAt === undefined
+      ? undefined
+      : { by: "retry", limited: failedAt, whole: true, entered: new Set() };
+  if (event.type !== "edge.chosen" && event.type !== "gate.resumed")
+    return undefined;
+  const limit = event.payload.atVisitLimit;
+  if (limit?.answer !== "again") return undefined;
+  const whole = event.type === "gate.resumed";
+  return { by: "again", limited: limit.stage, whole, entered: new Set() };
+}
+
+/** The round after `event`: over when the task is back at its stage or has left the loop. */
+function goesOn(round: Round, event: OfsEvent, graph: BlueprintIndex): boolean {
+  const { limited, entered, whole } = round;
+  // The task came back to the limited stage, and its gate opened there.
+  if (event.type === "gate.opened")
+    return event.payload.visitLimit?.to !== limited;
+  if (event.type !== "stage.started" || event.stage === undefined) return true;
+  const back = event.stage === limited && entered.has(event.stage);
+  if (back || !inLoopOf(graph, limited, event.stage, whole)) return false;
+  entered.add(event.stage);
+  return true;
 }
 
 function openRound(
@@ -245,39 +400,32 @@ function openRound(
   graph: BlueprintIndex,
 ): Round | undefined {
   let round: Round | undefined;
+  let failedAt: string | undefined;
   for (const event of events) {
-    if (event.type === "edge.chosen") {
-      const limit = event.payload.atVisitLimit;
-      if (limit?.answer === "again")
-        round = { limited: limit.stage, entered: new Set() };
-    } else if (round === undefined) {
-      continue;
-    } else if (event.type === "gate.opened") {
-      // The task came back to the limited stage, and its gate opened there.
-      if (event.payload.visitLimit?.to === round.limited) round = undefined;
-    } else if (event.type === "stage.started" && event.stage !== undefined) {
-      const back =
-        event.stage === round.limited && round.entered.has(event.stage);
-      if (back || !inLoopOf(graph, round.limited, event.stage))
-        round = undefined;
-      else round.entered.add(event.stage);
-    }
+    if (event.type === "visit.limit") failedAt = event.stage;
+    else if (event.type === "stage.started") failedAt = undefined;
+    const allowed = roundFrom(event, failedAt);
+    if (allowed !== undefined) round = allowed;
+    else if (round !== undefined && !goesOn(round, event, graph))
+      round = undefined;
   }
   return round;
 }
 
 /**
- * Whether the task may enter `target`, a stage at its limit, once more because the last `again`
- * allowed one more round: `target` is in the loop of the stage that `again` was given for, the task
- * has not come back to that stage or left the loop since, and it has not entered `target` in this
- * round yet. A stage outside the loop is held to its limit, however often the task was in it.
+ * What lets the task enter `target`, a stage at its limit, once more: the last `again` or retry
+ * allowed one more round, `target` is in the loop of the stage that was given for, the task has not
+ * come back to that stage or left the loop since, and it has not entered `target` in this round
+ * yet. A stage outside the loop is held to its limit, however often the task was in it.
  */
-export function inExtraRound(
+export function extraRound(
   events: readonly OfsEvent[],
   target: string,
   graph: BlueprintIndex,
-): boolean {
+): RoundBy | undefined {
   const round = openRound(events, graph);
-  if (round === undefined || target === round.limited) return false;
-  return !round.entered.has(target) && inLoopOf(graph, round.limited, target);
+  if (round === undefined || round.entered.has(target)) return undefined;
+  return inLoopOf(graph, round.limited, target, round.whole)
+    ? round.by
+    : undefined;
 }

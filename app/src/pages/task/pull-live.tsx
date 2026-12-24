@@ -6,10 +6,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { AgentText } from "../../kit/agent-text.tsx";
 import {
+  ArtifactList,
+  ArtifactsHead,
+  DocumentEntry,
+  LeftOutEntry,
+  PullEntry,
+} from "../../kit/artifacts.tsx";
+import {
   PullCheckRows,
   PullChecks,
-  PullEntries,
-  PullEntry,
   PullFold,
   PullNote,
   PullWords,
@@ -37,7 +42,9 @@ import {
   shortCommit,
   tallyWords,
 } from "./pull-words.ts";
+import { taskPlaceAddress, useTaskPlace } from "./place.ts";
 import type { TaskData } from "./reads.ts";
+import { documentWords } from "./words.ts";
 
 /** The most rows before those that passed are folded; what did not pass is never folded. */
 const MOST_ROWS = 15;
@@ -279,8 +286,8 @@ export function ChecksFact(props: {
   );
 }
 
-/** What the task left, in the column beside it: its pull request, and what is not listed yet. */
-export function Artifacts(props: {
+/** The pull request among what the task left, with what the forge says of it. */
+function PullArtifact(props: {
   readonly task: TaskData;
   readonly delivery: Delivery;
 }) {
@@ -294,19 +301,63 @@ export function Artifacts(props: {
         ? "reading its checks"
         : "checks not read";
   return (
-    <PullEntries note="Not built yet: the documents, the screenshots, the commits and the changed files.">
-      <PullEntry
-        number={delivery.number}
-        title={reading?.title ?? "Pull request"}
-        text={[
-          pullWord(live) ?? (delivery.draft ? "Draft" : "Delivered"),
-          checks,
-          ...(reading !== undefined && live.problem !== undefined
-            ? ["not up to date"]
-            : []),
-        ].join(" · ")}
-        url={delivery.url}
-      />
-    </PullEntries>
+    <PullEntry
+      number={delivery.number}
+      title={reading?.title ?? "Pull request"}
+      text={[
+        pullWord(live) ?? (delivery.draft ? "Draft" : "Delivered"),
+        checks,
+        ...(reading !== undefined && live.problem !== undefined
+          ? ["not up to date"]
+          : []),
+      ].join(" · ")}
+      url={delivery.url}
+    />
+  );
+}
+
+/** What the task was given and what it left, in the column beside it: one list, by kind. */
+export function Artifacts(props: { readonly task: TaskData }) {
+  const { task } = props;
+  const [place] = useTaskPlace(task.factory.id, task.id);
+  const documents = task.documents ?? [];
+  const leftOut = task.documentsLeftOut ?? [];
+  if (task.delivery === undefined && documents.length + leftOut.length === 0)
+    return (
+      <ArtifactList note="Nothing yet. The pull request and any documents a stage saves show up here." />
+    );
+  return (
+    <ArtifactList note="Not built yet: the screenshots, the commits and the changed files.">
+      {task.delivery !== undefined && (
+        <>
+          <ArtifactsHead text="Pull request" count={1} />
+          <PullArtifact task={task} delivery={task.delivery} />
+        </>
+      )}
+      {documents.length + leftOut.length > 0 && (
+        <ArtifactsHead text="Documents" count={documents.length} />
+      )}
+      {documents.map((one) => (
+        <DocumentEntry
+          key={one.name}
+          title={one.kind === "html" ? one.title || one.name : one.name}
+          text={documentWords(one)}
+          look={one.kind === "html" ? "page" : "text"}
+          open={place.view === "documents" && place.doc === one.name}
+          to={taskPlaceAddress(task.factory.id, task.id, {
+            view: "documents",
+            doc: one.name,
+          })}
+        />
+      ))}
+      {leftOut.map((one) => (
+        <LeftOutEntry
+          key={`${one.stage} ${one.path}`}
+          path={one.path}
+          stage={one.stage}
+          reason={one.reason}
+        />
+      ))}
+    </ArtifactList>
   );
 }

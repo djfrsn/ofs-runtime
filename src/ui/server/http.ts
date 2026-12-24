@@ -33,11 +33,11 @@ export const SHEET_CSP =
  * The policy of a document attached to a task (`src/documents/`), which is a page written by a
  * person or by an agent, served into a frame of the page. `sandbox` with no allowances gives it
  * an opaque origin and no form submission or navigation of its own; `default-src 'none'` with
- * only inline style and `data:` images lets a self-contained page still look right, and lets
- * nothing at all over the network. Framing only by this server's own page.
+ * only inline style and `data:` images and media lets a self-contained page still look right and
+ * a video it holds play, and lets nothing at all over the network. Framing only by this server's own page.
  */
 const DOCUMENT_CSP =
-  "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+  "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src data:; script-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 
 /** The `Host` values the server answers to: its own loopback address and port, nothing else. */
 function allowedHosts(port: number): Set<string> {

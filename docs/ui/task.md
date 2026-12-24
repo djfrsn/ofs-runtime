@@ -82,9 +82,10 @@ back to** the stage before (both switched off), **Mark resolved**, and **Retry f
 cancelled task has **Retry from** alone, as its board has, switched off: `ofs retry` takes a failed
 task only. The pill of a failed task has a round
 dot, as the board has, and not the kit's square; so has the pill of one that runs or starts, in blue. A task whose work is
-done has one notice instead. **Finished by hand**: who landed it and when, where the work is, the first
-line of the note, that it counts as finished with help, and that its own end stays in its log and its
-numbers; a completed task has it too when a merge by hand is recorded. **Resolved by the factory**:
+done has one notice instead. **Finished by hand**: who landed it and when, the repository, the commit
+and the pull request, each a link where its address is known, that it counts as finished with help,
+and the first clause of the reason of its own end; what the person wrote stands in the timeline. A
+completed task has it too when a merge by hand is recorded. **Resolved by the factory**:
 where the runner found the work, and by which of its two signals. **Resolved by** a person: somebody
 said that a commit which looked like the task's work is it.
 
@@ -156,7 +157,7 @@ the tooltip "Not built yet":
 | Control | Where | What it will do |
 | --- | --- | --- |
 | The pencil | After the task's name | Rename the task |
-| Most of **Artifacts** | The first tab of the card of facts; off for a task without a pull request | The documents, the screenshots, the commits and the changed files. The pull request is there |
+| Most of **Artifacts** | The first tab of the card of facts | The screenshots, the commits and the changed files. The pull request and the documents are there |
 | **Open full output** | A gate that waits | All of what the stage gave the gate |
 | **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage the person picks. The runtime has no such command: a task goes back only along an answer its gate declares, and those answers are choices of the form already |
 | **Retry from** a stage | The notice of a cancelled task | The design has it; `ofs retry` takes only a task that failed |
@@ -342,7 +343,8 @@ What differs from the board: the board's rows are one line of words; the page pu
 them and lets them wrap. The board's head says "From the spec" at its end; the page says the real
 source, on a second line where it does not fit (the first row then starts 20 pixels lower). "Evidence"
 at the end of a row is on the first row only, in the timeline's card, and leads to the Evidence view.
-On the board the documents also stand under the evidence; the page has them in their own tab only.
+On the board the documents also stand under the evidence; the page has them in their own tab and among
+the **Artifacts**.
 
 ## The evidence
 
@@ -370,22 +372,31 @@ how long after the proof it changed.
 
 ## The documents
 
-The **Documents** tab lists the documents attached to the task (`documents` of the task's answer;
-the tab's count is how many) and shows one, the first or the one the address names
-(`?view=documents&doc=<name>`). The security model is the one of `docs/ui.md`, unchanged: a
+The documents of a task are a group of the tab **Artifacts** beside it, under its pull request
+(`documents` of the task's answer). Each is a line: its name (an HTML page's title), what it is, and
+the stage it is from or who attached it at the start, with its version from the second on. The line
+opens the document in the place of the timeline (`?view=documents&doc=<name>`), over the whole width
+of the column, with **Back to task** over it; the list stays beside it with the open one marked. The
+tab is on for every task: one with nothing yet says so.
+
+The security model is the one of `docs/ui.md`, unchanged: a
 document is never part of the page. An HTML document stands in an `iframe` whose `sandbox`
 attribute is empty, from `/api/task/<id>/document/<name>?version=n`, which the server answers
 under the document's own policy (`sandbox`, `default-src 'none'`, `script-src 'none'`); no script
 of it runs and it has no origin (`test/browser/next/task-documents.test.ts` opens the fixture's
 document that carries a script, and the browser refuses it). Markdown and plain text are read as
 text and shown preformatted. The icon at the end of the bar opens the document's own address in a
-new tab.
+new tab. A video that an HTML document holds as a `data:` address plays in the frame with the
+browser's own controls (the same test plays one).
+
+A file that a command stage listed and could not attach (`documentsLeftOut` of the task's answer)
+stands at the end of the group with the stage and the reason. It cannot be
+opened and is not counted. The board has no such state.
 
 What differs from the board: the board's line under the name is an origin of the document's own
 (`doc-….ofs.localhost`); the runtime has no such origin, so the line says the document's kind, its
 version and when it was attached. The frame is 560 pixels high and scrolls by itself, where the
-board's is as high as its document: a page cannot measure a document it may not reach. The count
-beside the heading is the kit's count pill (2 pixels higher than the board's).
+board's is as high as its document: a page cannot measure a document it may not reach.
 
 ## What a stage did: delivery, review, waiting, conflict
 

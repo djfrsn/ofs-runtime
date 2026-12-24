@@ -103,6 +103,30 @@ it("turns what activate declares into register, and calls no handler", async () 
   expect(called).toEqual(["activate for one-factory: jobs:sync"]);
 });
 
+it("sends the measures it registers, and no such field without one", async () => {
+  const measure = {
+    id: "example.a/runs",
+    label: "Runs",
+    about: "How often it ran.",
+    unit: "count",
+    aggregate: "sum",
+    group: "Work",
+  } as const;
+  const plugin = served({
+    activate: (ctx) => ctx.measures.register(measure),
+  });
+  plugin.ask(1, "initialize", START);
+  await plugin.next();
+  expect(await plugin.next()).toMatchObject({
+    method: "register",
+    params: { events: [], jobs: [], views: [], measures: [measure] },
+  });
+  plugin.tell({ jsonrpc: "2.0", id: "register", result: null });
+  plugin.ask(3, "shutdown", {});
+  await plugin.next();
+  expect(await plugin.exitCode).toBe(0);
+});
+
 it("runs a job with the checkpoint it is given, and refuses one it did not register", async () => {
   const plugin = served({
     activate(ctx) {

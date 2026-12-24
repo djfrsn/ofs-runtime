@@ -4,6 +4,7 @@ import { checkView } from "../app/view.js";
 import { PUBLISHED_TYPES } from "../published/events.js";
 import { PluginError } from "./errors.js";
 import { problemsText, type PluginManifest } from "./manifest.js";
+import { measureProblems, measuresSchema } from "./measures.js";
 import type { Declarations, Permission } from "./protocol.js";
 
 export const declarationsSchema = z.strictObject({
@@ -31,6 +32,7 @@ export const declarationsSchema = z.strictObject({
       components: z.number(),
     }),
   ),
+  measures: measuresSchema.exactOptional(),
 });
 
 function repeated(what: string, names: readonly string[]): string[] {
@@ -72,10 +74,12 @@ export function checkDeclarations(
       `declared what is not valid: ${problemsText(read.error)}`,
     );
   const declared = read.data;
+  const { measures = [] } = declared;
   const needs: [string, number, Permission][] = [
     ["events", declared.events.length, "tasks:delivery"],
     ["jobs", declared.jobs.length, "jobs:sync"],
     ["views", declared.views.length, "ui:contribute"],
+    ["measures", measures.length, "metrics:contribute"],
   ];
   const beyond = needs.filter(
     ([, count, permission]) =>
@@ -98,6 +102,11 @@ export function checkDeclarations(
     ...repeated("jobs", jobIds),
     ...repeated("views", viewIds),
     ...viewProblems(declared.views, plugin.id),
+    ...repeated(
+      "measures",
+      measures.map(({ id }) => id),
+    ),
+    ...measureProblems(measures, plugin.id),
   ];
   if (problems.length > 0)
     throw new PluginError(`declared what is not valid: ${problems.join("; ")}`);
