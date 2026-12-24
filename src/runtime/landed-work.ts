@@ -33,6 +33,8 @@ export interface Tested {
 /** What judging a task needs of it. */
 interface Judged {
   task: { id: string };
+  /** When the task last failed or was cancelled, in ms. */
+  endedAt: number;
   /** The commit the branch was last synced with (`x-ofs.deliver.sync`). */
   synced: string | undefined;
   /** What was tested, by `targetKey`. */
@@ -122,10 +124,19 @@ async function testWork(
 const placeText = ({ target }: Place, commit: string) =>
   `${target.branch} at ${commit.slice(0, 12)}`;
 
-/** The first signal: a new commit of a target whose message names the task. */
-function namedIn(looks: readonly Look[], id: string): Resolution | undefined {
+/**
+ * The first signal: a commit of a target whose message names the task, made after the task last
+ * ended. An earlier one is of what the task had done by then: after a retry it says nothing of
+ * the commits the retry added.
+ */
+function namedIn(
+  looks: readonly Look[],
+  { task: { id }, endedAt }: Judged,
+): Resolution | undefined {
   for (const { place, commits } of looks) {
-    const commit = commits.find((one) => namedTasks(one.message).has(id))?.id;
+    const commit = commits.find(
+      (one) => one.committedAt > endedAt && namedTasks(one.message).has(id),
+    )?.id;
     if (commit !== undefined)
       return {
         note: `its work is in ${placeText(place, commit)}: the commit names the task`,
@@ -154,7 +165,7 @@ export async function foundIn(
     if (head === place.repo.baseCommit) continue;
     looks.push(await readTarget(work, place, head, gitOf));
   }
-  const named = namedIn(looks, work.task.id);
+  const named = namedIn(looks, work);
   if (named !== undefined) return named;
   const found: { place: Place; commit: string }[] = [];
   let missing = false;

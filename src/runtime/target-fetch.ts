@@ -17,10 +17,11 @@ export const FETCH_TIMEOUT_MS = 60_000;
 /**
  * What a fetch adds to git's environment. Nobody is there to answer, so neither ssh nor a
  * credential helper may ask, on the terminal or in a window; `LC_ALL` keeps git's words the ones
- * `causeOf` reads.
+ * `causeOf` reads. `GIT_PROTOCOL_FROM_USER` keeps git to its own transports (`fetchGitIn`).
  */
 export const FETCH_ENV: NodeJS.ProcessEnv = {
   LC_ALL: "C",
+  GIT_PROTOCOL_FROM_USER: "0",
   SSH_ASKPASS: "false",
   SSH_ASKPASS_REQUIRE: "force",
   GCM_INTERACTIVE: "never",
@@ -45,6 +46,10 @@ interface FetchPlan {
 /** git's words for why a fetch failed, and what is said of it. */
 const CAUSES: readonly (readonly [RegExp, string])[] = [
   [/couldn't find remote ref/i, "the remote has no such branch"],
+  [
+    /transport '.*' not allowed/i,
+    "the remote's address uses a transport that is not allowed",
+  ],
   [
     /permission denied|authentication failed|could not read (?:username|password)|host key|returned error: 40[13]/i,
     "the remote did not accept the sign-in",

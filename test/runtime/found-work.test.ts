@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { updateConfig } from "../../src/registry/config.js";
 import {
   commit,
+  commitLater,
   expectUnresolved,
   failedTask,
   mergedNote,
@@ -20,6 +21,8 @@ import {
 import { cli, fakeDrivers, gitIn, taskIdFrom } from "./helpers.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** A clock that is `minutes` ahead. */
+const inMinutes = (minutes: number) => () => Date.now() + minutes * 60_000;
 
 describe("a failed task whose work is in its target when the runner starts", () => {
   it("is resolved by the runtime after a squash merge, once", async () => {
@@ -105,7 +108,8 @@ describe("a commit on the target that names the task", () => {
   it("resolves it although its work was edited before the merge", async () => {
     const s = await failedTask();
     work(s);
-    const at = commit(
+    const at = commitLater(
+      1,
       s.checkout,
       { "one.txt": "edited\n" },
       `A better one (#7)\n\nTask: ${s.taskId}\nCo-Authored-By: a <a@example.invalid>`,
@@ -125,7 +129,8 @@ describe("a commit on the target that names the task", () => {
     const s = await failedTask();
     work(s);
     squash(s);
-    const named = commit(
+    const named = commitLater(
+      1,
       s.checkout,
       { "three.txt": "three\n" },
       `The rest\n\nThe work of factory task X-name (${s.taskId}), by hand.`,
@@ -138,17 +143,45 @@ describe("a commit on the target that names the task", () => {
     const s = await failedTask();
     work(s);
     const two = `Two (task ${s.taskId}) (task t-abc123)`;
-    commit(s.checkout, { "one.txt": "b\n" }, two);
-    commit(s.checkout, { "one.txt": "c\n" }, `More, follows ${s.taskId}`);
+    const mention = `More, follows ${s.taskId}`;
+    commitLater(1, s.checkout, { "one.txt": "b\n" }, two);
+    commitLater(2, s.checkout, { "one.txt": "c\n" }, mention);
     await s.start();
     await expectUnresolved(s);
   });
 
   it("does not resolve one that committed nothing", async () => {
     const s = await failedTask();
-    commit(s.checkout, { "one.txt": "b\n" }, `None\n\nTask: ${s.taskId}`);
+    const trailer = `None\n\nTask: ${s.taskId}`;
+    commitLater(1, s.checkout, { "one.txt": "b\n" }, trailer);
     await s.start();
     await expectUnresolved(s);
+  });
+
+  it("does not resolve it again after a retry that added commits and failed", async () => {
+    const s = await failedTask();
+    work(s);
+    const trailer = `Edited\n\nTask: ${s.taskId}`;
+    const first = commitLater(1, s.checkout, { "one.txt": "b\n" }, trailer);
+    await s.start();
+    expect(await resolutions(s)).toMatchObject([{ commit: first }]);
+
+    commit(s.worktree, { "three.txt": "three\n" });
+    const retried = await s.ofs(["retry", s.taskId], inMinutes(10));
+    expect(retried.code, retried.err).toBe(1);
+    await s.start(inMinutes(11));
+    expect(await resolutions(s)).toHaveLength(1);
+    const shown = await s.ofs(["show", s.taskId]);
+    expect(shown.out).toContain("status: failed");
+    expect(shown.out).not.toContain("resolved:");
+
+    // One made after the second end is of the work as it is now.
+    const second = commitLater(20, s.checkout, { "one.txt": "c\n" }, trailer);
+    await s.start(inMinutes(21));
+    expect(await resolutions(s)).toMatchObject([
+      { commit: first },
+      { commit: second },
+    ]);
   });
 });
 

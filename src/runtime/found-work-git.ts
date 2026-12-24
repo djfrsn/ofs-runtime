@@ -13,6 +13,8 @@ export interface TargetCommit {
   id: string;
   /** The id of its tree. */
   tree: string;
+  /** When it was committed, in ms; a forge writes the time of the merge. */
+  committedAt: number;
   message: string;
 }
 
@@ -60,7 +62,7 @@ export async function newCommits(
     "--reverse",
     `--max-count=${MAX_COMMITS}`,
     "--no-commit-header",
-    "--format=%H%x00%T%x00%B%x00",
+    "--format=%H%x00%T%x00%ct%x00%B%x00",
     tip,
     ...known.map((commit) => `^${commit}`),
   ]);
@@ -68,11 +70,12 @@ export async function newCommits(
     throw new Error("git could not read the commits of the target");
   const fields = read.stdout.split("\0");
   const commits: TargetCommit[] = [];
-  for (let i = 0; i + 2 < fields.length; i += 3)
+  for (let i = 0; i + 3 < fields.length; i += 4)
     commits.push({
       id: (fields[i] ?? "").trim(),
       tree: fields[i + 1] ?? "",
-      message: fields[i + 2] ?? "",
+      committedAt: Number(fields[i + 2]) * 1000,
+      message: fields[i + 3] ?? "",
     });
   return commits;
 }

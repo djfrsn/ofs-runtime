@@ -139,6 +139,23 @@ export function commit(
   return gitIn(dir, "rev-parse", "HEAD");
 }
 
+/**
+ * A commit made `minutes` from now by its own date, which git keeps in whole seconds: one that
+ * names a task counts only when it is later than the end of the task.
+ */
+export function commitLater(
+  minutes: number,
+  ...what: Parameters<typeof commit>
+): string {
+  const seconds = Math.floor(Date.now() / 1000) + minutes * 60;
+  process.env["GIT_COMMITTER_DATE"] = `@${seconds} +0000`;
+  try {
+    return commit(...what);
+  } finally {
+    delete process.env["GIT_COMMITTER_DATE"];
+  }
+}
+
 /** The task's own work: two files, in two commits. */
 export function work(s: Failed): void {
   commit(s.worktree, { "one.txt": "one\n" });

@@ -2,6 +2,7 @@
  * The runner fetches the target of a failed task that has commits (docs/cli.md, "Resolved by the
  * runtime"; D-found-work-5), here from a bare repository on disk.
  */
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { readConfig, updateConfig } from "../../src/registry/config.js";
@@ -126,6 +127,116 @@ describe("the fetch of a target branch", () => {
       advance(60);
       await morePasses();
       expect(fetchesIn(launches())).toEqual([]);
+    });
+  });
+});
+
+describe("the fetch in a checkout whose own configuration an agent wrote", () => {
+  /** A candidate, a command that leaves a file when it runs, and the file. */
+  async function planted() {
+    const s = await failedTask();
+    work(s);
+    fetchEvery(s, 5);
+    const ran = join(temp("planted"), "ran");
+    const path = ran.replaceAll("\\", "/");
+    return { s, ran, command: `echo ran > '${path}'; false` };
+  }
+
+  it("does not run a planted remote.*.uploadpack", async () => {
+    const { s, ran, command } = await planted();
+    const remote = join(temp("remote"), "app.git");
+    setRemote(s, remote);
+    mergeOnRemote(s, remote);
+    gitIn(s.checkout, "config", "remote.origin.uploadpack", `${command} #`);
+    expect(await s.start()).toContain("(local) sets remote.*.uploadpack");
+    expect(existsSync(ran)).toBe(false);
+    await expectUnresolved(s);
+    // Without the runtime's care git runs it: the plant is a real one.
+    expect(() => gitIn(s.checkout, "fetch", "-q", "origin")).toThrow();
+    expect(existsSync(ran)).toBe(true);
+  });
+
+  it("does not run a planted core.sshCommand, also from a file the checkout includes", async () => {
+    const { s, ran, command } = await planted();
+    setRemote(s, "git@example.invalid:acme-test/app.git");
+    // The tests' home switches ssh off; here nothing but the refusal keeps the plant from running.
+    gitIn(s.checkout, "config", "--global", "protocol.ssh.allow", "always");
+    try {
+      const more = join(s.checkout, ".git", "more");
+      gitIn(
+        s.checkout,
+        "config",
+        "-f",
+        more,
+        "core.sshCommand",
+        `${command} #`,
+      );
+      gitIn(s.checkout, "config", "include.path", "more");
+      expect(await s.start()).toContain("(local) sets core.sshcommand");
+      expect(existsSync(ran)).toBe(false);
+      expect(() => gitIn(s.checkout, "fetch", "-q", "origin")).toThrow();
+      expect(existsSync(ran)).toBe(true);
+    } finally {
+      gitIn(s.checkout, "config", "--global", "protocol.ssh.allow", "never");
+    }
+  });
+
+  it("uses no transport that is a command or a remote helper", async () => {
+    const { s, ran } = await planted();
+    // Also when the user's own configuration allows `ext::`.
+    gitIn(s.checkout, "config", "--global", "protocol.ext.allow", "always");
+    try {
+      for (const url of [
+        `ext::touch ${ran.replaceAll("\\", "/")}`,
+        "helper::anything",
+      ]) {
+        setRemote(s, url);
+        expect(await s.start()).toContain("a transport that is not allowed");
+      }
+      expect(existsSync(ran)).toBe(false);
+    } finally {
+      gitIn(s.checkout, "config", "--global", "protocol.ext.allow", "never");
+    }
+  });
+
+  it("is refused for each setting that names a program, and says so once, of the fetch", async () => {
+    const s = await failedTask();
+    work(s);
+    setRemote(s, join(temp("remote"), "app.git"));
+    fetchEvery(s, 5);
+    const settings = [
+      ["credential.helper", "credential.helper"],
+      [
+        "credential.https://me:secret@example.invalid.helper",
+        "credential.*.helper",
+      ],
+      ["core.askPass", "core.askpass"],
+      ["core.gitProxy", "core.gitproxy"],
+      ["core.alternateRefsCommand", "core.alternaterefscommand"],
+      ["remote.origin.vcs", "remote.*.vcs"],
+      ["protocol.allow", "protocol.allow"],
+      ["protocol.ext.allow", "protocol.*.allow"],
+      ["filter.own.smudge", "filter.*.smudge"],
+    ] as const;
+    await withRunner(s, async ({ lines, launches, said, advance }) => {
+      await said("not fetched from origin");
+      const before = fetchesIn(launches()).length;
+      for (const [key, shown] of settings) {
+        gitIn(s.checkout, "config", key, "always");
+        advance(5);
+        await said(`(local) sets ${shown}, with which a fetch could start`);
+        gitIn(s.checkout, "config", "--unset", key);
+      }
+      gitIn(s.checkout, "config", "core.askPass", "always");
+      const looks = launches().length;
+      advance(5);
+      await expect
+        .poll(() => launches().length, { timeout: 20_000 })
+        .toBeGreaterThan(looks);
+      expect(fetchesIn(launches())).toHaveLength(before);
+      const refusals = lines.filter((line) => line.includes("(local) sets"));
+      expect(refusals).toHaveLength(settings.length);
+      expect(refusals.join("\n")).not.toMatch(/secret|the sync/);
     });
   });
 });

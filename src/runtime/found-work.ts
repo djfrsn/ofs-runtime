@@ -26,7 +26,7 @@ import {
 } from "../deliver/programs.js";
 import { deliverSettings, rawDeliver } from "../deliver/settings.js";
 import { syncedTarget, taskOnto } from "../deliver/state.js";
-import { type Git, type SafeGit, safeGitIn } from "../deliver/sync-git.js";
+import { fetchGitIn, type Git, safeGitIn } from "../deliver/sync-git.js";
 import type { RunTool } from "../deliver/target.js";
 import { buildCommandEnv } from "../exec/command-env.js";
 import type { OfsEvent, PreparedRepo } from "../exec/events.js";
@@ -67,6 +67,8 @@ const USUAL_BRANCHES = ["main", "master"];
 /** What a task's log says of its work. The task ended, so this holds until its row changes. */
 interface TaskWork {
   task: TaskRecord;
+  /** When the task last failed or was cancelled, in ms. */
+  endedAt: number;
   repos: readonly PreparedRepo[];
   /** The target branch, when the task's log or its factory names one; else the default branch. */
   base: string | undefined;
@@ -155,10 +157,18 @@ function workOf(
     "workspace.prepared",
     "deliver.pull_request",
     "deliver.synced",
+    "task.failed",
+    "task.cancelled",
   ]);
   const repos = workspaceRecord(events)?.repos ?? [];
+  const end = events.findLast(
+    ({ type }) => type === "task.failed" || type === "task.cancelled",
+  );
   return {
     task,
+    // Without its end in the log no commit counts as later than it.
+    endedAt:
+      end === undefined ? Number.POSITIVE_INFINITY : Date.parse(end.time),
     repos,
     base: repos.length === 0 ? undefined : namedBase(store, task.id, events),
     synced: syncedTarget(events),
@@ -319,7 +329,10 @@ export class FoundWork {
           everyMs,
           now: at.store.now(),
           gitIn: (folder) =>
-            this.safeGit(folder, at.config, FETCH_TIMEOUT_MS, FETCH_ENV),
+            fetchGitIn(
+              this.tool(at.config, FETCH_TIMEOUT_MS, FETCH_ENV),
+              folder,
+            ),
           ended: () => this.again(at),
         },
       );
@@ -378,34 +391,34 @@ export class FoundWork {
     }
   }
 
-  /** `git` for a look. In a partial clone no missing object is fetched. */
+  /**
+   * `git` for a look, as the target sync runs it: a merge driver of the checkout's own
+   * configuration, which an agent can write, is never started. In a partial clone no missing
+   * object is fetched.
+   */
   private async gitIn(dir: string, config: MachineConfig): Promise<Git> {
-    const safe = await this.safeGit(dir, config, PROGRAM_TIMEOUT_MS, {
-      GIT_NO_LAZY_FETCH: "1",
-    });
+    const extra = { GIT_NO_LAZY_FETCH: "1" };
+    const tool = this.tool(config, PROGRAM_TIMEOUT_MS, extra);
+    const safe = await safeGitIn(tool, dir);
     if ("refused" in safe) throw new Error(safe.refused);
     return safe.git;
   }
 
-  /**
-   * `git` as the target sync runs it: a merge driver of the checkout's own configuration, which an
-   * agent can write, is never started. The runner's stop ends what runs.
-   */
-  private async safeGit(
-    dir: string,
+  /** The `git` of this machine with a delivery's environment; the runner's stop ends what runs. */
+  private tool(
     config: MachineConfig,
     timeoutMs: number,
     extra: NodeJS.ProcessEnv,
-  ): Promise<SafeGit> {
+  ) {
     const env = buildCommandEnv(
       { parent: this.runtime.env, pass: config.commands.env.pass },
       { ...TOOL_ENV, ...extra },
     );
     const gitPath = programPath("git", env);
-    if (gitPath === undefined) return { refused: "git is not on the PATH" };
+    if (gitPath === undefined) throw new Error("git is not on the PATH");
     const { stop: signal } = this;
     const run: RunTool = (file, args, cwd, input) =>
       runProgram(file, args, { cwd, env, timeoutMs, input, signal });
-    return safeGitIn({ gitPath, run }, dir);
+    return { gitPath, run };
   }
 }
