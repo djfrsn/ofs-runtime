@@ -108,12 +108,16 @@ async function findCommit(
   return undefined;
 }
 
-/** The commit a person named, resolved to its full id, or a usage error that says why not. */
-async function commitOf(
+/**
+ * The commit a command named, resolved to its full id, or a usage error that says why not.
+ * `instead` says what to run for a task that has no repository to look in.
+ */
+export async function commitOf(
   runtime: Runtime,
   store: Store,
   taskId: string,
   commit: string,
+  instead: string,
 ): Promise<FoundCommit> {
   if (!COMMIT_ID.test(commit))
     throw new InterventionError(
@@ -122,7 +126,7 @@ async function commitOf(
   const places = placesOf(runtime, store, taskId);
   if (places.length === 0)
     throw new InterventionError(
-      `task ${taskId} has no repository to look for a commit in: its log records none, or their folders are gone. Resolve it with --note alone`,
+      `task ${taskId} has no repository to look for a commit in: its log records none, or their folders are gone. ${instead}`,
     );
   const found = await findCommit(places, commit);
   if (found === undefined)
@@ -149,7 +153,13 @@ export async function resolveTask(
   assertResolvable(taskId, task.status, options.note);
   const resolution: Resolution = { note: options.note };
   if (options.commit !== undefined) {
-    const found = await commitOf(runtime, store, taskId, options.commit);
+    const found = await commitOf(
+      runtime,
+      store,
+      taskId,
+      options.commit,
+      "Resolve it with --note alone",
+    );
     resolution.commit = found.commit;
     resolution.repo = found.repo;
   }
