@@ -19,6 +19,7 @@ import { routes as improveRoutes } from "./api/improve.js";
 import { routes as frameRoutes } from "./api/frame.js";
 import { routes as doctorRoutes } from "./api/doctor.js";
 import { routes as closedGateRoutes } from "./api/closed-gates.js";
+import { routes as messageRoutes } from "./api/messages.js";
 import { routes as benchEstimateRoutes } from "./api/bench-estimate.js";
 import { routes as labelWalkRoutes } from "./api/label-walk.js";
 import { routes as evidenceRoutes } from "./api/evidence.js";
@@ -69,6 +70,7 @@ const ROUTES: readonly Route[] = [
   ...frameRoutes,
   ...doctorRoutes,
   ...closedGateRoutes,
+  ...messageRoutes,
   ...benchEstimateRoutes,
   ...labelWalkRoutes,
   ...evidenceRoutes,

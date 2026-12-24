@@ -1,10 +1,10 @@
 /**
- * A task's thread with its worker: a message that waits for the running turn to end, and the box
- * a reply is written in, with what a reply does while a turn runs. The runtime keeps no thread
- * yet, so nothing here acts: a control is off with "Not built yet" unless `live` draws it as it
- * will be, which the workbench alone does.
+ * A task's thread with its worker: a message and what became of it, and the box of a reply as the
+ * design has it, with what a reply does while a turn runs. The runtime cannot take a message back
+ * or cancel a turn for one, so a control here is off with "Not built yet" unless `live` draws it
+ * as it will be, which the workbench alone does. The box a person writes in today is `reply.tsx`.
  */
-import { cloneElement, type ReactElement } from "react";
+import { cloneElement, type ReactElement, type ReactNode } from "react";
 import "./gate-card.css";
 import "./thread.css";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
@@ -43,10 +43,10 @@ export function Act(props: {
   );
 }
 
-/** A message that was sent while a turn ran: what it says, when it is delivered, and the way back. */
+/** A message that no turn has carried yet: what it says, when it is delivered, and the way back. */
 export const QueuedMessage = (props: {
   readonly text: string;
-  /** When it is delivered: "delivers when turn 4 ends". */
+  /** Who it is from and when it is delivered: "delivers when turn 4 ends". */
   readonly when: string;
   readonly live?: boolean | undefined;
 }) => (
@@ -65,6 +65,19 @@ export const QueuedMessage = (props: {
       </Act>
     </p>
   </div>
+);
+
+/** A message that is settled: a turn carried it, or the task ended before one did. */
+export const SentMessage = (props: {
+  readonly text: string;
+  readonly delivered: boolean;
+  /** Who sent it to whom, and what became of it. */
+  readonly note: string;
+}) => (
+  <li className="ofs-sent" data-delivered={props.delivered}>
+    <p className="ofs-queued-text">{props.text}</p>
+    <ThreadNote icon={props.delivered ? "check" : "cross"} text={props.note} />
+  </li>
 );
 
 /** What became of a message, in a line at the person's side. */
@@ -162,7 +175,24 @@ export interface ReplyBoxProps {
   readonly live?: boolean | undefined;
 }
 
-/** The box of a reply to the worker of a task. */
+/** The head of the box of a reply: whom it goes to, and where that worker stands. */
+export const ReplyHead = (props: {
+  readonly to: string;
+  readonly children: ReactNode;
+}) => (
+  <div className="ofs-composer-head">
+    <span className="ofs-composer-to">
+      <span className="ofs-composer-tile">
+        <RecordIcon name="worker" />
+      </span>
+      Replying to <code>{props.to}</code>
+      <RecordIcon name="unfold" />
+    </span>
+    <span className="ofs-composer-context">{props.children}</span>
+  </div>
+);
+
+/** The box of a reply to the worker of a task, as the design has it: nothing is written in it. */
 export function ReplyBox(props: ReplyBoxProps) {
   const { to, text, chips = [], confirm } = props;
   const live = props.live === true;
@@ -175,18 +205,9 @@ export function ReplyBox(props: ReplyBoxProps) {
       data-tone={props.tone}
       data-ringed={props.tone === "blocked" ? "" : undefined}
     >
-      <div className="ofs-composer-head">
-        <span className="ofs-composer-to">
-          <span className="ofs-composer-tile">
-            <RecordIcon name="worker" />
-          </span>
-          Replying to <code>{to}</code>
-          <RecordIcon name="unfold" />
-        </span>
-        <span className="ofs-composer-context">
-          <SaidText said={props.context} />
-        </span>
-      </div>
+      <ReplyHead to={to}>
+        <SaidText said={props.context} />
+      </ReplyHead>
       {chips.length > 0 && (
         <ul className="ofs-reply-chips" aria-label="Answers the worker offers">
           {chips.map((chip) => (

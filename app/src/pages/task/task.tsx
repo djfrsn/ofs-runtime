@@ -1,22 +1,20 @@
 /**
  * The page of one task: what stops it, its name and state, what happened to it stage by stage with
  * its gates in their places, and beside that the facts about it and its path through the blueprint.
- * It reads and changes nothing. Where a person would act it shows the command to copy, and what the
- * control room cannot do yet is drawn where it will be, switched off.
+ * A person acts from it (`act.tsx`, `reply.tsx`); a session that may not is shown the command to
+ * copy, and what the control room cannot do yet is drawn where it will be, switched off.
  */
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { Command } from "../../kit/command.tsx";
 import { HeadCancel } from "./act.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
-import { Composer } from "../../kit/gate-card.tsx";
 import { ClosedGateLine } from "../../kit/gate-lines.tsx";
 import { Link } from "../../kit/link.tsx";
 import { Chip } from "../../kit/pill.tsx";
 import {
   NothingYet,
   PlainPill,
-  QuietLine,
   Record,
   RecordBody,
   RecordHead,
@@ -36,6 +34,7 @@ import {
 } from "../../kit/stage-list.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { Text } from "../../kit/text.tsx";
+import { SentMessage } from "../../kit/thread.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import { StartRunner } from "../../shell/runner-acts.tsx";
 import { useServices } from "../../shell/services.ts";
@@ -51,6 +50,12 @@ import { CriteriaEntry, criteriaRows } from "./criteria.tsx";
 import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
 import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
 import { Hold, OpenGate } from "./gate.tsx";
+import {
+  messageRows,
+  type MessagesData,
+  messagesQuery,
+  NO_MESSAGES,
+} from "./messages.ts";
 import { Over } from "./over.tsx";
 import { isStarting, notStarted } from "./path.ts";
 import {
@@ -59,6 +64,7 @@ import {
   type TaskData,
   taskQuery,
 } from "./reads.ts";
+import { Reply } from "./reply.tsx";
 import {
   type Entry,
   entriesOf,
@@ -74,7 +80,7 @@ import { stageLook } from "./stage-look.ts";
 import { Starting } from "./starting.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { Worked, Workers } from "./stage-open.tsx";
-import { pillOf, StatePill } from "./state.tsx";
+import { StatePill } from "./state.tsx";
 import { useViews } from "./views.tsx";
 import { VisitPage, useVisitCrumb } from "./visit.tsx";
 import { ago, durationText, knownAs, nameOf, startedByWords } from "./words.ts";
@@ -135,14 +141,17 @@ function Row(props: {
             key={entry.gate.id}
             gate={entry.gate}
             task={task}
-            worker={
-              task.stageVisits.findLast(
-                ({ stage }) => stage === entry.gate.stage,
-              )?.worker
-            }
             now={now}
           />
         </StageCard>
+      );
+    case "message":
+      return (
+        <SentMessage
+          text={entry.text}
+          delivered={entry.delivered}
+          note={entry.note}
+        />
       );
     case "hold":
       return (
@@ -170,12 +179,6 @@ function Row(props: {
   }
 }
 
-/** Where the task stands, for the line of the reply's place. */
-function contextOf(task: TaskData): string {
-  const at = task.stage === undefined ? "" : `at ${task.stage} · `;
-  return `${at}${pillOf(task).word.toLowerCase()}`;
-}
-
 /**
  * The sources of what happened: the task's own log, what its visits did beyond their one line
  * (each right after its visit, as it has the visit's time), then each plugin's observations.
@@ -183,11 +186,13 @@ function contextOf(task: TaskData): string {
 const sourcesOf = (
   course: CourseData,
   evidence: EvidenceData | null,
+  messages: MessagesData,
 ): readonly Source[] => [
   visitRows,
   courseRows(course),
   criteriaRows(evidence),
   gateRows,
+  messageRows(messages),
   observationRows([]),
 ];
 
@@ -224,30 +229,15 @@ function Request({ task }: { readonly task: TaskData }) {
   );
 }
 
-/** Under what happened: where a reply will be written, once a stage has begun. */
-function Reply({ task }: { readonly task: TaskData }) {
-  if (task.status === "queued" || isStarting(task))
-    return (
-      <QuietLine text="You can message the task once its first stage starts." />
-    );
-  const worker = task.stageVisits.findLast((visit) => visit.worker)?.worker;
-  return (
-    <Composer
-      to={worker ?? "the worker"}
-      context={contextOf(task)}
-      hint="Messages to a worker cannot be sent yet."
-    />
-  );
-}
-
 function Happened(props: {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
   readonly course: CourseData;
   readonly evidence: EvidenceData | null;
+  readonly messages: MessagesData;
   readonly now: string;
 }) {
-  const { task, blueprint, course, evidence, now } = props;
+  const { task, blueprint, course, evidence, messages, now } = props;
   const starting = isStarting(task);
   const closed = useClosedGates(task);
   const entries = useMemo(
@@ -255,12 +245,12 @@ function Happened(props: {
       entriesOf(
         task,
         now,
-        [...sourcesOf(course, evidence), closedGateRows(closed)],
+        [...sourcesOf(course, evidence, messages), closedGateRows(closed)],
         blueprint === null || starting || task.status === "queued"
           ? []
           : notStarted(task, blueprint),
       ),
-    [task, blueprint, course, evidence, now, starting, closed],
+    [task, blueprint, course, evidence, messages, now, starting, closed],
   );
   if (task.status === "queued" && entries.length === 0)
     return (
@@ -303,9 +293,10 @@ function Whole(props: {
   readonly blueprint: BlueprintData | null;
   readonly course: CourseData;
   readonly evidence: EvidenceData | null;
+  readonly messages: MessagesData;
   readonly now: string;
 }) {
-  const { task, blueprint, course, evidence, now } = props;
+  const { task, blueprint, course, evidence, messages, now } = props;
   const views = taskViews(task);
   const shown = useViews(task, evidence, now);
   const queued = task.status === "queued";
@@ -376,6 +367,7 @@ function Whole(props: {
                     blueprint={blueprint}
                     course={course}
                     evidence={evidence}
+                    messages={messages}
                     now={now}
                   />
                   {task.status === "completed" && (
@@ -393,7 +385,7 @@ function Whole(props: {
             ...shown.more,
           ]}
         />
-        <Reply task={task} />
+        <Reply task={task} messages={messages} />
       </Record>
     </>
   );
@@ -418,7 +410,7 @@ function useCrumbs(props: PageProps) {
 export { useCrumbs as crumbs };
 
 /**
- * What the page reads before it is drawn: all four, so that it is drawn once and nothing of it
+ * What the page reads before it is drawn: all of them, so that it is drawn once and nothing of it
  * moves when the last arrives. The course and the evidence of a task that is there are always
  * answered: a server without them is read as saying none.
  */
@@ -430,19 +422,23 @@ function useReads(factory: string, id: string) {
   const evidence = useQuery(evidenceQuery(ask, factory, id));
   // Its read never fails: a server without the route is one that names no closed gate.
   const closed = useQuery(closedGatesQuery(ask, factory, id));
-  const late = [course, evidence, closed].some(
+  const messages = useQuery(messagesQuery(ask, factory, id));
+  const late = [course, evidence, closed, messages].some(
     (read) => read.data === undefined && !read.isError,
   );
   const waiting =
     task.data === undefined ||
     map.data === undefined ||
     (task.data !== null && late);
-  return { task, map, course, evidence, waiting };
+  return { task, map, course, evidence, messages, waiting };
 }
 
 export function Page(props: PageProps) {
   const { factory, task: id = "" } = props;
-  const { task, map, course, evidence, waiting } = useReads(factory, id);
+  const { task, map, course, evidence, messages, waiting } = useReads(
+    factory,
+    id,
+  );
   if (waiting) {
     if (task.isError)
       return (
@@ -490,6 +486,7 @@ export function Page(props: PageProps) {
           blueprint={map.data ?? null}
           course={course.data ?? NO_COURSE}
           evidence={evidence.data ?? null}
+          messages={messages.data ?? NO_MESSAGES}
           now={task.data.now}
         />
       </VisitPage>
