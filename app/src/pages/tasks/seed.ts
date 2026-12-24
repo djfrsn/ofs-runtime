@@ -162,7 +162,7 @@ const answerOf = (
   ].toSorted(),
   runtimeAlive: true,
   definitions: {
-    rework: "Visits of each stage above one, summed over the task's stages.",
+    rework: "Rework is how often a task was sent back.",
   },
   ...other,
 });

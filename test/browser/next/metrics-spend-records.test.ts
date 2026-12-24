@@ -147,7 +147,7 @@ describe("over a home with real-shaped records", () => {
       ]);
       await expect
         .poll(() => page.locator("main .ofs-amount-foot").innerText())
-        .toMatch(/Rework\s+1 stage visit above one\s+\$0\.75/);
+        .toMatch(/Rework\s+sent back 1×\s+\$0\.75/);
       const weeks = page.getByRole("table", {
         name: "Reported spend by week: the numbers",
       });

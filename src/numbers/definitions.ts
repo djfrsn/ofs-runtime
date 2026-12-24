@@ -51,7 +51,7 @@ export const NUMBER_DEFINITIONS = {
   ttcP90:
     "The time from task.created to the completing event at the 90th percentile by nearest rank: the value at position ceil(0.9 × n) of the sorted times.",
   rework:
-    "Rework is stage visits above one, summed over the stages: a stage a task entered three times adds 2. A retry, a rejected output and a failed check are counted on their own and are not rework.",
+    "Rework is how often a task was sent back: the times it entered a stage it had been in before and had first entered earlier than the stage it left, or entered the stage it had just left once more. From review back to implement and on to review again is one. A retry, a rejected output, a failed check and another run of a waiting command are not counted by themselves: only entering a stage is.",
   reworkStages:
     "Visits of each stage above one, summed over the tasks in the range: a stage a task entered three times adds 2.",
   rejectedOutputs:

@@ -202,7 +202,7 @@ test("Spend by model: an estimate is marked and not added, and turns with no cos
   expect(text).toContain("claude-opus-5-5$360");
   expect(text).toContain("gpt-6.2-sol~$19.24");
   expect(text).toContain("Not reported34 turns");
-  expect(text).toContain("Rework61 stage visits above one≥ $95.93");
+  expect(text).toContain("Reworksent back 61×≥ $95.93");
   expect(kpi("Scorer spend").textContent).toContain("Judges scoring 85 tasks");
 });
 
