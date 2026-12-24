@@ -533,7 +533,7 @@ shows under the number):
 | Stage visits above one | Visits of each stage above one, summed over the tasks in the range: a stage a task entered three times adds 2. |
 | Rejected outputs | output.rejected events: a stage result the runtime sent back, because it did not match the output schema or because a check failed. |
 | Failed checks | check.ran events with passed false, by check name. |
-| Permission denials | permission.decided events with the decision denied, by the class of the request: the first simple command of the line (wrappers and assignments skipped, a shell keyword as “shell <keyword>”), or, when the request named no command, the tool and whether its target was inside or outside the task’s workspace. No group holds a path of this machine; each row opens to show up to three of the requests as they were asked. |
+| Permission denials | permission.decided events with the decision denied, by the class of the request: the first simple command of the line (wrappers and assignments skipped, a shell keyword as “shell <keyword>”), or, when the request named no command, the tool and whether its target was inside or outside the task’s workspace. No group holds a path of this machine; each row holds the reasons for the refusals and up to three of the requests as they were asked. |
 
 `GET /api/numbers` also answers how often the factory needed a person (`hands`, `handKinds`,
 `changesOfMind`, `mindKinds`, `notes` and `workBetweenInterrupts` of each group, and `days`). The
@@ -559,7 +559,9 @@ The **permission denials** are grouped by the *class* of the request, by the ver
 improvement report groups by (`src/model/commands.ts`, which both `src/improve` and `src/numbers`
 import — one implementation, decision 190; the rule itself is decisions 166 and 168). So fifteen
 different `rm …` lines are one row, `rm`, not fifteen. No row holds more than one line of text and
-none holds a path of this machine; a row opens on up to three of the requests as they were asked,
+none holds a path of this machine. Under the class stand the reasons of the refusals, each with how
+many it refused; a refusal from before the reason was recorded is counted in the row and in no
+reason. A row opens on up to three of the requests as they were asked,
 each cut at 300 characters.
 
 A tool call is *inside* or *outside* **the task's own workspace folder**, which the view is told,
@@ -719,7 +721,7 @@ second is marked *rework*). A rail on the left marks each event by kind:
   a kept session whose level the agent changed between turns as *Session kept, level changed*.
 - Checks: the command, exit code and duration; the output on demand, or **no output** when the
   command printed nothing (never a button offering 0 B).
-- Permission decisions (allowed or denied, with the command), outputs accepted or rejected (with
+- Permission decisions (allowed or denied, with the command, and why when denied), outputs accepted or rejected (with
   the reason), commits (with paths), sessions, errors.
 - Edges: every option with its condition, the one chosen and the reason. A *kickback* (back to
   a stage already visited) is marked.

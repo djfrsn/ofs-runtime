@@ -99,6 +99,7 @@ describe("edge, gate and judge turns: read and search inside the workspace only"
       action: "deny",
       reason:
         "a turn that picks the next stage only reads: it does not change files, run commands or use other tools",
+      by: "turn",
     });
   });
 

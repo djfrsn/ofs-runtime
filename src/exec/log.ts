@@ -14,6 +14,7 @@ import { describeHoldEvent } from "./hold-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
 import { describeInterventionEvent } from "./intervened.js";
 import { describeMessageEvent } from "./message-log.js";
+import { describePermissionEvent } from "./refusals.js";
 import { nearMatchLogText, resolvedLogText } from "./resolution.js";
 import { answerSource, runsToText } from "./run-to.js";
 import { describeStepEvent, quote, stepDurationSuffix } from "./finally-log.js";
@@ -222,7 +223,7 @@ function describeEdgeEvent(
   }
 }
 
-/** Agent turns and the permissions decided in them. */
+/** Agent turns. */
 function describeTurnEvent(
   e: OfsEvent,
   labels: EventLabels,
@@ -245,8 +246,6 @@ function describeTurnEvent(
         : "";
       return `turn ${e.payload.kind}${about} by ${worker}, attempt ${e.payload.attempt}${after}: ${quote(lastLine(textOf(e.payload.reply)), 120)}`;
     }
-    case "permission.decided":
-      return `permission ${e.payload.decision}: ${e.payload.toolKind} ${e.payload.command ?? e.payload.tool}`;
     case "turn.changes_undone": {
       const files = e.payload.trees.flatMap((t) => t.files).join(", ");
       return `changes undone: turn ${e.payload.kind} by ${worker} may not change files (${files || "HEAD moved"}); worktree put back${e.payload.interrupted ? " after the runtime stopped" : ""}`;
@@ -411,6 +410,7 @@ const DESCRIBERS = [
   describeScopeEvent,
   describeEdgeEvent,
   describeTurnEvent,
+  describePermissionEvent,
   describeOutputEvent,
   describeCommandEvent,
   describeFindingsEvent,

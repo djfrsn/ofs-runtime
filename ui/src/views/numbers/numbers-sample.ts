@@ -125,6 +125,10 @@ export function sampleNumbers(
         value: 3,
         tasks: ["t-4btyks"],
         examples: ["rm -rf build && npm run build"],
+        reasons: [
+          { reason: "destructive command outside the workspace", count: 2 },
+          { reason: "no deploys from agents", count: 1 },
+        ],
       },
     ],
     definitions: { ...SAMPLE_DEFINITIONS },

@@ -1375,6 +1375,18 @@ which command the last one was and how many guarantees it found kept and broken,
 each with its number before, its number now, and its limit or pin. With `--json` this is the field
 `findings`; a task without any does not have it.
 
+The **refused requests** of the task's agents, for a task with any: how many the permission policy
+refused ([`harness.md`](harness.md#permission-policy)), then a line for each reason, the most
+frequent first, with how many it refused and the last of them. Requests refused before the reason
+was recorded are under `reason not recorded`. With `--json` this is the field `refusals`
+(`{ count, reasons: [{ reason?, count, last }] }`):
+
+```console
+  refused requests: 3
+    2× pushing is the runtime’s job, not the agent’s; last: git push origin main
+    1× no rule matched; default is deny; last: read /elsewhere/notes.txt
+```
+
 #### Where a task's time went: `ofs show <task> --times`
 
 With `--times` the command prints, in place of the task, where its time went (384): a row
@@ -1606,6 +1618,11 @@ and `cost not reported` when there was neither — never `$0.0000`
 ([`events.md`](events.md#what-a-turn-cost)). The deterministic trace of a task
 (`renderTrace`, used by tests) leaves it out: a cost is not part of the work, and a price that can
 be corrected would make two traces of the same run differ.
+
+The line of a request the permission policy refused says why in front of the request:
+`permission denied (pushing is the runtime’s job, not the agent’s): execute git push`. An event from
+before the reason was recorded has none. With `--json` the event also names the rule (`rule`,
+[`events.md`](events.md)).
 
 The line of an event a person, a delegate, an agent or a poll caused ends with who it was and the
 way in, when the event records it: `[alex (person) via cli]`, `[agent via mcp]`,

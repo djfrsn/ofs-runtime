@@ -33,6 +33,8 @@ export interface VisitPermissionView {
   toolKind?: string;
   command?: string;
   decision: "allowed" | "denied";
+  /** Why; absent in a log written before it was recorded. */
+  reason?: string;
   event: string;
 }
 

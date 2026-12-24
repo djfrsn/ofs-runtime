@@ -167,6 +167,17 @@ export const KNOWN: ReadonlyArray<
     ["Permission denied · execute", "rm -rf build"],
   ],
   [
+    "permission.decided",
+    {
+      decision: "denied",
+      toolKind: "fetch",
+      tool: "WebFetch",
+      reason: "no rule matched",
+      rule: "policy:3",
+    },
+    ["Permission denied · fetch · no rule matched", "WebFetch"],
+  ],
+  [
     "check.ran",
     {
       name: "lint",

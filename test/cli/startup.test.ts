@@ -190,19 +190,24 @@ import ${JSON.stringify(base.href)};
     // What the runtime notices of a push and a merge (D-noticed-1) raised `doctor`, which loads the
     // executor and the delivery, by the three files that hold it: `exec/intervention-noticed.ts`,
     // `exec/intervention-landing.ts` and `deliver/pushed.ts`.
+    // Why a request was refused (D-refusal-reasons-1) raised both sides by one for each command
+    // that loads the task's detail or the words of its log: `exec/refusals.ts`, which reads the
+    // event. `doctor`, which loads the agent driver, loads the six files that decide and answer a
+    // request: `harness/permissions-decide.ts`, `-paths`, `-text`, `-line`, `-saved`, `-answer`.
+    // A command that only checks the machine config loads none of the six.
     const commands = [
       {
         args: ["verify", task],
         output: ": consistent (2 events)",
-        ceilings: [281, 232],
+        ceilings: [282, 233],
       },
-      { args: ["list"], output: "2 queued", ceilings: [280, 231] },
-      { args: ["inbox"], output: "no open gates", ceilings: [280, 231] },
-      { args: ["tasks"], output: "startup task 1", ceilings: [296, 248] },
+      { args: ["list"], output: "2 queued", ceilings: [281, 232] },
+      { args: ["inbox"], output: "no open gates", ceilings: [281, 232] },
+      { args: ["tasks"], output: "startup task 1", ceilings: [297, 249] },
       {
         args: ["log", task],
         output: "task created",
-        ceilings: [292, 243],
+        ceilings: [293, 244],
       },
       {
         args: ["evidence", task, "--no-open"],
@@ -212,7 +217,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["show", task],
         output: "startup task 1",
-        ceilings: [286, 237],
+        ceilings: [287, 238],
       },
       {
         args: ["validate", factory, "--json"],
@@ -227,7 +232,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [588, 540],
+        ceilings: [594, 546],
         statuses: [0, 1],
       },
     ] as const;

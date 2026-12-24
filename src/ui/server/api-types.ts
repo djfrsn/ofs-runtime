@@ -1132,9 +1132,14 @@ export interface NamedMeasureView extends MeasureView {
   name: string;
 }
 
-/** Refused requests of one class, with up to three of them as they were asked (each cut at 300 characters). */
+/**
+ * Refused requests of one class, with up to three of them as they were asked (each cut at 300
+ * characters) and why they were refused, the most frequent reason first. `reasons` is empty when
+ * no event of them recorded one, and absent from an older server.
+ */
 export interface DenialMeasureView extends NamedMeasureView {
   examples: string[];
+  reasons?: { reason: string; count: number }[] | undefined;
 }
 
 /** The numbers over one set of tasks: the whole range, or one group of a split. */

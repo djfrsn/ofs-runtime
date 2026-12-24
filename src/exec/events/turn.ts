@@ -37,6 +37,14 @@ export interface TurnPayloadMap {
     toolKind: string;
     command?: string;
     decision: "allowed" | "denied";
+    /** Why, in the words of the rule or of the default. Absent in a log written before it was recorded. */
+    reason?: string;
+    /**
+     * What decided: `policy:<n>`, the n-th rule of the policy in force from 1; `turn`, the rules
+     * of the turn's kind; `saved-output`, a read of what the session's own harness saved. Absent
+     * when no rule decided (the policy's default applied), and where `reason` is absent.
+     */
+    rule?: string;
     /** When the policy answered (ISO 8601); the event's own `time` is when it was appended. */
     decidedAt?: string;
   };

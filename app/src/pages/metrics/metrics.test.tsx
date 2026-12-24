@@ -166,7 +166,7 @@ test("the bars and the rows that open have the server's counts, each a link to t
     "7 refused requests in 3 tasks",
   );
   expect(card("Permission denials").textContent).toContain(
-    "git pushDenied 4In 3 tasksgit push origin HEAD:main",
+    "git pushDenied 4In 3 tasks4 × pushing is the runtime’s job, not the agent’sgit push origin HEAD:main",
   );
 });
 

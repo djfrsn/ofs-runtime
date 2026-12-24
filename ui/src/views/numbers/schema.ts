@@ -46,6 +46,9 @@ const denial: z.ZodType<DenialMeasureView> = z.object({
   tasks: z.array(z.string()),
   name: z.string(),
   examples: z.array(z.string()),
+  reasons: z
+    .array(z.object({ reason: z.string(), count: z.number() }))
+    .optional(),
 });
 
 const intervention: z.ZodType<InterventionView> = z.object({

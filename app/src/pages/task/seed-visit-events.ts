@@ -119,6 +119,8 @@ export const EVENTS: Listed[] = listed("implement", 0, [
       toolKind: "execute",
       command: "npm install @example/push-notifications",
       decision: "denied",
+      reason: "no new packages without a person",
+      rule: "policy:14",
     },
     "e-denied1",
   ],

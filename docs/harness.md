@@ -18,7 +18,14 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `options.ts` | A session's config options as the agent reports them: a select's values, the option a setting goes through, the level read back. |
 | `models.ts` | `listAdapterModels`: the models an agent offers here, read from one promptless session (`ofs models`). |
 | `driver.ts` | `AcpAgentDriver`: maps `sessionKey` to ACP sessions, answers permission requests. |
-| `permissions.ts` | The permission policy and its evaluation. |
+| `permissions.ts` | The permission policy: its shape, the default one, and overrides of it. |
+| `permissions-decide.ts` | How the policy decides one request. |
+| `permissions-turn.ts` | The rules of the kind of the turn, before the policy. |
+| `permissions-state.ts` | The default policy's rules about the runtime's state and the commands on a task. |
+| `permissions-paths.ts` | The paths a request names, and whether they are inside the workspace. |
+| `permissions-text.ts`, `permissions-line.ts` | Which part of a command line is text and not a command; the reader of the line. |
+| `permissions-saved.ts` | The folder a session's own harness saves long output in. |
+| `permissions-answer.ts` | The answer the agent is given, and what is recorded of it. |
 | `capabilities.ts` | `checkCapabilities` (before a run) and the `initialize` check (at session start). |
 | `session-table.ts` | `MemorySessionTable`, an in-memory `SessionTable` for tests. |
 
@@ -513,9 +520,8 @@ that look like paths (absolute, `~`, `..`). The default policy:
   `./node_modules/.bin/ofs cancel`, `node …/cli/main.js cancel`, `node src/cli/main.ts cancel`,
   quotes around either word (`"ofs" "cancel"`, `ofs 'cancel'`), and the same inside
   `bash -c "…"` or after `&&`; also tools named like `ofs*cancel`, `ofs*retry`, `ofs*accept` or
-  `ofs_say`. It also
-  refuses text that is not a command, such as `grep "ofs retry" docs` or a commit message that
-  starts with `ofs retry`;
+  `ofs_say`. It also refuses a commit message that starts with `ofs retry`, which is not a
+  command; a search for the words is allowed ([below](#text-in-a-command-line));
 - deny a request that names a path inside the runtime's state folder (`$OFS_HOME` as the
   runtime resolved it, and `~/.ofs` too when `OFS_HOME` points elsewhere), unless the path is
   inside the session's folder (decision 241). The runtime puts the task's workspace inside
@@ -550,10 +556,65 @@ that look like paths (absolute, `~`, `..`). The default policy:
 machine config's override and reports invalid shapes or regexes as diagnostics. The driver
 answers with a one-time option only (`allow_once`, `reject_once`): an "always" answer would
 make the agent skip later requests. Every answer is recorded in `ToolCallRecord.permission`
-and reported as a `permission` event.
+and reported as a `permission` event, with its reason (`permissionReason`) and what decided
+(`permissionRule`): `policy:<n>`, the n-th rule of the policy in force counted from 1 (the default
+policy's rules come first unless an override replaced them); `turn`, a rule of
+[the kind of the turn](#the-kind-of-the-turn); or `saved-output`
+([below](#output-the-harness-saved)). There is none when the policy's default decided, or when a
+rule allowed the request and the agent offered no one-time option to allow it with, which refuses
+it. The executor writes both into
+`permission.decided` ([events.md](events.md)), and `ofs show`, `ofs log`, the page of the task and
+Metrics show the reason of a refusal (decision D-refusal-reasons-1).
+
+#### Text in a command line
+
+The rules about commands look at commands. Two things in a line are text, and no redirect, path or
+subcommand is read out of them (`permissions-text.ts`, decision D-refusal-reasons-2):
+
+- the body of a here-document whose reader is not a shell, so that
+  `cat > a.mjs <<'EOF'` may write a script that holds `=>`, `$x`, `//` or `"push"`;
+- a quoted argument of `echo` and `printf`, and the quoted pattern of `grep`, `egrep`, `fgrep`, `rg`
+  and `git grep`. Another quoted argument of a search may name a file, so it is text only when it
+  holds no `/`, `~`, `$` or `..`.
+
+What a shell would run inside them is no text: a quoted string or an open here-document with a
+substitution (`$(…)` or backticks) is read as before. So is everything outside quotes.
+
+When it is in doubt, the whole line is read as before (decision D-refusal-reasons-3). That is so
+when the line holds: a shell, `eval`, `xargs`, `parallel` or `ssh` anywhere outside the text; a
+program that runs its input or a file, or writes where its input says (`source`, `make`, `sudo`,
+`crontab`, `patch`, …); a file it both names and starts; a substitution that names a file the line
+writes; a script that starts processes (`child_process`, `subprocess`, `os.system`, …) or a
+manifest with `"scripts"`, unless the line only writes and reads files; or a form the reader does
+not know. Taking the text out only ever loosens: a deny rule must match the line with its
+text and without it. A line that gives `tee`, `cp`, `curl` or another command that writes where an
+argument says a path outside the workspace is read whole too. The rules about the runtime's state
+folder and its variables always read the whole line, so a script that names them is refused in any
+language, and so is a quoted search for them.
+
+#### Output the harness saved
+
+Claude Code writes output that is too long for the conversation to a file and tells the agent its
+path. The agent may read that file with its file tool: only that folder, only of the session that
+asks, only reading, links resolved (`permissions-saved.ts`, decision D-refusal-reasons-4). A deny
+rule that matches the read still wins, and the read must be one the policy would allow inside the
+workspace.
+
+The runtime knows the folder from Claude Code's own layout:
+`<config>/projects/<folder>/<session>/tool-results`. `<config>` is `CLAUDE_CONFIG_DIR` of the
+agent's environment, else `~/.claude`; `<folder>` is the session's folder with every character that
+is not a letter or a digit written as `-`; `<session>` is the session id the adapter gave over ACP.
+A folder name over 200 characters is shortened by Claude Code with a hash the runtime does not
+guess, so such a session has no folder to read. Only the `claude-code` preset states this layout
+(`savedOutput`); ACP names no such folder, so for `codex`, `opencode` and any adapter of your own
+such a read is refused as before.
+
+#### What the rules do not catch
 
 A command line is checked as text. The policy is a guard against an agent's mistakes, not
-a sandbox: an agent determined to get around it can, for example, write a script and run it.
+a sandbox: an agent determined to get around it can, for example, write a script and run it. A
+script in a here-document that changes files itself (`python3 - <<'EOF'` with `shutil.rmtree`) is
+such a script: its text is not read, unless it starts processes or names the runtime's state folder.
 What the rules above do not catch is written as tests that pass on purpose, in
 `test/harness/permissions-state.test.ts` ("what the rules do not catch"): a script file, a
 variable (`c=cancel; ofs $c`), an `eval`, a word split by quotes (`ofs can""cel`,
@@ -584,6 +645,8 @@ These rules only deny, and they are not rules of the policy: **no override can l
 neither `x-ofs.permissions` nor the machine config's `permissions`, not with `mode: replace` and
 `default: allow`. A request they let through is decided by the policy as before, so its deny
 rules (the state folder, the commands no agent of a task may run) still apply to a read-only turn's reads.
+A read of [what the session's own harness saved](#output-the-harness-saved) counts as one inside
+the workspace here.
 
 A review stage keeps `execute` because a reviewer runs the tests. The command rules then let a
 command write inside the workspace: `sed -i`, `echo … > file`, `git commit`, `git checkout --

@@ -335,6 +335,15 @@ test("refused requests are one line per class, and open on the requests as they 
   ).toBeTruthy();
   expect(container.querySelector("script")).toBeNull();
   expect(screen.getAllByText("1 example")).toHaveLength(2);
+  // Why, under the class; nothing for a class whose events recorded no reason.
+  expect(
+    [...container.querySelectorAll('[data-slot="denial-reason"]')].map(
+      (reason) => reason.textContent,
+    ),
+  ).toEqual([
+    "2 × destructive command outside the workspace",
+    "1 × no deploys from agents",
+  ]);
 });
 
 test("a range in which nothing finished says so, shows no number, and offers the next wider range", () => {

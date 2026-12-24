@@ -64,7 +64,13 @@ const configured = lenient(
   }),
 );
 const permission = lenient(
-  z.object({ decision: text, toolKind: named, command: text, tool: text }),
+  z.object({
+    decision: text,
+    toolKind: named,
+    command: text,
+    tool: text,
+    reason: text,
+  }),
 );
 const check = lenient(
   z.object({
@@ -319,7 +325,13 @@ function PermissionDecided(props: BodyProps) {
     <>
       <Title>
         {p.decision === "denied" ? "Permission denied" : "Permission allowed"}
-        <Aside> · {p.toolKind}</Aside>
+        <Aside>
+          {" "}
+          · {p.toolKind}
+          {p.decision === "denied" && p.reason !== undefined
+            ? ` · ${p.reason}`
+            : ""}
+        </Aside>
       </Title>
       <Code>{p.command ?? p.tool ?? ""}</Code>
     </>

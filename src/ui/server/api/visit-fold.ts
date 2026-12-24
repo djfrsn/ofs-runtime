@@ -274,6 +274,7 @@ const foldPermission: Fold = (detail, event, payload) => {
   };
   setIf(view, "toolKind", textOf(payload["toolKind"]));
   setIf(view, "command", textOf(payload["command"]));
+  setIf(view, "reason", textOf(payload["reason"]));
   detail.permissions.push(view);
 };
 

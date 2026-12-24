@@ -2,7 +2,8 @@
  * Numbers about named things — stage visits above one by stage, failed checks by name, refused
  * requests by the class of the request — each as a bar chart and the table it draws, the table
  * being what the keyboard and a screen reader read. Each count links to the tasks behind it.
- * Refused requests are one line per row; a row opens on up to three of the requests as asked.
+ * Refused requests are one row per class, with why they were refused under the class; a row opens
+ * on up to three of the requests as asked.
  */
 import type {
   DenialMeasureView,
@@ -110,6 +111,15 @@ function DenialName(props: { readonly row: DenialMeasureView }) {
       >
         <Verbatim>{row.name}</Verbatim>
       </span>
+      {(row.reasons ?? []).map(({ reason, count }) => (
+        <span
+          key={reason}
+          data-slot="denial-reason"
+          className="block text-sm text-muted"
+        >
+          {count} × {reason}
+        </span>
+      ))}
       {row.examples.length > 0 ? (
         <Disclosure summary={plural(row.examples.length, "example")}>
           <ul
