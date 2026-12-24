@@ -156,31 +156,6 @@ blueprint:
             # measured more), so this is the smallest honest figure: 15 lets two run side by
             # side on that machine, and three at once is what broke.
             weight: 15
-          # The budgets this repository promises (guarantees.yaml), recorded on the task and not
-          # enforced (docs/guarantees.md, "From a factory"): a budget needs a machine to itself to
-          # be a verdict, so the check passes whatever the checker answers, and when the build
-          # fails too. The verdict stays with the daily run on the forge (docs/stress.md) until
-          # there is compute a measure can have alone. The nearest this machine has is the whole
-          # work pool (docs/work-pool.md): the reading is taken alone among the work that goes
-          # through the pool. That does not cover what does not: a tool call of an agent that does
-          # not use `ofs exec`, a command of weight 0, other programs on the machine.
-          # The budgets measure `dist/`, which the check above does not build, so it is built
-          # here, once, before the pool is asked for whole. What the build says goes to standard
-          # error, because standard output is the findings.
-          - name: budgets
-            run: >-
-              ofs exec --weight 3 -- npm run --silent build >&2 &&
-              ofs exec --weight all --
-              node guarantees/check.mjs --json --kind budget --base "$OFS_TASK_BASE"
-              || true
-            findings: true
-            # Past it the check fails, and the wait for the pool counts here, because `ofs exec`
-            # waits inside this command: 1200 for the build and the measures, whose own limits are
-            # 720 together, and 6000 for the wait.
-            timeoutSeconds: 7200
-            # The two commands take their units themselves. With units of the check's own, the
-            # `ofs exec` inside would run at once, beside everything else.
-            weight: 0
       gates:
         # The way out of a request that cannot be done as it was given (docs/review-loop.md, "An
         # implementer that cannot go on"). It opens only when the implementer asks for it, in the

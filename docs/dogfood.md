@@ -1145,29 +1145,19 @@ here. To turn it off, write `review` for `early_checks` in the `to:` of `impleme
 `factory/factory.yaml`. It has run in tests only, on local repositories with a fake forge; no
 task of this repository has gone through it yet.
 
-## The factory checks its own budgets
+## Budgets are not measured on a task
 
-Since 2026-12-24 the stage `implement` has a second check, `budgets`: it builds, measures the four
-budgets of `guarantees.yaml` and records them on the task
-([guarantees.md](guarantees.md#from-a-factory)). They are recorded, not enforced: the check passes
-whatever the checker answers, because a budget needs a machine to itself to be a verdict, and other
-tasks share this one. That was seen before the check landed: with nothing changed under `src/`,
-`task-time` was 5,974 ms of 5,000 in one run and 1,624 ms a moment later. The verdict stays with the
-daily run on the forge until there is compute a measure can have alone.
+On 2026-12-24 a check of the stage `implement` that measures the four budgets of `guarantees.yaml` on
+every task was built, tried by hand on this machine, and taken out before it landed. No task ran it.
 
-- **The measure takes the whole work pool**, so nothing else that goes through the pool runs beside
-  it. What does not go through it still does.
-- **What a round costs**, from the check's command run by hand on this machine that day. Beside
-  other work, before the measure took the pool: 43 to 46 seconds with the build in five rounds at
-  load averages of 30 to 43, and 66 seconds in one at 73. With the whole pool, one round: about half
-  a minute for the build and the measure, after a wait of 301 seconds for the pool to empty. While
-  it waits and measures, other commands wait too: a stage of another task had waited 190 seconds
-  when the round ended.
-- **What it read:** all four budgets were kept in every round. With the whole pool: 36 of 250 ms,
-  121 of 700 ms, 523 of 5,000 ms, 183 of 260 MB. In the round at a load of 73: 49 ms, 402 ms,
-  1,450 ms, 184 MB.
-- **There is no number before:** the base is checked out without a build, so nothing can be measured
-  there, and each finding says so. That holds for a task whose base has this change. On an older
-  base `scripts/startup-time.mjs` did not fail when the command it timed did, and the two start
-  times get a false number before, of about 30 to 60 ms.
-- **No task has run the check yet:** the one that added it had started under the blueprint before.
+- **Beside other work the reading is no verdict.** With nothing changed under `src/`, `task-time` was
+  5,974 ms of 5,000 in one run and 1,624 ms a moment later. In seven rounds of all four budgets, at
+  load averages of 30 to 73, each was kept; a round took 43 to 66 seconds with the build.
+- **Alone it costs too much.** With the whole work pool (`ofs exec --weight all`) `task-time` was
+  523 ms, in one round. That round waited 301 seconds for the pool to empty, and a stage of another
+  task had waited 190 seconds when it ended. Every round of every task would have paid that, for a
+  reading that decides nothing.
+- **Where the budgets are measured:** in the daily run on the forge, which opens an issue for a
+  broken one; the factory polls it and starts a task ([stress.md](stress.md#on-a-schedule)).
+- **What came of it:** `scripts/startup-time.mjs` gave the time of a command that failed as if it had
+  run. It fails now.

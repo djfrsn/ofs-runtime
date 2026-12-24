@@ -6,7 +6,6 @@
  */
 import { spawnSync } from "node:child_process";
 import {
-  chmodSync,
   cpSync,
   readdirSync,
   readFileSync,
@@ -14,7 +13,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { loadFactory } from "../../src/load/index.js";
@@ -211,7 +210,6 @@ it("runs a quick check at the delivery, and the whole one before the review and 
   expect(delivery?.["run"]).toMatch(/ofs exec --weight 6 -- .*:delivery"$/s);
   expect(stages["implement"]?.["x-ofs"]?.checks).toMatchObject([
     { run: expect.stringMatching(whole) },
-    { name: "budgets" },
   ]);
   for (const name of ["land", "mend", "mend_revert"])
     expect(stages[name]?.["x-ofs"]?.run?.env, name).toMatchObject({
@@ -220,69 +218,13 @@ it("runs a quick check at the delivery, and the whole one before the review and 
     });
 });
 
-/** Stands in for the runtime's CLI: writes down what `ofs exec` was asked, and runs it. */
-const FAKE_OFS = `#!/bin/sh
-echo "$*" >> asked
-while [ "$1" != "--" ]; do shift; done
-shift
-exec "$@"
-`;
-
-/** Runs the check `budgets` as the file has it, on a build and a checker that end as told. */
-function runBudgets(ends: { build: number; checker: number }) {
-  const budgets = ownFactoryStages()["implement"]?.["x-ofs"]?.checks?.[1];
-  // Under units of the check's own, the `ofs exec` inside would not ask the pool for any.
-  expect(budgets).toMatchObject({ name: "budgets", findings: true, weight: 0 });
-  const cwd = copyRepo(join(temp("budgets"), "repo"), {
-    asked: "",
-    "bin/ofs": FAKE_OFS,
-    "package.json": JSON.stringify({ scripts: { build: "node build.mjs" } }),
-    "build.mjs": `console.log("built"); process.exitCode = ${ends.build};\n`,
-    "guarantees/check.mjs": `console.log(process.argv.slice(2).join(" ")); process.exitCode = ${ends.checker};\n`,
-  });
-  chmodSync(join(cwd, "bin", "ofs"), 0o755);
-  const PATH = `${join(cwd, "bin")}${delimiter}${process.env["PATH"] ?? ""}`;
-  const { status, stdout } = spawnSync(z.string().parse(budgets?.["run"]), {
-    cwd,
-    shell: true,
-    encoding: "utf8",
-    env: { ...process.env, PATH, OFS_TASK_BASE: "the-base" },
-  });
-  const asked = readFileSync(join(cwd, "asked"), "utf8").trim().split("\n");
-  return { status, stdout, asked };
-}
-
-const BUILD = "exec --weight 3 -- npm run --silent build";
-const FLAGS = "--json --kind budget --base the-base";
-
-// Written for sh; on Windows a check runs in cmd.exe.
-describe.skipIf(process.platform === "win32")(
-  "the check of this repository's own budgets",
-  () => {
-    it.each([0, 1, 2])(
-      "builds, then measures with the whole pool, and passes when the checker exits %i",
-      (checker) => {
-        expect(runBudgets({ build: 0, checker })).toEqual({
-          status: 0,
-          // The checker's alone, or the runtime cannot read the findings.
-          stdout: `${FLAGS}\n`,
-          asked: [
-            BUILD,
-            `exec --weight all -- node guarantees/check.mjs ${FLAGS}`,
-          ],
-        });
-      },
-    );
-
-    it("measures nothing after a failed build, and passes", () => {
-      expect(runBudgets({ build: 1, checker: 0 })).toEqual({
-        status: 0,
-        stdout: "",
-        asked: [BUILD],
-      });
-    });
-  },
-);
+// A task shares the machine, so a budget measured on one is no verdict (docs/dogfood.md, "Budgets
+// are not measured on a task"): the daily run on the forge measures them.
+it("measures no guarantee of this repository on a task", () => {
+  expect(readFileSync(join(FACTORY, "factory.yaml"), "utf8")).not.toContain(
+    "guarantees/check.mjs",
+  );
+});
 
 /** A repository whose `mend.mjs` spares every check, and whether the delivery's check asks it. */
 function sparingRepo(dir: string) {
