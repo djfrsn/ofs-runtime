@@ -6,7 +6,9 @@ runtime starts when there is something for it and that is gone when it has answe
 
 **This is version 0 of the interface and its first parts.** A plugin can be written, installed,
 enabled and checked, it is [delivered the published events](#deliveries) it subscribed to, its
-[jobs](#jobs) are run, and the records it answers with are kept.
+[jobs](#jobs) are run, and the records it answers with are kept. A person gives it
+[settings](#settings) and [credentials](#credentials), and it can
+[read its own records](#reading-its-own-records).
 [What is not built yet](#what-is-not-built-yet) lists the rest. While the version is 0, any part of
 it may change.
 
@@ -14,10 +16,10 @@ it may change.
 
 - Nothing of a plugin runs until a person has enabled it for a factory on this machine. A factory's
   files cannot install or enable one, and enabling writes nothing into the factory's folder.
-- `install`, `link`, `enable`, `disable` and `uninstall` are a person's commands. They are refused
-  inside a coding agent's session, and without an interactive terminal unless
+- `install`, `link`, `enable`, `disable`, `uninstall`, `set` and `unset` are a person's commands. They
+  are refused inside a coding agent's session, and without an interactive terminal unless
   `OFS_HUMAN_NON_INTERACTIVE=1` is set, exactly as `ofs cancel` is
-  ([`cli.md`](cli.md#who-can-answer-a-gate)). `list`, `doctor` and `records` run anywhere.
+  ([`cli.md`](cli.md#who-can-answer-a-gate)). `list`, `doctor`, `records` and `settings` run anywhere.
 - **A plugin is not sandboxed.** It runs as you, and can read and write what you can. Its permissions
   decide what it may declare to the host; they do not hold back the operating system. Enable only
   what you would run yourself.
@@ -34,13 +36,16 @@ A plugin is a folder with a manifest, `ofs-plugin.json`, and a built entry point
 {
   "id": "example.hello",
   "name": "Hello",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "apiVersion": 0,
   "entrypoint": "./dist/index.mjs",
   "permissions": ["tasks:delivery", "storage:own", "jobs:sync", "ui:contribute"],
   "events": [
     { "type": "task.ended", "version": 1 },
     { "type": "gate.opened", "version": 0, "experimental": true }
+  ],
+  "settings": [
+    { "name": "greeting", "label": "Greeting", "type": "text", "default": "hello" }
   ]
 }
 ```
@@ -54,13 +59,16 @@ A plugin is a folder with a manifest, `ofs-plugin.json`, and a built entry point
 | `entrypoint` | A file inside the package, relative to the manifest |
 | `permissions` | A list from the table below; it may be empty |
 | `events` | Optional. The published events it subscribes to ([below](#subscribing-to-events)) |
+| `settings` | Optional. What a person sets for it ([Settings](#settings)) |
+| `credentials` | Optional. The credentials it is handed ([Credentials](#credentials)) |
 
-Every field but `events` is required and no other is accepted. A refusal names the field.
+The three marked optional may be left out, every other field is required, and no more are accepted. A
+refusal names the field.
 
 | Permission | Covers today |
 | --- | --- |
 | `tasks:delivery` | subscribing to events |
-| `storage:own` | answering a delivery or a job with observations |
+| `storage:own` | answering a delivery or a job with observations, and [reading its own records](#reading-its-own-records) |
 | `jobs:sync` | declaring [jobs](#jobs), which the runner then runs |
 | `ui:contribute` | declaring views, and answering with their bodies |
 | `metrics:contribute`, `improve:contribute` | nothing yet |
@@ -127,6 +135,10 @@ export default definePlugin({
 
 - `activate` declares everything the plugin does, and may be `async`. `ctx.factory` is the factory it
   was started for (`id`, `name`) and `ctx.permissions` what was granted.
+- `ctx.settings` holds the values of its [settings](#settings) and `ctx.credentials` those of its
+  [credentials](#credentials), both by name. `ctx.records.read(query)` gives a page of
+  [its own records](#reading-its-own-records). Use the last two in a handler or in `run`: while
+  `activate` runs no record can be read, and `ofs plugin doctor` hands over no credential.
 - An event type is one the manifest's `events` name; another is refused when the plugin registers.
   The handler gets the published event and may return an observation, a list of them, or nothing
   ([What a plugin may answer](#what-a-plugin-may-answer)). It may be `async`. An event can be
@@ -163,11 +175,104 @@ shows how a plugin keeps a state, though its process ends after a delivery and r
   without how long. It stops at 50, done ones included, and then says which `--limit` shows them all,
   the longest wait among them.
 
-It notifies nobody: the host has no settings for a plugin and runs no command for one. Two gaps show
-in its records: a retry is not published, so a retried task stays `wait.failed` until its next gate or
-end; and a plugin cannot read its own records, so a task that completes without ever having waited
-gets a `wait.done` too. Its [README](../examples/plugins/notifier/README.md) lists what the host would
-have to add.
+It notifies nobody: the host runs no command for a plugin. Two gaps show in its records: a retry is
+not published, so a retried task stays `wait.failed` until its next gate or end; and it does not read
+its own records, which it could, so a task that completes without ever having waited gets a
+`wait.done` too. Its [README](../examples/plugins/notifier/README.md) lists what the host would have
+to add.
+
+## Settings
+
+A setting is something only the person who runs the plugin knows, such as the address of the system it
+reads. The manifest declares it, a person sets it for one plugin and one factory, and the plugin is
+handed its value whenever it is started.
+
+```json
+"settings": [
+  { "name": "site", "label": "Address of the tracker", "type": "text", "required": true },
+  { "name": "pages", "label": "Pages read in one run", "type": "integer", "default": 5 },
+  { "name": "order", "label": "Order", "type": "choice", "options": ["newest", "oldest"] }
+]
+```
+
+| Field | Rule |
+| --- | --- |
+| `name` | Lower-case letters, digits and hyphens, starting with a letter, at most 64 characters; used once over `settings` and `credentials` |
+| `label` | What a person reads, at most 80 characters |
+| `type` | `text`, at most 4,000 characters; `integer`, a whole number; `boolean`, yes or no; `choice`, one of `options` |
+| `options` | For `choice` only, and required there: 1 to 50 different texts |
+| `required` | Optional. With `true` the plugin is not started while the setting has neither a value nor a default |
+| `default` | Optional. The value until a person sets one. It has to fit the type |
+
+At most 50 settings.
+
+```sh
+ofs plugin set example.tracker site https://tracker.example --factory work
+ofs plugin settings example.tracker --factory work
+ofs plugin unset example.tracker site --factory work
+```
+
+- **A value that does not fit is refused** when it is set, with the reason, and the value before
+  stays. `yes`, `true`, `no` and `false` are taken for a `boolean`.
+- **A plugin that lacks a required setting is not started**, for that factory. `ofs plugin enable`,
+  `list` and `doctor` name the setting and the command that sets it, and `doctor` counts the plugin
+  as failed. For the runner it is no failure: nothing is counted and nothing is paused, its events
+  wait in the log, and the runner looks again within 10 seconds.
+- **No restart.** Settings are read each time the plugin is started, so a changed one holds from its
+  next start. Changing one does not start the plugin and makes no job due.
+- **On this machine only.** They are kept under `$OFS_HOME/plugins/settings`, and nothing is written
+  into the factory's folder. A setting may be set before the plugin is enabled. `disable` and
+  `uninstall` keep it, for the next version, and `uninstall --purge` removes it.
+- When another version of the plugin declares a setting differently and the value kept does not fit
+  any more, the plugin is not started until it is set again.
+- A setting is no place for a password: it is kept, and shown to whoever may run `ofs plugin settings`.
+  That is what a credential is for.
+
+## Credentials
+
+A plugin that has to sign in somewhere declares a credential. **The runtime keeps no value of one.** A
+person says where it comes from, and the host reads it there when it starts the plugin for a delivery
+or a job.
+
+```json
+"credentials": [
+  { "name": "token", "label": "API token", "for": "reading the issues of the site" }
+]
+```
+
+`name` and `label` are as those of a setting, and `for` says what the plugin does with it, in at most
+200 characters. At most 20 credentials.
+
+```sh
+ofs plugin set example.tracker token --from-env TRACKER_TOKEN --factory work
+ofs plugin set example.tracker token --from-command 'gh auth token' --factory work
+```
+
+- **From a variable** of the runner's environment, which is that of `ofs start` and may not be that of
+  the terminal the command is typed in; or **from a command**, which the runner runs in the machine's
+  shell with its own environment, in `$OFS_HOME`, without input. The value is what it writes on its
+  standard output, without the line breaks at its end. The command itself is kept and shown, so write
+  no credential into it.
+- **Enabling grants it.** `ofs plugin install` and `enable` say which credentials a plugin is handed
+  and what for. A linked plugin whose manifest later asks for another one is not started until it is
+  enabled again. A credential without a source keeps the plugin from being started, as a missing
+  setting does.
+- **When it is read.** Once for each start for a delivery or a job, one source after the other.
+  `ofs plugin doctor` starts a plugin without its credentials and asks no source.
+- **A source that fails is a failed start.** It fails when the variable is not set or empty, or the
+  command writes nothing, ends with an error or takes longer than **10 seconds**; it is then ended with
+  what it started. The value has to have 8 to 16,384 characters. The message names the source and
+  never what it gave. It counts as a [failed job](#jobs) or [delivery](#deliveries), with the same
+  waits and the same pause. When the plugin never started before, its jobs are not known by name yet,
+  and the failure is shown with its deliveries.
+- **The value is nowhere else.** It is handed to the plugin in the protocol, not in its environment or
+  its arguments. What the plugin writes on its standard error while it holds a credential is dropped.
+  A message of the plugin that holds the value, so a record, a checkpoint or a declaration, is refused
+  whole and is a failure that names the credential; where the host repeats the plugin's own words, an
+  error for example, `<credential token>` stands in its place.
+- **What this does not hold back.** The host looks for the value as it is and as JSON writes it, not
+  for something made of it, such as its half or its base64. And a plugin runs as you: what it writes
+  into files of its own or sends elsewhere the host does not see ([Trust](#trust)).
 
 ## Installing
 
@@ -181,11 +286,14 @@ ofs plugin doctor example.hello
 | --- | --- |
 | `ofs plugin install <path>` | Copies the package into `$OFS_HOME/plugins` and records its manifest and a digest of its files. No script of the package is run. From a folder, `.git` and `node_modules` are left out; a link in it is refused. At most 10,000 files and 100 MiB. Nothing is fetched from a registry |
 | `ofs plugin link <folder>` | Uses the folder itself, for development: every start reads it as it then is. It is shown as a link and has no digest |
-| `ofs plugin list [--json]` | Every plugin: version, digest or linked folder, permissions, the events it subscribes to, the factories it is enabled for, and for each how its deliveries and its jobs stand |
+| `ofs plugin list [--json]` | Every plugin: version, digest or linked folder, permissions, the events it subscribes to, the credentials it is handed, the factories it is enabled for, and for each what is still missing to start it and how its deliveries and its jobs stand |
+| `ofs plugin set <id> <name> [<value>] --factory <f>` | Sets a [setting](#settings) to a value, or with `--from-env <variable>` or `--from-command <command>` says where a [credential](#credentials) comes from. Run again, it replaces what was set |
+| `ofs plugin unset <id> <name> --factory <f>` | Takes back what was set |
+| `ofs plugin settings <id> --factory <f> [--json]` | The settings and credentials a plugin declares and how each stands for a factory: the value of a setting, the source of a credential |
 | `ofs plugin records --factory <f> [<id>] [--task <task>] [--limit <n>] [--json]` | The records plugins answered with for one factory, newest first ([The extension store](#the-extension-store)) |
-| `ofs plugin enable <id> --factory <f>` | Lets the plugin run for one registered factory, on this machine, with the permissions and the subscription its manifest asks for now. Running it again grants what the manifest then asks for, lets a paused plugin go on, and makes each of its jobs due |
+| `ofs plugin enable <id> --factory <f>` | Lets the plugin run for one registered factory, on this machine, with the permissions, the subscription and the credentials its manifest asks for now. Running it again grants what the manifest then asks for, lets a paused plugin go on, and makes each of its jobs due |
 | `ofs plugin disable <id> --factory <f>` | Takes that back. The plugin stays installed |
-| `ofs plugin uninstall <id> [--purge]` | Disables the plugin everywhere and removes the copy, or the link and not its folder. The records it stored are kept, and so are how far it was delivered events and the checkpoints of its jobs, so installing it again goes on where it stopped. With `--purge` all of it is removed from every factory, for good; that also works for a plugin that was uninstalled before |
+| `ofs plugin uninstall <id> [--purge]` | Disables the plugin everywhere and removes the copy, or the link and not its folder. The records it stored are kept, and so are how far it was delivered events, the checkpoints of its jobs and what was set for it, so installing it again goes on where it stopped. With `--purge` all of it is removed from every factory, for good; that also works for a plugin that was uninstalled before |
 
 An id is installed once: to put another version in place, uninstall the first and enable the new one
 again. A manifest for another `apiVersion` is refused.
@@ -207,7 +315,7 @@ for, one after the other, takes it through the three operations below and ends i
 
 ```console
 $ ofs plugin doctor
-example.hello 0.3.0  installed, digest matches
+example.hello 0.4.0  installed, digest matches
   subscribes to: task.ended@1, gate.opened@0 (experimental: may change or go in any release)
   work (work-1a2b3c4d): works
     started in: 48 ms
@@ -223,7 +331,10 @@ example.hello 0.3.0  installed, digest matches
 - A failure gives the reason and the end of the plugin's standard error. The newest failure stays on
   record and is shown as `last error` after the plugin works again, until it is disabled.
 - A plugin is **not started**, and counts as failed, when the files of an installed copy have changed,
-  when its manifest asks for more than was granted, or when the factory is no longer registered.
+  when its manifest asks for more than was granted, when the factory is no longer registered, or when
+  a required [setting](#settings) or the source of a [credential](#credentials) is missing. For the
+  last it says what is missing and the command that sets it, with `--json` in `missing`: `kind`,
+  `name`, `why` and `command` of each. `ofs plugin list` says the same.
 - A plugin that is not enabled is listed and not started.
 - `deliveries` says how many events it was delivered, when the last delivery was answered and how
   long the plugin took for it, and after a failure why and when the next try is. A plugin whose
@@ -388,7 +499,50 @@ A plugin bundled with the SDK of a version of `ofs` that did not run jobs answer
 error, and is paused after five of them. Bundle it again, with a `run` that returns what is asked for.
 
 The example [`hello`](../examples/plugins/hello) has a job that counts its greetings in its
-checkpoint and answers with the body of its view.
+checkpoint, reads back the observations its deliveries left, and answers with the body of its view.
+
+## Reading its own records
+
+A plugin's process is gone after each delivery and each job, so what one of them has to know of another
+is a record. While it runs for either, a plugin with the permission `storage:own` may ask the host for
+the records it handed over itself, for the factory it runs for:
+
+```js
+ctx.jobs.register({
+  id: "follow",
+  interval: "15m",
+  async run(checkpoint) {
+    let cursor;
+    do {
+      const page = await ctx.records.read({ kind: "tracker.delivered", cursor });
+      for (const record of page.records) await follow(record.task);
+      cursor = page.next;
+    } while (cursor !== undefined);
+    return { records: [], checkpoint };
+  },
+});
+```
+
+This is how a job finds what it has to follow: a handler of `task.delivered` answers with an
+observation, and the job reads those.
+
+| Field of the query | Which records |
+| --- | --- |
+| `id` | The observation with this `id`, and the view records of the view with this `id` |
+| `task` | Those about this task, by its id |
+| `kind` | The observations of this `kind`; views have none |
+| `cursor` | Those after the page that gave it as its `next` |
+| `limit` | At most so many, 1 to 100. Default 100 |
+
+- Every field is optional, and a record has to match all that are given. A record comes back as the
+  plugin supplied it.
+- **It never sees another plugin's records**, nor the runtime's log: a query has no field for a plugin.
+- A page also ends before 512 KiB of records. `next` is there when more follow, and absent on the last
+  page. The pages are in the order of the records' names and not of their time, so a record that is
+  replaced meanwhile keeps its place: none that is there throughout is missed or comes twice.
+- What the answer in the making will hold is not among them, nor what other events of the same delivery
+  will leave.
+- The time it takes counts against the deadline of the delivery or the job.
 
 ## The extension store
 
@@ -448,10 +602,11 @@ JSON-RPC 2.0 on standard input and output, one message in UTF-8 per line, withou
 
 | Operation | Direction | Parameters | Result |
 | --- | --- | --- | --- |
-| `initialize` | host to plugin | `apiVersion`; `factory` (`id`, `name`); `permissions`, those granted; `limits` (`messageBytes`, `requestMs`, `graceMs`) | `{"apiVersion": 0}` |
+| `initialize` | host to plugin | `apiVersion`; `factory` (`id`, `name`); `permissions`, those granted; `limits` (`messageBytes`, `requestMs`, `graceMs`); `settings`, values by name, only when the manifest declares settings; `credentials`, values by name, only when it declares credentials and runs for a delivery or a job | `{"apiVersion": 0}` |
 | `register` | plugin to host, once, after `initialize` | `events`, a list of types, each one the manifest names; `jobs`, each with `id` and `interval`; `views`, each with `id`, `attach`, `title` and `components` | `null`, or an error that says what is wrong |
 | `events.deliver` | host to plugin, after `register` | `events`, a list of [published events](published-events.md) in the order of the log | `null`, or `records` ([above](#what-a-plugin-may-answer)) |
 | `jobs.run` | host to plugin, after `register` | `job`, the id of a job it registered; `checkpoint`, what that job returned last, or `null` | `records` and `checkpoint`, both required ([above](#jobs)) |
+| `records.read` | plugin to host, after `register`, while it runs for a delivery or a job | `id`, `task`, `kind`, `cursor`, `limit`, each optional ([above](#reading-its-own-records)). At most 16 may wait for their answer | `records`, and `next` when more follow |
 | `shutdown` | host to plugin | none | anything; the plugin then exits with code 0 |
 
 The host starts the entry point with its own node, in the package's folder. An installed plugin must
@@ -459,8 +614,8 @@ write nothing there: that folder is the copy its digest was taken of, and a plug
 changed is not started again.
 
 The host passes on the locale, the time zone, the folder for temporary files and, on Windows, where
-Windows is, as far as it has them. It passes on no credential and no variable of the runtime. What a
-plugin finds beside these is added by node or the system:
+Windows is, as far as it has them. It passes on no credential in the environment and no variable of the
+runtime. What a plugin finds beside these is added by node or the system:
 
 - On Windows, the host's `PATH`, `HOMEDRIVE`, `HOMEPATH`, `USERPROFILE`, `USERNAME`, `USERDOMAIN` and
   `LOGONSERVER`, which node gives to every process it starts. On other systems a plugin gets no
@@ -475,7 +630,9 @@ plugin finds beside these is added by node or the system:
 | A checkpoint | 16 KiB, as JSON in UTF-8 |
 | Ending, once asked to | 5 seconds, then it is killed |
 | One message | 1 MiB |
-| Standard error that is kept | the last 8 KiB |
+| Standard error that is kept | the last 8 KiB, shown by `doctor` when a start fails |
+| A source of a credential | 10 seconds, then it is ended |
+| One page of records | 100 records, 512 KiB |
 
 A plugin that ends early, misses a deadline, writes something that is no protocol message, sends one
 that is too large, calls an operation the host does not have, or declares what is not valid or not
@@ -490,25 +647,24 @@ $OFS_HOME/plugins/
   installed/<id>/record.json           # the manifest, and the digest or the linked folder
   installed/<id>/package/              # the copy of an installed plugin
   enabled/<id>/<factory id>.json       # one factory it is enabled for, and the permissions granted
+  settings/<id>/<factory id>/          # a file for each setting: its value; for each credential: its source
   runs/<id>/<factory id>.json          # what it registered last, the time it took, its last error
   staging/                             # a plugin being installed or removed
 $OFS_HOME/factories/<factory id>/
   extension.db                         # what plugins answered, each plugin's cursor, what it skipped, its jobs
 ```
 
-`ofs plugin uninstall` removes everything under `plugins/` that is the plugin's, and with `--purge`
-its rows of every `extension.db`.
+`ofs plugin uninstall` removes everything under `plugins/` that is the plugin's but its `settings/`, and
+with `--purge` those too and its rows of every `extension.db`.
 
 ## What is not built yet
 
 - Measures and signals: the other two kinds of record of the contribution contract.
 - A plugin that stays running between deliveries and jobs.
-- What most jobs that read another system need: a setting that says which one, and a credential for
-  it. A job can use only what its own code holds and what anyone may read.
-- Reading from the host. A job is not told which tasks there are and cannot read the records of its
-  plugin, so an observation of a job needs a task's id it learned elsewhere, and what a job knows of
-  its last run is its checkpoint. A delivery is not given that checkpoint and cannot change it.
+- Reading more from the host than its own records. A job is not told which tasks there are: it knows
+  those a delivery left it a record of. A delivery is not given a job's checkpoint and cannot change it.
+- Rules for which addresses a plugin may reach. A credential is not bound to a site.
 - A page of the plugins of the machine, and enabling, disabling or installing from the control
   room: Factory settings lists them and shows the commands.
 - `update` and `rollback`, and installing from a registry.
-- Settings and credentials for a plugin, metrics, and signals for `ofs improve`.
+- Metrics, and signals for `ofs improve`.

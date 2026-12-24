@@ -6,6 +6,11 @@ import { z } from "zod";
 import { isObject } from "../load/json.js";
 import { messageOf, plain, PluginError } from "./errors.js";
 import { API_VERSION, PERMISSIONS } from "./protocol.js";
+import {
+  credentialsSchema,
+  declaredProblems,
+  settingsSchema,
+} from "./settings.js";
 import { subscribedSchema, subscriptionProblems } from "./subscription.js";
 
 const MANIFEST_FILE = "ofs-plugin.json";
@@ -54,6 +59,12 @@ export const manifestSchema = z.strictObject({
     ),
   /** The published events it wants (docs/plugins.md, "Subscribing to events"). */
   events: z.array(subscribedSchema).default([]),
+  /**
+   * What a person sets for it, and the credentials it is handed. Absent and not empty when it
+   * declares none, so that an older runtime can still read what is kept of such a plugin.
+   */
+  settings: settingsSchema.exactOptional(),
+  credentials: credentialsSchema.exactOptional(),
 });
 
 export type PluginManifest = z.infer<typeof manifestSchema>;
@@ -125,6 +136,8 @@ function readManifest(root: string): PluginManifest {
   const problems = subscriptionProblems(read.data.events);
   if (read.data.events.length > 0 && !read.data.permissions.includes(DELIVERY))
     problems.push(`events: need the permission ${DELIVERY}`);
+  const { settings = [], credentials = [] } = read.data;
+  problems.push(...declaredProblems(settings, credentials));
   if (problems.length > 0)
     throw new PluginError(
       `the manifest ${file} is not valid: ${problems.join("; ")}`,

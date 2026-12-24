@@ -4,7 +4,12 @@
  */
 import { serve, type PluginDefinition } from "./serve.js";
 
-export type { JobAnswer } from "../protocol.js";
+export type {
+  JobAnswer,
+  RecordPage,
+  RecordQuery,
+  SettingValue,
+} from "../protocol.js";
 export type { PluginContext, PluginDefinition, PluginJob } from "./serve.js";
 
 /**

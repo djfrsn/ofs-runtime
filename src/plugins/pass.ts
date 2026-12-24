@@ -5,10 +5,13 @@
  */
 import type { RegisteredFactory } from "../registry/config.js";
 import type { PluginConnection, PluginLimits } from "./connection.js";
+import { readCredentials } from "./credentials.js";
+import { PluginError } from "./errors.js";
 import type { DeliveryRule, ExtensionStore } from "./extension-store.js";
 import type { PluginPackage } from "./manifest.js";
 import type { Declarations } from "./protocol.js";
 import { openPlugin } from "./run.js";
+import type { Values } from "./settings-store.js";
 import { keepDeclared, type PluginBinding } from "./store.js";
 
 export interface DeliverOptions {
@@ -23,6 +26,12 @@ export interface DeliverOptions {
   readonly now?: (() => number) | undefined;
 }
 
+/** A plugin that may be started, with what a person supplied for it. */
+export interface Startable {
+  readonly plugin: PluginPackage;
+  readonly values: Values;
+}
+
 /** What one pass for one plugin needs. */
 export interface Pass {
   readonly id: string;
@@ -33,8 +42,8 @@ export interface Pass {
   readonly now: () => number;
   /** Whether a person's binding for the factory is still there. */
   enabled(): boolean;
-  /** The package, read and checked; throws when the plugin may not be started. */
-  package(): PluginPackage;
+  /** The package and its settings, read and checked; throws when the plugin may not be started. */
+  startable(): Startable;
 }
 
 /** The plugin while it runs in a pass. */
@@ -62,13 +71,28 @@ export class PassProcess {
   async open(): Promise<Started> {
     if (this.started !== undefined) return this.started;
     const { id, factory, store, options } = this.pass;
-    const { env, limits } = options;
+    const { env, limits, signal } = options;
     // Read, and its files checked against their digest, only when there is something for it.
-    const plugin = this.pass.package();
+    const { plugin, values } = this.pass.startable();
+    const { settings, sources } = values;
+    const credentials = await readCredentials(sources, {
+      env,
+      ms: limits.sourceMs,
+      signal,
+    });
+    // The runner ended while a source was asked: nothing would end the plugin again.
+    if (signal.aborted) throw new PluginError("was ended by the host");
     const { connection, registered } = await openPlugin(
       plugin,
       factory,
-      { env, limits, endWithHost: false },
+      {
+        env,
+        limits,
+        endWithHost: false,
+        settings,
+        credentials,
+        records: (query) => store.own.page(id, query),
+      },
       (opened) => {
         this.connection = opened;
       },

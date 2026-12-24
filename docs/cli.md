@@ -2012,6 +2012,44 @@ refused: over-rows.view.json
 
 ### `ofs plugin <command>`: install, enable and check plugins, see [`plugins.md`](plugins.md)
 
+### `ofs plugin set <id> <name> [<value>] --factory <factory> [--from-env <variable>] [--from-command <command>]`
+
+Sets what a plugin needs for one registered factory: a [setting](plugins.md#settings) to `<value>`, or
+the source of a [credential](plugins.md#credentials), a variable of the runner's environment or a
+command whose standard output it is. `<name>` is one the plugin's manifest declares. Set again, it is
+replaced. A person's command: it is refused inside a coding agent's session.
+
+A value that does not fit its declaration, a name the plugin does not declare and a value given for a
+credential are refused with exit 2, and what was set before stays. A value that begins with a hyphen
+and is no number goes after `--`. The answer says what is still missing before the plugin is started.
+
+`ofs plugin unset <id> <name> --factory <factory>` takes it back, and says so when there was nothing.
+
+```console
+$ ofs plugin set example.tracker pages many --factory work
+error: pages: "many" is not a whole number; nothing was changed
+```
+
+### `ofs plugin settings <id> --factory <factory> [--json]`
+
+Shows the settings and credentials the plugin declares and how each stands for the factory: the value
+of a setting, or its default, and the source of a credential, never its value. It reads only, asks no
+source and starts no plugin, and an agent may run it. With `--json` it prints
+`{"plugin", "factory": {"id", "name"}, "settings", "credentials", "missing"}`: each setting as it is
+declared, with `from` (`set`, `default` or `none`) and its `value` where it has one, each credential
+with its `source` (`{"env"}` or `{"command"}`), both with a `problem` when it keeps the plugin from
+being started, and in `missing` the `kind`, `name`, `why` and `command` of each such problem.
+
+Exit 0 when they were read, also when something is missing; 2 for an unknown factory or plugin.
+
+```console
+$ ofs plugin settings example.tracker --factory work
+example.tracker for work (work-1a2b3c4d)
+  site (Address of the tracker), text, required: "https://tracker.example"
+  pages (Pages read in one run), whole number: 5 (its default)
+  credential token (API token), for: reading the issues of the site: from the variable TRACKER_TOKEN of the runner's environment
+```
+
 ### `ofs plugin records --factory <factory> [<plugin>] [--task <task>] [--limit <n>] [--json]`
 
 Lists the [records](plugins.md#what-a-plugin-may-answer) plugins handed the host for a factory,

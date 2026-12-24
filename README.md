@@ -166,8 +166,8 @@ stops with the agent's message and tells you how to continue; change `workerDefa
 
 ## Sign-in and billing
 
-The runtime never signs you in and never stores or reads a credential. It starts the agent's own
-program, which uses the sign-in that agent already has on this machine.
+The runtime never signs you in, never stores a credential and never reads an agent's. It starts the
+agent's own program, which uses the sign-in that agent already has on this machine.
 
 - **Claude with a subscription:** sign in to Claude Code as usual, or run `claude setup-token`
   and export the result as `CLAUDE_CODE_OAUTH_TOKEN`.
@@ -469,10 +469,12 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 - **No hooks.** A worker with `hooks` is rejected.
 - **No secret injection for agents.** `harness.auth.source: secret` is rejected and no credential
   value ever reaches an agent, a check or a proof command. Workers use the sign-in of the agent on
-  this machine. The one credential the runtime handles itself is the token of a **named GitHub
-  identity** a delivering stage asks for (`x-ofs.deliver.as`): it goes to the `gh` processes of
+  this machine. The runtime handles two kinds of credential itself. One is the token of a **named
+  GitHub identity** a delivering stage asks for (`x-ofs.deliver.as`): it goes to the `gh` processes of
   that one delivery, is held in memory only, and is scrubbed out of every text that could reach an
-  event or a log ([`docs/delivery.md`](docs/delivery.md)).
+  event or a log ([`docs/delivery.md`](docs/delivery.md)). The other is a **plugin's**, from a source
+  you name: it goes to that plugin's process and is held in memory only
+  ([`docs/plugins.md`](docs/plugins.md#credentials)).
 - **Only poll triggers are fired.** `ofs start` fires an automation with a schedule trigger and
   `x-ofs.poll` ([`docs/execution.md`](docs/execution.md#poll-triggers)). Webhooks, event
   triggers and automations without `x-ofs.poll` are validated but never fired; other tasks start
