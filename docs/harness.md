@@ -332,6 +332,32 @@ session records stay, and the task's next turn takes step 2 or 3 above.
 `TurnResult.sessionId` is the ACP session the turn ran in. `TurnResult.model` is the model in use: the requested id when
 the adapter takes it from the environment (Claude), else the value the agent reports for its model option.
 
+### When the runner is killed
+
+On macOS and Linux what an agent started ends with its runner, however the runner ended: `kill -9`
+of the runner alone, or of its whole process group (D-agent-children-1). The table names what is not
+reached. Each agent process has a **watch**, one small shell that sleeps until its input ends and
+does nothing during a turn. Only the runner holds that input open, as for a command
+([`execution.md`](execution.md)). When it ends, the watch stops the agent, looks up its processes
+with `ps`, asks each to end (SIGTERM) and kills what is left after about three seconds. The watch
+also holds the runner's end of the agent's input, so an agent, which exits when its input ends, is
+still there when the watch looks.
+
+| What the agent started | When the runner is killed |
+| --- | --- |
+| A child in the agent's process group (the agent CLI of the Claude adapter) | Ended, by the group |
+| A child in a process group or session of its own, while every parent between it and the agent lives | Ended, by the chain of parents, with everything in its group. The shell a built-in harness runs a command in is one: Claude Code's was seen so with `ps` (2.1.351, macOS); Codex's and OpenCode's are so in their public source as of 2026-12-24, which was read and not run |
+| A process in a group of its own with a parent in between that had already ended (a daemon) | **Not reached.** It is a child of the system by then, and nothing `ps` shows leads back to the agent. A mark in its environment would, but looking for one means reading the environment, and so the credentials, of every process of the person |
+| Something another service started for the agent (a container) | **Not reached**: it was never the agent's child |
+
+Where `ps` is missing or does not take `-A -o` (a slim Linux image), only the agent's process group
+is ended.
+
+When an agent exits while its runner lives, by itself or because the runner closed it, the watch ends
+what is left of its process group and nothing outside it, and kills what has not ended after about
+half a second. On Windows there is no watch: when the runner is gone the agent ends because its
+input closes, and its children go on, as they do after `close()`.
+
 ### The times of a tool call
 
 The collector (`turn.ts`) records three times on a tool call of `TurnResult.toolCalls`, as ISO
