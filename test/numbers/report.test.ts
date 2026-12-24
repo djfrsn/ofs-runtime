@@ -245,7 +245,7 @@ describe("numbers of the report: unit", () => {
     expect(iv.gateAnswersNonInteractive.count.value).toBe(0);
   });
 
-  it("a completed task is clean only when nothing but a required gate answer touched it", () => {
+  it("a completed task is clean when it had no hand: a gate answer and a kickback are none, a retry is", () => {
     const done = (extra: NumbersEvent[]): TaskNumbers =>
       taskNumbers("t-1", [
         ev("task.created", "2026-03-01T10:00:00Z"),
@@ -266,8 +266,8 @@ describe("numbers of the report: unit", () => {
       },
     });
     expect(shareOf(done([gateOpened("completion"), answered]))).toBe(1);
-    // A gate the worker asked for mid-work is not a gate the blueprint required.
-    expect(shareOf(done([gateOpened("requested"), answered]))).toBe(0);
+    expect(shareOf(done([gateOpened("requested"), answered]))).toBe(1);
+    expect(shareOf(done([gateOpened("limit"), answered]))).toBe(0);
     expect(
       shareOf(
         done([
@@ -276,7 +276,7 @@ describe("numbers of the report: unit", () => {
           }),
         ]),
       ),
-    ).toBe(0);
+    ).toBe(1);
     expect(
       shareOf(
         done([
@@ -298,12 +298,10 @@ describe("the share done autonomously is of every task that ended", () => {
         ...events,
       ]),
     );
-  const kickback = ev("edge.chosen", "2026-03-01T11:00:00Z", {
-    payload: { kickback: true },
-  });
+  const retried = ev("task.retried", "2026-03-01T11:00:00Z");
   const completed = [
     ...some("clean", 4, [committed("completed", END)]),
-    ...some("helped", 2, [kickback, committed("completed", END)]),
+    ...some("helped", 2, [retried, committed("completed", END)]),
   ];
 
   it("counts a failed and a cancelled task against it", () => {
@@ -598,12 +596,13 @@ describe("numbers of the report: exact values on the fixture home", () => {
     expect(iv.cancels.mean).toBeCloseTo(1 / 7, 10);
   });
 
-  it("the share of the tasks that ended with no intervention but a required gate answer", () => {
+  it("the share of the tasks that ended done autonomously, the one sent back at a gate included", () => {
     const clean = report("7d").total.clean;
     expect(clean.of).toBe(7);
-    expect(clean.share.value).toBe(3 / 7);
+    expect(clean.share.value).toBe(4 / 7);
     expect(roles(clean.share.tasks)).toEqual([
       "completed",
+      "kickback",
       "proof",
       "proofSecond",
     ]);
