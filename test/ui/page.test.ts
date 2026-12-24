@@ -44,7 +44,7 @@ const BUILT_INDEX = `<!doctype html>
 </head><body><div id="root"></div></body></html>
 `;
 
-/** Colours only, which is all the server of `ofs ui --next` takes (`test/app/theme.test.ts`). */
+/** Colours only, which is all the server of `ofs ui` takes (`test/app/theme.test.ts`). */
 const THEME = `/* theme: Square amber */
 :root[data-theme="custom"] { --ofs-accent: #c2410c; }
 `;

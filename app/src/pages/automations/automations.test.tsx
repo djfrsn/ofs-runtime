@@ -289,7 +289,8 @@ test("an answer that cannot be read says so, and names the command that starts t
   expect(words()).toContain(
     "The server's answer about the automations cannot be read.",
   );
-  expect(words()).toContain("ofs ui --next");
+  expect(words()).toContain("ofs ui");
+  expect(words()).not.toContain("ofs ui --");
 });
 
 test("the time to the next poll counts down between two answers of the server", async () => {

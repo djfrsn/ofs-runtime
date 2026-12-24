@@ -12,15 +12,7 @@ import {
 } from "../../../../src/app/act.ts";
 import { minutesAgo } from "../../data/made-up.ts";
 import type { MadeUpAct } from "../bench.ts";
-import {
-  answer,
-  FAILED,
-  HELD,
-  type Made,
-  RUNNING,
-  STATES,
-  taskPath,
-} from "./seed.ts";
+import { FAILED, HELD, type Made, made, RUNNING, STATES } from "./seed.ts";
 
 const PERSON: Session = {
   acts: { kind: "person", name: "sam" },
@@ -37,7 +29,7 @@ const ACCEPT_ONLY: TaskRights = {
   person: {
     may: false,
     reason:
-      'this control room acts as the delegate "foreman-bot", and cancelling, retrying and resolving a task are a person\'s commands: run them in your own terminal',
+      'this control room acts as the delegate "foreman-bot", and cancelling, retrying, resolving and writing to a task are a person\'s commands: run them in your own terminal',
   },
   accept: { may: true },
 };
@@ -70,7 +62,7 @@ const taken = (view: View, runnerAlive = true): MadeUpAct => ({
   } satisfies Acted,
   after: {
     task: view.id,
-    answers: new Map([[taskPath(view.id), answer(view)]]),
+    answers: made(view).answers,
   },
 });
 
@@ -121,6 +113,7 @@ const RUN_STOPPED: View = {
 
 export const COMMAND_STATES = {
   running: commanding(STATES.running, RUNNING, PERSON, ALL, taken(RUN_STOPPED)),
+  runningDelegate: commanding(STATES.running, RUNNING, DELEGATE, ACCEPT_ONLY),
   // The retry is taken and the task fails at once again: the page shows it failed, as before.
   failedAgain: commanding(STATES.failed, FAILED, PERSON, ALL, taken(FAILED)),
   held: commanding(STATES.held, HELD, PERSON, ALL, taken(ACCEPTED)),
@@ -147,7 +140,7 @@ export const COMMAND_STATES = {
     says: NOT_FAILED,
     after: {
       task: FAILED.id,
-      answers: new Map([[taskPath(FAILED.id), answer(RETRIED)]]),
+      answers: made(RETRIED).answers,
     },
   }),
 } as const;

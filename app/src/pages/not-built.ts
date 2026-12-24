@@ -1,4 +1,4 @@
-/** Where to find today what a page will show. Read only while the page is not in `registry.ts`. */
+/** Where else to find what a page will show. Read only while the page is not in `registry.ts`. */
 import type { PageId } from "../shell/address.ts";
 
 interface Today {
@@ -8,8 +8,8 @@ interface Today {
 }
 
 const present = (name: string): Today => ({
-  next: `The present control room has it in ${name}.`,
-  command: "ofs ui",
+  next: `The classic page has it in ${name}.`,
+  command: "ofs ui --classic",
 });
 
 export const NOT_BUILT = {

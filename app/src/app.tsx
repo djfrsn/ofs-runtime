@@ -39,10 +39,10 @@ export function App(props: { readonly openStream: OpenStream }) {
     // holds is in styles.css instead.
     <CSPProvider disableStyleElements>
       <header>
-        <h1>Control room, next: the proof</h1>
+        <h1>Control room: the proof</h1>
         <p>
           Every library the new page is built on, once, under the server's
-          policy. The page people use is <code>ofs ui</code>.
+          policy. The pages people use are at <code>/</code>.
         </p>
       </header>
       <main>

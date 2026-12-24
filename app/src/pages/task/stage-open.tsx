@@ -51,27 +51,49 @@ export function checkGlance(check: VisitData["checks"][number]): string {
     : "passed";
 }
 
-/** One line of the glance: its words, and the identifier after them. */
+/** One line of the glance: its words, and what they count, a line each. */
 interface Glanced {
   readonly text: string;
-  readonly tail?: string;
+  readonly more?: string;
 }
 
-/** The requests of a visit in one line: the first that was denied, or that none was. */
+/** As many commands as are read at a look, and as much of each. */
+const COMMANDS = 5;
+const COMMAND_LENGTH = 80;
+
+const cut = (text: string) =>
+  text.length > COMMAND_LENGTH ? `${text.slice(0, COMMAND_LENGTH)}…` : text;
+
+/** The requests of a visit in one line: how many were denied, with which behind it. */
 function deniedGlance(depth: VisitDepthData): Glanced {
-  const first = depth.permissions.find(({ decision }) => decision === "denied");
-  if (depth.denied === 0 || first === undefined)
+  if (depth.denied === 0)
     return {
       text:
         depth.allowed === 0
           ? "No request needed a decision"
           : `No request was denied · ${depth.allowed.toLocaleString("en-US")} allowed`,
     };
+  const shown = depth.permissions
+    .filter(({ decision }) => decision === "denied")
+    .slice(0, COMMANDS)
+    .map((one) =>
+      cut(
+        one.command === undefined || one.command === ""
+          ? one.tool || (one.toolKind ?? "a tool")
+          : one.command.replace(/\s+/g, " "),
+      ),
+    );
+  const left = depth.denied - shown.length;
   return {
-    text: `${plural(depth.denied, "request")} denied:`,
-    tail: [first.tool === "" ? first.toolKind : first.tool, first.command]
-      .filter((part) => part !== undefined && part !== "")
-      .join(": "),
+    text: `${plural(depth.denied, "request")} denied`,
+    more: [
+      ...shown,
+      ...(left > 0
+        ? [`${left.toLocaleString("en-US")} more on the stage's page`]
+        : []),
+    ]
+      .map((line, _at, all) => (all.length === 1 ? line : `• ${line}`))
+      .join("\n"),
   };
 }
 
@@ -121,9 +143,9 @@ function Glance(props: {
       ))}
       {denied !== undefined ? (
         <GlanceLine
-          mark={denied.tail === undefined ? undefined : "lock"}
+          mark={denied.more === undefined ? undefined : "lock"}
           text={<GlanceLate>{denied.text}</GlanceLate>}
-          tail={denied.tail}
+          more={denied.more}
         />
       ) : depth === null || isError ? (
         <GlanceLine text="Requests and commits: not available from this server" />

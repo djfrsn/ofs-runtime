@@ -361,7 +361,8 @@ test("loading and unavailable say so in the canvas's place", async () => {
   expect(main().textContent).toContain(
     "The blueprint of this factory cannot be read.",
   );
-  expect(main().textContent).toContain("ofs ui --next");
+  expect(main().textContent).toContain("ofs ui");
+  expect(main().textContent).not.toContain("ofs ui --");
 });
 
 test("what is chosen is read from the address and written to it", () => {

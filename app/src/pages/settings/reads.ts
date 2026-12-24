@@ -1,7 +1,8 @@
 /**
  * What the Settings page reads: `/api/doctor`, what this machine is set up as, which names no
- * folder of it and holds no value of a variable; `/api/themes`, the themes the server has; and of
- * `/api/improve` the two numbers of `x-ofs.improve`. It asks for nothing else and sends nothing.
+ * folder of it and holds no value of a variable; `/api/themes`, the themes the server has; of
+ * `/api/improve` the two numbers of `x-ofs.improve`; and `/api/factory/<id>/landing`, how the
+ * factory's file says its changes land. It asks for nothing else and sends nothing.
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
@@ -155,5 +156,56 @@ export const improveSettingsQuery = (ask: Ask, factory: string) =>
       if (!reply.ok) return null;
       const found = Improve.safeParse(await reply.json());
       return found.success ? found.data.settings : null;
+    },
+  });
+
+/** What happens first when the target branch is red. */
+const Red = z.object({
+  line: z.number().optional(),
+  does: z.enum(["ask", "revert", "fix", "custom"]).optional().catch(undefined),
+  script: z.string(),
+  watch: z.object({ automation: z.string(), on: z.boolean() }).optional(),
+});
+
+export type RedData = z.infer<typeof Red>;
+
+/** As `src/ui/server/api/landing-types.ts` gives it. A word this page does not know is left out. */
+const Landing = z.object({
+  problem: z.string().optional(),
+  repositories: z.array(z.string()),
+  base: z.string().optional(),
+  lands: z
+    .object({
+      line: z.number().optional(),
+      by: z
+        .enum(["direct", "queue", "merge", "person"])
+        .optional()
+        .catch(undefined),
+    })
+    .optional(),
+  early: z
+    .object({ line: z.number().optional(), wait: z.boolean() })
+    .optional(),
+  red: Red.optional(),
+  tag: z
+    .object({ line: z.number().optional(), tag: z.string().optional() })
+    .optional(),
+  defaultTag: z.string(),
+});
+
+export type LandingData = z.infer<typeof Landing>;
+
+export const landingPath = (factory: string) =>
+  `/api/factory/${encodeURIComponent(factory)}/landing`;
+
+/** What the factory's file says of its landing; null where the server does not say. */
+export const landingQuery = (ask: Ask, factory: string) =>
+  queryOptions({
+    queryKey: ["landing", factory],
+    queryFn: async (): Promise<LandingData | null> => {
+      const reply = await ask(landingPath(factory));
+      if (!reply.ok) return null;
+      const found = Landing.safeParse(await reply.json());
+      return found.success ? found.data : null;
     },
   });

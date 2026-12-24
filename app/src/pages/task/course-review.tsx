@@ -8,6 +8,7 @@ import {
   ReviewLine,
   ReviewSeen,
 } from "../../kit/review-round.tsx";
+import { Markdown } from "../../markdown.tsx";
 import type { CoursePart } from "./course-fold.ts";
 import type { ReviewData } from "./depth-reads.ts";
 
@@ -111,13 +112,16 @@ function Made({ review }: { readonly review: ReviewData }) {
           at={`${finding.file}:${finding.line}`}
           severity={finding.severity}
           blocks={blocksWords(finding.blocks)}
-          text={finding.description}
+          text={<Markdown text={finding.description} inCard />}
         />
       ))}
       {review.criteria.length > 0 && (
         <ReviewCriteria
           text={`${met} of ${plural(review.criteria.length, "criterion").replace("criterions", "criteria")} met`}
-          rows={review.criteria}
+          rows={review.criteria.map((one) => ({
+            ...one,
+            evidence: <Markdown text={one.evidence} inCard />,
+          }))}
         />
       )}
     </ReviewCard>
