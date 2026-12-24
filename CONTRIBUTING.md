@@ -47,7 +47,8 @@ Work reaches it in two ways:
   keep it open, write `Keep this issue open` on a line of its own in the issue before the task
   starts, or open the issue again afterwards. An issue that is opened again starts no second
   task; for the rest of the work, file a new issue. While an issue about a slow test file or suite
-  is open, CI files no other with the same title, so close it when it is done.
+  is open, CI files no other for that file, in any suite, or for that suite, so close it when it
+  is done ([`docs/quality.md`](docs/quality.md#time-is-pinned) says how CI finds it).
 - **`ofs run`** on the machine that runs the factory, with `--ticket` and `--criteria`
   ([`docs/cli.md`](docs/cli.md)).
 
