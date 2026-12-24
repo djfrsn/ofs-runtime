@@ -37,7 +37,7 @@ server opens no file a page names. The same holds for `--stage`, `--risk`, `--ef
 While nothing is written the page is the design's alone: the title, the box, the suggestions and
 the drawing. With the first word of a request, three fields the design does not have come under the
 suggestions: **Ticket** (`--ticket`) and **Name** (`--name`) side by side, and **Criteria** under
-them, a box for the acceptance criteria as text: a numbered list, or one to a paragraph, as a
+them, a box for the acceptance criteria as text: a list, numbered or with `-`, or one to a paragraph, as a
 criteria file holds them. Left empty the task has none, and a factory that proposes criteria
 (`x-ofs.request.criteria: proposed`) starts at the stage that does; one that requires them refuses
 the task, and the page says so. The command reads criteria from a file, so where some are typed it

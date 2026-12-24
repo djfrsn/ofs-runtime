@@ -17,6 +17,8 @@ interface CriterionView {
   readonly mark: CriterionMark;
   /** What shows it and what happened to it, each a part of one line. */
   readonly under: readonly string[];
+  /** What the last review said of it: its answer in words, and the Markdown of its evidence. */
+  readonly said?: { readonly words: string; readonly text: string } | undefined;
   readonly flag?: string | undefined;
 }
 
@@ -87,18 +89,18 @@ function inForce(
   const { review, proof } = one;
   const failed = proof?.status === "failed" || review?.met === false;
   const shown = proof?.status === "passed" || review?.met === true;
-  const under = [
-    proofWords(one),
-    review === undefined
-      ? undefined
-      : `${review.met ? "Met" : "Not met"}, says the review: ${review.evidence}`,
-    changeWords(history, now),
-  ].filter((part) => part !== undefined);
+  const under = [proofWords(one), changeWords(history, now)].filter(
+    (part) => part !== undefined,
+  );
   return {
     id: one.id,
     text: one.text,
     mark: failed ? "unmet" : shown ? "met" : "open",
     under,
+    said: review && {
+      words: `${review.met ? "Met" : "Not met"}, says the review:`,
+      text: review.evidence,
+    },
     flag: (proof?.tamper.length ?? 0) > 0 ? "flagged proof" : undefined,
   };
 }

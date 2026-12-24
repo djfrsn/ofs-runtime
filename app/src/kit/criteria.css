@@ -118,7 +118,20 @@
   line-height: var(--ofs-line-single);
 }
 
-.ofs-acceptance-text > code {
+/* Text that begins with a paragraph begins on the line of what stands before it: the id, "Met". */
+:is(.ofs-acceptance-text, .ofs-acceptance-said) > .ofs-agent-text,
+:is(.ofs-acceptance-text, .ofs-acceptance-said)
+  > .ofs-agent-text
+  > p:first-child {
+  display: inline;
+}
+
+/* A list or a block of code first: under that line, a step from it. */
+:is(.ofs-acceptance-text, .ofs-acceptance-said) > .ofs-agent-text > :first-child:not(p) {
+  margin-block-start: var(--ofs-space-2);
+}
+
+.ofs-acceptance-id {
   margin-inline-end: var(--ofs-space-2);
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-mono-micro);
@@ -129,7 +142,7 @@
   text-decoration: line-through;
 }
 
-.ofs-acceptance-row[data-mark="removed"] .ofs-acceptance-text > code {
+.ofs-acceptance-row[data-mark="removed"] .ofs-acceptance-id {
   text-decoration: none;
 }
 
@@ -153,9 +166,9 @@
   row-gap: var(--ofs-space-1);
 }
 
-.ofs-acceptance-under code {
-  color: var(--ofs-ink-800);
-  font: var(--ofs-text-mono-id);
+.ofs-acceptance-said {
+  min-width: 0;
+  flex: 1 0 100%;
 }
 
 .ofs-acceptance-flag {
