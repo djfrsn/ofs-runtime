@@ -316,7 +316,7 @@ blueprint:
         # which runs the whole check on what lands. A factory that lands in any other way ends this
         # line with `npm run check`, at weight 15, or it loses its last whole check.
         # One durable step. A restart before the push repeats preparation and the check.
-        # Installing ui and app first prevents prepare from installing them a second time.
+        # Installing app first prevents prepare from installing it a second time.
         # The first command ends with 0 only for a revert of the stage `mend` whose files have
         # been checked already, byte for byte (docs/delivery.md, "A tree is checked once"): the
         # rest then does not run. For every other branch it ends with 1 and the check runs.

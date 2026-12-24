@@ -192,7 +192,7 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
 - **F9. Windows runs the deterministic tests; no real-model run was made on Linux or Windows.**
   CI runs the deterministic gate on Linux and on `windows-latest` (the `test-windows` job of
   `.github/workflows/ci.yml`): type check, format check, lint pins, tests, the gate's floor,
-  build, and the `ui` package's check and build. The coverage floor and the browser tests run on
+  build, and the page's own check and build. The coverage floor and the browser tests run on
   Linux only. The first Windows run failed 84 tests in 40 of 89 files. The last one
   (run 50467631547) passes 1374 tests of 1384 in 132 files of 133; 10 are skipped:
   - 3 skipped on every machine: the Warp compatibility suite (2, needs a clone) and one rule
