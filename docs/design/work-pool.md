@@ -1,7 +1,8 @@
 # The work pool: a machine-wide queue for heavy commands
 
 Status: parts 1 to 5 below are built unless a part says otherwise. The decisions are
-`D-work-pool-1` to `D-work-pool-15` in [`../decisions/work-pool.md`](../decisions/work-pool.md).
+`D-work-pool-1` to `D-work-pool-15` in [`../decisions/work-pool.md`](../decisions/work-pool.md),
+and `D-work-turns-1` to `D-work-turns-3` in [`../decisions/work-turns.md`](../decisions/work-turns.md).
 The measurements are in [`../work-pool.md`](../work-pool.md).
 
 ## The problem
@@ -66,17 +67,18 @@ the number of cores the machine reports. The measurement that chose it is in `..
 `0` (the command does not go through the pool: a forge poll must not wait behind a suite run).
 A weight over the pool's size is granted the whole pool, so a shrunken pool still runs it.
 
-**Who goes next.** Waiters are ordered by *what their task holds now* (fewest units first), then
-by arrival. The first waiter in that order goes as soon as its units are free. A later waiter
-may **pass** it when it fits in the free units, but only until the first waiter has waited 60 s;
-from then on nothing passes it, and the pool drains until it fits.
+**Who goes next.** Waiters are ordered by *their task's last grant* (the one longest ago first,
+a task never granted before all others; D-work-turns-1), then by arrival. The first waiter in
+that order goes as soon as its units are free. A later waiter may **pass** it when it fits in
+the free units, but only until the first waiter has waited 60 s; from then on nothing passes it,
+and the pool drains until it fits.
 
-- Fewest-held-first is the fairness across tasks: a task with a suite running does not get a
-  second command in before a task with nothing running gets its first.
+- The turns are the fairness across tasks: a task that asks again and again does not get its
+  next command in before a task that waits gets its first.
 - Passing keeps one test file from sitting behind a whole-pool check while 20 units are free.
 - The 60 s bound keeps the whole-pool check from starving behind an endless stream of small
-  commands. It is one number and a person can say why a command waits: "behind X" or "passed
-  by nobody since 60 s".
+  commands. It is one number and a person can say why a command waits: "behind X", "its turn
+  is after X" or "passed by nobody since 60 s".
 
 Rejected: strict first-in-first-out (a small command waits behind a large one with units free);
 smallest-first (starves the large one); a priority per stage (a second knob nobody can set well).

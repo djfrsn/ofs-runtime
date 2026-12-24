@@ -6,7 +6,14 @@
  */
 import type { Weight } from "../exec/work.js";
 import { learnedWidth, type Sample } from "./work-history.js";
-import { grantFor, inUse, type Entry } from "./work-rule.js";
+import {
+  grantFor,
+  inUse,
+  serveOrder,
+  unitsOf,
+  type Entry,
+  type OrderRule,
+} from "./work-rule.js";
 
 /** A row of the pool: an entry, and what says its process is still there. */
 export interface PoolRow extends Entry {
@@ -15,12 +22,9 @@ export interface PoolRow extends Entry {
 }
 
 /** What a look goes by. */
-export interface PoolRule {
+export interface PoolRule extends OrderRule {
   /** The pool's size now. */
   size: number;
-  now: number;
-  /** How long a waiter may be passed by later ones that fit. */
-  passMs: number;
   /** A row whose heartbeat is older than this is stale. */
   staleMs: number;
   alive: (pid: number) => boolean;
@@ -86,6 +90,41 @@ export function lookAt(
       used: out.used - mine.granted,
     };
   return { ...out, missing: false, units: grantFor(id, live, rule) };
+}
+
+/** A row as a reader has it: a holder's with what its grant found. */
+export interface SeenRow extends Entry {
+  /** The pool's size when it was granted. */
+  size?: number | undefined;
+  /** The units the others held when it was granted. */
+  others?: number | undefined;
+}
+
+/**
+ * For each waiter that waits for its turn, by its id, the command of another party that asked
+ * later and goes first: one that still waits, else one that holds units it was granted while
+ * there was room for this one. A waiter that was passed only because it did not fit is not here.
+ */
+export function turnsBehind<Row extends SeenRow>(
+  rows: readonly Row[],
+  rule: OrderRule,
+): Map<string, Row> {
+  const out = new Map<string, Row>();
+  const order = serveOrder(rows, rule);
+  order.forEach((row, at) => {
+    const later = (other: Row): boolean =>
+      other.party !== row.party && other.seq > row.seq;
+    const hadRoom = ({ granted, size, others }: Row): boolean =>
+      granted !== undefined &&
+      size !== undefined &&
+      others !== undefined &&
+      others + unitsOf(row.weight, size) <= size;
+    const first =
+      order.slice(0, at).find(later) ??
+      rows.find((other) => later(other) && hadRoom(other));
+    if (first !== undefined) out.set(row.id, first);
+  });
+  return out;
 }
 
 /**

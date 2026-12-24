@@ -2333,7 +2333,16 @@ holding:
    1  npx vitest run test/exec/gates.test.ts  t-d235sm  for 3.2 s  pid 41876
 waiting:
   10  check checkpoint  t-hwgb62  since 8.0 s  pid 40211
+   1  npm run build  t-d235sm  since 4.1 s  pid 41902  turn after t-m8x2vc
+  10  check check  t-m8x2vc  since 2.6 s  pid 40211
 ```
+
+`turn after <task>` is in the row of a waiter that waits for its turn: a command of that task
+asked later and goes first, because that task's last grant is longer ago
+([`work-pool.md`](work-pool.md#whose-turn-it-is)); the command it names still waits, or holds
+units it was granted while there was room for this one. It reads `turn after a command of no
+task` when that command is a person's. A waiter without it waits for units (`--json`:
+`turnAfter`, absent then).
 
 `--history` adds what the pool measured, one entry for each command it has seen (at most 200,
 the last 20 runs of each, nothing older than 14 days): the runs, and the medians of wall time,

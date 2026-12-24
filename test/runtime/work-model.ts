@@ -14,11 +14,15 @@ import {
   type PoolRow,
   type PoolRule,
 } from "../../src/runtime/work-core.js";
+import { turnTaken } from "../../src/runtime/work-rule.js";
 
 /** What a run of the explorer is bounded by. */
 export interface Bounds {
-  /** The weight each requester asks with, and whose command it is. */
-  requesters: readonly { weight: Weight; party: string }[];
+  /**
+   * The weight each requester asks with, and whose command it is. With `noTask` it is a command
+   * of no task: the pool remembers no grant of it, as each such command is an asker of its own.
+   */
+  requesters: readonly { weight: Weight; party: string; noTask?: boolean }[];
   /** The sizes the pool may have; it starts at the first. */
   sizes: readonly number[];
   /** How many times one requester may ask; `Infinity` lets it ask for ever. */
@@ -29,6 +33,8 @@ export interface Bounds {
   resizes: number;
   /** The model with the pass limit taken out: no waiter ever counts as aged. Default false. */
   neverAges?: boolean;
+  /** The model with the turns taken out: the rule is told of no earlier grant. Default false. */
+  noTurns?: boolean;
 }
 
 interface ModelRow {
@@ -52,6 +58,11 @@ export interface State {
   size: number;
   rows: readonly ModelRow[];
   requesters: readonly Requester[];
+  /**
+   * The tasks that were granted units, the one granted longest ago first, as the pool keeps
+   * them; less what decides nothing (`withTurn`).
+   */
+  turns: readonly string[];
   deaths: number;
   silences: number;
   resizes: number;
@@ -99,6 +110,7 @@ export function ruleOf(state: State, bounds: Bounds): PoolRule {
     size: state.size,
     now: 0,
     passMs: bounds.neverAges === true ? Infinity : 1,
+    turns: bounds.noTurns === true ? [] : state.turns,
     staleMs: 1,
     alive: (pid) => state.requesters[pid]?.status !== "dead",
   };
@@ -109,6 +121,7 @@ export function startOf(bounds: Bounds): State {
     size: bounds.sizes[0] ?? 1,
     rows: [],
     requesters: bounds.requesters.map(() => ({ status: "idle", asked: 0 })),
+    turns: [],
     deaths: 0,
     silences: 0,
     resizes: 0,
@@ -129,7 +142,33 @@ export function keyOf(state: State): string {
     key += `|${row.r},${row.granted ?? "-"},${row.aged ? "a" : ""}${row.silent ? "s" : ""}`;
   for (const q of state.requesters)
     key += `;${q.status[0] ?? ""}${q.told ?? "-"},${q.asked}`;
-  return key;
+  return `${key}/${state.turns.join()}`;
+}
+
+/**
+ * The state after a grant to `r`: its task's turn is taken, as `WorkPool.look` writes it. Two
+ * lists that give the same order are kept as one: a party that can never wait again is left out,
+ * and so is the first when every other party is behind it, as it goes first either way.
+ */
+function withTurn(state: State, bounds: Bounds, r: number): State {
+  const asker = bounds.requesters[r];
+  const mayWait = new Set<string>();
+  state.requesters.forEach((q, i) => {
+    const other = bounds.requesters[i];
+    if (other === undefined || !entersPool(other.weight)) return;
+    if (q.status === "dead") return;
+    if (q.status === "waiting" || q.asked < bounds.asks)
+      mayWait.add(other.party);
+  });
+  const all =
+    asker === undefined || asker.noTask === true
+      ? state.turns
+      : turnTaken(state.turns, asker.party);
+  const turns = all.filter((party) => mayWait.has(party));
+  return {
+    ...state,
+    turns: turns.length === mayWait.size ? turns.slice(1) : turns,
+  };
 }
 
 /** The units the rows hold. */
@@ -187,11 +226,10 @@ export function looked(state: State, bounds: Bounds, r: number): Step {
     label: `${id} looks: granted ${units}`,
     kind: "grant",
     r,
-    to: withRequester(
-      state,
+    to: withTurn(
+      withRequester(state, r, { status: "holding", told: units, asked }, held),
+      bounds,
       r,
-      { status: "holding", told: units, asked },
-      held,
     ),
   };
 }

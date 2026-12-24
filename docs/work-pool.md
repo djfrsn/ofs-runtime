@@ -50,6 +50,37 @@ transactions, and the shell that reports the processor time. A command that wait
 every 250 ms, so it starts at most that long after its units are free. `ofs exec` reads no
 machine config for this reason: the schema library alone is about 170 modules.
 
+The turns of the tasks (next section) add less than 0.1 ms to that: asking and being granted in
+one process took 0.14 to 0.23 ms before them and 0.17 to 0.31 ms with them, and one look among 50
+waiters 0.22 to 0.28 ms before and 0.24 to 0.31 ms with them (medians of 1,000, two runs, 200
+tasks remembered, load 15). On `ofs exec -- node -e 0` it cannot be seen: medians of 30 were 0.7
+and 1.6 ms apart, and one build measured against itself 1.2 ms. There is no process, no
+transaction and no wait more: a look reads one more row, and a grant to a task writes it.
+
+## Whose turn it is
+
+Among the waiters that fit, the pool grants first to **the task whose last grant is longest
+ago**; a task that was never granted goes before all that were. Within one task the order is by
+arrival. The measure is the order of the grants and nothing else: not how many units a task holds
+now, nor how long its commands ran. So a task that asks again the moment each of its commands
+ends goes behind every other task that waits, and a task alone on the machine is served by
+arrival, as if there were no turns.
+
+- **The pass limit is stronger.** A waiter that has waited 60 s is served by arrival, whoever
+  asks, and nothing passes it. So a task that puts many commands in the pool *at once* keeps its
+  places by arrival once they are 60 s old; the turns decide among the younger ones.
+- **A command that belongs to no task** (a person's `ofs exec`) is an asker of its own, never
+  granted before, so it goes before the waiting commands of tasks that were, until those have
+  waited 60 s. A loop of such commands in a shell is a new asker each time.
+- The pool keeps the ids of the last 200 tasks it granted units to, in the order of their last
+  grants (`work_state` in `runtime.db`, written in the transaction of the grant). One that falls
+  out of the list counts as never granted, which puts it where it was: before all that are
+  remembered.
+
+`ofs pool` says `turn after <task>` in the row of a waiter that a later command of another task
+goes before for this reason ([`cli.md`](cli.md#the-work-pool)). There is no setting for the old
+order (D-work-turns-2).
+
 ## Weights
 
 A command's weight should be the number of processes it keeps busy at its widest. For this
@@ -125,9 +156,10 @@ This is exhaustive for the bounds in the table and randomised beyond them. It is
 for every size, and it does not cover the database: that each look is one transaction is taken
 as given.
 
-The suite runs the smaller bounds (the "gate" column: about a second, 170,202 states). The
-larger ones, 626,458 states in about four seconds on a fast machine and close to a minute on a
-slow one, run when asked. Run them before a change to the rule or to these functions:
+The suite runs the smaller bounds (the "gate" column: 354,793 states in about four seconds). The
+larger ones, 1,315,161 states in 16 seconds on a fast machine, run when asked. The turns of the
+tasks are part of a state, which is why the cases that ask for ever are larger than the others.
+Run the larger bounds before a change to the rule or to these functions:
 
 ```sh
 OFS_MODEL_FULL=1 npx vitest run test/runtime/work-model.test.ts
@@ -140,13 +172,15 @@ OFS_MODEL_FULL=1 npx vitest run test/runtime/work-model.test.ts
 | four commands | sizes 1 to 4; every choice of weights from 0, 1, 2 and the size; one ask each | 228,834 | not run | |
 | four commands, a death | weights 0, 1, 2 and the size at sizes 1 to 4, and 1, 1, 2, 3 at size 3; one may die | 39,950 | not run | |
 | size changes | three commands and one change of size among 1 to 4; two commands, two changes and a death | 119,270 | sizes 1 to 3 | 58,282 |
-| one task twice | three commands, two of one task, asking again for ever | 8,282 | sizes 1 to 3 | 4,940 |
-| for ever | three commands of every weight asking again for ever, one may die; with a silence for weights 1, 2 and the size; four of weights 1, 1, 2 and the size | 72,282 | sizes 1 to 3; the silence at size 2 only; no four commands | 27,214 |
+| one task twice | three commands, two of one task, asking again for ever | 15,458 | sizes 1 to 3 | 9,216 |
+| for ever | three commands of every weight asking again for ever, one may die; with a silence for weights 1, 2 and the size; four of weights 1, 1, 2 and the size | 534,292 | sizes 1 to 3; the silence at size 2 only; no four commands | 143,323 |
+| a greedy task | four commands asking again for ever: two of one task and one of another, each of weight 1 or the size, and one of no task, of weight 1 | 219,517 | size 2 | 64,206 |
 
 So the gate exhausts three commands in pools of up to 3 units, with a death, a silence (pools
-of up to 2), changes of size and the starvation check; only the full run exhausts four commands
-and pools of 4 units. Every fault the check found shows in the gate's bounds. The random walk
-and the learned-weight check below run in the gate in full.
+of up to 2), changes of size and the starvation check, and the greedy task in a pool of 2; only
+the full run exhausts the other cases of four commands and pools of 4 units. Every fault the
+check found shows in the gate's bounds. The random walk and the learned-weight check below run
+in the gate in full.
 
 In a pool whose size does not change, the size, a weight above it and `all` are the same units;
 one case shows the three give the same states, and the others use one of them. A random walk
@@ -165,10 +199,19 @@ The properties, each with the test that holds it:
 - **No passing.** A grant never goes to a later command while a waiter past the limit could not
   go, and never takes the units such a waiter could have had (every case; on the database
   `work-model-pool.test.ts`).
+- **Fair turns.** Take a grant to a command that has not waited past the limit, and the waiters
+  that have not either and whose task was granted less recently than its own, or never. The grant
+  keeps none of them from units it could have had; and when one of them fits in the units that
+  are free and not taken by a waiter past the limit, one of them could go. So of two tasks that
+  both keep asking, neither is granted twice in a row while the other waits and fits, unless
+  there is room for both at once or the one granted waited past the limit (every case; it says
+  something where tasks ask more than once: "one task twice", "for ever", "a greedy task" and
+  the random walk; on the database `work-model-pool.test.ts`). With the turns taken out of the
+  model the same check finds the greedy task that is granted twice in a row.
 - **No starvation.** No round of events in which every holder releases or dies and every
-  waiter keeps looking leaves a waiter waiting for ever ("for ever" and "one task twice"). With
-  the pass limit taken out of the model the same check finds the heavy waiter that light ones
-  pass for ever, which is why the limit exists.
+  waiter keeps looking leaves a waiter waiting for ever ("for ever", "one task twice" and "a
+  greedy task"). With the pass limit taken out of the model the same check finds the heavy
+  waiter that light ones pass for ever, which is why the limit exists.
 - **Recovery.** After any look, no row of a dead or silent process is left, and its units
   count as free (every case with a death or a silence).
 - **Conservation.** A row holds exactly the units its command was told, and no event but a
@@ -201,5 +244,5 @@ weight 0 never asks the pool, and a time that is not a number is stored as none.
 Not checked: the transactions of SQLite, the glue of `WorkPool` around the functions (the model
 states asking, releasing and cancelling again in its own words), a weight that changes between
 two asks of one command, more than one silence in a run of events (a waiter that goes silent
-loses its age when its row is written again), starvation while the size changes, and the
-learned size.
+loses its age when its row is written again), starvation while the size changes, more tasks than
+the 200 whose turns are remembered, and the learned size.
