@@ -56,7 +56,7 @@ guarantees:
     run: npm run load-test
     shell: true
     withinSeconds: 300
-    measure:                    # optional: taken while the scenario runs
+    measure:                    # optional: starts with the scenario, waits for the load itself
       run: [node, bench/memory.mjs]
       unit: MB
     max: 512                    # needed with a measure: max or min
@@ -87,8 +87,9 @@ it is stopped with the processes it started; one whose own parent had already en
 `guarantees.yaml`, that holds numbers by the ids of guarantees (`{ "bundle-size": 212.5 }`). A
 percentage is of the pin.
 
-**A stress measure** starts together with the scenario. If the scenario needs time to
-come up, the measure waits for it. When the scenario ends before the measure has given its
+**A stress measure** starts together with the scenario; the checker does not wait for the load to
+be there. If the scenario needs time to come up, the measure's own command must do the waiting,
+or its number is taken before the load. When the scenario ends before the measure has given its
 number, the number was not taken under the load and the guarantee could not be measured. When
 the scenario itself fails, that is the finding, whatever the number was.
 
@@ -111,14 +112,14 @@ node guarantees/check.mjs [--file <path>] [--only <id>...] [--kind <kind>...] [-
 | `--update-pins` | Move the pin of each ratchet whose number is better than it |
 
 Guarantees run one at a time, in the order of the file, so that one does not disturb another's
-number. Without `--json` each gives one line as soon as it is known: `kept`, `broken` or
-`could not be measured`, then its message and its promise.
+number. Without `--json` each gives one line as soon as it is known: `kept`, `broken`,
+`could not be measured` or `pin not moved`, then its message and its promise.
 
 | Exit code | |
 | --- | --- |
 | 0 | Every guarantee that ran is kept |
-| 1 | At least one is broken, and all could be measured |
-| 2 | At least one could not be measured (also when another is broken), or nothing was run: the file or the command line is not valid, or no guarantee fits `--only` and `--kind` |
+| 1 | At least one is broken, and none is an error as in 2 |
+| 2 | At least one could not be measured, or its pin could not be moved (also when another is broken), or nothing was run: the file or the command line is not valid, or no guarantee fits `--only` and `--kind` |
 
 **Moving a pin.** `--update-pins` moves a pin only to a better number, and never to a worse one:
 to loosen a promise, a person edits the file. In a `guarantees.yaml` only the number changes;
@@ -126,7 +127,8 @@ a pins file is written again as indented JSON. The file is replaced whole, right
 guarantee was measured, so a run that is stopped halfway has moved some pins and not others, and
 running it again is safe. A pin is left as it is when somebody changed it while the measure ran,
 or when it is a YAML anchor or alias another place shares; the guarantee's status is then
-`error`, because what was asked for was not done.
+`error`, because what was asked for was not done, and its line begins with `pin not moved` and
+says why.
 
 **Stopping the checker.** On an interrupt or a termination signal it ends the command that is
 running and exits with 128 plus the signal's number. Killed outright (`SIGKILL`, or any forced

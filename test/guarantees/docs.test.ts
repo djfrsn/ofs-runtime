@@ -1,4 +1,7 @@
-/** What `guarantees/` may import, and that docs/guarantees.md describes what the checker takes. */
+/**
+ * What `guarantees/` may import, what it says about a file that is not even a list of guarantees,
+ * and that docs/guarantees.md describes what the checker takes.
+ */
 import { spawnSync } from "node:child_process";
 import {
   mkdtempSync,
@@ -27,6 +30,32 @@ describe("the folder guarantees/", () => {
       ].map((match) => match[1]);
       for (const from of imported)
         expect(from, name).toMatch(/^(node:[a-z_/]+|yaml|\.\/[a-z-]+\.mjs)$/);
+    }
+  });
+});
+
+describe("a file with a wrong type near its top", () => {
+  it.each([
+    ["version: 1\nguarantees:\n", "guarantees must be a list"],
+    ["version: 1\nguarantees: some\n", "guarantees must be a list"],
+    ["version: 1\nguarantees: { id: a }\n", "guarantees must be a list"],
+    ["version: 1\nguarantees: [null]\n", "guarantees[0] must be a mapping"],
+    ["", "the file must be a mapping"],
+    ["- id: a\n", "the file must be a mapping"],
+  ])("%j exits 2 with a sentence and no stack trace", (text, sentence) => {
+    const dir = mkdtempSync(join(tmpdir(), "guarantees-top-"));
+    try {
+      const file = join(dir, "guarantees.yaml");
+      writeFileSync(file, text);
+      const { status, stderr } = spawnSync(
+        process.execPath,
+        [join(FOLDER, "check.mjs"), "--file", file],
+        { encoding: "utf8" },
+      );
+      expect(status).toBe(2);
+      expect(stderr).toBe(`${file}: ${sentence}\n`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

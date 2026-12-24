@@ -6,8 +6,8 @@
  *                             [--update-pins]
  *
  * Exits 0 when every guarantee it ran is kept, 1 when any is broken, and 2 when any could not be
- * measured or nothing could be run. It needs no factory, and writes nothing but the pins it is
- * told to move.
+ * measured, a pin could not be moved, or nothing could be run. It needs no factory, and writes
+ * nothing but the pins it is told to move.
  */
 import { constants } from "node:os";
 import { resolve } from "node:path";
@@ -19,11 +19,6 @@ const USAGE =
   "usage: node guarantees/check.mjs [--file <path>] [--only <id>...] [--kind <kind>...] [--json] [--update-pins]";
 const SWITCHES = new Set(["--json", "--update-pins"]);
 const LISTS = new Set(["--file", "--only", "--kind"]);
-const LABELS = {
-  kept: "kept",
-  broken: "broken",
-  error: "could not be measured",
-};
 
 /** The flags with their values: what follows a flag, up to the next flag, is its values. */
 function readFlags(args) {
@@ -70,8 +65,15 @@ function select(guarantees, flags) {
   return selected;
 }
 
-function lineOf({ status, id, message, says }) {
-  const line = `${LABELS[status]}: ${id}: ${message} (${says})`;
+/** What a line begins with. An error that has a number is a pin that could not be moved to it. */
+function labelOf({ status, measured }) {
+  if (status !== "error") return status;
+  return measured === null ? "could not be measured" : "pin not moved";
+}
+
+function lineOf(finding) {
+  const { id, message, says } = finding;
+  const line = `${labelOf(finding)}: ${id}: ${message} (${says})`;
   return `${line.replace(/\s+/g, " ")}\n`;
 }
 

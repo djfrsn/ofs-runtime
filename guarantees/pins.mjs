@@ -54,14 +54,16 @@ function replaceFile(path, text) {
 /** The YAML text with one pin changed and every other character as it was. */
 function withPin(text, id, from, to) {
   const { document, data } = parseYaml(text);
-  const index = data.guarantees.findIndex((guarantee) => guarantee.id === id);
-  if (data.guarantees[index]?.pin !== from)
+  // The file was valid when the checker started, and may be anything by now.
+  const guarantees = Array.isArray(data?.guarantees) ? data.guarantees : [];
+  const index = guarantees.findIndex((guarantee) => guarantee?.id === id);
+  if (guarantees[index]?.pin !== from)
     throw new Error("the file was changed while the measure ran");
   const range = document.getIn(["guarantees", index, "pin"], true)?.range;
   const changed = range
     ? text.slice(0, range[0]) + String(to) + text.slice(range[1])
     : text;
-  data.guarantees[index].pin = to;
+  guarantees[index].pin = to;
   // An anchor or an alias shares one number between places, and only this pin may move.
   if (!isDeepStrictEqual(parseYaml(changed).data, data))
     throw new Error("the pin is not written as a plain number of its own");

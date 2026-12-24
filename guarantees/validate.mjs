@@ -131,6 +131,11 @@ function checkAt(root, schema, value, path) {
         .split("/")
         .reduce((node, key) => node[key], root),
   };
+  // What else a value of the wrong type lacks says nothing more to a person.
+  const wrongType = has(schema, "type")
+    ? KEYWORDS.type(schema.type, value, at)
+    : [];
+  if (wrongType.length > 0) return wrongType;
   return Object.entries(schema).flatMap(([keyword, rule]) => {
     if (PASSIVE.has(keyword)) return [];
     if (!has(KEYWORDS, keyword))

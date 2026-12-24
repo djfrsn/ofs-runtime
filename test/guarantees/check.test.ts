@@ -261,8 +261,22 @@ describe("a ratchet", () => {
     writeFileSync(file, shared);
     const run = check("--update-pins");
     expect(run.code).toBe(2);
-    expect(run.out).toContain("the pin could not be moved");
+    expect(run.out).toMatch(
+      /^pin not moved: speed: 40 ms .* the pin could not be moved: the pin is not written as/,
+    );
+    expect(run.out).not.toContain("could not be measured");
     expect(readFileSync(file, "utf8")).toBe(shared);
+  });
+
+  it("says so when the file lost its list while the measure ran", () => {
+    const script = `require('fs').writeFileSync('guarantees.yaml', 'guarantees:'); console.log(40)`;
+    const measure = { run: node(script), unit: "ms" };
+    const { code, findings } = report(
+      [ratchet(0, { measure })],
+      "--update-pins",
+    );
+    expect(code).toBe(2);
+    expect(findings[0]?.message).toContain("changed while the measure ran");
   });
 });
 

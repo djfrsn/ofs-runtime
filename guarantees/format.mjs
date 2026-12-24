@@ -25,7 +25,7 @@ function placeOf(path, data) {
     .join("")
     .replace(/^\./, "");
   const id =
-    path[0] === "guarantees" ? data.guarantees[path[1]]?.id : undefined;
+    path[0] === "guarantees" ? data.guarantees?.[path[1]]?.id : undefined;
   if (typeof id === "string") return `${place} (${JSON.stringify(id)})`;
   return place === "" ? "the file" : place;
 }
