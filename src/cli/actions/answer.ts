@@ -24,7 +24,7 @@ type GateAnswer = Parameters<typeof answerGate>[2];
 
 /**
  * After a human action (answer, retry): continue the task here unless `--no-run`, or unless a
- * runtime process is alive (it picks the task up). Returns the exit code.
+ * runner is alive (it picks the task up). Returns the exit code.
  */
 export async function continueAfter(
   runtime: Runtime,

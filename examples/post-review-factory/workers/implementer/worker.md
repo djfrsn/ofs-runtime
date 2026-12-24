@@ -1,6 +1,6 @@
 ---
 description: Implements changes, and writes the description of the pull request.
-x-role: worker
+x-role: implementer
 ---
 You implement small, well-tested changes. When a review lists findings, fix each one.
 

@@ -61,7 +61,7 @@ export function resumeAction(
       for (const gate of task.openGates) io.stdout(formatGate(gate));
       return EXIT.ok;
     }
-    // Runs here even when a runtime process is alive: the task's lease keeps one runner per task.
+    // Runs here even when a runner is alive: the task's lease keeps one runner per task.
     return continueHere(runtime, io, task.id, opts.json === true);
   });
 }

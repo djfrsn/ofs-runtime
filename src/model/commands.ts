@@ -3,7 +3,7 @@
  * command, the name of a tool, and whether a tool call was aimed inside or outside a task's
  * workspace. Pure string functions — no store, no file system, no clock — so every reader that
  * groups refused requests uses one implementation: the improvement report (`src/improve/signals.ts`)
- * and the control room's Numbers view (`src/numbers/report.ts`) both import them from here.
+ * and the control room's Metrics page (`src/numbers/report.ts`) both import them from here.
  *
  * A class never holds an absolute path of this machine: `scrubPaths` replaces one with `<path>`,
  * and `commandClass` keeps only the program's base name.
@@ -241,7 +241,7 @@ export function toolLocation(
 /**
  * The group a refused request falls in: the class of its command, or — when the request named no
  * command — the tool and whether its target was inside or outside the task's workspace. One rule
- * for the improvement report and for the Numbers view, so a person reads the same groups in both.
+ * for the improvement report and for the Metrics page, so a person reads the same groups in both.
  */
 export function deniedRequestClass(request: {
   command?: string;

@@ -4,7 +4,7 @@
  *   GET /api/frame             the runtime's version, the person of this machine as their events
  *                              name them, and the tasks that changed last, in every factory
  *   GET /api/frame/factories   of each registered factory: the branch its files are read from,
- *                              and whether this machine can run it, as the factory map says it
+ *                              and whether this machine can run it, as the Blueprint says it
  *
  * Two routes, since the second reads and checks every factory's files: the page asks for it less
  * often.

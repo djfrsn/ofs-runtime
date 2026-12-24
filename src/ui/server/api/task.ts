@@ -186,7 +186,7 @@ async function taskDetailView(
 /**
  * The turn a person can see running: the task's latest `turn.started` with no answer yet
  * (`OpenTurn`), while the task is still `running`. A task that left `running`, or whose turn
- * completed, has none. When no runtime process is alive the turn was started and nothing runs it
+ * completed, has none. When no runner is alive the turn was started and nothing runs it
  * now (docs/ui.md).
  */
 function turnInProgress(

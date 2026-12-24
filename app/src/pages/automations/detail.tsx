@@ -31,6 +31,7 @@ import { Notice } from "../../kit/notice.tsx";
 import { Off } from "../../kit/off.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { taskAddress } from "../../shell/address.ts";
+import { useClockTime } from "../../shell/clock.ts";
 import { placeOf } from "../../shell/places.ts";
 import { useServices } from "../../shell/services.ts";
 import { History } from "./polls.tsx";
@@ -62,7 +63,9 @@ const UNFINISHED = new Set([
 ]);
 
 function Numbers({ data }: { readonly data: OneData }) {
-  const { automation, polls, day, now, polling } = data;
+  const { automation, polls, day, polling } = data;
+  // What counts down goes on between two answers of the server.
+  const now = useClockTime(data.now);
   const { lastPoll, failedInRow, failedInRowAtLeast } = automation;
   const started = polls.flatMap((poll) => poll.started);
   const active = started.filter(

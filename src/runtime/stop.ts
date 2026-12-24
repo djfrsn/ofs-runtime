@@ -1,5 +1,5 @@
 /**
- * Both ends of `ofs stop`. The request is written where the runtime process looks (`runtime.db`,
+ * Both ends of `ofs stop`. The request is written where the runner looks (`runtime.db`,
  * `machine.ts`), so it arrives on every platform: the process watches for it (`watchStop`), and
  * the command waits until that process is gone (`stopRuntimeProcess`).
  */
@@ -14,7 +14,7 @@ export function stepCount(steps: number): string {
   return `${steps} running step${steps === 1 ? "" : "s"}`;
 }
 
-/** What ends the work of the runtime process: `stop` starts no new step, `quit` stops the work in flight. */
+/** What ends the work of the runner: `stop` starts no new step, `quit` stops the work in flight. */
 interface StopWatch {
   stop: AbortSignal;
   quit: AbortSignal;
@@ -73,7 +73,7 @@ export function aborted(signal: AbortSignal): Promise<void> {
   });
 }
 
-/** A runtime process that was asked to stop, and how many steps it ran then. */
+/** A runner that was asked to stop, and how many steps it ran then. */
 interface Asked {
   pid: number;
   steps: number;
@@ -102,7 +102,7 @@ export type StopResult =
   /** It quit at once; `overtaken` when this call waited and another one asked for that. */
   | (Asked & { kind: "quit"; ms: number; overtaken: boolean });
 
-/** Asks the runtime process of this home to stop, and waits until it has exited. */
+/** Asks the runner of this home to stop, and waits until it has exited. */
 export async function stopRuntimeProcess(
   runtime: Runtime,
   options: StopRuntimeOptions,
@@ -122,7 +122,7 @@ export async function stopRuntimeProcess(
   let quit = options.now;
   while (quietLooks <= patience) {
     const at = machine.stopProgress(owner);
-    // Kept once seen: the next runtime process drops the request.
+    // Kept once seen: the next runner drops the request.
     quit ||= machine.stopAsked(owner) === "now";
     // A runtime in this same process (an embedder) is gone with its lock.
     const exited = pid === process.pid || !pidAlive(pid);

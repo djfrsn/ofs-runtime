@@ -5,7 +5,7 @@ description: >-
   offers. Every worker declares a role, the foreman included; the machine config says which
   adapter and model each role uses (see docs/review.md), so no turn runs on an adapter this
   machine was not asked for. This factory does not run on a machine that maps no `foreman`,
-  `worker` and `reviewer` roles.
+  `implementer` and `reviewer` roles.
 
 codeForges:
   - github

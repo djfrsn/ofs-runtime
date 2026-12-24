@@ -1,12 +1,12 @@
 /**
- * Machine-wide coordination between runtime processes on one `$OFS_HOME`, in a small SQLite
+ * Machine-wide coordination between runners on one `$OFS_HOME`, in a small SQLite
  * database (`$OFS_HOME/runtime.db`, every change in a `BEGIN IMMEDIATE` transaction):
  *
  * - **Run slots.** At most `limits.parallelRuns` tasks run at the same time on the machine, and
  *   at most a factory's share for one factory. A runner holds a slot only while it runs a task
  *   (a task waiting at a gate holds none). Each slot names its process and is kept alive by a
  *   heartbeat; a slot whose process is gone, or whose heartbeat stopped, is taken over.
- * - **The `ofs start` lock and heartbeat.** One long-running runtime process per `$OFS_HOME`.
+ * - **The `ofs start` lock and heartbeat.** One long-running runner per `$OFS_HOME`.
  *   Other commands read its heartbeat to know whether one is alive.
  * - **The request to stop.** `ofs stop` writes it for the process that holds the lock, and that
  *   process looks for it: a signal would end a process at once on Windows.
@@ -58,7 +58,7 @@ export interface Held {
   release(): void;
 }
 
-/** How a runtime process is asked to stop: after the steps that run now, or at once. */
+/** How a runner is asked to stop: after the steps that run now, or at once. */
 export type StopHow = "after-steps" | "now";
 
 /** The `ofs start` lock as its holder has it. */
@@ -69,7 +69,7 @@ interface HeldRuntime extends Held {
   stopActor(): Actor | undefined;
 }
 
-/** What came of asking the runtime process to stop. */
+/** What came of asking the runner to stop. */
 type StopAsked =
   /** No process is recorded. */
   | { kind: "none" }
@@ -135,7 +135,7 @@ const processRowSchema = z
 /** The owner of the `start` row. */
 const ownerRowSchema = z.object({ owner: z.coerce.string() });
 
-/** What a runtime process was asked; it has a row from the moment it holds the lock. */
+/** What a runner was asked; it has a row from the moment it holds the lock. */
 const stopRowSchema = z
   .object({ how: z.enum(["after-steps", "now"]).nullable() })
   .optional();
@@ -295,7 +295,7 @@ export class MachineState {
   }
 
   // -------------------------------------------------------------------------
-  // The runtime process (`ofs start`)
+  // The runner (`ofs start`)
   // -------------------------------------------------------------------------
 
   runtimeProcess(): RuntimeProcessInfo | undefined {
@@ -386,7 +386,7 @@ export class MachineState {
   }
 
   /**
-   * Asks the live runtime process to stop. A request to stop at once is never weakened. `actor` is
+   * Asks the live runner to stop. A request to stop at once is never weakened. `actor` is
    * kept when this request changes what was asked: the first one, or one that asks for more.
    */
   askToStop(how: StopHow, actor?: Actor): StopAsked {

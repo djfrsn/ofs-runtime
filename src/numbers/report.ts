@@ -1,5 +1,5 @@
 /**
- * The numbers of the control room's Numbers view (docs/ui.md, "Numbers"): what finished, what it
+ * The numbers of the control room's Metrics page (docs/ui.md, "Numbers"): what finished, what it
  * cost, what needed a person, how long it took, what had to be done again, and which commands an
  * agent was refused — over the tasks that finished in a time range, optionally split by worker,
  * model or adapter.

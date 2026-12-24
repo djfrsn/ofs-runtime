@@ -1,4 +1,4 @@
-/** What each number of the Numbers view means (docs/ui.md, "Numbers"). */
+/** What each number of the Metrics page means (docs/ui.md, "Numbers"). */
 import { CRITERIA_DEFINITIONS } from "./criteria.js";
 import { DECISION_DEFINITIONS } from "./decisions.js";
 

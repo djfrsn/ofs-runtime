@@ -1,6 +1,6 @@
 # The control room (`ofs ui`)
 
-A local, read-only web page over the event log of every factory registered in `$OFS_HOME`. It
+The control room is local and read-only, over the event log of every factory registered in `$OFS_HOME`. It
 shows what needs a person, how each factory is doing, and what happened in each task, step by
 step. It never answers a gate, cancels, retries or starts anything. For those it shows the
 exact command to run in your own terminal.

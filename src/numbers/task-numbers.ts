@@ -1,5 +1,5 @@
 /**
- * The numbers of one task for the Numbers view (docs/ui.md, "Numbers"), folded from its events
+ * The numbers of one task for the Metrics page (docs/ui.md, "Numbers"), folded from its events
  * in log order: the first of the two steps `report.ts` describes. `numbersReport` aggregates
  * these over a range and a split.
  */

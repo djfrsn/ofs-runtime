@@ -172,7 +172,7 @@ export interface StoreOptions {
   /**
    * A separate area of the factory's state: its own database, blobs and workspaces under
    * `factories/<id>/<area>/`. Benchmarks use `bench`, so trials never appear in the factory's
-   * task list or gate inbox. Lowercase letters, digits and `-`.
+   * task list or list of gates. Lowercase letters, digits and `-`.
    */
   area?: string;
 }
