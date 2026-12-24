@@ -69,7 +69,7 @@ function ShiftLine({ text, went, tone, against }: Shift) {
 
 /** What the number means, behind a small icon that takes the focus. */
 const About = (props: { readonly label: string; readonly detail: string }) => (
-  <Tooltip text={props.detail}>
+  <Tooltip text={props.detail} stays>
     <button type="button" className="ofs-kpi-about">
       <Icon name="info" size="small" />
       <span className="kit-spoken">About {props.label}</span>
@@ -84,7 +84,7 @@ export interface Caveat {
 }
 
 const CaveatChip = ({ text, detail }: Caveat) => (
-  <Tooltip text={detail}>
+  <Tooltip text={detail} stays>
     <button type="button" className="ofs-kpi-caveat">
       <span className="ofs-kpi-caveat-chip">
         <Icon name="info" size="small" />
