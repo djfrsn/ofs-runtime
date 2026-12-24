@@ -22,9 +22,35 @@ or adds a line to the open one. The owner decided this on 2026-12-23: the suite 
 minutes against 8 to 11 for everything else, and tests that raced dropped seven changes from the
 queue in a day, each time with every change behind them. What it gives up: a change that breaks a
 page in the browser can reach main and is found after, so whoever changes a page runs that page's
-browser files before the pull request. The job installs all three packages, builds both pages and
-launches Playwright's default headless shell, cached with FFmpeg by platform, Playwright version
-and browser manifest; every run installs system dependencies and any missing binaries.
+browser files before the pull request. Each runner of the job installs all three packages, builds
+both pages and launches Playwright's default headless shell, cached with FFmpeg by platform,
+Playwright version and browser manifest; every run installs system dependencies and any missing
+binaries.
+
+**Four runners share the files.** On 2026-12-24 the suite no longer fitted its ceiling of 28
+minutes: 1,485 tests, each a visit of a page of about 0.9 seconds on a runner, spread over
+loading, drawing, a picture and axe with no part that stood out, so only doing visits side by
+side made it shorter. The `browser-tests` job is a matrix of four runners (`--shard=1/4` to
+`4/4`). Each runs its files one at a time, as the one runner did, so the tests of the clipboard,
+of focus and of measured latency meet nothing new. The files are not dealt by Vitest's hash of
+their paths, which gave one runner a third of the suite's time: `test/browser/shards.ts` deals
+them by what each took on CI, the longest first, each to the runner with the least so far. The
+times are in `test/browser/weights.json`; a file that is not in it counts as a middling one, so a
+new file adds no line there. Write it again from a report of the whole suite when the runners
+have drifted apart:
+
+```sh
+gh run download <run> -n vitest-report-browser -D reports/<run>
+node quality/time.ts weights reports/<run>/vitest-report.json
+```
+
+`test-browser` runs after the four, whatever became of them: it makes one report of theirs
+(`node quality/time.ts merge`), holds it against the time pins as one suite, keeps it as
+`vitest-report-browser`, fails when a runner failed or was ended at its ceiling, and opens the
+issue once. To run one runner's share: `npx vitest run --config vitest.browser.config.ts
+--shard=3/4`. Because a file is what a runner gets, a file that grows long is split by what it
+checks (`sections.test.ts`, `sections-dark.test.ts` and `sections-moves.test.ts` were one file
+of 300 seconds).
 
 ## What it checks
 
@@ -193,16 +219,18 @@ change on:
 - **A ceiling for each CI job** (`timeout-minutes` in `.github/workflows/ci.yml`), and one for the
   step that runs its tests. A job at its ceiling ends and is not a success. The step's ceiling is
   lower and ends the step as a failure, so the steps after it still run: the time report, and in
-  the `browser-tests` job the issue. `test/quality/time-ci.test.ts` fails when the workflow and the
+  `test-browser` job the issue. `test/quality/time-ci.test.ts` fails when the workflow and the
   pin file differ, so a ceiling is not raised by editing the workflow alone.
 - **A budget for each suite's test files**, read from Vitest's JSON report: no single file's span
   (its first test's start to its last test's end) may be over `fileSeconds`, and the spans of all
   files added up may not be over `totalSeconds`. The three suites are `gate-linux` (the root suite
   inside `npm run check` in the `test` job), `gate-windows` (each Windows shard against the same
-  pins) and `browser`. The tests of `ui/` and `app/` are inside the job ceilings only.
+  pins) and `browser` (the reports of its four runners as one, so its total is the whole suite's
+  whichever runner a file went to). The tests of `ui/` and `app/` are inside the job ceilings only.
 
 Each job runs `node quality/time.ts check <suite> vitest-report.json` after its tests, whether
-they passed or not, prints the ten slowest files to the log and the job summary on every run, and
+they passed or not (for the browser suite the job that gathers its runners does, `test-browser`),
+prints the ten slowest files to the log and the job summary on every run, and
 keeps the report as an artifact (`vitest-report-<suite>`) for 14 days. A report that is missing,
 malformed or another suite's fails the step, so that dropping the reporter does not switch the
 budget off.
@@ -222,6 +250,23 @@ The pins as they were set on 2026-12-23, from the last ten successful runs on ma
 | `gate-linux` | 25.2 s | 32 | 965 s | 1,206 | 25% |
 | `gate-windows` | 118.7 s | 179 | 2,174 s | 3,262 | 50% |
 | `browser` | 287.5 s | 360 | 1,281 s | 1,602 | 25% |
+
+The browser suite as it is since 2026-12-24, on four runners, from five runs of the whole suite
+started together on the branch that made the change (20 runners, none failed):
+
+| Job | Highest of five | Ceiling | Its test step, highest | Step ceiling |
+| --- | ---: | ---: | ---: | ---: |
+| `browser-tests` (each runner) | 618 s | 13 min | 490 s | 11 min |
+| `test-browser` | 19 s | 1 min | | |
+
+| Suite | Longest file, highest of five | `fileSeconds` | Files added up, lowest and highest of five | `totalSeconds` |
+| --- | ---: | ---: | ---: | ---: |
+| `browser` | 156.6 s | 196 | 1,363 s and 1,582 s | 1,602 (not lowered) |
+
+The total was not lowered: the five runs differ by 16% for the same files (a runner's step took
+306 to 490 seconds), and the highest plus a quarter is over the pin, which does not rise. The
+suite is 20 seconds under it on the slowest runners measured, so the next pages have to pay for
+themselves: see "A new test has to fit" below.
 
 A ceiling is the highest of the ten plus a quarter, rounded up to a minute, and on Windows plus a
 half. The margin is what the runners' spread asks for, not a round number. Over 40 successful runs of

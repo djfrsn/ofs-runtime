@@ -5,11 +5,11 @@
       "testsMinutes": 10
     },
     "browser-tests": {
-      "minutes": 29,
-      "testsMinutes": 28
+      "minutes": 13,
+      "testsMinutes": 11
     },
     "test-browser": {
-      "minutes": 2
+      "minutes": 1
     },
     "windows-tests": {
       "minutes": 18,
@@ -35,7 +35,7 @@
     "browser": {
       "job": "browser-tests",
       "margin": 0.25,
-      "fileSeconds": 360,
+      "fileSeconds": 196,
       "totalSeconds": 1602
     }
   }
