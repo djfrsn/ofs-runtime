@@ -5,13 +5,15 @@
  * (`test/runtime/work-model.test.ts`) drives the same functions through every order of events.
  */
 import type { Weight } from "../exec/work.js";
+import type { Passed } from "./work-backfill.js";
 import { learnedWidth, type Sample } from "./work-history.js";
 import {
-  grantFor,
+  grantOf,
   inUse,
   serveOrder,
   unitsOf,
   type Entry,
+  type GrantRule,
   type OrderRule,
 } from "./work-rule.js";
 
@@ -22,9 +24,7 @@ export interface PoolRow extends Entry {
 }
 
 /** What a look goes by. */
-export interface PoolRule extends OrderRule {
-  /** The pool's size now. */
-  size: number;
+export interface PoolRule extends GrantRule {
   /** A row whose heartbeat is older than this is stale. */
   staleMs: number;
   alive: (pid: number) => boolean;
@@ -67,6 +67,8 @@ export interface Look {
   units: number | undefined;
   /** The units the others hold. */
   used: number;
+  /** The waiter past the pass limit it goes before, and why, when it may go and there is one. */
+  passed?: Passed;
 }
 
 /**
@@ -89,7 +91,10 @@ export function lookAt(
       units: mine.granted,
       used: out.used - mine.granted,
     };
-  return { ...out, missing: false, units: grantFor(id, live, rule) };
+  const grant = grantOf(id, live, rule);
+  const look: Look = { ...out, missing: false, units: grant?.units };
+  if (grant?.passed !== undefined) look.passed = grant.passed;
+  return look;
 }
 
 /** A row as a reader has it: a holder's with what its grant found. */

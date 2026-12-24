@@ -3,14 +3,24 @@
  * every state and of every step, and the explorer that visits every state the events of
  * `work-model.ts` can reach, breadth first, each once.
  */
-import { lookAt, reap, type PoolRow } from "../../src/runtime/work-core.js";
-import { inUse, unitsOf } from "../../src/runtime/work-rule.js";
+import { lookAt, type PoolRow } from "../../src/runtime/work-core.js";
+import { grantFor, inUse, unitsOf } from "../../src/runtime/work-rule.js";
 import {
+  classOf,
+  enabled,
+  freeOf,
+  goesFirst,
+  grantsIn,
+  liveRows,
+  mayPass,
+  ownClass,
+} from "./work-model-pass.js";
+import {
+  hasTimes,
   hasUrgent,
   heldIn,
   idOf,
   keyOf,
-  looked,
   poolRows,
   released,
   ruleOf,
@@ -49,11 +59,6 @@ export interface Explored {
 }
 
 type Found = [property: string, detail: string];
-
-/** The rows no look would remove, whoever looks. */
-function liveRows(state: State, bounds: Bounds): PoolRow[] {
-  return reap(poolRows(state, bounds), undefined, ruleOf(state, bounds)).live;
-}
 
 const weightOf = (bounds: Bounds, r: number) =>
   bounds.requesters[r]?.weight ?? 1;
@@ -98,47 +103,6 @@ function conservation(state: State, bounds: Bounds): Found[] {
   return out;
 }
 
-const seen = new WeakMap<State, Map<number, number>>();
-
-/** The waiters a look would serve now, each asked by itself. */
-function enabled(state: State, bounds: Bounds): Map<number, number> {
-  const known = seen.get(state);
-  if (known !== undefined) return known;
-  const out = grantsIn(state, bounds);
-  seen.set(state, out);
-  return out;
-}
-
-function grantsIn(state: State, bounds: Bounds): Map<number, number> {
-  const out = new Map<number, number>();
-  state.requesters.forEach((q, r) => {
-    if (q.status !== "waiting") return;
-    const step = looked(state, bounds, r);
-    const told = step.to.requesters[r]?.told;
-    if (step.kind === "grant" && told !== undefined) out.set(r, told);
-  });
-  return out;
-}
-
-/** The units a look may give: none beside a holder that asked for the whole pool. */
-function freeOf(state: State, live: readonly PoolRow[]): number {
-  const whole = live.some(
-    (row) => row.granted !== undefined && row.weight === "all",
-  );
-  return whole ? 0 : state.size - inUse(live);
-}
-
-/** The class of a command that has only just asked (`classOf`). */
-const ownClass = (bounds: Bounds, r: number): number =>
-  bounds.requesters[r]?.urgent === true ? 1 : 2;
-
-/**
- * Who goes before whom whatever the turns say: 0, one that waited past the bound on urgent tasks;
- * 1, a command of an urgent task; 2, every other.
- */
-const classOf = (row: PoolRow, bounds: Bounds): number =>
-  row.enqueuedAt < -1 ? 0 : ownClass(bounds, row.pid);
-
 /** With waiters and room for one of them, a grant is enabled; and no two grants overdraw. */
 function progress(state: State, bounds: Bounds): Found[] {
   const out: Found[] = [];
@@ -148,16 +112,21 @@ function progress(state: State, bounds: Bounds): Found[] {
   const free = freeOf(state, live);
   if (waiting.length > 0 && inUse(live) === 0 && can.size === 0)
     out.push(["no deadlock", "waiters, nothing held, and no grant enabled"]);
-  // Stated without the rule's order: when some waiter fits and no aged or urgent waiter is short
-  // of units, someone may go.
+  // When some waiter fits and may pass every one that goes first by its class or its age, someone may
+  // go.
   const fits = (row: PoolRow) => unitsOf(row.weight, state.size) <= free;
-  const keepsUnits = (row: PoolRow) =>
-    row.enqueuedAt < 0 || classOf(row, bounds) < 2;
-  const short = waiting.some((row) => keepsUnits(row) && !fits(row));
-  if (waiting.some(fits) && !short && can.size === 0)
+  const free1 = waiting.find(
+    (row) =>
+      fits(row) &&
+      waiting.every(
+        (heavy) =>
+          !goesFirst(heavy, row, bounds) || mayPass(state, bounds, row, heavy),
+      ),
+  );
+  if (free1 !== undefined && can.size === 0)
     out.push([
       "no deadlock",
-      "a waiter fits, no aged or urgent waiter is short, no grant",
+      `${free1.id} fits, may go before all that go first, and no grant`,
     ]);
   const top = Math.min(...waiting.map((row) => classOf(row, bounds)));
   const first = waiting
@@ -263,8 +232,9 @@ function urgentFailures(from: State, step: Step, bounds: Bounds): Found[] {
 
 /**
  * Nothing passes a waiter that has aged: one that could not go before this grant was not passed,
- * and one that could go before it can still go after it. Only an urgent command may pass one that
- * has aged, until that one is past the bound on urgent tasks.
+ * and one that could go before it can still go after it. An urgent command may pass one that has
+ * aged, until that one is past the bound on urgent tasks; any other only while it is expected to
+ * have ended before that one could start, until that one is past the bound on this (`mayPass`).
  */
 function passingFailures(from: State, step: Step, bounds: Bounds): Found[] {
   const out: Found[] = [];
@@ -281,12 +251,13 @@ function passingFailures(from: State, step: Step, bounds: Bounds): Found[] {
       continue;
     const other = classOf(row, bounds);
     if (own < other || (own === other && aged && mine.seq < row.seq)) continue;
-    if (!before.has(row.pid))
-      out.push([
-        "no passing",
-        `${idOf(r)} went before ${row.id}, which had aged`,
-      ]);
-    else if (!after.has(row.pid))
+    if (!before.has(row.pid)) {
+      if (mine === undefined || !mayPass(from, bounds, mine, row))
+        out.push([
+          "no passing",
+          `${idOf(r)} went before ${row.id}, which had aged`,
+        ]);
+    } else if (!after.has(row.pid))
       out.push([
         "no passing",
         `${idOf(r)} took the units ${row.id} could have had`,
@@ -296,11 +267,48 @@ function passingFailures(from: State, step: Step, bounds: Bounds): Found[] {
 }
 
 /**
+ * Costs nothing. Take a grant to `r` before a waiter of an ordinary task that has aged and could not
+ * go. Whichever of the other holders end while `r` runs on, a waiter that had aged and that the pass
+ * limit alone would serve then if `r` were not there is served also with `r` there.
+ */
+function costFailures(from: State, step: Step, bounds: Bounds): Found[] {
+  const r = step.r ?? -1;
+  if (!hasTimes(bounds) || ownClass(bounds, r) < 2) return [];
+  const before = enabled(from, bounds);
+  const mine = liveRows(from, bounds).find((row) => row.pid === r);
+  const passed = liveRows(from, bounds).filter(
+    (row) =>
+      row.granted === undefined &&
+      row.enqueuedAt < 0 &&
+      !before.has(row.pid) &&
+      (mine === undefined || mine.enqueuedAt >= 0 || mine.seq > row.seq),
+  );
+  if (passed.length === 0) return [];
+  const rule = ruleOf(step.to, bounds);
+  const live = liveRows(step.to, bounds);
+  let sets: (typeof live)[] = [live.filter((row) => row.granted === undefined)];
+  for (const row of live)
+    if (row.granted !== undefined && row.pid !== r)
+      sets = sets.flatMap((set) => [set, [...set, row]]);
+  const own = live.filter((row) => row.pid === r);
+  return passed
+    .filter((row) =>
+      sets.some(
+        (set) =>
+          grantFor(row.id, set, { ...rule, backfillMs: 0 }) !== undefined &&
+          grantFor(row.id, [...set, ...own], rule) === undefined,
+      ),
+    )
+    .map((row) => ["costs nothing", `${idOf(r)} may keep ${row.id} waiting`]);
+}
+
+/**
  * Fair turns. Take a grant to a command that has not aged, and the waiters that have not aged
  * whose task was granted less recently than its own (or never). None of them that could go
  * before the grant is kept from it by the grant; and when one of them fits in the units that are
- * free and not an aged waiter's, one of them could go. So of two tasks that keep asking, neither
- * is granted twice in a row while the other waits and fits, unless both fit together. It holds
+ * free and not an aged waiter's, and may go before every aged one that cannot go, one of them
+ * could go. So of two tasks that keep asking, neither is granted twice in a row while the other
+ * waits and fits, unless both fit together or only the one is expected to end in time. It holds
  * among urgent tasks and among ordinary ones, not across the two.
  */
 function turnFailures(from: State, step: Step, bounds: Bounds): Found[] {
@@ -334,7 +342,12 @@ function turnFailures(from: State, step: Step, bounds: Bounds): Found[] {
   for (const row of first)
     if (before.has(row.pid) && !after.has(row.pid))
       out.push(["fair turns", `${idOf(r)} took the turn of ${row.id}`]);
-  const fits = first.find((row) => unitsOf(row.weight, from.size) <= room);
+  const barred = ahead.filter((row) => !before.has(row.pid));
+  const fits = first.find(
+    (row) =>
+      unitsOf(row.weight, from.size) <= room &&
+      barred.every((heavy) => mayPass(from, bounds, row, heavy)),
+  );
   if (fits !== undefined && !first.some((row) => before.has(row.pid)))
     out.push([
       "fair turns",
@@ -365,6 +378,7 @@ function grantFailures(from: State, step: Step, bounds: Bounds): Found[] {
       `a whole-pool command runs beside ${used - units}`,
     ]);
   out.push(...passingFailures(from, step, bounds));
+  out.push(...costFailures(from, step, bounds));
   out.push(...turnFailures(from, step, bounds));
   out.push(...urgentFailures(from, step, bounds));
   return out;

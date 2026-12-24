@@ -16,6 +16,40 @@ const MIN_WALL_MS = 2000;
 const WIDTH_PERCENTILE = 0.9;
 const WIDTH_RUNS = 10;
 
+/** The wall times that say how long a command takes: none until there are enough of them. */
+function trusted(walls: readonly number[]): number[] {
+  const real = walls.filter((wall) => Number.isFinite(wall));
+  return real.length < TRUSTED_RUNS ? [] : real;
+}
+
+/**
+ * How long a command takes at most, for one that asks to go before another: the longest of its
+ * kept runs. Undefined until three are kept.
+ */
+export function longestRun(walls: readonly number[]): number | undefined {
+  const known = trusted(walls);
+  return known.length === 0 ? undefined : Math.max(...known);
+}
+
+/** The end of a holder is read as this percentile of its kept runs that it has not outlasted. */
+const LEFT_PERCENTILE = 0.25;
+
+/**
+ * How much longer a command that has run for `ranMs` is expected to take, on the short side: of
+ * its kept runs that took longer than that, three of four took at least this long. Undefined
+ * until three are kept, and for one that has outlasted them all.
+ */
+export function leftOfRun(
+  walls: readonly number[],
+  ranMs: number,
+): number | undefined {
+  const longer = trusted(walls)
+    .filter((wall) => wall > ranMs)
+    .toSorted((a, b) => a - b);
+  const at = longer[Math.ceil(LEFT_PERCENTILE * longer.length) - 1];
+  return at === undefined ? undefined : at - ranMs;
+}
+
 const MAX_WORDS = 8;
 const MAX_KEY = 120;
 
