@@ -1,5 +1,5 @@
 /**
- * What the server of `ofs ui --next` adds to the one of `ofs ui`. Everything they share is tested
+ * What the server of `ofs ui` adds to the one of `ofs ui --classic`. Everything they share is tested
  * by `test/ui/`, which runs against both; here are the page's own addresses, the fonts, a request
  * Hono never sees, and that one module of the server knows the stores.
  */
@@ -55,7 +55,7 @@ function expectHeaders(reply: Reply, what: string): void {
   ).toEqual([]);
 }
 
-describe("the server of ofs ui --next", () => {
+describe("the server of ofs ui", () => {
   it("answers an address of the page with the page, and no other unknown path", async () => {
     for (const path of [
       "/",

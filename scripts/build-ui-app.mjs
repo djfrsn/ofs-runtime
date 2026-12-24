@@ -1,4 +1,4 @@
-// Builds the control room's page (`ui/`) into dist/ui/app, where `ofs ui` serves it from
+// Builds the classic page (`ui/`) into dist/ui/app, where `ofs ui --classic` serves it from
 // (`build-page.mjs`), and checks that a person's own theme can win over the page's styles.
 import { join, relative } from "node:path";
 import { buildPage, root } from "./build-page.mjs";

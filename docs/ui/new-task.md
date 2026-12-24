@@ -1,11 +1,11 @@
 # New task
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/new-task/`](../../app/src/pages/new-task).
 
 **New task** (`/<factory>/new-task`) is where a person writes what a task of that factory should do,
 and starts it. **Start task** sends the request to the server, which queues the task as
-`ofs run --detach` would ([Acting from the page](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)),
+`ofs run --detach` would ([Acting from the page](../ui.md#acting-from-the-page)),
 and the page goes to the new task. Under the fields stands the command that does the same from a
 terminal, written again at every keystroke; it is the only way where the page may not start a task.
 The page asks the server who it acts as (`/api/session`); the repository in its box is from the

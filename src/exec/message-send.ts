@@ -1,70 +1,16 @@
 /**
  * Writing a message to a running task (`ofs say`). Only `src/runtime/task-commands.ts` imports this
  * module, for a person (`human.ts`) and for a delegate given the command: no agent-facing
- * interface may reach it. What becomes of a message is in `message-log.ts` and the executor.
+ * interface may reach it. Whom a message is for, and which task takes one, is in
+ * `message-rule.ts`; what becomes of it is in `message-log.ts` and the executor.
  */
 import { noteActor } from "./actor.js";
 import { UnknownTaskError } from "./errors.js";
 import { newEvent, type PayloadMap } from "./events.js";
-import { rootRunId, visitSessionKey, workerSessionKey } from "./ids.js";
+import { rootRunId } from "./ids.js";
 import { InterventionError, type Who } from "./interventions.js";
-import { TERMINAL_STATUSES, type Store } from "./store.js";
-
-/** The worker a message is for, and the conversation it has or would have next. */
-interface Conversation {
-  worker: string;
-  sessionKey: string;
-}
-
-/**
- * The conversation of the agent stage the task entered last, or of the one `worker` was given
- * last. A visit with a conversation of its own is meant only until it ends. Undefined when no
- * such stage was entered yet.
- */
-export function lastConversation(
-  store: Store,
-  taskId: string,
-  worker?: string,
-): Conversation | undefined {
-  let found: Conversation | undefined;
-  let open: { stage: string; visit: number } | undefined;
-  for (const event of store.eventsOf(taskId, [
-    "stage.started",
-    "stage.ended",
-  ])) {
-    const { stage } = event;
-    const { visit } = event.payload;
-    if (stage === undefined) continue;
-    if (event.type === "stage.ended") {
-      if (found && open?.stage === stage && open.visit === visit)
-        found.sessionKey = workerSessionKey(taskId, found.worker);
-      continue;
-    }
-    // A command stage and a nested scope open no conversation.
-    if (event.payload.session === undefined || event.worker === undefined)
-      continue;
-    if (worker !== undefined && event.worker !== worker) continue;
-    open = { stage, visit };
-    found = {
-      worker: event.worker,
-      sessionKey:
-        event.payload.session === "fresh"
-          ? visitSessionKey(taskId, event.worker, open)
-          : workerSessionKey(taskId, event.worker),
-    };
-  }
-  return found;
-}
-
-/** Throws when the task is unknown or has ended. */
-function assertInFlight(store: Store, taskId: string): void {
-  const task = store.getTask(taskId);
-  if (!task) throw new UnknownTaskError(taskId);
-  if (TERMINAL_STATUSES.includes(task.status))
-    throw new InterventionError(
-      `task ${taskId} is already ${task.status}: only a task that has not ended takes a message`,
-    );
-}
+import { type Conversation, recipientOf } from "./message-rule.js";
+import type { Store } from "./store.js";
 
 /** A message as it was logged. */
 export interface WrittenMessage extends Conversation {
@@ -86,17 +32,11 @@ export function writeMessage(
   if (message.text.trim() === "")
     throw new InterventionError("a message needs words");
   return store.transaction(() => {
-    assertInFlight(store, taskId);
-    const { to } = message;
-    const conversation =
-      lastConversation(store, taskId, to) ??
-      (to === undefined
-        ? undefined
-        : { worker: to, sessionKey: workerSessionKey(taskId, to) });
-    if (conversation === undefined)
-      throw new InterventionError(
-        `no agent has started a stage of task ${taskId} yet: name the worker the message is for with --to <worker>`,
-      );
+    const task = store.getTask(taskId);
+    if (!task) throw new UnknownTaskError(taskId);
+    const conversation = recipientOf(store, task, message.to);
+    if ("refused" in conversation)
+      throw new InterventionError(conversation.refused);
     const payload: PayloadMap["message.sent"] = {
       to: conversation.worker,
       sessionKey: conversation.sessionKey,

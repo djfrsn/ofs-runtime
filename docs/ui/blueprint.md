@@ -1,6 +1,6 @@
 # Blueprint
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/blueprint/`](../../app/src/pages/blueprint).
 
 The **Blueprint** of one factory (`/<factory>/blueprint`) is the factory's stages

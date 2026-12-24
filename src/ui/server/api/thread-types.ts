@@ -5,6 +5,9 @@
  * again (0.2.11). No handler answers this path. The page's parts for it are drawn in the
  * workbench only, from made-up answers of this shape (`app/src/pages/task/seed-thread.ts`).
  *
+ * What the runtime does keep, the messages of `ofs say` and whether each was delivered, is served
+ * by `messages.ts` and is on the Task page.
+ *
  * What the runtime must record for it is in `docs/decisions/gates-and-autonomy.md`.
  */
 

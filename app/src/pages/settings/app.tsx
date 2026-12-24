@@ -135,7 +135,7 @@ function Appearance() {
       </SettingNote>
       {known !== undefined && served.custom === undefined && (
         <SettingBlock label="Your own colours: start the control room with a file of them">
-          <Command look="quiet" command="ofs ui --next --theme <file.css>" />
+          <Command look="quiet" command="ofs ui --theme <file.css>" />
         </SettingBlock>
       )}
       <Setting label="Colour mode" under={modeWords(mode, dark)}>

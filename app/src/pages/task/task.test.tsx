@@ -81,13 +81,10 @@ test.each([
   expect(main()).toContain(words);
 });
 
-test("each state of the workbench is one of these, and the page says task and never run", async () => {
-  for (const state of BENCH.keys()) {
-    await open(state);
-    // A stage runs, and a task is never called a run.
-    expect(main()).not.toMatch(/\b(?<!has )runs?\b(?! again)/);
-    cleanup();
-  }
+test.each([...BENCH.keys()])("%s says task and never run", async (state) => {
+  await open(state);
+  // A stage runs, and a task is never called a run.
+  expect(main()).not.toMatch(/\b(?<!has )runs?\b(?! again)/);
 });
 
 test("the name of the task is the page's heading, under the way back to the tasks", async () => {
@@ -119,7 +116,7 @@ test("a gate this session may not answer shows the command of the first answer, 
 
 test("what is not built is drawn, switched off: no link, and it says so", async () => {
   await open("complete");
-  const off = ["Rename the task", "Artifacts", "Send the reply", "Add a file"];
+  const off = ["Rename the task", "Artifacts", "When you send", "Add a file"];
   for (const name of off) {
     const [control] = screen.getAllByRole(
       name === "Artifacts" ? "tab" : "button",

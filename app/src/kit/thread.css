@@ -2,7 +2,8 @@
 @import "../styles/tokens/parts/thread.css";
 
 /* A message that waits for the running turn to end: at the person's side, with an edge of dashes. */
-.ofs-queued {
+.ofs-queued,
+.ofs-sent {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -20,6 +21,18 @@
   color: var(--ofs-ink-800);
   font: var(--ofs-text-body);
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* A turn carried it: the person's words, filled as the request is. */
+.ofs-sent {
+  margin: var(--ofs-space-3) 0;
+}
+
+.ofs-sent[data-delivered="true"] > .ofs-queued-text {
+  border: var(--ofs-border-width) solid transparent;
+  background: var(--ofs-accent-bubble);
+  color: var(--ofs-ink-900);
 }
 
 .ofs-queued-line,
@@ -34,8 +47,12 @@
   line-height: var(--ofs-line-single);
 }
 
+.ofs-queued-line,
 .ofs-thread-note {
   justify-content: flex-end;
+}
+
+.ofs-thread-note {
   gap: var(--ofs-size-count-gap);
 }
 
@@ -145,6 +162,36 @@
   color: var(--ofs-ink-quiet);
 }
 
+/* The same place, written in. It grows with its words up to a height, and then scrolls. */
+textarea.ofs-reply-text {
+  display: block;
+  width: 100%;
+  max-height: var(--ofs-size-thread-text-most);
+  border: 0;
+  background: transparent;
+  field-sizing: content;
+  resize: none;
+}
+
+textarea.ofs-reply-text:focus-visible {
+  outline: none;
+}
+
+textarea.ofs-reply-text::placeholder {
+  color: var(--ofs-ink-quiet);
+  opacity: 1;
+}
+
+/* The focus in the words is said by the edge of the box, as in the box of a request. */
+.ofs-reply:has(textarea:focus-visible) {
+  border-color: var(--ofs-accent);
+  box-shadow: var(--ofs-shadow-request-focus);
+}
+
+.ofs-reply-under {
+  margin: var(--ofs-space-2) 0 0;
+}
+
 .ofs-reply-foot {
   display: flex;
   flex-wrap: wrap;
@@ -231,6 +278,11 @@
 .ofs-queued [aria-disabled="true"] {
   color: var(--ofs-ink-disabled);
   cursor: default;
+}
+
+/* Words that were written stay as easy to read when they cannot be sent. */
+.ofs-reply textarea[aria-disabled="true"] {
+  color: var(--ofs-ink-900);
 }
 
 .ofs-reply-send[aria-disabled="true"] {

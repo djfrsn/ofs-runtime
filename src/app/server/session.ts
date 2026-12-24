@@ -74,7 +74,7 @@ function choicesOf(
 
 /** Why a session that is no person may not give a person's commands for a task. */
 const PERSON_ONLY = (name: string) =>
-  `this control room acts as the delegate ${JSON.stringify(name)}, and cancelling, retrying and resolving a task are a person's commands: run them in your own terminal`;
+  `this control room acts as the delegate ${JSON.stringify(name)}, and cancelling, retrying, resolving and writing to a task are a person's commands: run them in your own terminal`;
 
 /** What a session that acts as `acts` may do with task `taskId`; 404 for a task that is not there. */
 export function taskRights(

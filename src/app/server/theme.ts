@@ -1,5 +1,5 @@
 /**
- * A person's own theme for the new control room (`ofs ui --next --theme <file.css>`). It sets
+ * A person's own theme for the control room (`ofs ui --theme <file.css>`). It sets
  * colours and nothing else, so it cannot move, resize or load anything: every rule is
  * `:root[data-theme="custom"]`, every declaration a colour token (`colour-tokens.ts`) with a
  * colour, and any other text is refused with its line. The check runs when the command starts and

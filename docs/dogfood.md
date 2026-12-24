@@ -1096,6 +1096,17 @@ several tasks open each waited for the ones before it.
   required checks of main's newest commit whose checks have ended. A failed one starts one task for
   the red stretch, which runs the check again, finds the commit, and reverts it when the check passes without it, or has it fixed. Other landings wait
   for that task. Its change goes through the `ship` gate like any other.
+- **Tried for real** on 2026-12-24 (UTC), with a test put on main on purpose that fails on Windows
+  only. It landed at 09:12:45. The watch started a task at 09:30:01, which ran the failed check
+  again, found the one commit it could be, checked main without it and prepared the revert. A
+  delegate accepted it at the `ship` gate at 09:52:00, and it was on main at 10:02:56 (pull request
+  253): 50 minutes after the red commit, 33 after the task began, for less than one cent of model
+  cost. Nothing else landed in those 33 minutes.
+- **What was slow in it:** the same files were checked three times (9 minutes when the revert was
+  chosen, 8 at the delivery, 7 at the landing, each with its wait for the machine), although they
+  were, file for file, those of a commit whose checks had passed. And after the `ship` answer the
+  task waited 4 minutes for a free run slot behind eight others, while every landing waited for it.
+  Both are the next change to this stage.
 - **What it cannot do:** when several commits could be the cause and the failure shows on Windows
   only, a check on this machine cannot tell them apart, and the gate `mend` asks.
 - **What a red browser suite does:** it is not a required check. It opens an issue and starts no

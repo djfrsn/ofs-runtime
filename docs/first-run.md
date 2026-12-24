@@ -1,6 +1,6 @@
 # First run: setting a factory up from the control room
 
-A machine where the runtime has just been installed has no factory. `ofs ui --next` then shows an
+A machine where the runtime has just been installed has no factory. `ofs ui` then shows an
 empty control room that says so, with a link, **Set up a factory**, to four pages outside the
 frame. They take a person from there to a first task, with the page alone. The Dashboard's **Add a
 factory** leads to the same pages.
@@ -42,7 +42,7 @@ refusal lists up to twenty of the problems, each by the file's name inside the f
 
 `POST /api/act/register` with `{ path }` and `POST /api/act/checkout` with `{ repository, path }`
 are behind the same guard as every acting route ([Acting from the
-page](ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)): the page's own origin, the
+page](ui.md#acting-from-the-page)): the page's own origin, the
 session's token, a small JSON body. Both are **a person's alone**. A control room that was started
 inside a coding agent's session, as a worker, with `--read-only` or behind an access token gets
 403 with the reason and the command, and a delegate gets the same: the machine config has no entry

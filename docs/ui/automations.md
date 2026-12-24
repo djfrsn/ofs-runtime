@@ -1,6 +1,6 @@
 # Automations
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/automations/`](../../app/src/pages/automations).
 
 The page of one factory at `/<factory>/automations`: every automation of its files, what fires
