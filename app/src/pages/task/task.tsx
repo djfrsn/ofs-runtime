@@ -72,6 +72,7 @@ import { Side } from "./side.tsx";
 import { DetailSlot, SummarySlot, taskViews } from "./slots.tsx";
 import { stageLook } from "./stage-look.ts";
 import { Starting } from "./starting.tsx";
+import { Markdown } from "../../markdown.tsx";
 import { Worked, Workers } from "./stage-open.tsx";
 import { pillOf, StatePill } from "./state.tsx";
 import { useViews } from "./views.tsx";
@@ -216,7 +217,11 @@ function Request({ task }: { readonly task: TaskData }) {
         text={task.request}
       />
     );
-  return <RequestBubble label="The request" text={task.request} />;
+  return (
+    <RequestBubble label="The request">
+      <Markdown text={task.request} />
+    </RequestBubble>
+  );
 }
 
 /** Under what happened: where a reply will be written, once a stage has begun. */

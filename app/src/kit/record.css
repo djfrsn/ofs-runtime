@@ -163,16 +163,73 @@
 }
 
 .ofs-record-page-bubble {
-  max-width: min(100%, var(--ofs-size-record-bubble));
-  align-self: flex-end;
-  margin: 0;
+  overflow: auto;
+  max-height: var(--ofs-size-record-bubble-most);
+  align-self: stretch;
+  text-align: start;
   padding: var(--ofs-pad-record-bubble);
   border-radius: var(--ofs-radius-xl);
   background: var(--ofs-accent-bubble);
   color: var(--ofs-ink-900);
   font: var(--ofs-text-body);
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.ofs-record-page-bubble:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-record-page-bubble > :first-child {
+  margin-block-start: 0;
+}
+
+.ofs-record-page-bubble > :last-child {
+  margin-block-end: 0;
+}
+
+.ofs-record-page-bubble :is(p, ul, ol, pre) {
+  margin: var(--ofs-space-2) 0;
+}
+
+.ofs-record-page-bubble :is(ul, ol) {
+  padding-inline-start: var(--ofs-size-mark-place);
+}
+
+.ofs-record-page-bubble li + li {
+  margin-block-start: var(--ofs-space-1);
+}
+
+.ofs-record-page-bubble :is(h1, h2, h3, h4, h5, h6) {
+  margin: var(--ofs-space-3) 0 var(--ofs-space-1);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-record-page-bubble strong {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-record-page-bubble code {
+  padding: var(--ofs-border-width) var(--ofs-size-hint-gap);
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-accent-bubble-code);
+  font: var(--ofs-text-mono-note);
+}
+
+.ofs-record-page-bubble pre {
+  overflow: auto;
+}
+
+.ofs-record-page-bubble pre > code {
+  padding: 0;
+  background: transparent;
+}
+
+.ofs-record-page-bubble a {
+  color: var(--ofs-accent);
 }
 
 /* The cards of the column of facts. */

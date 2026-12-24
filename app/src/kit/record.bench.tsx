@@ -99,7 +99,7 @@ const RECORD_STATES: readonly BenchState[] = [
   },
   {
     name: "request",
-    draw: () => <RequestBubble label="The request" text={LONG} />,
+    draw: () => <RequestBubble label="The request">{LONG}</RequestBubble>,
   },
   {
     name: "facts in tabs",
