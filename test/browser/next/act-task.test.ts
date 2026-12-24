@@ -86,7 +86,10 @@ describe("a person's commands for a task, by clicks", () => {
       await shot(page, "held");
       await go.click();
       await go.waitFor({ state: "detached" });
-      expect(changing).toEqual([`POST ${TASK_ACT_PATH}/accept`]);
+      // The button goes with the click; the request goes once the session's token is there.
+      await expect
+        .poll(() => changing)
+        .toEqual([`POST ${TASK_ACT_PATH}/accept`]);
       expect(errors).toEqual([]);
       await shot(page, "accepted");
     });
@@ -151,7 +154,10 @@ describe("a person's commands for a task, by clicks", () => {
         const go = page.getByRole("button", { name: CONTINUE });
         await go.click();
         await go.waitFor({ state: "detached" });
-        expect(changing).toEqual([`POST ${TASK_ACT_PATH}/accept`]);
+        // The button goes with the click; the request goes once the session's token is there.
+        await expect
+          .poll(() => changing)
+          .toEqual([`POST ${TASK_ACT_PATH}/accept`]);
       },
       false,
       AGENT,
@@ -202,7 +208,10 @@ describe("a failed task, and a server that only reads", () => {
       const retry = page.getByRole("button", { name: /^Retry from/ });
       await retry.click();
       await retry.waitFor({ state: "detached" });
-      expect(changing).toEqual([`POST ${TASK_ACT_PATH}/retry`]);
+      // The button goes with the click; the request goes once the session's token is there.
+      await expect
+        .poll(() => changing)
+        .toEqual([`POST ${TASK_ACT_PATH}/retry`]);
       // No runner is alive on the scratch home: the page says what starts one.
       await expect
         .poll(() => page.locator("body").innerText())

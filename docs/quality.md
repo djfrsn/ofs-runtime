@@ -268,8 +268,8 @@ have yet. By the rule above they would be 13 minutes for the job and 11 for its 
 total was not lowered either: the five runs differ by 16% for the same files (one runner's step
 took 306 to 490 seconds), and the highest plus a quarter is over the pin, which does not rise.
 After those five, 230 visits were taken out of the suite (what two files read of every section
-at rest is read on the visit a third already made), so the total is lower than this table says;
-lower it from five reports of main.
+at rest is read on the visit a third already made): two runs after that added up to 1,334 and
+1,497 s. Lower the total from five reports of main.
 
 A ceiling is the highest of the ten plus a quarter, rounded up to a minute, and on Windows plus a
 half. The margin is what the runners' spread asks for, not a round number. Over 40 successful runs of
