@@ -1,6 +1,6 @@
 /**
- * What this server says of one task (`GET /api/task/<id>`): the answer of `ofs ui`, with the places
- * of the task's workspace and worktrees named from the runtime's home and not by their paths on
+ * What this server says of one task (`GET /api/task/<id>`): the answer of
+ * `ofs ui --classic`, with the places of the task's workspace and worktrees named from the runtime's home and not by their paths on
  * this machine (docs/ui.md, "Security model"). The page may be read from another machine.
  */
 import { existsSync } from "node:fs";
@@ -12,7 +12,7 @@ import { inside } from "../../ui/server/api/improve.js";
 export const TASK_ADDRESS = /^\/api\/task\/[^/]+$/;
 
 /**
- * The answer about a task, read from the one of `ofs ui` for the runtime's home at `home`:
+ * The answer about a task, read from the one of `ofs ui --classic` for the runtime's home at `home`:
  *
  * - `task.workspace` is `folder`, its path from the runtime's home with `/` between the parts
  *   (`factories/<factory>/workspaces/<task>`), and `present`, whether the folder exists.

@@ -2,7 +2,7 @@
 
 [Bombadil](https://github.com/antithesishq/bombadil) (MIT, by Antithesis) drives a web page with
 random clicks, typing, scrolling, resizes and history moves, and checks rules that must always hold.
-Here it explores the control room's page (`ofs ui`) over the fixture home. It is a search for
+Here it explores the classic page of the control room (`ofs ui --classic`) over the fixture home. It is a search for
 defects nobody wrote a test for, not a part of `npm run check` or `npm run test:browser`.
 
 | File | What |

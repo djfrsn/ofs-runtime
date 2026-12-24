@@ -1,10 +1,12 @@
 @import "./kit.css";
+@import "./syntax.css";
 @import "../styles/tokens/parts/change.css";
 
 /*
  * A change to files, file by file: the name with how many lines were put in and taken away, then
  * the hunks. A line has its number before and after the change, a mark, and its text. A long line
- * does not wrap: the lines of a file scroll together, and the numbers stay where they are.
+ * does not wrap: the lines of a file scroll together, and the numbers stay where they are. The words
+ * of the text take the colours of `syntax.css`, on the tint of their line.
  */
 .kit-change {
   display: grid;
@@ -113,7 +115,6 @@
 .kit-change-line > .kit-change-text {
   padding: var(--ofs-pad-change-text);
   background: none;
-  color: var(--ofs-ink-900);
   white-space: pre;
 }
 
@@ -135,7 +136,7 @@
 }
 
 .kit-change-line[data-kind="removed"] > :not(.kit-change-text) {
-  background: var(--ofs-notice-fail-line);
+  background: var(--ofs-diff-removed);
 }
 
 /* On a tint the quiet grey of a number is too faint to read (3.98 to 1): a step darker. */
@@ -145,7 +146,7 @@
 }
 
 .kit-change-line[data-kind="removed"] > .kit-change-sign {
-  color: var(--ofs-status-fail-ink);
+  color: var(--ofs-diff-removed-ink);
 }
 
 .kit-change-line[data-kind="added"] {
@@ -153,11 +154,11 @@
 }
 
 .kit-change-line[data-kind="added"] > :not(.kit-change-text) {
-  background: var(--ofs-status-ok-ring);
+  background: var(--ofs-diff-added);
 }
 
 .kit-change-line[data-kind="added"] > .kit-change-sign {
-  color: var(--ofs-status-ok-ink);
+  color: var(--ofs-diff-added-ink);
 }
 
 .kit-change-none {

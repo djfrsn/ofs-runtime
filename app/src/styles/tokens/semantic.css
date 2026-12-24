@@ -291,6 +291,12 @@
   --ofs-code-string: light-dark(var(--ofs-teal-700), var(--ofs-teal-300));
   --ofs-code-highlight: light-dark(var(--ofs-blue-20), var(--ofs-blue-920));
 
+  /* Before a line of a diff, under its numbers and its sign: one side as strong as the other. */
+  --ofs-diff-added: light-dark(var(--ofs-green-110), var(--ofs-green-930));
+  --ofs-diff-added-ink: light-dark(var(--ofs-green-750), var(--ofs-green-300));
+  --ofs-diff-removed: light-dark(var(--ofs-red-110), var(--ofs-red-930));
+  --ofs-diff-removed-ink: light-dark(var(--ofs-red-650), var(--ofs-red-400));
+
   /*
    * Type. Each style has a size, a line height, a weight and a tracking; `--ofs-text-<style>` holds
    * the first three and the family, for `font`. Sizes are in rem, so they follow the size a reader

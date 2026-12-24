@@ -29,7 +29,7 @@ const { on, served, factory } = servedShell();
 const STATES: [state: string, words: RegExp][] = [
   [
     "stage-open",
-    /Ran on claude-code · opus · visit 1 of 4[\s\S]*1 request denied:/,
+    /Ran on claude-code · opus · visit 1 of 4[\s\S]*1 request denied/,
   ],
   [
     "visit",
