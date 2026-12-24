@@ -6,11 +6,20 @@
  */
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { git, refId } from "../registry/git.js";
+import { git, refId, type GitResult } from "../registry/git.js";
 
 const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
 
 export class CheckoutError extends Error {}
+
+/** Runs `git worktree` in its turn; loaded when a proof needs it, not with every factory. */
+async function worktree(
+  repoDir: string,
+  args: readonly string[],
+): Promise<GitResult> {
+  const { worktreeCommand } = await import("../registry/worktree-command.js");
+  return worktreeCommand(repoDir, () => [...NO_HOOKS, "worktree", ...args]);
+}
 
 /** The commit `dir` is on. */
 export async function headOf(dir: string): Promise<string> {
@@ -22,8 +31,7 @@ export async function headOf(dir: string): Promise<string> {
 
 /** Removes a proof checkout (registered or not). */
 async function removeCheckout(repoDir: string, path: string): Promise<void> {
-  if (existsSync(path))
-    await git(repoDir, ["worktree", "remove", "--force", path]);
+  if (existsSync(path)) await worktree(repoDir, ["remove", "--force", path]);
   rmSync(path, { recursive: true, force: true });
 }
 
@@ -37,9 +45,7 @@ export async function withCheckout<T>(
   await removeCheckout(repoDir, path);
   mkdirSync(dirname(path), { recursive: true });
   // `--force`: the path may still be registered by a checkout a crashed run left behind.
-  const added = await git(repoDir, [
-    ...NO_HOOKS,
-    "worktree",
+  const added = await worktree(repoDir, [
     "add",
     "--detach",
     "--force",

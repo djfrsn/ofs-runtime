@@ -4,6 +4,7 @@
  */
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import "./criteria.css";
+import { AgentText } from "./agent-text.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 
 /**
@@ -31,16 +32,21 @@ const MARK_WORD = {
 /** One criterion: its mark, its id and words, and under them what is known of it. */
 export function CriterionRow(props: {
   readonly id: string;
-  readonly text: string;
+  /** Its words: Markdown the page has read. */
+  readonly text: ReactNode;
   readonly mark: CriterionMark;
-  /** What shows it, or what happened to it: one quiet line, which may wrap. */
-  readonly under?: ReactNode;
+  /** What shows it, or what happened to it: quiet, and Markdown where an agent wrote it. */
+  readonly under?: string | undefined;
+  /** What a review said of it: the words before, and the Markdown it wrote. */
+  readonly said?:
+    | { readonly words: string; readonly text: ReactNode }
+    | undefined;
   /** A word that something about its proof needs a look. */
   readonly flag?: string | undefined;
   /** A link at the end of its first line. */
   readonly end?: ReactNode;
 }) {
-  const { mark, under, flag } = props;
+  const { mark, under, said, flag } = props;
   const icon = MARK_ICON[mark];
   return (
     <li className="ofs-acceptance-row" data-mark={mark}>
@@ -49,19 +55,24 @@ export function CriterionRow(props: {
       ) : (
         <RecordIcon name={icon} />
       )}
-      <p className="ofs-acceptance-text">
-        <code>{props.id}</code>
-        {props.text}
+      <div className="ofs-acceptance-text">
+        <code className="ofs-acceptance-id">{props.id}</code>
+        <AgentText>{props.text}</AgentText>
         <span className="kit-spoken">: {MARK_WORD[mark]}</span>
-      </p>
+      </div>
       <span className="ofs-acceptance-end">{props.end}</span>
-      {(under !== undefined || flag !== undefined) && (
-        <p className="ofs-acceptance-under">
+      {(under ?? said ?? flag) !== undefined && (
+        <div className="ofs-acceptance-under">
+          {said !== undefined && (
+            <div className="ofs-acceptance-said">
+              {said.words} <AgentText>{said.text}</AgentText>
+            </div>
+          )}
           {under}
           {flag !== undefined && (
             <span className="ofs-acceptance-flag">{flag}</span>
           )}
-        </p>
+        </div>
       )}
     </li>
   );

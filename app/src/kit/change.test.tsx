@@ -132,9 +132,14 @@ test("the language is the end of the name; a file without one the highlighter ha
     ),
   ).toEqual(["typescript", "markdown", "json", "shellscript", "tsx", "tsx"]);
   expect(
-    ["a.vue", "Makefile", "ts", "a.ts.orig", "md/x"].map(languageOf),
+    ["a.bin", "LICENSE", "ts", "a.ts.orig", "md/x"].map(languageOf),
   ).toEqual(Array.from({ length: 5 }));
-  show(fileOf("Makefile", "+const a = 1;"));
+  expect(
+    ["Dockerfile", "deploy/Dockerfile.dev", "Makefile", "makefile.ts"].map(
+      languageOf,
+    ),
+  ).toEqual(["docker", "docker", "make", "typescript"]);
+  show(fileOf("LICENSE", "+const a = 1;"));
   await settle();
   expect(coloured()).toBe(0);
 });
@@ -157,6 +162,59 @@ test("a file of TSX brings its own grammar, and a change that turns to one keeps
   // Asked for again, it is there.
   await load(["tsx"]);
   expect(highlight(["<b />"], "tsx")).toBeDefined();
+});
+
+test.each([
+  ["a.py", "def greet(name):", "def"],
+  ["a.go", "func main() {}", "func"],
+  ["a.rs", "fn main() {}", "fn"],
+  ["a.java", "public class A {}", "class"],
+  ["a.cs", "public class A {}", "class"],
+  ["a.rb", "def greet", "def"],
+  ["a.php", "<?php return 1;", "return"],
+  ["a.swift", "func greet() {}", "func"],
+  ["a.kt", "fun main() {}", "fun"],
+  ["a.sql", "SELECT 1;", "SELECT"],
+  ["a.c", "return 1;", "return"],
+  ["a.cpp", "return 1;", "return"],
+  ["a.scala", "def a = 1", "def"],
+  ["a.dart", "return 1;", "return"],
+  ["a.ex", "def greet do", "def"],
+  ["a.lua", "return 1", "return"],
+  ["a.ps1", "return 1", "return"],
+  ["a.proto", 'syntax = "proto3";', "syntax"],
+  ["Dockerfile", "FROM node", "FROM"],
+])("%s has its colours: %s", async (name, line, word) => {
+  const language = languageOf(name);
+  if (language === undefined) throw new Error(`${name} has no language`);
+  await load([language]);
+  expect(highlight([line], language)?.[0]).toContainEqual(
+    expect.objectContaining({
+      text: expect.stringContaining(word),
+      token: "key",
+    }),
+  );
+});
+
+test.each([
+  ["a.html", '<p id="b">'],
+  ["a.css", "p { color: red; }"],
+  ["a.scss", "$a: 1px;"],
+  ["a.toml", 'a = "b"'],
+  ["a.tf", 'a = "b"'],
+  ["a.xml", '<a b="c" />'],
+  ["a.vue", '<template><p id="b" /></template>'],
+  ["a.svelte", '<p id="b" />'],
+  ["a.graphql", "query { a(b: 1) }"],
+  ["a.razor", "@code { return; }"],
+  ["Makefile", "all: # why"],
+])("%s has colours", async (name, line) => {
+  const language = languageOf(name);
+  if (language === undefined) throw new Error(`${name} has no language`);
+  await load([language]);
+  const pieces = highlight([line], language)?.[0] ?? [];
+  expect(pieces.map(({ text }) => text).join("")).toBe(line);
+  expect(pieces.some(({ token }) => token !== undefined)).toBe(true);
 });
 
 test("a very long line is plain, and the lines after it keep their colours", () => {

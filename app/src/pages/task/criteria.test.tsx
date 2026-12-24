@@ -161,20 +161,19 @@ test("after a review each says met or not with the evidence, and what an answer 
       id: "AC1",
       text: "The limit is 200",
       mark: "met",
-      under: [
-        "Met, says the review: src/limit.ts:4",
-        "Changed at gate ship by sam · 6m ago",
-      ],
+      under: ["Changed at gate ship by sam · 6m ago"],
+      said: { words: "Met, says the review:", text: "src/limit.ts:4" },
       flag: undefined,
     },
     {
       id: "AC3",
       text: "The log says so",
       mark: "unmet",
-      under: [
-        "Not met, says the review: nothing writes it",
-        "Added at gate ship by sam · 6m ago",
-      ],
+      under: ["Added at gate ship by sam · 6m ago"],
+      said: {
+        words: "Not met, says the review:",
+        text: "nothing writes it",
+      },
       flag: undefined,
     },
     {

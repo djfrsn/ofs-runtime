@@ -16,8 +16,8 @@ import type { PreparedRepo } from "../exec/event-payloads.js";
 import type { Store } from "../exec/store.js";
 import { taskBranchName, taskCreatedBranch } from "../exec/task-branch.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
-import { git, gitSync, realPath } from "./git.js";
-import { readRef, repositoryAt } from "./git-files.js";
+import { commonDirOf, git, gitSync } from "./git.js";
+import { readRef } from "./git-files.js";
 import { readManifest } from "./manifest.js";
 
 /**
@@ -122,19 +122,6 @@ function worktreeFacts(
   });
 }
 
-/** The common git directory of a folder, or undefined when it is no git work tree. */
-function commonDirOf(dir: string): string | undefined {
-  const known = repositoryAt(dir);
-  if (known !== undefined)
-    return known === "none" ? undefined : realPath(known.commonDir);
-  const common = gitSync(dir, [
-    "rev-parse",
-    "--path-format=absolute",
-    "--git-common-dir",
-  ]);
-  return common === undefined ? undefined : realPath(common);
-}
-
 /**
  * The user's checkout a present worktree belongs to: the path recorded for it, **verified**
  * against the worktree itself — the two must share one common git directory. The manifest is a
@@ -227,6 +214,8 @@ export async function removeTaskWorktrees(
   options: TaskWorktreeSource & { force?: boolean } = {},
 ): Promise<RemovedWorktree[]> {
   const out: RemovedWorktree[] = [];
+  // Loaded here: every read command loads this file, and only a removal needs that one.
+  const { worktreeCommand } = await import("./worktree-command.js");
   // The worktrees and the branch of each are the ones the task's log records, so cleaning acts on
   // the same worktrees the delivery and `ofs show` name (decision 404). The head of a branch
   // is not read: removing a worktree does not need it.
@@ -253,7 +242,7 @@ export async function removeTaskWorktrees(
       }
     }
     const where = wt.checkout ?? wt.path;
-    const removed = await git(where, [
+    const removed = await worktreeCommand(where, () => [
       "worktree",
       "remove",
       ...(options.force ? ["--force"] : []),
