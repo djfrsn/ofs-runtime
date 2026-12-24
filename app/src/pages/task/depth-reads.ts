@@ -236,6 +236,7 @@ const VisitDepth = z.object({
       toolKind: text,
       command: text,
       decision: z.enum(["allowed", "denied"]),
+      reason: text,
       event: z.string(),
     }),
   ),

@@ -78,12 +78,14 @@ export function runtimeStateRules(
     {
       action: "deny",
       commands: STATE_VARIABLES,
+      wholeLine: true,
       reason:
         "an agent must not set, read or clear the variables that decide the runtime's state and who is asking",
     },
     {
       action: "deny",
       commands: HOME_SPELLINGS,
+      wholeLine: true,
       reason: "the runtime's state folder is not the agent's",
     },
     {
@@ -91,6 +93,7 @@ export function runtimeStateRules(
       // task's own workspace, which lives inside it.
       action: "deny",
       under: [...new Set([home, defaultHome])],
+      wholeLine: true,
       reason: "the runtime's state folder is not the agent's",
     },
   ];

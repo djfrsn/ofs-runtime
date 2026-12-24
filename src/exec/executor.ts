@@ -4543,6 +4543,8 @@ function permissionEvents(result: TurnResult, ctx: EventContext): NewEvent[] {
               toolKind: call.kind,
               command: call.command,
               decision: call.permission,
+              reason: call.permissionReason,
+              rule: call.permissionRule,
               decidedAt: call.permissionAt,
             }),
             ctx,

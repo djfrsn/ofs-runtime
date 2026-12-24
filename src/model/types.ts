@@ -368,11 +368,8 @@ export interface TurnRequest {
   limits?: TurnLimits;
   signal?: AbortSignal;
   /**
-   * Called while the turn runs: when a tool call is first reported and when it reaches a final
-   * status, with every call of the turn so far. The executor records them so that a report of
-   * where the task's time went, made by another process while the turn runs, can split it
-   * (`ofs show <task> --times`, 394). Omitted: nothing of the turn is recorded until
-   * it ends.
+   * Called when a call of the running turn is first reported or ends, with every call so far. The
+   * executor records them for `ofs show <task> --times` (394); omitted, only the turn's end is.
    */
   onToolCalls?: (calls: readonly ToolCallRecord[]) => void;
   /** The driver opened or loaded the turn's session, before the prompt; `configured` false: its settings failed (405). */
@@ -387,6 +384,9 @@ export interface ToolCallRecord {
   command?: string;
   /** What the runtime's permission policy answered, when the agent asked. */
   permission?: "allowed" | "denied";
+  /** Why, and what decided (`decidingRule` in `src/harness/permissions.ts`) unless a default did. */
+  permissionReason?: string;
+  permissionRule?: string;
   status?: string;
   /**
    * When the driver first heard of the call (a `tool_call`, an update or a permission request),

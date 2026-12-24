@@ -51,7 +51,8 @@ stands a tab for each group of measures of a plugin that is enabled for the fact
   that was visited more than once.
 - **Failed checks by name**: a bar for each check, counted once for each task.
   **Permission denials**: each kind of refused request with its count and its tasks, and behind a row
-  that opens up to three of the requests as they were asked; the first row is open.
+  that opens the reasons of the refusals, each with how many it refused, and up to three of the
+  requests as they were asked; the first row is open.
 - **Tasks by adapter**: a table of the tasks by adapter, worker or model, or of all in one row
   (None), chosen from the keys beside the heading, with a small bar of how each group's tasks ended.
 

@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   applyPolicyOverride,
   defaultPermissionPolicy,
-  evaluatePermission,
   type PermissionPolicy,
 } from "../../src/harness/permissions.js";
+import { evaluatePermission } from "../../src/harness/permissions-decide.js";
 import { tempDir } from "./helpers.js";
 
 let ws: ReturnType<typeof tempDir>;

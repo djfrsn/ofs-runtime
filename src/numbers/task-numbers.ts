@@ -50,6 +50,8 @@ interface DenialGroup {
   count: number;
   /** The request as the log holds it (a command line, or a tool call's title), each cut at `DENIAL_EXAMPLE_CHARS`. */
   examples: string[];
+  /** How many were refused for each reason; one from before the reason was recorded is in none. */
+  reasons: Record<string, number>;
 }
 
 /** Everything the report needs of one task, folded from its events. */
@@ -245,8 +247,10 @@ function foldDenial(
   if (options.workspaceOf !== undefined)
     request.workspaceRoots = options.workspaceOf(t.taskId);
   const key = deniedRequestClass(request);
-  const group = (t.denials[key] ??= { count: 0, examples: [] });
+  const group = (t.denials[key] ??= { count: 0, examples: [], reasons: {} });
   group.count += 1;
+  const reason = text(payload["reason"]);
+  if (reason !== undefined) bump(group.reasons, reason);
   const asked = command ?? tool;
   if (asked !== undefined && group.examples.length < DENIAL_EXAMPLES)
     group.examples.push(asked.slice(0, DENIAL_EXAMPLE_CHARS));

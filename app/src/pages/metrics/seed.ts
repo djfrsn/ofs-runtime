@@ -120,6 +120,9 @@ const DENIALS: NumbersResponse["denials"] = [
       "git push origin HEAD:main",
       "git push --force-with-lease origin task/checkout-limits",
     ],
+    reasons: [
+      { reason: "pushing is the runtime’s job, not the agent’s", count: 4 },
+    ],
   },
   {
     name: "curl",
