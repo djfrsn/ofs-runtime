@@ -1,8 +1,9 @@
 /**
  * What was done to a task from outside the factory, read back from its log (`task.intervened`,
  * docs/events.md) and put into words, and the retries and cancels delegates gave. Nothing here
- * writes one: `intervene.ts` and `interventions.ts` do.
+ * writes one: `intervene.ts`, `intervention-noticed.ts` and `interventions.ts` do.
  */
+import { actorText } from "./actor.js";
 import { answererText } from "./answerer.js";
 import type { DelegatedCommand } from "./delegated.js";
 import type {
@@ -74,9 +75,20 @@ export function interventionText(payload: TaskIntervenedPayload): string {
     : WORDS[payload.kind];
 }
 
+/** Who the record is by, in words: `noticed by the runtime` for an act nobody told it. */
+export function interventionBy(payload: TaskIntervenedPayload): string {
+  if (payload.kind !== "take" && payload.noticed !== undefined)
+    return "noticed by the runtime";
+  return payload.actor === undefined ? payload.by : actorText(payload.actor);
+}
+
 /** An intervention's line in the text log; undefined for every other event. */
 export function describeInterventionEvent(e: OfsEvent): string | undefined {
   if (e.type !== "task.intervened") return undefined;
   const { by, delegate, channel, text } = e.payload;
-  return `from outside the factory by ${answererText(by, delegate)} via ${channel}: ${interventionText(e.payload)}${text === undefined ? "" : `: ${quote(text)}`}`;
+  const who =
+    by === "runtime"
+      ? `, ${interventionBy(e.payload)}`
+      : ` by ${answererText(by, delegate)} via ${channel}`;
+  return `from outside the factory${who}: ${interventionText(e.payload)}${text === undefined ? "" : `: ${quote(text)}`}`;
 }

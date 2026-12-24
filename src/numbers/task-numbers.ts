@@ -12,7 +12,7 @@ import {
   type TaskStatusName,
 } from "./facts.js";
 import { isPersonAction } from "./gates.js";
-import { byRuntime, interventionCount } from "./hand-acts.js";
+import { byRuntime, interventionCount, sameActTold } from "./hand-acts.js";
 import { fieldsOf, numberOf, textOf, type PayloadFields } from "./payload.js";
 
 /** Event types `foldTaskNumbers` reads. Readers may fetch only these. */
@@ -90,6 +90,8 @@ export interface TaskNumbers {
   changesOfMind: number;
   /** `task.intervened` events of the kind `note`. */
   notes: number;
+  /** Pushes (edits of the worktree included) and merges: how many were told, and noticed. */
+  toldAndNoticed: Record<string, { told: number; noticed: number }>;
   /**
    * The task was resolved and not retried since: by a person (`ofs resolve`, 335) or by the
    * runtime (D-found-work-3). It stays counted as failed: the factory did not finish it.
@@ -138,6 +140,7 @@ export function emptyTaskNumbers(taskId: string): TaskNumbers {
     hands: 0,
     changesOfMind: 0,
     notes: 0,
+    toldAndNoticed: {},
     resolved: false,
     rejectedOutputs: 0,
     failedChecks: {},
@@ -339,7 +342,8 @@ const FOLDS = new Map<string, Fold>([
     "task.intervened",
     (t, _event, payload) => {
       const counted = interventionCount(payload);
-      if (counted !== undefined) t[counted] += 1;
+      if (counted === undefined) return;
+      if (!sameActTold(t.toldAndNoticed, payload)) t[counted] += 1;
     },
   ],
   [

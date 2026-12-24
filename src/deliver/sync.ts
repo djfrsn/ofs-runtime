@@ -20,14 +20,14 @@
  * off (`sync-git.ts`), and no prompt; no URL of a remote and no output of git or gh is
  * recorded.
  */
-import type { OfsEvent } from "../exec/events.js";
+import type { NewEvent, OfsEvent } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import { hasIdentity } from "../registry/git.js";
 import { FALLBACK_IDENTITY } from "../registry/worktrees.js";
+import { fetchHeads, remotePush } from "./pushed.js";
 import { syncBranch } from "./sync-base.js";
 import {
-  revParse,
   safeGitIn,
   SHA,
   tools,
@@ -62,11 +62,14 @@ export interface SyncAsk extends GitAsk {
 export interface SyncResult {
   payload: DeliverSyncedPayload;
   conflicts: string[];
+  /** A push of somebody else to the task's branch on the remote, when the fetch showed one. */
+  noticed: NewEvent[];
 }
 
 /** The payload without its timing, which `syncTarget` adds, and the full conflict list. */
 type Found = Omit<DeliverSyncedPayload, "durationMs" | "visit" | "attempt"> & {
   all?: string[];
+  noticed?: NewEvent[];
 };
 
 /** The names of the files that differ between two commits; undefined when git could not say. */
@@ -108,12 +111,18 @@ function listed(
   return out;
 }
 
-/** Fetches the target branch; its head is read from this worktree's own `FETCH_HEAD`. */
+/**
+ * Fetches the target branch, and with it the task's own `branch` once that was pushed, so that a
+ * push of somebody else is seen without another call.
+ */
 async function fetchTarget(
   git: Git,
-  remote: string,
-  base: string,
-): Promise<{ target: string } | { reason: string }> {
+  dir: string,
+  at: { remote: string; base: string; branch: string | undefined },
+): Promise<
+  { target: string; branch: string | undefined } | { reason: string }
+> {
+  const { remote, base } = at;
   // A base is given to git as a refspec: one that is no branch name (a `:` would name a local ref
   // for the fetch to write, for one) is never fetched. Its text is quoted, as it may be the forge's.
   const valid = await git(["check-ref-format", `refs/heads/${base}`]);
@@ -121,29 +130,18 @@ async function fetchTarget(
     return {
       reason: `the target branch ${JSON.stringify(base)} is not a branch name git accepts, so it is not fetched`,
     };
-  const fetched = await git([
-    "fetch",
-    // No remote-tracking branch of the checkout is updated: the worktrees share them, and
-    // the sync reads the target from this worktree's own FETCH_HEAD alone.
-    "--refmap=",
-    "--no-tags",
-    "--no-recurse-submodules",
-    "--quiet",
-    remote,
-    `refs/heads/${base}`,
-  ]);
+  const fetched = await fetchHeads(git, dir, at);
+  if (fetched === "no-commit")
+    return {
+      reason: `the fetch of ${base} from the remote ${remote} returned no commit`,
+    };
   // git's own words are not kept: an error of a fetch can quote the remote's address, and an
   // address can carry a credential (docs/delivery.md).
-  if (fetched.code !== 0)
+  if ("code" in fetched)
     return {
       reason: `the fetch of ${base} from the remote ${remote} failed (git exited with ${fetched.code ?? "no code"}); run git fetch ${remote} ${base} in the task's worktree to see why`,
     };
-  const target = await revParse(git, "FETCH_HEAD^{commit}");
-  return target === undefined
-    ? {
-        reason: `the fetch of ${base} from the remote ${remote} returned no commit`,
-      }
-    : { target };
+  return fetched;
 }
 
 /** The merge commit of `head` and `target` for `tree`, as the task's commit identity. */
@@ -283,11 +281,15 @@ async function sync(ask: SyncAsk, tool: SyncTools): Promise<Found> {
     return { outcome: "blocked", head, base, remote, reason: safe.refused };
   const { git } = safe;
   const began = Date.now();
-  const fetched = await fetchTarget(git, remote, base);
+  const published = ask.events.some((e) => e.type === "deliver.pushed");
+  const branchThere = published ? found.branch : undefined;
+  const heads = { remote, base, branch: branchThere };
+  const fetched = await fetchTarget(git, dir, heads);
   const at: Partial<Found> = { base, remote, fetchMs: Date.now() - began };
   if ("reason" in fetched) return failed(fetched.reason, at);
   if (ask.signal?.aborted) return failed("the task was cancelled", at);
-  const { target } = fetched;
+  const { target, branch: tip } = fetched;
+  at.noticed = await remotePush(git, { ...ask, dir, tip, target });
   const holds = await git(["merge-base", "--is-ancestor", target, head]);
   if (holds.code === 0) return { ...at, outcome: "current", head, target };
   const merged = await mergeTarget(git, dir, {
@@ -315,7 +317,7 @@ export async function syncTarget(ask: SyncAsk): Promise<SyncResult> {
           reason: "git is not on the PATH of the commands the runtime runs",
         }
       : await sync(ask, tool);
-  const { all = [], ...rest } = found;
+  const { all = [], noticed = [], ...rest } = found;
   const payload: DeliverSyncedPayload = {
     visit: ask.visit,
     attempt: ask.attempt,
@@ -323,5 +325,5 @@ export async function syncTarget(ask: SyncAsk): Promise<SyncResult> {
     durationMs: Date.now() - started,
   };
   if (ask.recheck) payload.recheck = true;
-  return { payload, conflicts: all };
+  return { payload, conflicts: all, noticed };
 }
