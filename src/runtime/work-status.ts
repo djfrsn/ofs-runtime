@@ -10,14 +10,16 @@ import { ofsHome } from "../exec/home.js";
 import { waitingText } from "../exec/retry.js";
 import type { Store, TaskRecord } from "../exec/store.js";
 import { pidAlive } from "./machine.js";
+import { turnsBehind } from "./work-core.js";
 import {
   allEntries,
   hasWorkTables,
+  readTurns,
   runsAfter,
   type RunRow,
 } from "./work-db.js";
 import { learnedWidth } from "./work-history.js";
-import { unitsWanted } from "./work-pool.js";
+import { PASS_MS, unitsWanted } from "./work-pool.js";
 import {
   defaultWorkSettings,
   inForce,
@@ -36,6 +38,11 @@ export interface PoolCommand {
   pid: number;
   /** How long it has held its units, or waited for them. */
   forMs: number;
+  /**
+   * Of a waiter that waits for its turn: the task whose command asked later and goes first, or
+   * `a command of no task`. Absent when it waits only for units.
+   */
+  turnAfter?: string;
 }
 
 /** What one command measured over its kept runs. */
@@ -149,6 +156,12 @@ export function readWorkPool(
     const rows = allEntries(db).filter(
       (r) => pidAlive(r.pid) && r.heartbeatAt >= now - staleMs,
     );
+    const behind = turnsBehind(rows, {
+      size: force.size,
+      now,
+      passMs: PASS_MS,
+      turns: readTurns(db),
+    });
     const command = (r: (typeof rows)[number]): PoolCommand => {
       const out: PoolCommand = {
         kind: r.kind,
@@ -159,6 +172,9 @@ export function readWorkPool(
       };
       if (r.taskId !== undefined) out.taskId = r.taskId;
       if (r.factoryId !== undefined) out.factoryId = r.factoryId;
+      const first = behind.get(r.id);
+      if (first !== undefined)
+        out.turnAfter = first.taskId ?? "a command of no task";
       return out;
     };
     const holders = rows.filter((r) => r.granted !== undefined).map(command);

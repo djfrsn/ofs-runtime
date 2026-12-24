@@ -121,17 +121,35 @@ and the control room's API for a task and for the task list carry a `resolved` o
 
 The runner (`ofs start`) resolves a failed or cancelled task by itself when the work the task
 committed is in its target branch: a person put the finished commits in a pull request and merged
-it, say. It appends the same event, `by` `runtime`, with the target's commit and a note such as
-`its work is in main at 9f1c2b4e7a08`, and prints one line. The status stays, and `ofs retry` ends
-the resolution, as above. A task that is already resolved is left as it is.
+it, say. It appends the same event, `by` `runtime`, with the target's commit and a note that says
+which of the two signals below found it, and prints one line. The status stays, and `ofs retry`
+ends the resolution, as above. A task that is already resolved, or that committed nothing, is left
+as it is.
 
-- **The test** is git's: merging the head of the task's branch into the target would change
-  nothing (`git merge-tree --write-tree`, git 2.38 or later). So a squash merge counts, and so do
-  commits added on top of the task's work. A task whose work is only partly in the target, or
-  conflicts with it, is left alone. That includes work whose own lines were changed again before a
-  squash merge: git cannot tell it from other work, and `ofs resolve` is there for it. A task that
-  committed nothing, or whose commits change nothing, is never resolved. A task in several
-  repositories is resolved when the work is in the target of each one it changed.
+A look goes through the commits the target got on its first-parent line, oldest first, and asks two
+things of them, in this order:
+
+1. **Does a commit name the task?** The note is then
+   `its work is in main at 9f1c2b4e7a08: the commit names the task`. This finds work that was
+   edited before it was merged. A line `Task: t-k3m9qa` in the message, written exactly so, always
+   counts; the runtime writes it at the end of the description of each pull request it opens
+   ([`delivery.md`](delivery.md)), which a forge can take as the message of a squash merge. A
+   message without such a line names a task only when it holds **one** task id and that id is
+   written as `task t-k3m9qa` or `task X-name (t-k3m9qa)`, with or without `factory` or `dogfood`
+   before it, at the start of a paragraph or after `(`, `;`, `work of` or `ofs runtime for`:
+   `ofs: implement (task t-k3m9qa)` counts, `follows t-k3m9qa` and `follows task t-k3m9qa` do not,
+   and neither does the message of a revert (`Revert "…"`). Once a task was retried, a commit in any
+   of these forms counts only when its committer date is later than the task's last end (its failure
+   or its cancel): an older one says nothing of the work the retry added.
+2. **Does the task's work merge there without a change?** The note is then
+   `its work is in main at 9f1c2b4e7a08: merging the task's branch there changes nothing`, with the
+   first commit of which git says so (`git merge-tree --write-tree --stdin`, git 2.39 or later). So
+   a squash merge counts, also when a later commit changed the same lines, and so do commits added
+   on top of the task's work. Commits that change nothing are never found this way, and a task in
+   several repositories only when the work is in the target of each one it changed.
+
+What a look reads, and what it leaves:
+
 - **The target** is the branch the task's last delivery or target sync recorded, else the
   `x-ofs.deliver.base` its factory declares, else the default branch. For a task on top of another
   one it is never that task's branch.
@@ -139,20 +157,37 @@ the resolution, as above. A task that is already resolved is left as it is.
   repository; the default branch is the one `refs/remotes/origin/HEAD` names. Without that ref it
   reads the local branch of the same name. Without `origin/HEAD` the branch is `main`, else
   `master`: the branch checked out is not taken for the target.
-- **It fetches nothing and asks no forge.** What brings the ref up to date is a `git fetch` or
-  `git pull` in the checkout, a push of that branch from it, or the fetch the runtime makes anyway
-  for a factory read from that same remote branch
-  ([`config.md`](config.md#where-a-factory-is-read-from)). The fetch of a delivery's target sync
-  does not move it.
-- **When**: once when the runner starts, and again when the tip of a target branch has moved. While
-  no tip moves, no `git` is started for it. Only tasks created in the last 14 days are looked at. A
-  task that fails after its target was looked at is judged when the target moves next, or at the
-  next start.
+- **It fetches that branch** from the remote `origin` while there is a task to look for: failed or
+  cancelled, not resolved, created in the last 14 days, with commits of its own. The first fetch is
+  at once and the next ones `resolve.fetchMinutes` apart (5; `0` fetches nothing). It moves the
+  remote-tracking branch of the checkout and nothing else of it. It runs beside the runner's loop,
+  one of these at a time in a repository, for at most 60 seconds. Git gets the environment a delivery
+  gives it, and may ask no question. A fetch that fails (no remote, no network, no sign-in) is
+  no error: the runner prints one line for each cause, without git's own words, and tries again at
+  the next interval. No forge is asked.
+- **It does not fetch in a checkout whose own git configuration names a program** a fetch could
+  start, because an agent can write that file: `core.sshCommand`, `core.gitProxy`, `core.askPass`,
+  `core.alternateRefsCommand`, a `credential` helper, a remote's `uploadpack` or `vcs`, a
+  `protocol` rule (`allow`), a hook (`hook.<name>.*`), or a filter. The line then names the setting.
+  Set it in your own configuration (`git config --global`) instead, where it is used. The fetch uses
+  ssh, https, http, git or a path on this machine: never `ext::`, and another remote helper only
+  when your own configuration always allows it.
+- **When**: once for each task when the runner starts or the task ends, and again when the tip of
+  its target has moved, by that fetch or any other. Only the commits since the last look are tested.
+  While no tip moves, no `git` is started for a look.
+- **How far back**: at the first look, to the commit the task started from (or merged from its target
+  since), and never more than the 300 newest commits of the target. What was tested is kept in
+  memory, so the next runner makes that first look once more.
 - **Not judged**: a task whose branch is gone; a task in a repository whose refs are not in git's
   plain files (another ref storage, SHA-256, a repository extension); and one in a checkout whose
   own git configuration declares a filter, which the runner's output says.
+- **What it cannot tell**: work that was edited before the merge, in a commit that does not name the
+  task, or for a retried task was made before its last end, is not found, and `ofs resolve` is there
+  for it. Work that was merged and then taken back is resolved all the same, because it was in the
+  target. A message that only speaks of one other task, in one of the forms above, names it.
 
-`resolve.auto: false` in the machine config turns it off ([`config.md`](config.md#fields)).
+`resolve.auto: false` in the machine config turns all of it off, the fetch included
+([`config.md`](config.md#fields)).
 
 ### `ofs register <path> [--checkout owner/name=<dir> ...] [--branch <name> | --worktree] [--json]`
 
@@ -2333,7 +2368,16 @@ holding:
    1  npx vitest run test/exec/gates.test.ts  t-d235sm  for 3.2 s  pid 41876
 waiting:
   10  check checkpoint  t-hwgb62  since 8.0 s  pid 40211
+  10  npm run build  t-w92jtv  since 4.1 s  pid 41902  turn after t-m8x2vc
+  10  check check  t-m8x2vc  since 2.6 s  pid 40211
 ```
+
+`turn after <task>` is in the row of a waiter that waits for its turn: a command of that task
+asked later and goes first, because that task's last grant is longer ago
+([`work-pool.md`](work-pool.md#whose-turn-it-is)). The command it names still waits and takes no
+more units than this one, or holds units it was granted when there was room for either of the
+two and not for both. It reads `turn after a command of no task` when that command is a
+person's. In `--json` it is `turnAfter`, absent in every other row.
 
 `--history` adds what the pool measured, one entry for each command it has seen (at most 200,
 the last 20 runs of each, nothing older than 14 days): the runs, and the medians of wall time,

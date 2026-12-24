@@ -10,8 +10,13 @@ import { useTemp } from "./helpers.js";
 import { RESERVED_ENV_NAMES } from "../../src/exec/command-stage.js";
 import { parseTimes } from "../../src/exec/commands.js";
 import { UNITS_ENV } from "../../src/exec/work.js";
+import { turnsBehind, type SeenRow } from "../../src/runtime/work-core.js";
 import { execKey, learnedWidth } from "../../src/runtime/work-history.js";
-import { grantFor, type Entry } from "../../src/runtime/work-rule.js";
+import {
+  grantFor,
+  turnTaken,
+  type Entry,
+} from "../../src/runtime/work-rule.js";
 import {
   nextSize,
   REST_RUNS,
@@ -33,7 +38,7 @@ function waiter(
 }
 const holder = (id: string, granted: number, party = id): Entry =>
   waiter(id, granted, { granted, party });
-const rule = { size: 10, now: 2000, passMs: 60_000 };
+const rule = { size: 10, now: 2000, passMs: 60_000, turns: [] };
 
 const temp = useTemp();
 
@@ -78,16 +83,6 @@ describe("who goes next in the work pool", () => {
     expect(grantFor("big", entries.slice(1), rule)).toBe(10);
   });
 
-  it("serves the task that holds the fewest units first, then by arrival", () => {
-    const entries = [
-      holder("h", 8, "task-1"),
-      waiter("second-of-1", 2, { party: "task-1" }),
-      waiter("first-of-2", 2, { party: "task-2" }),
-    ];
-    expect(grantFor("first-of-2", entries, rule)).toBe(2);
-    expect(grantFor("second-of-1", entries, rule)).toBe(undefined);
-  });
-
   it("does not give the same free units to two waiters", () => {
     const entries = [holder("h", 7), waiter("a", 2), waiter("b", 2)];
     expect(grantFor("a", entries, rule)).toBe(2);
@@ -100,8 +95,108 @@ describe("who goes next in the work pool", () => {
       waiter("old", 1, { party: "task-1", enqueuedAt: 2000 - 60_000 }),
       waiter("new", 1, { party: "task-2" }),
     ];
-    expect(grantFor("old", entries, rule)).toBe(1);
-    expect(grantFor("new", entries, rule)).toBe(undefined);
+    const turns = ["task-1"];
+    expect(grantFor("old", entries, { ...rule, turns })).toBe(1);
+    expect(grantFor("new", entries, { ...rule, turns })).toBe(undefined);
+  });
+});
+
+describe("the turns of the tasks in the work pool", () => {
+  it("serves the task whose last grant is longest ago first, then by arrival", () => {
+    const entries = [
+      holder("h", 8, "task-2"),
+      waiter("a-of-1", 2, { party: "task-1" }),
+      waiter("b-of-1", 2, { party: "task-1" }),
+      waiter("a-of-2", 2, { party: "task-2" }),
+    ];
+    const next = (turns: string[], of = entries) =>
+      of.filter((e) => grantFor(e.id, of, { ...rule, turns }) !== undefined);
+    // It counts who was granted last, not who holds units now: task 2 still holds its own.
+    expect(next(["task-2", "task-1"])).toMatchObject([{ id: "a-of-2" }]);
+    expect(next(["task-1", "task-2"])).toMatchObject([{ id: "a-of-1" }]);
+    // One that was never granted goes before all that were.
+    expect(next(["task-1"])).toMatchObject([{ id: "a-of-2" }]);
+    const fresh = [...entries, waiter("new", 2)];
+    expect(next(["task-2", "task-1"], fresh)).toMatchObject([{ id: "new" }]);
+  });
+
+  it("orders by when a command was granted, not by when it ended", () => {
+    // Task a's long command ran while task b was granted a short one: both ask again.
+    const turns = turnTaken(turnTaken([], "task-a"), "task-b");
+    const entries = [
+      holder("h", 9),
+      waiter("b", 1, { party: "task-b" }),
+      waiter("a", 1, { party: "task-a" }),
+    ];
+    expect(grantFor("a", entries, { ...rule, turns })).toBe(1);
+    expect(grantFor("b", entries, { ...rule, turns })).toBe(undefined);
+  });
+
+  it("names the command a waiter's turn is after, and none when only room is short", () => {
+    const behind = (light: Entry, others: SeenRow[], turns: string[]) =>
+      turnsBehind([light, ...others], { ...rule, turns }).get(light.id)?.id;
+    const mine = waiter("mine", 2, { party: "task-a" });
+    // A later waiter that goes first and fits whenever this one does; a wider one it can pass.
+    expect(behind(mine, [waiter("same", 2)], ["task-a"])).toBe("same");
+    expect(behind(mine, [waiter("wide", 5)], ["task-a"])).toBe(undefined);
+    // A later one that holds units: 10 in all, and what the others held at its grant.
+    const held = (others: number) => [{ ...holder("h", 2), size: 10, others }];
+    expect(behind(mine, held(8), [])).toBe("h");
+    expect(behind(mine, held(9), [])).toBe(undefined);
+    expect(behind(mine, held(6), [])).toBe(undefined);
+  });
+
+  it("moves a task to the end of the turns at its grant, and remembers 200", () => {
+    expect(turnTaken([], "a")).toEqual(["a"]);
+    expect(turnTaken(["a", "b", "c"], "a")).toEqual(["b", "c", "a"]);
+    const many = Array.from({ length: 200 }, (_, i) => `t-${i}`);
+    expect(turnTaken(many, "new")).toEqual([...many.slice(1), "new"]);
+    expect(turnTaken(many, "t-0")).toHaveLength(200);
+  });
+
+  it("grants a task that is alone on the machine exactly as by arrival alone", () => {
+    /** The rule as it was for one task: every waiter holds the same, so arrival decides. */
+    const byArrival = (entries: Entry[]): (number | undefined)[] => {
+      let free = 10 - entries.reduce((sum, e) => sum + (e.granted ?? 0), 0);
+      let shut = false;
+      return entries.map((e) => {
+        const units = e.weight === "all" ? 10 : e.weight;
+        if (e.granted !== undefined || shut) return undefined;
+        if (units > free) {
+          shut = rule.now - e.enqueuedAt >= rule.passMs;
+          return undefined;
+        }
+        free -= units;
+        return units;
+      });
+    };
+    const weights = [1, 4, 7, "all"] as const;
+    const party = "task-1";
+    /** What is held, and how many of the three waiters have waited past the limit. */
+    const before = [1, 4, 9].flatMap((held) =>
+      [0, 1, 2].map((aged) => ({ held, aged })),
+    );
+    const asked = weights.flatMap((a) =>
+      weights.flatMap((b) => weights.map((c) => [a, b, c])),
+    );
+    let granted = 0;
+    for (const { held, aged } of before)
+      for (const three of asked) {
+        const waiting = three.map((weight, at) =>
+          waiter(`${at}`, weight, {
+            party,
+            enqueuedAt: at < aged ? 2000 - 60_000 : 1000,
+          }),
+        );
+        const entries = [holder("h", held, party), ...waiting];
+        const expected = byArrival(entries).slice(1);
+        granted += expected.filter((units) => units !== undefined).length;
+        const grants = (turns: string[]) =>
+          waiting.map((e) => grantFor(e.id, entries, { ...rule, turns }));
+        expect(grants([])).toEqual(expected);
+        expect(grants([party])).toEqual(expected);
+      }
+    expect(granted).toBeGreaterThan(100);
   });
 });
 

@@ -26,17 +26,23 @@ interface Compared {
 interface OutputCondition extends Compared {
   output: string;
   gate?: undefined;
+  /**
+   * The condition holds only when the task's work is also at the commit it was at when the stage
+   * was last left with this value (`sameWorkSince`). Never with `of`: it is about the stage left.
+   */
+  workUnchanged?: true;
 }
 
 /** A condition on the choice of the last answer to a gate of a stage. */
 interface GateCondition extends Compared {
   gate: string;
   output?: undefined;
+  workUnchanged?: undefined;
 }
 
 /**
  * `x-ofs.when` on an edge. Exactly one of `output` and `gate`, and exactly one of `equals` and
- * `in`.
+ * `in`; `workUnchanged` narrows a condition on an output.
  */
 export type EdgeCondition = OutputCondition | GateCondition;
 
@@ -55,6 +61,19 @@ function compared(entry: WhenFields, where: string): Compared {
     );
   }
   return { in: list.data };
+}
+
+/** Whether the condition asks for unchanged work too: `true`, on an output of the stage left. */
+function asksUnchanged(entry: WhenFields, where: string): boolean {
+  const value = entry["workUnchanged"];
+  if (value === undefined) return false;
+  const misplaced = entry["gate"] !== undefined || entry["of"] !== undefined;
+  if (value !== true || misplaced) {
+    throw new ConfigError(
+      `${where}: x-ofs.when.workUnchanged is true, beside an output of the stage the edge leaves (no gate and no of)`,
+    );
+  }
+  return true;
 }
 
 /** `x-ofs.when` of an edge, or undefined when the edge carries no condition. */
@@ -83,7 +102,12 @@ export function edgeCondition(edge: Edge): EdgeCondition | undefined {
       `${where}: x-ofs.when reads an output key or a gate, never both`,
     );
   }
-  if (output.success) return { ...rest, output: output.data };
+  const unchanged = asksUnchanged(entry.data, where);
+  if (output.success) {
+    const condition: OutputCondition = { ...rest, output: output.data };
+    if (unchanged) condition.workUnchanged = true;
+    return condition;
+  }
   if (gate.success) return { ...rest, gate: gate.data };
   throw new ConfigError(
     `${where}: x-ofs.when needs an output key or a gate name`,

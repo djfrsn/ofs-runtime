@@ -11,9 +11,18 @@ function sawValue(condition: EdgeConditionPayload): string {
     : `sha256 ${condition.digest.slice(0, 12)} (${condition.length} characters)`;
 }
 
+/** What a condition that also asked for unchanged work saw; "" for any other. */
+function unchangedText(condition: EdgeConditionPayload): string {
+  const same = condition.workUnchanged;
+  return same === undefined
+    ? ""
+    : `, the work unchanged since visit ${same.visit}`;
+}
+
 /**
- * `by code`, `by <worker>: 2 of 3`, `by output <stage>.<key> = <value>`, or
- * `by gate <name> = <answer>`; `by condition: none held` for the edge that carries none. An edge
+ * `by code`, `by <worker>: 2 of 3`, `by output <stage>.<key> = <value>` (and `, the work unchanged
+ * since visit <n>` when the condition asked for that), or `by gate <name> = <answer>`;
+ * `by condition: none held` for the edge that carries none. An edge
  * taken after the runtime's gate at a visit limit names the answer that let it be taken
  * (docs/execution.md).
  */
@@ -51,5 +60,5 @@ function choiceText(
     condition.gate !== undefined
       ? `gate ${condition.gate}`
       : `output ${condition.of}.${condition.output}`;
-  return `by ${read} = ${sawValue(condition)}`;
+  return `by ${read} = ${sawValue(condition)}${unchangedText(condition)}`;
 }

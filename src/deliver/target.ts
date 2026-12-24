@@ -24,11 +24,12 @@ import {
   type ProgramResult,
 } from "./programs.js";
 
-/** How a delivery runs one command of `git` or `gh`. */
+/** How a delivery runs one command of `git` or `gh`, with `input` on its standard input. */
 export type RunTool = (
   file: string,
   args: readonly string[],
   cwd: string,
+  input?: string,
 ) => Promise<ProgramResult>;
 
 /** Why a step of a delivery could not be done. */
@@ -81,8 +82,9 @@ export function toolRunner(
   timeoutMs = PROGRAM_TIMEOUT_MS,
   secrets: readonly string[] = [],
 ): RunTool {
-  return async (file, args, cwd) => {
-    const result = await runProgram(file, args, { cwd, env, timeoutMs });
+  return async (file, args, cwd, input) => {
+    const options = { cwd, env, timeoutMs, input };
+    const result = await runProgram(file, args, options);
     if (secrets.length === 0) return result;
     return {
       code: result.code,

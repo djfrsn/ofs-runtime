@@ -1,0 +1,270 @@
+/**
+ * What the tests of the runner's own resolutions share (`found-work.test.ts`,
+ * `found-work-fetch.test.ts`): a failed task of a factory with one repository, its work and its
+ * squash merge, and a runner that runs beside the test. The target's tip is moved as a fetch or a
+ * merge moves it: by changing the ref of the checkout.
+ */
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, expect } from "vitest";
+import { z } from "zod";
+import { reply } from "../../src/exec/fake-agent.js";
+import { updateConfig } from "../../src/registry/config.js";
+import { registerFactory } from "../../src/registry/registry.js";
+import { openRuntime } from "../../src/runtime/runtime.js";
+import { runStartLoop } from "../../src/runtime/start.js";
+import { countLaunches } from "../helpers/count-spawns.js";
+import {
+  cli,
+  type CliRun,
+  fakeDrivers,
+  gitIn,
+  makeRepo,
+  parseJson,
+  personEnv,
+  sampleRules,
+  taskIdFrom,
+  useTemp,
+  writeFactory,
+} from "./helpers.js";
+
+export const temp = useTemp();
+/** Where the launches are counted: it outlives the tests, as the counter does. */
+const logs = mkdtempSync(join(tmpdir(), "ofs-found-work-"));
+afterAll(() => rmSync(logs, { recursive: true, force: true }));
+
+const Shown = z.looseObject({
+  status: z.string(),
+  resolved: z.looseObject({ note: z.string(), by: z.string() }).optional(),
+});
+const LogLine = z.looseObject({
+  type: z.string(),
+  payload: z.looseObject({}),
+});
+
+/** An agent that never makes the file its check asks for, so its task fails. */
+const failing = () =>
+  fakeDrivers(
+    sampleRules([
+      {
+        kind: "stage",
+        stage: "implement",
+        reply: reply.done({ summary: "nothing" }),
+      },
+    ]),
+  ).factory;
+
+export interface Failed {
+  env: NodeJS.ProcessEnv;
+  taskId: string;
+  branch: string;
+  /** The task's worktree. */
+  worktree: string;
+  /** The person's checkout, on `main`. */
+  checkout: string;
+  ofs: (args: string[], now?: () => number) => Promise<CliRun>;
+  /** `ofs start --drain`: a runner that starts, looks once and ends. */
+  start: (now?: () => number) => Promise<string>;
+}
+
+/** What a test changes before the task runs. */
+interface Before {
+  factory?: (dir: string) => void;
+  checkout?: (dir: string) => void;
+}
+
+/**
+ * A failed task of a factory with one repository; its branch has no commit of its own yet. The
+ * runner fetches nothing until the test sets an interval.
+ */
+export async function failedTask(before: Before = {}): Promise<Failed> {
+  const home = temp("home");
+  const env = personEnv({ OFS_HOME: home });
+  const checkout = makeRepo(
+    join(temp("repo"), "app"),
+    "git@github.com:acme-test/app.git",
+  );
+  before.checkout?.(checkout);
+  const factory = writeFactory(temp("factory"), {
+    name: "found-factory",
+    repositories: [{ owner: "acme-test", name: "app" }],
+  });
+  before.factory?.(factory);
+  const registered = await registerFactory(factory, {
+    env,
+    checkouts: { "acme-test/app": checkout },
+  });
+  updateConfig(env, (config) => {
+    config.resolve.fetchMinutes = 0;
+  });
+  const driverFactory = failing();
+  const ofs = (args: string[], now = Date.now) =>
+    cli(args, { home, cwd: checkout, driverFactory, runtime: { now } });
+  const ran = await ofs(["run", "make a change"]);
+  expect(ran.code, ran.err).toBe(1);
+  const taskId = taskIdFrom(ran.out);
+  const id = registered.factory.id;
+  return {
+    env,
+    taskId,
+    branch: `ofs/${taskId}`,
+    worktree: join(home, "factories", id, "workspaces", taskId, "app"),
+    checkout,
+    ofs,
+    start: async (now) => {
+      const started = await ofs(["start", "--drain"], now);
+      expect(started.code, started.err).toBe(0);
+      return started.out;
+    },
+  };
+}
+
+/** Commits files in a folder and returns the commit. */
+export function commit(
+  dir: string,
+  files: Record<string, string>,
+  message = "work",
+): string {
+  for (const [name, text] of Object.entries(files))
+    writeFileSync(join(dir, name), text);
+  gitIn(dir, "add", ".");
+  gitIn(dir, "commit", "-q", "-m", message);
+  return gitIn(dir, "rev-parse", "HEAD");
+}
+
+/**
+ * A commit made `minutes` from now by its own date, which git keeps in whole seconds: one that
+ * names a task counts only when it is later than the end of the task.
+ */
+export function commitLater(
+  minutes: number,
+  ...what: Parameters<typeof commit>
+): string {
+  const seconds = Math.floor(Date.now() / 1000) + minutes * 60;
+  process.env["GIT_COMMITTER_DATE"] = `@${seconds} +0000`;
+  try {
+    return commit(...what);
+  } finally {
+    delete process.env["GIT_COMMITTER_DATE"];
+  }
+}
+
+/** The task's own work: two files, in two commits. */
+export function work(s: Failed): void {
+  commit(s.worktree, { "one.txt": "one\n" });
+  commit(s.worktree, { "two.txt": "two\n" });
+}
+
+/** Puts the task's branch into `main` as one new commit, as a forge squashes a pull request. */
+export function squash(s: Failed): string {
+  gitIn(s.checkout, "merge", "--squash", "-q", s.branch);
+  gitIn(s.checkout, "commit", "-q", "-m", "squashed");
+  return gitIn(s.checkout, "rev-parse", "HEAD");
+}
+
+/** The note of work that the merge test found in `branch`. */
+export const mergedNote = (branch: string, at: string) =>
+  `its work is in ${branch} at ${at.slice(0, 12)}: merging the task's branch there changes nothing`;
+
+/** The payloads of the task's `task.resolved` events. */
+export async function resolutions(s: Failed) {
+  const { out } = await s.ofs(["log", s.taskId, "--json"]);
+  return out
+    .trim()
+    .split("\n")
+    .map((line) => parseJson(LogLine, line))
+    .filter((event) => event.type === "task.resolved")
+    .map((event) => event.payload);
+}
+
+export async function expectUnresolved(s: Failed): Promise<void> {
+  expect(await resolutions(s)).toEqual([]);
+  const shown = await s.ofs(["show", s.taskId, "--json"]);
+  const task = parseJson(Shown, shown.out);
+  expect([task.status, task.resolved]).toEqual(["failed", undefined]);
+}
+
+const launchLog = join(logs, "launches.tsv");
+let counting = false;
+
+/** The programs `src/` started since the first runner of `withRunner`, as `git <words>`. */
+const launchedSoFar = () =>
+  existsSync(launchLog)
+    ? readFileSync(launchLog, "utf8")
+        .split("\n")
+        .map((line) => line.split("\t"))
+        .filter(([, , caller]) => caller === "src")
+        .map(([, , , command = ""]) => command)
+    : [];
+
+interface Runner {
+  /** What the runner printed. */
+  lines: string[];
+  /** The programs it started. */
+  launches: () => string[];
+  /** Waits for twenty more passes of its loop. */
+  morePasses: () => Promise<void>;
+  /** Waits for a line that holds `text`. */
+  said: (text: string) => Promise<void>;
+  /** Moves the clock of its stores on. */
+  advance: (minutes: number) => void;
+}
+
+/** Runs `use` beside a runner that polls every 5 ms, and stops it. */
+export async function withRunner(
+  s: Failed,
+  use: (runner: Runner) => Promise<void>,
+): Promise<void> {
+  if (!counting) countLaunches(launchLog);
+  counting = true;
+  const before = launchedSoFar().length;
+  let ahead = 0;
+  const runtime = openRuntime({
+    env: s.env,
+    driverFactory: failing(),
+    pollMs: 5,
+    now: () => Date.now() + ahead,
+  });
+  const stop = new AbortController();
+  const lines: string[] = [];
+  let passes = 0;
+  const loop = runStartLoop(runtime, {
+    signal: stop.signal,
+    log: (line) => void lines.push(line),
+    // Told once in every pass of the loop, after the look.
+    deliveries: () => ({
+      busy: 0,
+      look: () => void (passes += 1),
+      end: () => Promise.resolve(),
+    }),
+  });
+  try {
+    await use({
+      lines,
+      launches: () => launchedSoFar().slice(before),
+      morePasses: async () => {
+        const until = passes + 20;
+        await expect
+          .poll(() => passes, { timeout: 20_000, interval: 5 })
+          .toBeGreaterThan(until);
+      },
+      said: async (text) => {
+        await expect
+          .poll(() => lines.join("\n"), { timeout: 20_000 })
+          .toContain(text);
+      },
+      advance: (minutes) => void (ahead += minutes * 60_000),
+    });
+  } finally {
+    stop.abort();
+    await loop;
+    await runtime.close();
+  }
+}

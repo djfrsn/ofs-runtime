@@ -191,7 +191,7 @@ describe("the work pool, every order of events", () => {
     const total = run(cases, true);
     note("one task twice", total);
     expect(total.failures).toEqual([]);
-    expect(total.states).toBe(FULL ? 8_282 : 4_940);
+    expect(total.states).toBe(FULL ? 15_458 : 9_216);
   });
 });
 
@@ -213,6 +213,23 @@ describe("the three ways to ask for the whole pool", () => {
       expect(new Set(counts.map(String)).size).toBe(1);
     }
   });
+});
+
+/**
+ * A greedy task: two commands of task a, one of task b and one of no task, of weight 1, all of
+ * which ask again and again.
+ */
+const greedy = (size: number, own: readonly Weight[], b: Weight): Bounds => ({
+  requesters: [
+    ...own.map((weight) => ({ weight, party: "task a" })),
+    { weight: b, party: "task b" },
+    { weight: 1, party: "shell", noTask: true },
+  ],
+  sizes: [size],
+  asks: Infinity,
+  deaths: 0,
+  silences: 0,
+  resizes: 0,
 });
 
 describe("the work pool, commands that ask for ever", () => {
@@ -246,12 +263,35 @@ describe("the work pool, commands that ask for ever", () => {
     const total = run([...three, ...silent, ...(FULL ? four : [])], true);
     note("for ever", total);
     expect(total.failures).toEqual([]);
-    expect(total.states).toBe(FULL ? 72_282 : 27_214);
+    expect(total.states).toBe(FULL ? 534_292 : 143_323);
+  });
+
+  it("gives the others their turn beside a greedy task, and starves nobody", () => {
+    const cases = (FULL ? SIZES : [2]).flatMap((size) => {
+      const weights = [...new Set<Weight>([1, size])];
+      return choices(weights, 2).flatMap((own) =>
+        weights.map((b) => greedy(size, own, b)),
+      );
+    });
+    const total = run(cases, true);
+    note("a greedy task", total);
+    expect(total.failures).toEqual([]);
+    expect(total.states).toBe(FULL ? 219_517 : 64_206);
+  });
+
+  it("finds the greedy task that is granted twice in a row when the turns are taken out", () => {
+    const out = explore({ ...greedy(1, [1, 1], 1), noTurns: true });
+    expect(out.failures).toMatchObject([
+      {
+        property: "fair turns",
+        detail: "r0 went while r2 waited, fitted, and had the earlier turn",
+      },
+    ]);
   });
 
   it("finds the heavy waiter that light ones pass for ever when the pass limit is taken out", () => {
     const out = explore({
-      requesters: alone([1, 1, 2]),
+      requesters: alone([2, 1, 1]),
       sizes: [2],
       asks: Infinity,
       deaths: 0,
@@ -264,7 +304,7 @@ describe("the work pool, commands that ask for ever", () => {
     );
     expect(starvation(out.nodes)).toMatchObject({
       property: "no starvation",
-      detail: expect.stringContaining("r2 waits for ever"),
+      detail: expect.stringContaining("r0 waits for ever"),
     });
   });
 });

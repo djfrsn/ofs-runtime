@@ -3,162 +3,33 @@
  * (docs/cli.md, "Resolved by the runtime"; D-found-work-1). The target's tip is moved here as a
  * fetch or a merge moves it: by changing the ref of the checkout.
  */
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
-import { z } from "zod";
-import { reply } from "../../src/exec/fake-agent.js";
+import { describe, expect, it } from "vitest";
 import { updateConfig } from "../../src/registry/config.js";
-import { registerFactory } from "../../src/registry/registry.js";
-import { openRuntime } from "../../src/runtime/runtime.js";
-import { runStartLoop } from "../../src/runtime/start.js";
-import { countLaunches } from "../helpers/count-spawns.js";
 import {
-  cli,
-  type CliRun,
-  fakeDrivers,
-  gitIn,
-  makeRepo,
-  parseJson,
-  personEnv,
-  sampleRules,
-  taskIdFrom,
-  useTemp,
-  writeFactory,
-} from "./helpers.js";
-
-const temp = useTemp();
-/** Where the launches are counted: it outlives the tests, as the counter does. */
-const logs = mkdtempSync(join(tmpdir(), "ofs-found-work-"));
-afterAll(() => rmSync(logs, { recursive: true, force: true }));
+  commit,
+  commitLater,
+  expectUnresolved,
+  failedTask,
+  mergedNote,
+  resolutions,
+  squash,
+  withRunner,
+  work,
+} from "./found-work-kit.js";
+import { cli, fakeDrivers, gitIn, taskIdFrom } from "./helpers.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const Shown = z.looseObject({
-  status: z.string(),
-  resolved: z.looseObject({ note: z.string(), by: z.string() }).optional(),
-});
-const LogLine = z.looseObject({
-  type: z.string(),
-  payload: z.looseObject({}),
-});
-
-/** An agent that never makes the file its check asks for, so its task fails. */
-const failing = () =>
-  fakeDrivers(
-    sampleRules([
-      {
-        kind: "stage",
-        stage: "implement",
-        reply: reply.done({ summary: "nothing" }),
-      },
-    ]),
-  ).factory;
-
-interface Failed {
-  env: NodeJS.ProcessEnv;
-  taskId: string;
-  branch: string;
-  /** The task's worktree. */
-  worktree: string;
-  /** The person's checkout, on `main`. */
-  checkout: string;
-  ofs: (args: string[], now?: () => number) => Promise<CliRun>;
-  /** `ofs start --drain`: a runner that starts, looks once and ends. */
-  start: (now?: () => number) => Promise<string>;
-}
-
-/** A failed task of a factory with one repository; its branch has no commit of its own yet. */
-async function failedTask(change?: (factory: string) => void): Promise<Failed> {
-  const home = temp("home");
-  const env = personEnv({ OFS_HOME: home });
-  const checkout = makeRepo(
-    join(temp("repo"), "app"),
-    "git@github.com:acme-test/app.git",
-  );
-  const factory = writeFactory(temp("factory"), {
-    name: "found-factory",
-    repositories: [{ owner: "acme-test", name: "app" }],
-  });
-  change?.(factory);
-  const registered = await registerFactory(factory, {
-    env,
-    checkouts: { "acme-test/app": checkout },
-  });
-  const driverFactory = failing();
-  const ofs = (args: string[], now = Date.now) =>
-    cli(args, { home, cwd: checkout, driverFactory, runtime: { now } });
-  const ran = await ofs(["run", "make a change"]);
-  expect(ran.code, ran.err).toBe(1);
-  const taskId = taskIdFrom(ran.out);
-  const id = registered.factory.id;
-  return {
-    env,
-    taskId,
-    branch: `ofs/${taskId}`,
-    worktree: join(home, "factories", id, "workspaces", taskId, "app"),
-    checkout,
-    ofs,
-    start: async (now) => {
-      const started = await ofs(["start", "--drain"], now);
-      expect(started.code, started.err).toBe(0);
-      return started.out;
-    },
-  };
-}
-
-/** Commits files in a folder and returns the commit. */
-function commit(dir: string, files: Record<string, string>): string {
-  for (const [name, text] of Object.entries(files))
-    writeFileSync(join(dir, name), text);
-  gitIn(dir, "add", ".");
-  gitIn(dir, "commit", "-q", "-m", "work");
-  return gitIn(dir, "rev-parse", "HEAD");
-}
-
-/** The task's own work: two files, in two commits. */
-function work(s: Failed): void {
-  commit(s.worktree, { "one.txt": "one\n" });
-  commit(s.worktree, { "two.txt": "two\n" });
-}
-
-/** Puts the task's branch into `main` as one new commit, as a forge squashes a pull request. */
-function squash(s: Failed): string {
-  gitIn(s.checkout, "merge", "--squash", "-q", s.branch);
-  gitIn(s.checkout, "commit", "-q", "-m", "squashed");
-  return gitIn(s.checkout, "rev-parse", "HEAD");
-}
-
-/** The payloads of the task's `task.resolved` events. */
-async function resolutions(s: Failed) {
-  const { out } = await s.ofs(["log", s.taskId, "--json"]);
-  return out
-    .trim()
-    .split("\n")
-    .map((line) => parseJson(LogLine, line))
-    .filter((event) => event.type === "task.resolved")
-    .map((event) => event.payload);
-}
-
-async function expectUnresolved(s: Failed): Promise<void> {
-  expect(await resolutions(s)).toEqual([]);
-  const shown = await s.ofs(["show", s.taskId, "--json"]);
-  const task = parseJson(Shown, shown.out);
-  expect([task.status, task.resolved]).toEqual(["failed", undefined]);
-}
+/** A clock that is `minutes` ahead. */
+const inMinutes = (minutes: number) => () => Date.now() + minutes * 60_000;
 
 describe("a failed task whose work is in its target when the runner starts", () => {
   it("is resolved by the runtime after a squash merge, once", async () => {
     const s = await failedTask();
     work(s);
     const tip = squash(s);
-    const note = `its work is in main at ${tip.slice(0, 12)}`;
+    const note = mergedNote("main", tip);
 
     expect(await s.start()).toContain(
       `found-factory ${s.taskId} resolved: ${note}`,
@@ -219,6 +90,99 @@ describe("a failed task whose work is in its target when the runner starts", () 
     );
     expect(shown.out).toMatch(new RegExp(`${s.taskId} +failed \\(resolved\\)`));
   });
+
+  it("is resolved with the commit that held the work, when a later one changed its lines", async () => {
+    const s = await failedTask();
+    work(s);
+    commit(s.checkout, { "other.txt": "other\n" });
+    const landed = squash(s);
+    commit(s.checkout, { "one.txt": "changed since\n" });
+    await s.start();
+    expect(await resolutions(s)).toMatchObject([
+      { commit: landed, note: mergedNote("main", landed) },
+    ]);
+  });
+});
+
+describe("a commit on the target that names the task", () => {
+  it("resolves it although its work was edited, and merged before the task ended", async () => {
+    const s = await failedTask();
+    work(s);
+    const at = commitLater(
+      -10,
+      s.checkout,
+      { "one.txt": "edited\n" },
+      `A better one (#7)\n\nTask: ${s.taskId}\nCo-Authored-By: a <a@example.invalid>`,
+    );
+    commit(s.checkout, { "one.txt": "edited again\n" });
+    await s.start();
+    expect(await resolutions(s)).toMatchObject([
+      {
+        note: `its work is in main at ${at.slice(0, 12)}: the commit names the task`,
+        commit: at,
+        by: "runtime",
+      },
+    ]);
+  });
+
+  it("comes before the clean merge", async () => {
+    const s = await failedTask();
+    work(s);
+    squash(s);
+    const named = commitLater(
+      1,
+      s.checkout,
+      { "three.txt": "three\n" },
+      `The rest\n\nThe work of factory task X-name (${s.taskId}), by hand.`,
+    );
+    await s.start();
+    expect(await resolutions(s)).toMatchObject([{ commit: named }]);
+  });
+
+  it("does not resolve it beside another task's id, or as a mention", async () => {
+    const s = await failedTask();
+    work(s);
+    const two = `Two (task ${s.taskId}) (task t-abc123)`;
+    const mention = `More, follows ${s.taskId}`;
+    commitLater(1, s.checkout, { "one.txt": "b\n" }, two);
+    commitLater(2, s.checkout, { "one.txt": "c\n" }, mention);
+    await s.start();
+    await expectUnresolved(s);
+  });
+
+  it("does not resolve one that committed nothing", async () => {
+    const s = await failedTask();
+    const trailer = `None\n\nTask: ${s.taskId}`;
+    commitLater(1, s.checkout, { "one.txt": "b\n" }, trailer);
+    await s.start();
+    await expectUnresolved(s);
+  });
+
+  it("does not resolve it again after a retry that added commits and failed", async () => {
+    const s = await failedTask();
+    work(s);
+    const trailer = `Edited\n\nTask: ${s.taskId}`;
+    const first = commitLater(1, s.checkout, { "one.txt": "b\n" }, trailer);
+    await s.start();
+    expect(await resolutions(s)).toMatchObject([{ commit: first }]);
+
+    commit(s.worktree, { "three.txt": "three\n" });
+    const retried = await s.ofs(["retry", s.taskId], inMinutes(10));
+    expect(retried.code, retried.err).toBe(1);
+    await s.start(inMinutes(11));
+    expect(await resolutions(s)).toHaveLength(1);
+    const shown = await s.ofs(["show", s.taskId]);
+    expect(shown.out).toContain("status: failed");
+    expect(shown.out).not.toContain("resolved:");
+
+    // One made after the second end is of the work as it is now.
+    const second = commitLater(20, s.checkout, { "one.txt": "c\n" }, trailer);
+    await s.start(inMinutes(21));
+    expect(await resolutions(s)).toMatchObject([
+      { commit: first },
+      { commit: second },
+    ]);
+  });
 });
 
 describe("a failed task the runtime leaves as it is", () => {
@@ -249,6 +213,17 @@ describe("a failed task the runtime leaves as it is", () => {
     await expectUnresolved(s);
   });
 
+  it("whose work only makes the target what it was before the task", async () => {
+    const s = await failedTask({
+      checkout: (dir) => void commit(dir, { "one.txt": "one\n" }),
+    });
+    gitIn(s.worktree, "rm", "-q", "one.txt");
+    commit(s.worktree, {});
+    commit(s.checkout, { "other.txt": "other\n" });
+    await s.start();
+    await expectUnresolved(s);
+  });
+
   it("that a person already resolved", async () => {
     const s = await failedTask();
     work(s);
@@ -266,7 +241,7 @@ describe("a failed task the runtime leaves as it is", () => {
     work(s);
     squash(s);
     updateConfig(s.env, (config) => {
-      config.resolve = { auto: false };
+      config.resolve.auto = false;
     });
     await s.start();
     await expectUnresolved(s);
@@ -297,23 +272,25 @@ describe("the target branch", () => {
     gitIn(s.checkout, "update-ref", `${origin}/trunk`, tip);
     await s.start();
     expect(await resolutions(s)).toMatchObject([
-      { note: `its work is in trunk at ${tip.slice(0, 12)}` },
+      { note: mergedNote("trunk", tip) },
     ]);
   });
 
   it("is the one the factory delivers to, when it names one", async () => {
-    const s = await failedTask((factory) => {
-      const file = join(factory, "factory.yaml");
-      const text = readFileSync(file, "utf8");
-      const report = "      outputs: A one-line report.\n";
-      expect(text).toContain(report);
-      writeFileSync(
-        file,
-        text.replace(
-          report,
-          `${report}      x-ofs:\n        deliver: { base: release }\n`,
-        ),
-      );
+    const s = await failedTask({
+      factory: (dir) => {
+        const file = join(dir, "factory.yaml");
+        const text = readFileSync(file, "utf8");
+        const report = "      outputs: A one-line report.\n";
+        expect(text).toContain(report);
+        writeFileSync(
+          file,
+          text.replace(
+            report,
+            `${report}      x-ofs:\n        deliver: { base: release }\n`,
+          ),
+        );
+      },
     });
     work(s);
     gitIn(s.checkout, "branch", "release");
@@ -323,87 +300,50 @@ describe("the target branch", () => {
     gitIn(s.checkout, "branch", "-f", "release", tip);
     await s.start();
     expect(await resolutions(s)).toMatchObject([
-      { note: `its work is in release at ${tip.slice(0, 12)}` },
+      { note: mergedNote("release", tip) },
     ]);
   });
 });
 
+const merges = (launches: string[]) =>
+  launches.filter((command) => command.includes("merge-tree")).length;
+
 describe("a running runner", () => {
-  it("resolves the task when the target moves, and starts no program while it does not", async () => {
+  it("tests each new commit once, and starts no program while the target does not move", async () => {
     const s = await failedTask();
     work(s);
-    const log = join(logs, "launches.tsv");
-    countLaunches(log);
-    /** The programs `src/` started so far, as `git <words>`. */
-    const launches = () =>
-      existsSync(log)
-        ? readFileSync(log, "utf8")
-            .split("\n")
-            .map((line) => line.split("\t"))
-            .filter(([, , caller]) => caller === "src")
-            .map(([, , , command = ""]) => command)
-        : [];
-    const runtime = openRuntime({
-      env: s.env,
-      driverFactory: failing(),
-      pollMs: 5,
-    });
-    const stop = new AbortController();
-    const lines: string[] = [];
-    let passes = 0;
-    const loop = runStartLoop(runtime, {
-      signal: stop.signal,
-      log: (line) => void lines.push(line),
-      // Told once in every pass of the loop, after the look.
-      deliveries: () => ({
-        busy: 0,
-        look: () => void (passes += 1),
-        end: () => Promise.resolve(),
-      }),
-    });
-    const morePasses = async () => {
-      const until = passes + 20;
-      await expect
-        .poll(() => passes, { timeout: 20_000, interval: 5 })
-        .toBeGreaterThan(until);
-    };
-    try {
+    commit(s.checkout, { "one.txt": "another\n" });
+    await withRunner(s, async ({ launches, morePasses, said }) => {
       // The look of the start: the work is not there yet.
-      await expect
-        .poll(() => launches().filter((c) => c.includes("merge-tree")).length, {
-          timeout: 20_000,
-        })
-        .toBe(1);
+      await expect.poll(() => merges(launches()), { timeout: 20_000 }).toBe(1);
       await morePasses();
       const settled = launches();
+      // One for the checkout and three for the task.
+      expect(settled).toHaveLength(4);
       await morePasses();
       expect(launches()).toEqual(settled);
 
-      const tip = squash(s);
-      await expect
-        .poll(() => lines.join("\n"), { timeout: 20_000 })
-        .toContain(`${s.taskId} resolved: its work is in main at`);
+      // The work lands and its lines are changed again before the runner sees any of it.
+      const ref = "refs/remotes/origin/main";
+      gitIn(s.checkout, "update-ref", ref, "main");
+      commit(s.checkout, { "one.txt": "one\n" });
+      const landed = commit(s.checkout, { "two.txt": "two\n" });
+      const tip = commit(s.checkout, { "one.txt": "changed\n" });
+      gitIn(s.checkout, "update-ref", ref, tip);
+      await said(`${s.taskId} resolved: ${mergedNote("main", landed)}`);
       await morePasses();
       const all = launches();
-      // Two looks, and nothing in them but reads of this repository: no fetch and no forge.
-      expect(all.filter((c) => c.includes("merge-tree"))).toHaveLength(2);
+      // Two for the task this time: the new commits are read and tested by one git each.
+      expect(all).toHaveLength(settled.length + 3);
+      expect(merges(all)).toBe(2);
       // Windows finds the program as `git.EXE`, with the suffix as PATHEXT writes it.
       for (const command of all)
         expect(command).toMatch(
-          /git(?:\.exe)? (?:config|rev-parse|merge-tree)\b/i,
+          /git(?:\.exe)? (?:config|rev-list|rev-parse|merge-tree)\b/i,
         );
       await morePasses();
       expect(launches()).toEqual(all);
-      expect(
-        runtime.store(runtime.factories()[0]!).getTask(s.taskId),
-      ).toMatchObject({
-        status: "failed",
-        resolved: { by: "runtime", commit: tip },
-      });
-    } finally {
-      stop.abort();
-      await loop;
-      await runtime.close();
-    }
+    });
+    expect(await resolutions(s)).toHaveLength(1);
   });
 });

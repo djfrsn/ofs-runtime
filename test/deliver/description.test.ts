@@ -9,6 +9,7 @@ import {
   type DeliveryDescription,
 } from "../../src/deliver/description.js";
 import { ticketLine } from "../../src/deliver/tracker.js";
+import { namedTasks } from "../../src/runtime/found-work-git.js";
 
 const COMMIT = "a".repeat(40);
 const JIRA = {
@@ -49,9 +50,13 @@ describe("the sections of a description", () => {
       "## Test plan",
     ]);
     expect(body).toContain("Adds greet() and its test.");
-    expect(body.trimEnd().split("\n").at(-1)).toContain(
+    const lines = body.trimEnd().split("\n");
+    expect(lines.at(-3)).toContain(
       "Written by the ofs runtime for task t-abc123",
     );
+    // The trailer a squash merge carries into the commit, by which the runner finds the task.
+    expect(lines.slice(-2)).toEqual(["", "Task: t-abc123"]);
+    expect([...namedTasks(body)]).toEqual(["t-abc123"]);
   });
 
   it("hold the review section last, and only when the factory asks for one", () => {
@@ -61,8 +66,8 @@ describe("the sections of a description", () => {
     );
     expect(headings(asked).at(-1)).toBe("## Review");
     expect(asked).toContain("Verdict: approved, after 2 review(s).");
-    // Still before the footer, which is the last line of every description.
-    expect(asked.trimEnd().split("\n").at(-1)).toContain(
+    // Still before the footer, which ends every description.
+    expect(asked.trimEnd().split("\n").at(-3)).toContain(
       "Written by the ofs runtime",
     );
   });
