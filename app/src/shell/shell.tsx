@@ -20,10 +20,10 @@ import { BUILT_PAGES, type PageEntry } from "../pages/registry.ts";
 import { pageAddress, readAddress } from "./address.ts";
 import { PageCrash } from "./page-crash.tsx";
 import { useGateNews } from "./gate-news.ts";
-import { useOpenGroup } from "./groups.ts";
+import { useOpenGroup, waitingInAll } from "./groups.ts";
 import { useKnown } from "./known.ts";
 import { LiveProvider } from "./live-words.tsx";
-import { itemOf } from "./navigation.ts";
+import { itemOf, written } from "./navigation.ts";
 import { namedBy, PageArea, placed, titleOf, useGivenCrumbs } from "./page.tsx";
 import { useRail } from "./rail.ts";
 import {
@@ -90,11 +90,17 @@ function useLinks(): void {
   }, [addresses]);
 }
 
-function useWindowTitle(page: string, factory: string | undefined): void {
+/** How many gates wait, in any factory, stands first: a window in the background says it too. */
+function useWindowTitle(
+  waiting: number,
+  page: string,
+  factory: string | undefined,
+): void {
   useEffect(() => {
     const names = [page, factory, "ofs control room"];
-    document.title = names.filter((name) => name !== undefined).join(" · ");
-  }, [page, factory]);
+    const name = names.filter((one) => one !== undefined).join(" · ");
+    document.title = waiting > 0 ? `(${written(waiting)}) ${name}` : name;
+  }, [waiting, page, factory]);
 }
 
 function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
@@ -118,7 +124,7 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   useLinks();
   useNewPage(area, address.replace(/[?#].*$/s, ""));
   useGateNews(data?.gates, factory?.id);
-  useWindowTitle(namedBy(crumbs, title), viewed?.name);
+  useWindowTitle(waitingInAll(groups), namedBy(crumbs, title), viewed?.name);
 
   return (
     <div className="shell-window">

@@ -20,7 +20,7 @@ const dataOf = (answers: ReadonlyMap<string, unknown>) =>
   readTasks(answers.get(tasksPath(FACTORY)));
 
 const EACH = dataOf(ONE_OF_EACH);
-const list = listOf(EACH, FACTORY);
+const list = listOf(EACH);
 const rowOf = (id: string, from = list) => {
   const found = from.find(({ task }) => task.id === id);
   if (found === undefined) throw new Error(`no task ${id}`);
@@ -30,6 +30,7 @@ const shown = (filters: Partial<Filters>) =>
   rowsFor(list, { ...NO_FILTERS, ...filters }).map(({ text }) => text);
 
 const task = (other: Partial<TaskData>): TaskData => ({
+  factory: { id: FACTORY, name: "storefront" },
   id: "t-1",
   title: "Made up",
   status: "running",
@@ -59,7 +60,7 @@ test("a held task is under Held whatever else it is, until it has ended", () => 
 
 test("a status the page does not know is under no tab, and its row says the status", () => {
   const data = { ...EACH, tasks: [task({ status: "paused", stage: "spec" })] };
-  const [one] = listOf(data, FACTORY);
+  const [one] = listOf(data);
   expect(one?.tab).toBeUndefined();
   expect(one?.row).toMatchObject({
     mark: "ended",
@@ -154,7 +155,7 @@ test("a row is named by the task's name, links to the task and says how it was s
 
 test("a row without a name has the key, then the first line of the request, then the id", () => {
   const names = (other: Partial<TaskData>) =>
-    listOf({ ...EACH, tasks: [task(other)] }, FACTORY)[0]?.row;
+    listOf({ ...EACH, tasks: [task(other)] })[0]?.row;
   expect(names({ ticket: "X-key" })).toMatchObject({
     text: "X-key",
     title: "X-key · t-1",
@@ -205,7 +206,7 @@ test("each state has its mark and its words", () => {
 
 test("a hold that is not about the factory's files says what the server says", () => {
   const held = task({ holds: [HOLD, { kind: "other", message: "wait" }] });
-  const [one] = listOf({ ...EACH, tasks: [held] }, FACTORY);
+  const [one] = listOf({ ...EACH, tasks: [held] });
   expect(one?.row.pill?.detail).toBe(
     "The factory's files changed since it started · wait",
   );
@@ -225,7 +226,7 @@ test("a task finished by hand keeps its mark and says Resolved, with the commit"
   });
   const resolved = { note: "by hand", by: "release-desk" };
   const cancelled = task({ status: "cancelled", resolved });
-  const [one] = listOf({ ...EACH, tasks: [cancelled] }, FACTORY);
+  const [one] = listOf({ ...EACH, tasks: [cancelled] });
   expect(one?.row).toMatchObject({
     mark: "ended",
     state: "Cancelled, resolved",
@@ -235,10 +236,7 @@ test("a task finished by hand keeps its mark and says Resolved, with the commit"
 });
 
 test("a failed task with no stage and no reason says so", () => {
-  const [one] = listOf(
-    { ...EACH, tasks: [task({ status: "failed" })] },
-    FACTORY,
-  );
+  const [one] = listOf({ ...EACH, tasks: [task({ status: "failed" })] });
   expect(one?.row.pill).toEqual({
     state: "fail",
     word: "Failed",
@@ -247,17 +245,17 @@ test("a failed task with no stage and no reason says so", () => {
 });
 
 test("a task that was running when the runner stopped says that no runner has it", () => {
-  const stopped = listOf(dataOf(RUNNER_STOPPED), FACTORY);
+  const stopped = listOf(dataOf(RUNNER_STOPPED));
   expect(rowOf("t-run", stopped).pill).toMatchObject({ word: "No runner" });
   const waits = task({ status: "waiting_retry" });
-  const [one] = listOf({ ...EACH, tasks: [waits] }, FACTORY);
+  const [one] = listOf({ ...EACH, tasks: [waits] });
   expect(one?.row.pill?.detail).toBe(
     "Its stage's command asked to be run again later",
   );
 });
 
 test("a server that says less leaves the row's places empty", () => {
-  const bare = listOf(dataOf(FIELDS_ABSENT), FACTORY);
+  const bare = listOf(dataOf(FIELDS_ABSENT));
   const row = rowOf("t-gate", bare);
   expect(row.start).toBeUndefined();
   expect(row.place).toBeUndefined();

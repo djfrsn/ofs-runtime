@@ -1,6 +1,6 @@
 /**
- * What the Tasks page reads: the tasks of one factory (`/api/tasks?factory=<id>`), all of them in
- * one answer. The page counts, narrows and orders them itself, so a tab or a filter asks for nothing.
+ * What the Tasks page reads: the tasks of one factory (`/api/tasks?factory=<id>`), or of every
+ * factory whose state can be read (`/api/tasks`), all of them in one answer. The page counts, narrows and orders them itself, so a tab or a filter asks for nothing.
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
@@ -29,6 +29,7 @@ const Cost = z.object({
 });
 
 const Task = z.object({
+  factory: z.object({ id: z.string(), name: z.string() }),
   id: z.string(),
   ticket: z.string().optional(),
   name: z.string().optional(),
@@ -75,13 +76,15 @@ export type CostData = z.infer<typeof Cost>;
 /** The server's answer as the page reads it; it throws on one that is of another form. */
 export const readTasks = (answer: unknown): TasksData => Tasks.parse(answer);
 
-/** Where the tasks of a factory are asked for. */
-export const tasksPath = (factory: string) =>
-  `/api/tasks?factory=${encodeURIComponent(factory)}`;
+/** Where the tasks of a factory are asked for; without one, those of every factory. */
+export const tasksPath = (factory?: string) =>
+  factory === undefined
+    ? "/api/tasks"
+    : `/api/tasks?factory=${encodeURIComponent(factory)}`;
 
-export const tasksQuery = (ask: Ask, factory: string) =>
+export const tasksQuery = (ask: Ask, factory: string | undefined) =>
   queryOptions({
-    queryKey: ["tasks", factory],
+    queryKey: ["tasks", factory ?? "*"],
     queryFn: async () => {
       const path = tasksPath(factory);
       const reply = await ask(path);
@@ -91,8 +94,8 @@ export const tasksQuery = (ask: Ask, factory: string) =>
     // A gate that opens or is answered changes the state of its task.
     meta: {
       follows: [
-        { factory, kind: "tasks" },
-        { factory, kind: "gates" },
+        { factory: factory ?? "*", kind: "tasks" },
+        { factory: factory ?? "*", kind: "gates" },
       ],
     },
   });

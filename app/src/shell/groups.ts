@@ -95,6 +95,10 @@ export function groupsOf(props: {
   });
 }
 
+/** How many gates wait in all of them: the sum of what the heads say, for the window's title. */
+export const waitingInAll = (groups: readonly FactoryGroup[] = []) =>
+  groups.reduce((sum, { gates }) => sum + gates, 0);
+
 /** What the end of a group's head says: what waits, else what is wrong, else nothing. */
 export function noteOf({ gates, health, words }: FactoryGroup) {
   return {

@@ -80,9 +80,19 @@ At the foot is the first letter and the name of who is here: the actor name the 
 would record for this machine (`OFS_ACTOR`, else the machine config, else the operating system's
 user). Collapsed, the sidebar is a rail with an icon for the Dashboard and one for each factory.
 
-**The top bar** says the factory and the page, or the page alone on the Dashboard; then whether a
+**The top bar** says the factory and the page, or the page alone on the Dashboard and on All tasks; then whether a
 runner is online, which opens what that means and the command that starts one; then the runtime's
 version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
+
+**The window's title** begins with how many gates wait, in every factory together: "(3) Tasks ·
+storefront · ofs control room". It is the sum of what the heads of the groups say, `99+` over 99,
+and nothing when no gate waits. The page before this one counted failed tasks there too; here they
+are in the Inbox of the Dashboard.
+
+**What is of every factory at once** is the Dashboard, whose Inbox lists every open gate, failed task
+and held task of the machine ([`ui/dashboard.md`](ui/dashboard.md)), and [All tasks](ui/all-tasks.md),
+the list of tasks that the Dashboard leads to. An old address of the Inbox or of the tasks that names
+no factory leads to them.
 
 **Drawn and not built yet.** These are where the design has them, greyed, with the tooltip "Not
 built yet", and lead nowhere: the search beside the Dashboard, and in every factory

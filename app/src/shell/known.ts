@@ -8,7 +8,7 @@ import {
   overviewQuery,
   proposalsQuery,
 } from "../data/reads.ts";
-import type { Place } from "./address.ts";
+import type { PageId, Place } from "./address.ts";
 import { type FactoryGroup, groupsOf } from "./groups.ts";
 import type { PluginPage } from "./navigation.ts";
 import type { Shown } from "./page.tsx";
@@ -59,12 +59,15 @@ function shownIn(
     : { kind: "view", view, factory: place.factory };
 }
 
+/** The pages of the whole machine, although their address names a factory. */
+const OF_MACHINE: ReadonlySet<PageId> = new Set(["dashboard", "all-tasks"]);
+
 /**
- * The factory the reader is in. The Dashboard is of the whole machine, although its address names
- * a factory: there the reader is in none. The Inbox is of its factory, as the Tasks page is.
+ * The factory the reader is in: none on a page of the whole machine. The Inbox is of its factory,
+ * as the Tasks page is.
  */
 function viewedIn(place: Place, factory: FactoryName | undefined) {
-  const machine = place.kind === "page" && place.page === "dashboard";
+  const machine = place.kind === "page" && OF_MACHINE.has(place.page);
   return machine ? undefined : factory;
 }
 

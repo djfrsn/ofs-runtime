@@ -13,13 +13,16 @@ import { Content, Unavailable } from "../../kit/data-state.tsx";
 import { Fact, Facts, SlotsFact } from "../../kit/facts.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Row, Stack } from "../../kit/layout.tsx";
+import { Link } from "../../kit/link.tsx";
 import { LinkList, type LinkRow } from "../../kit/link-list.tsx";
 import { Popover } from "../../kit/overlay.tsx";
 import { CountPill } from "../../kit/pill.tsx";
 import { Text } from "../../kit/text.tsx";
+import { pageAddress } from "../../shell/address.ts";
 import { LiveFact } from "../../shell/live-words.tsx";
 import { StartRunner, StopRunner } from "../../shell/runner-acts.tsx";
 import { useServices } from "../../shell/services.ts";
+import type { PageProps } from "../registry.ts";
 import { FactoryCards } from "./factory-cards.tsx";
 import { Fixes } from "./fixes.tsx";
 import { useNarrow } from "./narrow.ts";
@@ -227,7 +230,7 @@ const summaryOf = (factory: string) => (
   <FactorySummaryPlace factory={factory} />
 );
 
-export function Page() {
+export function Page({ factory }: PageProps) {
   const { ask } = useServices();
   const { data: known, isError, dataUpdatedAt } = useQuery(dashboardQuery(ask));
   const loading = known === undefined;
@@ -267,6 +270,13 @@ export function Page() {
                 label="registered"
               />
             )
+          }
+          action={
+            <Link
+              small
+              text="All tasks"
+              to={{ kind: "inside", path: pageAddress(factory, "all-tasks") }}
+            />
           }
         >
           <Awaited loading={loading} label="Loading the factories">

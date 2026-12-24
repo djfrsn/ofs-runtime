@@ -40,6 +40,8 @@ or at the tabs, no row comes, goes or changes its place and no count of a tab ch
 how many rows wait, and they are shown when the reader leaves. What the reader asks for (a tab, a filter, a search) is shown at once. A row's own
 words are always current.
 
+The same list over every factory of the machine is a page of its own, [All tasks](all-tasks.md).
+
 Only the rows near what is seen are in the document, so the list stays fast with thousands of tasks.
 Measured on the made-up list of 5,000 (`/workbench/shell?state=tasks/five-thousand`, the built page,
 Chrome, a window 1332 by 1011, the machine's load average at 28): 23 rows and 409 elements in the page
@@ -101,4 +103,5 @@ These things of the design are not there, or not as the design has them:
   higher than in the design.
 
 The address of the old page's board (`view=board`) and its filter by factory (`factory=`) are read as
-the list of the factory in the address.
+the list of the factory in the address. An old address of the tasks that names no factory leads to
+[All tasks](all-tasks.md).

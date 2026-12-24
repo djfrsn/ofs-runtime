@@ -16,6 +16,7 @@ export const NOT_BUILT = {
   dashboard: present("Overview, its first page"),
   inbox: present("Inbox"),
   tasks: present("Tasks"),
+  "all-tasks": present("Tasks"),
   blueprint: present("Map"),
   workers: present("Map, under Workers"),
   automations: {

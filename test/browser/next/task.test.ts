@@ -405,13 +405,15 @@ describe("over the fixture home", () => {
       await page.locator(".ofs-long-link").first().waitFor();
       expect(pathOf(page)).toBe(`/${shop}/tasks`);
       expect(await steps(page)).toEqual(["storefront", "Tasks"]);
-      expect(await page.title()).toBe("Tasks · storefront · ofs control room");
+      expect(await page.title()).toBe(
+        "(3) Tasks · storefront · ofs control room",
+      );
     });
     const name = clicked?.heading ?? "";
     expect(clicked).toEqual({
       path: `/${shop}/tasks/${id}`,
       steps: ["storefront", "Tasks", name],
-      window: `${name} · storefront · ofs control room`,
+      window: `(3) ${name} · storefront · ofs control room`,
       heading: name,
       gate: 1,
     });
