@@ -2,18 +2,28 @@
  * How long the control room takes to show something in a real browser, over the large fixture home
  * (a factory with 500 tasks, a task with 5,000 events). What the server alone takes for that home is
  * in `test/ui/large.test.ts`. The bounds find a page that waits for all of it, not a slow machine.
+ *
+ * Every time is taken at a part that only an answer of the reading API draws. The page's heading is
+ * no such part: the frame draws it while the page's code is still loading.
  */
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { expectClean, setup, type Setup, watchedPage } from "../helpers.js";
+import { openGate } from "./load-support.js";
 
 const NO_MORE = async () => {};
+
+/** The question of the gate a task of the fixture waits at: the Inbox of the first view has it. */
+const FIRST_VIEW = 'main :text("Ship this change to the storefront?")';
+/** What the gate of the task with 5,000 events asks. */
+const QUESTION = "Publish the imported catalogue?";
 
 let s: Setup;
 beforeAll(async () => {
   s = await setup({ large: true });
+  openGate(s, large().bigTask, QUESTION);
   // One load first, so that what is measured is the page's time and not the browser's start.
-  await opened("/", "main h1", NO_MORE);
+  await opened("/", FIRST_VIEW, NO_MORE);
 }, 180_000);
 afterAll(async () => {
   await s?.close();
@@ -51,7 +61,7 @@ function large() {
 
 describe("load times in the browser", () => {
   it("shows the first view within a second", async () => {
-    expect(await opened("/", "main h1", NO_MORE)).toBeLessThan(1000);
+    expect(await opened("/", FIRST_VIEW, NO_MORE)).toBeLessThan(1000);
   });
 
   it("shows the first of 500 tasks within two seconds, and draws the rest as the list is scrolled", async () => {
@@ -67,11 +77,15 @@ describe("load times in the browser", () => {
     expect(ms).toBeLessThan(2000);
   });
 
-  it("shows a task with 5,000 events within two seconds", async () => {
+  it("shows the gate of a task with 5,000 events, and the first of its events, each within two seconds", async () => {
     const { factory, bigTask } = large();
-    const ms = await opened(`/${factory}/tasks/${bigTask}`, "main h1", (page) =>
-      page.getByText("Re-import the whole catalogue").first().waitFor(),
-    );
-    expect(ms).toBeLessThan(2000);
+    const task = `/${factory}/tasks/${bigTask}`;
+    // The task's own page has its gate; the page of its stage lists its events.
+    const gate = `main .ofs-gate-text:text("${QUESTION}")`;
+    const gateMs = await opened(task, gate, NO_MORE);
+    const events = `${task}?stage=1&events=all`;
+    const eventMs = await opened(events, ".ofs-activity-row", NO_MORE);
+    expect(gateMs).toBeLessThan(2000);
+    expect(eventMs).toBeLessThan(2000);
   });
 });
