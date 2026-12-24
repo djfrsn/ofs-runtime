@@ -336,7 +336,8 @@ to the later of the two required checks: 283, 296, 300 and 303 s, against a medi
 | `test-windows` | 3 s | 1 min, as it was | | |
 
 The new ceilings are the highest of the four plus the margin, rounded up to a minute, and one
-minute more where four runs are all there is (`linux-checks` and the `linux-tests` job). No pin rose. The
+minute more where four runs are all there is (`linux-checks` and the `linux-tests` job); the
+two report jobs have the 2 minutes of `test-browser`, which does the same work. No pin rose. The
 old ones are now loose and fall by the file's rule once five runs on main exist: `test` to 1
 minute (it runs one step), `windows-tests` to about 7 minutes with 5 for its test step.
 

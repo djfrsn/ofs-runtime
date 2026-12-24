@@ -4,10 +4,11 @@
  * and two copies of a test that owns a folder (test/cli/packed.test.ts) then break each other.
  */
 import { spawnSync } from "node:child_process";
-import { relative } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { readWeights, shareOf } from "../helpers/shards-by-time.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const VITEST = fileURLToPath(
@@ -16,20 +17,11 @@ const VITEST = fileURLToPath(
 
 const Listed = z.array(z.object({ file: z.string(), projectName: z.string() }));
 
-/**
- * The files Vitest would run, by project, as paths from the repository's root: of the whole
- * suite, or of one runner's share of it.
- */
-function listedFiles(shard?: string): Map<string, string[]> {
+/** The files Vitest would run, by project, as paths from the repository's root. */
+function listedFiles(): Map<string, string[]> {
   const list = spawnSync(
     process.execPath,
-    [
-      VITEST,
-      "list",
-      "--filesOnly",
-      "--json",
-      ...(shard === undefined ? [] : [`--shard=${shard}`]),
-    ],
+    [VITEST, "list", "--filesOnly", "--json"],
     { cwd: ROOT, encoding: "utf8" },
   );
   expect(list.status, list.stderr).toBe(0);
@@ -41,9 +33,15 @@ function listedFiles(shard?: string): Map<string, string[]> {
   return byProject;
 }
 
+/** One run of a file: the project that runs it and the file. */
+function name(run: { project: string; path: string }): string {
+  return `${run.project} ${run.path}`;
+}
+
 describe("the projects of the suite", () => {
+  const files = listedFiles();
+
   it("run every test once, and only the server's tests again on the new server", () => {
-    const files = listedFiles();
     expect([...files.keys()].toSorted()).toEqual(["next-server", "suite"]);
     const suite = files.get("suite") ?? [];
     expect(new Set(suite).size).toBe(suite.length);
@@ -60,26 +58,35 @@ describe("the projects of the suite", () => {
     );
   });
 
-  it("spread over runners, every file of every project runs on exactly one, and a file of two projects on the same one", () => {
-    // CI deals the files by time (test/helpers/shards-by-time.ts). A file that lost one of its
-    // two projects on the way would still pass, so nothing else would show it.
-    const whole = listedFiles();
-    const count = 3;
-    const shards = Array.from({ length: count }, (_, at) =>
-      listedFiles(`${at + 1}/${count}`),
-    );
-    for (const project of ["suite", "next-server"]) {
-      const dealt = shards.flatMap((shard) => shard.get(project) ?? []);
-      expect(dealt.toSorted(), project).toEqual(
-        (whole.get(project) ?? []).toSorted(),
+  it.each([
+    { system: "linux", count: 3 },
+    { system: "windows", count: 6 },
+  ])(
+    "spread over $count runners by the $system weights, every run of every file is on exactly one, and a file of two projects on one with both",
+    ({ system, count }) => {
+      // CI deals the files by time (test/helpers/shards-by-time.ts), and Vitest hands the
+      // sequencer the runs of all projects at once. A file that lost one of its two projects on
+      // the way would still pass, so nothing else would show it.
+      const weights = readWeights(
+        new URL(`../weights/${system}.json`, import.meta.url),
       );
-    }
-    for (const shard of shards) {
-      const suite = new Set(shard.get("suite"));
-      for (const file of shard.get("next-server") ?? []) {
-        expect(suite.has(file), file).toBe(true);
+      const runs = [...files].flatMap(([project, paths]) =>
+        paths.map((path) => ({ moduleId: join(ROOT, path), project, path })),
+      );
+      const shares = Array.from({ length: count }, (_, at) =>
+        shareOf(runs, ROOT, weights, { index: at + 1, count }),
+      );
+      expect(shares.flat().map(name).toSorted()).toEqual(
+        runs.map(name).toSorted(),
+      );
+      for (const share of shares) {
+        const suite = new Set(
+          share.filter((run) => run.project === "suite").map((run) => run.path),
+        );
+        expect(suite.size).toBeGreaterThan(runs.length / count / 2);
+        for (const run of share)
+          expect(suite.has(run.path), run.path).toBe(true);
       }
-      expect(shard.get("suite")?.length ?? 0).toBeGreaterThan(50);
-    }
-  });
+    },
+  );
 });

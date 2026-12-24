@@ -13,28 +13,45 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 import { z } from "zod";
-import { dealShards } from "../../quality/shards.ts";
+import { dealShards, type Weights } from "../../quality/shards.ts";
+
+const WeightsFile = z.record(z.string(), z.number());
+
+/** The weights in `file`. */
+export function readWeights(file: URL): Weights {
+  return WeightsFile.parse(JSON.parse(readFileSync(file, "utf8")));
+}
+
+/**
+ * What one runner of `count` runs of `specs`: the files dealt to it, each with every run it has
+ * in `specs` (one for each project that runs it).
+ */
+export function shareOf<Spec extends { readonly moduleId: string }>(
+  specs: readonly Spec[],
+  root: string,
+  weights: Weights,
+  shard: { readonly index: number; readonly count: number },
+): Spec[] {
+  const named = new Map<string, Spec[]>();
+  for (const spec of specs) {
+    const name = relative(root, spec.moduleId).replaceAll("\\", "/");
+    named.set(name, [...(named.get(name) ?? []), spec]);
+  }
+  const mine = dealShards([...named.keys()], weights, shard.count)[
+    shard.index - 1
+  ];
+  return (mine ?? []).flatMap((name) => named.get(name) ?? []);
+}
 
 /** A sequencer that deals by the weights in `file`. */
 export function shardsByTime(file: URL): typeof BaseSequencer {
-  const weights = z
-    .record(z.string(), z.number())
-    .parse(JSON.parse(readFileSync(file, "utf8")));
+  const weights = readWeights(file);
   return class ShardsByTime extends BaseSequencer {
     override async shard(
       files: TestSpecification[],
     ): Promise<TestSpecification[]> {
       const { root, shard } = this.ctx.config;
-      if (shard === undefined) return files;
-      const named = new Map<string, TestSpecification[]>();
-      for (const spec of files) {
-        const name = relative(root, spec.moduleId).replaceAll("\\", "/");
-        named.set(name, [...(named.get(name) ?? []), spec]);
-      }
-      const mine = dealShards([...named.keys()], weights, shard.count)[
-        shard.index - 1
-      ];
-      return (mine ?? []).flatMap((name) => named.get(name) ?? []);
+      return shard === undefined ? files : shareOf(files, root, weights, shard);
     }
   };
 }
