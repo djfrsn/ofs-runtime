@@ -136,7 +136,7 @@ export type Answered = z.infer<typeof Answered>;
 
 /**
  * A task to start, as `ofs run --detach` takes one. `criteria` is the text of a criteria file (a
- * numbered list, or paragraphs separated by a blank line), never the path of one.
+ * list, numbered or with `-`, or paragraphs separated by a blank line), never the path of one.
  */
 export const StartBody = z.strictObject({
   factory: line(200),
