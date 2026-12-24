@@ -1506,12 +1506,32 @@ factory, and the runtime knows nothing of them (D-main-red-1). `enabled` in the 
 
 **The watch** is a [poll trigger](execution.md#poll-triggers),
 [`factory/poll/main.mjs`](../factory/poll/main.mjs). It reads the checks that the forge's rules
-require on the target, and how they stand on its newest commit. When one of them has failed, its
-workflow run has ended, and none that reported still runs, it lists one item; its key is the commit
-and the check, and one key starts one task, ever. Otherwise it lists nothing. Without `gh`, or
+require on the target and goes back from its newest commit along the first parents, at most 30
+commits in one query, past those whose required checks have not ended (a failed one has ended when
+its workflow run has). The first commit whose checks have ended decides: when they failed it lists
+one item, when they passed nothing. So changes that land faster than checks end do not hide a red
+commit. When none within the bound has ended it lists nothing and says so on standard error. The
+item's key is a commit and a check, and one key starts one task, ever. Without `gh`, or
 without a sign-in, it lists nothing, says so on standard error and ends with 0; a forge that was
 asked and did not answer fails the poll, which is tried again at its next due time (D-main-red-2).
 The automation's `stage: mend` is where the task starts.
+
+**One item for one red stretch.** The item is about the first red commit after the last green one,
+not the one that decided: what landed on a red target before anybody could know is red because of
+it, and starts no task of its own (D-main-red-7).
+
+| On the target, oldest first | The item |
+| --- | --- |
+| green, red A, B and C running | A |
+| green, red A, red B, red C | A, whose key is used once its task was started |
+| green, A running again for its mend task, red C | none: A's result decides where the stretch begins |
+| green, red A, red C, the change that mends A running | A still, so nothing new |
+| the same, and that change ends red | that change: something is left to mend |
+
+The last row is what keeps a second breakage in the same stretch from being lost. A red commit that
+was **made after the checks of the named one had ended** takes over the name. Under
+`LAND_BY: direct` nothing but the mend task's own landing is made while that task is open, so such a
+commit is the mending that did not mend everything, or a landing after the task was given up.
 
 **The steps** of the stage `mend`, a command stage that runs
 [`factory/land/mend.mjs`](../factory/land/mend.mjs), in order:
@@ -1523,7 +1543,8 @@ The automation's `stage: mend` is where the task starts.
    check and the jobs that had failed, nothing is changed, and the task ends. A check that no
    workflow run reported, or a rerun the forge refuses, goes on and the facts say so.
 3. **Find the commit.** When the target has moved on and its newest commit is green, the result is
-   `green` and the task ends. Otherwise the suspects are the first-parent commits after the last
+   `green` and the task ends. While landings are held and the checks of that newest commit still
+   run, the task waits for them: it may hold the mending already (D-main-red-8). Otherwise the suspects are the first-parent commits after the last
    one whose required checks were green, up to the red one. One suspect is the commit. Several are
    bisected with `LAND_CHECK` in a scratch worktree, at most `MEND_BISECT_CHECKS` checks and
    `MEND_BISECT_SECONDS`. The commit counts as not found when the bound is reached, when no green
@@ -1601,8 +1622,18 @@ landing. Its worktree stays until a later run of the same task makes one again.
 - The check on this machine is not the forge's. For a failure that only happens elsewhere (on
   Windows, say) a bisection ends in `ask`, and with one suspect "the check passes with the revert"
   says little, because it would pass without it too.
-- Every newer commit that is red as well starts a task of its own. Under the queue two can work
-  side by side; the later one ends as `green` when the first has landed before it looks.
+- A commit made after the red was known, by a push by hand or by the queue, starts a task of its own
+  when it is red, also while the first task is open. Under `LAND_BY: direct` that one waits for the
+  slot, runs its failed jobs again, and ends as `green` when the first has mended the target. Under
+  the queue two can work side by side.
+- "Made after" compares the commit's own date with the time the forge gives the check. Running the
+  checks of an old red commit again by hand moves that time: a red commit made before then has no
+  item until something newer lands.
+- A second breakage in a stretch gets its task only after the first is mended and that landing's
+  checks have ended red. Its bisection starts at the last green commit, so it can name the first
+  breakage, whose revert then finds nothing left to undo: the answer is `fix`.
+- When more than 30 commits in a row are red, the stretch is named by the oldest red one in sight,
+  which moves as commits land, and can start a further task.
 - A landing that waits for a mend task shows the same line for as long as that task is open, so
   `retry.unchangedSeconds` of the landing has to be longer than that.
 - The commit on the target carries the pull request's title and text, as every landing's does; the

@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { rulesPath } from "../../factory/poll/main.mjs";
 import { pollItems } from "../../src/runtime/poll-items.js";
 import { fakeGh, type GhReply } from "../helpers/fake-gh.js";
-import { commitAt, type Reported, requires } from "./mend-forge.js";
+import { type Landed, mainIs, type Reported, requires } from "./mend-forge.js";
 
 const SCRIPT = fileURLToPath(
   new URL("../../factory/poll/main.mjs", import.meta.url),
@@ -35,7 +35,12 @@ function poll(replies: GhReply[], found = true) {
   return { code: ran.status, err: ran.stderr, ...pollItems(ran.stdout) };
 }
 
-const head = (checks: Reported[]) => commitAt("refs/heads/main", checks, HEAD);
+/** A green commit, with `checks` on the newest one, on top of it. */
+const head = (checks: Reported[]) =>
+  mainIs([
+    { oid: HEAD, checks },
+    { oid: "9".repeat(40), checks: [{}] },
+  ]);
 
 describe("factory/poll/main.mjs", () => {
   it("lists one item for a red commit, with its key, ticket, facts and criteria", () => {
@@ -82,6 +87,10 @@ describe("factory/poll/main.mjs", () => {
       [{ startedAt: "2026-01-01T01:00:00Z" }, { how: "FAILURE" }],
     ],
     ["nothing was reported", []],
+    [
+      "a job the required check waits for is running",
+      [{ name: "linux-tests", running: true }],
+    ],
     ["only another check failed", [{}, { name: "browser", how: "FAILURE" }]],
   ])("lists nothing when %s", (_, checks) => {
     const r = poll([requires(), head(checks)]);
@@ -113,5 +122,113 @@ describe("factory/poll/main.mjs", () => {
     ]);
     expect(r).toMatchObject({ code: 1, items: [] });
     expect(r.err).toContain("HTTP 502");
+  });
+});
+
+/** A commit whose id is one letter over and over; without a date, one from before any check ended. */
+const at = (
+  name: string,
+  checks: Reported[],
+  committedDate = "2026-01-01T00:00:00Z",
+): Landed => ({ oid: name.repeat(40), checks, committedDate });
+
+describe("factory/poll/main.mjs, when changes land faster than checks end", () => {
+  const RED: Reported[] = [{ how: "FAILURE" }];
+  const RUNNING: Reported[] = [{ running: true }];
+  const G: Landed = { oid: "9".repeat(40), checks: [{}] };
+  /** A commit made after the checks of the others had ended. */
+  const LATER = "2026-01-01T00:20:00Z";
+
+  /** The commits the watch lists an item for, with main as given, newest first. */
+  function listed(commits: Landed[]): string[] {
+    const r = poll([requires(), mainIs(commits)]);
+    expect(r.code, r.err).toBe(0);
+    expect(r.err).toBe("");
+    for (const item of r.items) {
+      const [oid = ""] = item.key.split(":");
+      expect(item.request).toContain(`Commit: ${oid},`);
+      expect(item.ticket).toBe(`RED-${oid.slice(0, 12)}`);
+    }
+    return r.items.map((item) => item.key.charAt(0));
+  }
+
+  it.each<[string, Landed[], string[]]>([
+    [
+      "a red commit under newer ones that still run",
+      [at("c", RUNNING), at("b", []), at("a", RED), G],
+      ["a"],
+    ],
+    [
+      "nothing for a green one under newer ones that still run",
+      [at("c", RUNNING), G, at("a", RED)],
+      [],
+    ],
+    [
+      "the first red one, when those that landed on it end red as well",
+      [at("c", RED), at("b", RED), at("a", RED), G],
+      ["a"],
+    ],
+    [
+      "the same one, while the change that mends it is being checked",
+      [at("d", RUNNING, LATER), at("c", RED), at("a", RED), G],
+      ["a"],
+    ],
+    [
+      "nothing, while the first red one runs again for its mend task",
+      [at("c", RED), at("a", RUNNING), G],
+      [],
+    ],
+    [
+      "the next one, when the first passed as it ran again",
+      [at("c", RED), at("b", RED), at("a", [{}]), G],
+      ["b"],
+    ],
+    [
+      "nothing, once the change that mends it is green",
+      [at("d", [{}], LATER), at("c", RED), at("a", RED), G],
+      [],
+    ],
+    [
+      "the mending change itself, when it ends red: something is left to mend",
+      [at("d", RED, LATER), at("c", RED), at("a", RED), G],
+      ["d"],
+    ],
+    [
+      "that one still, when what landed on it before its checks ended is red",
+      [
+        at("e", RED, "2026-01-01T00:25:00Z"),
+        at(
+          "d",
+          [{ how: "FAILURE", completedAt: "2026-01-01T00:30:00Z" }],
+          LATER,
+        ),
+        at("a", RED),
+        G,
+      ],
+      ["d"],
+    ],
+    [
+      "a red one past a commit no check was run on",
+      [at("c", []), at("a", RED), at("b", []), G],
+      ["a"],
+    ],
+    [
+      "the oldest red one it can see, when no green one is within its bound",
+      [at("c", RED), at("a", RED)],
+      ["a"],
+    ],
+    [
+      "nothing for a red one beside main's own line",
+      [{ ...at("c", RUNNING), parent: G.oid }, at("a", RED), G],
+      [],
+    ],
+  ])("lists %s", (_, commits, keys) => {
+    expect(listed(commits)).toEqual(keys);
+  });
+
+  it("lists nothing and says so when no commit it can see has ended checks", () => {
+    const r = poll([requires(), mainIs([at("b", RUNNING), at("a", RUNNING)])]);
+    expect(r).toMatchObject({ code: 0, items: [] });
+    expect(r.err).toContain("no required check has ended on the newest 2");
   });
 });

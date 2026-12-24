@@ -23,7 +23,7 @@ import {
   setupGh,
 } from "../helpers/delivery.js";
 import { createsPr, noPrThen } from "../helpers/fake-gh.js";
-import { commitAt, redAgain } from "../factory/mend-forge.js";
+import { commitAt, mainIs, redAgain } from "../factory/mend-forge.js";
 import {
   FACTORY,
   factoryCopy,
@@ -121,7 +121,7 @@ async function mended(strategy: string) {
     temp("gh"),
     home,
     landingGh([
-      commitAt("refs/heads/main", [{ how: "FAILURE" }], red),
+      mainIs([{ oid: red, checks: [{ how: "FAILURE" }] }]),
       ...redAgain(red),
       commitAt(green, [{}]),
       ...noPrThen(42, PR_URL),

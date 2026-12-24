@@ -15,7 +15,7 @@ network or sign-in.
 
 ### What CI runs
 
-CI runs the gate on pull requests, in the merge queue and on every push to main, on Linux and on Windows, in parts that
+CI runs the gate (`.github/workflows/ci.yml`) on pull requests, in the merge queue and on every push to main, on Linux and on Windows, in parts that
 run side by side. It is the same work as `npm run check`, cut so that no runner waits for
 another (decisions D-check-recut-1 to D-check-recut-6).
 
@@ -80,7 +80,7 @@ queue is checked twice that way; the queue is what a pull request by hand still 
 
 The Chromium suite (`test/browser/`, `npm run test:browser`) is not part of the required `test`
 check and does not run on a pull request or in the merge queue. It runs on every push to main,
-every two hours and on request (the `browser-tests` job), and a red run on main opens one issue,
+every two hours and on request (the `browser-tests` job of `.github/workflows/browser.yml`), and a red run on main opens one issue,
 or adds a line to the open one. The owner decided this on 2026-12-23: the suite took 20 to 24
 minutes against 8 to 11 for everything else, and tests that raced dropped seven changes from the
 queue in a day, each time with every change behind them. What it gives up: a change that breaks a
@@ -89,6 +89,10 @@ browser files before the pull request. Each runner of the job installs all three
 both pages and launches Playwright's default headless shell, cached with FFmpeg by platform,
 Playwright version and browser manifest; every run installs system dependencies and any missing
 binaries.
+
+**It is a workflow of its own.** The forge runs a workflow run's failed jobs again only when the
+whole run has ended, and the watch on main waits for that. In one workflow with the gate, this
+suite, which is not required, kept a red required check waiting (D-main-red-9).
 
 **Four runners share the files.** On 2026-12-24 the suite no longer fitted its ceiling of 28
 minutes: 1,485 tests, each a visit of a page of about 0.9 seconds on a runner, spread over
@@ -282,11 +286,11 @@ this repository's factory rates as high risk and puts to a person.
 Two things are pinned, because one run's wall time on a shared runner says too little to fail a
 change on:
 
-- **A ceiling for each CI job** (`timeout-minutes` in `.github/workflows/ci.yml`), and one for the
+- **A ceiling for each CI job** (`timeout-minutes` in `.github/workflows/ci.yml` and `browser.yml`), and one for the
   step that runs its tests. A job at its ceiling ends and is not a success. The step's ceiling is
   lower and ends the step as a failure, so the steps after it still run: the time report, and in
-  `test-browser` job the issue. `test/quality/time-ci.test.ts` fails when the workflow and the
-  pin file differ, so a ceiling is not raised by editing the workflow alone.
+  `test-browser` job the issue. `test/quality/time-ci.test.ts` fails when the workflows and the
+  pin file differ, so a ceiling is not raised by editing a workflow alone.
 - **A budget for each suite's test files**, read from Vitest's JSON report. The spans of all files
   added up (a file's first test's start to its last test's end) may not be over `totalSeconds`, or
   the job fails. A single file over `fileSeconds` is a warning on the run and does not fail it:

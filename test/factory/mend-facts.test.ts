@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { git } from "./direct-repos.js";
 import {
   commitAt,
   jobsOf,
@@ -108,6 +109,40 @@ describe("mend.mjs and the forge", () => {
     const r = m.run(red, REVERT);
     expect(r.result, r.err).toBe("green");
     expect(m.head()).toBe(before);
+  });
+
+  it("holding the landings, waits for the checks of a newer commit, which may have mended it", () => {
+    const red = m.breaks();
+    const tip = m.land("Repair it", { "broken.txt": null });
+    const direct = { ...REVERT, LAND_BY: "direct" };
+    // The required check itself is not reported before the jobs it waits for have ended.
+    const running = commitAt(tip, [{ name: "linux-tests", running: true }]);
+    m.gh.script([...redAgain(red), running]);
+    expect(m.run(red, direct)).toMatchObject({
+      code: 75,
+      waiting: `mend: the checks of main's newest commit, ${tip.slice(0, 12)}, have not ended`,
+    });
+    expect(m.checksRun()).toBe(0);
+    m.gh.script([...redAgain(red), commitAt(tip, [{}])]);
+    const r = m.run(red, direct);
+    expect(r.result, r.err).toBe("green");
+  });
+
+  it("reverts the commit it is about, not the newer red one on top of it", () => {
+    const red = m.breaks();
+    const tip = m.land("Add a file", { "other.txt": "o\n" });
+    m.gh.script([
+      ...redAgain(red),
+      commitAt(tip, [{ how: "FAILURE" }]),
+      commitAt(m.green, [{}]),
+    ]);
+    const r = m.run(red, { ...REVERT, LAND_BY: "direct" });
+    expect(r.result, r.err).toBe("revert");
+    expect(r.facts).toMatchObject({ red, tip, suspect: { sha: red } });
+    expect(r.facts?.landedAfter.map((one) => one.sha)).toEqual([tip]);
+    expect(git(m.tree, "rev-parse", "HEAD^")).toBe(tip);
+    expect(existsSync(join(m.tree, "other.txt"))).toBe(true);
+    expect(existsSync(join(m.tree, "broken.txt"))).toBe(false);
   });
 });
 
