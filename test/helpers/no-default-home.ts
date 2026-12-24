@@ -61,6 +61,8 @@ process.env["USERPROFILE"] = fakeHome;
 // The fake home hides the person's git configuration, but not the machine's: Git for Windows
 // sets core.autocrlf=true there, and checkouts would then hold CRLF where the tests wrote LF.
 // The tests keep line endings as committed on every machine.
+// Its installer can also switch on a file watcher for every repository of the machine: a process
+// that outlives the command and holds the test's folders, which Windows then does not remove.
 // `git commit`, and the receiving side of `git push`, end by starting `git maintenance run --auto
 // --detach`: it outlives the command and creates and removes files in `.git/objects`, while a
 // test already copies or removes that repository. Set here and not with `-c`, because a push does
@@ -72,7 +74,7 @@ const network = ["ssh", "https", "http", "git"]
   .join("");
 writeFileSync(
   join(fakeHome, ".gitconfig"),
-  `[core]\n\tautocrlf = false\n[maintenance]\n\tauto = false\n${network}`,
+  `[core]\n\tautocrlf = false\n\tfsmonitor = false\n[maintenance]\n\tauto = false\n${network}`,
 );
 
 afterAll(() => {
