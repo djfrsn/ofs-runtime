@@ -63,9 +63,9 @@ describe("the documents of a task", () => {
             "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-documents, .ofs-documents-shown')].map((e) => e.scrollWidth - e.clientWidth)",
           );
           expect(wider.filter((width) => width > 0)).toEqual([]);
-          // The one that is shown takes the whole width the list leaves.
+          // The one that is shown takes the whole width of the tab: the list stands over it.
           const unused = await page.evaluate<number[]>(
-            "[...document.querySelectorAll('.ofs-documents-shown')].map((e) => Math.round(e.parentElement.getBoundingClientRect().right - e.getBoundingClientRect().right))",
+            "[...document.querySelectorAll('.ofs-documents-shown')].map((e) => Math.round(e.closest('.ofs-documents').getBoundingClientRect().width - e.getBoundingClientRect().width))",
           );
           expect(unused.filter((width) => width !== 0)).toEqual([]);
         }),
