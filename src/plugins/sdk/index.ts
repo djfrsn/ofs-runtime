@@ -4,7 +4,8 @@
  */
 import { serve, type PluginDefinition } from "./serve.js";
 
-export type { PluginContext, PluginDefinition } from "./serve.js";
+export type { JobAnswer } from "../protocol.js";
+export type { PluginContext, PluginDefinition, PluginJob } from "./serve.js";
 
 /**
  * Defines the plugin and starts answering the host on standard input and output. Call it once,
