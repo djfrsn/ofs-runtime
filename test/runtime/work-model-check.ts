@@ -4,17 +4,19 @@
  * `work-model.ts` can reach, breadth first, each once.
  */
 import { lookAt, type PoolRow } from "../../src/runtime/work-core.js";
-import { inUse, unitsOf } from "../../src/runtime/work-rule.js";
+import { grantFor, inUse, unitsOf } from "../../src/runtime/work-rule.js";
 import {
   classOf,
   enabled,
   freeOf,
+  goesFirst,
   grantsIn,
   liveRows,
   mayPass,
   ownClass,
 } from "./work-model-pass.js";
 import {
+  hasTimes,
   hasUrgent,
   heldIn,
   idOf,
@@ -110,20 +112,21 @@ function progress(state: State, bounds: Bounds): Found[] {
   const free = freeOf(state, live);
   if (waiting.length > 0 && inUse(live) === 0 && can.size === 0)
     out.push(["no deadlock", "waiters, nothing held, and no grant enabled"]);
-  // Stated without the rule's order: when some waiter fits and may go before every aged or urgent
-  // waiter that is short of units, someone may go.
+  // When some waiter fits and may pass every one that goes first by its class or its age, someone may
+  // go.
   const fits = (row: PoolRow) => unitsOf(row.weight, state.size) <= free;
-  const keepsUnits = (row: PoolRow) =>
-    row.enqueuedAt < 0 || classOf(row, bounds) < 2;
-  const short = waiting.filter((row) => keepsUnits(row) && !fits(row));
   const free1 = waiting.find(
     (row) =>
-      fits(row) && short.every((heavy) => mayPass(state, bounds, row, heavy)),
+      fits(row) &&
+      waiting.every(
+        (heavy) =>
+          !goesFirst(heavy, row, bounds) || mayPass(state, bounds, row, heavy),
+      ),
   );
   if (free1 !== undefined && can.size === 0)
     out.push([
       "no deadlock",
-      `${free1.id} fits, may go before all that are short, and no grant`,
+      `${free1.id} fits, may go before all that go first, and no grant`,
     ]);
   const top = Math.min(...waiting.map((row) => classOf(row, bounds)));
   const first = waiting
@@ -264,6 +267,42 @@ function passingFailures(from: State, step: Step, bounds: Bounds): Found[] {
 }
 
 /**
+ * Costs nothing. Take a grant to `r` before a waiter of an ordinary task that has aged and could not
+ * go. Whichever of the other holders end while `r` runs on, a waiter that had aged and that the pass
+ * limit alone would serve then if `r` were not there is served also with `r` there.
+ */
+function costFailures(from: State, step: Step, bounds: Bounds): Found[] {
+  const r = step.r ?? -1;
+  if (!hasTimes(bounds) || ownClass(bounds, r) < 2) return [];
+  const before = enabled(from, bounds);
+  const mine = liveRows(from, bounds).find((row) => row.pid === r);
+  const passed = liveRows(from, bounds).filter(
+    (row) =>
+      row.granted === undefined &&
+      row.enqueuedAt < 0 &&
+      !before.has(row.pid) &&
+      (mine === undefined || mine.enqueuedAt >= 0 || mine.seq > row.seq),
+  );
+  if (passed.length === 0) return [];
+  const rule = ruleOf(step.to, bounds);
+  const live = liveRows(step.to, bounds);
+  let sets: (typeof live)[] = [live.filter((row) => row.granted === undefined)];
+  for (const row of live)
+    if (row.granted !== undefined && row.pid !== r)
+      sets = sets.flatMap((set) => [set, [...set, row]]);
+  const own = live.filter((row) => row.pid === r);
+  return passed
+    .filter((row) =>
+      sets.some(
+        (set) =>
+          grantFor(row.id, set, { ...rule, backfillMs: 0 }) !== undefined &&
+          grantFor(row.id, [...set, ...own], rule) === undefined,
+      ),
+    )
+    .map((row) => ["costs nothing", `${idOf(r)} may keep ${row.id} waiting`]);
+}
+
+/**
  * Fair turns. Take a grant to a command that has not aged, and the waiters that have not aged
  * whose task was granted less recently than its own (or never). None of them that could go
  * before the grant is kept from it by the grant; and when one of them fits in the units that are
@@ -339,6 +378,7 @@ function grantFailures(from: State, step: Step, bounds: Bounds): Found[] {
       `a whole-pool command runs beside ${used - units}`,
     ]);
   out.push(...passingFailures(from, step, bounds));
+  out.push(...costFailures(from, step, bounds));
   out.push(...turnFailures(from, step, bounds));
   out.push(...urgentFailures(from, step, bounds));
   return out;

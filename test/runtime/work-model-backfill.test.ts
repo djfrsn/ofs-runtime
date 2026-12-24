@@ -37,59 +37,71 @@ const known = (
 
 describe("the work pool, commands of known time", () => {
   it("holds its properties for a heavy command beside light ones of every time, and starves nobody", () => {
-    /** Every choice of times for a command that takes the whole pool and two that do not. */
-    const beside = (size: number, one: Weight, two: Weight): Bounds[] =>
-      TIMES.flatMap((whole) =>
-        TIMES.flatMap((a) =>
-          TIMES.map((b) =>
+    /**
+     * Every choice of times for three commands. In a pool of 3 one of 2 that waits for another of 2
+     * has a unit to spare, and in one of 4 one of 3 that waits for one of 2 has.
+     */
+    const beside = (size: number, weights: [Weight, Weight, Weight]) =>
+      TIMES.flatMap((a) =>
+        TIMES.flatMap((b) =>
+          TIMES.map((c) =>
             known(size, [
-              [size, whole],
-              [one, a],
-              [two, b],
+              [weights[0], a],
+              [weights[1], b],
+              [weights[2], c],
             ]),
           ),
         ),
       );
-    const cases = [...beside(2, 1, 1), ...(FULL ? beside(3, 1, 2) : [])];
+    const cases = [
+      ...beside(3, [2, 2, 1]),
+      ...(FULL ? beside(4, [3, 2, 1]) : []),
+    ];
     const total = run(cases, true);
     note("known times", total);
     expect(total.failures).toEqual([]);
-    expect(total.states).toBe(FULL ? 270_882 : 135_441);
+    expect(total.states).toBe(FULL ? 390_586 : 195_293);
   });
 
   it("holds them for two light commands that may both pass, and for two heavy ones", () => {
-    const four: Command[][] = [
+    const four: [size: number, commands: Command[]][] = [
       [
-        [3, undefined],
-        [1, LONG],
-        [1, SHORT],
-        [1, SHORT],
+        5,
+        [
+          [3, undefined],
+          [3, LONG],
+          [1, SHORT],
+          [1, SHORT],
+        ],
       ],
       [
-        [2, undefined],
-        [2, LONG],
-        [1, LONG],
-        [1, SHORT],
+        3,
+        [
+          [2, undefined],
+          [2, LONG],
+          [1, LONG],
+          [1, SHORT],
+        ],
       ],
     ];
     const asks = FULL ? Infinity : 1;
     const total = run(
-      four.map((commands) => known(3, commands, { asks })),
+      four.map(([size, commands]) => known(size, commands, { asks })),
       true,
     );
     note("known times, four commands", total);
     expect(total.failures).toEqual([]);
-    expect(total.states).toBe(FULL ? 897_083 : 97_965);
+    expect(total.states).toBe(FULL ? 1_119_046 : 104_004);
   });
 
   it("holds them when a command dies, and beside a task that goes first", () => {
     const commands: Command[] = [
       [2, undefined],
-      [1, LONG],
+      [2, LONG],
       [1, SHORT],
     ];
-    const plain = known(2, commands, { deaths: 1 });
-    const first = known(2, commands);
+    const plain = known(3, commands, { deaths: 1 });
+    const first = known(3, commands);
     const cases = [0, 1, 2].map((urgent) => ({
       ...first,
       requesters: first.requesters.map((q, r) => ({
@@ -100,16 +112,16 @@ describe("the work pool, commands of known time", () => {
     const total = run([plain, ...cases], true);
     note("known times, a death and an urgent task", total);
     expect(total.failures).toEqual([]);
-    expect(total.states).toBe(50_730);
+    expect(total.states).toBe(66_614);
   });
 
   it("finds the light command that passes past the bound when the bound is taken out", () => {
     const commands: Command[] = [
       [2, undefined],
-      [1, LONG],
+      [2, LONG],
       [1, SHORT],
     ];
-    const out = explore(known(2, commands, { neverShut: true }));
+    const out = explore(known(3, commands, { neverShut: true }));
     expect(out.failures).toMatchObject([
       {
         property: "no passing",

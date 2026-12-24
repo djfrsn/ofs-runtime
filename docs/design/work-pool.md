@@ -71,8 +71,8 @@ A weight over the pool's size is granted the whole pool, so a shrunken pool stil
 a task never granted before all others; D-work-turns-1), then by arrival. The first waiter in
 that order goes as soon as its units are free. A later waiter may **pass** it when it fits in
 the free units, but only until the first waiter has waited 60 s; from then on the pool drains
-until it fits, and only a command that is expected to have ended before it could start passes it,
-for at most 10 minutes from when it asked (D-backfill-1;
+until it fits, and only a command that is expected to have ended before it could start, and takes
+units it can do without, passes it, for at most 10 minutes from when it asked (D-backfill-1;
 [`../work-pool.md`](../work-pool.md#while-a-heavy-command-cannot-start-anyway)).
 
 - The turns are the fairness across tasks: a task that asks again and again does not get its

@@ -6,7 +6,7 @@
  * the one longest ago first, then by arrival. A later waiter may pass one that does not fit yet,
  * or one whose task was granted more recently, until that one has waited `passMs`; from then on
  * it is served strictly by arrival, and only a command that is expected to have ended before it
- * could start passes it, for a bounded time (`work-backfill.ts`).
+ * could start, on units it can do without, passes it, for a bounded time (`work-backfill.ts`).
  *
  * The waiters of an urgent party go before all others, by that same order among themselves, and
  * no other one passes them while they are short of units. Only a waiter that has waited
@@ -16,7 +16,9 @@ import type { Weight } from "../exec/work.js";
 import {
   barOf,
   endOf,
+  lessSpare,
   passing,
+  withUnits,
   type Bar,
   type Passed,
   type Taken,
@@ -146,21 +148,12 @@ function heldNow(entries: readonly Entry[], now: number): Taken[] {
   return out;
 }
 
-/** The one of two bars that lets less pass; undefined when `next` lets nothing pass. */
-const lowerBar = (
-  bar: Bar | undefined,
-  next: Bar | undefined,
-): Bar | undefined =>
-  bar === undefined || next === undefined || next.until < bar.until
-    ? next
-    : bar;
-
 /**
  * What entry `id` may take now, or undefined while it must wait. Walks the waiters in serving
- * order, giving each that fits its units. One that does not fit is passed by those after it; once
- * it has waited `passMs`, only by those that are expected to have ended before it could start
- * (`barOf`). One of an urgent party is passed by urgent ones only, and by none once it has waited
- * `passMs`, so the units that come free add up for it.
+ * order, giving each that fits its units. One that cannot go is passed by those after it; once
+ * it has waited `passMs`, only by those that are expected to have ended before it could start and
+ * take units it can do without (`barOf`). One of an urgent party is passed by urgent ones only, and
+ * by none once it has waited `passMs`, so the units that come free add up for it.
  */
 export function grantOf(
   id: string,
@@ -171,28 +164,28 @@ export function grantOf(
   let free = freeNow(entries, size);
   const taken = heldNow(entries, now);
   const urgent = (e: Entry): boolean => rule.urgent?.has(e.party) === true;
+  let sums: ReadonlySet<number> = new Set([0]);
+  for (const { units } of taken) sums = withUnits(sums, units, size);
   let urgentShort = false;
   let bar: Bar | undefined;
   for (const waiter of serveOrder(entries, rule)) {
     if (urgentShort && !urgent(waiter)) return undefined;
     const units = unitsOf(waiter.weight, size);
-    if (units <= free) {
-      const passed = bar && passing(bar, waiter.walls, now);
-      const barred = bar !== undefined && passed === undefined;
-      if (waiter.id === id) return barred ? undefined : { units, passed };
-      if (barred) continue;
+    const passed = passing(bar, { units, walls: waiter.walls }, now);
+    const goes = units <= free && (bar === undefined || passed !== undefined);
+    if (waiter.id === id) return goes ? { units, passed } : undefined;
+    if (goes) {
       free -= units;
       taken.push({ units, endsAt: endOf(waiter.walls, now) });
-      continue;
-    }
-    if (waiter.id === id) return undefined;
-    if (now - waiter.enqueuedAt >= rule.passMs) {
+      bar = lessSpare(bar, units);
+    } else if (now - waiter.enqueuedAt >= rule.passMs) {
       if (urgent(waiter)) return undefined;
-      const pool = { free, taken, now };
-      bar = lowerBar(bar, barOf({ ...waiter, units }, pool, rule.backfillMs));
+      const found = { size, free, taken, sums, now, bar };
+      bar = barOf({ ...waiter, units }, found, rule.backfillMs);
       if (bar === undefined) return undefined;
     }
-    urgentShort ||= urgent(waiter);
+    urgentShort ||= !goes && urgent(waiter);
+    sums = withUnits(sums, units, size);
   }
   return undefined;
 }

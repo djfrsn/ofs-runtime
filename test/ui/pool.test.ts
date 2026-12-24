@@ -130,7 +130,7 @@ describe("GET /api/pool", () => {
     const suite = await work.enter(ask("suite", 3));
     const stop = new AbortController();
     const heavy = work
-      .enter(ask(`node ${home}/all.mjs`, "all"), stop.signal)
+      .enter(ask(`node ${home}/all.mjs`, 2), stop.signal)
       .catch(() => undefined);
     now += 61_000;
     const light = await work.enter(ask("light", 1));

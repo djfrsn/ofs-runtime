@@ -119,9 +119,9 @@ describe("a command that fits, behind a heavy one past the pass limit", () => {
     const short = holder("short", 14, 0, [50 * S, 50 * S, 50 * S]);
     // 8 free: `first` needs 7 more, `second` 2 more, which either holder gives.
     const second = entry("second", 10, { enqueuedAt: NOW - 90 * S });
-    const mid = entry("mid", 8, { walls: about(40) });
+    const mid = entry("mid", 7, { walls: about(40) });
     const entries = [long, short, first, second, mid];
-    expect(grantFor("mid", entries, rule)).toBe(8);
+    expect(grantFor("mid", entries, rule)).toBe(7);
     const slow = { ...mid, walls: about(55) };
     expect(
       grantFor("mid", [long, short, first, second, slow], rule),
@@ -136,6 +136,33 @@ describe("a command that fits, behind a heavy one past the pass limit", () => {
     expect(grantFor("unknown", entries, rule)).toBeUndefined();
     expect(grantFor("one", entries, rule)).toBe(4);
     expect(grantFor("two", entries, rule)).toBeUndefined();
+  });
+
+  it("takes only units the heavy one can do without, whichever holder ends first", () => {
+    // The heavy one of 15 leaves 21 to others.
+    const after = (units: number, ...holders: Entry[]) =>
+      grantFor(
+        "light",
+        [...holders, heavy(), entry("light", units, { walls: about(10) })],
+        rule,
+      );
+    const one = holder("one", 15, 30, about(100));
+    const two = holder("two", 13, 30, about(100));
+    // 8 are free: beside the second holder 8 are left over, beside the first only 6.
+    expect(after(6, one, two)).toBe(6);
+    expect(after(7, one, two)).toBeUndefined();
+    // Beside the first and 5 units let through before, whose time is over, 1 is.
+    const lent = holder("lent", 5, 500, about(10));
+    expect(after(1, one, two, lent)).toBe(1);
+    expect(after(2, one, two, lent)).toBeUndefined();
+    // One past the limit that fits and waits only for the heavy one keeps its 4 units of the 6.
+    const next = [heavy(), entry("next", 4, { enqueuedAt: NOW - 90 * S })];
+    const beside = (units: number) => {
+      const last = entry("last", units, { walls: about(10) });
+      return grantFor("last", [...checks(), ...next, last], rule);
+    };
+    expect(beside(2)).toBe(2);
+    expect(beside(3)).toBeUndefined();
   });
 
   it("never goes before a command of an urgent task that is short of units", () => {
@@ -166,31 +193,48 @@ describe("a command that fits, behind a heavy one past the pass limit", () => {
   });
 });
 
+type Units = [units: number, at: number];
+
+/** Two of 15 units. */
+const pair = (one: number, two: number): Units[] => [
+  [15, one],
+  [15, two],
+];
+
 /**
- * The rule on a clock of whole seconds, in a pool of 36. One command holds 30 units until `ends`;
- * one that wants the whole pool asks at 0; and from then on `lights` commands of 1 unit wait at any
- * time, whose earlier runs took 10 s and which take `takes` seconds. What they take is not added
- * to their earlier runs, as if every one of them were the first to be so slow.
+ * The rule on a clock of whole seconds, in a pool of 36. The `holds` have units from 0 and give them
+ * back at the second given, though their earlier runs took 900 s; the `heavy` ones ask at the second
+ * given and take 2000 s. From 130 s on, when the heavy ones are past the pass limit, `lights`
+ * commands of 1 unit wait at any time, whose earlier runs took 10 s and which take `takes` seconds.
+ * What they take is not added to their earlier runs, as if each were the first to be so slow.
+ * Answers when each heavy one started, and when each light one did, until the last heavy one had.
  */
-function overrun(ends: number, takes: number, lights = 6) {
+function overrun(
+  { holds, heavy: waits }: Record<"holds" | "heavy", Units[]>,
+  takes: number,
+  lights = 6,
+) {
   const at = (seconds: number) => NOW + seconds * S;
+  const started = new Map<string, number>();
   const grants: number[] = [];
-  let rows: Entry[] = [
-    entry("check", 30, {
-      granted: 30,
+  const ends = new Map(holds.map(([, end], i) => [`hold ${i}`, end]));
+  let rows = holds.map(([units], i) =>
+    entry(`hold ${i}`, units, {
+      granted: units,
       grantedAt: at(0),
       walls: [900 * S, 900 * S, 900 * S],
     }),
-    entry("whole", "all", { enqueuedAt: at(0) }),
-  ];
-  for (let t = 0; t < 5000; t += 1) {
-    rows = rows.filter(
-      (row) =>
-        row.grantedAt === undefined ||
-        at(t) < (row.id === "check" ? at(ends) : row.grantedAt + takes * S),
-    );
-    const waits = rows.filter((row) => row.granted === undefined).length - 1;
-    for (let n = waits; n < lights; n += 1)
+  );
+  for (let t = 0; t < 9000; t += 1) {
+    rows = rows.filter((row) => t < (ends.get(row.id) ?? Infinity));
+    waits.forEach(([units, asks], i) => {
+      if (asks === t)
+        rows.push(entry(`heavy ${i}`, units, { enqueuedAt: at(t) }));
+    });
+    const waiting = rows.filter(
+      (row) => row.granted === undefined && row.id.startsWith("light"),
+    ).length;
+    for (let n = t < 130 ? lights : waiting; n < lights; n += 1)
       rows.push(
         entry(`light ${seq}`, 1, { enqueuedAt: at(t), walls: about(10) }),
       );
@@ -199,31 +243,61 @@ function overrun(ends: number, takes: number, lights = 6) {
       if (row.granted !== undefined) continue;
       const units = grantFor(row.id, rows, { ...rule, now: at(t) });
       if (units === undefined) continue;
-      if (row.id === "whole") return { startedAt: t, grants };
       row.granted = units;
       row.grantedAt = at(t);
-      grants.push(t);
+      const light = row.id.startsWith("light");
+      ends.set(row.id, t + (light ? takes : 2000));
+      if (light) grants.push(t);
+      else started.set(row.id, t);
     }
+    if (started.size === waits.length)
+      return { started: [...started.values()], grants };
   }
-  throw new Error("the heavy command never started");
+  throw new Error("a heavy command never started");
 }
 
 describe("commands that pass a heavy one and take far longer than their earlier runs", () => {
-  it("cost it less than the bound, and none passes it after the bound", () => {
-    // The check was expected to run for 900 s and ends early, at the worst moments for the rule.
-    for (const ends of [100, 300, 595, 700, 900])
-      for (const takes of [10, 60, 200, 500]) {
-        const alone = overrun(ends, takes, 0);
-        expect(alone.startedAt).toBe(ends);
-        const { startedAt, grants } = overrun(ends, takes);
-        const last = Math.max(...grants);
-        const what = `check ends at ${ends} s, light ones take ${takes} s`;
-        expect(startedAt - ends, what).toBeLessThan(BOUND / S);
-        expect(last, what).toBeLessThan(590);
-        // Those that take what they took before use the units until they would be too late.
-        if (takes === 10)
-          expect(last, what).toBeGreaterThan(Math.min(ends, 590) - 12);
+  const mixes: Parameters<typeof overrun>[0][] = [
+    // Two checks side by side and one or two more that wait.
+    { holds: pair(900, 3000), heavy: [[15, 0]] },
+    { holds: pair(200, 595), heavy: pair(0, 5) },
+    // It needs one of two holders, and has no unit to spare beside the other.
+    { holds: pair(300, 3000), heavy: [[21, 0]] },
+    // One that needs more than the light ones would leave, up to the whole pool.
+    { holds: [[30, 900]], heavy: [[33, 0]] },
+    { holds: [[30, 900]], heavy: [[36, 0]] },
+    // The second fits as soon as it asks, and only waits for the first.
+    {
+      holds: pair(700, 3000),
+      heavy: [
+        [15, 0],
+        [4, 61],
+      ],
+    },
+  ];
+
+  it("cost it no time, however long they run, and none passes it after the bound", () => {
+    for (const mix of mixes)
+      for (const takes of [10, 200, 3600]) {
+        const what = `${JSON.stringify(mix)}, light ones take ${takes} s`;
+        const alone = overrun(mix, takes, 0);
+        const { started, grants } = overrun(mix, takes);
+        started.forEach((t, i) =>
+          expect(t, what).toBeLessThanOrEqual(alone.started[i] ?? -1),
+        );
+        const first = Math.min(...started);
+        const passed = grants.filter((t) => t < first);
+        expect(Math.max(0, ...passed), what).toBeLessThan(BOUND / S - 10);
       }
+  });
+
+  it("go before a check that leaves them room, and never before one that needs their units", () => {
+    const passes = (mix: (typeof mixes)[number] | undefined) => {
+      if (mix === undefined) throw new Error("no such mix");
+      const { started, grants } = overrun(mix, 3600);
+      return grants.filter((t) => t < Math.min(...started)).length;
+    };
+    expect(mixes.map(passes)).toEqual([6, 6, 0, 3, 0, 2]);
   });
 });
 
@@ -237,7 +311,7 @@ const ask = (
   return out;
 };
 
-/** A pool of 6 units on a clock of the test's own, where a check holds 4 and a heavy one waits. */
+/** A pool of 6 units on a clock of the test's own, where a check holds 4 and one of 3 waits. */
 async function busyPool() {
   const home = temp("pool");
   const clock = { now: Date.now() };
@@ -262,10 +336,10 @@ async function busyPool() {
     held.catch(() => undefined);
     return held;
   };
-  const whole = waits(ask("whole /a/path", "all", "t-heavy"));
+  const heavier = waits(ask("heavy /a/path", 3, "t-heavy"));
   clock.now += 61 * S;
   closeBeforeRemoval(() => stop.abort(new Error("the test is over")));
-  return { home, clock, pool, check, whole, waits };
+  return { home, clock, pool, check, heavier, waits };
 }
 
 /** "waiting" when `held` has not been granted after a few looks. */
@@ -279,7 +353,7 @@ const answers = z.record(z.string(), z.number().nullable());
 
 describe("the pool's database, with a heavy command past the pass limit", () => {
   it("lets a light command through and says why, by the runs it measured", async () => {
-    const { home, clock, pool, check, whole, waits } = await busyPool();
+    const { home, clock, pool, check, heavier, waits } = await busyPool();
     const light = await pool.enter(ask("light", 1, "t-light"));
     expect(light).toMatchObject({ units: 1, waitedMs: 0, behind: [] });
     const fresh = waits(ask("never run", 1));
@@ -290,7 +364,7 @@ describe("the pool's database, with a heavy command past the pass limit", () => 
     );
     // The check's three runs took 120 s and more, and it has run for 61 s.
     const wentBefore = {
-      label: "whole /a/path",
+      label: "heavy /a/path",
       taskId: "t-heavy",
       longestMs: 10 * S,
       startsInMs: 59 * S,
@@ -301,16 +375,16 @@ describe("the pool's database, with a heavy command past the pass limit", () => 
     ]);
     expect(holders[0]).not.toHaveProperty("wentBefore");
     expect(waiters.map((one) => one.label)).toEqual([
-      "whole /a/path",
+      "heavy /a/path",
       "never run",
     ]);
     const { out } = await cli(["pool"], { home });
     expect(out).toContain(
-      "      went before whole /a/path of t-heavy: its earlier runs took at most 10 s, and that one was expected to wait another 59 s\n",
+      "      went before heavy /a/path of t-heavy: its earlier runs took at most 10 s, and that one was expected to wait another 59 s\n",
     );
     light.done();
     check.done();
-    (await whole).done();
+    (await heavier).done();
     (await fresh).done();
   });
 
@@ -335,7 +409,7 @@ describe("the pool's database, with a heavy command past the pass limit", () => 
       const rule = { ...at, size: 6, turns: readTurns(db) };
       const waiting = rows.filter((row) => row.granted === undefined);
       console.log(JSON.stringify(Object.fromEntries(waiting.map((row) =>
-        [row.id.length > 20 ? "whole" : row.id, grantOf(row.id, rows, rule)?.units ?? null]))));
+        [row.id.length > 20 ? "heavy" : row.id, grantOf(row.id, rows, rule)?.units ?? null]))));
     `;
     const dir = pathToFileURL(
       join(dirname(modules()), "..", "runtime", "work-pool.js"),
@@ -350,7 +424,7 @@ describe("the pool's database, with a heavy command past the pass limit", () => 
       ]);
     const [one, two] = await Promise.all([look(), look()]);
     expect(parseJson(answers, one.stdout)).toEqual({
-      whole: null,
+      heavy: null,
       "light a": 1,
       "light b": null,
       "never run": null,

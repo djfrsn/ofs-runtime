@@ -62,6 +62,17 @@ export const ownClass = (bounds: Bounds, r: number): number =>
 export const classOf = (row: PoolRow, bounds: Bounds): number =>
   isLate(row) ? 0 : ownClass(bounds, row.pid);
 
+/** Whether `one` goes before `other` whatever the turns are: by its class, or as it has aged. */
+export function goesFirst(
+  one: PoolRow,
+  other: PoolRow,
+  bounds: Bounds,
+): boolean {
+  const by = classOf(one, bounds) - classOf(other, bounds);
+  if (by !== 0 || one.enqueuedAt >= 0) return by < 0;
+  return other.enqueuedAt >= 0 || one.seq < other.seq;
+}
+
 /** What a waiter past the pass limit finds. */
 interface Ahead {
   /** The units that are free for it. */
@@ -129,10 +140,40 @@ function endsBefore(light: PoolRow, need: number, ahead: Ahead): boolean {
 }
 
 /**
+ * Whether `heavy` can do without the units of `light` for as long as `light` likes: whichever of the
+ * commands that go before either of them are left, when `heavy` fits beside those it fits beside
+ * those and `light`.
+ */
+function sparesUnits(
+  state: State,
+  bounds: Bounds,
+  light: PoolRow,
+  heavy: PoolRow,
+): boolean {
+  const can = enabled(state, bounds);
+  const units = (row: PoolRow) => unitsOf(row.weight, state.size);
+  let left = new Set([0]);
+  for (const row of liveRows(state, bounds)) {
+    if (row.pid === light.pid || row.pid === heavy.pid) continue;
+    const goes = can.has(row.pid) && goesFirst(row, light, bounds);
+    const waits = row.granted === undefined;
+    if (waits && !goes && !goesFirst(row, heavy, bounds)) continue;
+    const more = row.granted ?? units(row);
+    left = new Set([...left].flatMap((sum) => [sum, sum + more]));
+  }
+  return [...left].every(
+    (sum) =>
+      sum + units(heavy) > state.size ||
+      sum + units(light) + units(heavy) <= state.size,
+  );
+}
+
+/**
  * Whether `light` may go before `heavy`, a waiter past the pass limit that cannot go: only while
- * `heavy` is of an ordinary task and not past the bound on this, and when `light` is expected to
- * have ended before `heavy` could start. A `heavy` that fits and cannot go is itself behind such a
- * waiter, and starts no earlier than that one.
+ * `heavy` is of an ordinary task and not past the bound on this, when `light` is expected to have
+ * ended before `heavy` could start, and when `heavy` can do without its units should it not have. A
+ * `heavy` that fits and cannot go is itself behind such a waiter, and starts no earlier than that
+ * one.
  */
 export function mayPass(
   state: State,
@@ -141,6 +182,7 @@ export function mayPass(
   heavy: PoolRow,
 ): boolean {
   if (isShut(heavy) || classOf(heavy, bounds) !== 2) return false;
+  if (!sparesUnits(state, bounds, light, heavy)) return false;
   const need = unitsOf(heavy.weight, state.size);
   const ahead = aheadOf(state, bounds, heavy);
   if (need > ahead.free) return endsBefore(light, need, ahead);

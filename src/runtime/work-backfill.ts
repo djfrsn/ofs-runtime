@@ -1,7 +1,7 @@
 /**
  * Which waiter may go before one that is past the pass limit (D-backfill-1): one that is expected
- * to have ended before the other could start anyway. Pure, as `work-rule.ts` is, which walks the
- * waiters and asks here.
+ * to have ended before the other could start anyway, and that takes only units the other can do
+ * without should it not have. Pure, as `work-rule.ts` is, which walks the waiters and asks here.
  */
 import { leftOfRun, longestRun } from "./work-history.js";
 
@@ -53,27 +53,76 @@ function startOf(
   return undefined;
 }
 
-/** A waiter past the pass limit that is short of units, and what may still go before it. */
-export interface Bar {
-  /** Its row. */
-  id: string;
-  /** When it is expected to have its units. */
-  startsAt: number;
-  /** What goes before it must be expected to have ended earlier than this. */
-  until: number;
+/**
+ * What any set of some commands holds, once one of `units` is added to them: `sums`, and each of
+ * them with `units` more. More than the pool's size is left out, as no waiter fits beside it.
+ */
+export function withUnits(
+  sums: ReadonlySet<number>,
+  units: number,
+  size: number,
+): ReadonlySet<number> {
+  const out = new Set(sums);
+  for (const sum of sums) if (sum + units <= size) out.add(sum + units);
+  return out;
 }
 
-/** The bar a waiter sets that is short of units; undefined when nothing may go before it. */
+/** The waiters past the pass limit that cannot go, and what may still go before them. */
+export interface Bar {
+  /** The row of the one expected to have its units first. */
+  id: string;
+  /** When that one is expected to have its units. */
+  startsAt: number;
+  /** What goes before them must be expected to have ended earlier than this. */
+  until: number;
+  /**
+   * The units they can do without in whatever order the commands ahead of them end: what goes
+   * before them takes no more, so one that never ended would not make them wait (D-backfill-2).
+   */
+  spare: number;
+}
+
+/** What a waiter that cannot go finds. */
+interface Found {
+  size: number;
+  free: number;
+  taken: readonly Taken[];
+  /** The units that any set of the commands that hold units or are served before it takes. */
+  sums: ReadonlySet<number>;
+  now: number;
+  /** What the waiters before it have set. */
+  bar: Bar | undefined;
+}
+
+/** `found.bar` with a waiter that cannot go added; undefined when nothing may go before it. */
 export function barOf(
   waiter: { id: string; units: number; enqueuedAt: number },
-  pool: { free: number; taken: readonly Taken[]; now: number },
+  found: Found,
   backfillMs = BACKFILL_MS,
 ): Bar | undefined {
-  const startsAt = startOf(waiter.units, pool);
+  const { bar, now } = found;
+  // It starts once the commands ahead of it hold no more than `beside`. Of the units they may hold
+  // then, the most leave the least to spare.
+  const beside = found.size - waiter.units;
+  const most = Math.max(...[...found.sums].filter((sum) => sum <= beside));
+  const spare = Math.min(beside - most, bar?.spare ?? Infinity);
+  if (spare < 1) return undefined;
+  // One that fits waits only for those before it, and starts no earlier than they do.
+  if (bar !== undefined && waiter.units <= found.free) return { ...bar, spare };
+  const startsAt = startOf(waiter.units, found);
   if (startsAt === undefined) return undefined;
   const until = Math.min(startsAt, waiter.enqueuedAt + backfillMs);
-  return until > pool.now ? { id: waiter.id, startsAt, until } : undefined;
+  if (until <= now) return undefined;
+  return bar !== undefined && bar.until <= until
+    ? { ...bar, spare }
+    : { id: waiter.id, startsAt, until, spare };
 }
+
+/** `bar`, once a command of `units` went before it. */
+export const lessSpare = (
+  bar: Bar | undefined,
+  units: number,
+): Bar | undefined => bar && { ...bar, spare: bar.spare - units };
 
 /** Why a command went before a waiter past the pass limit. */
 export interface Passed {
@@ -85,14 +134,17 @@ export interface Passed {
   startsInMs: number;
 }
 
-/** Why a command with these earlier runs may go before `bar`; undefined when it may not. */
+/** Why a command with these units and earlier runs may go before `bar`; undefined when it may not. */
 export function passing(
-  bar: Bar,
-  walls: readonly number[] | undefined,
+  bar: Bar | undefined,
+  { units, walls }: { units: number; walls: readonly number[] | undefined },
   now: number,
 ): Passed | undefined {
   const longestMs = longestRun(walls ?? []);
-  return longestMs !== undefined && now + longestMs < bar.until
+  return bar !== undefined &&
+    longestMs !== undefined &&
+    units <= bar.spare &&
+    now + longestMs < bar.until
     ? { id: bar.id, longestMs, startsInMs: bar.startsAt - now }
     : undefined;
 }
