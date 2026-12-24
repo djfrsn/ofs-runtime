@@ -30,6 +30,9 @@ export interface FactoryIdentity {
   readonly name: string;
 }
 
+/** The value of a setting: a text or one of a list, a whole number, or yes or no. */
+export type SettingValue = string | number | boolean;
+
 /** A job as declared: `interval` is a whole number of minutes, hours or days (`15m`, `6h`, `1d`). */
 export interface JobDeclaration {
   readonly id: string;
@@ -102,6 +105,33 @@ interface ViewBody extends ViewDeclaration {
 
 /** What a plugin may hand the host to keep. A new kind is a new member. */
 export type PluginRecord = Observation | ViewRecord;
+
+/** The most records of one answer to `records.read`. */
+export const RECORDS_PER_PAGE = 100;
+
+/**
+ * The parameters of `records.read`, with which a plugin asks for the records it handed the host
+ * itself, for the factory it was started for. Each field narrows the answer.
+ */
+export interface RecordQuery {
+  /** The plugin's own name for it: the `id` of an observation, or of the view in a view record. */
+  readonly id?: string;
+  /** The id of the task it is about. */
+  readonly task?: string;
+  /** The `kind` of an observation. A view has none, so none is returned. */
+  readonly kind?: string;
+  /** The `next` of the page before. */
+  readonly cursor?: string;
+  /** At most this many: 1 to `RECORDS_PER_PAGE`, which is also the default. */
+  readonly limit?: number;
+}
+
+/** The answer to `records.read`. A record keeps its place among the pages when it is replaced. */
+export interface RecordPage {
+  readonly records: readonly PluginRecord[];
+  /** The cursor of the next page; absent when this is the last. */
+  readonly next?: string;
+}
 
 /**
  * The answer to `events.deliver`, whose one parameter is `events`: published events of one

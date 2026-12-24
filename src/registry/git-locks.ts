@@ -88,20 +88,35 @@ function lockAt({ dir, own }: LockPlace, path: string): Lock {
 const inside = (path: string, folder: string): boolean =>
   path === folder || path.startsWith(folder + sep);
 
+/** The folder a git works in; undefined when it is not shown or no longer there. */
+const folderOf = ({ cwd }: GitProcess): string | undefined =>
+  cwd !== undefined && existsSync(cwd) ? cwd : undefined;
+
 /** Whether a running git may be the one that holds the lock. */
-function mayHold(lock: Lock, { cwd }: GitProcess): boolean {
-  if (cwd === undefined || !existsSync(cwd)) return true;
+function mayHold(lock: Lock, one: GitProcess): boolean {
+  const cwd = folderOf(one);
+  if (cwd === undefined) return true;
   const at = realPath(cwd);
   if (lock.rule === "own") return lock.near.some((dir) => inside(at, dir));
   const common = commonDirOf(at);
   return common === undefined || common === lock.commonDir;
 }
 
+/** What a running process that may hold a lock means for it. */
+interface Held {
+  why: string;
+  /**
+   * Nothing keeps the lock but a git whose folder is not known. On Linux a git that is ending has
+   * lost its folder already, so the next look may not find it any more.
+   */
+  unplaced: boolean;
+}
+
 /** What a look at a lock found: it is gone, it is dead, or why it cannot be told to be. */
 type Verdict =
   | { state: "gone" }
   | { state: "dead"; seen: Stats; removed: LockRemovedPayload }
-  | { state: "kept"; ageMs: number; why: string };
+  | ({ state: "kept"; ageMs: number } & Held);
 
 const statOf = (file: string): Stats | undefined =>
   lstatSync(file, { throwIfNoEntry: false });
@@ -134,23 +149,31 @@ function foreign({ commonDir, file }: Lock, seen: Stats): string | undefined {
     : undefined;
 }
 
-const UNSEEN = "this system does not show the runtime who holds it";
+const UNSEEN: Held = {
+  why: "this system does not show the runtime who holds it",
+  unplaced: false,
+};
 
 /** Why a running process may hold the lock, or undefined when none does. */
 export async function heldBy(
   lock: Lock,
   ask: LockAsk,
-): Promise<string | undefined> {
+): Promise<Held | undefined> {
   const holders = ask.holders ?? holdersOf();
   const gits = await holders.gits();
   if (gits === undefined) return UNSEEN;
   const holding = gits.filter((one) => mayHold(lock, one));
-  if (holding.length > 0)
-    return `a git command that may hold it still runs (process ${holding.map(({ pid }) => pid).join(", ")})`;
+  if (holding.length > 0) {
+    const why = `a git command that may hold it still runs (process ${holding.map(({ pid }) => pid).join(", ")})`;
+    const unplaced =
+      holding.every((one) => folderOf(one) === undefined) &&
+      (await holders.openers(lock.file))?.length === 0;
+    return { why, unplaced };
+  }
   const openers = await holders.openers(lock.file);
   if (openers === undefined) return UNSEEN;
   return openers.length > 0
-    ? `a process has it open (${openers.join(", ")})`
+    ? { why: `a process has it open (${openers.join(", ")})`, unplaced: false }
     : undefined;
 }
 
@@ -164,7 +187,12 @@ async function judge(
   const seen = statOf(file);
   if (seen === undefined) return { state: "gone" };
   const ageMs = ageOf(seen);
-  const kept = (why: string): Verdict => ({ state: "kept", ageMs, why });
+  const kept = (why: string): Verdict => ({
+    state: "kept",
+    ageMs,
+    why,
+    unplaced: false,
+  });
   const never = foreign(lock, seen);
   if (never !== undefined) return kept(never);
   const quiet = rule === "own" ? times.ownQuietMs : times.sharedQuietMs;
@@ -173,7 +201,7 @@ async function judge(
       `it is only removed when it has not changed for ${seconds(quiet)}`,
     );
   const held = await heldBy(lock, ask);
-  if (held !== undefined) return kept(held);
+  if (held !== undefined) return { state: "kept", ageMs, ...held };
   const where = rule === "own" ? "the task's worktree" : "the repository";
   const reason = `no git command runs in ${where}, no process has the file open, and it had not changed for ${seconds(ageMs)}`;
   return { state: "dead", seen, removed: { file, rule, ageMs, reason } };
@@ -202,6 +230,12 @@ function remove(
   return true;
 }
 
+/** The time between two looks. Throws when the run is stopped. */
+async function pause({ signal }: LockAsk, times: LockTimes): Promise<void> {
+  signal?.throwIfAborted();
+  await sleep(times.pollMs, undefined, signal ? { signal } : {});
+}
+
 /** How one wait goes: what the run gave, the times, and when the wait ends. */
 interface Wait {
   ask: LockAsk;
@@ -216,7 +250,6 @@ async function free(
   { ask, times, until }: Wait,
 ): Promise<void> {
   const lock = lockAt(place, path);
-  const { signal } = ask;
   for (;;) {
     const found = await judge(lock, ask, times);
     if (found.state === "gone") return;
@@ -225,8 +258,7 @@ async function free(
       throw new LockHeldError(
         `git is locked by ${lock.file}, last changed ${seconds(found.ageMs)} ago. The runtime waited ${seconds(times.waitMs)} and did not remove it: ${found.why}. When no git command works in ${place.dir} any more, delete that file if it is still there, then run the task again with: ofs retry <task>`,
       );
-    signal?.throwIfAborted();
-    await sleep(times.pollMs, undefined, signal ? { signal } : {});
+    await pause(ask, times);
   }
 }
 
@@ -286,15 +318,26 @@ export async function freeWorktree(dir: string, ask: LockAsk): Promise<void> {
     await free({ dir, own: true }, path, { ask, times, until });
 }
 
+/** How often `clearDead` looks again, for all locks together: with `pollMs`, about a second. */
+const LOOKS_AGAIN = 4;
+
 /**
  * Removes the dead locks of the task's worktree before the task goes on, so that its agent does
- * not meet them either. One look and no wait: a lock that is not known to be dead stays, and the
- * command of the runtime that needs it waits.
+ * not meet them either. One look at each, and a few more only while nothing but a git whose
+ * folder is not known keeps it (D-lock-looks-1). A lock that is not known to be dead then stays,
+ * and the command of the runtime that needs it waits.
  */
 export async function clearDead(dir: string, ask: LockAsk): Promise<void> {
   const times = { ...LOCK_TIMES, ...ask.times };
+  let again = LOOKS_AGAIN;
   for (const path of ownLocks(dir)) {
-    const found = await judge(lockAt({ dir, own: true }, path), ask, times);
+    const lock = lockAt({ dir, own: true }, path);
+    let found = await judge(lock, ask, times);
+    while (found.state === "kept" && found.unplaced && again > 0) {
+      again -= 1;
+      await pause(ask, times);
+      found = await judge(lock, ask, times);
+    }
     if (found.state === "dead") remove(found, ask);
   }
 }

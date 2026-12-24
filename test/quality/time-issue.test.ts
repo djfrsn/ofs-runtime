@@ -50,7 +50,8 @@ describe("the issue for a file over its pin", () => {
 describe("the issue for a suite over its budget", () => {
   const total = "1225.3 s over 482 files, pinned 1206 s";
   const slow = ["   26.9 s  test/a.test.ts", "   24.5 s  test/b.test.ts"];
-  const issue = suiteIssue("gate-linux", total, slow, PIN, RUN);
+  const files = { slow, worked: [] };
+  const issue = suiteIssue("gate-linux", total, files, PIN, RUN);
 
   it("becomes a task of the factory that names the slowest files", () => {
     const [item] = itemsOf([
@@ -69,9 +70,9 @@ describe("the issue for a suite over its budget", () => {
   });
 
   it("is asked for once for each suite, beside the issue for a file", () => {
-    const later = suiteIssue("gate-linux", "1300 s", [], PIN, "other");
+    const later = suiteIssue("gate-linux", "1300 s", files, PIN, "other");
     expect(alreadyAsked(later, [issue])).toBe(true);
-    const windows = suiteIssue("gate-windows", total, slow, PIN, RUN);
+    const windows = suiteIssue("gate-windows", total, files, PIN, RUN);
     expect(alreadyAsked(windows, [issue])).toBe(false);
     expect(alreadyAsked(issue, [fixIssue("gate-linux", SLOW, PIN, RUN)])).toBe(
       false,

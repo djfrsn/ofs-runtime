@@ -4,10 +4,13 @@
  * message is too large) fails every wait of the host, and nothing it writes after that is read.
  */
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { setImmediate } from "node:timers/promises";
 import { z } from "zod";
 import type { Json, JsonObject } from "../model/types.js";
 import { messageOf, PluginError } from "./errors.js";
 import type { PluginPackage } from "./manifest.js";
+import type { RecordPage } from "./protocol.js";
+import { Secrets } from "./secrets.js";
 
 export interface PluginLimits {
   /** The most bytes of one message, without its line break. */
@@ -18,6 +21,8 @@ export interface PluginLimits {
   readonly graceMs: number;
   /** How much of the end of its standard error is kept. */
   readonly diagnosticsBytes: number;
+  /** How long the source of a credential may take to give it. */
+  readonly sourceMs: number;
 }
 
 export const PLUGIN_LIMITS: PluginLimits = {
@@ -25,6 +30,7 @@ export const PLUGIN_LIMITS: PluginLimits = {
   requestMs: 10_000,
   graceMs: 5_000,
   diagnosticsBytes: 8 * 1024,
+  sourceMs: 10_000,
 };
 
 /** How long the pipes of a process that ended may stay open (something it started holds them). */
@@ -72,12 +78,36 @@ const messageSchema = z.union([
   z.strictObject({ jsonrpc: Rpc, id: z.number(), result: z.json() }),
 ]);
 
-/** Takes a request of the plugin; throws a `PluginError` to refuse it, which ends the session. */
-type OnRequest = (method: string, params: unknown) => void;
+/**
+ * Takes a request of the plugin; throws a `PluginError` to refuse it, which ends the session. What
+ * it returns makes the answer, in a turn of its own; without it the answer is `null`, at once.
+ */
+type OnRequest = (
+  method: string,
+  params: unknown,
+) => (() => RecordPage) | undefined;
+
+/** The most requests of a plugin that wait for such an answer: each may be large. */
+const UNANSWERED = 16;
+
+/** What a connection may be told beside the plugin. */
+interface ConnectionOptions {
+  /** False in a host that ends by its own rules (the runner): its signals are left to it. */
+  readonly endWithHost?: boolean;
+  /** The credentials the plugin is handed. */
+  readonly secrets?: Secrets;
+}
 
 interface Waiting {
   answered(result: Json): void;
   refused(message: string): void;
+}
+
+/** An answer to the plugin that holds records. */
+interface Answered {
+  readonly jsonrpc: "2.0";
+  readonly id: string | number;
+  readonly result: RecordPage;
 }
 
 interface Ended {
@@ -95,10 +125,12 @@ const endText = ({ code, signal }: Ended): string =>
     ? `ended with exit code ${String(code)}`
     : `was ended by ${signal}`;
 
-function notProtocol(line: Buffer): PluginError {
-  const start = JSON.stringify(line.toString("utf8", 0, 80));
+/** Credentials are hidden before the line is cut, which could leave the half of one. */
+function notProtocol(line: Buffer, secrets: Secrets): PluginError {
+  const shown = Buffer.from(secrets.hide(line.toString("utf8")));
+  const start = JSON.stringify(shown.toString("utf8", 0, 80));
   return new PluginError(
-    `wrote something on standard output that is no protocol message: ${start}${line.length > 80 ? "…" : ""}`,
+    `wrote something on standard output that is no protocol message: ${start}${shown.length > 80 ? "…" : ""}`,
   );
 }
 
@@ -121,16 +153,20 @@ export class PluginConnection {
   private stderr = Buffer.alloc(0);
   /** When the grace period ends, once the plugin was asked to end. */
   private killAt: number | undefined;
+  private readonly secrets: Secrets;
+  /** The answers that are made one after the other, and how many are not sent yet. */
+  private answering: Promise<void> = Promise.resolve();
+  private unanswered = 0;
 
   constructor(
     plugin: PluginPackage,
     env: NodeJS.ProcessEnv,
     limits: PluginLimits,
     onRequest: OnRequest,
-    /** False in a host that ends by its own rules (the runner): its signals are left to it. */
-    endWithHost = true,
+    { endWithHost = true, secrets = new Secrets() }: ConnectionOptions = {},
   ) {
     this.limits = limits;
+    this.secrets = secrets;
     this.onRequest = onRequest;
     this.failure = new Promise((_, reject) => {
       this.fail = (why) => {
@@ -292,15 +328,21 @@ export class PluginConnection {
   }
 
   private endProblem(ended: Ended, why: string | undefined): PluginError {
-    if (this.lineBytes > 0) return notProtocol(Buffer.concat(this.line));
+    if (this.lineBytes > 0)
+      return notProtocol(Buffer.concat(this.line), this.secrets);
     return new PluginError(
       why ?? `${endText(ended)} before the host was done with it`,
     );
   }
 
-  private send(message: JsonObject): void {
+  /** `sent` is called once the message has left the host, or cannot any more. */
+  private send(
+    message: JsonObject | Answered,
+    sent: () => void = () => undefined,
+  ): void {
     if (this.child.stdin.writable)
-      this.child.stdin.write(`${JSON.stringify(message)}\n`);
+      this.child.stdin.write(`${JSON.stringify(message)}\n`, () => sent());
+    else sent();
   }
 
   private read(chunk: Buffer): void {
@@ -334,15 +376,26 @@ export class PluginConnection {
     try {
       given = JSON.parse(new TextDecoder("utf8", { fatal: true }).decode(line));
     } catch {
-      this.fail(notProtocol(line));
+      this.fail(notProtocol(line, this.secrets));
       return;
     }
     const read = messageSchema.safeParse(given);
     if (!read.success) {
-      this.fail(notProtocol(line));
+      this.fail(notProtocol(line, this.secrets));
       return;
     }
     const message = read.data;
+    // The host may keep any of it. An error is only repeated, with the value hidden (below).
+    const leaked =
+      "error" in message ? undefined : this.secrets.within(message);
+    if (leaked !== undefined) {
+      this.fail(
+        new PluginError(
+          `sent a message that holds the value of the credential ${leaked}; no record, checkpoint or other message may, and nothing of this one was kept`,
+        ),
+      );
+      return;
+    }
     if ("method" in message) {
       this.answer(message.id, message.method, message.params);
       return;
@@ -351,7 +404,8 @@ export class PluginConnection {
     this.waiting.delete(message.id);
     if (waiting === undefined)
       this.fail(new PluginError("answered a request the host did not make"));
-    else if ("error" in message) waiting.refused(message.error.message);
+    else if ("error" in message)
+      waiting.refused(this.secrets.hide(message.error.message));
     else waiting.answered(message.result);
   }
 
@@ -361,13 +415,45 @@ export class PluginConnection {
     params: unknown,
   ): void {
     try {
-      this.onRequest(method, params);
-      if (id !== undefined) this.send({ jsonrpc: "2.0", id, result: null });
+      const work = this.onRequest(method, params);
+      if (id === undefined) return;
+      if (work === undefined) this.send({ jsonrpc: "2.0", id, result: null });
+      else this.answerInTurn(id, work);
     } catch (error) {
-      const message = messageOf(error);
-      if (id !== undefined)
-        this.send({ jsonrpc: "2.0", id, error: { code: -32600, message } });
-      this.fail(new PluginError(message));
+      this.refuse(id, error);
     }
+  }
+
+  private refuse(id: string | number | undefined, error: unknown): void {
+    const message = messageOf(error);
+    if (id !== undefined)
+      this.send({ jsonrpc: "2.0", id, error: { code: -32600, message } });
+    this.fail(new PluginError(message));
+  }
+
+  /**
+   * Makes and sends an answer once the plugin took the ones before it, and after a turn of the
+   * host's other work: a plugin that asks without end neither fills the host's memory nor holds up
+   * the tasks beside it.
+   */
+  private answerInTurn(id: string | number, work: () => RecordPage): void {
+    if (this.unanswered === UNANSWERED)
+      throw new PluginError(
+        `asked for more than ${UNANSWERED} answers at once; it has to wait for one before it asks for the next`,
+      );
+    this.unanswered += 1;
+    this.answering = this.answering.then(async () => {
+      await setImmediate();
+      if (this.failed) return;
+      try {
+        const result = work();
+        await new Promise<void>((resolve) =>
+          this.send({ jsonrpc: "2.0", id, result }, resolve),
+        );
+        this.unanswered -= 1;
+      } catch (error) {
+        this.refuse(id, error);
+      }
+    });
   }
 }

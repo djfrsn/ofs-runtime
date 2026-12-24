@@ -2101,7 +2101,12 @@ there too, on a worktree that has its index.
   repository and holds up no other task. The sync's fetch and merge write no ref
   and no index.
 - **When a task goes on.** The dead `index.lock` and `HEAD.lock` of its worktree
-  are removed before its agent works, with one look and no wait. A worktree whose
+  are removed before its agent works, with one look and no wait. Only when nothing
+  but a `git` whose folder is not shown or no longer exists keeps one does the
+  runtime look again, up to four times in about a second for both files together: on
+  Linux a `git` that is just ending has lost its folder already. A lock that is not
+  known to be dead then stays, and the runtime's command that needs it waits
+  (D-lock-looks-1). A worktree whose
   `git worktree add` was killed half way is finished first: git marks it as
   `initializing` until it is done and writes its index last, so without an index
   its files are written again. Otherwise the missing files would be committed as

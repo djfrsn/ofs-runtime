@@ -34,7 +34,18 @@ export function plain(name: string): string {
     .join("");
 }
 
-const titlesSchema = z.array(z.object({ title: z.string() }));
+const openIssueSchema = z.object({
+  title: z.string(),
+  body: z.string(),
+  url: z.string(),
+});
+
+/** An open issue on the forge that asks for a fix. */
+export type OpenIssue = z.infer<typeof openIssueSchema>;
+
+const commentSchema = z.object({ login: z.string(), body: z.string() });
+/** Who the forge says wrote what this repository's workflows write (factory/poll/issues.mjs). */
+const WORKFLOW = "github-actions[bot]";
 
 function gh(...args: string[]): string {
   return execFileSync("gh", args, { encoding: "utf8" });
@@ -45,17 +56,46 @@ export function thisRun(): string {
   return process.env["RUN_URL"] ?? "a run of CI";
 }
 
+export function openIssues(): OpenIssue[] {
+  const query = `issue list --state open --label ${FIX_LABEL} --limit 200 --json title,body,url`;
+  return z.array(openIssueSchema).parse(JSON.parse(gh(...query.split(" "))));
+}
+
+/** Opens the issue unless an open one has its title, and gives the issues open after that. */
+export function askForFix(
+  issue: FixIssue,
+  open: readonly OpenIssue[],
+): readonly OpenIssue[] {
+  if (alreadyAsked(issue, open)) {
+    console.log(`Already asked: ${issue.title}`);
+    return open;
+  }
+  const args = ["--title", issue.title, "--body", issue.body];
+  const url = gh("issue", "create", "--label", FIX_LABEL, ...args).trim();
+  console.log(url);
+  return [...open, { ...issue, url }];
+}
+
 /** Opens each issue that no open one asks for already. */
 export function askForFixes(issues: readonly FixIssue[]): void {
   if (issues.length === 0) return;
-  const query = `issue list --state open --label ${FIX_LABEL} --limit 200 --json title`;
-  const open = titlesSchema.parse(JSON.parse(gh(...query.split(" "))));
-  for (const issue of issues) {
-    if (alreadyAsked(issue, open)) {
-      console.log(`Already asked: ${issue.title}`);
-      continue;
-    }
-    const args = ["--title", issue.title, "--body", issue.body];
-    console.log(gh("issue", "create", "--label", FIX_LABEL, ...args).trim());
-  }
+  let open: readonly OpenIssue[] = openIssues();
+  for (const issue of issues) open = askForFix(issue, open);
+}
+
+/** What CI itself wrote under an issue. Anyone may comment there, so no other's words count. */
+export function ownComments({ url }: OpenIssue): string[] {
+  // The path of an issue's address, /<owner>/<repository>/issues/<number>, is its path in the API.
+  const path = `repos${new URL(url).pathname}/comments`;
+  const lines = ".[] | {login: .user.login, body: .body}";
+  return gh("api", "--paginate", path, "--jq", lines)
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => commentSchema.parse(JSON.parse(line)))
+    .filter(({ login }) => login === WORKFLOW)
+    .map(({ body }) => body);
+}
+
+export function comment({ url }: OpenIssue, body: string): void {
+  console.log(gh("issue", "comment", url, "--body", body).trim());
 }

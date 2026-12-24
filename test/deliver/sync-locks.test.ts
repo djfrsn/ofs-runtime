@@ -8,7 +8,7 @@ import { syncTarget } from "../../src/deliver/sync.js";
 import { advanceToMerge } from "../../src/deliver/sync-advance.js";
 import { git } from "../helpers/delivery.js";
 import { useTemp } from "../runtime/helpers.js";
-import { asking, leaveLock, NOBODY } from "../runtime/lock-kit.js";
+import { asking, FAST, HOUR, leaveLock, NOBODY } from "../runtime/lock-kit.js";
 import { moveMain, setup, TASK } from "./sync-setup.js";
 
 const temp = useTemp();
@@ -45,7 +45,8 @@ describe("moving the branch to a merge past a git lock", () => {
   it("moves no file while HEAD is locked by what may be a live git", async () => {
     const { dir, gitDir, head, to } = await synced();
     leaveLock(join(gitDir, "HEAD.lock"));
-    const locks = asking({ holders: NOBODY });
+    const times = { ...FAST, sharedQuietMs: HOUR };
+    const locks = asking({ holders: NOBODY, times });
     await expect(advanceToMerge({ ...to, locks })).rejects.toThrow("HEAD.lock");
     expect(git(dir, "status", "--porcelain")).toBe("");
     expect(git(dir, "rev-parse", "HEAD")).toBe(head);
