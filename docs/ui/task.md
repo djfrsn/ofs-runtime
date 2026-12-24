@@ -44,6 +44,8 @@ On the left, from top to bottom:
   card "Nothing has run yet" instead, and one that is starting a card with the stage it starts at
   and the stages ahead, each with its description from the factory's file. A completed task has one line over the list: how long it took,
   and how many stages, gates and workers.
+- **What became of the application's guarantees**, right after the visit that checked them
+  ([below](#the-guarantees)).
 - **When somebody stepped in** from outside the factory: a card at its time among the stages, with
   what was done, who did it, when, and the words they left. A take, a push, a merge, a rerun, a change
   of the machine's config, a change in the worktree and a note come from `ofs take` and `ofs note`; a
@@ -254,6 +256,62 @@ says explanations are switched off.
 The parts it brought to the kit are `MatchCheck`, `MatchAlone`, `MatchDone`, `MatchRow` and `MatchMore`
 (`kit/match.tsx`), `MatchSides` (`kit/match-lines.tsx`), `MatchRows` for the Dashboard
 (`kit/match-rows.tsx`) and `ShareBar` (`kit/progress.tsx`).
+
+## The guarantees
+
+What the last run of the checks of an application's [guarantees](../guarantees.md) found stands
+right after the visit it was a part of. The task carries the last run only; the earlier ones are in
+its log, and the card says of how many it is the last.
+
+- **All kept** is one line, "6 guarantees kept", which opens to the table. Any other run is open from
+  the start.
+- **The table** has a row for each guarantee: its id with what it says, its kind (Budget, Ratchet,
+  Replay, Stress), its limit or its pin, the number before, the number now, and what became of it. What
+  broke comes first, then what has no answer, then the others in the order they ran. A limit has "≤"
+  or "≥" where the numbers prove which it is, as the record does not say. A scenario says **Must pass**,
+  with its time under it, and **Passed** or **Failed**. The column Before is there only where an earlier
+  commit was asked for, and why it has no number stands under the guarantee's name.
+- **Under one that broke** are the number against its limit, the checker's own message, the three
+  numbers on a line, and **What happens next**: the attempt or the visit the task went to with it, or
+  the gate it waits at. That is said once, under the first, as it is of the whole run. It tells what
+  the log has: the exit code and the blueprint decide where a task goes, not the findings.
+- **One that was not measured**, or not judged, is neither red nor green, and says why.
+- **Nothing was checked**: the errors of the checker (a mistake in the application's file), or why
+  its answer cannot be read.
+- **Among the facts**, a line **Guarantees** has the counts, or "None recorded" on a task that has begun
+  and has no run in its log. That is all the page shows of a task without guarantees.
+
+Every text of a finding is the application's and is drawn as plain text. On a narrow window (under 900
+pixels) the rows are stacked, each with its kind, limit and numbers in one line.
+
+A guarantee that broke at a stage's last visit opens the gate `visit-limit`
+([`execution.md`](../execution.md)). It is an ordinary gate: its card stands right under the
+guarantees, and its answers are the ones the runtime takes.
+
+At 1440 pixels wide the card is 775 wide with a tile of 24, and its columns begin 26, 241, 323, 445, 526
+and 607 inside it.
+
+The design has more than the runtime records or can do. Drawn switched off, with "Not built yet":
+
+- **Open in editor**: the record names the check or the stage and not the file.
+- **Compare measurements**: a finding has one number for each side, and not the single measurements.
+- **Measure again**: no command runs a check of a task by itself.
+
+Left out:
+
+- **A budget of the task**: its row in the table, the notice that a task is over it with **Accept the
+  cost** and **Cancel task**, the cost as "$7.90 of $6.00", the pill of the list and the item in the
+  Inbox. The runtime has no limit on what a task may cost. The kind Budget is a limit on a number of
+  the application.
+- **How often each side was measured, and the tolerance beside a limit** ("main + 5%"): the record has
+  the limit that came of it.
+- **What will happen if it breaks again, and what the reviewer is told**: nothing records either.
+- **The kinds Time, Size and Coverage**: the four kinds are the format's.
+- **"None declared"**: the page knows that no run is recorded, and not what the application declares.
+
+The parts it brought to the kit are `Guarantees`, `GuaranteeTable`, `GuaranteeStack`, `GuaranteeProblem`,
+`GuaranteePill` and `GuaranteeFact` (`kit/guarantees.tsx`), and `GuaranteeScale`
+(`kit/guarantee-scale.tsx`).
 
 ## The acceptance criteria
 

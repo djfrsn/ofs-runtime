@@ -114,6 +114,8 @@ export function Guarantees(props: {
   readonly children: ReactNode;
 }) {
   const { end, open, stacked = false } = props;
+  /** All kept, and closed: one line that needs no count beside it. */
+  const quiet = end === "kept" && !open;
   return (
     <li
       className="ofs-guarantees"
@@ -125,10 +127,10 @@ export function Guarantees(props: {
         <span className="ofs-guarantees-tile">
           <RecordIcon name="target" />
         </span>
-        <b>{open || stacked || end !== "kept" ? "Guarantees" : props.title}</b>
+        <b>{quiet ? props.title : "Guarantees"}</b>
         {stacked ? (
           <span className="ofs-guarantees-tally">
-            {props.tally ?? props.pill}
+            {!quiet && (props.tally ?? props.pill)}
           </span>
         ) : (
           <Standing {...props} />
@@ -166,8 +168,11 @@ const Standing = (
       {props.open && props.tally !== undefined && `${props.tally} · `}
       {props.where}
     </span>
-    {!props.open && props.end === "kept" && <RecordIcon name="done" />}
-    <span className="ofs-guarantees-room" />
+    {!props.open && props.end === "kept" ? (
+      <RecordIcon name="done" />
+    ) : (
+      <span className="ofs-guarantees-room" />
+    )}
   </>
 );
 

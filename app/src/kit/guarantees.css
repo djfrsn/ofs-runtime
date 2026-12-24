@@ -443,7 +443,7 @@
 }
 
 .ofs-guarantees-fact > b {
-  font-weight: var(--ofs-text-secondary-weight);
+  font-weight: var(--ofs-text-label-weight);
 }
 
 .ofs-guarantees-fact[data-end="kept"] > b {

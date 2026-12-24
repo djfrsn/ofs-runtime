@@ -120,6 +120,15 @@ test("a narrow page has the rows stacked, with what broke first in the head", as
   );
 });
 
+test("a narrow page has kept ones as one line without a count beside it", async () => {
+  window.innerWidth = 390;
+  await open("guarantees-kept");
+  const row = screen
+    .getByRole("button", { name: "Each guarantee" })
+    .closest("li");
+  expect(row?.textContent).toBe("6 guarantees keptEach guarantee");
+});
+
 test("a task without any has only a line among its facts", async () => {
   await open("running");
   expect(main()).toContain("GuaranteesNone recorded");
