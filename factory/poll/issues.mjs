@@ -10,6 +10,11 @@
 // Its acceptance criteria are the numbered list under a heading "Acceptance criteria"; the
 // request is the title and the text before that heading. An issue without the list is still
 // listed: this factory refuses it, and the poll log then says why.
+//
+// The request ends with the line `Fixes #<number>`, which the stage `deliver` puts into the
+// description of the pull request (stages/deliver.md). The landing makes the description the
+// message of the commit it pushes to main, and the forge closes the issue by that line. An issue
+// with the line "Keep this issue open" gives a request without it.
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
@@ -19,6 +24,12 @@ const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 const WORKFLOW = "github-actions[bot]";
 const CRITERIA_HEADING = /^#{1,6}\s*acceptance criteria\s*:?\s*$/i;
 const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
+/** The line of an issue that stays open when the change it asks for lands. */
+const KEEP_OPEN = /^\s*keep this issue open\.?\s*$/i;
+
+/** What a request ends with, so that the change closes the issue. */
+const closing = (number) =>
+  `For the stage that writes the description of this task's pull request, and for no other: end the summary with an empty line and then the next line, exactly as it is. The forge closes the issue by it when the change lands.\n\nFixes #${number}`;
 
 /** The text before the criteria heading, and the numbered items under it. */
 export function splitBody(body) {
@@ -53,11 +64,16 @@ export function itemsOf(issues) {
       typeof label === "string" ? label : label.name,
     );
     if (!labels.includes(LABEL)) continue;
-    const { text, criteria } = splitBody(issue.body);
+    // Taken out before the split: under the criteria it would read as the end of the last one.
+    const written = String(issue.body ?? "").split(/\r?\n/);
+    const kept = written.filter((line) => !KEEP_OPEN.test(line));
+    const { text, criteria } = splitBody(kept.join("\n"));
+    const parts = [issue.title, text, `From issue ${issue.number}: ${issue.html_url}`];
+    if (kept.length === written.length) parts.push(closing(issue.number));
     const item = {
       key: `issue-${issue.number}`,
       ticket: `I-${issue.number}`,
-      request: `${issue.title}\n\n${text}\n\nFrom issue ${issue.number}: ${issue.html_url}`,
+      request: parts.join("\n\n"),
     };
     if (criteria.length > 0) item.criteria = criteria;
     items.push(item);

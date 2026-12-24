@@ -11,6 +11,7 @@
  * A report is what Vitest's JSON reporter writes. The suites are gate-linux, gate-windows and
  * browser; their pins are measurements of CI's runners, so only CI checks them.
  */
+import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { askForFixes, type FixIssue, plain, thisRun } from "./fix-issue.ts";
@@ -55,6 +56,20 @@ function readReport(path: string): Report {
     throw new Error(`no report at ${path}: the tests wrote none`);
   }
   return parseReport(text);
+}
+
+/** The files git tracks here, as paths from the root. */
+function repositoryFiles(): ReadonlySet<string> {
+  const listed = execFileSync("git", ["ls-files", "-z"], {
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  return new Set(listed.split("\0").filter((path) => path !== ""));
+}
+
+/** What each file took, by its path in this repository wherever the report was written. */
+function spansOf(read: Report): FileSpan[] {
+  return fileSpans(read, process.cwd(), repositoryFiles());
 }
 
 function readPins(): TimePins {
@@ -135,7 +150,7 @@ function summarize(
 
 function report(path: string | undefined): number {
   if (path === undefined) throw new Error(USAGE);
-  print(`Test time of ${path}`, fileSpans(readReport(path), process.cwd()));
+  print(`Test time of ${path}`, spansOf(readReport(path)));
   return 0;
 }
 
@@ -152,7 +167,7 @@ function check(name: string | undefined, path: string | undefined): number {
   const suite = suiteOf(name);
   if (path === undefined) throw new Error(USAGE);
   const pin = readPins().suites[suite];
-  const spans = fileSpans(suiteReport(suite, path), process.cwd());
+  const spans = spansOf(suiteReport(suite, path));
   const over = overBudget(spans, pin);
   const title = `Test time, ${suite}`;
   print(title, spans, pin);
@@ -178,7 +193,7 @@ function ask(name: string | undefined, path: string | undefined): number {
   const suite = suiteOf(name);
   if (path === undefined) throw new Error(USAGE);
   const pin = readPins().suites[suite];
-  const spans = fileSpans(suiteReport(suite, path), process.cwd());
+  const spans = spansOf(suiteReport(suite, path));
   const over = overBudget(spans, pin);
   const run = thisRun();
   const issues: FixIssue[] = [];
@@ -209,7 +224,7 @@ function lower(name: string | undefined, paths: readonly string[]): number {
     if (wrong !== undefined) {
       throw new Error(`${path} cannot lower the pins of ${suite}: ${wrong}`);
     }
-    return measure(fileSpans(read, process.cwd()));
+    return measure(spansOf(read));
   });
   const after = lowerPin(before, runs);
   const next: TimePins = {
@@ -253,17 +268,22 @@ function suiteOfReport(read: Report): Suite {
 /**
  * Writes what each file of a suite took, in whole seconds, for dealing the files to CI's runners
  * (test/helpers/shards-by-time.ts). From a report of the whole suite on CI; which suite, the
- * report says. A file that two projects ran weighs what both runs took.
+ * report says. A file that two projects ran weighs what both runs took. A file that this
+ * repository does not hold (removed since that run) is left out, and named.
  */
 function weights(path: string | undefined): number {
   if (path === undefined) throw new Error(USAGE);
   const read = readReport(path);
   const suite = suiteOfReport(read);
-  const spans = fileSpans(suiteReport(suite, path), process.cwd());
+  const spans = spansOf(suiteReport(suite, path));
+  const known = repositoryFiles();
   const took = new Map<string, number>();
   for (const { name, seconds } of spans) {
-    const file = name.replace(/^.*?\/(?=test\/)/, "");
-    took.set(file, (took.get(file) ?? 0) + seconds);
+    if (!known.has(name)) {
+      console.error(`left out, not a file of this repository: ${plain(name)}`);
+      continue;
+    }
+    took.set(name, (took.get(name) ?? 0) + seconds);
   }
   const seconds: Record<string, number> = {};
   for (const file of [...took.keys()].toSorted((a, b) => a.localeCompare(b))) {
