@@ -218,9 +218,9 @@ repository:
   `test/quality/clock.test.ts` timed out in tasks that had not touched them; each of those
   tasks paid a whole further round of implement, review and deliver. The tasks had implemented
   side by side without trouble: it is the checks that have to take turns.
-- So `factory/factory.yaml` declares `weight: 15` on the checkpoint and on the delivery check
-  (D-work-pool-14): two side by side on a 30-core machine, where three was what broke. The
-  declaration is only a floor, so it is the smallest honest figure; once a check has run three
+- So `factory/factory.yaml` declares a weight of 15 for each whole check, the checkpoint's and the
+  landing's (D-work-pool-14; the delivery's quick check has 6, D-light-delivery-2): two side by
+  side on a 30-core machine, where three was what broke. The declaration is only a floor, so it is the smallest honest figure; once a check has run three
   times the pool charges what it measured when that is more. On a machine of 15 cores or fewer
   it is the whole pool.
 - A suite that should be as wide as its grant can read it: `vitest run
@@ -286,10 +286,10 @@ tasks are part of a state, so the same commands have more states where they ask 
 each asks once. Run the larger bounds before a change to the rule or to these functions:
 
 ```sh
-OFS_MODEL_FULL=1 npx vitest run test/runtime/work-model.test.ts test/runtime/work-model-turns.test.ts test/runtime/work-model-backfill.test.ts
+OFS_MODEL_FULL=1 npx vitest run test/runtime/work-model.test.ts test/runtime/work-model-turns.test.ts test/runtime/work-model-first.test.ts test/runtime/work-model-backfill.test.ts test/runtime/work-model-times.test.ts
 ```
 
-| Case (`test/runtime/work-model.test.ts`, `work-model-turns.test.ts`, `work-model-backfill.test.ts`) | Bounds, full | States, full | In the gate | States, gate |
+| Case (`test/runtime/work-model.test.ts`, `work-model-turns.test.ts`, `work-model-first.test.ts`, `work-model-backfill.test.ts`, `work-model-times.test.ts`) | Bounds, full | States, full | In the gate | States, gate |
 | --- | --- | --- | --- | --- |
 | three commands | sizes 1 to 4; every choice of weights from 0, 1, 2 and the size; one ask each; one may die | 49,600 | sizes 1 to 3 | 30,398 |
 | death and silence | sizes 1 to 4; three commands of weight 1 or more than the size; one may die, one may go silent | 108,240 | sizes 1 and 2 | 49,368 |

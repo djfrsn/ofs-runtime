@@ -8,8 +8,9 @@ import { Icon } from "../../kit/icon.tsx";
 import { FilterPill, FilterRow } from "../../kit/metric-filter.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
-import { RANGES, useChoices } from "./choices.ts";
-import { FIRST_TAB, isBuilt, type Tab, TABS } from "./measures.ts";
+import { useContributed } from "../../contributions/places.tsx";
+import { CLOSED, RANGES, useChoices } from "./choices.ts";
+import { FIRST_TAB, isBuilt, type Tab, tabsWith } from "./measures.ts";
 
 const noChoice = () => undefined;
 
@@ -91,22 +92,35 @@ const HeadEnd = () => (
 );
 
 /**
+ * The tabs of the page. What plugins add to the factory is the list the frame has asked for already;
+ * `awaited` until its first answer, also one that failed: the tabs are then the runtime's own.
+ */
+export function useTabs(factory: string) {
+  const { data, isFetched } = useContributed(factory);
+  return { tabs: tabsWith(data?.plugins ?? []), awaited: !isFetched };
+}
+
+/**
  * The page's title with the tabs beside it, over the body of the one that is open. A tab of the
  * design that is not built is there, off, and says so.
  */
 export function TabRow(props: {
+  readonly factory: string;
   readonly open: Tab;
   readonly children: ReactNode;
 }) {
   const { set } = useChoices();
+  const { tabs } = useTabs(props.factory);
   return (
     <Tabs
       label="Kinds of measures"
       look="head"
       head={{ title: "Metrics", end: <HeadEnd /> }}
       value={props.open.id}
-      onChange={(next) => set({ tab: next === FIRST_TAB ? "" : next })}
-      items={TABS.map((one) => ({
+      onChange={(next) =>
+        set({ tab: next === FIRST_TAB ? "" : next, ...CLOSED })
+      }
+      items={tabs.map((one) => ({
         value: one.id,
         label: one.label,
         ...(one.plugin === true && { icon: "plugin" as const }),

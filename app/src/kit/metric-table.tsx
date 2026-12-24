@@ -5,6 +5,7 @@ import { Figure, MetricEmpty } from "./metric.tsx";
 import { type Share, ShareBar } from "./metric-bars.tsx";
 import { PartsOff } from "./metric-money.tsx";
 import { addressOf, type Place } from "./place.ts";
+import { Sparkline } from "./sparkline.tsx";
 import "./metric.css";
 
 /** What stands in a cell: words, a number that may lead somewhere, or the parts of a whole. */
@@ -32,6 +33,11 @@ export type FigureCell =
       readonly aside?: string | undefined;
       /** A name as it is written in a file or a log: in the fixed-width face. */
       readonly mono?: boolean;
+    }
+  /** A line the size of a word: how the number of the row went. */
+  | {
+      readonly kind: "trend";
+      readonly values: readonly (number | null)[];
     }
   /** An amount, set strong at the end of its row. */
   | { readonly kind: "amount"; readonly text: string }
@@ -92,6 +98,7 @@ function CellView({ cell }: { readonly cell: FigureCell }) {
   if (cell.kind === "figure") return <Figure text={cell.text} to={cell.to} />;
   if (cell.kind === "shares")
     return <ShareBar label={cell.label} parts={cell.parts} size="small" />;
+  if (cell.kind === "trend") return <Sparkline values={cell.values} />;
   if (cell.kind === "line") return <LineView {...cell} />;
   if (cell.kind === "partsOff")
     return <PartsOff label={cell.label} recorded={cell.recorded} />;

@@ -125,7 +125,7 @@ describe(
         ["run", "Mend it.", "--criteria", ownCriteriaFile(temp("criteria"))],
         { home, cwd: checkout, driverFactory: drivers.factory, env: gh.env },
       );
-      // The gate is open, and the delivery ran its whole check.
+      // The gate is open, and the delivery ran its check.
       expect(gateIdFrom(run.out), run.out + run.err).toBeTruthy();
       expect(readFileSync(checks, "utf8")).toBe("ran\n");
     });

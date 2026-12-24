@@ -120,7 +120,7 @@ describe("a plugin that works", () => {
     const { code, out, err } = await cli(["plugin", "doctor"], { home });
     expect(err).toBe("");
     expect(out).toMatch(
-      /^example\.hello 0\.4\.0 {2}installed, digest matches\n {2}subscribes to: task\.ended@1, gate\.opened@0 \(experimental: may change or go in any release\)\n {2}one-factory \(\S+\): works\n {4}started in: \d+ ms\n {4}events: task\.ended, gate\.opened\n {4}jobs: greet every 15m\n {4}views: example\.hello\/greeting on a factory\n {4}job greet: has not run yet; due at \S+\n {4}waiting to be delivered: 0 events\n$/,
+      /^example\.hello 0\.5\.0 {2}installed, digest matches\n {2}subscribes to: task\.ended@1, gate\.opened@0 \(experimental: may change or go in any release\)\n {2}one-factory \(\S+\): works\n {4}started in: \d+ ms\n {4}events: task\.ended, gate\.opened\n {4}jobs: greet every 15m\n {4}views: example\.hello\/greeting on a factory\n {4}measures: example\.hello\/greeted under Greetings, example\.hello\/completed under Greetings\n {4}job greet: has not run yet; due at \S+\n {4}waiting to be delivered: 0 events\n$/,
     );
     expect(code).toBe(0);
     // By its id, and a second time: the same.
@@ -134,6 +134,10 @@ describe("a plugin that works", () => {
         events: ["task.ended", "gate.opened"],
         jobs: [{ id: "greet", interval: "15m" }],
         views: [{ id: "example.hello/greeting", attach: "factory" }],
+        measures: [
+          { id: "example.hello/greeted", unit: "count" },
+          { id: "example.hello/completed", unit: "share" },
+        ],
       },
     });
     const none = await cli(["plugin", "doctor", "example.none"], { home });

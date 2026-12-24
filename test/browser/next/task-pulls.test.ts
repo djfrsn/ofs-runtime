@@ -151,7 +151,7 @@ describe("the card of the pull request", () => {
     await on("/workbench/shell?state=task/delivered", async (page) => {
       await opened(page, /Running/);
       await page.getByRole("tab", { name: "Artifacts" }).click();
-      const entry = page.locator(".ofs-pull-entry");
+      const entry = page.locator(".ofs-artifact");
       expect(await entry.innerText()).toContain(
         "Open · 2 of 3 checks passed, 1 running",
       );

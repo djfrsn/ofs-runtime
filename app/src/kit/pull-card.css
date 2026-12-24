@@ -190,3 +190,12 @@
 .ofs-pull-stack b {
   font-weight: var(--ofs-text-card-title-weight);
 }
+
+/* On a phone the name of the request and its branches are whole. */
+@container style(--ofs-phone: 1) {
+  .ofs-pull-name > span,
+  .ofs-pull-head p.ofs-pull-where {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

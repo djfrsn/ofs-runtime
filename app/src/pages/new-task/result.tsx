@@ -9,14 +9,9 @@ import { Text } from "../../kit/text.tsx";
 import type { Starting } from "./start.ts";
 
 /** The sentence over the command. */
-function lead(props: {
-  readonly may: Starting["may"];
-  readonly attached: number;
-}): string {
-  if (props.may === undefined) return "The same from your terminal:";
-  if (props.may !== true) return `${props.may} Run this in your terminal:`;
-  if (props.attached > 0)
-    return "A file is read where the command runs, so a task with attached files starts from your terminal:";
+function lead(may: Starting["may"]): string {
+  if (may === undefined) return "The same from your terminal:";
+  if (may !== true) return `${may} Run this in your terminal:`;
   return "Start task queues it for the runner. The same from your terminal:";
 }
 
@@ -55,8 +50,14 @@ export function Result(props: {
   return (
     <Stack gap="small">
       {notice}
-      <Text look="note" text={lead(props)} />
+      <Text look="note" text={lead(props.may)} />
       <Command command={command} />
+      {props.attached > 0 && (
+        <Text
+          look="note"
+          text="The command reads each attached file from the disk: put its path where the name stands."
+        />
+      )}
       {props.criteria && (
         <Text
           look="note"

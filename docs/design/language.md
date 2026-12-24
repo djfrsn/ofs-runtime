@@ -323,6 +323,9 @@ bar, and the page area under it.
   `duration-panel`, and what is in it is cut, never squeezed. The browser remembers the choice. In
   a window under 1100 pixels wide the sidebar is collapsed until it is opened there, which is not
   remembered.
+- **On a phone** (a window under 640 pixels wide) the rail stays, and an opened sidebar lies over the page and
+  is a rail again at the next address. The top bar says the factory over the name of the page, and
+  leaves out the version, which is in the settings. See "A window of a phone" below.
 - **The top bar** says the factory and the page, or the page alone where the page is of no one
   factory. At its right is a pill that says whether a runner is online, with a green dot in a ring
   of the same green, or a grey dot; pressed, it says more and shows the command that starts one.
@@ -356,6 +359,23 @@ version, who is here, the tasks that changed last) and `/api/frame/factories` (t
 state of each factory). Both are asked for only once the overview has answered. The second loads
 every factory's files, so it is asked for again only when the stream connects or a factory becomes
 readable, and otherwise every five minutes.
+
+### A window of a phone
+
+Every page reads at 390 x 844. A part says itself what it does there, at the end of its own
+stylesheet, in one `@container style(--ofs-phone: 1)`. The token is set under 640 pixels, in
+`component.css`, and nowhere else, so over that width nothing of it applies and a wide layout cannot
+change by it. A browser without style queries draws the wide layout. In it:
+
+- a name, a title and a line of words are whole: they take the lines they need;
+- what stands beside a name (a state, a cost, a button) goes under it, and begins where the name does;
+- the parts of a `Grid` stand one under the other;
+- facts in a line are parted by their gap alone, as a dot would begin a line;
+- what cannot be narrower (a table of many columns, a file, the drawing of the Blueprint) scrolls in
+  its own box, and never the page.
+
+`test/browser/next/phone-width.test.ts` holds this for every page. A page that is added has its most
+crowded state in the list there.
 
 ### Adding a page
 

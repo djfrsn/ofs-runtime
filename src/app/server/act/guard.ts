@@ -7,12 +7,17 @@
  *   server through the browser carries its own origin, and a form carries none that fits;
  * - a token that is not the one this server made when it started: 403. The page reads it from
  *   `GET /api/session`, which another origin cannot read;
- * - a body that is not `application/json`: 415; one over the limit: 413.
+ * - a body that is not `application/json`: 415; one over its act's limit: 413.
  */
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { ACT_BODY_LIMIT, ACT_TOKEN_HEADER } from "../../act.js";
+import {
+  ACT_BODY_LIMIT,
+  ACT_TOKEN_HEADER,
+  START_BODY_LIMIT,
+  START_PATH,
+} from "../../act.js";
 import { HttpError } from "../../../ui/server/http.js";
 import type { AppEnv } from "../policy.js";
 
@@ -53,13 +58,21 @@ export function ownPageOnly(token: string): MiddlewareHandler<AppEnv> {
   };
 }
 
-/** 413 for a body over the limit, whether it says its length or not. */
-export const smallBodyOnly: MiddlewareHandler<AppEnv> = bodyLimit({
-  maxSize: ACT_BODY_LIMIT,
-  onError: () => {
-    throw new HttpError(
-      413,
-      `payload too large: the body of an act has at most ${ACT_BODY_LIMIT} bytes`,
-    );
-  },
-});
+const atMost = (maxSize: number): MiddlewareHandler<AppEnv> =>
+  bodyLimit({
+    maxSize,
+    onError: () => {
+      throw new HttpError(
+        413,
+        `payload too large: the body of this act has at most ${maxSize} bytes`,
+      );
+    },
+  });
+
+const anAct = atMost(ACT_BODY_LIMIT);
+/** A start alone may be larger: it carries the documents of its task. */
+const aStart = atMost(START_BODY_LIMIT);
+
+/** 413 for a body over its act's limit, whether it says its length or not. */
+export const boundedBodyOnly: MiddlewareHandler<AppEnv> = (c, next) =>
+  c.req.path === START_PATH ? aStart(c, next) : anAct(c, next);

@@ -37,7 +37,7 @@ import type { AppEnv } from "../policy.js";
 import { actsOf, starterOf } from "../session.js";
 import { recordAnswer } from "./answer.js";
 import { mapFor } from "./checkout.js";
-import { ownPageOnly, smallBodyOnly } from "./guard.js";
+import { ownPageOnly, boundedBodyOnly } from "./guard.js";
 import { checkDraftFor, publishDraftFor } from "./draft.js";
 import { labelFor } from "./label.js";
 import { dismissFor } from "./improve.js";
@@ -95,7 +95,7 @@ export function mountAct(
   app: Hono<AppEnv>,
   { env, token, runner }: Acting,
 ): void {
-  app.use(ACT_ROUTES, ownPageOnly(token), smallBodyOnly);
+  app.use(ACT_ROUTES, ownPageOnly(token), boundedBodyOnly);
   /** One act: its address, the schema of its body, and what does it for whoever sent it. */
   const act = <Body>(
     path: string,

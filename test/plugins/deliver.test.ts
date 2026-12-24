@@ -61,22 +61,37 @@ describe("the example plugin", () => {
       published(at).find((e) => e.event.type === "task.ended"),
       "the task's end",
     ).event;
-    const kept = readRecords(at.factory.id, { task: taskId }, at.env);
-    expect(kept).toEqual([
-      {
-        plugin: "example.hello",
-        storedAt: expect.any(String),
-        record: {
+    const stored = readRecords(at.factory.id, { task: taskId }, at.env);
+    expect(new Set(stored.map(({ plugin: of }) => of))).toEqual(
+      new Set(["example.hello"]),
+    );
+    const kept = stored.map(({ record }) => record);
+    const about = { task: taskId, time: ended.time };
+    // Of the share it said at the gate that it is not known yet; the end replaced that.
+    expect(new Set(kept)).toEqual(
+      new Set([
+        {
+          record: "measure",
+          measure: "example.hello/completed",
+          ...about,
+          value: 1,
+        },
+        {
+          record: "measure",
+          measure: "example.hello/greeted",
+          ...about,
+          value: 1,
+        },
+        {
           record: "observation",
           id: ended.id,
-          task: taskId,
-          time: ended.time,
+          ...about,
           kind: "hello.ended",
           status: "good",
           text: "hello from deliveries: the task completed",
         },
-      },
-    ]);
+      ]),
+    );
     // The gate that opened and the end; the other three types it did not ask for.
     expect((await deliveries(at))["example.hello"]).toMatchObject({
       delivered: 2,
@@ -93,10 +108,10 @@ describe("the example plugin", () => {
     // Uninstalling keeps what it stored; --purge removes it, also afterwards.
     const uninstall = ["plugin", "uninstall", "example.hello"];
     expect(await at.ofs(uninstall)).toContain("the records it stored are kept");
-    // The observation, and the greeting of its job.
-    expect(readRecords(at.factory.id, {}, at.env)).toHaveLength(2);
+    // The observation, a value of each measure, and the greeting of its job.
+    expect(readRecords(at.factory.id, {}, at.env)).toHaveLength(4);
     expect(await at.ofs([...uninstall, "--purge"])).toContain(
-      "example.hello is not installed; removed the 2 records it stored",
+      "example.hello is not installed; removed the 4 records it stored",
     );
     expect(readRecords(at.factory.id, {}, at.env)).toEqual([]);
     expect(readRecords("no-such-factory", {}, at.env)).toEqual([]);

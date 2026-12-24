@@ -372,3 +372,15 @@
   --ofs-size-request-drop: 20px;
   --ofs-size-icon-chip: 13px;
 }
+
+/*
+ * A phone: `--ofs-phone` is there under this width and nowhere else, and a part asks for it with
+ * `@container style(--ofs-phone: 1)`. The page area and the top bar keep less room at their sides.
+ */
+@media (width < 640px) {
+  :root {
+    --ofs-phone: 1;
+    --ofs-pad-page: 16px 16px 24px;
+    --ofs-pad-topbar: 12px;
+  }
+}

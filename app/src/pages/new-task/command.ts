@@ -1,8 +1,7 @@
 /**
  * The command that starts the task a person described: `ofs run` with the flags of docs/cli.md, each
  * argument quoted for a POSIX shell (sh, bash, zsh), and why a field cannot be in it. The rules are
- * the runtime's own (`src/deliver/tracker.ts`, `src/exec/task-name.ts`, `src/documents/types.ts`),
- * said here so that a mistake is seen before the command is run; the runtime still decides.
+ * the runtime's own (`src/deliver/tracker.ts`, `src/exec/task-name.ts`), said here so that a mistake is seen before the command is run; the runtime still decides.
  */
 
 /** What was typed into the page. */
@@ -14,7 +13,7 @@ export interface Entered {
   readonly name: string;
   /** The path of the file with the acceptance criteria. */
   readonly criteria: string;
-  /** The paths of the documents to attach, in the order they were added. */
+  /** The names of the attached documents, in the order they were added. */
   readonly attach: readonly string[];
 }
 
@@ -68,21 +67,6 @@ export function nameProblem(name: string): string | undefined {
   return undefined;
 }
 
-const DOCUMENTS = [".html", ".htm", ".md", ".txt"];
-
-/** Why a file could not be attached, or undefined. */
-export function attachProblem(
-  path: string,
-  attached: readonly string[],
-): string | undefined {
-  if (path === "") return "Type the path of a file.";
-  const lower = path.toLowerCase();
-  if (!DOCUMENTS.some((ending) => lower.endsWith(ending)))
-    return "A document is an .html, .htm, .md or .txt file.";
-  if (attached.includes(path)) return "This file is attached already.";
-  return undefined;
-}
-
 /** Each field as it goes into the command: without the space around it. */
 function trimmed(entered: Entered): Entered {
   return {
@@ -113,7 +97,7 @@ function argumentsOf(entered: Entered): string[] {
     ...(ticket === "" ? [] : [option("--ticket", ticket)]),
     ...(name === "" ? [] : [option("--name", name)]),
     ...(criteria === "" ? [] : [option("--criteria", criteria)]),
-    ...attach.map((path) => option("--attach", path)),
+    ...attach.map((file) => option("--attach", file)),
   ];
   // A request that begins with a dash would be read as an option: it stands last, after `--`.
   return request.startsWith("-")

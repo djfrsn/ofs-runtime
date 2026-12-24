@@ -12,21 +12,18 @@ const dataOf = (answers: ReadonlyMap<string, unknown>) =>
 const EACH = dataOf(ONE_OF_EACH);
 
 const saidIn = (answers: ReadonlyMap<string, unknown>, id: string) =>
-  listOf(dataOf(answers), FACTORY)
+  listOf(dataOf(answers))
     .find(({ row }) => row.id === id)
     ?.row.tip?.();
 
 /** What a task says that is like the running one but for this. */
 const saidOf = (other: Partial<TaskData>) =>
-  listOf(
-    {
-      ...EACH,
-      tasks: EACH.tasks
-        .filter(({ id }) => id === "t-run")
-        .map((one) => Object.assign({}, one, other)),
-    },
-    FACTORY,
-  )[0]?.row.tip?.();
+  listOf({
+    ...EACH,
+    tasks: EACH.tasks
+      .filter(({ id }) => id === "t-run")
+      .map((one) => Object.assign({}, one, other)),
+  })[0]?.row.tip?.();
 
 test("a running task says since when, its stage and its cost so far", () => {
   expect(saidIn(ONE_OF_EACH, "t-run")).toEqual({

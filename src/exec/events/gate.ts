@@ -7,7 +7,10 @@ import type {
   TaskCriterion,
 } from "../event-payloads.js";
 import type { Approval, RunToStop } from "../run-to-types.js";
-import type { PendingLimitEdge } from "../visit-limit-types.js";
+import type {
+  PendingLimitEdge,
+  VisitLimitEdgePayload,
+} from "../visit-limit-types.js";
 
 export interface GatePayloadMap {
   // --- gates -------------------------------------------------------------------
@@ -89,5 +92,7 @@ export interface GatePayloadMap {
     gateId: string;
     gate: string;
     mode: GateMode;
+    /** `again` at the gate a delivery's return opened: the entry it allows follows no edge. */
+    atVisitLimit?: VisitLimitEdgePayload;
   };
 }

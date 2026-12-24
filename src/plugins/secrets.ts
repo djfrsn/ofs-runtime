@@ -4,10 +4,24 @@
  * against them before the host keeps, shows or repeats any of it.
  */
 
-/** A value as it is, and as it stands inside a text of JSON. */
+/** A line of a value that is shorter says too little to be looked for by itself. */
+const LINE_CHARS = 8;
+
+/** The lines of a value of several, each as it is and without the space around it. */
+const linesOf = (value: string): string[] =>
+  value
+    .split(/[\r\n\p{Zl}\p{Zp}]+/u)
+    .flatMap((line) => [line, line.trim()])
+    .filter((line) => line.length >= LINE_CHARS);
+
+/** A value and each of its lines, as they are and as they stand inside a text of JSON. */
 const formsOf = (value: string): string[] => [
-  value,
-  JSON.stringify(value).slice(1, -1),
+  ...new Set(
+    [value, ...linesOf(value)].flatMap((text) => [
+      text,
+      JSON.stringify(text).slice(1, -1),
+    ]),
+  ),
 ];
 
 export class Secrets {
@@ -23,14 +37,14 @@ export class Secrets {
       .toSorted(([a], [b]) => b.length - a.length);
   }
 
-  /** The name of a credential whose value is in what the plugin sent; undefined when none is. */
+  /** The name of a credential whose value, or a line of it, is in what the plugin sent. */
   within(message: unknown): string | undefined {
     if (this.forms.length === 0) return undefined;
     const text = JSON.stringify(message);
     return this.forms.find(([form]) => text.includes(form))?.[1];
   }
 
-  /** The text with each value replaced by its credential's name. */
+  /** The text with each value, and each line of one, replaced by its credential's name. */
   hide(text: string): string {
     return this.forms.reduce(
       (hidden, [form, name]) =>

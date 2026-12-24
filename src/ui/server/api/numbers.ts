@@ -40,7 +40,7 @@ export function rangeParam(url: URL): RangeKind {
   return raw;
 }
 
-function splitParam(url: URL): SplitKind {
+export function splitParam(url: URL): SplitKind {
   const raw = url.searchParams.get("split");
   if (raw === null || raw === "") return "none";
   if (!isSplitKind(raw))

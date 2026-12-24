@@ -477,3 +477,25 @@
   color: var(--ofs-ink-400);
   font: var(--ofs-text-micro);
 }
+
+/* On a phone what is said of the drawing stands over the zoom, not under it. */
+@container style(--ofs-phone: 1) {
+  .kit-diagram-float[data-at="foot"] {
+    max-width: calc(100% - 2 * var(--ofs-space-4));
+    box-sizing: border-box;
+    inset: auto auto
+      calc(
+        var(--ofs-size-hit) +
+        2 *
+        var(--ofs-space-1) +
+        2 *
+        var(--ofs-space-4)
+      )
+      var(--ofs-space-4);
+  }
+
+  .kit-diagram-said {
+    height: auto;
+    padding-block: var(--ofs-space-1);
+  }
+}

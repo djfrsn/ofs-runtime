@@ -1,8 +1,14 @@
 # Verification in the OFS factory
 
-This repository requires a clean full gate on **each delivery candidate**, including documentation,
-visit-limit acceptance and updates to an open PR. A reviewer can reject a draft after a quick
+This repository requires a clean full gate on **what lands**, including documentation and
+visit-limit acceptance. A reviewer can reject a draft after a quick
 checkpoint. The factory never treats a checkpoint as a pass of the full gate.
+
+**Since 2026-12-24 this repository's own factory runs that gate at the landing, and a quick check at
+the delivery** ([delivery.md](delivery.md#this-factorys-delivery-check), which also says what can stand for the
+gate at a landing). Where this page speaks of
+the full gate at delivery it describes the policy as it was studied, which is still the one for a
+factory that does not land on its own check.
 
 **Since decision 389 this repository's own factory also runs the whole gate after each
 implementation turn**, on the implementer's installed packages, right after the checkpoint
@@ -10,7 +16,7 @@ implementation turn**, on the implementer's installed packages, right after the 
 A failure it finds after review costs another implementation visit, another review and another
 delivery gate, and the old logs had 21 failed gates in 65. The rest of this page describes the
 checkpoint-only policy as it was studied: its counts of full runs are one lower per implementation
-submission than what this factory does now, and its delivery rules are unchanged.
+submission than what this factory does now.
 
 ## Adopting the policy
 

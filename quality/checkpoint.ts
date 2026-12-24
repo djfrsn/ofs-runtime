@@ -1,4 +1,4 @@
-/** Fast feedback before review. No decision here can discharge the delivery gate. */
+/** Fast feedback before review. No decision here can discharge the whole gate. */
 import { spawnSync } from "node:child_process";
 
 import { checkpointScope } from "./checkpoint-scope.ts";
@@ -14,7 +14,7 @@ function npm(...args: string[]): void {
 
 const scope = checkpointScope(process.cwd(), process.env["OFS_TASK_BASE"]);
 console.log(
-  `Implementation checkpoint (${scope}). The delivery gate is still required.`,
+  `Implementation checkpoint (${scope}). The whole gate is still required.`,
 );
 if (scope === "docs") npm("test", "--", "test/docs.test.ts");
 if (scope === "runtime" || scope === "both") npm("run", "typecheck");

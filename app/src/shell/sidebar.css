@@ -388,3 +388,13 @@
   stroke-linecap: round;
   stroke-width: var(--ofs-size-mark-line);
 }
+
+/* On a phone the opened sidebar lies over the page, which keeps its place beside the rail. */
+@container style(--ofs-phone: 1) {
+  .shell-sidebar:not([data-rail="true"]) {
+    position: absolute;
+    z-index: 1;
+    box-shadow: var(--ofs-shadow-toast);
+    inset: 0 auto 0 0;
+  }
+}

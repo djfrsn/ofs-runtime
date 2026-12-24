@@ -4,9 +4,10 @@
  * (`measures.ts`). It reads and changes nothing; a number leads to the tasks behind it.
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { lazy, Suspense } from "react";
 import { ButtonLink } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
-import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
+import { Content, Empty, InPlace, Unavailable } from "../../kit/data-state.tsx";
 import { Stack } from "../../kit/layout.tsx";
 import { Comparison } from "../../kit/metric-filter.tsx";
 import { MetricNote } from "../../kit/metric.tsx";
@@ -14,12 +15,17 @@ import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
 import { Autonomy, AutonomyKinds } from "./autonomy.tsx";
 import { RANGES, useChoices, withChoice } from "./choices.ts";
-import { Filters, TabRow } from "./head.tsx";
-import { FIRST_TAB, isBuilt, type Tab, TABS } from "./measures.ts";
+import { Filters, TabRow, useTabs } from "./head.tsx";
+import { FIRST_TAB, isBuilt, type Tab } from "./measures.ts";
 import { Cards, type Shown } from "./parts.tsx";
 import { PLACEHOLDER } from "./placeholder.ts";
 import { metricsQuery, type NumbersData } from "./reads.ts";
 import { SpendTabs } from "./spend-tabs.tsx";
+
+/** What draws a plugin's tab is loaded only by who opens one. */
+const PluginTab = lazy(async () => ({
+  default: (await import("./plugin-tab.tsx")).PluginTab,
+}));
 
 /** Why there is no number to show, where there is none. */
 function NoNumbers(props: {
@@ -127,7 +133,7 @@ function NumbersTabs(props: { readonly factory: string; readonly open: Tab }) {
   const { data: known, isError, dataUpdatedAt, isPlaceholderData } = answer;
   if (known === undefined && isError)
     return (
-      <TabRow open={open}>
+      <TabRow factory={factory} open={open}>
         <Unavailable
           what="The numbers of this factory cannot be read."
           next="The page and the server may be of two versions. Stop the control room and start it again."
@@ -146,7 +152,7 @@ function NumbersTabs(props: { readonly factory: string; readonly open: Tab }) {
     loading: known === undefined || isPlaceholderData,
   };
   return (
-    <TabRow open={open}>
+    <TabRow factory={factory} open={open}>
       <Content
         state={
           isError
@@ -162,11 +168,23 @@ function NumbersTabs(props: { readonly factory: string; readonly open: Tab }) {
 
 export function Page({ factory }: PageProps) {
   const { tab } = useChoices();
-  const built = TABS.filter(isBuilt);
+  const { tabs, awaited } = useTabs(factory);
+  const built = tabs.filter(isBuilt);
   const open =
     built.find(({ id }) => id === tab) ??
     built.find(({ id }) => id === FIRST_TAB);
   if (open === undefined) return null;
+  const loading = <InPlace state={{ kind: "loading" }} empty="" />;
+  // The address names a tab of a plugin, and which plugins there are is not known yet.
+  if (awaited && open.id !== tab && tab.includes("/")) return loading;
+  if (open.group !== undefined)
+    return (
+      <TabRow factory={factory} open={open}>
+        <Suspense fallback={loading}>
+          <PluginTab key={open.id} factory={factory} group={open.group} />
+        </Suspense>
+      </TabRow>
+    );
   return open.spend === true ? (
     <SpendTabs factory={factory} open={open} />
   ) : (

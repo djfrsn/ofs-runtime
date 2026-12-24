@@ -120,7 +120,8 @@ function pluginOf(
       .map(subscribedKey)
       .filter((key) => !here.events.includes(key)),
   ];
-  const declared = readLastRun(manifest.id, factory, env)?.registered?.views;
+  const declared = readLastRun(manifest.id, factory, env)?.registered;
+  const groups = new Set(declared?.measures?.map(({ group }) => group));
   about.enabled = {
     since: here.at,
     permissions: [...here.permissions],
@@ -128,11 +129,12 @@ function pluginOf(
     delivery: deliveryOf(
       store?.delivery(manifest.id) ?? { delivered: 0, failures: 0 },
     ),
-    declares: (declared ?? []).map(({ id, attach, title }) => ({
+    declares: (declared?.views ?? []).map(({ id, attach, title }) => ({
       id,
       attach,
       title,
     })),
+    ...(groups.size > 0 && { groups: [...groups] }),
   };
   return about;
 }

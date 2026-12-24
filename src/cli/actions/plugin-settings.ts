@@ -5,6 +5,7 @@
  */
 import { sourceText } from "../../plugins/credentials.js";
 import { plain } from "../../plugins/errors.js";
+import { readDelivery } from "../../plugins/extension-store.js";
 import type { Setting } from "../../plugins/settings.js";
 import {
   manifestNow,
@@ -65,6 +66,10 @@ export function setAction(
     )
       lines.push(
         `  ${kept.source.env} is not set in this terminal: the runner needs it in its own environment`,
+      );
+    if (readDelivery(factory.id, id, env)?.pausedAt !== undefined)
+      lines.push(
+        `  ${id} is paused for ${factory.name}, so the runner does not start it; start it again with: ofs plugin enable ${id} --factory ${factory.id}`,
       );
     for (const missing of missingOf(suppliedTo(manifest, factory.id, env)))
       lines.push(

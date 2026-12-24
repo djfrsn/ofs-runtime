@@ -15,9 +15,21 @@ export interface GraphPayloadMap {
   // --- graph -----------------------------------------------------------------
   "scope.entered": { scope: string };
   "scope.left": { scope: string; endedAt: string; result: Json };
-  /** `atLimitGate`: an entry past `maxVisits` that `again` at the `visit-limit` gate allowed. */
-  "visit.counted": { visit: number; maxVisits: number; atLimitGate?: boolean };
-  "visit.limit": { visit: number; maxVisits: number };
+  "visit.counted": {
+    /** The number of this entry, over every entry of the stage. */
+    visit: number;
+    maxVisits: number;
+    /** How many entries the limit counts so far, when that is fewer than `visit`. */
+    towardLimit?: number;
+    /** An entry past `maxVisits` that `again` at the `visit-limit` gate allowed. */
+    atLimitGate?: boolean;
+    /** An entry past `maxVisits` in the round that `ofs retry` allowed. */
+    afterRetry?: true;
+    /** An entry in a round the target caused: the limit does not count it (`target-round.ts`). */
+    targetMoved?: true;
+  };
+  /** `towardLimit`: how many entries the limit would count, when that is fewer than `visit`. */
+  "visit.limit": { visit: number; maxVisits: number; towardLimit?: number };
   "stage.started": {
     visit: number;
     kind: "leaf" | "scope";
@@ -65,6 +77,8 @@ export interface GraphPayloadMap {
     afterGates?: string[];
     /** The edge was taken after the runtime's `visit-limit` gate, and the answer it was given. */
     atVisitLimit?: VisitLimitEdgePayload;
+    /** The edge starts a round the target caused (`x-ofs.targetMoved`, `target-round.ts`). */
+    targetMoved?: true;
   };
   "edge.rejected": {
     scope: string;

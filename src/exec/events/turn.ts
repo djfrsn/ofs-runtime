@@ -48,7 +48,16 @@ export interface TurnPayloadMap {
     /** When the policy answered (ISO 8601); the event's own `time` is when it was appended. */
     decidedAt?: string;
   };
-  "output.rejected": { visit: number; attempt: number; reason: string };
+  "output.rejected": {
+    visit: number;
+    attempt: number;
+    reason: string;
+    /**
+     * Set when a delivery sends the task back (`x-ofs.deliver.rework`): the stage it goes to, and
+     * `targetMoved` when that starts a round the target caused (`target-round.ts`).
+     */
+    rework?: { to: string; targetMoved?: true };
+  };
   "output.accepted": OutputAcceptedPayload;
   "check.ran": CheckRanPayload;
 }

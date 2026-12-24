@@ -4,7 +4,12 @@ import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
 import { actorSuffix } from "./actor.js";
 import { doneByText } from "./answerer.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
-import { describeEdgeChoice, insteadText } from "./edge-log.js";
+import {
+  describeEdgeChoice,
+  insteadText,
+  towardText,
+  visitText,
+} from "./edge-log.js";
 import { effortText } from "./effort.js";
 import { describeAutonomyEvent } from "../autonomy/text.js";
 import { describeFindingsEvent } from "./findings.js";
@@ -166,9 +171,9 @@ function describeScopeEvent(
     case "scope.left":
       return `scope ${e.payload.scope} left at ${e.payload.endedAt}`;
     case "visit.counted":
-      return `visit ${stage} #${e.payload.visit} of ${e.payload.maxVisits}${e.payload.atLimitGate ? ", allowed at the visit-limit gate" : ""}`;
+      return `visit ${stage} #${e.payload.visit} of ${e.payload.maxVisits}${visitText(e.payload)}`;
     case "visit.limit":
-      return `visit limit: ${stage} would be visit ${e.payload.visit} of ${e.payload.maxVisits}`;
+      return `visit limit: ${stage} would be visit ${e.payload.visit} of ${e.payload.maxVisits}${towardText(e.payload)}`;
     case "stage.started": {
       const how = e.payload.mode === "inline" ? "inline" : "child run";
       const session = e.payload.session === "fresh" ? ", fresh session" : "";

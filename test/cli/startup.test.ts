@@ -195,6 +195,9 @@ import ${JSON.stringify(base.href)};
     // event. `doctor`, which loads the agent driver, loads the six files that decide and answer a
     // request: `harness/permissions-decide.ts`, `-paths`, `-text`, `-line`, `-saved`, `-answer`.
     // A command that only checks the machine config loads none of the six.
+    // The rounds the target caused (D-target-round-1) raised both sides of `doctor`, which loads
+    // the executor, by two: `exec/visit-entry.ts`, whether a stage may be entered once more, and
+    // `exec/target-round.ts`, which entries the limit does not count.
     const commands = [
       {
         args: ["verify", task],
@@ -232,7 +235,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [594, 546],
+        ceilings: [596, 548],
         statuses: [0, 1],
       },
     ] as const;
