@@ -103,7 +103,10 @@ export interface NumbersGroup {
   criteria: CriteriaNumbers;
   /** Recorded decisions per task, and how many an answer at a gate named (`decisions.ts`). */
   decisions: DecisionNumbers;
-  /** The share (0 to 1) of the completed tasks with no intervention but a required gate answer. */
+  /**
+   * The share (0 to 1) of the tasks that ended, however they ended, that completed with no
+   * intervention but a required gate answer; `of` is how many ended.
+   */
   clean: { share: Measure; of: number };
   /** Milliseconds from `task.created` to the completing event, over the completed tasks. */
   timeToCompletion: { median: Measure; p90: Measure };
@@ -386,12 +389,10 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
     decisions: decisionNumbers(tasks),
     clean: {
       share: measure(
-        completedTasks.length === 0
-          ? null
-          : clean.length / completedTasks.length,
+        tasks.length === 0 ? null : clean.length / tasks.length,
         clean.map((t) => t.taskId),
       ),
-      of: completedTasks.length,
+      of: tasks.length,
     },
     timeToCompletion: {
       median: measure(median(durations), timedIds),

@@ -79,8 +79,8 @@ function group(
       cancels: mean(cancelled, cancelled, tasks),
     },
     clean: {
-      share: of(none ? null : some(0.74) / completed, some(0.74)),
-      of: completed,
+      share: of(tasks === 0 ? null : some(0.74) / tasks, some(0.74)),
+      of: tasks,
     },
     timeToCompletion: {
       median: of(none ? null : 860_000, completed),
@@ -135,7 +135,7 @@ const DEFINITIONS = {
   cancelled:
     "Tasks whose last terminal event in the range set the status cancelled.",
   clean:
-    "The share of the completed tasks in the range with no kickback, no retry, no cancel and no answer to a gate the worker asked for mid-work.",
+    "Of every task that ended in the range (completed, failed or cancelled), the share that completed with no kickback, no retry, no cancel and no answer to a gate the worker asked for mid-work: a failed or cancelled task counts against it.",
   ttcMedian:
     "The middle time from task.created to the completing event, over the completed tasks in the range.",
   ttcP90:

@@ -224,7 +224,7 @@ const HEADLINES: readonly Headline[] = [
     ...measure("clean", "Done autonomously", "share", (g) => g.clean.share),
     better: "up",
     note: (g) =>
-      `${several(g.clean.share.tasks.length)} of ${several(g.clean.of)} completed ${g.clean.of === 1 ? "task" : "tasks"}`,
+      `${several(g.clean.share.tasks.length)} of ${several(g.clean.of)} ${g.clean.of === 1 ? "task" : "tasks"} that ended`,
   },
   { ...PER_TASK, note: acrossFinished },
 ];

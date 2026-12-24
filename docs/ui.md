@@ -509,7 +509,7 @@ shows under the number):
 | Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back to be done again, to a stage the task entered no later than the gate's own or after an answer its gate declares as a rework. An answer that takes the next step once more is not one. |
 | Retries | task.retried events: a person made a failed task runnable again. |
 | Cancels | task.cancelled events: a person stopped a task. |
-| No intervention but a required gate answer | The share of the completed tasks in the range with no kickback, no retry, no cancel and no answer to a gate the worker asked for mid-work. |
+| No intervention but a required gate answer | Of every task that ended in the range (completed, failed or cancelled), the share that completed with no kickback, no retry, no cancel and no answer to a gate the worker asked for mid-work: a failed or cancelled task counts against it. |
 | Time to completion, median | The middle time from task.created to the completing event, over the completed tasks in the range. |
 | Time to completion, 90th percentile | The time from task.created to the completing event at the 90th percentile by nearest rank: the value at position ceil(0.9 × n) of the sorted times. |
 | Rework | Rework is stage visits above one, summed over the stages: a stage a task entered three times adds 2. A retry, a rejected output and a failed check are counted on their own and are not rework. |

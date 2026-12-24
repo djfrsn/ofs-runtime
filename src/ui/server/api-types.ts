@@ -1083,7 +1083,7 @@ export interface NumbersGroupView {
     retries: InterventionView;
     cancels: InterventionView;
   };
-  /** `share.value` is a fraction of 1 over `of` completed tasks. */
+  /** `share.value` is a fraction of 1 over the `of` tasks that ended. */
   clean: { share: MeasureView; of: number };
   /** Milliseconds from `task.created` to the completing event. */
   timeToCompletion: { median: MeasureView; p90: MeasureView };

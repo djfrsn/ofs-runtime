@@ -37,8 +37,8 @@ const committed = (status: string, time: string) =>
 
 const iso = (n: number) => new Date(n).toISOString();
 
-const shareOf = (t: TaskNumbers) =>
-  numbersReport([t], {}).total.clean.share.value;
+const cleanOf = (tasks: TaskNumbers[]) => numbersReport(tasks, {}).total.clean;
+const shareOf = (t: TaskNumbers) => cleanOf([t]).share.value;
 
 const sums = (groups: NumbersGroup[]) =>
   groups.reduce((n, g) => n + g.tasks, 0);
@@ -286,18 +286,62 @@ describe("numbers of the report: unit", () => {
         ]),
       ),
     ).toBe(0);
-    // No completed task at all: no share, not a zero.
-    expect(
-      numbersReport(
-        [
-          taskNumbers("t-2", [
-            ev("task.created", "x"),
-            committed("failed", "2026-03-01T12:00:00Z"),
-          ]),
-        ],
-        {},
-      ).total.clean.share.value,
-    ).toBeNull();
+  });
+});
+
+describe("the share done autonomously is of every task that ended", () => {
+  const END = "2026-03-01T12:00:00Z";
+  const some = (name: string, count: number, events: NumbersEvent[]) =>
+    Array.from({ length: count }, (_, at) =>
+      taskNumbers(`t-${name}-${at}`, [
+        ev("task.created", "2026-03-01T10:00:00Z"),
+        ...events,
+      ]),
+    );
+  const kickback = ev("edge.chosen", "2026-03-01T11:00:00Z", {
+    payload: { kickback: true },
+  });
+  const completed = [
+    ...some("clean", 4, [committed("completed", END)]),
+    ...some("helped", 2, [kickback, committed("completed", END)]),
+  ];
+
+  it("counts a failed and a cancelled task against it", () => {
+    const clean = cleanOf([
+      ...completed,
+      ...some("failed", 3, [committed("failed", END)]),
+      ...some("cancelled", 1, [ev("task.cancelled", END)]),
+    ]);
+    expect(clean).toEqual({
+      share: {
+        value: 0.4,
+        tasks: ["t-clean-0", "t-clean-1", "t-clean-2", "t-clean-3"],
+      },
+      of: 10,
+    });
+  });
+
+  it("is the share of the completed tasks, as before, when no task failed or was cancelled", () => {
+    const clean = cleanOf(completed);
+    expect(clean.share.value).toBe(4 / 6);
+    expect(clean.of).toBe(6);
+  });
+
+  it("is zero when every task failed, and null when none ended", () => {
+    expect(cleanOf(some("failed", 2, [committed("failed", END)]))).toEqual({
+      share: { value: 0, tasks: [] },
+      of: 2,
+    });
+    expect(cleanOf(some("running", 1, [committed("running", END)]))).toEqual({
+      share: { value: null, tasks: [] },
+      of: 0,
+    });
+  });
+
+  it("says so in its definition", () => {
+    expect(NUMBER_DEFINITIONS.clean).toMatch(
+      /^Of every task that ended in the range .*, the share .*: a failed or cancelled task counts against it\.$/,
+    );
   });
 });
 
@@ -554,10 +598,10 @@ describe("numbers of the report: exact values on the fixture home", () => {
     expect(iv.cancels.mean).toBeCloseTo(1 / 7, 10);
   });
 
-  it("the share of completed tasks with no intervention but a required gate answer", () => {
+  it("the share of the tasks that ended with no intervention but a required gate answer", () => {
     const clean = report("7d").total.clean;
-    expect(clean.of).toBe(5);
-    expect(clean.share.value).toBe(0.6);
+    expect(clean.of).toBe(7);
+    expect(clean.share.value).toBe(3 / 7);
     expect(roles(clean.share.tasks)).toEqual([
       "completed",
       "proof",

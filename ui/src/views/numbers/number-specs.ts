@@ -44,6 +44,8 @@ export function definitionOf(definitions: Definitions, id: string): string {
 
 const NO_COMPLETED =
   "No task completed in this range, so there is nothing to compute it over.";
+const NO_FINISHED =
+  "No task finished in this range, so there is nothing to compute it over.";
 const NOT_IN_LOG = "The log reported none.";
 
 function completedCount(group: NumbersGroupView): number {
@@ -204,12 +206,12 @@ export function cleanSpecs(
   return [
     {
       id: "clean",
-      label: "Share of completed tasks",
+      label: "Share of tasks that finished",
       value: shareValue(group.clean.share),
       measure: group.clean.share,
       definition: definitionOf(definitions, "clean"),
-      sample: `of ${plural(group.clean.of, "completed task")} in this range`,
-      why: group.clean.of === 0 ? NO_COMPLETED : NOT_IN_LOG,
+      sample: `of ${plural(group.clean.of, "task")} that finished`,
+      why: group.clean.of === 0 ? NO_FINISHED : NOT_IN_LOG,
     },
   ];
 }

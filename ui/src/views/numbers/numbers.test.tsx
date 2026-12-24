@@ -39,7 +39,7 @@ test("every number of the fixture is shown in the current page's words, with its
     ["kickbacks", "1"],
     ["retries", "1"],
     ["cancels", "1"],
-    ["clean", "60%"],
+    ["clean", "43%"],
     ["ttcMedian", "50s"],
     ["ttcP90", "4h 30m"],
     ["rejectedOutputs", "7"],
@@ -55,7 +55,7 @@ test("every number of the fixture is shown in the current page's words, with its
     ).not.toBe("");
   }
   expect(within(tile("completed")).getByText("of 7 tasks that finished"));
-  expect(within(tile("clean")).getByText("of 5 completed tasks in this range"));
+  expect(within(tile("clean")).getByText("of 7 tasks that finished"));
   expect(within(tile("gateAnswers")).getByText("1.14 per task")).toBeTruthy();
   expect(screen.getByText(SAMPLE_DEFINITIONS.rework).dataset["number"]).toBe(
     "reworkMeaning",
@@ -139,12 +139,18 @@ test("a number that cannot be computed says why and is never a zero", () => {
     },
   });
   render(<NumbersBody data={sampleNumbers({ total: group })} />);
-  for (const id of ["costSum", "costMedian", "clean", "ttcMedian", "ttcP90"]) {
+  for (const [id, none] of [
+    ["costSum", "completed"],
+    ["costMedian", "completed"],
+    ["clean", "finished"],
+    ["ttcMedian", "completed"],
+    ["ttcP90", "completed"],
+  ] as const) {
     expect(valueOf(id)).toBe("not reported");
     expect(tile(id).dataset["missing"]).toBe("true");
     expect(
       within(tile(id)).getByText(
-        "No task completed in this range, so there is nothing to compute it over.",
+        `No task ${none} in this range, so there is nothing to compute it over.`,
       ),
     ).toBeTruthy();
   }
