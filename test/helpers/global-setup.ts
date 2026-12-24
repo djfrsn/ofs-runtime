@@ -5,7 +5,15 @@
  * generated files.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statfsSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,6 +42,26 @@ function selectGit(path: string | undefined): void {
   process.env["PATH"] = entries.join(":");
 }
 
+const MEMORY = "/dev/shm";
+const ENOUGH = 4 * 1024 ** 3;
+
+/**
+ * A folder in memory for the temporary files of the run, on a Linux machine that has room for them.
+ * Every home of a test has databases, and SQLite waits for the disk each time one is made or
+ * closed; no test is about a disk that loses power. A container often has 64 MB here: too few.
+ */
+function memoryFolder(): string | undefined {
+  if (process.platform !== "linux" || process.env["TMPDIR"]) return undefined;
+  try {
+    accessSync(MEMORY, constants.W_OK);
+    const { bavail, bsize } = statfsSync(MEMORY);
+    if (bavail * bsize < ENOUGH) return undefined;
+    return mkdtempSync(join(MEMORY, "ofs-"));
+  } catch {
+    return undefined;
+  }
+}
+
 const MOCK_AGENT = fileURLToPath(
   new URL("../harness/fixtures/mock-agent.ts", import.meta.url),
 );
@@ -57,6 +85,8 @@ export default function setup(project: TestProject): () => void {
     project.provide("testBuildRoot", mkdtempSync(join(builds, "run-")));
   };
   newBuild();
+  const memory = memoryFolder();
+  if (memory !== undefined) process.env["TMPDIR"] = memory;
   const run = mkdtempSync(join(tmpdir(), "ofs-test-run-"));
   bundleMockAgent(run);
   // A watch rerun must rebuild from current sources and preserve any in-flight build.
@@ -73,6 +103,10 @@ export default function setup(project: TestProject): () => void {
     if (existsSync(ready))
       rmSync(readFileSync(ready, "utf8"), { recursive: true, force: true });
     rmSync(run, { recursive: true, force: true });
+    if (memory !== undefined) {
+      rmSync(memory, { recursive: true, force: true });
+      delete process.env["TMPDIR"];
+    }
     if (path !== undefined) process.env["PATH"] = path;
     delete process.env["OFS_FIXTURE_RUN"];
   };
