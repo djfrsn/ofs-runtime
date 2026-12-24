@@ -17,6 +17,7 @@ import type { Store } from "../exec/store.js";
 import { taskBranchName, taskCreatedBranch } from "../exec/task-branch.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import { git, gitSync, realPath } from "./git.js";
+import { readRef, repositoryAt } from "./git-files.js";
 import { readManifest } from "./manifest.js";
 
 /**
@@ -123,6 +124,9 @@ function worktreeFacts(
 
 /** The common git directory of a folder, or undefined when it is no git work tree. */
 function commonDirOf(dir: string): string | undefined {
+  const known = repositoryAt(dir);
+  if (known !== undefined)
+    return known === "none" ? undefined : realPath(known.commonDir);
   const common = gitSync(dir, [
     "rev-parse",
     "--path-format=absolute",
@@ -164,12 +168,13 @@ export function taskWorktrees(
   source: TaskWorktreeSource = {},
 ): TaskWorktree[] {
   return recordedWorktrees(taskDir, source).map((out) => {
-    const head = gitSync(out.checkout ?? out.path, [
-      "rev-parse",
-      "--verify",
-      "--quiet",
-      `refs/heads/${out.branch}`,
-    ]);
+    const where = out.checkout ?? out.path;
+    const ref = `refs/heads/${out.branch}`;
+    const known = readRef(where, ref);
+    const head =
+      known === undefined
+        ? gitSync(where, ["rev-parse", "--verify", "--quiet", ref])
+        : known.id;
     if (head !== undefined) out.headCommit = head;
     return out;
   });

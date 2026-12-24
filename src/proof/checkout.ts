@@ -6,17 +6,16 @@
  */
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { git } from "../registry/git.js";
+import { git, refId } from "../registry/git.js";
 
 const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
 
 export class CheckoutError extends Error {}
 
-/** `git rev-parse HEAD` in `dir`. */
+/** The commit `dir` is on. */
 export async function headOf(dir: string): Promise<string> {
-  const r = await git(dir, ["rev-parse", "HEAD"]);
-  const sha = r.stdout.trim();
-  if (r.code !== 0 || !/^[0-9a-f]{40,64}$/.test(sha))
+  const sha = await refId(dir, "HEAD");
+  if (sha === undefined || !/^[0-9a-f]{40,64}$/.test(sha))
     throw new CheckoutError(`cannot read the head commit in ${dir}`);
   return sha;
 }

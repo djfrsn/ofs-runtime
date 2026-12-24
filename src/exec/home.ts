@@ -19,6 +19,14 @@ export function ofsHome(env: NodeJS.ProcessEnv = process.env): string {
     : join(homedir(), ".ofs");
 }
 
+/**
+ * Where git component sources are cached: `$OFS_HOME/cache/components`. Here, so that reading the
+ * machine config names it without loading the sources (373).
+ */
+export function defaultCacheDir(env: NodeJS.ProcessEnv = process.env): string {
+  return join(ofsHome(env), "cache", "components");
+}
+
 /** One line of the env file: `NAME=value`, with an optional `export ` and optional quotes. */
 const ENV_LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/;
 

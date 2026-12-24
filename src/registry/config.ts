@@ -4,9 +4,8 @@
  * hold machine paths. See docs/config.md.
  */
 import { randomBytes } from "node:crypto";
-// The cache directory comes from its own module, and the source types are erased: reading the
-// machine config loads no component source, and with it no loader and no Ajv (373).
-import { defaultCacheDir } from "../resolve/sources/cache-dir.js";
+// Types only: reading the machine config loads no component source, and with it no loader and no
+// Ajv (373).
 import type { SourceOptions, SourceSpec } from "../resolve/sources/index.js";
 import {
   existsSync,
@@ -25,7 +24,12 @@ import {
   writtenLimits,
   type WrittenLimits,
 } from "./limits-config.js";
-import { branchSourceProblem, ofsHome, withEnvFile } from "../exec/home.js";
+import {
+  branchSourceProblem,
+  defaultCacheDir,
+  ofsHome,
+  withEnvFile,
+} from "../exec/home.js";
 import { identitiesSchema } from "../identity/config.js";
 import { locateAdapter, resolveAdapters } from "../harness/adapters.js";
 import {

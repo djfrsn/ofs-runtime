@@ -194,6 +194,9 @@ the pins of another:
 | `quality/pins/tests.json` | `test/` except `test/ui/` and `test/browser/` |
 | `quality/pins/ui.json` | `src/ui/`, `test/ui/`, `test/browser/` |
 
+Two more files there pin other numbers: `time.json` ([Time is pinned](#time-is-pinned)) and
+`launches.json` ([Launches are pinned](#launches-are-pinned)).
+
 The checks behind the pins, each of which can be run alone (`node quality/ratchet.ts check lint`):
 
 | Check | Counts |
@@ -387,6 +390,35 @@ To count the launches of a run: `OFS_SPAWN_LOG=/tmp/spawns.tsv npx vitest run [p
 `node scripts/spawn-report.mjs /tmp/spawns.tsv` (launches per program and per test file; the log
 says whether `src/` or the test asked). `test/helpers/count-spawns.ts` sees the launches of the
 test process only, not what a launched program starts in turn.
+
+### Launches are pinned
+
+What the runtime itself starts is most of it. Before this pin one run of the root suite started
+26,692 programs: 23,626 were `git`, and 24,316 of the 26,692 came from `src/`. A launch costs about
+72 ms on Windows and 12 ms elsewhere. Since then the runtime reads where a repository is, `HEAD`,
+`MERGE_HEAD` and a branch from git's files (`src/registry/git-files.ts`, D-git-files-1). The whole
+suite has not been counted again after that change; the command above gives the number.
+
+What is pinned is one small task: `test/quality/launches.test.ts` runs a task through a blueprint
+of two stages and a gate on a fixture repository, answers the gate, shows the task, and counts
+what `src/` started. It was 34 programs, 33 of them `git`; it is 11, of them 10 `git`:
+
+| Launches of `git` for the task | Before | After |
+| --- | --- | --- |
+| The repository of a folder (`workTreeRoot`, `registry/git.ts`) | 2 | 0 |
+| The factory's working tree (`registry/worktree-state.ts`) | 5 | 1 |
+| Whether the task's branch exists (`registry/worktrees.ts`) | 1 | 0 |
+| `MERGE_HEAD` before a commit (`registry/worktrees.ts`) | 2 | 0 |
+| `HEAD` after a commit (`registry/worktrees.ts`) | 1 | 0 |
+| `HEAD` at a stage's start and end (`exec/workspace.ts`) | 4 | 0 |
+| The task's worktrees, for a reader (`registry/task-worktrees.ts`) | 9 | 0 |
+| Remotes, the start commit, `worktree add`, and the commit itself | 9 | 9 |
+
+The pin is `quality/pins/launches.json`. **It may fall and not rise**: over it, the test fails and
+prints every launch with its call sites, innermost first. To lower it, take a launch away (read it
+with `readRef` or `repositoryAt`, ask git several things in one command, or pass on a value already
+read in the same step), then write a lower number in the file by hand: a number that is too low
+fails and prints the count found. `npm run pins:lower` does not touch this file.
 
 ## The clock and the time zone
 

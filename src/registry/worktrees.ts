@@ -25,7 +25,15 @@ import type {
 } from "../exec/workspace.js";
 import type { RepoRef } from "../model/types.js";
 import { taskBranchName } from "../exec/task-branch.js";
-import { git, gitOk, hasIdentity, realPath, workTreeRoot } from "./git.js";
+import {
+  git,
+  gitOk,
+  hasIdentity,
+  realPath,
+  refId,
+  workTreeRoot,
+} from "./git.js";
+import { readRef } from "./git-files.js";
 import { branchBase, startPoint } from "./start-point.js";
 import {
   checkManifest,
@@ -55,6 +63,14 @@ export const FALLBACK_IDENTITY = {
 
 /** Most changed paths listed in a `workspace.committed` event. */
 const MAX_PATHS = 50;
+
+/** The commit `path` is on; git's own error when there is none. */
+async function headOf(path: string): Promise<string> {
+  return (
+    readRef(path, "HEAD")?.id ??
+    (await gitOk(path, ["rev-parse", "HEAD"])).trim()
+  );
+}
 
 /** A folder name made of letters, digits, `.`, `_` and `-` only. */
 function clean(s: string): string {
@@ -226,9 +242,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       ]);
       // A merge the agent resolved to the branch's own side changes no path, and is still to be
       // concluded: without its commit the branch would not hold what it merged.
-      const merging =
-        (await git(path, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]))
-          .code === 0;
+      const merging = (await refId(path, "MERGE_HEAD")) !== undefined;
       if (status.trim() === "" && !merging) continue;
       await gitOk(path, ["add", "-A"]);
       const staged = (
@@ -261,7 +275,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
           `could not commit the work of task ${request.taskId} in ${entry.repo}: ${committed.stderr.trim().split("\n").slice(-2).join(" ")}`,
         );
       }
-      const commit = (await gitOk(path, ["rev-parse", "HEAD"])).trim();
+      const commit = await headOf(path);
       out.push({
         repository: entry.repo,
         dir: entry.dir,
@@ -307,9 +321,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
     const folder = path.slice(dir.length + 1);
     // Reuse: the folder is already the top of a work tree (a resumed task).
     if (existsSync(path) && (await workTreeRoot(path)) === realPath(path)) {
-      const baseCommit =
-        recorded?.baseCommit ??
-        (await gitOk(path, ["rev-parse", "HEAD"])).trim();
+      const baseCommit = recorded?.baseCommit ?? (await headOf(path));
       const entry = { repo: label, dir: folder, branch, baseCommit, checkout };
       if (!recorded || recorded.checkout === undefined)
         this.record(dir, manifest, entry);
@@ -321,14 +333,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       );
 
     const branchExists =
-      (
-        await git(checkout, [
-          "rev-parse",
-          "--verify",
-          "--quiet",
-          `refs/heads/${branch}`,
-        ])
-      ).code === 0;
+      (await refId(checkout, `refs/heads/${branch}`)) !== undefined;
     const baseCommit =
       recorded?.baseCommit ??
       (branchExists

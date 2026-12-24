@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import type { RepoRef } from "../model/types.js";
+import { readRef } from "../registry/git-files.js";
 import type { PreparedRepo } from "./events.js";
 import { runShellCommand } from "./commands.js";
 import { taskWorkspacePath, type FactoryPaths } from "./home.js";
@@ -103,8 +104,15 @@ export class DirectoryWorkspaces implements WorkspaceProvider {
   }
 }
 
+/** The variables that point git, started with this process's environment, at another repository. */
+const ELSEWHERE = ["GIT_DIR", "GIT_COMMON_DIR"];
+
 /** `git rev-parse HEAD` in `cwd`, or null when there is no commit (or no git). */
 export async function headCommit(cwd: string): Promise<string | null> {
+  if (ELSEWHERE.every((name) => process.env[name] === undefined)) {
+    const known = readRef(cwd, "HEAD");
+    if (known !== undefined) return known.id ?? null;
+  }
   // The arguments are fixed. Run Git directly under the same timeout and process supervision.
   const result = await runShellCommand(
     { file: "git", args: ["rev-parse", "HEAD"] },
