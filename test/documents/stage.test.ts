@@ -11,7 +11,8 @@ import {
   stageDocumentRefs,
   type StageDocumentsResult,
 } from "../../src/documents/stage.js";
-import { storedDocuments } from "../../src/documents/log.js";
+import { documentsLeftOut, storedDocuments } from "../../src/documents/log.js";
+import { newEvent } from "../../src/exec/events.js";
 import type { Store } from "../../src/exec/store.js";
 import type { Json, Stage } from "../../src/model/types.js";
 import { useDocumentStore, type DocumentHome } from "./helpers.js";
@@ -177,6 +178,50 @@ describe("collectStageDocuments: what it attaches", () => {
       title: "Two",
       by: { kind: "stage", stage: "design", visit: 2 },
     });
+  });
+});
+
+describe("documentsLeftOut: what a person is shown as missing", () => {
+  const home = useDocumentStore("doc-left-out");
+
+  /** One finished visit of a stage: its documents and, for a command stage, the command's end. */
+  function visited(visit: number, command: boolean): void {
+    const store = home.open();
+    const context = { runId: "t-a/root", stage: "design" };
+    const list = { documents: [{ path: "design.html" }] };
+    const run = { run: { shell: "sh", command: "true" } };
+    const { events } = collectStageDocuments({
+      store,
+      taskId: "t-a",
+      stage: stage(command ? { ...list, ...run } : list),
+      visit,
+      cwd: workFolder(home),
+      context,
+    });
+    const ended = newEvent("command.ended", {
+      visit,
+      exitCode: 0,
+      timedOut: false,
+      durationMs: 1,
+      result: "success",
+      output: store.putText(""),
+    });
+    store.append("t-a", command ? [ended, ...events] : events, context);
+  }
+
+  it("says a command stage's missing file until a later visit attaches it", () => {
+    visited(1, true);
+    expect(documentsLeftOut(home.open(), "t-a")).toMatchObject([
+      { stage: "design", visit: 1, path: "design.html" },
+    ]);
+    writeIn(workFolder(home), "design.html", "<title>One</title>");
+    visited(2, true);
+    expect(documentsLeftOut(home.open(), "t-a")).toEqual([]);
+  });
+
+  it("says nothing of an agent's stage, which may have had nothing to write", () => {
+    visited(1, false);
+    expect(documentsLeftOut(home.open(), "t-a")).toEqual([]);
   });
 });
 

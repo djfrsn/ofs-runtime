@@ -2,7 +2,8 @@
  * The Documents view of a task in a real browser: each state over the made-up server in light and
  * in dark, where axe finds nothing; and over the fixture home, that an HTML document stands in a
  * frame with an empty `sandbox`, from an address the server answers under the document's own
- * policy, so nothing of it runs with the page's origin. Every test ends by checking that the
+ * policy, so nothing of it runs with the page's origin, and that a video it holds plays there.
+ * Every test ends by checking that the
  * policy was not violated and that every request was a GET (`shell-support.ts`).
  */
 import { mkdirSync, readFileSync } from "node:fs";
@@ -10,6 +11,9 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
+import { documentEvents } from "../../../src/documents/attach.js";
+import { Store } from "../../../src/exec/store.js";
+import { readConfig } from "../../../src/registry/config.js";
 import { taskId } from "../app/support-tasks.js";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
@@ -27,6 +31,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["documents", /notes\.md\s+Markdown · version 1/],
   ["documents-text", /# Notes for the nightly index/],
   ["documents-none", /No document is attached to this task\./],
+  ["documents-left-out", /chart\.html\s+not attached by record: no such file/],
   ["documents-unread", /This document cannot be read\./],
   ["documents-long", /3\.2 MB/],
 ];
@@ -81,18 +86,106 @@ describe("the documents of a task", () => {
   });
 });
 
+/** Two seconds of H.264 (ffmpeg's `testsrc`, 64 by 48), as a document holds a recording. */
+const CLIP = readFileSync(
+  new URL("../../fixtures/media/clip.mp4", import.meta.url),
+).toString("base64");
+
+/** Holds a video itself, and also tries what no document may: a script, and three addresses. */
+const RECORDING = [
+  "<!doctype html>",
+  '<html lang="en"><head><meta charset="utf-8"><title>A recording</title>',
+  "<script>document.documentElement.id = 'ran';</script>",
+  "</head><body>",
+  `<video id="held" controls width="320" height="240" src="data:video/mp4;base64,${CLIP}"></video>`,
+  '<video id="far" src="https://example.invalid/far.mp4"></video>',
+  '<video id="near" src="/near.mp4"></video>',
+  '<img alt="far" src="https://example.invalid/far.png">',
+  "</body></html>",
+].join("\n");
+
+/** Attaches the recording to a task of this run's own copy of the fixture, as its stage would. */
+function attachRecording(task: string): void {
+  const { env } = served();
+  const id = factory("storefront");
+  const entry = readConfig(env).factories.find((one) => one.id === id);
+  if (entry === undefined) throw new Error("the fixture has no storefront");
+  const store = Store.open({ name: entry.name, root: entry.path }, { env });
+  try {
+    const name = "recording.html";
+    store.append(
+      task,
+      documentEvents({
+        store,
+        candidates: [{ name, content: RECORDING, source: name }],
+        by: { kind: "stage", stage: "record", visit: 1 },
+        events: store.events(task),
+      }),
+      { runId: `${task}/root` },
+    );
+  } finally {
+    store.close();
+  }
+}
+
+describe("a document that holds a video", () => {
+  it("plays it with its controls in the sandboxed frame, runs no script and asks the network for nothing", async () => {
+    const id = taskId(served(), "completed");
+    attachRecording(id);
+    const at = `/${factory("storefront")}/tasks/${id}?view=documents&doc=recording.html`;
+    await on(at, async (page, w) => {
+      await page.setViewportSize({ width: 1332, height: 1000 });
+      const frame = page.locator("iframe.ofs-documents-frame");
+      expect(await frame.getAttribute("sandbox")).toBe("");
+      const inside = page.frameLocator("iframe.ofs-documents-frame");
+      const video = inside.locator("#held");
+      await expect
+        .poll(() => video.evaluate((v) => v.readyState), { timeout: 10_000 })
+        .toBe(4);
+      expect(
+        await video.evaluate((v) => [v.error, v.videoWidth, v.paused]),
+      ).toEqual([null, 64, true]);
+      // The play button of the browser's own controls: they are drawn without any script.
+      await video.click({ position: { x: 24, y: 208 } });
+      await expect
+        .poll(() => video.evaluate((v) => v.currentTime), { timeout: 10_000 })
+        .toBeGreaterThan(0.3);
+      await page.screenshot({ path: join(SHOTS, "next-task-recording.png") });
+      // The same document, held to the policy: nothing ran, and the browser refused each address
+      // before it was asked for, this server's own too.
+      expect(await inside.locator("html").getAttribute("id")).toBeNull();
+      expect(w.outside).toEqual([]);
+      const refusals = [
+        /Blocked script execution/,
+        /far\.mp4.*violates.*"media-src data:"/,
+        /near\.mp4.*violates.*"media-src data:"/,
+        /far\.png.*violates.*"img-src data:"/,
+      ];
+      for (const refusal of refusals)
+        expect(w.consoleErrors.join("\n")).toMatch(refusal);
+      // Those refusals are the only thing the console says, however often it says each.
+      const others = w.consoleErrors.filter(
+        (said) => !refusals.some((refusal) => refusal.test(said)),
+      );
+      expect(others).toEqual([]);
+      w.consoleErrors.length = 0;
+    });
+  });
+});
+
 describe("over the fixture home", () => {
   it("an HTML document is framed with an empty sandbox, from an address with a policy of its own", async () => {
     const id = taskId(served(), "waiting");
     await on(`/${factory("storefront")}/tasks/${id}`, async (page, w) => {
       await page.setViewportSize({ width: 1332, height: 1600 });
-      const title = await page.title();
       const answered = page.waitForResponse((answer) =>
         /\/api\/task\/[^/]+\/document\/[^/?]+\?version=\d+$/.test(answer.url()),
       );
       await page.getByRole("tab", { name: /Documents/ }).click();
       const frame = page.locator("iframe.ofs-documents-frame");
       await frame.waitFor();
+      // The task is drawn, so the title is its name and no longer its id.
+      const title = await page.title();
       // Empty, and not absent: no script, no origin of the page, no form, no way out.
       expect(await frame.getAttribute("sandbox")).toBe("");
       expect(await frame.getAttribute("src")).toMatch(

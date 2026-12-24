@@ -3369,6 +3369,7 @@ export class Executor {
       });
     }
     // Documents: the files the stage declared in `x-ofs.documents`, attached with its commit.
+    // Never `failed` for a command stage, which has no attempt to send back (D-run-documents-1).
     const documents = collectStageDocuments({
       store: this.store,
       taskId: rs.task.id,

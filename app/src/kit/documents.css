@@ -127,6 +127,19 @@
   font-size: inherit;
 }
 
+/* Not a card to open: the same place in the list, with a broken line around it. */
+.ofs-documents-left-out {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: var(--ofs-pad-documents-item);
+  border: var(--ofs-border-width) dashed var(--ofs-line-node);
+  border-radius: var(--ofs-radius-lg);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-size-documents-lines);
+}
+
 .ofs-documents-note {
   margin: 0;
   padding: var(--ofs-pad-documents-note);

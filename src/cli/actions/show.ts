@@ -71,6 +71,15 @@ function documentLines(documents: TaskDetail["documents"]): string {
   return `  documents:\n${lines.join("")}`;
 }
 
+/** What a command stage listed and could not attach, and why; nothing when there is nothing. */
+function leftOutLines(leftOut: TaskDetail["documentsLeftOut"]): string {
+  if (leftOut === undefined) return "";
+  const lines = leftOut.map(
+    (d) => `    ${d.path} (stage ${d.stage} visit ${d.visit}): ${d.reason}\n`,
+  );
+  return `  documents not attached:\n${lines.join("")}`;
+}
+
 /**
  * The documents the last delivery published on the pull request, one per line, and the ones it
  * left out with the reason (docs/delivery.md). Nothing when the stage publishes none.
@@ -441,6 +450,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(costLine(t));
   io.stdout(reportedEffortLines(t));
   io.stdout(documentLines(t.documents));
+  io.stdout(leftOutLines(t.documentsLeftOut));
   io.stdout(findingsText(t.findings));
   io.stdout(threadLines(t));
   for (const gate of t.openGates)

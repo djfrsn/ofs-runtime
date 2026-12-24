@@ -42,11 +42,12 @@ const documentPath = (id: string, { name, version }: Attached) =>
 function state(
   name: string,
   id: string,
-  documents: Attached[],
+  has: Attached[] | Pick<TaskDetailView, "documents" | "documentsLeftOut">,
   search: string,
   texts: readonly (readonly [Attached, string])[] = [],
 ): PageState {
-  const { at, answers } = made({ ...WAITING, id, documents });
+  const listed = Array.isArray(has) ? { documents: has } : has;
+  const { at, answers } = made({ ...WAITING, id, ...listed });
   return {
     name,
     at: at + search,
@@ -95,6 +96,33 @@ export const DOCUMENT_STATES: readonly (readonly [string, PageState])[] = [
   [
     "documents-none",
     state("Documents: none attached", "t-doc3", [], "?view=documents"),
+  ],
+  [
+    "documents-left-out",
+    state(
+      "Documents: files a command stage could not attach",
+      "t-doc6",
+      {
+        documents: [NOTES],
+        documentsLeftOut: [
+          {
+            stage: "record",
+            visit: 1,
+            path: "recording.html",
+            reason:
+              "recording.html is 3400000 bytes, and a document is at most 2097152 bytes. Write a shorter one.",
+          },
+          {
+            stage: "record",
+            visit: 1,
+            path: "chart.html",
+            reason: "no such file was there when the command ended",
+          },
+        ],
+      },
+      "?view=documents",
+      [[NOTES, NOTES_TEXT]],
+    ),
   ],
   [
     "documents-unread",

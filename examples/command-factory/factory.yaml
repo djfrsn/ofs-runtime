@@ -4,7 +4,8 @@ description: >-
   Shows the two things a factory can do without a model: a stage whose work is a command the
   runtime runs (`x-ofs.run`), and edges the runtime follows from that stage's outputs
   (`x-ofs.when`). An agent writes the change, the command measures it and writes one JSON object
-  to the file the runtime gives it, and the result routes the task with no foreman turn.
+  to the file the runtime gives it, and the result routes the task with no foreman turn. The
+  command also writes a small report, which the runtime attaches to the task (`x-ofs.documents`).
 
 codeForges:
   - github
@@ -55,11 +56,16 @@ blueprint:
             lines=$(git diff --numstat "$OFS_TASK_BRANCH~1" |
             awk '{ added += $1; removed += $2 } END { print added + removed + 0 }');
             if [ "${lines:-0}" -gt 20 ]; then size=large; else size=small; fi;
+            printf '# Size of the change\n\n%s lines: %s.\n' "${lines:-0}" "$size" > change-size.md;
             printf '{"size":"%s","lines":%s}' "$size" "${lines:-0}" > "$OFS_OUTPUTS_FILE"
           timeoutSeconds: 120
           env:
             # Exactly one reference: the runtime resolves it, the command reads it as a variable.
             CHANGE: "{{outputs.implement.summary}}"
+        # The small report the command wrote, shown on the task's page. It is also in the stage's
+        # commit, like every file a stage leaves; one at a path the repository ignores is not.
+        documents:
+          - path: change-size.md
         outputSchema:
           type: object
           required: [size]

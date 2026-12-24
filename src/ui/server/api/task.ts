@@ -160,6 +160,7 @@ async function taskDetailView(
     ...findingsOf(detail),
   };
   if (task.failureReason !== undefined) view.failureReason = task.failureReason;
+  view.documentsLeftOut = detail.documentsLeftOut;
   if (detail.onto !== undefined)
     view.onto = { task: detail.onto.task, branch: detail.onto.branch };
   if (detail.effort !== undefined) view.effort = { ...detail.effort };

@@ -2,6 +2,7 @@
  * One realistic event of each type the page knows (payloads as the fixture home's), and the words
  * its body must say. Test data for `bodies.test.tsx`.
  */
+import { KNOWN_DOCUMENTS } from "./known-documents.ts";
 import { REPLY_REF } from "./test-data.ts";
 
 /** One realistic event of each type the page knows, and words its body must say. */
@@ -319,44 +320,7 @@ export const KNOWN: ReadonlyArray<
       "58 more not listed in the log",
     ],
   ],
-  [
-    "document.attached",
-    {
-      name: "design.html",
-      title: "Gift message field",
-      kind: "html",
-      size: 412,
-      version: 2,
-      sha256: "a".repeat(64),
-      by: { kind: "stage", stage: "plan", visit: 1 },
-    },
-    [
-      "Document design.html attached",
-      "version 2 · html · 412 B · by stage plan, visit 1",
-      "Gift message field",
-    ],
-  ],
-  [
-    "document.attached",
-    {
-      name: "notes.md",
-      title: "Open questions",
-      kind: "markdown",
-      size: 96,
-      version: 1,
-      by: { kind: "person" },
-    },
-    ["Document notes.md attached", "by a person", "Open questions"],
-  ],
-  [
-    "document.not_found",
-    { visit: 1, paths: ["design.html", "docs/notes.md"] },
-    [
-      "2 declared documents not written by this stage",
-      "x-ofs.documents · not an error",
-      "docs/notes.md",
-    ],
-  ],
+  ...KNOWN_DOCUMENTS,
   [
     "score.recorded",
     {

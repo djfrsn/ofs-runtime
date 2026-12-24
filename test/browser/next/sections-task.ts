@@ -132,6 +132,7 @@ const TASK_SECTION: DrawnSection = {
     "Documents: a text document, and an HTML one beside it",
     "Documents: one chosen by the address",
     "Documents: none attached",
+    "Documents: files a command stage could not attach",
     "Documents: one that cannot be read",
     "Documents: long names",
     "Delivered: a pull request",

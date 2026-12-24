@@ -746,7 +746,7 @@ the status last changed.
 
 Under the header stands a **Documents** block when the task has any
 ([execution.md](execution.md#documents-of-a-task)): a spec, a design or a mock-up
-attached by the person who started the task or by an agent of one of its stages. It lists them —
+attached by the person who started the task or by one of its stages. It lists them —
 title, kind, size, who attached it, version and when — and shows the chosen one below, with a link
 that opens it in its own tab. The newest version of each name is what the page shows; an earlier
 one is read with `ofs document <task> <name> --version n`.
@@ -754,8 +754,9 @@ one is read with `ofs document <task> <name> --version n`.
 A document is a page written by a person or by an agent, so it is **never part of the control
 room's own page**. It is served the way the evidence sheet is: from its own address under the task
 (`/api/task/<id>/document/<name>`, `?version=n`) as its own document, under its own policy —
-`sandbox` with no allowances, `default-src 'none'`, `style-src 'unsafe-inline'` and `img-src
-data:` so a self-contained page still looks right, `script-src 'none'`, `connect-src 'none'`,
+`sandbox` with no allowances, `default-src 'none'`, `style-src 'unsafe-inline'`, `img-src
+data:` and `media-src data:` so a self-contained page still looks right and a video it holds itself
+plays with the browser's controls, `script-src 'none'`, `connect-src 'none'`,
 `form-action 'none'`, `frame-ancestors 'self'` — with `X-Content-Type-Options: nosniff` and
 `Cache-Control: no-store`, and never with a cookie or any header that would let it act as the
 page. **Markdown and plain text are served as text** (`text/plain`), never rendered as HTML by the
@@ -891,7 +892,7 @@ pages where it does not name one. What it does:
   by an agent ([execution.md](execution.md#documents-of-a-task)), never built from log text by the
   page. It is served from `/api/task/<id>/document/<name>` (`?version=n`) as its own document
   under its own policy — `sandbox` with no allowances, `default-src 'none'; style-src
-  'unsafe-inline'; img-src data:; script-src 'none'; connect-src 'none'; object-src 'none';
+  'unsafe-inline'; img-src data:; media-src data:; script-src 'none'; connect-src 'none'; object-src 'none';
   base-uri 'none'; form-action 'none'; frame-ancestors 'self'` — and the page frames it with an
   empty `sandbox` attribute. Markdown and plain text are served as `text/plain` and are never
   rendered as HTML by the server. The name never reaches the file system: it is looked up in this
