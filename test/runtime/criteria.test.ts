@@ -71,6 +71,22 @@ describe("a criteria file", () => {
     });
   });
 
+  it("is a list with marks when its first line has one: a criterion to a mark, with what stands further in", () => {
+    const text =
+      "# Acceptance criteria\n\n- Given `a`, then b:\n  1. one\n  - two\n\n* Given c,\n  then d.\n- [ ] Given e.\n";
+    expect(parseCriteria(text)).toEqual({
+      criteria: [
+        { id: "AC1", text: "Given `a`, then b:\n  1. one\n  - two" },
+        { id: "AC2", text: "Given c,\n  then d." },
+        { id: "AC3", text: "Given e." },
+      ],
+    });
+    // A mark further down makes no list of paragraphs, and bold is no mark.
+    expect(
+      parseCriteria("**Given** a, then:\n- b\n- c\n\nGiven d.").criteria,
+    ).toHaveLength(2);
+  });
+
   it("refuses a file with no criterion, text before the first numbered item, too many and too long", () => {
     expect(parseCriteria("# Only a heading\n\n")).toEqual({
       problem: "holds no criterion",

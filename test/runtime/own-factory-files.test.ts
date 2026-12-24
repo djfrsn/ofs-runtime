@@ -34,6 +34,7 @@ const LandingRun = z.looseObject({
     LAND_BY: z.string(),
     LAND_CHECK: z.string(),
     LAND_CHECK_TIMEOUT_SECONDS: z.string(),
+    LAND_RECHECK_TIMEOUT_SECONDS: z.string().optional(),
   }),
 });
 
@@ -109,13 +110,39 @@ describe("factory/", () => {
       1,
     );
     expect(run["land"]?.command).toBe("node factory/land/mend.mjs land");
-    // The check runs inside the command: a bound that does not fit lands nothing.
-    expect(run["land"]?.timeoutSeconds).toBeGreaterThanOrEqual(
-      Number(run["land"]?.env.LAND_CHECK_TIMEOUT_SECONDS) + 300,
-    );
+    // The check and both runs of the recheck are inside the command: bounds that do not fit land
+    // nothing. And `mend` tells by the check's bound alone when a slot was left.
+    const { env, timeoutSeconds } = present(run["land"], "the landing's run");
+    const check = Number(env.LAND_CHECK_TIMEOUT_SECONDS);
+    const recheck = Number(env.LAND_RECHECK_TIMEOUT_SECONDS);
+    expect(timeoutSeconds).toBeGreaterThanOrEqual(check + 2 * recheck + 300);
+    expect(recheck).toBeLessThanOrEqual(check);
     expect(ownFactorySettings()).toMatchObject({
       finally: [{ command: "node factory/land/mend.mjs release" }],
     });
+  });
+
+  it("sends a broken landing to the implementer and asks a person only for a failed one", () => {
+    const { land, deliver } = ownFactoryStages();
+    expect(land?.["x-ofs"]).toMatchObject({
+      maxVisits: 4,
+      atVisitLimit: { gate: true },
+      run: { env: { LAND_RECHECK: expect.stringMatching(/recheck\.mjs$/) } },
+    });
+    expect(land?.to).toMatchObject([
+      { stage: "deliver", "x-ofs": { when: { equals: "behind" } } },
+      { stage: "implement", "x-ofs": { when: { equals: "broken" } } },
+      { stage: "ship", "x-ofs": { when: { equals: "failed" } } },
+      { stage: "end", "x-ofs": { when: { in: ["merged", "delivered"] } } },
+    ]);
+    // Nobody is asked at the gate again for a change that was accepted before.
+    expect(deliver?.to).toMatchObject([
+      {
+        stage: "land",
+        "x-ofs": { when: { of: "land", in: ["behind", "broken"] } },
+      },
+      { stage: "ship" },
+    ]);
   });
 
   // What a person reads at the gate must not be built from a ref the task can move: a note or a

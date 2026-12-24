@@ -226,7 +226,7 @@ whom, and what answers at gates did to single criteria.
   view): each criterion with its id and a mark. While a proposal waits at its gate the card lists
   the proposed criteria and says "3 proposed, not in force until gate criteria is answered"; a
   worker that could propose none says why. In force, the head says where the list is from. After a
-  review each criterion is met or not met with the review's evidence, and the head counts them ("2
+  review each criterion is met or not met with the review's evidence, both read as Markdown, and the head counts them ("2
   of 3 met"); under a proof plan (docs/proof.md) it counts what is proven and says by which kind of
   proof, with "flagged proof" where a test file changed after the proof. A criterion an answer
   changed or added says at which gate, by whom and when; one that was removed stays in the list,

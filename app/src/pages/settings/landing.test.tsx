@@ -147,7 +147,7 @@ test("a script of the team's own is named, and the ways the design does not draw
   expect(chosen("How a change lands")).toEqual(["A person merges"]);
   expect(chosen("When main turns red")).toEqual(["Fix forward first"]);
   expect(said("When main turns red")).toContain(
-    "The automation main-red that watches main is switched off",
+    "The automation self-healing that watches main is switched off",
   );
 });
 
