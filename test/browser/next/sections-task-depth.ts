@@ -24,6 +24,7 @@ export const SECTIONS: DrawnSection[] = [
     states: [
       "a pull request and documents, one of them open",
       "the ways to what it changed, one of them open, one not counted",
+      "the pages the runtime writes, and the pictures: one open, some switched off",
       "nothing yet",
       "long text",
     ],

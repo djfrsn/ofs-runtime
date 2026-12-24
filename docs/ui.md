@@ -408,7 +408,10 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   as its own document, under its own policy — `default-src 'none'; style-src 'unsafe-inline';
   img-src data:; media-src data:; script-src 'none'; frame-ancestors 'self'` — and the page links to
   it, so it opens as a document of its own that runs no script. The route answers only for a task with an approved proof
-  plan; anything else is a 404.
+  plan; anything else is a 404. The page of a task's reviews (`/api/task/<id>/review`,
+  `src/deliver/review-html.ts`) is served the same way, under the same policy, for a task with a
+  review round. The page of a task also shows each of the two in the place of its timeline, in a
+  frame whose `sandbox` attribute is empty.
 - **Keeps a task's documents apart in the same way.** A document is a page written by a person or
   by an agent ([execution.md](execution.md#documents-of-a-task)), never built from log text by the
   page. It is served from `/api/task/<id>/document/<name>` (`?version=n`) as its own document

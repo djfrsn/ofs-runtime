@@ -7,6 +7,7 @@ import { ChangeView } from "./changes.tsx";
 import { DocumentView } from "./documents.tsx";
 import { EvidenceView } from "./evidence.tsx";
 import type { EvidenceData } from "./evidence-reads.ts";
+import { MadeView } from "./made.tsx";
 import { useTaskPlace } from "./place.ts";
 import type { TaskData } from "./reads.ts";
 
@@ -23,7 +24,10 @@ const LABELS = {
   evidence: "Evidence",
 } as const;
 
-/** What is open in the place of the tabs: a document, the task's commits, or the files it changed. */
+/**
+ * What is open in the place of the tabs: a document, the page of the task's reviews, its evidence
+ * sheet, its commits, or the files it changed.
+ */
 function inPlace(
   task: TaskData,
   place: ReturnType<typeof useTaskPlace>[0],
@@ -32,6 +36,8 @@ function inPlace(
   const { view, doc } = place;
   if (view === "commits" || view === "files")
     return <ChangeView task={task} view={view} now={now} />;
+  if (view === "review" || view === "sheet")
+    return <MadeView task={task} view={view} />;
   if (view !== "documents" || doc === undefined) return undefined;
   return <DocumentView task={task} name={doc} now={now} />;
 }

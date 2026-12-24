@@ -277,3 +277,20 @@ describe("no answer names a folder of this machine", () => {
     expect(found).toEqual([]);
   });
 });
+
+describe("no folder of this machine, in an answer that is a page", () => {
+  /** It is HTML and no JSON, so the whole of it is looked at as one text. */
+  it("the page of a task's reviews, for every task of the fixture that has one", async () => {
+    let pages = 0;
+    for (const task of new Set(Object.values(fixture.manifest.tasks))) {
+      const reply = await http(port, `/api/task/${task}/review`);
+      if (reply.status === 404) continue;
+      expect(reply.status, task).toBe(200);
+      for (const folder of [fixture.dir, fixture.manifest.home])
+        expect(reply.body, task).not.toContain(folder);
+      expect(reply.body, task).not.toMatch(ROOTED);
+      pages += 1;
+    }
+    expect(pages).toBeGreaterThan(0);
+  });
+});

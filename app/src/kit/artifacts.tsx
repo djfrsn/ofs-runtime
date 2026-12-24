@@ -6,14 +6,15 @@ import type { ReactNode } from "react";
 import "./artifacts.css";
 import { LineCounts, type Lines } from "./commits.tsx";
 import { addressOf } from "./place.ts";
-import { RecordIcon } from "./record-icon.tsx";
+import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
+import { Tooltip } from "./tooltip.tsx";
 
 /**
  * What a task left, in the column beside it: its entries, under them a note of the rest, and at
  * the foot the ways to what it changed.
  */
 export const ArtifactList = (props: {
-  readonly note?: string;
+  readonly note?: string | undefined;
   readonly children?: ReactNode;
   readonly foot?: ReactNode;
 }) => (
@@ -69,13 +70,22 @@ export const ArtifactsHead = (props: {
   </h2>
 );
 
+/** How a document is drawn: a page or a text somebody wrote, or a page the runtime writes of the task. */
+type DocumentLook = "page" | "text" | "review" | "sheet";
+
+const LOOK_ICONS = {
+  page: "grid",
+  text: "file",
+  review: "eye",
+  sheet: "done",
+} as const satisfies Record<DocumentLook, RecordIconName>;
+
 /** A document among them: it opens in the page. */
 export const DocumentEntry = (props: {
   readonly title: string;
   /** What it is and who gave it, in a line. */
   readonly text: string;
-  /** Drawn as a page, or as text. */
-  readonly look: "page" | "text";
+  readonly look: DocumentLook;
   /** It is the one that is open in the page. */
   readonly open?: boolean;
   /** Its address in the control room. */
@@ -87,14 +97,70 @@ export const DocumentEntry = (props: {
     href={addressOf({ kind: "inside", path: props.to })}
   >
     <span className="ofs-artifact-tile" data-look={props.look}>
-      <RecordIcon name={props.look === "page" ? "grid" : "file"} />
+      <RecordIcon name={LOOK_ICONS[props.look]} />
     </span>
     <span className="ofs-artifact-words">
       <span title={props.title}>{props.title}</span>
-      <span>{props.text}</span>
+      <span title={props.text}>{props.text}</span>
     </span>
   </a>
 );
+
+/** The pictures a task kept, side by side under their name: a group, and no landmark of the page. */
+export const ArtifactShots = (props: { readonly children: ReactNode }) => (
+  <div className="ofs-artifact-shots" role="group" aria-label="Screenshots">
+    {props.children}
+  </div>
+);
+
+/**
+ * One of them: the place of the picture, and under it what it is of. The server serves no picture
+ * by itself, so the place holds no picture: it leads to the page that holds it, and where there
+ * is no such page it is drawn switched off and says so.
+ */
+export function ShotEntry(props: {
+  /** What it is of, under its place: `Desktop`, or the file's name. */
+  readonly label: string;
+  /** The file, and the size of the screen it was taken at where that is known. */
+  readonly about: string;
+  /** The page that holds the picture is the one open in the page. */
+  readonly open?: boolean;
+  /** The address in the control room of the page that holds the picture. */
+  readonly to?: string | undefined;
+}) {
+  const drawn = (
+    <>
+      <span className="ofs-artifact-shot-frame">
+        <RecordIcon name="file" />
+      </span>
+      <span>{props.label}</span>
+    </>
+  );
+  if (props.to === undefined)
+    return (
+      <Tooltip text="Not built yet">
+        <button
+          type="button"
+          className="ofs-artifact-shot"
+          aria-disabled="true"
+        >
+          {drawn}
+          <span className="kit-spoken">: {props.about}</span>
+        </button>
+      </Tooltip>
+    );
+  return (
+    <a
+      className="ofs-artifact-shot"
+      title={props.about}
+      aria-current={props.open === true ? "true" : undefined}
+      href={addressOf({ kind: "inside", path: props.to })}
+    >
+      {drawn}
+      <span className="kit-spoken">: {props.about}, in the evidence sheet</span>
+    </a>
+  );
+}
 
 /** A file a stage listed that could not be kept: nothing to open, only why. */
 export const LeftOutEntry = (props: {

@@ -7,6 +7,7 @@ import { COMMAND_STATES } from "./seed-commands.ts";
 import { EARLY_STATES } from "./seed-early.ts";
 import { COURSE_STATES } from "./seed-course.ts";
 import { CHANGE_STATES } from "./seed-changes.ts";
+import { MADE_STATES } from "./seed-made.ts";
 import { DOCUMENT_STATES } from "./seed-documents.ts";
 import { EVIDENCE_STATES } from "./seed-evidence.ts";
 import { GUARANTEE_STATES } from "./seed-guarantees.ts";
@@ -179,6 +180,7 @@ export const BENCH: PageBench = new Map([
   ...EVIDENCE_STATES,
   ...DOCUMENT_STATES,
   ...CHANGE_STATES,
+  ...MADE_STATES,
   ...COURSE_STATES,
   ...PULL_STATES,
   ...GUARANTEE_STATES,

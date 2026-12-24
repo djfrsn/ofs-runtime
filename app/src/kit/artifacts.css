@@ -64,6 +64,16 @@ a.ofs-artifact:hover {
   color: var(--ofs-status-run);
 }
 
+.ofs-artifact-tile[data-look="review"] {
+  background: var(--ofs-stage-triage-wash);
+  color: var(--ofs-status-fix);
+}
+
+.ofs-artifact-tile[data-look="sheet"] {
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+}
+
 .ofs-artifact-tile > .kit-icon {
   width: var(--ofs-size-artifact-icon);
   height: var(--ofs-size-artifact-icon);
@@ -119,6 +129,79 @@ a.ofs-artifact:hover {
 .ofs-artifact-left-out > :first-child {
   color: var(--ofs-ink-700);
   font: var(--ofs-text-label);
+}
+
+/* The pictures the task kept, side by side; they go on in a next row where the column is narrow. */
+.ofs-artifact-shots {
+  display: flex;
+  flex-wrap: wrap;
+  padding: var(--ofs-pad-artifact-shots);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-artifact-shot {
+  display: grid;
+  width: var(--ofs-size-artifact-shot);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  font-size: var(--ofs-text-artifact-shot-size);
+  gap: var(--ofs-size-artifact-shot-gap);
+  line-height: var(--ofs-line-single);
+  text-align: start;
+  text-decoration: none;
+}
+
+.ofs-artifact-shot > span:not(.kit-spoken) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The place of the picture. The server serves no picture by itself, so it holds the mark of a file. */
+.ofs-artifact-shot > .ofs-artifact-shot-frame {
+  display: flex;
+  box-sizing: border-box;
+  height: var(--ofs-size-artifact-shot-high);
+  align-items: center;
+  justify-content: center;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-chevron);
+  transition: border-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-artifact-shot-frame > .kit-icon {
+  width: var(--ofs-size-artifact-icon);
+  height: var(--ofs-size-artifact-icon);
+}
+
+a.ofs-artifact-shot:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+a.ofs-artifact-shot:is(:hover, [data-force="hover"] *)
+  > .ofs-artifact-shot-frame {
+  border-color: var(--ofs-line-group);
+}
+
+.ofs-artifact-shot[aria-current="true"] > .ofs-artifact-shot-frame {
+  border-color: var(--ofs-accent);
+}
+
+.ofs-artifact-shot:focus-visible {
+  border-radius: var(--ofs-radius-sm);
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+/* Switched off: the picture cannot be opened from here. */
+button.ofs-artifact-shot {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
 }
 
 /* Under a line at the foot: the ways to what the task changed. */

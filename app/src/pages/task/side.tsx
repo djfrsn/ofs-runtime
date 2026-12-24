@@ -265,6 +265,8 @@ function factsOf(
 /** The views that are opened from the list of artifacts. */
 const IN_ARTIFACTS: ReadonlySet<string> = new Set([
   "documents",
+  "review",
+  "sheet",
   "commits",
   "files",
 ]);
@@ -275,7 +277,7 @@ export function Side(props: {
   readonly now: string;
 }) {
   const { task, blueprint, now } = props;
-  // An address that leads to a document, the commits or the files opens the list they are in.
+  // An address that leads to anything that is opened from the list opens the list.
   const [place] = useTaskPlace(task.factory.id, task.id);
   const [shown, setShown] = useState(
     IN_ARTIFACTS.has(place.view) ? "artifacts" : "metadata",
