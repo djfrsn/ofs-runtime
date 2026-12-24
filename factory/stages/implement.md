@@ -64,6 +64,14 @@ Files a command writes for you (logs, measurements) go in `test-output/` in your
 ignores (`mkdir -p test-output` first), never in `/tmp` or the home folder. The permission policy
 denies a command that writes or deletes (a redirect, `rm`, `mv`) outside the workspace, and any word
 with a dollar sign counts as outside: write plain paths and leave out `echo exit $?`.
+Do not hold your turn open to wait for something that takes minutes: a limit of a service that has
+to reset, a job on another machine, a queue. A turn that sleeps keeps a place other tasks wait for,
+and nobody can tell it from one that hangs. Wait with the command that knows when the thing is done
+(`gh run watch`, `gh pr checks --watch`), never with `sleep` in a loop. When what you wait for is a
+limit, look for another way first (the signed-in `gh` has its own allowance, far larger than an
+anonymous request's; a clone reads a repository without the API). When there is none, finish what
+does not need it, and say in your result what is missing and why.
+
 When a criterion cannot be proved in this stage at all (it needs the forge, a push or another
 machine), say so in one sentence of your result, with what you could prove. Do not invent a proof
 and do not repeat the attempt.
