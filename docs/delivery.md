@@ -976,8 +976,8 @@ too — a reworded row is kept twice — so only appending rows is safe there.
 A task that got help must not read as done autonomously because nobody wrote the help down. So the
 runtime records by itself what it can see of a person's push and merge: one `task.intervened`
 ([`events.md`](events.md#what-was-done-to-a-task-from-outside)) of the kind `push` or `merge`, with
-`by: runtime` and what it saw in `noticed` (D-noticed-1). It counts as a hand in the numbers like
-one told with [`ofs note`](cli.md#recording-what-was-done-from-outside), and an act that was both
+`by: runtime` and what it saw in `noticed` (D-noticed-1). The numbers count it as a time the task
+needed you, like one told with [`ofs note`](cli.md#recording-what-was-done-from-outside), and an act that was both
 told and noticed counts once.
 
 **Who did it is not in the record, because the runtime cannot know.** The author field of a commit
@@ -999,18 +999,19 @@ before, and nobody's commits are taken in or removed.
 
 **The task's own commits are never recorded**: a worker's, those the runtime makes of a stage's
 work, and its merges of the target. A commit that a worker pushed by itself is known by the reflog
-of the worktree, which lists every commit made there.
+of the worktree, which lists every commit made there. What a worker takes in from the remote
+stays what it was, a person's, also when the stage did nothing but move its branch to it.
 
 **What tells the runtime that a landing merged.** A landing is a command stage with `PULL_REQUEST`
 and `LAND_BY` or `LAND_COMPLETE` in its environment. It ends with `result: merged`, and with
 `checked` or `note` beside it when it merged the pull request itself or has more to say of the
 merge; then nothing is recorded. Nothing is recorded either when an earlier run of it may have
 acted: one that was cut or failed, or that waited with a note other than those the shipped script
-gives for running or failed checks, a branch it took in, a forge that is working out whether the
-pull request can merge, another change that is landing, or a person who must merge. A script of
-your own that merges and reports it in one run has to say `checked`, or its merge is recorded as
-somebody else's. With `LAND_BY: person` the merge is always a person's, so it is recorded
-(D-noticed-3).
+gives for running or failed checks, a branch it took in, a pull request `gh` could not read, a
+forge that is working out whether it can merge, another change that is landing, or a person who
+must merge. A script of your own that merges and reports it in one run has to say `checked`, or
+its merge is recorded as somebody else's. With `LAND_BY: person` the merge is always a person's, so
+it is recorded (D-noticed-3).
 
 **What it cannot see:**
 
@@ -1019,8 +1020,11 @@ somebody else's. With `LAND_BY: person` the merge is always a person's, so it is
   since the worker's last commits are not in the log.
 - A push nobody looks at again: the remote is read only at a sync and a delivery. A task that ends
   first, and a push made after its last delivery, leave no record.
-- A push whose commits a worker took in, when the delivery before did not end: where the remote
-  was left is not known then.
+- A push whose commits a worker took in without a commit on top, when no sync looked and the
+  delivery that followed was cut before its events were written: that delivery may have pushed the
+  same commit.
+- Where a commit was made, beyond the task's worktree. One that a worker made in another worktree,
+  moved its branch to and **pushed by itself** reads as somebody else's push.
 - A push in a task with several repositories, or in a checkout whose files the runtime does not
   read itself (another ref storage, an extension in its config).
 - A merge where the log leaves open whether the landing did it: once the runtime put the pull
@@ -1034,10 +1038,10 @@ Tell the runtime of those with `ofs note`.
 **What it costs.** Nothing in a delivery, a sync or a stage nobody intervened in: no more calls of
 `gh` and no more processes of git than without it. The sync's fetch asks for the task's branch
 beside the target, `gh pr list` for more fields and rows, and the branch and the reflog are read
-from git's files. Only when a head is not the task's own does git list the commits (`git rev-list`,
-once or twice). A push that is refused costs a fetch, with the reads of git's configuration and of
-the fetched heads. When the branch is gone from the remote, the fetch of both fails and the target
-is fetched alone.
+from git's files. Only when a head is not the task's own does git list the commits (one
+`git rev-list`). A push that is refused costs a fetch, with the reads of git's configuration, of
+the base's name and of the fetched heads. When the branch is gone from the remote, the fetch of
+both fails and the target is fetched alone.
 
 ## The forge's checks beside the review
 

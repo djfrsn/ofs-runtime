@@ -1,5 +1,5 @@
 /**
- * How often the factory needed a hand (docs/ui.md, "Numbers"): acts that only exist when something
+ * How often the factory needed you (docs/ui.md, "Numbers"): acts that only exist when something
  * went wrong, the changes of mind counted apart from them, the notes, and the mean work between
  * interrupts, over a range and by day. Folded per task in `task-numbers.ts`; summed here.
  */
@@ -9,11 +9,11 @@ import { terminalAt, type TaskNumbers } from "./task-numbers.js";
 
 const DAY = 86_400_000;
 
-/** Done autonomously: the task completed and nobody gave it a hand. */
+/** Done autonomously: the task completed and nobody stepped in. */
 export const isClean = (t: TaskNumbers): boolean =>
   t.status === "completed" && t.hands === 0;
 
-/** The interrupts of a set of tasks, by kind: those that failed, and those completed with a hand. */
+/** The interrupts of a set of tasks, by kind: those that failed, and those completed with help. */
 function interruptsOf(tasks: readonly TaskNumbers[]) {
   return {
     failed: tasks.filter((t) => t.status === "failed"),
@@ -79,7 +79,7 @@ export interface DayNumbers {
   completed: number;
   failed: number;
   cancelled: number;
-  /** How many of them had a hand, however they ended. */
+  /** How many of them needed you at least once, however they ended. */
   withHand: number;
   /** Changes of mind on them, on whatever day each was made. */
   changesOfMind: number;
@@ -145,14 +145,14 @@ export const HAND_DEFINITIONS = {
   hands:
     "Acts that only exist when something went wrong, on the tasks in the range: an answer to a gate the runtime opened at a limit (gate.opened with mode limit, such as visit-limit), a task.retried, a task.resolved by anyone but the runtime, and a task.intervened of the kinds take, push, merge, rerun, config and worktree. A push, a merge or an edit of the worktree that was told counts once with the push or merge the runtime noticed. The mean is that count divided by the tasks in the range.",
   changesOfMind:
-    "Acts a person can do at any time for any reason, which the record cannot tell from a correction, on the tasks in the range: a message to a worker (message.sent), an answer at a gate the blueprint declares that sent the work back (edge.chosen marked kickback after such a gate), and a task.cancelled by anyone but the runtime. They are never counted as hands and never lower the share done autonomously. The mean is that count divided by the tasks in the range.",
+    "Acts a person can do at any time for any reason, which the record cannot tell from a correction, on the tasks in the range: a message to a worker (message.sent), an answer at a gate the blueprint declares that sent the work back (edge.chosen marked kickback after such a gate), and a task.cancelled by anyone but the runtime. They are never counted as times it needed you and never lower the share done autonomously. The mean is that count divided by the tasks in the range.",
   notes:
-    "task.intervened events of the kind note, on the tasks in the range: something written down about a task. A note is not a hand. The mean is that count divided by the tasks in the range.",
+    "task.intervened events of the kind note, on the tasks in the range: something written down about a task. A note is not a time it needed you. The mean is that count divided by the tasks in the range.",
   workBetweenInterrupts:
-    "Mean work between interrupts (after SEMI E10): the tasks that ended in the range, divided by the interrupts among them. An interrupt is a failed task or a completed task with at least one hand. There is no value when there was no interrupt.",
+    "Mean work between interrupts (after SEMI E10): the tasks that ended in the range, divided by the interrupts among them. An interrupt is a failed task or a completed task a person stepped in on at least once. There is no value when there was no interrupt.",
   interruptsFailed:
-    "Interrupts that were failures: tasks whose last terminal event in the range set the status failed, with or without a hand.",
+    "Interrupts that were failures: tasks whose last terminal event in the range set the status failed, whether or not a person stepped in.",
   interruptsAssisted:
-    "Interrupts that were assists: completed tasks in the range with at least one hand, each counted once however many hands it had.",
-  days: "One point for each UTC day the range touches, over the tasks in the range that ended on that day: how many ended, completed, failed and were cancelled, how many had a hand, their changes of mind, the share done autonomously and the mean work between interrupts, each as defined for the range. An act counts on the day its task ended, not the day it was made. The first and the last day hold only what is inside the range; all time starts on the day the first task ended. A day on which no task ended has no share and no mean.",
+    "Interrupts that were assists: completed tasks in the range a person stepped in on, each counted once however many times it needed you.",
+  days: "One point for each UTC day the range touches, over the tasks in the range that ended on that day: how many ended, completed, failed and were cancelled, how many needed you at least once, their changes of mind, the share done autonomously and the mean work between interrupts, each as defined for the range. An act counts on the day its task ended, not the day it was made. The first and the last day hold only what is inside the range; all time starts on the day the first task ended. A day on which no task ended has no share and no mean.",
 } as const satisfies Record<string, string>;

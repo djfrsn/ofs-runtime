@@ -113,17 +113,38 @@ export function noticedCommits(events: readonly OfsEvent[]): Set<string> {
   return found;
 }
 
-/** The commits the log names as the task's own: heads of its stages, commits, merges, pushes. */
-export function runtimeCommits(events: readonly OfsEvent[]): Set<string> {
+/** The commit an event says the task's branch is at. */
+function headSaid(e: OfsEvent): string | undefined {
+  if (e.type === "stage.started" || e.type === "stage.ended")
+    return e.payload.headCommit ?? undefined;
+  if (e.type === "workspace.committed" || e.type === "deliver.pushed")
+    return e.payload.commit;
+  return e.type === "deliver.synced" ? e.payload.merged : undefined;
+}
+
+/**
+ * The commits the log names as the task's own: what the runtime committed, merged and pushed. The
+ * head a stage starts or ends at is not one by itself, since a worker may have moved the branch to
+ * a person's commits. It counts only where a delivery began on it and has no push in the log: that
+ * one may have pushed it, so finding it on the remote says nothing of anybody else.
+ */
+export function ownCommits(events: readonly OfsEvent[]): Set<string> {
   const found = new Set<string>();
-  for (const { type, payload } of events) {
-    if (type === "stage.started" || type === "stage.ended") {
-      if (payload.headCommit !== null) found.add(payload.headCommit);
-    } else if (type === "workspace.committed" || type === "deliver.pushed")
-      found.add(payload.commit);
-    else if (type === "deliver.synced" && payload.merged !== undefined)
-      found.add(payload.merged);
+  let head: string | undefined;
+  let pushing: string | undefined;
+  const mayBePushed = () => {
+    if (pushing !== undefined) found.add(pushing);
+  };
+  for (const e of events) {
+    const said = headSaid(e);
+    head = said ?? head;
+    if (said !== undefined && !e.type.startsWith("stage.")) found.add(said);
+    if (e.type === "deliver.started") {
+      mayBePushed();
+      pushing = head;
+    } else if (e.type === "deliver.pushed") pushing = undefined;
   }
+  mayBePushed();
   return found;
 }
 

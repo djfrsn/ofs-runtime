@@ -30,7 +30,7 @@ export function landingStages(stages: readonly Stage[]): Set<string> {
 
 /** What a landing's run says when it neither merged the pull request nor queued it. */
 const DID_NOTHING =
-  /^(?:landing: (?:checks (?:running|failed)|took in |the forge is working out |another change is landing)|waiting: a person must merge )/;
+  /^(?:landing: (?:checks (?:running|failed)|took in |the forge is working out |another change is landing|gh could not read the pull request)|waiting: a person must merge )/;
 
 const Landed = z.looseObject({
   result: z.string(),

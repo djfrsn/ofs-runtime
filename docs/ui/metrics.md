@@ -52,13 +52,13 @@ older server:
 | `previous` (`from`, `to`, `tasks`, `total`, `denials`) | The same report over the period before: as many whole calendar days as the range, ending where the range starts. Absent for all time |
 | `worker=<name>` in the request, `worker` in the answer | Only the tasks whose last stage turn ran on that worker, in the range and in the period before |
 | `workers` | The names of the workers the factory's tasks ran on, whatever the range and before `worker` narrows them: what the filter offers. Without it the filter is off |
-| `hands`, `changesOfMind`, `notes` (of `total`, of each group and of `previous.total`) | How often the factory needed a hand, the acts that may be a change of mind, and the notes: each a count with its tasks, and its mean for each task that ended |
+| `hands`, `changesOfMind`, `notes` (of `total`, of each group and of `previous.total`) | The times it needed you, the acts that may be a change of mind, and the notes: each a count with its tasks, and its mean for each task that ended |
 | `workBetweenInterrupts` (`mean`, `failed`, `assisted`; in the same places) | The tasks that ended for each interrupt, and the two kinds of interrupt it divides by. `mean` is null when there was none |
 | `days` | One point for each UTC day the range touches: `day`, `tasks`, `completed`, `failed`, `cancelled`, `withHand`, `changesOfMind`, `clean` and `workBetweenInterrupts`; the last two are null on a day no task ended. Of the whole range, whatever the split, and narrowed by `worker` |
 
 The page does not draw the last three rows yet. What each number means is in the answer's
 `definitions` and in [`ui.md`](../ui.md). **Done autonomously** (`clean`) is the share of the tasks
-that ended that completed with no hand. Work sent back at a gate is a change of mind and does not
+that ended that completed without a person stepping in. Work sent back at a gate is a change of mind and does not
 lower it (`D-hands-1`).
 
 Two of the numbers are put together in the page from what the server sends: Tasks finished is the

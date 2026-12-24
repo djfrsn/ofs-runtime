@@ -10,7 +10,7 @@ import type { NewEvent, OfsEvent } from "../exec/events.js";
 import {
   noticedCommits,
   pushNoticed,
-  runtimeCommits,
+  ownCommits,
   type PushedCommits,
 } from "../exec/intervention-noticed.js";
 import { repositoryAt } from "../registry/git-files.js";
@@ -26,13 +26,14 @@ import {
 
 /**
  * The first-parent commits `tip` holds that none of `known` and no remote's default branch does,
- * so a merge of the target counts as one commit and not as everything the target got. Undefined
- * when there is none, and when git could not say.
+ * so a merge of the target counts as one commit and not as everything the target got. Those that
+ * are the task's `own` are left out. Undefined when there is none, and when git could not say.
  */
 async function commitsSince(
   git: Git,
   tip: string,
   known: readonly string[],
+  own: (commit: string) => boolean = () => false,
 ): Promise<PushedCommits | undefined> {
   const read = await git([
     "rev-list",
@@ -47,11 +48,14 @@ async function commitsSince(
     ...known,
   ]);
   if (read.code !== 0) return undefined;
-  const lines = read.stdout.split("\n").filter((line) => line !== "");
-  const [commit = "", author = "", title = ""] = (lines[0] ?? "").split("\0");
-  return SHA.test(commit)
-    ? { commit, commits: lines.length, title, author }
-    : undefined;
+  const found = read.stdout
+    .split("\n")
+    .map((line) => line.split("\0"))
+    .filter(([commit = ""]) => SHA.test(commit) && !own(commit));
+  const [commit, author = "", title = ""] = found[0] ?? [];
+  return commit === undefined
+    ? undefined
+    : { commit, commits: found.length, title, author };
 }
 
 /** What a fetch of the target brought: its head, and the head of the task's branch if asked for. */
@@ -61,8 +65,11 @@ interface Fetched {
   branch: string | undefined;
 }
 
-/** Why a fetch brought nothing: how git ended (null: killed), or that it named no commit. */
-type NotFetched = { code: number | null } | "no-commit";
+/**
+ * Why a fetch brought nothing: how git ended (null: killed), that it named no commit, or that the
+ * base is no branch name.
+ */
+type NotFetched = { code: number | null } | "no-commit" | "no-branch";
 
 /**
  * Fetches `base` and, in the same fetch, the task's own `branch` when one is given: one process
@@ -75,6 +82,10 @@ export async function fetchHeads(
   dir: string,
   at: { remote: string; base: string; branch: string | undefined },
 ): Promise<Fetched | NotFetched> {
+  // The base is given to git as a refspec: one that is no branch name (a `:` would name a local
+  // ref for the fetch to write, for one) is never fetched.
+  const valid = await git(["check-ref-format", `refs/heads/${at.base}`]);
+  if (valid.code !== 0) return "no-branch";
   const fetch = (branches: readonly string[]) =>
     git([
       "fetch",
@@ -128,38 +139,36 @@ function secondHead(file: string): string | undefined {
 }
 
 /**
- * The commit the runtime pushed last, when that is what the remote was left at: undefined before
- * the first push, and after a delivery that started and did not end with its push in the log, since
- * that one may have pushed as well.
+ * What the task's branch on the remote is compared with: the commit the runtime pushed last, and
+ * before its first push the one the branch was cut from.
  */
 function pushedLast(events: readonly OfsEvent[]): string | undefined {
-  const last = events.findLast(
-    (e) => e.type === "deliver.started" || e.type === "deliver.pushed",
-  );
-  return last?.type === "deliver.pushed" ? last.payload.commit : undefined;
+  const last = events.findLast((e) => e.type === "deliver.pushed");
+  if (last) return last.payload.commit;
+  const prepared = events.findLast((e) => e.type === "workspace.prepared");
+  return prepared?.payload.baseCommit ?? undefined;
 }
 
 /** What git writes in a reflog when `HEAD` moved to a commit that was there, and made none. */
 const MOVED_TO =
-  /^(?:(?:reset|checkout|clone|branch): |(?:merge|pull) .*: Fast-forward$|(?:rebase|pull) .*\((?:start|finish|abort)\))/;
+  /^(?:(?:reset|checkout|clone|branch): |(?:merge|pull)\b.*: Fast-forward$|(?:rebase|pull)\b.*\((?:start|finish|abort)\))/;
 
 /**
- * Whether `tip` was made in the worktree at `dir`: a worker that pushed its own commit. Read from
- * the reflog of the worktree's `HEAD`, a file. When there is none to read the answer is yes, since
- * a worker's commit is never to be taken for somebody else's.
+ * The commits made in the worktree at `dir`: a worker's own, which it may have pushed by itself.
+ * Read from the reflog of the worktree's `HEAD`, a file; undefined when there is none to read.
  */
-function madeHere(dir: string, tip: string): boolean {
+function madeIn(dir: string): string[] | undefined {
   const repo = repositoryAt(dir);
-  if (repo === undefined || repo === "none") return true;
+  if (repo === undefined || repo === "none") return undefined;
   try {
     // A line: the old commit, the new one, who and when, a tab, what git did.
     const log = readFileSync(join(repo.gitDir, "logs", "HEAD"), "utf8");
-    return log.split("\n").some((line) => {
+    return log.split("\n").flatMap((line) => {
       const did = line.slice(line.indexOf("\t") + 1);
-      return line.split(" ")[1]?.startsWith(tip) && !MOVED_TO.test(did);
+      return MOVED_TO.test(did) ? [] : line.split(" ").slice(1, 2);
     });
   } catch {
-    return true;
+    return undefined;
   }
 }
 
@@ -169,34 +178,34 @@ interface RemoteLook {
   dir: string;
   /** That head, in full or as git abbreviates it; undefined when it was not read. */
   tip: string | undefined;
-  /** The commit of the task's branch here. */
-  head: string;
   /** The head of the pull request's target, when this look fetched it. */
   target?: string;
   events: readonly OfsEvent[];
 }
 
 /**
- * The event of a push somebody made to the task's branch on the remote: its head there is no
- * commit the log names and none made in the worktree, and holds commits the branch here does
- * not. When the branch here holds
- * them all, a worker took them in: then they are what came after the runtime's own last push, and
- * nothing is said when that is not known.
+ * The event of a push somebody made to the task's branch on the remote: its head there is neither
+ * a commit the log names as the task's own nor one made in the worktree. Whether a worker has taken
+ * it into the branch here since makes no difference. What is told is what came after the
+ * runtime's last push. Where the worktree cannot say what was made in it nothing is, since a
+ * worker's commit is never to be taken for somebody else's.
  */
 export async function remotePush(
   git: Git,
-  { dir, tip, head, target, events }: RemoteLook,
+  { dir, tip, target, events }: RemoteLook,
 ): Promise<NewEvent[]> {
-  if (tip === undefined || head.startsWith(tip)) return [];
-  const noticed = noticedCommits(events);
-  const known = [...noticed, ...runtimeCommits(events)];
-  if (known.some((commit) => commit.startsWith(tip))) return [];
-  if (madeHere(dir, tip)) return [];
-  const others = target === undefined ? [...noticed] : [target, ...noticed];
   const last = pushedLast(events);
-  const found =
-    (await commitsSince(git, tip, [head, ...others])) ??
-    (last && (await commitsSince(git, tip, [last, ...others])));
+  if (tip === undefined || last === undefined) return [];
+  const noticed = noticedCommits(events);
+  const named = [...noticed, ...ownCommits(events)];
+  if (named.some((commit) => commit.startsWith(tip))) return [];
+  const made = madeIn(dir);
+  if (made === undefined || made.some((commit) => commit.startsWith(tip)))
+    return [];
+  const known = [last, ...noticed];
+  if (target !== undefined) known.push(target);
+  const own = new Set([...named, ...made]);
+  const found = await commitsSince(git, tip, known, (c) => own.has(c));
   return found ? [pushNoticed("remote", found)] : [];
 }
 
@@ -219,7 +228,7 @@ export async function pushLooked(
 ): ReturnType<typeof pushTaskBranch> {
   const { git: gitPath, run, noticed } = tools;
   const pushed = await pushTaskBranch(gitPath, at, run, head);
-  const look = { dir: at.dir, head: head.commit, events };
+  const look = { dir: at.dir, events };
   if (!stopped(pushed)) {
     const git = reading(gitPath, run, at.dir);
     noticed.push(...(await remotePush(git, { ...look, tip: pushed.before })));
@@ -229,7 +238,8 @@ export async function pushLooked(
   const safe = await safeGitIn({ gitPath, run }, at.dir);
   if ("refused" in safe) return pushed;
   const heads = await fetchHeads(safe.git, at.dir, at);
-  if (heads === "no-commit" || "code" in heads) return pushed;
+  if (heads === "no-branch" || heads === "no-commit" || "code" in heads)
+    return pushed;
   const { target, branch: tip } = heads;
   noticed.push(...(await remotePush(safe.git, { ...look, tip, target })));
   return pushed;

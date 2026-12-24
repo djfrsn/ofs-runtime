@@ -123,14 +123,12 @@ async function fetchTarget(
   { target: string; branch: string | undefined } | { reason: string }
 > {
   const { remote, base } = at;
-  // A base is given to git as a refspec: one that is no branch name (a `:` would name a local ref
-  // for the fetch to write, for one) is never fetched. Its text is quoted, as it may be the forge's.
-  const valid = await git(["check-ref-format", `refs/heads/${base}`]);
-  if (valid.code !== 0 || base.startsWith("-"))
+  const fetched = await fetchHeads(git, dir, at);
+  // The name is quoted, as it may be the forge's.
+  if (fetched === "no-branch")
     return {
       reason: `the target branch ${JSON.stringify(base)} is not a branch name git accepts, so it is not fetched`,
     };
-  const fetched = await fetchHeads(git, dir, at);
   if (fetched === "no-commit")
     return {
       reason: `the fetch of ${base} from the remote ${remote} returned no commit`,
@@ -289,7 +287,7 @@ async function sync(ask: SyncAsk, tool: SyncTools): Promise<Found> {
   if ("reason" in fetched) return failed(fetched.reason, at);
   if (ask.signal?.aborted) return failed("the task was cancelled", at);
   const { target, branch: tip } = fetched;
-  at.noticed = await remotePush(git, { ...ask, dir, tip, target });
+  at.noticed = await remotePush(git, { dir, tip, target, events: ask.events });
   const holds = await git(["merge-base", "--is-ancestor", target, head]);
   if (holds.code === 0) return { ...at, outcome: "current", head, target };
   const merged = await mergeTarget(git, dir, {

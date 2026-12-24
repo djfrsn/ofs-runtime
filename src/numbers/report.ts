@@ -112,7 +112,7 @@ export interface NumbersGroup extends HandNumbers {
   decisions: DecisionNumbers;
   /**
    * Done autonomously: the share (0 to 1) of the tasks that ended, however they ended, that
-   * completed with no hand (`hands`); `of` is how many ended.
+   * completed without a person stepping in (`hands`); `of` is how many ended.
    */
   clean: { share: Measure; of: number };
   /** Milliseconds from `task.created` to the completing event, over the completed tasks. */

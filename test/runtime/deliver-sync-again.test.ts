@@ -3,9 +3,11 @@
  * a second time after the target moved again, a fetch that fails, and a restart after the sync's
  * step. The first delivery's cases are in `deliver-sync.test.ts`.
  */
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readConfig } from "../../src/registry/config.js";
+import { z } from "zod";
+import { readConfig, writeConfig } from "../../src/registry/config.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { git } from "../helpers/delivery.js";
 import {
@@ -15,11 +17,38 @@ import {
   pushed,
   runTask,
   setup,
+  type Setup,
   syncs,
 } from "./deliver-sync-setup.js";
-import { cli, present, useTemp } from "./helpers.js";
+import { cli, parseJson, present, useTemp } from "./helpers.js";
 
 const temp = useTemp();
+
+/** What git writes of a process it started (`GIT_TRACE2_EVENT`). */
+const Traced = z.looseObject({
+  event: z.string(),
+  sid: z.string(),
+  argv: z.array(z.string()).optional(),
+});
+
+/** Has every git of the runtime's commands write into a folder; reads how many were started. */
+function countGit(s: Setup): (word?: string) => number {
+  const trace = join(temp("trace"), "git");
+  mkdirSync(trace);
+  s.gh.env["GIT_TRACE2_EVENT"] = trace;
+  const env = { OFS_HOME: s.home };
+  const config = readConfig(env);
+  config.commands.env.pass.push("GIT_TRACE2_EVENT");
+  writeConfig(config, env);
+  return (word) =>
+    readdirSync(trace)
+      .flatMap((file) => readFileSync(join(trace, file), "utf8").split("\n"))
+      .filter((line) => line !== "")
+      .map((line) => parseJson(Traced, line))
+      // A process git itself started has the id of its parent before its own.
+      .filter((e) => e.event === "start" && !e.sid.includes("/"))
+      .filter((e) => word === undefined || e.argv?.includes(word)).length;
+}
 
 describe("a delivery that syncs, again", () => {
   it("updates the pull request a second time after the target moved again", async () => {
@@ -31,8 +60,21 @@ describe("a delivery that syncs, again", () => {
       again: (visit) => visit === 1,
       verify: { 1: () => (second = s.moveMain({ "b.txt": "b\n" })) },
     });
+    const started = countGit(s);
     const id = await runTask(s);
     const events = logOf(s, id);
+    // Nobody intervened: nothing is noticed, and looking for it costs no call of gh and no process
+    // of git. The numbers are those of the version before the runtime noticed anything.
+    expect(events.some((e) => e.type === "task.intervened")).toBe(false);
+    expect(s.gh.calls().map((c) => c.args[1])).toEqual([
+      "list",
+      "create",
+      "list",
+      "edit",
+    ]);
+    expect([started(), started("fetch"), started("rev-list")]).toEqual([
+      71, 4, 0,
+    ]);
     const all = syncs(events);
     expect(all.map((p) => [p.outcome, p.target])).toEqual([
       ["merged", first],
