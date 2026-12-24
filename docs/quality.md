@@ -175,7 +175,8 @@ test reads the checkout's existing `dist/`, which the tests leave untouched.
 
 `npm run startup` (`scripts/startup-time.mjs`) reports wall-clock times for `node -e 0`,
 `ofs --version`, `ofs --help` and `ofs tasks` over several runs, on a scratch home it builds
-itself with three queued tasks. **It fails nothing**, and no check may rest on it.
+itself with three queued tasks. **It fails nothing**, and no check of a pull request may rest on it.
+`guarantees.yaml` holds its medians to a wide limit once a day ([`stress.md`](stress.md)).
 
 Measured with that script on macOS (Node 24.18.1), 9 runs each, the two builds one after the
 other so that both saw the same machine. It was **not a quiet machine**: the load average was
@@ -253,7 +254,7 @@ the pins of another:
 
 | File | Covers |
 | --- | --- |
-| `quality/pins/runtime.json` | `src/` except `src/ui/`, and `scripts/` |
+| `quality/pins/runtime.json` | `src/` except `src/ui/`, `scripts/` and `stress/` |
 | `quality/pins/tests.json` | `test/` except `test/ui/` and `test/browser/` |
 | `quality/pins/ui.json` | `src/ui/`, `test/ui/`, `test/browser/` |
 
