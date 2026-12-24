@@ -64,7 +64,11 @@ const Workflow = z.object({
         .union([z.string().transform((job) => [job]), z.array(z.string())])
         .optional(),
       strategy: z
-        .object({ matrix: z.object({ shard: z.array(z.number()) }) })
+        .object({
+          matrix: z.object({
+            shard: z.union([z.array(z.number()), z.string()]),
+          }),
+        })
         .optional(),
       steps: z.array(Step),
     }),
@@ -83,6 +87,21 @@ function stepsOf(job: string): z.infer<typeof Step>[] {
 
 function needsOf(job: string): string[] {
   return workflow.jobs[job]?.needs ?? [];
+}
+
+/**
+ * The lists of shards a job can run with: the one the workflow writes, or, when a job before it
+ * chooses (`windows-where`, by whose machine runs them), every one that job can choose.
+ */
+function shardListsOf(job: string): number[][] {
+  const shard = workflow.jobs[job]?.strategy?.matrix.shard ?? [];
+  if (Array.isArray(shard)) return [shard];
+  const [chooser = ""] = needsOf(job);
+  expect(shard).toBe(expression(`fromJSON(needs.${chooser}.outputs.shards)`));
+  const runs = stepsOf(chooser).map((step) => step.run ?? "");
+  return [...runs.join("\n").matchAll(/^\s*shards='(.*)'$/gm)].map((found) =>
+    z.array(z.number()).parse(JSON.parse(found[1] ?? "")),
+  );
 }
 
 /** The name the workflow gives a needed job's result in a step's environment. */
@@ -149,8 +168,13 @@ describe("the time step of each suite", () => {
     (suite) => {
       const job = REPORTS[suite];
       const tests = pins.suites[suite].job;
-      const shards = workflow.jobs[tests]?.strategy?.matrix.shard ?? [];
-      expect(shards.length).toBeGreaterThan(1);
+      const lists = shardListsOf(tests);
+      expect(lists.length).toBeGreaterThan(0);
+      for (const shards of lists) {
+        expect(shards.length).toBeGreaterThan(1);
+        // 1, 2, 3 ... to the end: a number left out is a share of the files that never runs.
+        expect(shards).toEqual(shards.map((_, index) => index + 1));
+      }
       // Each runner takes its share of the files, writes a report and keeps it, passed or not.
       const run = stepsOf(tests).find(writesReport)?.run ?? "";
       expect(run).toContain(` --shard=${SHARD}/${SHARDS} `);
@@ -205,7 +229,7 @@ describe("the time step of each suite", () => {
     // A runner of the browser suite runs one file at a time, so its files added up are time
     // waited: the budget must say no before the ceilings do, and name the files.
     const { totalSeconds, job } = pins.suites.browser;
-    const shards = workflow.jobs[job]?.strategy?.matrix.shard.length ?? 1;
+    const shards = Math.min(...shardListsOf(job).map((list) => list.length));
     expect(totalSeconds).toBeLessThan(
       (pins.jobs[job]?.testsMinutes ?? 0) * 60 * shards,
     );

@@ -26,8 +26,8 @@ another (decisions D-check-recut-1 to D-check-recut-6).
 | `linux-report` | The three runners' reports as one against the time pins, and their coverage as one against the floor | One Linux runner |
 | **`test`** | Nothing itself: it fails unless the three above succeeded | Required check |
 | `windows-checks` | Types, format, pins, the floor, the build, `check:ui`, `check:app` | One Windows runner |
-| `windows-tests` | The root tests | Six Windows runners |
-| `windows-report` | The six runners' reports as one against the time pins | One Linux runner |
+| `windows-tests` | The root tests | Six Windows runners, or three on a team's own machine |
+| `windows-report` | The runners' reports as one against the time pins | One Linux runner |
 | **`test-windows`** | Nothing itself: it fails unless the three above succeeded | Required check |
 
 **Where the Windows jobs run.** A first job, `windows-where`, reads the repository variable

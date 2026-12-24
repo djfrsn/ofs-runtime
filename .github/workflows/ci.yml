@@ -313,6 +313,7 @@ jobs:
     timeout-minutes: 1
     outputs:
       runs-on: ${{ steps.pick.outputs.runs-on }}
+      shards: ${{ steps.pick.outputs.shards }}
     steps:
       - id: pick
         env:
@@ -320,6 +321,7 @@ jobs:
           FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           where='"windows-latest"'
+          shards='[1,2,3,4,5,6]'
           why="GitHub's runners"
           if [ "$FORK" = "true" ]; then
             why="GitHub's runners: a pull request from a fork"
@@ -327,6 +329,8 @@ jobs:
             age=$(( $(date -u +%s) - seen ))
             if [ "$age" -ge -120 ] && [ "$age" -lt 300 ]; then
               where='["self-hosted","Windows","ofs-windows"]'
+              # Four runners: the checks and three shares of the tests, so none waits for another.
+              shards='[1,2,3]'
               why="the team's own Windows runners, seen ${age} s ago"
             else
               why="GitHub's runners: the team's own were last seen ${age} s ago"
@@ -335,6 +339,7 @@ jobs:
             why="GitHub's runners: the team's own are paused or were never seen"
           fi
           echo "runs-on=$where" >> "$GITHUB_OUTPUT"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
           echo "Windows jobs run on $why." | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The deterministic gate on Windows, in parts that run side by side as on Linux. No browser
@@ -402,8 +407,8 @@ jobs:
         if: always()
         run: npm run check:app
 
-  # The root tests on six runners, their files dealt by the time each took on CI
-  # (test/helpers/shards-by-time.ts, test/weights/windows.json). `windows-report` holds the six
+  # The root tests on six runners (three on the team's own machine), their files dealt by the time each took on CI
+  # (test/helpers/shards-by-time.ts, test/weights/windows.json). `windows-report` holds them
   # against the time pins as one suite.
   windows-tests:
     needs: windows-where
@@ -411,7 +416,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: ${{ fromJSON(needs.windows-where.outputs.shards) }}
     runs-on: ${{ fromJSON(needs.windows-where.outputs.runs-on) }}
     timeout-minutes: 18
     steps:
@@ -473,7 +478,7 @@ jobs:
       - name: Summarize unit test results
         if: always()
         run: node .github/windows-summary.mjs vitest-report.json "Unit tests on Windows (${{ matrix.shard }}/${{ strategy.job-total }})"
-      # For `windows-report`, which holds the six against the pins as one suite.
+      # For `windows-report`, which holds them against the pins as one suite.
       - name: Keep the shard's report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

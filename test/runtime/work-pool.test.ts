@@ -189,7 +189,9 @@ describe("what the work pool learns", () => {
     // runs were granted and ended, and on a slow machine the real milliseconds between two
     // grants are as long as the time the commands here run beside each other.
     let now = Date.now();
-    const pool = open(home, { pollMs: 5, now: () => now }, learn);
+    // Its cores are the test's too: a quarter of the machine's is the smallest size the pool
+    // tries, and with 32 of them that is the 8 it starts with.
+    const pool = open(home, { pollMs: 5, now: () => now, cores: 8 }, learn);
     // A machine with 4 real cores: a run takes its best time times the crowding past 4.
     const runAt = async (): Promise<void> => {
       const size = readWorkPool({ OFS_HOME: home }).size;
