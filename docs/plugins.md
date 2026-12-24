@@ -236,7 +236,7 @@ example.hello 0.3.0  installed, digest matches
 - A line for each `job` says when it was last started, how that ended (`worked` and how long it took,
   `FAILED` and why, or that it has not ended) and when it is [due](#jobs). A time that has passed
   means that it waits for the runner. `ofs plugin list` shows the same, for the jobs the plugin
-  declared when it last started. With `--json` both give `jobs`, for each factory that has any: `id`,
+  declared when it last started; both show none once it is enabled without `jobs:sync`. With `--json` both give `jobs`, for each factory that has any: `id`,
   `interval`, `outcome` (`never`, `worked`, `failed` or `unfinished`), `startedAt`, `endedAt`, `ms`,
   `error` and `due`, each where there is one. `doctor` itself runs no job. A job that failed does not
   make the plugin count as failed until it is paused.
