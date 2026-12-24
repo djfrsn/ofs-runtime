@@ -4,8 +4,13 @@
  */
 import type { Locator, Page } from "playwright";
 import { afterAll, beforeAll, expect } from "vitest";
-import { expectClean } from "../app/support.js";
-import { setup, watchedPage, type Setup, type Watched } from "../helpers.js";
+import {
+  expectClean,
+  setup,
+  watchedPage,
+  type Setup,
+  type Watched,
+} from "../helpers.js";
 import { SECTIONS } from "./sections.js";
 
 /** What a transition or an animation of the page was, from its start to the frame after its end. */
@@ -175,7 +180,7 @@ export function servedSections({ onePage = false } = {}) {
   let s: Setup;
   const kept = new Map<string, Watched>();
   beforeAll(async () => {
-    s = await setup({ next: true });
+    s = await setup();
   }, 120_000);
   afterAll(async () => {
     await s?.close();

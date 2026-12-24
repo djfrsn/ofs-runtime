@@ -14,6 +14,7 @@ import { accessSync, constants, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { expect } from "vitest";
 import {
   chromium,
   type Browser,
@@ -28,21 +29,13 @@ import {
   type FixtureOptions,
 } from "../../src/ui/fixture/make-fixture-home.js";
 import { startAppServer } from "../../src/app/server/server.js";
-import {
-  startUiServer,
-  type UiServer,
-  type UiServerOptions,
-} from "../../src/ui/server/server.js";
+import type { UiServer, UiServerOptions } from "../../src/ui/server/server.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-/** The page (`ui/`) as built (`npm run test:browser` builds first). */
-export const APP_ROOT = join(ROOT, "dist/ui/app");
-/** The new page (`app/`) as built. */
-const NEXT_ROOT = join(ROOT, "dist/app/page");
+/** The page (`app/`) as built (`npm run test:browser` builds first). */
+const PAGE_ROOT = join(ROOT, "dist/app/page");
 /** Git-ignored: one screenshot per view and colour scheme. */
 export const SHOTS = join(ROOT, "test-output/ui-screenshots");
-/** Committed screenshots, written only when OFS_UI_DOCS_SCREENSHOTS=1. */
-export const DOC_SHOTS = join(ROOT, "docs/images/ui");
 
 /**
  * Where a run's fixture folder is made: `/tmp` when the machine has a writable one, else the
@@ -73,8 +66,8 @@ export interface Setup {
 export interface SetupOptions {
   /** A person's own theme file (`--theme`). */
   themeFile?: string;
-  /** The server and the page of `ofs ui`; without it, those of `ofs ui --classic`. */
-  next?: boolean;
+  /** The home with a factory of 500 tasks and a task of 5,000 events. */
+  large?: boolean;
 }
 
 /** Keep screenshot paths anonymous. Each browser file gets a private, writable copy. */
@@ -89,7 +82,9 @@ export async function browserFixture(options: FixtureOptions = {}) {
 export async function setup(options: SetupOptions = {}): Promise<Setup> {
   // A folder of this run's own: two runs at the same time never share one, and nothing outside it
   // is ever removed.
-  const { dir: root, manifest } = await browserFixture();
+  const { dir: root, manifest } = await browserFixture({
+    large: options.large === true,
+  });
   const dir = join(root, "fixture");
   const env = { ...process.env, OFS_HOME: manifest.home };
   const now = () => FIXTURE_NOW;
@@ -97,15 +92,14 @@ export async function setup(options: SetupOptions = {}): Promise<Setup> {
   const serverOptions: UiServerOptions = {
     home,
     port: 0,
-    webRoot: options.next === true ? NEXT_ROOT : APP_ROOT,
+    webRoot: PAGE_ROOT,
     now,
     offsetMinutes: () => 0,
     pollMs: 100,
   };
   if (options.themeFile !== undefined)
     serverOptions.themeFile = options.themeFile;
-  const start = options.next === true ? startAppServer : startUiServer;
-  const server = await start(serverOptions);
+  const server = await startAppServer(serverOptions);
   const channel = process.env.OFS_UI_BROWSER ?? "chrome";
   const browser = await chromium.launch(
     channel === "chromium" ? {} : { channel },
@@ -186,4 +180,12 @@ export async function watchedPage(
     dialogs,
     csp: () => page.evaluate("window.__csp") as Promise<string[]>,
   };
+}
+
+/** Nothing left the origin, nothing was logged as an error, no dialog opened, no policy broke. */
+export async function expectClean(w: Watched): Promise<void> {
+  expect(w.outside, "requests to another origin").toEqual([]);
+  expect(w.consoleErrors, "console errors").toEqual([]);
+  expect(w.dialogs, "dialogs").toEqual([]);
+  expect(await w.csp(), "CSP violations").toEqual([]);
 }

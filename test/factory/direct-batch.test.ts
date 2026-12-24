@@ -4,16 +4,24 @@
  * What stops a batch halfway is in `direct-batch-stops.test.ts`.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { batchFailed } from "../../factory/land/direct.mjs";
 import { fakeGh } from "../helpers/fake-gh.js";
-import { ABC, DIRECT, RECHECK, SHORT, useBatch } from "./direct-batch-setup.js";
+import { refOf } from "../helpers/repo-again.js";
+import {
+  AB,
+  ABC,
+  DIRECT,
+  RECHECK,
+  SHORT,
+  useBatch,
+} from "./direct-batch-setup.js";
 import { git } from "./direct-repos.js";
 
 const t = useBatch();
-const { checking, busy, look, waitInLine, abc } = t;
+const { checking, busy, look, waitInLine, inLine, line, ab, abc } = t;
 
 const pullUrl = (number: number) => `https://forge.test/o/r/pull/${number}`;
 
@@ -22,7 +30,14 @@ describe("several changes that wait for the slot", () => {
     const before = t.at.tip();
     abc();
     const { env, runs } = checking();
+    // The other tests of a batch start from `inLine`: it leaves what the three landings leave, in
+    // the order they came. This test lands from what the landings themselves left.
+    inLine(ABC, env);
+    const written = line();
+    rmSync(join(dirname(t.at.slot), "waiting"), { recursive: true });
     await waitInLine(ABC, env);
+    expect(line().map(({ task }) => task)).toEqual(ABC);
+    expect(line()).toEqual(written);
 
     const a = await look("t-a", { ...env, LAND_TITLE: "Title of a" });
 
@@ -35,7 +50,9 @@ describe("several changes that wait for the slot", () => {
     ]);
     // What is on the base is what was checked, file for file, on the tip it was checked on.
     expect(runs()).toHaveLength(1);
-    expect(runs()[0]).toMatchObject({ commit: t.at.tip(), tip: before });
+    expect(runs()[0]?.commit).toBe(t.at.tip());
+    const landed = git(t.at.origin, "rev-list", "main").split("\n");
+    expect(landed[3]).toBe(before);
     // The others end at their next look, also while somebody else lands.
     const free = busy();
     const b = await look("t-b", env);
@@ -43,8 +60,8 @@ describe("several changes that wait for the slot", () => {
     free();
     expect(runs()).toHaveLength(1);
     expect([a, b, c].map((ran) => ran.outputs?.commit)).toEqual([
-      git(t.at.origin, "rev-parse", "main~2"),
-      git(t.at.origin, "rev-parse", "main~1"),
+      landed[2],
+      landed[1],
       t.at.tip(),
     ]);
     for (const { outputs, err } of [a, b, c]) {
@@ -106,7 +123,7 @@ describe("several changes that wait for the slot", () => {
     await waitInLine(ABC, { ...env, LAND_BATCH: "" });
     expect(existsSync(join(dirname(t.at.slot), "waiting"))).toBe(false);
 
-    await waitInLine(ABC, env);
+    inLine(ABC, env);
     await look("t-a", { ...env, LAND_BATCH: "2" });
     expect(t.at.subjects()).toEqual(["Add b.txt", "Add a.txt", "initial"]);
     expect(runs()).toHaveLength(1);
@@ -118,7 +135,7 @@ describe("several changes that wait for the slot", () => {
   it("leave out one that conflicts, which is tried again after them", async () => {
     abc({ "a.txt": "not a\n" });
     const { env, runs } = checking();
-    await waitInLine(ABC, env);
+    inLine(ABC, env);
 
     expect((await look("t-a", env)).outputs?.result).toBe("merged");
     expect(t.at.subjects()).toEqual(["Add c.txt", "Add a.txt", "initial"]);
@@ -134,7 +151,7 @@ describe("changes that fail the check together", () => {
     abc({ bad: "x\n" });
     const { env, runs } = checking();
     const all = { ...env, ...RECHECK };
-    await waitInLine(ABC, all);
+    inLine(ABC, all);
 
     const a = await look("t-a", all);
     expect(a.outputs?.result, a.err).toBe("merged");
@@ -173,7 +190,7 @@ describe("changes that fail the check together", () => {
       LAND_CHECK_TIMEOUT_SECONDS: "1800",
       OFS_STAGE_TIMEOUT_SECONDS: "2000",
     };
-    await waitInLine(ABC, tight);
+    inLine(ABC, tight);
     const first = await look("t-a", tight);
     expect(first.code, first.err).toBe(75);
     expect(first.outputs).toEqual({ waiting: batchFailed(3) });
@@ -184,12 +201,11 @@ describe("changes that fail the check together", () => {
   });
 
   it("wait together, each without a check of its own, when the base is broken", async () => {
-    const breaker = t.at.task("breaker", { bad: "x\n" });
-    expect((await t.at.run(breaker)).outputs?.result).toBe("merged");
-    abc();
+    t.at.putOnBase(t.at.task("breaker", { bad: "x\n" }));
+    ab();
     const { env, runs } = checking();
     const all = { ...env, ...RECHECK };
-    await waitInLine(ABC, all);
+    inLine(AB, all);
     const a = await look("t-a", all);
     expect(a.outputs?.waiting, a.err).toContain("fails the check too");
     const before = runs().length;
@@ -209,15 +225,13 @@ describe("a base that moves under a batch", () => {
   it("gets the short check, with every change of the batch as the change's side", async () => {
     abc();
     const { env, runs } = checking(other());
-    await waitInLine(ABC, env);
+    inLine(ABC, env);
     const a = await look("t-a", { ...env, ...SHORT });
     expect(a.outputs?.result, a.err).toBe("merged");
     expect(runs().map((run) => run.kind)).toEqual(["full", "short"]);
     expect(runs()[1]).toMatchObject({
       commit: t.at.tip(),
-      heads: ABC.map((name) =>
-        git(join(t.dir, name), "rev-parse", "HEAD"),
-      ).join(" "),
+      heads: ABC.map((name) => refOf(join(t.dir, name))).join(" "),
       moved: { base: ["other.txt"], change: ["a.txt", "b.txt", "c.txt"] },
     });
     expect(t.at.subjects()).toHaveLength(5);
@@ -225,9 +239,9 @@ describe("a base that moves under a batch", () => {
   });
 
   it("gets the full check when a listed file is another task's of the batch", async () => {
-    abc({ "locks/b": "b\n" });
+    ab({ "locks/b": "b\n" });
     const { env, runs } = checking(other());
-    await waitInLine(ABC, env);
+    inLine(AB, env);
     const listed = { LAND_MOVED_FULL_FILES: "locks/" };
     const a = await look("t-a", { ...env, ...SHORT, ...listed });
     expect(a.outputs?.result, a.err).toBe("merged");
@@ -238,7 +252,7 @@ describe("a base that moves under a batch", () => {
     abc();
     const gone = `fs.rmSync(${JSON.stringify(join(t.dir, "t-b"))}, { recursive: true });`;
     const { env, runs } = checking(other() + gone);
-    await waitInLine(ABC, env);
+    inLine(ABC, env);
     const a = await look("t-a", { ...env, ...SHORT });
     expect(a.outputs?.result, a.err).toBe("merged");
     expect(runs().map((run) => run.kind)).toEqual(["full", "full"]);

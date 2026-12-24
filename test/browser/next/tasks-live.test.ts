@@ -7,7 +7,7 @@
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import type { TasksResponse } from "../../../src/ui/server/api-types.js";
-import { appendError, taskId } from "../app/support-tasks.js";
+import { appendError, taskId } from "./fixture.js";
 import { pathOf, servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
 import { boxesOf } from "./tasks-support.js";

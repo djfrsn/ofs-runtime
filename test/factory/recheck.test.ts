@@ -54,23 +54,16 @@ function output(at: string, last: string, said: string): string {
   );
 }
 
-/** The output of the root's check up to `check:<at>`, whose own check stops at its tests. */
-function outputInside(at: "ui" | "app", said: string): string {
-  const inside = output(at, "test:coverage", said);
-  if (at === "ui") return output(".", "check:ui", "") + inside;
-  const [before = "", after = ""] = output(".", "check:app", "").split(
-    starts(".", "check:app"),
-  );
-  const passed = output("ui", "build", "fine\n");
-  return [before, passed, starts(".", "check:app"), after, inside].join("");
-}
+/** The output of the root's check up to `check:app`, whose own check stops at its tests. */
+const outputInside = (said: string): string =>
+  output(".", "check:app", "") + output("app", "test:coverage", said);
 
 /**
  * What vitest prints for a failed test, and in `TWO` for a file that does not load as well. In
  * `COLOURED` the same two as vitest 5.1.2 prints them with colours: the project has no bars.
  */
 const COLOURED = `\u001B[41m\u001B[1m FAIL \u001B[22m\u001B[49m \u001B[30m\u001B[43m suite \u001B[49m\u001B[39m test/a.test.ts\u001B[2m > \u001B[22mg\u001B[2m > \u001B[22mreads test/c.test.ts
-\u001B[41m\u001B[1m FAIL \u001B[22m\u001B[49m \u001B[30m\u001B[42m next-server \u001B[49m\u001B[39m test/b.test.ts\u001B[2m [ test/b.test.ts ]\u001B[22m
+\u001B[41m\u001B[1m FAIL \u001B[22m\u001B[49m \u001B[30m\u001B[42m suite \u001B[49m\u001B[39m test/b.test.ts\u001B[2m [ test/b.test.ts ]\u001B[22m
 `;
 const fail = (file: string) =>
   `⎯⎯ Failed Tests 1 ⎯⎯\n\n FAIL  |suite| ${file} > a greeting > is polite\nAssertionError: no\n ❯ ${file}:1:1\n`;
@@ -89,7 +82,7 @@ function recheck(
   const calls = join(dir, "calls");
   mkdirSync(join(work, "test"), { recursive: true });
   mkdirSync(bin, { recursive: true });
-  for (const at of [".", "ui", "app"]) {
+  for (const at of [".", "app"]) {
     mkdirSync(join(work, at, "src"), { recursive: true });
     writeFileSync(
       join(work, at, "package.json"),
@@ -134,15 +127,8 @@ function recheck(
 
 const FILES = ["test/a.test.ts", "test/b.test.ts"];
 const ALONE = ".: run test -- test/a.test.ts test/b.test.ts";
-const LATER = [
-  ".: run test:coverage",
-  ".: run test:floor",
-  ".: run check:ui",
-  ".: run check:app",
-];
-const INSTALLS = ["ui", "app", "."].map(
-  (at) => `${at}: ci --no-audit --no-fund`,
-);
+const LATER = [".: run test:coverage", ".: run test:floor", ".: run check:app"];
+const INSTALLS = ["app", "."].map((at) => `${at}: ci --no-audit --no-fund`);
 
 describe("recheck.mjs with the change", () => {
   it("runs the files that failed alone, then every part the check had not passed", () => {
@@ -162,35 +148,30 @@ describe("recheck.mjs with the change", () => {
     expect(alone.last).toContain("test/a.test.ts, test/b.test.ts");
     const later = recheck(printed, {
       files: FILES,
-      failing: ".: run check:ui",
+      failing: ".: run check:app",
     });
     expect(later.code).toBe(1);
     expect(later.calls).toEqual([ALONE, ...LATER.slice(0, 3)]);
-    expect(later.last).toBe("recheck: npm run check:ui failed in .");
+    expect(later.last).toBe("recheck: npm run check:app failed in .");
   });
 
-  it("follows the check into ui/ and app/", () => {
-    for (const [at, rest] of [
-      ["ui", [".: run check:app"]],
-      ["app", []],
-    ] as const) {
+  it("follows the check into app/", () => {
+    for (const said of [
+      fail("src/x.test.tsx"),
       // An error no test caught is named another way than a failed test.
-      const said =
-        at === "ui"
-          ? fail("src/x.test.tsx")
-          : 'This error originated in "src/x.test.tsx" test file. It doesn\'t mean\n';
-      const ran = recheck(outputInside(at, said), {
-        files: [`${at}/src/x.test.tsx`],
+      'This error originated in "src/x.test.tsx" test file. It doesn\'t mean\n',
+    ]) {
+      const ran = recheck(outputInside(said), {
+        files: ["app/src/x.test.tsx"],
       });
       expect(ran.code, ran.err).toBe(0);
       expect(ran.calls).toEqual([
-        `${at}: run test -- src/x.test.tsx`,
-        `${at}: run test:coverage`,
-        `${at}: run test:floor`,
-        `${at}: run build`,
-        ...rest,
+        "app: run test -- src/x.test.tsx",
+        "app: run test:coverage",
+        "app: run test:floor",
+        "app: run build",
       ]);
-      expect(ran.last).toBe(`flaky: ${at}/src/x.test.tsx`);
+      expect(ran.last).toBe("flaky: app/src/x.test.tsx");
     }
   });
 

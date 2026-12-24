@@ -84,9 +84,7 @@ const SCRIPTED_BY = /(^|[-_ ])(script|test|bot|benchmark|operator)([-_ ]|$)/i;
  * (decision 86). An action recorded as non-interactive, or from a script, test, CI or bot channel
  * or operator, is never counted as a person's; nor is one the log says nothing about. An answer a
  * **delegate** gave for a person is not a person's either, whatever terminal it came from
- * (334): the delegate is an agent acting on a standing word. The control room's `actor()`
- * (ui/src/format.ts) says the same thing in words for the page, for the three fields it takes, and
- * a test there holds the two to agree.
+ * (334): the delegate is an agent acting on a standing word.
  */
 export function isPersonAction(who: {
   by?: unknown;

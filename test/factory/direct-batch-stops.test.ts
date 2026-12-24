@@ -15,18 +15,18 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { BATCH_LEFT, MEND_FIRST } from "../../factory/land/direct.mjs";
-import { ABC, DIRECT, MEND, SHORT, useBatch } from "./direct-batch-setup.js";
-import { appears, git } from "./direct-repos.js";
+import {
+  AB,
+  ABC,
+  DIRECT,
+  MEND,
+  SHORT,
+  useBatch,
+} from "./direct-batch-setup.js";
+import { appears, git, until } from "./direct-repos.js";
 
 const t = useBatch();
-const { checking, busy, look, waitInLine, abc } = t;
-
-/** Waits until the base is no longer at `before`. */
-async function moves(before: string): Promise<void> {
-  const until = Date.now() + 20_000;
-  while (t.at.tip() === before && Date.now() < until)
-    await new Promise((next) => setTimeout(next, 25));
-}
+const { checking, busy, look, waitInLine, inLine, ab, abc } = t;
 
 describe("a change that goes away while it is checked with others", () => {
   const script = (file: string, ...args: string[]) =>
@@ -57,7 +57,7 @@ describe("a change that goes away while it is checked with others", () => {
   ])("is not pushed when it %s, and the others land", async (_how, during) => {
     abc();
     const { env, runs } = checking(during());
-    await waitInLine(ABC, env);
+    inLine(ABC, env);
 
     const a = await look("t-a", { ...env, ...SHORT });
 
@@ -70,22 +70,22 @@ describe("a change that goes away while it is checked with others", () => {
   });
 
   it("is checked again when it is the one that has the slot", async () => {
-    abc();
+    ab();
     const own = join(t.dir, "t-a");
     const { env, runs } = checking(
       `git(${JSON.stringify(own)}, "commit", "-q", "--allow-empty", "-m", "More");`,
     );
-    await waitInLine(ABC, env);
+    inLine(AB, env);
     const a = await look("t-a", env);
     expect(a.outputs?.result, a.err).toBe("merged");
     expect(runs()).toHaveLength(2);
-    expect(git(t.at.origin, "log", "-1", "--format=%B", "main~2")).toContain(
+    expect(git(t.at.origin, "log", "-1", "--format=%B", "main~1")).toContain(
       "- More",
     );
   });
 
   it("is not pushed with no time for another check either", async () => {
-    abc();
+    ab();
     const before = t.at.tip();
     const { env } = checking(script(fileURLToPath(DIRECT), "release"));
     const tight = {
@@ -93,7 +93,7 @@ describe("a change that goes away while it is checked with others", () => {
       LAND_CHECK_TIMEOUT_SECONDS: "1800",
       OFS_STAGE_TIMEOUT_SECONDS: "2000",
     };
-    await waitInLine(ABC, tight);
+    inLine(AB, tight);
     const a = await look("t-a", tight);
     expect(a.outputs, a.err).toEqual({ waiting: BATCH_LEFT });
     expect(t.at.tip()).toBe(before);
@@ -105,8 +105,11 @@ describe("a landing with a batch that is killed", () => {
     abc();
     const before = t.at.tip();
     const started = join(t.dir, "started");
+    // The check goes on until its landing is killed: then the test removes the file.
     const { env, runs } = checking(
-      `fs.writeFileSync(${JSON.stringify(started)}, ""); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000);`,
+      `fs.writeFileSync(${JSON.stringify(started)}, "");
+      const nap = new Int32Array(new SharedArrayBuffer(4));
+      while (fs.existsSync(${JSON.stringify(started)})) Atomics.wait(nap, 0, 0, 25);`,
     );
     await waitInLine(ABC, env);
     let holder = 0;
@@ -120,6 +123,7 @@ describe("a landing with a batch that is killed", () => {
     await appears(started);
     process.kill(holder, "SIGKILL");
     await killed;
+    rmSync(started);
     expect(t.at.tip()).toBe(before);
 
     // Its own record is there still, so the next landing takes it along with the rest.
@@ -145,7 +149,7 @@ describe("a landing with a batch that is killed", () => {
     writeFileSync(hook, `#!/bin/sh\nkill -9 "$(cat '${pid}')"\nexit ${code}\n`);
     chmodSync(hook, 0o755);
     const { env, runs } = checking();
-    await waitInLine(ABC, env);
+    inLine(ABC, env);
     const before = t.at.tip();
     const killed = await t.at.run(
       join(t.dir, "t-a"),
@@ -155,7 +159,8 @@ describe("a landing with a batch that is killed", () => {
       },
     );
     expect(killed.outputs).toBeUndefined();
-    if (code === 0) await moves(before);
+    if (code === 0)
+      await until(() => t.at.tip() !== before, "the push reached the base");
     expect(t.at.subjects()).toHaveLength(code === 0 ? 4 : 1);
     rmSync(hook);
 
@@ -195,19 +200,21 @@ describe("a task that mends the base", () => {
   }
   const mender = () => {
     const tree = t.at.task("t-m", { "mend.txt": "m\n" });
-    const state = join(
-      git(tree, "rev-parse", "--absolute-git-dir"),
-      "ofs-mend.json",
+    const gitDir = readFileSync(join(tree, ".git"), "utf8")
+      .replace("gitdir: ", "")
+      .trim();
+    writeFileSync(
+      join(gitDir, "ofs-mend.json"),
+      JSON.stringify({ result: "fix" }),
     );
-    writeFileSync(state, JSON.stringify({ result: "fix" }));
   };
 
   it("lands alone and before the others, also when it came last", async () => {
     abc();
     mender();
     const { env, runs } = checking();
+    inLine(ABC, env);
     const free = busy();
-    for (const name of ABC) await look(name, env);
     expect(mendLooks(env).ran.status).toBe(75);
     free();
 
@@ -223,11 +230,11 @@ describe("a task that mends the base", () => {
   });
 
   it("does not wait for the halves of a batch that failed", async () => {
-    abc({ bad: "x\n" });
+    ab({ bad: "x\n" });
     mender();
     const looks = `spawnSync(process.execPath, ${JSON.stringify([MEND, "land"])}, { cwd: ${JSON.stringify(join(t.dir, "t-m"))}, env: { ...process.env, LAND_BY: "direct", OFS_TASK_ID: "t-m", OFS_OUTPUTS_FILE: ${JSON.stringify(join(t.dir, "m.json"))} } });`;
     const { env, runs } = checking(looks);
-    await waitInLine(ABC, env);
+    inLine(AB, env);
     const a = await look("t-a", env);
     expect(a.outputs, a.err).toEqual({ waiting: `${MEND_FIRST} (task t-m)` });
     expect(runs()).toHaveLength(1);

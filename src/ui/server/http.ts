@@ -71,18 +71,6 @@ function base(
   for (const [k, v] of Object.entries(extra)) res.setHeader(k, v);
 }
 
-export function sendJson(
-  res: ServerResponse,
-  status: number,
-  value: unknown,
-): void {
-  const body = JSON.stringify(value);
-  base(res, status, "application/json; charset=utf-8", {
-    "Content-Length": String(Buffer.byteLength(body)),
-  });
-  res.end(body);
-}
-
 export function sendText(
   res: ServerResponse,
   status: number,
@@ -94,15 +82,6 @@ export function sendText(
     "Content-Length": String(body.length),
     ...extra,
   });
-  res.end(body);
-}
-
-export function sendBytes(
-  res: ServerResponse,
-  type: string,
-  body: Buffer,
-): void {
-  base(res, 200, type, { "Content-Length": String(body.length) });
   res.end(body);
 }
 
@@ -138,15 +117,6 @@ export function sendDocument(
     "Content-Length": String(body.length),
     "Content-Security-Policy": DOCUMENT_CSP,
     "X-Frame-Options": "SAMEORIGIN",
-  });
-  res.end(body);
-}
-
-export function sendError(res: ServerResponse, error: HttpError): void {
-  const body = JSON.stringify({ error: error.message });
-  base(res, error.status, "application/json; charset=utf-8", {
-    "Content-Length": String(Buffer.byteLength(body)),
-    ...error.headers,
   });
   res.end(body);
 }

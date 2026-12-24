@@ -1,7 +1,7 @@
 /**
  * The control room's API carries a task's ticket key (`ofs run --ticket`, decision 403):
- * the task list, the task's own page, the inbox and the overview. The views are checked in
- * `ui/src/views`; here it is the field being there to read.
+ * the task list, the task's own page, the inbox and the overview. The pages are checked in
+ * `app/src/pages`; here it is the field being there to read.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

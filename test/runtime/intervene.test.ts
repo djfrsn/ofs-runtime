@@ -13,7 +13,7 @@ import { registerFactory } from "../../src/registry/registry.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import type { DriverFactory } from "../../src/runtime/runtime.js";
 import type { EventsPageResponse } from "../../src/ui/server/api-types.js";
-import { startUiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import { connect } from "../mcp/helpers.js";
 import { json as httpJson, PAGE_ROOT } from "../ui/helpers.js";
 import {
@@ -412,7 +412,7 @@ describe("the readers of an intervention", () => {
     }
 
     const read = new ReadHome({ env: personEnv({ OFS_HOME: s.home }) });
-    const server = await startUiServer({
+    const server = await startAppServer({
       home: read,
       port: 0,
       webRoot: PAGE_ROOT,

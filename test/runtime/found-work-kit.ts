@@ -21,6 +21,7 @@ import { registerFactory } from "../../src/registry/registry.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { runStartLoop } from "../../src/runtime/start.js";
 import { countLaunches } from "../helpers/count-spawns.js";
+import { commitAgain, refOf } from "../helpers/repo-again.js";
 import {
   cli,
   type CliRun,
@@ -34,6 +35,9 @@ import {
   useTemp,
   writeFactory,
 } from "./helpers.js";
+
+/** The bound of a poll, past every test's own limit (vitest.config.ts), which is what ends one. */
+export const PATIENT = 200_000;
 
 export const temp = useTemp();
 /** Where the launches are counted: it outlives the tests, as the counter does. */
@@ -74,6 +78,21 @@ export interface Failed {
   start: (now?: () => number) => Promise<string>;
 }
 
+/** Has the agent asked again once and not three times: the stage's check fails every time. */
+function failsSooner(factory: string): void {
+  const file = join(factory, "factory.yaml");
+  const text = readFileSync(file, "utf8");
+  const checks = "      x-ofs:\n        checks:\n";
+  expect(text).toContain(checks);
+  writeFileSync(
+    file,
+    text.replace(
+      checks,
+      `      x-ofs:\n        maxAttempts: 1\n        checks:\n`,
+    ),
+  );
+}
+
 /** What a test changes before the task runs. */
 interface Before {
   factory?: (dir: string) => void;
@@ -96,6 +115,7 @@ export async function failedTask(before: Before = {}): Promise<Failed> {
     name: "found-factory",
     repositories: [{ owner: "acme-test", name: "app" }],
   });
+  failsSooner(factory);
   before.factory?.(factory);
   const registered = await registerFactory(factory, {
     env,
@@ -136,7 +156,7 @@ export function commit(
     writeFileSync(join(dir, name), text);
   gitIn(dir, "add", ".");
   gitIn(dir, "commit", "-q", "-m", message);
-  return gitIn(dir, "rev-parse", "HEAD");
+  return refOf(dir);
 }
 
 /**
@@ -156,17 +176,17 @@ export function commitLater(
   }
 }
 
-/** The task's own work: two files, in two commits. */
+/** The task's own work: two files, in two commits. The task left its worktree clean. */
 export function work(s: Failed): void {
-  commit(s.worktree, { "one.txt": "one\n" });
-  commit(s.worktree, { "two.txt": "two\n" });
+  commitAgain(s.worktree, { "one.txt": "one\n" }, "work");
+  commitAgain(s.worktree, { "two.txt": "two\n" }, "work");
 }
 
 /** Puts the task's branch into `main` as one new commit, as a forge squashes a pull request. */
 export function squash(s: Failed): string {
   gitIn(s.checkout, "merge", "--squash", "-q", s.branch);
   gitIn(s.checkout, "commit", "-q", "-m", "squashed");
-  return gitIn(s.checkout, "rev-parse", "HEAD");
+  return refOf(s.checkout);
 }
 
 /** The note of work that the merge test found in `branch`. */
@@ -252,12 +272,12 @@ export async function withRunner(
       morePasses: async () => {
         const until = passes + 20;
         await expect
-          .poll(() => passes, { timeout: 20_000, interval: 5 })
+          .poll(() => passes, { timeout: PATIENT, interval: 5 })
           .toBeGreaterThan(until);
       },
       said: async (text) => {
         await expect
-          .poll(() => lines.join("\n"), { timeout: 20_000 })
+          .poll(() => lines.join("\n"), { timeout: PATIENT })
           .toContain(text);
       },
       advance: (minutes) => void (ahead += minutes * 60_000),

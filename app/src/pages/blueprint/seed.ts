@@ -318,6 +318,13 @@ export const STATES: readonly (readonly [string, PageState])[] = [
   ["long-names", state("Long names", LONG)],
   ["no-tasks", state("No task yet", NESTED, { live: NO_TASKS })],
   [
+    "no-tasks-stage",
+    state("A stage no task has come to", NESTED, {
+      live: NO_TASKS,
+      at: "stage:triage",
+    }),
+  ],
+  [
     "fields-absent",
     state("A server that does not say where the tasks are", NESTED, {
       live: "absent",

@@ -20,7 +20,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node scripts/bundle-cli.mjs && node scripts/build-ui-app.mjs && node scripts/build-app.mjs",
+    "build": "tsc -p tsconfig.build.json && node scripts/bundle-cli.mjs && node scripts/build-app.mjs",
     "prepare": "npm run build",
     "startup": "node scripts/startup-time.mjs",
     "task-overhead": "node scripts/task-overhead.mjs",
@@ -43,9 +43,8 @@
     "checkpoint": "node quality/checkpoint.ts",
     "checkpoint:moved": "node quality/moved-check.ts",
     "check:delivery": "node quality/delivery-check.ts",
-    "check:ui": "npm --prefix ui run check",
     "check:app": "npm --prefix app run check",
-    "check": "npm run typecheck && npm run format:check && npm run pins && npm run test:coverage && npm run test:floor && npm run check:ui && npm run check:app"
+    "check": "npm run typecheck && npm run format:check && npm run pins && npm run test:coverage && npm run test:floor && npm run check:app"
   },
   "repository": {
     "type": "git",

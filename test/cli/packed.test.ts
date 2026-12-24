@@ -200,13 +200,11 @@ describe("the packed package", () => {
     const pkg = manifest.parse(
       JSON.parse(readFileSync(join(PKG, "package.json"), "utf8")),
     );
-    // The pages (`dist/ui/app`, `dist/app/page`) are built for a browser and import nothing at
-    // run time.
+    // The page (`dist/app/page`) is built for a browser and imports nothing at run time.
     const modules = packed.filter(
       (f) =>
         f.startsWith("dist/") &&
         f.endsWith(".js") &&
-        !f.startsWith("dist/ui/app/") &&
         !f.startsWith("dist/app/page/"),
     );
     const undeclared = new Set<string>();

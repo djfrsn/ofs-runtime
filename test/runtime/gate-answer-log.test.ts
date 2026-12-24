@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { ReadHome } from "../../src/runtime/read.js";
 import type { TasksResponse } from "../../src/ui/server/api-types.js";
-import { startUiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import { personEnv, parseJson, useTemp } from "./helpers.js";
 import {
   atGate,
@@ -174,7 +174,7 @@ describe("the control room's API", () => {
     expect((await s.run(["resume", s.taskId])).code).toBe(0);
 
     const home = new ReadHome({ env: personEnv({ OFS_HOME: s.home }) });
-    const server = await startUiServer({
+    const server = await startAppServer({
       home,
       port: 0,
       webRoot: PAGE_ROOT,

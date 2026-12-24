@@ -8,12 +8,12 @@
  * Prints the address on one line, then serves until SIGTERM or SIGINT. The folder is left behind.
  */
 import { resolve } from "node:path";
+import { startAppServer } from "../dist/app/server/server.js";
 import { ReadHome } from "../dist/runtime/read.js";
 import {
   FIXTURE_NOW,
   makeFixtureHome,
 } from "../dist/ui/fixture/make-fixture-home.js";
-import { startUiServer } from "../dist/ui/server/server.js";
 
 const dir = process.argv[2];
 if (dir === undefined) {
@@ -24,7 +24,7 @@ const manifest = await makeFixtureHome(resolve(dir));
 const now = () => FIXTURE_NOW;
 const env = { ...process.env, OFS_HOME: manifest.home };
 const home = new ReadHome({ env, now });
-const server = await startUiServer({
+const server = await startAppServer({
   home,
   port: 0,
   now,

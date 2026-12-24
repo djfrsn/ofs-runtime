@@ -5,7 +5,7 @@
  * A file that is not in it counts as a middling one, so a new file needs no line there, and old
  * numbers cost balance, never a test.
  *
- * A file that two projects run (the server tests of `test/ui`) goes to one runner with both of
+ * A file that two projects run goes to one runner with both of
  * its runs: the reports of the runners then never hold one file twice between them, which is how
  * `node quality/time.ts merge` tells a shard that was given twice.
  */

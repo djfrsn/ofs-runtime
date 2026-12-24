@@ -8,7 +8,7 @@
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import type { OverviewResponse } from "../../../src/ui/server/api-types.js";
-import { appendError, taskId, whileRuntimeRuns } from "../app/support-tasks.js";
+import { appendError, taskId, whileRuntimeRuns } from "./fixture.js";
 import { boxOf, framed, pathOf, servedShell } from "./shell-support.js";
 
 const { on, served, factory } = servedShell();

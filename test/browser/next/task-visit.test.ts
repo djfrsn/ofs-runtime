@@ -13,7 +13,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { rootRunId } from "../../../src/exec/ids.js";
 import { Store } from "../../../src/exec/store.js";
-import { taskId } from "../app/support-tasks.js";
+import { taskId } from "./fixture.js";
 import { SHOTS, type Setup } from "../helpers.js";
 import { inEachScheme, servedSections, settled } from "./support.js";
 import { servedShell } from "./shell-support.js";

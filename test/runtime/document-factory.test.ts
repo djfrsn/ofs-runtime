@@ -14,7 +14,7 @@ import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { ReadHome } from "../../src/runtime/read.js";
-import { startUiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import { http } from "../ui/helpers.js";
 import {
   cli,
@@ -204,7 +204,7 @@ describe("examples/document-factory", () => {
 
     // --- the headers the control room serves it under ----------------------
     const read = new ReadHome({ env: { ...process.env, OFS_HOME: home } });
-    const server = await startUiServer({
+    const server = await startAppServer({
       home: read,
       port: 0,
       webRoot: join(EXAMPLE, "workers"),
