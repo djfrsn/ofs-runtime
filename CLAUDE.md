@@ -34,8 +34,9 @@ hours rerunning the whole suite against each other, 140 runs in all, while the s
 started them read only their stage times.
 
 1. **Before starting tasks.** Start no more tasks at once than the machine has been shown to
-   carry. The number is in `docs/dogfood.md` under "How many tasks at once": **4 shown**. Eight
-   were tried on 2026-12-23: the machine carried them and the landing did not (batch 8 there). The owner raises it, one step at a time, after a batch at the
+   carry. The number is in `docs/dogfood.md` under "How many tasks at once": **6 shown**, and
+   8 is the next step (the owner, 2026-12-24). Eight were tried on 2026-12-23: the machine carried
+   them and the landing did not (batch 8 there). The owner raises it, one step at a time, after a batch at the
    current number held; the foreman does not. A batch that did not hold ends the trial: start
    no more, read one affected turn from start to end, fix that cause, and go back to the last
    number that held. Record every batch there. Give each task a ticket key, and tasks of one
