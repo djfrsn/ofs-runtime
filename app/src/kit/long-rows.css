@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/long-rows.css";
 
 /* The fill of a row reaches past what stands over the list, so that its mark stands level with it. */
 .ofs-long {
@@ -11,7 +12,17 @@
 .ofs-long-one {
   position: absolute;
   width: 100%;
+  padding-block-end: var(--ofs-border-width);
   inset: 0 auto auto 0;
+}
+
+/* The line under each row, as wide as what the row says: its fill reaches past it. */
+.ofs-long-one::after {
+  position: absolute;
+  height: var(--ofs-border-width);
+  background: var(--ofs-line-row);
+  content: "";
+  inset: auto var(--ofs-size-long-row-reach) 0;
 }
 
 .ofs-long-link {
@@ -44,39 +55,10 @@
   min-width: 0;
   flex: 1 1 var(--ofs-size-long-name);
   color: var(--ofs-ink-900);
-  font: var(--ofs-text-body);
+  font: var(--ofs-text-long-name);
   font-variant-numeric: var(--ofs-numeric-in-place);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.ofs-long-mark[data-mark="queued"],
-.ofs-long-mark[data-mark="ended"] {
-  color: var(--ofs-ink-400);
-}
-
-.ofs-long-mark[data-mark="queued"] > .kit-icon {
-  stroke-width: var(--ofs-size-icon-line-fine);
-}
-
-.ofs-long-mark[data-mark="done"] {
-  color: var(--ofs-status-ok);
-}
-
-.ofs-long-mark:is([data-mark="done"], [data-mark="ended"]) > .kit-icon {
-  stroke-width: var(--ofs-size-icon-line-bold);
-}
-
-.ofs-long-play {
-  width: var(--ofs-size-long-play);
-  height: var(--ofs-size-long-play);
-  fill: var(--ofs-mark-running);
-}
-
-.ofs-long-bars {
-  width: var(--ofs-size-mark);
-  height: var(--ofs-size-mark);
-  fill: var(--ofs-status-held-ink);
 }
 
 .ofs-long-facts {
@@ -92,7 +74,7 @@
   gap: var(--ofs-space-2) var(--ofs-size-long-fact-gap);
 }
 
-.ofs-long-facts > :is(.kit-pill, .kit-chip) {
+.ofs-long-facts :is(.kit-pill, .kit-chip) {
   max-width: var(--ofs-size-column-large);
 }
 
@@ -123,6 +105,8 @@
 .ofs-long-back {
   display: inline-flex;
   align-items: center;
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
   gap: var(--ofs-space-1);
   white-space: nowrap;
 }
@@ -134,8 +118,25 @@
   stroke-width: var(--ofs-size-icon-line-fine);
 }
 
+.ofs-long-back > .ofs-record-page-icon {
+  color: inherit;
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+/* The row says it when it is pointed at: no title of the browser's comes up beside that. */
+.ofs-long-facts > :not(.ofs-long-added) {
+  pointer-events: none;
+}
+
+.ofs-long-added {
+  display: contents;
+}
+
 /* Each at one place in every row, so the eye goes down a column. */
 .ofs-long-cost {
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-long-figure);
+  font-variant-numeric: var(--ofs-numeric-in-place);
   min-width: var(--ofs-size-long-cost);
   flex: none;
   text-align: end;
@@ -143,6 +144,8 @@
 }
 
 .ofs-long-age {
+  font: var(--ofs-text-long-figure);
+  font-variant-numeric: var(--ofs-numeric-in-place);
   min-width: var(--ofs-size-long-age);
   flex: none;
   text-align: end;

@@ -19,17 +19,26 @@ import {
   type TaskFacts,
   type TurnCost,
 } from "../../numbers/index.js";
+import {
+  foldStepIn,
+  STEP_IN_EVENT_TYPES,
+  type StepInFacts,
+} from "./api/step-in-facts.js";
 import { readEventBody } from "./event-body.js";
 
 /** What the index reads of a `turn.completed` payload: the usage, whatever its shape. */
 const turnPayload = z.object({ usage: z.unknown().optional() }).catch({});
 
-/** Every event type the index folds (the numbers of each task and stage, and who answered each gate). */
+/**
+ * Every event type the index folds: the numbers of each task and stage, who answered each gate, and
+ * what was done to a task from outside the factory.
+ */
 const INDEX_EVENT_TYPES: readonly string[] = [
   ...new Set([
     ...FACT_EVENT_TYPES,
     ...GATE_ANSWER_EVENT_TYPES,
     ...STAGE_EVENT_TYPES,
+    ...STEP_IN_EVENT_TYPES,
   ]),
 ];
 
@@ -41,6 +50,8 @@ export class FactoryIndex {
   readonly stages: StageFacts = emptyStageFacts();
   /** How each gate of this factory was answered, by gate id (the gate table has no `interactive`). */
   readonly gateAnswers = new Map<string, GateAnswerFact>();
+  /** What people did to a task from outside the factory, by task id; no entry where nobody did. */
+  readonly stepIns = new Map<string, StepInFacts>();
 
   private readonly store: Store;
 
@@ -74,6 +85,7 @@ export class FactoryIndex {
       });
       return;
     }
+    foldStepIn(this.stepIns, taskId, event);
     let facts = this.facts.get(taskId);
     if (!facts) {
       facts = emptyFacts(taskId);

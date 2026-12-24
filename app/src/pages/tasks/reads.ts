@@ -38,6 +38,10 @@ const Task = z.object({
   status: z.string(),
   stage: z.string().optional(),
   createdAt: z.string(),
+  /** Since when it is in its status. */
+  statusSince: z.string().optional(),
+  /** What it waits for, in the words of its command or of the machine's work pool. */
+  waiting: z.string().optional(),
   retryDueAt: z.string().optional(),
   finishedAt: z.string().optional(),
   cost: Cost,
@@ -50,8 +54,18 @@ const Task = z.object({
       commit: z.string().optional(),
       note: z.string(),
       by: z.string(),
+      delegate: z.string().optional(),
+      for: z.string().optional(),
+      actor: z.object({ kind: z.string(), name: z.string() }).optional(),
     })
     .optional(),
+  // A server of an older version says neither.
+  stepIns: z.number().optional().catch(undefined),
+  /** A person landed its work, whatever its status. */
+  finishedByHand: z
+    .object({ at: z.string().optional(), commit: z.string().optional() })
+    .optional()
+    .catch(undefined),
   // Absent where the server is of a version that does not say.
   startedBy: StartedBy,
   failureReason: z.string().optional(),

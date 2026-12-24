@@ -1,0 +1,7 @@
+/* Layer 3, for one part: what `kit/long-rows.css` alone uses. */
+:root {
+  /* A row's name, and at its end what it cost and how old it is. */
+  --ofs-text-long-name: 400 0.90625rem / 1.5 var(--ofs-font-sans); /* 14.5px */
+  --ofs-text-long-figure:
+    400 0.84375rem / 1.2 var(--ofs-font-sans); /* 13.5px */
+}

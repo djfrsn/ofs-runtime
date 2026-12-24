@@ -1,0 +1,72 @@
+# What this project promises about itself, and the one place its limits are written down.
+#   npm run build && node guarantees/check.mjs
+# docs/stress.md says what each one does, where its limit comes from and how to run a failure
+# again. The pins of quality/pins/ are not repeated here: `npm run pins` checks them.
+version: 1
+guarantees:
+  - id: start-time
+    says: The ofs command answers at once, before it has looked at anything.
+    kind: budget
+    measure:
+      run: [node, scripts/startup-time.mjs, --runs, "5", --json]
+      path: version.medianMs
+      unit: ms
+    max: 250
+
+  - id: list-start-time
+    says: The list of tasks of a small home is on the screen in well under a second.
+    kind: budget
+    measure:
+      run: [node, scripts/startup-time.mjs, --runs, "5", --json]
+      path: tasks.medianMs
+      unit: ms
+    max: 700
+
+  - id: task-time
+    says: What the runtime itself adds to a task is seconds, not minutes.
+    kind: budget
+    measure:
+      run: [node, stress/task-time.mjs]
+      unit: ms
+      timeoutSeconds: 120
+    max: 5000
+
+  - id: idle-memory
+    says: The control room can stay open all day; its server takes little memory while idle.
+    kind: budget
+    measure:
+      run: [node, scripts/ui-memory.mjs, --runs, "3", --idle, "5", --json]
+      path: medianMb
+      unit: MB
+      timeoutSeconds: 120
+    max: 260
+
+  - id: many-tasks
+    says: Many tasks of several factories run side by side, each to its end and once, and never more at a time than you allowed.
+    kind: stress
+    run: [node, stress/many-tasks.mjs]
+    withinSeconds: 240
+
+  - id: killed-runner
+    says: You can lose the runner at any moment and start it again; every task still ends right and no finished work is lost or done twice.
+    kind: stress
+    run: [node, stress/killed-runner.mjs]
+    withinSeconds: 420
+
+  - id: killed-agents
+    says: When the runner is killed, nothing its agents had started stays behind on the machine.
+    kind: stress
+    run: [node, stress/killed-agents.mjs, --seconds, "10"]
+    withinSeconds: 150
+
+  - id: long-log
+    says: A home with thousands of finished tasks and a task with a very long log are still read at once, in bounded memory.
+    kind: stress
+    run: [node, stress/long-log.mjs, --list-ms, "1500", --task-ms, "1500", --memory-mb, "700"]
+    withinSeconds: 360
+
+  - id: work-pool
+    says: Heavy and light commands share the machine; none waits for ever, and together they never take more than the pool holds.
+    kind: stress
+    run: [node, stress/work-pool.mjs, --wait-seconds, "120"]
+    withinSeconds: 240

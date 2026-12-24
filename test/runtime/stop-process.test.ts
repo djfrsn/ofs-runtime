@@ -3,12 +3,14 @@
  * whose agent is the mock ACP agent held in its turn by a file (`@until`). That a process exits,
  * and that one command returns after another process is gone, is what is tested, so the processes
  * are real. No signal is sent, and nothing waits for a time: each test waits for a line one of the
- * processes prints, for a file the agent writes, or for a process to exit.
+ * processes prints, for a file the agent writes, or for a process to exit; so the tests run beside
+ * each other, each in a home of its own. The first test runs the entry a person runs; the others
+ * run it with a shorter pause between two looks (`quick`).
  */
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { registerFactory } from "../../src/registry/registry.js";
@@ -27,8 +29,8 @@ import {
   writeFactory,
 } from "./helpers.js";
 
-const { entry: main } = useBuiltCli("modules");
-const temp = useTemp();
+const built = useBuiltCli("quick");
+const temp = useTemp("file");
 
 /** A running `ofs` process: what it printed, and its exit. */
 class Ofs {
@@ -39,8 +41,8 @@ class Ofs {
   private readonly child;
   private readonly waiting = new Set<() => void>();
 
-  constructor(args: string[], home: string) {
-    this.child = spawn(process.execPath, [main(), ...args], {
+  constructor(entry: string, args: string[], home: string) {
+    this.child = spawn(process.execPath, [entry, ...args], {
       env: personEnv({ OFS_HOME: home, OFS_HUMAN_NON_INTERACTIVE: "1" }),
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -96,18 +98,24 @@ async function gone(port: number): Promise<void> {
 }
 
 const processes: Ofs[] = [];
-afterEach(async () => {
+// The tests run beside each other, so what one left running is ended when all have ended.
+afterAll(async () => {
   for (const p of processes.splice(0)) {
     if (p.running) p.kill();
     await p.exited;
   }
 });
 
-function ofs(home: string, ...args: string[]): Ofs {
-  const p = new Ofs(args, home);
-  processes.push(p);
-  return p;
-}
+const startOf =
+  (entry: () => string) =>
+  (home: string, ...args: string[]): Ofs => {
+    const p = new Ofs(entry(), args, home);
+    processes.push(p);
+    return p;
+  };
+const ofs = startOf(built.entry);
+/** The entry a person runs. */
+const shipped = startOf(built.modules);
 
 /** A home with one queued task, whose `implement` turn is held until `go` is written. */
 interface Held {
@@ -168,13 +176,13 @@ const steps = (events: readonly OfsEvent[]) =>
 const count = (events: readonly OfsEvent[], type: OfsEvent["type"]) =>
   events.filter((e) => e.type === type).length;
 
-describe("stopping a real runtime process", () => {
+describe.concurrent("stopping a real runtime process", () => {
   it("ofs stop: the turn ends and is committed, no step follows, the process exits, then stop returns", async () => {
     const held = await heldTask();
-    const start = ofs(held.home, "start");
+    const start = shipped(held.home, "start");
     await fileWritten(`${held.go}.asked`);
 
-    const stop = ofs(held.home, "stop");
+    const stop = shipped(held.home, "stop");
     await start.said(
       "ofs stop: no new step starts; waiting for 1 running step",
     );
@@ -283,7 +291,7 @@ describe("stopping a real runtime process", () => {
   });
 });
 
-describe("stopping a real runtime process that serves the control room", () => {
+describe.concurrent("stopping a real runtime process that serves the control room", () => {
   it("ofs start --serve: quit at once, the page goes with the runner, and the next one goes on with the task and serves again", async () => {
     const held = await heldTask();
     const start = ofs(held.home, "start", "--serve", "--port", "0");

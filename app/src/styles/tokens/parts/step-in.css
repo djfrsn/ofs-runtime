@@ -1,0 +1,12 @@
+/* Layer 3, for one part: what `kit/step-in.css` alone uses. */
+:root {
+  /* The card of one step-in, the lines under its title, and what it shows of the work it found. */
+  --ofs-pad-step-in: 10px 12px;
+  --ofs-pad-step-in-found: 8px 10px;
+  --ofs-size-step-in-text: 3px;
+  --ofs-line-step-in: 1.5;
+  --ofs-line-step-in-note: 1.55;
+  --ofs-line-step-in-found: 1.6;
+  /* The words somebody left: no taller than this, where they scroll. */
+  --ofs-size-step-in-most: 248px;
+}

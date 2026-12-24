@@ -20,7 +20,7 @@
     var(--ofs-accent) 10%,
     transparent
   );
-  --ofs-pad-record-bubble: 11px 14px;
+  --ofs-pad-record-bubble: 12px 16px;
   --ofs-size-record-label: 96px;
   /* What a trigger asked for, as a card; and the place of what happened while nothing has. */
   --ofs-pad-record-request: 14px 20px 16px;
@@ -38,4 +38,5 @@
   --ofs-size-path-dot: 10px;
   /* What stops a record, over both columns: its tile, and the room in it. */
   --ofs-size-notice-tile: 28px;
+  --ofs-pad-notice-settled: 16px 20px;
 }

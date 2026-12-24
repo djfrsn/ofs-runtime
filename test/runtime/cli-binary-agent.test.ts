@@ -1,19 +1,29 @@
 /**
  * The built CLI with a real ACP child process: the scripted mock agent configured as an adapter
  * in the machine config. Each command must exit with its documented code and leave stderr
- * empty (no "unsettled top-level await", no exit code 13).
+ * empty (no "unsettled top-level await", no exit code 13). A process is started for what only a
+ * process shows: its exit, its standard input, its environment. The factory is registered in this
+ * process (the built `ofs register` is in `cli-binary.test.ts`). The first test runs the build as
+ * it ships, the others its quick form (`built-cli.ts`).
  */
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import { MOCK_AGENT } from "../harness/helpers.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
-import { gitIn, makeRepo, personEnv, useTemp, present } from "./helpers.js";
+import {
+  cli,
+  gitIn,
+  makeRepo,
+  personEnv,
+  present,
+  useTemp,
+} from "./helpers.js";
 
-const { entry: main } = useBuiltCli("modules");
-const temp = useTemp();
+const { entry: main, modules: shipped } = useBuiltCli("quick");
+const temp = useTemp("file");
 
 interface Ran {
   status: number | null;
@@ -21,20 +31,30 @@ interface Ran {
   stderr: string;
 }
 
-function bin(
+/** Runs the command to its end; its standard input is a pipe that is closed at once. */
+async function bin(
   args: string[],
   home: string,
   cwd: string,
   extra: NodeJS.ProcessEnv = { OFS_HUMAN_NON_INTERACTIVE: "1" },
-): Ran {
+  entry = main(),
+): Promise<Ran> {
   const env = personEnv({ OFS_HOME: home, ...extra });
-  const r = spawnSync(process.execPath, [main(), ...args], {
+  const child = spawn(process.execPath, [entry, ...args], {
     cwd,
-    encoding: "utf8",
     env,
     timeout: 60_000,
   });
-  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+  child.stdin.end();
+  const ran: Ran = { status: null, stdout: "", stderr: "" };
+  for (const name of ["stdout", "stderr"] as const)
+    child[name].setEncoding("utf8").on("data", (text: string) => {
+      ran[name] += text;
+    });
+  return new Promise((resolve, reject) => {
+    child.on("error", reject);
+    child.on("close", (status) => resolve({ ...ran, status }));
+  });
 }
 
 const done = (outputs: Record<string, unknown>) =>
@@ -105,13 +125,21 @@ interface Setup {
   repo: string;
 }
 
-function setup(implementPrompt: string, withGate: boolean): Setup {
+async function setup(
+  implementPrompt: string,
+  options: { gate?: boolean; child?: boolean } = {},
+): Promise<Setup> {
   const home = temp("home");
   const state = temp("mock-state");
   const adapter = {
     command: process.execPath,
     args: [MOCK_AGENT],
-    env: { MOCK_STATE_DIR: state, MOCK_CHILD: "1" },
+    // The runtime gives what an agent leaves running half a second to end, so only the tests of
+    // how a run exits have an agent that leaves a child, as Claude's adapter does.
+    env: {
+      MOCK_STATE_DIR: state,
+      ...(options.child === true && { MOCK_CHILD: "1" }),
+    },
     capabilities: {
       loadSession: true,
       mcp: { stdio: true, http: true, sse: false },
@@ -130,33 +158,46 @@ function setup(implementPrompt: string, withGate: boolean): Setup {
     join(home, "config.yaml"),
     stringify({ adapters: { mock: adapter } }),
   );
-  const factory = writeFactory(temp("factory"), implementPrompt, withGate);
+  const factory = writeFactory(
+    temp("factory"),
+    implementPrompt,
+    options.gate === true,
+  );
   const repo = makeRepo(
     join(temp("repo"), "agent"),
     "git@github.com:acme-test/agent.git",
   );
-  const registered = bin(
+  const registered = await cli(
     ["register", factory, "--checkout", `acme-test/agent=${repo}`],
-    home,
-    repo,
+    { home, cwd: repo },
   );
-  expect(registered.stderr).toBe("");
-  expect(registered.status).toBe(0);
+  expect(registered.err).toBe("");
+  expect(registered.code).toBe(0);
   return { home, repo };
 }
 
 const taskIdOf = (out: string) =>
   present(/task (t-[a-z0-9]+)/.exec(out)?.[1], "a task id");
 
-// Each test starts the built CLI and an agent child two or three times: on the Windows runner
-// one such start takes 5 to 11 s, beyond the default 20 s for a test.
-describe("ofs (built CLI, real ACP child process)", { timeout: 60_000 }, () => {
-  it("a task that completes exits 0, commits the work and points at the branch", () => {
-    const { home, repo } = setup(
+// Each test starts the built CLI and an agent child once or twice: on the Windows runner one such
+// start takes 5 to 11 s, beyond the default 20 s for a test. There they run one after another, since
+// several at once would take each start longer.
+describe("ofs (built CLI, real ACP child process)", {
+  timeout: 60_000,
+  concurrent: process.platform !== "win32",
+}, () => {
+  it("a task that completes exits 0, commits the work and points at the branch", async () => {
+    const { home, repo } = await setup(
       `Write the file.\n@write change.txt ready\n${done({ summary: "wrote change.txt" })}\n`,
-      false,
+      { child: true },
     );
-    const run = bin(["run", "complete it"], home, repo);
+    const run = await bin(
+      ["run", "complete it"],
+      home,
+      repo,
+      undefined,
+      shipped(),
+    );
     expect(run.stderr).toBe("");
     expect(run.status).toBe(0);
     const taskId = taskIdOf(run.stdout);
@@ -167,12 +208,12 @@ describe("ofs (built CLI, real ACP child process)", { timeout: 60_000 }, () => {
     );
   });
 
-  it("a task that stops at a gate exits 0; the answer completes it with exit 0", () => {
-    const { home, repo } = setup(
+  it("a task that stops at a gate exits 0; the answer completes it with exit 0", async () => {
+    const { home, repo } = await setup(
       `@write change.txt ready\n${done({ summary: "wrote change.txt" })}\n`,
-      true,
+      { gate: true },
     );
-    const run = bin(["run", "gate it"], home, repo);
+    const run = await bin(["run", "gate it"], home, repo);
     expect(run.stderr).toBe("");
     expect(run.status).toBe(0);
     const gateId = present(
@@ -180,57 +221,59 @@ describe("ofs (built CLI, real ACP child process)", { timeout: 60_000 }, () => {
       "the gate id",
     );
     const taskId = taskIdOf(run.stdout);
-    // spawnSync gives the child a pipe, not a terminal: without the override, the human commands refuse.
-    for (const args of [
-      ["answer", gateId, "approve"],
-      ["cancel", taskId],
-      ["retry", taskId],
-    ]) {
-      const refused = bin(args, home, repo, {});
-      expect(refused.status, args[0]).toBe(2);
-      expect(refused.stderr).toContain(
-        "standard input is not an interactive terminal",
-      );
+    // `bin` gives the child a pipe, not a terminal: without the override, the human commands
+    // refuse. That a process finds out by itself is shown once; the others are told.
+    const noTerminal = "standard input is not an interactive terminal";
+    const piped = await bin(["answer", gateId, "approve"], home, repo, {});
+    expect(piped.status).toBe(2);
+    expect(piped.stderr).toContain(noTerminal);
+    for (const command of ["cancel", "retry"]) {
+      const refused = await cli([command, taskId], {
+        home,
+        interactive: false,
+      });
+      expect(refused.code, command).toBe(2);
+      expect(refused.err).toContain(noTerminal);
     }
-    const inAgent = bin(["answer", gateId, "approve"], home, repo, {
-      OFS_HUMAN_NON_INTERACTIVE: "1",
-      CLAUDECODE: "1",
+    const inAgent = await cli(["answer", gateId, "approve"], {
+      home,
+      interactive: false,
+      env: { OFS_HUMAN_NON_INTERACTIVE: "1", CLAUDECODE: "1" },
     });
-    expect(inAgent.status).toBe(2);
-    expect(inAgent.stderr).toContain(
+    expect(inAgent.code).toBe(2);
+    expect(inAgent.err).toContain(
       "this command runs inside a coding agent (CLAUDECODE is set)",
     );
-    const answered = bin(["answer", gateId, "approve"], home, repo);
+    const answered = await bin(["answer", gateId, "approve"], home, repo);
     expect(answered.stderr).toBe("");
     expect(answered.status).toBe(0);
     expect(answered.stdout).toMatch(/task t-[a-z0-9]+ completed/);
   });
 
-  it("a line of the home's env file is in the environment the agent's process starts with", () => {
-    const { home, repo } = setup(`${done({ summary: "nothing" })}\n`, false);
-    const signedIn = bin(["doctor"], home, repo);
+  it("a line of the home's env file is in the environment the agent's process starts with", async () => {
+    const { home, repo } = await setup(`${done({ summary: "nothing" })}\n`);
+    const signedIn = await bin(["doctor"], home, repo);
     expect(signedIn.stdout).toMatch(/ok\s+sign-in mock/);
     // The mock agent refuses a session when it finds this variable: only the file holds it.
     writeFileSync(join(home, ".env"), "MOCK_AUTH=required\n");
-    const signedOut = bin(["doctor"], home, repo);
+    const signedOut = await bin(["doctor"], home, repo);
     expect(signedOut.stdout).toMatch(/fail\s+sign-in mock/);
     expect(signedOut.status).toBe(1);
   });
 
-  it("a task that fails exits 1", () => {
-    const { home, repo } = setup(
+  it("a task that fails exits 1", async () => {
+    const { home, repo } = await setup(
       `Do not write the file.\n${done({ summary: "nothing" })}\n`,
-      false,
     );
-    const run = bin(["run", "fail it"], home, repo);
+    const run = await bin(["run", "fail it"], home, repo);
     expect(run.stderr).toBe("");
     expect(run.status).toBe(1);
     expect(run.stdout).toMatch(/task t-[a-z0-9]+ failed/);
   });
 
-  it("a driver error exits 1 and says what state the task is in and what to do", () => {
-    const { home, repo } = setup("@model-error\n", false);
-    const run = bin(["run", "break it"], home, repo);
+  it("a driver error exits 1 and says what state the task is in and what to do", async () => {
+    const { home, repo } = await setup("@model-error\n", { child: true });
+    const run = await bin(["run", "break it"], home, repo);
     expect(run.status).toBe(1);
     const taskId = taskIdOf(run.stdout + run.stderr);
     expect(run.stderr).toContain("model");
@@ -238,7 +281,7 @@ describe("ofs (built CLI, real ACP child process)", { timeout: 60_000 }, () => {
     expect(run.stderr).toContain(`ofs cancel ${taskId}`);
     expect(run.stderr).toContain("harness.model");
     expect(run.stderr).not.toContain("unsettled top-level await");
-    const resumed = bin(["resume", taskId], home, repo);
+    const resumed = await bin(["resume", taskId], home, repo);
     expect(resumed.status).toBe(1);
     expect(resumed.stderr).not.toContain("unsettled top-level await");
   });

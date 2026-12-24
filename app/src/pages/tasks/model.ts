@@ -3,10 +3,13 @@
  * which of them are shown for the filters. Pure, so each rule is tested alone.
  */
 import { moneyText, timeText } from "../../kit/format.ts";
-import type { LongRow, RowMark } from "../../kit/long-rows.tsx";
+import type { LongRow } from "../../kit/long-rows.tsx";
+import type { RowMark } from "../../kit/row-mark.tsx";
 import { taskAddress } from "../../shell/address.ts";
-import type { Filters, Sort, TabId } from "./filters.ts";
+import { doerOf } from "../../data/who.ts";
+import type { Filters, Finisher, Sort, TabId } from "./filters.ts";
 import type { CostData, TaskData, TasksData } from "./reads.ts";
+import { type Told, tipOf } from "./tip.ts";
 
 /** A tab of one state. Every task is under one of them at most, so the counts add up. */
 export type StateTabId = Exclude<TabId, "all">;
@@ -34,16 +37,18 @@ const isHeld = ({ status, holds = [] }: TaskData) =>
 /**
  * The tab a task is under. One that is held is under Held whatever else it is: until a person
  * accepts what holds it, nothing else moves it, not even the answer to its gate. A status this page
- * does not know is under no tab but the first.
+ * does not know is under no tab but the first. One a person landed is finished, whatever its status.
  */
-export const tabOf = (task: TaskData): StateTabId | undefined =>
-  isHeld(task) ? "held" : OWN_TAB.get(task.status);
+export function tabOf(task: TaskData): StateTabId | undefined {
+  if (task.finishedByHand !== undefined) return "completed";
+  return isHeld(task) ? "held" : OWN_TAB.get(task.status);
+}
 
 /**
  * A cost as it is read: a sum that misses turns is a lower bound ("≥"), one the runtime estimated is
  * marked ("~"), and one nobody reported is a dash, never $0.00.
  */
-export function costOf(cost: CostData): LongRow["cost"] {
+export function costOf(cost: CostData): Told["cost"] {
   const { usd, estimatedUsd, reported, estimated, notReported } = cost;
   const missing =
     notReported === 1
@@ -86,7 +91,7 @@ type Said = Pick<LongRow, "mark" | "state" | "pill" | "place">;
 const plain = (word: string, detail: string) =>
   ({ state: "none", word, detail }) as const;
 
-/** A task a person finished by hand keeps its status, and says so with the commit of the work. */
+/** A task whose work was found or marked done keeps its status, and says so with the commit of it. */
 function resolvedOf(task: TaskData, mark: RowMark, state: string): Said {
   const { resolved, stage } = task;
   if (resolved === undefined) return { mark, state };
@@ -97,7 +102,7 @@ function resolvedOf(task: TaskData, mark: RowMark, state: string): Said {
     pill: {
       state: "ok",
       word: "Resolved",
-      detail: `${was}. Finished by hand by ${resolved.by}: ${resolved.note}`,
+      detail: `${was}. Resolved by ${doerOf(resolved).words}: ${resolved.note}`,
     },
     place: resolved.commit?.slice(0, 7),
   };
@@ -150,9 +155,30 @@ function runningOf(task: TaskData, runtimeAlive: boolean): Said {
   };
 }
 
+/** A task a person landed: how the factory itself ended it is the title of the word. */
+function handOf(task: TaskData): Said {
+  const { resolved, stage, status, finishedByHand } = task;
+  const at = stage === undefined ? "" : ` at ${stage}`;
+  const was = status === "cancelled" ? "Cancelled" : `Failed${at}`;
+  return {
+    mark: "hand",
+    state: "Finished by hand",
+    pill: {
+      state: "hand",
+      word: "Finished by hand",
+      code: finishedByHand?.commit?.slice(0, 7),
+      detail:
+        resolved === undefined
+          ? "A person merged it"
+          : `${was}. Finished by ${doerOf(resolved).words}: ${resolved.note}`,
+    },
+  };
+}
+
 /** What the mark and the words beside the name say of the task. */
 function saidOf(task: TaskData, runtimeAlive: boolean): Said {
   const { stage: place, status } = task;
+  if (task.finishedByHand !== undefined) return handOf(task);
   switch (tabOf(task)) {
     case "held":
       return {
@@ -210,22 +236,23 @@ export interface Listed {
 }
 
 function listed(task: TaskData, data: TasksData, factory: string): Listed {
-  const { id, name, ticket, title, rework } = task;
+  const { id, name, ticket, title, rework, stepIns } = task;
   // By its name alone, or by the key people report it by, or by the first line of its request.
   const text = [name, ticket, title, id].find((word) => word) ?? id;
   const said = saidOf(task, data.runtimeAlive);
+  const cost = costOf(task.cost);
   const row: LongRow = {
     id,
     to: { kind: "inside", path: taskAddress(factory, id) },
     text,
-    title: [...new Set([text, ticket, id])].filter((word) => word).join(" · "),
+    key: ticket === text ? undefined : ticket,
     ...said,
     start: startOf(task),
-    cost: costOf(task.cost),
+    cost: cost.text,
     at: task.createdAt,
-    ...(rework > 0 && {
-      back: { count: rework, detail: data.definitions.rework },
-    }),
+    ...(stepIns !== undefined && { stepIns }),
+    ...(rework > 0 && { back: rework }),
+    tip: () => tipOf(task, { row: said, cost, now: data.now }),
   };
   const words = [
     id,
@@ -261,6 +288,17 @@ export function countsOf(list: readonly Listed[]) {
   return counts;
 }
 
+/** How many tasks of the tab Complete each finished, whatever else narrows the list. */
+export function finishersOf(list: readonly Listed[]) {
+  const done = list.filter(({ tab }) => tab === "completed");
+  const hand = done.filter(({ task }) => task.finishedByHand).length;
+  return {
+    all: done.length,
+    factory: done.length - hand,
+    hand,
+  } satisfies Record<Finisher, number>;
+}
+
 /** `manual`, or `by:<automation>`; empty where the server does not say how a task was started. */
 export function triggerOf({ startedBy }: TaskData): string {
   if (startedBy === undefined) return "";
@@ -280,6 +318,10 @@ export const automationsOf = (list: readonly Listed[]): string[] =>
 function matches({ task, tab, words }: Listed, filters: Filters): boolean {
   const { ids, stage, trigger, q } = filters;
   if (filters.tab !== "all" && tab !== filters.tab) return false;
+  if (filters.by !== "all") {
+    const byHand = task.finishedByHand !== undefined;
+    if (byHand !== (filters.by === "hand")) return false;
+  }
   if (ids.length > 0 && !ids.includes(task.id)) return false;
   if (stage !== "" && task.stage !== stage) return false;
   if (trigger !== "" && triggerOf(task) !== trigger) return false;

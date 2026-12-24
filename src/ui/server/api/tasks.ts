@@ -18,6 +18,7 @@ import { titleOf, type UiContext } from "../context.js";
 import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
 import { startOf } from "./overview.js";
+import { stepInRow } from "./step-ins.js";
 
 export function taskRow(
   ctx: UiContext,
@@ -34,6 +35,7 @@ export function taskRow(
     createdAt: new Date(task.createdAt).toISOString(),
     cost: { ...facts.cost },
     rework: reworkCount(facts),
+    ...stepInRow(task, index.stepIns.get(task.id)),
   };
   if (facts.ticket !== undefined) row.ticket = facts.ticket;
   if (facts.name !== undefined) row.name = facts.name;

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,9 +6,16 @@ import type { AdapterConfig } from "../../src/harness/adapters.js";
 import { DEFAULT_BILLING_KEYS } from "../../src/harness/env.js";
 import type { EffectiveWorker, TurnRequest } from "../../src/model/types.js";
 
-export const MOCK_AGENT = fileURLToPath(
-  new URL("./fixtures/mock-agent.ts", import.meta.url),
-);
+/** The scripted ACP agent: the one file `test/helpers/global-setup.ts` made of it, else its source. */
+export const MOCK_AGENT = mockAgent();
+
+function mockAgent(): string {
+  const run = process.env["OFS_FIXTURE_RUN"];
+  const bundled = run ? path.join(run, "mock-agent.mjs") : "";
+  return existsSync(bundled)
+    ? bundled
+    : fileURLToPath(new URL("./fixtures/mock-agent.ts", import.meta.url));
+}
 
 /** A temporary folder and the function that removes it. */
 interface TempDir {

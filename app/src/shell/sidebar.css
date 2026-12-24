@@ -370,7 +370,7 @@
 }
 
 .shell-mark[data-kind="running"] {
-  background: var(--ofs-accent);
+  background: var(--ofs-status-run);
 }
 
 .shell-mark[data-kind="done"] {
@@ -384,7 +384,7 @@
 .shell-mark[data-kind="failed"] {
   background: none;
   fill: none;
-  stroke: var(--ofs-mark-error);
+  stroke: var(--ofs-status-fail-mark);
   stroke-linecap: round;
   stroke-width: var(--ofs-size-mark-line);
 }

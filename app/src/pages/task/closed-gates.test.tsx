@@ -11,7 +11,8 @@ import {
 import { pathOf } from "./path.ts";
 import { readTaskAnswer } from "./reads.ts";
 import { entriesOf, gateRows, visitRows } from "./rows.ts";
-import { MAP, taskPath } from "./seed.ts";
+import { taskPath } from "./seed.ts";
+import { MAP } from "./seed-map.ts";
 import { CLOSED_GATES, CLOSED_STATES } from "./seed-closed.ts";
 
 beforeEach(() => void vi.useFakeTimers());

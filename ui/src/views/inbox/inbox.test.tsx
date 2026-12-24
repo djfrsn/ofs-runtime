@@ -340,11 +340,13 @@ test("a commit with a stage and no visit names the stage alone", async () => {
   await screen.findByText("example-org/storefront · stage review · 0 files");
 });
 
-test("the failed tasks carry their retry command and that only a person runs it", async () => {
+test("the failed tasks carry their retry command and who may run it", async () => {
   show();
   const list = await screen.findByRole("list", { name: /Failed tasks/ });
   expect(within(list).getByText("ofs retry t-f1")).toBeTruthy();
-  expect(within(list).getByText(/Only a person retries a task/)).toBeTruthy();
+  expect(
+    within(list).getByText(/or a delegate given the command/),
+  ).toBeTruthy();
   expect(within(list).getByText("failed")).toBeTruthy();
   expect(within(list).getByText("1d 0h ago")).toBeTruthy();
 });

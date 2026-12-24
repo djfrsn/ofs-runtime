@@ -9,6 +9,11 @@ const PAPER = ["window", "card"];
 /** `Record`, `StageList` and `GateCard` of the kit. */
 const RECORD_SECTIONS: DrawnSection[] = [
   {
+    id: "step-in",
+    surfaces: PAPER,
+    states: ["each kind", "a note", "settled, and found", "long text"],
+  },
+  {
     id: "record",
     surfaces: PAPER,
     states: [
@@ -21,6 +26,7 @@ const RECORD_SECTIONS: DrawnSection[] = [
       "notice: failed",
       "notice: quiet",
       "notice: settled",
+      "notice: found",
       "before anything happened",
       "card over the columns",
     ],
@@ -65,6 +71,8 @@ const TASK_SECTION: DrawnSection = {
     "Waiting at a gate",
     "Waiting at a gate: read only",
     "Waiting at a gate: as a delegate",
+    "Waiting at two gates",
+    "Waiting at a gate: a delegate is at it",
     "Waiting at a gate: an answer may change the criteria",
     "An answer the server has not taken yet",
     "An answer the server refuses",
@@ -134,6 +142,18 @@ const TASK_SECTION: DrawnSection = {
     "A command stage that ran once",
     "A landing that failed: the gate is open again",
     "Long text in what the stages did",
+    "Checks: all under way",
+    "Checks: a required one failed",
+    "Checks: all passed",
+    "Checks: none reported yet",
+    "Checks: the forge answers for an older commit",
+    "Checks: of a commit the task did not push",
+    "Checks: never read",
+    "Checks: read before the forge was out of reach",
+    "Checks: more than fifteen",
+    "A pull request that was merged",
+    "A pull request that was closed",
+    "A change the runtime landed with its own push",
     "A stage opened in place",
     "A visit in depth",
     "A review visit in depth",
@@ -148,6 +168,15 @@ const TASK_SECTION: DrawnSection = {
     "A visit on a server without the visit route",
     "A stage opened in place on a server without the visit route",
     "A visit with long names",
+    "Running: a person stepped in",
+    "Running: a delegate stepped in",
+    "Cancelled by a delegate",
+    "Completed, with a note",
+    "Failed, and finished by hand",
+    "Completed, and merged by hand",
+    "Failed, and found by the name in a commit",
+    "Failed, and found by what its branch changes",
+    "Stepped in: long text",
   ],
 };
 

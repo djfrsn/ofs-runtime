@@ -12,7 +12,6 @@
  * of this machine: it is built field by field and parsed through its own strict schema
  * (`doctor-types.ts`).
  */
-import type { IncomingMessage } from "node:http";
 import { isAbsolute, relative, sep } from "node:path";
 import { withEnvFile } from "../../../exec/home.js";
 import { locateAdapter, resolveAdapters } from "../../../harness/adapters.js";
@@ -28,7 +27,7 @@ import type {
 } from "../../../registry/config.js";
 import type { UiContext } from "../context.js";
 import { bounded, doctorChecks } from "../doctor-read.js";
-import { HttpError } from "../http.js";
+import { refuseOtherSites } from "../http.js";
 import type { Route } from "../routes.js";
 import { doctorAnswer, type DoctorResponse } from "./doctor-types.js";
 import { runtimeVersion } from "./frame.js";
@@ -174,6 +173,10 @@ function delegatesOf(config: MachineConfig): DoctorResponse["delegates"] {
       ...(answers !== undefined && { answers: [...answers] }),
     })),
     accept: (delegate.accept ?? []).map(({ factory }) => factory),
+    commands: (delegate.commands ?? []).map(({ factory, commands }) => ({
+      factory,
+      commands: [...commands],
+    })),
   }));
 }
 
@@ -233,16 +236,6 @@ function setUp(ctx: UiContext): DoctorResponse {
   answer.delegates = delegatesOf(config);
   answer.factories = factoriesOf(config, ctx.home.home);
   return answer;
-}
-
-/**
- * Refuses a probe that a page of another site made the browser ask for: it could not read the
- * answer, but the agents would be started. A program sends no such header.
- */
-function refuseOtherSites(req: IncomingMessage): void {
-  const site = req.headers["sec-fetch-site"];
-  if (site !== undefined && site !== "same-origin" && site !== "none")
-    throw new HttpError(403, "forbidden: a probe from another site's page");
 }
 
 async function doctor(ctx: UiContext, probed: boolean) {

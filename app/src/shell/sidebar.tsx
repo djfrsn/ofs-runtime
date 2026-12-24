@@ -168,6 +168,14 @@ const STATES = new Map<string, readonly [Mark, string]>([
   ["cancelled", ["idle", "Cancelled"]],
 ]);
 
+const BY_HAND: readonly [Mark, string] = ["done", "Finished by hand"];
+
+/** One a person landed is finished, as the list of tasks and its own page have it. */
+const stateOf = ({ status, finishedByHand }: RecentTask) =>
+  finishedByHand === undefined
+    ? (STATES.get(status) ?? (["idle", status] as const))
+    : BY_HAND;
+
 const MINUTE = 60_000;
 
 /** `12m`, `3h`, `2d`: how long ago, as the design writes it. */
@@ -194,7 +202,7 @@ function Recents({ frame }: { readonly frame: FrameData | undefined }) {
       )}
       <ul className="shell-recents">
         {frame?.recent.map((task) => {
-          const [mark, word] = STATES.get(task.status) ?? ["idle", task.status];
+          const [mark, word] = stateOf(task);
           const detail = `${task.factory.name} · ${ageOf(task.changedAt, frame.now)}`;
           return (
             <li key={`${task.factory.id}/${task.id}`}>

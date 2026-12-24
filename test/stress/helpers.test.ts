@@ -1,0 +1,163 @@
+/**
+ * What the stress scenarios decide with (stress/lib/): a scenario is only as good as its judge, and
+ * a judge that finds nothing looks the same as a runtime with no fault.
+ */
+import { describe, expect, it } from "vitest";
+import {
+  commandProblems,
+  mostAtOnce,
+  runsOf,
+  taskSpans,
+  turnProblems,
+} from "../../stress/lib/judge.mjs";
+import { spansOf } from "../../stress/lib/marks.mjs";
+import { between, randomFrom } from "../../stress/lib/random.mjs";
+import { lastWords } from "../../stress/lib/report.mjs";
+import { percentile, readingProblems } from "../../stress/lib/timing.mjs";
+
+const TASK = "t-one";
+
+function turn(type: "turn.started" | "turn.completed", attempt = 1) {
+  const payload = { kind: "stage", visit: 1, attempt };
+  return { type, taskId: TASK, stage: "implement", payload };
+}
+
+const runner = (takeover?: string) => ({
+  type: "runner.started",
+  taskId: TASK,
+  payload: takeover === undefined ? {} : { takeover },
+});
+
+function numbers(seed: number): number[] {
+  const random = randomFrom(seed);
+  return Array.from({ length: 200 }, () => between(random, 3, 7));
+}
+
+describe("the numbers of a seed", () => {
+  it("are the same for the same seed, others for another, and in their range", () => {
+    expect(numbers(5)).toEqual(numbers(5));
+    expect(numbers(5)).not.toEqual(numbers(6));
+    expect([...new Set(numbers(5))].toSorted()).toEqual([3, 4, 5, 6, 7]);
+  });
+});
+
+describe("the most that ran at once", () => {
+  const spans = [
+    { from: 0, to: 10, units: 1 },
+    { from: 5, to: 15, units: 3 },
+    { from: 10, to: 20, units: 1 },
+    { from: 6, to: undefined, units: 9 },
+  ];
+
+  it("counts by weight, takes an end before a begin, and leaves out a span with no end", () => {
+    expect(mostAtOnce(spans)).toEqual({ most: 2, at: 5 });
+    expect(mostAtOnce(spans, ({ units }) => units)).toEqual({ most: 4, at: 5 });
+    expect(mostAtOnce([]).most).toBe(0);
+  });
+
+  it("is read from the marks of processes and from the log of a task", () => {
+    const marks = spansOf([
+      { at: 1, pid: 7, edge: "begin", what: "check", task: TASK },
+      { at: 2, pid: 8, edge: "begin", what: "command", task: TASK },
+      { at: 4, pid: 7, edge: "end" },
+      { at: 6, pid: 7, edge: "begin", what: "agent", task: TASK },
+      { at: 9, pid: 7, edge: "end" },
+    ]);
+    expect(marks.map(({ what, to }) => [what, to])).toEqual([
+      ["check", 4],
+      ["command", undefined],
+      ["agent", 9],
+    ]);
+    expect(taskSpans(marks)).toEqual([{ task: TASK, from: 1, to: 9 }]);
+    const at = (type: string, ms: number) => ({
+      type,
+      taskId: TASK,
+      time: new Date(ms).toISOString(),
+    });
+    expect(
+      runsOf([
+        at("runner.started", 1000),
+        at("runner.started", 5000),
+        at("runner.stopped", 6000),
+      ]),
+    ).toEqual([
+      { task: TASK, from: 1000 },
+      { task: TASK, from: 5000, to: 6000 },
+    ]);
+  });
+});
+
+describe("the turns of a task", () => {
+  const started = turn("turn.started");
+  const completed = turn("turn.completed");
+
+  it("may be asked again after a crash, before they were done", () => {
+    const log = [runner(), started, runner("old"), started, completed];
+    expect(turnProblems(TASK, log)).toEqual([]);
+    const retry = [turn("turn.started", 2), turn("turn.completed", 2)];
+    expect(turnProblems(TASK, [...log, ...retry])).toEqual([]);
+  });
+
+  it.each([
+    [
+      "asked again after it was done",
+      [started, completed, runner("old"), started],
+    ],
+    ["done twice", [started, completed, completed]],
+    ["not in the log as done", [started]],
+    ["asked 2 times with 0 crashes", [runner(), started, started, completed]],
+  ])("are a problem when one was %s", (problem, log) => {
+    expect(turnProblems(TASK, log).join("\n")).toContain(problem);
+  });
+});
+
+describe("the check and the command of a task", () => {
+  const log = [
+    { type: "check.ran", payload: {} },
+    { type: "command.ended", payload: {} },
+  ];
+  const check = { task: TASK, what: "check", from: 0, to: 1 };
+  const command = { task: TASK, what: "command", from: 2, to: 3 };
+
+  it("ran once each, or once more for each crash", () => {
+    expect(commandProblems(TASK, log, [check, command])).toEqual([]);
+    const cut = { ...command, to: undefined };
+    const crashed = [runner("old"), ...log];
+    expect(commandProblems(TASK, crashed, [check, cut, command])).toEqual([]);
+  });
+
+  it.each([
+    ["holds 0 ends of its check", log.slice(1), [check, command]],
+    ["its command never ran to its end", log, [check]],
+    ["started 2 times with 0 crashes", log, [check, command, command]],
+    [
+      "ran twice at the same time",
+      log,
+      [check, command, { ...command, to: 4 }],
+    ],
+  ])("are a problem when: %s", (problem, events, spans) => {
+    expect(commandProblems(TASK, events, spans).join("\n")).toContain(problem);
+  });
+});
+
+describe("times against a limit", () => {
+  it("go by the 95th percentile, so that one slow read breaks nothing", () => {
+    const samples = [...Array.from({ length: 19 }, () => 10), 900];
+    expect(percentile(samples, 0.5)).toBe(10);
+    const reading = { what: "ofs tasks", samples, limit: 100 };
+    expect(readingProblems([reading])).toEqual([]);
+    expect(readingProblems([{ ...reading, limit: 9 }])).toEqual([
+      "ofs tasks took 10 ms (95th percentile of 20), over the limit of 9 ms",
+    ]);
+  });
+});
+
+describe("the last line of a scenario that broke", () => {
+  it("fits what the checker quotes and never loses the seed", () => {
+    const settings = { OFS_STRESS_SEED: 5, OFS_STRESS_TASKS: 60 };
+    const line = lastWords([`it\nbroke ${"x".repeat(400)}`, "and"], settings);
+    expect(line).toHaveLength(300);
+    expect(line).toMatch(/^it broke x+\.\.\. \(and 1 more\) \[/);
+    expect(line).toMatch(/\[OFS_STRESS_SEED=5 OFS_STRESS_TASKS=60\]$/);
+  });
+});

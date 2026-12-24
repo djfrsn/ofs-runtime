@@ -21,7 +21,24 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "pull-card",
     surfaces: PAPER,
-    states: ["opened", "a draft in a stack, with a title", "long text"],
+    states: [
+      "opened",
+      "a draft in a stack, with a title",
+      "merged",
+      "long text",
+    ],
+  },
+  {
+    id: "pull-checks",
+    surfaces: PAPER,
+    live: true,
+    states: [
+      "a check in each state, and the description",
+      "old, of another commit, and with some folded",
+      "not read yet",
+      "beside the task",
+      "long text",
+    ],
   },
   {
     id: "wait-card",

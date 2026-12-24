@@ -118,6 +118,10 @@ gives it a step to run again, so that end is no longer its end. In the log that 
 `resolved:` line with the commit, the note, who and when. `--json` of both, the MCP task record
 and the control room's API for a task and for the task list carry a `resolved` object
 (`commit?`, `repo?`, `note`, `by`, `at`, and for a delegate's `delegate` and `for`).
+The control room's API also has what people did from outside the factory (D-step-in-1 to 4): `stepIns`
+(how often) and `finishedByHand` (`at`, `commit?`, `repo?`, also in the recent tasks of the frame) for both, and for one task `steppedIn` (each
+act: `kind`, `at`, who, `text?`, and of a take the `commit`, `repo` and `branch`) and `found` (the
+`branch` and the `signal`, `named` or `no-change`, of a task the runtime resolved).
 
 #### Resolved by the runtime
 
@@ -2293,7 +2297,7 @@ are void because the policy was edited since.
 ### `ofs say <task> [--to <worker>] <words> [--as <delegate>] [--json]`
 
 Sends your words to an agent of a task that has not ended. Quote them as one argument; they reach
-the agent exactly as you typed them.
+the agent exactly as you typed them. A delegate's words reach it with each line quoted by `>`.
 
 ```sh
 ofs say t-x7cw2p "Keep the old flag as well."
@@ -2319,8 +2323,8 @@ MCP server has no tool for it.
 It is also refused for a task that has ended, for blank words and for a worker the factory does not
 have. Every refusal exits with 2 and logs nothing.
 
-`ofs show <task>` prints the thread of each conversation a person wrote into: the messages word for
-word, each with whether it was delivered, and one line per turn with the start of the agent's
+`ofs show <task>` prints the thread of each conversation a person or a delegate wrote into: the
+messages word for word, each with whether it was delivered, and one line per turn with the start of the agent's
 reply. `ofs show --json` has the same as `thread`, which a task without messages does not have.
 
 ## How far a task runs: `ofs answer --to`
@@ -2446,8 +2450,10 @@ field (`ofs show`, `ofs tasks`):
 ## Recording what was done from outside
 
 What a person or an agent does to a task from outside the factory belongs in the task's record.
-The runtime does not notice such an act by itself: whoever did it records it with one of two
-commands. Each appends one event, `task.intervened`
+The runtime notices some pushes and merges by itself
+([`delivery.md`](delivery.md#what-the-runtime-notices)); anything else is recorded by whoever did
+it, with one of two commands. A push or a merge it noticed as well counts once in the numbers, so
+telling it is never wrong. Each command appends one event, `task.intervened`
 ([`events.md`](events.md#what-was-done-to-a-task-from-outside)), and changes nothing about the task.
 
 ### `ofs take <task> --branch <name> [--commit <sha>] [--text "<why>"] [--as <delegate>] [--json]`

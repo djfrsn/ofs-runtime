@@ -1,0 +1,54 @@
+@import "./kit.css";
+
+/* Over all of the box, its edge too, in the fill of a gate that waits. */
+.ofs-reply-cover {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-gate);
+  border-radius: inherit;
+  animation: ofs-reply-cover-in var(--ofs-duration-popup) var(--ofs-ease);
+  background: var(--ofs-status-warn-bg);
+  gap: var(--ofs-space-3) var(--ofs-space-4);
+  inset: calc(var(--ofs-border-width) * -1);
+}
+
+.ofs-reply-cover[data-leaving] {
+  animation: ofs-reply-cover-out var(--ofs-duration-hover) var(--ofs-ease);
+  animation-fill-mode: forwards;
+}
+
+.ofs-reply-cover-text {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+  gap: var(--ofs-space-2);
+  text-wrap: balance;
+}
+
+.ofs-reply-cover-text > .kit-icon {
+  width: var(--ofs-space-4);
+  height: var(--ofs-space-4);
+  flex: none;
+  color: var(--ofs-status-warn-ink);
+}
+
+@keyframes ofs-reply-cover-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ofs-reply-cover-out {
+  to {
+    opacity: 0;
+  }
+}

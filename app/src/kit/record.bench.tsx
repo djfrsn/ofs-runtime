@@ -141,6 +141,7 @@ const RECORD_STATES: readonly BenchState[] = [
               state: "stopped",
               note: "stopped here",
             },
+            { id: "k", name: "End", depth: 0, state: "hand" },
             { id: "g", name: UNBROKEN, depth: 0, state: "ahead" },
           ]}
         />
@@ -175,13 +176,27 @@ const RECORD_STATES: readonly BenchState[] = [
     name: "notice: settled",
     draw: (surface) => (
       <Notice
-        tone="done"
-        label={`Resolved, on ${surface}`}
-        title="Resolved by sam"
+        tone="hand"
+        label={`Finished by hand, on ${surface}`}
+        title="Finished by hand"
         when="2m ago"
         foot="This task failed. That stays in its log."
       >
-        Fixed by hand.
+        sam finished the work as <code>c41a9b2</code>. Fixed by hand.
+      </Notice>
+    ),
+  },
+  {
+    name: "notice: found",
+    draw: (surface) => (
+      <Notice
+        tone="found"
+        label={`Found, on ${surface}`}
+        title="Resolved by the factory"
+        when="2m ago"
+        foot="This task failed. That stays in its log."
+      >
+        The work is on <code>main</code>.
       </Notice>
     ),
   },
@@ -202,7 +217,8 @@ const RECORD_STATES: readonly BenchState[] = [
         />
         <NothingYet title="Nothing has happened yet" text={LONG} />
         <QuietLine text="A reply can be written once a stage starts." />
-        <PlainPill text="Queued" /> <PlainPill icon="check" text="Resolved" />
+        <PlainPill text="Queued" /> <PlainPill icon="check" text="Resolved" />{" "}
+        <PlainPill good icon="hand" text="Finished by hand ·" code="c41a9b2" />
       </>
     ),
   },

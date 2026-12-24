@@ -26,8 +26,8 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
   (`x-ofs.when: { gate, equals }`), so the answer decides where the work goes next in code, with
   no model call.
 - **Permissions.** Agents ask the runtime before running a command or editing a file. One policy
-  applies to every agent; `git push`, `gh pr merge`, `sudo`, the human-only `ofs` commands and
-  anything that names the state folder outside the task's workspace are denied by default.
+  applies to every agent; `git push`, `gh pr merge`, `sudo`, the `ofs` commands that no agent of
+  a task may run and anything that names the state folder outside the task's workspace are denied by default.
 - **Isolation.** Each task works in its own git worktree on a branch `ofs/<task>` — or
   `ofs/<key>-<task>` when the task carries a ticket key (`ofs run --ticket`). The files and
   the branch you have checked out are not changed; your repository's `.git` gains the task branch
@@ -220,14 +220,14 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs stop [--now]`, `ofs restart` | Stop that process after its running steps, and wait for it; `restart` then takes its place, for example after an update. |
 | `ofs triggers [<automation>]` | The poll triggers `ofs start` runs: each one's schedule, last poll and next due time, or one trigger's polls. Reads only. |
 | `ofs gates` | The open gates of every factory (`ofs inbox` is its older name). |
-| `ofs answer <gate> [choice]` | Answers a gate. Human only. |
+| `ofs answer <gate> [choice]` | Answers a gate. For a person, or a delegate they gave it to (`--as`). |
 | `ofs gate note <gate> --text "..."` | Says on an open gate who is looking at it and what they are doing. It answers nothing and stops nobody from answering. |
-| `ofs say <task> "..."` | Writes to an agent of a running task. It gets your words with its next prompt; a turn that runs now ends first. Human only. |
+| `ofs say <task> "..."` | Writes to an agent of a running task. It gets your words with its next prompt; a turn that runs now ends first. For a person, or a delegate they gave it to (`--as`). |
 | `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
 | `ofs verify <task>`, `verify --all` | Rebuilds a task from its events and reports where the state rows the runtime reads no longer agree with them. Reads only. |
-| `ofs cancel`, `retry`, `resume`, `clean` | Stop a task (human only), retry a failed one (human only), continue one, remove finished worktrees. |
-| `ofs resolve <task> --note "..."` | Records that a person finished a failed or cancelled task's work by hand. The status does not change. Human only. |
-| `ofs accept <task>`, `accept --all` | Let a task run under factory files that changed since it started. Human only. |
+| `ofs cancel`, `retry`, `resume`, `clean` | Stop a task, retry a failed one (each for a person, or a delegate they gave it to with `--as`), continue one, remove finished worktrees. |
+| `ofs resolve <task> --note "..."` | Records that a person finished a failed or cancelled task's work by hand. The status does not change. For a person, or a delegate they gave it to (`--as`). |
+| `ofs accept <task>`, `accept --all` | Let a task run under factory files that changed since it started. For a person; for one task also a delegate they gave it to (`--as`). |
 | `ofs evidence <task>` | Writes the task's evidence sheet: one HTML file with every criterion, its status and its proof. |
 | `ofs score <task>`, `ofs bench <suite>` | LLM-judge scorers and benchmarks that compare configurations. |
 | `ofs bench reviewers` | Plants known bugs in changes and counts how many each reviewer model catches. |
@@ -241,8 +241,8 @@ find the factory that drives that repository. Full reference: [`docs/cli.md`](do
 ## Use it from Claude Code (the integration)
 
 The Claude Code integration lets the Claude Code session you are working in hand work to your factory and check
-on it. It can start tasks and read tasks, gates and logs. It cannot answer a gate, cancel, retry,
-resolve or write to a running task: those stay with you.
+on it. It can start tasks and read tasks, gates and logs. It has no tool to answer a gate, cancel, retry,
+resolve or write to a running task: you do those on the command line, or a delegate you gave them to.
 
 ```sh
 claude plugin marketplace add gigabrain-os/ofs-runtime

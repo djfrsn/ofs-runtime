@@ -4,12 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { itemsOf } from "../../factory/poll/issues.mjs";
-import {
-  alreadyAsked,
-  FIX_LABEL,
-  fixIssue,
-  suiteIssue,
-} from "../../quality/time-issue.ts";
+import { alreadyAsked, FIX_LABEL } from "../../quality/fix-issue.ts";
+import { fixIssue, suiteIssue } from "../../quality/time-issue.ts";
 
 const PIN = { job: "tests", margin: 0.25, fileSeconds: 32, totalSeconds: 100 };
 const SLOW = { name: "test/exec/slow.test.ts", seconds: 33.72 };

@@ -18,9 +18,12 @@ On the left, from top to bottom:
   not in the head: it is the first thing of the timeline.
 - **Its state** as a pill (**Waiting on you**, **Running**, **Starting** while a runner has taken
   it and no stage has begun, **Held**, **Failed**, **Completed**, **Queued**, **Cancelled**,
-  **Waiting to run again**), a pill **Resolved** when a person marked it so, the chip that says how
+  **Waiting to run again**), a pill **Resolved** when the runner found its work in the
+  target branch, the chip that says how
   it was started, as on the Dashboard, and in words who started it and how long ago.
-- **The request**, in a bubble; of a queued task that an automation started, in a card that names
+  A task a person landed has one green pill in place of both, **Finished by hand**, with the first
+  seven characters of the commit where one is recorded.
+- **The request**, in a bubble as wide as the list under it; of a queued task that an automation started, in a card that names
   the automation and what it asked about.
 - **What happened, stage by stage**: for each visit of a stage a line "Worked for 4m 2s", the stage
   with what became of it ("Completed in 4m 2s", "Running for 8m", "Failed after 22m", "Visit 2 · …"),
@@ -35,11 +38,18 @@ On the left, from top to bottom:
   that was answered is a row in its place: its name, the answer, who gave it and how long it waited. A
   gate that waits is a card in its place: what it asks, what the stage gave it (as Markdown), a note of
   whoever is looking at it, and **Your answer**. What holds the task is a card too. Then come how the
-  task ended (the reason of a failure, "Cancelled", and a card **Marked resolved** with who, when,
-  the commit and the note), and the stages of the blueprint it has not started. A queued task has a
+  task ended (the reason of a failure, "Cancelled"), how it was settled (below), and the stages of the blueprint it has not started. A queued task has a
   card "Nothing has run yet" instead, and one that is starting a card with the stage it starts at
   and the stages ahead, each with its description from the factory's file. A completed task has one line over the list: how long it took,
   and how many stages, gates and workers.
+- **When somebody stepped in** from outside the factory: a card at its time among the stages, with
+  what was done, who did it, when, and the words they left. A take, a push, a merge, a rerun, a change
+  of the machine's config, a change in the worktree and a note come from `ofs take` and `ofs note`; a
+  retry and a cancel from their commands. A delegate reads "by foreman-bot for sam" where the log has
+  the person. A resolved task ends with **Marked resolved** (the commit and the note), or with **Found
+  the work on** the branch when the runner found it, and by what. Only what somebody recorded is here:
+  the factory does not notice a push, a merge or a rerun by itself. The words are drawn as plain text,
+  and long ones scroll in the card.
 - **The box of a reply** to the worker, with the messages that wait over it
   ([below](#a-message-to-a-worker)); before the first stage has begun, one line that says a reply can
   be written then.
@@ -50,12 +60,14 @@ any other ([Starting and stopping the runner](dashboard.md#starting-and-stopping
 
 On the right: a card of **facts** (status, who started it, the stage under its scopes, the attempt
 under way or the attempts of the last visit, and the visits, with their limits, the gates that were
-answered while the task runs, who resolved it and the commit they named, the worker and its model, the branch, the pull request, the digest
+answered while the task runs, how often people stepped in and who ("3 · sam"; notes are counted apart), when it was finished or resolved and the commit, the worker and its model, the branch, the pull request, the digest
 of the factory's files with "changed since" when they changed, the cost, when it started and ended),
 and **the path through the blueprint**: every stage and gate in the blueprint's order, nested scopes
 indented (a gate that has the name of its stage is no row of its own, and the stage's row is the one
 that waits), with a green dot for what is passed, a yellow square with a ring where the task waits or is
-held, a blue one where it runs, a red one where it failed, and a hollow one for what is ahead. When
+held, a blue one where it runs, a red one where it failed, and a hollow one for what is ahead. Of a task
+a person landed the end has a grey dot, and a line under the path says what that means; which stages
+the person did is not recorded, so no other dot changes. When
 the factory's files cannot be read or do not validate the path says "Not available", and the stages
 that are not started are left out.
 
@@ -65,9 +77,11 @@ the design's order, under the words where they do not fit beside them: **Cancel 
 back to** the stage before (both switched off), **Mark resolved**, and **Retry from** the stage. A
 cancelled task has **Retry from** alone, as its board has, switched off: `ofs retry` takes a failed
 task only. The pill of a failed task has a round
-dot, as the board has, and not the kit's square; so has the pill of one that runs or starts, in blue. A task that was marked resolved has
-one notice instead: who resolved it and when, where the work is, the note, and that its end stays in
-its log.
+dot, as the board has, and not the kit's square; so has the pill of one that runs or starts, in blue. A task whose work is
+done has one notice instead. **Finished by hand**: who landed it and when, where the work is, the first
+line of the note, that it counts as finished with help, and that its own end stays in its log and its
+numbers; a completed task has it too when a merge by hand is recorded. **Resolved by the factory**:
+where the runner found the work, and by which of its two signals.
 
 In the top bar the page says where the reader is: the factory, **Tasks** (the way back), and the
 task's name. The window's title begins with the task's name too. A row of the Tasks list opens this
@@ -135,13 +149,14 @@ the tooltip "Not built yet":
 | Control | Where | What it will do |
 | --- | --- | --- |
 | The pencil | After the task's name | Rename the task |
-| **Artifacts** | The first tab of the card of facts | The pull request, the documents, the screenshots, the commits and the changed files |
+| Most of **Artifacts** | The first tab of the card of facts; off for a task without a pull request | The documents, the screenshots, the commits and the changed files. The pull request is there |
 | **Open full output** | A gate that waits | All of what the stage gave the gate |
 | **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage the person picks. The runtime has no such command: a task goes back only along an answer its gate declares, and those answers are choices of the form already |
 | **Retry from** a stage | The notice of a cancelled task | The design has it; `ofs retry` takes only a task that failed |
 | **Cancel task** | The notice of a failed task | The design has it; `ofs cancel` takes only a task that has not ended |
 | **Show output** | Under an attempt that did not end well | The output of the check or the turn. The task's answer does not carry it |
-| **Open on GitHub** | The notice of a resolved task | Open the commit. It is a link where the task has a pull request |
+| **Open on GitHub** | The notice of a task that was finished by hand or found | Open the commit. It is a link where the task has a pull request |
+| **Compare on GitHub** | The notice of a task found by what its branch changes | Compare its branch with the branch that has the work |
 | **Queue** | The facts of a queued task | Its place among the queued tasks, which the task's answer does not say |
 | **Keep the old definition for this task** | The card of a held task | Go on under the files the task started with |
 | **View changes** | The card of a held task | What changed in the factory's files |
@@ -176,6 +191,9 @@ made up for it:
 - **The gates in the list of a starting task**, and "1 ahead" in the pill of a queued one.
 - **The files that changed in a held task's factory**, and the commit they changed at. A hold has the
   two digests only.
+- **More of a step-in than its record says.** The commits of a push as such, with their titles, how the checks
+  of a rerun ended, where a merge went, what a setting was before and after, and who a delegate acted
+  for when it recorded a take or a note: the log has the words that were left, and none of these.
 - **Commits and changed lines.** The task's answer has neither.
 
 Owed to the design, and not built yet:
@@ -270,7 +288,7 @@ did (`src/ui/server/api/course-types.ts`); it is read before the page is drawn. 
 
 - **A delivery** is one row marked `runtime`, its steps (update from the base with the commits and
   what merged, push, open or update the pull request, a failed step with its reason), and
-  the pull request's card. A conflict shows the failed merge with its
+  the pull request's card ([below](#the-pull-request-live)). A conflict shows the failed merge with its
   files and the card "Sent back to <worker> at <stage>".
 - **A review** is the runtime's own review: adapter and model, the verdict, each finding with its
   file and line, its severity and what it blocks, the risk tier, the criteria, whether it was posted
@@ -281,15 +299,42 @@ did (`src/ui/server/api/course-types.ts`); it is read before the page is drawn. 
   times out, how often it ran, the last of its runs. Landing is on no board; it is drawn in the
   grammar of the board `RunWaitStage`. When a landing failed and the ship gate is open again, a note
   after the command points to the gate, and the reason is in what the gate presents.
-- The card of facts gains Target branch, Merge, Review round, "Runs again" and "Times out".
+- The card of facts gains Target branch, CI, Merge, Review round, "Runs again" and "Times out".
 
-Drawn switched off with "Not built yet", because the runtime does not store it: the pull request's
-title, its state after it was opened, its description, its CI checks one by one, who a change
+Drawn switched off with "Not built yet", because the runtime does not store it: who a change
 conflicted with, "What the reviewer sees", the checks of the last run of a wait, the table of a
 wait's ends, "Stop waiting…" and "Poll now". Not built: the strip of earlier stages and "Merge queue
 rejected" of the board `RunConflict`, the end note of `RunReviewLoop`, the side rows Base and
 Validation. The board's review shows people's comments from the forge; the page shows the runtime's
 review, with no person's initial.
+
+### The pull request, live
+
+The card of the last delivery to a pull request shows it as the forge has it: title, state, folded
+description, and a row for each check with its state and its time. The facts "Pull request" and
+"CI" and the tab **Artifacts** say the same in a line. Who reads it, when, and as whom:
+[The one read of the forge](../ui.md#the-one-read-of-the-forge). The card of an earlier delivery
+keeps what the log says of it.
+
+- **Order.** The required ones first, a failed one of them on top; then the others, a failed one of
+  those first. What passed beyond 15 rows and what was skipped are folded into a count. A skipped check is
+  in no "2 of 3 passed". A job that ran again counts once, by its newest attempt.
+- **Age.** The heading names the commit the checks are of and says how long ago they were read. A
+  running check's time counts on in its place; a screen reader hears the count of checks when it
+  changes and no seconds.
+- **Another commit.** When the task has pushed a newer commit than the forge answers for, the card
+  names both and shows no check. When the newest commit is one the task did not push, its checks are
+  shown, and the card says whose they are.
+- **A read that failed.** What was read last stays, with its age and the reason, and no time counts
+  on. With nothing read before, the card says why there is none. Nothing that was not read is called
+  passed.
+- **Landed.** A change the runtime landed with its own push leaves a pull request the forge calls
+  closed. The log knows that it landed, and the card says "Landed" with the commit.
+
+What differs from the board `RunDelivery`: the order (the board has the checks as they are declared),
+the commit and the age at the end of the heading, and the words after a check's name, which are the
+step a running or failed job is at or the workflow it is of; the board shows the job's command and a
+count of its tests, which the forge does not give.
 
 ## A stage in depth
 
@@ -359,6 +404,13 @@ would go to or why the task takes none, by the rule the command is held to (`rec
 | Waits for the worker's next prompt | Over the box, with an edge of dashes: "Queued". It counts as delivered when the turn that carries it ends, as in `ofs show` |
 | Was delivered | Among what happened, at the time it was sent, with when it was delivered |
 | Was not delivered before the task ended | The same place, and it says so |
+
+While a gate of the task is open a layer in the colour of a gate that waits lies over the whole box:
+"This task is waiting for your answer", or "for an answer" where it is not this person's to give
+here or a delegate is at it, and **Go to the question**, which opens the timeline, brings the oldest
+open gate into view and puts the focus in its form. The box keeps its size, its place and the words
+typed in it, and cannot be reached until the gate is answered. A task that is held has no such layer. `ofs say`
+takes a message at a gate as before; on the page, the note of the question is the place for words.
 
 No message interrupts a turn, and the line at the foot of the box says when one reaches the worker:
 with its next prompt, after a turn under way; if the task gives it one, where the task waits at a

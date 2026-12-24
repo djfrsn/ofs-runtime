@@ -1,6 +1,8 @@
 /**
  * The built CLI (`dist/cli/main.js`) for commands that run no agent turn, plus `ofs doctor`
- * in process. Every run sets OFS_HOME to a temp directory.
+ * in process. One command of each kind is a process: text, JSON, a folder it is asked in, and the
+ * exit codes 0, 1 and 2. The others run in process over the same home. Every run sets OFS_HOME to
+ * a temp directory.
  */
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
@@ -41,7 +43,7 @@ describe("ofs (built CLI, no agent turns)", () => {
     return { status: r.status, stdout: r.stdout, stderr: r.stderr };
   }
 
-  it("registers, maps, queues, lists and reports exit codes", () => {
+  it("registers, maps, queues, lists and reports exit codes", async () => {
     const home = temp("home");
     const factory = writeFactory(temp("factory"), {
       name: "bin-factory",
@@ -74,13 +76,12 @@ describe("ofs (built CLI, no agent turns)", () => {
       expect(help.stdout).toContain(`  ${command} `);
     }
     expect(bin(["nope"], home).status).toBe(2);
-    expect(bin(["run"], home).status).toBe(2);
+    expect((await cli(["run"], { home })).code).toBe(2);
 
     const registered = bin(["register", factory], home);
     expect(registered.status).toBe(0);
-    expect(bin(["checkout", "acme-test/bin", repo], home).stdout).toBe(
-      `acme-test/bin -> ${repo}\n`,
-    );
+    const mapped = await cli(["checkout", "acme-test/bin", repo], { home });
+    expect(mapped.out).toBe(`acme-test/bin -> ${repo}\n`);
 
     const queued = bin(
       ["run", "queued from the binary", "--detach", "--json"],
@@ -112,13 +113,13 @@ describe("ofs (built CLI, no agent turns)", () => {
     expect(list.map((f) => [f.name, f.tasks.queued])).toEqual([
       ["bin-factory", 1],
     ]);
-    expect(bin(["inbox"], home).stdout).toBe("no open gates\n");
+    expect((await cli(["inbox"], { home })).out).toBe("no open gates\n");
     const tasks = parseJson(
       z.array(z.looseObject({ id: z.string() })),
-      bin(["tasks", "--json"], home, repo).stdout,
+      (await cli(["tasks", "--json"], { home, cwd: repo })).out,
     );
     expect(tasks.map((t) => t.id)).toEqual([task.id]);
-    expect(bin(["log", task.id], home).stdout).toContain(
+    expect((await cli(["log", task.id], { home })).out).toContain(
       'task created: "queued from the binary"',
     );
 
@@ -128,10 +129,10 @@ describe("ofs (built CLI, no agent turns)", () => {
       "error: no gate g-zzzzzz in any registered factory\n",
     );
 
-    const cancelled = bin(["cancel", task.id], home);
-    expect(cancelled.status).toBe(0);
+    expect((await cli(["cancel", task.id], { home })).code).toBe(0);
     expect(bin(["resume", task.id], home).status).toBe(1);
-    expect(bin(["unregister", "bin-factory"], home).status).toBe(0);
+    const gone = await cli(["unregister", "bin-factory"], { home });
+    expect(gone.code).toBe(0);
   });
 });
 

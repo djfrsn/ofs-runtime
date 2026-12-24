@@ -15,8 +15,17 @@ export interface RunnerPayloadMap {
     takeover?: { previousRunner: string };
     actor?: Actor;
   };
-  /** `actor`: who asked for the stop (`ofs stop`), when one ended this run before its task did. */
-  "runner.stopped": { runner: string; status: TaskStatusValue; actor?: Actor };
+  /**
+   * `actor`: who asked for the stop (`ofs stop`), when one ended this run before its task did.
+   * `branchTip`: the commit the task's branch was at when this run let go of it; absent for a task
+   * without one git worktree and in a log written before it was recorded.
+   */
+  "runner.stopped": {
+    runner: string;
+    status: TaskStatusValue;
+    branchTip?: string;
+    actor?: Actor;
+  };
   error: { during: string; message: string; cut?: TurnCutPayload };
   // --- checkpoint ----------------------------------------------------------------
   /** Closes every executor step: the task's status and position after the step. */

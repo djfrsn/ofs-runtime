@@ -2,11 +2,12 @@
  * What the parts of a page with a long list do and say, without a browser: the tabs by state, the
  * bar, the rows and the first-use picture. Their look: `test/browser/next/tasks.test.ts`.
  */
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { FirstUse } from "./first-use.tsx";
 import { FilterMenu, ListBar, ListPage, Segments } from "./list-bar.tsx";
-import { type LongRow, LongRows, type RowMark } from "./long-rows.tsx";
+import { type LongRow, LongRows } from "./long-rows.tsx";
+import type { RowMark } from "./row-mark.tsx";
 import { StateTabs } from "./state-tabs.tsx";
 
 const TABS = [
@@ -173,7 +174,7 @@ const row = (id: string, other: Partial<LongRow> = {}): LongRow => ({
   text: `task ${id}`,
   mark: "running",
   state: "Running",
-  cost: { text: "$1.00", detail: "As reported" },
+  cost: "$1.00",
   at: "2026-01-15T10:30:00.000Z",
   ...other,
 });
@@ -186,8 +187,7 @@ test("a row is a link named by its text and its state, with its facts in one ord
       now={NOW}
       rows={[
         row("1", {
-          title: "task 1 · X-1",
-          back: { count: 1200, detail: "How often it was sent back" },
+          back: 1200,
           pill: { state: "fail", word: "Failed at check", detail: "why" },
           place: "check",
           start: { text: "Manual", detail: "Started by hand" },
@@ -206,14 +206,12 @@ test("a row is a link named by its text and its state, with its facts in one ord
   expect(first?.textContent).toBe(
     "task 1, Running sent back 1,200× Failed at check: why check Manual $1.00 12m",
   );
-  expect(first?.querySelector(".ofs-long-text")?.getAttribute("title")).toBe(
-    "task 1 · X-1",
+  // What it says when it is pointed at is the kit's, not a title of the browser's.
+  expect(first?.querySelector(".ofs-long-text")?.hasAttribute("title")).toBe(
+    false,
   );
   expect(second?.textContent).toBe(
     "task 2, Running  Queued: It waits   $1.00 not recorded",
-  );
-  expect(second?.querySelector(".ofs-long-text")?.getAttribute("title")).toBe(
-    "task 2",
   );
 });
 
@@ -223,7 +221,7 @@ test.each([
   ["held", ".ofs-long-bars"],
   ["running", ".ofs-long-play"],
   ["queued", "[data-mark=queued] .kit-icon"],
-  ["done", "[data-mark=done] .kit-icon"],
+  ["done", "[data-mark=done] [data-icon=done]"],
   ["ended", "[data-mark=ended] .kit-icon"],
 ] satisfies [RowMark, string][])(
   "a row that is %s has its own mark, which is not read out",
@@ -235,6 +233,38 @@ test.each([
     expect(link.textContent).toBe("task 1, Running     $1.00 12m");
   },
 );
+
+const pointed = row("1", {
+  key: "X-1",
+  tip: () => ({
+    state: "Running",
+    when: "for 12m",
+    why: "Waits for a check",
+    facts: [{ name: "Cost so far", text: "~ $1.00", detail: "Estimated" }],
+  }),
+});
+
+test("a row that has the focus says more of itself, by the one tooltip of the list, until Escape", async () => {
+  render(<LongRows label="Tasks" now={NOW} rows={[pointed, row("2")]} />);
+  const [first, second] = screen.getAllByRole("link");
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  act(() => first?.focus());
+  const tip = await screen.findByRole("tooltip");
+  expect(tip.textContent).toBe(
+    "Running for 12m Waits for a check Cost so far ~ $1.00 Estimated X-1",
+  );
+  expect(first?.getAttribute("aria-describedby")).toBe(tip.id);
+  expect(second?.hasAttribute("aria-describedby")).toBe(false);
+  // One that has nothing to add says its state.
+  act(() => second?.focus());
+  await expect
+    .poll(() => screen.getByRole("tooltip").textContent?.trim())
+    .toBe("Running");
+  expect(first?.hasAttribute("aria-describedby")).toBe(false);
+  expect(second?.getAttribute("aria-describedby")).toBe(tip.id);
+  fireEvent.keyDown(document.body, { key: "Escape" });
+  await expect.poll(() => screen.queryByRole("tooltip")).toBeNull();
+});
 
 test("of a long list only the rows near what is seen are in the document, each with its place of all, and no other was ever drawn", () => {
   const rows = Array.from({ length: 3000 }, (_, at) => row(String(at)));
