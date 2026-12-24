@@ -5,8 +5,8 @@
  * holds the scripts and no page that could be built, so nothing is recorded here; a real
  * recording is in `test/browser/next/walkthrough.test.ts`.
  */
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { storedDocuments } from "../../src/documents/log.js";
 import type { OfsEvent } from "../../src/exec/events.js";
@@ -14,6 +14,7 @@ import { reply } from "../../src/exec/fake-agent.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import type { Json } from "../../src/model/types.js";
+import { useBuiltCli } from "../helpers/built-cli.js";
 import { makeDeliveryRepos, mapRoles, setupGh } from "../helpers/delivery.js";
 import { createsPr, noPrThen } from "../helpers/fake-gh.js";
 import {
@@ -28,6 +29,7 @@ import {
 import { cli, fakeDrivers, taskIdFrom, useTemp } from "./helpers.js";
 
 const temp = useTemp("file");
+const { entry } = useBuiltCli("modules");
 const PR_URL = "https://github.com/gigabrain-os/ofs-runtime/pull/42";
 
 const SCRIPTS = Object.fromEntries(
@@ -47,6 +49,25 @@ const WALKTHROUGH: Json = {
     { click: { role: "button", name: "Save" }, caption: "It saves" },
   ],
 };
+
+/**
+ * `env` with an `ofs` first on its path: this build's, as a command has it from a built runner.
+ * The runner of these tests is the sources, which give a command none (`ownCliFolder`).
+ */
+function withOfs(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const bin = temp("bin");
+  writeFileSync(
+    join(bin, "ofs"),
+    `#!/bin/sh\nexec '${process.execPath}' '${entry()}' "$@"\n`,
+    { mode: 0o755 },
+  );
+  writeFileSync(
+    join(bin, "ofs.cmd"),
+    `@"${process.execPath}" "${entry()}" %*\r\n`,
+  );
+  const path = `${bin}${delimiter}${env["PATH"] ?? ""}`;
+  return { ...env, PATH: path, Path: path };
+}
 
 /** Runs a task whose implementer changes `files` and ends with `outputs`, up to its gate. */
 async function task(
@@ -96,7 +117,7 @@ async function task(
     home,
     cwd: checkout,
     driverFactory: drivers.factory,
-    env: gh.env,
+    env: withOfs(gh.env),
   });
   expect(run.err).toBe("");
   const id = taskIdFrom(run.out);
@@ -172,7 +193,7 @@ describe.concurrent("the walkthrough stages of factory/", () => {
     expect(outputsOf(t.events, "walkthrough")).toMatchObject([
       {
         recorded: false,
-        missing: ["the implementer gave no walkthrough"],
+        missing: ["the implementer gave no walkthrough with steps"],
       },
     ]);
   });
@@ -203,6 +224,9 @@ describe.concurrent("the walkthrough stages of factory/", () => {
   it("go on in a branch cut before the scripts were on main, and past one that crashes", async () => {
     const before = await task(PAGE, { walkthrough: WALKTHROUGH }, {});
     expect(stagesOf(before.events)).not.toContain("walkthrough");
+    expect(outputsOf(before.events, "pages_changed")).toEqual([
+      { pages: "none", reason: "this branch has no factory/walkthrough/" },
+    ]);
     expect(stagesOf(before.events)).toContain("ship");
     const broken = await task(
       PAGE,

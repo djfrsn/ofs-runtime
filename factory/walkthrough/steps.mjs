@@ -48,7 +48,8 @@ function readStep(value) {
   const step = isRecord(value) ? value : {};
   const caption = isText(step.caption) ? step.caption.trim().slice(0, CAPTION) : "(no caption)";
   const read = { caption };
-  if (isText(step.criterion)) read.criterion = step.criterion.trim().slice(0, 20);
+  const criterion = Number.isInteger(step.criterion) ? String(step.criterion) : step.criterion;
+  if (isText(criterion)) read.criterion = criterion.trim().slice(0, 20);
   const acts = ACTS.filter((act) => step[act] !== undefined);
   try {
     if (acts.length !== 1) throw new Error(`a step has one of ${ACTS.join(", ")}`);

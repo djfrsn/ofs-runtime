@@ -92,7 +92,7 @@ describe("the steps of a walkthrough", () => {
       kind: "motion",
       steps: [
         { ...OPEN, criterion: "AC1" },
-        { click: part, caption: "Save it" },
+        { click: part, caption: "Save it", criterion: 2 },
         { type: { role: "textbox", name: "Name", text: "x" }, caption: "Name" },
         { press: "Enter", caption: "Done" },
         { wait: { role: "dialog", name: "Saved" }, caption: "It is saved" },
@@ -108,7 +108,7 @@ describe("the steps of a walkthrough", () => {
           caption: "The workbench",
           criterion: "AC1",
         },
-        { act: "click", part, caption: "Save it" },
+        { act: "click", part, caption: "Save it", criterion: "2" },
         {
           act: "type",
           part: { role: "textbox", name: "Name" },
@@ -188,9 +188,9 @@ describe("factory/walkthrough/record.mjs", () => {
     expect(r.code, r.said).toBe(0);
     expect(r.outputs).toMatchObject({
       recorded: false,
-      missing: ["the implementer gave no walkthrough"],
+      missing: ["the implementer gave no walkthrough with steps"],
     });
-    expect(r.said).toContain("the implementer gave no walkthrough");
+    expect(r.said).toContain("the implementer gave no walkthrough with steps");
     expect(r.document).toBeUndefined();
   });
 
@@ -215,6 +215,26 @@ describe("factory/walkthrough/record.mjs", () => {
     expect(r.document).not.toContain("The first");
     expect(r.document).toContain(git(repo, "rev-parse", "HEAD"));
     expect(r.outputs.bytes).toBe(Buffer.byteLength(r.document ?? ""));
+  });
+
+  // The document goes with the pull request.
+  it("names no folder of this machine when a build fails", () => {
+    mkdirSync(join(repo, "app/node_modules/vite"), { recursive: true });
+    writeFileSync(join(repo, "app/node_modules/vite/package.json"), "{}");
+    mkdirSync(join(repo, "scripts"));
+    writeFileSync(
+      join(repo, "scripts/build-app.mjs"),
+      `import { homedir } from "node:os";
+console.error("npm --prefix " + process.cwd() + "/app --cache " + homedir() + "/.npm by " + process.execPath + " exited with 1");
+process.exit(1);`,
+    );
+    const r = recorded([{ walkthrough: { steps: [OPEN] } }]);
+    expect(r.code, r.said).toBe(0);
+    const said =
+      "The walkthrough could not be recorded: npm --prefix ./app --cache ~/.npm by node exited with 1";
+    expect(r.outputs.missing).toEqual([said]);
+    expect(r.said).toContain(said);
+    expect(r.document).toContain(said);
   });
 });
 

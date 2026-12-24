@@ -17,7 +17,8 @@
 // OFS_UI_BROWSER as for the browser tests (default: the installed Chrome).
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { documentOf } from "./document.mjs";
 import { newestWalkthrough } from "./steps.mjs";
 
@@ -65,6 +66,17 @@ function treeBefore(base) {
   build(tree);
   return tree;
 }
+
+/** The folders of this machine that a program's words may name, the inner ones first. */
+const PLACES = [
+  [process.cwd(), "."],
+  [process.execPath, "node"],
+  [homedir(), "~"],
+].filter(([path]) => path !== dirname(path));
+
+/** Words without those folders: the document goes with the pull request. */
+const withoutPlaces = (text) =>
+  PLACES.reduce((said, [path, name]) => said.replaceAll(path, () => name), text);
 
 /** What `make` gives, or a note that begins with `what`. */
 function attempt(what, notes, make) {
@@ -116,7 +128,7 @@ function record(env) {
     log.split("\n").flatMap((line) => (line.trim() === "" ? [] : [JSON.parse(line)])),
   );
   if (walkthrough === undefined)
-    return { recorded: false, missing: ["the implementer gave no walkthrough"], commit };
+    return { recorded: false, missing: ["the implementer gave no walkthrough with steps"], commit };
 
   const notes = [...walkthrough.notes];
   const times = {};
@@ -125,11 +137,13 @@ function record(env) {
   );
   const told = {
     kind: walkthrough.kind,
-    steps: walkthrough.steps,
     ...played,
+    steps: (played?.steps ?? walkthrough.steps).map((step) =>
+      step.missing === undefined ? step : { ...step, missing: withoutPlaces(step.missing) },
+    ),
     commit,
     base: env.OFS_TASK_BASE,
-    notes: [...notes, ...(played?.notes ?? [])],
+    notes: [...notes, ...(played?.notes ?? [])].map(withoutPlaces),
   };
   const text = documentOf(told);
   writeFileSync(DOCUMENT, text);
@@ -150,7 +164,7 @@ let outcome;
 try {
   outcome = record(process.env);
 } catch (error) {
-  outcome = { recorded: false, missing: [error.message] };
+  outcome = { recorded: false, missing: [withoutPlaces(error.message)] };
 }
 try {
   // The pictures, and the pages before the change.

@@ -304,8 +304,8 @@ blueprint:
 
     # The walkthrough of a page (docs/delivery.md, "The walkthrough of a page"): a change of the
     # control room's pages gets a short recording of the page being used, on the task and on its
-    # pull request. No model is called, and neither stage ever stops a task: whatever their
-    # command ends with is a success, and what is missing is in the outputs and in the document.
+    # pull request. No model is called, and neither stage holds a task up: every exit code of
+    # their commands is a success, and what is missing is in the outputs and in the document.
     # To turn it off, write `deliver` for `pages_changed` in the two edges that name it. Two stages,
     # so that a task that changes no page pays for one list of files and is not told that a
     # document is missing (D-walkthrough-2).
@@ -321,7 +321,7 @@ blueprint:
             if [ -f factory/walkthrough/pages.mjs ]; then
               node factory/walkthrough/pages.mjs
             else
-              printf '{"pages":"none"}' > "$OFS_OUTPUTS_FILE"
+              printf '{"pages":"none","reason":"this branch has no factory/walkthrough/"}' > "$OFS_OUTPUTS_FILE"
             fi
           timeoutSeconds: 120
           weight: 0

@@ -1152,12 +1152,13 @@ and `deliver`, and the scripts in `factory/walkthrough/`; no model is called
 2. **`pages_changed`** lists the files the task changed under `app/src`, tests left out. With none
    the task goes to `deliver`.
 3. **`walkthrough`** builds the page, serves it as the browser tests do, and plays the steps in the
-   installed Chrome (`OFS_UI_BROWSER` names another). Each step is shown for four seconds or more,
-   the whole for 20 to 40 seconds.
+   installed Chrome (`OFS_UI_BROWSER` names another, where the machine's `commands.env.pass` lists
+   it). Each step is shown for four seconds or more, the whole for 20 to 40 seconds.
 
 **The document** (`walkthrough.html`) holds the recording with each caption under the picture, the
 steps with the time each begins, the commit, and a still before and after the change of each
-address that the commit the branch was cut from has too. A document is at most 2 MiB; the recording
+address that the task's base has too: the commit the branch was cut from, or the newest one of
+`main` that it has taken in since. A document is at most 2 MiB; the recording
 and the stills are held to 1,000,000 bytes, a third more as text, so that the recordings of six
 rounds fit in what a task may hold (D-walkthrough-7).
 
