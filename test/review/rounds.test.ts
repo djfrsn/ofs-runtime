@@ -121,6 +121,28 @@ describe("standingSection", () => {
     expect(text).toContain("This is the last review this task may make.");
   });
 
+  it("says which entries the limit counts, and that a retry let one past it", () => {
+    const moved = standingSection({
+      visit: 5,
+      towardLimit: 3,
+      maxVisits: 4,
+      earlier: [],
+    }).join("\n");
+    expect(moved).toContain(
+      "this is entry 5. The limit counts 3 of them: the others were in rounds the target branch caused.",
+    );
+    expect(moved).not.toContain("the last review");
+    const retried = standingSection({
+      visit: 5,
+      maxVisits: 4,
+      afterRetry: true,
+      earlier: [],
+    }).join("\n");
+    expect(retried).toContain(
+      "This entry is one more than the limit allows, let through by a person's retry of the task.",
+    );
+  });
+
   it("numbers the review by the reviews made, not by the entries", () => {
     // Entry 1 was skipped for low risk, so entry 3 is the second review.
     const text = standingSection({

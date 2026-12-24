@@ -14,7 +14,11 @@ import { taskDelivery } from "../deliver/state.js";
 import type { DeliverProblem } from "../deliver/target.js";
 import { expectedCandidate, syncRecorded } from "../deliver/sync-log.js";
 import type { SyncResult } from "../deliver/sync.js";
-import type { DeliverSyncedPayload } from "../deliver/sync-types.js";
+import {
+  SYNC_FILES_MAX,
+  type DeliverSyncedPayload,
+} from "../deliver/sync-types.js";
+import type { DeliveryReturn } from "./visit-limit-types.js";
 import { z } from "zod";
 import type { Json, JsonObject } from "../model/types.js";
 import type { OfsEvent } from "./events.js";
@@ -179,7 +183,22 @@ export function inTheWayRepair(paths: readonly string[]): SyncRepair {
   return {
     reason: `Merging the target branch would overwrite files in the task's worktree that git does not track (ignored or untracked files), listed below as JSON strings. The runtime moved nothing. Remove or move those files if they are not needed, or say in the stage's outputs why they are`,
     details: paths.map((f) => JSON.stringify(f)).join("\n"),
+    moved: true,
+    sentBack: withFiles(
+      "merging the target branch would overwrite files in the task's worktree that git does not track",
+      paths,
+    ),
   };
+}
+
+/** A return with the files that caused it, as many as an event lists. */
+function withFiles(reason: string, paths: readonly string[]): DeliveryReturn {
+  const sentBack: DeliveryReturn = {
+    reason,
+    files: paths.slice(0, SYNC_FILES_MAX),
+  };
+  if (paths.length > SYNC_FILES_MAX) sentBack.fileCount = paths.length;
+  return sentBack;
 }
 
 /**
@@ -206,6 +225,10 @@ export function deliveryHead(
 interface SyncRepair {
   reason: string;
   details: string;
+  /** Only the target caused it: it moved, and conflicts with the work (`target-round.ts`). */
+  moved: boolean;
+  /** The same for a person, at the gate at a visit limit. */
+  sentBack: DeliveryReturn;
 }
 
 /**
@@ -230,6 +253,11 @@ export function syncRepair(
     return {
       reason: `The target branch ${base} is at ${target}, and the runtime could not merge it: ${p.reason ?? "git refused"}. ${how} if it can be, or say in the stage's outputs why it cannot. ${keep}`,
       details: "",
+      // Two branches that share no history: another round of the same kind would not change it.
+      moved: false,
+      sentBack: {
+        reason: `the target branch ${base}, at ${target}, could not be merged: ${p.reason ?? "git refused"}`,
+      },
     };
   const n = result.conflicts.length;
   const conclude = runtimeCommits
@@ -238,6 +266,11 @@ export function syncRepair(
   return {
     reason: `The target branch ${base} is at ${target}, and merging it into the task's branch conflicts in ${n} ${n === 1 ? "file" : "files"}, listed below as JSON strings. ${how} and resolve the conflicts; ${conclude}. ${keep}`,
     details: result.conflicts.map((f) => JSON.stringify(f)).join("\n"),
+    moved: true,
+    sentBack: withFiles(
+      `the target branch ${base} is at ${target}, and merging it into the task's branch conflicts in ${n} ${n === 1 ? "file" : "files"}`,
+      result.conflicts,
+    ),
   };
 }
 

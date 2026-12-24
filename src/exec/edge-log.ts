@@ -1,6 +1,6 @@
 /**
- * How an edge was chosen, in one phrase, for the text log (`ofs log`). Part of `log.ts`; it reads
- * one `edge.chosen` payload and nothing else.
+ * How an edge was chosen, and what let a stage be entered, in one phrase each, for the text log
+ * (`ofs log`). Part of `log.ts`; each reads one payload and nothing else.
  */
 import type { EdgeConditionPayload, PayloadMap } from "./events.js";
 
@@ -43,6 +43,19 @@ export function insteadText(payload: PayloadMap["edge.chosen"]): string {
   return payload.insteadOf === undefined
     ? ""
     : ` [in place of ${payload.insteadOf}: the criteria changed since the proof plan]`;
+}
+
+/** How many entries the limit counts, when a round the target caused left some out. */
+export function towardText({ towardLimit }: { towardLimit?: number }): string {
+  return towardLimit === undefined ? "" : ` (${towardLimit} toward the limit)`;
+}
+
+/** Whether the limit counts an entry, and what let one past it. */
+export function visitText(payload: PayloadMap["visit.counted"]): string {
+  const moved = payload.targetMoved ? ", not counted: the target moved" : "";
+  const gate = payload.atLimitGate ? ", allowed at the visit-limit gate" : "";
+  const retry = payload.afterRetry ? ", allowed by the retry" : "";
+  return `${moved}${gate}${retry}${towardText(payload)}`;
 }
 
 /** The choice itself, without what the visit-limit gate added to it. */
