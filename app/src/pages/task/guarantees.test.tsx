@@ -1,0 +1,160 @@
+/** What the page of a task says of its application's guarantees, and where it says it. */
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { seededServer } from "../../shell/seed.ts";
+import { Shell } from "../../shell/shell.tsx";
+import { readTaskAnswer } from "./reads.ts";
+import { entriesOf, visitRows } from "./rows.ts";
+import { taskPath } from "./seed.ts";
+import { GUARANTEE_STATES } from "./seed-guarantees.ts";
+import { guaranteeRows } from "./guarantees.tsx";
+
+const WIDE = window.innerWidth;
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  window.innerWidth = WIDE;
+});
+
+async function open(state: string) {
+  const server = seededServer(`task/${state}`);
+  if (server === undefined) throw new Error(`no state ${state}`);
+  render(<Shell services={server.services} />);
+  await act(() => import("./task.tsx"));
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+}
+
+const said = (element: HTMLElement) =>
+  (element.textContent ?? "").replaceAll("\u00A0", " ");
+const main = () => said(screen.getByRole("main"));
+
+test.each([
+  ["guarantees-kept", "6 guarantees keptChecked after implement · 31m ago"],
+  ["guarantees-kept", "Guarantees6 kept"],
+  ["guarantees-broken", "Guarantees1 broke5 kept · 1 broke · checked after"],
+  ["guarantees-broken", "From check guarantees"],
+  ["guarantees-broken", "53 ms is 10 ms over the limit"],
+  [
+    "guarantees-broken",
+    "What happens nextSent back to implement with these numbers. Attempt 2 of 3.",
+  ],
+  ["guarantees-broken", "Before is commit 1a2b3c, which"],
+  ["guarantees-broken", "Guarantees1 broke · 5 kept"],
+  ["guarantees-sent-back", "checked at unit-tests"],
+  ["guarantees-sent-back", "Sent back to implement. Visit 2 of 3."],
+  [
+    "guarantees-limit",
+    "The task waits on a person at the gate visit-limit, below.",
+  ],
+  ["guarantees-limit", "This is the last of 3 checks."],
+  ["guarantees-unmeasured", "Guarantees1 not measured5 kept · 1 not measured"],
+  ["guarantees-unmeasured", "The task went on to review."],
+  ["guarantees-nothing", "must have the key 'says'"],
+  ["guarantees-nothing", "What happens nextThe task failed."],
+  ["guarantees-unreadable", "The answer of the check cannot be read"],
+  ["guarantees-long", "<b>"],
+])("%s says: %s", async (state, words) => {
+  await open(state);
+  expect(main()).toContain(words);
+});
+
+test("what broke comes first, and the others stay in their order", async () => {
+  await open("guarantees-broken");
+  expect(
+    screen.getAllByRole("rowheader").map((one) => one.firstChild?.textContent),
+  ).toEqual([
+    "search-p95",
+    "index-size",
+    "found-share",
+    "open-todos",
+    "old-links",
+    "busy-night",
+  ]);
+});
+
+test("kept ones are one line, which opens to each of them", async () => {
+  await open("guarantees-kept");
+  expect(screen.queryByRole("table")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Each guarantee" }));
+  expect(within(screen.getByRole("table")).getAllByText("Kept")).toHaveLength(
+    6,
+  );
+  expect(main()).toContain("This is the last of 2 checks.");
+});
+
+test("what the runtime cannot do is drawn off, and no answer of a gate is drawn twice", async () => {
+  await open("guarantees-limit");
+  for (const name of [
+    /^Compare measurements ?: of search-p95$/,
+    /^Open in editor ?: the file with the guarantees$/,
+  ])
+    expect(
+      screen.getByRole("button", { name }).getAttribute("aria-disabled"),
+    ).toBe("true");
+  expect(main()).not.toMatch(/Accept the cost|budget of the task/);
+  cleanup();
+  await open("guarantees-unmeasured");
+  expect(
+    screen
+      .getByRole("button", { name: /^Measure again ?: search-p95$/ })
+      .getAttribute("aria-disabled"),
+  ).toBe("true");
+});
+
+test("a narrow page has the rows stacked, with what broke first in the head", async () => {
+  window.innerWidth = 390;
+  await open("guarantees-broken");
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(main()).toContain("Guarantees1 broke · 5 kept");
+  expect(main()).toContain(
+    "search-p95BrokeBudget · limit ≤ 43 ms · 41 ms → 53 ms",
+  );
+});
+
+test("a task without any has only a line among its facts", async () => {
+  await open("running");
+  expect(main()).toContain("GuaranteesNone recorded");
+  expect(screen.queryByRole("button", { name: "Each guarantee" })).toBeNull();
+});
+
+const SEEDS = new Map<string, (typeof GUARANTEE_STATES)[number][1]>(
+  GUARANTEE_STATES,
+);
+
+function taskOf(state: string) {
+  const seed = SEEDS.get(state);
+  if (seed === undefined) throw new Error(`no state ${state}`);
+  const path = taskPath(seed.at.slice("tasks/".length));
+  return seed.answers.get(path);
+}
+
+test("the run stands right after the stage it was a part of", () => {
+  const { task } = readTaskAnswer(taskOf("guarantees-limit"));
+  const ids = entriesOf(
+    task,
+    "2026-01-15T12:00:00.000Z",
+    [visitRows, guaranteeRows],
+    [],
+  ).map((entry) => entry.kind);
+  const at = ids.indexOf("guarantees");
+  expect(at).toBeGreaterThan(0);
+  // The line of who did the work belongs to the visit.
+  expect(ids.slice(at - 2, at)).toEqual(["stage", "workers"]);
+  expect(ids.slice(at + 1)).not.toContain("stage");
+});
+
+test("a finding of a form this page does not know leaves the task readable", () => {
+  const answer = structuredClone(taskOf("guarantees-broken"));
+  if (answer === undefined || !("task" in answer)) throw new Error("no task");
+  Object.assign(answer.task, { findings: { of: "another version" } });
+  expect(readTaskAnswer(answer).task.findings).toBeUndefined();
+});

@@ -36,6 +36,7 @@ export function taskRow(
     cost: { ...facts.cost },
     rework: reworkCount(facts),
     ...stepInRow(task, index.stepIns.get(task.id)),
+    ...index.guarantees.get(task.id),
   };
   if (facts.ticket !== undefined) row.ticket = facts.ticket;
   if (facts.name !== undefined) row.name = facts.name;

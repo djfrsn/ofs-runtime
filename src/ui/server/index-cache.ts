@@ -20,6 +20,11 @@ import {
   type TurnCost,
 } from "../../numbers/index.js";
 import {
+  FINDINGS_EVENT_TYPES,
+  foldFindings,
+  type GuaranteeRow,
+} from "./api/findings-facts.js";
+import {
   foldStepIn,
   STEP_IN_EVENT_TYPES,
   type StepInFacts,
@@ -30,8 +35,8 @@ import { readEventBody } from "./event-body.js";
 const turnPayload = z.object({ usage: z.unknown().optional() }).catch({});
 
 /**
- * Every event type the index folds: the numbers of each task and stage, who answered each gate, and
- * what was done to a task from outside the factory.
+ * Every event type the index folds: the numbers of each task and stage, who answered each gate,
+ * what was done to a task from outside the factory, and what became of its guarantees.
  */
 const INDEX_EVENT_TYPES: readonly string[] = [
   ...new Set([
@@ -39,6 +44,7 @@ const INDEX_EVENT_TYPES: readonly string[] = [
     ...GATE_ANSWER_EVENT_TYPES,
     ...STAGE_EVENT_TYPES,
     ...STEP_IN_EVENT_TYPES,
+    ...FINDINGS_EVENT_TYPES,
   ]),
 ];
 
@@ -52,6 +58,8 @@ export class FactoryIndex {
   readonly gateAnswers = new Map<string, GateAnswerFact>();
   /** What people did to a task from outside the factory, by task id; no entry where nobody did. */
   readonly stepIns = new Map<string, StepInFacts>();
+  /** What the last run of a task's guarantees found, by task id; no entry where none ran. */
+  readonly guarantees = new Map<string, GuaranteeRow>();
 
   private readonly store: Store;
 
@@ -86,6 +94,7 @@ export class FactoryIndex {
       return;
     }
     foldStepIn(this.stepIns, taskId, event);
+    foldFindings(this.guarantees, taskId, event);
     let facts = this.facts.get(taskId);
     if (!facts) {
       facts = emptyFacts(taskId);

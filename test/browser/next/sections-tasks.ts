@@ -20,6 +20,7 @@ export const SECTIONS: DrawnSection[] = [
       "No task yet, runner not running",
       "The tab of failed tasks",
       "The tab of complete tasks",
+      "Tasks whose guarantees were checked",
       "The complete tasks a person finished",
       "A tab with no task",
       "A search that finds nothing",

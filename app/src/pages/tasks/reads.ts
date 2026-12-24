@@ -69,6 +69,11 @@ const Task = z.object({
   // Absent where the server is of a version that does not say.
   startedBy: StartedBy,
   failureReason: z.string().optional(),
+  /** What the last run of its application's guarantees found. */
+  guarantees: z
+    .object({ kept: z.number(), broken: z.number(), error: z.number() })
+    .optional()
+    .catch(undefined),
 });
 
 const Tasks = z.object({

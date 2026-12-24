@@ -49,6 +49,7 @@ import { CriteriaEntry, criteriaRows } from "./criteria.tsx";
 import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
 import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
 import { Hold, OpenGate } from "./gate.tsx";
+import { GuaranteesEntry, guaranteeRows } from "./guarantees.tsx";
 import {
   messageRows,
   type MessagesData,
@@ -109,6 +110,8 @@ function Row(props: {
       return <CriteriaEntry entry={entry} task={task} now={now} />;
     case "course":
       return <CourseBody visit={entry.visit} task={task} now={now} />;
+    case "guarantees":
+      return <GuaranteesEntry run={entry.run} task={task} now={now} />;
     case "resolved":
       return <SettledRow task={task} resolved={entry.resolved} now={now} />;
     case "step-in":
@@ -178,6 +181,7 @@ const sourcesOf = (
 ): readonly Source[] => [
   visitRows,
   courseRows(course),
+  guaranteeRows,
   criteriaRows(evidence),
   gateRows,
   messageRows(messages),
