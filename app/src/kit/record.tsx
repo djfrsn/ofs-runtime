@@ -100,7 +100,6 @@ export const RequestBubble = (props: {
   readonly label: string;
   readonly children: ReactNode;
 }) => (
-  // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls is reached by keyboard
   <section
     className="ofs-record-page-bubble"
     aria-label={props.label}
