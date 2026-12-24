@@ -13,7 +13,7 @@ import { Content, Unavailable } from "../../kit/data-state.tsx";
 import { Fact, Facts, SlotsFact } from "../../kit/facts.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Row, Stack } from "../../kit/layout.tsx";
-import { LinkList } from "../../kit/link-list.tsx";
+import { LinkList, type LinkRow } from "../../kit/link-list.tsx";
 import { Popover } from "../../kit/overlay.tsx";
 import { CountPill } from "../../kit/pill.tsx";
 import { Text } from "../../kit/text.tsx";
@@ -24,7 +24,7 @@ import { FactoryCards } from "./factory-cards.tsx";
 import { Fixes } from "./fixes.tsx";
 import {
   LooksFinished,
-  type Need,
+  type MatchNeed,
   partsOf,
   withMatches,
 } from "./looks-finished.tsx";
@@ -181,12 +181,12 @@ function needsNote({ held }: DashboardData, waiting: number): string {
 function Inbox(props: {
   readonly loading: boolean;
   readonly data: DashboardData;
-  readonly needs: readonly Need[];
+  readonly rows: readonly LinkRow[];
+  readonly matches: readonly MatchNeed[];
   readonly waiting: number;
   readonly hold: Hold;
 }) {
-  const { loading, data, needs, waiting, hold } = props;
-  const { rows, matches } = partsOf(needs);
+  const { loading, data, rows, matches, waiting, hold } = props;
   const narrow = useNarrow();
   return (
     <Section
@@ -194,7 +194,9 @@ function Inbox(props: {
       look="list"
       beside={
         <>
-          {!loading && <CountPill count={needs.length} label="waiting" />}
+          {!loading && (
+            <CountPill count={rows.length + matches.length} label="waiting" />
+          )}
           <div role="status">
             <Facts look="note">{loading ? "" : needsNote(data, waiting)}</Facts>
           </div>
@@ -268,7 +270,7 @@ export function Page() {
         <Awaited loading={loading} label="Loading the runner">
           <Runner data={data} />
         </Awaited>
-        <Inbox {...{ loading, data, needs, waiting, hold }} />
+        <Inbox {...{ loading, data, waiting, hold }} {...partsOf(needs)} />
         <Section
           title="Factories"
           // The sidebar has a part named Factories too: two parts of one page have two names.

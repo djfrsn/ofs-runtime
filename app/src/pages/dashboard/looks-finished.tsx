@@ -12,12 +12,12 @@ import type { LinkRow } from "../../kit/link-list.tsx";
 import { type MatchItem, MatchRows } from "../../kit/match-rows.tsx";
 import { taskAddress } from "../../shell/address.ts";
 
-interface MatchNeed extends MatchItem {
+export interface MatchNeed extends MatchItem {
   /** It failed and was not cancelled. */
   readonly failed: boolean;
 }
 
-export type Need = LinkRow | MatchNeed;
+type Need = LinkRow | MatchNeed;
 
 const isMatch = (need: Need): need is MatchNeed => "percent" in need;
 
@@ -56,7 +56,7 @@ export function partsOf(needs: readonly Need[]) {
 }
 
 export const LooksFinished = (props: {
-  readonly matches: ReturnType<typeof partsOf>["matches"];
+  readonly matches: readonly MatchNeed[];
   readonly now: string;
   readonly narrow: boolean;
 }) => {
