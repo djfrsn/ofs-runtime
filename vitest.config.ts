@@ -1,5 +1,6 @@
 import { availableParallelism } from "node:os";
 import { defineConfig } from "vitest/config";
+import { shardsByTime } from "./test/helpers/shards-by-time.ts";
 
 // The tests run in UTC on every machine. Set here, in the process that starts the workers, which
 // inherit it, as do the programs a test starts with its own environment.
@@ -105,6 +106,18 @@ export default defineConfig({
     ...reporting,
     // Once per run, for both projects.
     globalSetup: ["test/helpers/global-setup.ts"],
+    // With `--shard` (CI spreads the suite over runners) the files are dealt by the time each
+    // took on that system's runners, not by a hash of their names (docs/quality.md).
+    sequence: {
+      sequencer: shardsByTime(
+        new URL(
+          process.platform === "win32"
+            ? "./test/weights/windows.json"
+            : "./test/weights/linux.json",
+          import.meta.url,
+        ),
+      ),
+    },
     // The floor of `npm run test:coverage` (docs/quality.md). Each page has its own, in ui/ and app/.
     coverage: {
       provider: "v8",

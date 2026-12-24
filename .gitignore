@@ -19,3 +19,5 @@ test-output/
 vitest-report*.json
 # scratch files of npm run test:floor
 quality/.floor/
+# Vitest's blob reports of a shard (--reporter=blob), merged on CI for the coverage floor
+.vitest/
