@@ -19,6 +19,7 @@ import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Stack } from "../../kit/layout.tsx";
 import { Off } from "../../kit/off.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
+import { useClockTime } from "../../shell/clock.ts";
 import { placeOf } from "../../shell/places.ts";
 import { useServices } from "../../shell/services.ts";
 import type { Crumb, PageProps } from "../registry.ts";
@@ -90,8 +91,9 @@ function Card(props: {
 }) {
   const { factory, automation, data } = props;
   const { name, kind, polled } = automation;
-  const last = lastWords(automation, data.now);
-  const next = nextWords(automation, data.polling, data.now);
+  const now = useClockTime(data.now);
+  const last = lastWords(automation, now);
+  const next = nextWords(automation, data.polling, now);
   return (
     <AutomationCard
       tile={TILE[kind]}

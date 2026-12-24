@@ -291,3 +291,10 @@ test("an answer that cannot be read says so, and names the command that starts t
   );
   expect(words()).toContain("ofs ui --next");
 });
+
+test("the time to the next poll counts down between two answers of the server", async () => {
+  await open("one");
+  expect(stat("Next poll in")).toContain("3m");
+  await pass(5000);
+  expect(stat("Next poll in")).toContain("2m 55s");
+});

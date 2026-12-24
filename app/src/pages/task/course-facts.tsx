@@ -5,8 +5,8 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { FactCode, FactNote, type FactRow } from "../../kit/record.tsx";
+import { useClock } from "../../shell/clock.ts";
 import { useServices } from "../../shell/services.ts";
-import { useClock } from "./course-wait.tsx";
 import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
 import type { TaskData } from "./reads.ts";
 import { durationText } from "./words.ts";
