@@ -1380,18 +1380,14 @@ land:
 
 | Variable | Meaning |
 | --- | --- |
-| `LAND_CHECK` | The command that checks the combination, run by this machine's shell (`sh`, or `cmd.exe` on Windows) in a temporary worktree at the commit that would land. The worktree is new: a check that needs installed packages installs them. Empty: see below |
-| `LAND_CHECK_TIMEOUT_SECONDS` | The check's bound, default 1800. At it the check is stopped with what it started and the landing is `failed` (`broken` with `LAND_RECHECK`). The stage's `timeoutSeconds` has to be longer: where it is not, a landing with a `LAND_CHECK` ends as `failed` before it checks anything, naming both |
-| `LAND_RECHECK` | Off (empty) by default. A command that runs again what failed in `LAND_CHECK`, for a failed check to be looked into before anybody is asked ([below](#when-the-landing-check-fails)). Without a `LAND_CHECK` it is not used |
+| `LAND_CHECK` | The command that checks the combination, run by this machine's shell (`sh`, or `cmd.exe` on Windows) in a temporary worktree at the commit that would land. The worktree is new: a check that needs installed packages installs them. It does not see the landing's own settings (`LAND_*`, `MEND_*`, `PULL_REQUEST`, `OFS_OUTPUTS_FILE`), so it runs as it does anywhere else. Empty: see below |
+| `LAND_CHECK_TIMEOUT_SECONDS` | The check's bound, default 1800. At it the check is stopped with what it started and the landing is `failed`. The stage's `timeoutSeconds` has to be longer: where it is not, a landing with a `LAND_CHECK` ends as `failed` before it checks anything, naming both |
+| `LAND_RECHECK` | Off (empty) by default. A command that runs again what failed in `LAND_CHECK`, for a failed check to be looked into before anybody is asked ([below](#when-the-landing-check-fails)); a check stopped at its bound is then `broken`. It does not see the landing's settings either, but for two variables of its own. Without a `LAND_CHECK` it is not used |
 | `LAND_RECHECK_TIMEOUT_SECONDS` | The bound of each of the two runs of `LAND_RECHECK`, default the check's. The check's bound and twice this one have to be shorter than the stage's `timeoutSeconds`, or the landing ends as `failed` before it checks anything, naming all three |
 | `LAND_BASE`, `LAND_REMOTE` | The base branch (the pull request's, else `main`) and the remote (`origin`) |
 | `LAND_TITLE`, `LAND_BODY` | The commit's message where there is no pull request to read; a factory may set them from its delivering stage's outputs |
 | `LAND_SLOT_STALE_SECONDS` | The age at which a held slot is taken over, default the check's bound (or the recheck's, when that is on and longer) plus 600. The age counts from the start of the holder's newest check or recheck |
 | `PULL_REQUEST` | Optional. With `gh`, its title and body name the commit and it is closed after the push |
-
-Neither command is given the landing's own settings: every `LAND_*` and `MEND_*` variable and
-`PULL_REQUEST` are taken out of its environment, so that a check which is the suite of a landing
-script reads none of them.
 
 **The stage's settings for a check.** The check runs inside the stage's command, so the
 stage's `timeoutSeconds` has to be longer than `LAND_CHECK_TIMEOUT_SECONDS` (plus the fetch and
@@ -1571,6 +1567,13 @@ part that did: without that a type error of the change's would read as a broken 
 - A failure that is flaky in two runs with the change and passes on the base reads as `broken`: the
   implementer gets it, and the prompt of this factory tells them to run such a test alone.
 - When a change is broken and the base fails in another part, the landing waits for the base first.
+- That holds for a task that mends the base too ([below](#when-the-target-branch-is-red)): when its
+  own landing fails the check while the base is still red, it waits and keeps the other landings
+  waiting, until the base moves or the stage's `retry` ends.
+- The exit codes 126 and 127 are read wherever in the check they come from: a change whose check
+  calls a program that is not installed goes to a person as `failed`.
+- `mend.mjs` tells a slot that was left by the check's bound alone, so where it is used the
+  recheck's bound may not be longer than the check's.
 - When the implementer takes in the base as `start` says, the review's diff also shows the commits
   that came with it.
 - It has run against local repositories and stand-ins for npm only; no real landing has used it.

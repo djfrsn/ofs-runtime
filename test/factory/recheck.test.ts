@@ -65,7 +65,13 @@ function outputInside(at: "ui" | "app", said: string): string {
   return [before, passed, starts(".", "check:app"), after, inside].join("");
 }
 
-/** What vitest prints for a failed test; `TWO` has a file that does not load as well. */
+/**
+ * What vitest prints for a failed test, and in `TWO` for a file that does not load as well. In
+ * `COLOURED` the same two as vitest 5.1.2 prints them with colours: the project has no bars.
+ */
+const COLOURED = `\u001B[41m\u001B[1m FAIL \u001B[22m\u001B[49m \u001B[30m\u001B[43m suite \u001B[49m\u001B[39m test/a.test.ts\u001B[2m > \u001B[22mg\u001B[2m > \u001B[22mreads test/c.test.ts
+\u001B[41m\u001B[1m FAIL \u001B[22m\u001B[49m \u001B[30m\u001B[42m next-server \u001B[49m\u001B[39m test/b.test.ts\u001B[2m [ test/b.test.ts ]\u001B[22m
+`;
 const fail = (file: string) =>
   `⎯⎯ Failed Tests 1 ⎯⎯\n\n FAIL  |suite| ${file} > a greeting > is polite\nAssertionError: no\n ❯ ${file}:1:1\n`;
 const TWO = `${fail("test/a.test.ts")} \u001B[41m FAIL \u001B[49m test/b.test.ts [ test/b.test.ts ]\nError: no\n`;
@@ -140,10 +146,12 @@ const INSTALLS = ["ui", "app", "."].map(
 
 describe("recheck.mjs with the change", () => {
   it("runs the files that failed alone, then every part the check had not passed", () => {
-    const ran = recheck(output(".", "test:coverage", TWO), { files: FILES });
-    expect(ran.code, ran.err).toBe(0);
-    expect(ran.calls).toEqual([ALONE, ...LATER]);
-    expect(ran.last).toBe("flaky: test/a.test.ts, test/b.test.ts");
+    for (const said of [TWO, COLOURED]) {
+      const ran = recheck(output(".", "test:coverage", said), { files: FILES });
+      expect(ran.code, ran.err).toBe(0);
+      expect(ran.calls).toEqual([ALONE, ...LATER]);
+      expect(ran.last).toBe("flaky: test/a.test.ts, test/b.test.ts");
+    }
   });
 
   it("stops at the first of them that fails", () => {

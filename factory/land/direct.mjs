@@ -35,8 +35,8 @@
 // and OFS_STAGE_TIMEOUT_SECONDS (the stage's own limit, inside which the check's bound must fit,
 // with both runs of LAND_RECHECK when that is set).
 //
-// The two commands get this environment without LAND_*, MEND_* and PULL_REQUEST: a check can be
-// the suite that tests this script. LAND_RECHECK gets LAND_RECHECK_OUTPUT, the file with the
+// The two commands get this environment without the landing's own settings (NOT_THE_CHECKS): a
+// check can be the suite that tests this script. LAND_RECHECK gets LAND_RECHECK_OUTPUT, the file with the
 // whole output of the failed check, and LAND_RECHECK_ON, `change` or `base`.
 import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
@@ -413,12 +413,14 @@ function lastOf(fd) {
   }
 }
 
-/** The environment of a check: this process's without the settings of a landing, and `more`. */
-function checkEnv(more) {
-  const env = { ...process.env };
-  for (const name of Object.keys(env))
-    if (/^(LAND|MEND)_/.test(name) || name === "PULL_REQUEST") delete env[name];
-  return { ...env, ...more };
+/** What a landing is told and its check is not: the landing's own settings and its outputs. */
+const NOT_THE_CHECKS = /^(LAND_\w+|MEND_\w+|PULL_REQUEST|OFS_OUTPUTS_FILE)$/i;
+
+/** This process's environment without them: the check runs as it does anywhere else. */
+function checkEnv() {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !NOT_THE_CHECKS.test(name)),
+  );
 }
 
 /**
@@ -427,9 +429,9 @@ function checkEnv(more) {
  * one file, `log`, in the order the check wrote them: read from two pipes, the last words of
  * one can arrive before the rest of the other, and the end is what a reader is shown. On
  * Windows two pipes are read into the file, so there the end can be the end of either. The
- * caller removes the file. `more` is added to the command's environment.
+ * caller removes the file. `options` are more of what the command is started with.
  */
-export function check(command, cwd, timeoutMs, log, started, more = {}) {
+export function check(command, cwd, timeoutMs, log, started, options = {}) {
   return new Promise((done) => {
     let timedOut = false;
     let ended = false;
@@ -441,13 +443,14 @@ export function check(command, cwd, timeoutMs, log, started, more = {}) {
     const out = openSync(log, "a+");
     const child = spawn(command, {
       cwd,
-      env: checkEnv(more),
+      env: checkEnv(),
       shell: true,
       // A process group of its own, so the check can be stopped at its bound with what it
       // started.
       detached: own,
       stdio: own ? ["ignore", out, out] : ["ignore", "pipe", "pipe"],
       windowsHide: true,
+      ...options,
     });
     running = child;
     if (child.pid !== undefined) started(child.pid);
@@ -623,8 +626,8 @@ function broken(at, reason) {
 }
 
 /** Runs one check of a landing in `tree`, unless a signal asked the landing to stop. */
-async function runCheck(at, command, bound, tree, log, more) {
-  const ran = await check(command, tree, bound, log, at.started, more);
+async function runCheck(at, command, bound, tree, log, options) {
+  const ran = await check(command, tree, bound, log, at.started, options);
   if (stopped) throw new Error("the landing was stopped while its check ran; run ofs retry");
   return ran;
 }
@@ -643,8 +646,7 @@ async function lookInto(at, first, log) {
   const where = `on ${at.base} at ${at.tip.slice(0, 12)}`;
   const again = (on, cwd) =>
     runCheck(at, at.recheck, at.recheckBound, cwd, `${cwd}.recheck.log`, {
-      LAND_RECHECK_OUTPUT: log,
-      LAND_RECHECK_ON: on,
+      env: { ...checkEnv(), LAND_RECHECK_OUTPUT: log, LAND_RECHECK_ON: on },
     });
   const notRun = (ran) => ({
     outcome: {

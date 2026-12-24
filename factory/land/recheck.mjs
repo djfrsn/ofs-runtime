@@ -66,11 +66,15 @@ function whereItFailed(lines) {
   return failed && { failed, rest };
 }
 
-/** The files with a failed test, or with an error no test caught, as vitest names them. */
+/**
+ * The files with a failed test, or with an error no test caught, as vitest names them. The name
+ * of the project comes before the file, as `|suite|` or, in an output with colours, as `suite`:
+ * the file is the first word that is a test file's path.
+ */
 function failedFiles(lines) {
   const named = lines.flatMap((line) => {
     const file =
-      /^\s*FAIL\s+(?:\|[^|]+\|\s+)?(\S+)(?:\s|$)/.exec(line)?.[1] ??
+      /^\s*FAIL\s.*?(\S+\.test\.[cm]?[jt]sx?)(?=\s|$)/.exec(line)?.[1] ??
       /^This error originated in "([^"]+)" test file/.exec(line)?.[1];
     return file ? [file] : [];
   });
