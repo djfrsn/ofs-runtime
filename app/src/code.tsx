@@ -1,19 +1,11 @@
 /**
- * Shiki, with Base UI's select to choose the sample. Two of Shiki's defaults cannot run under the
- * policy, so neither is used: the regular expressions run in its JavaScript engine and not in
- * WebAssembly, and its tokens are drawn by React with the colours of styles.css (its CSS variable
- * theme) and not as markup with a `style` attribute.
+ * Shiki, as the kit has it (`kit/highlighter.ts`), with Base UI's select to choose the sample. Its
+ * tokens are drawn by React in the kit's colours, and not as markup with a `style` attribute.
  */
 import { Select } from "@base-ui/react/select";
 import { Fragment, useRef, useState } from "react";
-import { createCssVariablesTheme, createHighlighterCoreSync } from "shiki/core";
-import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
-import diff from "shiki/langs/diff.mjs";
-import json from "shiki/langs/json.mjs";
-import markdown from "shiki/langs/markdown.mjs";
-import shell from "shiki/langs/shellscript.mjs";
-import typescript from "shiki/langs/typescript.mjs";
-import yaml from "shiki/langs/yaml.mjs";
+import { highlight } from "./kit/highlighter.ts";
+import "./kit/syntax.css";
 
 /** The languages of the control room, each with a sample. */
 export const SAMPLES = [
@@ -30,29 +22,6 @@ export const SAMPLES = [
 ] as const;
 
 type Sample = (typeof SAMPLES)[number];
-
-const highlighter = createHighlighterCoreSync({
-  engine: createJavaScriptRegexEngine(),
-  themes: [createCssVariablesTheme()],
-  langs: [yaml, json, diff, shell, markdown, typescript],
-});
-
-/** The tokens of `sample`, each with the text between it and the one before (line ends). */
-function tokensOf(sample: Sample) {
-  let end = 0;
-  return highlighter
-    .codeToTokensBase(sample.code, {
-      lang: sample.value,
-      theme: "css-variables",
-    })
-    .flat()
-    .map((token) => {
-      const { offset, content, color } = token;
-      const before = sample.code.slice(end, offset);
-      end = offset + content.length;
-      return { offset, content, color, before };
-    });
-}
 
 export function Code() {
   const [sample, setSample] = useState<Sample>(SAMPLES[0]);
@@ -87,11 +56,15 @@ export function Code() {
       </Select.Root>
       <div ref={listPlace} />
       <pre>
-        <code>
-          {tokensOf(sample).map((token) => (
-            <Fragment key={token.offset}>
-              {token.before}
-              <span style={{ color: token.color }}>{token.content}</span>
+        <code className="kit-syntax">
+          {highlight(sample.code.split("\n"), sample.value)?.map((line, at) => (
+            <Fragment key={`line ${at + 1}`}>
+              {at > 0 && "\n"}
+              {line.map(({ from, text, token }) => (
+                <span key={from} data-token={token}>
+                  {text}
+                </span>
+              ))}
             </Fragment>
           ))}
         </code>

@@ -46,6 +46,9 @@ const PAIRS = PAIR_RULES.flatMap(({ use, colours, on }) =>
 /** The least distance (Oklab) between two colours that only their colour tells apart. */
 const LEAST_APART = 0.06;
 
+/** How much further from the card one of two tints of equal weight may stand. */
+const EVEN = 1.2;
+
 const CHARTS: readonly ColourToken[] = [
   "chart-purple",
   "chart-green",
@@ -96,6 +99,19 @@ describe.each(PALETTES.map(({ id }) => id))("the theme %s", (id) => {
       .map(({ pair, ratio }) => `${pair} is ${ratio.toFixed(2)}:1`);
     expect(failing).toEqual([]);
   });
+
+  test.each(MODES)(
+    "a diff's two sides stand equally far from the card (%s)",
+    (mode) => {
+      const far = (name: ColourToken) =>
+        apart(value(name, mode), value("surface-card", mode));
+      const [added, removed] = [far("diff-added"), far("diff-removed")];
+      expect(added).toBeGreaterThan(far("status-ok-bg"));
+      expect(removed).toBeGreaterThan(far("status-fail-bg"));
+      expect(removed / added).toBeGreaterThan(1 / EVEN);
+      expect(removed / added).toBeLessThan(EVEN);
+    },
+  );
 
   test.each(MODES)(
     "a chart's series and the states are told apart (%s)",
