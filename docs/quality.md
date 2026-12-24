@@ -511,6 +511,12 @@ set the speed. So:
   (several commits, branches, a merge). For repeated setup with the same history, use
   `copyGitFixture` with a unique scenario name that includes every option affecting setup.
   The commits and refs are real. Each test may change its own copy.
+- A worktree or a commit that test after test makes on such a copy is made with git the first
+  time and put into the next copy as files after that: `worktreeAgain`, `commitAgain` and `putOn` in
+  `test/helpers/repo-again.ts`. `refOf` and `headRef` there read which commit a ref names and
+  which branch `HEAD` is on, without `git rev-parse` or `git symbolic-ref`. A step that
+  another test already checks (a landing that only moves the base, say) is setup too, and its result
+  is put in place instead of running it.
 - A repository that is copied must be still. `git commit` and `git push` start a detached
   `git maintenance`, which writes in `.git/objects` after the command has returned, so the tests'
   `.gitconfig` (`test/helpers/no-default-home.ts`) turns it off. A helper that gives git another
