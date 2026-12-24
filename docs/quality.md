@@ -468,6 +468,8 @@ set the speed. So:
   `describe.concurrent`, and `useTemp("file")`, which removes the folders when all have ended. Each
   test then has a home, a repository and an agent of its own, and none touches the process
   (`process.env`, a stubbed global, a spy on a class, a signal); one that does stays outside.
+  One that uses `expect.poll` takes `expect` from its context (`async ({ expect }) => …`): the
+  imported one fails when a test beside it has just ended.
   With `describe(name, BESIDE, …)` (`test/helpers/beside.ts`) they run one after another on Windows,
   where starting the programs is what takes the time. There such a file gets faster with fewer
   programs, or split in two, so that another worker or runner can take a part.

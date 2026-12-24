@@ -106,6 +106,8 @@ const failedOnce = (m: Mending, red: string, tip: string) => [
 describe("the check beside the forge's rerun", BESIDE, () => {
   it("starts when the rerun was asked for, and is stopped with all it started when that passes", async ({
     m,
+    // The test's own: the imported one's `poll` loses its test when one beside it ends.
+    expect: expectHere,
   }) => {
     const { red, tip } = m.buried();
     m.gh.script(failedOnce(m, red, tip));
@@ -148,7 +150,7 @@ setInterval(() => {}, 1000);`;
       result: "flaky",
       times: { check: { started: expect.any(String) } },
     });
-    await expect.poll(() => pids.map(isRunning)).toEqual([false, false]);
+    await expectHere.poll(() => pids.map(isRunning)).toEqual([false, false]);
     expect(m.leftovers()).toEqual([]);
     expect(m.head()).toBe(m.green);
     expect(m.at.tip()).toBe(tip);
