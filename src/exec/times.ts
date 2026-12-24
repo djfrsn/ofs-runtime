@@ -159,12 +159,14 @@ interface Fold {
 }
 
 /**
- * Events written after a task's run that are not its work: scores, judge turns and their sessions.
+ * Events written after a task's run that are not its work: scores, judge turns and their sessions,
+ * and corrections of what a turn's event says.
  * A judge turn that names a visit was asked while the task ran, by the policy of a gate.
  */
 function isTaskWork(event: OfsEvent): boolean {
   if (event.type.startsWith("score.") || event.type.startsWith("bench."))
     return false;
+  if (event.type === "turn.corrected") return false;
   if (event.type === "turn.started" || event.type === "turn.completed")
     return event.payload.kind !== "judge" || event.payload.visit !== undefined;
   if (event.type === "session.configured")

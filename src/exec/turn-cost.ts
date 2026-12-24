@@ -221,14 +221,20 @@ export interface TurnEffort {
   session: string;
   attempt: number;
   adapter?: string;
+  /** The model the turn ran on: what its last correction says (`turn.corrected`), else its event. */
   model?: string;
+  /** The model the turn's own event names, when a correction names another. */
+  recordedModel?: string;
   /** What the agent reported; absent: not reported. */
   reasoning?: Reasoning;
   /** `medium (default)`, `high (selected)` or `not reported`. */
   effort: string;
 }
 
-function turnEffort(e: EventOf<"turn.completed">): TurnEffort {
+function turnEffort(
+  e: EventOf<"turn.completed">,
+  corrected: string | undefined,
+): TurnEffort {
   const out: TurnEffort = {
     event: e.id,
     seq: e.seq,
@@ -241,7 +247,9 @@ function turnEffort(e: EventOf<"turn.completed">): TurnEffort {
   if (e.payload.visit !== undefined) out.visit = e.payload.visit;
   if (e.payload.gate !== undefined) out.gate = e.payload.gate;
   if (e.adapter !== undefined) out.adapter = e.adapter;
-  if (e.model !== undefined) out.model = e.model;
+  const model = corrected ?? e.model;
+  if (model !== undefined) out.model = model;
+  if (e.model !== undefined && e.model !== model) out.recordedModel = e.model;
   if (e.reasoning !== undefined) out.reasoning = e.reasoning;
   return out;
 }
@@ -268,14 +276,26 @@ function turnWhat(t: TurnEffort): string {
  * read alike otherwise (an edge has no visit, and its attempts start at 1 again) stay apart.
  */
 export function turnEffortLine(t: TurnEffort): string {
-  const on = t.adapter === undefined ? "" : `${t.adapter}/${t.model ?? "?"}, `;
+  const recorded =
+    t.recordedModel === undefined ? "" : ` (recorded as ${t.recordedModel})`;
+  const on =
+    t.adapter === undefined
+      ? ""
+      : `${t.adapter}/${t.model ?? "?"}${recorded}, `;
   return `#${t.seq} ${turnWhat(t)}, attempt ${t.attempt}: ${on}effort ${t.effort}`;
 }
 
-/** Every completed agent turn of a task with the effort it ran at, in log order. */
+/**
+ * Every completed agent turn of a task with the effort it ran at, in log order. The model of a
+ * turn that `events` hold a correction of is the corrected one.
+ */
 export function turnEfforts(events: readonly OfsEvent[]): TurnEffort[] {
+  const corrected = new Map<string, string>();
+  for (const e of events)
+    if (e.type === "turn.corrected")
+      corrected.set(e.payload.turn, e.payload.model);
   return events.flatMap((e) =>
-    e.type === "turn.completed" ? [turnEffort(e)] : [],
+    e.type === "turn.completed" ? [turnEffort(e, corrected.get(e.id))] : [],
   );
 }
 

@@ -1361,13 +1361,17 @@ passed in the agent's environment for a model without a reasoning option reads `
 ([`harness.md`](harness.md), [`events.md`](events.md)). It is not the `effort:` line, which is
 what the task asked for. With `--json` the field `reportedEffort` lists every completed turn in
 log order (`event`, `seq`, `kind`, `stage?`, `visit?`, `gate?`, `session` (the conversation key
-without the task's prefix), `attempt`, `adapter?`, `model?`, `reasoning?` as
+without the task's prefix), `attempt`, `adapter?`, `model?`, `recordedModel?`, `reasoning?` as
 `{ level, source }`, and `effort` in words), and the MCP tool `get_task` carries the count in
 words in its own `reportedEffort` and the per-turn lines in `turnEffort` (decision 407).
 A level is printed on one line: white space and control characters in it become one space;
-the JSON keeps it as the agent sent it.
+the JSON keeps it as the agent sent it. A turn whose model was corrected later
+([`ofs correct-models`](#ofs-correct-models-file---add---factory-factory---json)) is listed with
+the corrected model and the one its event names, `claude-code/claude-opus-5 (recorded as opus)`;
+in the JSON `model` is the first and `recordedModel` the second.
 
-`ofs log` says the same per turn (see below).
+`ofs log` says the same per turn (see below), with the model as it was recorded: a correction is
+a line of its own.
 
 The **findings** of the application's guarantees, for a task with a check or a command stage that
 declares them ([`guarantees.md`](guarantees.md#from-a-factory)): a line with the number of runs,
@@ -2674,3 +2678,62 @@ in a turn of a task is nobody's delegate, so there `--as` is refused; without it
 lists what was recorded under `done from outside the factory`, and `ofs show --json` as
 `interventions`; `ofs log` has a line for each. `--json` prints the task's id and the record. Run
 twice, a command records twice. A refusal exits with 2 and records nothing.
+
+## Correcting the model of past turns
+
+### `ofs correct-models <file> [--add] [--factory <factory>] [--json]`
+
+A turn's event names the model its adapter reported, or else the one the worker asked for, which
+can be an alias (`opus`) that says no version. When the version is known from somewhere else, this
+command adds it to the log. The file has one line for each agent session:
+
+```
+<session id>, <model>, <where that is known from>
+```
+
+The third part is free words and may hold commas; empty lines are passed over. Without `--add` the
+command only says what would change: how many turns of how many tasks, and the cost that moves, by
+model, as the spend report counts it.
+
+```console
+$ ofs correct-models models.txt
+would correct 4 turns of 2 tasks in web-factory; cost that moves: $5.4500 reported
+  opus -> claude-opus-5: 2 turns, $5.0000 reported
+  sonnet -> claude-sonnet-5: 1 turn, $0.4000 reported
+  haiku -> claude-haiku-4-5-20251001: 1 turn, $0.0500 reported
+nothing was added; add it with: ofs correct-models models.txt --add
+```
+
+With `--add` each of those turns gets a `turn.corrected` event ([`events.md`](events.md)) with the
+model, the third part of the line and who ran the command; anyone may, a person or an agent. No
+event is changed or removed: `ofs log` shows the turn as it was recorded and the correction. The
+corrected model is read by the spend report, by the numbers of Metrics that are split by model, by
+the line `ofs show` has for each turn (`reportedEffort` with `--json`) and by the stage visits of
+the task's page. What names the model of something else than a turn keeps the recorded one: who
+made a decision, in `ofs show` and on the task's page, and who gave a review in its evidence. The
+last correction of a turn stands, so a wrong one is put right by another file.
+
+Every completed turn of a named session that stands under another model is corrected, one whose
+event names a version too: read the list before adding. A turn that already stands under the
+file's model is passed over, so a second run with the same file adds nothing. The corrections of a
+file are added together or not at all. The file is refused (exit 2, nothing added) when a line
+names a session the log of the factory does not have, when a line lacks one of its three parts or
+holds a control character, and when two lines name one session with two models; each message names
+its line.
+
+`--factory` chooses the factory as for `ofs run`. `--json` prints `factory`, `added`, `turns`,
+`tasks`, `cost` and `models` (`from`, `to`, `turns`, `cost` each).
+
+**From Claude Code's transcripts.** In a checkout of this repository,
+`scripts/claude-code-models.mjs` writes such a file for the sessions of a factory whose turns name
+an alias (a name without a digit):
+
+```sh
+node scripts/claude-code-models.mjs --factory <factory id> --out models.txt
+```
+
+It reads the factory's state and Claude Code's transcripts (`--transcripts <dir>`, by default the
+folder `projects` of its config) and writes only the output file. A session whose messages name two
+models gets no line and is listed with both. Also listed, without a line, are a session that has no
+transcript or whose messages name no model, and a conversation with turns under an alias for which
+the factory's records do not name one session.

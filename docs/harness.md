@@ -424,7 +424,10 @@ high. Past records are not rewritten. The log alone shows which turns can be aff
 `turn.completed` with a `usage.costUsd` and no `usage.sessionCostUsd`, which is the first of its
 `sessionKey` after a `session.configured` with the action `load`, and whose cost is not below the
 session's total before it. That total is the sum of the `costUsd` of the session's earlier turns,
-counted anew from each turn that followed a load. No command lists these turns or corrects them.
+counted anew from each turn that followed a load. The spend report counts such a turn with its own
+share and says how many it read so ([ui/metrics.md](ui/metrics.md#spend-and-efficiency)), and
+`ofs correct-models` counts as it does; every other cost number adds up what was recorded. A load from before `session.configured` was an event cannot
+be told from the log, and its turn counts as recorded there too.
 
 An agent that reports tokens but no cost (`codex`) gets `usage.estimatedCostUsd` instead, with
 the prices it used in `usage.estimatePrices`, when the turn's model has a price

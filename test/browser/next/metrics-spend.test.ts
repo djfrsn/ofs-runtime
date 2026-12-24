@@ -30,6 +30,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["spend", /Reported spend\s+≥ \$505\s+↓\s+down\s+11% vs previous 90 days/],
   ["spend-all-time", /Reported spend\s+≥ \$505\s+plus ~\$19\.24/],
   ["spend-whole", /Reported spend\s+\$505\s+↓/],
+  ["spend-alias", /opus[^\n]*\n\s*version not recorded/],
   ["spend-nothing", /No turn returned in this range\./],
   ["spend-long-names", /≥ \$1,234,568/],
   ["spend-loading", /Reported spend\s+Loading/],
@@ -169,6 +170,28 @@ describe("the boards' sizes, in a window 1440 wide", () => {
       expect(cards[0]?.height).toBe(cards[1]?.height);
       const [field] = await boxesOf(page, "main .ofs-trend-field");
       expect(field?.height).toBe(180);
+    });
+  });
+
+  it("Spend: that a model's version is not recorded is written whole, in a narrow window too", async () => {
+    await on(stateAt("spend-alias"), async (page) => {
+      for (const width of [1440, 1280, 1024, 390]) {
+        await page.setViewportSize({ width, height: 1200 });
+        await page.locator("main .ofs-amount-under").first().waitFor();
+        await settled(page);
+        // How far the words pass the box that would cut them off, across and down.
+        const cut = await page.evaluate<number[]>(
+          `[...document.querySelectorAll('main .ofs-amount-under')].map((e) => {
+            const words = document.createRange();
+            words.selectNodeContents(e);
+            const inner = words.getBoundingClientRect();
+            const outer = e.parentElement.getBoundingClientRect();
+            return Math.max(inner.right - outer.right, inner.bottom - outer.bottom);
+          })`,
+        );
+        expect(cut).toHaveLength(2);
+        expect(Math.max(...cut), `${width} wide`).toBeLessThan(1);
+      }
     });
   });
 });

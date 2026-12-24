@@ -4,6 +4,7 @@
  * these over a range and a split.
  */
 import { deniedRequestClass } from "../model/commands.js";
+import { CORRECTION_TYPE, correctionOf } from "./corrections.js";
 import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
 import {
   isTerminalStatus,
@@ -32,6 +33,7 @@ export const REPORT_EVENT_TYPES: readonly string[] = [
   "message.sent",
   "visit.counted",
   "turn.completed",
+  CORRECTION_TYPE,
   "gate.opened",
   "gate.answered",
   "edge.chosen",
@@ -119,10 +121,15 @@ export interface TaskNumbers {
    * asked, as examples.
    */
   denials: Record<string, DenialGroup>;
-  /** Worker, adapter and model of the task's last stage turn; absent when the log records none. */
+  /**
+   * Worker, adapter and model of the task's last stage turn; absent when the log records none. The
+   * model is what the last correction of that turn says, when it has one.
+   */
   worker?: string;
   adapter?: string;
   model?: string;
+  /** The id of that turn's event, which a later correction names. */
+  lastStageTurn?: string;
   /** How each gate of the task opened, by gate id: `completion`, `requested` or `limit`. */
   gateModes: Record<string, string>;
   /** How each gate opened last, by `<stage>/<gate>`: the name `edge.chosen` gives it. */
@@ -200,6 +207,8 @@ function setStageWho(t: TaskNumbers, event: NumbersEvent): void {
     if (value === undefined || value === "") delete t[key];
     else t[key] = value;
   }
+  if (event.id === undefined) delete t.lastStageTurn;
+  else t.lastStageTurn = event.id;
 }
 
 function setStatus(t: TaskNumbers, status: TaskStatusName, time: string): void {
@@ -393,6 +402,14 @@ const FOLDS = new Map<string, Fold>([
       // finished and says nothing about who did the work. All three fields come from that one
       // turn: a field it does not record is not recorded, not whatever an earlier turn said.
       if (payload["kind"] === "stage") setStageWho(t, event);
+    },
+  ],
+  [
+    CORRECTION_TYPE,
+    (t, event) => {
+      const correction = correctionOf(event);
+      if (correction !== undefined && correction.turn === t.lastStageTurn)
+        t.model = correction.model;
     },
   ],
   [

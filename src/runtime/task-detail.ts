@@ -277,7 +277,7 @@ function taskDocumentsLeftOut(
 /** Adds what the task's turns say: the effort of each, and the requests that were refused. */
 function noteTurns(detail: TaskDetail, store: Store): void {
   detail.reportedEffort = turnEfforts(
-    store.eventsOf(detail.id, ["turn.completed"]),
+    store.eventsOf(detail.id, ["turn.completed", "turn.corrected"]),
   );
   const refusals = taskRefusals(store, detail.id);
   if (refusals !== undefined) detail.refusals = refusals;

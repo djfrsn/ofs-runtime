@@ -16,6 +16,8 @@ export interface AmountRow {
   readonly mono?: boolean;
   /** Quiet words after the name: `384 tasks`. */
   readonly aside?: string | undefined;
+  /** What a reader must know of the name, on a line of its own under it, never cut short. */
+  readonly under?: string | undefined;
   /** The amount as it is written; a few words where there is none. */
   readonly amount: string;
   /** How long its bar is, of 1. */
@@ -67,6 +69,9 @@ export function AmountRows(props: {
                 {row.name}
                 {row.aside !== undefined && (
                   <span className="ofs-amount-aside"> · {row.aside}</span>
+                )}
+                {row.under !== undefined && (
+                  <span className="ofs-amount-under">{row.under}</span>
                 )}
               </span>
               <span

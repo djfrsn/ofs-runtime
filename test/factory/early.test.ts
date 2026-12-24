@@ -17,8 +17,20 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { git } from "../helpers/delivery.js";
 import { fakeGh, type GhReply } from "../helpers/fake-gh.js";
-import { FAILED_JOB, FAILED_LINE, JOBS, logs, red } from "./early-forge.js";
-import { commitAt, type Reported, requires, runOf } from "./mend-forge.js";
+import {
+  type Ended,
+  FAILED_JOB,
+  FAILED_LINE,
+  greenAgain,
+  halfRerun,
+  logs,
+  RERUN,
+  red,
+  redTwice,
+  refuses,
+  runningAgain,
+} from "./early-forge.js";
+import { commitAt, RERUNS, type Reported, requires } from "./mend-forge.js";
 import { PR_URL, pull } from "./queue-forge.js";
 
 const SCRIPT = fileURLToPath(
@@ -75,7 +87,12 @@ function look(
   });
   const text = readFileSync(file, "utf8");
   const outputs: unknown = text === "" ? undefined : JSON.parse(text);
-  return { code: ran.status, err: ran.stderr, outputs, calls: gh.calls() };
+  const calls = gh.calls();
+  /** The calls that ask for a rerun. */
+  const reruns = calls.flatMap(({ args }) =>
+    args[1] === "rerun" ? [args] : [],
+  );
+  return { code: ran.status, err: ran.stderr, outputs, calls, reruns };
 }
 
 const RUNNING: Reported[] = [{ running: true }];
@@ -104,7 +121,9 @@ describe("factory/land/early.mjs", () => {
   it.each(["approved", "changes_requested"] as const)(
     "sends failed checks back with the jobs and the end of their output: %s",
     (verdict) => {
-      const r = look(verdict, red(head()));
+      // After an approval the first red is not the last word: the failed job ran again.
+      const forge = verdict === "approved" ? redTwice(head()) : red(head());
+      const r = look(verdict, forge);
       expect(r.code, r.err).toBe(0);
       expect(r.outputs).toMatchObject({
         result: "implement",
@@ -117,13 +136,7 @@ describe("factory/land/early.mjs", () => {
   );
 
   it("keeps the last lines of a long output", () => {
-    const r = look("approved", [
-      commitAt(head(), [{ how: "FAILURE" }]),
-      commitAt("main", [{}]),
-      runOf(head(), 1, "failure"),
-      JOBS,
-      logs(500),
-    ]);
+    const r = look("approved", [logs(500), ...redTwice(head())]);
     const text = JSON.stringify(r.outputs);
     expect(text).toContain(FAILED_LINE);
     expect(text).toContain("line 499");
@@ -172,9 +185,145 @@ describe("factory/land/early.mjs", () => {
   );
 
   it("uses a result that is there when it looks after the limit", () => {
-    const r = look("approved", red(head()), { env: LATE });
+    const r = look("approved", redTwice(head()), { env: LATE });
     expect(r.outputs).toMatchObject({ result: "implement", checks: "red" });
   });
+});
+
+const CUT = `${FAILED_JOB}: cut off by the forge after 18 min (cancelled)`;
+const RUNS_AGAIN = {
+  waiting: `early checks: a failed job runs again: ${FAILED_JOB}, cancelled`,
+};
+
+describe("factory/land/early.mjs, when an approved commit is red", () => {
+  /** What the forge says when the job was cut off, before anything ran again. */
+  const cutOff = () => red(head(), undefined, "cancelled");
+
+  it("has the forge run the failed jobs again once, also when it is started again", () => {
+    const asked = look("approved", [...cutOff(), RERUNS]);
+    expect(asked.code, asked.err).toBe(75);
+    expect(asked.outputs).toEqual(RUNS_AGAIN);
+    expect(asked.reruns).toEqual([RERUN]);
+    // Each look is a process of its own, and what the forge says is all it goes by.
+    const again = [...runningAgain(head()), RERUNS];
+    for (const next of [look("approved", again), look("approved", again)]) {
+      expect(next.code, next.err).toBe(75);
+      expect(next.outputs).toEqual(RUNS_AGAIN);
+      expect(next.reruns).toEqual([]);
+    }
+  });
+
+  it("goes on to deliver when the second result is green, and says what ran again", () => {
+    const r = look("approved", [...greenAgain(head()), RERUNS]);
+    expect(r.code, r.err).toBe(0);
+    expect(r.outputs).toMatchObject({
+      result: "deliver",
+      checks: "green",
+      rerun: [CUT],
+    });
+    expect(r.reruns).toEqual([]);
+  });
+
+  it("goes back with both results when the second is red, and asks for no third", () => {
+    const r = look("approved", [...redTwice(head(), "cancelled"), RERUNS]);
+    expect(r.code, r.err).toBe(0);
+    expect(r.outputs).toMatchObject({
+      result: "implement",
+      checks: "red",
+      reason: `required checks failed on ${head().slice(0, 12)}: test; before their rerun: ${CUT}; after it: ${FAILED_JOB}: failed`,
+      failedJobs: [FAILED_JOB, "test"],
+      logs: [{ job: FAILED_JOB, tail: ["line 0", FAILED_LINE] }],
+      rerun: [CUT],
+    });
+    expect(r.reruns).toEqual([]);
+  });
+
+  // A stop between the requests for two workflows leaves the second one out: one rerun a commit.
+  it("says which failed job was left out of the commit's one rerun", () => {
+    const r = look("approved", [...halfRerun(head()), RERUNS], {
+      rules: requires(["test", "docs"]),
+    });
+    expect(r.code, r.err).toBe(0);
+    expect(r.outputs).toMatchObject({
+      result: "implement",
+      reason: `required checks failed on ${head().slice(0, 12)}: docs; before their rerun: ${CUT}; after it: docs: failed; not run again: docs: failed`,
+      failedJobs: ["docs"],
+      rerun: [CUT],
+    });
+    expect(r.reruns).toEqual([]);
+  });
+
+  it("goes back with the forge's refusal of the rerun", () => {
+    const why = "Must have admin rights to Repository.";
+    const r = look("approved", [...cutOff(), refuses(why)]);
+    expect(r.code, r.err).toBe(0);
+    expect(r.outputs).toMatchObject({
+      result: "implement",
+      checks: "red",
+      reason: expect.stringContaining(
+        `; not run again: run 41 cannot be rerun; ${why}`,
+      ),
+    });
+    expect(r.outputs).not.toHaveProperty("rerun");
+  });
+
+  // Just after the request the forge's list of runs can still show the first attempt as ended.
+  it("waits when the forge refuses because the jobs run already", () => {
+    const running = refuses("This workflow is already running");
+    const r = look("approved", [...cutOff(), running]);
+    expect(r.code, r.err).toBe(75);
+    expect(r.outputs).toEqual(RUNS_AGAIN);
+  });
+
+  it("asks again later when the forge does not answer the request", () => {
+    const down = { match: RERUN, stderr: "gh: HTTP 502\n", exitCode: 1 };
+    const r = look("approved", [...cutOff(), down]);
+    expect(r.code, r.err).toBe(75);
+    expect(r.outputs).toEqual({
+      waiting: expect.stringContaining("the forge did not answer"),
+    });
+  });
+
+  it("waits for the rerun until twice the limit, and asks for none after that", () => {
+    const running = runningAgain(head());
+    expect(look("approved", running, { env: LATE }).code).toBe(75);
+    const env = { OFS_VISIT_STARTED_AT: ago(3601) };
+    expect(look("approved", running, { env }).outputs).toMatchObject({
+      result: "deliver",
+      checks: "unused",
+      reason: expect.stringContaining("not waited for after 3600 seconds"),
+      rerun: [CUT],
+    });
+    const late = look("approved", [...cutOff(), RERUNS], { env });
+    expect(late.reruns).toEqual([]);
+    expect(late.outputs).toMatchObject({
+      result: "implement",
+      reason: expect.stringContaining("not run again: more than 3600 seconds"),
+    });
+  });
+});
+
+describe("factory/land/early.mjs, when the review asked for changes", () => {
+  it.each<[Ended, string]>([
+    ["cancelled", "cancelled"],
+    ["timed_out", "timed out"],
+  ])(
+    "goes back at once without a rerun, and names a job that ended %s as cut off",
+    (how, words) => {
+      const cut = `${FAILED_JOB}: cut off by the forge after 18 min (${words})`;
+      const forge = red(head(), undefined, how);
+      const r = look("changes_requested", [...forge, RERUNS]);
+      expect(r.code, r.err).toBe(0);
+      expect(r.outputs).toMatchObject({
+        result: "implement",
+        checks: "red",
+        reason: expect.stringContaining(cut),
+        failedJobs: [cut, "test"],
+      });
+      expect(r.outputs).not.toHaveProperty("rerun");
+      expect(r.reruns).toEqual([]);
+    },
+  );
 });
 
 describe("factory/land/early.mjs, when a result does not count", () => {
@@ -217,16 +366,14 @@ describe("factory/land/early.mjs, when a result does not count", () => {
       { how: "FAILURE" },
       { name: "test-windows" },
     ]);
-    const [, , ...jobs] = red(head());
     const failed = both.map((name): Reported => ({ name, how: "FAILURE" }));
-    const r = look("approved", [commitAt(head(), failed), main, ...jobs], {
-      rules: requires(both),
-    });
+    const forge = [commitAt(head(), failed), main, ...redTwice(head())];
+    const r = look("approved", forge, { rules: requires(both) });
     expect(r.outputs).toMatchObject({ result: "implement", checks: "red" });
   });
 
   it("sends a commit back for its checks once, and the next commit again", () => {
-    const same = red(head());
+    const same = redTwice(head());
     expect(look("approved", same, { visit: 1 }).outputs).toMatchObject({
       result: "implement",
     });
@@ -240,7 +387,7 @@ describe("factory/land/early.mjs, when a result does not count", () => {
     expect(look("approved", same, { visit: 1 }).outputs).toMatchObject({
       result: "implement",
     });
-    const next = red(commit());
+    const next = redTwice(commit());
     expect(look("approved", next, { visit: 3 }).outputs).toMatchObject({
       result: "implement",
     });

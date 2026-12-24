@@ -103,6 +103,21 @@ describe("stage visits", () => {
     expect(visits[0]?.turns).toBe(1);
   });
 
+  it("names the model a later correction of its turn says, wherever the correction stands", () => {
+    const ran = turn("plan", { costUsd: 1 }, { model: "opus" });
+    const events = [started("plan", 1, "planner"), ran];
+    expect(stageVisits(events)[0]?.model).toBe("opus");
+    const corrected = stageVisits([
+      ...events,
+      started("implement", 1, "implementer"),
+      ev("turn.corrected", {
+        payload: { turn: ran.id, model: "claude-opus-5" },
+      }),
+    ]);
+    expect(corrected[0]).toMatchObject({ model: "claude-opus-5", turns: 1 });
+    expect(corrected[1]?.model).toBeUndefined();
+  });
+
   it("a turn that reported no cost is counted as such, never as zero", () => {
     const visits = stageVisits([
       started("plan", 1, "planner"),

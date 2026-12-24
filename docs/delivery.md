@@ -1120,20 +1120,47 @@ would still come back after the gate, which is what the option is there to preve
 | The required checks of the reviewed commit | Where the task goes | `checks` in the outputs |
 | --- | --- | --- |
 | passed | where the review says: `deliver` or `implement` | `green` |
-| failed, and their workflow run has ended | `implement`, also when the review approved. The outputs name the failed jobs and hold the end of the output of up to six of them (60 lines or 3,000 characters each), and the implementer's prompt has them beside the review's findings | `red` |
+| failed for the first time, their workflow run has ended, and the review approved | it has the forge run the failed jobs again (`gh run rerun <run> --failed`) and waits for the second result (`waiting: early checks: a failed job runs again: windows-tests (1), cancelled`) | |
+| failed, and the review asked for changes; or failed again after the rerun; or the forge refuses the rerun | `implement`, also when the review approved. The outputs name the failed jobs and hold the end of the output of up to six of them (60 lines or 3,000 characters each), and the implementer's prompt has them beside the review's findings | `red` |
 | failed, and this commit was sent back for them before: the implementer changed nothing | where the review says; the landing runs the failed jobs once more, as for any commit | `red` |
 | failed, and `main`'s newest commit fails every one of them too | where the review says, and `reason` says it: they judge `main` and not this change, and the watch on `main` mends it | `unused` |
 | have not ended, or the forge does not answer | it waits (`waiting: early checks: ...`), and looks again every 30 seconds | |
-| have not ended `EARLY_LIMIT_SECONDS` (1800) after the review | where the review says, and `reason` says that the checks were not waited for | `unused` |
+| have not ended `EARLY_LIMIT_SECONDS` (1800) after the review, or twice that when failed jobs run again | where the review says, and `reason` says that the checks were not waited for | `unused` |
 | never start, because the pull request conflicts with `main` (the forge then runs none), or `main` requires no check | where the review says | `unused` |
 | are not read, because the task's branch was cut before `factory/land/early.mjs` was on `main` | where the review says, and `reason` says it | `unused` |
+
+**A failed job runs again once** (D-early-rerun-1). A job that the forge cut off at its ceiling, or
+a test that fails once on a slow machine, says nothing about the change, and a round of the
+implementer and the review costs more than one more run of the failed jobs. So the first red
+result of a commit whose review approved is not final; the second one is:
+
+- **Once for a commit.** Whether the jobs ran again is read from the forge and kept nowhere else: a
+  workflow run behind the required checks whose `run_attempt` is above one, whoever asked for it.
+  So a runner that is stopped and started asks for no second rerun. When the forge's list is still
+  behind, the next look asks again, the forge refuses because the jobs run already, and that is a
+  wait. A stop between the requests for two workflows leaves the second one out, and `reason` says
+  that it was not run again.
+- **`rerun`** in the outputs says that failed jobs ran again: a list of those jobs, each with how it
+  ended **before** the rerun, as `windows-tests (1): cut off by the forge after 18 min
+  (cancelled)`, or the one entry `the forge did not say which`. It is left out when nothing ran
+  again, and when the forge could not be asked.
+- **`reason`** has both results when the second one is red (`before their rerun: ...; after it:
+  ...`), and `failedJobs` and `logs` are those of the second.
+- **Cut off is not failed.** A job that ended `cancelled` or `timed_out` is named with the time it
+  ran, in `failedJobs` and in `reason`, whatever the review said: there is no failed test to look
+  for in it.
+- **No rerun** when the review asked for changes (the task goes back anyway, at once), when `main`
+  fails the same checks, when the commit was sent back for its checks before, when the check is not
+  a workflow run's, and when twice the limit has passed since the review, because the runner was
+  stopped. When the forge refuses (the run is too old, or the right is missing), `reason` holds what
+  it said and the task goes back. A forge that does not answer is asked again at the next look.
 
 **What it costs.** One more run of the checks for each implement round that changed something, on
 top of the run for the delivery when that takes `main` in, and the merge queue's own. When `main`
 has not moved, the delivery pushes the commit that was checked already, and the landing finds its
 checks green and does not wait. Each round also has one short turn of the reporter, and the time
-the checks take beyond the review. A flaky check costs a round of the implementer and the review,
-because a first failure is not run again here.
+the checks take beyond the review. A real failure of an approved commit comes back later by one more
+run of its failed jobs.
 
 **What it does not catch.** A fault that comes only from the change together with what merged into
 `main` meanwhile: the early checks run on the pull request as it was pushed, and the delivery takes
@@ -1163,11 +1190,11 @@ because a first failure is not run again here.
 - Switched off while a task is open that had an early round, that task's next review is still
   followed by `early_result`; its commit was not pushed, so the review decides after the limit.
 
-**A restart.** `early_result` changes nothing on the forge and decides each run from it, so a run
-after a crash repeats safely (`rerun: true`); the early delivery has [the crash
-rule](#the-crash-rule) of every delivery. It has run against a fake forge only: the words of
-`gh run view --job <id> --log-failed`, `gh pr ready` and the read of who made a pull request a
-draft are not verified against GitHub.
+**A restart.** `early_result` decides each run from the forge, where it also reads whether the
+failed jobs ran again, so a run after a crash repeats safely (`rerun: true`); the early delivery has
+[the crash rule](#the-crash-rule) of every delivery. It has run against a fake forge only: the words
+of `gh run view --job <id> --log-failed`, `gh pr ready`, the read of who made a pull request a
+draft, the request for the rerun and the words of its refusal are not verified against GitHub.
 
 ## The walkthrough of a page
 
@@ -1203,10 +1230,12 @@ rounds fit in what a task may hold (D-walkthrough-7).
 The page's clock stands still while a picture is taken, so a busy machine takes longer and misses
 none (D-walkthrough-5). The document says how many the browser did not give.
 
-**On the pull request** it is not: this factory leaves that off (D-walkthrough-8). A factory turns it
-on with `artifacts: { documents: [walkthrough.html] }` under the `x-ofs.deliver` of its delivering
-stage ([Pull request artifacts](#pull-request-artifacts)). That publishes the newest version of the
-recording to whoever can read the pull request. With `documents: true` it would be **every**
+**On the pull request** this factory publishes the recording and no other document of a task
+(D-walkthrough-9): its delivering stage has `artifacts: { documents: [walkthrough.html] }` under
+`x-ofs.deliver` ([Pull request artifacts](#pull-request-artifacts)). That gives the newest version of
+the recording to whoever can read the pull request, which on a public repository is everybody. It
+shows the made-up home of the tests and the workbench, never a factory of the machine. Taking the
+setting out stops it, and the task keeps its recording. With `documents: true` it would be **every**
 document attached to the task, also those a person gave with `ofs run --attach`.
 
 **With ffmpeg** on the `PATH` the recording is H.264 in MP4. Without it, or when it fails, the
