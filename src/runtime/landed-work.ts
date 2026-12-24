@@ -33,8 +33,8 @@ export interface Tested {
 /** What judging a task needs of it. */
 interface Judged {
   task: { id: string };
-  /** When the task last failed or was cancelled, in ms. */
-  endedAt: number;
+  /** A commit that names the task counts only when it was made after this time, in ms. */
+  namedAfter: number;
   /** The commit the branch was last synced with (`x-ofs.deliver.sync`). */
   synced: string | undefined;
   /** What was tested, by `targetKey`. */
@@ -124,18 +124,14 @@ async function testWork(
 const placeText = ({ target }: Place, commit: string) =>
   `${target.branch} at ${commit.slice(0, 12)}`;
 
-/**
- * The first signal: a commit of a target whose message names the task, made after the task last
- * ended. An earlier one is of what the task had done by then: after a retry it says nothing of
- * the commits the retry added.
- */
+/** The first signal: a commit of a target whose message names the task, made after `namedAfter`. */
 function namedIn(
   looks: readonly Look[],
-  { task: { id }, endedAt }: Judged,
+  { task: { id }, namedAfter }: Judged,
 ): Resolution | undefined {
   for (const { place, commits } of looks) {
     const commit = commits.find(
-      (one) => one.committedAt > endedAt && namedTasks(one.message).has(id),
+      (one) => one.committedAt > namedAfter && namedTasks(one.message).has(id),
     )?.id;
     if (commit !== undefined)
       return {

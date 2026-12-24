@@ -160,12 +160,14 @@ export async function safeGitIn(
 /**
  * The settings by which a checkout can make a fetch start a program of its choice, or use a
  * transport that is one: ssh, the proxy, the password prompt, the credential helper, the command
- * that lists the refs of an alternate store, the remote's side of the fetch, a remote helper and
- * the rules on transports. Filters are among them although a fetch runs none: a look would refuse
- * the checkout, so there is nothing to fetch for. git prints section and key in lower case.
+ * that lists the refs of an alternate store, the remote's side of the fetch, a remote helper, the
+ * rules on transports, and a hook declared in the configuration, which git 2.54 runs whatever
+ * `core.hooksPath` says (a fetch moves a ref, so `reference-transaction` runs). Filters are among
+ * them although a fetch runs none: a look would refuse the checkout, so there is nothing to fetch
+ * for. git prints section and key in lower case.
  */
 const FETCH_PROGRAMS =
-  "^(core\\.(sshcommand|gitproxy|askpass|alternaterefscommand)|credential\\.(.+\\.)?helper|remote\\..+\\.(uploadpack|vcs)|protocol\\..+|filter\\..+\\.(clean|smudge|process))$";
+  "^(core\\.(sshcommand|gitproxy|askpass|alternaterefscommand)|credential\\.(.+\\.)?helper|remote\\..+\\.(uploadpack|vcs)|protocol\\.(.+\\.)?allow|hook\\..+|filter\\..+\\.(clean|smudge|process))$";
 
 /**
  * The scopes a fetch trusts. Apple's git names its credential helper in a file it brings along,

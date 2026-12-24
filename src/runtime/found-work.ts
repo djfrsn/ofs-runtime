@@ -67,8 +67,8 @@ const USUAL_BRANCHES = ["main", "master"];
 /** What a task's log says of its work. The task ended, so this holds until its row changes. */
 interface TaskWork {
   task: TaskRecord;
-  /** When the task last failed or was cancelled, in ms. */
-  endedAt: number;
+  /** A commit that names the task counts only when it was made after this time, in ms. */
+  namedAfter: number;
   repos: readonly PreparedRepo[];
   /** The target branch, when the task's log or its factory names one; else the default branch. */
   base: string | undefined;
@@ -147,6 +147,21 @@ function namedBase(
   return declared.size === 1 ? [...declared][0] : undefined;
 }
 
+/**
+ * The time after which a commit that names the task speaks of its work as it is now. A task that
+ * was never retried needs no such time. After a retry it is the task's last end: an earlier commit
+ * says nothing of what the retry added.
+ */
+function namedAfter(events: readonly OfsEvent[]): number {
+  if (!events.some(({ type }) => type === "task.retried"))
+    return Number.NEGATIVE_INFINITY;
+  const end = events.findLast(
+    ({ type }) => type === "task.failed" || type === "task.cancelled",
+  );
+  // Without its end in the log no commit counts as later than it.
+  return end === undefined ? Number.POSITIVE_INFINITY : Date.parse(end.time);
+}
+
 function workOf(
   store: Store,
   task: TaskRecord,
@@ -159,16 +174,12 @@ function workOf(
     "deliver.synced",
     "task.failed",
     "task.cancelled",
+    "task.retried",
   ]);
   const repos = workspaceRecord(events)?.repos ?? [];
-  const end = events.findLast(
-    ({ type }) => type === "task.failed" || type === "task.cancelled",
-  );
   return {
     task,
-    // Without its end in the log no commit counts as later than it.
-    endedAt:
-      end === undefined ? Number.POSITIVE_INFINITY : Date.parse(end.time),
+    namedAfter: namedAfter(events),
     repos,
     base: repos.length === 0 ? undefined : namedBase(store, task.id, events),
     synced: syncedTarget(events),

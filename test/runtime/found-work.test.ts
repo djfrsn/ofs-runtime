@@ -105,11 +105,11 @@ describe("a failed task whose work is in its target when the runner starts", () 
 });
 
 describe("a commit on the target that names the task", () => {
-  it("resolves it although its work was edited before the merge", async () => {
+  it("resolves it although its work was edited, and merged before the task ended", async () => {
     const s = await failedTask();
     work(s);
     const at = commitLater(
-      1,
+      -10,
       s.checkout,
       { "one.txt": "edited\n" },
       `A better one (#7)\n\nTask: ${s.taskId}\nCo-Authored-By: a <a@example.invalid>`,

@@ -138,9 +138,9 @@ things of them, in this order:
    written as `task t-k3m9qa` or `task X-name (t-k3m9qa)`, with or without `factory` or `dogfood`
    before it, at the start of a paragraph or after `(`, `;`, `work of` or `ofs runtime for`:
    `ofs: implement (task t-k3m9qa)` counts, `follows t-k3m9qa` and `follows task t-k3m9qa` do not,
-   and neither does the message of a revert (`Revert "…"`). In every form the commit counts only when
-   its committer date is later than the task's last end (its failure or its cancel): after a retry
-   that failed too, an older commit says nothing of the work the retry added.
+   and neither does the message of a revert (`Revert "…"`). Once a task was retried, a commit in any
+   of these forms counts only when its committer date is later than the task's last end (its failure
+   or its cancel): an older one says nothing of the work the retry added.
 2. **Does the task's work merge there without a change?** The note is then
    `its work is in main at 9f1c2b4e7a08: merging the task's branch there changes nothing`, with the
    first commit of which git says so (`git merge-tree --write-tree --stdin`, git 2.39 or later). So
@@ -167,11 +167,11 @@ What a look reads, and what it leaves:
   the next interval. No forge is asked.
 - **It does not fetch in a checkout whose own git configuration names a program** a fetch could
   start, because an agent can write that file: `core.sshCommand`, `core.gitProxy`, `core.askPass`,
-  `core.alternateRefsCommand`, a `credential` helper, a remote's `uploadpack` or `vcs`, any
-  `protocol` rule, or a filter. The line then names the setting. Set it in your own configuration
-  (`git config --global`) instead, where it is used. The fetch uses ssh, https, http, git or a path
-  on this machine: never `ext::`, and another remote helper only when your own configuration
-  always allows it.
+  `core.alternateRefsCommand`, a `credential` helper, a remote's `uploadpack` or `vcs`, a
+  `protocol` rule (`allow`), a hook (`hook.<name>.*`), or a filter. The line then names the setting.
+  Set it in your own configuration (`git config --global`) instead, where it is used. The fetch uses
+  ssh, https, http, git or a path on this machine: never `ext::`, and another remote helper only
+  when your own configuration always allows it.
 - **When**: once for each task when the runner starts or the task ends, and again when the tip of
   its target has moved, by that fetch or any other. Only the commits since the last look are tested.
   While no tip moves, no `git` is started for a look.
@@ -182,9 +182,9 @@ What a look reads, and what it leaves:
   plain files (another ref storage, SHA-256, a repository extension); and one in a checkout whose
   own git configuration declares a filter, which the runner's output says.
 - **What it cannot tell**: work that was edited before the merge, in a commit that does not name the
-  task or was made before the task ended, is not found, and `ofs resolve` is there for it. Work that
-  was merged and then taken back is resolved all the same, because it was in the target. A message
-  that only speaks of one other task, in one of the forms above, names it.
+  task, or for a retried task was made before its last end, is not found, and `ofs resolve` is there
+  for it. Work that was merged and then taken back is resolved all the same, because it was in the
+  target. A message that only speaks of one other task, in one of the forms above, names it.
 
 `resolve.auto: false` in the machine config turns all of it off, the fetch included
 ([`config.md`](config.md#fields)).

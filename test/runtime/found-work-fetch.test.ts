@@ -44,6 +44,16 @@ function mergeOnRemote(s: Failed, dir: string): string {
   return tip;
 }
 
+/** Whether this git finds the hook `own` in the configuration of `dir` (git 2.54 does). */
+function runsConfiguredHooks(dir: string): boolean {
+  try {
+    const hooks = gitIn(dir, "hook", "list", "reference-transaction");
+    return hooks.split(/\s+/).includes("own");
+  } catch {
+    return false;
+  }
+}
+
 describe("resolve.fetchMinutes", () => {
   it("is 5 by default, is kept when the config is rewritten, and is a whole number from 0", () => {
     const env = { OFS_HOME: temp("home") };
@@ -156,6 +166,22 @@ describe("the fetch in a checkout whose own configuration an agent wrote", () =>
     expect(existsSync(ran)).toBe(true);
   });
 
+  it("does not run a planted hook of the configuration", async () => {
+    const { s, ran } = await planted();
+    const remote = join(temp("remote"), "app.git");
+    setRemote(s, remote);
+    mergeOnRemote(s, remote);
+    const command = `echo ran > '${ran.replaceAll("\\", "/")}' #`;
+    gitIn(s.checkout, "config", "hook.own.command", command);
+    gitIn(s.checkout, "config", "hook.own.event", "reference-transaction");
+    expect(await s.start()).toContain("(local) sets hook.*.command");
+    expect(existsSync(ran)).toBe(false);
+    await expectUnresolved(s);
+    // A git that knows such hooks runs it in a plain fetch: the plant is a real one.
+    gitIn(s.checkout, "fetch", "-q", "origin");
+    expect(existsSync(ran)).toBe(runsConfiguredHooks(s.checkout));
+  });
+
   it("does not run a planted core.sshCommand, also from a file the checkout includes", async () => {
     const { s, ran, command } = await planted();
     setRemote(s, "git@example.invalid:acme-test/app.git");
@@ -216,11 +242,15 @@ describe("the fetch in a checkout whose own configuration an agent wrote", () =>
       ["remote.origin.vcs", "remote.*.vcs"],
       ["protocol.allow", "protocol.allow"],
       ["protocol.ext.allow", "protocol.*.allow"],
+      ["hook.own.event", "hook.*.event"],
       ["filter.own.smudge", "filter.*.smudge"],
     ] as const;
+    // One that starts nothing: the first fetch below is made beside it.
+    gitIn(s.checkout, "config", "protocol.version", "2");
     await withRunner(s, async ({ lines, launches, said, advance }) => {
       await said("not fetched from origin");
       const before = fetchesIn(launches()).length;
+      expect(before).toBe(1);
       for (const [key, shown] of settings) {
         gitIn(s.checkout, "config", key, "always");
         advance(5);
