@@ -7,9 +7,10 @@
  * With --json the last line holds the medians as one JSON object, `{ version, help, tasks }`, each
  * `{ medianMs, modules }`: what `guarantees.yaml` reads.
  *
- * It fails nothing. A wall-clock time depends on the machine's load, so no check may rest on it
- * (docs/quality.md); the module counts are what `test/cli/startup.test.ts` pins. Run this on a
- * quiet machine and report the numbers with the load average it prints.
+ * No time fails it: a wall-clock time depends on the machine's load (docs/quality.md), and the
+ * module counts are what `test/cli/startup.test.ts` pins. Run this on a quiet machine and report
+ * the numbers with the load average it prints. It exits with 1, without the JSON, when a command
+ * it timed failed: how long a failure took says nothing of the command.
  *
  * Without `--home` it builds a scratch home in the temp directory: a git checkout of
  * `examples/demo-app`, `examples/sample-factory` registered against it, and three queued tasks,
@@ -34,16 +35,20 @@ function arg(name, fallback) {
 }
 
 const runs = Number(arg("runs", "7"));
+/** The commands that failed at least once. */
+const failed = new Set();
 
 /** Runs `ofs <args>` once and returns the milliseconds it took. */
 function time(args, options) {
   const started = performance.now();
   const r = spawnSync(process.execPath, [entry, ...args], options);
   const ms = performance.now() - started;
-  if (r.status !== 0)
+  if (r.status !== 0) {
+    failed.add(`ofs ${args.join(" ")}`);
     process.stderr.write(
       `startup-time: ofs ${args.join(" ")} exited with ${r.status}: ${r.stderr}\n`,
     );
+  }
   return ms;
 }
 
@@ -112,6 +117,12 @@ for (const { what, args, key } of cases) {
     }\n`,
   );
 }
-if (process.argv.includes("--json"))
+if (failed.size > 0) {
+  // The last line of standard error: the reason the guarantees checker gives.
+  process.stderr.write(
+    `startup-time: no measure, because these failed: ${[...failed].join(", ")}\n`,
+  );
+  process.exitCode = 1;
+} else if (process.argv.includes("--json"))
   process.stdout.write(`${JSON.stringify(measured)}\n`);
 if (scratch) rmSync(scratch.dir, { recursive: true, force: true });
