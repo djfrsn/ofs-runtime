@@ -209,16 +209,12 @@ describe("a report that cannot be read", () => {
 });
 
 describe("the reports of a run's shards", () => {
-  const shard = (
-    file: string,
-    seconds: number,
-    more: Record<string, string> = {},
-  ) =>
+  const shard = (file: string, seconds: number) =>
     JSON.stringify({
       numTotalTests: 1,
-      testResults: report([
+      ...report([
         { name: `${ROOT}/test/browser/next/${file}.test.ts`, seconds },
-      ]).testResults.map((result) => ({ ...result, ...more })),
+      ]),
     });
 
   it("are one report of every file, measured as one run", () => {
@@ -233,13 +229,20 @@ describe("the reports of a run's shards", () => {
     expect(wrongSuite("browser", merged)).toBeUndefined();
   });
 
-  it("keep what the reporter wrote of a file", () => {
+  it("keep what the reporter wrote of a file and of each of its tests", () => {
+    const one = {
+      name: `${ROOT}/test/browser/next/task.test.ts`,
+      startTime: START,
+      endTime: START + 40_000,
+      message: "",
+      assertionResults: [
+        { status: "passed", fullName: "a task is drawn", duration: 39_000 },
+      ],
+    };
     const merged: unknown = JSON.parse(
-      mergeReports([shard("task", 40, { message: "", status: "passed" })]),
+      mergeReports([JSON.stringify({ numTotalTests: 1, testResults: [one] })]),
     );
-    expect(merged).toMatchObject({
-      testResults: [{ message: "", status: "passed" }],
-    });
+    expect(merged).toEqual({ testResults: [one] });
   });
 
   it("are refused when a file is in two of them, or one is no report", () => {

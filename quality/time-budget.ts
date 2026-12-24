@@ -78,9 +78,7 @@ const Report = z.object({ testResults: z.array(ReportFile) });
 export type Report = z.infer<typeof Report>;
 
 /** A report with everything the reporter wrote of each file, for writing it out again. */
-const Whole = z.object({
-  testResults: z.array(ReportFile.loose()),
-});
+const Whole = z.object({ testResults: z.array(z.unknown()) });
 
 export interface FileSpan {
   /** The file as a path from the repository's root, with forward slashes. */
@@ -130,13 +128,13 @@ export function mergeReports(texts: readonly string[]): string {
   const testResults: unknown[] = [];
   const seen = new Set<string>();
   for (const text of texts) {
-    const { testResults: files } = readAs(Whole, text, "the report");
-    for (const file of files) {
-      if (seen.has(file.name)) {
-        throw new Error(`${file.name} is in two of the reports`);
-      }
-      seen.add(file.name);
-      testResults.push(file);
+    // Read once as a report, for its files' names, and once as it is, to write each file whole.
+    const names = parseReport(text).testResults.map(({ name }) => name);
+    const whole = readAs(Whole, text, "the report").testResults;
+    for (const [at, name] of names.entries()) {
+      if (seen.has(name)) throw new Error(`${name} is in two of the reports`);
+      seen.add(name);
+      testResults.push(whole[at]);
     }
   }
   return JSON.stringify({ testResults });
