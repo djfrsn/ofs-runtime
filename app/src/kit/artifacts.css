@@ -92,9 +92,8 @@ a.ofs-artifact:hover {
   line-height: var(--ofs-line-single);
 }
 
-/* On a phone what is said of a check goes under its name, whole. */
+/* On a phone what is said of each is there whole, over more than one line. */
 @container style(--ofs-phone: 1) {
-  .ofs-pull-check-detail,
   .ofs-artifact-words > span {
     overflow-wrap: anywhere;
     white-space: normal;
