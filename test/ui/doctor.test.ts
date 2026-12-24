@@ -92,7 +92,9 @@ const CONFIG = () => ({
     "desk-bot": {
       gates: [{ factory: "web", gate: "ship", answers: ["approve"] }],
       accept: [{ factory: "web" }],
+      commands: [{ factory: "web", commands: ["retry", "say"] }],
     },
+    "gate-bot": { gates: [{ factory: "own", gate: "ship" }] },
   },
 });
 
@@ -258,6 +260,13 @@ describe("GET /api/doctor over a home written for it", () => {
         name: "desk-bot",
         gates: [{ factory: "web", gate: "ship", answers: ["approve"] }],
         accept: ["web"],
+        commands: [{ factory: "web", commands: ["retry", "say"] }],
+      },
+      {
+        name: "gate-bot",
+        gates: [{ factory: "own", gate: "ship" }],
+        accept: [],
+        commands: [],
       },
     ]);
     expect(answer.factories).toEqual([

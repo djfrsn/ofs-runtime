@@ -86,7 +86,7 @@ function overview(over: Partial<OverviewResponse> = {}): OverviewResponse {
   };
 }
 
-test("a failed task shows its exact retry command and that only a person runs it", () => {
+test("a failed task shows its exact retry command and who may run it", () => {
   render(<Overview data={overview()} />);
   const list = screen.getByRole("list", { name: "Failed tasks (1)" });
   expect(within(list).getByText("ofs retry t-9bkqq7")).toBeTruthy();
@@ -95,7 +95,9 @@ test("a failed task shows its exact retry command and that only a person runs it
       name: "Copy: ofs retry t-9bkqq7 (continue the failed task)",
     }),
   ).toBeTruthy();
-  expect(within(list).getByText(/Only a person retries a task/)).toBeTruthy();
+  expect(
+    within(list).getByText(/or a delegate given the command/),
+  ).toBeTruthy();
   expect(within(list).getByText("1d 0h ago")).toBeTruthy();
 });
 

@@ -72,9 +72,9 @@ function choicesOf(
   return declared.filter((answer) => allowed?.includes(answer) ?? true);
 }
 
-/** Why a session that is no person may not give a person's commands for a task. */
+/** Why a session that is no person may not cancel, retry, resolve or write to a task from the page. */
 const PERSON_ONLY = (name: string) =>
-  `this control room acts as the delegate ${JSON.stringify(name)}, and cancelling, retrying, resolving and writing to a task are a person's commands: run them in your own terminal`;
+  `this control room acts as the delegate ${JSON.stringify(name)}, and only a person cancels, retries, resolves or writes to a task from the page: run the command in your own terminal, or with --as where \`delegates.<name>.commands\` in config.yaml gives it to the delegate`;
 
 /** What a session that acts as `acts` may do with task `taskId`; 404 for a task that is not there. */
 export function taskRights(

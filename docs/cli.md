@@ -2299,7 +2299,7 @@ are void because the policy was edited since.
 ### `ofs say <task> [--to <worker>] <words> [--as <delegate>] [--json]`
 
 Sends your words to an agent of a task that has not ended. Quote them as one argument; they reach
-the agent exactly as you typed them.
+the agent exactly as you typed them. A delegate's words reach it with each line quoted by `>`.
 
 ```sh
 ofs say t-x7cw2p "Keep the old flag as well."
@@ -2325,8 +2325,8 @@ MCP server has no tool for it.
 It is also refused for a task that has ended, for blank words and for a worker the factory does not
 have. Every refusal exits with 2 and logs nothing.
 
-`ofs show <task>` prints the thread of each conversation a person wrote into: the messages word for
-word, each with whether it was delivered, and one line per turn with the start of the agent's
+`ofs show <task>` prints the thread of each conversation a person or a delegate wrote into: the
+messages word for word, each with whether it was delivered, and one line per turn with the start of the agent's
 reply. `ofs show --json` has the same as `thread`, which a task without messages does not have.
 
 ## How far a task runs: `ofs answer --to`

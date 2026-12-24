@@ -89,9 +89,9 @@ export function patternId(key: PatternKey): string {
 }
 
 const KIND_WORDS = {
-  kickback: "a person sent the work back",
-  retried: "a person retried the task",
-  cancelled: "a person cancelled the task",
+  kickback: "a person or a delegate sent the work back",
+  retried: "a person or a delegate retried the task",
+  cancelled: "a person or a delegate cancelled the task",
   "check-failed": "check failed",
   "output-rejected": "output refused",
   "edge-rejected": "edge answer refused",

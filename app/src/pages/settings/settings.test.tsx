@@ -216,7 +216,7 @@ test("Gates and autonomy lists the delegates, draws no PIN and no lock, and read
   await open("gates");
   const answering = region("Answering in this app").textContent;
   expect(answering).toContain(
-    "release-desk-botanswers ship in storefront with approve; accepts changed files in storefront",
+    "release-desk-botanswers ship in storefront with approve; accepts changed files in storefront; runs retry and say in storefront",
   );
   expect(answering).toContain("ofs answer <gate> <choice> --as <delegate>");
   expect(within(main()).queryByText(/Lock now|Auto-lock|Unlocked/)).toBeNull();
