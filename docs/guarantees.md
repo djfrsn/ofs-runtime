@@ -287,8 +287,10 @@ characters) is recorded as not readable, with the reason, and the exit code deci
 have. Only the answer may be on standard output: a script started through npm needs
 `npm run --silent`. A key the format does not have is left out of the record.
 
-A factory that does not declare `findings` pays nothing: no event and no field. No factory this
-repository runs itself with calls the checker yet.
+A factory that does not declare `findings` pays nothing: no event and no field. This repository's
+own factory ([`factory/factory.yaml`](../factory/factory.yaml)) calls the checker as a check of its
+stage `implement`, for the kind `budget` only, after a build, because its budgets measure the built
+command. Its stress scenarios run once a day on the forge ([`stress.md`](stress.md#on-a-schedule)).
 
 ## Where a finding can go
 

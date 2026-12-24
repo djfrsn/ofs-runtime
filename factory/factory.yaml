@@ -156,6 +156,23 @@ blueprint:
             # measured more), so this is the smallest honest figure: 15 lets two run side by
             # side on that machine, and three at once is what broke.
             weight: 15
+          # The budgets this repository promises (guarantees.yaml), recorded on the task
+          # (docs/guarantees.md, "From a factory"). They measure `dist/`, which the check above does
+          # not build, so it is built here, once; what the build says goes to standard error,
+          # because standard output is the findings. Only a broken budget fails the check, with
+          # exit code 1. A build that fails counts as not measured (2): the delivery's install
+          # builds again. The stress scenarios run once a day on the forge (docs/stress.md).
+          - name: budgets
+            run: >-
+              (npm run --silent build >&2 || exit 2;
+              node guarantees/check.mjs --json --kind budget --base "$OFS_TASK_BASE")
+              || test $? -ne 1
+            findings: true
+            # More than the limits of the four measures together, at the base and now: 720 s.
+            timeoutSeconds: 1200
+            # The build is the widest moment, a little over two processors; the measures run one at
+            # a time.
+            weight: 3
       gates:
         # The way out of a request that cannot be done as it was given (docs/review-loop.md, "An
         # implementer that cannot go on"). It opens only when the implementer asks for it, in the

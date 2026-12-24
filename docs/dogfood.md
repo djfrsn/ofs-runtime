@@ -1137,3 +1137,17 @@ the review's findings. It costs one more run of the checks for each implement ro
 here. To turn it off, write `review` for `early_checks` in the `to:` of `implement` in
 `factory/factory.yaml`. It has run in tests only, on local repositories with a fake forge; no
 task of this repository has gone through it yet.
+
+## The factory checks its own budgets
+
+Since 2026-12-24 the stage `implement` has a second check, `budgets`: it builds, measures the four
+budgets of `guarantees.yaml` and records them on the task
+([guarantees.md](guarantees.md#from-a-factory)). A broken budget goes back to the implementer before
+the review; one that could not be measured is only recorded. A round costs about a minute: the
+check's command, run by hand on this machine that day at a load average of 73, took 66 seconds
+with the build, and all four were kept (49 of 250 ms, 402 of 700 ms, 1,450 of 5,000 ms, 184 of 260 MB). No
+task has run it yet: the one that added it had started under the blueprint before. **Do not read the
+number before of the two start times:** the base is checked out without a build,
+`scripts/startup-time.mjs` does not fail when the command it times does, and so the 43 and 34 ms
+recorded there are the time of a command that was not found. The other two say that there is no
+number before. The limits are not touched by this.

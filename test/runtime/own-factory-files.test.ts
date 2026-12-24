@@ -210,6 +210,7 @@ it("runs a quick check at the delivery, and the whole one before the review and 
   expect(delivery?.["run"]).toMatch(/ofs exec --weight 6 -- .*:delivery"$/s);
   expect(stages["implement"]?.["x-ofs"]?.checks).toMatchObject([
     { run: expect.stringMatching(whole) },
+    { name: "budgets" },
   ]);
   for (const name of ["land", "mend", "mend_revert"])
     expect(stages[name]?.["x-ofs"]?.run?.env, name).toMatchObject({
@@ -217,6 +218,59 @@ it("runs a quick check at the delivery, and the whole one before the review and 
       LAND_CHECK: expect.stringMatching(whole),
     });
 });
+
+/** Runs the check `budgets` as the file has it, on a build and a checker that end as told. */
+function runBudgets(dir: string, ends: { build: number; checker: number }) {
+  const budgets = ownFactoryStages()["implement"]?.["x-ofs"]?.checks?.[1];
+  expect(budgets).toMatchObject({ name: "budgets", findings: true });
+  const cwd = copyRepo(dir, {
+    "package.json": JSON.stringify({ scripts: { build: "node build.mjs" } }),
+    "build.mjs": `console.log("built"); process.exitCode = ${ends.build};\n`,
+    "guarantees/check.mjs": `console.log(process.argv.slice(2).join(" ")); process.exitCode = ${ends.checker};\n`,
+  });
+  const { status, stdout, stderr } = spawnSync(
+    z.string().parse(budgets?.["run"]),
+    {
+      cwd,
+      shell: true,
+      encoding: "utf8",
+      env: { ...process.env, OFS_TASK_BASE: "the-base" },
+    },
+  );
+  return { passed: status === 0, stdout, stderr };
+}
+
+// Written for sh; on Windows a check runs in cmd.exe.
+describe.skipIf(process.platform === "win32")(
+  "the check of this repository's own budgets",
+  () => {
+    it.each([
+      { checker: 0, passed: true },
+      { checker: 1, passed: false },
+      { checker: 2, passed: true },
+    ])(
+      "builds once, then passes: $passed when the checker exits $checker",
+      ({ checker, passed }) => {
+        const dir = join(temp("budgets"), "repo");
+        const ran = runBudgets(dir, { build: 0, checker });
+        // Standard output is the checker's alone, or the runtime cannot read the findings.
+        expect(ran).toMatchObject({
+          passed,
+          stdout: "--json --kind budget --base the-base\n",
+        });
+        expect(ran.stderr.match(/built/g)).toHaveLength(1);
+      },
+    );
+
+    it("measures nothing after a failed build, and lets the task go on", () => {
+      const dir = join(temp("budgets"), "repo");
+      expect(runBudgets(dir, { build: 1, checker: 1 })).toMatchObject({
+        passed: true,
+        stdout: "",
+      });
+    });
+  },
+);
 
 /** A repository whose `mend.mjs` spares every check, and whether the delivery's check asks it. */
 function sparingRepo(dir: string) {
