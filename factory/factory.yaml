@@ -93,6 +93,9 @@ blueprint:
     # --add-criterion`, `--remove-criterion`, `--change-criterion`). To turn this off, write
     # `required` for `x-ofs.request.criteria` above.
     criteria:
+      description: >-
+        Writes the acceptance criteria of a request that came without any. A person approves
+        them before work starts.
       worker: foreman
       prompt:
         file: stages/criteria.md
@@ -123,6 +126,9 @@ blueprint:
           when: The criteria were approved.
 
     implement:
+      description: >-
+        Makes the change with its tests, and mends what a check, a review or the forge sends
+        back.
       worker: implementer
       prompt:
         file: stages/implement.md
@@ -185,6 +191,9 @@ blueprint:
     # The delivery as it is, only earlier and as a draft: it runs no check and waits for nothing.
     # Its words stand until `deliver` writes the real ones.
     early_checks:
+      description: >-
+        Opens a draft pull request before the review, so that the forge's checks run while the
+        change is reviewed.
       worker: reporter
       prompt: >-
         This opens a draft pull request, so that the forge's checks run while the change is
@@ -203,6 +212,9 @@ blueprint:
 
     # What the edges of `review` read: this stage has outputs only when the early checks are on.
     early_started:
+      description: >-
+        Notes that the forge's checks were started for this round, so that their result is
+        waited for after the review.
       worker: reporter
       prompt: The runtime notes that the forge's checks were started for this round.
       outputs: '{ "checks": "started" }'
@@ -245,6 +257,9 @@ blueprint:
     # said, with the failed jobs and the end of their output beside the review's findings; in
     # every other case the review's verdict decides.
     early_result:
+      description: >-
+        Waits for the forge's checks of the reviewed commit. Red checks go back to the
+        implementer together with the review's findings.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it waits for the forge's checks of
@@ -309,6 +324,9 @@ blueprint:
     # document is missing (D-walkthrough-2).
     pages_changed:
       worker: reporter
+      description: >-
+        Notes whether the change touches a page of the control room. A change that touches
+        none goes straight to delivery.
       prompt: The runtime notes whether the change touches a page of the control room.
       outputs: '{ "pages": "changed" | "none", "reason": "why the files could not be listed" }'
       x-ofs:
@@ -336,6 +354,9 @@ blueprint:
     # Plays the steps the implementer gave (stages/implement.md) in the installed Chrome.
     walkthrough:
       worker: reporter
+      description: >-
+        Plays the implementer's steps on the changed pages in a browser and attaches the
+        recording to the task. It never holds a task up.
       prompt: >-
         The runtime runs a command instead of an agent turn: it plays the implementer's
         walkthrough on the changed pages and records it.
@@ -362,6 +383,8 @@ blueprint:
     # the description and may not change files, so what is delivered is the commit the review
     # saw; no agent of this factory pushes or runs `gh`.
     deliver:
+      description: >-
+        Takes in main, runs a quick check and writes the pull request.
       worker: reporter
       prompt:
         file: stages/deliver.md
@@ -441,6 +464,9 @@ blueprint:
           when: Any other delivery.
 
     ship:
+      description: >-
+        Writes the note for the person who decides whether the change is merged. Changes to the
+        control room and the documents alone pass without asking.
       worker: reporter
       prompt:
         file: stages/ship.md
@@ -505,6 +531,9 @@ blueprint:
     # has merged (docs/delivery.md, "Landing"). The task waits as `waiting_retry`, holds no run
     # slot, and `ofs show` says what it waits for.
     land:
+      description: >-
+        Checks the change on main's newest commit and pushes it to main. Changes that wait
+        together are checked together.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it checks main's newest commit with
@@ -615,6 +644,9 @@ blueprint:
     # the pull request themselves: the task says "waiting: a person must merge" and is completed
     # when somebody has, for up to a week.
     merge:
+      description: >-
+        Waits for a person to merge the pull request, after landing was tried too often and a
+        person took it over.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it asks every five minutes whether
@@ -642,6 +674,9 @@ blueprint:
     # the command runs the failed check again, finds the commit that broke it, gathers the facts
     # and asks the strategy what to do (docs/delivery.md, "When the target branch is red").
     mend:
+      description: >-
+        Runs when a required check fails on main. It finds the commit that broke main and
+        decides: put a revert in, have it fixed, or ask a person.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it runs the failed check of main
@@ -732,6 +767,9 @@ blueprint:
 
     # Reached only from the gate of `mend`: puts the revert a person asked for on the branch.
     mend_revert:
+      description: >-
+        Puts the revert of the commit that broke main on the task's branch. Runs only when a
+        person answers 'revert' at the gate of `mend`.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it leaves the revert of the commit
