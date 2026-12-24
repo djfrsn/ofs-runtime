@@ -151,6 +151,27 @@ blueprint:
             # measured more), so this is the smallest honest figure: 15 lets two run side by
             # side on that machine, and three at once is what broke.
             weight: 15
+      gates:
+        # The way out of a request that cannot be done as it was given (docs/review-loop.md, "An
+        # implementer that cannot go on"). It opens only when the implementer asks for it, in the
+        # middle of its visit: neither the checkpoint nor the review starts, and what a person
+        # sees is the implementer's question. The prompt here is what the implementer is told.
+        blocked:
+          prompt: >-
+            Only when no choice of your own can finish the task: every way on breaks an
+            instruction you were given, or needs a right you do not have. Never for a preference
+            or for something the request leaves open. The question says, in this order: what you
+            need, the answer you recommend, and what you did so far.
+          outputs: >-
+            'go-on', with the decision as its text (without a text the recommended answer holds),
+            or 'stop'.
+          x-ofs:
+            answers: [go-on, stop]
+            # The task ends as cancelled, with the question in the reason. `go-on` needs no edge:
+            # the implementer goes on in the same conversation with the text.
+            cancel: [stop]
+            # Never by itself when the stage is done.
+            openIf: requested
       # The early checks (docs/delivery.md, "The forge's checks beside the review"): the forge's
       # checks run while the review does. The next line is the whole setting:
       #   to: review         off, the default of the option: nothing is pushed before `deliver`,

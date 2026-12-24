@@ -395,6 +395,24 @@ describe("readiness refuses what a run refuses", () => {
     expect((await map(ids().release.id)).readiness.canRun).toBe(true);
   });
 
+  it("says of a gate only an agent asks for that it opens when requested, and names no command", async () => {
+    const m = await withFactoryYaml(
+      "release-train",
+      (data) => {
+        const blueprint = objectOf(data["blueprint"], "blueprint");
+        const stages = objectOf(blueprint["stages"], "blueprint.stages");
+        const release = objectOf(stages["release"], "the release stage");
+        const gates = objectOf(release["gates"], "its gates");
+        const cut = objectOf(gates["cut"], "the gate cut");
+        objectOf(cut["x-ofs"], "its x-ofs")["openIf"] = "requested";
+      },
+      () => map(ids().release.id),
+    );
+    const gate = stageOf(m, "release").gates[0];
+    expect(gate).toMatchObject({ name: "cut", opens: "requested" });
+    expect(gate?.openIf).toBeUndefined();
+  });
+
   it("says the factory was renamed when factory.yaml no longer names what the registry does", async () => {
     const m = await withFactoryYaml(
       "release-train",

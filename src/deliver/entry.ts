@@ -6,7 +6,9 @@
  * without passing a stage that declares `x-ofs.review` or a stage that carries at least one gate.
  * The entry stage itself counts as such a guard, so entering at the review stage before a
  * delivery is allowed: its review still runs. A gate of the delivering stage is no guard — a
- * completion gate opens after the stage's work, and the delivery is part of that work.
+ * completion gate opens after the stage's work, and the delivery is part of that work. Nor is a gate
+ * that opens only when an agent asks for it (`x-ofs.openIf: requested`): a stage that asks nothing
+ * passes it (D-blocked-5).
  *
  * The walk follows the transitions the executor makes and no others: a stage's own edges, `end`
  * leaving the scope to the holder's edges, and a scope stage's `start` edges on the way **in**.
@@ -15,6 +17,7 @@
  */
 import type { EffectiveFactory, Scope, Stage } from "../model/types.js";
 import { buildCommandEnv, type CommandEnvRule } from "../exec/command-env.js";
+import { onlyOnRequest } from "../exec/edge-gate.js";
 import { declaresDelivery } from "./doctor.js";
 import { programPath, TOOL_ENV } from "./programs.js";
 import { rawDeliver, deliverSettings } from "./settings.js";
@@ -40,7 +43,7 @@ function delivers(stage: Stage): boolean {
 
 /** Whether passing the stage puts a review or a person between the entry and a delivery. */
 function guards(stage: Stage): boolean {
-  if (stage.gates.length > 0) return true;
+  if (stage.gates.some((gate) => !onlyOnRequest(gate))) return true;
   const review = rawReview(stage.ext);
   return review !== undefined && review !== null && review !== false;
 }

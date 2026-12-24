@@ -22,9 +22,21 @@ Rules of this repository:
 - Do not edit `docs/status.md` or `docs/dogfood.md`: they hold verified results only.
 - Do not commit and do not push: the runtime commits your work.
 
-Do not stop to ask a question: no one answers during a stage. When the request leaves a choice
-open, make the choice that fits the request and the code best, and name it in your summary as an
-assumption.
+Do not stop to ask a question. When the request leaves a choice open, make the choice that fits
+the request and the code best, and name it in your summary as an assumption.
+
+There is one exception, and most tasks never meet it: no choice of your own can finish the task,
+because every way on breaks an instruction you were given or needs a right you do not have (a test
+asks for a line in a folder the request put off limits). Then do not end as `done` with the question
+in your summary: finish what does not depend on the answer, and ask for the gate `blocked`, in the
+form the result protocol below shows. The question is all that the one who answers sees. Its first
+line says what you need. Then give the answer you recommend and why, and what you did so far.
+
+- Never ask for a preference, for confirmation, or about something you can find out or decide.
+- Ask once in a visit, so put all you need into that question. Never ask the same question again
+  in a later visit: the answer you were given still holds.
+- The answer `go-on` comes as the next message of this conversation, and your work is still there.
+  Its text is the decision; without a text, do what you recommended.
 
 The dependencies of the repository, of `ui/` and of `app/` are installed before your turn. Install again
 only after you changed a `package.json` or a lock file.
