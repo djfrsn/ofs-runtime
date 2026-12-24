@@ -54,7 +54,9 @@ describe("the work pool", () => {
 
   it("makes a command wait until the units it needs are given back", async () => {
     const home = temp("pool");
-    const pool = open(home);
+    // The pool's clock is the test's, so the wait it reports is a number and not a speed.
+    let now = Date.now();
+    const pool = open(home, { pollMs: 5, now: () => now });
     const first = await pool.enter(ask("suite", 3, "t-one"));
     const waits: string[] = [];
     const second = pool.enter(ask("file", 2, "t-two"), {
@@ -72,13 +74,14 @@ describe("the work pool", () => {
       holders: [{ label: "suite", units: 3, taskId: "t-one" }],
       waiters: [{ label: "file", units: 2, taskId: "t-two" }],
     });
+    now += 700;
     first.done();
     const held = await second;
     expect(held.units).toBe(2);
     expect(held.behind).toEqual([
       { label: "suite", units: 3, taskId: "t-one" },
     ]);
-    expect(held.waitedMs).toBeGreaterThan(0);
+    expect(held.waitedMs).toBe(700);
     held.done();
     pool.close();
   });
@@ -221,19 +224,30 @@ describe("what the work pool learns", () => {
 describe("the work pool as it is read", () => {
   it("says how long a task's commands waited since a moment", async () => {
     const home = temp("pool");
-    const gate = machineWork({ OFS_HOME: home }, settings, quick);
-    const before = Date.now();
+    // The pool's clock is the test's: the real milliseconds between asking and being granted
+    // are a machine's speed, and they were once 36 where this test allowed 30.
+    let now = Date.now();
+    const gate = machineWork({ OFS_HOME: home }, settings, {
+      pollMs: 5,
+      now: () => now,
+    });
+    const before = now;
     const first = await gate.enter(ask("suite", "all", "t-one"));
+    // Its row is written before `enter` first yields: it waits from this moment of the clock.
     const second = gate.enter(ask("file", 1, "t-two"));
-    await new Promise((r) => setTimeout(r, 80));
-    expect(gate.waitedSince("t-two", before)).toBeGreaterThanOrEqual(60);
-    expect(gate.waitedSince("t-one", before)).toBeLessThan(30);
+    now += 80;
+    expect(gate.waitedSince("t-two", before)).toBe(80);
+    expect(gate.waitedSince("t-one", before)).toBe(0);
+    // Asked about a later moment, only the wait since then counts.
+    expect(gate.waitedSince("t-two", before + 50)).toBe(30);
     first.done({ wallMs: 80, exitCode: 0 });
     const held = await second;
-    held.done({ wallMs: 1, exitCode: 0 });
+    expect(held.waitedMs).toBe(80);
+    now += 40;
+    held.done({ wallMs: 40, exitCode: 0 });
     // The wait is still known after the command ended, from its run.
-    expect(gate.waitedSince("t-two", before)).toBeGreaterThanOrEqual(60);
-    expect(gate.waitedSince("t-two", Date.now())).toBe(0);
+    expect(gate.waitedSince("t-two", before)).toBe(80);
+    expect(gate.waitedSince("t-two", now)).toBe(0);
     const db = new DatabaseSync(join(home, "runtime.db"), { readOnly: true });
     expect(runsAfter(db).map((r) => r.label)).toEqual(["suite", "file"]);
     db.close();
