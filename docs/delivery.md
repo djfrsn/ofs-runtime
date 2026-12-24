@@ -984,6 +984,7 @@ would still come back after the gate, which is what the option is there to preve
 | have not ended, or the forge does not answer | it waits (`waiting: early checks: ...`), and looks again every 30 seconds | |
 | have not ended `EARLY_LIMIT_SECONDS` (1800) after the review | where the review says, and `reason` says that the checks were not waited for | `unused` |
 | never start, because the pull request conflicts with `main` (the forge then runs none), or `main` requires no check | where the review says | `unused` |
+| are not read, because the task's branch was cut before `factory/land/early.mjs` was on `main` | where the review says, and `reason` says it | `unused` |
 
 **What it costs.** One more run of the checks for each implement round that changed something, on
 top of the run for the delivery when that takes `main` in, and the merge queue's own. When `main`
@@ -1010,8 +1011,15 @@ because a first failure is not run again here.
   the blueprint's own start is not affected.
 - `deliver` does not set `reuse: true` beside it (D-early-checks-4), so a return from the landing
   to take in `main` has a turn.
-- At the visit limit of `implement` the gate shows the outputs of `early_result`, with the verdict
-  in them. The review's findings are in the outputs of `review` (`ofs show`).
+- At the visit limit of `implement` the gate shows the outputs of `early_result`. They carry the
+  review's verdict and findings (`review`) beside what the checks said.
+- Work that no one has reviewed is pushed and runs on the forge's runners, a changed workflow file
+  included. A factory whose runners hold secrets that a change must not reach leaves this off.
+- After a `rework` at the gate the pull request shows the short words of the draft until `deliver`
+  writes the description again. A task that fails or is cancelled in between leaves its pull
+  request open with them.
+- Switched off while a task is open that had an early round, that task's next review is still
+  followed by `early_result`; its commit was not pushed, so the review decides after the limit.
 
 **A restart.** `early_result` changes nothing on the forge and decides each run from it, so a run
 after a crash repeats safely (`rerun: true`); the early delivery has [the crash
@@ -1174,7 +1182,8 @@ clocks; what the queue did before it was answered by an earlier visit.
 fetches the target and merges it with git as this checkout is configured — a file that merges by
 `union` here is a conflict to the forge, which is how a clean merge reaches this path at all. A
 merge git can make is checked by the stage's checks and pushed, and the stage's first edge returns
-to the landing: no person is asked and, with `reuse: true` (D-land-3), no turn is made — the
+to the landing: no person is asked and, with `reuse: true` (D-land-3; this repository's factory
+leaves it out, D-early-checks-4), no turn is made — the
 stage is at the commit it delivered last, so it delivers with the words of that delivery. A real
 conflict goes through `rework` to the implementer on a counted visit, then through the factory's
 review and the delivery (which writes its words again: the commit changed) and back to the

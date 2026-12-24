@@ -16,6 +16,7 @@ import { Store } from "../../src/exec/store.js";
 import type { Json, TurnRequest } from "../../src/model/types.js";
 import { readConfig } from "../../src/registry/config.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
+import { lastReview } from "../../src/ui/server/api/evidence.js";
 import { FAILED_JOB, FAILED_LINE, red } from "../factory/early-forge.js";
 import { commitAt, requires } from "../factory/mend-forge.js";
 import {
@@ -103,7 +104,7 @@ interface Seen {
   creates: string[][];
 }
 
-async function setup(rounds: Round[]) {
+async function setup(rounds: Round[], seed: Record<string, string> = SEED) {
   const home = temp("home");
   const factory = factoryCopy(
     temp("factory"),
@@ -113,7 +114,7 @@ async function setup(rounds: Round[]) {
   const { remote, checkout } = makeDeliveryRepos(
     temp("remote"),
     temp("checkout"),
-    SEED,
+    seed,
     "ofs-runtime",
   );
   const main = git(remote, "rev-parse", "main");
@@ -278,9 +279,19 @@ describe("factory/ with the early checks", () => {
     expect(s.prompt(2)).toContain(FAILED_JOB);
     expect(s.prompt(2)).toContain(FAILED_LINE);
     expect(results(events)).toMatchObject([
-      { result: "implement", verdict: "approved", checks: "red" },
-      { result: "deliver", verdict: "approved", checks: "green" },
+      {
+        result: "implement",
+        review: { verdict: "approved", findings: [] },
+        checks: "red",
+      },
+      { result: "deliver", checks: "green" },
     ]);
+
+    // The control room still takes the review, with its answers, for the task's last review.
+    expect(lastReview(events)).toMatchObject({
+      view: { stage: "review", visit: 2, verdict: "approved" },
+      answers: [{ id: "AC1", met: true }],
+    });
 
     // Only the task's branch reached the remote.
     expect(git(s.remote, "rev-parse", "main")).toBe(s.main);
@@ -337,6 +348,49 @@ describe("factory/ with the early checks", () => {
         reason: expect.stringContaining("the checks were not waited for"),
       },
     ]);
+  });
+});
+
+describe("what else the early checks touch in factory/", () => {
+  // A task that was open when the script came to main has a worktree without it.
+  it.each([
+    [undefined, "deliver"],
+    ["changes_requested", "implement"],
+  ] as const)(
+    "lets the review decide in a worktree without the script: %s",
+    async (verdict, result) => {
+      const older = Object.fromEntries(
+        Object.entries(SEED).filter(([path]) => !path.endsWith("early.mjs")),
+      );
+      const round: Round = { forge: GREEN };
+      if (verdict !== undefined) round.verdict = verdict;
+      const s = await setup([round, { forge: GREEN }], older);
+      const task = await s.run();
+      expect(task.status, task.why).toBe("waiting_gate");
+      expect(results(s.events(task.id))[0]).toMatchObject({
+        result,
+        review: {
+          verdict: verdict ?? "approved",
+          findings: verdict === undefined ? [] : [{ description: FINDING }],
+        },
+        checks: "unused",
+        reason: expect.stringContaining("no factory/land/early.mjs"),
+      });
+    },
+  );
+
+  it("shows the review's findings at the gate of the visit limit", async () => {
+    const refused: Round = { verdict: "changes_requested", forge: GREEN };
+    const s = await setup(Array.from({ length: 6 }, () => refused));
+    const task = await s.run();
+    expect(task.status, task.why).toBe("waiting_gate");
+    const opened = s
+      .events(task.id)
+      .flatMap((e) => (e.type === "gate.opened" ? [e.payload] : []));
+    expect(opened).toMatchObject([
+      { gate: "visit-limit", visitLimit: { to: "implement" } },
+    ]);
+    expect(JSON.stringify(opened)).toContain(FINDING);
   });
 
   // docs/delivery.md says so: the early delivery follows `implement` with no review in between.

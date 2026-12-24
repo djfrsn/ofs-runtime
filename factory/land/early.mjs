@@ -4,8 +4,10 @@
 // pushes the task's branch and opens the draft pull request. This script pushes nothing and
 // changes nothing on the forge. Each run looks once and exits:
 //
-//   0   the outputs file holds { "result", "verdict", "checks", "commit", "reason" }. `result` is
-//       the stage to go to: `implement` or `deliver`. `checks` is
+//   0   the outputs file holds { "result", "review", "checks", "commit", "reason" }. `result` is
+//       the stage to go to: `implement` or `deliver`. `review` is the review's { "verdict",
+//       "findings" }, so the gate at the visit limit of `implement` still shows them; it is not
+//       a `verdict` of its own, by which a reader of the log knows a review. `checks` is
 //       green   the required checks passed: the review's verdict decides
 //       red     they failed: `implement`, whatever the verdict, with the failed jobs in
 //               `failedJobs` and the end of their output in `logs`. A commit is sent back for
@@ -22,8 +24,8 @@
 // sent back before is read from the outputs files of this stage's earlier visits, which the
 // runtime keeps beside this one.
 //
-// Environment: PULL_REQUEST and REVIEW_VERDICT (from the outputs of `early_checks` and `review`),
-// EARLY_LIMIT_SECONDS (how long after the start of the visit the checks are waited for, default
+// Environment: PULL_REQUEST (from the outputs of `early_checks`), REVIEW_VERDICT and
+// REVIEW_FINDINGS (from those of `review`, the findings as JSON), EARLY_LIMIT_SECONDS (how long after the start of the visit the checks are waited for, default
 // 1800; the stage's own `retry.timeoutSeconds` has to be longer), LAND_BASE (the branch whose
 // rules name the required checks, default main), and OFS_VISIT_STARTED_AT and OFS_OUTPUTS_FILE,
 // which the runtime sets. The forge and the repository are those of `../poll/main.mjs`.
@@ -43,6 +45,17 @@ const LOG_CHARS = 3000;
 const OUTPUTS_NAME = /^(.+)-(\d+)\.json$/;
 /** What `gh` writes before each line of a log: the job, the step and the time. */
 const LINE_PREFIX = /^[^\t]*\t[^\t]*\t﻿?(?:\d{4}-\d\d-\d\dT[\d:.]+Z ?)?/;
+
+/** The review's findings, as the runtime gives an output that is a list: its JSON text. */
+function findingsOf(text) {
+  try {
+    return JSON.parse(text || "[]");
+  } catch {
+    throw new Error(
+      "REVIEW_FINDINGS is not JSON; set it to {{outputs.<the review stage>.findings}} in x-ofs.run.env",
+    );
+  }
+}
 
 /** The settings of this run, each checked. */
 function settings(env) {
@@ -66,7 +79,7 @@ function settings(env) {
       `EARLY_LIMIT_SECONDS is ${plain(env.EARLY_LIMIT_SECONDS, 40)}; it is a whole number above 0`,
     );
   return {
-    verdict,
+    review: { verdict, findings: findingsOf(env.REVIEW_FINDINGS) },
     limit,
     ends: started + limit * 1000,
     url: env.PULL_REQUEST,
@@ -184,8 +197,8 @@ function step(env) {
   }
   const { failed, ...said } = seen;
   const outcome = {
-    result: at.verdict === "approved" ? "deliver" : "implement",
-    verdict: at.verdict,
+    result: at.review.verdict === "approved" ? "deliver" : "implement",
+    review: at.review,
     commit,
     ...said,
   };

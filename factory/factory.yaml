@@ -222,12 +222,25 @@ blueprint:
         The runtime runs a command instead of an agent turn: it waits for the forge's checks of
         the commit the review judged and says whether the task goes back to the implementer.
       outputs: >-
-        { "result": "implement" | "deliver", "verdict": "the review's", "checks": "green" | "red"
-        | "unused", "commit": "...", "reason": "...", "failedJobs": [...], "logs": [...] }.
+        { "result": "implement" | "deliver", "review": { "verdict": "...", "findings": [...] },
+        "checks": "green" | "red" | "unused", "commit": "...", "reason": "...",
+        "failedJobs": [...], "logs": [...] }.
       x-ofs:
         run:
           shell: sh
-          command: node factory/land/early.mjs
+          # The script is the one in the task's worktree. A branch cut before the script was on
+          # main has none: the review's verdict then decides, as it did before, and the outputs
+          # say so.
+          command: |
+            if [ -f factory/land/early.mjs ]; then
+              node factory/land/early.mjs
+            else
+              if [ "$REVIEW_VERDICT" = approved ]; then to=deliver; else to=implement; fi
+              printf '{"result":"%s","review":{"verdict":"%s","findings":%s},"checks":"unused","reason":"%s"}' \
+                "$to" "$REVIEW_VERDICT" "$REVIEW_FINDINGS" \
+                "the checks were not waited for: this branch has no factory/land/early.mjs" \
+                > "$OFS_OUTPUTS_FILE"
+            fi
           # More than its calls to the forge together: each is given a minute at most.
           timeoutSeconds: 900
           # Calls to the forge only: it does not wait for the work pool behind a suite run.
@@ -237,6 +250,9 @@ blueprint:
           env:
             PULL_REQUEST: "{{outputs.early_checks.pullRequest}}"
             REVIEW_VERDICT: "{{outputs.review.verdict}}"
+            # Carried into this stage's outputs: the gate at the visit limit of `implement` shows
+            # the outputs of the stage before it, and that is this one.
+            REVIEW_FINDINGS: "{{outputs.review.findings}}"
             LAND_BASE: main
             # From the end of the review. After it the review's verdict decides alone, and the
             # outputs say that the checks were not waited for.

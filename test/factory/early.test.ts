@@ -92,10 +92,12 @@ describe("factory/land/early.mjs", () => {
       expect(r.code, r.err).toBe(0);
       expect(r.outputs).toMatchObject({
         result,
-        verdict,
+        review: { verdict, findings: [] },
         checks: "green",
         commit: head(),
       });
+      // A `verdict` at the top is what the control room reads as a review.
+      expect(r.outputs).not.toHaveProperty("verdict");
     },
   );
 
@@ -106,7 +108,7 @@ describe("factory/land/early.mjs", () => {
       expect(r.code, r.err).toBe(0);
       expect(r.outputs).toMatchObject({
         result: "implement",
-        verdict,
+        review: { verdict },
         checks: "red",
         failedJobs: [FAILED_JOB, "test"],
         logs: [{ job: FAILED_JOB, tail: ["line 0", FAILED_LINE] }],
