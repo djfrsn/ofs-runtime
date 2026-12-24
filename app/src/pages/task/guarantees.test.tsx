@@ -26,12 +26,30 @@ afterEach(() => {
   window.innerWidth = WIDE;
 });
 
+const pass = () => act(() => vi.advanceTimersByTimeAsync(1000));
+
+/** Opens a state; `then` is what the server answers from now on, told by its stream. */
 async function open(state: string) {
   const server = seededServer(`task/${state}`);
   if (server === undefined) throw new Error(`no state ${state}`);
-  render(<Shell services={server.services} />);
+  let since: ReadonlyMap<string, object> = new Map();
+  const { ask } = server.services;
+  const services = {
+    ...server.services,
+    ask: async (path: string) => {
+      const answer = since.get(path);
+      return answer === undefined ? ask(path) : Response.json(answer);
+    },
+  };
+  render(<Shell services={services} />);
   await act(() => import("./task.tsx"));
-  await act(() => vi.advanceTimersByTimeAsync(1000));
+  await pass();
+  return async (answers: ReadonlyMap<string, object>) => {
+    since = answers;
+    server.breakStream();
+    server.returnStream();
+    await pass();
+  };
 }
 
 const said = (element: HTMLElement) =>
@@ -90,6 +108,29 @@ test("kept ones are one line, which opens to each of them", async () => {
     6,
   );
   expect(main()).toContain("This is the last of 2 checks.");
+});
+
+test("a later run that broke one opens by itself, unless the reader closed it", async () => {
+  const Answer = z.looseObject({ task: z.looseObject({ id: z.string() }) });
+  const kept = Answer.parse(taskOf("guarantees-kept"));
+  const { findings } = Answer.parse(taskOf("guarantees-broken")).task;
+  const broke = { ...kept, task: { ...kept.task, findings } };
+  const answers = new Map([[taskPath(kept.task.id), broke]]);
+  const opener = () => screen.getByRole("button", { name: "Each guarantee" });
+
+  const say = await open("guarantees-kept");
+  expect(opener().getAttribute("aria-expanded")).toBe("false");
+  await say(answers);
+  expect(opener().getAttribute("aria-expanded")).toBe("true");
+  expect(main()).toContain("53 ms is 10 ms over the limit");
+  cleanup();
+
+  const again = await open("guarantees-kept");
+  fireEvent.click(opener());
+  fireEvent.click(opener());
+  await again(answers);
+  expect(opener().getAttribute("aria-expanded")).toBe("false");
+  expect(main()).toContain("1 broke");
 });
 
 test("what the runtime cannot do is drawn off, and no answer of a gate is drawn twice", async () => {

@@ -165,7 +165,9 @@ export function GuaranteesEntry(props: {
   // Read before the page was drawn, and kept.
   const { data: blueprint } = useQuery(blueprintQuery(ask, task.factory.id));
   const { end, kept, pill, tally, alone } = standing(run);
-  const [open, setOpen] = useState(end !== "kept");
+  /** What the reader chose; until then a later run that broke one opens by itself. */
+  const [chosen, setChosen] = useState<boolean>();
+  const open = chosen ?? end !== "kept";
   const narrow = useNarrow();
   const next =
     end === "kept" ? undefined : nextOf(task, run, blueprint ?? null);
@@ -198,7 +200,7 @@ export function GuaranteesEntry(props: {
         </>
       }
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={setChosen}
       stacked={narrow}
     >
       <Problem run={run} next={next} />
