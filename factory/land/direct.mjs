@@ -219,32 +219,13 @@ export const CHECK_LEFT =
 
 /**
  * What tells one process from any later one with the same id: when it started, and where
- * there are process groups that it leads its own, as a check does. On Windows the time the
- * system made it, read by PowerShell.
+ * there are process groups that it leads its own, as a check does. Nothing on Windows.
  */
 function identity(pid) {
   if (!Number.isInteger(pid) || pid <= 1) return undefined;
-  if (process.platform === "win32") {
-    // When Windows made the process; without PowerShell nothing is shown and nothing is ended.
-    // A number both times, never a date as the machine's language writes it. Windows
-    // PowerShell first, then PowerShell 7 where only that is installed; a first start of
-    // either takes seconds.
-    for (const shell of ["powershell.exe", "pwsh.exe"]) {
-      const made = spawnSync(
-        shell,
-        [
-          "-NoProfile",
-          "-NonInteractive",
-          "-Command",
-          `(Get-Process -Id ${pid}).StartTime.ToFileTimeUtc()`,
-        ],
-        { encoding: "utf8", timeout: 60_000, windowsHide: true },
-      );
-      const time = made.status === 0 ? made.stdout.trim() : "";
-      if (/^\d+$/.test(time)) return time;
-    }
-    return undefined;
-  }
+  // Windows: not read. A check there is not found again from the slot (see `check`), so no
+  // process is ever shown to be one, and none is ended.
+  if (process.platform === "win32") return undefined;
   const run = spawnSync("ps", ["-o", "lstart=", "-o", "pgid=", "-p", String(pid)], {
     encoding: "utf8",
     timeout: 10_000,
@@ -264,8 +245,12 @@ function identity(pid) {
  */
 function endLeftCheck(holder) {
   const pid = holder?.check;
-  if (!alive(pid)) return undefined;
   const left = (why) => `${CHECK_LEFT} (process ${pid}: ${why})`;
+  if (process.platform === "win32" && Number.isInteger(pid))
+    return left(
+      "on Windows what a stopped landing's check started is not found again and is left to end by itself",
+    );
+  if (!alive(pid)) return undefined;
   if (typeof holder.checkStarted !== "string")
     return left(
       holder.checkStarted === null
@@ -275,9 +260,7 @@ function endLeftCheck(holder) {
   const now = identity(pid);
   if (now === undefined)
     return left(
-      process.platform === "win32"
-        ? "when it started cannot be read now: neither powershell.exe nor pwsh.exe answered"
-        : "when it started cannot be read now, or it does not lead a process group of its own",
+      "when it started cannot be read now, or it does not lead a process group of its own",
     );
   if (now !== holder.checkStarted)
     return left(`it started at ${now}, the check at ${plain(holder.checkStarted, 40)}`);
@@ -287,7 +270,7 @@ function endLeftCheck(holder) {
 
 /** Notes the running check in the slot, so a landing that takes the slot over can end it. */
 function noteCheck(paths, slot, pid) {
-  // The process first, at once: reading when it started takes seconds on Windows, and a landing
+  // The process first, at once: reading when it started takes a moment, and a landing
   // killed meanwhile must still have said which process its check is. Then when it started
   // (`null` when that cannot be read), without which no later landing ends it.
   writeSlot(paths, slot, { check: pid });
@@ -386,25 +369,34 @@ function lastOf(fd) {
  * Runs the factory's check in `cwd` by this machine's shell, to its end or to `timeoutMs`:
  * whether it passed, and the end of what it printed. Standard output and standard error go to
  * one file, `log`, in the order the check wrote them: read from two pipes, the last words of
- * one can arrive before the rest of the other, and the end is what a reader is shown.
+ * one can arrive before the rest of the other, and the end is what a reader is shown. On
+ * Windows the two pipes are read, so there the end can be the end of either.
  */
 function check(command, cwd, timeoutMs, log, started) {
   return new Promise((done) => {
     let timedOut = false;
-    const out = openSync(log, "a+");
+    // Not on Windows: started in a group of its own there, the check's output reached neither
+    // a file nor a pipe, so it runs as a plain child and its two pipes are read. When this
+    // script is killed, Windows ends the check's shell with it and what the shell started is
+    // left with no parent: a later landing cannot find it and says so.
+    const own = process.platform !== "win32";
+    const out = own ? openSync(log, "a+") : undefined;
+    let piped = "";
     const child = spawn(command, {
       cwd,
       shell: true,
       // A process group of its own, so the check can be stopped at its bound with what it
-      // started. On Windows it also keeps the shell out of the job Node puts its children in:
-      // that job ends the shell when this script is killed and leaves what the shell started
-      // running with no parent, where no later landing can find it from the slot.
-      detached: true,
-      stdio: ["ignore", out, out],
+      // started.
+      detached: own,
+      stdio: own ? ["ignore", out, out] : ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });
     running = child;
     if (child.pid !== undefined) started(child.pid);
+    for (const stream of [child.stdout, child.stderr])
+      stream?.on("data", (chunk) => {
+        piped = (piped + chunk.toString("utf8")).slice(-TAIL_BYTES);
+      });
     const timer = setTimeout(() => {
       timedOut = true;
       killTree(child.pid);
@@ -415,12 +407,15 @@ function check(command, cwd, timeoutMs, log, started) {
       ended = true;
       clearTimeout(timer);
       running = undefined;
-      const output = lastOf(out);
-      closeSync(out);
-      try {
-        rmSync(log, { force: true, maxRetries: 3 });
-      } catch {
-        // Still held by something the check started: a later landing removes it.
+      let output = piped;
+      if (out !== undefined) {
+        output = lastOf(out);
+        closeSync(out);
+        try {
+          rmSync(log, { force: true, maxRetries: 3 });
+        } catch {
+          // Still held by something the check started: a later landing removes it.
+        }
       }
       done({ ok: code === 0 && !timedOut, code, timedOut, started: began, output });
     };

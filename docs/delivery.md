@@ -1293,7 +1293,7 @@ the commit is on the base, and there is no check of the forge to run again.
 | `LAND_CHECK` is empty and the branch holds the base's tip | no check runs: the commit's tree is the branch's own, which the delivery's check ran on. `checked` in the outputs says so | |
 | `LAND_CHECK` is empty and the base moved since | `{ "result": "behind", "reason" }`: there is nothing to check the combination with, so the delivery's sync takes the base in and its checks run (D-land-direct-2) | |
 | `LAND_CHECK` is set | runs it on the combination, whether the base moved or not | |
-| the check fails, cannot be started, or passes its bound | `{ "result": "failed", "reason" }` with the end of its output (standard output and standard error in the order they were written, through one file beside the worktree), at most 1,000 characters; the base is untouched. The factory's edge takes it to the gate, as a failed landing of the queue | |
+| the check fails, cannot be started, or passes its bound | `{ "result": "failed", "reason" }` with the end of its output (standard output and standard error in the order they were written, through one file beside the worktree; on Windows read from two pipes, so the end can be the end of either), at most 1,000 characters; the base is untouched. The factory's edge takes it to the gate, as a failed landing of the queue | |
 | the remote refuses the push and the base has moved | exit 75; the next run checks the new combination. Nothing is forced | `landing: <base> moved while the change was checked, landing again` |
 | the remote refuses the push and the base has not moved | `{ "result": "failed", "reason" }`: the remote's rules do not allow a direct landing, what to change, and the remote's own words when it sent any (never git's, which can quote the remote's address) | |
 | the remote takes the push | closes the pull request with a comment naming the commit, when there is one and `gh` reads it; `{ "result": "merged", "commit", "checked" }`. A pull request that could not be closed is a `note` in the outputs, never a failed landing | |
@@ -1317,13 +1317,16 @@ running: the check has a process group of its own, so that this script can stop 
 bound, and the runtime's kill of the command at `timeoutSeconds` does not reach it. The slot
 therefore names the check's process and when it started, and the landing that takes the slot
 over ends it with what it started, but **only a process it can show is that check**: one
-with that id that started at that time (`ps -o lstart=` and its own process group; on Windows
-the time the system made it, read by PowerShell). A
+with that id that started at that time (`ps -o lstart=`) and leads its own process group. A
 process id is given to another program after a restart or in time, and the script never ends
 one it cannot show is its own. A check it ended is in the outcome's `note` (`ended the check
 an earlier landing left running (process <id>)`). When a process with the id is there and is not shown to be the
-check (a Windows without PowerShell shows nothing), it is left running and the outcome's
-`note` says `a check of an earlier landing may still be running`. Each landing's temporary
+check, it is left running and the outcome's `note` says `a check of an earlier landing may
+still be running` and why (the landing was stopped before it noted when its check started,
+that time cannot be read, or the process started at another time). **On Windows an orphaned
+check is always left to end by itself**: the check is a plain child there, the system ends
+its shell with a killed landing, and what the shell started is not found again from the slot;
+the takeover says so in its note. Each landing's temporary
 worktree has a name of its own (the repository's, then the landing's process id, under the
 machine's temporary folder), so a folder such a process still holds never stands in the next
 landing's way; every landing removes the ones earlier landings left, when they can be removed. A run stopped after its push finds its commit again: before the push it is

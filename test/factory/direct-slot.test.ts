@@ -171,7 +171,7 @@ describe("what a killed landing leaves", () => {
       },
     );
     await appears(started);
-    // Until the slot says when the check started (reading that takes seconds on Windows): a
+    // Until the slot says when the check started (reading that takes a moment): a
     // landing killed before it has noted that leaves its check alone, and says why.
     while (
       readFileSync(started, "utf8") === "" ||
@@ -196,13 +196,15 @@ describe("what a killed landing leaves", () => {
       expect(ran.outputs?.result, ran.err).toBe("merged");
       // A check that was left alone says why in the note, which is this failure's message.
       const note = `outcome: ${JSON.stringify(ran.outputs)}; slot was: ${slotWas}`;
+      // Windows: what the killed landing's check started is not found again and is left to end
+      // by itself (docs/delivery.md), so its end is not asserted there; `cleanUp` ends it.
+      if (process.platform === "win32") return;
       expect(ran.outputs?.note, note).toContain(CHECK_ENDED);
       const until = Date.now() + 20_000;
       while (isRunning(check) && Date.now() < until)
         await new Promise((next) => setTimeout(next, 25));
       expect(isRunning(check), note).toBe(false);
-      expect(at.leftovers().filter((left) => left === "slot")).toEqual([]);
-      if (process.platform !== "win32") expect(at.leftovers()).toEqual([]);
+      expect(at.leftovers()).toEqual([]);
     } finally {
       // A failure here must not leave the check running on the machine.
       if (isRunning(check)) process.kill(check, "SIGKILL");
@@ -235,7 +237,9 @@ describe("what a killed landing leaves", () => {
 
       expect(ran.outputs?.result, ran.err).toBe("merged");
       expect(ran.outputs?.note).toContain(CHECK_LEFT);
-      expect(ran.outputs?.note).toContain(`process ${pid}: it started at `);
+      // Windows shows no process to be a check and says that instead.
+      if (process.platform !== "win32")
+        expect(ran.outputs?.note).toContain(`process ${pid}: it started at `);
       expect(isRunning(pid)).toBe(true);
       expect(at.leftovers()).toEqual([]);
     } finally {

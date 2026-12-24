@@ -142,10 +142,16 @@ describe("a direct landing that checks, is refused or runs twice", () => {
     expect(ran.outputs?.result).toBe("failed");
     const reason = ran.outputs?.reason ?? "";
     expect(reason).toContain("the landing check failed (exit code 3)");
-    expect(
-      reason.endsWith("the test of greetings failed"),
-      JSON.stringify(reason),
-    ).toBe(true);
+    // Windows reads the check's two pipes, so the last words of either can be the end.
+    if (process.platform === "win32")
+      expect(reason, JSON.stringify(reason)).toMatch(
+        /(the test of greetings failed|x)$/,
+      );
+    else
+      expect(
+        reason.endsWith("the test of greetings failed"),
+        JSON.stringify(reason),
+      ).toBe(true);
     expect(reason.length).toBeLessThanOrEqual(REASON_LIMIT);
     expect(at.tip()).toBe(before);
     expect(at.leftovers()).toEqual([]);
