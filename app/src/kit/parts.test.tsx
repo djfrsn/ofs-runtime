@@ -113,6 +113,23 @@ test("a tooltip is shown on focus, describes its control, and Escape hides it", 
   await expect.poll(() => screen.queryByRole("tooltip")).toBeNull();
 });
 
+test("a tooltip that stays is shown by a press and is still shown after it", async () => {
+  render(
+    <Tooltip text="Tasks that ended in the range" stays>
+      <Button>About tasks finished</Button>
+    </Tooltip>,
+  );
+  const button = screen.getByRole("button", { name: "About tasks finished" });
+  expect(screen.queryByRole("tooltip")).toBeNull();
+  fireEvent.click(button);
+  const tip = await screen.findByRole("tooltip");
+  expect(tip.textContent).toBe("Tasks that ended in the range");
+  fireEvent.click(button);
+  expect(screen.getByRole("tooltip")).toBe(tip);
+  fireEvent.keyDown(button, { key: "Escape" });
+  await expect.poll(() => screen.queryByRole("tooltip")).toBeNull();
+});
+
 test("a tooltip without a text is only its control", () => {
   render(
     <Tooltip text=" " open>
