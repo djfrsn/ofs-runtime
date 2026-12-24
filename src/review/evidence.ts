@@ -12,6 +12,7 @@ import {
   type CriteriaChange,
   type CriterionChange,
 } from "../exec/answerer.js";
+import type { AskedAnswer } from "../exec/edge-gate.js";
 import { proofSummary } from "../proof/summary.js";
 
 /** The fields of a logged event this module reads. */
@@ -67,6 +68,8 @@ export interface ReviewContext {
   checks: CheckEvidence[];
   /** The task's open recorded decisions, one per line (`exec/decisions.ts`); absent when it has none. */
   decisions?: string[];
+  /** The answers to what the task's agents asked mid-work (`askedAnswers`); absent when there is none. */
+  answers?: AskedAnswer[];
 }
 
 /** A `check.ran` payload as the reviewer sees it: a check without a name is skipped, other odd values fall back. */
@@ -100,6 +103,14 @@ export function withDecisions(
   decisions: string[] | undefined,
 ): ReviewContext {
   return decisions === undefined ? context : { ...context, decisions };
+}
+
+/** The context with the answers to what the task's agents asked mid-work, when there are any. */
+export function withAnswers(
+  context: ReviewContext,
+  answers: AskedAnswer[],
+): ReviewContext {
+  return answers.length === 0 ? context : { ...context, answers };
 }
 
 /** Reads the criteria and evidence of a task from its events. */

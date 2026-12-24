@@ -1144,3 +1144,18 @@ the review's findings. It costs one more run of the checks for each implement ro
 here. To turn it off, write `review` for `early_checks` in the `to:` of `implement` in
 `factory/factory.yaml`. It has run in tests only, on local repositories with a fake forge; no
 task of this repository has gone through it yet.
+
+## The gate `blocked`: a decision given there reaches the review
+
+On 2026-12-24 a review of task t-t65xtr (ticket I-326) found one criterion without independent proof
+and wrote that a person should run the timing or accept the author's record. The implementer asked at
+the gate `blocked`, and the answer was `go-on` with the text "accept the recorded timings as meeting
+AC2". The next review asked for the same thing again, because nothing it reads told it of the
+decision. That cost another round of implement and review and a message by hand. The request for the
+fix was wrong about what the reviewer reads: it wanted the decision in the implementer's summary,
+which a reviewer never sees. So the runtime now puts the question and the answer into the prompt of
+every later review, from the event log ([review.md](review.md#the-review-stage)), and
+`factory/stages/review.md` says that such an answer settles the question it answers and that one
+which contradicts the request is reported as a high finding. The implementer's summary names the
+decision too, for the people who read it. It has run in tests only: no review of a task has had such
+a section yet.

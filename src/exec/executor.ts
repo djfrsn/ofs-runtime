@@ -3889,6 +3889,7 @@ export class Executor {
         followUp: this.store.putText(
           afterGatePrompt({
             stage: leaf,
+            gateId: gate.id,
             answer,
             outputSchema: settings.outputSchema,
             requestable: leaf.gates.filter(

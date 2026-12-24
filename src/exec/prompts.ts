@@ -211,6 +211,7 @@ export function retryPrompt(input: {
 /** Sent in the same conversation after a gate the stage asked for was answered. */
 export function afterGatePrompt(input: {
   stage: LeafStage;
+  gateId: string;
   answer: GateAnswer;
   outputSchema: JsonObject | undefined;
   requestable: Gate[];
@@ -219,6 +220,7 @@ export function afterGatePrompt(input: {
     `# Stage \`${input.stage.name}\`: gate \`${input.answer.gate}\` answered`,
     "",
     `The human answered: ${answerText(input.answer, answererOf(input.answer))}.`,
+    `The gate's id is \`${input.gateId}\`.`,
     "Continue the stage with this answer.",
     "",
     stageProtocol(input.stage, input.outputSchema, input.requestable),
@@ -230,8 +232,8 @@ const messageFrom = (delegate: string | undefined) =>
     ? "From a person:"
     : `From ${delegate}, a delegate of a person:`;
 
-/** A delegate's words with every line quoted, so that none can pass for the runtime's or a person's. */
-const quoted = (text: string): string =>
+/** Somebody's words with every line quoted, so that none can pass for the runtime's or a person's. */
+export const quoted = (text: string): string =>
   text
     .split(/\r\n?|\n/)
     .map((line) => (line === "" ? ">" : `> ${line}`))
