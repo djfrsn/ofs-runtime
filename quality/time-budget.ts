@@ -229,7 +229,7 @@ export function wrongSystem(suite: Suite, report: Report): string | undefined {
   return undefined;
 }
 
-/** What is over its pin. The two are kept apart: only the whole suite's time fails a change. */
+/** What is over its pin. The two are kept apart: each is asked for in an issue of its own. */
 export interface OverBudget {
   /** The files over the cap for one file, the slowest first. */
   files: FileSpan[];
