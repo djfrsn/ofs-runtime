@@ -119,6 +119,7 @@ describe("factory/land/early.mjs", () => {
   it("keeps the last lines of a long output", () => {
     const r = look("approved", [
       commitAt(head(), [{ how: "FAILURE" }]),
+      commitAt("main", [{}]),
       runOf(head(), 1, "failure"),
       JOBS,
       logs(500),
@@ -130,7 +131,7 @@ describe("factory/land/early.mjs", () => {
   });
 
   it("still sends failed checks back when their output cannot be read", () => {
-    const r = look("approved", red(head()).slice(0, 1));
+    const r = look("approved", red(head()).slice(0, 2));
     expect(r.outputs).toMatchObject({
       result: "implement",
       checks: "red",
@@ -189,6 +190,39 @@ describe("factory/land/early.mjs, when a result does not count", () => {
       checks: "unused",
       commit: reviewed,
     });
+  });
+
+  it.each([
+    ["approved", "deliver"],
+    ["changes_requested", "implement"],
+  ] as const)(
+    "does not blame a change for what main fails itself: %s",
+    (verdict, result) => {
+      // Main's own run goes on: the check has ended there and that is enough.
+      const main = commitAt("main", [{ how: "FAILURE", runGoesOn: true }]);
+      const r = look(verdict, red(head(), main));
+      expect(r.code, r.err).toBe(0);
+      expect(r.outputs).toMatchObject({
+        result,
+        checks: "unused",
+        reason: `main itself fails what failed on ${head().slice(0, 12)}: test`,
+      });
+      expect(r.outputs).not.toHaveProperty("failedJobs");
+    },
+  );
+
+  it("sends a change back when it fails more than main does", () => {
+    const both = ["test", "test-windows"];
+    const main = commitAt("main", [
+      { how: "FAILURE" },
+      { name: "test-windows" },
+    ]);
+    const [, , ...jobs] = red(head());
+    const failed = both.map((name): Reported => ({ name, how: "FAILURE" }));
+    const r = look("approved", [commitAt(head(), failed), main, ...jobs], {
+      rules: requires(both),
+    });
+    expect(r.outputs).toMatchObject({ result: "implement", checks: "red" });
   });
 
   it("sends a commit back for its checks once, and the next commit again", () => {

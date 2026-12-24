@@ -1091,10 +1091,10 @@ took the forge's checks twice, once on the pull request and once in the merge qu
 several tasks open each waited for the ones before it.
 
 - **What it gives up:** Windows sees a change after it is on main, in the run on the push.
-- **What acts on that:** the automation `main-red` and the stage `mend`
+- **What acts on that:** the automation `self-healing` and the stage `mend`
   ([delivery.md](delivery.md#when-the-target-branch-is-red)). Every ten minutes the watch reads the
-  required checks of main's newest commit. A failed one starts a task that runs it again, finds the
-  commit, and reverts it when the check passes without it, or has it fixed. Other landings wait
+  required checks of main's newest commit whose checks have ended. A failed one starts one task for
+  the red stretch, which runs the check again, finds the commit, and reverts it when the check passes without it, or has it fixed. Other landings wait
   for that task. Its change goes through the `ship` gate like any other.
 - **Tried for real** on 2026-12-24 (UTC), with a test put on main on purpose that fails on Windows
   only. It landed at 09:12:45. The watch started a task at 09:30:01, which ran the failed check

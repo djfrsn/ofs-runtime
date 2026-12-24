@@ -1,0 +1,7 @@
+/* Layer 3, for one part: the card `kit/tooltip.css` draws for what a number means. */
+:root {
+  --ofs-size-tooltip-card: 300px;
+  --ofs-pad-tooltip-card: 12px 14px;
+  --ofs-shadow-tooltip-card: 0 8px 24px
+    light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.5));
+}
