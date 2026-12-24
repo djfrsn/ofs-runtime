@@ -1,0 +1,24 @@
+/* Layer 3, for one part: what `kit/guarantees.css` alone uses. */
+:root {
+  /* The line of a run that is closed, and its card when it is open. */
+  --ofs-pad-guarantees-line: 7px 0;
+  --ofs-pad-guarantees: 14px 16px;
+  --ofs-size-guarantees-margin: 6px;
+  --ofs-pad-guarantees-pill: 2px 9px;
+  --ofs-size-guarantees-mono: 0.78125rem; /* 12.5px */
+  /* A cell of its table, whose first columns are parts of its width. */
+  --ofs-pad-guarantees-head-cell: 8px 10px;
+  --ofs-pad-guarantees-cell: 9px 10px;
+  --ofs-pad-guarantees-under: 0 10px;
+  --ofs-size-guarantees-name: 30%;
+  --ofs-size-guarantees-kind: 11%;
+  --ofs-size-guarantees-limit: 17%;
+  --ofs-size-guarantees-result: 20%;
+  /* What was found of a promise that was not kept: two columns, where they fit. */
+  --ofs-size-guarantees-found-gap: 14px 28px;
+  --ofs-size-guarantees-what: 300px;
+  --ofs-size-guarantees-next: 240px;
+  /* The rows as a narrow page stacks them. */
+  --ofs-pad-guarantees-stacked: 12px 0 6px;
+  --ofs-pad-guarantees-stack: 10px 12px;
+}

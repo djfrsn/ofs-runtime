@@ -40,6 +40,7 @@ export function taskRow(
       index.stepIns.get(task.id),
       index.nearMatches.get(task.id),
     ),
+    ...index.guarantees.get(task.id),
   };
   if (facts.ticket !== undefined) row.ticket = facts.ticket;
   if (facts.name !== undefined) row.name = facts.name;

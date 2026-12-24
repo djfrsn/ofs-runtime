@@ -54,6 +54,7 @@ const IN_CODE =
 const MEASURED = new Set([
   "autonomy.tsx",
   "day-chart.tsx",
+  "guarantee-scale.tsx",
   "layout.tsx",
   "long-rows.tsx",
   "metric-bars.tsx",

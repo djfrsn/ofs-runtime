@@ -21,6 +21,7 @@ export const SECTIONS: DrawnSection[] = [
       "The tab of failed tasks",
       "Two tasks that look finished",
       "The tab of complete tasks",
+      "Tasks whose guarantees were checked",
       "The complete tasks a person finished",
       "A tab with no task",
       "A search that finds nothing",

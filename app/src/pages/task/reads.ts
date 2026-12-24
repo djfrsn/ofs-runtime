@@ -7,6 +7,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { Match } from "../../data/near-match.ts";
 import type { Ask } from "../../data/reads.ts";
+import { Findings } from "./guarantee-reads.ts";
 
 const Actor = z.object({ kind: z.string(), name: z.string(), via: z.string() });
 
@@ -278,6 +279,7 @@ const Task = z.object({
     .object({ url: z.string(), number: z.number(), draft: z.boolean() })
     .optional(),
   documents: z.array(Document).optional().catch(undefined),
+  findings: Findings.optional().catch(undefined),
   runtimeAlive: z.boolean(),
 });
 
