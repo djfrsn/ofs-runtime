@@ -54,6 +54,12 @@ proposal of the improve loop
 ([Acting from the page](#acting-from-the-page-ofs-ui---next-ofs-start---serve)); `--read-only` turns
 that off. For everything else it shows the command, as it does to start the runner.
 
+**For what drives the page from outside** (a test, a script, a person's tooling): the root element
+has the attribute `data-reading` while the page is asking its server for anything, and not when it
+has every answer it asked for. Nothing is styled by it and nothing reads it in the page; wait for
+it to be gone before reading or measuring what the page shows. A read that failed and is tried
+again counts as under way until it is given up.
+
 **The sidebar** has the Dashboard at its top, with a button that collapses it, then one group for
 every registered factory, in the registry's order. The head of a group has the factory's icon with a
 mark of its state, its name, and at its end what needs saying: how many of its gates wait, else
@@ -1352,6 +1358,15 @@ that a candidate's `ofs improve --pattern` command and an open proposal's
 proposal opens with its changes, the event links into the task timelines, the diff command and the
 bench commands, and a refused one with its reasons; that a record text holding `<script>` is shown
 as text; and that a factory with no signal says so and what to do next.
+A test of the new page that measures, takes a picture or reads what moves first waits for the page
+to be at rest, in one way (`settled` in `test/browser/next/support.ts`): every font is loaded, no
+read is under way (`data-reading`, above), no animation or transition that ends is running, and no
+box that is drawn is somewhere else a frame later. It waits as long as a locator waits, and then
+says which of the four did not hold. A state that is loading by design, and a test that holds a
+read on purpose, say so (`{ reading: true }`), and only the read is then not waited for. This is
+the state the test claims to measure, not a second try: a test never measures and then measures
+again.
+
 The new page's tests are in `test/browser/next/`: each library does its work under the strict
 policy, no request leaves the page's origin, a new event shows without a reload, and axe-core finds
 no violation of any impact. Those of its frame (`shell*.test.ts`) draw each of its states, walk the

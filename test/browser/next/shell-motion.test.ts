@@ -109,12 +109,18 @@ const RISE = {
     "Number.parseFloat((getComputedStyle(e).translate + ' 0').split(' ')[1]) || 0",
 };
 
+/**
+ * The made-up frame has no answer for what the page inside it asks, and the page asks a second
+ * time a second later: here the frame is what is read, and that read is not waited for.
+ */
+const FRAME_ALONE = { reading: true } as const;
+
 const SEEDED = "/workbench/shell?state=live";
 
 /** The frame has everything the server says, and nothing moves. */
 async function arrived(page: Page): Promise<void> {
   await page.locator(".shell-tile-dot").first().waitFor();
-  await settled(page);
+  await settled(page, FRAME_ALONE);
 }
 
 describe("the sidebar", () => {
@@ -122,7 +128,7 @@ describe("the sidebar", () => {
     await on(SEEDED, async (page) => {
       await arrived(page);
       await expectSettles(page, await sampled(page, COLLAPSE), [272, 56]);
-      await settled(page);
+      await settled(page, FRAME_ALONE);
       await expectSettles(page, await sampled(page, COLLAPSE), [56, 272]);
     });
   });
@@ -221,7 +227,7 @@ describe("the sidebar", () => {
         .getByRole("navigation", { name: "storefront" })
         .getByRole("link", { name: "Blueprint" });
       await row.hover();
-      await settled(page);
+      await settled(page, FRAME_ALONE);
       await page.mouse.down();
       expect(await style(row, "background-color")).toBe(
         await colour(page, "surface-active"),
@@ -238,7 +244,7 @@ describe("the rows of the sidebar", () => {
       await page.locator(".shell-head", { hasText: "docs-site" }).click();
       const pages = page.getByRole("navigation", { name: "docs-site" });
       await pages.locator(".shell-count").waitFor({ state: "detached" });
-      await settled(page);
+      await settled(page, FRAME_ALONE);
       /** Every row and button of the sidebar: where it is, how large, and in what type. */
       const rows = () =>
         page.evaluate<string[]>(
@@ -252,7 +258,7 @@ describe("the rows of the sidebar", () => {
       // The count of its proposals arrives with it, at the end of a row that keeps its box.
       await pages.locator(".shell-count").waitFor();
       await page.mouse.move(800, 500);
-      await settled(page);
+      await settled(page, FRAME_ALONE);
       expect(await row.getAttribute("aria-current")).toBe("page");
       expect(await rows()).toEqual(before);
       expect(await style(row, "background-color")).toBe(
@@ -342,7 +348,8 @@ describe("the page area stays where it is", () => {
       `/${factory("storefront")}/inbox`,
       async (page) => {
         await page.locator(".shell-runner").waitFor();
-        await settled(page);
+        // The overview is held until the frame was measured.
+        await settled(page, { reading: true });
         expect(await page.locator(".shell-head").count()).toBe(0);
         // The frame is drawn, and nothing but the overview has been asked for it.
         expect(asked).toEqual([]);

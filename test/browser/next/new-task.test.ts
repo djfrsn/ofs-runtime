@@ -53,7 +53,8 @@ describe("every state of New task", () => {
             await expect
               .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
               .toMatch(words);
-            await settled(page);
+            // A state that is loading keeps its read open, by design.
+            await settled(page, { reading: state.endsWith("loading") });
             mkdirSync(SHOTS, { recursive: true });
             await page.screenshot({
               path: join(SHOTS, `next-new-task-${name}-${colorScheme}.png`),
@@ -345,7 +346,8 @@ describe("over the fixture home", () => {
         await page.getByRole("heading", { name: TITLE }).waitFor();
         const pick = page.locator(".kit-request-pick-text");
         expect(await pick.innerText()).toBe("loading");
-        await settled(page);
+        // The read of the repositories is held until the page was measured.
+        await settled(page, { reading: true });
         const was = await boxesOf(page, PLACED);
         // The title, the box with its three parts and its button, three suggestions and the drawing.
         expect(was).toHaveLength(10);

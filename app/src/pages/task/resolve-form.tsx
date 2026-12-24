@@ -13,7 +13,6 @@ import { Text } from "../../kit/text.tsx";
 import { ActButton, type TaskActing } from "./act.tsx";
 import { resolveCommand } from "./commands.ts";
 import type { TaskData } from "./reads.ts";
-import { READ_ONLY } from "./state.tsx";
 
 /** A full or abbreviated commit id, as `ofs resolve --commit` takes one. */
 const COMMIT = /^[0-9a-fA-F]{4,40}$/;
@@ -73,7 +72,12 @@ export function ResolveForm(props: {
         onChange={(event) => setNote(event.target.value)}
         hint="What happened to the work, and why this task needs no more."
       />
-      {may === true ? (
+      {may === undefined ? (
+        // Until the server has said what the session may do, the button is off and says nothing.
+        <GateActions>
+          <OffButton look="primary" text="Mark resolved" why="" />
+        </GateActions>
+      ) : may === true ? (
         <GateActions>
           {missing === undefined ? (
             <ActButton
@@ -100,7 +104,7 @@ export function ResolveForm(props: {
       ) : (
         <>
           <Command look="quiet" command={command} />
-          <Text look="note" text={may ?? READ_ONLY} />
+          <Text look="note" text={may} />
         </>
       )}
     </OverCard>

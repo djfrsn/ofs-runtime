@@ -71,7 +71,8 @@ describe("every state of a task's page", () => {
             await expect
               .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
               .toMatch(words);
-            await settled(page);
+            // A state that is loading keeps its read open, by design.
+            await settled(page, { reading: state.endsWith("loading") });
             mkdirSync(SHOTS, { recursive: true });
             await page.screenshot({
               path: join(SHOTS, `next-task-${state}-${colorScheme}.png`),

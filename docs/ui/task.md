@@ -120,8 +120,10 @@ Whether the session may give them is asked of the server (`GET /api/session/task
 person may give all of them. A delegate may continue a held task where the machine config lets it
 accept for the factory, and nothing else. A session that may not give a command has the button as
 before: it opens the command to copy, with the server's reason over it, and the form that marks a
-task resolved writes its command and is marked "Read only". While a command is sent its button
-turns and no other is taken. After it, the page reads the task again and shows what that read
+task resolved writes its command and is marked "Read only". Until the server has answered, each
+of these buttons is off and says nothing; where it does not answer, each opens its command, as for
+a session that may not. While a command is sent its button turns and no other
+is taken. After it, the page reads the task again and shows what that read
 says; where the task goes on and no runner is alive, a toast says so with `ofs start`. A refusal
 stands under the buttons with the command, except one that says the task is not as the page showed
 it (404 or 409), which is a toast over the task as it now is.
