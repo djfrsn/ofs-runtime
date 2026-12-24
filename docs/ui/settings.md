@@ -35,8 +35,10 @@ An address with a part the settings do not have says so, with a link back.
   variable names is said by the variable's name. *Messages to agents*: drawn, off. *Agent
   sessions*: the commands that let an agent's own session work with the runtime, and what such a
   session can and cannot do.
-- **Gates and autonomy.** *Answering in this app*: the page answers no gate, so the session and
-  its end are drawn off, and no PIN or lock is drawn; then the delegates the machine config
+- **Gates and autonomy.** *Answering in this app*: that the control room answers gates and sends
+  messages as whoever started it, a person or a delegate within what the machine config gives it,
+  and that any other does neither ([`ui.md`](../ui.md#acting-from-the-page)). The end of the
+  session is drawn off, and no PIN or lock is drawn; then the delegates the machine config
   declares, each with the gates it may answer, the factories whose changed files it may accept and
   the commands it may run for a factory's tasks, and the command a gate is answered with.
   *Autonomy*: drawn, off. *Improvement*: the factory's two thresholds (`x-ofs.improve`).

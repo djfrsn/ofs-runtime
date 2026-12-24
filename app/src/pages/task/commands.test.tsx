@@ -138,8 +138,87 @@ test("a delegate continues from the page, and has the command and the reason whe
     screen.queryByRole("dialog", { name: "Cancel this task?" }),
   ).toBeNull();
   expect(document.body.textContent).toContain("ofs cancel t-held1");
-  expect(document.body.textContent).toContain("a person's commands");
+  expect(document.body.textContent).toContain(
+    'no rule of delegate "foreman-bot" gives it cancel in factory storefront',
+  );
   expect(server.sent).toEqual([]);
+});
+
+/** The dialog's own button, over the one that opened it. */
+const inDialog = (name: RegExp) =>
+  within(screen.getByRole("dialog")).getByRole("button", { name });
+const writeIn = (name: RegExp, value: string) =>
+  fireEvent.change(
+    within(screen.getByRole("dialog")).getByRole("textbox", { name }),
+    { target: { value } },
+  );
+
+test("a delegate the config gives cancel is asked for its reason, and nothing is sent without one", async () => {
+  const server = await open("running-delegate-given");
+  fireEvent.click(named("Cancel task"));
+  await pass();
+  expect(inDialog(/^Cancel task/).getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(inDialog(/^Cancel task/));
+  writeIn(/^Reason \(required\)/, "  \n");
+  await pass();
+  fireEvent.click(inDialog(/^Cancel task/));
+  await pass();
+  expect(server.sent).toEqual([]);
+  writeIn(/^Reason \(required\)/, " it repeats t-run2 ");
+  await pass();
+  fireEvent.click(inDialog(/^Cancel task/));
+  await pass();
+  expect(server.sent).toEqual([
+    ["/api/act/task/cancel", { task: "t-run1", reason: "it repeats t-run2" }],
+  ]);
+  expect(main().textContent).toContain("Cancelled");
+});
+
+test("a person may give a reason for a cancel, and it is sent", async () => {
+  const server = await open("running-person");
+  fireEvent.click(named("Cancel task"));
+  await pass();
+  writeIn(/^Reason \(optional\)/, "superseded");
+  await pass();
+  fireEvent.click(inDialog(/^Cancel task/));
+  await pass();
+  expect(server.sent).toEqual([
+    ["/api/act/task/cancel", { task: "t-run1", reason: "superseded" }],
+  ]);
+});
+
+test("a delegate the config gives retry and resolve gives both from the page, a retry with a note or without", async () => {
+  for (const note of ["", "the network was down"]) {
+    const server = await open("failed-delegate-given");
+    fireEvent.click(named(/^Retry from/));
+    await pass();
+    expect(server.sent).toEqual([]);
+    writeIn(/^Note \(optional\)/, note);
+    await pass();
+    fireEvent.click(inDialog(/^Retry from/));
+    await pass();
+    const body = { task: "t-fail1", ...(note !== "" && { note }) };
+    expect(server.sent).toEqual([["/api/act/task/retry", body]]);
+    cleanup();
+  }
+  const server = await open("failed-delegate-given");
+  fireEvent.click(named("Mark resolved"));
+  await pass();
+  expect(main().textContent).not.toContain("Read only");
+  fireEvent.change(form().getByRole("textbox", { name: /^Note/ }), {
+    target: { value: "merged by hand" },
+  });
+  await pass();
+  fireEvent.click(form().getByRole("button", { name: /^Mark resolved/ }));
+  await pass();
+  expect(screen.getByRole("dialog").textContent).toContain(
+    "under the name of the delegate foreman-bot",
+  );
+  fireEvent.click(inDialog(/^Mark resolved/));
+  await pass();
+  expect(server.sent).toEqual([
+    ["/api/act/task/resolve", { task: "t-fail1", note: "merged by hand" }],
+  ]);
 });
 
 test("a command that is being sent turns its button, and no second one is sent", async () => {

@@ -11,18 +11,17 @@
  * it does for a person (`task-commands.ts`, `resolve.ts`); its event names the delegate, the
  * person it acted for and the rule.
  *
- * Only the CLI imports this module: neither `api.ts` nor `src/mcp` reaches it (a test checks).
+ * The rule itself is `delegateCommandRule` in `delegate-rule.ts`, which a reader may ask too. Only
+ * the CLI and the acting folder of the control room's server (`src/app/server/act/`) import this
+ * module: neither `api.ts` nor `src/mcp` reaches it (a test checks).
  */
 import { DELEGATE_BY } from "../exec/answerer.js";
 import type { Who } from "../exec/interventions.js";
 import type { NearMatchAnswer } from "../exec/resolve-task.js";
-import {
-  commandRuleFor,
-  type CommandRule,
-  type DelegableCommand,
-} from "../registry/delegates.js";
+import type { DelegableCommand } from "../registry/delegates.js";
 import { delegateActor, delegatingPerson } from "./actor.js";
-import { DelegateError, refuseInsideAgentSession } from "./delegate-rule.js";
+import type { DelegateActor } from "./delegate.js";
+import { delegateCommandRule } from "./delegate-rule.js";
 import { locateTask, type TaskSummary } from "./records.js";
 import { answerLocated, resolveLocated, type ResolvedWork } from "./resolve.js";
 import type { Runtime } from "./runtime.js";
@@ -36,41 +35,6 @@ import {
   type SentMessage,
 } from "./task-commands.js";
 
-/** Who gives the command, as the CLI knows it. */
-interface CommandDelegate {
-  delegate: string;
-  /** Whether the command ran in an interactive terminal; recorded in the event. */
-  interactive: boolean;
-}
-
-/** What each command does, for a refusal. */
-const ACTIONS = {
-  retry: "retry a task",
-  cancel: "cancel a task",
-  resolve: "resolve a task",
-  say: "write to a task",
-} satisfies Record<DelegableCommand, string>;
-
-/** The rule that gives `delegate` the command in this factory, or the refusal that names it. */
-function allowingRule(
-  runtime: Runtime,
-  factory: FoundTask["entry"],
-  command: DelegableCommand,
-  delegate: string,
-): CommandRule {
-  const mapping = runtime.config().delegates?.[delegate];
-  const rule = mapping && commandRuleFor(mapping, factory, command);
-  if (rule !== undefined) return rule;
-  const name = JSON.stringify(delegate);
-  const missing =
-    mapping === undefined
-      ? `this machine declares no delegate ${name}`
-      : `no rule of delegate ${name} gives it ${command} in factory ${factory.name}`;
-  throw new DelegateError(
-    `refusing to ${ACTIONS[command]} as ${delegate}: ${missing}. The rule that would allow it, which a person declares in config.yaml (docs/config.md): delegates.${delegate}.commands: [{ factory: ${factory.name}, commands: [${command}] }].`,
-  );
-}
-
 /** The task, and the delegate as the command's event records it. */
 interface Given {
   found: FoundTask;
@@ -82,23 +46,17 @@ function given(
   runtime: Runtime,
   named: string,
   command: DelegableCommand,
-  { delegate, interactive }: CommandDelegate,
+  { delegate, channel = "cli", via, interactive }: DelegateActor,
 ): Given {
-  refuseInsideAgentSession(
-    runtime,
-    delegate,
-    ACTIONS[command],
-    "a worker of a task is nobody's delegate",
-  );
   const found = locateTask(runtime, named);
-  const rule = allowingRule(runtime, found.entry, command, delegate);
+  const rule = delegateCommandRule(runtime, found.entry, command, delegate);
   const who: Who = {
     by: DELEGATE_BY,
-    channel: "cli",
-    interactive,
-    actor: delegateActor(delegate),
+    channel,
+    actor: delegateActor(delegate, via),
     delegated: { delegate, for: delegatingPerson(runtime), rule },
   };
+  if (interactive !== undefined) who.interactive = interactive;
   return { found, who };
 }
 
@@ -106,7 +64,7 @@ function given(
 export function retryTaskAsDelegate(
   runtime: Runtime,
   named: string,
-  options: CommandDelegate & { note?: string },
+  options: DelegateActor & { note?: string },
 ): TaskSummary {
   const { found, who } = given(runtime, named, "retry", options);
   return retryLocated(found, options, who);
@@ -116,7 +74,7 @@ export function retryTaskAsDelegate(
 export async function cancelTaskAsDelegate(
   runtime: Runtime,
   named: string,
-  options: CommandDelegate & CancelOptions,
+  options: DelegateActor & CancelOptions,
 ): Promise<TaskSummary> {
   const { found, who } = given(runtime, named, "cancel", options);
   return cancelLocated(runtime, found, options, who);
@@ -126,7 +84,7 @@ export async function cancelTaskAsDelegate(
 export async function resolveTaskAsDelegate(
   runtime: Runtime,
   named: string,
-  options: CommandDelegate & ResolvedWork,
+  options: DelegateActor & ResolvedWork,
 ): Promise<TaskSummary> {
   const { found, who } = given(runtime, named, "resolve", options);
   return resolveLocated(runtime, found, options, who);
@@ -136,7 +94,7 @@ export async function resolveTaskAsDelegate(
 export function answerNearMatchAsDelegate(
   runtime: Runtime,
   named: string,
-  options: CommandDelegate & NearMatchAnswer,
+  options: DelegateActor & NearMatchAnswer,
 ): TaskSummary {
   const { found, who } = given(runtime, named, "resolve", options);
   return answerLocated(found, options, who);
@@ -147,7 +105,7 @@ export async function sendMessageAsDelegate(
   runtime: Runtime,
   named: string,
   message: Message,
-  delegate: CommandDelegate,
+  delegate: DelegateActor,
 ): Promise<SentMessage> {
   const { found, who } = given(runtime, named, "say", delegate);
   return sendLocated(runtime, found, message, who);

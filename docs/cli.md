@@ -2376,6 +2376,9 @@ and from a terminal nobody sits at. It is refused (exit 2), and nothing is logge
   command; the message names the rule that would allow it;
 - inside an agent session the runtime itself started, whatever is declared.
 
+A control room that acts as the delegate follows the same rule for the same four commands
+([`ui.md`](ui.md#acting-from-the-page)).
+
 The command's event records `by: "delegate"`, `delegate: <name>`, `for` (the person: `actor.name` of
 the machine config, else the operating system's user name; not `OFS_ACTOR`, which in an agent's
 shell can name the agent) and `rule` (the rule that allowed it, as declared). `ofs show` and

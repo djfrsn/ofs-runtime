@@ -6,6 +6,7 @@ import { Notice } from "../../kit/record.tsx";
 import { RecordIcon } from "../../kit/record-icon.tsx";
 import {
   ActButton,
+  type Asked,
   type TaskActing,
   TaskActRefused,
   useTaskAct,
@@ -41,6 +42,20 @@ const Kept = ({ branch }: { readonly branch: string | undefined }) =>
     </>
   );
 
+/** What a delegate is asked before a retry. A person's goes at once. */
+const RETRY_ASK: Asked = {
+  title: "Retry this task?",
+  description: "It goes on from the step that failed.",
+  words: {
+    label: "Note (optional)",
+    hint: "Kept in the task's log with the retry.",
+    missing: undefined,
+    // The most the server reads (`src/app/act.ts`).
+    most: 100_000,
+    act: (note) => ({ act: "retry", note }),
+  },
+};
+
 /** The board's button that runs the task again from where it stopped. */
 function Retry(props: {
   readonly task: TaskData;
@@ -68,6 +83,7 @@ function Retry(props: {
       text={text}
       title="Retry the task"
       command={retryCommand(id)}
+      ask={props.acting.delegate === undefined ? undefined : RETRY_ASK}
     />
   );
 }

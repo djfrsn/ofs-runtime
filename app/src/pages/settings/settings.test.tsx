@@ -219,6 +219,10 @@ test("Gates and autonomy lists the delegates, draws no PIN and no lock, and read
     "release-desk-botanswers ship in storefront with approve; accepts changed files in storefront; runs retry and say in storefront",
   );
   expect(answering).toContain("ofs answer <gate> <choice> --as <delegate>");
+  expect(answering).toContain(
+    "answers gates and sends messages as whoever started it: a person, or a delegate",
+  );
+  expect(answering).not.toMatch(/answers no gate|sends no message/);
   expect(within(main()).queryByText(/Lock now|Auto-lock|Unlocked/)).toBeNull();
   const improvement = region("Improvement").textContent;
   expect(improvement).toContain(

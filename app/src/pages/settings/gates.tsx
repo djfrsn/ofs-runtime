@@ -25,7 +25,7 @@ function Answering({ doctor }: Shown) {
   return (
     <SettingsSection
       title="Answering in this app"
-      lead="The control room reads: it answers no gate and sends no message yet. A gate is answered in a terminal, by you or by a delegate this machine declares. Agents can't use it."
+      lead="The control room answers gates and sends messages as whoever started it: a person, or a delegate within what this machine's config gives it. Any other, such as one started with --read-only, does neither. A gate can be answered in a terminal too."
     >
       <Setting
         label="Session"
