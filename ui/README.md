@@ -1,6 +1,9 @@
-# The control room's page (`ui/`)
+# The classic page of the control room (`ui/`)
 
-React 19, Vite and Tailwind 4, with its own gate. `ofs ui` serves it at `/`. It has the shell
+`ofs ui` serves [`app/`](../app) now; this page is `ofs ui --classic` for one release, and is then
+deleted. It gets fixes only for what is wrong.
+
+React 19, Vite and Tailwind 4, with its own gate. `ofs ui --classic` serves it at `/`. It has the shell
 (header, navigation, routes, event feed, theme switcher), the component kit, every view
 (Overview, Tasks, a task, Inbox, Map, Numbers, Measure, Improve), and a **kit page** (`#/kit`)
 that shows every component in every state.
@@ -11,13 +14,13 @@ that shows every component in every state.
 # in the repository root
 npm run build                                                 # builds this package too, into dist/ui/app
 dir=$(mktemp -d)/fixture && npm run ui:fixture -- "$dir"       # a fixture home with realistic data
-OFS_HOME="$dir/home" OFS_NO_OPEN=1 node dist/cli/main.js ui --port 7531
+OFS_HOME="$dir/home" OFS_NO_OPEN=1 node dist/cli/main.js ui --classic --port 7531
 ```
 
 Open `http://127.0.0.1:7531/`: that is the page as it ships, from the build.
 
 While working on it, the dev server reloads on every change and sends `/api` and `/theme.css` to
-the running `ofs ui` (development only):
+the running `ofs ui --classic` (development only):
 
 ```sh
 # in ui/
@@ -38,7 +41,7 @@ output `assets/app-<hash>.js`, `assets/chunk-<hash>.js` and `assets/file-<hash>.
 base-36 hash; a file type outside those three (a font, say) needs a change to the server first.
 Vite's module-preload polyfill is off, so `index.html` holds no inline script. The build adds
 `<link rel="stylesheet" href="/theme.css">` after the page's stylesheet: the person's own theme
-(`ofs ui --theme`), an empty stylesheet when none was given. `src/data/no-eval.ts` turns off zod's
+(`ofs ui --classic --theme`), an empty stylesheet when none was given. `src/data/no-eval.ts` turns off zod's
 compiled parsers, which would otherwise probe for `eval` and be reported under the policy.
 
 `npm run check` is the gate: types under strict flags, oxlint (React rules and the anti-slop
@@ -143,13 +146,13 @@ its claims and fails if it sets a variable that is not a token.
 
 How a theme is chosen: the `theme` query parameter of the address, then the choice stored in this
 browser (`localStorage`, set by the switcher in the header), then the server's default: a theme
-file given with `ofs ui --theme` (id `custom`), else `default`. The root element always carries `data-theme`, `default`
+file given with `ofs ui --classic --theme` (id `custom`), else `default`. The root element always carries `data-theme`, `default`
 included. The list the switcher offers comes from the server (`GET /api/themes`, read once at
 start; the built-in list if that fails), so the person's own theme appears in it under its label.
 
 A person's own theme is the same kind of file, written for `:root[data-theme="custom"]` and given
-to `ofs ui --theme <file.css>`; the server serves it at `/theme.css`, which the page links after
-its own stylesheet and outside every layer ([`docs/ui.md`](../docs/ui.md#themes)).
+to `ofs ui --classic --theme <file.css>`; the server serves it at `/theme.css`, which the page links after
+its own stylesheet and outside every layer ([`docs/ui.md`](../docs/ui.md#themes-of-the-classic-page)).
 
 ### `data-slot` names
 

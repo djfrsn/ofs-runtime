@@ -4,7 +4,7 @@
  * alone, to refuse before anything is opened; the server runs in a process of its own
  * (`control-room.ts`), which the runner supervises (`supervise.ts`).
  *
- * The server is the one of `ofs ui --next` and reads `$OFS_HOME` through `ReadHome`, opened
+ * The server is the one of `ofs ui` and reads `$OFS_HOME` through `ReadHome`, opened
  * read-only. Nothing here reaches a module that runs a task, and the server answers a gate through
  * its acting folder alone, which `--read-only` keeps it from loading
  * (`test/ui/imports.test.ts`). Since the server has its own process, that it runs no task is a

@@ -41,7 +41,20 @@ const REVIEW_ROUND_STATES: readonly BenchState[] = [
             at="src/jobs/index.ts:42"
             severity="major"
             blocks="blocks the merge"
-            text="The old index is deleted before the new one is whole."
+            text={
+              <>
+                <p>The old index is deleted before the new one is whole:</p>
+                <ol>
+                  <li>
+                    <code>rebuild()</code> drops the index.
+                  </li>
+                  <li>A search in between finds nothing.</li>
+                </ol>
+                <p>
+                  <strong>Fix:</strong> swap the two once the new one is there.
+                </p>
+              </>
+            }
           />
           <ReviewFinding
             by="codex / gpt-terra"

@@ -1,7 +1,7 @@
 /**
- * Where the control room can act, and where it cannot. The server of `ofs ui` and every read of
- * the server of `ofs ui --next` reach no human-only module and no module that runs tasks. The new
- * server acts through one folder, `src/app/server/act/`: the only place of it that may reach the
+ * Where the control room can act, and where it cannot. The server of `ofs ui --classic` and every
+ * read of the server of `ofs ui` reach no human-only module and no module that runs tasks. The latter
+ * acts through one folder, `src/app/server/act/`: the only place of it that may reach the
  * human-only modules, reached by nothing but the one line of `server.ts` that loads it, and taking
  * from those modules the two functions that answer a gate and nothing that runs a task. (That the
  * page writes no log text as markup is checked in `ui/`: `ui/quality/source-rules.ts` and
@@ -70,6 +70,7 @@ const HUMAN_ONLY = [
   "measure/label-write.ts",
   "exec/gates.ts",
   "exec/interventions.ts",
+  "exec/message-send.ts",
   "exec/factory-accept.ts",
   "exec/index.ts",
   // The CLI modules that reach the human-only ones (371).
@@ -108,7 +109,7 @@ describe("import graph of the control room", () => {
     ];
     expect(entries.length).toBeGreaterThanOrEqual(8);
     const reached = reach(entries, { not: inAct });
-    // The command reaches the server of `--next` too, which it loads only when asked for.
+    // The command reaches the server of the control room, which it loads only when that is what is asked for.
     expect(reach([join(SRC, "cli/commands/ui.ts")])).toContain(
       "app/server/server.ts",
     );
@@ -202,6 +203,7 @@ describe("import graph of the control room", () => {
       "runtime/human: cancelTask",
       "runtime/human: dismissImprovement",
       "runtime/human: retryTask",
+      "runtime/human: sendMessage",
       "runtime/label: labelSample",
       "runtime/records: LookupError",
       "runtime/resolve: resolveTask",

@@ -376,50 +376,9 @@
   line-height: var(--ofs-line-single);
 }
 
-.ofs-composer-text {
-  display: block;
-  width: 100%;
-  height: var(--ofs-size-composer-text);
-  margin: 0;
-  padding: var(--ofs-size-nudge);
-  border: 0;
-  border-radius: var(--ofs-radius-sm);
-  background: transparent;
-  color: var(--ofs-ink-quiet);
-  cursor: default;
-  font: var(--ofs-text-body);
-  line-height: var(--ofs-line-single);
-  text-align: start;
-  vertical-align: top;
-}
-
-.ofs-composer-foot {
-  display: flex;
-  align-items: center;
-}
-
 .ofs-composer-to > .kit-icon {
   width: var(--ofs-space-3);
   height: var(--ofs-space-3);
-}
-
-.ofs-composer-hint {
-  min-width: 0;
-  flex: 1;
-  padding: 0 var(--ofs-size-hint-gap);
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-micro);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-composer-foot .ofs-record-page-off {
-  width: var(--ofs-size-icon-button);
-  height: var(--ofs-size-icon-button);
-}
-
-.ofs-composer-foot > :last-child .ofs-record-page-off,
-.ofs-composer-foot > .ofs-record-page-off:last-child {
-  background: var(--ofs-surface-muted);
 }
 
 /* The way on at the end of a line stands at the line's end, whatever wraps it. */

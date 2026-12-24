@@ -9,11 +9,8 @@ import {
   retryTask as writeRetry,
   type Who,
 } from "../exec/interventions.js";
-import {
-  lastConversation,
-  writeMessage,
-  type WrittenMessage,
-} from "../exec/message-send.js";
+import { lastConversation } from "../exec/message-rule.js";
+import { writeMessage, type WrittenMessage } from "../exec/message-send.js";
 import { runFinallyForTask, underOwnFactory } from "./finally.js";
 import {
   LookupError,

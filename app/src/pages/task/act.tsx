@@ -1,6 +1,6 @@
 /**
- * A person's commands for a task, given from its page: cancel, retry, resolve, and accepting a
- * change of its factory. Whether the session may give them is asked of the server, never guessed;
+ * A person's commands for a task, given from its page: cancel, retry, resolve, accepting a
+ * change of its factory, and a message to a worker (`reply.tsx`). Whether the session may give them is asked of the server, never guessed;
  * one that may not has the command to copy in its place, with the server's reason. After a command
  * the server took, the page reads the task again and shows what that read says.
  */
@@ -37,7 +37,8 @@ export interface TaskActing {
   readonly sending: Kind | undefined;
   /** What the server said of the last command, when it did not take it. */
   readonly refused: ActRefused | undefined;
-  readonly give: (act: Given) => void;
+  /** Gives it; `taken` runs once the server took it and the task has been read again. */
+  readonly give: (act: Given, taken?: () => void) => void;
 }
 
 const DONE = {
@@ -45,6 +46,7 @@ const DONE = {
   retry: "retried",
   resolve: "marked resolved",
   accept: "continued",
+  say: "written to",
 } satisfies Record<Kind, string>;
 
 /** What is asked before a task is cancelled. */
@@ -65,8 +67,12 @@ const rightOf = (rights: TaskRights | undefined, kind: Kind) => {
 
 export function useTaskAct(
   task: TaskData,
-  /** Where a refusal is said: under the buttons, or in a toast where there is no place under them. */
-  refusals: "under" | "toast" = "under",
+  /**
+   * Where a refusal is said: under the buttons, or in a toast where there is no place under them.
+   * Under buttons that go when the task is not as the page showed it, that refusal is a toast too;
+   * `here` is a place that stays.
+   */
+  refusals: "under" | "toast" | "here" = "under",
 ): TaskActing {
   const { ask, send } = useServices();
   const client = useQueryClient();
@@ -97,7 +103,7 @@ export function useTaskAct(
       // The task is not as the page showed it any more: the reason is said where it stays.
       if (
         refused instanceof ActRefused &&
-        (refused.gone || refusals === "toast")
+        (refusals === "toast" || (refused.gone && refusals === "under"))
       )
         toast({
           state: "fail",
@@ -121,12 +127,12 @@ export function useTaskAct(
     refused:
       failed === null ||
       refusals === "toast" ||
-      (failed instanceof ActRefused && failed.gone)
+      (refusals === "under" && failed instanceof ActRefused && failed.gone)
         ? undefined
         : failed instanceof ActRefused
           ? failed
           : new ActRefused("The command could not be sent."),
-    give: giving.mutate,
+    give: (act, taken) => giving.mutate(act, { onSuccess: () => taken?.() }),
   };
 }
 

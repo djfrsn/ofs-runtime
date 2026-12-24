@@ -8,7 +8,7 @@ import { type ReactNode, useId } from "react";
 import "./gate-card.css";
 import { Button } from "./button.tsx";
 import { Command } from "./command.tsx";
-import { NotBuiltMark, Notice } from "./record.tsx";
+import { Notice } from "./record.tsx";
 import { RecordIcon } from "./record-icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
@@ -261,40 +261,4 @@ export const NotBuiltLink = (props: { readonly text: string }) => (
       <RecordIcon name="more" />
     </button>
   </Tooltip>
-);
-
-/**
- * The place of a reply to the worker of a record. Nothing can be written in it yet: it is drawn
- * where it will be, switched off.
- */
-export const Composer = (props: {
-  /** Whom a reply will go to. */
-  readonly to: string;
-  /** Where the record stands, beside that. */
-  readonly context: string;
-  readonly hint: string;
-}) => (
-  <section className="ofs-composer" aria-label={`Reply to ${props.to}`}>
-    <div className="ofs-composer-head">
-      <span className="ofs-composer-to">
-        <span className="ofs-composer-tile">
-          <RecordIcon name="worker" />
-        </span>
-        Replying to <code>{props.to}</code>
-        <RecordIcon name="unfold" />
-      </span>
-      <span className="ofs-composer-context">{props.context}</span>
-    </div>
-    <Tooltip text="Not built yet">
-      <button type="button" className="ofs-composer-text" aria-disabled="true">
-        Reply to {props.to}…
-      </button>
-    </Tooltip>
-    <div className="ofs-composer-foot">
-      <NotBuiltMark label="Earlier replies" icon="clock" />
-      <NotBuiltMark label="Add a file" icon="add" />
-      <span className="ofs-composer-hint">{props.hint}</span>
-      <NotBuiltMark label="Send the reply" icon="send" />
-    </div>
-  </section>
 );

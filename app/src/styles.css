@@ -1,22 +1,4 @@
 /* The proof page's own look: enough to use it. Its colours and its type are the tokens'. */
-:root {
-  /* Shiki's CSS variable theme reads these. */
-  --shiki-foreground: var(--ofs-code-value);
-  --shiki-background: var(--ofs-surface-card);
-  --shiki-token-constant: var(--ofs-status-merge);
-  --shiki-token-string: var(--ofs-code-string);
-  --shiki-token-comment: var(--ofs-code-line-number);
-  --shiki-token-keyword: var(--ofs-code-key);
-  --shiki-token-parameter: var(--ofs-code-value);
-  --shiki-token-function: var(--ofs-code-key);
-  --shiki-token-string-expression: var(--ofs-code-string);
-  --shiki-token-punctuation: var(--ofs-code-value);
-  --shiki-token-link: var(--ofs-accent);
-  --shiki-token-inserted: var(--ofs-status-ok-ink);
-  --shiki-token-deleted: var(--ofs-status-fail);
-  --shiki-token-changed: var(--ofs-code-key);
-}
-
 body {
   max-width: 48rem;
   margin: 0 auto;

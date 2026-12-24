@@ -691,7 +691,7 @@ An event that starts from a command, an MCP tool call or a poll carries the opti
 | --- | --- |
 | `kind` | `person`; `delegate` (it answers or notes a gate, accepts a changed factory, or runs a command it was given for a task, for a person, [cli.md](cli.md#who-can-answer-a-gate)); `agent` (a coding agent that called an MCP tool or ran `ofs` in its own shell); `runtime` |
 | `name` | For a person `OFS_ACTOR`, else `actor.name` of the machine config ([config.md](config.md#fields)), else the operating system's user name. For a delegate its declared name. For an agent its role, and `agent` as long as nothing tells the runtime the role: neither an MCP call nor a coding agent's shell does today. For the runtime `runtime` |
-| `via` | `cli`, `mcp`, `control-room` (reserved: the control room is read-only and writes no event), `poll` (a poll trigger of `ofs start`), `runtime` (the runtime by itself) |
+| `via` | `cli`, `mcp`, `control-room` (an act of the control room's page, [ui.md](ui.md#acting-from-the-page)), `poll` (a poll trigger of `ofs start`), `runtime` (the runtime by itself) |
 
 The events that carry it:
 

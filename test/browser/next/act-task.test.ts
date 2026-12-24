@@ -1,6 +1,7 @@
 /**
  * A person's commands for a task given by clicks, in a real browser on the real server over a
- * scratch home: continuing and cancelling a held task, retrying and resolving a failed one, and a
+ * scratch home: continuing and cancelling a held task, retrying and resolving a failed one, a
+ * message to a worker, and a
  * server that only reads. What was written is read from the task's log.
  */
 import { join } from "node:path";
@@ -11,6 +12,7 @@ import { TASK_ACT_PATH } from "../../../src/app/act.js";
 import { AGENT, declare, PERSON, room } from "../../app/act-helpers.js";
 import { scratchTask, type Scratch } from "../../app/act-task-helpers.js";
 import { logOf } from "../../review/helpers.js";
+import { cli } from "../../runtime/helpers.js";
 import { SHOTS } from "../helpers.js";
 
 /** The page as built (`npm run test:browser` builds first). */
@@ -169,6 +171,64 @@ describe("a person's commands for a task, by clicks", () => {
         actor: { kind: "delegate", name: "foreman-bot", via: "control-room" },
       }),
     ]);
+  });
+});
+
+describe("a message to a worker, written on the page", () => {
+  it("Enter sends what was typed, line break included, and the page shows it waiting; Shift+Enter only breaks the line", async () => {
+    const s = await scratchTask("click-say", "gate");
+    await onTask(s, async ({ page, changing, errors }) => {
+      const box = page.getByRole("textbox", { name: "Message to implementer" });
+      const send = page.getByRole("button", { name: "Send the message" });
+      expect(await send.getAttribute("aria-disabled")).toBe("true");
+      await box.click();
+      await page.keyboard.type("Keep the old flag.");
+      await page.keyboard.press("Shift+Enter");
+      await page.keyboard.type("It is used by the docs.");
+      expect(changing).toEqual([]);
+      await shot(page, "say-written");
+      await page.keyboard.press("Enter");
+      await expect.poll(() => main(page)).toContain("Queued");
+      await expect.poll(() => box.inputValue()).toBe("");
+      expect(changing).toEqual([`POST ${TASK_ACT_PATH}/say`]);
+      expect(await main(page)).toContain("sam to implementer");
+      expect(errors).toEqual([]);
+      await shot(page, "say-queued");
+    });
+    expect(await logged(s, "message.sent")).toEqual([
+      expect.objectContaining({
+        to: "implementer",
+        text: "Keep the old flag.\nIt is used by the docs.",
+        by: "human",
+        channel: "control-room",
+        actor: SAM,
+      }),
+    ]);
+  });
+
+  it("a task that ended while the words were written refuses them: they stay, with the server's reason", async () => {
+    const s = await scratchTask("click-say-late", "gate");
+    await onTask(s, async ({ page }) => {
+      const box = page.getByRole("textbox", { name: "Message to implementer" });
+      await box.fill("One more thing.");
+      // The page is told nothing of it: it still shows a task that waits.
+      await page.route("**/api/task/**", (route) => route.abort());
+      const ended = await cli(["cancel", s.taskId], {
+        home: s.home,
+        env: PERSON,
+      });
+      expect(ended.code, ended.err).toBe(0);
+      await page.getByRole("button", { name: "Send the message" }).click();
+      const refused = page.getByRole("alert");
+      // It is said once the page has tried to read the task again.
+      await refused.waitFor();
+      expect(await refused.innerText()).toContain(
+        "only a task that has not ended takes a message",
+      );
+      expect(await box.inputValue()).toBe("One more thing.");
+      await shot(page, "say-refused");
+    });
+    expect(await logged(s, "message.sent")).toEqual([]);
   });
 });
 

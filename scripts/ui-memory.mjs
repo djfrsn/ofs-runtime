@@ -1,6 +1,6 @@
 /**
- * Reports the resident memory of the control room's server, idle with one page open: today's
- * (`ofs ui`) and the new one (`ofs ui --next`), measured the same way.
+ * Reports the resident memory of the control room's server, idle with one page open: its own
+ * (`ofs ui`) and the classic page's (`ofs ui --classic`), measured the same way.
  *
  *   npm run build && npm run ui-memory -- [--runs 5] [--idle 20] [--home <dir>]
  *
@@ -82,10 +82,12 @@ const browser = await chromium.launch(
   channel === "chromium" ? {} : { channel },
 );
 try {
-  const results = { "ofs ui": [], "ofs ui --next": [] };
+  const results = { "ofs ui --classic": [], "ofs ui": [] };
   for (let run = 0; run < runs; run++) {
+    results["ofs ui --classic"].push(
+      await measure(browser, home, ["--classic"]),
+    );
     results["ofs ui"].push(await measure(browser, home, []));
-    results["ofs ui --next"].push(await measure(browser, home, ["--next"]));
   }
   console.log(
     `Node ${process.version}, ${process.platform} ${process.arch}; ${runs} runs, ${idleSeconds} s idle, one page open`,
@@ -94,7 +96,7 @@ try {
     const sorted = samples.toSorted((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)];
     console.log(
-      `${name.padEnd(14)} median ${median.toFixed(1)} MB (${sorted.map((mb) => mb.toFixed(1)).join(", ")})`,
+      `${name.padEnd(16)} median ${median.toFixed(1)} MB (${sorted.map((mb) => mb.toFixed(1)).join(", ")})`,
     );
   }
 } finally {
