@@ -3,7 +3,7 @@
  *
  *   node quality/time.ts report <report.json>              what the files took; fails nothing on time
  *   node quality/time.ts check <suite> <report.json>       warns of a suite or a file over its pin; fails on no report
- *   node quality/time.ts ask <suite> <report.json>         asks for a fix of what is over its pin (time-ask.ts)
+ *   node quality/time.ts ask <suite> <report.json>         asks for a fix of what is over its pin in the median of ten runs of main (time-ask.ts)
  *   node quality/time.ts lower <suite> <report.json>...    lowers the suite's pins; never raises
  *   node quality/time.ts merge <out.json> <report.json>... the reports of a run's shards as one
  *   node quality/time.ts weights <report.json>             what deals the report's suite to runners
@@ -36,7 +36,9 @@ import {
   wrongSuite,
   wrongSystem,
 } from "./time-budget.ts";
+import { lastRuns, reason } from "./time-history.ts";
 import { slowestLines } from "./time-issue.ts";
+import { RUNS_NEEDED } from "./time-median.ts";
 
 const PIN_FILE = join("quality", "pins", "time.json");
 /** Where the weights of each suite are: the times its files took on that suite's runners. */
@@ -113,15 +115,20 @@ function print(
   for (const line of slowestLines(spans)) console.log(`  ${line}`);
 }
 
+/** Adds the lines to the summary of the job, where there is one. */
+function writeSummary(lines: readonly string[]): void {
+  const path = process.env["GITHUB_STEP_SUMMARY"];
+  if (path === undefined || path === "") return;
+  appendFileSync(path, `${lines.join("\n")}\n`);
+}
+
 function summarize(
   title: string,
   spans: readonly FileSpan[],
   pin: SuitePin,
   over: OverBudget,
 ): void {
-  const path = process.env["GITHUB_STEP_SUMMARY"];
-  if (path === undefined || path === "") return;
-  const lines = [
+  writeSummary([
     `## ${title}`,
     "",
     over.total === undefined
@@ -137,8 +144,7 @@ function summarize(
     ...slowestLines(spans),
     "```",
     "",
-  ];
-  appendFileSync(path, `${lines.join("\n")}\n`);
+  ]);
 }
 
 function report(path: string | undefined): number {
@@ -165,23 +171,45 @@ function check(name: string | undefined, path: string | undefined): number {
   const title = `Test time, ${suite}`;
   print(title, spans, pin);
   summarize(title, spans, pin, over);
-  // Time stops no change: `ask` opens the issue for what is over where a change is landing.
+  // Time stops no change: on main, `ask` opens the issue for what is over in the median of ten.
+  const alone = `One run opens no issue, only the median of ${RUNS_NEEDED} runs of main does`;
   for (const file of over.files) {
-    console.log(`::warning title=${title}::${fileLine(file, pin)}`);
+    console.log(`::warning title=${title}::${fileLine(file, pin)}. ${alone}`);
   }
   if (over.total !== undefined) {
     console.log(
-      `::warning title=${title}::the suite is over its time budget: ${over.total} (docs/quality.md, "Time is pinned")`,
+      `::warning title=${title}::the suite is over its time budget: ${over.total}. ${alone} (docs/quality.md, "Time is pinned")`,
     );
   }
   return 0;
 }
 
-function ask(name: string | undefined, path: string | undefined): number {
+/** What cannot be read, or written on the forge, is named and fails nothing: a later run asks again. */
+async function ask(
+  name: string | undefined,
+  path: string | undefined,
+): Promise<number> {
   const suite = suiteOf(name);
   if (path === undefined) throw new Error(USAGE);
-  const spans = spansOf(suiteReport(suite, path));
-  askForTime(suite, spans, readPins().suites[suite]);
+  const pin = readPins().suites[suite];
+  const read = (file: string) => spansOf(suiteReport(suite, file));
+  const title = `Asking for test time, ${suite}`;
+  try {
+    const began = performance.now();
+    const { runs, leftOut } = await lastRuns(suite, read(path), read);
+    const seconds = ((performance.now() - began) / 1000).toFixed(1);
+    const lines = [
+      `Read the reports of ${runs.length} runs of main in ${seconds} s`,
+      ...leftOut.map((what) => `Left out: ${what}`),
+    ];
+    for (const line of lines) console.log(line);
+    writeSummary([`## ${title}`, "", ...lines.map((line) => `- ${line}`), ""]);
+    askForTime(suite, runs, pin);
+  } catch (error) {
+    const stopped = `stopped: ${reason(error)}`;
+    console.log(`::warning title=${title}::${stopped}`);
+    writeSummary([`- ${title}, ${stopped}`, ""]);
+  }
   return 0;
 }
 
@@ -271,12 +299,12 @@ function weights(path: string | undefined): number {
   return 0;
 }
 
-function main(args: readonly string[]): number {
+async function main(args: readonly string[]): Promise<number> {
   const [command, first, ...rest] = args;
   try {
     if (command === "report") return report(first);
     if (command === "check") return check(first, rest[0]);
-    if (command === "ask") return ask(first, rest[0]);
+    if (command === "ask") return await ask(first, rest[0]);
     if (command === "lower") return lower(first, rest);
     if (command === "merge") return merge(first, rest);
     if (command === "weights") return weights(first);
@@ -288,4 +316,4 @@ function main(args: readonly string[]): number {
   }
 }
 
-process.exitCode = main(process.argv.slice(2));
+process.exitCode = await main(process.argv.slice(2));
