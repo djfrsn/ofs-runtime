@@ -1,5 +1,5 @@
 /**
- * What a theme file of `ofs ui --next` may hold: colour tokens with a colour, under the custom
+ * What a theme file of `ofs ui` may hold: colour tokens with a colour, under the custom
  * theme's selector. Everything else is refused with its line, at `/theme.css` too, because the
  * file is read again for each request.
  */
@@ -78,7 +78,7 @@ describe("a theme file", () => {
   });
 });
 
-describe("/theme.css of ofs ui --next", () => {
+describe("/theme.css of ofs ui", () => {
   it("serves a good file, and answers 500 with the line once an edit breaks it", async () => {
     const themeFile = join(root, "mine.css");
     writeFileSync(themeFile, GOOD);

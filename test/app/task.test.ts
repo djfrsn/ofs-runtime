@@ -1,5 +1,5 @@
 /**
- * How the server of `ofs ui --next` names the places of a task: from the runtime's home, and
+ * How the server of `ofs ui` names the places of a task: from the runtime's home, and
  * whether each is there. That no answer holds a path of the machine is `test/ui/no-paths.test.ts`.
  */
 import { rmSync } from "node:fs";

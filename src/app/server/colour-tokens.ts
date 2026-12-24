@@ -134,4 +134,8 @@ export const COLOUR_TOKENS = [
   "code-value",
   "code-string",
   "code-highlight",
+  "diff-added",
+  "diff-added-ink",
+  "diff-removed",
+  "diff-removed-ink",
 ] as const;
