@@ -103,6 +103,15 @@ export function standing(commit, required) {
   return { state, failed, runs };
 }
 
+/** The required checks that failed on a commit, by name, also while others or their run go on. */
+export const failing = (commit, required) =>
+  new Set(
+    (commit.statusCheckRollup?.contexts?.nodes ?? [])
+      .map(reported)
+      .filter((check) => required.includes(check.name) && isFailed(check.how))
+      .map((check) => check.name),
+  );
+
 /** The items for the target's newest commit: one when it is red, else none. */
 export function itemsOf(commit, required, branch = BRANCH) {
   const { state, failed } = standing(commit, required);
