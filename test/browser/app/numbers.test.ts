@@ -56,7 +56,7 @@ async function fixtureValues(): Promise<void> {
     expect(await value(w, "kickbacks")).toBe("1");
     expect(await value(w, "retries")).toBe("1");
     expect(await value(w, "cancels")).toBe("1");
-    expect(await value(w, "clean")).toBe("60%");
+    expect(await value(w, "clean")).toBe("43%");
     expect(await value(w, "ttcMedian")).toBe("51s");
     expect(await value(w, "ttcP90")).toBe("4h 30m");
     expect(await value(w, "rejectedOutputs")).toBe("7");

@@ -66,7 +66,9 @@ describe("GET /api/numbers", () => {
     expect(n.total.interventions.gateAnswersPerson.count.tasks).toEqual([
       task("completed"),
     ]);
-    expect(n.total.clean.share.value).toBe(0.6);
+    // Three of the seven that ended: the failed and the cancelled one count against it.
+    expect(n.total.clean.share.value).toBe(3 / 7);
+    expect(n.total.clean.of).toBe(7);
     expect(n.total.timeToCompletion.p90.value).toBe(16_230_000);
     expect(n.total.rework.failedChecks.map((c) => c.name)).toEqual([
       "change-file",

@@ -40,7 +40,7 @@ export function sampleGroup(
       retries: { count: m(1, ["t-rznhuw"]), mean: 1 / 7 },
       cancels: { count: m(1, ["t-j5jb48"]), mean: 1 / 7 },
     },
-    clean: { share: m(0.6, ["t-7ser7n", "t-wrk3mc", "t-xdjm52"]), of: 5 },
+    clean: { share: m(3 / 7, ["t-7ser7n", "t-wrk3mc", "t-xdjm52"]), of: 7 },
     timeToCompletion: {
       median: m(50_000, COMPLETED),
       p90: m(16_230_000, COMPLETED),

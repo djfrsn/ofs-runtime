@@ -18,8 +18,8 @@ of it: **Reliability**, how the factory's tasks ended and what they needed, whic
   switched off. The range, the worker, the split and the tab are kept in the address
   (`?range=30d&worker=reviewer&split=model`), so a reload, a link and Back keep them.
 - **Four numbers**, each on a card: Tasks finished (with how many failed and were cancelled), Median
-  time to completion (with the 90th percentile), Done autonomously (with "29 of 39 completed
-  tasks") and Interventions per task. Under each value is its change against the period before,
+  time to completion (with the 90th percentile), Done autonomously (with "29 of 48 tasks
+  that ended") and Interventions per task. Under each value is its change against the period before,
   with an arrow: a count by its percentage ("↑ 17% vs previous 90 days"), a time by the time
   between, a share by its points, a rate by the difference. Green is a change for the better and
   red one for the worse, and the arrow and the words "up" and "down" say the direction without the
