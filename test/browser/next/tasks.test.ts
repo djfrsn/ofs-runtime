@@ -36,6 +36,8 @@ const STATES: [state: string, words: RegExp][] = [
   ["five-thousand", /task-5000/],
   ["long-names", /sent back 2,000×/],
   ["fields-absent", /Limit the items of one checkout/],
+  ["complete", /By the factory\s*2/],
+  ["by-hand", /Finished by hand ·\s*4f1c2d9/],
   ["loading", /Loading the tasks/],
   ["unavailable", /The control room's server does not answer/],
 ];

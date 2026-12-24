@@ -136,8 +136,14 @@ export const PlainPill = (props: {
   readonly code?: string | undefined;
   readonly icon?: RecordIconName;
   readonly detail?: string;
+  /** What a person finished: on green, as no other state of a record has it. */
+  readonly good?: boolean;
 }) => (
-  <span className="ofs-plain-pill" title={props.detail ?? props.text}>
+  <span
+    className="ofs-plain-pill"
+    title={props.detail ?? props.text}
+    data-good={props.good === true ? true : undefined}
+  >
     {props.icon !== undefined && <RecordIcon name={props.icon} />}
     {props.text}
     {props.code !== undefined && <code>{props.code}</code>}
@@ -317,7 +323,8 @@ export type PathState =
   | "ahead"
   | "closed"
   | "preapproved"
-  | "stopped";
+  | "stopped"
+  | "hand";
 
 const PATH_WORDS = {
   done: "passed",
@@ -329,6 +336,7 @@ const PATH_WORDS = {
   closed: "passed without being opened",
   preapproved: "passed, answered ahead by a person's approval",
   stopped: "stopped here",
+  hand: "reached by a person, outside the factory",
 } satisfies Record<PathState, string>;
 
 export interface PathStep {
@@ -341,18 +349,29 @@ export interface PathStep {
   readonly note?: string | undefined;
 }
 
-/** The steps a record can take, in their order, each with where the record stands to it. */
+/**
+ * The steps a record can take, in their order, each with where the record stands to it. Where a
+ * person took it past a step, a line under them says what that mark means.
+ */
 export const PathList = (props: { readonly steps: readonly PathStep[] }) => (
-  <ol className="ofs-path">
-    {props.steps.map(({ id, name, depth, state, note }) => (
-      <li key={id} data-state={state} data-depth={Math.min(depth, 3)}>
-        <span className="ofs-path-dot" />
-        {name}
-        <span className="kit-spoken">: {PATH_WORDS[state]}</span>
-        {note !== undefined && <span className="ofs-path-note">{note}</span>}
-      </li>
-    ))}
-  </ol>
+  <>
+    <ol className="ofs-path">
+      {props.steps.map(({ id, name, depth, state, note }) => (
+        <li key={id} data-state={state} data-depth={Math.min(depth, 3)}>
+          <span className="ofs-path-dot" />
+          {name}
+          <span className="kit-spoken">: {PATH_WORDS[state]}</span>
+          {note !== undefined && <span className="ofs-path-note">{note}</span>}
+        </li>
+      ))}
+    </ol>
+    {props.steps.some(({ state }) => state === "hand") && (
+      <p className="ofs-path-foot">
+        <span aria-hidden="true" />
+        Finished by a person, outside the factory
+      </p>
+    )}
+  </>
 );
 
 /**
@@ -362,12 +381,16 @@ export const PathList = (props: { readonly steps: readonly PathStep[] }) => (
 const NOTICE_ICON = {
   fail: "warning",
   quiet: "cross",
-  done: "check",
+  hand: "hand",
+  found: "find",
 } satisfies { [tone: string]: RecordIconName };
 
 export function Notice(props: {
-  /** `done` for what a person settled afterwards: on the card's own surface. */
-  readonly tone: "fail" | "quiet" | "done";
+  /**
+   * `hand` for a record a person finished, `found` for one whose work was found where it was to go:
+   * both on the card's own surface.
+   */
+  readonly tone: "fail" | "quiet" | "hand" | "found";
   readonly label: string;
   readonly title: ReactNode;
   /** After the title, said in passing: when. */

@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Button, ButtonLink } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
-import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
+import { Content, Unavailable } from "../../kit/data-state.tsx";
 import { FirstUse } from "../../kit/first-use.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Stack } from "../../kit/layout.tsx";
@@ -33,7 +33,6 @@ import {
   type Filters,
   filtersSearch,
   NO_FILTERS,
-  narrowed,
   readFilters,
   SORTS,
   type Sort,
@@ -43,12 +42,15 @@ import {
 import {
   automationsOf,
   countsOf,
+  finishersOf,
   type Listed,
   listOf,
   rowsFor,
   type StateTabId,
 } from "./model.ts";
 import { type TasksData, tasksQuery } from "./reads.ts";
+import { Finishers, HAND_NOTE } from "./finishers.tsx";
+import { NoRows } from "./no-rows.tsx";
 import { useStill } from "./still.ts";
 
 const TAB_LABELS = {
@@ -207,43 +209,6 @@ function Bar(props: {
   );
 }
 
-/** Why a tab has no row, when nothing else narrows the list. */
-const NONE = {
-  all: "This factory has no task.",
-  waiting_gate: "No task waits on you.",
-  running: "No task is running.",
-  queued: "No task is queued.",
-  held: "No task is held.",
-  completed: "No task has completed.",
-  failed: "No task has failed.",
-  cancelled: "No task was cancelled.",
-} satisfies Record<TabId, string>;
-
-function NoRows(props: {
-  readonly filters: Filters;
-  readonly set: (change: Partial<Filters>) => void;
-}) {
-  const { filters, set } = props;
-  if (!narrowed(filters))
-    return (
-      <Empty
-        what={NONE[filters.tab]}
-        next="A task that comes to this state appears here by itself."
-      />
-    );
-  return (
-    <Empty
-      what="No task matches the search and the filters."
-      next="Search for less, or show every task of this tab."
-      action={
-        <Button onClick={() => set({ ...NO_FILTERS, tab: filters.tab })}>
-          Clear the search and the filters
-        </Button>
-      }
-    />
-  );
-}
-
 /** The tasks a link from elsewhere chose, and the way back to all of them. */
 function Chosen(props: {
   readonly ids: readonly string[];
@@ -305,7 +270,10 @@ function Listing(props: {
   const { factory, data } = props;
   const { filters, search, set } = useFilters(factory);
   const list = useMemo(() => listOf(data, factory), [data, factory]);
-  const counts = useMemo(() => countsOf(list), [list]);
+  const counts = useMemo(
+    () => ({ tabs: countsOf(list), finishers: finishersOf(list) }),
+    [list],
+  );
   const found = useMemo(() => rowsFor(list, filters), [list, filters]);
   const still = useStill(found, search);
   const { waiting, held, hold } = still;
@@ -319,14 +287,15 @@ function Listing(props: {
   // list, the counts wait with the rows.
   const [shown, setShown] = useState(counts);
   if (!held && shown !== counts) setShown(counts);
+  const said = held ? shown : counts;
   const tabs = (
     <div {...hold}>
       <StateTabs
         label="Tasks by state"
-        tabs={tabsOf(held ? shown : counts)}
+        tabs={tabsOf(said.tabs)}
         value={filters.tab}
         onChange={(tab) =>
-          set({ tab: TAB_IDS.find((id) => id === tab) ?? "all" })
+          set({ tab: TAB_IDS.find((id) => id === tab) ?? "all", by: "all" })
         }
       />
     </div>
@@ -374,6 +343,18 @@ function Listing(props: {
           note={changesNote(waiting)}
         />
       }
+      {...(filters.tab === "completed" && {
+        parts: {
+          choice: (
+            <Finishers
+              counts={said.finishers}
+              value={filters.by}
+              onChoose={(by) => set({ by })}
+            />
+          ),
+          note: HAND_NOTE,
+        },
+      })}
     >
       <Stack gap="small">
         {filters.ids.length > 0 && <Chosen ids={filters.ids} set={set} />}

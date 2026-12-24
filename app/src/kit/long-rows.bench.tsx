@@ -85,6 +85,7 @@ const ROWS: readonly LongRow[] = [
     text: "coupon-codes",
     mark: "failed",
     state: "Failed, resolved",
+    stepIns: 1,
     pill: { state: "ok", word: "Resolved", detail: "Finished by hand" },
     place: "4f1c2d9",
     cost: COST,

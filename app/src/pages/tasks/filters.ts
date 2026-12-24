@@ -22,8 +22,15 @@ export const SORTS = ["newest", "oldest", "finished", "cost"] as const;
 
 export type Sort = (typeof SORTS)[number];
 
+/** Who finished the tasks of the tab Complete: all, the factory alone, or a person. */
+export const FINISHERS = ["all", "factory", "hand"] as const;
+
+export type Finisher = (typeof FINISHERS)[number];
+
 export interface Filters {
   readonly tab: TabId;
+  /** Narrows the tab Complete, and is `all` on every other. */
+  readonly by: Finisher;
   /** A stage's name; empty for all. */
   readonly stage: string;
   /** `manual`, or `by:<automation>`; empty for all. */
@@ -36,6 +43,7 @@ export interface Filters {
 
 export const NO_FILTERS: Filters = {
   tab: "all",
+  by: "all",
   stage: "",
   trigger: "",
   q: "",
@@ -53,8 +61,12 @@ export function readFilters(search: string): Filters {
   const query = new URLSearchParams(search);
   const status = query.get("status") ?? "";
   const sort = query.get("sort") ?? "";
+  const tab =
+    TAB_IDS.find((id) => id === status) ?? OLD_STATUS.get(status) ?? "all";
+  const by = tab === "completed" ? query.get("by") : null;
   return {
-    tab: TAB_IDS.find((id) => id === status) ?? OLD_STATUS.get(status) ?? "all",
+    tab,
+    by: FINISHERS.find((id) => id === by) ?? "all",
     stage: query.get("stage") ?? "",
     trigger: query.get("trigger") ?? "",
     q: query.get("q") ?? "",
@@ -67,6 +79,8 @@ export function readFilters(search: string): Filters {
 export function filtersSearch(filters: Filters): string {
   const query = new URLSearchParams();
   if (filters.tab !== "all") query.set("status", filters.tab);
+  if (filters.tab === "completed" && filters.by !== "all")
+    query.set("by", filters.by);
   if (filters.stage !== "") query.set("stage", filters.stage);
   if (filters.trigger !== "") query.set("trigger", filters.trigger);
   if (filters.q !== "") query.set("q", filters.q);

@@ -10,6 +10,8 @@ import { Icon } from "./icon.tsx";
 import "./long-rows.css";
 import { Badge, Chip, StatusPill } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
+import { PlainPill } from "./record.tsx";
+import { RecordIcon } from "./record-icon.tsx";
 import { type State, StateMark } from "./state-mark.tsx";
 import { tokenPx } from "./token.ts";
 
@@ -20,6 +22,8 @@ export type RowMark =
   | "running"
   | "queued"
   | "done"
+  /** It ended well because a person finished it. */
+  | "hand"
   | "failed"
   | "ended";
 
@@ -35,12 +39,16 @@ export interface LongRow {
   readonly state: string;
   /** How often it was sent back, and what that counts. */
   readonly back?: { readonly count: number; readonly detail: string };
+  /** How often people stepped in from outside; absent when nobody did. */
+  readonly stepIns?: number | undefined;
   /** What it waits for or how it ended, where the mark alone does not say it. */
   readonly pill?:
     | {
-        readonly state: State | "none";
+        readonly state: State | "none" | "hand";
         readonly word: string;
         readonly detail: string;
+        /** The commit it ended with, after the word; only for `hand`. */
+        readonly code?: string | undefined;
       }
     | undefined;
   /** An identifier that says where in the work it stands. */
@@ -80,6 +88,7 @@ export function RowStateMark({ mark }: { readonly mark: RowMark }) {
       {mark === "running" && <Play />}
       {mark === "queued" && <Icon name="clock" />}
       {mark === "done" && <Icon name="check" />}
+      {mark === "hand" && <RecordIcon name="hand" />}
       {mark === "ended" && <Icon name="level" />}
     </span>
   );
@@ -96,7 +105,20 @@ function Since(props: { readonly at: string | null; readonly now: string }) {
 }
 
 function Pill({ pill }: { readonly pill: NonNullable<LongRow["pill"]> }) {
-  const { state, word, detail } = pill;
+  const { state, word, detail, code } = pill;
+  if (state === "hand")
+    return (
+      <>
+        <PlainPill
+          good
+          icon="hand"
+          text={code === undefined ? word : `${word} ·`}
+          code={code}
+          detail={detail}
+        />
+        <span className="kit-spoken">: {detail}</span>
+      </>
+    );
   if (state !== "none")
     return <StatusPill bare state={state} word={word} detail={detail} />;
   return (
@@ -109,7 +131,7 @@ function Pill({ pill }: { readonly pill: NonNullable<LongRow["pill"]> }) {
 
 const RowLink = (props: { readonly row: LongRow; readonly now: string }) => {
   const { to, text, title, mark, state, back, pill, place, start } = props.row;
-  const { cost, at, added } = props.row;
+  const { cost, at, added, stepIns } = props.row;
   return (
     <a className="ofs-long-link" href={addressOf(to)} data-mark={mark}>
       <RowStateMark mark={mark} />
@@ -124,6 +146,15 @@ const RowLink = (props: { readonly row: LongRow; readonly now: string }) => {
             {`sent back ${back.count.toLocaleString("en-US")}×`}
           </span>
         )}{" "}
+        {stepIns !== undefined && (
+          <>
+            <span className="ofs-long-back" title="People stepped in">
+              <RecordIcon name="hand" />
+              {stepIns.toLocaleString("en-US")}
+              <span className="kit-spoken">× people stepped in</span>
+            </span>{" "}
+          </>
+        )}
         {pill !== undefined && <Pill pill={pill} />}{" "}
         {place !== undefined && <Badge mono text={place} />}{" "}
         {start !== undefined && (

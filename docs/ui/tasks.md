@@ -28,11 +28,21 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   how long ago it was created. A task that is running or complete has no words: its mark says it. "≥"
   before a cost says that some turns reported none, "~" that the runtime estimated it, and a dash that
   nobody reported one; it is never shown as $0.00.
-- **The resolved mark**: a failed or cancelled task that a person finished by hand (`ofs resolve`)
-  keeps its mark and its tab, and says **Resolved** in green, with the first seven characters of the
-  commit where its stage would stand; who resolved it and the note are the title.
+- **Finished by hand**: a failed or cancelled task a person or a delegate resolved (`ofs resolve`), and a
+  completed one with a merge by hand in its log, has a hand as its mark and the green pill **Finished
+  by hand**, with the first seven characters of the commit where one is recorded. It is under
+  **Complete**; how the factory itself ended it, who finished it and the note are the pill's title.
+- **The resolved mark**: a failed or cancelled task whose work the runner found in its target branch
+  keeps its mark and its tab, and says **Resolved** in green, with the commit where its stage would
+  stand.
+- **How often people stepped in**: a small hand with the number, on every task somebody stepped into. A
+  note is not counted.
+- **Who finished it**, under the bar of the tab **Complete**: **All**, **By the factory**, **Finished
+  by hand**, each with its count. The design has no search or filters on this tab; the row stands
+  under them, so that nothing moves from tab to tab.
 
-The tab, the filters, the search and the order are kept in the address (`status`, `stage`, `trigger`,
+The tab, the filters, the search and the order are kept in the address (`status`, `by` for who finished the
+tasks of the tab Complete (`factory` or `hand`), `stage`, `trigger`,
 `q`, `sort`, and `ids` for the tasks a link from elsewhere chose), so a reload, a link and the way back
 show the same list; these are the names the page of `ofs ui` uses, and its links lead here. A letter
 typed replaces the address and leaves one way back. While the pointer or the keyboard is at the list,

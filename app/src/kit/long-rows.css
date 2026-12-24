@@ -63,6 +63,10 @@
   color: var(--ofs-status-ok);
 }
 
+.ofs-long-mark[data-mark="hand"] {
+  color: var(--ofs-status-ok-ink);
+}
+
 .ofs-long-mark:is([data-mark="done"], [data-mark="ended"]) > .kit-icon {
   stroke-width: var(--ofs-size-icon-line-bold);
 }
@@ -132,6 +136,15 @@
   height: var(--ofs-size-filter-icon);
   color: var(--ofs-ink-400);
   stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-long-mark[data-mark="hand"] > .kit-icon,
+.ofs-long-back > .ofs-record-page-icon {
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+.ofs-long-back > .ofs-record-page-icon {
+  color: inherit;
 }
 
 /* Each at one place in every row, so the eye goes down a column. */

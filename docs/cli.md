@@ -118,6 +118,10 @@ gives it a step to run again, so that end is no longer its end. In the log that 
 `resolved:` line with the commit, the note, who and when. `--json` of both, the MCP task record
 and the control room's API for a task and for the task list carry a `resolved` object
 (`commit?`, `repo?`, `note`, `by`, `at`, and for a delegate's `delegate` and `for`).
+The control room's API also has what people did from outside the factory (D-step-in-1 to 4): `stepIns`
+(how often) and `finishedByHand` (`at`, `commit?`, `repo?`) for both, and for one task `steppedIn` (each
+act: `kind`, `at`, who, `text?`, and of a take the `commit`, `repo` and `branch`) and `found` (the
+`branch` and the `signal`, `named` or `no-change`, of a task the runtime resolved).
 
 #### Resolved by the runtime
 

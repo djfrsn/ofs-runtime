@@ -96,10 +96,12 @@ const SETTLED: View = {
   ...FAILED,
   resolved: {
     note: "Fixed by hand: the test read a clock that the job does not have.",
-    by: "sam",
+    by: "human",
     at: minutesAgo(0),
     actor: { kind: "person", name: "sam", via: "control-room" },
   },
+  stepIns: 1,
+  finishedByHand: { at: minutesAgo(0) },
 };
 
 const NOT_FAILED: Refused = {

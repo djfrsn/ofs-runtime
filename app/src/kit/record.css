@@ -430,6 +430,32 @@
   box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-status-held-tile);
 }
 
+/* A step a person took the record to. */
+[data-state="hand"] > .ofs-path-dot {
+  background: var(--ofs-ink-500);
+  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-surface-muted);
+}
+
+.ofs-path-foot {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-space-2) 0 0;
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  margin: var(--ofs-space-2) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-path-foot > span {
+  width: var(--ofs-size-dot);
+  height: var(--ofs-size-dot);
+  flex: none;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-ink-500);
+}
+
 /* What stops the record, over both columns. */
 .ofs-notice {
   display: flex;
@@ -493,15 +519,30 @@
   color: var(--ofs-notice-fail-text);
 }
 
-.ofs-notice[data-tone="done"] {
+.ofs-notice:is([data-tone="hand"], [data-tone="found"]) {
+  padding: var(--ofs-pad-notice-settled);
   border-color: var(--ofs-line-node);
   background: var(--ofs-surface-card);
 }
 
-[data-tone="done"] > .ofs-notice-tile {
+:is([data-tone="hand"], [data-tone="found"]) .ofs-notice-title {
+  color: var(--ofs-ink-900);
+}
+
+[data-tone="found"] > .ofs-notice-tile {
   background: var(--ofs-surface-muted);
   color: var(--ofs-ink-700);
-  stroke-width: var(--ofs-size-icon-line);
+}
+
+[data-tone="hand"] > .ofs-notice-tile {
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+}
+
+:is([data-tone="hand"], [data-tone="found"]) > .ofs-notice-tile > .kit-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+  stroke-width: var(--ofs-size-icon-line-drawn);
 }
 
 .ofs-notice-title > span {
@@ -520,6 +561,11 @@
 .ofs-over-card code:not(.kit-command-text) {
   font-family: var(--ofs-font-mono);
   font-size: inherit;
+}
+
+:is([data-tone="hand"], [data-tone="found"]) .ofs-notice-text code {
+  color: var(--ofs-ink-800);
+  font-size: var(--ofs-text-note-size);
 }
 
 .ofs-notice-actions {
@@ -680,6 +726,17 @@
 .ofs-plain-pill:has(> .kit-icon) {
   border-color: var(--ofs-line-group);
   color: var(--ofs-ink-700);
+}
+
+.ofs-plain-pill[data-good] {
+  border-color: var(--ofs-status-ok-bg);
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+  font-size: var(--ofs-size-row-pill-type);
+}
+
+.ofs-plain-pill[data-good] > .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-drawn);
 }
 
 .ofs-plain-pill > code {

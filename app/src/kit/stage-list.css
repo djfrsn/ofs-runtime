@@ -464,61 +464,6 @@
 }
 
 /* What a person settled afterwards, as a card among the rows. */
-.ofs-stage-settled {
-  display: flex;
-  margin: var(--ofs-space-1) 0 0;
-  padding: var(--ofs-pad-stage-settled);
-  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
-  border-radius: var(--ofs-radius-lg);
-  background: var(--ofs-surface-card);
-  gap: var(--ofs-size-disclosure-gap);
-}
-
-.ofs-stage-avatar {
-  display: inline-flex;
-  width: var(--ofs-size-stage-tile);
-  height: var(--ofs-size-stage-tile);
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--ofs-radius-pill);
-  background: var(--ofs-surface-avatar);
-  color: var(--ofs-ink-inverse);
-  font: var(--ofs-text-micro);
-  font-weight: var(--ofs-text-card-title-weight);
-}
-
-.ofs-stage-settled > div {
-  min-width: 0;
-  flex: 1;
-}
-
-.ofs-stage-settled-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  font: var(--ofs-text-lead);
-  gap: var(--ofs-space-2);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-stage-settled-head > b {
-  color: var(--ofs-ink-900);
-  font-weight: var(--ofs-text-label-weight);
-}
-
-.ofs-stage-settled-head > span:last-child {
-  color: var(--ofs-ink-quiet);
-}
-
-.ofs-stage-settled p {
-  margin: var(--ofs-space-1) 0 0;
-  color: var(--ofs-ink-700);
-  font: var(--ofs-text-secondary);
-  line-height: var(--ofs-line-sentence);
-  overflow-wrap: anywhere;
-}
-
 /* Before the first stage has begun. */
 .ofs-stage-starting-line {
   display: flex;

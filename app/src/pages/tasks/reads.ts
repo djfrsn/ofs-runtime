@@ -50,8 +50,18 @@ const Task = z.object({
       commit: z.string().optional(),
       note: z.string(),
       by: z.string(),
+      delegate: z.string().optional(),
+      for: z.string().optional(),
+      actor: z.object({ kind: z.string(), name: z.string() }).optional(),
     })
     .optional(),
+  // A server of an older version says neither.
+  stepIns: z.number().optional().catch(undefined),
+  /** A person landed its work, whatever its status. */
+  finishedByHand: z
+    .object({ commit: z.string().optional() })
+    .optional()
+    .catch(undefined),
   // Absent where the server is of a version that does not say.
   startedBy: StartedBy,
   failureReason: z.string().optional(),

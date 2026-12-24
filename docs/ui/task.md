@@ -18,9 +18,12 @@ On the left, from top to bottom:
   not in the head: it is the first thing of the timeline.
 - **Its state** as a pill (**Waiting on you**, **Running**, **Starting** while a runner has taken
   it and no stage has begun, **Held**, **Failed**, **Completed**, **Queued**, **Cancelled**,
-  **Waiting to run again**), a pill **Resolved** when a person marked it so, the chip that says how
+  **Waiting to run again**), a pill **Resolved** when the runner found its work in the
+  target branch, the chip that says how
   it was started, as on the Dashboard, and in words who started it and how long ago.
-- **The request**, in a bubble; of a queued task that an automation started, in a card that names
+  A task a person landed has one green pill in place of both, **Finished by hand**, with the first
+  seven characters of the commit where one is recorded.
+- **The request**, in a bubble as wide as the list under it; of a queued task that an automation started, in a card that names
   the automation and what it asked about.
 - **What happened, stage by stage**: for each visit of a stage a line "Worked for 4m 2s", the stage
   with what became of it ("Completed in 4m 2s", "Running for 8m", "Failed after 22m", "Visit 2 · …"),
@@ -35,11 +38,18 @@ On the left, from top to bottom:
   that was answered is a row in its place: its name, the answer, who gave it and how long it waited. A
   gate that waits is a card in its place: what it asks, what the stage gave it (as Markdown), a note of
   whoever is looking at it, and **Your answer**. What holds the task is a card too. Then come how the
-  task ended (the reason of a failure, "Cancelled", and a card **Marked resolved** with who, when,
-  the commit and the note), and the stages of the blueprint it has not started. A queued task has a
+  task ended (the reason of a failure, "Cancelled"), how it was settled (below), and the stages of the blueprint it has not started. A queued task has a
   card "Nothing has run yet" instead, and one that is starting a card with the stage it starts at
   and the stages ahead, each with its description from the factory's file. A completed task has one line over the list: how long it took,
   and how many stages, gates and workers.
+- **When somebody stepped in** from outside the factory: a card at its time among the stages, with
+  what was done, who did it, when, and the words they left. A take, a push, a merge, a rerun, a change
+  of the machine's config, a change in the worktree and a note come from `ofs take` and `ofs note`; a
+  retry and a cancel from their commands. A delegate reads "by foreman-bot for sam" where the log has
+  the person. A resolved task ends with **Marked resolved** (the commit and the note), or with **Found
+  the work on** the branch when the runner found it, and by what. Only what somebody recorded is here:
+  the factory does not notice a push, a merge or a rerun by itself. The words are drawn as plain text,
+  and long ones scroll in the card.
 - **The place of a reply** to the worker, switched off; before the first stage has begun, one line
   that says a reply can be written then.
 
@@ -49,12 +59,14 @@ any other ([Starting and stopping the runner](dashboard.md#starting-and-stopping
 
 On the right: a card of **facts** (status, who started it, the stage under its scopes, the attempt
 under way or the attempts of the last visit, and the visits, with their limits, the gates that were
-answered while the task runs, who resolved it and the commit they named, the worker and its model, the branch, the pull request, the digest
+answered while the task runs, how often people stepped in and who ("3 · sam"; notes are counted apart), when it was finished or resolved and the commit, the worker and its model, the branch, the pull request, the digest
 of the factory's files with "changed since" when they changed, the cost, when it started and ended),
 and **the path through the blueprint**: every stage and gate in the blueprint's order, nested scopes
 indented (a gate that has the name of its stage is no row of its own, and the stage's row is the one
 that waits), with a green dot for what is passed, a yellow square with a ring where the task waits or is
-held, a blue one where it runs, a red one where it failed, and a hollow one for what is ahead. When
+held, a blue one where it runs, a red one where it failed, and a hollow one for what is ahead. Of a task
+a person landed the end has a grey dot, and a line under the path says what that means; which stages
+the person did is not recorded, so no other dot changes. When
 the factory's files cannot be read or do not validate the path says "Not available", and the stages
 that are not started are left out.
 
@@ -64,9 +76,11 @@ the design's order, under the words where they do not fit beside them: **Cancel 
 back to** the stage before (both switched off), **Mark resolved**, and **Retry from** the stage. A
 cancelled task has **Retry from** alone, as its board has, switched off: `ofs retry` takes a failed
 task only. The pill of a failed task has a round
-dot, as the board has, and not the kit's square; so has the pill of one that runs or starts, in blue. A task that was marked resolved has
-one notice instead: who resolved it and when, where the work is, the note, and that its end stays in
-its log.
+dot, as the board has, and not the kit's square; so has the pill of one that runs or starts, in blue. A task whose work is
+done has one notice instead. **Finished by hand**: who landed it and when, where the work is, the first
+line of the note, that it counts as finished with help, and that its own end stays in its log and its
+numbers; a completed task has it too when a merge by hand is recorded. **Resolved by the factory**:
+where the runner found the work, and by which of its two signals.
 
 In the top bar the page says where the reader is: the factory, **Tasks** (the way back), and the
 task's name. The window's title begins with the task's name too. A row of the Tasks list opens this
@@ -140,7 +154,8 @@ the tooltip "Not built yet":
 | **Retry from** a stage | The notice of a cancelled task | The design has it; `ofs retry` takes only a task that failed |
 | **Cancel task** | The notice of a failed task | The design has it; `ofs cancel` takes only a task that has not ended |
 | **Show output** | Under an attempt that did not end well | The output of the check or the turn. The task's answer does not carry it |
-| **Open on GitHub** | The notice of a resolved task | Open the commit. It is a link where the task has a pull request |
+| **Open on GitHub** | The notice of a task that was finished by hand or found | Open the commit. It is a link where the task has a pull request |
+| **Compare on GitHub** | The notice of a task found by what its branch changes | Compare its branch with the branch that has the work |
 | **Queue** | The facts of a queued task | Its place among the queued tasks, which the task's answer does not say |
 | **Keep the old definition for this task** | The card of a held task | Go on under the files the task started with |
 | **View changes** | The card of a held task | What changed in the factory's files |
@@ -174,6 +189,9 @@ made up for it:
 - **The gates in the list of a starting task**, and "1 ahead" in the pill of a queued one.
 - **The files that changed in a held task's factory**, and the commit they changed at. A hold has the
   two digests only.
+- **More of a step-in than its record says.** The commits of a push as such, with their titles, how the checks
+  of a rerun ended, where a merge went, what a setting was before and after, and who a delegate acted
+  for when it recorded a take or a note: the log has the words that were left, and none of these.
 - **Commits and changed lines.** The task's answer has neither.
 
 Owed to the design, and not built yet:

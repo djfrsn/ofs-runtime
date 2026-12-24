@@ -345,10 +345,17 @@ const RESOLVED = task("t-fixed1", {
   id: "t-fixed1",
   resolved: {
     commit: "c41a9b2",
+    repo: "example-org/storefront",
     note: "Fixed by hand: the test read a clock that the job does not have.",
-    by: "sam",
+    by: "human",
     at: minutesAgo(2),
     actor: { kind: "person", name: "sam", via: "cli" },
+  },
+  stepIns: 1,
+  finishedByHand: {
+    at: minutesAgo(2),
+    commit: "c41a9b2",
+    repo: "example-org/storefront",
   },
 });
 

@@ -125,8 +125,15 @@ const EACH: TaskRowView[] = [
       commit: "4f1c2d9a8b7e6f5041322314051607f8a9b0c1d2",
       repo: "example-org/storefront",
       note: "finished the last check by hand",
-      by: "release-desk",
+      by: "human",
       at: minutesAgo(2 * DAY),
+      actor: { kind: "person", name: "release-desk", via: "cli" },
+    },
+    stepIns: 3,
+    finishedByHand: {
+      at: minutesAgo(2 * DAY),
+      commit: "4f1c2d9a8b7e6f5041322314051607f8a9b0c1d2",
+      repo: "example-org/storefront",
     },
   }),
   task("cancelled", 5 * DAY, {
@@ -163,6 +170,48 @@ const answers = (answer: TasksResponse) =>
   new Map([[tasksPath(FACTORY.id), answer]]);
 
 export const ONE_OF_EACH = answers(answerOf(EACH));
+
+/** Tasks that ended in each way a task can be finished or found. */
+export const FINISHED = answers(
+  answerOf([
+    ...EACH,
+    task("merged", 4 * HOUR, {
+      name: "sales-tax",
+      title: "Show the sales tax of each line",
+      status: "completed",
+      stage: "deliver",
+      finishedAt: minutesAgo(2 * HOUR),
+      cost: madeUpCost(1.1),
+      rework: 1,
+      stepIns: 1,
+      finishedByHand: { at: minutesAgo(3 * HOUR) },
+    }),
+    task("helped", 6 * HOUR, {
+      name: "empty-cart",
+      title: "Say what to do with an empty cart",
+      status: "completed",
+      stage: "deliver",
+      finishedAt: minutesAgo(5 * HOUR),
+      stepIns: 2,
+    }),
+    task("found", 2 * DAY, {
+      name: "order-notes",
+      title: "Keep the notes of an order",
+      status: "failed",
+      stage: "review",
+      finishedAt: minutesAgo(DAY),
+      failureReason: "the visit limit of review was reached",
+      resolved: {
+        commit: "9c41e7a05b1d3f7788990011223344556677aabb",
+        repo: "example-org/storefront",
+        note: "its work is in main at 9c41e7a05b1d: the commit names the task",
+        by: "runtime",
+        at: minutesAgo(HOUR),
+        actor: { kind: "runtime", name: "runtime", via: "runtime" },
+      },
+    }),
+  ]),
+);
 
 export const NO_TASK = answers(answerOf([]));
 

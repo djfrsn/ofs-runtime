@@ -8,6 +8,7 @@ import { EARLY_STATES } from "./seed-early.ts";
 import { COURSE_STATES } from "./seed-course.ts";
 import { DOCUMENT_STATES } from "./seed-documents.ts";
 import { EVIDENCE_STATES } from "./seed-evidence.ts";
+import { STEP_IN_STATES } from "./seed-stepin.ts";
 import { VISIT_STATES } from "./seed-visit.ts";
 
 export const BENCH: PageBench = new Map([
@@ -147,4 +148,5 @@ export const BENCH: PageBench = new Map([
   ...DOCUMENT_STATES,
   ...COURSE_STATES,
   ...VISIT_STATES,
+  ...STEP_IN_STATES,
 ]);
