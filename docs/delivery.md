@@ -470,11 +470,11 @@ x-ofs:
 ```
 
 `artifacts: true` turns every kind on; a mapping turns on exactly the kinds it sets to `true` (for
-`documents` also a list of names, below), and each one is off by default, so a factory that wants the spec on the pull request and not the whole
-evidence sheet beside it writes `{ documents: true }` (345). A mapping that turns nothing on
-says the same as leaving the setting out. An unknown key under `artifacts` is refused at
-`ofs validate` (`schema/unknown-property`), and so is a value that is neither a switch nor a
-mapping of the three kinds (`schema/type`).
+`documents` also a list of names, below), and each one is off by default, so a factory that wants
+the spec on the pull request and not the whole evidence sheet beside it writes
+`{ documents: true }` (345). A mapping that turns nothing on says the same as leaving the setting
+out. An unknown key under `artifacts` is refused at `ofs validate` (`schema/unknown-property`), and
+so is a value that is neither a switch nor a mapping of the three kinds (`schema/type`).
 
 **Which documents.** `documents` takes one of three forms:
 
