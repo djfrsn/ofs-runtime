@@ -152,10 +152,23 @@ The stricter compiler flags are in `tsconfig.strict.json`: `exactOptionalPropert
 imported its implementation. It is now one file: each command's work loads when that command runs
 (decision 371), and the entry `bin` points at is a single bundle (372).
 
-What the gate checks is a **count of modules**, not a time: `test/cli/startup.test.ts` runs a
-command under a loader hook (`scripts/count-modules.mjs`) and fails when the count is over its
-ceiling. A count is the same on an idle machine and on a loaded CI runner, which a wall-clock
-limit is not (374). It runs inside `npm run test:coverage`, so inside `npm run check`, on
+What the gate checks is the **modules** a command loads, not a time: `test/cli/startup.test.ts` runs
+a command under a loader hook (`scripts/count-modules.mjs`). The modules are the same on an idle
+machine and on a loaded CI runner, which a wall-clock limit is not (374).
+
+- Before any command runs, a ceiling holds the **count**: one module for each file that declares a
+  command, and 20 besides.
+- For ten commands that do their work, a list says which **areas** each may load: the folders of
+  `src/`, the packages, and by name some files that only some commands need, such as the executor
+  and the client that talks to an agent. An area that is not on a command's line fails the test,
+  which names the command and the area (`ofs tasks loads harness/acp-client, which it did not
+  before`). A new file of an area the command loads already changes nothing, so two changes that
+  each add a file do not meet in this test (D-shared-lists-1).
+- The total of each is held loosely besides, as a share of the number of files `src/` has: half as
+  many for a command that reads the machine's state, three quarters for `validate` and `resolve`,
+  as many for `doctor`.
+
+It runs inside `npm run test:coverage`, so inside `npm run check`, on
 Windows as everywhere else. Both builds of the same source are counted, because each hides what
 the other shows: the built modules (`tsc`, what the ceiling on registration is about) and the
 bundle (what a person runs). To see what a count is made of:
@@ -528,8 +541,11 @@ set the speed. So:
   (`process.env`, a stubbed global, a spy on a class, a signal); one that does stays outside.
   One that uses `expect.poll` takes `expect` from its context (`async ({ expect }) => …`): the
   imported one fails when a test beside it has just ended.
-  With `describe(name, BESIDE, …)` (`test/helpers/beside.ts`) they run one after another on Windows,
-  where starting the programs is what takes the time. There such a file gets faster with fewer
+  With `describe(name, BESIDE, …)` (`test/helpers/beside.ts`) they run beside each other only on
+  the forge, where a runner has one run of the suite to itself. On a machine that runs the suites
+  of several tasks at once they run one after another: beside each other they ran out of their
+  time there, and the check of a task failed on tests its change had not touched. They also run
+  one after another on Windows, where starting the programs is what takes the time. There such a file gets faster with fewer
   programs, or split in two, so that another worker or runner can take a part.
 - A test that starts the built CLI takes it from `useBuiltCli` (`test/helpers/built-cli.ts`). At
   least one test of each behaviour runs `modules`, the entry as it ships. The others may run

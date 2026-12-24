@@ -1,9 +1,9 @@
 /**
- * The startup check: how many modules each command loads (docs/quality.md).
+ * The startup check: which modules each command loads (docs/quality.md).
  *
- * A wall-clock limit would fail on a loaded CI machine and pass on an idle one, so what is pinned
- * here is a **count of modules**, which is the same on both: `scripts/count-modules.mjs` registers
- * a loader hook and counts every module the process loads that is not one of Node's built-ins.
+ * A wall-clock limit would fail on a loaded CI machine and pass on an idle one, so what is held
+ * here is the **modules**, which are the same on both: `scripts/count-modules.mjs` registers
+ * a loader hook and lists every module the process loads that is not one of Node's built-ins.
  * `scripts/startup-time.mjs` (`npm run startup`) reports times and fails nothing (374).
  *
  * Two builds of the same source are measured, because they answer two different questions:
@@ -16,9 +16,18 @@
  * - the **bundle** a person runs (`dist/cli/main.js`, what `bin` points at): one file, so
  *   `--version` and `--help` load one module. A static import added at registration would be
  *   bundled into that one file and the count would not move, which is why both are checked.
+ *
+ * For a command that does its work, `LOADS` names the areas it may load. A new file of an area the
+ * command loads already changes nothing here; an area or a package it did not load fails, by name.
  */
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { readdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -37,9 +46,9 @@ const COUNTER = pathToFileURL(join(REPO, "scripts", "count-modules.mjs")).href;
 const { entry: bundle, modules: unbundled } = useBuiltCli("bundle", 180_000);
 
 /**
- * The ceilings. They are not a measurement of this machine: they are the number of modules the
- * code loads, with a little room. A count over one of them means a command's implementation is
- * being loaded before it runs; find out which with
+ * The ceilings of what loads before a command runs. They are not a measurement of this machine:
+ * they are the number of modules the code loads, with a little room. A count over one of them means
+ * a command's implementation is being loaded before it runs; find out which with
  * `COUNT_MODULES_LIST=1 node --import ./scripts/count-modules.mjs dist/cli/main.js --version`.
  */
 const CEILING = {
@@ -61,6 +70,65 @@ function commandFiles(): number {
   ).length;
 }
 
+/**
+ * Files that are named beside their area when they load. Most commands load a few files of an area,
+ * for the shape of the machine config or the words of an event, so the folder alone says little.
+ * These are the files that do an area's work, and those that load only when a task or a command
+ * needs them.
+ */
+const WORK = [
+  "autonomy/gate",
+  "deliver/deliver",
+  "documents/attach",
+  "exec/decisions",
+  "exec/executor",
+  "harness/acp-client",
+  "harness/permissions-decide",
+  "identity/tokens",
+  "load/schemas",
+  "registry/git",
+  "registry/worktrees",
+  "review/select",
+  "runtime/assembly",
+  "runtime/control-room-state",
+  "runtime/factory-runtime",
+  "runtime/work-status",
+];
+
+/** What a command that reads the machine's state loads. */
+const STATE =
+  "cli deliver exec harness identity model registry registry/git review runtime yaml zod";
+/** What a command that checks a factory's files loads. */
+const CHECKS =
+  "ajv app autonomy cli deliver exec fast-deep-equal fast-uri harness identity improve json-schema-traverse load load/schemas measure model numbers proof registry resolve review semver yaml zod";
+/** What `doctor` loads besides: it puts each factory together as the runner does. */
+const RUNNER =
+  "@agentclientprotocol/sdk autonomy/gate deliver/deliver doctor documents documents/attach exec/executor harness/acp-client harness/permissions-decide identity/tokens registry/git registry/worktrees review/select runtime runtime/assembly runtime/factory-runtime";
+
+/**
+ * What each command may load: the areas (folders of `src/`), the files of `WORK` and the packages.
+ * A new file needs no change here. A name is added only when the command cannot do without it.
+ */
+const LOADS = {
+  verify: `${STATE} documents`,
+  list: `${STATE} documents`,
+  inbox: `${STATE} documents`,
+  tasks: `${STATE} documents load`,
+  log: `${STATE} documents autonomy`,
+  evidence: `${STATE} proof`,
+  show: `${STATE} documents autonomy`,
+  validate: CHECKS,
+  resolve: CHECKS,
+  doctor: `${CHECKS} ${RUNNER}`,
+};
+type Command = keyof typeof LOADS;
+
+/** How many files `src/` has: a command's total is held to a share of it. */
+const SOURCES = readdirSync(join(REPO, "src"), {
+  recursive: true,
+  encoding: "utf8",
+}).filter((file) => file.endsWith(".ts")).length;
+
 const temp = useTemp();
 
 interface Run {
@@ -69,6 +137,44 @@ interface Run {
   stderr: string;
   /** Modules loaded that are not Node's built-ins. */
   modules: number;
+  /** What those modules are of, in the names `LOADS` uses. */
+  areas: string[];
+}
+
+/** The folder of the built CLI an entry is in, as Node names it: every symbolic link followed. */
+const distOf = (entry: string) =>
+  new URL("../", pathToFileURL(realpathSync(entry))).href;
+
+/** The areas, the files of `WORK` and the packages that modules are of. */
+function areasOf(modules: readonly string[]): string[] {
+  const dists = [distOf(unbundled()), distOf(bundle())];
+  const names = modules.flatMap((module) => {
+    const dist = dists.find((folder) => module.startsWith(folder));
+    if (dist !== undefined) {
+      const file = module.slice(dist.length).replace(/\.js$/, "");
+      const area = file.replace(/\/.*$/, "");
+      return WORK.includes(file) ? [area, file] : [area];
+    }
+    const inPackage = /^.*\/node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(module);
+    return [inPackage?.[1] ?? module];
+  });
+  return [...new Set(names)].toSorted();
+}
+
+/**
+ * One line for each area that a run of a command loaded and the command may not load. `declared` is
+ * what the declarations of all commands load by themselves, which the first case below holds down;
+ * in the bundle that is one file, so there a command answers for everything else.
+ */
+function notAllowed(
+  command: Command,
+  areas: readonly string[],
+  declared: readonly string[] = [],
+): string[] {
+  const allowed = new Set([...LOADS[command].split(" "), ...declared]);
+  return areas
+    .filter((area) => !allowed.has(area))
+    .map((area) => `ofs ${command} loads ${area}, which it did not before`);
 }
 
 /**
@@ -88,20 +194,26 @@ function spawnNode(
 
 /** Runs an entry of the test build under the counting hook, in `home`. */
 function run(entry: string, args: string[], home: string, cwd = REPO): Run {
+  const list = join(temp("modules"), "modules.txt");
   const r = spawnNode(["--import", COUNTER, entry, ...args], {
     cwd,
-    env: personEnv({ OFS_HOME: home, OFS_HUMAN_NON_INTERACTIVE: "1" }),
+    env: personEnv({
+      OFS_HOME: home,
+      OFS_HUMAN_NON_INTERACTIVE: "1",
+      COUNT_MODULES_FILE: list,
+    }),
   });
-  const found = /count-modules: (\d+)/.exec(r.stderr);
   expect(
-    found,
-    `no module count${r.signal === null ? "" : ` (killed by ${r.signal})`} in: ${r.stderr}`,
-  ).not.toBeNull();
+    existsSync(list),
+    `no list of modules${r.signal === null ? "" : ` (killed by ${r.signal})`} in: ${r.stderr}`,
+  ).toBe(true);
+  const modules = readFileSync(list, "utf8").trimEnd().split("\n");
   return {
     status: r.status,
     stdout: r.stdout,
     stderr: r.stderr,
-    modules: Number(found?.[1]),
+    modules: modules.length,
+    areas: areasOf(modules),
   };
 }
 
@@ -136,6 +248,18 @@ function homeWithTasks(): TaskHome {
   return { home, repo, factory, task };
 }
 
+/** An entry that imports a file of the built CLI (`exec/executor`) and then runs the CLI. */
+function eagerEntry(file: string): string {
+  const entry = join(temp("eager"), "eager-main.mjs");
+  const imports = [new URL(`${file}.js`, distOf(unbundled())).href];
+  imports.push(pathToFileURL(unbundled()).href);
+  writeFileSync(
+    entry,
+    imports.map((href) => `import ${JSON.stringify(href)};\n`).join(""),
+  );
+  return entry;
+}
+
 describe("startup: the modules a command loads", () => {
   it("registering every command imports no implementation", () => {
     const home = temp("home");
@@ -154,115 +278,119 @@ describe("startup: the modules a command loads", () => {
     const home = temp("home");
     // What a command file that imported its own work at registration would cost: the ceiling
     // above is not met, and the count says by how much.
-    const entry = join(temp("eager"), "eager-main.mjs");
-    const base = pathToFileURL(unbundled());
-    const action = new URL("./actions/tasks.js", base);
-    writeFileSync(
-      entry,
-      `import ${JSON.stringify(action.href)};
-import ${JSON.stringify(base.href)};
-`,
-    );
-    const eager = run(entry, ["--version"], home);
+    const eager = run(eagerEntry("cli/actions/tasks"), ["--version"], home);
     expect(eager.status).toBe(0);
     expect(eager.modules).toBeGreaterThan(
       commandFiles() + CEILING.besidesCommands,
     );
   });
 
-  it("read commands load their own dependencies within the module ceilings", () => {
+  it("each command loads its own areas and packages and no other", () => {
     const { home, repo, factory, task } = homeWithTasks();
-    // Each pair pins the built modules and the bundle respectively.
-    // The work pool (D-work-pool-13) raised the built side by two: the file that declares
-    // `ofs exec` and `ofs pool`, and `registry/limits-config.ts`, where `limits.work` is read
-    // (`config.ts` had no room). `doctor`, which assembles a factory, loads the executor's side
-    // of the pool as well (`exec/work.ts`): three built, two bundled. `tasks` loads one more
-    // file of the bundle: it can read the pool when a task runs, and the bundler cuts what that
-    // shares with the rest into a file of its own.
-    // What was done from outside (D-intervention-3) raised the built side by three: the files
-    // that declare `ofs take` and `ofs note`, and `exec/intervened.ts`, with which every reader
-    // of a task or of its log puts `task.intervened` into words; the bundle by that last one. The
-    // commands that read neither load the two declarations more.
-    // Tasks that go first (D-goes-first-3) raised both sides by one for the commands that open
-    // `runtime.db`: `runtime/slots.ts`, who may take a run slot, for which `machine.ts` had no room.
-    // The findings of a task (D-guarantee-stage-2) raised both sides by one for each command that
-    // loads the task's detail or the words of its log: `exec/findings.ts`, which reads the event.
-    // What the runtime notices of a push and a merge (D-noticed-1) raised `doctor`, which loads the
-    // executor and the delivery, by the three files that hold it: `exec/intervention-noticed.ts`,
-    // `exec/intervention-landing.ts` and `deliver/pushed.ts`.
-    // Why a request was refused (D-refusal-reasons-1) raised both sides by one for each command
-    // that loads the task's detail or the words of its log: `exec/refusals.ts`, which reads the
-    // event. `doctor`, which loads the agent driver, loads the six files that decide and answer a
-    // request: `harness/permissions-decide.ts`, `-paths`, `-text`, `-line`, `-saved`, `-answer`.
-    // A command that only checks the machine config loads none of the six.
-    // The rounds the target caused (D-target-round-1) raised both sides of `doctor`, which loads
-    // the executor, by two: `exec/visit-entry.ts`, whether a stage may be entered once more, and
-    // `exec/target-round.ts`, which entries the limit does not count.
-    // The model of past turns (D-model-version-2) raised the built side by one: the file that
-    // declares `ofs correct-models`. `doctor`, which loads the agent driver, loads one more on
-    // both sides: `model/session-total.ts`, a turn's own share of its session's cost, which the
-    // driver and the spend report read alike.
-    // The line `agent watch` (D-agent-children-3) raised both sides of `doctor` by two, on Windows
-    // only, where it is listed: `doctor/agent-watch.ts` and `harness/agent-watch-windows.ts`.
-    const agentWatch = process.platform === "win32" ? 2 : 0;
-    const commands = [
+    // `share` is the generous ceiling on the total: so many modules, packages included, for each
+    // file of `src/`. It grows with the runtime, so a new file needs no change here either.
+    const commands: {
+      command: Command;
+      args?: string[];
+      output: string;
+      share: number;
+      statuses?: number[];
+    }[] = [
       {
-        args: ["verify", task],
+        command: "verify",
+        args: [task],
         output: ": consistent (2 events)",
-        ceilings: [283, 233],
+        share: 1 / 2,
       },
-      { args: ["list"], output: "2 queued", ceilings: [282, 232] },
-      { args: ["inbox"], output: "no open gates", ceilings: [282, 232] },
-      { args: ["tasks"], output: "startup task 1", ceilings: [298, 249] },
+      { command: "list", output: "2 queued", share: 1 / 2 },
+      { command: "inbox", output: "no open gates", share: 1 / 2 },
+      { command: "tasks", output: "startup task 1", share: 1 / 2 },
+      { command: "log", args: [task], output: "task created", share: 1 / 2 },
       {
-        args: ["log", task],
-        output: "task created",
-        ceilings: [294, 244],
-      },
-      {
-        args: ["evidence", task, "--no-open"],
+        command: "evidence",
+        args: [task, "--no-open"],
         output: "no proof plan, so there is no evidence sheet",
-        ceilings: [269, 219],
+        share: 1 / 2,
       },
+      { command: "show", args: [task], output: "startup task 1", share: 1 / 2 },
       {
-        args: ["show", task],
-        output: "startup task 1",
-        ceilings: [288, 238],
-      },
-      {
-        args: ["validate", factory, "--json"],
+        command: "validate",
+        args: [factory, "--json"],
         output: '"valid": true',
-        ceilings: [437, 387],
+        share: 3 / 4,
       },
       {
-        args: ["resolve", factory],
+        command: "resolve",
+        args: [factory],
         output: "startup-factory",
-        ceilings: [433, 383],
+        share: 3 / 4,
       },
       {
-        args: ["doctor", "--offline"],
+        command: "doctor",
+        args: ["--offline"],
         output: "not checked (--offline)",
-        ceilings: [598 + agentWatch, 549 + agentWatch],
+        share: 1,
+        // Offline doctor checks whether the adapters are installed, which varies by machine.
         statuses: [0, 1],
       },
-    ] as const;
-    for (const { args, output, ceilings, ...command } of commands) {
-      const [modulesCeiling, bundleCeiling] = ceilings;
-      const label = `ofs ${args.join(" ")}`;
-      const built = run(unbundled(), [...args], home, repo);
-      const bundled = run(bundle(), [...args], home, repo);
-      // Offline doctor checks whether the adapters are installed, which varies by machine.
-      expect("statuses" in command ? command.statuses : [0], label).toContain(
-        built.status,
-      );
+    ];
+    const declared = run(unbundled(), ["--version"], home).areas;
+    for (const { command, args = [], output, share, statuses } of commands) {
+      const label = `ofs ${[command, ...args].join(" ")}`;
+      const built = run(unbundled(), [command, ...args], home, repo);
+      const bundled = run(bundle(), [command, ...args], home, repo);
+      expect(statuses ?? [0], label).toContain(built.status);
       expect(bundled.status, `bundled ${label}`).toBe(built.status);
       expect(built.stdout, label).toContain(output);
       expect(bundled.stdout, `bundled ${label}`).toBe(built.stdout);
-      expect(built.modules, label).toBeLessThanOrEqual(modulesCeiling);
-      expect(bundled.modules, `bundled ${label}`).toBeLessThanOrEqual(
-        bundleCeiling,
+      expect(notAllowed(command, built.areas, declared), label).toEqual([]);
+      expect(notAllowed(command, bundled.areas), `bundled ${label}`).toEqual(
+        [],
       );
+      expect(built.modules, label).toBeLessThanOrEqual(SOURCES * share);
+      // The files that declare the commands are all in the bundle's one file.
+      expect(bundled.modules, `bundled ${label}`).toBeLessThan(built.modules);
     }
+    expect(commands.map(({ command }) => command).toSorted()).toEqual(
+      Object.keys(LOADS).toSorted(),
+    );
+  });
+
+  it("a command that starts to load another area fails, and the command and the area are named", () => {
+    const home = temp("home");
+    const declared = run(unbundled(), ["--version"], home).areas;
+    const tasksWith = (file: string) =>
+      notAllowed(
+        "tasks",
+        run(eagerEntry(file), ["tasks"], home).areas,
+        declared,
+      );
+    // An area it loaded nothing of.
+    expect(tasksWith("measure/scorers")).toContain(
+      "ofs tasks loads measure, which it did not before",
+    );
+    // The harness, of which it loads the settings only: the file that does its work, and its package.
+    expect(tasksWith("harness/acp-client")).toEqual(
+      expect.arrayContaining([
+        "ofs tasks loads @agentclientprotocol/sdk, which it did not before",
+        "ofs tasks loads harness/acp-client, which it did not before",
+      ]),
+    );
+  });
+
+  it("each file that is named beside its area is there", () => {
+    const gone = WORK.filter(
+      (file) => !existsSync(join(REPO, "src", `${file}.ts`)),
+    );
+    expect(gone).toEqual([]);
+  });
+
+  it("a new file of the areas a command loads already is no matter", () => {
+    const dist = distOf(unbundled());
+    const added = ["cli", "exec", "harness", "runtime"].map(
+      (area) => `${dist}${area}/added-by-a-change.js`,
+    );
+    expect(notAllowed("show", areasOf(added))).toEqual([]);
   });
 
   it("the bundle is one file and prints the same version and help", () => {
