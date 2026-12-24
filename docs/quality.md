@@ -30,6 +30,14 @@ another (decisions D-check-recut-1 to D-check-recut-6).
 | `windows-report` | The six runners' reports as one against the time pins | One Linux runner |
 | **`test-windows`** | Nothing itself: it fails unless the three above succeeded | Required check |
 
+**Where the Windows jobs run.** A first job, `windows-where`, reads the repository variable
+`OFS_WINDOWS_RUNNER_SEEN`. A team's own Windows machine with runners labelled `ofs-windows`
+writes the time into it every two minutes, and `paused` when its owner wants the machine. A time
+under five minutes old sends `windows-checks` and `windows-tests` there; anything else, and
+every pull request from a fork, goes to GitHub's runners. Without the variable nothing changes.
+A job already waiting for the team's runners when they stop keeps waiting: pause between runs,
+or cancel the run and start it again.
+
 **The required checks only gather.** `test` and `test-windows` are the names the repository's
 rules require, and each has one step: every job it needs must have ended as a success. A part that
 failed, was cancelled, was ended at its ceiling or did not run fails the check; a check that was

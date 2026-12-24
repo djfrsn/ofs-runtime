@@ -302,12 +302,48 @@ jobs:
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$line"
           fi
 
+  # Where the Windows jobs run. The owner's Windows machine holds four runners (label
+  # `ofs-windows`) and writes the time into the variable OFS_WINDOWS_RUNNER_SEEN every two
+  # minutes; pausing it there writes `paused`. A time under five minutes old sends the jobs to
+  # it, anything else to GitHub's runners. A pull request from a fork never runs there: its code
+  # is a stranger's. This job never fails: when in doubt, GitHub's runners (docs/quality.md).
+  windows-where:
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    outputs:
+      runs-on: ${{ steps.pick.outputs.runs-on }}
+    steps:
+      - id: pick
+        env:
+          SEEN: ${{ vars.OFS_WINDOWS_RUNNER_SEEN }}
+          FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          where='"windows-latest"'
+          why="GitHub's runners"
+          if [ "$FORK" = "true" ]; then
+            why="GitHub's runners: a pull request from a fork"
+          elif seen=$(date -u -d "$SEEN" +%s 2>/dev/null) && [ -n "$SEEN" ]; then
+            age=$(( $(date -u +%s) - seen ))
+            if [ "$age" -ge -120 ] && [ "$age" -lt 300 ]; then
+              where='["self-hosted","Windows","ofs-windows"]'
+              why="the team's own Windows runners, seen ${age} s ago"
+            else
+              why="GitHub's runners: the team's own were last seen ${age} s ago"
+            fi
+          else
+            why="GitHub's runners: the team's own are paused or were never seen"
+          fi
+          echo "runs-on=$where" >> "$GITHUB_OUTPUT"
+          echo "Windows jobs run on $why." | tee -a "$GITHUB_STEP_SUMMARY"
+
   # The deterministic gate on Windows, in parts that run side by side as on Linux. No browser
   # tests. Here everything but the root tests, each part as its own step so that one failure
   # does not hide the next.
   windows-checks:
+    needs: windows-where
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(needs.windows-where.outputs.runs-on) }}
     timeout-minutes: 7
     steps:
       - name: Keep line endings as committed
@@ -358,12 +394,13 @@ jobs:
   # (test/helpers/shards-by-time.ts, test/weights/windows.json). `windows-report` holds the six
   # against the time pins as one suite.
   windows-tests:
+    needs: windows-where
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
-    runs-on: windows-latest
+    runs-on: ${{ fromJSON(needs.windows-where.outputs.runs-on) }}
     timeout-minutes: 18
     steps:
       - name: Keep line endings as committed
@@ -393,7 +430,10 @@ jobs:
         shell: pwsh
         run: |
           $drive = (Split-Path -Qualifier $env:RUNNER_TEMP)
+          # Needs an administrator, which the team's own runners are not: there the drive has
+          # short names already, and the check below still fails when the folder got none.
           fsutil 8dot3name set $drive 0
+          $global:LASTEXITCODE = 0
           $long = Join-Path $env:RUNNER_TEMP "ofs-tests-temp"
           New-Item -ItemType Directory -Force $long | Out-Null
           $short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($long).ShortPath
