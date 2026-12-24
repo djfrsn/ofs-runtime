@@ -337,7 +337,9 @@ for each file alike (`quality/time-median.ts`, D-time-median-1):
   judged by the runs before it. The subject is this suite's total, or this file in any suite, and a
   run is as old as its creation on the forge. With fewer than ten that count no issue is opened,
   and the step says how many there are: for the suite always, for a file when it is over its cap
-  in the present run.
+  in the present run. A closed issue of a file does not take runs from the suite's total. But a
+  suite gets no issue when it would be inside its budget with that file at its cap in the runs
+  from before the issue was closed.
 - **The issue** says the median, the lowest and the highest beside the pin, lists the ten runs with
   their addresses, and for a suite its slowest files by their median.
 - **What cannot be read is left out and named**, in the log and the job summary, and an older run
@@ -346,11 +348,12 @@ for each file alike (`quality/time-median.ts`, D-time-median-1):
   succeeds either way.
 
 The earlier reports are the artifacts of those runs, fetched at the same time. That took 2.4 to 3.1 s
-for each suite from one Mac on 2026-12-24, and the summary of every run says what it took there.
+for each suite from one Mac on 2026-12-24, and the summary of each run on main says what it took there.
 Reading them is given up after 45 seconds, because the job has a ceiling of two minutes.
 
-The price: a suite that really grows gets its issue about five runs later than before, and after a fix
-nothing is asked for until ten more runs are in. The warning on each run is there from the first.
+The price: a suite that really grows gets its issue about five runs later than before, and
+after its issue is closed the same suite, or the same file, is not asked for again until ten more
+runs are in. The warning on each run is there from the first.
 
 The pins as they were set on 2026-12-23, from the last ten successful runs on main (13:14 to
 20:26 UTC) and a margin over the highest of the ten:

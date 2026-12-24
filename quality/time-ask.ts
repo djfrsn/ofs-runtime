@@ -127,24 +127,42 @@ function filesOver(
   );
 }
 
-/** For a suite over its whole time: an issue, unless its files with open issues account for it. */
+/** The files of a run whose own issue was closed after it started: the run is from before the fix. */
+function fixedSince(
+  { started, spans }: MainRun,
+  closed: readonly ClosedIssue[],
+): string[] {
+  const later = closed.filter(
+    ({ closed_at }) => Date.parse(closed_at) >= Date.parse(started),
+  );
+  return spans
+    .map(({ name }) => name)
+    .filter((name) => issuesFor(name, later).length > 0);
+}
+
+/**
+ * For a suite over its whole time: an issue, unless files with issues of their own account for it.
+ * Those are the files with an open issue, and in each run the ones that were fixed after it.
+ */
 function askForSuite(
   suite: Suite,
   took: Spread,
   runs: readonly MainRun[],
   pin: SuitePin,
-  open: readonly OpenIssue[],
+  issues: { open: readonly OpenIssue[]; closed: readonly ClosedIssue[] },
 ): void {
   const files = presentFiles(runs);
-  const worked = workedOn(files, open);
+  const worked = workedOn(files, issues.open);
   const names = new Set(worked.map(({ name }) => name));
-  const without = runs.map((run) => ({
-    ...run,
-    spans: atLimit(run.spans, names, pin),
-  }));
+  const held = new Set(names);
+  const without = runs.map((run) => {
+    const limited = new Set([...names, ...fixedSince(run, issues.closed)]);
+    for (const name of limited) held.add(name);
+    return { ...run, spans: atLimit(run.spans, limited, pin) };
+  });
   if (!judge(suiteTimes(without), [], pin.totalSeconds).over) {
     console.log(
-      `No issue for the suite ${suite} (${spreadText(took)}, pinned ${pin.totalSeconds} s): it is inside its budget with the files that have an open issue at their limit: ${[...names].join(", ")}`,
+      `No issue for the suite ${suite} (${spreadText(took)}, pinned ${pin.totalSeconds} s): it is inside its budget with the files that have an open issue, or had one closed after a run, at their limit: ${[...held].join(", ")}`,
     );
     return;
   }
@@ -155,7 +173,8 @@ function askForSuite(
       return { name, seconds: spread?.median ?? 0 };
     });
   const slow = slowestLines(others);
-  askForFix(suiteIssue(suite, took, { slow, worked }, pin, thisRun()), open);
+  const issue = suiteIssue(suite, took, { slow, worked }, pin, thisRun());
+  askForFix(issue, issues.open);
 }
 
 /** `measured` are the last runs of main that measured the suite, the present one first. */
@@ -187,6 +206,6 @@ export function askForTime(
   if (files.length === 0 && !total.over) return;
   const open = askForFiles(suite, files, pin, openIssues());
   if (total.over && total.spread !== undefined) {
-    askForSuite(suite, total.spread, runs, pin, open);
+    askForSuite(suite, total.spread, runs, pin, { open, closed });
   }
 }

@@ -420,6 +420,28 @@ describe("a closed issue", () => {
     expect(ask("gate-linux", files).opened).toHaveLength(1);
   });
 
+  it("of a file keeps the suite from being asked for because of the runs before that fix", () => {
+    const { closed, askRuns } = forge();
+    // Fixed between the present run and the one before it: 146 s became 86 s.
+    const rest = { [OTHERS[0]]: 28, [OTHERS[1]]: 28 };
+    const each = [{ ...rest, [SLOW]: 30 }, ...same(9, { ...rest, [SLOW]: 90 })];
+    closed.push({
+      title: `Make ${SLOW} fit its time limit (gate-linux)`,
+      body: "",
+      closed_at: startOf(1),
+    });
+    const { opened, log } = askRuns("gate-linux", each);
+    expect(opened).toEqual([]);
+    expect(log).toContain("No issue for the suite gate-linux (146.0 s");
+    expect(log).toContain(`at their limit: ${SLOW}`);
+
+    // A suite that is over also with that file at its limit is asked for all the same.
+    const more = each.map((took) => ({ ...took, [OTHERS[2]]: 28 }));
+    expect(
+      askRuns("gate-linux", more).opened.map(({ title }) => title),
+    ).toEqual(["Make the suite gate-linux fit its time budget"]);
+  });
+
   it("of a file takes out its runs from before, and no other file's", () => {
     const { closed, ask } = forge();
     closed.push({
