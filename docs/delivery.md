@@ -967,6 +967,90 @@ two branches can still carry the same placeholder, and the numbers are given at 
 (`node scripts/number-decisions.mjs`). It keeps both sides of any other edit to the same lines,
 too — a reworded row is kept twice — so only appending rows is safe there.
 
+## The forge's checks beside the review
+
+An agent tests on the one system it runs on. A fault that shows only on another is found by the
+forge's checks, and they start with the pull request: after the review and, where the delivery
+comes before the gate, about when a person is asked. A factory can start them **before** the
+review instead and wait for both (D-early-checks-1). Like the landing this is no setting of the
+runtime: it is three stages of [`factory/`](../factory/factory.yaml) and the script
+[`factory/land/early.mjs`](../factory/land/early.mjs), and a factory without them is as before.
+
+**The option** is one line of `factory/factory.yaml`, the stage `implement` goes to:
+
+| `to:` of `implement` | Value | What happens |
+| --- | --- | --- |
+| `review` | off, the default of the option | Nothing is pushed and no pull request is opened before the delivery. The three stages are never entered |
+| `early_checks` | wait | The checks start before the review, and the task waits for the review and the checks. This repository's own factory is set to this, because its runners cost nothing |
+
+There is no third value that does not wait. The only later place that reads the forge's checks is
+the landing, and it reads those of the commit the delivery pushed: without the wait a failure
+would still come back after the gate, which is what the option is there to prevent
+(D-early-checks-2).
+
+**What happens with `wait`:**
+
+1. `early_checks` is a delivering stage with `draft: true` and no checks of its own. The runtime
+   pushes the task's branch and opens a draft pull request, or updates the one that is open, as
+   any delivery does; only the task's branch is pushed. The forge starts its checks by itself.
+   The stage waits for nothing. Its turn writes a few words that `deliver` replaces.
+2. `early_started` writes one output, which the first edge of `review` reads. It is how the
+   review's edges know that there are checks to wait for.
+3. The review runs. Whatever its verdict, the task goes to `early_result`, a command stage that
+   reads the **required** checks (those the rules of `main` on the forge name) of the reviewed
+   commit, by the commit's id: a result of an older commit is never used.
+
+| The required checks of the reviewed commit | Where the task goes | `checks` in the outputs |
+| --- | --- | --- |
+| passed | where the review says: `deliver` or `implement` | `green` |
+| failed, and their workflow run has ended | `implement`, also when the review approved. The outputs name the failed jobs and hold the end of the output of up to six of them (60 lines or 3,000 characters each), and the implementer's prompt has them beside the review's findings | `red` |
+| failed, and this commit was sent back for them before: the implementer changed nothing | where the review says; the landing runs the failed jobs once more, as for any commit | `red` |
+| have not ended, or the forge does not answer | it waits (`waiting: early checks: ...`), and looks again every 30 seconds | |
+| have not ended `EARLY_LIMIT_SECONDS` (1800) after the review | where the review says, and `reason` says that the checks were not waited for | `unused` |
+| never start, because the pull request conflicts with `main` (the forge then runs none), or `main` requires no check | where the review says | `unused` |
+| are not read, because the task's branch was cut before `factory/land/early.mjs` was on `main` | where the review says, and `reason` says it | `unused` |
+
+**What it costs.** One more run of the checks for each implement round that changed something, on
+top of the run for the delivery when that takes `main` in, and the merge queue's own. When `main`
+has not moved, the delivery pushes the commit that was checked already, and the landing finds its
+checks green and does not wait. Each round also has one short turn of the reporter, and the time
+the checks take beyond the review. A flaky check costs a round of the implementer and the review,
+because a first failure is not run again here.
+
+**What it does not catch.** A fault that comes only from the change together with what merged into
+`main` meanwhile: the early checks run on the pull request as it was pushed, and the delivery takes
+`main` in later. The checks of the delivered commit and of the queue still find that. A check that
+`main` does not require is not looked at, and neither is one that needs longer than the limit.
+
+**What else changes with it:**
+
+- The pull request stays a draft through the `ship` gate. The landing takes it out of draft right
+  before it adds or merges it (`gh pr ready`). A pull request that a person turned into a draft
+  after it was opened is left alone, and the forge then refuses it, as before. With
+  `LAND_BY: person` nothing takes it out of draft: the person who merges it does.
+- An early delivery that fails (no sign-in, a remote that moved) fails its attempts and then the
+  task before the review, not after it.
+- `ofs run --stage implement` is refused, because a delivery follows that stage without a review
+  or a gate in between ([Where a task may start](#where-a-task-may-start)). A task that starts at
+  the blueprint's own start is not affected.
+- `deliver` does not set `reuse: true` beside it (D-early-checks-4), so a return from the landing
+  to take in `main` has a turn.
+- At the visit limit of `implement` the gate shows the outputs of `early_result`. They carry the
+  review's verdict and findings (`review`) beside what the checks said.
+- Work that no one has reviewed is pushed and runs on the forge's runners, a changed workflow file
+  included. A factory whose runners hold secrets that a change must not reach leaves this off.
+- After a `rework` at the gate the pull request shows the short words of the draft until `deliver`
+  writes the description again. A task that fails or is cancelled in between leaves its pull
+  request open with them.
+- Switched off while a task is open that had an early round, that task's next review is still
+  followed by `early_result`; its commit was not pushed, so the review decides after the limit.
+
+**A restart.** `early_result` changes nothing on the forge and decides each run from it, so a run
+after a crash repeats safely (`rerun: true`); the early delivery has [the crash
+rule](#the-crash-rule) of every delivery. It has run against a fake forge only: the words of
+`gh run view --job <id> --log-failed`, `gh pr ready` and the read of who made a pull request a
+draft are not verified against GitHub.
+
 ## Landing
 
 A delivery opens a pull request; it does not put the change on the target branch. A factory that
@@ -1109,6 +1193,7 @@ to the runtime, D-land-2). In order:
 | has failed checks after they were run again; or `LAND_RERUN: never`; or no workflow run of the commit failed (a check of another service); or the forge refuses to run them again | `{ "result": "failed", "reason" }` with their names, and after a second failure the names of the first, exit 0 | |
 | has checks still running | exit 75 | `landing: checks running`, or `landing: took in main, checks running again` when its newest commit is a merge |
 | is ready | adds it (`enqueuePullRequest`) or merges it; exit 75. A forge that refuses is `failed` with what it said, or asked again while no checks are reported yet | `landing: in the merge queue, position 3, queued`; after a drop, `landing: in the merge queue again, position 3, queued, after it dropped the pull request once (<reason>)` |
+| is ready and still the draft it was opened as | takes it out of draft (`gh pr ready`) and adds or merges it in the same run. A refusal right after that is asked again. One that a person turned into a draft is not taken out | as the row above |
 | cannot be read for a moment (a call that failed, a 5xx answer) | exit 75 | `landing: the forge did not answer, asking again (...)` |
 | the forge limits this caller (a rate limit, on the read or on the add) | exit 75; nothing is added and nothing counts as a drop | `landing: the forge is limiting requests (rate limit), asking again later` |
 | no `gh`, no sign-in, no pull request's address, no queue on the target with `LAND_BY: queue` | exit 1 with a sentence that says what is wrong and what to do; the task fails, and `ofs retry` goes on from the pull request's state | |
@@ -1121,7 +1206,8 @@ clocks; what the queue did before it was answered by an earlier visit.
 fetches the target and merges it with git as this checkout is configured — a file that merges by
 `union` here is a conflict to the forge, which is how a clean merge reaches this path at all. A
 merge git can make is checked by the stage's checks and pushed, and the stage's first edge returns
-to the landing: no person is asked and, with `reuse: true` (D-land-3), no turn is made — the
+to the landing: no person is asked and, with `reuse: true` (D-land-3; this repository's factory
+leaves it out, D-early-checks-4), no turn is made — the
 stage is at the commit it delivered last, so it delivers with the words of that delivery. A real
 conflict goes through `rework` to the implementer on a counted visit, then through the factory's
 review and the delivery (which writes its words again: the commit changed) and back to the
@@ -1192,7 +1278,7 @@ with what was waited for, every round a `visit.counted`, and every merge a `deli
 **What a look costs, and how many tasks can wait.** One look is one process and **one call to
 the forge**: a single GraphQL query that reads the pull request's state, whether it merges, the
 checks of its newest commit, its queue entry and the queue's last events. Two looks of a landing
-make one call more, the add (or the merge); a look that follows a drop makes one more to name the
+make one call more, the add (or the merge), and two more before it for a draft; a look that follows a drop makes one more to name the
 failed checks. A look that finds the pull request's checks failed makes one more, the list of
 the commit's workflow runs, then one for each failed run it has run again, or one for each run
 whose first failure it names; a look that only waits still makes one. With the settings above the looks of a visit are 30, 45, 68, 101, 152 and 228
@@ -1294,7 +1380,7 @@ land:
 
 | Variable | Meaning |
 | --- | --- |
-| `LAND_CHECK` | The command that checks the combination, run by this machine's shell (`sh`, or `cmd.exe` on Windows) in a temporary worktree at the commit that would land. The worktree is new: a check that needs installed packages installs them. Empty: see below |
+| `LAND_CHECK` | The command that checks the combination, run by this machine's shell (`sh`, or `cmd.exe` on Windows) in a temporary worktree at the commit that would land. The worktree is new: a check that needs installed packages installs them. It does not see the landing's own settings (`LAND_*`, `MEND_*`, `PULL_REQUEST`, `OFS_OUTPUTS_FILE`), so it runs as it does anywhere else. Empty: see below |
 | `LAND_CHECK_TIMEOUT_SECONDS` | The check's bound, default 1800. At it the check is stopped with what it started and the landing is `failed`. The stage's `timeoutSeconds` has to be longer: where it is not, a landing with a `LAND_CHECK` ends as `failed` before it checks anything, naming both |
 | `LAND_BASE`, `LAND_REMOTE` | The base branch (the pull request's, else `main`) and the remote (`origin`) |
 | `LAND_TITLE`, `LAND_BODY` | The commit's message where there is no pull request to read; a factory may set them from its delivering stage's outputs |
@@ -1415,9 +1501,8 @@ finds it on the base says `merged` with it. Those references are removed after a
 A change can break the target branch although it was checked: the forge runs its checks on
 another system, two changes meet, a test is flaky. This repository's factory has the parts to
 notice that and mend it, with scripts for everything but writing a fix. They are files of the
-factory, and the runtime knows nothing of them (D-main-red-1). **They are switched off**: the
-automation [`main-red`](../factory/automations/main-red/automation.md) says `enabled: false`, and
-`enabled: true` there turns them on.
+factory, and the runtime knows nothing of them (D-main-red-1). `enabled` in the automation
+[`main-red`](../factory/automations/main-red/automation.md) turns them on and off; here it is on.
 
 **The watch** is a [poll trigger](execution.md#poll-triggers),
 [`factory/poll/main.mjs`](../factory/poll/main.mjs). It reads the checks that the forge's rules
@@ -1464,8 +1549,8 @@ as a fetch would do.
 `MEND_STRATEGY` names another one beside it. It gets the facts as JSON on standard input and
 prints one word: `revert`, `fix` or `ask`. It decides and never acts. A non-zero exit code, no
 answer within `MEND_STRATEGY_TIMEOUT_SECONDS` (10), and any other output are `ask`. No model takes
-part, and there is no rule about the size of the failure. The one shipped always answers `ask`.
-Beside it are two examples, `strategy.revert-first.mjs` and `strategy.fix-first.mjs`; the comment
+part, and there is no rule about the size of the failure. `strategy.mjs` always answers `ask`.
+Beside it are `strategy.revert-first.mjs`, which this factory uses, and `strategy.fix-first.mjs`; the comment
 in `strategy.mjs` has a third, which fixes forward when a migration was changed.
 
 **What it costs**, in runs of the check:
@@ -1486,8 +1571,7 @@ system's own) with a time `MEND_HOLD_SECONDS` (28800) ahead: a hold that nobody 
 taken over after that time and the slot's own bound (D-main-red-4). `mend.mjs land`, as the
 landing's command, hands the slot to the task's own landing, and `mend.mjs release`, as a
 [step at the task's end](execution.md#steps-that-run-when-the-task-ends-x-ofsfinally), gives it
-back. Both are written in comments of [`factory.yaml`](../factory/factory.yaml) beside
-`LAND_BY: direct`, and are taken with it. Without them the task's own landing waits for its own
+back. [`factory.yaml`](../factory/factory.yaml) has both beside `LAND_BY: direct`. Without them the task's own landing waits for its own
 hold until that runs out.
 
 **A stop halfway.** The stage may be run again (`rerun: true`): it decides from the forge and from
@@ -1504,10 +1588,9 @@ landing. Its worktree stays until a later run of the same task makes one again.
   branch must first undo the revert.
 - **Starting a task for a flaky check.** The result names the check and the jobs, and that is all.
 - It was run against local bare repositories and a fake forge only. No real red commit was mended.
-- **The watch sees only checks that ran on the target's commit.** This repository's gate does not
-  run on a push to main ([quality.md](quality.md#what-runs-on-main)), so after a direct landing
-  there is nothing to see: before `LAND_BY: direct` is used with the watch, the gate has to run on
-  push again.
+- **The watch sees only checks that ran on the target's commit.** Where changes land with
+  `LAND_BY: direct`, the forge has to run the gate on a push to the target, as this repository's
+  does ([quality.md](quality.md#what-runs-on-main)); otherwise there is nothing to see.
 - When an implementer makes that merge and commits nothing of its own, and the task then fails or
   is cancelled, the runtime finds nothing on its branch that the target lacks, and can record it as
   resolved while the target is red. The review's diff of such a task also shows the merged commits

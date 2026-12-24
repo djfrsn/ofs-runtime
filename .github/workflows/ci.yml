@@ -1,8 +1,8 @@
 name: ci
 
 on:
-  # The browser suite alone. The gate does not run again on a push: the merge queue has just
-  # passed the same commit (docs/quality.md, "What runs on main").
+  # Everything. A change that landed on the factory's own check was checked on one machine only,
+  # and this is where Windows sees it first (docs/quality.md, "What runs on main").
   push:
     branches: [main]
   pull_request:
@@ -19,10 +19,10 @@ on:
 jobs:
   # The gate on Linux (docs/quality.md) in parts that run side by side: everything of
   # `npm run check` but the root tests here, the root tests on three runners in `linux-tests`,
-  # their time and coverage as one suite in `linux-report`. `test` gathers the three. None of
-  # them runs on a push to main: the merge queue has just passed the same commit.
+  # their time and coverage as one suite in `linux-report`. `test` gathers the three. They
+  # run on a push to main as well: the watch on main reads their result there.
   linux-checks:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -65,7 +65,7 @@ jobs:
   # CI (test/helpers/shards-by-time.ts, test/weights/linux.json). A runner alone covers part of
   # the source, so it is held to no floor here; `linux-report` holds the three together to it.
   linux-tests:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push'
     strategy:
       fail-fast: false
       matrix:
@@ -116,7 +116,7 @@ jobs:
   # of the whole run. It runs whatever became of the shards.
   linux-report:
     needs: linux-tests
-    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -181,7 +181,7 @@ jobs:
   # at its ceiling or did not run.
   test:
     needs: [linux-checks, linux-tests, linux-report]
-    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 11
     steps:
@@ -325,7 +325,7 @@ jobs:
   # tests. Here everything but the root tests, each part as its own step so that one failure
   # does not hide the next.
   windows-checks:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push'
     runs-on: windows-latest
     timeout-minutes: 7
     steps:
@@ -377,7 +377,7 @@ jobs:
   # (test/helpers/shards-by-time.ts, test/weights/windows.json). `windows-report` holds the six
   # against the time pins as one suite.
   windows-tests:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push'
     strategy:
       fail-fast: false
       matrix:
@@ -441,7 +441,7 @@ jobs:
   # of the whole run. It runs whatever became of the shards.
   windows-report:
     needs: windows-tests
-    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -495,7 +495,7 @@ jobs:
   # at its ceiling or did not run.
   test-windows:
     needs: [windows-checks, windows-tests, windows-report]
-    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:

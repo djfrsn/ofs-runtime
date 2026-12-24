@@ -392,6 +392,16 @@ function lastOf(fd) {
   }
 }
 
+/** What a landing is told and its check is not: the landing's own settings and its outputs. */
+const NOT_THE_CHECKS = /^(LAND_\w+|MEND_\w+|PULL_REQUEST|OFS_OUTPUTS_FILE)$/i;
+
+/** This process's environment without them: the check runs as it does anywhere else. */
+function checkEnv() {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !NOT_THE_CHECKS.test(name)),
+  );
+}
+
 /**
  * Runs the factory's check in `cwd` by this machine's shell, to its end or to `timeoutMs`:
  * whether it passed, and the end of what it printed. Standard output and standard error go to
@@ -411,6 +421,7 @@ export function check(command, cwd, timeoutMs, log, started) {
     let piped = "";
     const child = spawn(command, {
       cwd,
+      env: checkEnv(),
       shell: true,
       // A process group of its own, so the check can be stopped at its bound with what it
       // started.

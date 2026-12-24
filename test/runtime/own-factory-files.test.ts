@@ -10,7 +10,11 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { writeRoles } from "../review/helpers.js";
 import { MIXED } from "../review/machines.js";
-import { FACTORY, ownFactoryStages } from "./own-factory-yaml.js";
+import {
+  FACTORY,
+  ownFactorySettings,
+  ownFactoryStages,
+} from "./own-factory-yaml.js";
 import { cli, parseJson, present, useTemp } from "./helpers.js";
 
 const temp = useTemp();
@@ -20,6 +24,17 @@ const ValidateReport = z.looseObject({
   valid: z.boolean(),
   errors: z.number(),
   diagnostics: z.array(z.looseObject({ code: z.string() })),
+});
+
+/** A command stage that lands or mends, as far as these tests read it. */
+const LandingRun = z.looseObject({
+  command: z.string(),
+  timeoutSeconds: z.number(),
+  env: z.looseObject({
+    LAND_BY: z.string(),
+    LAND_CHECK: z.string(),
+    LAND_CHECK_TIMEOUT_SECONDS: z.string(),
+  }),
 });
 
 /** `ofs validate factory/ --json` on a machine whose `$OFS_HOME` is `home`. */
@@ -69,10 +84,37 @@ describe("factory/", () => {
     });
   });
 
-  // A landing ends when its queue stands still, not at a time (D-progress-wait-1).
-  it("lets a landing wait while its line changes, with an upper bound", () => {
+  // The line of a landing that waits for a mend task stays the same for as long as that task is
+  // open, and landings are held 28800 s at most (docs/delivery.md, "When the target branch is
+  // red"): a shorter limit would fail every task that waits (D-direct-on-1).
+  it("lets a landing wait for as long as a mend task may hold landings", () => {
     expect(ownFactoryStages()["land"]?.["x-ofs"]?.["run"]).toMatchObject({
-      retry: { unchangedSeconds: 3600, timeoutSeconds: 28800 },
+      retry: { unchangedSeconds: 28800, timeoutSeconds: 28800 },
+    });
+  });
+
+  // Main moves by the check of this machine, so each of these belongs to the others: one of them
+  // changed alone leaves landings that do not wait for a mend task, or a slot nobody gives back.
+  it("lands on its own check, and holds landings while main is mended", () => {
+    const stages = ownFactoryStages();
+    const run = Object.fromEntries(
+      ["land", "mend", "mend_revert"].map((name) => [
+        name,
+        LandingRun.parse(stages[name]?.["x-ofs"]?.["run"]),
+      ]),
+    );
+    for (const [name, { env }] of Object.entries(run))
+      expect(env.LAND_BY, name).toBe("direct");
+    expect(new Set(Object.values(run).map((r) => r.env.LAND_CHECK)).size).toBe(
+      1,
+    );
+    expect(run["land"]?.command).toBe("node factory/land/mend.mjs land");
+    // The check runs inside the command: a bound that does not fit lands nothing.
+    expect(run["land"]?.timeoutSeconds).toBeGreaterThanOrEqual(
+      Number(run["land"]?.env.LAND_CHECK_TIMEOUT_SECONDS) + 300,
+    );
+    expect(ownFactorySettings()).toMatchObject({
+      finally: [{ command: "node factory/land/mend.mjs release" }],
     });
   });
 
