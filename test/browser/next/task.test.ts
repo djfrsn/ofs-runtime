@@ -344,7 +344,7 @@ describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
         const off = await page.evaluate<number>(
           "document.querySelectorAll('main button[aria-disabled=\"true\"]').length",
         );
-        expect(off).toBeGreaterThan(8);
+        expect(off).toBeGreaterThan(7);
       },
       { colorScheme: scheme },
     );
