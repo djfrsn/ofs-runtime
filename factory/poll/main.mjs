@@ -1,13 +1,17 @@
-// Lists the target branch's newest commit when a check its rules require has failed there, as a
-// poll trigger's command does (docs/execution.md, "Poll triggers"; docs/delivery.md, "When the
-// target branch is red"). It prints one JSON object, or nothing:
+// Says which commit made the target branch red, when a check its rules require has failed there,
+// as a poll trigger's command does (docs/execution.md, "Poll triggers"; docs/delivery.md, "When
+// the target branch is red"). It prints one JSON object, or nothing.
 //
-// - a required check failed, none that reported still runs, and the failed one's run has ended: one
-//   item. Its key is the commit and the check, and one key starts one task, ever. With several
-//   failed checks it is the first by name and the request names the others. Waiting for all of
-//   them keeps the key the same from one poll to the next; a rerun that mends only the first of
-//   them gives the commit a second key;
-// - no required check failed, or one is still running: nothing;
+// It goes back from the newest commit along the first parents, at most LOOK_BACK commits. The
+// first one whose required checks have ended decides:
+//
+// - they failed: one item, about the commit the red began with (`redCommit`). Its key is that
+//   commit and the check, and one key starts one task, ever, so the commits that landed on a red
+//   target before anybody could know start none of their own. With several failed checks it is
+//   the first by name and the request names the others; a rerun that mends only the first of them
+//   gives the commit a second key;
+// - they passed: nothing;
+// - no commit within the bound has ended checks: nothing, with a sentence on standard error;
 // - no forge to ask (`gh` is not installed or not signed in): nothing, with a sentence on
 //   standard error. A factory without a forge has nothing to watch;
 // - a forge that was asked and did not answer: exit code 1, so the poll is logged as failed and
@@ -26,13 +30,25 @@ const BRANCH = "main";
 const KEY_LIMIT = 256;
 const PASSED = new Set(["SUCCESS", "NEUTRAL"]);
 
-/** Reads one commit (`$at`: a ref or a commit id) and every check that reported on it. */
-export const COMMIT =
+/** How many commits back the watch looks. */
+const LOOK_BACK = 30;
+
+/** Asks for `what` of the commit at `$at`, a ref or a commit id. */
+const ofCommit = (what) =>
   "query($owner: String!, $name: String!, $at: String!) { repository(owner: $owner, name: $name) " +
-  "{ object(expression: $at) { ... on Commit { oid messageHeadline statusCheckRollup { " +
+  `{ object(expression: $at) { ... on Commit { ${what} } } } }`;
+const WITH_CHECKS =
+  "oid messageHeadline statusCheckRollup { " +
   "contexts(first: 100) { nodes { __typename ... on CheckRun { name status conclusion startedAt " +
-  "detailsUrl checkSuite { status workflowRun { databaseId } } } " +
-  "... on StatusContext { context state targetUrl } } } } } } } }";
+  "completedAt detailsUrl checkSuite { status workflowRun { databaseId } } } " +
+  "... on StatusContext { context state targetUrl createdAt } } } }";
+
+/** Reads one commit and every check that reported on it. */
+export const COMMIT = ofCommit(WITH_CHECKS);
+/** Reads the same of the commit and of those before it, newest first. */
+export const LINE = ofCommit(
+  `history(first: ${LOOK_BACK}) { nodes { committedDate parents(first: 1) { nodes { oid } } ${WITH_CHECKS} } }`,
+);
 
 /** Where the forge lists the rules in force for a branch. */
 export const rulesPath = (branch) =>
@@ -55,6 +71,21 @@ export function readCommit(at) {
   return commit;
 }
 
+/** The commit at `at` and its first parents, newest first, as far as one answer holds them. */
+function readLine(at) {
+  const [owner, name] = REPOSITORY.split("/");
+  const object = ask(HOST, LINE, { owner, name, at }, "")?.repository?.object;
+  const known = new Map((object?.history?.nodes ?? []).map((commit) => [commit.oid, commit]));
+  const line = [];
+  let [next] = known.values();
+  if (next === undefined) throw new Error(`the forge has no commit at ${at} in ${REPOSITORY}`);
+  while (next !== undefined) {
+    line.push(next);
+    next = known.get(next.parents?.nodes?.[0]?.oid);
+  }
+  return line;
+}
+
 /** One reported check in one shape: a check run, or a status of an outside system. */
 function reported(node) {
   if (node.__typename === "StatusContext")
@@ -64,6 +95,7 @@ function reported(node) {
       how: node.state,
       url: node.targetUrl ?? "",
       started: "",
+      completed: node.createdAt,
     };
   return {
     name: node.name,
@@ -76,6 +108,7 @@ function reported(node) {
     run: node.checkSuite?.workflowRun?.databaseId,
     // One that has not started is newer than any that has.
     started: node.startedAt ?? "9999",
+    completed: node.completedAt,
   };
 }
 
@@ -103,10 +136,28 @@ export function standing(commit, required) {
   return { state, failed, runs };
 }
 
+/**
+ * What a person calls the task: `X-heal-test-windows`. Two tasks may have the same ticket: the
+ * commit is in the request. A character that a ticket key may not have becomes a dash.
+ */
+const ticketOf = (check) =>
+  `X-heal-${check.replace(/[^A-Za-z0-9_.]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "main"}`;
+
+/** The required checks that failed on a commit, by name, also while others or their run go on. */
+export const failing = (commit, required) =>
+  new Set(
+    (commit.statusCheckRollup?.contexts?.nodes ?? [])
+      .map(reported)
+      .filter((check) => required.includes(check.name) && isFailed(check.how))
+      .map((check) => check.name),
+  );
+
 /** The items for the target's newest commit: one when it is red, else none. */
-export function itemsOf(commit, required, branch = BRANCH) {
-  const { state, failed } = standing(commit, required);
-  if (state !== "failed") return [];
+export function itemsOf(line, required, branch = BRANCH) {
+  // The newest one whose checks have ended; the item is about the commit that made it red.
+  const commit = redCommit(line, required);
+  if (commit === undefined) return [];
+  const { failed } = standing(commit, required);
   const [first] = failed;
   const others = [...new Set(failed.map((check) => check.name))].filter(
     (name) => name !== first.name,
@@ -115,7 +166,7 @@ export function itemsOf(commit, required, branch = BRANCH) {
   return [
     {
       key: `${commit.oid}:${first.name}`.slice(0, KEY_LIMIT),
-      ticket: `RED-${commit.oid.slice(0, 12)}`,
+      ticket: ticketOf(first.name),
       request: [
         `The required check \`${first.name}\` failed on ${branch}${also}.`,
         `Commit: ${commit.oid}, "${commit.messageHeadline ?? ""}"`,
@@ -130,6 +181,61 @@ export function itemsOf(commit, required, branch = BRANCH) {
   ];
 }
 
+/**
+ * Whether a required check of the commit has yet to end. One that waits for other jobs is not
+ * reported before they end, so while any check of the commit runs, a missing one may still come.
+ */
+export function unended(commit, required) {
+  const { state } = standing(commit, required);
+  if (state !== "none") return state === "pending";
+  return (commit.statusCheckRollup?.contexts?.nodes ?? []).some(
+    (node) =>
+      node.__typename === "CheckRun" &&
+      (node.status !== "COMPLETED" || (node.checkSuite?.status ?? "COMPLETED") !== "COMPLETED"),
+  );
+}
+
+/** When the last of the failed checks of a commit ended. */
+const redSince = (commit, required) =>
+  Math.max(...standing(commit, required).failed.map((check) => Date.parse(check.completed) || 0));
+
+/**
+ * The commit the target is red for, from its line of commits, newest first; undefined when it is
+ * not red or that cannot be said yet.
+ *
+ * The red stretch is every commit after the last green one, up to the newest whose checks have
+ * ended. It is named by its first red commit, so what landed on top before the red was known has
+ * no item of its own. A commit made after the named one's checks had ended is another matter: it
+ * is the fix that did not mend everything, or a landing after the mending was given up. When it is
+ * red the stretch is named by it from there on, or nothing would ever be started for what is left.
+ */
+function redCommit(line, required) {
+  const seen = line.map((commit) => ({
+    commit,
+    state: unended(commit, required) ? "pending" : standing(commit, required).state,
+  }));
+  const newest = seen.findIndex(({ state }) => state === "failed" || state === "green");
+  if (newest === -1) {
+    process.stderr.write(
+      `main: no required check has ended on the newest ${line.length} commits; nothing can be said yet\n`,
+    );
+    return undefined;
+  }
+  const upTo = seen.slice(newest);
+  const green = upTo.findIndex(({ state }) => state === "green");
+  const stretch = green === -1 ? upTo : upTo.slice(0, green);
+  // One that still runs, or runs again for its mend task, can move where the stretch begins.
+  if (stretch.some(({ state }) => state === "pending")) return undefined;
+  let named;
+  for (const { commit, state } of stretch.toReversed())
+    if (
+      state === "failed" &&
+      (named === undefined || Date.parse(commit.committedDate) > redSince(named, required))
+    )
+      named = commit;
+  return named;
+}
+
 const script = process.argv[1];
 if (script && import.meta.url === pathToFileURL(realpathSync(script)).href) {
   try {
@@ -137,7 +243,7 @@ if (script && import.meta.url === pathToFileURL(realpathSync(script)).href) {
     if (required.length === 0)
       process.stderr.write(`main: the rules of ${BRANCH} require no check; nothing to watch\n`);
     else
-      for (const item of itemsOf(readCommit(`refs/heads/${BRANCH}`), required))
+      for (const item of itemsOf(readLine(`refs/heads/${BRANCH}`), required))
         process.stdout.write(`${JSON.stringify(item)}\n`);
   } catch (error) {
     process.stderr.write(`main: ${error.message}\n`);

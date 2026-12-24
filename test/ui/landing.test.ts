@@ -284,7 +284,7 @@ it("this repository's own factory says all but the tag, each on a line that has 
   expect(lineAt(FACTORY, said.early?.line)).toMatch(/early_checks/);
   expect(lineAt(FACTORY, said.red?.line)).toMatch(/^MEND_STRATEGY: /);
   expect(said.red?.does).toBeDefined();
-  expect(said.red?.watch?.automation).toBe("main-red");
+  expect(said.red?.watch?.automation).toBe("self-healing");
 });
 
 describe("GET /api/factory/<id>/landing", () => {
