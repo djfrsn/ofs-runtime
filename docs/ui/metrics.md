@@ -8,30 +8,43 @@ of it: **Reliability**, how the factory's tasks ended and what they needed, whic
 `GET /api/numbers` once; and **Spend** and **Efficiency**, what the agents' turns cost, which read
 `GET /api/spend` once ([below](#spend-and-efficiency)). The page opens on Reliability.
 
-- **Beside the title** are a button that says what the page is, and **Arrange**, which is not built.
-- **The tabs** are Spend, Efficiency, Scorers, Autonomy and Reliability, in the board's order. Scorers
-  and Autonomy are drawn switched off, with the tooltip "Not built yet". They are
-  tabs under the title, where the board has chips beside it.
+- **The head** is one line: the title, the tabs, a button that says what the page is, and
+  **Arrange**, which is not built. In a narrow window it wraps.
+- **The tabs** are Spend, Efficiency, Productivity, Scorers, Autonomy and Reliability, in the board's
+  order: buttons with an edge, the open one filled. Productivity, which the design gives to a plugin
+  and marks as one, Scorers and Autonomy are drawn switched off, with the tooltip "Not built yet".
 - **The filters**, in one row: Repo, Automation and Worker, and at the end of the row the range
   (Today, Last 7 days, Last 30 days, Last 90 days where the page opens, All time). Worker narrows
   every number to the tasks whose last stage turn ran on that worker; Repo and Automation are drawn
   switched off. The range, the worker, the split and the tab are kept in the address
   (`?range=30d&worker=reviewer&split=model`), so a reload, a link and Back keep them.
-- **Four numbers**, each on a card: Tasks finished (with how many failed and were cancelled), Median
-  time to completion (with the 90th percentile), Done autonomously (with "29 of 48 tasks
-  that ended") and Interventions per task. Under each value is its change against the period before,
-  with an arrow: a count by its percentage ("↑ 17% vs previous 90 days"), a time by the time
-  between, a share by its points, a rate by the difference. Green is a change for the better and
-  red one for the worse, and the arrow and the words "up" and "down" say the direction without the
-  colour. A count that had none before is "new", with no percentage; a value that did not move, or
-  one that was not recorded in either period, has a dash; all time has no period before it and no
-  such line. The icon after the label says what the number means and what it was in the period
-  before. Tasks finished is a link to the factory's Tasks page narrowed to exactly those tasks
-  (`/<factory>/tasks?ids=…`), as is every underlined count below.
+- **Compare**, before the range on this tab alone, puts the period before beside the numbers
+  (`?compare=previous`); its menu turns it off. All time has no period before it, so there it is off.
+- **Done autonomously**, with "268 of 420 tasks that ended", is the first of four numbers. **Needed
+  you** is how often a person had to step in because the factory was stuck, with its mean for each
+  task that ended, or what each was when there were three or fewer. **You steered** stands
+  beside it on a grey ground, marked "Not counted": how often a person redirected work that was not stuck. It lowers nothing and is never compared. **Mean
+  work between interrupts** is how many tasks ended for each one that failed or needed a person.
+  Compared, each of the other three says how far it is from the period before, green for the better
+  and red for the worse, with an arrow and the words "up" and "down" for who does not see the
+  colour. The icon after a label says in a sentence or two what the number means.
+- **Fewer than 30 tasks** and a line over the numbers says that one task moves the share by so many
+  points, with a link to a wider range. The share, the mean and the chart are then grey, and no
+  count is divided by the tasks.
+- **Done autonomously and times it needed you, by day**: the line is the share over the seven days that end
+  with each day (`cleanWeek`), and the bars how often a person was needed (`hands`). A day on which
+  no task ended is a gap in the line and says "No tasks". Pointing at a day, or the arrow keys, says
+  its numbers; a table that is not drawn holds them all. Where the days are too narrow for their
+  names, only those that have room are written. Compared, a dashed line is the period before.
+- **What it needed you for** and **How you steered**: a bar and a count for each kind. An answer at a
+  limit, a retry, a merge by hand and work taken over (`take`, `push`, `worktree`) are always there;
+  a resolved task, a check run again and changed settings only when they happened. When nobody was
+  needed the card says so, and that a failed task was left. Every underlined count is a link to the
+  factory's Tasks page narrowed to exactly those tasks (`/<factory>/tasks?ids=…`), here and below.
+- **Returned by QA** is drawn with no number and its link switched off: nothing records it yet.
 - **Finished tasks**: one bar of the completed, failed and cancelled, and each count with its
   share. **Time to completion**: the median and the 90th percentile of the completed tasks.
-- **Human interventions**: gate answers by a person and by a script, kickbacks, retries and cancels,
-  each with its count and its mean for each finished task. **Rework by stage**: a bar for each stage
+- **Rework by stage**: a bar for each stage
   that was visited more than once.
 - **Failed checks by name**: a bar for each check, counted once for each task.
   **Permission denials**: each kind of refused request with its count and its tasks, and behind a row
@@ -52,23 +65,20 @@ older server:
 | `previous` (`from`, `to`, `tasks`, `total`, `denials`) | The same report over the period before: as many whole calendar days as the range, ending where the range starts. Absent for all time |
 | `worker=<name>` in the request, `worker` in the answer | Only the tasks whose last stage turn ran on that worker, in the range and in the period before |
 | `workers` | The names of the workers the factory's tasks ran on, whatever the range and before `worker` narrows them: what the filter offers. Without it the filter is off |
-| `hands`, `changesOfMind`, `notes` (of `total`, of each group and of `previous.total`) | How often the factory needed a hand, the acts that may be a change of mind, and the notes: each a count with its tasks, and its mean for each task that ended |
+| `hands`, `changesOfMind`, `notes` (of `total`, of each group and of `previous.total`) | How often the factory needed a person, how often a person steered, and the notes: each a count with its tasks, and its mean for each task that ended |
 | `workBetweenInterrupts` (`mean`, `failed`, `assisted`; in the same places) | The tasks that ended for each interrupt, and the two kinds of interrupt it divides by. `mean` is null when there was none |
-| `days` | One point for each UTC day the range touches: `day`, `tasks`, `completed`, `failed`, `cancelled`, `withHand`, `changesOfMind`, `clean` and `workBetweenInterrupts`; the last two are null on a day no task ended. Of the whole range, whatever the split, and narrowed by `worker` |
+| `handKinds`, `mindKinds` (in the same places) | The same acts by kind, most first, each a count with its tasks: `limit`, `retried`, `resolved`, `take`, `push`, `merge`, `rerun`, `config`, `worktree`; and `rework`, `cancelled`, `message` |
+| `previous.days` | The points of the period before, as `days` |
+| `days` | One point for each UTC day the range touches: `day`, `tasks`, `completed`, `failed`, `cancelled`, `withHand`, `hands`, `changesOfMind`, `clean`, `cleanWeek` and `workBetweenInterrupts`; `clean` and the last are null on a day no task ended. `cleanWeek` is the share over that day and the six before it, those before the range included, and null when no task ended in them. Of the whole range, whatever the split, and narrowed by `worker` |
 
-The page does not draw the last three rows yet. What each number means is in the answer's
-`definitions` and in [`ui.md`](../ui.md). **Done autonomously** (`clean`) is the share of the tasks
-that ended that completed with no hand. Work sent back at a gate is a change of mind and does not
-lower it (`D-hands-1`).
-
-Two of the numbers are put together in the page from what the server sends: Tasks finished is the
-server's count of tasks in the range, and Interventions per task is the sum of its four means (gate
-answers, kickbacks, retries, cancels). The percentages and differences of the change are computed in
-the page too, from the value and the value before.
+The notes are not drawn. What each number means is in the answer's `definitions` and in
+[`ui.md`](../ui.md). **Done autonomously** (`clean`) is the share of the tasks that ended that
+completed without needing a person. Work sent back at a gate is a person steering and does not lower it
+(`D-hands-1`).
 
 The measures, cards and tabs come from a registry in the page ([`measures.ts`](../../app/src/pages/metrics/measures.ts)):
 a measure has an id, a label, a unit, where its value is read and which direction is better; a card
-has a kind and a width; a tab is its numbers and its rows of cards. A tab without cards is drawn as
+has a kind and a width; a tab is its rows of cards, and Reliability has its first section before them (`autonomy.tsx`). A tab without cards is drawn as
 not built; Spend and Efficiency have bodies of their own (`spend.tsx`, `efficiency.tsx`).
 
 Drawn and not built yet, or not as the board has them:
@@ -76,15 +86,12 @@ Drawn and not built yet, or not as the board has them:
 | What | Why |
 | --- | --- |
 | **Scorers** and **Autonomy** tabs | Each is drawn switched off: they need series and records the reads do not have |
-| **Productivity** tab | It comes from a plugin; with none enabled the board has no such tab, and it is not drawn |
-| Tabs as chips beside the title | They are the kit's underline tabs under the title |
+| **Productivity** tab | It comes from a plugin that does not exist yet. Drawn switched off, with the mark of a plugin |
 | **Arrange** | The cards cannot be moved or hidden. Drawn switched off |
 | **Repo** and **Automation** filters | A task's record has no repository apart from its factory's, and there are no automations. Drawn switched off, saying "All" |
 | "Show the 19 slowest" | The numbers read names no tasks by their time. Drawn as "Show the slowest", switched off |
 | The stage after a failed check's name ("npm test · implement"), and "7 tasks at security-check" | A failed check is counted by its name only. The row has the name; the link is drawn as "Tasks by stage", switched off |
-| The change line on the cards | The Reliability board has none; the board's other tabs have it, and it was asked for here. It is drawn as on those tabs |
 | The card "Tasks that finished" | It is named "Finished tasks": the owner's departure from the board's words |
-| The number "Done with no extra help" | It is named "Done autonomously": the owner's departure from the board's words |
 | "Counted once per task, whether or not a retry passed", under Failed checks by name | It says "Counted once per task": the owner's departure from the board's words |
 | "Every number opens the tasks behind it" | Only a count does, so the line under the cards says "An underlined count opens the tasks behind it" |
 | Where the Tasks page came from ("7 tasks behind: failed checks", "Back to Reliability") | A count leads to the Tasks page narrowed by `?ids=`; that page does not yet say which number it came from or lead back |
@@ -92,7 +99,11 @@ Drawn and not built yet, or not as the board has them:
 | The tasks behind a time, a share or a rate | Only a count is a link; a median has no list of tasks |
 | A link from a number with a great many tasks | An address longer than 6,000 characters is not written, since a reload of it would be refused; the count then stands without a link |
 | Failed tasks resolved by hand, rejected outputs, the cost of the completed tasks, what each table's number means, the days a range covers, whether the page is live | The runtime has them and the board has no place for them, so they are off this page; `ofs ui --classic` shows them under Numbers |
-| Numbers by day | The numbers read has them (`days`); the Reliability board draws none |
+| Markers on the chart for a change to the factory's files or the runtime, the card of the weeks around one, and "See the change" | Nothing serves the days on which either changed. The legend has the marker, switched off, and the line under the chart's title says what the line is |
+| **Returned by QA**: its number, its tasks with their findings, and "All in QA cycles" | Nothing records a task that QA sent back, and there is no page of QA cycles. The card is drawn with a dash and the link switched off |
+| "This week" and "Last 14 days" as ranges | The numbers read has neither; the range has the page's own five |
+| "None" and "It never needed you in this range" under Mean work between interrupts when nobody was needed and tasks failed | A failed task is an interrupt too, so there is a number then; the words are there only when no task failed either |
+| The link to a wider range without a line under it | It has one: in a sentence, colour alone does not tell a link from the words |
 | The numbers of every factory together | The design's Metrics is of one factory; `ofs ui --classic` still has the scope of all |
 
 At 1440 pixels wide the content is 1103 wide and starts 34 from the sidebar; the cards are 16 apart,

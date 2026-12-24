@@ -519,7 +519,7 @@ shows under the number):
 | Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back to be done again, to a stage the task entered no later than the gate's own or after an answer its gate declares as a rework. An answer that takes the next step once more is not one. |
 | Retries | task.retried events: a person made a failed task runnable again. |
 | Cancels | task.cancelled events: a person stopped a task. |
-| No intervention but a required gate answer | Of every task that ended in the range (completed, failed or cancelled), the share that completed with no hand, an act that only exists when something went wrong (an answer to a gate opened at a limit, a retry, a resolution by a person, or work done on the task from outside the factory): a failed or cancelled task counts against it. |
+| No intervention but a required gate answer | Of every task that ended in the range (completed, failed or cancelled), the share that completed without needing a person: no act that only exists when something went wrong (an answer to a gate opened at a limit, a retry, a resolution by a person, or work done on the task from outside the factory): a failed or cancelled task counts against it. |
 | Time to completion, median | The middle time from task.created to the completing event, over the completed tasks in the range. |
 | Time to completion, 90th percentile | The time from task.created to the completing event at the 90th percentile by nearest rank: the value at position ceil(0.9 × n) of the sorted times. |
 | Rework | Rework is stage visits above one, summed over the stages: a stage a task entered three times adds 2. A retry, a rejected output and a failed check are counted on their own and are not rework. |
@@ -528,19 +528,22 @@ shows under the number):
 | Failed checks | check.ran events with passed false, by check name. |
 | Permission denials | permission.decided events with the decision denied, by the class of the request: the first simple command of the line (wrappers and assignments skipped, a shell keyword as “shell <keyword>”), or, when the request named no command, the tool and whether its target was inside or outside the task’s workspace. No group holds a path of this machine; each row opens to show up to three of the requests as they were asked. |
 
-`GET /api/numbers` also answers how often the factory needed a hand (`hands`, `changesOfMind`,
-`notes` and `workBetweenInterrupts` of each group, and `days`). No page shows these yet; their
-definitions come with the answer as the others do:
+`GET /api/numbers` also answers how often the factory needed a person (`hands`, `handKinds`,
+`changesOfMind`, `mindKinds`, `notes` and `workBetweenInterrupts` of each group, and `days`). The
+new control room's Reliability tab shows them, all but the notes ([`metrics.md`](ui/metrics.md)),
+and calls them "Needed you" and "You steered"; their definitions come with the answer as the others do:
 
 | Number | Definition |
 | --- | --- |
-| Hands | Acts that only exist when something went wrong, on the tasks in the range: an answer to a gate the runtime opened at a limit (gate.opened with mode limit, such as visit-limit), a task.retried, a task.resolved by anyone but the runtime, and a task.intervened of the kinds take, push, merge, rerun, config and worktree. The mean is that count divided by the tasks in the range. |
-| Changes of mind | Acts a person can do at any time for any reason, which the record cannot tell from a correction, on the tasks in the range: a message to a worker (message.sent), an answer at a gate the blueprint declares that sent the work back (edge.chosen marked kickback after such a gate), and a task.cancelled by anyone but the runtime. They are never counted as hands and never lower the share done autonomously. The mean is that count divided by the tasks in the range. |
-| Notes | task.intervened events of the kind note, on the tasks in the range: something written down about a task. A note is not a hand. The mean is that count divided by the tasks in the range. |
-| Mean work between interrupts | Mean work between interrupts (after SEMI E10): the tasks that ended in the range, divided by the interrupts among them. An interrupt is a failed task or a completed task with at least one hand. There is no value when there was no interrupt. |
-| …interrupts that failed | Interrupts that were failures: tasks whose last terminal event in the range set the status failed, with or without a hand. |
-| …interrupts that were assists | Interrupts that were assists: completed tasks in the range with at least one hand, each counted once however many hands it had. |
-| By day | One point for each UTC day the range touches, over the tasks in the range that ended on that day: how many ended, completed, failed and were cancelled, how many had a hand, their changes of mind, the share done autonomously and the mean work between interrupts, each as defined for the range. An act counts on the day its task ended, not the day it was made. The first and the last day hold only what is inside the range; all time starts on the day the first task ended. A day on which no task ended has no share and no mean. |
+| Needed you | Acts that only exist when something went wrong, on the tasks in the range: an answer to a gate the runtime opened at a limit (gate.opened with mode limit, such as visit-limit), a task.retried, a task.resolved by anyone but the runtime, and a task.intervened of the kinds take, push, merge, rerun, config and worktree. The mean is that count divided by the tasks in the range. |
+| What it needed you for | The times it needed a person in the range by what each was, most first: limit (an answer at a limit), retried (task.retried), resolved (task.resolved), and the kinds of task.intervened (take, push, merge, rerun, config, worktree). They add up to that number. A kind there was none of is left out. |
+| You steered | Acts a person can do at any time for any reason, which the record cannot tell from a correction, on the tasks in the range: a message to a worker (message.sent), an answer at a gate the blueprint declares that sent the work back (edge.chosen marked kickback after such a gate), and a task.cancelled by anyone but the runtime. They are never counted as times it needed a person and never lower the share done autonomously. The mean is that count divided by the tasks in the range. |
+| How you steered | The times a person steered in the range by what each was, most first: rework (sent back at a gate), cancelled (task.cancelled) and message (message.sent). They add up to that number. A kind there was none of is left out. |
+| Notes | task.intervened events of the kind note, on the tasks in the range: something written down about a task. A note is not a time it needed a person. The mean is that count divided by the tasks in the range. |
+| Mean work between interrupts | Mean work between interrupts (after SEMI E10): the tasks that ended in the range, divided by the interrupts among them. An interrupt is a failed task or a completed task that needed a person at least once. There is no value when there was no interrupt. |
+| …interrupts that failed | Interrupts that were failures: tasks whose last terminal event in the range set the status failed, whether or not a person had stepped in. |
+| …interrupts that were assists | Interrupts that were assists: completed tasks in the range that needed a person, each counted once however often it did. |
+| By day | One point for each UTC day the range touches, over the tasks in the range that ended on that day: how many ended, completed, failed and were cancelled, how many needed a person, how often they did, how often a person steered them, the share done autonomously and the mean work between interrupts, each as defined for the range, and the share done autonomously over the seven days that end with that day, which reads the days before the range as well. An act counts on the day its task ended, not the day it was made. The first and the last day hold only what is inside the range; all time starts on the day the first task ended. A day on which no task ended has no share and no mean. |
 
 The **Rework** line is the one the task list states under its own Rework column: one definition,
 two views.

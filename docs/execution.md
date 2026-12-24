@@ -2108,6 +2108,13 @@ file. A logged worktree that is gone or has no HEAD is an error for the review d
 `commit` uses the worktrees `prepare` returned in the same process, and the manifest
 only when `prepare` was not called.
 
+Within a process, the `git worktree` commands of `prepare`, `ofs clean` and a proof's
+clean checkout run one at a time in a repository. When git reports a worktree another
+process is still writing, or a lock another process holds, the command is tried again
+for about a second and then fails with git's message; any other error is reported at
+once (D-worktree-race-1, D-worktree-race-2). A preparation that failed after git made
+the task's branch is continued on that branch by the next one.
+
 ## Fake agent
 
 `new FakeAgent(script, { sessions?, crashOnCalls?, policy? })`. A script maps a

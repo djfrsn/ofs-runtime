@@ -138,6 +138,7 @@ function previousOf(
     tasks: previous.tasks,
     total: previous.total,
     denials: previous.denials,
+    days: previous.days,
   };
 }
 

@@ -180,6 +180,25 @@ function Views() {
   );
 }
 
+test("the head of a page has its title and what stands after the tabs, outside the row", () => {
+  render(
+    <Tabs
+      label="Parts"
+      look="head"
+      head={{ title: "Page", end: <button type="button">More</button> }}
+      value="log"
+      onChange={vi.fn()}
+      items={[{ value: "log", label: "Log", content: "What it did" }]}
+    />,
+  );
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Page");
+  const row = screen.getByRole("tablist", { name: "Parts" });
+  expect(row.contains(screen.getByRole("button", { name: "More" }))).toBe(
+    false,
+  );
+  expect(screen.getByRole("tabpanel").textContent).toBe("What it did");
+});
+
 test("the arrow keys move between tabs and show each", async () => {
   render(<Views />);
   expect(screen.getByRole("tablist", { name: "Parts" })).toBeTruthy();

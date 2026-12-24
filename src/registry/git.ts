@@ -252,6 +252,19 @@ export async function workTreeRoot(dir: string): Promise<string | undefined> {
   return result.code === 0 && top !== "" ? realPath(top) : undefined;
 }
 
+/** The common git directory of a folder, or undefined when it is no git work tree. */
+export function commonDirOf(dir: string): string | undefined {
+  const known = repositoryAt(dir);
+  if (known !== undefined)
+    return known === "none" ? undefined : realPath(known.commonDir);
+  const common = gitSync(dir, [
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-common-dir",
+  ]);
+  return common === undefined ? undefined : realPath(common);
+}
+
 /**
  * Every remote of the repository at `dir` that parses as a forge repository, from one
  * `git remote -v`: the fetch address of each remote, as `git remote get-url <name>` prints it

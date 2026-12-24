@@ -16,6 +16,7 @@
  * final status (`completed`, `failed` or `cancelled`). A task that failed and was retried counts
  * by whatever finished it in the end, and a task still running counts in no range at all.
  */
+import { byName, type NamedMeasure } from "./by-name.js";
 import { emptyCost, mergeCost } from "./cost.js";
 import { criteriaNumbers, type CriteriaNumbers } from "./criteria.js";
 import { decisionNumbers, type DecisionNumbers } from "./decisions.js";
@@ -50,7 +51,7 @@ export function isSplitKind(value: string): value is SplitKind {
 }
 
 /** One number and the tasks behind it. `value` is null when the log reported none (never 0). */
-interface Measure {
+export interface Measure {
   value: number | null;
   /** Task ids behind the number, sorted; the view links to the task list filtered to them. */
   tasks: string[];
@@ -61,11 +62,6 @@ export interface Intervention {
   count: Measure;
   /** The count divided by the tasks in the range; null when there is no task. */
   mean: number | null;
-}
-
-/** A number about one named thing: a stage, a check or a class of refused request. */
-interface NamedMeasure extends Measure {
-  name: string;
 }
 
 /** Refused requests of one class, with examples of what was actually asked. */
@@ -189,34 +185,6 @@ function totalOf(
     ids.push(t.taskId);
   }
   return { count, tasks: ids.toSorted() };
-}
-
-/** Tasks whose named counts (checks, denials, stages) add up, keyed by name, most first. */
-function byName(
-  tasks: readonly TaskNumbers[],
-  pick: (t: TaskNumbers) => Record<string, number>,
-): NamedMeasure[] {
-  const counts = new Map<string, { value: number; tasks: Set<string> }>();
-  for (const t of tasks) {
-    for (const [name, n] of Object.entries(pick(t))) {
-      if (n <= 0) continue;
-      const entry = counts.get(name) ?? { value: 0, tasks: new Set<string>() };
-      entry.value += n;
-      entry.tasks.add(t.taskId);
-      counts.set(name, entry);
-    }
-  }
-  return [...counts.entries()]
-    .map(
-      ([name, entry]): NamedMeasure => ({
-        name,
-        value: entry.value,
-        tasks: [...entry.tasks].toSorted(),
-      }),
-    )
-    .toSorted(
-      (a, b) => (b.value ?? 0) - (a.value ?? 0) || a.name.localeCompare(b.name),
-    );
 }
 
 /**
@@ -409,10 +377,15 @@ export function numbersReport(
 ): NumbersReport {
   const split = options.split ?? "none";
   const picked: TaskNumbers[] = [];
+  /** What ended before the range: only the seven days of a day's share look back at it. */
+  const before: TaskNumbers[] = [];
   for (const t of tasks) {
     const end = terminalAt(t);
     if (end === undefined) continue;
-    if (options.range !== undefined && !inRange(end, options.range)) continue;
+    if (options.range !== undefined && !inRange(end, options.range)) {
+      if (end < options.range.from) before.push(t);
+      continue;
+    }
     picked.push(t);
   }
   picked.sort((a, b) => a.taskId.localeCompare(b.taskId));
@@ -435,6 +408,6 @@ export function numbersReport(
     total: groupOf("", picked),
     groups,
     denials: denialsOf(picked),
-    days: numbersByDay(picked, options.range),
+    days: numbersByDay(picked, options.range, before),
   };
 }

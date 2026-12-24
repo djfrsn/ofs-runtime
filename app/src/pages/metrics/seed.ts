@@ -1,6 +1,5 @@
 /** Made-up answers of the server for the Metrics page, one for each state. Every name is made up. */
 import type {
-  MeasureView,
   NumbersGroupView,
   NumbersResponse,
   RangeKindView,
@@ -9,31 +8,26 @@ import type {
 import { madeUpId } from "../../data/made-up.ts";
 import { LONG, UNBROKEN } from "../../kit/samples.ts";
 import { RANGES, SPLITS } from "./choices.ts";
+import { daysOf, needed, of } from "./needed-seed.ts";
 import { numbersPath } from "./reads.ts";
 
 /** The first factory of the made-up server, whose numbers every state shows. */
 const FACTORY = { id: madeUpId("storefront", 0), name: "storefront" };
 
 /** The clock of the made-up server (`shell/seed.ts`), and midnight of that day. */
-const NOW = new Date(2026, 0, 15, 10, 42);
-const day = (back: number) => new Date(2026, 0, 15 - back).toISOString();
+export const NOW = new Date(2026, 0, 15, 10, 42);
+export const day = (back: number) => new Date(2026, 0, 15 - back).toISOString();
 
-const DAYS = {
+/** How many days ago the first task ended. */
+export const FIRST_DAY = 204;
+
+export const DAYS = {
   today: 1,
   "7d": 7,
   "30d": 30,
   "90d": 90,
   all: 0,
 } satisfies Record<RangeKindView, number>;
-
-/** A number with as many made-up tasks behind it as `tasks` says. */
-const of = (value: number | null, tasks: number, from = 0): MeasureView => ({
-  value,
-  tasks: Array.from(
-    { length: tasks },
-    (_, at) => `t-${String(from + at + 1).padStart(3, "0")}`,
-  ),
-});
 
 const count = (tasks: number, from = 0) => of(tasks, tasks, from);
 const mean = (events: number, tasks: number, over: number) => ({
@@ -42,7 +36,7 @@ const mean = (events: number, tasks: number, over: number) => ({
 });
 
 /** The numbers of some tasks: how many ended in each way, and the rest in proportion. */
-function group(
+export function group(
   key: string,
   ended: { completed: number; failed: number; cancelled: number },
   other: Partial<NumbersGroupView> = {},
@@ -58,6 +52,7 @@ function group(
     failed: count(failed, completed),
     failedResolved: count(Math.floor(failed / 3), completed),
     cancelled: count(cancelled, completed + failed),
+    clean: { share: of(null, 0), of: tasks },
     cost: {
       sum: of(none ? null : completed * 0.47, completed),
       median: of(none ? null : 0.41, completed),
@@ -78,10 +73,6 @@ function group(
       retries: mean(Math.ceil(failed / 2), Math.ceil(failed / 3), tasks),
       cancels: mean(cancelled, cancelled, tasks),
     },
-    clean: {
-      share: of(tasks === 0 ? null : some(0.74) / tasks, some(0.74)),
-      of: tasks,
-    },
     timeToCompletion: {
       median: of(none ? null : 860_000, completed),
       p90: of(none ? null : 6_720_000, completed),
@@ -99,6 +90,24 @@ function group(
         { name: "typecheck", ...of(some(0.05), some(0.05)) },
       ].filter(({ value }) => value !== 0),
     },
+    // Two in three with nobody stepping in, and a person needed on one in seven.
+    ...needed(
+      tasks,
+      Math.round(tasks * 0.638),
+      {
+        retried: Math.round(tasks * 0.05),
+        limit: Math.round(tasks * 0.043),
+        merge: Math.round(tasks * 0.038),
+        take: Math.round(tasks * 0.014),
+        push: Math.round(tasks * 0.007),
+      },
+      {
+        rework: Math.round(tasks * 0.05),
+        cancelled,
+        message: Math.round(tasks * 0.021),
+      },
+      Math.round(tasks * 0.152),
+    ),
     ...other,
   };
 }
@@ -154,33 +163,41 @@ const DEFINITIONS = {
 const GROUPS = {
   none: [],
   worker: [
-    group("implementer", { completed: 21, failed: 4, cancelled: 1 }),
-    group("reviewer", { completed: 14, failed: 1, cancelled: 2 }),
-    group("not recorded", { completed: 4, failed: 1, cancelled: 0 }),
+    group("implementer", { completed: 250, failed: 12, cancelled: 6 }),
+    group("reviewer", { completed: 110, failed: 7, cancelled: 4 }),
+    group("not recorded", { completed: 26, failed: 4, cancelled: 1 }),
   ],
   model: [
-    group("large-2", { completed: 24, failed: 2, cancelled: 2 }),
-    group("small-4", { completed: 11, failed: 3, cancelled: 1 }),
-    group("not recorded", { completed: 4, failed: 1, cancelled: 0 }),
+    group("large-2", { completed: 240, failed: 9, cancelled: 5 }),
+    group("small-4", { completed: 120, failed: 10, cancelled: 5 }),
+    group("not recorded", { completed: 26, failed: 4, cancelled: 1 }),
   ],
   adapter: [
-    group("claude", { completed: 30, failed: 3, cancelled: 2 }),
-    group("codex", { completed: 9, failed: 3, cancelled: 1 }),
+    group("claude", { completed: 290, failed: 12, cancelled: 7 }),
+    group("codex", { completed: 96, failed: 11, cancelled: 4 }),
   ],
 } satisfies Record<SplitKindView, readonly NumbersGroupView[]>;
 
 /** The workers the numbers can be narrowed to. */
 const WORKERS = ["implementer", "reviewer"];
 
+/** What the days of a range add up to. */
+export const inDays = (total: NumbersGroupView) => ({
+  tasks: total.tasks,
+  share: total.clean.share.value ?? 0,
+  hands: total.hands?.count.value ?? 0,
+});
+
 /** What the server answers for a range and a split, with `other` in place of what it names. */
-function numbers(
+export function numbers(
   range: RangeKindView,
   split: SplitKindView,
   other: Partial<NumbersResponse> = {},
 ): NumbersResponse {
   const days = DAYS[range];
-  const total = group("", { completed: 39, failed: 6, cancelled: 3 });
-  const before = group("", { completed: 30, failed: 8, cancelled: 3 });
+  const length = days === 0 ? FIRST_DAY + 1 : days;
+  const total = group("", { completed: 386, failed: 23, cancelled: 11 });
+  const before = group("", { completed: 300, failed: 40, cancelled: 20 });
   return {
     now: NOW.toISOString(),
     range: {
@@ -190,15 +207,16 @@ function numbers(
       to: NOW.toISOString(),
       ...(days === 0 && { allTime: true }),
     },
-    finished: { first: day(204), last: day(0) },
+    finished: { first: day(FIRST_DAY), last: day(0) },
     split,
     factories: [FACTORY],
     factory: FACTORY.id,
     tasks: total.tasks,
-    finishedEver: 131,
+    finishedEver: 1131,
     total,
     groups: [...GROUPS[split]],
     denials: DENIALS,
+    days: daysOf(NOW, length, inDays(other.total ?? total)),
     definitions: DEFINITIONS,
     workers: WORKERS,
     ...(days > 0 && {
@@ -209,11 +227,12 @@ function numbers(
         total: {
           ...before,
           timeToCompletion: {
-            median: of(1_020_000, 30),
-            p90: of(6_720_000, 30),
+            median: of(1_020_000, 300),
+            p90: of(6_720_000, 300),
           },
         },
         denials: [{ name: "git push", ...of(6, 4), examples: [] }],
+        days: daysOf(new Date(day(days)), days, inDays(before)),
       },
     }),
     ...other,
@@ -221,7 +240,7 @@ function numbers(
 }
 
 /** The answers to every range and split a reader can choose in a state. */
-function answersOf(
+export function answersOf(
   make: (range: RangeKindView, split: SplitKindView) => NumbersResponse,
 ): ReadonlyMap<string, object> {
   const all = new Map<string, object>();
@@ -267,7 +286,7 @@ export const READY: ReadonlyMap<string, object> = new Map([
 ]);
 
 const nothing = group("", { completed: 0, failed: 0, cancelled: 0 });
-const empty = { tasks: 0, total: nothing, groups: [], denials: [] };
+const empty = { tasks: 0, total: nothing, groups: [], denials: [], days: [] };
 
 /** Nothing finished today, and the last 7 days have something. */
 export const NONE_TODAY = answersOf((range, split) =>
@@ -357,13 +376,23 @@ export const LONG_NAMES = answersOf((range, split) => {
   };
 });
 
-/** An older server: no period before, no worker to narrow to, and no definition of any number. */
+/** An older server: no period before, no worker to narrow to, no days, and nothing a person did. */
 export const FIELDS_ABSENT = answersOf((range, split) => {
   const {
     previous: _,
     finished: __,
     workers: ___,
+    days: ____,
+    total,
     ...rest
   } = numbers(range, split);
-  return { ...rest, definitions: {} };
+  const {
+    hands: _hands,
+    handKinds: _handKinds,
+    changesOfMind: _minds,
+    mindKinds: _mindKinds,
+    workBetweenInterrupts: _between,
+    ...known
+  } = total;
+  return { ...rest, total: known, definitions: {} };
 });
