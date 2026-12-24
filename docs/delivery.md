@@ -1213,7 +1213,9 @@ stage is at the commit it delivered last, so it delivers with the words of that 
 conflict goes through `rework` to the implementer on a counted visit, then through the factory's
 review and the delivery (which writes its words again: the commit changed) and back to the
 landing. The person who answered `ship` is not asked again on this path; a factory that wants
-that leaves the first edge of `deliver` out.
+that leaves the first edge of `deliver` out. In this repository's factory that edge holds only when a
+person did answer `ship`: a change its gate let through unasked goes through the stage `ship` once
+more, where the gate may open (D-main-red-16).
 
 **When the pull request's own checks fail.** The first failure of the checks of a commit is
 followed by one more run of them, because a check fails for a slow machine or a flaky test more
@@ -1777,8 +1779,9 @@ landing. Its worktree stays until a later run of the same task makes one again.
   of others. Both are the runtime's to change.
 - **A revert that conflicts with the target by the time it is delivered fails its task.** A conflict
   goes back to the stage `implement`, and a task that went from `mend` straight to `deliver` has not
-  been there. Nothing lands. Under `LAND_BY: direct` other landings wait, so it takes a push by hand.
-  This is the runtime's to change too.
+  been there. The revert does not land. The task's end gives the landing slot back, so other landings
+  go on, and the target stays red until another change or a person mends it. The conflict's way back
+  is the runtime's to change too.
 - One task is started for a key, also when that task was cancelled or failed: what is then still
   red is a person's to mend. When a rerun mends only the first of several failed checks, the same
   commit gets a second key and a second task.
