@@ -31,7 +31,7 @@ wrong. No model reads the log; nothing is spent. Each signal keeps its task id a
 
 | Signal (`kind`) | Event | Grouped by (`detail`) | What the session is given (besides the event id, task, stage, worker and time) |
 | --- | --- | --- | --- |
-| `kickback`: a person sent the work back | `edge.chosen` with `kickback: true` | `back to <stage>` | the choice and text of the `gate.answered` before it, and the accepted output of the stage it left (that stage's last `output.accepted`); both ids are in `related` |
+| `kickback`: a person or a delegate sent the work back | `edge.chosen` with `kickback: true` | `back to <stage>` | the choice and text of the `gate.answered` before it, and the accepted output of the stage it left (that stage's last `output.accepted`); both ids are in `related` |
 | `retried` | `task.retried` | none | `note` (when given) and `previousFailure` |
 | `cancelled` | `task.cancelled` | none | `reason` |
 | `check-failed` | `check.ran` with `passed: false` | the check's `name` | the command, exit code or timeout, the last 400 characters of the output |

@@ -83,6 +83,7 @@ export const SET_UP: DoctorResponse = {
       name: "release-desk-bot",
       gates: [{ factory: "storefront", gate: "ship", answers: ["approve"] }],
       accept: ["storefront"],
+      commands: [{ factory: "storefront", commands: ["retry", "say"] }],
     },
   ],
   factories: [
@@ -177,6 +178,7 @@ export const LONG_TEXT: DoctorResponse = {
       name: UNBROKEN,
       gates: [{ factory: UNBROKEN, gate: UNBROKEN, stage: UNBROKEN }],
       accept: [UNBROKEN],
+      commands: [{ factory: UNBROKEN, commands: ["retry", "cancel"] }],
     },
   ],
   factories: [
