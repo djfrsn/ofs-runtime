@@ -340,14 +340,15 @@ reached. Each agent process has a **watch**, one small shell that sleeps until i
 does nothing during a turn. Only the runner holds that input open, as for a command
 ([`execution.md`](execution.md)). When it ends, the watch stops the agent, looks up its processes
 with `ps`, asks each to end (SIGTERM) and kills what is left after about three seconds. The watch
-also holds the runner's end of the agent's input, so an agent, which exits when its input ends, is
-still there when the watch looks.
+also holds the runner's end of the agent's input, so an agent, which exits when its input ends, does
+not do so before the watch looks. One that ends in that instant for another reason counts as a parent
+that had already ended.
 
 | What the agent started | When the runner is killed |
 | --- | --- |
 | A child in the agent's process group (the agent CLI of the Claude adapter) | Ended, by the group |
 | A child in a process group or session of its own, while every parent between it and the agent lives | Ended, by the chain of parents, with everything in its group. The shell a built-in harness runs a command in is one: Claude Code's was seen so with `ps` (2.1.351, macOS); Codex's and OpenCode's are so in their public source as of 2026-12-24, which was read and not run |
-| A process in a group of its own with a parent in between that had already ended (a daemon) | **Not reached.** It is a child of the system by then, and nothing `ps` shows leads back to the agent. A mark in its environment would, but looking for one means reading the environment, and so the credentials, of every process of the person |
+| A process outside the agent's group with a parent in between that had already ended: a daemon, and also **a dev server or watcher started with `&` or `nohup` from a tool's shell that has since returned** | **Not reached**, and it goes on running. It is a child of the system by then, and nothing `ps` shows leads back to the agent. A mark in its environment would, but looking for one means reading the environment, and so the credentials, of every process of the person |
 | Something another service started for the agent (a container) | **Not reached**: it was never the agent's child |
 
 Where `ps` is missing or does not take `-A -o` (a slim Linux image), only the agent's process group

@@ -19,6 +19,8 @@ import {
   type ChildProcessWithoutNullStreams,
 } from "node:child_process";
 
+const SH = "/bin/sh";
+
 interface AgentStart {
   command: string;
   args: string[];
@@ -103,7 +105,7 @@ function watchOver(
   path: string | undefined,
 ): Promise<void> {
   const watch: ChildProcess = spawn(
-    "/bin/sh",
+    SH,
     ["-c", WATCH, "sh", String(child.pid)],
     {
       // Not the agent's folder, which may be removed while the watch is there.
@@ -139,9 +141,13 @@ export function startAgent(start: AgentStart): StartedAgent {
     // Own process group, so shutdown reaches the adapter's own children.
     detached: posix,
   });
-  const watched = posix && child.pid !== undefined;
-  const cleared = watched
-    ? watchOver(child, start.env["PATH"])
-    : Promise.resolve();
-  return { child, cleared };
+  if (!posix || child.pid === undefined)
+    return { child, cleared: Promise.resolve() };
+  try {
+    return { child, cleared: watchOver(child, start.env["PATH"]) };
+  } catch (error) {
+    // The machine has no room for the watch: the caller hears why, and no agent stays without one.
+    child.kill("SIGKILL");
+    throw error;
+  }
 }
