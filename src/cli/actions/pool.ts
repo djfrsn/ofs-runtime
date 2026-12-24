@@ -20,7 +20,8 @@ const seconds = (ms: number): string =>
 function commandLine(c: PoolCommand, verb: string): string {
   const whose = c.taskId === undefined ? "" : `  ${c.taskId}`;
   const units = String(c.units).padStart(4);
-  return `${units}  ${c.label}${whose}  ${verb} ${seconds(c.forMs)}  pid ${c.pid}\n`;
+  const turn = c.turnAfter === undefined ? "" : `  turn after ${c.turnAfter}`;
+  return `${units}  ${c.label}${whose}  ${verb} ${seconds(c.forMs)}  pid ${c.pid}${turn}\n`;
 }
 
 function keyLine(k: PoolKey): string {
