@@ -46,6 +46,7 @@ export interface CommandPayloadMap {
     firstStartedAt: string;
     maxRuns?: number;
     timeoutSeconds?: number;
+    unchangedSeconds?: number;
     note?: string;
   };
 }

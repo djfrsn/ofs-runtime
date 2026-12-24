@@ -1015,12 +1015,23 @@ wait_for_build:
 **The settings.** A stage whose `exitCodes` maps anything to `retry` must carry
 `x-ofs.run.retry`, and one that carries it must map something to `retry`: each
 without the other is refused at `ofs validate`, as is an `intervalSeconds` under
-one second and a `retry` block with neither `maxRuns` nor `timeoutSeconds`
-([validation.md](validation.md)). `maxRuns` is how many times the command may run
-in **one visit** of the stage; `timeoutSeconds` is counted from the first start of
-the command in that visit, and when the next run would start after it the stage
-fails instead of waiting. Both may be given; the first one reached ends the
-waiting.
+one second and a `retry` block with none of `maxRuns`, `timeoutSeconds` and
+`unchangedSeconds` ([validation.md](validation.md)). `maxRuns` is how many times the
+command may run in **one visit** of the stage; `timeoutSeconds` is counted from the
+first start of the command in that visit, and when the next run would start after it
+the stage fails instead of waiting. Several may be given; the first one reached ends
+the waiting.
+
+**A wait that ends when nothing moves.** `x-ofs.run.retry.unchangedSeconds` ends the wait when
+the line the command says it waits for (`waiting`, below) has stayed the same for that long. Each
+change of the line starts the count again, so a wait whose line keeps changing goes on until
+`maxRuns` or `timeoutSeconds` ends it, or for as long as it changes when neither is set. The line
+is compared as it is recorded; a command that never writes one counts as unchanged from its first
+run on. The count is looked at when a run ends, so the wait ends with the first run that still
+says the same line after that time, up to one interval later. It starts at the recorded time of
+the first run that said the line, so a restart does not start it again; `ofs retry` does. A
+command written for this bound keeps out of its line what changes while nothing moves, such as a
+time (D-progress-wait-1).
 
 **An interval that grows.** `x-ofs.run.retry.backoff: { factor, maxSeconds }` makes the wait
 after run `n` of a visit `intervalSeconds * factor^(n-1)` seconds, rounded, and at most
@@ -1062,6 +1073,7 @@ once, not once per missed interval.
 it was, how many runs were made, over how long, and the last exit code: *stage
 wait_for_build stopped waiting after 20 runs over 570s:
 x-ofs.run.retry.maxRuns 20 is reached; the last run ended with exit code 75*.
+On a stage with `unchangedSeconds` it also says what the last line was, whichever limit it was.
 `ofs retry` starts the stage's command again with fresh limits: the runs made and
 the due time of that visit are dropped. `ofs cancel` of a waiting task takes
 effect at once and no later run happens.

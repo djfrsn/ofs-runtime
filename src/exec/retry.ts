@@ -22,6 +22,10 @@ export interface RetryAsk {
   now: number;
   /** The code the run that just ended came back with. */
   exitCode: number | null;
+  /** What that run said it waits for (`waitingNote`); undefined when it said nothing. */
+  line: string | undefined;
+  /** Clock value since which every run has said that same line (`unchangedSince`). */
+  unchangedSince: number;
 }
 
 /** The next run is due, or the waiting is over and the stage fails. */
@@ -36,17 +40,29 @@ const codeText = (exitCode: number | null): string =>
   `exit code ${exitCode ?? "none"}`;
 
 /**
- * Whether to wait and until when, or which limit ended the waiting. Both limits may be given;
+ * Whether to wait and until when, or which limit ended the waiting. Several limits may be given;
  * the first one reached ends it. `timeoutSeconds` is counted from the first start of the command
  * in this visit: when the next run would start after it, the stage fails instead of waiting.
+ * `unchangedSeconds` is held against the time that has passed and not against the next run's:
+ * that run may bring a new line, so only a run that still says the same one ends the wait.
  */
 export function retryDecision(ask: RetryAsk): RetryDecision {
-  const { spec, runs, firstStartedAt, now, exitCode } = ask;
+  const { spec, runs, firstStartedAt, now } = ask;
   const waited = now - firstStartedAt;
   const over = `${runs} run${runs === 1 ? "" : "s"} over ${seconds(waited)}`;
+  const last = `the last run ended with ${codeText(ask.exitCode)}${lastLine(ask)}`;
   if (spec.maxRuns !== undefined && runs >= spec.maxRuns) {
     return {
-      failed: `stopped waiting after ${over}: x-ofs.run.retry.maxRuns ${spec.maxRuns} is reached; the last run ended with ${codeText(exitCode)}`,
+      failed: `stopped waiting after ${over}: x-ofs.run.retry.maxRuns ${spec.maxRuns} is reached; ${last}`,
+    };
+  }
+  const unchanged = now - ask.unchangedSince;
+  if (
+    spec.unchangedSeconds !== undefined &&
+    unchanged >= spec.unchangedSeconds * 1000
+  ) {
+    return {
+      failed: `stopped waiting after ${over}: what the command waits for has not changed for ${seconds(unchanged)}, and x-ofs.run.retry.unchangedSeconds is ${spec.unchangedSeconds}; ${last}`,
     };
   }
   const dueAt = now + retryInterval(spec, runs) * 1000;
@@ -55,10 +71,39 @@ export function retryDecision(ask: RetryAsk): RetryDecision {
     dueAt - firstStartedAt > spec.timeoutSeconds * 1000
   ) {
     return {
-      failed: `stopped waiting after ${over}: the next run would start ${seconds(dueAt - firstStartedAt)} after the first one, past x-ofs.run.retry.timeoutSeconds ${spec.timeoutSeconds}; the last run ended with ${codeText(exitCode)}`,
+      failed: `stopped waiting after ${over}: the next run would start ${seconds(dueAt - firstStartedAt)} after the first one, past x-ofs.run.retry.timeoutSeconds ${spec.timeoutSeconds}; ${last}`,
     };
   }
   return { wait: { dueAt, runs } };
+}
+
+/** What the last run said, for a stage whose wait is bounded by it (`unchangedSeconds`). */
+function lastLine({ spec, line }: RetryAsk): string {
+  if (spec.unchangedSeconds === undefined) return "";
+  return line === undefined
+    ? " and did not say what it waits for"
+    : `; the last line was "${line}"`;
+}
+
+/**
+ * Since when the runs of a visit have said `line`, which run `runs` said at `now`: the recorded
+ * time of the oldest `command.retry_scheduled` after the last one with another line. It is read
+ * from the log, so a restart does not start the count again. Every earlier run of the visit left
+ * one such event and `ofs retry` counts the runs from one again, so the newest `runs - 1` are
+ * the ones to look at.
+ */
+export function unchangedSince(
+  store: Store,
+  taskId: string,
+  { runs, line, now }: { runs: number; line: string | undefined; now: number },
+): number {
+  if (runs <= 1) return now;
+  const waits = store
+    .eventsOf(taskId, ["command.retry_scheduled"])
+    .slice(1 - runs);
+  const other = waits.findLastIndex((wait) => wait.payload.note !== line);
+  const oldest = waits[other + 1];
+  return oldest === undefined ? now : Date.parse(oldest.time);
 }
 
 /**

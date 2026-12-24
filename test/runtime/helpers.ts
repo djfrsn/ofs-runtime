@@ -23,6 +23,7 @@ import {
   scriptTable,
   type FakeRule,
 } from "../../src/exec/fake-agent.js";
+import { UNITS_ENV } from "../../src/exec/work.js";
 import type {
   AgentDriver,
   TurnRequest,
@@ -262,10 +263,12 @@ export interface CliRun {
 /** Runs the CLI in process with an injected home, current directory and driver factory. */
 /**
  * `process.env` without the markers of an agent session or of a coding agent (the tests may run
- * inside one), plus `extra`.
+ * inside one) and without the units of the work pool the tests themselves run on, with which an
+ * `ofs exec` would not enter the pool; plus `extra`.
  */
 export function personEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
+  delete env[UNITS_ENV];
   for (
     let marker = agentMarker(env);
     marker !== undefined;

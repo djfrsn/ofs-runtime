@@ -1,11 +1,19 @@
 /**
  * Diagnostic codes of the gate the runtime opens at a stage's visit limit
- * (`x-ofs.atVisitLimit`, docs/execution.md) and of the gate name it keeps for itself.
+ * (`x-ofs.atVisitLimit`, docs/execution.md) and of the gate name it keeps for itself, and of
+ * the bound of a wait that stands still (`x-ofs.run.retry.unchangedSeconds`).
  * Part of the registry of diagnostic codes; see `codes.ts`.
  */
 import type { CodeInfo } from "./code-info.js";
 
 export const LIMIT_CODES = {
+  "x-ofs/run-retry-unchanged-not-positive": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.run.retry.unchangedSeconds` is not a whole number of seconds of at least 1.",
+  },
   "x-ofs/at-visit-limit-gate-accept": {
     section: "x-ofs",
     by: "code",

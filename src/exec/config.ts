@@ -366,6 +366,8 @@ export interface RetrySpec {
   maxRuns?: number;
   /** Counted from the first start of the command in this visit of the stage. */
   timeoutSeconds?: number;
+  /** How long what the command says it waits for may stay the same (D-progress-wait-1). */
+  unchangedSeconds?: number;
   /**
    * The interval grows: after run `n` of a visit the wait is `intervalSeconds * factor^(n-1)`
    * seconds, at most `maxSeconds` (`x-ofs.run.retry.backoff`, D-land-7). Absent: every wait is
@@ -473,14 +475,11 @@ function retrySettings(value: unknown, where: string): RetrySpec | undefined {
       MIN_RETRY_INTERVAL_SECONDS,
     ),
   };
-  if (r["maxRuns"] !== undefined && r["maxRuns"] !== null)
-    spec.maxRuns = positiveInt(r["maxRuns"], `${at}.maxRuns`, 1);
-  if (r["timeoutSeconds"] !== undefined && r["timeoutSeconds"] !== null)
-    spec.timeoutSeconds = positiveInt(
-      r["timeoutSeconds"],
-      `${at}.timeoutSeconds`,
-      1,
-    );
+  const limits = ["maxRuns", "timeoutSeconds", "unchangedSeconds"] as const;
+  for (const limit of limits) {
+    if (r[limit] !== undefined && r[limit] !== null)
+      spec[limit] = positiveInt(r[limit], `${at}.${limit}`, 1);
+  }
   if (r["backoff"] !== undefined && r["backoff"] !== null) {
     const backoff = Backoff.safeParse(r["backoff"]);
     if (!backoff.success || backoff.data.maxSeconds < spec.intervalSeconds)

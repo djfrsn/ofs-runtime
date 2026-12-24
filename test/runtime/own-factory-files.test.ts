@@ -69,6 +69,13 @@ describe("factory/", () => {
     });
   });
 
+  // A landing ends when its queue stands still, not at a time (D-progress-wait-1).
+  it("lets a landing wait while its line changes, with an upper bound", () => {
+    expect(ownFactoryStages()["land"]?.["x-ofs"]?.["run"]).toMatchObject({
+      retry: { unchangedSeconds: 3600, timeoutSeconds: 28800 },
+    });
+  });
+
   // What a person reads at the gate must not be built from a ref the task can move: a note or a
   // description computed from `git merge-base HEAD origin/HEAD` can describe a diff that is not
   // the change, as the gate's own condition once did (E6).

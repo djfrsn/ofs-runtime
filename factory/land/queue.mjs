@@ -6,7 +6,9 @@
 //       { "result": "behind", "reason": "..." }   it conflicts with its target: take the target in
 //       { "result": "failed", "reason": "..." }   checks failed twice, or the queue dropped it twice
 //   75  not there yet: run again later. The outputs file says what it waits for, as
-//       { "waiting": "landing: in the merge queue" }, which the runtime shows with the task;
+//       { "waiting": "landing: in the merge queue, position 2, checks running" }, which the
+//       runtime shows with the task; with x-ofs.run.retry.unchangedSeconds a change of it
+//       counts as progress;
 //   1   anything else, a pull request closed without being merged included, with one sentence
 //       on standard error, which the task's failure reason then carries.
 //
@@ -62,7 +64,7 @@ export const READ =
   "query($url: URI!) { resource(url: $url) { ... on PullRequest { " +
   "id state mergeable baseRefName baseRefOid baseRef { target { oid } } headRefOid " +
   "mergeCommit { oid } " +
-  "mergeQueue { id } mergeQueueEntry { state } " +
+  "mergeQueue { id } mergeQueueEntry { position state } " +
   "commits(last: 1) { nodes { commit { parents { totalCount } statusCheckRollup { state " +
   "contexts(first: 100) { nodes { __typename ... on CheckRun { name conclusion } " +
   "... on StatusContext { context state } } } } } } } " +
@@ -72,7 +74,7 @@ export const READ =
 
 /** Adds the pull request to the queue. */
 export const ADD =
-  "mutation($id: ID!) { enqueuePullRequest(input: { pullRequestId: $id }) { mergeQueueEntry { state } } }";
+  "mutation($id: ID!) { enqueuePullRequest(input: { pullRequestId: $id }) { mergeQueueEntry { position state } } }";
 
 /** Merges the pull request, for a target branch without a queue (LAND_BY=merge). */
 export const MERGE =
@@ -277,6 +279,25 @@ function failedChecks(at, names) {
   return { waiting: once };
 }
 
+/** The states of a queue's entry, in the words of the `waiting` line. */
+const ENTRY_STATES = new Map([
+  ["AWAITING_CHECKS", "checks running"],
+  ["MERGEABLE", "ready to merge"],
+  ["UNMERGEABLE", "not mergeable"],
+]);
+
+/**
+ * Where the entry stands: ", position 2, checks running", without what the forge left out. The
+ * length of the queue is not said: it grows behind an entry that stands still, and a line that
+ * changes counts as progress.
+ */
+function place(entry) {
+  const state = plain(entry?.state, 40);
+  const said = ENTRY_STATES.get(state) ?? state.toLowerCase().replaceAll("_", " ");
+  const position = Number.isInteger(entry?.position) ? `, position ${entry.position}` : "";
+  return position + (said && `, ${said}`);
+}
+
 /** Whether the task's branch here already holds `commit`: then the forge has not caught up. */
 function holds(commit) {
   if (!/^[0-9a-f]{40,64}$/.test(commit ?? "")) return false;
@@ -329,7 +350,8 @@ function step(env) {
       `${url} was closed without being merged; reopen it and run ofs retry, or cancel the task`,
     );
   if (by === "person") return { waiting: `waiting: a person must merge ${url}` };
-  if (pull.mergeQueueEntry) return { waiting: "landing: in the merge queue" };
+  if (pull.mergeQueueEntry)
+    return { waiting: `landing: in the merge queue${place(pull.mergeQueueEntry)}` };
 
   // This visit's part of the timeline, oldest first as the forge gives it: from the first add
   // the visit made. What the queue did before that was answered by an earlier visit.
@@ -392,8 +414,10 @@ function step(env) {
     throw new Error(
       `the target branch ${base} of ${url} has no merge queue; turn one on in the repository's rules, or set LAND_BY to merge or person`,
     );
+  let entry;
   try {
-    if (by === "queue") ask(host, ADD, { id: pull.id }, "");
+    if (by === "queue")
+      entry = ask(host, ADD, { id: pull.id }, "")?.enqueuePullRequest?.mergeQueueEntry;
     else ask(host, MERGE, { id: pull.id, method: env.LAND_MERGE_METHOD || "SQUASH" }, "");
   } catch (error) {
     if (error.fatal) throw error;
@@ -409,8 +433,8 @@ function step(env) {
   return {
     waiting:
       drops.length === 0
-        ? "landing: in the merge queue"
-        : plain(`landing: in the merge queue again, after it dropped the pull request once (${again})`, 200),
+        ? `landing: in the merge queue${place(entry)}`
+        : plain(`landing: in the merge queue again${place(entry)}, after it dropped the pull request once (${again})`, 200),
   };
 }
 

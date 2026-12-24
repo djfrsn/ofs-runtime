@@ -86,7 +86,31 @@ describe("factory/land/queue.mjs", () => {
     expect(r.err).toBe("");
     expect(r.codes).toEqual([75]);
     expect(r.calls).toEqual(["read", "add"]);
-    expect(r.outputs).toEqual({ waiting: "landing: in the merge queue" });
+    expect(r.outputs).toEqual({
+      waiting: "landing: in the merge queue, position 3, queued",
+    });
+  });
+
+  it("says the position and the state of its entry while it is in the queue, from the one read", () => {
+    const said = [
+      { position: 2, state: "QUEUED" },
+      { position: 2, state: "AWAITING_CHECKS" },
+      { position: 1, state: "MERGEABLE" },
+      { position: 1, state: "UNMERGEABLE" },
+      { position: 1, state: "A_NEW_STATE" },
+    ].map((queued) => {
+      const r = run([pull({ queued })]);
+      expect(r.codes).toEqual([75]);
+      expect(r.calls).toEqual(["read"]);
+      return r.outputs?.waiting;
+    });
+    expect(said).toEqual([
+      "landing: in the merge queue, position 2, queued",
+      "landing: in the merge queue, position 2, checks running",
+      "landing: in the merge queue, position 1, ready to merge",
+      "landing: in the merge queue, position 1, not mergeable",
+      "landing: in the merge queue, position 1, a new state",
+    ]);
   });
 
   it("waits for the checks of the pull request before it adds it, and says which wait it is", () => {
@@ -206,7 +230,7 @@ describe("factory/land/queue.mjs, by what it asks of the forge", () => {
   it("makes one call to the forge for a look that only waits", () => {
     for (const is of [
       { checks: "PENDING" as const },
-      { queued: true },
+      { queued: { position: 1, state: "QUEUED" } },
       { mergeable: "UNKNOWN" as const },
     ])
       expect(run([pull(is), adds()]).calls).toEqual(["read"]);
@@ -228,7 +252,7 @@ describe("factory/land/queue.mjs, by what it asks of the forge", () => {
     expect(r.calls).toEqual(["read", "add"]);
     expect(r.outputs).toEqual({
       result: "delivered",
-      landing: "landing: in the merge queue",
+      landing: "landing: in the merge queue, position 3, queued",
     });
   });
 
@@ -237,7 +261,10 @@ describe("factory/land/queue.mjs, by what it asks of the forge", () => {
       [
         { ...pull(), once: true },
         adds(),
-        pull({ queued: true, events: [added(IN_VISIT)] }),
+        pull({
+          queued: { position: 1, state: "QUEUED" },
+          events: [added(IN_VISIT)],
+        }),
       ],
       { times: 3 },
     );
@@ -298,7 +325,7 @@ describe("factory/land/queue.mjs, after the queue dropped the pull request", () 
     expect(r.calls).toEqual(["read", "checks", "add"]);
     expect(r.outputs).toEqual({
       waiting:
-        "landing: in the merge queue again, after it dropped the pull request once (a reason; failed checks: test, deploy)",
+        "landing: in the merge queue again, position 3, queued, after it dropped the pull request once (a reason; failed checks: test, deploy)",
     });
   });
 
@@ -344,7 +371,9 @@ describe("factory/land/queue.mjs, after the queue dropped the pull request", () 
     ]);
     expect(r.codes).toEqual([75]);
     expect(r.calls).toEqual(["read", "add"]);
-    expect(r.outputs).toEqual({ waiting: "landing: in the merge queue" });
+    expect(r.outputs).toEqual({
+      waiting: "landing: in the merge queue, position 3, queued",
+    });
   });
 
   it("ends with failed and what the forge said when it refuses the add", () => {

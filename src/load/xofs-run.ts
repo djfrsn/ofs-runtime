@@ -116,7 +116,7 @@ function retry(run: JsonObject, file: string, at: string): Diagnostic[] {
     return [
       diag(
         "x-ofs/run-retry-code-without-settings",
-        "x-ofs.run.exitCodes maps a code to `retry` without x-ofs.run.retry: add an intervalSeconds and at least one of maxRuns and timeoutSeconds",
+        "x-ofs.run.exitCodes maps a code to `retry` without x-ofs.run.retry: add an intervalSeconds and at least one of maxRuns, timeoutSeconds and unchangedSeconds",
         { file, pointer: pointer(at, "exitCodes") },
       ),
     ];
@@ -146,19 +146,36 @@ function retry(run: JsonObject, file: string, at: string): Diagnostic[] {
       ),
     );
   }
+  return [...out, ...limits(settings, file, at)];
+}
+
+/** What ends the waiting: at least one limit, and an `unchangedSeconds` that is one. */
+function limits(settings: JsonObject, file: string, at: string): Diagnostic[] {
+  const unchanged = settings["unchangedSeconds"];
   if (
-    settings["maxRuns"] === undefined &&
-    settings["timeoutSeconds"] === undefined
-  ) {
-    out.push(
+    unchanged !== undefined &&
+    (!Number.isInteger(unchanged) || Number(unchanged) < 1)
+  )
+    return [
       diag(
-        "x-ofs/run-retry-no-limit",
-        "x-ofs.run.retry needs at least one of maxRuns (how many times the command may run in one visit) and timeoutSeconds (counted from the first run of the visit): without one the waiting would never end",
-        { file, pointer: pointer(at, "retry") },
+        "x-ofs/run-retry-unchanged-not-positive",
+        "x-ofs.run.retry.unchangedSeconds must be a whole number of seconds, at least 1",
+        { file, pointer: pointer(at, "retry", "unchangedSeconds") },
       ),
-    );
-  }
-  return out;
+    ];
+  if (
+    unchanged !== undefined ||
+    settings["maxRuns"] !== undefined ||
+    settings["timeoutSeconds"] !== undefined
+  )
+    return [];
+  return [
+    diag(
+      "x-ofs/run-retry-no-limit",
+      "x-ofs.run.retry needs at least one of maxRuns (how many times the command may run in one visit), timeoutSeconds (counted from the first run of the visit) and unchangedSeconds (how long what the command says it waits for may stay the same): without one the waiting would never end",
+      { file, pointer: pointer(at, "retry") },
+    ),
+  ];
 }
 
 /**

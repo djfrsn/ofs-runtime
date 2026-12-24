@@ -1398,8 +1398,8 @@ note, who recorded it and when (field `resolved`; `ofs resolve <task>`). The sta
 unchanged.
 
 A task that is `waiting_retry` also shows the time the next run of its command stage is due,
-and, when the command said so, what it waits for: a line `waiting: landing: in the merge queue`
-(field `waiting`; [execution.md](execution.md#running-a-command-again-later)). `ofs tasks` prints
+and, when the command said so, what it waits for: a line such as
+`waiting: landing: in the merge queue, position 2, checks running` (field `waiting`; [execution.md](execution.md#running-a-command-again-later)). `ofs tasks` prints
 the same line under such a task. A
 task whose `x-ofs.finally` steps did not all succeed shows one line per step with the end it
 followed, what happened (`fail`, `timeout`, `not-started`, `started` for a step the process

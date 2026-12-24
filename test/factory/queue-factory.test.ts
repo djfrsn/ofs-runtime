@@ -146,7 +146,9 @@ describe("a factory that lands through a merge queue", () => {
         .flatMap((e) =>
           e.type === "command.retry_scheduled" ? [e.payload.note] : [],
         );
-    expect(notes()).toEqual(["landing: in the merge queue"]);
+    expect(notes()).toEqual([
+      "landing: in the merge queue, position 3, queued",
+    ]);
 
     // The queue drops it once: it is added again, with no person and no turn, and the log says so.
     const once = [added(at(0)), removed(at(4), "the merge group failed")];
@@ -159,7 +161,7 @@ describe("a factory that lands through a merge queue", () => {
     expect(readded.status, readded.failureReason).toBe("waiting_retry");
     expect(callsOf(gh).slice(-3)).toEqual(["read", "checks", "add"]);
     expect(notes().at(-1)).toBe(
-      "landing: in the merge queue again, after it dropped the pull request once (the merge group failed; failed checks: test)",
+      "landing: in the merge queue again, position 3, queued, after it dropped the pull request once (the merge group failed; failed checks: test)",
     );
     expect(agent.calls).toHaveLength(1);
 

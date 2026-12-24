@@ -18,6 +18,17 @@ import {
 /** A command stage's `x-ofs.run`, as a valid one is written. */
 const RUN = { shell: "sh", command: "report --task" };
 
+/** The stage waits every 30 seconds, with `limits` as the rest of its `x-ofs.run.retry`. */
+function retryWith(f: Fixture, limits: JsonObject): void {
+  f.set(F, [...STAGES, "wrapup", "x-ofs"], {
+    run: {
+      ...RUN,
+      exitCodes: { 0: "success", 75: "retry" },
+      retry: { intervalSeconds: 30, ...limits },
+    },
+  });
+}
+
 /**
  * A shared blueprint whose stage `decide` routes on its own output. A component is not an OFS
  * document and is never schema-checked, so these `x-ofs` values are checked only by the
@@ -257,6 +268,20 @@ export const COMMAND_CASES: Case[] = [
       }),
     expect: [["x-ofs/run-retry-interval-too-short", F]],
   },
+  {
+    name: "retry: unchangedSeconds is a limit on its own",
+    base: "full",
+    mutate: (f) => retryWith(f, { unchangedSeconds: 60 }),
+    expect: [],
+  },
+  ...[0, -60, 1.5, "60"].map(
+    (unchangedSeconds): Case => ({
+      name: `retry: an unchangedSeconds of ${JSON.stringify(unchangedSeconds)}, beside a limit that is valid`,
+      base: "full",
+      mutate: (f) => retryWith(f, { unchangedSeconds, timeoutSeconds: 600 }),
+      expect: [["x-ofs/run-retry-unchanged-not-positive", F]],
+    }),
+  ),
   {
     name: "retry: neither a run limit nor a timeout",
     base: "full",
