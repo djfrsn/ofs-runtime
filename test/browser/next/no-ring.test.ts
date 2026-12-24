@@ -8,7 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { json } from "../../ui/helpers.js";
 import { framed, servedShell } from "./shell-support.js";
@@ -57,6 +57,25 @@ async function drawn(page: Page): Promise<void> {
   await framed(page);
   await page.locator("main :is(h1, h2)").first().waitFor();
   await page.waitForTimeout(250);
+}
+
+/** A tab that is off. */
+const OFF = "[role=tab][aria-disabled=true]";
+
+const focused = async (tab: Locator): Promise<boolean> =>
+  (await tab.and(tab.page().locator(":focus")).count()) === 1;
+
+/** The tabs that Tab alone comes to, each once: one that is off says so. */
+async function tabStops(page: Page, presses: number): Promise<string[]> {
+  const stops = new Set<string>();
+  for (let press = 0; press < presses; press += 1) {
+    await page.keyboard.press("Tab");
+    const at = await page.evaluate<string>(
+      "(() => { const at = document.activeElement; return at.getAttribute('role') === 'tab' ? at.textContent + (at.getAttribute('aria-disabled') === 'true' ? ' (off)' : '') : ''; })()",
+    );
+    if (at !== "") stops.add(at);
+  }
+  return [...stops];
 }
 
 describe("a page that was just loaded", () => {
@@ -124,57 +143,56 @@ describe("a page that was just loaded", () => {
     );
     await on(`/${factory.id}/tasks/${tasks[0]?.id}`, async (page) => {
       await drawn(page);
-      const tabs = await page.evaluate<number>(
-        "document.querySelectorAll('[role=tab][aria-disabled=true]').length",
-      );
-      // The views of the page are built; of its side tabs one is not.
-      expect(tabs).toBe(1);
-      const stops: string[] = [];
-      for (let stop = 0; stop < 80; stop += 1) {
-        await page.keyboard.press("Tab");
-        const at = await page.evaluate<string>(
-          "(() => { const at = document.activeElement; return at.getAttribute('role') === 'tab' ? at.textContent + (at.getAttribute('aria-disabled') === 'true' ? ' (off)' : '') : ''; })()",
-        );
-        if (at !== "") stops.push(at);
-      }
-      // One stop for each row of tabs: the tab that is shown.
-      expect([...new Set(stops)]).toEqual(["Timeline", "Metadata"]);
+      // The tabs of a task's page are all built: one stop for each row, the tab that is shown.
+      expect(await page.locator(OFF).count()).toBe(0);
+      expect(await tabStops(page, 80)).toEqual(["Timeline", "Metadata"]);
       await page.getByRole("tab", { name: "Metadata" }).focus();
       await page.keyboard.press("ArrowLeft");
-      const off = page.getByRole("tab", { name: "Artifacts" });
-      await expect.poll(() => off.and(page.locator(":focus")).count()).toBe(1);
-      await page
-        .getByRole("tablist", { name: "About this task" })
-        .getByRole("tooltip", { name: "Not built yet" })
-        .waitFor();
-      await page.keyboard.press("ArrowRight");
-      expect(
-        await page
-          .getByRole("tab", { name: "Metadata" })
-          .and(page.locator(":focus"))
-          .count(),
-      ).toBe(1);
-      // The task's page has one tab that is off. The workbench draws the kit's rows of tabs in
-      // every look and on every surface, each with a tab that is off: Tab stops at none of them.
-      await page.goto(`${base}/workbench?section=tabs`);
-      await page.locator("[role=tab]").first().waitFor();
-      const offInKit = await page.evaluate<number>(
-        "document.querySelectorAll('.bench-component [role=tab][aria-disabled=true]').length",
-      );
-      expect(offInKit).toBeGreaterThanOrEqual(3);
-      const kitStops: boolean[] = [];
-      // The links to the workbench's sections come first, one stop each, and there are more of
-      // them with every part of the kit.
-      for (let stop = 0; stop < 200; stop += 1) {
-        await page.keyboard.press("Tab");
-        const at = await page.evaluate<string>(
-          "(() => { const at = document.activeElement; return at.closest('.bench-component') && at.getAttribute('role') === 'tab' ? String(at.getAttribute('aria-disabled') === 'true') : ''; })()",
-        );
-        if (at !== "") kitStops.push(at === "true");
+      const artifacts = page.getByRole("tab", { name: "Artifacts" });
+      await expect.poll(() => focused(artifacts)).toBe(true);
+      expect(await artifacts.getAttribute("aria-selected")).toBe("true");
+      // Metrics has kinds of measures that are not built, each a tab that is off.
+      await page.goto(`${base}/${factory.id}/metrics`);
+      await drawn(page);
+      expect(await page.locator(OFF).count()).toBe(3);
+      expect(await tabStops(page, 80)).toEqual(["Reliability"]);
+      // The workbench draws the kit's rows of tabs in every look and on every surface, and the row
+      // of a side card, each with a tab that is off: Tab stops at none of them.
+      for (const [section, least] of [
+        ["tabs", 3],
+        ["record", 2],
+      ] as const) {
+        await page.goto(`${base}/workbench?section=${section}`);
+        await page.locator("[role=tab]").first().waitFor();
+        const off = page.locator(`.bench-component ${OFF}`);
+        expect(await off.count(), section).toBeGreaterThanOrEqual(least);
+        const kitStops: boolean[] = [];
+        // The links to the workbench's sections come first, one stop each, and there are more of
+        // them with every part of the kit.
+        for (let stop = 0; stop < 200; stop += 1) {
+          await page.keyboard.press("Tab");
+          const at = await page.evaluate<string>(
+            "(() => { const at = document.activeElement; return at.closest('.bench-component') && at.getAttribute('role') === 'tab' ? String(at.getAttribute('aria-disabled') === 'true') : ''; })()",
+          );
+          if (at !== "") kitStops.push(at === "true");
+        }
+        // It came to the rows of tabs, and in none of them to a tab that is off.
+        expect(kitStops.length, section).toBeGreaterThanOrEqual(least);
+        expect(kitStops.filter(Boolean), section).toEqual([]);
       }
-      // It came to the rows of tabs, and in none of them to a tab that is off.
-      expect(kitStops.length).toBeGreaterThanOrEqual(3);
-      expect(kitStops.filter(Boolean)).toEqual([]);
+      // The arrow keys come to the tab of the side card that is off, and it says why it is.
+      const row = page.getByRole("tablist", {
+        name: "About this, on window",
+      });
+      const facts = row.getByRole("tab", { name: "Facts" });
+      await facts.focus();
+      await page.keyboard.press("ArrowLeft");
+      const later = row.getByRole("tab", { name: "Not built", exact: true });
+      await expect.poll(() => focused(later)).toBe(true);
+      expect(await later.getAttribute("aria-disabled")).toBe("true");
+      await row.getByRole("tooltip", { name: "Not built yet" }).waitFor();
+      await page.keyboard.press("ArrowRight");
+      expect(await focused(facts)).toBe(true);
     });
   });
 });

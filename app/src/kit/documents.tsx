@@ -10,6 +10,8 @@ import { RecordIcon } from "./record-icon.tsx";
 
 /** A document that is open in the place of the timeline, and over it the way back to the task. */
 export function OpenDocument(props: {
+  /** The accessible name of the region it is in. */
+  readonly label: string;
   readonly onBack: () => void;
   readonly children: ReactNode;
 }) {
@@ -20,7 +22,7 @@ export function OpenDocument(props: {
     void back.current?.scrollIntoView({ block: "nearest" });
   }, []);
   return (
-    <section className="ofs-documents" aria-label="Document">
+    <section className="ofs-documents" aria-label={props.label}>
       <button
         ref={back}
         type="button"

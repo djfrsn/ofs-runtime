@@ -11,11 +11,12 @@ const stay = () => {};
 
 const TEXT = "# Notes\n\n- The job starts at 02:00.\n- Keep the old index.";
 
+// A named region: each has its own name here, as a page has one.
 const STATES: readonly BenchState[] = [
   {
     name: "a text document",
-    draw: () => (
-      <OpenDocument onBack={stay}>
+    draw: (surface) => (
+      <OpenDocument label={`A text document, on ${surface}`} onBack={stay}>
         <DocumentShown
           name="notes.md"
           facts="Markdown · version 1 · 412 B · 1h ago"
@@ -41,16 +42,19 @@ const STATES: readonly BenchState[] = [
   },
   {
     name: "none of that name",
-    draw: () => (
-      <OpenDocument onBack={stay}>
+    draw: (surface) => (
+      <OpenDocument
+        label={`No document of that name, on ${surface}`}
+        onBack={stay}
+      >
         <DocumentSaid text="This task has no document named notes.md." />
       </OpenDocument>
     ),
   },
   {
     name: "long text",
-    draw: () => (
-      <OpenDocument onBack={stay}>
+    draw: (surface) => (
+      <OpenDocument label={`A long document, on ${surface}`} onBack={stay}>
         <DocumentShown
           name={`${UNBROKEN}.html`}
           safe="Sandboxed · can't reach this page"
