@@ -142,10 +142,11 @@ jobs:
       - name: Test time against its pins
         if: always()
         run: node quality/time.ts check gate-linux vitest-report.json
-      # Time does not stop a change. Where a change lands, an issue asks for its fix, and
-      # the factory starts a task from it. A forge that does not answer does not fail the job.
+      # Time does not stop a change. On main an issue asks for the fix of what is over its pin
+      # in the median of ten runs, and the factory starts a task from it. A forge that does not
+      # answer does not fail the job.
       - name: Ask for a fix of what is over its pin
-        if: always() && github.event_name != 'pull_request'
+        if: always() && github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -336,10 +337,11 @@ jobs:
       - name: Test time against its pins
         if: always()
         run: node quality/time.ts check gate-windows vitest-report.json
-      # Time does not stop a change. Where a change lands, an issue asks for its fix, and
-      # the factory starts a task from it. A forge that does not answer does not fail the job.
+      # Time does not stop a change. On main an issue asks for the fix of what is over its pin
+      # in the median of ten runs, and the factory starts a task from it. A forge that does not
+      # answer does not fail the job.
       - name: Ask for a fix of what is over its pin
-        if: always() && github.event_name != 'pull_request'
+        if: always() && github.ref == 'refs/heads/main'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}

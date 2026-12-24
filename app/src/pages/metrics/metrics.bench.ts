@@ -8,6 +8,14 @@ import {
   WORSE,
 } from "./autonomy-seed.ts";
 import {
+  PLUGIN_LONG,
+  PLUGIN_NOTHING,
+  PLUGIN_ONE,
+  PLUGIN_PAUSED,
+  PLUGIN_READY,
+  PLUGIN_UNREAD,
+} from "./plugin-seed.ts";
+import {
   FIELDS_ABSENT,
   LONG_NAMES,
   NONE_EVER,
@@ -32,6 +40,17 @@ const spendState = (
   tab: string,
   answers: ReadonlyMap<string, object>,
 ): PageState => ({ name, at: `metrics?tab=${tab}`, answers });
+
+/** A state of the tab a plugin has: `more` is what else the address chooses. */
+const pluginState = (
+  name: string,
+  answers: ReadonlyMap<string, object>,
+  more = "",
+): PageState => ({
+  name: `A plugin's tab: ${name}`,
+  at: `metrics?tab=example.quality%2FProductivity${more}`,
+  answers,
+});
 
 export const BENCH: PageBench = new Map<string, PageState>([
   ["ninety-days", { name: "The last 90 days", answers: READY }],
@@ -162,6 +181,40 @@ export const BENCH: PageBench = new Map<string, PageState>([
       name: "Efficiency: unavailable",
       at: "metrics?tab=efficiency",
       server: "no",
+    },
+  ],
+  ["plugin", pluginState("every kind of card", PLUGIN_READY)],
+  [
+    "plugin-by-worker",
+    pluginState("split by worker", PLUGIN_READY, "&split=worker"),
+  ],
+  [
+    "plugin-all-time",
+    pluginState("all time, by week", PLUGIN_READY, "&range=all"),
+  ],
+  [
+    "plugin-behind",
+    pluginState(
+      "the tasks behind a number",
+      PLUGIN_READY,
+      "&range=30d&measure=example.quality%2Fcycle",
+    ),
+  ],
+  ["plugin-paused", pluginState("the plugin is paused", PLUGIN_PAUSED)],
+  ["plugin-one", pluginState("one number of one task", PLUGIN_ONE)],
+  ["plugin-nothing", pluginState("nothing counted", PLUGIN_NOTHING)],
+  [
+    "plugin-long-names",
+    pluginState("long names", PLUGIN_LONG, "&split=worker"),
+  ],
+  ["plugin-unread", pluginState("cannot be read", PLUGIN_UNREAD)],
+  ["plugin-gone", pluginState("the plugin is gone", READY)],
+  [
+    "plugin-loading",
+    {
+      name: "A plugin's tab: loading",
+      at: "metrics?tab=example.quality%2FProductivity",
+      server: "not yet",
     },
   ],
 ]);

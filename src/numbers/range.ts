@@ -16,6 +16,33 @@ export function inRange(t: number, range: TimeRange): boolean {
   return t >= range.from && t < range.to;
 }
 
+/** The UTC day a time is in, as a count of days. */
+export const dayOf = (t: number): number => Math.floor(t / DAY);
+
+/** When such a day starts, in ms. */
+export const startOf = (day: number): number => day * DAY;
+
+/** The name of such a day: `2026-03-01`. */
+export const dayName = (day: number): string =>
+  new Date(startOf(day)).toISOString().slice(0, 10);
+
+/**
+ * The first and the last UTC day a range touches. One without a start of its own (all time, from
+ * the epoch) starts on the first of `days`, those something happened on; undefined when there is none.
+ */
+export function daySpan(
+  range: TimeRange | undefined,
+  days: Iterable<number>,
+): { first: number; last: number } | undefined {
+  const sorted = [...days].toSorted((a, b) => a - b);
+  const first =
+    range !== undefined && range.from > 0 ? dayOf(range.from) : sorted[0];
+  const last = range === undefined ? sorted.at(-1) : dayOf(range.to - 1);
+  return first === undefined || last === undefined
+    ? undefined
+    : { first, last };
+}
+
 /**
  * Start of the calendar day containing `now`, in a zone `offsetMinutes` east of UTC (UTC+2 is
  * 120; `Date#getTimezoneOffset()` is the negative of this).

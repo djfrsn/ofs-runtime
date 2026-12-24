@@ -21,6 +21,7 @@ import {
   packageState,
   readLastRun,
   readPlugin,
+  registeredOf,
   writeLastRun,
   type LastRun,
   type PackageState,
@@ -158,11 +159,7 @@ function keep(
   else {
     if (run.startMs !== undefined) last.startMs = run.startMs;
     if (run.registered !== undefined)
-      last.registered = {
-        events: [...run.registered.events],
-        jobs: [...run.registered.jobs],
-        views: [...run.registered.views],
-      };
+      last.registered = registeredOf(run.registered);
   }
   writeLastRun(id, factory, last, env);
   return last;

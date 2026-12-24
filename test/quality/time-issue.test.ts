@@ -8,8 +8,15 @@ import { alreadyAsked, FIX_LABEL } from "../../quality/fix-issue.ts";
 import { fixIssue, suiteIssue } from "../../quality/time-issue.ts";
 
 const PIN = { job: "tests", margin: 0.25, fileSeconds: 32, totalSeconds: 100 };
-const SLOW = { name: "test/exec/slow.test.ts", seconds: 33.72 };
 const RUN = "https://example.test/runs/1";
+/** What one run says of a median. */
+const took = (seconds: number) => ({
+  median: seconds,
+  lowest: seconds - 1,
+  highest: seconds + 1,
+  runs: [{ url: RUN, started: "2026-01-01T00:00:00Z", seconds }],
+});
+const SLOW = { name: "test/exec/slow.test.ts", took: took(33.72) };
 
 describe("the issue for a file over its pin", () => {
   const issue = fixIssue("gate-linux", SLOW, PIN, RUN);
@@ -26,7 +33,7 @@ describe("the issue for a file over its pin", () => {
       },
     ]);
     expect(item?.request).toContain(
-      "`test/exec/slow.test.ts` took 33.7 s in the suite `gate-linux`, and one file may take 32 s",
+      "In the suite `gate-linux` the test file `test/exec/slow.test.ts` took 33.7 s, the median of 1 runs of main (lowest 32.7 s, highest 34.7 s), and one file may take 32 s",
     );
     expect(item?.request).toContain(RUN);
     expect(item?.criteria).toHaveLength(3);
@@ -35,7 +42,7 @@ describe("the issue for a file over its pin", () => {
   it("is asked for once: another run's time and address do not make it another issue", () => {
     const later = fixIssue(
       "gate-linux",
-      { ...SLOW, seconds: 40 },
+      { ...SLOW, took: took(40) },
       PIN,
       "other",
     );
@@ -48,7 +55,7 @@ describe("the issue for a file over its pin", () => {
 });
 
 describe("the issue for a suite over its budget", () => {
-  const total = "1225.3 s over 482 files, pinned 1206 s";
+  const total = took(1225.3);
   const slow = ["   26.9 s  test/a.test.ts", "   24.5 s  test/b.test.ts"];
   const files = { slow, worked: [] };
   const issue = suiteIssue("gate-linux", total, files, PIN, RUN);
@@ -64,13 +71,15 @@ describe("the issue for a suite over its budget", () => {
         labels: [{ name: FIX_LABEL }],
       },
     ]);
-    expect(item?.request).toContain(total);
+    expect(item?.request).toContain(
+      "1225.3 s, the median of 1 runs of main (lowest 1224.3 s, highest 1226.3 s), pinned 100 s",
+    );
     expect(item?.request).toContain(slow.join("\n"));
     expect(item?.criteria).toHaveLength(3);
   });
 
   it("is asked for once for each suite, beside the issue for a file", () => {
-    const later = suiteIssue("gate-linux", "1300 s", files, PIN, "other");
+    const later = suiteIssue("gate-linux", took(1300), files, PIN, "other");
     expect(alreadyAsked(later, [issue])).toBe(true);
     const windows = suiteIssue("gate-windows", total, files, PIN, RUN);
     expect(alreadyAsked(windows, [issue])).toBe(false);
