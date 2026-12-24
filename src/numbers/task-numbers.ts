@@ -12,7 +12,12 @@ import {
   type TaskStatusName,
 } from "./facts.js";
 import { isPersonAction } from "./gates.js";
-import { byRuntime, interventionCount } from "./hand-acts.js";
+import {
+  byRuntime,
+  interventionKind,
+  type HandKind,
+  type MindKind,
+} from "./hand-acts.js";
 import { fieldsOf, numberOf, textOf, type PayloadFields } from "./payload.js";
 
 /** Event types `foldTaskNumbers` reads. Readers may fetch only these. */
@@ -86,8 +91,11 @@ export interface TaskNumbers {
   cancels: number;
   /** Acts that only exist when something went wrong (`HAND_DEFINITIONS.hands`). */
   hands: number;
+  /** The same acts by what each was; a kind there was none of is absent. */
+  handKinds: Partial<Record<HandKind, number>>;
   /** Acts that may be a correction or a change of mind: never part of `hands`. */
   changesOfMind: number;
+  mindKinds: Partial<Record<MindKind, number>>;
   /** `task.intervened` events of the kind `note`. */
   notes: number;
   /**
@@ -136,7 +144,9 @@ export function emptyTaskNumbers(taskId: string): TaskNumbers {
     retries: 0,
     cancels: 0,
     hands: 0,
+    handKinds: {},
     changesOfMind: 0,
+    mindKinds: {},
     notes: 0,
     resolved: false,
     rejectedOutputs: 0,
@@ -156,8 +166,21 @@ function text(value: unknown): string | undefined {
 /** What `deniedRequestClass` reads of a refused request. */
 type DeniedRequest = Parameters<typeof deniedRequestClass>[0];
 
-function bump(counts: Record<string, number>, key: string): void {
+function bump<K extends string>(
+  counts: Partial<Record<K, number>>,
+  key: K,
+): void {
   counts[key] = (counts[key] ?? 0) + 1;
+}
+
+function addHand(t: TaskNumbers, kind: HandKind): void {
+  t.hands += 1;
+  bump(t.handKinds, kind);
+}
+
+function addMind(t: TaskNumbers, kind: MindKind): void {
+  t.changesOfMind += 1;
+  bump(t.mindKinds, kind);
 }
 
 /**
@@ -233,7 +256,8 @@ function foldGateAnswer(t: TaskNumbers, payload: PayloadFields): void {
   if (isPersonAction(payload)) t.gateAnswers.person += 1;
   else t.gateAnswers.nonInteractive += 1;
   const gateId = text(payload["gateId"]);
-  if (gateId !== undefined && t.gateModes[gateId] === "limit") t.hands += 1;
+  if (gateId !== undefined && t.gateModes[gateId] === "limit")
+    addHand(t, "limit");
   foldCriteriaChange(t, payload);
   // A recorded decision the answer's text names by id, counted once per decision.
   for (const [id] of (text(payload["text"]) ?? "").matchAll(/\bD[1-9]\d*\b/g)) {
@@ -266,7 +290,7 @@ function foldKickback(t: TaskNumbers, payload: PayloadFields): void {
   const requested = (gate: unknown) =>
     t.namedGateModes[textOf(gate) ?? ""] === "requested";
   // A log that names no gate still says that an answer sent the work back.
-  if (gates.length === 0 || !gates.every(requested)) t.changesOfMind += 1;
+  if (gates.length === 0 || !gates.every(requested)) addMind(t, "rework");
 }
 
 /** The length of a payload field that is a list; undefined for any other value. */
@@ -314,7 +338,7 @@ const FOLDS = new Map<string, Fold>([
     "task.cancelled",
     (t, event, payload) => {
       t.cancels += 1;
-      if (!byRuntime(payload)) t.changesOfMind += 1;
+      if (!byRuntime(payload)) addMind(t, "cancelled");
       setStatus(t, "cancelled", event.time);
     },
   ],
@@ -322,7 +346,7 @@ const FOLDS = new Map<string, Fold>([
     "task.retried",
     (t, event) => {
       t.retries += 1;
-      t.hands += 1;
+      addHand(t, "retried");
       // The end a person resolved is no longer the task's end (`exec/resolution.ts`).
       t.resolved = false;
       setStatus(t, "queued", event.time);
@@ -332,22 +356,18 @@ const FOLDS = new Map<string, Fold>([
     "task.resolved",
     (t, _event, payload) => {
       t.resolved = true;
-      if (!byRuntime(payload)) t.hands += 1;
+      if (!byRuntime(payload)) addHand(t, "resolved");
     },
   ],
   [
     "task.intervened",
     (t, _event, payload) => {
-      const counted = interventionCount(payload);
-      if (counted !== undefined) t[counted] += 1;
+      const kind = interventionKind(payload);
+      if (kind === "note") t.notes += 1;
+      else if (kind !== undefined) addHand(t, kind);
     },
   ],
-  [
-    "message.sent",
-    (t) => {
-      t.changesOfMind += 1;
-    },
-  ],
+  ["message.sent", (t) => addMind(t, "message")],
   [
     "visit.counted",
     (t, event, payload) => {

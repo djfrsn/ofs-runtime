@@ -226,7 +226,7 @@ describe.each(["light", "dark"] as const)("by hand (%s)", (colorScheme) => {
 describe("over the fixture home", () => {
   it("opens on Reliability; a tab is a step in the address that Back undoes, and keeps the range", async () => {
     await on(`/${factory("storefront")}/metrics?range=all`, async (page) => {
-      await page.getByRole("group", { name: "Tasks finished" }).waitFor();
+      await page.getByRole("region", { name: "Finished tasks" }).waitFor();
       expect(await page.getByRole("tab", { selected: true }).innerText()).toBe(
         "Reliability",
       );
@@ -276,7 +276,7 @@ describe("over the fixture home", () => {
         .getByRole("group", { name: "Cost per completed task" })
         .waitFor();
       await page.goBack();
-      await page.getByRole("group", { name: "Tasks finished" }).waitFor();
+      await page.getByRole("region", { name: "Finished tasks" }).waitFor();
       expect(new URL(page.url()).search).toBe("?range=all");
     });
   });

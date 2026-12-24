@@ -123,10 +123,12 @@ interface IconButtonProps extends Omit<NativeButton, "children"> {
   /** What it does, in words: its accessible name. */
   readonly label: string;
   readonly icon: ReactNode;
+  /** With an edge, beside a button that has one. */
+  readonly framed?: boolean;
 }
 
 export function IconButton(props: IconButtonProps) {
-  const { label, icon, ...rest } = props;
+  const { label, icon, framed = false, ...rest } = props;
   return (
     <button
       type="button"
@@ -134,6 +136,7 @@ export function IconButton(props: IconButtonProps) {
       aria-label={label}
       className="kit-button"
       data-look="icon"
+      data-framed={framed}
     >
       {icon}
     </button>
