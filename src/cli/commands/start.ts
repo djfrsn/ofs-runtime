@@ -10,7 +10,7 @@ function serveOptions(command: Command): Command {
   return command
     .option(
       "--serve",
-      "also serve the new control room on 127.0.0.1, in a process this one supervises",
+      "also serve the control room on 127.0.0.1, in a process this one supervises",
     )
     .option(
       "--port <n>",

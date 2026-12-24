@@ -407,7 +407,7 @@ function TaskList({ factory }: { readonly factory: string }) {
       <Unavailable
         what="The server's answer about the tasks cannot be read."
         next="The page and the server may be of two versions. Stop the control room and start it again."
-        action={<Command command="ofs ui --next" />}
+        action={<Command command="ofs ui" />}
       />
     );
   if (data === undefined)

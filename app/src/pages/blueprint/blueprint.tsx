@@ -193,7 +193,7 @@ export function Page({ factory }: { readonly factory: string }) {
           <Unavailable
             what="The blueprint of this factory cannot be read."
             next="The server may have stopped, or the page and the server may be of two versions. Stop the control room and start it again."
-            action={<Command command="ofs ui --next" />}
+            action={<Command command="ofs ui" />}
           />
         </CanvasPaper>
       </Filled>

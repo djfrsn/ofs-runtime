@@ -1,6 +1,6 @@
 # The page of a task
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/task/`](../../app/src/pages/task).
 
 `/<factory>/tasks/<task>` is the page of one task. It has no title of the frame's: the task's name is
@@ -78,9 +78,9 @@ drawing of the page, so they may read the task's name.
 The page reads neither the task's `workspace` nor a repository's folder, so it is the same over
 the answer that names them by whole paths and the one that names them from the runtime's home.
 
-**The page answers a gate, and changes nothing else.** It answers as whoever started the control
+**The page answers a gate.** It answers as whoever started the control
 room, with the rights the command line would give them
-([`ui.md`](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)); the design's PIN and
+([`ui.md`](../ui.md#acting-from-the-page)); the design's PIN and
 its unlock step are not built and not drawn (the owner dropped the PIN). The form of a gate that
 waits is the design's: **Your answer** with one card for each of the gate's answers (none for a
 gate that takes any words), **Note to** the stage's worker, and the row **Send back to…**
@@ -105,7 +105,7 @@ the page shows the gate as it was answered. A server that was started again has 
 more and sends the answer again before it reports a refusal.
 
 **A person's commands.** Five buttons give a command to the server (`POST /api/act/task/...`,
-[`ui.md`](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)), each through the
+[`ui.md`](../ui.md#acting-from-the-page)), each through the
 function its command calls:
 
 | Button | Where | What it does |

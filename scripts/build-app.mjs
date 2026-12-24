@@ -1,4 +1,4 @@
-// Builds the new control room's page (`app/`) into dist/app/page, where `ofs ui --next` serves it
+// Builds the control room's page (`app/`) into dist/app/page, where `ofs ui` serves it
 // from (`build-page.mjs`), and puts the licenses of the fonts it ships beside it: the Open Font
 // License asks that they travel with the fonts. They are outside the page, so nothing serves them.
 import { copyFileSync, mkdirSync } from "node:fs";

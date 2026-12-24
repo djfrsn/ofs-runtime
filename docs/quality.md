@@ -125,7 +125,7 @@ of 300 seconds).
 | Tests and coverage | `npm run test:coverage` | A failing test, or coverage of `src` under the floor: 90% of lines, statements and functions, 80% of branches |
 | The floor | `npm run test:floor` | A gate that accepts a fixture it exists to reject, or rejects it for another reason |
 | The page's package | `npm run check:ui` | Any finding at all in [`ui/`](../ui): it has its own gate and nothing pinned |
-| The new page's package | `npm run check:app` | The same, in [`app/`](../app) |
+| The control room's package | `npm run check:app` | The same, in [`app/`](../app) |
 
 The startup check is part of the tests: see [How long a command takes to start](#how-long-a-command-takes-to-start).
 
@@ -553,7 +553,7 @@ It moves `Date` in the test process only, not in a program the test starts.
 
 ## The page's package
 
-[`ui/`](../ui) is the control room's page: React and Tailwind, its own `package.json` and
+[`ui/`](../ui) is the control room's classic page: React and Tailwind, its own `package.json` and
 lock file, and its own gate (`npm run check` in that folder, or `npm run check:ui` here). It
 started empty, so it has no pins: every rule above applies in full, with the React rules added
 (the rules of hooks, no array index as a key, and no markup written from a string, because
@@ -563,7 +563,7 @@ switches a check off, no HTML sink, and an exact count of `SAFETY:` comments;
 `ui/src/page-source.test.ts` adds that the page's HTML has no inline style, handler or script
 and that no source loads anything from another origin.
 
-`ofs ui` serves this page, built into `dist/ui/app`. Its browser tests are in
+`ofs ui --classic` serves this page, for one release, built into `dist/ui/app`. Its browser tests are in
 `test/browser/app/`. The page it replaced, under `src/ui/web`, has been deleted (decision 233),
 and with it everything the gate held only for that page: its pins (the `ui` total fell from 343
 to 18), the browser override of `.oxlintrc.json`, its Knip entry and its exclusion from the
@@ -575,12 +575,12 @@ entry: an exported type is not reported as unused because only the page imports 
 in it is imported by the server, its tests or the page. The file's `max-lines` pin moved with it
 from `src/ui/web/api-types.ts`, unchanged.
 
-[`app/`](../app) is the page of `ofs ui --next` ([`ui.md`](ui.md#the-new-control-room---next)): a
+[`app/`](../app) is the page of `ofs ui` ([`ui.md`](ui.md#the-page)): a
 package of the same kind, with a copy of the same rules, its own coverage floor and nothing pinned
 (`npm run check:app`). It is built into `dist/app/page`, and its browser tests are in
 `test/browser/next/`. Its server, `src/app/server/`, is part of the root's gate. The server tests of
-`test/ui` run twice, as two projects of `vitest.config.ts`: `suite` against the server of `ofs ui`,
-and `next-server` against the new one (`OFS_TEST_UI_SERVER=next`, read in `test/ui/helpers.ts`). For
+`test/ui` run twice, as two projects of `vitest.config.ts`: `suite` against the server of
+`ofs ui --classic`, and `next-server` against the one of `ofs ui` (`OFS_TEST_UI_SERVER=next`, read in `test/ui/helpers.ts`). For
 one of them alone: `npx vitest run --project next-server test/ui/server.test.ts`.
 
 ## Changing the gate

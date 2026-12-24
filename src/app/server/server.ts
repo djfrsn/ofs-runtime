@@ -1,6 +1,6 @@
 /**
- * The new control room's server (`ofs ui --next`), on Hono (docs/design/ui-transition.md). It holds
- * what `ofs ui` holds:
+ * The control room's server (`ofs ui`, `ofs start --serve`), on Hono (docs/design/ui-transition.md). It holds
+ * what the classic page's server (`ofs ui --classic`) holds:
  *
  * - It listens on loopback only (`loopback.ts`), unless it is given one other address or name and
  *   an access that is not the open one (`network.ts`, which refuses anything else).
@@ -50,7 +50,7 @@ import { startedBy } from "./started-by.js";
 import { FactoryStores } from "./stores.js";
 import { colourThemes, readColourTheme } from "./theme.js";
 
-/** What the page is made of: as `ofs ui`, and the fonts it ships. */
+/** What the page is made of: as the classic page, and the fonts it ships. */
 const KINDS: ServedKinds = new Map([...PAGE_KINDS, [".woff2", "font/woff2"]]);
 
 /**

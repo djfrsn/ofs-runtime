@@ -1,6 +1,6 @@
 /**
  * What stands in the page area: the title, and the page that is registered for the address
- * (`pages/registry.ts`), or where to find in `ofs ui` what will be here. It names no page itself.
+ * (`pages/registry.ts`), or where else to find what will be here. It names no page itself.
  */
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useLayoutEffect, useState } from "react";
@@ -206,7 +206,7 @@ function BuiltPage(props: {
         <Unavailable
           what="This page could not be loaded."
           next="Reload it in the browser. If the server has stopped, start it again first."
-          action={<Command command="ofs ui --next" />}
+          action={<Command command="ofs ui" />}
         />
       )}
     </Titled>
@@ -222,7 +222,7 @@ function NotBuilt(props: {
     <>
       {props.event !== undefined && <Text text={`Event ${props.event}`} />}
       <Empty
-        what="This page of the new control room is not built yet."
+        what="This page of the control room is not built yet."
         next={next}
         action={command !== undefined && <Command command={command} />}
       />
@@ -244,7 +244,7 @@ function bodyOf(shown: Shown): ReactNode {
         <Unavailable
           what="The control room's server does not answer."
           next="The page asks again by itself. If the server has stopped, start it again."
-          action={<Command command="ofs ui --next" />}
+          action={<Command command="ofs ui" />}
         />
       );
     case "no-factory":

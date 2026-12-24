@@ -224,15 +224,15 @@ describe("no answer names a folder of this machine", () => {
   });
 
   /**
-   * In `ofs ui` a task's answer says where its workspace and the worktree of each of its
+   * In `ofs ui --classic` a task's answer says where its workspace and the worktree of each of its
    * repositories are, for the person at this machine who goes there. They are under the runtime's
    * home, which the owner allowed a page to show (question 5 of docs/design/ui-transition.md, gap
-   * G5). These two are the only such places, and no other answer has one. `ofs ui --next` has none.
+   * G5). These two are the only such places, and no other answer has one. `ofs ui` has none.
    */
   const KNOWN =
     /^\/api\/task\/t-[^/ ]+ \.task\.(workspace|repositories\[\d+\]\.path): /;
 
-  it("the list of tasks, and every task of the fixture with its events: at most, in ofs ui, a task's workspace and worktrees", async () => {
+  it("the list of tasks, and every task of the fixture with its events: at most, in ofs ui --classic, a task's workspace and worktrees", async () => {
     const found: string[] = [];
     let worktrees = 0;
     let visits = 0;

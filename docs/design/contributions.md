@@ -64,7 +64,7 @@ way.
   is a valid view, and if not, where and why.
 - **The fixtures**: every `*.view.json` in
   [`app/src/view/fixtures/`](../../app/src/view/fixtures) is drawn at `/workbench?section=views` of
-  `ofs ui --next`. `every-component.view.json` uses each component once, with some of its fields. It
+  `ofs ui`. `every-component.view.json` uses each component once, with some of its fields. It
   does not have: the `gap` of a row or a grid; a plain `text`; the `empty` words of a component; the
   `to` of a row in a table or a timeline; a column or a value of the type status, link or sparkline,
   a time in a table or a number in a `keyvalue`; a stacked, line or distribution chart; a choice

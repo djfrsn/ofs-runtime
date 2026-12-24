@@ -327,7 +327,7 @@ test("without a file of the person's, Custom is off and the command that gives o
   const appearance = region("Appearance");
   const custom = within(appearance).getByRole("radio", { name: /^Custom/ });
   expect(custom.getAttribute("aria-disabled")).toBe("true");
-  expect(appearance.textContent).toContain("ofs ui --next --theme <file.css>");
+  expect(appearance.textContent).toContain("ofs ui --theme <file.css>");
   expect(appearance.textContent).not.toMatch(/~\/|\.ofs\//);
 });
 
