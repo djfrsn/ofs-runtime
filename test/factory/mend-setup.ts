@@ -3,7 +3,8 @@
  * task's worktree cut before that, a fake check and a fake `gh`. The script is run as the program
  * the stage `mend` runs, in the task's worktree.
  */
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   existsSync,
   mkdtempSync,
@@ -15,6 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { test } from "vitest";
 import { z } from "zod";
 import { landingPaths } from "../../factory/land/direct.mjs";
 import { fakeGh, type FakeGh } from "../helpers/fake-gh.js";
@@ -95,7 +97,7 @@ export interface Mending {
   broken: () => string;
   /** What the runtime gives the stage's command. */
   given: (red: string, file: string) => NodeJS.ProcessEnv;
-  run: (red: string, env?: NodeJS.ProcessEnv, mode?: string[]) => Ran;
+  run: (red: string, env?: NodeJS.ProcessEnv, mode?: string[]) => Promise<Ran>;
   checksRun: () => number;
   /** The task's branch. */
   head: () => string;
@@ -104,7 +106,7 @@ export interface Mending {
   cleanUp: () => void;
 }
 
-export function makeMending(): Mending {
+function makeMending(): Mending {
   const dir = mkdtempSync(join(tmpdir(), "ofs-test-mending-"));
   const at = makeLanding(dir);
   const gh = fakeGh(dir, []);
@@ -159,17 +161,29 @@ if (fs.existsSync("broken.txt")) { console.log("greeting.test: broken"); process
       gh.script([...redAgain(red), commitAt(green, [{}])]);
       return red;
     },
-    run: (red, env = {}, mode = []) => {
+    run: async (red, env = {}, mode = []) => {
       const file = join(dir, "outputs.json");
       writeFileSync(file, "");
-      const ran = spawnSync(process.execPath, [SCRIPT, ...mode], {
+      const child = spawn(process.execPath, [SCRIPT, ...mode], {
         cwd: tree,
-        encoding: "utf8",
         env: { ...given(red, file), ...env },
+        stdio: ["ignore", "pipe", "pipe"],
       });
+      let out = "";
+      let err = "";
+      child.stdout.setEncoding("utf8").on("data", (text: string) => {
+        out += text;
+      });
+      child.stderr.setEncoding("utf8").on("data", (text: string) => {
+        err += text;
+      });
+      const [code] = z
+        .tuple([z.number().nullable()])
+        .rest(z.unknown())
+        .parse(await once(child, "close"));
       const text = readFileSync(file, "utf8");
       const outputs = Outputs.parse(text === "" ? {} : JSON.parse(text));
-      return { code: ran.status, err: ran.stderr, out: ran.stdout, ...outputs };
+      return { code, err, out, ...outputs };
     },
     checksRun: () =>
       existsSync(checks)
@@ -191,3 +205,15 @@ if (fs.existsSync("broken.txt")) { console.log("greeting.test: broken"); process
     },
   };
 }
+
+/**
+ * A test with a mending of its own, so that tests can run beside each other: each mostly waits for
+ * the script, and the script for `git` and `gh`.
+ */
+export const it = test.extend<{ m: Mending }>({
+  m: async ({ onTestFinished }, use) => {
+    const m = makeMending();
+    onTestFinished(m.cleanUp);
+    await use(m);
+  },
+});

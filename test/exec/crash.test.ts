@@ -157,6 +157,25 @@ async function runScenario(name: string, crash: Scenario) {
   return result;
 }
 
+/**
+ * Runs `scenario` for 1 to `count`, several at a time: each has a factory and a store of its own,
+ * and half of its time it waits for the commands of its checks.
+ */
+async function each(
+  count: number,
+  scenario: (n: number) => Promise<void>,
+): Promise<void> {
+  let next = 1;
+  const worker = async () => {
+    while (next <= count) {
+      const n = next;
+      next += 1;
+      await scenario(n);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+}
+
 describe("crash at every step", () => {
   it("continues from the last committed step and ends with the same log", async () => {
     const baseline = await runScenario("baseline", {});
@@ -169,7 +188,7 @@ describe("crash at every step", () => {
     // One `turn.started` per turn asked, and a `turn.completed` for each of them.
     expect(startedTurns(baseline.events)).toBe(totalCalls);
 
-    for (let n = 1; n <= totalSteps; n += 1) {
+    await each(totalSteps, async (n) => {
       const run = await runScenario(`after-step-${n}`, { afterStep: n });
       expect(run.crashed, `crash after step ${n}`).toBe(true);
       expect(run.outcome.status, `crash after step ${n}`).toBe("completed");
@@ -181,9 +200,9 @@ describe("crash at every step", () => {
         (e) => e.type === "runner.started" && e.payload.takeover !== undefined,
       );
       expect(tookOver, `crash after step ${n}`).toBe(n < totalSteps);
-    }
+    });
 
-    for (let k = 1; k <= totalCalls; k += 1) {
+    await each(totalCalls, async (k) => {
       const run = await runScenario(`mid-turn-${k}`, { onCall: k });
       expect(run.crashed, `crash in turn ${k}`).toBe(true);
       expect(run.outcome.status, `crash in turn ${k}`).toBe("completed");
@@ -195,9 +214,9 @@ describe("crash at every step", () => {
       expect(startedTurns(run.events), `crash in turn ${k}`).toBe(
         totalCalls + 1,
       );
-    }
+    });
 
-    for (let k = 1; k <= totalCalls; k += 1) {
+    await each(totalCalls, async (k) => {
       const run = await runScenario(`after-turn-${k}`, { afterTurn: k });
       expect(run.crashed, `crash after turn ${k}`).toBe(true);
       expect(run.outcome.status, `crash after turn ${k}`).toBe("completed");
@@ -207,6 +226,6 @@ describe("crash at every step", () => {
       expect(startedTurns(run.events), `crash after turn ${k}`).toBe(
         totalCalls + 1,
       );
-    }
+    });
   }, 120_000);
 });

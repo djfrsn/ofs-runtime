@@ -33,7 +33,7 @@ import {
 } from "./own-factory-yaml.js";
 import { cli, fakeDrivers, gateIdFrom, present, useTemp } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 const PR_URL = "https://github.com/gigabrain-os/ofs-runtime/pull/42";
 const ROOT = dirname(fileURLToPath(new URL("../../factory", import.meta.url)));
 
@@ -231,7 +231,7 @@ async function mended(strategy: string) {
   };
 }
 
-describe("factory/ when main is red", () => {
+describe.concurrent("factory/ when main is red", () => {
   it("watches main, entering at the stage mend, and reverts first", async () => {
     const { loaded } = await loadFactory(FACTORY);
     expect(loaded?.automations["main-red"]?.data).toMatchObject({
@@ -270,14 +270,10 @@ describe("factory/ when main is red", () => {
     expect(task.pushed()("%P")).toContain(task.red);
   });
 
-  it("is not called landed when it is cancelled while main is still red", async () => {
+  it("is not called landed when it is cancelled at the mend gate while main is still red", async () => {
     const asked = await mended("strategy.mjs");
     expect(asked.gates(), asked.why()).toEqual(["mend"]);
     expect(await asked.resolvedAfterCancel()).toBe(false);
-
-    const reverted = await mended("strategy.revert-first.mjs");
-    expect(reverted.gates(), reverted.why()).toEqual(["ship"]);
-    expect(await reverted.resolvedAfterCancel()).toBe(false);
   });
 
   it("asks at the gate when the strategy asks, and does what the person answers", async () => {
@@ -292,7 +288,12 @@ describe("factory/ when main is red", () => {
       "ship",
     ]);
     expect(reverted.pushed()("%s")).toBe('Revert "Greet louder"');
+    // A revert that is cancelled while main is still red is not called landed either.
+    expect(reverted.gates()).toEqual(["mend", "ship"]);
+    expect(await reverted.resolvedAfterCancel()).toBe(false);
+  });
 
+  it("stops at the gate when the person says so", async () => {
     const left = await mended("strategy.mjs");
     await left.answer("stop");
     expect(left.stages()).toEqual(["mend"]);

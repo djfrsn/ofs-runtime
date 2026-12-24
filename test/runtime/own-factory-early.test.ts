@@ -6,7 +6,7 @@
  * `early.mjs` decides by itself is in `test/factory/early.test.ts`; with the early checks off the
  * factory runs in `own-factory.test.ts`.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { OfsEvent } from "../../src/exec/events.js";
@@ -49,7 +49,7 @@ import {
   useTemp,
 } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 const PR_URL = "https://github.com/gigabrain-os/ofs-runtime/pull/42";
 /** The scripts the factory's command stages run, as the task's worktree holds them. */
 const SEED = {
@@ -104,13 +104,27 @@ interface Seen {
   creates: string[][];
 }
 
-async function setup(rounds: Round[], seed: Record<string, string> = SEED) {
+async function setup(
+  rounds: Round[],
+  options: { seed?: Record<string, string>; maxVisits?: number } = {},
+) {
+  const { seed = SEED, maxVisits } = options;
   const home = temp("home");
   const factory = factoryCopy(
     temp("factory"),
     join(temp("checks"), "log"),
     "wait",
   );
+  if (maxVisits !== undefined) {
+    const file = join(factory, "factory.yaml");
+    const shipped = readFileSync(file, "utf8");
+    // The limit the factory ships, for every stage that names none.
+    expect(shipped).toMatch(/^    maxVisits: 6$/m);
+    writeFileSync(
+      file,
+      shipped.replace(/^    maxVisits: 6$/m, `    maxVisits: ${maxVisits}`),
+    );
+  }
   const { remote, checkout } = makeDeliveryRepos(
     temp("remote"),
     temp("checkout"),
@@ -258,27 +272,47 @@ const ROUND = [
   "early_result",
 ];
 
-describe("factory/ with the early checks", () => {
-  it("opens a draft before the review, and sends an approved change back when the checks failed", async () => {
-    const s = await setup([{ forge: red }, { forge: GREEN }]);
+describe.concurrent("factory/ with the early checks", () => {
+  it("opens a draft before the review, and sends the change back with the findings and the failed checks in one round, and an approved one when its checks failed", async () => {
+    const s = await setup([
+      { verdict: "changes_requested", forge: red },
+      { forge: red },
+      { forge: GREEN },
+    ]);
     const task = await s.run();
     expect(task.status, task.why).toBe("waiting_gate");
     const events = s.events(task.id);
-    expect(stagesOf(events)).toEqual([...ROUND, ...ROUND, "deliver", "ship"]);
+    expect(stagesOf(events)).toEqual([
+      ...ROUND,
+      ...ROUND,
+      ...ROUND,
+      "deliver",
+      "ship",
+    ]);
 
     // Before each review the reviewed commit was on the remote, in one draft pull request.
-    expect(s.seen).toHaveLength(2);
+    expect(s.seen).toHaveLength(3);
     for (const at of s.seen) {
       expect(at.pushed).toBe(at.commit);
       expect(at.creates).toHaveLength(1);
       expect(at.creates[0]).toContain("--draft");
     }
-    expect(s.seen[0]?.commit).not.toBe(s.seen[1]?.commit);
+    expect(new Set(s.seen.map((at) => at.commit)).size).toBe(3);
 
-    // The implementer was told which job failed and what it printed.
-    expect(s.prompt(2)).toContain(FAILED_JOB);
-    expect(s.prompt(2)).toContain(FAILED_LINE);
+    // The implementer was told what the review found, which job failed and what it printed, and
+    // after the approval the failed job alone.
+    expect(s.turnsOf("implement")).toBe(3);
+    for (const text of [FINDING, FAILED_JOB, FAILED_LINE])
+      expect(s.prompt(2)).toContain(text);
+    expect(s.prompt(3)).not.toContain(FINDING);
+    expect(s.prompt(3)).toContain(FAILED_JOB);
+    expect(s.prompt(3)).toContain(FAILED_LINE);
     expect(results(events)).toMatchObject([
+      {
+        result: "implement",
+        review: { verdict: "changes_requested" },
+        checks: "red",
+      },
       {
         result: "implement",
         review: { verdict: "approved", findings: [] },
@@ -289,7 +323,7 @@ describe("factory/ with the early checks", () => {
 
     // The control room still takes the review, with its answers, for the task's last review.
     expect(lastReview(events)).toMatchObject({
-      view: { stage: "review", visit: 2, verdict: "approved" },
+      view: { stage: "review", visit: 3, verdict: "approved" },
       answers: [{ id: "AC1", met: true }],
     });
 
@@ -298,18 +332,6 @@ describe("factory/ with the early checks", () => {
     expect(
       refsOf(s.remote).filter((ref) => !ref.startsWith("refs/heads/main ")),
     ).toEqual([expect.stringContaining(`refs/heads/ofs/${task.id} `)]);
-  });
-
-  it("gives the implementer the review's findings and the failed checks in one round", async () => {
-    const s = await setup([
-      { verdict: "changes_requested", forge: red },
-      { forge: GREEN },
-    ]);
-    const task = await s.run();
-    expect(task.status, task.why).toBe("waiting_gate");
-    expect(s.turnsOf("implement")).toBe(2);
-    for (const text of [FINDING, FAILED_JOB, FAILED_LINE])
-      expect(s.prompt(2)).toContain(text);
   });
 
   it("waits for checks that still run, and goes on when they end green", async () => {
@@ -351,37 +373,43 @@ describe("factory/ with the early checks", () => {
   });
 });
 
-describe("what else the early checks touch in factory/", () => {
+describe.concurrent("what else the early checks touch in factory/", () => {
   // A task that was open when the script came to main has a worktree without it.
-  it.each([
-    [undefined, "deliver"],
-    ["changes_requested", "implement"],
-  ] as const)(
-    "lets the review decide in a worktree without the script: %s",
-    async (verdict, result) => {
-      const older = Object.fromEntries(
-        Object.entries(SEED).filter(([path]) => !path.endsWith("early.mjs")),
-      );
-      const round: Round = { forge: GREEN };
-      if (verdict !== undefined) round.verdict = verdict;
-      const s = await setup([round, { forge: GREEN }], older);
-      const task = await s.run();
-      expect(task.status, task.why).toBe("waiting_gate");
-      expect(results(s.events(task.id))[0]).toMatchObject({
-        result,
+  it("lets the review decide in a worktree without the script, whatever its verdict", async () => {
+    const seed = Object.fromEntries(
+      Object.entries(SEED).filter(([path]) => !path.endsWith("early.mjs")),
+    );
+    const s = await setup(
+      [{ verdict: "changes_requested", forge: GREEN }, { forge: GREEN }],
+      { seed },
+    );
+    const task = await s.run();
+    expect(task.status, task.why).toBe("waiting_gate");
+    const without = {
+      checks: "unused",
+      reason: expect.stringContaining("no factory/land/early.mjs"),
+    };
+    expect(results(s.events(task.id))).toMatchObject([
+      {
+        ...without,
+        result: "implement",
         review: {
-          verdict: verdict ?? "approved",
-          findings: verdict === undefined ? [] : [{ description: FINDING }],
+          verdict: "changes_requested",
+          findings: [{ description: FINDING }],
         },
-        checks: "unused",
-        reason: expect.stringContaining("no factory/land/early.mjs"),
-      });
-    },
-  );
+      },
+      {
+        ...without,
+        result: "deliver",
+        review: { verdict: "approved", findings: [] },
+      },
+    ]);
+  });
 
+  // Two rounds in place of the six it ships: the gate is the same, and each round is a delivery.
   it("shows the review's findings at the gate of the visit limit", async () => {
     const refused: Round = { verdict: "changes_requested", forge: GREEN };
-    const s = await setup(Array.from({ length: 6 }, () => refused));
+    const s = await setup([refused, refused], { maxVisits: 2 });
     const task = await s.run();
     expect(task.status, task.why).toBe("waiting_gate");
     const opened = s
