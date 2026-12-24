@@ -14,16 +14,20 @@ overview the frame already has.
 In the middle of the page, under the title "Start a new factory task", stands a box for the
 request, and under it a row of small controls:
 
-- **+** attaches a document. A page cannot learn where a file a person chooses is on the disk, so
-  the path is typed, as the terminal would find it. Only `.html`, `.htm`, `.md` and `.txt` are
-  taken, as `--attach` takes them, and each path once. An attached file is a mark over the text of
-  the request, with a cross that takes it away.
+- **+** attaches documents. It opens the system's own file chooser, where several files can be
+  chosen at once. The page reads their text and sends it with the request, so the server opens no
+  file. Only `.html`, `.htm`, `.md` and `.txt` are taken, 2 MiB each and 8 MiB together, as
+  `--attach` takes them; a file that is not taken is named in a toast with the reason. An attached
+  file is a mark over the text of the request, with a cross that takes it away. Its name in the task
+  is the file's, with a dash for what a document's name cannot have (`My notes.md` is
+  `My-notes.md`), and a number when another one has that name. In the task it stands in the tab
+  **Documents** and among the **Artifacts** ([`task.md`](task.md)).
 - At the end, the button that starts the task. The design has the words "Runs on this machine"
   before it; they are left out, and nothing stands in their place.
 
-**Start task** is on when the server says this session may start a task, a request is written, no
-field is marked and no file is attached; else it is off, and its tooltip says which of these it is.
-A click sends the request, the key, the name and the criteria once: the button is busy from the
+**Start task** is on when the server says this session may start a task, a request is written
+and no field is marked; else it is off, and its tooltip says which of these it is.
+A click sends the request, the key, the name, the criteria and the attached files once: the button is busy from the
 click until the page has gone to the task, and a second click sends nothing. The task is queued; a
 runner runs it. With no runner alive the page says so in a toast as it goes to the task, with
 `ofs start`. What the server refuses stands under the fields in its own words ("The task was not
@@ -31,8 +35,8 @@ started"), and the request can be put right and sent again. A control room start
 `--read-only`, one reached with an access token, and a server without acting routes start nothing:
 the line over the command says why.
 
-A task with attached files starts from a terminal: the file is read where the command runs, and the
-server opens no file a page names. The same holds for `--stage`, `--risk`, `--effort` and `--onto`.
+`--stage`, `--risk`, `--effort` and `--onto` are not on the page: a task that needs one starts from a
+terminal.
 
 While nothing is written the page is the design's alone: the title, the box, the suggestions and
 the drawing. With the first word of a request, three fields the design does not have come under the
@@ -45,7 +49,9 @@ names `'<a file with the criteria>'` and a line says to save them to one. Under 
 the command, with a button that copies it. Nothing the design has moves when they come; they come at once, with no animation. They go again when
 the request is emptied and no field holds a value; a field that holds one keeps them. A key or a
 name that `ofs run` would refuse is marked where it is typed, in the runtime's own rules
-([`cli.md`](../cli.md)); the page cannot know whether an attached file exists. While there is no request, or a
+([`cli.md`](../cli.md)). An attached file
+stands in the command by its name, and a line says to put its path there: a page cannot learn where
+a chosen file is on the disk. While there is no request, or a
 field is marked, there is no command, and a line says what is missing. The keyboard goes from the
 request through the box's controls and the suggestions to the fields, and then to the button that
 copies.
@@ -76,6 +82,5 @@ Not there, or not as the design has it:
 - The list of templates that opens from the T, and the mark "Template: …" in the box: with no
   templates there is nothing to open or to mark. The mark's look is the one an attached file has.
 - A plan by the foreman before the task starts. The runtime has none.
-- The **+** opens a place to type a path and not the system's file chooser.
 - A factory that cannot run, or whose files do not validate, has the same page: `ofs run` refuses
   such a factory itself, with the reason.

@@ -335,12 +335,18 @@ export function listPluginsAction(
   });
 }
 
-function registeredLines({ events, jobs, views }: Declarations): string[] {
-  return [
+function registeredLines(registered: Declarations): string[] {
+  const { events, jobs, views, measures = [] } = registered;
+  const lines = [
     `    events: ${listed(events)}`,
     `    jobs: ${listed(jobs.map((job) => `${job.id} every ${job.interval}`))}`,
     `    views: ${listed(views.map((view) => `${view.id} on a ${view.attach}`))}`,
   ];
+  if (measures.length > 0)
+    lines.push(
+      `    measures: ${plain(listed(measures.map(({ id, group }) => `${id} under ${group}`)))}`,
+    );
+  return lines;
 }
 
 function factoryLines(

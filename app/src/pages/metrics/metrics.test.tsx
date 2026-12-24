@@ -83,9 +83,11 @@ test.each(STATES)(
 );
 
 test("no state of the workbench is missing from the test above", () => {
-  // The states of the Spend and the Efficiency tabs are in `spend.test.tsx`.
+  // Those of the Spend and the Efficiency tabs are in `spend.test.tsx`, a plugin's in `plugin-tab.test.tsx`.
   expect(STATES.map(([state]) => state)).toEqual(
-    [...BENCH.keys()].filter((state) => !/^(?:spend|efficiency)/.test(state)),
+    [...BENCH.keys()].filter(
+      (state) => !/^(?:spend|efficiency|plugin)/.test(state),
+    ),
   );
 });
 

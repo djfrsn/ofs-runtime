@@ -422,6 +422,19 @@ export function writeLastRun(
   writeWhole(factoryFile(placeOf(env, "runs", id), factory), run);
 }
 
+/** What a plugin declared, as it is kept of a start; `measures` only for one that sent the field. */
+export const registeredOf = ({
+  events,
+  jobs,
+  views,
+  measures,
+}: Declarations): NonNullable<LastRun["registered"]> => ({
+  events: [...events],
+  jobs: [...jobs],
+  views: [...views],
+  ...(measures !== undefined && { measures }),
+});
+
 /**
  * Keeps what a plugin declared in a start for a delivery or a job, beside what `doctor` kept of its last
  * start; nothing is written when it declares what it did before.
@@ -433,11 +446,7 @@ export function keepDeclared(
   env: NodeJS.ProcessEnv,
 ): void {
   const before = readLastRun(id, factory, env);
-  const registered = {
-    events: [...declared.events],
-    jobs: [...declared.jobs],
-    views: [...declared.views],
-  };
+  const registered = registeredOf(declared);
   if (JSON.stringify(before?.registered) === JSON.stringify(registered)) return;
   const at = before?.at ?? new Date().toISOString();
   writeLastRun(id, factory, { ...before, at, registered }, env);

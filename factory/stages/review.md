@@ -1,5 +1,5 @@
 Use the runtime's check results: the change passed the checkpoint and the whole gate before it
-reached you. Review the diff without rerunning the gate. The clean delivery check runs after approval. Check results from earlier visits are historical.
+reached you. Review the diff without rerunning the gate. After approval the delivery runs a quick check with main taken in, and the landing the whole gate. Check results from earlier visits are historical.
 
 This repository is a runtime that keeps people in control of coding agents. For the kinds
 of finding that block beyond the criteria, this is where they are found here:

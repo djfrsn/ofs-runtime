@@ -62,6 +62,11 @@ function recordLine(
     const about = `view ${view.id} on a ${view.attach}`;
     return `${plain([time, plugin, task, about, view.title].join("  "))}\n`;
   }
+  if (record.record === "measure") {
+    const { measure, time, task, value, unknown = "" } = record;
+    const says = value === undefined ? `not known yet: ${unknown}` : value;
+    return `${plain([time, plugin, task, `measure ${measure}`, says].join("  "))}\n`;
+  }
   const { time, task, kind, status, link } = record;
   const before = plain([time, plugin, task, kind, status].join("  "));
   const text = plain(record.text.replace(/\s+/g, " ").trim());

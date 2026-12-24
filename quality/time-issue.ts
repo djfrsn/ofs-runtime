@@ -3,7 +3,7 @@
  * a change (docs/quality.md, "Time is pinned"), so something else has to come of it: the issue has
  * the label this repository's factory polls, and its text is a request with acceptance criteria.
  */
-import { type FixIssue, type OpenIssue, plain } from "./fix-issue.ts";
+import { type FixIssue, plain } from "./fix-issue.ts";
 import {
   type FileSpan,
   type Suite,
@@ -11,6 +11,7 @@ import {
   type SuitePin,
   slowest,
 } from "./time-budget.ts";
+import { type Spread, spreadText } from "./time-median.ts";
 
 /**
  * The line by which CI finds its own issue or comment for a file in a suite. It is a comment of
@@ -35,38 +36,58 @@ export function saysSuite(
   );
 }
 
-/** The open issues for a file, whichever suite each was opened for. */
-export function issuesFor(
+/** Those of the issues that are for a file, whichever suite each was opened for. */
+export function issuesFor<Issue extends FixIssue>(
   file: string,
-  open: readonly OpenIssue[],
-): OpenIssue[] {
-  return open.filter((issue) =>
+  issues: readonly Issue[],
+): Issue[] {
+  return issues.filter((issue) =>
     SUITE_NAMES.some((suite) => saysSuite(issue, file, suite)),
   );
+}
+
+/** A test file, and what it took in the runs that count. */
+export interface SlowFile {
+  readonly name: string;
+  readonly took: Spread;
+}
+
+/** The runs a median stands on, one line each. */
+function runList({ runs }: Spread): string {
+  return runs
+    .map(
+      ({ url, started, seconds }) =>
+        `- ${started}: ${seconds.toFixed(1)} s, ${url}`,
+    )
+    .join("\n");
 }
 
 /** What is written on a file's open issue when the file is over in another suite too. */
 export function alsoOver(
   suite: Suite,
-  { name, seconds }: FileSpan,
+  { name, took }: SlowFile,
   pin: SuitePin,
   run: string,
 ): string {
   return `${suiteMarker(name, suite)}
-The test file \`${name}\` is over its limit in the suite \`${suite}\` too: it took ${seconds.toFixed(1)} s, and one file may take ${pin.fileSeconds} s there. Seen in ${run}. Measure the change for this suite as well.
+The test file \`${name}\` is over its limit in the suite \`${suite}\` too: it took ${spreadText(took)}, and one file may take ${pin.fileSeconds} s there. Seen in ${run}. Measure the change for this suite as well.
 `;
 }
 
 export function fixIssue(
   suite: Suite,
-  { name, seconds }: FileSpan,
+  { name, took }: SlowFile,
   pin: SuitePin,
   run: string,
 ): FixIssue {
   return {
     title: fileTitle(name, suite),
     body: `${suiteMarker(name, suite)}
-The test file \`${name}\` took ${seconds.toFixed(1)} s in the suite \`${suite}\`, and one file may take ${pin.fileSeconds} s (docs/quality.md, "Time is pinned"). Seen in ${run}. When CI finds the file over its limit in another suite too, it says so in a comment on this issue, with the numbers.
+In the suite \`${suite}\` the test file \`${name}\` took ${spreadText(took)}, and one file may take ${pin.fileSeconds} s (docs/quality.md, "Time is pinned"). Seen in ${run}. When CI finds the file over its limit in another suite too, it says so in a comment on this issue, with the numbers.
+
+The runs:
+
+${runList(took)}
 
 Find what the time goes to and remove it: setup that is repeated, programs started more often than the cases need, waiting. Where the cases need the time, split the file.
 
@@ -113,19 +134,27 @@ export interface SuiteFiles {
   readonly worked: readonly WorkedOn[];
 }
 
-/** For all files of a suite together. `total` says what they took. */
+export function suiteTitle(suite: Suite): string {
+  return `Make the suite ${suite} fit its time budget`;
+}
+
+/** For all files of a suite together. `took` is what they took, added up, in the runs that count. */
 export function suiteIssue(
   suite: Suite,
-  total: string,
+  took: Spread,
   { slow, worked }: SuiteFiles,
   pin: SuitePin,
   run: string,
 ): FixIssue {
   return {
-    title: `Make the suite ${suite} fit its time budget`,
-    body: `The files of the suite \`${suite}\` took more time together than they may: ${total} (docs/quality.md, "Time is pinned"). Seen in ${run}.
+    title: suiteTitle(suite),
+    body: `The files of the suite \`${suite}\` took more time together than they may: ${spreadText(took)}, pinned ${pin.totalSeconds} s (docs/quality.md, "Time is pinned"). Seen in ${run}.
 
-The slowest files of that run, from the first test's start to the last test's end:
+The runs:
+
+${runList(took)}
+
+The slowest files by their median over these runs, from the first test's start to the last test's end:
 
 \`\`\`text
 ${slow.join("\n")}

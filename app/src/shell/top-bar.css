@@ -210,3 +210,42 @@
 .shell-runner-rows dd[data-code] {
   font: var(--ofs-text-mono-note);
 }
+
+/*
+ * On a phone the bar is where the reader is and the runner: the factory over the name of the page,
+ * with the steps between them left to the page's own way back. The version is in the settings, and
+ * while the page does not follow the server the runner is its mark: what the bar says then has room.
+ */
+@container style(--ofs-phone: 1) {
+  .shell-version {
+    display: none;
+  }
+
+  .shell-crumbs {
+    display: grid;
+    gap: 0;
+  }
+
+  .shell-crumb:not(:first-child, :last-child) {
+    display: none;
+  }
+
+  .shell-crumb:not(:last-child) {
+    font: var(--ofs-text-micro);
+  }
+
+  .shell-crumb + .shell-crumb::before {
+    content: none;
+  }
+
+  .shell-live:not(:empty) + .shell-runner > .shell-runner-word {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .shell-live:not(:empty) + .shell-runner {
+    justify-content: center;
+    padding: 0;
+    aspect-ratio: 1;
+  }
+}

@@ -304,3 +304,10 @@
 
   border-color: var(--ofs-ink-900);
 }
+
+/* On a phone the drawing is as wide as the column. */
+@container style(--ofs-phone: 1) {
+  .kit-stage-drawing {
+    max-width: 100%;
+  }
+}

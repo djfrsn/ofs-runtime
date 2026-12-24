@@ -6,7 +6,8 @@ runtime starts when there is something for it and that is gone when it has answe
 
 **This is version 0 of the interface and its first parts.** A plugin can be written, installed,
 enabled and checked, it is [delivered the published events](#deliveries) it subscribed to, its
-[jobs](#jobs) are run, and the records it answers with are kept. A person gives it
+[jobs](#jobs) are run, the records it answers with are kept, and its [measures](#measures) are a tab
+of Metrics. A person gives it
 [settings](#settings) and [credentials](#credentials), and it can
 [read its own records](#reading-its-own-records).
 [What is not built yet](#what-is-not-built-yet) lists the rest. While the version is 0, any part of
@@ -36,10 +37,10 @@ A plugin is a folder with a manifest, `ofs-plugin.json`, and a built entry point
 {
   "id": "example.hello",
   "name": "Hello",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "apiVersion": 0,
   "entrypoint": "./dist/index.mjs",
-  "permissions": ["tasks:delivery", "storage:own", "jobs:sync", "ui:contribute"],
+  "permissions": ["tasks:delivery", "storage:own", "jobs:sync", "ui:contribute", "metrics:contribute"],
   "events": [
     { "type": "task.ended", "version": 1 },
     { "type": "gate.opened", "version": 0, "experimental": true }
@@ -71,7 +72,8 @@ refusal names the field.
 | `storage:own` | answering a delivery or a job with observations, and [reading its own records](#reading-its-own-records) |
 | `jobs:sync` | declaring [jobs](#jobs), which the runner then runs |
 | `ui:contribute` | declaring views, and answering with their bodies |
-| `metrics:contribute`, `improve:contribute` | nothing yet |
+| `metrics:contribute` | declaring [measures](#measures), and answering with their values |
+| `improve:contribute` | nothing yet |
 
 ### Subscribing to events
 
@@ -151,6 +153,7 @@ export default definePlugin({
   `attach`, `title` and `components`. They mean what
   [`design/contributions.md`](design/contributions.md#a-view) says. Any other field, `summary` and
   the body included, is refused in this version.
+- `ctx.measures.register(measure)` declares a measure; [Measures](#measures) has its fields.
 - Standard output belongs to the protocol. Write logs with `console.error`.
 
 **Bundle it into one file**, the SDK included, as the example's `build.mjs` does with esbuild
@@ -219,7 +222,9 @@ ofs plugin unset example.tracker site --factory work
   as failed. For the runner it is no failure: nothing is counted and nothing is paused, its events
   wait in the log, and the runner looks again within 10 seconds.
 - **No restart.** Settings are read each time the plugin is started, so a changed one holds from its
-  next start. Changing one does not start the plugin and makes no job due.
+  next start. Changing one does not start the plugin and makes no job due. A plugin that is
+  [paused](#deliveries) for the factory is not started by the runner: `ofs plugin set` then says so,
+  with the `ofs plugin enable` command that starts it again.
 - **On this machine only.** They are kept under `$OFS_HOME/plugins/settings`, and nothing is written
   into the factory's folder. A setting may be set before the plugin is enabled. `disable` and
   `uninstall` keep it, for the next version, and `uninstall --purge` removes it.
@@ -269,7 +274,8 @@ ofs plugin set example.tracker token --from-command 'gh auth token' --factory wo
   its arguments. What the plugin writes on its standard error while it holds a credential is dropped.
   A message of the plugin that holds the value, so a record, a checkpoint or a declaration, is refused
   whole and is a failure that names the credential; where the host repeats the plugin's own words, an
-  error for example, `<credential token>` stands in its place.
+  error for example, `<credential token>` stands in its place. Of a value of several lines, such as a
+  key, the same holds for each line of 8 characters or more by itself.
 - **What this does not hold back.** The host looks for the value as it is and as JSON writes it, not
   for something made of it, such as its half or its base64. And a plugin runs as you: what it writes
   into files of its own or sends elsewhere the host does not see ([Trust](#trust)).
@@ -315,13 +321,14 @@ for, one after the other, takes it through the three operations below and ends i
 
 ```console
 $ ofs plugin doctor
-example.hello 0.4.0  installed, digest matches
+example.hello 0.5.0  installed, digest matches
   subscribes to: task.ended@1, gate.opened@0 (experimental: may change or go in any release)
   work (work-1a2b3c4d): works
     started in: 48 ms
     events: task.ended, gate.opened
     jobs: greet every 15m
     views: example.hello/greeting on a factory
+    measures: example.hello/greeted under Greetings, example.hello/completed under Greetings
     deliveries: 12 events delivered, the last at 2026-12-22T09:30:00.412Z answered in 3 ms
     job greet: last run at 2026-12-22T09:20:00.105Z worked, in 2 ms; due at 2026-12-22T09:35:00.105Z
     waiting to be delivered: 0 events
@@ -419,8 +426,8 @@ This is about the answer to a delivery. A [job](#jobs) answers with the same rec
 
 A plugin answers `events.deliver` with `null`, `{}` or `{"records": [...]}`. Nothing else is
 accepted, and no answer changes a task. A record is one of the kinds of
-[the contribution contract](design/contributions.md#the-shape); **observations and views are the
-kinds built**.
+[the contribution contract](design/contributions.md#the-shape); **observations, views and measures
+are the kinds built**.
 
 | Field of an observation | Rule |
 | --- | --- |
@@ -433,7 +440,7 @@ kinds built**.
 | `text` | Plain text, at most 2,000 characters |
 | `link` | Optional. `{"kind": "outside", "url": …}` with an `http` or `https` address, or `{"kind": "inside", "path": …}` |
 
-At most 100 records in one answer, which is also held to the 1 MiB of a message. An observation
+At most 500 records in one answer, which is also held to the 1 MiB of a message. An observation
 needs the permission `storage:own`. An answer with one record that is not valid is refused whole
 and counts as a failed delivery, so the cursor never passes an answer the host did not keep.
 
@@ -450,6 +457,77 @@ It needs the permission `ui:contribute`. The host keeps one body for each view, 
 task one for each task: a later one replaces it. An empty `body` is kept and shown nowhere, which
 is how a plugin takes a view back. The pages that show it never ask the plugin
 ([What is built](design/contributions.md#what-is-built)).
+
+The value of a measure is the third kind of record; [Measures](#measures) has its fields.
+
+## Measures
+
+A measure is a number of a plugin on Metrics. The plugin says once what the number is, and answers
+with a value for each task. The host does the rest: the range, the period before, the days, the split
+and the tasks behind it. A plugin sends no total and no code.
+
+It declares each with `ctx.measures.register` in `activate`, with the permission
+`metrics:contribute`:
+
+```js
+ctx.measures.register({
+  id: "example.hello/completed",
+  label: "Greeted on completion",
+  about: "Of the tasks that were greeted, the share that had completed.",
+  unit: "share",
+  aggregate: "share",
+  better: "up",
+  group: "Greetings",
+  splits: ["worker", "model"],
+});
+```
+
+| Field | Rule |
+| --- | --- |
+| `id` | The plugin's id, a `/` and a name in lower case, digits and hyphens, at most 64 characters. Declared once |
+| `label` | What a person reads, at most 60 characters. No two measures of one group have the same |
+| `about` | One sentence of what it means, at most 300 characters |
+| `unit` | `count`; `share`, of tasks; `duration`, in milliseconds; `money`, in US dollars |
+| `aggregate` | How the values of tasks become one number: `sum`, `median`, or `share`, those that count out of those with a value. `share` goes with the unit `share` and with no other |
+| `better` | Optional. `up` or `down`. Without it a change is shown and is neither good nor bad |
+| `group` | The name of its tab, at most 40 characters |
+| `splits` | Optional. Any of `worker`, `model` and `adapter`: those of the task's last stage turn, as in the runtime's own numbers |
+| `stack` | Optional, for a `sum`. The title of a chart, at most 60 characters. The measures of a group that name the same chart are the parts of each day's bar in it, so they have the same unit |
+
+At most 32 measures. A declaration that breaks a rule is refused with the field and the reason, and
+the start of the plugin has failed.
+
+A value is a record in the answer to a delivery or a job:
+
+```js
+{ record: "measure", measure: "example.hello/completed", task: event.task.id, time: event.time, value: 1 }
+```
+
+| Field | Rule |
+| --- | --- |
+| `record` | `"measure"` |
+| `measure` | The id of a measure it declared |
+| `task` | The id of the task it is of, under the same rule as an observation's |
+| `time` | When it is counted, ISO 8601 in UTC: it is in the range, and on the day, that this is in |
+| `value` | A finite number of at least 0. For a share 1 when the task counts and 0 when it does not |
+| `unknown` | In place of `value`: why there is none yet, at most 200 characters |
+
+- **One value for each task.** A later record of the same measure and task replaces the one before, its
+  time included, so nothing counts twice.
+- **A missing value is never a zero.** A task whose record says `unknown`, and a task that ended and has
+  no record at all, are left out of the number, and how many stands beside it. The first is counted
+  at the time of its record and the second at the time it ended. A task that still runs and has no
+  record is not mentioned. A number over no task with a value is "No value", not 0.
+- **The tab.** Each group is a tab of Metrics after the runtime's own, while the plugin is enabled for
+  the factory and declared the group when it last started. A group belongs to one plugin; where two
+  tabs would have the same name, the plugin's name is added. What is drawn on it is in
+  [`ui/metrics.md`](ui/metrics.md#the-tab-of-a-plugin).
+- **When the plugin fails.** The page reads what is stored and never starts or waits for the plugin. A
+  paused or failing one keeps its tab, with "Stale" and the time it last answered. A disabled or
+  uninstalled one has no tab; its values are kept, and
+  the tab is there again once the plugin is enabled and has started.
+- **A plugin bundled with an older SDK** has no measures and works as before. One that registers a
+  measure is refused by a version of `ofs` that does not know them.
 
 ## Jobs
 
@@ -528,9 +606,9 @@ observation, and the job reads those.
 
 | Field of the query | Which records |
 | --- | --- |
-| `id` | The observation with this `id`, and the view records of the view with this `id` |
+| `id` | The observation with this `id`, the view records of the view with this `id`, and the values of the measure with this `id` |
 | `task` | Those about this task, by its id |
-| `kind` | The observations of this `kind`; views have none |
+| `kind` | The observations of this `kind`; views and measures have none |
 | `cursor` | Those after the page that gave it as its `next` |
 | `limit` | At most so many, 1 to 100. Default 100 |
 
@@ -557,7 +635,8 @@ is kept until a person removes it with `ofs plugin uninstall <id> --purge`.
 [`src/plugins/extension-store.ts`](../src/plugins/extension-store.ts) returns the records of a
 factory, of one task or of one plugin, by their own time. It starts no plugin, which is what a page
 needs: it shows what was stored also when the plugin is slow or gone. The control room reads them
-through `GET /api/contributions` ([What is built](design/contributions.md#what-is-built)).
+through `GET /api/contributions` ([What is built](design/contributions.md#what-is-built)), and the
+numbers made of the values of measures through `GET /api/plugin-measures`.
 
 `ofs plugin records --factory <factory> [<plugin>] [--task <task>] [--limit <n>] [--json]` lists them,
 newest first, 50 unless `--limit` says otherwise ([`cli.md`](cli.md)). It starts no plugin and
@@ -603,7 +682,7 @@ JSON-RPC 2.0 on standard input and output, one message in UTF-8 per line, withou
 | Operation | Direction | Parameters | Result |
 | --- | --- | --- | --- |
 | `initialize` | host to plugin | `apiVersion`; `factory` (`id`, `name`); `permissions`, those granted; `limits` (`messageBytes`, `requestMs`, `graceMs`); `settings`, values by name, only when the manifest declares settings; `credentials`, values by name, only when it declares credentials and runs for a delivery or a job | `{"apiVersion": 0}` |
-| `register` | plugin to host, once, after `initialize` | `events`, a list of types, each one the manifest names; `jobs`, each with `id` and `interval`; `views`, each with `id`, `attach`, `title` and `components` | `null`, or an error that says what is wrong |
+| `register` | plugin to host, once, after `initialize` | `events`, a list of types, each one the manifest names; `jobs`, each with `id` and `interval`; `views`, each with `id`, `attach`, `title` and `components`; `measures`, left out when there are none, each as [above](#measures) | `null`, or an error that says what is wrong |
 | `events.deliver` | host to plugin, after `register` | `events`, a list of [published events](published-events.md) in the order of the log | `null`, or `records` ([above](#what-a-plugin-may-answer)) |
 | `jobs.run` | host to plugin, after `register` | `job`, the id of a job it registered; `checkpoint`, what that job returned last, or `null` | `records` and `checkpoint`, both required ([above](#jobs)) |
 | `records.read` | plugin to host, after `register`, while it runs for a delivery or a job | `id`, `task`, `kind`, `cursor`, `limit`, each optional ([above](#reading-its-own-records)). At most 16 may wait for their answer | `records`, and `next` when more follow |
@@ -659,7 +738,9 @@ with `--purge` those too and its rows of every `extension.db`.
 
 ## What is not built yet
 
-- Measures and signals: the other two kinds of record of the contribution contract.
+- Signals for `ofs improve`: the fourth kind of record of the contribution contract.
+- A measure split by anything but worker, model or adapter, by repository for example, and one whose
+  values can be below zero.
 - A plugin that stays running between deliveries and jobs.
 - Reading more from the host than its own records. A job is not told which tasks there are: it knows
   those a delivery left it a record of. A delivery is not given a job's checkpoint and cannot change it.
@@ -667,4 +748,3 @@ with `--purge` those too and its rows of every `extension.db`.
 - A page of the plugins of the machine, and enabling, disabling or installing from the control
   room: Factory settings lists them and shows the commands.
 - `update` and `rollback`, and installing from a registry.
-- Metrics, and signals for `ofs improve`.

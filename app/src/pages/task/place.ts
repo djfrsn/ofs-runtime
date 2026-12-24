@@ -1,6 +1,6 @@
 /**
  * Where on the page of a task the reader is, beyond the task: one of its views (`?view=evidence`,
- * `?view=documents`, and the document that is open, `&doc=<name>`), or one visit of a stage in
+ * or a document in the place of its timeline, `?view=documents&doc=<name>`), or one visit of a stage in
  * depth (`?stage=<n>`: its place among the task's visits). An event has an address of its own
  * (`/<factory>/tasks/<task>/events/<event>`), which opens the visit the event is of.
  */
@@ -8,12 +8,12 @@ import { useCallback, useSyncExternalStore } from "react";
 import { taskAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 
-export const VIEWS = ["timeline", "evidence", "documents"] as const;
-export type TaskView = (typeof VIEWS)[number];
+const VIEWS = ["timeline", "evidence", "documents"] as const;
+type TaskView = (typeof VIEWS)[number];
 
 export interface TaskPlace {
   readonly view: TaskView;
-  /** The document that is open in the Documents view. */
+  /** The document that is open. */
   readonly doc: string | undefined;
   /** The visit that is open in depth. */
   readonly stage: number | undefined;

@@ -137,3 +137,28 @@
 .ofs-heat-legend > p {
   margin: 0;
 }
+
+/* On a phone a column keeps room for its number, and with many of them the table scrolls in its box. */
+@container style(--ofs-phone: 1) {
+  .ofs-heat {
+    position: relative;
+    overflow-x: auto;
+    overflow-wrap: normal;
+  }
+
+  .ofs-heat table {
+    table-layout: auto;
+  }
+
+  .ofs-heat :is(thead th, td) {
+    min-width: var(--ofs-size-heat-least);
+  }
+
+  .ofs-heat-cell {
+    white-space: nowrap;
+  }
+
+  .ofs-heat-name {
+    white-space: normal;
+  }
+}

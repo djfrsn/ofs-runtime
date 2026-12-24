@@ -1115,6 +1115,14 @@ several tasks open each waited for the ones before it.
   only, a check on this machine cannot tell them apart, and the gate `mend` asks.
 - **What a red browser suite does:** it is not a required check. It opens an issue and starts no
   task.
+- **What the delivery still cost:** it ran the whole check too, and again each time main moved while
+  it ran. On 2026-12-24 between 07:30 and 14:25 UTC 23 tasks ran 60 of these checks, 23 of them only
+  because main had moved, for 215 minutes of checks and 175 minutes of waiting for the work pool.
+  Three of the 60 failed: two were a merge with main that left an event type without its words, and
+  one looks like a race the change did not touch. So the delivery now runs a quick check
+  ([delivery.md](delivery.md#this-factorys-delivery-check)), and the whole one stays before the
+  review, on the forge and at the landing. It has run by hand and in tests only: no delivery of a
+  task has used it yet.
 - **To go back to the merge queue:** the comment at `LAND_BY` in `factory/factory.yaml` lists the
   lines. The queue still takes pull requests made by hand.
 

@@ -4,14 +4,12 @@
  * interrupts, over a range and by day. Folded per task in `task-numbers.ts`; summed here.
  */
 import { byName, type NamedMeasure } from "./by-name.js";
-import type { TimeRange } from "./range.js";
+import { dayName, dayOf, daySpan, type TimeRange } from "./range.js";
 import type { Intervention } from "./report.js";
 import { terminalAt, type TaskNumbers } from "./task-numbers.js";
 
-const DAY = 86_400_000;
-
 /** How many days the share of a day looks back over, that day included. */
-const WEEK_DAYS = 7;
+export const WEEK_DAYS = 7;
 
 /** Done autonomously: the task completed and nobody gave it a hand. */
 export const isClean = (t: TaskNumbers): boolean =>
@@ -117,7 +115,7 @@ function dayNumbers(
   const count = (is: (t: TaskNumbers) => boolean) => tasks.filter(is).length;
   const { failed, assisted } = interruptsOf(tasks);
   return {
-    day: new Date(day * DAY).toISOString().slice(0, 10),
+    day: dayName(day),
     tasks: tasks.length,
     completed: count((t) => t.status === "completed"),
     failed: failed.length,
@@ -140,7 +138,7 @@ function byEndDay(tasks: readonly TaskNumbers[]): Map<number, TaskNumbers[]> {
   for (const t of tasks) {
     const end = terminalAt(t);
     if (end === undefined) continue;
-    const day = Math.floor(end / DAY);
+    const day = dayOf(end);
     const list = days.get(day);
     if (list === undefined) days.set(day, [t]);
     else list.push(t);
@@ -161,16 +159,10 @@ export function numbersByDay(
 ): DayNumbers[] {
   const days = byEndDay(tasks);
   const earlier = byEndDay(before);
-  const ended = [...days.keys()].toSorted((a, b) => a - b);
-  const first =
-    range !== undefined && range.from > 0
-      ? Math.floor(range.from / DAY)
-      : ended[0];
-  const last =
-    range === undefined ? ended.at(-1) : Math.floor((range.to - 1) / DAY);
-  if (first === undefined || last === undefined) return [];
+  const span = daySpan(range, days.keys());
+  if (span === undefined) return [];
   const points: DayNumbers[] = [];
-  for (let day = first; day <= last; day++) {
+  for (let day = span.first; day <= span.last; day++) {
     const week: TaskNumbers[] = [];
     for (let back = 0; back < WEEK_DAYS; back++)
       week.push(

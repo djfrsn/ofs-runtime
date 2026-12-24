@@ -1612,6 +1612,40 @@ finds it on the base says `merged` with it. Those references are removed after a
 - The slot is one machine's. Two machines landing on one remote are kept right by the push and
   not kept from checking side by side.
 
+#### This factory's delivery check
+
+The landing runs the whole check on main's newest commit plus the change before it pushes, so this
+factory's delivery does not prove the same first (D-light-delivery-1). Until 2026-12-24 it did, and
+again each time main moved while its check ran: between 07:30 and 14:25 UTC that day 23 tasks ran
+60 of these checks, 23 of them only because main had moved, for 215 minutes of checks and 175
+minutes of waiting for the work pool. After three such rounds the runtime refuses the attempt.
+
+Now the delivery installs the three packages and runs `npm run check:delivery`
+([`quality/delivery-check.ts`](../quality/delivery-check.ts)): the types and the format of every
+package, the pins, and the tests that hold the whole repository to a rule, which
+[`quality/repository-rules.ts`](../quality/repository-rules.ts) lists. That is what mostly breaks
+only together with main: of the 60 checks three failed, two of them for an event type without its
+words. Such a failure goes back to `implement`, as before. On the 30-core machine the installs took
+19 seconds and the check 28, at a weight of 6 units where the whole check has 15.
+
+| Where | What runs |
+| --- | --- |
+| After `implement`, before the review | the checkpoint and the whole check |
+| The forge, on the draft pull request and on main after the push | the whole check, on Linux and Windows |
+| `deliver`, with main merged in | the quick check |
+| `land`, on what will be on main | the whole check (`LAND_CHECK`), or what stands for it: the short check [below](#when-the-base-moves-during-a-landing) after a whole one, or [a tree that was checked](#a-tree-is-checked-once) |
+
+A change that passes the quick check and breaks another test only together with main is stopped at
+the landing, which looks into it ([below](#when-the-landing-check-fails)) and sends it to
+`implement` as `broken`. Nothing that ran at the delivery stands for the whole check there. A
+mending is no exception: its revert is proven by the forge's required checks on the same tree, or
+passed `LAND_CHECK` in the stage `mend` or `mend_revert`, or gets it at the landing, and a fix gets
+it at the landing like any change.
+
+**Only together with `LAND_BY: direct`.** Where the delivery's check is the last whole one before
+the target, as in a factory without `LAND_CHECK`, keep it whole. The comments in
+[`factory.yaml`](../factory/factory.yaml) at the check and at `LAND_BY` say so.
+
 #### When the base moves during a landing
 
 Something else can reach the base while a landing checks: a pull request merged by hand, or a

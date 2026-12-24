@@ -201,3 +201,15 @@
 .kit-section-title .kit-section-to:hover {
   text-decoration: underline;
 }
+
+/* On a phone what stands beside a name goes under it, before the name is broken into letters. */
+@container style(--ofs-phone: 1) {
+  .kit-section-head {
+    flex-wrap: wrap;
+  }
+
+  .kit-section-head
+    > :is(.kit-section-name, .kit-section-lead):not(:last-child) {
+    flex: 1 1 auto;
+  }
+}

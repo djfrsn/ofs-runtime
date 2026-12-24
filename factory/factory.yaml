@@ -3,8 +3,8 @@ name: ofs-runtime
 description: >-
   The factory this repository uses for its own changes. An implementer makes the change, the
   runtime checks the change and opens a draft pull request, and another model reviews the diff in
-  a new session while the forge's checks run. The runtime runs a clean quality gate before it
-  delivers the approved change to that pull request. A person
+  a new session while the forge's checks run. The runtime takes in main and runs a quick check
+  before it delivers the approved change to that pull request. A person
   decides at the `ship` gate whether to merge it, and the runtime then checks it on
   main's newest commit and pushes it: the task is completed when its change is on main. Changes that touch only the
   control room and the documents skip the human question and are landed the same way
@@ -81,8 +81,9 @@ blueprint:
         # A step runs in the task's workspace folder, which holds the worktree as a folder of
         # the repository's name; the first real task failed here without this line.
         cwd: ofs-runtime
+        # The folder `ui/` (the classic page) is being removed: a branch may have it or not.
         command: >-
-          npm ci --no-audit --no-fund --prefix ui &&
+          if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
           npm ci --no-audit --no-fund --prefix app &&
           npm ci --no-audit --no-fund
         timeoutSeconds: 900
@@ -140,7 +141,7 @@ blueprint:
         checks:
           # The quick scoped check first, then the whole gate on the implementer's own
           # packages: a failure comes back in the same conversation, before a reviewer is
-          # asked (decision 389). The clean gate at delivery is still the one that counts.
+          # asked (decision 389). The gate that counts is the clean one at the landing (LAND_CHECK).
           - name: checkpoint
             run: npm run checkpoint && npm run check
             timeoutSeconds: 1800
@@ -312,7 +313,12 @@ blueprint:
         file: stages/deliver.md
       outputs: The title, the summary, the approach and the key functions of the change.
       x-ofs:
-        # One durable step. A restart before the push repeats preparation and the gate.
+        # A quick check, not the whole one: what mostly breaks when main is taken in, the types, the
+        # format, the pins and the tests of quality/repository-rules.ts (docs/delivery.md, "This
+        # factory's delivery check"). It goes together with `LAND_BY: direct` and its LAND_CHECK,
+        # which runs the whole check on what lands. A factory that lands in any other way ends this
+        # line with `npm run check`, at weight 15, or it loses its last whole check.
+        # One durable step. A restart before the push repeats preparation and the check.
         # Installing ui and app first prevents prepare from installing them a second time.
         # The first command ends with 0 only for a revert of the stage `mend` whose files have
         # been checked already, byte for byte (docs/delivery.md, "A tree is checked once"): the
@@ -336,15 +342,16 @@ blueprint:
               .trim().split('\n').map(l=>l.split(/\s/).slice(2).join(' ')).sort().join();
               let ok=false;try{ok=Boolean(b)&&here()===there()&&s(process.execPath,['factory/land/mend.mjs','proven','main'],{stdio:'inherit'}).status===0}catch{}
               process.exit(ok?0:1)" ||
-              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui &&
+              ofs exec --weight 6 -- "if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
               npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund &&
-              npm run check"
-            # 2700 for the check, and as much for its wait for units, which counts here because
-            # `ofs exec` waits inside this command.
-            timeoutSeconds: 5400
-            # The check takes its units itself, as in LAND_CHECK below: two whole checks side by
-            # side on a 30-core machine. So a revert that needs none does not wait for them.
+              npm run check:delivery"
+            # 900 for the check, which takes about a minute, and 2700 for its wait for units, which
+            # counts here because `ofs exec` waits inside this command.
+            timeoutSeconds: 3600
+            # The check takes its units itself, as in LAND_CHECK below, so a revert that needs none
+            # does not wait for them. Six: it runs four test files at a time, some with a process or
+            # two of their own, and fits beside two whole checks (15 each) in a pool of 36.
             weight: 0
         deliver:
           rework: implement
@@ -482,13 +489,14 @@ blueprint:
             # One landing checks at a time. It takes the changes that wait along (LAND_BATCH below).
             # Back to the merge queue: `LAND_BY: queue` here, in `mend` and in `mend_revert`, the
             # command `node factory/land/queue.mjs`, `timeoutSeconds: 240`, and under `retry`
-            # `intervalSeconds: 30` with `backoff: { factor: 1.5, maxSeconds: 300 }`.
+            # `intervalSeconds: 30` with `backoff: { factor: 1.5, maxSeconds: 300 }`. And the check of
+            # `deliver` whole again: it is quick only because LAND_CHECK runs after it.
             LAND_BY: direct
             # `ofs exec` takes the check's units of the work pool, as the delivery's check does;
             # the stage itself keeps `weight: 0`. `ofs` is the runtime's own CLI: the runtime puts
             # it first on the PATH of the commands it runs.
             LAND_CHECK: >-
-              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui &&
+              ofs exec --weight 15 -- "if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
               npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund && npm run check"
             LAND_CHECK_TIMEOUT_SECONDS: "2700"
@@ -608,7 +616,7 @@ blueprint:
             # task is open; `queue` holds nothing.
             LAND_BY: direct
             LAND_CHECK: >-
-              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui &&
+              ofs exec --weight 15 -- "if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
               npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund && npm run check"
             LAND_CHECK_TIMEOUT_SECONDS: "2700"
@@ -692,7 +700,7 @@ blueprint:
             LAND_BASE: main
             LAND_BY: direct
             LAND_CHECK: >-
-              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui &&
+              ofs exec --weight 15 -- "if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
               npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund && npm run check"
             LAND_CHECK_TIMEOUT_SECONDS: "2700"
