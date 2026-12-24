@@ -849,7 +849,10 @@ one that is not listed, a timeout, a shell that cannot be started, outputs that
 are not outputs — **fails the task**, with a reason that says which of those it
 was, the exit code, the last line the command printed for a code that fails (one
 line, at most 300 characters), and where the output is (the blob of the `command.ended`
-event). There is nobody to ask again, so `x-ofs.maxAttempts` does not apply to a
+event). On macOS and Linux a command that does not go through the work pool (`weight: 0`) and
+whose own process a signal ended has no exit code: the task fails, and no entry applies, nor
+`default`. Through the pool the shell that measures it reports 128 plus the signal's number,
+which is read like any other code. There is nobody to ask again, so `x-ofs.maxAttempts` does not apply to a
 command stage. A command that needs the task routed on its result exits with a
 code mapped to success and writes the result to its outputs file, where an edge
 condition can read it.

@@ -189,8 +189,8 @@ setInterval(() => {}, 1000);`,
     );
     const { home } = await queued({
       shell: "sh",
-      // The parent of the command's shell leads the command's process group.
-      command: `"${process.execPath}" stubborn.cjs "$PPID" & wait`,
+      // The command's shell leads the command's process group.
+      command: `"${process.execPath}" stubborn.cjs "$$" & wait`,
       cwd: elsewhere,
       weight: 0,
     });

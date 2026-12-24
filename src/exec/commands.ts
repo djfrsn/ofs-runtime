@@ -62,17 +62,16 @@ export function runCommand(
   command: string,
   options: CommandOptions,
 ): Promise<CommandResult> {
-  const watched = watchedShell(command);
   return watch(
     () =>
-      watched === undefined
-        ? spawn(command, {
+      POSIX
+        ? startWatched({ file: SH, args: ["-c", command] }, options)
+        : spawn(command, {
             cwd: options.cwd,
             env: options.env ?? process.env,
             shell: true,
             stdio: ["ignore", "pipe", "pipe"],
-          })
-        : startWatched(watched, options),
+          }),
     options,
   );
 }
@@ -89,32 +88,42 @@ export function runShellCommand(
   argv: ShellArgv,
   options: CommandOptions,
 ): Promise<CommandResult> {
-  const watched = isAbsolute(argv.file)
-    ? watchedArgv(argv.file, argv.args)
-    : undefined;
   return watch(
     () =>
-      watched === undefined
-        ? spawn(argv.file, argv.args, {
+      POSIX && isAbsolute(argv.file)
+        ? startWatched(argv, options)
+        : spawn(argv.file, argv.args, {
             cwd: options.cwd,
             env: options.env ?? process.env,
             windowsVerbatimArguments: argv.verbatim === true,
             detached: POSIX,
             stdio: ["ignore", "pipe", "pipe"],
-          })
-        : startWatched(watched, options),
+          }),
     options,
   );
 }
 
-/** Starts a watched command: descriptor 3 brings its times, 4 is the pipe the watch reads. */
-function startWatched(watched: Argv, options: CommandOptions): Started {
-  return spawn(watched.file, watched.args, {
+/**
+ * Starts a program under the watch: inside the shell that prints its times when they are asked
+ * for (descriptor 3 brings them), else as the started process itself, so that a signal which
+ * ends it is seen as one. Descriptor 4 is the pipe the watch reads.
+ */
+function startWatched(program: Argv, options: CommandOptions): Started {
+  const timed = options.cpu === true;
+  const { file, args } = timed ? timedArgv(program) : guardedArgv(program);
+  const child = spawn(file, args, {
     cwd: options.cwd,
     env: options.env ?? process.env,
     detached: true,
     stdio: ["ignore", "pipe", "pipe", "pipe", "pipe"],
   });
+  const pipe = child.stdio[4];
+  if (!timed && pipe && "end" in pipe) {
+    // The watch may be gone already, killed with the group at the timeout.
+    pipe.on("error", () => {});
+    child.once("exit", () => pipe.end("\n"));
+  }
+  return child;
 }
 
 /** Collects the output of a started command and kills it at the timeout. */
@@ -295,7 +304,7 @@ function writeOwnCli(env: NodeJS.ProcessEnv): void {
 /** A program and its arguments. */
 interface Argv {
   file: string;
-  args: string[];
+  args: readonly string[];
 }
 
 const SH = "/bin/sh";
@@ -341,8 +350,28 @@ export function watchedArgv(
   file: string,
   args: readonly string[],
 ): Argv | undefined {
-  if (!POSIX) return undefined;
+  return POSIX ? timedArgv({ file, args }) : undefined;
+}
+
+/** The program in a shell that keeps the watch and prints the times (`watchedArgv`). */
+function timedArgv({ file, args }: Argv): Argv {
   const script = `trap : INT TERM HUP; ${WATCH}"$@" 3>&- 4<&-; ${AFTER}`;
+  return { file: SH, args: ["-c", script, "sh", file, ...args] };
+}
+
+/**
+ * The program under the watch alone, for a command whose times nobody asks for. The shell
+ * becomes the program (`exec`), so the starter sees how it ended: a shell around it reports a
+ * signal as 128 plus its number, which is also what `exit 143` gives. The watch is told by a
+ * line on descriptor 4 that the program ended; an end of the pipe without one means that the
+ * starter is gone. It is started from a shell that ends at once, so it is no child of the
+ * program, which may wait for all of its children.
+ */
+function guardedArgv({ file, args }: Argv): Argv {
+  const script =
+    "( (trap '' INT TERM HUP; read -r _ <&4 || " +
+    "{ kill -TERM -$$; sleep 2; kill -KILL -$$; }) 3>&- >/dev/null 2>&1 & ); " +
+    'exec "$@" 3>&- 4<&-';
   return { file: SH, args: ["-c", script, "sh", file, ...args] };
 }
 
