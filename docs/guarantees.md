@@ -115,13 +115,13 @@ node guarantees/check.mjs [--file <path>] [--only <id>...] [--kind <kind>...] [-
 
 Guarantees run one at a time, in the order of the file, so that one does not disturb another's
 number. Without `--json` each gives one line as soon as it is known: `kept`, `broken`,
-`could not be measured` or `pin not moved`, then its message and its promise.
+`could not be measured`, `no pin` or `pin not moved`, then its message and its promise.
 
 | Exit code | |
 | --- | --- |
 | 0 | Every guarantee that ran is kept |
 | 1 | At least one is broken, and none is an error as in 2 |
-| 2 | At least one could not be measured, or its pin could not be moved (also when another is broken), or nothing was run: the file or the command line is not valid, or no guarantee fits `--only` and `--kind` |
+| 2 | At least one could not be measured, has no pin, or its pin could not be moved (also when another is broken), or nothing was run: the file or the command line is not valid, or no guarantee fits `--only` and `--kind` |
 
 **Moving a pin.** `--update-pins` moves a pin only to a better number, and never to a worse one:
 to loosen a promise, a person edits the file. In a `guarantees.yaml` only the number changes;
@@ -162,11 +162,12 @@ baseInstall:                    # run once in the worktree, before the first mea
 Without it the worktree is used as it is checked out.
 
 **No number before.** `before` is `null`, and `beforeReason` says why, when the guarantee did not
-exist at the commit, when the commit could not be checked out, when its install step, its measure
-or its scenario failed there, or when the two numbers have different units. The guarantee is
-still judged by its own limit. A ratchet with `pin: base` has no limit then: when the guarantee
-did not exist at the commit it is `kept`, as its first number; for any other reason, and without
-`--base`, its status is `error`.
+exist at the commit, when the commit could not be checked out or its `guarantees.yaml` is not
+valid, when its install step, its measure or its scenario failed there, or when the two numbers
+have different units. The guarantee is still judged by its own limit. A ratchet with `pin: base`
+has no limit then: when the guarantee did not exist at the commit it is `kept`, as its first
+number; for any other reason its status is `error`, with the number now beside it. Without
+`--base` it is an `error` too, and is not measured.
 
 **The worktree is removed** when the checker ends, also when a measure failed, and on an interrupt
 or a termination signal. A checker that is killed outright cannot remove it: the next run with
@@ -200,7 +201,7 @@ finding for each guarantee that ran, or, when nothing was run, no finding and th
 | Field | |
 | --- | --- |
 | `id`, `kind`, `says` | As in the file |
-| `status` | `kept`, `broken`, or `error`: it could not be measured, or its pin could not be moved |
+| `status` | `kept`, `broken`, or `error`: it could not be measured, it has no pin to be held against, or its pin could not be moved |
 | `measured` | The number; `null` when there is none. Of a replay, and of a stress scenario without a measure or that failed: the seconds it ran |
 | `before` | Only with `--base`: the number at that commit, or `null` when there is none |
 | `beforeReason` | Only when `before` is `null`: why, in one sentence |
@@ -265,7 +266,7 @@ guarantees:
       x-ofs:
         when: { output: exit, equals: 1 }
     - stage: report
-      when: Every guarantee is kept, or one could not be measured.
+      when: Every guarantee is kept, or one could not be measured or nothing was run.
       x-ofs:
         when: { output: exit, in: [0, 2] }
 ```
@@ -273,9 +274,10 @@ guarantees:
 [`examples/guarantees/factory/`](../examples/guarantees/factory) is a whole factory with this
 stage.
 
-In both forms, when one guarantee is broken and another could not be measured, the exit code is 2
-and the task goes on with the broken one on its record. A blueprint that must not let that pass
-sends 2 back too, or leaves guarantees that are often not measurable out with `--only`.
+In both forms the task goes on at every exit code 2, which is more than a guarantee that could not
+be measured: another one may be broken beside it, or nothing was run at all, because the agent
+left a `guarantees.yaml` that is not valid, for example. The record on the task says so (the
+broken finding, or `errors`). A blueprint that must not let that pass sends 2 back too.
 
 **An output that is not findings** (not JSON, another version, nothing, or longer than 131,072
 characters) is recorded as not readable, with the reason, and the exit code decides as it would

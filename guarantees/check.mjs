@@ -68,10 +68,11 @@ function select(guarantees, flags) {
   return selected;
 }
 
-/** What a line begins with. An error that has a number is a pin that could not be moved to it. */
-function labelOf({ status, measured }) {
+/** What a line begins with. An error with a number has no pin, or one that could not be moved. */
+function labelOf({ status, measured, pin }) {
   if (status !== "error") return status;
-  return measured === null ? "could not be measured" : "pin not moved";
+  if (measured === null) return "could not be measured";
+  return pin === null ? "no pin" : "pin not moved";
 }
 
 /** What a line says of the number at the base; nothing without `--base`. */

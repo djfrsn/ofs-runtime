@@ -140,21 +140,33 @@ describe("--base", () => {
   });
 
   it("holds a ratchet against the number at the base with its tolerance", () => {
-    file([ratchet]);
-    write("number", "41");
+    // Three numbers that were 41, each in a file of its own.
+    const names = ["better", "within", "worse"];
+    const reads = (name: string) =>
+      node(`console.log(require('fs').readFileSync('${name}', 'utf8'))`);
+    file(
+      names.map((id) => ({
+        ...ratchet,
+        id,
+        measure: { run: reads(id), unit: "ms" },
+      })),
+    );
+    for (const name of names) write(name, "41");
     commit();
-    const at = (number: string) => {
-      write("number", number);
-      const { code, findings } = report("--base", "HEAD", "--update-pins");
-      return [code, findings[0]?.status, findings[0]?.pin];
-    };
-    expect(at("42")).toEqual([0, "kept", 41]);
-    expect(at("53")).toEqual([1, "broken", 41]);
+    write("better", "30");
+    write("within", "42");
+    write("worse", "53");
+    const { code, findings } = report("--base", "HEAD", "--update-pins");
+    expect(code).toBe(1);
+    expect(findings.map(({ status, pin }) => [status, pin])).toEqual([
+      ["kept", 41],
+      ["kept", 41],
+      ["broken", 41],
+    ]);
     // Better than the base: there is no pin to move, and the file is as it was.
-    expect(at("30")).toEqual([0, "kept", 41]);
-    expect(git("status", "--short").trim()).toBe("M number");
+    expect(git("status", "--short", "guarantees.yaml")).toBe("");
     // No base, no limit: it was not checked, which is not a pass.
-    const without = report();
+    const without = report("--only", "within");
     expect(without.code).toBe(2);
     expect(without.findings[0]?.message).toContain("--base was not given");
   });
@@ -209,6 +221,10 @@ describe("--base", () => {
       { status: "kept", before: null },
       { status: "kept", before: null },
     ]);
+    // The number now is on the record all the same.
+    expect(findings[1]).toMatchObject({ measured: 41, pin: null });
+    const line = check("--base", "HEAD", "--only", "slower").out;
+    expect(line).toMatch(/^no pin: slower: There is no pin/);
     expect(findings.map(({ beforeReason }) => beforeReason)).toEqual([
       "The measure at the base exited with code 4.",
       "The measure at the base exited with code 4.",
@@ -252,8 +268,6 @@ describe("--base that names no commit, or is stopped", () => {
     [["--base", "HEAD", "HEAD~1"], "--base takes one commit"],
   ])("refuses %j before it runs anything", (args, says) => {
     file([budget]);
-    write("number", "41");
-    commit();
     const { code, out, err } = check(...args);
     expect(code).toBe(2);
     expect(out).toBe("");

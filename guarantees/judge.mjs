@@ -117,7 +117,10 @@ async function ratchet(guarantee, { cwd, file, updatePins, before }) {
     base.pin = pinOf(guarantee, file, before);
   } catch (error) {
     const message = `There is no pin to hold the number against: ${error.message}.`;
-    return { ...base, status: "error", message };
+    // Beside a base that gave no number, the number now is still worth having.
+    const { value = null } =
+      before === undefined ? {} : await takeMeasure(guarantee.measure, cwd);
+    return { ...base, measured: value, status: "error", message };
   }
   const { pin } = base;
   const { value, problem } = await takeMeasure(guarantee.measure, cwd);

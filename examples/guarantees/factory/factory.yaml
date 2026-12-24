@@ -59,7 +59,7 @@ blueprint:
           x-ofs:
             when: { output: exit, equals: 1 }
         - stage: report
-          when: Every guarantee is kept, or one could not be measured.
+          when: Every guarantee is kept, or one could not be measured or nothing was run.
           x-ofs:
             when: { output: exit, in: [0, 2] }
 
@@ -67,7 +67,8 @@ blueprint:
       worker: foreman
       prompt: >-
         Summarise what changed and what the guarantees said. Name each guarantee whose status is
-        `broken`, and each whose status is `error`: that one was not measured, so nobody knows yet
-        whether it holds.
+        `broken`, and each whose status is `error`: that one was not checked, so nobody knows yet
+        whether it holds. When the answer has `errors`, nothing was checked: say so, and give them
+        word for word.
       outputs: A short report.
       to: end

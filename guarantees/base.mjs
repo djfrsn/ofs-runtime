@@ -10,6 +10,8 @@ import { failureOf, runCommand } from "./run-command.mjs";
 const INSTALL_SECONDS = 600;
 /** The worktree's folder is named after the checker's process, so that a later one can tell. */
 const PREFIX = "guarantees-base-";
+/** The whole name `mkdtemp` gives it, so that a person's own worktree is not taken for one. */
+const LEFT_OVER = /^guarantees-base-(\d+)-[A-Za-z0-9]{6}$/;
 /** A hook of git sets these for what it starts, and they win over the folder git is run in. */
 const HOOK_ENV = new Set([
   "GIT_DIR",
@@ -66,10 +68,9 @@ function removeLeftOvers(repository) {
   for (const line of out.split(/\r?\n/)) {
     if (!line.startsWith("worktree ")) continue;
     const tree = line.slice("worktree ".length);
-    const name = basename(tree);
-    if (!name.startsWith(PREFIX) || !existsSync(tree)) continue;
-    const pid = Number.parseInt(name.slice(PREFIX.length), 10);
-    if (pid > 0 && !isRunning(pid)) removeWorktree(repository, tree);
+    const pid = Number(LEFT_OVER.exec(basename(tree))?.[1]);
+    if (pid > 0 && existsSync(tree) && !isRunning(pid))
+      removeWorktree(repository, tree);
   }
 }
 
