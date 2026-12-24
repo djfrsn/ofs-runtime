@@ -1021,8 +1021,8 @@ it is recorded (D-noticed-3).
 - A push nobody looks at again: the remote is read only at a sync and a delivery. A task that ends
   first, and a push made after its last delivery, leave no record.
 - A push whose commits a worker took in without a commit on top, when no sync looked and the
-  delivery that followed was cut before its events were written: that delivery may have pushed the
-  same commit.
+  delivery that followed was cut before its events were written, or its push failed for another
+  reason than commits it did not have: that delivery may have pushed the same commit.
 - Where a commit was made, beyond the task's worktree. One that a worker made in another worktree,
   moved its branch to and **pushed by itself** reads as somebody else's push.
 - A push in a task with several repositories, or in a checkout whose files the runtime does not

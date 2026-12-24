@@ -85,7 +85,7 @@ export async function fetchHeads(
   // The base is given to git as a refspec: one that is no branch name (a `:` would name a local
   // ref for the fetch to write, for one) is never fetched.
   const valid = await git(["check-ref-format", `refs/heads/${at.base}`]);
-  if (valid.code !== 0) return "no-branch";
+  if (valid.code !== 0 || at.base.startsWith("-")) return "no-branch";
   const fetch = (branches: readonly string[]) =>
     git([
       "fetch",
