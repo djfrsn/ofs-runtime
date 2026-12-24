@@ -52,6 +52,7 @@ export const OWN_PAGES: readonly {
   { id: "dashboard", label: "Dashboard" },
   { id: "inbox", label: "Inbox" },
   { id: "tasks", label: "Tasks" },
+  { id: "all-tasks", label: "Tasks" },
   { id: "blueprint", label: "Blueprint" },
   { id: "workers", label: "Workers" },
   { id: "automations", label: "Automations" },
@@ -179,11 +180,17 @@ export function navigation(props: {
   ];
 }
 
-/** The id of the item a place is under; the Inbox of a factory is a part of its Tasks. */
+/** The pages that have no item of their own, and the item each is under. */
+const UNDER: ReadonlyMap<PageId, PageId> = new Map([
+  ["inbox", "tasks"],
+  ["all-tasks", "dashboard"],
+]);
+
+/** The id of the item a place is under. */
 export function itemOf(place: Place): string | undefined {
   if (place.kind === "view") return place.view;
   if (place.kind !== "page") return undefined;
-  return place.page === "inbox" ? "tasks" : place.page;
+  return UNDER.get(place.page) ?? place.page;
 }
 
 /** A count as it is written: `99+` over 99. */

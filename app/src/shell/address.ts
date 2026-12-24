@@ -11,6 +11,7 @@ export const PAGES = [
   "dashboard",
   "inbox",
   "tasks",
+  "all-tasks",
   "blueprint",
   "workers",
   "automations",
@@ -143,6 +144,12 @@ const OLD_PAGES: ReadonlyMap<string, PageId> = new Map([
   ["improve", "improvement"],
 ]);
 
+/** Old pages that were of every factory until the address named one, and where that is now. */
+const OLD_OF_ALL: ReadonlyMap<string, PageId> = new Map([
+  ["tasks", "all-tasks"],
+  ["inbox", "dashboard"],
+]);
+
 /** The names after the first one that each old address may have. */
 const OLD_DEPTH: ReadonlyMap<string, readonly number[]> = new Map([
   ["task", [1, 2]],
@@ -162,6 +169,10 @@ function namedBy(
   return run ? { kind: "run", ids: [run] } : undefined;
 }
 
+/** The page an old one is now: of every factory where the old address named none. */
+const pageOf = (name: string, ofAll: boolean): PageId | undefined =>
+  (ofAll ? OLD_OF_ALL.get(name) : undefined) ?? OLD_PAGES.get(name);
+
 /** Whether an old page had an address with these names after its own. */
 function wasAddress(name: string, rest: readonly string[]): boolean {
   const [, event] = rest;
@@ -172,26 +183,30 @@ function wasAddress(name: string, rest: readonly string[]): boolean {
   );
 }
 
+const searchOf = (query: URLSearchParams) =>
+  query.size === 0 ? "" : `?${query.toString()}`;
+
 /** Reads the hash of an old address (`#/tasks?status=failed`); undefined for one that never was. */
 export function readOldAddress(hash: string): OldPlace | undefined {
   const [path = "", search = ""] = hash.replace(/^#/, "").split(/\?(.*)/s);
   if (path !== "" && !path.startsWith("/")) return undefined;
   const [name = "", ...rest] = path.slice(1).split("/").map(decoded);
   if (name === "kit" && rest.length === 0) return { kind: "workbench" };
-  const page = OLD_PAGES.get(name);
-  if (page === undefined || !wasAddress(name, rest)) return undefined;
   const [id, event] = rest;
   const query = new URLSearchParams(search);
-  const factory = name === "factory" ? id : query.get("factory");
+  const factory = (name === "factory" ? id : query.get("factory")) || undefined;
   query.delete("factory");
+  const of = namedBy(name, id, query);
+  const page = pageOf(name, factory === undefined && of === undefined);
+  if (page === undefined || !wasAddress(name, rest)) return undefined;
   return {
     kind: "page",
     page,
-    factory: factory || undefined,
-    of: namedBy(name, id, query),
+    factory,
+    of,
     task: name === "task" ? id : undefined,
     event: event?.slice("e-".length),
-    query: query.size === 0 ? "" : `?${query.toString()}`,
+    query: searchOf(query),
   };
 }
 
