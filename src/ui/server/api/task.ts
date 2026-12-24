@@ -100,6 +100,14 @@ const findingsOf = ({
 }: Pick<TaskDetailView, "findings">): Pick<TaskDetailView, "findings"> =>
   findings === undefined ? {} : { findings };
 
+/** That the task's delivery had nothing to deliver; no field for any other task. */
+const nothingOf = ({
+  nothingDelivered,
+}: Pick<TaskDetailView, "nothingDelivered">): Pick<
+  TaskDetailView,
+  "nothingDelivered"
+> => (nothingDelivered === undefined ? {} : { nothingDelivered });
+
 async function taskDetailView(
   ctx: UiContext,
   taskId: string,
@@ -162,6 +170,7 @@ async function taskDetailView(
     rework: reworkCount(facts),
     runtimeAlive: ctx.home.machine().runtimeProcess?.alive ?? false,
     ...findingsOf(detail),
+    ...nothingOf(detail),
   };
   if (task.failureReason !== undefined) view.failureReason = task.failureReason;
   view.documentsLeftOut = detail.documentsLeftOut;

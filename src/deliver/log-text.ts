@@ -18,6 +18,9 @@ function as(payload: { identity?: string }): string {
   return payload.identity === undefined ? "" : ` as ${payload.identity}`;
 }
 
+const drafted = (payload: { draft: boolean }): string =>
+  payload.draft ? " as a draft" : "";
+
 /** The push, the pull request and the stack of a delivery. */
 export function describeDeliverEvent(e: OfsEvent): string | undefined {
   switch (e.type) {
@@ -26,9 +29,11 @@ export function describeDeliverEvent(e: OfsEvent): string | undefined {
     case "deliver.pushed":
       return `pushed ${e.payload.branch} (${e.payload.commit.slice(0, 12)}) to ${where(e.payload)}`;
     case "deliver.pull_request":
-      return `pull request #${e.payload.number} ${e.payload.action}${e.payload.draft ? " as a draft" : ""}${as(e.payload)}: ${e.payload.head} into ${e.payload.base} (${e.payload.url})`;
+      return `pull request #${e.payload.number} ${e.payload.action}${drafted(e.payload)}${as(e.payload)}: ${e.payload.head} into ${e.payload.base} (${e.payload.url})`;
     case "deliver.failed":
       return `delivery failed (${e.payload.cause}): ${e.payload.reason}`;
+    case "deliver.nothing":
+      return `nothing to deliver: ${e.payload.base} (${e.payload.commit.slice(0, 12)}) holds every commit of ${e.payload.branch}`;
     case "deliver.stack_linked":
       return `stack ${e.payload.result} with ${e.payload.urls.length} pull requests, bottom to top: ${e.payload.urls.join(" ")}${e.payload.stack === undefined ? "" : ` (stack ${e.payload.stack})`}`;
     case "deliver.stack_skipped":

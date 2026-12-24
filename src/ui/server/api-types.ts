@@ -633,6 +633,11 @@ export interface TaskDetailView
   /** The pull request the task delivered; absent until it has one. */
   delivery?: TaskDeliveryView;
   /**
+   * That the last delivery had nothing to deliver: the base, its commit that holds the work, and
+   * when. Absent for a task that delivered a pull request.
+   */
+  nothingDelivered?: { base: string; commit: string; at: string };
+  /**
    * The task this one was started on top of (`ofs run --onto`) and that task's branch; absent
    * for a task that stands on its own.
    */

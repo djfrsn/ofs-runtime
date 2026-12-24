@@ -99,6 +99,9 @@ export function runAction(
       start.onEvent = printer.push;
       start.onWait = (message: string) => io.stdout(`${message}\n`);
       start.onFollow = (message: string) => io.stdout(`${message}\n`);
+      // At once, before the task runs, and beside standard output: whoever reads the new task's
+      // id there finds no other task's in front of it.
+      start.onEarlier = (message: string) => io.stderr(`${message}\n`);
     }
     const result = await startTask(runtime, start);
     const { task, outcome } = result;

@@ -1,6 +1,11 @@
 Use the runtime's check results: the change passed the checkpoint and the whole gate before it
 reached you. Review the diff without rerunning the gate. After approval the delivery runs a quick check with main taken in, and the landing the whole gate. Check results from earlier visits are historical.
 
+When there is no diff, the task's branch holds what main holds: the work may have been done
+already. Then judge each criterion on the files as they are, and name the file or the test that
+shows it. Approve only when every criterion holds: the approval completes the task without a pull
+request. When one does not hold, request changes and say what is missing.
+
 This repository is a runtime that keeps people in control of coding agents. For the kinds
 of finding that block beyond the criteria, this is where they are found here:
 
