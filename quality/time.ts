@@ -11,10 +11,9 @@
  * A report is what Vitest's JSON reporter writes. The suites are gate-linux, gate-windows and
  * browser; their pins are measurements of CI's runners, so only CI checks them.
  */
-import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { z } from "zod";
+import { askForFixes, plain, thisRun } from "./fix-issue.ts";
 import {
   type FileSpan,
   fileSpans,
@@ -36,7 +35,7 @@ import {
   wrongSuite,
   wrongSystem,
 } from "./time-budget.ts";
-import { alreadyAsked, FIX_LABEL, fixIssue } from "./time-issue.ts";
+import { fixIssue } from "./time-issue.ts";
 
 const PIN_FILE = join("quality", "pins", "time.json");
 /** Where the weights of each suite are: the times its files took on that suite's runners. */
@@ -47,8 +46,6 @@ const WEIGHT_FILES = {
 } satisfies Record<Suite, string>;
 const USAGE =
   "usage: node quality/time.ts report <report.json> | check <suite> <report.json> | ask <suite> <report.json> | lower <suite> <report.json>... | merge <out.json> <report.json>... | weights <report.json>";
-
-const titlesSchema = z.array(z.object({ title: z.string() }));
 
 function readReport(path: string): Report {
   let text: string;
@@ -71,17 +68,6 @@ function suiteOf(name: string | undefined): Suite {
     );
   }
   return name;
-}
-
-/** A file name as text for a log line or a Markdown code span: no control character, no backtick. */
-function plain(name: string): string {
-  return [...name]
-    .map((character) => {
-      const code = character.codePointAt(0) ?? 0;
-      const control = code < 0x20 || (code >= 0x7f && code <= 0x9f);
-      return control || character === "`" ? " " : character;
-    })
-    .join("");
 }
 
 function pinned(seconds: number | undefined): string {
@@ -182,10 +168,6 @@ function check(name: string | undefined, path: string | undefined): number {
   return 1;
 }
 
-function gh(...args: string[]): string {
-  return execFileSync("gh", args, { encoding: "utf8" });
-}
-
 /**
  * Asks for a fix of the slowest file over its pin: one issue a run, and none while one is open for
  * the same file. The issue starts a task, so a run on a slow machine must not open ten.
@@ -197,16 +179,8 @@ function ask(name: string | undefined, path: string | undefined): number {
   const spans = fileSpans(suiteReport(suite, path), process.cwd());
   const [slow] = overBudget(spans, pin).files;
   if (slow === undefined) return 0;
-  const run = process.env["RUN_URL"] ?? "a run of CI";
-  const issue = fixIssue(suite, { ...slow, name: plain(slow.name) }, pin, run);
-  const query = `issue list --state open --label ${FIX_LABEL} --limit 200 --json title`;
-  const listed = gh(...query.split(" "));
-  if (alreadyAsked(issue, titlesSchema.parse(JSON.parse(listed)))) {
-    console.log(`Already asked: ${issue.title}`);
-    return 0;
-  }
-  const args = ["--title", issue.title, "--body", issue.body];
-  console.log(gh("issue", "create", "--label", FIX_LABEL, ...args).trim());
+  const file = { ...slow, name: plain(slow.name) };
+  askForFixes([fixIssue(suite, file, pin, thisRun())]);
   return 0;
 }
 

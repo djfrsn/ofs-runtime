@@ -3,15 +3,8 @@
  * change (docs/quality.md, "Time is pinned"), so something else has to come of it: the issue has
  * the label this repository's factory polls, and its text is a request with acceptance criteria.
  */
+import type { FixIssue } from "./fix-issue.ts";
 import type { FileSpan, Suite, SuitePin } from "./time-budget.ts";
-
-/** The label the factory polls (factory/poll/issues.mjs). */
-export const FIX_LABEL = "factory";
-
-export interface FixIssue {
-  title: string;
-  body: string;
-}
 
 /** The title is the same for every run that finds the file slow, so that it is asked for once. */
 export function fixIssue(
@@ -33,12 +26,4 @@ Find what the time goes to and remove it: setup that is repeated, programs start
 3. Given \`quality/pins/time.json\`, then no number in it is higher than before.
 `,
   };
-}
-
-/** Whether an open issue already asks for this. */
-export function alreadyAsked(
-  issue: FixIssue,
-  open: readonly { title: string }[],
-): boolean {
-  return open.some(({ title }) => title === issue.title);
 }
