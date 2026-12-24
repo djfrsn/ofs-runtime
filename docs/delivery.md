@@ -1502,7 +1502,7 @@ A change can break the target branch although it was checked: the forge runs its
 another system, two changes meet, a test is flaky. This repository's factory has the parts to
 notice that and mend it, with scripts for everything but writing a fix. They are files of the
 factory, and the runtime knows nothing of them (D-main-red-1). `enabled` in the automation
-[`main-red`](../factory/automations/main-red/automation.md) turns them on and off; here it is on.
+[`self-healing`](../factory/automations/self-healing/automation.md) turns them on and off; here it is on.
 
 **The watch** is a [poll trigger](execution.md#poll-triggers),
 [`factory/poll/main.mjs`](../factory/poll/main.mjs). It reads the checks that the forge's rules

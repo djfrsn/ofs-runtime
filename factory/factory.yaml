@@ -480,8 +480,8 @@ blueprint:
             timeoutSeconds: 604800
       to: end
 
-    # Entered only by the task that the automation `main-red` starts
-    # (automations/main-red/automation.md) when a required check failed on main. No agent turn:
+    # Entered only by the task that the automation `self-healing` starts
+    # (automations/self-healing/automation.md) when a required check failed on main. No agent turn:
     # the command runs the failed check again, finds the commit that broke it, gathers the facts
     # and asks the strategy what to do (docs/delivery.md, "When the target branch is red").
     mend:

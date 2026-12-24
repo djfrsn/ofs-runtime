@@ -136,6 +136,13 @@ export function standing(commit, required) {
   return { state, failed, runs };
 }
 
+/**
+ * What a person calls the task: `X-heal-test-windows`. Two tasks may have the same ticket: the
+ * commit is in the request. A character that a ticket key may not have becomes a dash.
+ */
+const ticketOf = (check) =>
+  `X-heal-${check.replace(/[^A-Za-z0-9_.]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "main"}`;
+
 /** The items for the target's newest commit: one when it is red, else none. */
 export function itemsOf(line, required, branch = BRANCH) {
   // The newest one whose checks have ended; the item is about the commit that made it red.
@@ -150,7 +157,7 @@ export function itemsOf(line, required, branch = BRANCH) {
   return [
     {
       key: `${commit.oid}:${first.name}`.slice(0, KEY_LIMIT),
-      ticket: `RED-${commit.oid.slice(0, 12)}`,
+      ticket: ticketOf(first.name),
       request: [
         `The required check \`${first.name}\` failed on ${branch}${also}.`,
         `Commit: ${commit.oid}, "${commit.messageHeadline ?? ""}"`,

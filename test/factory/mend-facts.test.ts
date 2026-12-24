@@ -30,7 +30,9 @@ describe("mend.mjs and the item that started the task", () => {
     "reads the commit and the check from the task's record",
     () => {
       const red = m.broken();
-      const shown = { trigger: { automation: "main-red", key: `${red}:test` } };
+      const shown = {
+        trigger: { automation: "self-healing", key: `${red}:test` },
+      };
       const bin = join(m.dir, "bin");
       mkdirSync(bin);
       writeFileSync(

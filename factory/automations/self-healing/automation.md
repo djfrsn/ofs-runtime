@@ -1,5 +1,5 @@
 ---
-displayName: The target branch is red
+displayName: Self-healing
 # `ofs start` polls, and a red commit on main starts one task that enters at the stage `mend`
 # (docs/delivery.md, "When the target branch is red"). What it does about the commit is the
 # strategy's choice: MEND_STRATEGY in factory.yaml. `enabled: false` turns the watch off.

@@ -1,5 +1,5 @@
 /**
- * The command of the automation `main-red` (`factory/poll/main.mjs`), run as the program a poll
+ * The command of the automation `self-healing` (`factory/poll/main.mjs`), run as the program a poll
  * runs, with a fake `gh`: a red target branch is one item, anything else is none.
  */
 import { spawnSync } from "node:child_process";
@@ -59,7 +59,7 @@ describe("factory/poll/main.mjs", () => {
     expect(r.items).toHaveLength(1);
     const [item] = r.items;
     expect(item?.key).toBe(`${HEAD}:test`);
-    expect(item?.ticket).toBe(`RED-${"a".repeat(12)}`);
+    expect(item?.ticket).toBe("X-heal-test");
     expect(item?.request).toContain(
       "The required check `test` failed on main (failed as well: test-windows).",
     );
@@ -147,7 +147,7 @@ describe("factory/poll/main.mjs, when changes land faster than checks end", () =
     for (const item of r.items) {
       const [oid = ""] = item.key.split(":");
       expect(item.request).toContain(`Commit: ${oid},`);
-      expect(item.ticket).toBe(`RED-${oid.slice(0, 12)}`);
+      expect(item.ticket).toBe("X-heal-test");
     }
     return r.items.map((item) => item.key.charAt(0));
   }

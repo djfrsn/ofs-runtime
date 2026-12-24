@@ -204,7 +204,7 @@ function subject(env) {
   const [, red, name] = /^([0-9a-f]{40,64}):(.+)$/s.exec(key) ?? [];
   if (red === undefined)
     throw new Error(
-      "this task names no red commit: it is started by the automation main-red; for one started by hand, set MEND_KEY to <commit>:<check> in the stage's x-ofs.run.env",
+      "this task names no red commit: it is started by the automation self-healing; for one started by hand, set MEND_KEY to <commit>:<check> in the stage's x-ofs.run.env",
     );
   return { red, name };
 }
