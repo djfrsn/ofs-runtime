@@ -73,7 +73,7 @@ export function SpendTabs(props: {
           : { kind: "ready" }
       }
     >
-      <TabRow open={open}>
+      <TabRow factory={factory} open={open}>
         <Body tab={open} shown={shown} />
       </TabRow>
     </Content>

@@ -27,6 +27,16 @@ span.ofs-figure:hover {
   color: var(--ofs-ink-900);
 }
 
+/* As many to a row as have room, each as wide as the others. */
+.ofs-kpi-row {
+  display: grid;
+  gap: var(--ofs-space-4);
+  grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, var(--ofs-size-metric-kpi-least)), 1fr)
+    );
+}
+
 /* One number a reader looks for first, on a card of its own. */
 .ofs-kpi {
   display: grid;
@@ -205,16 +215,20 @@ span.ofs-figure:hover {
 
 .ofs-metric-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   margin-bottom: var(--ofs-space-3);
   gap: var(--ofs-space-3);
 }
 
-/* As wide as the card leaves it, whatever its words: a line under it that changes moves nothing. */
+/*
+ * As wide as the card leaves it, whatever its words: a line under it that changes moves nothing.
+ * Where too little is left the control goes to a line of its own.
+ */
 .ofs-metric-head > div:first-child {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 var(--ofs-size-metric-head-least);
 }
 
 .ofs-metric-title {
@@ -470,11 +484,19 @@ span.ofs-figure:hover {
   width: var(--ofs-size-metric-share);
 }
 
+/* A trend is as wide as a bar, and no narrower where the table scrolls. */
+.ofs-figure-table td[data-look="trend"] {
+  width: var(--ofs-size-metric-share);
+  min-width: var(--ofs-size-metric-share);
+}
+
 .ofs-figure-table td[data-look="quiet"] {
   color: var(--ofs-ink-300);
 }
 
+/* A name breaks anywhere, but keeps room for a word where the table scrolls. */
 .ofs-figure-table td[data-look="mono"] {
+  min-width: var(--ofs-size-metric-share);
   font: var(--ofs-text-note);
   font-family: var(--ofs-font-mono);
   overflow-wrap: anywhere;

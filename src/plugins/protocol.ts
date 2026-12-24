@@ -49,11 +49,50 @@ export interface ViewDeclaration {
   readonly components: number;
 }
 
+/**
+ * What a measure counts in: things, tasks out of tasks, milliseconds, or US dollars. The control
+ * room writes each as it writes its own.
+ */
+export const MEASURE_UNITS = ["count", "share", "duration", "money"] as const;
+
+/** How the host makes one number of the values of tasks. `share` goes with the unit `share`. */
+export const MEASURE_AGGREGATES = ["sum", "median", "share"] as const;
+
+/** What a measure may be split by: the worker, the model or the adapter of the task's last turn. */
+export const MEASURE_SPLITS = ["worker", "model", "adapter"] as const;
+
+/**
+ * A measure as declared (docs/plugins.md, "Measures"). The plugin supplies a value for each task,
+ * as a `MeasureRecord`; the host makes every number of them.
+ */
+export interface MeasureDeclaration {
+  /** `<plugin id>/<name>`. */
+  readonly id: string;
+  readonly label: string;
+  /** One sentence that says what it means. */
+  readonly about: string;
+  readonly unit: (typeof MEASURE_UNITS)[number];
+  readonly aggregate: (typeof MEASURE_AGGREGATES)[number];
+  /** Which way is good; without it a change is neither. */
+  readonly better?: "up" | "down";
+  /** The tab of Metrics it is on, by its name. */
+  readonly group: string;
+  /** What it may be split by; nothing without it. */
+  readonly splits?: readonly (typeof MEASURE_SPLITS)[number][];
+  /**
+   * For a sum: the title of the chart in which it is one part of each day's bar. Those of a group
+   * that name the same chart are stacked in it, so they are parts of one whole.
+   */
+  readonly stack?: string;
+}
+
 /** The parameters of `register`: everything a plugin declares. */
 export interface Declarations {
   readonly events: readonly EventType[];
   readonly jobs: readonly JobDeclaration[];
   readonly views: readonly ViewDeclaration[];
+  /** Left out by a plugin that has none, so that it works with a host from before measures. */
+  readonly measures?: readonly MeasureDeclaration[];
 }
 
 /**
@@ -103,8 +142,26 @@ interface ViewBody extends ViewDeclaration {
   readonly body: readonly unknown[];
 }
 
+/**
+ * The value of a measure for one task, or that it is not known yet. The same measure again for the
+ * same task replaces it. A task without one is left out of the number, and never counts as zero.
+ */
+export interface MeasureRecord {
+  readonly record: "measure";
+  /** The id of a measure the plugin declared with `register`. */
+  readonly measure: string;
+  /** The task it is of, held to what an observation's is. */
+  readonly task: string;
+  /** The time it is counted at, ISO 8601 in UTC: it is in the range and on the day this is in. */
+  readonly time: string;
+  /** At least 0; for a share 1 when the task counts and 0 when it does not. */
+  readonly value?: number;
+  /** In place of a value: why there is none yet. */
+  readonly unknown?: string;
+}
+
 /** What a plugin may hand the host to keep. A new kind is a new member. */
-export type PluginRecord = Observation | ViewRecord;
+export type PluginRecord = Observation | ViewRecord | MeasureRecord;
 
 /** The most records of one answer to `records.read`. */
 export const RECORDS_PER_PAGE = 100;
@@ -114,11 +171,14 @@ export const RECORDS_PER_PAGE = 100;
  * itself, for the factory it was started for. Each field narrows the answer.
  */
 export interface RecordQuery {
-  /** The plugin's own name for it: the `id` of an observation, or of the view in a view record. */
+  /**
+   * The plugin's own name for it: the `id` of an observation, of the view in a view record, or of
+   * the measure in a measure record.
+   */
   readonly id?: string;
   /** The id of the task it is about. */
   readonly task?: string;
-  /** The `kind` of an observation. A view has none, so none is returned. */
+  /** The `kind` of an observation. A view and a measure have none, so none is returned. */
   readonly kind?: string;
   /** The `next` of the page before. */
   readonly cursor?: string;

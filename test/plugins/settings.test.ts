@@ -185,6 +185,41 @@ describe("a required setting without a value", () => {
   });
 });
 
+describe("setting a value while the plugin is paused", () => {
+  it("says that it is paused for that factory, and which command starts it again", async () => {
+    const { at, enable, words } = await homeWithJob(temp, {
+      run: "return { records: 1 };",
+      fields: {
+        ...SETTINGS,
+        credentials: [{ name: "token", label: "Token", for: "signing in" }],
+      },
+    });
+    at.env["TRACKER_TOKEN"] = "a long value";
+    const token = set("token", "--from-env", "TRACKER_TOKEN");
+    const paused = `  ${ID} is paused for deliveries, so the runner does not start it; start it again with: ofs plugin enable ${ID} --factory ${at.factory.id}\n`;
+    expect(await at.ofs(token)).not.toContain("paused");
+    expect(await at.ofs(set("site", "a site"))).not.toContain("paused");
+
+    const clock = new Clock();
+    const runs = runner(at, clock, { failures: 1 });
+    await runs.pass();
+    expect(await at.ofs(set("site", "b site"))).toContain(paused);
+    expect(await at.ofs(token)).toContain(paused);
+
+    // Paused it is not started; the command of the line starts it again, and the line is gone.
+    const starts = () => words().filter((word) => word === "starts").length;
+    const before = starts();
+    clock.now += 60 * 60 * 1000;
+    await runs.pass();
+    expect(starts()).toBe(before);
+    await enable();
+    expect(await at.ofs(set("site", "c site"))).not.toContain("paused");
+    clock.now += 10_000;
+    await runs.pass();
+    expect(starts()).toBe(before + 1);
+  });
+});
+
 describe("a value that does not fit", () => {
   it("is refused with the reason, and the one before stays", async () => {
     const { at } = await homeWithJob(temp, { run: SAYS, fields: SETTINGS });

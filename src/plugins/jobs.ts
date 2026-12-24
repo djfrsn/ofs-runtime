@@ -68,7 +68,7 @@ async function runJob(
     const ms = Math.round(performance.now() - from);
     const checked = checkJobAnswer(answer, {
       plugin: plugin.manifest,
-      views: registered.views,
+      declared: registered,
       tasksAmong: (named) => knownTasks(factory, named, options.env),
     });
     const at = new Date(now()).toISOString();
