@@ -127,7 +127,9 @@
 }
 
 /* A list or a block of code first: under that line, a step from it. */
-:is(.ofs-acceptance-text, .ofs-acceptance-said) > .ofs-agent-text > :first-child:not(p) {
+:is(.ofs-acceptance-text, .ofs-acceptance-said)
+  > .ofs-agent-text
+  > :first-child:not(p) {
   margin-block-start: var(--ofs-space-2);
 }
 
