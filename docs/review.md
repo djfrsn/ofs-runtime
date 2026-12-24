@@ -190,8 +190,8 @@ worker must have a role. The runtime then:
   - every answer given in this task at a gate an agent asked for in the middle of its work
     ([review-loop.md](review-loop.md#an-implementer-that-cannot-go-on)), under *Decisions given at a
     gate*: the gate and its id, the agent's question, the answer with its text, and who gave it. Of
-    an answer without a text it says that, where it lets the work go on, what the question
-    recommends holds. The runtime reads them from the event log, and the section says that an answer
+    an answer without a text it says that the answer itself decides, and that the question's
+    recommendation holds where the answer accepts it. The runtime reads them from the event log, and the section says that an answer
     settles the question it answers (D-gate-to-review-1). A task without any has no such section.
 
   Apart from those decisions and questions it never sees the author's conversation, outputs or summary.

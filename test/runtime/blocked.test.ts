@@ -248,7 +248,7 @@ describe.concurrent.each(KINDS)("the reviews after it in $name", (kind) => {
         ...QUESTION.split("\n").map((line) => `> ${line}`),
       ].join("\n");
     const silent =
-      /^Answered `go-on` by .+, without a text: .*what the question recommends holds\.$/m;
+      /^Answered `go-on` by .+, without a text: .*the recommendation holds\.$/m;
     expect(one).toContain(asked(first));
     expect(one).toMatch(silent);
     expect(one).not.toContain(DECISION);

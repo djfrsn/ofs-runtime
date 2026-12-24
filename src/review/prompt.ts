@@ -7,6 +7,7 @@
  * answer it was given (`askedAnswers`). The factory's own stage prompt is appended after the brief. Used by review stages and by `ofs bench reviewers`.
  */
 import { criteriaChangeText } from "../exec/answerer.js";
+import { quoted } from "../exec/prompts.js";
 import type { ReviewContext } from "./evidence.js";
 import {
   REVIEW_BRIEF,
@@ -120,10 +121,6 @@ function decisionsSection(context: ReviewContext): string[] {
   ];
 }
 
-/** A text with every line quoted, so that none can pass for a line of the prompt. */
-const quoted = (text: string): string =>
-  `> ${text.trim().split("\n").join("\n> ")}`;
-
 /**
  * What was answered at the gates an agent asked for in the middle of its work, from the event
  * log: without it a review asks again for what was decided. A task without any has no such section.
@@ -139,14 +136,14 @@ function answersSection(context: ReviewContext): string[] {
     lines.push(
       "",
       `Gate \`${a.gate}\` of stage \`${a.stage}\`, gate id \`${a.gateId}\`. The question:`,
-      quoted(a.question),
+      quoted(a.question.trim()),
       "",
     );
     if (a.text === undefined)
       lines.push(
-        `Answered${choice} by ${a.by}, without a text: where the answer lets the work go on, what the question recommends holds.`,
+        `Answered${choice} by ${a.by}, without a text: the answer itself decides, and where it accepts what the question recommends, the recommendation holds.`,
       );
-    else lines.push(`Answered${choice} by ${a.by}:`, quoted(a.text));
+    else lines.push(`Answered${choice} by ${a.by}:`, quoted(a.text.trim()));
   }
   return [...lines, ""];
 }

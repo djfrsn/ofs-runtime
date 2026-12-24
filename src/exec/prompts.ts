@@ -232,8 +232,8 @@ const messageFrom = (delegate: string | undefined) =>
     ? "From a person:"
     : `From ${delegate}, a delegate of a person:`;
 
-/** A delegate's words with every line quoted, so that none can pass for the runtime's or a person's. */
-const quoted = (text: string): string =>
+/** Somebody's words with every line quoted, so that none can pass for the runtime's or a person's. */
+export const quoted = (text: string): string =>
   text
     .split(/\r\n?|\n/)
     .map((line) => (line === "" ? ">" : `> ${line}`))
