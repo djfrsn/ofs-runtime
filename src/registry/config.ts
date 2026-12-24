@@ -147,7 +147,13 @@ const triggersSchema = z
   .strict();
 
 /** `auto`: the runner resolves a failed task whose work is in its target branch (docs/cli.md). */
-const resolveSchema = z.object({ auto: z.boolean().default(true) }).strict();
+const resolveSchema = z
+  .object({
+    auto: z.boolean().default(true),
+    /** Minutes between two fetches of a target such a task may have reached; 0 fetches nothing. */
+    fetchMinutes: z.number().int().min(0).default(5),
+  })
+  .strict();
 
 /** One reviewer or worker target of a role: an adapter and a model (docs/review.md). */
 const roleTargetSchema = z
@@ -409,7 +415,8 @@ function writeChangedSettings(config: FileConfig, out: WrittenConfig): void {
     config.triggers.keepPolls !== DEFAULT_POLL_KEEP_POLLS
   )
     out.triggers = config.triggers;
-  if (!config.resolve.auto) out.resolve = config.resolve;
+  if (!isDeepStrictEqual(config.resolve, resolveSchema.parse({})))
+    out.resolve = config.resolve;
 }
 
 /** The config as written: defaults that were not changed are left out, to keep the file short. */

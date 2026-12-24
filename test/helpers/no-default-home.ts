@@ -65,9 +65,14 @@ process.env["USERPROFILE"] = fakeHome;
 // --detach`: it outlives the command and creates and removes files in `.git/objects`, while a
 // test already copies or removes that repository. Set here and not with `-c`, because a push does
 // not pass `-c` on to the repository it writes to.
+// No git of a test reaches a network: the runner fetches the target of a failed task by itself
+// (`resolve.fetchMinutes`), and the checkouts of the tests name forges that are not theirs.
+const network = ["ssh", "https", "http", "git"]
+  .map((name) => `[protocol "${name}"]\n\tallow = never\n`)
+  .join("");
 writeFileSync(
   join(fakeHome, ".gitconfig"),
-  "[core]\n\tautocrlf = false\n[maintenance]\n\tauto = false\n",
+  `[core]\n\tautocrlf = false\n[maintenance]\n\tauto = false\n${network}`,
 );
 
 afterAll(() => {

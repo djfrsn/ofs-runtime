@@ -133,6 +133,22 @@ async function remoteOf(
     : { remote, name: branch.slice(remote.length + 1) };
 }
 
+/** The arguments of a `git fetch` that moves one remote-tracking branch and no other ref. */
+export function trackingFetch(remote: string, name: string): string[] {
+  return [
+    "fetch",
+    "--quiet",
+    "--no-tags",
+    "--no-recurse-submodules",
+    "--no-write-fetch-head",
+    "--no-prune",
+    "--no-auto-gc",
+    "--refmap=",
+    remote,
+    `+refs/heads/${name}:refs/remotes/${remote}/${name}`,
+  ];
+}
+
 /**
  * Fetches one remote-tracking branch; why it failed, in words that hold no address or output
  * of the remote (an error of a transport can carry a URL with a credential in it).
@@ -144,20 +160,7 @@ async function fetchBranch(
 ): Promise<string | undefined> {
   const result = await git(
     repo,
-    [
-      "-c",
-      "core.hooksPath=/dev/null",
-      "fetch",
-      "--quiet",
-      "--no-tags",
-      "--no-recurse-submodules",
-      "--no-write-fetch-head",
-      "--no-prune",
-      "--no-auto-gc",
-      "--refmap=",
-      remote,
-      `+refs/heads/${name}:refs/remotes/${remote}/${name}`,
-    ],
+    ["-c", "core.hooksPath=/dev/null", ...trackingFetch(remote, name)],
     FETCH_TIMEOUT_MS,
   ).catch(() => undefined);
   if (result === undefined)

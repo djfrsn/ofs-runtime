@@ -40,8 +40,11 @@ export interface GitAsk {
   identities?: Identities | undefined;
 }
 
-/** `git` in the task's worktree. */
-export type Git = (args: readonly string[]) => Promise<ProgramResult>;
+/** `git` in the task's worktree, with `input` on its standard input. */
+export type Git = (
+  args: readonly string[],
+  input?: string,
+) => Promise<ProgramResult>;
 
 /** The tools of one sync: the environment, `git`'s path and its runner. */
 export interface SyncTools {
@@ -67,7 +70,8 @@ function gitIn(
   dir: string,
   settings: readonly string[] = [],
 ): Git {
-  return (args) => run(gitPath, ["-C", dir, ...settings, ...args], dir);
+  return (args, input) =>
+    run(gitPath, ["-C", dir, ...settings, ...args], dir, input);
 }
 
 /** The scopes of the configuration an agent cannot write: the user's and the machine's. */

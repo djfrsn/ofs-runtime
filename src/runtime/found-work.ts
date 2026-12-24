@@ -3,44 +3,64 @@
  * the runtime"; D-found-work-1): the runner (`ofs start`) finds the work there and appends the
  * task's `task.resolved`, as `ofs resolve` does for a person.
  *
- * **The test** is git's alone: the work is in the target when merging the task's head into the
- * target's tip would change nothing (`git merge-tree --write-tree` gives the target's own tree).
- * That holds after a squash merge and after commits on top, which ancestry does not. A task whose
- * branch changes nothing of its own is never resolved.
+ * **The signals**, in this order, over the first-parent commits the target got
+ * (`landed-work.ts`): a commit whose message names the task, then the first commit into which
+ * the task's head merges without changing anything. The second holds after a squash merge and
+ * after commits on top, which ancestry does not, and never for a branch that changes nothing.
  *
  * **When.** Every pass of the runner's loop reads the target's tip from git's files, which starts
- * no program. Only a tip that is not the one of the last look starts a look, and only a look
- * starts git. The tips are kept in memory, so a runner looks once when it starts, and a look that
- * was cut short is made again by the next runner. Nothing is fetched and no forge is asked: the
- * tip is what the checkout's refs say.
+ * no program. A task is looked at when that tip is not the one of its last look, and only the
+ * commits since are tested. What was tested is kept in memory (D-found-work-4), so a runner looks
+ * at each task once when it starts, and a look that was cut short is made again by the next runner.
+ *
+ * **Fetching.** While there is such a task with commits, its target branch is fetched on a slow
+ * interval, beside the loop (`target-fetch.ts`). No forge is asked.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { programPath, TOOL_ENV } from "../deliver/programs.js";
+import {
+  PROGRAM_TIMEOUT_MS,
+  programPath,
+  runProgram,
+  TOOL_ENV,
+} from "../deliver/programs.js";
 import { deliverSettings, rawDeliver } from "../deliver/settings.js";
 import { syncedTarget, taskOnto } from "../deliver/state.js";
-import { type Git, safeGitIn } from "../deliver/sync-git.js";
-import { toolRunner } from "../deliver/target.js";
+import { type Git, type SafeGit, safeGitIn } from "../deliver/sync-git.js";
+import type { RunTool } from "../deliver/target.js";
 import { buildCommandEnv } from "../exec/command-env.js";
 import type { OfsEvent, PreparedRepo } from "../exec/events.js";
 import { factoryCopy } from "../exec/factory-copy.js";
 import { factoryState } from "../exec/factory-digest.js";
 import { taskWorkspacePath } from "../exec/home.js";
-import { type Resolution, resolveFoundTask } from "../exec/resolve-task.js";
+import { resolveFoundTask } from "../exec/resolve-task.js";
 import type { Store, TaskRecord } from "../exec/store.js";
-import { ownChangeBase } from "../exec/task-base.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { Scope } from "../model/types.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { readRef } from "../registry/git-files.js";
+import {
+  foundIn,
+  hasCommits,
+  type Place,
+  targetKey,
+  type Tested,
+  type TipPlace,
+} from "./landed-work.js";
 import { mappedCheckout } from "./resolve.js";
 import type { Runtime } from "./runtime.js";
+import {
+  FETCH_ENV,
+  FETCH_TIMEOUT_MS,
+  REMOTE,
+  TargetFetch,
+} from "./target-fetch.js";
 
 /** A task created longer ago than this is left alone. */
 const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 
-/** The remote whose branches are the targets, as a task branch is cut from its default branch. */
-const REMOTE = "refs/remotes/origin/";
+/** Where the checkout keeps the remote's branches. */
+const TRACKING = `refs/remotes/${REMOTE}/`;
 /** The branches tried, in order, in a repository that records no default branch of its remote. */
 const USUAL_BRANCHES = ["main", "master"];
 
@@ -52,25 +72,23 @@ interface TaskWork {
   base: string | undefined;
   /** The commit the branch was last synced with (`x-ofs.deliver.sync`). */
   synced: string | undefined;
+  /** Whether the task committed anything, once that was read. */
+  committed?: boolean;
+  /** The tip of each target at the last look, by `targetKey`. */
+  seen: Map<string, string>;
+  /** What was tested, by `targetKey`. It outlives a change of the task's row. */
+  tested: Map<string, Tested>;
 }
 
-/** A target branch as the checkout has it now. */
-interface Target {
-  branch: string;
-  tip: string;
-}
+type Target = Place["target"];
 
-/** One repository of a task, with the folder git is asked in and the target there. */
-interface Place {
-  repo: PreparedRepo;
-  dir: string;
-  target: Target;
-}
+const hasTip = (place: Place): place is TipPlace =>
+  place.target.tip !== undefined;
 
 /** One task a look has to judge. */
 interface Candidate {
   work: TaskWork;
-  places: Place[];
+  places: TipPlace[];
 }
 
 /** What is known of one factory between two passes. */
@@ -78,11 +96,14 @@ interface Known {
   /** The last event of the factory's log when `works` was read. */
   seq: number;
   works: TaskWork[];
-  /** The tip of each target at the last look, by `targetKey`. */
-  looked: Map<string, string>;
 }
 
-const targetKey = (place: Place) => `${place.dir}\0${place.target.branch}`;
+/** What a look is made with. */
+interface LookAt {
+  entry: RegisteredFactory;
+  store: Store;
+  config: MachineConfig;
+}
 
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -124,7 +145,11 @@ function namedBase(
   return declared.size === 1 ? [...declared][0] : undefined;
 }
 
-function workOf(store: Store, task: TaskRecord): TaskWork {
+function workOf(
+  store: Store,
+  task: TaskRecord,
+  tested: Map<string, Tested>,
+): TaskWork {
   const events = store.eventsOf(task.id, [
     "task.created",
     "workspace.prepared",
@@ -137,15 +162,20 @@ function workOf(store: Store, task: TaskRecord): TaskWork {
     repos,
     base: repos.length === 0 ? undefined : namedBase(store, task.id, events),
     synced: syncedTarget(events),
+    seen: new Map(),
+    tested,
   };
 }
 
-/** The tip of `branch`: the remote-tracking branch, else the local one of that name. */
+/**
+ * `branch` with its tip: the remote-tracking branch, else the local one of that name. Undefined
+ * when git's files do not say.
+ */
 function branchTip(dir: string, branch: string): Target | undefined {
-  const tip =
-    readRef(dir, `${REMOTE}${branch}`)?.id ??
-    readRef(dir, `refs/heads/${branch}`)?.id;
-  return tip === undefined ? undefined : { branch, tip };
+  const tracking = readRef(dir, `${TRACKING}${branch}`);
+  if (tracking === undefined) return undefined;
+  const tip = tracking.id ?? readRef(dir, `refs/heads/${branch}`)?.id;
+  return { branch, tip };
 }
 
 /**
@@ -156,13 +186,13 @@ function branchTip(dir: string, branch: string): Target | undefined {
 function targetIn(dir: string, base: string | undefined): Target | undefined {
   if (!existsSync(dir)) return undefined;
   if (base !== undefined) return branchTip(dir, base);
-  const head = readRef(dir, `${REMOTE}HEAD`);
-  if (head?.id !== undefined && head.target?.startsWith(REMOTE) === true)
-    return { branch: head.target.slice(REMOTE.length), tip: head.id };
+  const head = readRef(dir, `${TRACKING}HEAD`);
+  if (head?.id !== undefined && head.target?.startsWith(TRACKING) === true)
+    return { branch: head.target.slice(TRACKING.length), tip: head.id };
   // Not the branch checked out: that may be the one a person finishes the task's work on.
   for (const branch of USUAL_BRANCHES) {
     const found = branchTip(dir, branch);
-    if (found !== undefined) return found;
+    if (found?.tip !== undefined) return found;
   }
   return undefined;
 }
@@ -170,14 +200,15 @@ function targetIn(dir: string, base: string | undefined): Target | undefined {
 export class FoundWork {
   private readonly runtime: Runtime;
   private readonly log: (line: string) => void;
-  /** Wakes the runner's loop when a look has ended. */
+  /** Wakes the runner's loop when a look or a fetch has ended. */
   private readonly wake: () => void;
-  /** The runner's stop: no further task is judged once it is aborted. */
+  /** The runner's stop: no further task is judged once it is aborted, and git is ended. */
   private readonly stop: AbortSignal;
   private readonly known = new Map<string, Known>();
   private readonly running = new Map<string, Promise<void>>();
   /** Why a factory's tasks could not be looked at, as last said, so it is said once. */
   private readonly said = new Map<string, string>();
+  private readonly fetches: TargetFetch;
 
   constructor(
     runtime: Runtime,
@@ -189,31 +220,37 @@ export class FoundWork {
     this.log = log;
     this.wake = wake;
     this.stop = stop;
+    this.fetches = new TargetFetch(log, stop);
   }
 
-  /** Looks still running. */
+  /** Looks and fetches still running. */
   get busy(): number {
-    return this.running.size;
+    return this.running.size + this.fetches.busy;
   }
 
-  /** Waits for every look that is running. */
+  /** Waits for every look and fetch that is running. */
   async settle(): Promise<void> {
-    await Promise.allSettled(this.running.values());
+    await Promise.all([
+      Promise.allSettled(this.running.values()),
+      this.fetches.settle(),
+    ]);
   }
 
   /**
-   * Starts a look at the factory's failed and cancelled tasks when the target of one of them moved
-   * since the last look. Never throws: a look that cannot be made stops nothing the runner does.
+   * Starts a look at the factory's failed and cancelled tasks whose target moved since their last
+   * look, and the fetches that are due. Never throws: a look that cannot be made stops nothing the
+   * runner does.
    */
   look(entry: RegisteredFactory, store: Store, config: MachineConfig): void {
-    if (!config.resolve.auto || this.running.has(entry.id)) return;
+    if (!config.resolve.auto || this.stop.aborted) return;
+    if (this.running.has(entry.id)) return;
     try {
-      const due = this.due(entry, store, config);
+      const due = this.due({ entry, store, config });
       this.said.delete(entry.id);
       if (due.length === 0) return;
       const run = this.judge(entry, store, config, due).finally(() => {
         this.running.delete(entry.id);
-        this.wake();
+        this.again({ entry, store, config });
       });
       this.running.set(entry.id, run);
     } catch (error) {
@@ -224,13 +261,22 @@ export class FoundWork {
     }
   }
 
-  /** The tasks with a target that moved since the last look; the tips become the looked-at ones. */
-  private due(
-    entry: RegisteredFactory,
-    store: Store,
-    config: MachineConfig,
-  ): Candidate[] {
-    const { works, looked } = this.read(entry, store);
+  /**
+   * After a look or a fetch: looks at once at a tip that moved meanwhile, so that a runner that
+   * drains does not end before it, and wakes the loop.
+   */
+  private again({ entry, store, config }: LookAt): void {
+    this.look(entry, store, config);
+    this.wake();
+  }
+
+  /**
+   * The tasks with a target that moved since their last look; the tips become the looked-at ones.
+   * Starts the fetches that are due on the way.
+   */
+  private due(at: LookAt): Candidate[] {
+    const { entry, store, config } = at;
+    const { works } = this.read(entry, store);
     const oldest = store.now() - MAX_AGE_MS;
     // Each target is read once a pass, however many tasks have it.
     const targets = new Map<string, Target | undefined>();
@@ -249,13 +295,34 @@ export class FoundWork {
       }
       // A repository that cannot be looked at leaves the whole task unknown.
       if (places.length < work.repos.length) continue;
-      if (places.some((p) => looked.get(targetKey(p)) !== p.target.tip))
-        due.push({ work, places });
+      work.committed ??= hasCommits(places);
+      if (work.committed) this.fetch(places, at);
+      const ready = places.filter(hasTip);
+      if (ready.length < places.length) continue;
+      if (ready.every((p) => work.seen.get(targetKey(p)) === p.target.tip))
+        continue;
+      for (const place of ready)
+        work.seen.set(targetKey(place), place.target.tip);
+      due.push({ work, places: ready });
     }
-    for (const { places } of due)
-      for (const place of places)
-        looked.set(targetKey(place), place.target.tip);
     return due;
+  }
+
+  /** Starts a fetch of each target whose interval has passed (`resolve.fetchMinutes`). */
+  private fetch(places: readonly Place[], at: LookAt): void {
+    const everyMs = at.config.resolve.fetchMinutes * 60_000;
+    if (everyMs === 0) return;
+    for (const { dir, target } of places)
+      this.fetches.look(
+        { dir, branch: target.branch },
+        {
+          everyMs,
+          now: at.store.now(),
+          gitIn: (folder) =>
+            this.safeGit(folder, at.config, FETCH_TIMEOUT_MS, FETCH_ENV),
+          ended: () => this.again(at),
+        },
+      );
   }
 
   /** The factory's unresolved failed and cancelled tasks, read again when its log has grown. */
@@ -274,10 +341,9 @@ export class FoundWork {
         const work = kept.get(task.id);
         return work?.task.updatedAt === task.updatedAt
           ? work
-          : workOf(store, task);
+          : workOf(store, task, work?.tested ?? new Map());
       });
-    const looked = before?.looked ?? new Map<string, string>();
-    const known: Known = { seq, works, looked };
+    const known: Known = { seq, works };
     this.known.set(entry.id, known);
     return known;
   }
@@ -303,6 +369,8 @@ export class FoundWork {
         if (found !== undefined && resolveFoundTask(store, id, found))
           this.log(`${entry.name} ${id} resolved: ${found.note}`);
       } catch (error) {
+        // The stop ended git: the next runner makes this look again.
+        if (this.stop.aborted) return;
         this.log(
           `${entry.name} ${id}: cannot tell whether its work is in its target branch: ${messageOf(error)}`,
         );
@@ -310,88 +378,34 @@ export class FoundWork {
     }
   }
 
-  /**
-   * `git` as the target sync runs it: a merge driver of the checkout's own configuration, which an
-   * agent can write, is never started. In a partial clone no missing object is fetched either.
-   */
+  /** `git` for a look. In a partial clone no missing object is fetched. */
   private async gitIn(dir: string, config: MachineConfig): Promise<Git> {
-    const env = buildCommandEnv(
-      { parent: this.runtime.env, pass: config.commands.env.pass },
-      { ...TOOL_ENV, GIT_NO_LAZY_FETCH: "1" },
-    );
-    const gitPath = programPath("git", env);
-    if (gitPath === undefined) throw new Error("git is not on the PATH");
-    const safe = await safeGitIn({ gitPath, run: toolRunner(env) }, dir);
+    const safe = await this.safeGit(dir, config, PROGRAM_TIMEOUT_MS, {
+      GIT_NO_LAZY_FETCH: "1",
+    });
     if ("refused" in safe) throw new Error(safe.refused);
     return safe.git;
   }
-}
 
-/**
- * What to record of a task whose work is in its target: in every repository it changed, and in at
- * least one. Undefined for a task that changed nothing or whose work is not, or not all, there.
- */
-async function foundIn(
-  work: TaskWork,
-  places: readonly Place[],
-  gitOf: (dir: string) => Promise<Git>,
-): Promise<Resolution | undefined> {
-  const found: Place[] = [];
-  for (const place of places) {
-    const { repo, dir, target } = place;
-    const head = readRef(dir, `refs/heads/${repo.branch}`)?.id;
-    // Without its branch nothing says what the task committed.
-    if (head === undefined) return undefined;
-    if (head === repo.baseCommit) continue;
-    const git = await gitOf(dir);
-    const from = await ownChangeBase(dir, repo.baseCommit, work.synced, head);
-    const state = await stateOf(git, target.tip, { from, head });
-    if (state === "missing") return undefined;
-    if (state === "there") found.push(place);
+  /**
+   * `git` as the target sync runs it: a merge driver of the checkout's own configuration, which an
+   * agent can write, is never started. The runner's stop ends what runs.
+   */
+  private async safeGit(
+    dir: string,
+    config: MachineConfig,
+    timeoutMs: number,
+    extra: NodeJS.ProcessEnv,
+  ): Promise<SafeGit> {
+    const env = buildCommandEnv(
+      { parent: this.runtime.env, pass: config.commands.env.pass },
+      { ...TOOL_ENV, ...extra },
+    );
+    const gitPath = programPath("git", env);
+    if (gitPath === undefined) return { refused: "git is not on the PATH" };
+    const { stop: signal } = this;
+    const run: RunTool = (file, args, cwd, input) =>
+      runProgram(file, args, { cwd, env, timeoutMs, input, signal });
+    return safeGitIn({ gitPath, run }, dir);
   }
-  const [first] = found;
-  if (first === undefined) return undefined;
-  const where = found.map(({ repo, target }) => {
-    const at = `${target.branch} at ${target.tip.slice(0, 12)}`;
-    return found.length === 1 ? at : `${at} (${repo.repository})`;
-  });
-  return {
-    note: `its work is in ${where.join(" and ")}`,
-    commit: first.target.tip,
-    repo: first.repo.repository,
-  };
-}
-
-/** Whether the change `from`..`head` is in the target, is missing there, or is no change at all. */
-async function stateOf(
-  git: Git,
-  tip: string,
-  { from, head }: { from: string; head: string },
-): Promise<"there" | "missing" | "nothing"> {
-  const read = await git([
-    "rev-parse",
-    `${tip}^{tree}`,
-    `${head}^{tree}`,
-    `${from}^{tree}`,
-  ]);
-  const [there, own, before] = read.stdout.trim().split("\n");
-  if (read.code !== 0 || before === undefined)
-    throw new Error(
-      "git could not read the commits of the task and its target",
-    );
-  if (own === before) return "nothing";
-  const merged = await git([
-    "merge-tree",
-    "--write-tree",
-    "--no-messages",
-    tip,
-    head,
-  ]);
-  // 1 is a conflict: the target does not hold the work as the task left it.
-  if (merged.code === 1) return "missing";
-  if (merged.code !== 0)
-    throw new Error(
-      `git merge-tree exited with ${merged.code ?? "no code"} (it needs git 2.38 or later)`,
-    );
-  return merged.stdout.trim() === there ? "there" : "missing";
 }
