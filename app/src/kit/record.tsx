@@ -92,9 +92,8 @@ export const RecordBody = (props: { readonly children: ReactNode }) => (
 );
 
 /**
- * What was asked for, in the words it was asked in. A short one is a bubble at the end of its
- * line; a long one takes the width of the column and scrolls inside a bounded height, so what
- * happened is never pushed off the page. Its text is drawn by what is given (Markdown).
+ * What was asked for, in the words it was asked in: the width of the column, and a bounded height
+ * it scrolls inside, so what happened is never pushed off the page. Its text is drawn by what is given (Markdown).
  */
 export const RequestBubble = (props: {
   /** Whose words they are: the name of the region. */

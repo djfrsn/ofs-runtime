@@ -164,9 +164,9 @@
 
 .ofs-record-page-bubble {
   overflow: auto;
-  max-width: 100%;
   max-height: var(--ofs-size-record-bubble-most);
-  align-self: flex-end;
+  align-self: stretch;
+  text-align: start;
   padding: var(--ofs-pad-record-bubble);
   border-radius: var(--ofs-radius-xl);
   background: var(--ofs-accent-bubble);

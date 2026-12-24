@@ -10,8 +10,8 @@
   --ofs-size-record-side-most: 360px;
   --ofs-size-record-columns: 28px;
   /*
-   * What a record was asked for, as a bubble at the end of its line: as wide as the column when
-   * it is long, and no taller than this, where it scrolls. The label of a fact.
+   * What a record was asked for, as wide as the column: no taller than this, where it scrolls.
+   * The label of a fact.
    */
   --ofs-size-record-bubble-most: 248px;
   /* A name of the code in those words: a shade of the bubble's own colour. */
