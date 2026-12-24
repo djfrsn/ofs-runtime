@@ -1,7 +1,8 @@
 /**
  * The deny rules of the default policy that keep an agent away from the runtime's own state
  * (decisions 240 to 242): the human-only commands, the state folder `$OFS_HOME`
- * and the variables that decide who is asking.
+ * and the variables that decide who is asking. Also here: how the policy reads a command line into
+ * words (`commandWords`), kept in this module so that no command loads one more.
  *
  * This is pattern matching over a command line and over the paths a request names. A script
  * file, a variable, an alias or a spelling not listed here gets past it; the tests in
@@ -93,4 +94,105 @@ export function runtimeStateRules(
       reason: "the runtime's state folder is not the agent's",
     },
   ];
+}
+
+// ---------------------------------------------------------------------------
+// The words of a command line
+// ---------------------------------------------------------------------------
+// The policy counts a word with a `$` as outside the workspace, except one that cannot name a path
+// outside (decision D-safe-expansion-1). Exactly these expansions are safe: `$?`, `$!`, `$$`, `$#`,
+// `$-`, and `$(( … ))` over digits, blanks, operators, parentheses and these parameters; and only
+// in a word whose other text is on the list of `SAFE_WORD`, which holds no `/` and no expansion.
+
+/** The special parameters that never hold a path. */
+const SAFE_PARAMETER = /\$[?!$#-]/g;
+
+/**
+ * A word of safe parameters and plain text, and nothing else: letters, digits, `_ . , + @ % -`,
+ * quotes, `\n`, `\r` and `\t`, with an optional `name=` in front. A `:` may stand before the
+ * first parameter or end the word, but not follow a parameter otherwise: zsh reads `$?:a:h:h` as
+ * the folder above the current one. The text is a list of what is allowed, because the shells give
+ * more characters a meaning than one remembers (in zsh `=ls` is the path of `ls`). Quotes are
+ * matched where they stand, so `'$'$HOME` is not read as `$$` and then `HOME`.
+ */
+const SAFE_WORD =
+  /^['"]?(?:[\w-]+=)?(?:[\w.,:+@%'"-]|\\[nrt])*(?:\$[?!$#-](?:[\w.,+@%'"-]|\\[nrt])*)+(?::['"]*)?$/;
+
+/** What may stand inside `$(( … ))`: digits, blanks, operators, parentheses, those parameters. */
+const ARITHMETIC = /(?:\$[?!$#-]|[\d\s+\-*/%<>=!&|^~?:,()])*/y;
+
+/** A command whose plain arithmetic is written as `$?` (a number too, and one word). */
+interface FoldedCommand {
+  text: string;
+  /** Where in `text` an arithmetic expansion stood. */
+  folds: number[];
+}
+
+/** Where the arithmetic whose inside starts at `from` ends; undefined when it is not plain arithmetic. */
+function arithmeticEnd(command: string, from: number): number | undefined {
+  ARITHMETIC.lastIndex = from;
+  const inside = ARITHMETIC.exec(command)?.[0] ?? "";
+  let depth = 2;
+  for (let i = 0; i < inside.length; i += 1) {
+    if (inside[i] === "(") depth += 1;
+    if (inside[i] === ")") depth -= 1;
+    // The two closing parentheses stand together; `$((1) | (2))` is a command, not arithmetic.
+    if (depth === 1) return inside[i + 1] === ")" ? from + i + 2 : undefined;
+  }
+  return undefined;
+}
+
+function foldArithmetic(command: string): FoldedCommand {
+  const opening = "$((";
+  const folds: number[] = [];
+  let text = "";
+  let at = 0;
+  for (let open = command.indexOf(opening); open !== -1; ) {
+    const inside = open + opening.length;
+    const end = arithmeticEnd(command, inside);
+    text += command.slice(at, open);
+    if (end !== undefined) folds.push(text.length);
+    text += end === undefined ? opening : "$?";
+    at = end ?? inside;
+    open = command.indexOf(opening, at);
+  }
+  return { text: text + command.slice(at), folds };
+}
+
+/**
+ * Whether a word that holds a `$` cannot name a path outside the current folder: it is a
+ * `SAFE_WORD`, and neither of these, where the shell reads more than the word shows:
+ * - it holds `..` once the parameters are taken out: `$!` is empty without a background job, so
+ *   `..$!` and `.$!.` name the parent folder;
+ * - it is joined to a substitution, or by a backslash to the text before it (`before` and `after`
+ *   are the text around the word);
+ * - its last `:` is followed by `&`: `"$?:&"` repeats the last substitution in zsh.
+ */
+function isSafeExpansion(word: string, before: string, after: string): boolean {
+  if (/(?:[`)]|\\\s)$/.test(before) || /^(?:`|[<>]?\()/.test(after))
+    return false;
+  if (word.endsWith(":") && after.startsWith("&")) return false;
+  const rest = word.replace(SAFE_PARAMETER, "").replace(/['"]/g, "");
+  return SAFE_WORD.test(word) && !rest.includes("..");
+}
+
+/**
+ * The words of `command` that may name a path, quotes removed; of `name=value` the value. Words
+ * whose expansion is safe are left out.
+ */
+export function commandWords(command: string): string[] {
+  const { text, folds } = foldArithmetic(command);
+  const found: string[] = [];
+  for (const { 0: raw, index } of text.matchAll(/[^\s;&|()<>`]+/g)) {
+    const end = index + raw.length;
+    const before = text.slice(Math.max(0, index - 2), index);
+    const after = text.slice(end, end + 2);
+    if (raw.includes("$") && isSafeExpansion(raw, before, after)) continue;
+    const word = raw.replace(/['"]/g, "");
+    // Arithmetic in a word that is not safe keeps the word whole, so its `$` is seen before a `=` too.
+    const whole =
+      word.startsWith("/") || folds.some((at) => at >= index && at < end);
+    found.push(whole ? word : word.slice(word.indexOf("=") + 1));
+  }
+  return found;
 }
