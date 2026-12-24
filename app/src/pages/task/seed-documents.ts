@@ -36,6 +36,17 @@ const NOTES_TEXT = `# Notes for the nightly index
 <script>document.title = "a script in a text document"</script>
 `;
 
+/** As its source is read; in the workbench nothing frames it, since no server there has it. */
+const DESIGN_TEXT = `<!doctype html>
+<html lang="en">
+  <head><title>Design: the nightly index</title></head>
+  <body>
+    <h1 id="title">The nightly index</h1>
+    <script>document.getElementById("title").dataset.drawn = "yes";</script>
+  </body>
+</html>
+`;
+
 const documentPath = (id: string, { name, version }: Attached) =>
   `/api/task/${id}/document/${encodeURIComponent(name)}?version=${version}`;
 
@@ -80,7 +91,11 @@ export const DOCUMENT_STATES: readonly (readonly [string, PageState])[] = [
       "t-doc1",
       [NOTES, DESIGN],
       "?view=documents&doc=notes.md",
-      [[NOTES, NOTES_TEXT]],
+      [
+        [NOTES, NOTES_TEXT],
+        [DESIGN, DESIGN_TEXT],
+        [{ ...DESIGN, version: 1 }, DESIGN_TEXT.replace("nightly", "weekly")],
+      ],
     ),
   ],
   [

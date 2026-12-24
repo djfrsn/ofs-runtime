@@ -18,6 +18,7 @@ import {
   DocumentFrame,
   DocumentSaid,
   DocumentShown,
+  DocumentWay,
   OpenDocument,
 } from "../../kit/documents.tsx";
 import { useServices } from "../../shell/services.ts";
@@ -254,7 +255,13 @@ export function MadeView(props: {
           name={NAMES[view]}
           safe="Sandboxed · can't reach this page"
           facts={page.facts}
-          open={address}
+          actions={
+            <DocumentWay
+              href={address}
+              text="Open in new tab"
+              about={NAMES[view]}
+            />
+          }
         >
           <DocumentFrame
             key={page.state}

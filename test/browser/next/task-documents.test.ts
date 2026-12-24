@@ -1,8 +1,9 @@
 /**
  * The documents of a task in a real browser: each state over the made-up server in light and
  * in dark, where axe finds nothing; and over the fixture home, that an HTML document stands in a
- * frame with an empty `sandbox`, from an address the server answers under the document's own
- * policy, so nothing of it runs with the page's origin, and that a video it holds plays there.
+ * frame whose `sandbox` allows scripts alone, from an address the server answers under the
+ * document's own policy, so nothing of it runs with the page's origin, and that a video it holds
+ * plays there. What a script of a document can and cannot do is in `task-document-scripts.test.ts`.
  * Every test ends by checking that the
  * policy was not violated and that every request was a GET (`shell-support.ts`).
  */
@@ -11,9 +12,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
-import { documentEvents } from "../../../src/documents/attach.js";
-import { Store } from "../../../src/exec/store.js";
-import { readConfig } from "../../../src/registry/config.js";
+import { attachDocument } from "./document-support.js";
 import { taskId } from "./fixture.js";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
@@ -104,39 +103,18 @@ const RECORDING = [
   "</body></html>",
 ].join("\n");
 
-/** Attaches the recording to a task of this run's own copy of the fixture, as its stage would. */
-function attachRecording(task: string): void {
-  const { env } = served();
-  const id = factory("storefront");
-  const entry = readConfig(env).factories.find((one) => one.id === id);
-  if (entry === undefined) throw new Error("the fixture has no storefront");
-  const store = Store.open({ name: entry.name, root: entry.path }, { env });
-  try {
-    const name = "recording.html";
-    store.append(
-      task,
-      documentEvents({
-        store,
-        candidates: [{ name, content: RECORDING, source: name }],
-        by: { kind: "stage", stage: "record", visit: 1 },
-        events: store.events(task),
-      }),
-      { runId: `${task}/root` },
-    );
-  } finally {
-    store.close();
-  }
-}
-
 describe("a document that holds a video", () => {
-  it("plays it with its controls in the sandboxed frame, runs no script and asks the network for nothing", async () => {
+  it("plays it with its controls in the sandboxed frame, where its script runs, and asks the network for nothing", async () => {
     const id = taskId(served(), "completed");
-    attachRecording(id);
+    attachDocument(served(), factory("storefront"), id, {
+      name: "recording.html",
+      content: RECORDING,
+    });
     const at = `/${factory("storefront")}/tasks/${id}?view=documents&doc=recording.html`;
     await on(at, async (page, w) => {
       await page.setViewportSize({ width: 1332, height: 1000 });
       const frame = page.locator("iframe.ofs-documents-frame");
-      expect(await frame.getAttribute("sandbox")).toBe("");
+      expect(await frame.getAttribute("sandbox")).toBe("allow-scripts");
       const inside = page.frameLocator("iframe.ofs-documents-frame");
       const video = inside.locator("#held");
       await expect
@@ -151,15 +129,14 @@ describe("a document that holds a video", () => {
         .poll(() => video.evaluate((v) => v.currentTime), { timeout: 10_000 })
         .toBeGreaterThan(0.3);
       await page.screenshot({ path: join(SHOTS, "next-task-recording.png") });
-      // The same document, held to the policy: nothing ran, and the browser refused each address
-      // before it was asked for, this server's own too.
-      expect(await inside.locator("html").getAttribute("id")).toBeNull();
+      // The same document, held to the policy: its own script ran in the frame, and the browser
+      // refused each address before it was asked for, this server's own too.
+      expect(await inside.locator("html").getAttribute("id")).toBe("ran");
       expect(w.outside).toEqual([]);
       const refusals = [
-        /Blocked script execution/,
-        /far\.mp4.*violates.*"media-src data:"/,
-        /near\.mp4.*violates.*"media-src data:"/,
-        /far\.png.*violates.*"img-src data:"/,
+        /far\.mp4.*violates.*"media-src data: blob:"/,
+        /near\.mp4.*violates.*"media-src data: blob:"/,
+        /far\.png.*violates.*"img-src data: blob:"/,
       ];
       for (const refusal of refusals)
         expect(w.consoleErrors.join("\n")).toMatch(refusal);
@@ -174,7 +151,7 @@ describe("a document that holds a video", () => {
 });
 
 describe("over the fixture home", () => {
-  it("an HTML document is framed with an empty sandbox, from an address with a policy of its own", async () => {
+  it("an HTML document is framed with scripts alone allowed, from an address with a policy of its own", async () => {
     const id = taskId(served(), "waiting");
     await on(`/${factory("storefront")}/tasks/${id}`, async (page, w) => {
       await page.setViewportSize({ width: 1332, height: 1600 });
@@ -193,16 +170,17 @@ describe("over the fixture home", () => {
       await listed.first().click();
       const frame = page.locator("iframe.ofs-documents-frame");
       await frame.waitFor();
-      // Empty, and not absent: no script, no origin of the page, no form, no way out.
-      expect(await frame.getAttribute("sandbox")).toBe("");
+      // Scripts alone: no origin of the page, no form, no new window, no way out.
+      expect(await frame.getAttribute("sandbox")).toBe("allow-scripts");
       expect(await frame.getAttribute("src")).toMatch(
         new RegExp(`^/api/task/${id}/document/[^/?]+\\?version=\\d+$`),
       );
       const headers = (await answered).headers();
       const policy = headers["content-security-policy"] ?? "";
-      expect(policy).toContain("sandbox");
+      expect(policy).toContain("sandbox allow-scripts;");
       expect(policy).toContain("default-src 'none'");
-      expect(policy).toContain("script-src 'none'");
+      expect(policy).toContain("script-src 'unsafe-inline'");
+      expect(policy).toContain("connect-src 'none'");
       // The document is drawn, in a frame whose origin is not the page's.
       const inside = page.frameLocator("iframe.ofs-documents-frame");
       await expect
@@ -213,25 +191,31 @@ describe("over the fixture home", () => {
       );
       expect(origin).toBe("refused");
       // The other document has a script that sets the title, a mark on its window and calls out.
-      // Chosen in place, it is framed in the same way, and the browser refuses the script.
+      // Chosen in place, it is framed in the same way: the script runs in the frame, where the
+      // title and the mark are the document's own, and its call is refused before it is made.
       const second = listed.nth(1);
       await second.click();
       await expect.poll(() => second.getAttribute("aria-current")).toBe("true");
-      expect(await frame.getAttribute("sandbox")).toBe("");
+      expect(await frame.getAttribute("sandbox")).toBe("allow-scripts");
       await expect
         .poll(() => inside.locator("h1").innerText(), { timeout: 10_000 })
         .toBe("Checkout mock-up");
       await expect
+        .poll(() => page.frame({ url: /\/document\/mock\.html/ })?.title())
+        .toBe("document script ran");
+      await expect
         .poll(() => w.consoleErrors.join("\n"), { timeout: 10_000 })
-        .toMatch(
-          /Blocked script execution .* the document's frame is sandboxed/,
-        );
+        .toMatch(/called-from-a-document.*violates.*"connect-src 'none'"/);
+      expect(w.outside).toEqual([]);
       expect(await said()).toBe(title);
       expect(
         await page.evaluate<boolean>("'__ofsDocumentScriptRan' in window"),
       ).toBe(false);
       // That refusal is what the page is built for, and is the only thing the console says.
-      expect(w.consoleErrors).toHaveLength(1);
+      const others = w.consoleErrors.filter(
+        (one) => !/called-from-a-document|Failed to fetch/.test(one),
+      );
+      expect(others).toEqual([]);
       w.consoleErrors.length = 0;
       // The count beside the name of the group is the number of documents in the list.
       expect(

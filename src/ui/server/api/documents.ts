@@ -1,10 +1,12 @@
 /**
  * `GET /api/task/<id>/document/<name>?version=n`: one document attached to a task, as its own
- * document under its own policy (`DOCUMENT_CSP`), the way the evidence sheet is served.
+ * document under its own policy, the way the evidence sheet is served. With `download=1` it is
+ * sent to be saved under its name.
  *
  * A document is a page written by a person or by an agent, never part of the control room's own
- * page: it gets `sandbox` with no allowances, no script, nothing over the network and no form
- * submission, and the page frames it with an empty `sandbox` attribute. Markdown and plain text
+ * page. In a frame of the page its inline scripts run, in a `sandbox` that gives it no origin,
+ * nothing over the network and no form submission (docs/decisions/document-scripts.md); asked for
+ * in any other way it gets `sandbox` with no allowances and no script. Markdown and plain text
  * are served as text, never rendered as HTML here.
  *
  * The name never reaches the file system: the task's own `document.attached` events say which
@@ -14,7 +16,7 @@
  */
 import { DOCUMENT_NAME } from "../../../documents/types.js";
 import { documentContent, storedDocument } from "../../../documents/log.js";
-import { HttpError, sendDocument } from "../http.js";
+import { askedByFrame, HttpError, sendDocument } from "../http.js";
 import type { Route } from "../routes.js";
 import { findTask } from "./task.js";
 
@@ -70,7 +72,10 @@ export const routes: Route[] = [
           "the text of this document is not in the factory's store",
         );
       }
-      sendDocument(res, found.kind, text);
+      sendDocument(res, found.kind, text, {
+        framed: askedByFrame(res.req),
+        saveAs: url.searchParams.get("download") === "1" ? name : undefined,
+      });
       return undefined;
     },
   },

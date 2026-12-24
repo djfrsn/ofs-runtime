@@ -46,6 +46,9 @@ export const SECTIONS: DrawnSection[] = [
     states: [
       "a text document",
       "framed, and what is said in place of it",
+      "at the width of a phone",
+      "at the width of a tablet",
+      "as it is written",
       "none of that name",
       "long text",
     ],

@@ -422,15 +422,29 @@ opens the document in the place of the timeline (`?view=documents&doc=<name>`), 
 of the column, with **Back to task** over it; the list stays beside it with the open one marked. The
 tab is on for every task: one with nothing yet says so.
 
-The security model is the one of `docs/ui.md`, unchanged: a
+The security model is the one of `docs/ui.md`: a
 document is never part of the page. An HTML document stands in an `iframe` whose `sandbox`
-attribute is empty, from `/api/task/<id>/document/<name>?version=n`, which the server answers
-under the document's own policy (`sandbox`, `default-src 'none'`, `script-src 'none'`); no script
-of it runs and it has no origin (`test/browser/next/task-documents.test.ts` opens the fixture's
-document that carries a script, and the browser refuses it). Markdown and plain text are read as
-text and shown preformatted. The icon at the end of the bar opens the document's own address in a
-new tab. A video that an HTML document holds as a `data:` address plays in the frame with the
-browser's own controls (the same test plays one).
+attribute is `allow-scripts` and nothing else, from `/api/task/<id>/document/<name>?version=n`,
+which the server answers to a frame under the document's own policy (`sandbox allow-scripts`,
+`default-src 'none'`, inline script and style, `connect-src 'none'`). Its own inline scripts run
+there; it has no origin, so no cookie, no storage and nothing of the page; and it can ask the
+network for no script, style, picture, frame or call, of this server or of another
+(`test/browser/next/task-document-scripts.test.ts` opens a document that tries each and reports
+it). What that does not stop is in decision D-document-scripts-3: above all a peer connection
+(WebRTC), which no policy of a browser refuses today. Markdown and plain text are read as text and
+shown preformatted. A video that an HTML document holds as a `data:` address plays in the frame
+with the browser's own controls (`test/browser/next/task-documents.test.ts` plays one).
+
+The document that is shown has three parts over and under it. In its bar: its name, its kind, its
+version, its size and when it was attached; then its versions (every one is kept, and an earlier
+one is chosen from the menu, where the bar and the foot then say only its number), **Open in new
+tab**, which opens the document's own address, where the server lets none of its scripts run, and
+**Download**, which saves it under its name (`?download=1`). Under the bar, for an HTML document:
+**Phone**, **Tablet** and **Desktop**, which show the frame 340 pixels wide with a phone's edge
+drawn, 768 pixels wide, or as wide as its place; **Design** and **Source**, the document drawn or
+the text it is written in, in the colours of HTML and never as markup; and at the end the line that
+it is sandboxed. A text document has no such row. At the foot: who made this version, and
+**Compare with v…** for a document of more than one version, which is drawn and not built.
 
 A file that a command stage listed and could not attach (`documentsLeftOut` of the task's answer)
 stands at the end of the group with the stage and the reason. It cannot be
@@ -438,8 +452,12 @@ opened and is not counted. The board has no such state.
 
 What differs from the board: the board's line under the name is an origin of the document's own
 (`doc-….ofs.localhost`); the runtime has no such origin, so the line says the document's kind, its
-version and when it was attached. The frame is 560 pixels high and scrolls by itself, where the
-board's is as high as its document: a page cannot measure a document it may not reach.
+version and when it was attached. The frame has a fixed height and scrolls by itself, where the
+board's is as high as its document: a page cannot measure a document it may not reach. The board's
+viewer (*ArtifactDesign*) says the frame has no scripts and no network: scripts run, and the line
+says only what holds, that the document cannot reach the page. Its head has the document's kind
+and stage as pills; the page keeps them as one line of text. Its foot names the worker that made a
+version; the task's answer has the stage or the person, and only for the newest.
 
 ## The commits and the changed files
 

@@ -31,13 +31,28 @@ export const SHEET_CSP =
 
 /**
  * The policy of a document attached to a task (`src/documents/`), which is a page written by a
- * person or by an agent, served into a frame of the page. `sandbox` with no allowances gives it
- * an opaque origin and no form submission or navigation of its own; `default-src 'none'` with
- * only inline style and `data:` images and media lets a self-contained page still look right and
- * a video it holds play, and lets nothing at all over the network. Framing only by this server's own page.
+ * person or by an agent, when it is not in a frame of the page: opened by itself, or asked for by
+ * anything that does not say it is a frame. `sandbox` with no allowances gives it an opaque origin,
+ * no script and no form submission or navigation of its own; `default-src 'none'` with only inline
+ * style and `data:` images and media lets a self-contained page still look right and a video it
+ * holds play, and lets nothing at all over the network.
  */
 const DOCUMENT_CSP =
   "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src data:; script-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+
+/**
+ * The policy of the same document in a frame of the page (docs/decisions/document-scripts.md):
+ * its own inline scripts run, and nothing else is given to it. `sandbox allow-scripts` keeps the
+ * opaque origin, so it has no cookie, no storage and nothing of the page; there is no
+ * `allow-same-origin`, no form, no popup, no way to the window above it, no download and no
+ * dialog. A script is inline or it is not run, and it cannot make one from text (`eval`). Pictures,
+ * media and fonts are `data:` or `blob:`, which the document makes itself; nothing is fetched and no
+ * frame, worker or plugin is loaded. Where the frame may go is the page's own `frame-src 'self'`:
+ * a document that sends its frame elsewhere is refused there. No policy a browser has today
+ * refuses a peer connection (WebRTC): that is the gap the decision names.
+ */
+const FRAMED_DOCUMENT_CSP =
+  "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data: blob:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 
 /** The `Host` values the server answers to: its own loopback address and port, nothing else. */
 function allowedHosts(port: number): Set<string> {
@@ -100,23 +115,42 @@ export function sendSheet(res: ServerResponse, html: string): void {
   res.end(body);
 }
 
+/** How one document of a task is asked for. */
+export interface DocumentAsked {
+  /** A frame asked for it (`Sec-Fetch-Dest: iframe`, which a browser sets and a page cannot). */
+  framed: boolean;
+  /** Its file name, when it is to be saved and not shown. */
+  saveAs?: string | undefined;
+}
+
+/** A frame asked for this: the browser says so itself, and no script can say it for another request. */
+export const askedByFrame = (req: IncomingMessage): boolean =>
+  req.headers["sec-fetch-dest"] === "iframe";
+
 /**
- * One document of a task, as its own document under `DOCUMENT_CSP`. An HTML page is served as
- * HTML (into a sandboxed frame); Markdown and plain text are served as text and are never
- * rendered as HTML by this server. No cookie and no header that would let it act as the page.
+ * One document of a task, as its own document under a policy of its own. An HTML page is served as
+ * HTML; Markdown and plain text are served as text and are never rendered as HTML by this server.
+ * In a frame of the page its inline scripts run (`FRAMED_DOCUMENT_CSP`); by itself none does
+ * (`DOCUMENT_CSP`). No cookie and no header that would let it act as the page.
  */
 export function sendDocument(
   res: ServerResponse,
   kind: string,
   text: string,
+  asked: DocumentAsked = { framed: false },
 ): void {
   const body = Buffer.from(text, "utf8");
   const type =
     kind === "html" ? "text/html; charset=utf-8" : "text/plain; charset=utf-8";
+  const scripts = kind === "html" && asked.framed && asked.saveAs === undefined;
   base(res, 200, type, {
     "Content-Length": String(body.length),
-    "Content-Security-Policy": DOCUMENT_CSP,
+    "Content-Security-Policy": scripts ? FRAMED_DOCUMENT_CSP : DOCUMENT_CSP,
     "X-Frame-Options": "SAMEORIGIN",
+    // The name is a plain file name (`DOCUMENT_NAME`): nothing in it needs quoting.
+    ...(asked.saveAs !== undefined && {
+      "Content-Disposition": `attachment; filename="${asked.saveAs}"`,
+    }),
   });
   res.end(body);
 }

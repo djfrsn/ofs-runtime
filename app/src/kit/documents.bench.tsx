@@ -1,13 +1,78 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
+import { Button } from "./button.tsx";
 import {
+  DocumentCanvas,
   DocumentSaid,
   DocumentShown,
+  DocumentSource,
   DocumentText,
+  DocumentWay,
   OpenDocument,
 } from "./documents.tsx";
+import { Icon } from "./icon.tsx";
+import { Segments } from "./list-bar.tsx";
+import { Off } from "./off.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
 const stay = () => {};
+
+/** Its versions, and the ways to have it outside the page. */
+const actions = (name: string, version = 2) => (
+  <>
+    <Button size="small">
+      v{version} · latest
+      <span className="kit-spoken">: versions of {name}</span>
+      <Icon name="open" />
+    </Button>
+    <DocumentWay href="/workbench" text="Open in new tab" about={name} />
+    <DocumentWay href="/workbench" text="Download" about={name} saveAs={name} />
+  </>
+);
+
+const WIDTHS = [
+  { value: "phone", label: "Phone" },
+  { value: "tablet", label: "Tablet" },
+  { value: "desktop", label: "Desktop" },
+];
+
+const WAYS = [
+  { value: "design", label: "Design" },
+  { value: "source", label: "Source" },
+];
+
+/** The choices of how an HTML document is shown, with these chosen. */
+const tools = (width: string, way: string) => (
+  <>
+    <Segments label="Width" items={WIDTHS} value={width} onChange={stay} />
+    <Segments label="Shown as" items={WAYS} value={way} onChange={stay} />
+  </>
+);
+
+const SAFE = "Sandboxed · can't reach this page";
+
+const foot = (name: string) => (
+  <>
+    <span>v2 made by plan · 56m ago</span>
+    <Off look="link" text="Compare with v1" about={name} />
+  </>
+);
+
+const SOURCE = `<!doctype html>
+<html lang="en">
+  <head>
+    <title>Design: the nightly index</title>
+    <style>
+      h1 { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <h1 id="title">The nightly index</h1>
+    <!-- Drawn by the document itself. -->
+    <script>
+      document.getElementById("title").dataset.drawn = "yes";
+    </script>
+  </body>
+</html>`;
 
 const TEXT = "# Notes\n\n- The job starts at 02:00.\n- Keep the old index.";
 
@@ -20,7 +85,8 @@ const STATES: readonly BenchState[] = [
         <DocumentShown
           name="notes.md"
           facts="Markdown · version 1 · 412 B · 1h ago"
-          open="/workbench"
+          actions={actions("notes.md", 1)}
+          foot={<span>v1 attached by sam · 1h ago</span>}
         >
           <DocumentText text={TEXT} label="notes.md" />
         </DocumentShown>
@@ -32,11 +98,59 @@ const STATES: readonly BenchState[] = [
     draw: () => (
       <DocumentShown
         name="design.html"
-        safe="Sandboxed · can't reach this page"
+        safe={SAFE}
         facts="HTML page · version 2 · 11 KB · 56m ago"
-        open="/workbench"
+        actions={actions("design.html")}
+        tools={tools("desktop", "design")}
+        foot={foot("design.html")}
       >
-        <DocumentSaid text="Loading…" />
+        <DocumentCanvas width="desktop">
+          <DocumentSaid text="Loading…" />
+        </DocumentCanvas>
+      </DocumentShown>
+    ),
+  },
+  {
+    name: "at the width of a phone",
+    draw: () => (
+      <DocumentShown
+        name="phone.html"
+        safe={SAFE}
+        facts="HTML page · version 2 · 11 KB · 56m ago"
+        tools={tools("phone", "design")}
+      >
+        <DocumentCanvas width="phone">
+          <DocumentSaid text="Loading…" />
+        </DocumentCanvas>
+      </DocumentShown>
+    ),
+  },
+  {
+    name: "at the width of a tablet",
+    draw: () => (
+      <DocumentShown
+        name="tablet.html"
+        safe={SAFE}
+        facts="HTML page · version 2 · 11 KB · 56m ago"
+        tools={tools("tablet", "design")}
+      >
+        <DocumentCanvas width="tablet">
+          <DocumentSaid text="Loading…" />
+        </DocumentCanvas>
+      </DocumentShown>
+    ),
+  },
+  {
+    name: "as it is written",
+    draw: () => (
+      <DocumentShown
+        name="source.html"
+        safe={SAFE}
+        facts="HTML page · version 1 of 2"
+        tools={tools("desktop", "source")}
+        foot={<span>v1, an earlier version. The newest is v2.</span>}
+      >
+        <DocumentSource text={SOURCE} label="source.html" language="html" />
       </DocumentShown>
     ),
   },
@@ -57,8 +171,11 @@ const STATES: readonly BenchState[] = [
       <OpenDocument label={`A long document, on ${surface}`} onBack={stay}>
         <DocumentShown
           name={`${UNBROKEN}.html`}
-          safe="Sandboxed · can't reach this page"
+          safe={SAFE}
           facts={LONG}
+          actions={actions(`${UNBROKEN}.html`)}
+          tools={tools("desktop", "source")}
+          foot={<span>{LONG}</span>}
         >
           <DocumentText text={`${LONG}\n${UNBROKEN}`} label="long" />
         </DocumentShown>
