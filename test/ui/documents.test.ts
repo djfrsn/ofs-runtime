@@ -129,7 +129,14 @@ describe("GET /api/task/<id>/document/<name>", () => {
       expect(csp, directive).toContain(directive);
   });
 
-  it("serves Markdown and plain text as text, never as HTML", async () => {
+  it("serves Markdown and plain text as text, never as HTML, and with no script for a frame either", async () => {
+    const framed = await http(running.server.port, path(task, "notes.md"), {
+      headers: { "Sec-Fetch-Dest": "iframe" },
+    });
+    expect(framed.headers["content-type"]).toBe("text/plain; charset=utf-8");
+    expect(String(framed.headers["content-security-policy"])).toContain(
+      "script-src 'none'",
+    );
     const reply = await http(running.server.port, path(task, "notes.md"));
     expect(reply.status).toBe(200);
     expect(reply.headers["content-type"]).toBe("text/plain; charset=utf-8");
@@ -221,5 +228,73 @@ describe("GET /api/task/<id>/document/<name>", () => {
     });
     expect(reply.status).toBe(405);
     expect(reply.headers["allow"]).toBe("GET");
+  });
+});
+
+describe("how a document is asked for", () => {
+  it("serves it to a frame under the policy that lets its inline scripts run and nothing else", async () => {
+    const reply = await http(running.server.port, path(task, "design.html"), {
+      headers: { "Sec-Fetch-Dest": "iframe" },
+    });
+    expect(reply.status).toBe(200);
+    expect(reply.body).toBe(DESIGN_DOCUMENT);
+    expect(reply.headers["x-frame-options"]).toBe("SAMEORIGIN");
+    expect(reply.headers["set-cookie"]).toBeUndefined();
+    // Whole, and in this order: a directive that is added or lost is a change to decide on
+    // (docs/decisions/document-scripts.md).
+    expect(reply.headers["content-security-policy"]).toBe(
+      [
+        "sandbox allow-scripts",
+        "default-src 'none'",
+        "script-src 'unsafe-inline'",
+        "style-src 'unsafe-inline'",
+        "img-src data: blob:",
+        "media-src data: blob:",
+        "font-src data: blob:",
+        "connect-src 'none'",
+        "frame-src 'none'",
+        "worker-src 'none'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'self'",
+      ].join("; "),
+    );
+  });
+
+  it("lets no script run where nothing says a frame asked: by itself, as another kind of request, or to be saved", async () => {
+    const strict = (headers: Record<string, string>, query = "") =>
+      http(running.server.port, path(task, "design.html", query), { headers });
+    for (const reply of [
+      await strict({}),
+      await strict({ "Sec-Fetch-Dest": "document" }),
+      await strict({ "Sec-Fetch-Dest": "empty" }),
+      await strict({ "Sec-Fetch-Dest": "iframe" }, "?download=1"),
+    ]) {
+      const csp = String(reply.headers["content-security-policy"]);
+      expect(csp).toContain("sandbox;");
+      expect(csp).toContain("script-src 'none'");
+      expect(csp).not.toContain("allow-scripts");
+    }
+  });
+
+  it("sends it to be saved under its own name when that is asked", async () => {
+    const saved = await http(
+      running.server.port,
+      path(task, "design.html", "?version=1&download=1"),
+    );
+    expect(saved.status).toBe(200);
+    expect(saved.body).toBe(DESIGN_DOCUMENT);
+    expect(saved.headers["content-disposition"]).toBe(
+      'attachment; filename="design.html"',
+    );
+    const shown = await http(running.server.port, path(task, "design.html"));
+    expect(shown.headers["content-disposition"]).toBeUndefined();
+    // Any other value asks for nothing.
+    const unasked = await http(
+      running.server.port,
+      path(task, "design.html", "?download=yes"),
+    );
+    expect(unasked.headers["content-disposition"]).toBeUndefined();
   });
 });

@@ -2,16 +2,28 @@
  * One document of a task (a spec, a design, a mock-up), opened from the list of its artifacts. The
  * page never makes a document part of itself: an HTML document is framed from its own address
  * (`/api/task/<id>/document/<name>`, which the server answers under the document's own policy), and
- * Markdown and plain text are read as text.
+ * Markdown and plain text are read as text. An HTML document is shown at the width of a phone, of a
+ * tablet or of its place, as it is drawn or as it is written; every document has its versions, a
+ * tab of its own and a file to save.
  */
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Button } from "../../kit/button.tsx";
 import {
+  DocumentCanvas,
   DocumentFrame,
   DocumentSaid,
   DocumentShown,
+  DocumentSource,
   DocumentText,
+  DocumentWay,
+  type DocumentWidth,
   OpenDocument,
 } from "../../kit/documents.tsx";
+import { Icon } from "../../kit/icon.tsx";
+import { Segments } from "../../kit/list-bar.tsx";
+import { Menu } from "../../kit/menu.tsx";
+import { Off } from "../../kit/off.tsx";
 import { useServices } from "../../shell/services.ts";
 import { documentPath } from "./depth-reads.ts";
 import { useTaskPlace } from "./place.ts";
@@ -24,6 +36,18 @@ const KIND_WORDS = new Map([
   ["text", "plain text"],
 ]);
 
+const WIDTHS: readonly { value: DocumentWidth; label: string }[] = [
+  { value: "phone", label: "Phone" },
+  { value: "tablet", label: "Tablet" },
+  { value: "desktop", label: "Desktop" },
+];
+
+/** As it is drawn, or as it is written. */
+const WAYS = [
+  { value: "design", label: "Design" },
+  { value: "source", label: "Source" },
+];
+
 /** A size in the unit a person reads it in. */
 function sizeText(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -33,15 +57,18 @@ function sizeText(bytes: number): string {
 }
 
 /** The address of one version of a document, as its own page. */
-const versionPath = (task: string, one: DocumentData) =>
-  `${documentPath(task, one.name)}?version=${one.version}`;
+const versionPath = (task: string, name: string, version: number) =>
+  `${documentPath(task, name)}?version=${version}`;
 
+/** The text of a document, asked for once: as text, or as what is said in its place. */
 function Text(props: {
-  readonly task: string;
-  readonly document: DocumentData;
+  readonly path: string;
+  readonly name: string;
+  /** An HTML document as it is written, in the colours of its language. */
+  readonly source?: boolean;
 }) {
   const { ask } = useServices();
-  const path = versionPath(props.task, props.document);
+  const { path } = props;
   const read = useQuery({
     queryKey: ["task-document", path],
     queryFn: async () => {
@@ -55,7 +82,168 @@ function Text(props: {
   if (read.isError)
     return <DocumentSaid text="This document cannot be read." />;
   if (read.data === undefined) return <DocumentSaid text="Loading…" />;
-  return <DocumentText text={read.data} label={props.document.name} />;
+  if (props.source === true)
+    return (
+      <DocumentSource text={read.data} label={props.name} language="html" />
+    );
+  return <DocumentText text={read.data} label={props.name} />;
+}
+
+/** Who made the newest version, as the foot says it. */
+function madeBy(one: DocumentData): string {
+  if (one.by?.stage !== undefined) return `made by ${one.by.stage}`;
+  return `attached by ${one.actor?.name ?? "a person"}`;
+}
+
+/** What is known of the version that is shown: all of it for the newest, which the task lists. */
+function factsOf(one: DocumentData, version: number, now: string): string {
+  const kind = KIND_WORDS.get(one.kind) ?? one.kind;
+  if (version !== one.version)
+    return `${kind} · version ${version} of ${one.version}`;
+  return [
+    kind,
+    `version ${one.version}`,
+    sizeText(one.size),
+    ago(one.at, now),
+  ].join(" · ");
+}
+
+/** The versions of a document, the newest first: a name attached again is one more, and all are kept. */
+function Versions(props: {
+  readonly document: DocumentData;
+  readonly version: number;
+  readonly onChoose: (version: number) => void;
+}) {
+  const { document, version } = props;
+  const newest = document.version;
+  const choices = Array.from({ length: newest }, (_, at) => {
+    const one = newest - at;
+    return {
+      value: String(one),
+      label: `Version ${one}`,
+      detail: one === newest ? "latest" : undefined,
+    };
+  });
+  return (
+    <Menu
+      label={`Version of ${document.name}`}
+      choices={choices}
+      value={String(version)}
+      onChoose={(chosen) => props.onChoose(Number(chosen))}
+      trigger={
+        <Button size="small">
+          v{version}
+          {version === newest && " · latest"}
+          <span className="kit-spoken">: versions of {document.name}</span>
+          <Icon name="open" />
+        </Button>
+      }
+    />
+  );
+}
+
+/** Under the document: what this version is, and comparing it with another, which is not built. */
+function Foot(props: {
+  readonly document: DocumentData;
+  readonly version: number;
+  readonly now: string;
+}) {
+  const { document, version, now } = props;
+  const newest = document.version;
+  return (
+    <>
+      <span>
+        {version === newest
+          ? `v${version} ${madeBy(document)} · ${ago(document.at, now)}`
+          : `v${version}, an earlier version. The newest is v${newest}.`}
+      </span>
+      {newest > 1 && (
+        <Off
+          look="link"
+          text={`Compare with v${version === newest ? newest - 1 : newest}`}
+          about={document.name}
+        />
+      )}
+    </>
+  );
+}
+
+/** One document with what it is shown by: its version, its width, and drawn or written. */
+function Shown(props: {
+  readonly task: string;
+  readonly document: DocumentData;
+  readonly now: string;
+}) {
+  const { task, document, now } = props;
+  const [version, setVersion] = useState(document.version);
+  const [width, setWidth] = useState<DocumentWidth>("desktop");
+  const [way, setWay] = useState("design");
+  const html = document.kind === "html";
+  const path = versionPath(task, document.name, version);
+  return (
+    <DocumentShown
+      name={document.name}
+      facts={factsOf(document, version, now)}
+      safe={html ? "Sandboxed · can't reach this page" : undefined}
+      actions={
+        <>
+          <Versions
+            document={document}
+            version={version}
+            onChoose={setVersion}
+          />
+          <DocumentWay
+            href={path}
+            text="Open in new tab"
+            about={document.name}
+          />
+          <DocumentWay
+            href={`${path}&download=1`}
+            text="Download"
+            about={document.name}
+            saveAs={document.name}
+          />
+        </>
+      }
+      tools={
+        html ? (
+          <>
+            <Segments
+              label="Width"
+              items={WIDTHS}
+              value={width}
+              onChange={(chosen) =>
+                setWidth(
+                  WIDTHS.find((one) => one.value === chosen)?.value ??
+                    "desktop",
+                )
+              }
+            />
+            <Segments
+              label="Shown as"
+              items={WAYS}
+              value={way}
+              onChange={setWay}
+            />
+          </>
+        ) : undefined
+      }
+      foot={<Foot document={document} version={version} now={now} />}
+    >
+      {html && way === "design" ? (
+        <DocumentCanvas width={width}>
+          <DocumentFrame
+            key={path}
+            title={document.title === "" ? document.name : document.title}
+            src={path}
+            runs="scripts"
+          />
+        </DocumentCanvas>
+      ) : (
+        <Text key={path} path={path} name={document.name} source={html} />
+      )}
+    </DocumentShown>
+  );
 }
 
 /** The document the address names, in the place of the timeline. */
@@ -76,31 +264,12 @@ export function DocumentView(props: {
       {shown === undefined ? (
         <DocumentSaid text={`This task has no document named ${name}.`} />
       ) : (
-        <DocumentShown
-          name={shown.name}
-          safe={
-            shown.kind === "html"
-              ? "Sandboxed · can't reach this page"
-              : undefined
-          }
-          facts={[
-            KIND_WORDS.get(shown.kind) ?? shown.kind,
-            `version ${shown.version}`,
-            sizeText(shown.size),
-            ago(shown.at, now),
-          ].join(" · ")}
-          open={versionPath(task.id, shown)}
-        >
-          {shown.kind === "html" ? (
-            <DocumentFrame
-              key={versionPath(task.id, shown)}
-              title={shown.title === "" ? shown.name : shown.title}
-              src={versionPath(task.id, shown)}
-            />
-          ) : (
-            <Text task={task.id} document={shown} />
-          )}
-        </DocumentShown>
+        <Shown
+          key={`${name} ${shown.version}`}
+          task={task.id}
+          document={shown}
+          now={now}
+        />
       )}
     </OpenDocument>
   );

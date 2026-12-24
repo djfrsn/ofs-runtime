@@ -12,6 +12,23 @@
   --ofs-size-documents-lock: 11px;
   --ofs-size-documents-open: 14px;
   --ofs-size-documents-frame: 760px;
+  /*
+   * How it is shown: the row of choices under the bar, the ground the document stands on, and the
+   * widths it can be given. A phone is drawn with its edge, lower than the place.
+   */
+  --ofs-pad-documents-tools: 8px 14px;
+  --ofs-size-documents-tools-gap: 10px;
+  --ofs-pad-documents-canvas: 20px;
+  --ofs-size-documents-phone: 340px;
+  --ofs-size-documents-phone-high: 660px;
+  --ofs-size-documents-tablet: 768px;
+  --ofs-size-documents-device-edge: 8px;
+  --ofs-radius-documents-device: 28px;
+  --ofs-line-documents-device: light-dark(
+    var(--ofs-grey-900),
+    var(--ofs-grey-600)
+  );
+  --ofs-pad-documents-foot: 10px 14px;
   --ofs-pad-documents-text: 16px;
   --ofs-surface-document: var(--ofs-grey-0);
 }

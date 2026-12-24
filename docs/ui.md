@@ -322,9 +322,19 @@ plays with the browser's controls, `script-src 'none'`, `connect-src 'none'`,
 `form-action 'none'`, `frame-ancestors 'self'` — with `X-Content-Type-Options: nosniff` and
 `Cache-Control: no-store`, and never with a cookie or any header that would let it act as the
 page. **Markdown and plain text are served as text** (`text/plain`), never rendered as HTML by the
-server; the page reads them as text and shows them preformatted. An HTML document is shown in an
-`iframe` with an empty `sandbox` attribute (so no script, no same origin, no form and no
-navigation of the page that holds it). An unknown name or version is a 404; a name with path characters — a slash written as
+server; the page reads them as text and shows them preformatted. That policy, with no script, is
+what the address answers with when it is opened by itself, called or saved (`?download=1`).
+
+In the page an HTML document is shown in an `iframe` whose `sandbox` attribute is `allow-scripts`
+alone (no same origin, no form, no new window and no navigation of the page that holds it), and a
+frame's request (`Sec-Fetch-Dest: iframe`) is answered under a second policy that lets the
+document's own inline scripts run and nothing else: `sandbox allow-scripts`, `default-src 'none'`,
+`script-src 'unsafe-inline'`, `style-src 'unsafe-inline'`, `img-src`, `media-src` and `font-src`
+of `data:` and `blob:`, `connect-src 'none'`, `frame-src 'none'`, `worker-src 'none'`,
+`object-src 'none'`, `base-uri 'none'`, `form-action 'none'`, `frame-ancestors 'self'`
+(decisions D-document-scripts-1 and 2).
+
+An unknown name or version is a 404; a name with path characters — a slash written as
 one or as `%2F` — or a malformed `%` is a 400 and reaches no file system (a `..` segment written as
 one is resolved away by the address before any route sees it, so it is a 404, decision 271);
 and a document of another task cannot be read through this task's address, because the name is
@@ -334,8 +344,11 @@ What this does not stop: a page can still send its own frame to another address,
 `<meta http-equiv="refresh">` or a link the reader follows. Neither the policy nor the `sandbox`
 attribute forbids a frame navigating itself, so a document written by an agent can make one
 request to an address of its choosing when someone opens it, and that address then fills the
-frame. It cannot read the control room's page, run a script or reach the page's own address
-with the reader's authority.
+frame. It cannot read the control room's page or reach the page's own address with the reader's
+authority. In the page, where its scripts run, a script can do the same without the reader, only
+to an address of the control room itself (the page's `frame-src 'self'` refuses any other), and
+it can open a peer connection (WebRTC), which no policy of a browser refuses today: decision
+D-document-scripts-3 lists what the frame does not protect against.
 
 ## Security model
 
@@ -417,8 +430,9 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   page. It is served from `/api/task/<id>/document/<name>` (`?version=n`) as its own document
   under its own policy — `sandbox` with no allowances, `default-src 'none'; style-src
   'unsafe-inline'; img-src data:; media-src data:; script-src 'none'; connect-src 'none'; object-src 'none';
-  base-uri 'none'; form-action 'none'; frame-ancestors 'self'` — and the page frames it with an
-  empty `sandbox` attribute. Markdown and plain text are served as `text/plain` and are never
+  base-uri 'none'; form-action 'none'; frame-ancestors 'self'` — and the page frames it with a
+  `sandbox` attribute of `allow-scripts` alone, where a second policy lets its own inline scripts
+  run and nothing else (above). Markdown and plain text are served as `text/plain` and are never
   rendered as HTML by the server. The name never reaches the file system: it is looked up in this
   task's own `document.attached` events and the text is read from that event's blob, so a name
   with path characters — a slash written as one or as `%2F` — or a malformed `%` is a 400, an

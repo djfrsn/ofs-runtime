@@ -474,7 +474,7 @@ Two facts shape every choice:
 | react-markdown, sanitised | adopt, narrowly | question 3 and section 11.2 |
 | Shiki | adopt, with a rule | Two conflicts with the policy. Its default output is `style="color:…"` on every token: use its class-based or CSS-variable output and a stylesheet of ours. Its default engine is WebAssembly, which `script-src 'self'` refuses to compile and the server would not serve: use its JavaScript engine, or highlight on the server. Load grammars for YAML, Markdown, diff, shell, JSON and TypeScript only |
 | A diff viewer, chosen at specification time | keep ours | `kit/diff.tsx` is 93 lines and draws the unified diff the design shows |
-| Sandboxed frame for HTML documents | keep | already built, with its own policy (`sandbox; default-src 'none'; …`) |
+| Sandboxed frame for HTML documents | keep | already built, with its own policy (`sandbox; default-src 'none'; …`); in the page its inline scripts run (D-document-scripts-1) |
 | `Intl` for dates and numbers | keep | already the method |
 | Vitest, Testing Library, Playwright with axe | keep | already here |
 | Biome, oxlint, knip | keep | already here |

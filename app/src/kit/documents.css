@@ -63,24 +63,19 @@
   flex: 0 1 auto;
 }
 
-.ofs-documents-safe {
+/* Its versions and the ways to have it outside the page, at the end of the name's line. */
+.ofs-documents-actions {
   display: inline-flex;
-  flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  padding: var(--ofs-pad-documents-safe);
-  border: var(--ofs-border-width) solid var(--ofs-line-node);
-  border-radius: var(--ofs-radius-pill);
-  background: var(--ofs-surface-card);
-  color: var(--ofs-ink-700);
-  font: var(--ofs-text-pill-small);
-  gap: var(--ofs-space-1);
-  line-height: var(--ofs-line-single);
+  margin-inline-start: auto;
+  gap: var(--ofs-size-documents-bar-gap);
+  order: 1;
 }
 
-.ofs-documents-safe > .kit-icon {
-  width: var(--ofs-size-documents-lock);
-  height: var(--ofs-size-documents-lock);
-  color: var(--ofs-ink-500);
+.ofs-documents-actions > .kit-button > .kit-icon {
+  width: var(--ofs-size-documents-open);
+  height: var(--ofs-size-documents-open);
 }
 
 .ofs-documents-facts {
@@ -91,27 +86,86 @@
   font: var(--ofs-text-mono-micro);
   gap: var(--ofs-space-3);
   line-height: var(--ofs-line-single);
+  order: 2;
 }
 
-.ofs-documents-open {
+/* How it is shown: its width and as what, and at the end that it stands in a frame of its own. */
+.ofs-documents-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-documents-tools);
+  border-block-end: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  gap: var(--ofs-size-documents-tools-gap);
+}
+
+.ofs-documents-safe {
   display: inline-flex;
-  border-radius: var(--ofs-radius-xs);
+  align-items: center;
+  margin-inline-start: auto;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-pill-small);
+  gap: var(--ofs-space-1);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-documents-safe > .kit-icon {
+  width: var(--ofs-size-documents-lock);
+  height: var(--ofs-size-documents-lock);
+  flex: none;
   color: var(--ofs-ink-500);
-  cursor: pointer;
 }
 
-.ofs-documents-open:is(:hover, [data-force="hover"] *) {
-  color: var(--ofs-ink-900);
+/* The ground an HTML document stands on, in the middle of it at the width that is chosen. */
+.ofs-documents-canvas {
+  display: flex;
+  justify-content: center;
+  background: var(--ofs-surface-muted);
 }
 
-.ofs-documents-open:focus-visible {
-  outline: var(--ofs-focus-ring);
-  outline-offset: var(--ofs-focus-offset);
+.ofs-documents-canvas:not([data-width="desktop"]) {
+  padding: var(--ofs-pad-documents-canvas);
 }
 
-.ofs-documents-open > .kit-icon {
-  width: var(--ofs-size-documents-open);
-  height: var(--ofs-size-documents-open);
+.ofs-documents-device {
+  overflow: hidden;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.ofs-documents-canvas[data-width="tablet"] > .ofs-documents-device {
+  max-width: var(--ofs-size-documents-tablet);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+}
+
+/* A phone, with its edge. */
+.ofs-documents-canvas[data-width="phone"] > .ofs-documents-device {
+  max-width: calc(
+    var(--ofs-size-documents-phone) +
+    2 *
+    var(--ofs-size-documents-device-edge)
+  );
+  border: var(--ofs-size-documents-device-edge) solid
+    var(--ofs-line-documents-device);
+  border-radius: var(--ofs-radius-documents-device);
+}
+
+.ofs-documents-canvas[data-width="phone"] .ofs-documents-frame {
+  height: var(--ofs-size-documents-phone-high);
+}
+
+/* Under the document: what this version is, and at the end what can be done between versions. */
+.ofs-documents-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--ofs-pad-documents-foot);
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-documents-bar-gap);
 }
 
 .ofs-documents-frame {
