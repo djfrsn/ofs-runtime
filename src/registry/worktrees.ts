@@ -31,9 +31,12 @@ import {
   hasIdentity,
   realPath,
   refId,
+  UNTRANSLATED,
   workTreeRoot,
+  type GitResult,
 } from "./git.js";
 import { readRef } from "./git-files.js";
+import type { LockAsk } from "./git-lock-types.js";
 import { branchBase, startPoint } from "./start-point.js";
 import {
   checkManifest,
@@ -70,6 +73,67 @@ async function headOf(path: string): Promise<string> {
     readRef(path, "HEAD")?.id ??
     (await gitOk(path, ["rev-parse", "HEAD"])).trim()
   );
+}
+
+/** What `commitAll` came to: `staged` holds the paths of the commit it made, if it made one. */
+type CommitTry = GitResult & { staged?: string[] };
+
+const NOTHING_TO_COMMIT: CommitTry = { code: 0, stdout: "", stderr: "" };
+
+/**
+ * Commits everything in the worktree at `path`, from the first look at it to the commit: tried
+ * again after a lock, it finds what somebody else committed meanwhile, and commits nothing twice.
+ */
+async function commitAll(path: string, message: string): Promise<CommitTry> {
+  const status = await gitOk(path, [
+    "status",
+    "--porcelain",
+    "--untracked-files=all",
+  ]);
+  // A merge the agent resolved to the branch's own side changes no path, and is still to be
+  // concluded: without its commit the branch would not hold what it merged.
+  const merging = (await refId(path, "MERGE_HEAD")) !== undefined;
+  if (status.trim() === "" && !merging) return NOTHING_TO_COMMIT;
+  const added = await git(path, ["add", "-A"], undefined, UNTRANSLATED);
+  if (added.code !== 0) return added;
+  const staged = (await gitOk(path, ["diff", "--cached", "--name-only", "-z"]))
+    .split("\0")
+    .filter((p) => p !== "");
+  if (staged.length === 0 && (!merging || (await mergeConcluded(path))))
+    return NOTHING_TO_COMMIT;
+  const identity: string[] = [];
+  if (!(await hasIdentity(path)))
+    identity.push(
+      "-c",
+      `user.name=${FALLBACK_IDENTITY.name}`,
+      "-c",
+      `user.email=${FALLBACK_IDENTITY.email}`,
+    );
+  const args = [
+    ...NO_HOOKS,
+    ...identity,
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "-q",
+    "--no-verify",
+    "-m",
+    message,
+  ];
+  const committed = await git(path, args, undefined, UNTRANSLATED);
+  return committed.code === 0 ? { ...committed, staged } : committed;
+}
+
+/**
+ * Whether the merge in progress is in the branch already: a `git commit` that was killed after it
+ * moved the branch and before it removed `MERGE_HEAD`. That is then removed, and no second commit
+ * is made for the merge.
+ */
+async function mergeConcluded(path: string): Promise<boolean> {
+  const args = ["merge-base", "--is-ancestor", "MERGE_HEAD", "HEAD"];
+  if ((await git(path, args)).code !== 0) return false;
+  await gitOk(path, ["merge", "--quit"]);
+  return true;
 }
 
 /** A folder name made of letters, digits, `.`, `_` and `-` only. */
@@ -119,6 +183,47 @@ interface NewWorktree {
   recorded?: ManifestEntry;
   /** The task this one is on top of: its branch is where this branch starts. */
   onto?: TaskOnto;
+  locks: LockAsk | undefined;
+}
+
+const hasBranch = async (checkout: string, branch: string): Promise<boolean> =>
+  (await refId(checkout, `refs/heads/${branch}`)) !== undefined;
+
+/** Runs `git worktree add`; `again` when a killed one left its mark (`half-worktree.ts`). */
+async function addWorktree(
+  { checkout, path, branch, label, locks }: NewWorktree,
+  baseCommit: string,
+  again: boolean,
+): Promise<void> {
+  // Loaded here: `ofs doctor` assembles a factory and makes no worktree.
+  const { busyLine, worktreeCommand } = await import("./worktree-command.js");
+  // The task branch exists when an earlier run made it and its folder is gone, or when a try that
+  // failed had made it: `--force` lets git reuse the branch and the registration of that missing
+  // folder. Nothing else of the checkout is touched (no prune: the user's own worktrees keep
+  // their records). A worktree made again needs it twice, for the mark of the killed command.
+  const add = () =>
+    worktreeCommand(checkout, async () => [
+      ...NO_HOOKS,
+      "worktree",
+      "add",
+      ...(again ? ["--force", "--force"] : []),
+      ...((await hasBranch(checkout, branch))
+        ? ["--force", path, branch]
+        : ["-b", branch, path, baseCommit]),
+    ]);
+  // A lock that outlasts the short tries of the command is waited for between two turns, so the
+  // other tasks of the checkout go on meanwhile.
+  const { throughLocks } = await import("./git-locks.js");
+  const added = await throughLocks({ dir: checkout, own: false }, locks, add);
+  if (added.code !== 0) {
+    // Below the line that names a held lock, git prints advice; the line is what to report.
+    const why =
+      busyLine(added.stderr) ??
+      added.stderr.trim().split("\n").slice(-2).join(" ");
+    throw new WorkspaceError(
+      `could not add a worktree of ${label} for the task: ${why}`,
+    );
+  }
 }
 
 export class GitWorktreeWorkspaces implements WorkspaceProvider {
@@ -185,6 +290,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
         label,
         dir,
         manifest,
+        locks: request.locks,
       };
       if (recorded !== undefined) made.recorded = recorded;
       if (request.onto !== undefined) made.onto = request.onto;
@@ -235,46 +341,19 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
     for (const entry of entries) {
       const path = join(dir, entry.dir);
       if (!existsSync(path)) continue;
-      const status = await gitOk(path, [
-        "status",
-        "--porcelain",
-        "--untracked-files=all",
-      ]);
-      // A merge the agent resolved to the branch's own side changes no path, and is still to be
-      // concluded: without its commit the branch would not hold what it merged.
-      const merging = (await refId(path, "MERGE_HEAD")) !== undefined;
-      if (status.trim() === "" && !merging) continue;
-      await gitOk(path, ["add", "-A"]);
-      const staged = (
-        await gitOk(path, ["diff", "--cached", "--name-only", "-z"])
-      )
-        .split("\0")
-        .filter((p) => p !== "");
-      if (staged.length === 0 && !merging) continue;
-      const identity: string[] = [];
-      if (!(await hasIdentity(path)))
-        identity.push(
-          "-c",
-          `user.name=${FALLBACK_IDENTITY.name}`,
-          "-c",
-          `user.email=${FALLBACK_IDENTITY.email}`,
-        );
-      const committed = await git(path, [
-        ...NO_HOOKS,
-        ...identity,
-        "-c",
-        "commit.gpgsign=false",
-        "commit",
-        "-q",
-        "--no-verify",
-        "-m",
-        request.message,
-      ]);
+      const { throughLocks } = await import("./git-locks.js");
+      const committed = await throughLocks(
+        { dir: path, own: true },
+        request.locks,
+        () => commitAll(path, request.message),
+      );
       if (committed.code !== 0) {
         throw new WorkspaceError(
           `could not commit the work of task ${request.taskId} in ${entry.repo}: ${committed.stderr.trim().split("\n").slice(-2).join(" ")}`,
         );
       }
+      const { staged } = committed;
+      if (staged === undefined) continue;
       const commit = await headOf(path);
       out.push({
         repository: entry.repo,
@@ -310,61 +389,55 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
   private guarded(request: WorkspaceRequest): GuardedWorktree[] {
     const dir = taskWorkspacePath(request.paths, request.taskId);
     const entries = this.prepared.get(dir) ?? readManifest(dir).repos;
+    const { locks } = request;
     return entries
-      .map((e) => ({ repository: e.repo, dir: e.dir, path: join(dir, e.dir) }))
+      .map((e) => ({
+        repository: e.repo,
+        dir: e.dir,
+        path: join(dir, e.dir),
+        locks,
+      }))
       .filter((w) => existsSync(w.path));
   }
 
   private async worktree(made: NewWorktree): Promise<ManifestEntry> {
     const { checkout, path, branch, label, dir, manifest, recorded, onto } =
       made;
+    const { locks } = made;
     const folder = path.slice(dir.length + 1);
+    const { restartAdd } = await import("./half-worktree.js");
+    const again =
+      locks !== undefined && (await restartAdd(checkout, path, locks));
     // Reuse: the folder is already the top of a work tree (a resumed task).
-    if (existsSync(path) && (await workTreeRoot(path)) === realPath(path)) {
+    if (
+      !again &&
+      existsSync(path) &&
+      (await workTreeRoot(path)) === realPath(path)
+    ) {
+      if (locks !== undefined) {
+        const { mendWorktree } = await import("./git-locks.js");
+        await mendWorktree(path, locks);
+      }
       const baseCommit = recorded?.baseCommit ?? (await headOf(path));
       const entry = { repo: label, dir: folder, branch, baseCommit, checkout };
       if (!recorded || recorded.checkout === undefined)
         this.record(dir, manifest, entry);
       return entry;
     }
-    if (existsSync(path))
+    if (!again && existsSync(path))
       throw new WorkspaceError(
         `${path} exists but is not a git worktree; remove it to let the task continue`,
       );
 
-    const hasBranch = async () =>
-      (await refId(checkout, `refs/heads/${branch}`)) !== undefined;
     const baseCommit =
       recorded?.baseCommit ??
-      ((await hasBranch())
+      ((await hasBranch(checkout, branch))
         ? await branchBase(checkout, branch, onto)
         : await startPoint(checkout, onto));
     const entry = { repo: label, dir: folder, branch, baseCommit, checkout };
     // Record the base before creating anything, so a crash in between keeps the same base.
     this.record(dir, manifest, entry);
-    // Loaded here: `ofs doctor` assembles a factory and makes no worktree.
-    const { busyLine, worktreeCommand } = await import("./worktree-command.js");
-    // The task branch exists when an earlier run made it and its folder is gone, or when a try that
-    // failed had made it: `--force` lets git reuse the branch and the registration of that missing
-    // folder. Nothing else of the checkout is touched (no prune: the user's own worktrees keep
-    // their records).
-    const added = await worktreeCommand(checkout, async () => [
-      ...NO_HOOKS,
-      "worktree",
-      "add",
-      ...((await hasBranch())
-        ? ["--force", path, branch]
-        : ["-b", branch, path, baseCommit]),
-    ]);
-    if (added.code !== 0) {
-      // Below the line that names a held lock, git prints advice; the line is what to report.
-      const why =
-        busyLine(added.stderr) ??
-        added.stderr.trim().split("\n").slice(-2).join(" ");
-      throw new WorkspaceError(
-        `could not add a worktree of ${label} for the task: ${why}`,
-      );
-    }
+    await addWorktree(made, baseCommit, again);
     return entry;
   }
 

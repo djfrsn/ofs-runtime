@@ -162,6 +162,13 @@ export const SAYS_FLOW = {
       { code: shortCommit(str(p["commit"]) ?? "") },
     );
   },
+  "workspace.lock_removed": (p) =>
+    plain(
+      "file",
+      "Removed a git lock that a killed command left: ",
+      { code: str(p["file"]) ?? "" },
+      ...quiet(str(p["reason"])),
+    ),
   "edge.chosen": (p, event) =>
     plain(
       "more",

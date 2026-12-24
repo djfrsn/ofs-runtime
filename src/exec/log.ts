@@ -179,6 +179,8 @@ function describeScopeEvent(
       const n = e.payload.pathCount;
       return `committed ${n} file${n === 1 ? "" : "s"} in ${e.payload.repository} as ${e.payload.commit.slice(0, 12)}`;
     }
+    case "workspace.lock_removed":
+      return `git lock removed: ${e.payload.file} (${e.payload.reason})`;
     default:
       return undefined;
   }

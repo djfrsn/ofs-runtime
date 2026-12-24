@@ -112,6 +112,16 @@ test("the words of the kinds a visit is made of", () => {
     }),
   ).toBe("Committed 2 files in example-org/storefront as 5d0b8f1");
   expect(
+    said("workspace.lock_removed", {
+      file: "/src/app/.git/worktrees/app/index.lock",
+      rule: "own",
+      ageMs: 64_000,
+      reason: "no git command runs in the task's worktree",
+    }),
+  ).toBe(
+    "Removed a git lock that a killed command left: /src/app/.git/worktrees/app/index.lock · no git command runs in the task's worktree",
+  );
+  expect(
     said("turn.completed", {
       kind: "stage",
       attempt: 1,

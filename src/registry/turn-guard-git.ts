@@ -13,13 +13,16 @@ import { rmdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { TreeChange, TreeSnapshot } from "../exec/turn-guard-types.js";
-import { git, realPath } from "./git.js";
+import type { LockAsk } from "./git-lock-types.js";
+import { git, realPath, UNTRANSLATED, type GitResult } from "./git.js";
 
 /** One worktree of a task: its repository, its folder relative to the task folder, and where it is. */
 export interface GuardedWorktree {
   repository: string;
   dir: string;
   path: string;
+  /** How a command that meets a lock file goes on (`git-locks.ts`). */
+  locks?: LockAsk | undefined;
 }
 
 /** The tree of a repository with no commit (git's empty tree, SHA-1). */
@@ -34,13 +37,26 @@ interface Status {
   dirty: boolean;
 }
 
-/** Runs git in `path`; its standard output, or an error with git's own message. */
+/** Runs git in a worktree, and again once a lock that stopped it is free. */
+async function gitIn(
+  { path, locks }: GuardedWorktree,
+  args: readonly string[],
+  env: Readonly<Record<string, string>> = {},
+): Promise<GitResult> {
+  const once = () => git(path, args, 60_000, { ...UNTRANSLATED, ...env });
+  if (locks === undefined) return once();
+  const { throughLocks } = await import("./git-locks.js");
+  return throughLocks({ dir: path, own: true }, locks, once);
+}
+
+/** Runs git in a worktree; its standard output, or an error with git's own message. */
 async function run(
-  path: string,
+  w: GuardedWorktree,
   args: readonly string[],
   env: Readonly<Record<string, string>> = {},
 ): Promise<string> {
-  const result = await git(path, args, 60_000, env);
+  const { path } = w;
+  const result = await gitIn(w, args, env);
   if (result.code !== 0) {
     const message =
       result.stderr.trim().split("\n").slice(-2).join(" ") ||
@@ -51,8 +67,8 @@ async function run(
 }
 
 /** HEAD, the branch and whether anything changed, in one call. */
-async function status(path: string): Promise<Status> {
-  const out = await run(path, [
+async function status(w: GuardedWorktree): Promise<Status> {
+  const out = await run(w, [
     "status",
     "--porcelain=v2",
     "--branch",
@@ -74,20 +90,23 @@ async function status(path: string): Promise<Status> {
 }
 
 /** The tree object of the worktree's whole content (tracked and untracked, not ignored), through a temporary index. */
-async function contentTree(path: string, head: string | null): Promise<string> {
+async function contentTree(
+  w: GuardedWorktree,
+  head: string | null,
+): Promise<string> {
   const env = { GIT_INDEX_FILE: join(tmpdir(), `ofs-guard-${randomUUID()}`) };
   try {
-    await run(path, head ? ["read-tree", head] : ["read-tree", "--empty"], env);
-    await run(path, ["add", "-A"], env);
-    return (await run(path, ["write-tree"], env)).trim();
+    await run(w, head ? ["read-tree", head] : ["read-tree", "--empty"], env);
+    await run(w, ["add", "-A"], env);
+    return (await run(w, ["write-tree"], env)).trim();
   } finally {
     rmSync(env.GIT_INDEX_FILE, { force: true });
   }
 }
 
 /** The tree object of the index, or undefined when it cannot be written (a conflict in progress). */
-async function indexTree(path: string): Promise<string | undefined> {
-  const result = await git(path, ["write-tree"]);
+async function indexTree(w: GuardedWorktree): Promise<string | undefined> {
+  const result = await gitIn(w, ["write-tree"]);
   return result.code === 0 ? result.stdout.trim() : undefined;
 }
 
@@ -97,7 +116,7 @@ function treeOf(head: string | null): string {
 
 /** The state of one worktree before a turn. */
 async function snapshotOne(w: GuardedWorktree): Promise<TreeSnapshot> {
-  const st = await status(w.path);
+  const st = await status(w);
   const snapshot: TreeSnapshot = {
     repository: w.repository,
     dir: w.dir,
@@ -105,8 +124,8 @@ async function snapshotOne(w: GuardedWorktree): Promise<TreeSnapshot> {
     branch: st.branch,
   };
   if (!st.dirty) return snapshot;
-  snapshot.tree = await contentTree(w.path, st.head);
-  const index = await indexTree(w.path);
+  snapshot.tree = await contentTree(w, st.head);
+  const index = await indexTree(w);
   if (index !== undefined) snapshot.index = index;
   return snapshot;
 }
@@ -128,20 +147,20 @@ async function afterTree(
   const moved = st.head !== before.head || st.branch !== before.branch;
   // The cheap case: clean before, and HEAD, the branch and the status unchanged.
   if (before.tree === undefined && !moved && !st.dirty) return undefined;
-  const tree = st.dirty ? await contentTree(w.path, st.head) : treeOf(st.head);
+  const tree = st.dirty ? await contentTree(w, st.head) : treeOf(st.head);
   if (before.tree === undefined || moved) return tree;
-  const index = await indexTree(w.path);
+  const index = await indexTree(w);
   return tree === before.tree && index === before.index ? undefined : tree;
 }
 
 /** The patch from `from` to `to`; a note in its place when git cannot give it. */
 async function patchOf(
-  path: string,
+  w: GuardedWorktree,
   from: string,
   to: string,
 ): Promise<string> {
   try {
-    return await run(path, ["diff", "--binary", "--no-color", from, to]);
+    return await run(w, ["diff", "--binary", "--no-color", from, to]);
   } catch (error) {
     return `(the patch could not be read: ${error instanceof Error ? error.message : String(error)})`;
   }
@@ -151,11 +170,11 @@ async function changeOf(
   w: GuardedWorktree,
   before: TreeSnapshot,
 ): Promise<TreeChange | undefined> {
-  const st = await status(w.path);
+  const st = await status(w);
   const after = await afterTree(w, before, st);
   if (after === undefined) return undefined;
   const from = before.tree ?? treeOf(before.head);
-  const names = (await run(w.path, ["diff", "--name-only", "-z", from, after]))
+  const names = (await run(w, ["diff", "--name-only", "-z", from, after]))
     .split("\0")
     .filter((p) => p !== "");
   return {
@@ -167,7 +186,7 @@ async function changeOf(
     branchAfter: st.branch,
     files: names.slice(0, MAX_FILES),
     fileCount: names.length,
-    patch: await patchOf(w.path, from, after),
+    patch: await patchOf(w, from, after),
   };
 }
 
@@ -205,13 +224,13 @@ async function restoreHead(
   w: GuardedWorktree,
   before: TreeSnapshot,
 ): Promise<void> {
-  const st = await status(w.path);
+  const st = await status(w);
   if (before.branch !== null && st.branch !== before.branch)
-    await run(w.path, ["symbolic-ref", "HEAD", `refs/heads/${before.branch}`]);
+    await run(w, ["symbolic-ref", "HEAD", `refs/heads/${before.branch}`]);
   if (before.branch === null && st.branch !== null && before.head !== null)
-    await run(w.path, ["update-ref", "--no-deref", "HEAD", before.head]);
+    await run(w, ["update-ref", "--no-deref", "HEAD", before.head]);
   if (before.head !== null)
-    await run(w.path, ["reset", "-q", "--soft", before.head]);
+    await run(w, ["reset", "-q", "--soft", before.head]);
 }
 
 async function restoreOne(
@@ -222,9 +241,9 @@ async function restoreOne(
   const target = before.tree ?? treeOf(before.head);
   // The worktree and the index become `target`: changed and deleted files come back, files the
   // turn added to the index go. Files the turn created untracked are left, and removed next.
-  await run(w.path, ["read-tree", "-u", "--reset", target]);
+  await run(w, ["read-tree", "-u", "--reset", target]);
   const root = realPath(w.path);
-  const created = await run(w.path, [
+  const created = await run(w, [
     "ls-files",
     "--others",
     "--exclude-standard",
@@ -233,8 +252,8 @@ async function restoreOne(
   for (const file of created.split("\0").filter((p) => p !== ""))
     removeUntracked(root, file);
   // The index as it was: what was untracked before the turn is untracked again.
-  await run(w.path, ["read-tree", before.index ?? target]);
-  const st = await status(w.path);
+  await run(w, ["read-tree", before.index ?? target]);
+  const st = await status(w);
   if (
     st.head !== before.head ||
     st.branch !== before.branch ||
