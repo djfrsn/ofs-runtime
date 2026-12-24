@@ -4,18 +4,58 @@
  */
 import type { ReactNode } from "react";
 import "./artifacts.css";
+import { LineCounts, type Lines } from "./commits.tsx";
 import { addressOf } from "./place.ts";
 import { RecordIcon } from "./record-icon.tsx";
 
-/** What a task left, in the column beside it: its entries, and under them a note of the rest. */
+/**
+ * What a task left, in the column beside it: its entries, under them a note of the rest, and at
+ * the foot the ways to what it changed.
+ */
 export const ArtifactList = (props: {
   readonly note?: string;
   readonly children?: ReactNode;
+  readonly foot?: ReactNode;
 }) => (
   <div className="ofs-artifacts">
     {props.children}
     {props.note !== undefined && <p>{props.note}</p>}
+    {props.foot}
   </div>
+);
+
+/** The ways to what the task changed, under a line at the foot of the list: a group, and no landmark of the page. */
+export const ArtifactWays = (props: { readonly children: ReactNode }) => (
+  <div
+    className="ofs-artifact-ways"
+    role="group"
+    aria-label="What the task changed"
+  >
+    {props.children}
+  </div>
+);
+
+/** One of them: what it leads to, how many there are, and for files their lines where known. */
+export const ArtifactWay = (props: {
+  readonly text: string;
+  /** How many, as it is to be read: `6`, or `50+` where not all were counted. Not said while unknown. */
+  readonly count?: string | undefined;
+  readonly lines?: Lines | undefined;
+  /** It is what is open in the page. */
+  readonly open?: boolean;
+  /** Its address in the control room. */
+  readonly to: string;
+}) => (
+  <a
+    className="ofs-artifact-way"
+    aria-current={props.open === true ? "true" : undefined}
+    href={addressOf({ kind: "inside", path: props.to })}
+  >
+    {props.text}
+    {props.count !== undefined && <span>{props.count}</span>}
+    {props.lines !== undefined && <LineCounts {...props.lines} />}
+    <RecordIcon name="more" />
+  </a>
 );
 
 /** The name of a group of them, and how many it has. */

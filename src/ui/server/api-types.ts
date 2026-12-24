@@ -219,6 +219,16 @@ export interface CommitView {
   pathCount: number;
 }
 
+/** A commit of a task, with its address on its forge once the log says it was pushed there. */
+export interface TaskCommitView extends CommitView {
+  url?: string;
+}
+
+/** What `GET /api/task/<id>/commits` says: every commit the runtime made for the task, oldest first. */
+export interface TaskCommitsResponse {
+  commits: TaskCommitView[];
+}
+
 /**
  * An open gate with everything a person needs to answer it: the question, the permitted answers,
  * the task's request, the accepted outputs of the gate's stage, the task's commits, and whether

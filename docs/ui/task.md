@@ -199,7 +199,8 @@ the tooltip "Not built yet":
 | Control | Where | What it will do |
 | --- | --- | --- |
 | The pencil | After the task's name | Rename the task |
-| Most of **Artifacts** | The first tab of the card of facts | The screenshots, the commits and the changed files. The pull request and the documents are there |
+| The screenshots of **Artifacts** | The first tab of the card of facts | The pictures a task took. The pull request, the documents, the commits and the changed files are there |
+| The mark before a changed file | The view of the [files a task changed](#the-commits-and-the-changed-files) | Open the lines of that file |
 | **Open full output** | A gate that waits | All of what the stage gave the gate |
 | **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage the person picks. The runtime has no such command: a task goes back only along an answer its gate declares, and those answers are choices of the form already |
 | **Retry from** a stage | The notice of a cancelled task | The design has it; `ofs retry` takes only a task that failed |
@@ -439,6 +440,39 @@ What differs from the board: the board's line under the name is an origin of the
 (`doc-….ofs.localhost`); the runtime has no such origin, so the line says the document's kind, its
 version and when it was attached. The frame is 560 pixels high and scrolls by itself, where the
 board's is as high as its document: a page cannot measure a document it may not reach.
+
+## The commits and the changed files
+
+At the foot of the tab **Artifacts**, under a line, two ways lead to what the task changed:
+**Commits** with how many there are, and **Files changed** with how many and, where the pull
+request was read, the lines put in and taken away. They are there once the task has a commit. Each
+opens in the place of the timeline, as a document does, with **Back to task** over it
+(`?view=commits`, `?view=files`).
+
+**Commits** is a card with a row for each commit the runtime made, oldest first: its short id, the
+stage it was made in as a link to that visit (`?stage=<n>`; "visit 2" from the second visit on), how
+many files it changed and how long ago, and **On the forge** where the commit has an address there.
+A row opens to the files of the commit: at most 50 of them, which is what the event holds, then "and
+N more". `GET /api/task/<id>/commits` answers them from the task's own log (`workspace.committed`),
+and asks nothing outside this machine. A commit has an address once the log holds a later push of
+its repository to github.com (`deliver.pushed`): a commit made since the last push is not on the
+forge yet, and of another forge the server knows no address.
+
+**Files changed** is a card with a row for each file: its path and the lines put in and taken away.
+What it shows comes from one of two places, and it says which under the rows:
+
+- **The pull request**, where the task has one and [the one read of the forge](../ui.md#the-one-read-of-the-forge)
+  answered: the files, their count and their lines as the forge counts them against the target
+  branch. One answer lists at most 100 files; the count and the sums are of all of them, and the row
+  "and N more" says how many are not listed.
+- **The task's commits**, without a pull request or where the forge was not read: the paths the
+  commits name, each once. This is not a list of what the task itself changed in every case: a
+  commit that took in the target branch lists that branch's files with its own, a commit of more
+  than 50 files lists 50 ("53+ files"), and no lines are said.
+
+What the log does not hold is said under the rows and never made up: the subject of a commit, and
+the lines of a change. Drawn switched off with "Not built yet": the mark before a file, which will
+open its lines.
 
 ## What a stage did: delivery, review, waiting, conflict
 

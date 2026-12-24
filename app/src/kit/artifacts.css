@@ -120,3 +120,52 @@ a.ofs-artifact:hover {
   color: var(--ofs-ink-700);
   font: var(--ofs-text-label);
 }
+
+/* Under a line at the foot: the ways to what the task changed. */
+.ofs-artifact-ways {
+  display: flex;
+  flex-direction: column;
+  margin-block-start: var(--ofs-space-3);
+  padding: var(--ofs-pad-artifact-ways);
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  gap: var(--ofs-size-nudge);
+}
+
+.ofs-artifact-way {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: var(--ofs-pad-artifact-way);
+  border-radius: var(--ofs-radius-xs);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+  text-decoration: none;
+}
+
+.ofs-artifact-way:is(:hover, [data-force="hover"] *),
+.ofs-artifact-way[aria-current="true"] {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-artifact-way[aria-current="true"] {
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-artifact-way > span:not(.ofs-lines) {
+  color: var(--ofs-ink-quiet);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-artifact-way > .ofs-lines {
+  font-size: var(--ofs-text-micro-size);
+}
+
+.ofs-artifact-way > .kit-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--ofs-ink-chevron);
+}

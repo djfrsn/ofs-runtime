@@ -15,7 +15,6 @@ import { join } from "node:path";
 import { taskLabels } from "../../../deliver/state.js";
 import { renderSheet } from "../../../proof/sheet.js";
 import { proofSummary } from "../../../proof/summary.js";
-import type { OfsEvent } from "../../../exec/events.js";
 import type { Store } from "../../../exec/store.js";
 import { gateNoteView } from "../../../exec/gate-note.js";
 import {
@@ -26,17 +25,16 @@ import {
 } from "../../../runtime/records.js";
 import type {
   AnsweredGateView,
-  CommitView,
   InboxCountResponse,
   InboxGateView,
   TaskStartView,
 } from "../api-types.js";
 import type { UiContext } from "../context.js";
 import { HttpError, intParam, sendSheet } from "../http.js";
-import { jsonNumber } from "../lenient.js";
 import type { Route } from "../routes.js";
 import { gateView, startOf } from "./overview.js";
 import { answeredView } from "./answered.js";
+import { commitsOf } from "./commits.js";
 import type {
   HistoryGateView,
   InboxHistoryResponse,
@@ -69,28 +67,6 @@ function readBlobOf(store: Store, ref: string): Buffer | undefined {
   } catch {
     return undefined;
   }
-}
-
-/** Every commit the runtime made for the task, oldest first, with the paths it changed. */
-function commitsOf(events: readonly OfsEvent[]): CommitView[] {
-  const out: CommitView[] = [];
-  for (const e of events) {
-    if (e.type !== "workspace.committed") continue;
-    const p = e.payload;
-    const commit: CommitView = {
-      repository: p.repository,
-      commit: p.commit,
-      paths: [...p.paths],
-      pathCount: p.pathCount,
-    };
-    if (e.stage !== undefined) commit.stage = e.stage;
-    // An event of an older version may lack the visit, or hold something else there.
-    const visit = jsonNumber.safeParse(p.visit);
-    if (visit.success) commit.visit = visit.data;
-    if (e.time !== undefined) commit.at = e.time;
-    out.push(commit);
-  }
-  return out;
 }
 
 /** An open gate with the task's request, the stage's accepted outputs, the commits and the sheet. */

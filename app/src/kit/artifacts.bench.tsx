@@ -2,6 +2,8 @@ import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import {
   ArtifactList,
   ArtifactsHead,
+  ArtifactWay,
+  ArtifactWays,
   DocumentEntry,
   LeftOutEntry,
   PullEntry,
@@ -10,12 +12,25 @@ import { LONG, UNBROKEN } from "./samples.ts";
 
 const URL = "https://github.com/example-org/storefront/pull/132";
 const TASK = "/storefront/tasks/t-made01?view=documents&doc=";
+const CHANGED = "/storefront/tasks/t-made01?view=";
+
+const WAYS = (
+  <ArtifactWays>
+    <ArtifactWay text="Commits" count="6" to={`${CHANGED}commits`} />
+    <ArtifactWay
+      text="Files changed"
+      count="5"
+      lines={{ added: 142, removed: 18 }}
+      to={`${CHANGED}files`}
+    />
+  </ArtifactWays>
+);
 
 const STATES: readonly BenchState[] = [
   {
     name: "a pull request and documents, one of them open",
     draw: () => (
-      <ArtifactList note="Not built yet: the changed files.">
+      <ArtifactList note="Not built yet: the screenshots." foot={WAYS}>
         <ArtifactsHead text="Pull request" count={1} />
         <PullEntry
           number={132}
@@ -46,13 +61,50 @@ const STATES: readonly BenchState[] = [
     ),
   },
   {
+    name: "the ways to what it changed, one of them open, one not counted",
+    draw: () => (
+      <ArtifactList
+        foot={
+          <ArtifactWays>
+            <ArtifactWay text="Commits" count="2" to={`${CHANGED}commits`} />
+            <ArtifactWay
+              text="Files changed"
+              count="5"
+              lines={{ added: 142, removed: 18 }}
+              open
+              to={`${CHANGED}files`}
+            />
+            <ArtifactWay text="Files changed" to={`${CHANGED}files`} />
+            <ArtifactWay
+              text="Files changed"
+              count="50+"
+              to={`${CHANGED}files`}
+            />
+          </ArtifactWays>
+        }
+      />
+    ),
+  },
+  {
     name: "nothing yet",
     draw: () => <ArtifactList note="Nothing yet." />,
   },
   {
     name: "long text",
     draw: () => (
-      <ArtifactList note={LONG}>
+      <ArtifactList
+        note={LONG}
+        foot={
+          <ArtifactWays>
+            <ArtifactWay
+              text={LONG}
+              count="1320456+"
+              lines={{ added: 104_566, removed: 98_211 }}
+              to={`${CHANGED}files`}
+            />
+          </ArtifactWays>
+        }
+      >
         <PullEntry number={1320456} title={LONG} text={LONG} url={URL} />
         <DocumentEntry
           title={`${UNBROKEN}.html`}
