@@ -82,7 +82,7 @@ and a head and tail excerpt.
 | `task.failed` | `reason`, `step` (phase that failed) | attempts, visits or decision re-asks exhausted; configuration error |
 | `task.cancelled` | `reason`, `by`, `channel`, `interactive?` | `cancelTask` (human) |
 | `task.retried` | `by`, `channel`, `interactive?`, `previousFailure`, `note?`, `position` (where it continues) | `retryTask` (human) |
-| `task.resolved` | `note`, `commit?` (full id), `repo?` (the repository the commit was found in, as `workspace.prepared` names it), `by`, `channel`, `interactive?` | `ofs resolve <task>` (human): a person finished a failed or cancelled task's work by hand ([cli.md](cli.md), decision 335) |
+| `task.resolved` | `note`, `commit?` (full id), `repo?` (the repository the commit was found in, as `workspace.prepared` names it), `by`, `channel`, `interactive?` | `ofs resolve <task>` (human): a person finished a failed or cancelled task's work by hand ([cli.md](cli.md), decision 335). The runner (`ofs start`): it found the work in its target branch; then `by`, `channel` and `actor.kind` are `runtime`, `commit` is the target's commit and `note` names the branch ([cli.md](cli.md#resolved-by-the-runtime), D-found-work-1) |
 | `task.override` | `by`, `channel`, `text`, `change` | **Reserved.** A manual change of position or outputs. Not written by this version |
 
 `task.resolved` **changes nothing about the task**: the status stays `failed` or `cancelled`, the
@@ -91,7 +91,8 @@ one row it writes is `tasks.resolved`, the JSON of the resolution, which `ofs ve
 with the log. Which resolution stands is "the last `task.resolved` with no `task.retried` after
 it": a retry gives the task a step to run again, so the end that was resolved is no longer its
 end, and the row is cleared with it. Resolving a task again appends another event and the last one
-is what every reader shows; every earlier one stays in the log.
+is what every reader shows; every earlier one stays in the log. The runtime appends one only to a
+task that is not resolved.
 
 ### The factory a task runs under
 
@@ -693,7 +694,7 @@ The events that carry it:
 | `document.attached` | the same, on a document given with the task; a stage's document has none |
 | `runner.started` | who began this run: `ofs run`, `ofs resume` (which writes no other event of its own), the command that answered or retried and then went on, `ofs bench`, or the runtime when `ofs start` picked the task up |
 | `runner.stopped` | who asked `ofs stop`, when that request ended this run; none on any other end |
-| `task.cancelled`, `task.retried`, `task.resolved` | who ran the command; in a benchmark, the runtime that cancels at a gate its script has no answer for |
+| `task.cancelled`, `task.retried`, `task.resolved` | who ran the command; the runtime for a task whose work it found in its target branch; in a benchmark, the runtime that cancels at a gate its script has no answer for |
 | `task.override` | reserved, like the event |
 | `factory.accepted` | who ran `ofs accept`: a person, or the delegate of `--as` |
 | `gate.answered`, `gate.answer_rejected` | who answered: a person, a delegate, or the runtime for the script of a benchmark |

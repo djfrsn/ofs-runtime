@@ -20,6 +20,7 @@ import {
 } from "../exec/store.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { taskFinallySteps } from "./finally.js";
+import { FoundWork } from "./found-work.js";
 import { slotRequest, type StopHow } from "./machine.js";
 import { RecentMap } from "./recent-map.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
@@ -283,6 +284,9 @@ const followerOf = (
   wake: () => void,
 ): LogFollower => options.deliveries?.(log, wake) ?? NO_FOLLOWER;
 
+const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : String(error);
+
 export async function runStartLoop(
   runtime: Runtime,
   options: StartLoopOptions = {},
@@ -314,9 +318,10 @@ export async function runStartLoop(
   const failures: FailureContext = { runtime, log, broken, result, block };
   const wakeLoop = () => wake?.();
   const polls = new PollScheduler(runtime, log, wakeLoop);
+  const work = new FoundWork(runtime, log, wakeLoop, watch.stop);
   const deliveries = followerOf(options, log, wakeLoop);
   const idle = (pending: number) =>
-    inFlight.size + pending + polls.busy + deliveries.busy === 0;
+    inFlight.size + pending + polls.busy + work.busy + deliveries.busy === 0;
 
   const launch = (
     entry: RegisteredFactory,
@@ -367,19 +372,15 @@ export async function runStartLoop(
     try {
       store = runtime.store(entry);
     } catch (error) {
-      broken.skip(
-        entry,
-        error instanceof Error ? error.message : String(error),
-      );
+      broken.skip(entry, messageOf(error));
       return 0;
     }
     // Poll triggers that are due start polls in the background; their tasks are queued, and
     // picked up below at the next look within the same limits as every other task.
     await polls.look(entry, store).catch((error: unknown) => {
-      log(
-        `triggers of ${entry.name}: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      log(`triggers of ${entry.name}: ${messageOf(error)}`);
     });
+    work.look(entry, store, config);
     deliveries.look(entry, store.maxSeq());
     const share =
       config.limits.factories[entry.id] ?? config.limits.factories[entry.name];
@@ -422,9 +423,9 @@ export async function runStartLoop(
       wake = pause.wake;
       await pause.done;
     }
-    const ended = polls
-      .settle()
-      .then(() => Promise.allSettled(inFlight.values()));
+    const ended = Promise.all([polls.settle(), work.settle()]).then(() =>
+      Promise.allSettled(inFlight.values()),
+    );
     result.quit = await endWork(runtime, ended, watch.quit);
   } finally {
     await deliveries.end();

@@ -69,7 +69,7 @@ function placesOf(
 }
 
 /** The checkout this machine maps for a repository the log names, when it maps one. */
-function mappedCheckout(
+export function mappedCheckout(
   checkouts: Record<string, string>,
   repo: PreparedRepo,
 ): string | undefined {

@@ -50,7 +50,7 @@ export interface ClaimRequest {
 /** The end of a claimed task, as the claim command is told it (`OFS_CLAIM_ACTION=end`). */
 export interface ClaimEnd {
   taskId: string;
-  /** `completed`, `failed`, `cancelled`, or `resolved` for one a person finished by hand. */
+  /** `completed`, `failed`, `cancelled`, or `resolved` for one whose work was done elsewhere. */
   status: string;
   /** Why it failed or was cancelled; empty otherwise. */
   reason: string;

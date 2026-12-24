@@ -77,7 +77,7 @@ field:
 | `tasks.position` | the position of the last `step.committed` |
 | `tasks.failure_reason`, `result` | `task.failed`, `task.completed` |
 | `tasks.retry_due_at` | the last `command.retry_scheduled`, cleared by a `command.started`, a `task.retried` and every end |
-| `tasks.resolved` | the last `task.resolved`, cleared by a `task.retried` after it (a person finished the task by hand; [`cli.md`](cli.md), decision 335) |
+| `tasks.resolved` | the last `task.resolved`, cleared by a `task.retried` after it (a person finished the task by hand, or the runtime found its work in its target branch; [`cli.md`](cli.md#resolved-by-the-runtime), decision 335) |
 | `visits.count` | the last `visit.counted` per stage |
 | `stage_outputs` | the last `output.accepted` per stage |
 | `gates` (which gates, their stage, name and mode) | `gate.opened` |
@@ -1757,7 +1757,7 @@ timeout and the cleaned command environment, plus:
 | `OFS_CLAIM_LEASE_SECONDS` | How long the claim stands from now |
 | `OFS_ITEM_KEY`, `OFS_ITEM_TICKET` | The item's `key` and `ticket` |
 | `OFS_ITEM_BRANCH` | The branch of the item's task: `ofs/<ticket>` |
-| `OFS_TASK_ID`, `OFS_TASK_STATUS`, `OFS_TASK_REASON`, `OFS_TASK_PULL_REQUEST` | For `end` only: the task, how it ended (`completed`, `failed`, `cancelled`, or `resolved` for one a person finished with `ofs resolve`), why it failed or was cancelled (cut to 1000 characters), and the address of the pull request it delivered (empty when it delivered none) |
+| `OFS_TASK_ID`, `OFS_TASK_STATUS`, `OFS_TASK_REASON`, `OFS_TASK_PULL_REQUEST` | For `end` only: the task, how it ended (`completed`, `failed`, `cancelled`, or `resolved` for one a person or [the runtime](cli.md#resolved-by-the-runtime) resolved), why it failed or was cancelled (cut to 1000 characters), and the address of the pull request it delivered (empty when it delivered none) |
 
 **`claim`** is run once for each new item, in the poll that would start it, after `maxItems` is
 counted and before the task is created; and again at each later poll, before the poll lists,

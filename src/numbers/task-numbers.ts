@@ -87,8 +87,8 @@ export interface TaskNumbers {
   retries: number;
   cancels: number;
   /**
-   * A person marked the task as finished by hand and has not retried it since (`ofs resolve`,
-   * 335). It stays counted as failed: the factory did not finish it.
+   * The task was resolved and not retried since: by a person (`ofs resolve`, 335) or by the
+   * runtime (D-found-work-3). It stays counted as failed: the factory did not finish it.
    */
   resolved: boolean;
   /** `output.rejected` events: a stage result the runtime sent back. */

@@ -51,14 +51,14 @@ The runtime opened the task's pull request, or updated it.
 
 ## `task.ended`, version 1
 
-The task ended, or a person marked its end as resolved.
+The task ended, or its end was marked as resolved.
 
 | Field | Meaning |
 | --- | --- |
 | `outcome` | `completed`, `failed` or `cancelled` |
-| `resolved` | `true` when a person recorded that they finished the failed or cancelled task by hand ([`ofs resolve`](cli.md)), else `false` |
+| `resolved` | `true` when the work of the failed or cancelled task is recorded as done: by a person ([`ofs resolve`](cli.md)), or by the runtime, which found it in its target branch ([`cli.md`](cli.md#resolved-by-the-runtime)); else `false` |
 
-One task can have several of these, and **the last one holds**. `ofs resolve` publishes the end
+One task can have several of these, and **the last one holds**. A resolution publishes the end
 again, with the same `outcome` and `resolved: true`. A task that is retried runs on and ends again;
 the retry itself is not published.
 

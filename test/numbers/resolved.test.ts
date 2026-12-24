@@ -48,6 +48,23 @@ describe("a resolved failure in the numbers", () => {
     expect(t.statusSince).toBe("2026-03-01T11:00:00Z");
   });
 
+  it("counts one the runtime resolved in the same number as one a person did", () => {
+    const failed = failedAt("2026-03-01T11:00:00Z");
+    const time = "2026-03-02T09:00:00Z";
+    const found = ev("task.resolved", time, {
+      payload: { note: "its work is in main", by: "runtime" },
+    });
+    const total = numbersReport(
+      [
+        taskNumbers("t-1", [...failed, resolvedEvent(time)]),
+        taskNumbers("t-2", [...failed, found]),
+      ],
+      {},
+    ).total;
+    expect(total.failedResolved.value).toBe(2);
+    expect(total.failedResolved.tasks).toEqual(["t-1", "t-2"]);
+  });
+
   it("counts an unresolved failure in neither the resolved count nor the completed one", () => {
     const t = taskNumbers("t-1", failedAt("2026-03-01T11:00:00Z"));
     expect(t.resolved).toBe(false);

@@ -39,6 +39,7 @@ describe("docs/cli.md and docs/config.md", () => {
       "permissions",
       "acknowledgeLocalRunners",
       "gateNotes.staleMinutes",
+      "resolve.auto",
     ]) {
       expect(configDoc, field).toContain(`| \`${field}\` |`);
     }

@@ -146,6 +146,9 @@ const triggersSchema = z
   })
   .strict();
 
+/** `auto`: the runner resolves a failed task whose work is in its target branch (docs/cli.md). */
+const resolveSchema = z.object({ auto: z.boolean().default(true) }).strict();
+
 /** One reviewer or worker target of a role: an adapter and a model (docs/review.md). */
 const roleTargetSchema = z
   .object({
@@ -211,6 +214,8 @@ const configSchema = z
     gateNotes: gateNotesSchema.prefault({}),
     /** How long the poll log of a factory keeps a poll's record (docs/config.md). */
     triggers: triggersSchema.prefault({}),
+    /** Failed tasks the runner resolves by itself (docs/config.md). */
+    resolve: resolveSchema.prefault({}),
     /** Role -> adapter and model on this machine, for workers that declare `x-role` (docs/review.md). */
     roles: z
       .record(
@@ -404,6 +409,7 @@ function writeChangedSettings(config: FileConfig, out: WrittenConfig): void {
     config.triggers.keepPolls !== DEFAULT_POLL_KEEP_POLLS
   )
     out.triggers = config.triggers;
+  if (!config.resolve.auto) out.resolve = config.resolve;
 }
 
 /** The config as written: defaults that were not changed are left out, to keep the file short. */
