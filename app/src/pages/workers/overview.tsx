@@ -1,5 +1,6 @@
 /** The first view of one worker: how it is set up, the policy, its instructions, its stages and tasks. */
 import { useQuery } from "@tanstack/react-query";
+import { AgentMark, ModelMark } from "../../kit/agent-mark.tsx";
 import { Section } from "../../kit/card.tsx";
 import { InPlace } from "../../kit/data-state.tsx";
 import { Stack } from "../../kit/layout.tsx";
@@ -52,14 +53,25 @@ function configOf(worker: WorkerData, map: MapData): ConfigRow[] {
       label: "Model",
       value: (
         <>
-          <code>{worker.model}</code>
+          <code>
+            <ModelMark adapter={worker.adapter} model={worker.model} />
+            {worker.model}
+          </code>
           {worker.reasoningLevel !== undefined && (
             <ConfigNote text={` · reasoning ${worker.reasoningLevel}`} />
           )}
         </>
       ),
     },
-    { label: "Harness", value: <code>{worker.adapter}</code> },
+    {
+      label: "Harness",
+      value: (
+        <code>
+          <AgentMark adapter={worker.adapter} />
+          {worker.adapter}
+        </code>
+      ),
+    },
     {
       label: "Runner",
       value: <PlainOff about={`The runner of ${worker.id}`} worded />,

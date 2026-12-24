@@ -170,6 +170,12 @@ test("the bars and the rows that open have the server's counts, each a link to t
   expect(card("Permission denials").textContent).toContain(
     "git pushDenied 4In 3 tasks4 × pushing is the runtime’s job, not the agent’sgit push origin HEAD:main",
   );
+  // Every kind of request is shut until a reader opens it.
+  expect(
+    within(card("Permission denials")).queryAllByRole("button", {
+      expanded: true,
+    }),
+  ).toEqual([]);
 });
 
 test("what the numbers read cannot fill is there, off, and says so", async () => {
@@ -191,6 +197,20 @@ test("what the numbers read cannot fill is there, off, and says so", async () =>
   ).toBeNull();
 });
 
+test("an adapter has its mark before its name, and tasks that name none have none", async () => {
+  await open("ninety-days");
+  const marks = [
+    ...card("Tasks by adapter").querySelectorAll(
+      "td :is([data-mark], [data-letters]), th :is([data-mark], [data-letters])",
+    ),
+  ];
+  expect(marks.map((mark) => mark.parentElement?.textContent)).toEqual([
+    "claude-code",
+    "codex",
+    "opencode",
+  ]);
+});
+
 test("a server that names no worker has the filter off", async () => {
   await open("fields-absent");
   expect(
@@ -203,7 +223,7 @@ test("a server that names no worker has the filter off", async () => {
 test("the split is chosen beside its card, and the tasks of one worker are those of the filter", async () => {
   const server = await open("ninety-days");
   expect(cells("Tasks by adapter")[1]).toEqual([
-    "claude",
+    "claude-code",
     "309",
     "290",
     "12",

@@ -176,8 +176,10 @@ const GROUPS = {
     group("not recorded", { completed: 26, failed: 4, cancelled: 1 }),
   ],
   adapter: [
-    group("claude", { completed: 290, failed: 12, cancelled: 7 }),
-    group("codex", { completed: 96, failed: 11, cancelled: 4 }),
+    group("claude-code", { completed: 290, failed: 12, cancelled: 7 }),
+    group("codex", { completed: 60, failed: 5, cancelled: 2 }),
+    group("opencode", { completed: 10, failed: 2, cancelled: 1 }),
+    group("not recorded", { completed: 26, failed: 4, cancelled: 1 }),
   ],
 } satisfies Record<SplitKindView, readonly NumbersGroupView[]>;
 

@@ -82,9 +82,15 @@ export const Setting = (props: {
   /** The label is an identifier: the name of an agent. */
   readonly mono?: boolean;
   readonly under?: ReactNode;
+  /** Before its words, on their middle: the box with an agent's mark. */
+  readonly before?: ReactNode;
   readonly children?: ReactNode;
 }) => (
-  <div className="ofs-setting">
+  <div
+    className="ofs-setting"
+    data-before={props.before === undefined ? undefined : true}
+  >
+    {props.before}
     <div className="ofs-setting-words" data-mono={props.mono}>
       <span className="ofs-setting-name">{props.label}</span>
       {props.under !== undefined && (
