@@ -187,6 +187,35 @@ describe("the lines of a commit", () => {
       [name, ["--- a/other.txt", "+x"]],
     ]);
   });
+
+  it("are all there for a file that became a symlink, which git writes in two parts", async () => {
+    const id = "a".repeat(40);
+    const stdout = [
+      id,
+      "diff --git a/link b/link",
+      "deleted file mode 100644",
+      "index 1111111..0000000",
+      "--- a/link",
+      "+++ /dev/null",
+      "@@ -1,2 +0,0 @@",
+      "-one",
+      "-two",
+      "diff --git a/link b/link",
+      "new file mode 120000",
+      "index 0000000..2222222",
+      "--- /dev/null",
+      "+++ b/link",
+      "@@ -0,0 +1 @@",
+      "+target",
+      String.raw`\ No newline at end of file`,
+      "",
+    ].join("\n");
+    const git = () => Promise.resolve({ code: 0, stdout, stderr: "" });
+    const changes = await commitChanges(git, [{ id }]);
+    expect([...(changes.get(id) ?? [])]).toEqual([
+      ["link", ["-one", "-two", "+target"]],
+    ]);
+  });
 });
 
 describe("a near match beside another commit", () => {

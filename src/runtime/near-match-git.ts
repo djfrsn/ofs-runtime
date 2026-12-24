@@ -157,8 +157,10 @@ async function readChanges(
       files = new Map();
       all.set(line, files);
     } else if (line.startsWith(HEADER)) {
-      lines = [];
-      files.set(pathIn(line), lines);
+      const path = pathIn(line);
+      // A file that became a symlink, or was one, comes twice: removed, then added.
+      lines = files.get(path) ?? [];
+      files.set(path, lines);
     }
   }
   return all;
