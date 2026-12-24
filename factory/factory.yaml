@@ -238,7 +238,7 @@ blueprint:
           when: The review requested changes (verdict changes_requested).
           x-ofs:
             when: { output: verdict, equals: changes_requested }
-        - stage: deliver
+        - stage: pages_changed
           when: The review approved the change (verdict approved).
           x-ofs:
             when: { output: verdict, equals: approved }
@@ -298,10 +298,67 @@ blueprint:
           when: The checks failed, or the review requested changes.
           x-ofs:
             when: { output: result, equals: implement }
-        - stage: deliver
+        - stage: pages_changed
           when: The review approved the change and no failed check sends it back.
           x-ofs:
             when: { output: result, equals: deliver }
+
+    # The walkthrough of a page (docs/delivery.md, "The walkthrough of a page"): a change of the
+    # control room's pages gets a short recording of the page being used, attached to the task. No
+    # model is called, and neither stage holds a task up: every exit code of their commands is a
+    # success, and what is missing is in the outputs and in the document.
+    # To turn it off, write `deliver` for `pages_changed` in the two edges that name it. Two stages,
+    # so that a task that changes no page pays for one list of files and is not told that a
+    # document is missing (D-walkthrough-2).
+    pages_changed:
+      worker: reporter
+      prompt: The runtime notes whether the change touches a page of the control room.
+      outputs: '{ "pages": "changed" | "none", "reason": "why the files could not be listed" }'
+      x-ofs:
+        run:
+          shell: sh
+          # A branch cut before the scripts were on main has none.
+          command: |
+            if [ -f factory/walkthrough/pages.mjs ]; then
+              node factory/walkthrough/pages.mjs
+            else
+              printf '{"pages":"none","reason":"this branch has no factory/walkthrough/"}' > "$OFS_OUTPUTS_FILE"
+            fi
+          timeoutSeconds: 120
+          weight: 0
+          rerun: true
+          exitCodes: { 0: success, default: success }
+      to:
+        - stage: walkthrough
+          when: The change touches a page.
+          x-ofs:
+            when: { output: pages, equals: changed }
+        - stage: deliver
+          when: Any other change.
+
+    # Plays the steps the implementer gave (stages/implement.md) in the installed Chrome.
+    walkthrough:
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it plays the implementer's
+        walkthrough on the changed pages and records it.
+      outputs: >-
+        { "recorded": true | false, "missing": ["what could not be shown, and why"], "bytes": ...,
+        "seconds": ..., "times": { ... }, "commit": "..." }.
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/walkthrough/record.mjs
+          # More than the script's own bounds together: a command that is ended here fails its task.
+          timeoutSeconds: 1200
+          # A browser, the two builds of the page and an encoder: about two processors' work.
+          weight: 3
+          # Each run starts from nothing and writes the same files again.
+          rerun: true
+          exitCodes: { 0: success, default: success }
+        documents:
+          - path: test-output/walkthrough.html
+      to: deliver
 
     # The runtime pushes the task's branch and opens the pull request, or updates the one that is
     # already open, after this stage's commit (docs/delivery.md). The turn writes the words of
