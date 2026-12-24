@@ -50,6 +50,8 @@ export interface Landing {
   complete?: "merged" | "delivered";
   /** `x-ofs.maxVisits` of `land`, with the gate at the limit. */
   maxVisits?: number;
+  /** The way back to `deliver` says that the target moved (`x-ofs.targetMoved`). */
+  targetMoved?: true;
 }
 
 const LAND = (landing: Landing) => `
@@ -78,7 +80,7 @@ const LAND = (landing: Landing) => `
         - stage: deliver
           when: The pull request conflicts with main.
           x-ofs:
-            when: { output: result, equals: behind }
+            when: { output: result, equals: behind }${landing.targetMoved ? "\n            targetMoved: true" : ""}
         - stage: ship
           when: The landing failed.
           x-ofs:

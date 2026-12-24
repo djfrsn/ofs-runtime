@@ -530,11 +530,13 @@ blueprint:
           retry: { intervalSeconds: 20, unchangedSeconds: 28800, timeoutSeconds: 28800 }
       to:
         # A conflict with main: the delivery takes main in, runs the gate again and pushes; a
-        # real conflict goes to `implement` through its `rework`.
+        # real conflict goes to `implement` through its `rework`. Main caused it and not the change,
+        # so the round does not count toward a visit limit (docs/execution.md, "What counts").
         - stage: deliver
           when: The pull request conflicts with main.
           x-ofs:
             when: { output: result, equals: behind }
+            targetMoved: true
         # The change breaks main: it fails the check twice and main passes without it, or the check
         # did not end in its time. The implementer gets the reason with this stage's outputs.
         - stage: implement

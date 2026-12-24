@@ -32,7 +32,7 @@ const PR_URL = "https://github.com/example/demo-app/pull/9";
 const NAME = "sync-factory";
 
 /** The factory: implement, review, deliver (with sync), and `verify` that may deliver again. */
-function factoryYaml(check: string): string {
+function factoryYaml(check: string, limits: Limits): string {
   return `schemaVersion: "0.2.0"
 name: ${NAME}
 codeForges:
@@ -57,12 +57,14 @@ blueprint:
       worker: implementer
       prompt: Make the change.
       outputs: A summary of the change.
+      x-ofs: ${limits.implement ?? "{}"}
       to: review
     review:
       worker: reviewer
       prompt: Review the change.
       x-ofs:
         review: true
+        maxVisits: ${limits.review ?? 5}
       to:
         - stage: implement
           when: changes requested
@@ -77,6 +79,7 @@ blueprint:
       prompt: Write the pull request's description.
       outputs: The parts of the description the runtime asks for.
       x-ofs:
+        maxVisits: ${limits.deliver ?? 5}
         checks:
           - name: check
             run: node ${JSON.stringify(check)}
@@ -118,14 +121,43 @@ const CheckLine = z.object({ head: z.string(), base: z.string().nullable() });
 /** What a scripted turn does beside its reply: per stage and visit, in the task's worktree. */
 type Hook = (cwd: string, prompt: string) => void;
 
+/** The visit limits of the factory's stages. */
+interface Limits {
+  /** `x-ofs` of `implement`, as a YAML flow mapping. */
+  implement?: string;
+  /** `x-ofs.maxVisits` of the stage. */
+  review?: number;
+  deliver?: number;
+}
+
 export interface Script {
   /** The files the implementer writes on each visit. */
   files: (visit: number) => Record<string, string>;
+  limits?: Limits;
+  /** The runs of the delivery check that fail, counted from 1. */
+  failingChecks?: readonly number[];
+  /** The visits of `review` that ask for changes. */
+  changesAt?: readonly number[];
   implement?: Record<number, Hook>;
   /** `verify`'s answer per visit: deliver again, or done. */
   again?: (visit: number) => boolean;
   verify?: Record<number, Hook>;
 }
+
+/** A review that asks for changes. */
+const CHANGES = {
+  verdict: "changes_requested",
+  criteria: [{ id: "request", met: false, evidence: "scripted" }],
+  findings: [
+    {
+      file: "shared.txt",
+      line: 1,
+      severity: "high",
+      description: "Not what was asked.",
+      blocks: "criterion",
+    },
+  ],
+};
 
 function rules(script: Script): FakeRule[] {
   return [
@@ -144,11 +176,14 @@ function rules(script: Script): FakeRule[] {
     {
       kind: "stage",
       stage: "review",
-      reply: reply.done({
-        verdict: "approved",
-        criteria: [{ id: "request", met: true, evidence: "scripted" }],
-        findings: [],
-      }),
+      reply: (turn) =>
+        script.changesAt?.includes(turn.meta.visit ?? 1)
+          ? reply.done(CHANGES)
+          : reply.done({
+              verdict: "approved",
+              criteria: [{ id: "request", met: true, evidence: "scripted" }],
+              findings: [],
+            }),
     },
     {
       kind: "stage",
@@ -179,7 +214,12 @@ function rules(script: Script): FakeRule[] {
  * a clone, the run pushes that clone's `main` once: another pull request merging while the
  * checks run.
  */
-function checkScript(dir: string, log: string, move: string): string {
+function checkScript(
+  dir: string,
+  log: string,
+  move: string,
+  failing: readonly number[],
+): string {
   const file = join(dir, "check.mjs");
   write(
     file,
@@ -192,13 +232,18 @@ if (existsSync(${JSON.stringify(move)})) {
   rmSync(${JSON.stringify(move)});
   execFileSync("git", ["-C", work, "push", "-q", "origin", "main"]);
 }
+const run = readFileSync(${JSON.stringify(log)}, "utf8").trim().split("\\n").length;
+if (${JSON.stringify(failing)}.includes(run)) {
+  console.log("test 7 of the suite is red");
+  process.exit(1);
+}
 `,
   );
   return file;
 }
 
-function writeFactory(dir: string, check: string): void {
-  write(join(dir, "factory.yaml"), factoryYaml(check));
+function writeFactory(dir: string, check: string, limits: Limits): void {
+  write(join(dir, "factory.yaml"), factoryYaml(check, limits));
   write(
     join(dir, "workers/foreman/worker.md"),
     "---\nworkerRole: foreman\n---\nYou run the factory.\n",
@@ -261,7 +306,13 @@ export async function setup(
   writeFileSync(log, "");
   const move = join(temp("move"), "clone.txt");
   const factory = temp("factory");
-  writeFactory(factory, checkScript(temp("script"), log, move));
+  const check = checkScript(
+    temp("script"),
+    log,
+    move,
+    script.failingChecks ?? [],
+  );
+  writeFactory(factory, check, script.limits ?? {});
   const remote = makeRemote(temp("remote"), {
     "README.md": "# demo\n",
     "shared.txt": "base\n",

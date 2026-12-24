@@ -57,7 +57,8 @@ export function cancelTask(
 /**
  * Makes a failed task runnable again from the step that failed, with a fresh budget for the
  * bound that stopped it: attempts start again at 1 (the agent still gets the last feedback), and
- * a stage whose visit limit was hit may be entered once more. The next `run` continues.
+ * a stage whose visit limit was hit may be entered once more, and so may each other stage of its
+ * loop until the task is back at it (`extraRound` in `visit-limit.ts`). The next `run` continues.
  */
 export function retryTask(
   store: Store,
@@ -98,7 +99,8 @@ function retryPosition(position: Position): Position {
       phase.attempt = 1;
       break;
     case "enter":
-      phase.force = true;
+      // Stopped at the gate of a delivery's return: that gate opens again for a new decision.
+      if (phase.held === undefined) phase.force = true;
       break;
     case "wait":
       break;

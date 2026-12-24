@@ -151,8 +151,10 @@ worker must have a role. The runtime then:
     most 500 characters and 30 per review; an entry skipped for low risk is not counted as a
     review (decision 272). The last entry the limit allows is named as the last review the task
     may make, and an entry a person let through at the visit-limit gate
-    ([execution.md](execution.md#the-gate-at-a-visit-limit)) is told it is one more than the limit
-    allows and again the last: the limit itself never changes (decision 342);
+    ([execution.md](execution.md#the-gate-at-a-visit-limit)) or with a retry is told it is one more
+    than the limit allows and again the last: the limit itself never changes (decision 342). When
+    the limit counts fewer entries than there were, because the target branch caused a round, the
+    prompt says how many it counts;
   - the acceptance criteria, each with an id, from the first of three sources that has any: the
     task's approved proof plan; else the criteria given with the request or proposed by the
     factory and approved ([below](#criteria-the-factory-proposes)) (`ofs run --criteria`,
