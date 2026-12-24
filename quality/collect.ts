@@ -20,7 +20,7 @@ export const CHECKS = [
 ] as const;
 export type Check = (typeof CHECKS)[number];
 
-const LINT_PATHS = ["src", "test", "scripts", "quality"];
+const LINT_PATHS = ["src", "test", "scripts", "stress", "quality"];
 const SOURCE_PATTERN = /\.(ts|mts|mjs|js)$/;
 const SAFETY_RULE = "anti-slop(require-safety-comment-for-type-assertion)";
 /** A comment that switches a check off for a line, a block or a file. */

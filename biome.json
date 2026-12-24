@@ -10,6 +10,7 @@
       "src/**/*.ts",
       "test/**/*.ts",
       "scripts/**/*.mjs",
+      "stress/**/*.mjs",
       "quality/**/*.ts",
       "quality/**/*.mjs",
       "*.ts",
