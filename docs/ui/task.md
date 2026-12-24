@@ -372,7 +372,8 @@ how long after the proof it changed.
 
 The **Documents** tab lists the documents attached to the task (`documents` of the task's answer;
 the tab's count is how many) and shows one, the first or the one the address names
-(`?view=documents&doc=<name>`). The security model is the one of `docs/ui.md`, unchanged: a
+(`?view=documents&doc=<name>`). The list stands over the document, which has the whole width of the
+tab; the board draws it at the side, where a page was too narrow to read. The security model is the one of `docs/ui.md`, unchanged: a
 document is never part of the page. An HTML document stands in an `iframe` whose `sandbox`
 attribute is empty, from `/api/task/<id>/document/<name>?version=n`, which the server answers
 under the document's own policy (`sandbox`, `default-src 'none'`, `script-src 'none'`); no script

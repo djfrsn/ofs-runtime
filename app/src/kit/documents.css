@@ -25,31 +25,26 @@
   text-align: end;
 }
 
-/* Where the two do not fit side by side, the list stands over the frame. */
+/* The list stands over the document, which takes the whole width: a page is read there, not peeked at. */
 .ofs-documents-columns {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  flex-direction: column;
   gap: var(--ofs-size-documents-gap);
 }
 
-.ofs-documents-columns > div {
+.ofs-documents-columns > * {
   min-width: 0;
-  flex: 1 0 var(--ofs-size-documents-list);
-  max-width: var(--ofs-size-documents-list);
-}
-
-.ofs-documents-columns > :last-child {
-  flex: 1 1 var(--ofs-size-documents-least);
-  max-width: none;
 }
 
 .ofs-documents-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   margin: 0;
   padding: 0;
   gap: var(--ofs-size-documents-between);
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, var(--ofs-size-documents-list)), 1fr)
+    );
   list-style: none;
 }
 
