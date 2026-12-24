@@ -1363,6 +1363,12 @@ the JSON keeps it as the agent sent it.
 
 `ofs log` says the same per turn (see below).
 
+The **findings** of the application's guarantees, for a task with a check or a command stage that
+declares them ([`guarantees.md`](guarantees.md#from-a-factory)): a line with the number of runs,
+which command the last one was and how many guarantees it found kept and broken, then one line for
+each with its number before, its number now, and its limit or pin. With `--json` this is the field
+`findings`; a task without any does not have it.
+
 #### Where a task's time went: `ofs show <task> --times`
 
 With `--times` the command prints, in place of the task, where its time went (384): a row

@@ -7,6 +7,7 @@ import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeEdgeChoice, insteadText } from "./edge-log.js";
 import { effortText } from "./effort.js";
 import { describeAutonomyEvent } from "../autonomy/text.js";
+import { describeFindingsEvent } from "./findings.js";
 import { describeGateEvent } from "./gate-log.js";
 import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
@@ -403,6 +404,7 @@ const DESCRIBERS = [
   describeTurnEvent,
   describeOutputEvent,
   describeCommandEvent,
+  describeFindingsEvent,
   describeStepEvent,
   describeGateEvent,
   describeAutonomyEvent,
