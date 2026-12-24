@@ -9,7 +9,7 @@ import {
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
-import { interventionText } from "../../exec/intervened.js";
+import { interventionBy, interventionText } from "../../exec/intervened.js";
 import { targetText } from "../../exec/run-to.js";
 import { TERMINAL_STATUSES } from "../../exec/store.js";
 import {
@@ -300,10 +300,9 @@ function runToLines(t: TaskDetail): string {
 /** What was done to the task from outside the factory, oldest first: when, by whom and what. */
 function interventionLines(t: TaskDetail): string {
   const lines = (t.interventions ?? []).map((i) => {
-    const who = i.actor === undefined ? i.by : actorText(i.actor);
     const text =
       i.text === undefined ? "" : `: ${i.text.split("\n").join("\n      ")}`;
-    return `    ${i.at} ${who}: ${interventionText(i)}${text}\n`;
+    return `    ${i.at} ${interventionBy(i)}: ${interventionText(i)}${text}\n`;
   });
   return lines.length === 0
     ? ""

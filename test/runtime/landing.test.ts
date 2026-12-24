@@ -42,6 +42,10 @@ function notes(events: readonly OfsEvent[]): (string | undefined)[] {
   );
 }
 
+/** What the runtime noticed that somebody else did (docs/delivery.md). */
+const noticed = (events: readonly OfsEvent[]) =>
+  events.flatMap((e) => (e.type === "task.intervened" ? [e.payload] : []));
+
 /** The visits the task counted, in order. */
 function visits(events: readonly OfsEvent[]): string[] {
   return events.flatMap((e) =>
@@ -118,6 +122,8 @@ describe("a task that lands its pull request", () => {
       "landing: in the merge queue, position 1, checks running",
     ]);
     expect(landed(events)).toMatchObject({ result: "merged", commit: MERGED });
+    // The runtime put it in the queue, so the merge is nobody else's.
+    expect(noticed(events)).toEqual([]);
     // No turn was made for the landing: the last one is the note of `ship`.
     expect(s.turns()).toEqual(["implement", "review", "deliver", "ship"]);
     expect(await s.show(id)).not.toContain("waiting:");
@@ -231,6 +237,8 @@ describe("a landing the queue does not take", () => {
       "deliver 3",
       "land 2",
     ]);
+    // The worker's merge, the runtime's commit of it and its queueing are the task's own.
+    expect(noticed(events)).toEqual([]);
     const repair = s.turns().lastIndexOf("implement");
     expect(s.turns().slice(repair)).toEqual(["implement", "review", "deliver"]);
     expect(events.filter((e) => e.type === "gate.opened")).toHaveLength(1);
@@ -305,6 +313,9 @@ describe("a landing a person takes part in, or a factory declares otherwise", ()
       result: "merged",
       commit: MERGED,
     });
+    expect(noticed(s.events(id))).toMatchObject([
+      { kind: "merge", by: "runtime", noticed: { commit: MERGED } },
+    ]);
   });
 
   it("fails, and says so, when the pull request was closed without being merged", async () => {

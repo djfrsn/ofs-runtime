@@ -185,6 +185,9 @@ import ${JSON.stringify(base.href)};
     // commands that read neither load the two declarations more.
     // Tasks that go first (D-goes-first-3) raised both sides by one for the commands that open
     // `runtime.db`: `runtime/slots.ts`, who may take a run slot, for which `machine.ts` had no room.
+    // What the runtime notices of a push and a merge (D-noticed-1) raised `doctor`, which loads the
+    // executor and the delivery, by the three files that hold it: `exec/intervention-noticed.ts`,
+    // `exec/intervention-landing.ts` and `deliver/pushed.ts`.
     const commands = [
       {
         args: ["verify", task],
@@ -222,7 +225,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [584, 536],
+        ceilings: [587, 539],
         statuses: [0, 1],
       },
     ] as const;
