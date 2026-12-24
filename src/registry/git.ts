@@ -8,6 +8,7 @@ import { realpathSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { factorySnapshotPath, snapshotFactoryRoot } from "../exec/home.js";
 import type { RegisteredFactory } from "./config.js";
+import { readRef, repositoryAt } from "./git-files.js";
 import { parseRemoteUrl, type RemoteRepo } from "./remote.js";
 
 export interface GitResult {
@@ -120,6 +121,20 @@ export function gitSync(
   }
 }
 
+/**
+ * The commit `name` names now (`HEAD`, `MERGE_HEAD` or a full ref name), or undefined when it
+ * names none: from git's files, else from git (`git-files.ts`).
+ */
+export async function refId(
+  cwd: string,
+  name: string,
+): Promise<string | undefined> {
+  const known = readRef(cwd, name);
+  if (known !== undefined) return known.id;
+  const asked = await git(cwd, ["rev-parse", "--verify", "--quiet", name]);
+  return asked.code === 0 ? asked.stdout.trim() : undefined;
+}
+
 /** Like `git`, but throws with git's own message on a non-zero exit. */
 export async function gitOk(
   cwd: string,
@@ -201,10 +216,21 @@ export function viewedSourceFolder(
   if (cwd === undefined) return undefined;
   // A local branch of that name first, as git and the runtime resolve it, and an alias of a
   // branch (a symbolic ref) is no source at all, as the runtime refuses it (417).
-  const commitOf = (ref: string) =>
-    gitSync(cwd, ["symbolic-ref", "--quiet", ref]) === undefined
-      ? gitSync(cwd, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`])
-      : null;
+  const commitOf = (ref: string) => {
+    const known = readRef(cwd, ref);
+    const alias =
+      known === undefined
+        ? gitSync(cwd, ["symbolic-ref", "--quiet", ref])
+        : known.target;
+    if (alias !== undefined) return null;
+    if (known !== undefined && known.id === undefined) return undefined;
+    return gitSync(cwd, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `${ref}^{commit}`,
+    ]);
+  };
   const local = commitOf(`refs/heads/${branch}`);
   const commit =
     local === undefined ? commitOf(`refs/remotes/${branch}`) : local;
@@ -214,6 +240,8 @@ export function viewedSourceFolder(
 
 /** The (real) top-level directory of the work tree that holds `dir`, or undefined when `dir` is not in one. */
 export async function workTreeRoot(dir: string): Promise<string | undefined> {
+  const known = repositoryAt(dir);
+  if (known !== undefined) return known === "none" ? undefined : known.top;
   let result: GitResult;
   try {
     result = await git(dir, ["rev-parse", "--show-toplevel"]);

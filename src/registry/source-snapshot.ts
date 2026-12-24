@@ -34,6 +34,7 @@ import {
   snapshotFactoryRoot,
 } from "../exec/home.js";
 import { git, gitStream, unlinkedFolder } from "./git.js";
+import { repositoryAt } from "./git-files.js";
 import type { CheckedSnapshots } from "./snapshot-check.js";
 
 /** The factory's source cannot be read: no repository, no such branch, a file it cannot copy. */
@@ -62,6 +63,16 @@ function lineOf(out: string): string {
   return out.replace(/\r?\n$/, "");
 }
 
+/** `git rev-parse --show-prefix` in `dir`; undefined outside a git work tree. */
+async function prefixOf(dir: string): Promise<string | undefined> {
+  const known = repositoryAt(dir);
+  if (known !== undefined) return known === "none" ? undefined : known.prefix;
+  const found = await git(dir, ["rev-parse", "--show-prefix"]).catch(
+    () => undefined,
+  );
+  return found?.code === 0 ? lineOf(found.stdout) : undefined;
+}
+
 /**
  * Where git finds the factory's folder: a folder of its repository to run git in (`repo`), and
  * the folder's path from the top of the repository (`dir/`, or "" at the top). Found from the
@@ -75,15 +86,13 @@ export async function locateFactory(
 ): Promise<{ repo: string; prefix: string } | undefined> {
   const repo = unlinkedFolder(path);
   if (repo === undefined) return undefined;
-  const found = await git(repo, ["rev-parse", "--show-prefix"]).catch(
-    () => undefined,
-  );
-  if (found?.code !== 0) return undefined;
+  const found = await prefixOf(repo);
+  if (found === undefined) return undefined;
   // The part of the path the checkout does not hold, as a path in the repository.
   const missing = relative(repo, path)
     .split(sep)
     .filter((p) => p !== "");
-  const prefix = `${lineOf(found.stdout)}${missing.map((p) => `${p}/`).join("")}`;
+  const prefix = `${found}${missing.map((p) => `${p}/`).join("")}`;
   return { repo, prefix };
 }
 

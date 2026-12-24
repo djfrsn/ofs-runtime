@@ -27,6 +27,14 @@ export function ofsHome(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /**
+ * Where git component sources are cached: `$OFS_HOME/cache/components`. Here, so that reading the
+ * machine config names it without loading the sources (373).
+ */
+export function defaultCacheDir(env: NodeJS.ProcessEnv = process.env): string {
+  return join(ofsHome(env), "cache", "components");
+}
+
+/**
  * This build's CLI entry, `dist/cli/main.js`. The path is the same from this module as `tsc`
  * writes it (`dist/exec/`) and from the bundle (`dist/cli/`).
  */

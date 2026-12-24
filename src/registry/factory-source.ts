@@ -12,6 +12,7 @@
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { factorySnapshotPath, snapshotFactoryRoot } from "../exec/home.js";
 import { git } from "./git.js";
+import { readRef } from "./git-files.js";
 import {
   FactorySourceError,
   NO_REPLACE,
@@ -74,6 +75,9 @@ async function commitOf(
   repo: string,
   ref: string,
 ): Promise<string | undefined> {
+  // No such ref needs no git; what one names is asked of git, which checks that it is a commit.
+  const known = readRef(repo, ref);
+  if (known !== undefined && known.id === undefined) return undefined;
   const found = await git(
     repo,
     ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`],
@@ -82,6 +86,15 @@ async function commitOf(
   );
   const commit = found.stdout.trim();
   return found.code === 0 && commit !== "" ? commit : undefined;
+}
+
+/** The ref a symbolic `ref` points at; undefined for a plain one and for none. */
+async function aliasOf(repo: string, ref: string): Promise<string | undefined> {
+  const known = readRef(repo, ref);
+  if (known !== undefined) return known.target;
+  const found = await git(repo, ["symbolic-ref", "--quiet", ref]);
+  const target = found.stdout.trim();
+  return found.code === 0 && target !== "" ? target : undefined;
 }
 
 /**
@@ -95,9 +108,8 @@ async function refuseAlias(
   ref: string,
 ): Promise<void> {
   const { repo, branch } = at;
-  const found = await git(repo, ["symbolic-ref", "--quiet", ref]);
-  const target = found.stdout.trim();
-  if (found.code !== 0 || target === "") return;
+  const target = await aliasOf(repo, ref);
+  if (target === undefined) return;
   const short = target.replace(/^refs\/(?:heads|remotes)\//, "");
   throw new FactorySourceError(
     `${settingText(entry, branch)}, but ${branch} is an alias of ${short}, not a branch; name the branch: ofs register ${entry.path} --branch ${short}`,

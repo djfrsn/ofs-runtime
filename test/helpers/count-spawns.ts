@@ -3,6 +3,7 @@
  * then every launch through `node:child_process` appends one tab-separated line (test file,
  * program, caller `src` or `test`, command and first arguments) to it. Loaded for every test file (vitest.config.ts); it
  * does nothing otherwise. The report: `node scripts/spawn-report.mjs <file>`.
+ * `test/quality/launches.test.ts` turns the same counter on for itself (`countLaunches`).
  *
  * Only launches made by the test process itself are seen. A launched program that starts more
  * (the CLI running `git`, a shell running a command) is not counted here.
@@ -134,14 +135,17 @@ function counted(logFile: string, original: Launch): Launch {
   return launch;
 }
 
-if (log !== undefined && log !== "") {
+/** Appends a line to `logFile` for every launch of this process from now on. */
+export function countLaunches(logFile: string): void {
   const cp: Launchers = createRequire(import.meta.url)("node:child_process");
-  cp.spawn = counted(log, cp.spawn);
-  cp.spawnSync = counted(log, cp.spawnSync);
-  cp.exec = counted(log, cp.exec);
-  cp.execSync = counted(log, cp.execSync);
-  cp.execFile = counted(log, cp.execFile);
-  cp.execFileSync = counted(log, cp.execFileSync);
-  cp.fork = counted(log, cp.fork);
+  cp.spawn = counted(logFile, cp.spawn);
+  cp.spawnSync = counted(logFile, cp.spawnSync);
+  cp.exec = counted(logFile, cp.exec);
+  cp.execSync = counted(logFile, cp.execSync);
+  cp.execFile = counted(logFile, cp.execFile);
+  cp.execFileSync = counted(logFile, cp.execFileSync);
+  cp.fork = counted(logFile, cp.fork);
   syncBuiltinESMExports();
 }
+
+if (log !== undefined && log !== "") countLaunches(log);

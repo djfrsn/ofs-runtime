@@ -13,7 +13,7 @@ import { taskWorkspacePath, type FactoryPaths } from "../exec/home.js";
 import type { WorkspacePreparedPayload } from "../exec/events.js";
 import { ownChangeBase } from "../exec/task-base.js";
 import type { PreparedWorkspace } from "../exec/workspace.js";
-import { git } from "../registry/git.js";
+import { git, refId } from "../registry/git.js";
 import { loggedWorktrees } from "../registry/manifest.js";
 import type { ChangedFile, DiffStats } from "./risk.js";
 
@@ -116,9 +116,8 @@ export async function gitDiff(
 }
 
 async function headOf(cwd: string): Promise<string | undefined> {
-  const r = await git(cwd, ["rev-parse", "HEAD"]);
-  const sha = r.stdout.trim();
-  return r.code === 0 && /^[0-9a-f]{40,64}$/.test(sha) ? sha : undefined;
+  const sha = await refId(cwd, "HEAD");
+  return sha !== undefined && /^[0-9a-f]{40,64}$/.test(sha) ? sha : undefined;
 }
 
 /**

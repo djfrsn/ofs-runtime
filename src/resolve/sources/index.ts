@@ -6,7 +6,7 @@
  */
 import { basename, isAbsolute, resolve } from "node:path";
 import type { LoadedFactory } from "../../model/types.js";
-import { defaultCacheDir } from "./cache-dir.js";
+import { defaultCacheDir } from "../../exec/home.js";
 import { isObject, isString, objectList } from "../../load/json.js";
 import { ResolveError } from "../errors.js";
 import type { ComponentKind } from "../refs.js";
