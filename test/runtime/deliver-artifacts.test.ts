@@ -16,6 +16,7 @@ import type { OfsEvent } from "../../src/exec/events.js";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
+import { BESIDE } from "../helpers/beside.js";
 import {
   makeDeliveryRepos,
   mapRoles,
@@ -34,7 +35,8 @@ import { ghCalls, holding, IDENTITY_TOKEN } from "../helpers/identity.js";
 import { setupIdentity } from "../helpers/identity.js";
 import { cli, fakeDrivers, present, taskIdFrom, useTemp } from "./helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 const FACTORY = "deliver-artifacts";
 const PR_URL = "https://github.com/example/demo-app/pull/23";
 
@@ -201,7 +203,7 @@ function artifactEvents(events: readonly OfsEvent[]): OfsEvent[] {
   );
 }
 
-describe("pull request artifacts", () => {
+describe("pull request artifacts", BESIDE, () => {
   it("publishes nothing and makes no extra call when the stage turns them off", async () => {
     const s = await setup({ replies: [NO_OPEN_PR, createsPr(PR_URL)] });
     const run = await cli(["run", "Add a greeting.", ...s.attach], s.opts);
@@ -312,119 +314,125 @@ describe("pull request artifacts", () => {
   });
 });
 
-describe("pull request artifacts of a delivery that is not the first, and of one that fails", () => {
-  it("replaces them under the same names and sends the new commit at the second delivery", async () => {
-    const s = await setup({
-      artifacts: { review: true, documents: true },
-      again: true,
-      replies: [
-        ...noPrThen(23, PR_URL),
-        createsPr(PR_URL),
-        editsPr(PR_URL),
-        publishes(CREATED, true),
-        publishes(CREATED, true),
-        publishes(CREATED, true),
-        publishes(REPLACED),
-      ],
+describe(
+  "pull request artifacts of a delivery that is not the first, and of one that fails",
+  BESIDE,
+  () => {
+    it("replaces them under the same names and sends the new commit at the second delivery", async () => {
+      const s = await setup({
+        artifacts: { review: true, documents: true },
+        again: true,
+        replies: [
+          ...noPrThen(23, PR_URL),
+          createsPr(PR_URL),
+          editsPr(PR_URL),
+          publishes(CREATED, true),
+          publishes(CREATED, true),
+          publishes(CREATED, true),
+          publishes(REPLACED),
+        ],
+      });
+      const run = await cli(["run", "Add a greeting.", ...s.attach], s.opts);
+      expect(run.err).toBe("");
+      const taskId = taskIdFrom(run.out);
+      expect(run.out).toContain(`task ${taskId} completed`);
+
+      // Two deliveries, the same three names each time, and nothing else was published.
+      const calls = apiCalls(s.gh.calls());
+      expect(calls).toHaveLength(6);
+      expect(calls.slice(3).map(routeOf)).toEqual(
+        calls.slice(0, 3).map(routeOf),
+      );
+
+      // The second round carries the commit of the second delivery, not of the first.
+      const events = logOf(s.home, s.factory, taskId);
+      const commits = events
+        .filter((e) => e.type === "deliver.pushed")
+        .map((e) => (e.type === "deliver.pushed" ? e.payload.commit : ""));
+      expect(commits).toHaveLength(2);
+      expect(commits[0]).not.toBe(commits[1]);
+      expect(calls.slice(0, 3).map((c) => requestOf(c).commit_oid)).toEqual([
+        commits[0],
+        commits[0],
+        commits[0],
+      ]);
+      expect(calls.slice(3).map((c) => requestOf(c).commit_oid)).toEqual([
+        commits[1],
+        commits[1],
+        commits[1],
+      ]);
+
+      // GitHub answered 200 for the second round, so the log says the artifacts were replaced.
+      const results = artifactEvents(events).map((e) =>
+        e.type === "deliver.artifact_published" ? e.payload.result : "",
+      );
+      expect(results).toEqual([
+        "created",
+        "created",
+        "created",
+        "replaced",
+        "replaced",
+        "replaced",
+      ]);
+      // The newest round is what `ofs show` reports.
+      const show = await cli(["show", taskId, "--json"], s.opts);
+      const shown = z
+        .looseObject({
+          artifacts: z.array(
+            z.looseObject({ name: z.string(), result: z.string() }),
+          ),
+        })
+        .parse(JSON.parse(show.out));
+      expect(shown.artifacts).toHaveLength(3);
+      expect(shown.artifacts.every((a) => a.result === "replaced")).toBe(true);
     });
-    const run = await cli(["run", "Add a greeting.", ...s.attach], s.opts);
-    expect(run.err).toBe("");
-    const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
 
-    // Two deliveries, the same three names each time, and nothing else was published.
-    const calls = apiCalls(s.gh.calls());
-    expect(calls).toHaveLength(6);
-    expect(calls.slice(3).map(routeOf)).toEqual(calls.slice(0, 3).map(routeOf));
+    it("records a refused publish, reports it and leaves the delivery and the task complete", async () => {
+      const s = await setup({
+        artifacts: { review: true, documents: true },
+        replies: [
+          NO_OPEN_PR,
+          createsPr(PR_URL),
+          {
+            match: ["api"],
+            stderr:
+              "gh: Pull request artifacts are not available for this repository (HTTP 403)\n",
+            exitCode: 1,
+          },
+        ],
+      });
+      const run = await cli(["run", "Add a greeting.", ...s.attach], s.opts);
+      expect(run.err).toBe("");
+      const taskId = taskIdFrom(run.out);
+      // The pull request is the delivery: the task completed and the stage never failed.
+      expect(run.out).toContain(`task ${taskId} completed`);
+      expect(run.code).toBe(0);
+      const events = logOf(s.home, s.factory, taskId);
+      expect(events.some((e) => e.type === "deliver.failed")).toBe(false);
+      expect(events.some((e) => e.type === "deliver.pull_request")).toBe(true);
 
-    // The second round carries the commit of the second delivery, not of the first.
-    const events = logOf(s.home, s.factory, taskId);
-    const commits = events
-      .filter((e) => e.type === "deliver.pushed")
-      .map((e) => (e.type === "deliver.pushed" ? e.payload.commit : ""));
-    expect(commits).toHaveLength(2);
-    expect(commits[0]).not.toBe(commits[1]);
-    expect(calls.slice(0, 3).map((c) => requestOf(c).commit_oid)).toEqual([
-      commits[0],
-      commits[0],
-      commits[0],
-    ]);
-    expect(calls.slice(3).map((c) => requestOf(c).commit_oid)).toEqual([
-      commits[1],
-      commits[1],
-      commits[1],
-    ]);
+      const skipped = artifactEvents(events);
+      expect(skipped).toHaveLength(3);
+      const first = present(skipped[0], "the first artifact event");
+      expect(first.type).toBe("deliver.artifact_skipped");
+      expect(
+        first.type === "deliver.artifact_skipped" && first.payload,
+      ).toMatchObject({ cause: "publish-failed", kind: "review" });
+      expect(
+        first.type === "deliver.artifact_skipped" && first.payload.reason,
+      ).toContain("HTTP 403");
 
-    // GitHub answered 200 for the second round, so the log says the artifacts were replaced.
-    const results = artifactEvents(events).map((e) =>
-      e.type === "deliver.artifact_published" ? e.payload.result : "",
-    );
-    expect(results).toEqual([
-      "created",
-      "created",
-      "created",
-      "replaced",
-      "replaced",
-      "replaced",
-    ]);
-    // The newest round is what `ofs show` reports.
-    const show = await cli(["show", taskId, "--json"], s.opts);
-    const shown = z
-      .looseObject({
-        artifacts: z.array(
-          z.looseObject({ name: z.string(), result: z.string() }),
-        ),
-      })
-      .parse(JSON.parse(show.out));
-    expect(shown.artifacts).toHaveLength(3);
-    expect(shown.artifacts.every((a) => a.result === "replaced")).toBe(true);
-  });
-
-  it("records a refused publish, reports it and leaves the delivery and the task complete", async () => {
-    const s = await setup({
-      artifacts: { review: true, documents: true },
-      replies: [
-        NO_OPEN_PR,
-        createsPr(PR_URL),
-        {
-          match: ["api"],
-          stderr:
-            "gh: Pull request artifacts are not available for this repository (HTTP 403)\n",
-          exitCode: 1,
-        },
-      ],
+      // It is reported, in the log and on the task.
+      const log = await cli(["log", taskId], s.opts);
+      expect(log.out).toContain("not published (publish-failed)");
+      const show = await cli(["show", taskId], s.opts);
+      expect(show.out).toContain("not published:");
+      expect(show.out).toContain("HTTP 403");
     });
-    const run = await cli(["run", "Add a greeting.", ...s.attach], s.opts);
-    expect(run.err).toBe("");
-    const taskId = taskIdFrom(run.out);
-    // The pull request is the delivery: the task completed and the stage never failed.
-    expect(run.out).toContain(`task ${taskId} completed`);
-    expect(run.code).toBe(0);
-    const events = logOf(s.home, s.factory, taskId);
-    expect(events.some((e) => e.type === "deliver.failed")).toBe(false);
-    expect(events.some((e) => e.type === "deliver.pull_request")).toBe(true);
+  },
+);
 
-    const skipped = artifactEvents(events);
-    expect(skipped).toHaveLength(3);
-    const first = present(skipped[0], "the first artifact event");
-    expect(first.type).toBe("deliver.artifact_skipped");
-    expect(
-      first.type === "deliver.artifact_skipped" && first.payload,
-    ).toMatchObject({ cause: "publish-failed", kind: "review" });
-    expect(
-      first.type === "deliver.artifact_skipped" && first.payload.reason,
-    ).toContain("HTTP 403");
-
-    // It is reported, in the log and on the task.
-    const log = await cli(["log", taskId], s.opts);
-    expect(log.out).toContain("not published (publish-failed)");
-    const show = await cli(["show", taskId], s.opts);
-    expect(show.out).toContain("not published:");
-    expect(show.out).toContain("HTTP 403");
-  });
-});
-
-describe("what publishing artifacts asks of the machine", () => {
+describe("what publishing artifacts asks of the machine", BESIDE, () => {
   it("gives the token of the identity to the gh that publishes and to nothing else", async () => {
     const s = await setupIdentity(temp, {
       name: "artifacts-identity",

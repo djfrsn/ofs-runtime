@@ -6,27 +6,29 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect } from "vitest";
 import { batchFailed } from "../../factory/land/direct.mjs";
+import { BESIDE } from "../helpers/beside.js";
 import { fakeGh } from "../helpers/fake-gh.js";
 import { refOf } from "../helpers/repo-again.js";
 import {
   AB,
   ABC,
+  type Batch,
   DIRECT,
+  it,
   RECHECK,
   SHORT,
-  useBatch,
 } from "./direct-batch-setup.js";
 import { git } from "./direct-repos.js";
 
-const t = useBatch();
-const { checking, busy, look, waitInLine, inLine, line, ab, abc } = t;
-
 const pullUrl = (number: number) => `https://forge.test/o/r/pull/${number}`;
 
-describe("several changes that wait for the slot", () => {
-  it("land on one check and one push, a commit for each in the order they came", async () => {
+describe("several changes that wait for the slot", BESIDE, () => {
+  it("land on one check and one push, a commit for each in the order they came", async ({
+    t,
+  }) => {
+    const { checking, busy, look, waitInLine, inLine, line, abc } = t;
     const before = t.at.tip();
     abc();
     const { env, runs } = checking();
@@ -77,7 +79,10 @@ describe("several changes that wait for the slot", () => {
     expect(readdirSync(join(dirname(t.at.slot), "waiting"))).toEqual([]);
   });
 
-  it("have the titles of their pull requests, which each task closes itself", async () => {
+  it("have the titles of their pull requests, which each task closes itself", async ({
+    t,
+  }) => {
+    const { checking, look, waitInLine, abc } = t;
     abc();
     const { env } = checking();
     const pull = (name: string, number: number) => ({
@@ -117,7 +122,10 @@ describe("several changes that wait for the slot", () => {
     expect(closed()[1]?.args[4]).toContain("(tasks t-a, t-b)");
   });
 
-  it("take no more than the limit, and one at a time without one", async () => {
+  it("take no more than the limit, and one at a time without one", async ({
+    t,
+  }) => {
+    const { checking, look, waitInLine, inLine, abc } = t;
     abc();
     const { env, runs } = checking();
     await waitInLine(ABC, { ...env, LAND_BATCH: "" });
@@ -132,7 +140,10 @@ describe("several changes that wait for the slot", () => {
     );
   });
 
-  it("leave out one that conflicts, which is tried again after them", async () => {
+  it("leave out one that conflicts, which is tried again after them", async ({
+    t,
+  }) => {
+    const { checking, look, inLine, abc } = t;
     abc({ "a.txt": "not a\n" });
     const { env, runs } = checking();
     inLine(ABC, env);
@@ -146,8 +157,11 @@ describe("several changes that wait for the slot", () => {
   });
 });
 
-describe("changes that fail the check together", () => {
-  it("are halved until the one that fails alone, and the others land", async () => {
+describe("changes that fail the check together", BESIDE, () => {
+  it("are halved until the one that fails alone, and the others land", async ({
+    t,
+  }) => {
+    const { checking, look, inLine, abc } = t;
     abc({ bad: "x\n" });
     const { env, runs } = checking();
     const all = { ...env, ...RECHECK };
@@ -182,7 +196,10 @@ describe("changes that fail the check together", () => {
     expect(t.at.leftovers()).toEqual([]);
   });
 
-  it("go on with fewer at the next look when the stage's limit has no room", async () => {
+  it("go on with fewer at the next look when the stage's limit has no room", async ({
+    t,
+  }) => {
+    const { checking, look, inLine, abc } = t;
     abc({ bad: "x\n" });
     const { env, runs } = checking();
     const tight = {
@@ -200,7 +217,10 @@ describe("changes that fail the check together", () => {
     expect(t.at.subjects()).toEqual(["Add a.txt", "initial"]);
   });
 
-  it("wait together, each without a check of its own, when the base is broken", async () => {
+  it("wait together, each without a check of its own, when the base is broken", async ({
+    t,
+  }) => {
+    const { checking, look, inLine, ab } = t;
     t.at.putOnBase(t.at.task("breaker", { bad: "x\n" }));
     ab();
     const { env, runs } = checking();
@@ -216,15 +236,19 @@ describe("changes that fail the check together", () => {
   });
 });
 
-describe("a base that moves under a batch", () => {
-  const other = () => {
-    const tree = t.at.task("other", { "other.txt": "o\n" });
-    return `git(${JSON.stringify(tree)}, "push", "-q", "origin", "HEAD:main");`;
-  };
+/** Code that puts somebody else's commit on the base. */
+const other = (t: Batch) => {
+  const tree = t.at.task("other", { "other.txt": "o\n" });
+  return `git(${JSON.stringify(tree)}, "push", "-q", "origin", "HEAD:main");`;
+};
 
-  it("gets the short check, with every change of the batch as the change's side", async () => {
+describe("a base that moves under a batch", BESIDE, () => {
+  it("gets the short check, with every change of the batch as the change's side", async ({
+    t,
+  }) => {
+    const { checking, look, inLine, abc } = t;
     abc();
-    const { env, runs } = checking(other());
+    const { env, runs } = checking(other(t));
     inLine(ABC, env);
     const a = await look("t-a", { ...env, ...SHORT });
     expect(a.outputs?.result, a.err).toBe("merged");
@@ -238,9 +262,12 @@ describe("a base that moves under a batch", () => {
     expect((await look("t-b", env)).outputs?.moved).toBe("1");
   });
 
-  it("gets the full check when a listed file is another task's of the batch", async () => {
+  it("gets the full check when a listed file is another task's of the batch", async ({
+    t,
+  }) => {
+    const { checking, look, inLine, ab } = t;
     ab({ "locks/b": "b\n" });
-    const { env, runs } = checking(other());
+    const { env, runs } = checking(other(t));
     inLine(AB, env);
     const listed = { LAND_MOVED_FULL_FILES: "locks/" };
     const a = await look("t-a", { ...env, ...SHORT, ...listed });
@@ -248,10 +275,11 @@ describe("a base that moves under a batch", () => {
     expect(runs().map((run) => run.kind)).toEqual(["full", "full"]);
   });
 
-  it("gets the full check when a change went away as well", async () => {
+  it("gets the full check when a change went away as well", async ({ t }) => {
+    const { checking, look, inLine, abc } = t;
     abc();
     const gone = `fs.rmSync(${JSON.stringify(join(t.dir, "t-b"))}, { recursive: true });`;
-    const { env, runs } = checking(other() + gone);
+    const { env, runs } = checking(other(t) + gone);
     inLine(ABC, env);
     const a = await look("t-a", { ...env, ...SHORT });
     expect(a.outputs?.result, a.err).toBe("merged");
@@ -261,8 +289,11 @@ describe("a base that moves under a batch", () => {
   });
 });
 
-describe("what a landing says at its end", () => {
-  it("names a flaky test of the first check also when the base moved after it", async () => {
+describe("what a landing says at its end", BESIDE, () => {
+  it("names a flaky test of the first check also when the base moved after it", async ({
+    t,
+  }) => {
+    const { checking, look } = t;
     t.at.task("t-a", { "a.txt": "a\n" });
     const tree = t.at.task("other", { "other.txt": "o\n" });
     const { env } = checking(
@@ -278,7 +309,9 @@ describe("what a landing says at its end", () => {
     expect(a.outputs?.note).toContain("flaky: test/greeting.test.ts");
   });
 
-  it("says in the comment what vouched for a change that needed no check", () => {
+  it("says in the comment what vouched for a change that needed no check", ({
+    t,
+  }) => {
     const a = t.at.task("t-a", { "a.txt": "a\n" });
     const url = "https://forge.test/o/r/pull/1";
     const pull = { number: 1, title: "A", body: "", state: "OPEN" };
@@ -297,7 +330,7 @@ describe("what a landing says at its end", () => {
       env: {
         ...process.env,
         ...gh.env,
-        ...checking().env,
+        ...t.checking().env,
         PULL_REQUEST: url,
         OFS_OUTPUTS_FILE: join(t.dir, "vouched.json"),
         OFS_STAGE_TIMEOUT_SECONDS: "",

@@ -11,13 +11,15 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { pushTaskBranch } from "../../src/deliver/push.js";
+import { BESIDE } from "../helpers/beside.js";
 import { cli, gitIn, makeRepo, useTemp } from "./helpers.js";
 import { two as twoIn } from "./work-source-fake.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 const two = (options: Parameters<typeof twoIn>[1] = {}) => twoIn(temp, options);
 
-describe("a work source without a claim", () => {
+describe("a work source without a claim", BESIDE, () => {
   it("claims nothing: both runtimes start the item, on branches of their own, as before", async () => {
     const t = await two({ claim: false });
     t.items("i-1");
@@ -43,7 +45,7 @@ describe("a work source without a claim", () => {
   });
 });
 
-describe("two runtimes race for the items of one source", () => {
+describe("two runtimes race for the items of one source", BESIDE, () => {
   it("starts one task per item when both list before either claims", async () => {
     const t = await two();
     t.items("i-1", "i-2");
@@ -128,7 +130,7 @@ describe("two runtimes race for the items of one source", () => {
   });
 });
 
-describe("a claim whose runtime died", () => {
+describe("a claim whose runtime died", BESIDE, () => {
   it("is still that runtime's when it comes back: it starts the task once, and the other skips", async () => {
     const t = await two();
     t.items("i-1");
@@ -169,7 +171,7 @@ describe("a claim whose runtime died", () => {
   });
 });
 
-describe("a claim that cannot be made", () => {
+describe("a claim that cannot be made", BESIDE, () => {
   it("starts nothing, says why, and asks again at the next poll", async () => {
     const t = await two();
     t.items("i-1");
@@ -208,7 +210,7 @@ const run = (file: string, args: readonly string[], cwd: string) =>
     });
   });
 
-describe("the second guard: one branch per item", () => {
+describe("the second guard: one branch per item", BESIDE, () => {
   /** A clone of the remote with one commit of its own on the item's branch. */
   function cloneWithWork(remote: string, who: string): string {
     const dir = join(temp(`clone-${who}`), "app");

@@ -21,12 +21,14 @@ import {
   PLUGIN_LIMITS,
   type PluginLimits,
 } from "../../src/plugins/connection.js";
+import { BESIDE } from "../helpers/beside.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
 import { gone, pidWritten } from "../helpers/pid-file.js";
 import { cli, parseJson, personEnv, useTemp } from "../runtime/helpers.js";
 import { NOTHING, rawPlugin, registerFactory, writePlugin } from "./helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 const { modules } = useBuiltCli("modules");
 
 const EXAMPLE = fileURLToPath(
@@ -113,7 +115,7 @@ async function enabled(
   return folder;
 }
 
-describe("a plugin that works", () => {
+describe("a plugin that works", BESIDE, () => {
   it("the example: started, asked, registered and ended, with exit code 0", async () => {
     const home = await homeWithFactory();
     await enabled(home, "example.hello", await builtExample(), "install");
@@ -206,7 +208,7 @@ const PID = 'writeFileSync("pid", String(process.pid));';
 /** Goes on when its input is closed, so only a kill ends it. */
 const STAYS = "setInterval(() => undefined, 1000);";
 
-describe("a plugin that fails", () => {
+describe("a plugin that fails", BESIDE, () => {
   it("is reported with the reason and ended, and the others are still checked", async () => {
     const home = await homeWithFactory();
     const good = writePlugin(temp("p"), "example.z-good", rawPlugin(NOTHING));
@@ -281,7 +283,7 @@ describe("a plugin that fails", () => {
   });
 });
 
-describe("a plugin that fails once it was asked to end", () => {
+describe("a plugin that fails once it was asked to end", BESIDE, () => {
   it("does not end after shutdown, or ends with an error", async () => {
     const home = await homeWithFactory();
     const stays = rawPlugin(NOTHING, `${PID}\n${STAYS}`);
@@ -318,7 +320,7 @@ process.on("exit", () => writeSync(1, "${text}"));`;
   });
 });
 
-describe("a plugin that is enabled", () => {
+describe("a plugin that is enabled", BESIDE, () => {
   it("is not started when its files changed, it asks for more, or its factory is gone", async () => {
     const home = await homeWithFactory();
     const code = rawPlugin(NOTHING, PID);
@@ -413,7 +415,7 @@ syncBuiltinESMExports();
   );
 });
 
-describe("declarations", () => {
+describe("declarations", BESIDE, () => {
   it("are refused by name when they are not valid", async () => {
     const home = await homeWithFactory();
     const view = { attach: "task", title: "A", components: 0 };

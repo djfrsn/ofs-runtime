@@ -19,6 +19,7 @@ import { git, UNTRANSLATED } from "../../src/registry/git.js";
 import type { LockAsk } from "../../src/registry/git-lock-types.js";
 import { throughLocks } from "../../src/registry/git-locks.js";
 import { GitWorktreeWorkspaces } from "../../src/registry/worktrees.js";
+import { BESIDE } from "../helpers/beside.js";
 import { gitIn, makeRepo, useTemp } from "./helpers.js";
 import {
   age,
@@ -34,7 +35,8 @@ import {
   watched,
 } from "./lock-kit.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 const MINUTE = 60_000;
 
 /** A checkout with the worktrees of tasks in it, as the runtime makes them. */
@@ -81,7 +83,7 @@ const loseLease = () => {
   throw new Error("lost the lease");
 };
 
-describe("the index lock of a task's own worktree", () => {
+describe("the index lock of a task's own worktree", BESIDE, () => {
   it("is removed when it is dead, and the work is committed once", async () => {
     const { cwd, commit } = await withWork();
     const file = leaveLock(indexLock(cwd), MINUTE);
@@ -203,7 +205,7 @@ describe("the index lock of a task's own worktree", () => {
   });
 });
 
-describe("the guard of a turn that may not change files", () => {
+describe("the guard of a turn that may not change files", BESIDE, () => {
   it("records and puts back a worktree through a dead lock", async () => {
     const { cwd, provider, request } = await withWork();
     const locks = asking({ holders: NOBODY });
@@ -223,7 +225,7 @@ describe("the guard of a turn that may not change files", () => {
   });
 });
 
-describe("a merge whose commit was killed at its end", () => {
+describe("a merge whose commit was killed at its end", BESIDE, () => {
   it("is not committed a second time", async () => {
     const { cwd, repo, commit } = await withWork();
     gitIn(repo, "commit", "-q", "--allow-empty", "-m", "theirs");
@@ -256,7 +258,7 @@ const run = (repo: string, args: string[], locks: LockAsk) =>
     git(repo, args, undefined, UNTRANSLATED),
   );
 
-describe("a lock of the checkout that several tasks share", () => {
+describe("a lock of the checkout that several tasks share", BESIDE, () => {
   it.each(SHARED)("is removed when dead: %s", async (_name, lock, args) => {
     const { repo } = setup();
     const file = leaveLock(join(repo, ".git", lock), MINUTE);
@@ -327,7 +329,6 @@ describe("a lock of the checkout that several tasks share", () => {
   it("is not removed while a git runs in a folder that is not known", async () => {
     const { repo } = setup();
     leaveLock(join(repo, ".git", "config.lock"), MINUTE);
-    const args = ["config", "a.b", "1"];
     const other = setup().repo;
     for (const [gits, held] of [
       [[{ pid: 7 }], true],
@@ -335,7 +336,7 @@ describe("a lock of the checkout that several tasks share", () => {
       [[{ pid: 7, cwd: other }], false],
     ] as const) {
       const holders = { ...NOBODY, gits: async () => [...gits] };
-      const running = run(repo, args, asking({ holders }));
+      const running = run(repo, ["config", "a.b", "1"], asking({ holders }));
       if (held) await expect(running).rejects.toThrow("(process 7)");
       else expect(await running).toMatchObject({ code: 0 });
     }
@@ -376,7 +377,7 @@ async function killedEarly(gone: string[], dotGit: boolean) {
   return { ...s, cwd, mark };
 }
 
-describe("a task that goes on after its runner was killed", () => {
+describe("a task that goes on after its runner was killed", BESIDE, () => {
   it("has the dead locks of its worktree removed before its agent works", async () => {
     const { cwd, provider, request } = await withWork();
     const file = leaveLock(indexLock(cwd), 2 * HOUR);

@@ -6,6 +6,7 @@
  */
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { BESIDE } from "../helpers/beside.js";
 import { writeDeliverFactory } from "../helpers/delivery.js";
 import {
   createsPr,
@@ -21,14 +22,15 @@ import {
 import { runStack, setupStack, stackLog } from "../helpers/stack.js";
 import { cli, gateIdFrom, present, taskIdFrom, useTemp } from "./helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 const PR_11 = "https://github.com/example/demo-app/pull/11";
 const PR_12 = "https://github.com/example/demo-app/pull/12";
 
 /** The replies of one delivery of a task that stands on its own. */
 const ALONE = [NO_OPEN_PR, createsPr(PR_11), NO_OTHER_STACK];
 
-describe("--onto is refused", () => {
+describe("--onto is refused", BESIDE, () => {
   it("names each reason, creates no task and touches no remote", async () => {
     const s = await setupStack(temp, {
       name: "onto-refusals",
@@ -105,7 +107,7 @@ describe("--onto is refused", () => {
   });
 });
 
-describe("a parent that has not been delivered yet", () => {
+describe("a parent that has not been delivered yet", BESIDE, () => {
   it("is allowed, and the child is delivered as an ordinary pull request", async () => {
     const s = await setupStack(temp, {
       name: "onto-undelivered",
@@ -162,7 +164,7 @@ describe("a parent that has not been delivered yet", () => {
   });
 });
 
-describe("the gh stack extension", () => {
+describe("the gh stack extension", BESIDE, () => {
   it("fails the attempt after the pull request is open, and the next attempt links it", async () => {
     const s = await setupStack(temp, {
       name: "onto-extension",
@@ -259,62 +261,66 @@ describe("the gh stack extension", () => {
   });
 });
 
-describe("a parent whose pull request merged after the child's was opened", () => {
-  it("retargets the child's pull request to the default base and links nothing", async () => {
-    const s = await setupStack(temp, {
-      name: "onto-retarget",
-      replies: ALONE,
+describe(
+  "a parent whose pull request merged after the child's was opened",
+  BESIDE,
+  () => {
+    it("retargets the child's pull request to the default base and links nothing", async () => {
+      const s = await setupStack(temp, {
+        name: "onto-retarget",
+        replies: ALONE,
+      });
+      const first = await runStack(s, ["run", "Parent."], "one.js");
+      const parent = taskIdFrom(first.out);
+      const parentBranch = `ofs/${parent}`;
+
+      // The first visit of the delivering stage stacks on the open parent; `verify` sends the task
+      // back once, and by the second visit the parent's pull request is merged.
+      s.gh.script([
+        { ...viewsPr("OPEN"), once: true },
+        viewsPr("MERGED"),
+        { ...NO_OPEN_PR, once: true },
+        openPr(12, PR_12),
+        createsPr(PR_12),
+        editsPr(PR_12),
+        extensionList(true),
+        linksStack(),
+        NO_OTHER_STACK,
+      ]);
+      const second = await runStack(
+        s,
+        ["run", "Child.", "--onto", parent],
+        "two.js",
+        { deliverTwice: true },
+      );
+      const child = present(
+        /task (t-[a-z0-9]+) completed/.exec(second.out)?.[1],
+        "the child task id",
+      );
+
+      // The update carries the new base, so the pull request is not left on the parent's branch.
+      const edit = present(
+        s.gh.calls().find((c) => c.args[1] === "edit"),
+        "the gh pr edit call",
+      ).args;
+      expect(edit[edit.indexOf("--base") + 1]).toBe("main");
+      // And the log says the same: opened against the parent, updated against the default base.
+      const bases = stackLog(s, child)
+        .filter((e) => e.type === "deliver.pull_request")
+        .map((e) => (e.type === "deliver.pull_request" ? e.payload.base : ""));
+      expect(bases).toEqual([parentBranch, "main"]);
+      const stacked = stackLog(s, child).filter((e) =>
+        e.type.startsWith("deliver.stack_"),
+      );
+      expect(stacked.map((e) => e.type)).toEqual([
+        "deliver.stack_linked",
+        "deliver.stack_skipped",
+      ]);
+      // Only the first visit linked; nothing was linked again and no other subcommand was run.
+      expect(stackSubcommands(s.gh.calls())).toEqual(["link"]);
     });
-    const first = await runStack(s, ["run", "Parent."], "one.js");
-    const parent = taskIdFrom(first.out);
-    const parentBranch = `ofs/${parent}`;
-
-    // The first visit of the delivering stage stacks on the open parent; `verify` sends the task
-    // back once, and by the second visit the parent's pull request is merged.
-    s.gh.script([
-      { ...viewsPr("OPEN"), once: true },
-      viewsPr("MERGED"),
-      { ...NO_OPEN_PR, once: true },
-      openPr(12, PR_12),
-      createsPr(PR_12),
-      editsPr(PR_12),
-      extensionList(true),
-      linksStack(),
-      NO_OTHER_STACK,
-    ]);
-    const second = await runStack(
-      s,
-      ["run", "Child.", "--onto", parent],
-      "two.js",
-      { deliverTwice: true },
-    );
-    const child = present(
-      /task (t-[a-z0-9]+) completed/.exec(second.out)?.[1],
-      "the child task id",
-    );
-
-    // The update carries the new base, so the pull request is not left on the parent's branch.
-    const edit = present(
-      s.gh.calls().find((c) => c.args[1] === "edit"),
-      "the gh pr edit call",
-    ).args;
-    expect(edit[edit.indexOf("--base") + 1]).toBe("main");
-    // And the log says the same: opened against the parent, updated against the default base.
-    const bases = stackLog(s, child)
-      .filter((e) => e.type === "deliver.pull_request")
-      .map((e) => (e.type === "deliver.pull_request" ? e.payload.base : ""));
-    expect(bases).toEqual([parentBranch, "main"]);
-    const stacked = stackLog(s, child).filter((e) =>
-      e.type.startsWith("deliver.stack_"),
-    );
-    expect(stacked.map((e) => e.type)).toEqual([
-      "deliver.stack_linked",
-      "deliver.stack_skipped",
-    ]);
-    // Only the first visit linked; nothing was linked again and no other subcommand was run.
-    expect(stackSubcommands(s.gh.calls())).toEqual(["link"]);
-  });
-});
+  },
+);
 
 // A failing `gh stack link` and a stage that declares its own base are in
 // `test/deliver/stack.test.ts`: they are decided before anything is pushed, so they need no task.

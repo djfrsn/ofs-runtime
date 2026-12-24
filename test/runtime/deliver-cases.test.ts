@@ -12,6 +12,7 @@ import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { rootRunId } from "../../src/exec/ids.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
+import { BESIDE } from "../helpers/beside.js";
 import {
   makeDeliveryRepos,
   commitOnRemote,
@@ -37,7 +38,8 @@ import {
   useTemp,
 } from "./helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 const FACTORY = "deliver-cases";
 const PR_URL = "https://github.com/example/demo-app/pull/11";
 
@@ -153,7 +155,7 @@ function sectionsOf(args: readonly string[]): string[] {
   return [...body.matchAll(/^#+ .*$/gm)].map((m) => m[0]);
 }
 
-describe("a delivery that is not the first", () => {
+describe("a delivery that is not the first", BESIDE, () => {
   it("updates the same pull request when the stage is visited again", async () => {
     const s = await setup({
       replies: [...noPrThen(11, PR_URL), createsPr(PR_URL), editsPr(PR_URL)],
@@ -286,7 +288,7 @@ describe("a delivery that is not the first", () => {
   });
 });
 
-describe("a delivery that cannot be finished", () => {
+describe("a delivery that cannot be finished", BESIDE, () => {
   it("fails the attempt and names the branch when the remote moved", async () => {
     const s = await setup({ replies: [NO_OPEN_PR, createsPr(PR_URL)] });
     const queued = await cli(["run", "Add a greeting.", "--detach"], s.opts);

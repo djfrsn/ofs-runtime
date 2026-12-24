@@ -5,21 +5,19 @@
 import { createHash } from "node:crypto";
 import {
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, expect } from "vitest";
+import { expect } from "vitest";
 import { z } from "zod";
 import { SLOT_HELD } from "../../factory/land/direct.mjs";
 import { refOf } from "../helpers/repo-again.js";
-import { CHECK, type Landing, makeLanding } from "./direct-repos.js";
+import { CHECK, it as test, type Landing } from "./direct-repos.js";
 
 export const DIRECT = new URL("../../factory/land/direct.mjs", import.meta.url);
 export const MEND = fileURLToPath(
@@ -67,17 +65,9 @@ const waits = (task: string, tree: string, check: string) => ({
   env: {},
 });
 
-/** A repository of its own for each test of the file, and what the tests do with it. */
-export function useBatch() {
-  let dir = "";
-  let at: Landing;
-  beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "ofs-direct-batch-"));
-    at = makeLanding(dir);
-  });
-  afterEach(() => {
-    at.cleanUp();
-  });
+/** What the tests do with the repositories of one of them. */
+function batchOf(at: Landing) {
+  const { dir } = at;
 
   /**
    * The settings of a landing whose check fails where a file `bad` is. `during` is what happens while
@@ -195,12 +185,8 @@ export function useBatch() {
   };
 
   return {
-    get dir() {
-      return dir;
-    },
-    get at() {
-      return at;
-    },
+    dir,
+    at,
     checking,
     busy,
     look,
@@ -211,3 +197,12 @@ export function useBatch() {
     abc,
   };
 }
+
+export type Batch = ReturnType<typeof batchOf>;
+
+/** A test with a batch of its own (`it` of `direct-repos.ts`). */
+export const it = test.extend<{ t: Batch }>({
+  t: async ({ at }, use) => {
+    await use(batchOf(at));
+  },
+});

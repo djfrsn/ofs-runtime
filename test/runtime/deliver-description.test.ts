@@ -12,6 +12,7 @@ import type { OfsEvent } from "../../src/exec/events.js";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
+import { BESIDE } from "../helpers/beside.js";
 import {
   git,
   makeDeliveryRepos,
@@ -23,7 +24,8 @@ import {
 import { createsPr, NO_OPEN_PR } from "../helpers/fake-gh.js";
 import { cli, fakeDrivers, present, taskIdFrom, useTemp } from "./helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 const FACTORY = "deliver-description";
 const PR_URL = "https://github.com/example/demo-app/pull/5";
 const TRACKER = {
@@ -185,7 +187,7 @@ const DELIVERS: FakeRule[] = [
   { kind: "stage", stage: "deliver", reply: reply.done(deliverOutputs()) },
 ];
 
-describe("the description of a delivered pull request", () => {
+describe("the description of a delivered pull request", BESIDE, () => {
   it("holds every section in order, with the ticket and the review", async () => {
     const s = await setup({ deliver: DELIVERS });
     const run = await cli(["run", "Add a greeting.", "--ticket", "OFS-13"], {
@@ -277,7 +279,7 @@ describe("the description of a delivered pull request", () => {
   });
 });
 
-describe("a ticket key the pattern refuses", () => {
+describe("a ticket key the pattern refuses", BESIDE, () => {
   it("is a usage error before the task exists", async () => {
     const s = await setup({ deliver: DELIVERS });
     const run = await cli(
@@ -297,7 +299,7 @@ describe("a ticket key the pattern refuses", () => {
   });
 });
 
-describe("an output the runtime does not accept", () => {
+describe("an output the runtime does not accept", BESIDE, () => {
   it("names a key function the delivered commit does not hold and asks again", async () => {
     const s = await setup({
       deliver: [
@@ -371,7 +373,7 @@ describe("an output the runtime does not accept", () => {
   });
 });
 
-describe("a delivering stage's turn that changes files", () => {
+describe("a delivering stage's turn that changes files", BESIDE, () => {
   it("is undone and rejected, and the commit pushed is the one the review saw", async () => {
     const s = await setup({
       deliver: [

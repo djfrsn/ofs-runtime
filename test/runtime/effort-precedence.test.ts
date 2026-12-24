@@ -6,6 +6,7 @@
  * the turns of that visit run at (docs/review.md, decision 398). Fake agent; no model.
  */
 import { describe, expect, it } from "vitest";
+import { BESIDE } from "../helpers/beside.js";
 import { logOf } from "../review/helpers.js";
 import { ANTHROPIC_ONLY, type Roles } from "../review/machines.js";
 import {
@@ -17,10 +18,11 @@ import {
 } from "./effort-helpers.js";
 import { useTemp } from "./helpers.js";
 
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 const runTask = effortRunner(temp);
 
-describe("the precedence of a reasoning level", () => {
+describe("the precedence of a reasoning level", BESIDE, () => {
   it("1. the task's level for the role wins over the role's configured level", async () => {
     const { calls } = await runTask(withLevels({ worker: "low" }), [
       "--effort",
@@ -80,7 +82,7 @@ describe("the precedence of a reasoning level", () => {
   });
 });
 
-describe("the level of a reviewer that escalates", () => {
+describe("the level of a reviewer that escalates", BESIDE, () => {
   // The escalation model of a high-risk review is another entry: it does not take the level of
   // the role's own mapping, but the level the worker declares in the factory is the worker's and
   // follows it, and an effort the task asks for wins over both.

@@ -9,13 +9,16 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { test } from "vitest";
 import { z } from "zod";
 import { landingPaths } from "../../factory/land/direct.mjs";
 import {
@@ -219,6 +222,18 @@ export function makeLanding(dir: string): Landing {
     },
   };
 }
+
+/**
+ * A test with repositories of its own, so that tests can run beside each other: each mostly waits
+ * for the script, and the script for `git` and the check.
+ */
+export const it = test.extend<{ at: Landing }>({
+  at: async ({ onTestFinished }, use) => {
+    const at = makeLanding(mkdtempSync(join(tmpdir(), "ofs-direct-")));
+    onTestFinished(at.cleanUp);
+    await use(at);
+  },
+});
 
 /** A hook of the bare repository that refuses every update of a branch, in the remote's words. */
 export function refuseUpdates(origin: string, words: string): void {

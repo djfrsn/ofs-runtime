@@ -5,6 +5,7 @@
  */
 import { lookAt, type PoolRow } from "../../src/runtime/work-core.js";
 import { grantFor, inUse, unitsOf } from "../../src/runtime/work-rule.js";
+import { keyOf } from "./work-model-key.js";
 import {
   classOf,
   enabled,
@@ -20,7 +21,6 @@ import {
   hasUrgent,
   heldIn,
   idOf,
-  keyOf,
   poolRows,
   released,
   ruleOf,
@@ -41,21 +41,21 @@ export interface Failure {
 interface Edge {
   kind: Step["kind"];
   r: number | undefined;
-  to: string;
+  to: Node;
 }
 
 export interface Node {
   state: State;
   edges: Edge[];
   /** How the explorer first got here. */
-  from?: { key: string; label: string };
+  from?: { node: Node; label: string };
 }
 
 export interface Explored {
   states: number;
   steps: number;
   failures: Failure[];
-  nodes: Map<string, Node>;
+  nodes: readonly Node[];
 }
 
 type Found = [property: string, detail: string];
@@ -402,55 +402,56 @@ export function stepFailures(from: State, step: Step, bounds: Bounds): Found[] {
   return out;
 }
 
-/** The events from the start to the state of `key`. */
-export function traceTo(nodes: Map<string, Node>, key: string): string[] {
+/** The events from the start to the state of `node`. */
+export function traceTo(node: Node): string[] {
   const labels: string[] = [];
-  let at = nodes.get(key);
-  while (at?.from !== undefined) {
-    labels.push(at.from.label);
-    at = nodes.get(at.from.key);
-  }
+  for (let { from } = node; from !== undefined; { from } = from.node)
+    labels.push(from.label);
   return labels.toReversed();
 }
 
 /**
  * Visits every reachable state once. The first failure of each property is kept, with the
- * events that led to it.
+ * events that led to it. A step to a state that was found before is held to the properties with
+ * that state itself, so what is computed of a state (`enabled`) is computed once.
  */
 export function explore(bounds: Bounds): Explored {
   const start = startOf(bounds);
-  const nodes = new Map<string, Node>([
-    [keyOf(start), { state: start, edges: [] }],
-  ]);
+  const first: Node = { state: start, edges: [] };
+  const nodes = [first];
+  const known = new Map([[keyOf(start), first]]);
   const failures = new Map<string, Failure>();
-  const fail = (found: Found[], key: string, last?: string): void => {
+  const fail = (found: Found[], node: Node, last?: string): void => {
     for (const [property, detail] of found) {
       if (failures.has(property)) continue;
-      const trace = traceTo(nodes, key);
+      const trace = traceTo(node);
       if (last !== undefined) trace.push(last);
       failures.set(property, { property, detail, trace });
     }
   };
-  const queue = [keyOf(start)];
   let steps = 0;
-  for (let at = 0; at < queue.length; at += 1) {
-    const key = queue[at] ?? "";
-    const node = nodes.get(key);
-    if (node === undefined) continue;
-    fail(stateFailures(node.state, bounds), key);
+  // The nodes found on the way are visited too: the loop goes on to those it adds.
+  for (const node of nodes) {
+    fail(stateFailures(node.state, bounds), node);
     for (const step of stepsOf(node.state, bounds)) {
       steps += 1;
-      fail(stepFailures(node.state, step, bounds), key, step.label);
-      const to = keyOf(step.to);
+      const key = keyOf(step.to);
+      let to = known.get(key);
+      if (to === undefined) {
+        const from = { node, label: step.label };
+        to = { state: step.to, edges: [], from };
+        known.set(key, to);
+        nodes.push(to);
+      }
+      const same = { ...step, to: to.state };
+      fail(stepFailures(node.state, same, bounds), node, step.label);
       node.edges.push({ kind: step.kind, r: step.r, to });
-      if (nodes.has(to)) continue;
-      nodes.set(to, {
-        state: step.to,
-        edges: [],
-        from: { key, label: step.label },
-      });
-      queue.push(to);
     }
   }
-  return { states: nodes.size, steps, failures: [...failures.values()], nodes };
+  return {
+    states: nodes.length,
+    steps,
+    failures: [...failures.values()],
+    nodes,
+  };
 }
