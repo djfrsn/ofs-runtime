@@ -157,7 +157,8 @@ against its schema before it is sent. What it does not do, held by `test/ui/doct
 - It gives no folder of this machine: the home is `OFS_HOME` or `default`, a factory's folder is
   relative to the home or to its repository (`owner/name`), and one that is in neither is
   `elsewhere`. An agent's program is "found" or not, without where.
-- It writes nothing, and answers only GET.
+- It writes nothing, but for the program of the agents' watch on Windows when that is not there
+  ([harness.md](../harness.md#when-the-runner-is-killed)), and answers only GET.
 - The reason a machine config cannot be used is not passed on, since it can quote the file:
   `ofs doctor` says it.
 

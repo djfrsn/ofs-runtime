@@ -352,6 +352,10 @@ itself uses), with the `gh auth login` command when it is not
 started with `ofs run --onto` gets a line `<factory> stacks` as well: whether the `gh stack`
 extension a stacked delivery needs is installed, with the `gh extension install github/gh-stack`
 command when it is not ([`delivery.md`](delivery.md#the-stack)).
+On Windows there is a line `agent watch`, also with `--offline`: whether what an agent starts ends
+with its runner on this machine. It builds the watch's program if it is not there and starts it on a
+process of its own; `held` is the good answer, and a warning gives the reason why nothing would
+watch ([`harness.md`](harness.md#when-the-runner-is-killed)). On macOS and Linux there is no such line.
 While a runner started with `ofs start --serve` is running there is a line `control room`: where
 it is served and by which process, how often the runner started it again, and when and why it last
 stopped. It is a warning while the server is down and the runner is waiting to start it again;
@@ -1734,7 +1738,7 @@ The command returns at once. When the runner (`ofs start`), or an `ofs run` in a
 terminal, is working on the task, that process notices the cancel at its next poll (half a
 second by default) and **stops the work in flight**: an agent in a turn is told to stop
 (`session/cancel`) and killed if it has not stopped 10 seconds later (with its process group; on
-Windows the adapter process alone); a running check, `openIf` command or command stage is killed
+Windows [with what it started](harness.md#when-the-runner-is-killed)); a running check, `openIf` command or command stage is killed
 at once. The task's log then says what was stopped (`work.stopped`); when the task's agent
 processes are gone and its `x-ofs.finally` steps have run, its run slot is free and `ofs start`
 starts the next queued task. The task stays `cancelled`: the stopped work is not recorded as a failure

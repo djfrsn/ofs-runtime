@@ -202,6 +202,9 @@ import ${JSON.stringify(base.href)};
     // declares `ofs correct-models`. `doctor`, which loads the agent driver, loads one more on
     // both sides: `model/session-total.ts`, a turn's own share of its session's cost, which the
     // driver and the spend report read alike.
+    // The line `agent watch` (D-agent-children-3) raised both sides of `doctor` by two, on Windows
+    // only, where it is listed: `doctor/agent-watch.ts` and `harness/agent-watch-windows.ts`.
+    const agentWatch = process.platform === "win32" ? 2 : 0;
     const commands = [
       {
         args: ["verify", task],
@@ -239,7 +242,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [598, 549],
+        ceilings: [598 + agentWatch, 549 + agentWatch],
         statuses: [0, 1],
       },
     ] as const;
