@@ -74,7 +74,7 @@ describe("the kind of an event", () => {
     );
     expect(kinds).toEqual({
       "turn.started": "turns",
-      "session.configured": "turns",
+      "session.configured": "runtime",
       "check.ran": "checks",
       "command.retry_scheduled": "checks",
       "permission.decided": "permissions",

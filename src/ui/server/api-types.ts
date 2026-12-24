@@ -1707,6 +1707,12 @@ export interface LivePolls {
   factoryId: string;
 }
 
+/** The runner of a task recorded what its agent did in the turn that is running (`event: turn`). */
+export interface LiveTurnChange {
+  factoryId: string;
+  taskId: string;
+}
+
 /** A theme the page can show: its own, or the person's file (`ofs ui --theme`). */
 type ThemeChoiceId = "default" | "custom";
 

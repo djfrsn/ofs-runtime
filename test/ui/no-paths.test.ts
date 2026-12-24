@@ -15,7 +15,10 @@ import type {
 import type { TaskCourseResponse } from "../../src/ui/server/api/course-types.js";
 import type { FactoryFilesResponse } from "../../src/ui/server/api/files-types.js";
 import { VISIT_KINDS } from "../../src/ui/server/api/visit-fold.js";
-import type { VisitEventsResponse } from "../../src/ui/server/api/visit-types.js";
+import type {
+  VisitActivityResponse,
+  VisitEventsResponse,
+} from "../../src/ui/server/api/visit-types.js";
 import {
   http,
   json,
@@ -86,6 +89,10 @@ const insideLink = (at: string, text: string) =>
   );
 
 /** The strings of the answer to `path` that name a folder of this machine, each with its place. */
+/** The turns an answer lists, by the number that names each. */
+const turnsOf = ({ start, end }: VisitActivityResponse) =>
+  [...start, ...end].flatMap((unit) => ("turn" in unit ? [unit.turn.seq] : []));
+
 async function pathsIn(path: string): Promise<string[]> {
   const reply = await http(port, path);
   expect(reply.status, path).toBe(200);
@@ -246,6 +253,14 @@ describe("no answer names a folder of this machine", () => {
         const events = `/api/task/${task}/visit/${n}/events?limit=500&kind=${VISIT_KINDS.join(",")}`;
         found.push(...(await pathsIn(`/api/task/${task}/visit/${n}`)));
         found.push(...(await pathsIn(events)));
+        const activity = `/api/task/${task}/visit/${n}/activity`;
+        found.push(...(await pathsIn(`${activity}?middle=1`)));
+        for (const turn of turnsOf(
+          await json<VisitActivityResponse>(port, activity),
+        ))
+          found.push(
+            ...(await pathsIn(`/api/task/${task}/visit/${n}/calls/${turn}`)),
+          );
         const first = (await json<VisitEventsResponse>(port, events)).events[0];
         found.push(
           ...(await pathsIn(`/api/task/${task}/visit/of/${first?.id}`)),

@@ -259,8 +259,10 @@ the agent's messages must not wait for the store's writer on every tool call. Th
 waits for another process at all (its busy timeout is zero), and one that did not happen is tried
 again — by the next tool call, which is then written at once, and by a flush of its own — because
 what it failed to write is the start of a command that may run for forty minutes, or the end of
-one that has stopped. The row is deleted when the turn returns, however it ended, and nothing is
-written after a run was stopped.
+one that has stopped. The row is deleted in the step that stores the turn and appends its events,
+so that a reader finds a turn's calls in the record or in the stored turn at every moment and never
+in both; a turn that ends without such a step (it failed, or its run was stopped) has its row
+deleted when it returns. Nothing is written after a run was stopped.
 
 Only the **owner** of the task's lease writes the row, and a runner deletes only its own, so a
 runner that lost the task to a successor can neither overwrite nor remove the successor's record.
@@ -272,8 +274,9 @@ turn is the task's lease, which a dead runner stops renewing, and the row is rea
 **It is not an event.** A single tool call never becomes an event of the task's log: the log
 holds each turn's total, and putting every call into one would double what the transcript already
 keeps (384). Nothing reads `live_turns` to decide what a task owes or to rebuild its state; it
-only lets a report made in another process say what a turn that has not ended is doing
-([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times)). A task whose log an older
+only lets a report made in another process, and the page of a visit in the control room, say what a
+turn that has not ended is doing ([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times),
+[ui/task.md](ui/task.md)). A task whose log an older
 runtime wrote has no such row, and its report is the one the log alone gives.
 
 **It is not a migration either**, and `SCHEMA_VERSION` is unchanged by it: the table is created

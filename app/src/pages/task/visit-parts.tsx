@@ -126,23 +126,23 @@ function Run(props: {
 function Checks({ task, depth }: Props) {
   const { checks } = depth;
   const runs = sum(checks.map((check) => check.runs.length));
-  const retries = runs - checks.length;
+  const failed = sum(
+    checks.map((check) => check.runs.filter((run) => !run.passed).length),
+  );
   const passed = checks.every((check) => check.passed);
   return (
     <VisitFold
       title="Checks"
-      count={checks.length}
+      count={runs}
       beside={
-        checks.length === 0
+        runs === 0
           ? undefined
-          : [
-              passed ? "passed" : "failed",
-              retries > 0 ? plural(retries, "retry", "retries") : undefined,
-            ]
-              .filter(Boolean)
-              .join(" · ")
+          : !passed
+            ? `${failed.toLocaleString("en-US")} failed`
+            : failed === 0
+              ? "passed"
+              : `passed · ${failed.toLocaleString("en-US")} failed before`
       }
-      open
     >
       {checks.length === 0 && <VisitNote text="This visit had no checks." />}
       {checks.map((check) => (
@@ -181,7 +181,13 @@ function Permissions({ factory, depth }: Props) {
     <VisitFold
       title="Permissions"
       count={allowed + denied}
-      beside={`${denied.toLocaleString("en-US")} denied · ${allowed.toLocaleString("en-US")} allowed`}
+      beside={
+        denied > 0
+          ? `${denied.toLocaleString("en-US")} denied`
+          : allowed > 0
+            ? "all allowed"
+            : undefined
+      }
     >
       {permissions
         .filter(({ decision }) => decision === "denied")
@@ -208,8 +214,8 @@ function Permissions({ factory, depth }: Props) {
           {allowed > shownAllowed.length && (
             <span>
               {shownAllowed.length === 0
-                ? "They are listed in the activity below, under Permissions."
-                : `${(allowed - shownAllowed.length).toLocaleString("en-US")} more are listed in the activity below, under Permissions.`}
+                ? "They are listed in the activity, under Tool calls."
+                : `${(allowed - shownAllowed.length).toLocaleString("en-US")} more are listed in the activity, under Tool calls.`}
             </span>
           )}
         </MiniFold>
@@ -324,6 +330,7 @@ function Turns({ task, depth }: Props) {
   const { turns } = depth;
   // What the visit came to is in the last reply; one still being written has no text yet.
   const last = turns.findLast((turn) => turn.event !== undefined);
+  const running = turns.some((turn) => turn.endedAt === undefined);
   const cost = turns.some((turn) => turn.usd !== undefined)
     ? moneyText(sum(turns.map((turn) => turn.usd)))
     : undefined;
@@ -337,9 +344,12 @@ function Turns({ task, depth }: Props) {
     <VisitFold
       title="Turns"
       count={turns.length}
-      beside={[usage, cost].filter(Boolean).join(" · ") || undefined}
+      beside={
+        [usage, cost, running ? "1 still going" : undefined]
+          .filter(Boolean)
+          .join(" · ") || undefined
+      }
       close
-      open
     >
       {turns.length === 0 && <VisitNote text="No agent turn was asked for." />}
       {turns.map((turn, at) => (

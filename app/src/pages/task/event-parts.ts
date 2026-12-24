@@ -111,6 +111,14 @@ export const took = (ms: unknown) => {
   return value === undefined ? undefined : durationText(value);
 };
 
+/** What a call was, once: many agents give a command's own text as its title. */
+export const callText = (
+  title: string | undefined,
+  command: string | undefined,
+) =>
+  [title === command ? undefined : title, command].filter(Boolean).join(": ") ||
+  undefined;
+
 /** How a command or a check ended: by its exit code, or that it had none. */
 export const exit = (p: Payload) =>
   p["timedOut"] === true

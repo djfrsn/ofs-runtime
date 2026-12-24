@@ -16,6 +16,8 @@ type LiveKind =
   /** Which factories there are and what their files say: marked only with everything. */
   | "factories"
   | `task:${string}`
+  /** The turn of a task that is running: its calls, which are in no event until it ends. */
+  | `turn:${string}`
   | `plugin:${string}`;
 
 /** `*` stands for every factory, or for every kind. */

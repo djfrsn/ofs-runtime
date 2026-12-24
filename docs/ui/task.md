@@ -459,16 +459,41 @@ count of its tests, which the forge does not give.
   (adapter, model, visit n of the limit, a line a check, turns, tokens, cost); how many requests were
   denied, with their commands while the pointer or the focus is on it, and the number of commits come from `GET /api/task/<id>/visit/<n>` when it is opened, into a line
   kept for them. "Worked for …" and "Open stage" lead to the visit's own page.
-- **The visit's page** (the board `RunStageDetail`) is at `?stage=<n>`, `n` being the visit's place
-  among the task's visits: the checks attempt by attempt with their output, the requests that were
-  denied and allowed, the commits, the turns with their prompt and reply, who reviewed it and why,
-  and the activity: the events of the visit in pages of 100, by kind, with "Runtime steps" off at
-  first, or all events of the task. A row gives its address ("Copy link") and the event as stored
+- **The visit's page** (the boards `StageLive`, `StageLive_Open` and `StageLive_Done`) is at
+  `?stage=<n>`, `n` being the visit's place among the task's visits. It has a card of what the visit
+  came to (the checks run by run with their output, the requests that were denied, the commits, the
+  turns with their prompt and reply, who reviewed it and why), every section shut with its count and
+  a word beside it ("2 failed", "passed · 2 failed before", "all allowed", "3 denied"), and the
+  activity. The activity comes first while the visit runs and under the card once it has ended; the
+  order is the one the page was opened with, so nothing changes places under a person who watches a
+  visit end.
+- **The activity** lists what happened in the visit, or in the whole task, by kind, with "Runtime
+  steps" off at first: `GET /api/task/<id>/visit/<n>/activity?kind=&middle=`, with `all` for `<n>`.
+  A row is an event, an agent turn (its two events as one row, with what the agent said it did, its
+  calls and its time) or a tool call. A row gives its address ("Copy link") and the event as stored
   ("View JSON"). Texts are loaded when asked for: a prompt and a reply are drawn as Markdown, the
-  output of a command as text. The page opens on the checks
-  and on the turns, with the reply of the last turn that ended; the permissions, with how many were
-  denied beside their name, and the commits are shut. A denied request says why, when its event
-  recorded it.
+  output of a command as text. A denied request says why, when its event recorded it.
+- **What is loaded first** is how the visit began (two rows) and what is newest (six). What lies
+  between is counted, not sent: a block of two thin strips with one line between them, "Load 106
+  more" and what it holds (tool calls, turns, commits; failed checks and denied calls in red). The
+  whole block is one button. Open, the strips stand over and under the rows of the middle, and
+  either closes it; closing from the lower one keeps the rows under it where they are on the screen.
+  The block is left out where five rows or fewer would be behind it.
+- **Tool calls** stand under their turn: one line, "38 tool calls in turn 1", that opens the last
+  eight with "Show 30 before these" (`GET /api/task/<id>/visit/<n>/calls/<turn>?from=&to=`, at most
+  1,000 of one turn). A call is one line, "Run", "Read" or "Edit" and what; a press shows a command
+  whole. Its time is the time the call was made, not the time its event was stored. Only a call that
+  was denied says so, with why where the turn recorded it.
+- **While a turn runs**, its calls are rows as the agent makes them, the one under way last with how
+  long it has been going. They come from the runner's record of the turn, which is written at most
+  every two seconds. While a page is connected, the server reads when each task's record was last
+  written each time it looks for new events (every half second, one lookup a factory), and says
+  `turn` with the task on the stream when one changed; the page then asks again. When the turn ends
+  the same rows are read from what was stored with it: none is added and none is lost, and each call
+  that was asked for now has its event.
+- **Nothing moves under a person who reads.** The newest rows come by themselves only while the end
+  of the list is in view and no row is open. Otherwise the rows stay as they are, those listed are
+  still brought up to date, and a button over the end says "Latest · 3 new" and goes there.
 - **An event of a kind the page does not know** is a plain row with its type and what it carries,
   as sent; it is never dropped.
 - **The address of one event**, `/<factory>/tasks/<task>/events/<event>`, opens the visit the event
@@ -476,8 +501,8 @@ count of its tests, which the forge does not give.
   event that is not there says so.
 
 Without a number or switched off, because the server does not give it: the lines a commit added and
-took away, a commit's subject, the session of a visit, what a failed
-check said in a sentence, and the chips by kind over all events of the task.
+took away, a commit's subject, the session of a visit, what a failed check said in a
+sentence.
 
 Three places take what a plugin gives (`docs/design/contributions.md`, "What is built"),
 and are absent for a factory without a plugin: one line under the task's state for each view's
