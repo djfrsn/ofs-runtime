@@ -227,6 +227,59 @@ and [execution.md](execution.md#when-the-work-has-not-changed) says what is comp
 `wait_for_review` above needs no such edge: it counts a request for changes only on the delivered
 commit, and a person answers for every plan.
 
+## An implementer that cannot go on
+
+An implementer decides what a request leaves open and says so in its summary; it does not ask. In
+rare cases no choice of its own can finish the task: every way on breaks an instruction it was
+given, or needs a right it does not have. With `done` as its only result, its question would go to
+the review as finished work. So the stage declares a gate the agent can ask for in the middle of
+its work, with the result `needs_gate` in place of `done`:
+
+```yaml
+implement:
+  gates:
+    blocked:
+      prompt: >-
+        Only when no choice of your own can finish the task: every way on breaks an instruction
+        you were given, or needs a right you do not have. Never for a preference. The question
+        says what you need, the answer you recommend, and what you did so far.
+      outputs: "'go-on', with the decision as its text, or 'stop'."
+      x-ofs:
+        answers: [go-on, stop]
+        cancel: [stop]
+        openIf: requested
+  to: review
+```
+
+```
+implement ──▶ (done) ──▶ review
+   │   ▲
+   │   └── (go-on, in the same conversation) ──┐
+   │                                           │
+   └──▶ (needs_gate) ──▶ blocked gate ─────────┤
+                                               │
+                                               └──▶ (stop) ──▶ cancelled
+```
+
+- **What the person sees is the question itself**, on the task's page, in `ofs gates` and
+  wherever else the gate's text is shown. The gate's own `prompt` is for the agent: it stands in the stage's prompt
+  and says when to ask.
+- **Nothing else starts.** The stage has not ended, so its checks do not run and no edge is
+  followed. What the agent changed so far is committed on the task's branch.
+- **`go-on`** continues the same visit: the answer and its text are the agent's next message in
+  the same conversation. When it is done, the checks and the review follow as always.
+- **`stop`** cancels the task (`x-ofs.cancel`, [execution.md](execution.md#gates)). The reason holds
+  the question and the answer, and the work stays on the task's branch.
+- **A task that asks nothing goes as before.** With `openIf: requested` the gate opens only
+  when the agent asks for it. When the stage is done it is passed over: no command, no model call,
+  no turn and no stage is added.
+
+The agent can ask for the gate once in a visit; a second request is refused and it is asked for its
+result again. A person answers, or a delegate whose rule in the machine config covers the gate
+`blocked` ([cli.md](cli.md#who-can-answer-a-gate)).
+[`examples/deliver-factory`](../examples/deliver-factory/factory.yaml) has this route beside
+`stuck`, and this repository's own factory has it too.
+
 ## What a person sets up
 
 What a delivery needs ([delivery.md](delivery.md#what-a-person-sets-up)): `gh` on the `PATH` of the

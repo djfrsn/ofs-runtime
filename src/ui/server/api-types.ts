@@ -350,6 +350,15 @@ export interface TaskRowView extends StepInRow {
   startedBy?: TaskStartView;
   /** Why a failed task failed, as its record says; absent for any other, and where none is recorded. */
   failureReason?: string;
+  /** What the last run of its application's guarantees found; absent for a task without any. */
+  guarantees?: GuaranteeCountsView;
+}
+
+/** How many guarantees one run found kept and broken, and how many it could not judge. */
+export interface GuaranteeCountsView {
+  kept: number;
+  broken: number;
+  error: number;
 }
 
 /** A task a person finished by hand, as the log records it (`ofs resolve`, 335). */
@@ -761,8 +770,11 @@ export interface MapEdgeView {
 /** A gate of a stage, and how it opens. */
 export interface MapGateView {
   name: string;
-  /** `always`: unconditional. `when`: the scope's worker decides. `openIf`: a command decides. */
-  opens: "always" | "when" | "openIf";
+  /**
+   * `always`: unconditional. `when`: the scope's worker decides. `openIf`: a command decides.
+   * `requested`: only when the stage's agent asks for it.
+   */
+  opens: "always" | "when" | "openIf" | "requested";
   /** The condition, for `opens: when`. */
   when?: string;
   /** The command, for `opens: openIf`. */

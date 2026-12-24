@@ -13,7 +13,10 @@ import { z } from "zod";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { agentTaskRecord } from "../../src/mcp/records.js";
 import { ReadHome } from "../../src/runtime/read.js";
-import type { TaskResponse } from "../../src/ui/server/api-types.js";
+import type {
+  TaskResponse,
+  TasksResponse,
+} from "../../src/ui/server/api-types.js";
 import { startUiServer } from "../../src/ui/server/server.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
 import {
@@ -160,6 +163,11 @@ describe("examples/guarantees/factory", () => {
     try {
       const page = await json<TaskResponse>(server.port, `/api/task/${taskId}`);
       expect(page.task.findings).toMatchObject(last);
+      // The list has the counts of the last run alone: the first one broke.
+      const { tasks } = await json<TasksResponse>(server.port, "/api/tasks");
+      expect(tasks).toMatchObject([
+        { id: taskId, guarantees: { kept: 1, broken: 0, error: 0 } },
+      ]);
       expect((await agentTaskRecord(read, taskId)).findings).toMatchObject(
         last,
       );

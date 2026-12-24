@@ -67,7 +67,8 @@ blueprint:
     # installing them. Not repeated when a task changes a lock file; the delivery check still
     # installs from clean.
     # Every task's end gives back the landing slot, if it is a mend task that holds it: landings
-    # go on. For any other task the command does nothing.
+    # go on. It also takes the task's change out of the line of those that wait to land, so that
+    # nothing of a cancelled task lands with others (LAND_BATCH).
     finally:
       - name: landings-go-on
         shell: sh
@@ -150,6 +151,27 @@ blueprint:
             # measured more), so this is the smallest honest figure: 15 lets two run side by
             # side on that machine, and three at once is what broke.
             weight: 15
+      gates:
+        # The way out of a request that cannot be done as it was given (docs/review-loop.md, "An
+        # implementer that cannot go on"). It opens only when the implementer asks for it, in the
+        # middle of its visit: neither the checkpoint nor the review starts, and what a person
+        # sees is the implementer's question. The prompt here is what the implementer is told.
+        blocked:
+          prompt: >-
+            Only when no choice of your own can finish the task: every way on breaks an
+            instruction you were given, or needs a right you do not have. Never for a preference
+            or for something the request leaves open. The question says, in this order: what you
+            need, the answer you recommend, and what you did so far.
+          outputs: >-
+            'go-on', with the decision as its text (without a text the recommended answer holds),
+            or 'stop'.
+          x-ofs:
+            answers: [go-on, stop]
+            # The task ends as cancelled, with the question in the reason. `go-on` needs no edge:
+            # the implementer goes on in the same conversation with the text.
+            cancel: [stop]
+            # Never by itself when the stage is done.
+            openIf: requested
       # The early checks (docs/delivery.md, "The forge's checks beside the review"): the forge's
       # checks run while the review does. The next line is the whole setting:
       #   to: review         off, the default of the option: nothing is pushed before `deliver`,
@@ -457,7 +479,7 @@ blueprint:
             # commit: the forge's checks and its queue have no part in it (docs/delivery.md,
             # "Landing on the factory's own check"). The rules of main must allow that push.
             # Windows is checked after it, by the run on main; `mend` below acts when it is red.
-            # One change is checked at a time and the others wait their turn.
+            # One landing checks at a time. It takes the changes that wait along (LAND_BATCH below).
             # Back to the merge queue: `LAND_BY: queue` here, in `mend` and in `mend_revert`, the
             # command `node factory/land/queue.mjs`, `timeoutSeconds: 240`, and under `retry`
             # `intervalSeconds: 30` with `backoff: { factor: 1.5, maxSeconds: 300 }`.
@@ -491,7 +513,12 @@ blueprint:
               *package.json *package-lock.json *.npmrc .nvmrc
               *tsconfig*.json *vite.config.* *vitest*.config.* *biome.json *knip.json *.oxlintrc*
               scripts/ quality/ tools/ test/helpers/ app/src/test-setup.ts ui/src/test-setup.ts
-              factory/land/ factory/factory.yaml
+              test/harness/fixtures/mock-agent.ts factory/land/ factory/factory.yaml
+            # Up to four changes that wait are checked together and landed with one push, a commit
+            # for each; when they fail together, fewer are tried (docs/delivery.md, "When several
+            # changes wait"). `landings-go-on` above takes a task that ends out of the line. To land
+            # one change at a time, leave it out.
+            LAND_BATCH: "4"
           exitCodes: { 0: success, 75: retry }
           # A landing that waits its turn reads the slot and asks the forge nothing, so it looks
           # every 20 seconds and the slot does not stand idle. Its line names the task that lands

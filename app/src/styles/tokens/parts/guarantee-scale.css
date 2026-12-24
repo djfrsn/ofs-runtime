@@ -1,0 +1,17 @@
+/* Layer 3, for one part: what `kit/guarantee-scale.css` alone uses. */
+:root {
+  /* The line with its three marks, each at its own height, and the words over it and under it. */
+  --ofs-size-scale: 46px;
+  --ofs-size-scale-line: 6px;
+  --ofs-size-scale-line-top: 20px;
+  --ofs-size-scale-before: 16px;
+  --ofs-size-scale-before-top: 15px;
+  --ofs-size-scale-limit: 22px;
+  --ofs-size-scale-limit-top: 12px;
+  --ofs-size-scale-now: 14px;
+  --ofs-size-scale-now-top: 16px;
+  --ofs-size-scale-tick: 2px;
+  --ofs-size-scale-ring: 3px;
+  --ofs-size-scale-over: -2px;
+  --ofs-size-scale-under: 34px;
+}
