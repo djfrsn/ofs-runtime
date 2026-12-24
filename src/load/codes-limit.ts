@@ -1,7 +1,8 @@
 /**
  * Diagnostic codes of the gate the runtime opens at a stage's visit limit
  * (`x-ofs.atVisitLimit`, docs/execution.md) and of the gate name it keeps for itself, and of
- * the bound of a wait that stands still (`x-ofs.run.retry.unchangedSeconds`).
+ * the bound of a wait that stands still (`x-ofs.run.retry.unchangedSeconds`) and the condition
+ * on a loop that stands still (`workUnchanged` in an edge's `x-ofs.when`).
  * Part of the registry of diagnostic codes; see `codes.ts`.
  */
 import type { CodeInfo } from "./code-info.js";
@@ -44,5 +45,12 @@ export const LIMIT_CODES = {
     summary:
       "A gate named `visit-limit` or `run-to`: those names belong to the gates the runtime opens at a stage's visit limit and where a task has run as far as an answer said, and an edge condition could not tell the two apart.",
     postExpansion: true,
+  },
+  "x-ofs/when-work-unchanged": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`workUnchanged` in an edge's `x-ofs.when` is not `true`, stands without an `output` or beside a `gate` or an `of`, or is on an edge never reached because an edge before it takes the same value.",
   },
 } as const satisfies Record<string, CodeInfo>;

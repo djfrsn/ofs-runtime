@@ -4,11 +4,91 @@
  */
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { isObject } from "../load/json.js";
 import type { Edge, Json, Stage } from "../model/types.js";
 import type { StageOutputs } from "./command-stage.js";
+import {
+  GATE_CHOICE_EVENTS,
+  lastGateChoices,
+  type GateChoices,
+} from "./edge-gate.js";
 import { edgeCondition, type EdgeCondition } from "./edge-when.js";
-import type { GateChoices } from "./edge-gate.js";
-import { MAX_LOGGED_VALUE, type EdgeConditionPayload } from "./events.js";
+import type { SameWork } from "./event-payloads.js";
+import {
+  MAX_LOGGED_VALUE,
+  type EdgeConditionPayload,
+  type EventType,
+  type OfsEvent,
+} from "./events.js";
+import type { Store } from "./store.js";
+
+/** The event types `sameWorkSince` reads; `store.eventsOf` is given this list. */
+const WORK_EVENTS = [
+  "output.accepted",
+  "stage.ended",
+  "edge.chosen",
+] as const satisfies readonly EventType[];
+
+/** One visit of a stage: the value it ended with, as JSON text, and the commit it ended at. */
+interface Ended {
+  value: string | undefined;
+  visit: number;
+  commit: string | null;
+}
+
+/**
+ * What `workUnchanged` asks: the earlier visit after which `stage` was last left with the value
+ * `output` has now, when that visit ended at the commit this one did. Undefined when the stage was
+ * not left with that value before, when the commit is another, and when the log holds no commit (a
+ * task without a repository, or with several): what is not known to be unchanged counts as
+ * changed. A visit that ended with no edge taken from it does not count: no other stage had a turn
+ * after it.
+ */
+export function sameWorkSince(
+  events: readonly OfsEvent[],
+  stage: string,
+  output: string,
+): SameWork | undefined {
+  const left = new Map<string, Ended>();
+  let value: string | undefined;
+  let now: Ended | undefined;
+  for (const event of events) {
+    if (event.stage !== stage) continue;
+    if (event.type === "output.accepted") {
+      const { outputs } = event.payload;
+      value = isObject(outputs) ? JSON.stringify(outputs[output]) : undefined;
+    } else if (event.type === "stage.ended") {
+      const { visit, headCommit } = event.payload;
+      now = { value, visit, commit: headCommit };
+    } else if (event.type === "edge.chosen" && now?.value !== undefined) {
+      left.set(now.value, now);
+    }
+  }
+  if (now?.value === undefined || now.commit === null) return undefined;
+  const before = left.get(now.value);
+  return before?.commit === now.commit
+    ? { visit: before.visit, commit: now.commit }
+    : undefined;
+}
+
+/** What the conditions of an edge list read of a task. */
+interface EdgeFacts {
+  outputs: StageOutputs;
+  gates: GateChoices;
+  /** The earlier visit since which the work has not changed (`sameWorkSince`). */
+  sameWork: (stage: string, output: string) => SameWork | undefined;
+}
+
+/** The facts of a task, from its outputs and its log. */
+export function edgeFacts(store: Store, taskId: string): EdgeFacts {
+  return {
+    outputs: store.outputs(taskId),
+    gates: lastGateChoices(store.eventsOf(taskId, GATE_CHOICE_EVENTS)),
+    // The log is read for this only when a condition asks for it and its value holds.
+    sameWork: (stage, output) =>
+      sameWorkSince(store.eventsOf(taskId, WORK_EVENTS), stage, output),
+  };
+}
 
 /** A JSON object, decoded at the boundary: a stage's outputs are read by key. */
 const JsonObjectSchema = z.record(z.string(), z.json());
@@ -39,12 +119,8 @@ function seen(value: Json | undefined): Seen {
  * What the condition names: the output of the stage it names, or the choice of the last answer
  * to its gate in this visit of that stage.
  */
-function read(
-  condition: EdgeCondition,
-  from: string,
-  outputs: StageOutputs,
-  gates: GateChoices,
-): Seen {
+function read(condition: EdgeCondition, from: string, facts: EdgeFacts): Seen {
+  const { outputs, gates } = facts;
   const stage = condition.of ?? from;
   if (condition.gate !== undefined)
     return seen(gates.get(stage)?.get(condition.gate));
@@ -100,8 +176,7 @@ function wanted(condition: EdgeCondition, from: string, value: Seen): string {
 export function chooseByCondition(
   edges: readonly Edge[],
   from: string,
-  outputs: StageOutputs,
-  gates: GateChoices,
+  facts: EdgeFacts,
 ): OutputChoice {
   const unconditional: number[] = [];
   const missed: string[] = [];
@@ -111,10 +186,23 @@ export function chooseByCondition(
       unconditional.push(index + 1);
       continue;
     }
-    const value = read(condition, from, outputs, gates);
-    if (holds(condition, value.value))
-      return { choice: index + 1, condition: payload(condition, from, value) };
-    missed.push(wanted(condition, from, value));
+    const value = read(condition, from, facts);
+    if (!holds(condition, value.value)) {
+      missed.push(wanted(condition, from, value));
+      continue;
+    }
+    const chosen = payload(condition, from, value);
+    if (condition.workUnchanged) {
+      const same = facts.sameWork(from, condition.output);
+      if (same === undefined) {
+        missed.push(
+          `${wanted(condition, from, value)} with the work unchanged (it is not known to be)`,
+        );
+        continue;
+      }
+      chosen.workUnchanged = same;
+    }
+    return { choice: index + 1, condition: chosen };
   }
   const fallback = unconditional[0];
   if (fallback !== undefined) {
@@ -131,11 +219,10 @@ export function chooseByCondition(
 /** Where the runtime goes after `stage` by itself; undefined when a worker has to choose. */
 export function decidedTarget(
   stage: Stage,
-  outputs: StageOutputs,
-  gates: GateChoices,
+  facts: EdgeFacts,
 ): string | undefined {
   if (stage.to.every((edge) => edgeCondition(edge) === undefined))
     return stage.to.length === 1 ? stage.to[0]?.to : undefined;
-  const picked = chooseByCondition(stage.to, stage.name, outputs, gates);
+  const picked = chooseByCondition(stage.to, stage.name, facts);
   return "failed" in picked ? undefined : stage.to[picked.choice - 1]?.to;
 }

@@ -4,7 +4,9 @@ description: >-
   Implements a small change, has it reviewed, and then lets the runtime deliver it: the task's
   branch is pushed and a pull request is opened, or the one that is already open is updated. No
   agent of this factory may push or open a pull request; the permission policy denies both, and
-  the `deliver` stage only supplies the words of the description (see docs/delivery.md).
+  the `deliver` stage only supplies the words of the description (see docs/delivery.md). When the
+  review asks for changes again on work that did not change, a person decides at the gate `stuck`
+  (see docs/execution.md).
 
 codeForges:
   - github
@@ -37,6 +39,12 @@ blueprint:
       prompt: Make the change the request describes. Keep the diff small and add or update tests.
       outputs: A one-paragraph summary of the change.
       x-ofs:
+        # At the limit a person is asked instead of the task failing (docs/execution.md): `again`
+        # there allows one more round, the review of it included.
+        maxVisits: 3
+        atVisitLimit:
+          gate: true
+          accept: deliver
         checks:
           - name: tests
             run: npm test
@@ -50,8 +58,16 @@ blueprint:
         review: true
         maxVisits: 3
       to:
-        # Both edges carry a condition on the review's verdict, so the runtime follows the list
-        # itself: nothing but the review decides whether the change is delivered.
+        # Every edge carries a condition on the review's verdict, so the runtime follows the list
+        # itself, from the first edge down: no model chooses where the work goes.
+        #
+        # First the loop that cannot end: the review asks for changes and the branch is at the
+        # commit it was at when the review last asked. One round without a change is not that: an
+        # implementer may answer a finding without one, and the review may then approve.
+        - stage: stuck
+          when: The review requested changes again and the work has not changed since it last did.
+          x-ofs:
+            when: { output: verdict, equals: changes_requested, workUnchanged: true }
         - stage: implement
           when: The review requested changes (verdict changes_requested).
           x-ofs:
@@ -61,8 +77,45 @@ blueprint:
           x-ofs:
             when: { output: verdict, equals: approved }
 
+    # Entered only when neither side moves. One turn writes the note the person at the gate reads;
+    # it may not change files.
+    stuck:
+      worker: foreman
+      prompt: >-
+        The review asked for changes again and the work has not changed since it last asked. Write
+        a short note for the person who decides: what the review asks for, what the implementer
+        said about it, and what one of them would need to go on. Do not take a side.
+      outputs: The note.
+      x-ofs:
+        readOnly: true
+        # Every visit is one a person answered; above the default of 5 so that their next `again`
+        # does not fail the task here.
+        maxVisits: 12
+      gates:
+        stuck:
+          prompt: >-
+            The review and the implementer do not agree, and the work does not change any more.
+            'again' sends the task back to the implementer: give the text it needs with the answer.
+            'accept' delivers the work as it is. 'stop' ends the task without a delivery.
+          outputs: "'again' (with a text for the implementer), 'accept' or 'stop'."
+          x-ofs:
+            answers: [again, accept, stop]
+      to:
+        - stage: implement
+          when: Answered again.
+          x-ofs:
+            when: { gate: stuck, equals: again }
+        - stage: deliver
+          when: Answered accept.
+          x-ofs:
+            when: { gate: stuck, equals: accept }
+        - stage: end
+          when: Answered stop.
+          x-ofs:
+            when: { gate: stuck, equals: stop }
+
     # A delivering stage. Its turn writes the description of the pull request and nothing else —
-    # it may not change files, so what is delivered is the commit the review saw — and the
+    # it may not change files, so what is delivered is the commit the last review saw — and the
     # runtime pushes the task's branch and opens or updates the pull request after this stage's
     # commit. `x-ofs.outputSchema` is refused here: the runtime sets it, and it adds a section to
     # this stage's prompt that says what each output is for (docs/delivery.md).

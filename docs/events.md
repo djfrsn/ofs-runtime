@@ -187,6 +187,7 @@ the event carries `condition`, the condition that held:
 | `of` | The stage the output or the gate belongs to (the stage the edge leaves, unless the condition named another) |
 | `value` | The value seen, as it is: the output, or the choice of the answer |
 | `digest`, `length` | Instead of `value` when its JSON text is longer than 200 characters: sha256 of that text, and its length |
+| `workUnchanged` | Only when the condition asked for unchanged work ([execution.md](execution.md#when-the-work-has-not-changed)): `visit`, the earlier visit after which the stage was last left with this value, and `commit`, the head commit of the task's branch at the end of both visits |
 
 A gate's answer is read from the `gate.answered` events of this task's log and
 from nothing else (decision 254), so a `gate` condition and the log always agree.

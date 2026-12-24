@@ -320,6 +320,14 @@ export const COMMAND_CASES: Case[] = [
     expect: [["x-ofs/when-unknown-key", F]],
   },
   {
+    // What the diagnostic says, and its other causes: `when-work-unchanged.test.ts`.
+    name: "when: workUnchanged that is not true",
+    base: "full",
+    mutate: (f) =>
+      conditions(f, { output: "risk", equals: "low", workUnchanged: "yes" }),
+    expect: [["x-ofs/when-work-unchanged", F]],
+  },
+  {
     name: "when: neither equals nor in",
     base: "full",
     mutate: (f) => conditions(f, { output: "risk" }),

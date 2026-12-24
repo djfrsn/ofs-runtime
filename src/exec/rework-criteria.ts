@@ -7,19 +7,13 @@
  * itself follows an edge from the gate's stage to a stage the task entered no later than that
  * one (`isBehind`), or the gate declares the answer as a rework.
  */
-import {
-  declaredRework,
-  GATE_CHOICE_EVENTS,
-  isBehind,
-  lastGateChoices,
-  STAGE_START_EVENTS,
-} from "./edge-gate.js";
+import { declaredRework, isBehind, STAGE_START_EVENTS } from "./edge-gate.js";
 import {
   CRITERIA_EVENTS,
   criteriaProposal,
   type CriteriaProposal,
 } from "./answerer.js";
-import { decidedTarget } from "./edge-output.js";
+import { decidedTarget, edgeFacts } from "./edge-output.js";
 import { overCriteriaLimit } from "./criteria.js";
 import { factoryCopy } from "./factory-copy.js";
 import { factoryState } from "./factory-digest.js";
@@ -43,11 +37,10 @@ export function targetOf(
   choice: string,
 ): string | undefined {
   const { taskId, stage } = gate;
-  const choices = new Map(
-    lastGateChoices(store.eventsOf(taskId, GATE_CHOICE_EVENTS)),
-  );
-  choices.set(stage, new Map(choices.get(stage)).set(gate.gate, choice));
-  return decidedTarget(graph.stage(stage), store.outputs(taskId), choices);
+  const facts = edgeFacts(store, taskId);
+  const gates = new Map(facts.gates);
+  gates.set(stage, new Map(gates.get(stage)).set(gate.gate, choice));
+  return decidedTarget(graph.stage(stage), { ...facts, gates });
 }
 
 /**

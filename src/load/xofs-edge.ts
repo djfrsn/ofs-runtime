@@ -17,13 +17,15 @@ import { isObject, isString, pointer } from "./json.js";
 import { validateXOfs } from "./schemas.js";
 import {
   checkGateConditions,
+  comparedValues,
   KEY,
   whenOf,
   type EdgeList,
 } from "./xofs-edge-gate.js";
 import { refuseFinally } from "./xofs-finally.js";
 
-const WHEN_KEYS = ["output", "gate", "of", "equals", "in"];
+const UNCHANGED = "workUnchanged";
+const WHEN_KEYS = ["output", "gate", "of", "equals", "in", UNCHANGED];
 
 /** A JSON scalar: a string, a number, a boolean or null, never a list or a mapping. */
 function isScalar(value: Json): boolean {
@@ -102,6 +104,62 @@ function checkWhenValue(
   ];
 }
 
+/** Why `workUnchanged` cannot be used as this condition writes it; undefined when it can. */
+function unchangedMisuse(when: JsonObject): string | undefined {
+  if (when[UNCHANGED] !== true)
+    return `takes true and nothing else, not ${JSON.stringify(when[UNCHANGED])}; leave it out for a condition that does not ask it`;
+  if (when["gate"] !== undefined || when["output"] === undefined)
+    return "stands beside an output, the one whose value is given again, and never beside a gate";
+  if (when["of"] !== undefined)
+    return "takes no `of`: it is about the stage the edge leaves, and an edge of start leaves none";
+  return undefined;
+}
+
+/** Whether every value `when` compares is one that `earlier`, a condition without the key, takes. */
+function takesAll(earlier: JsonObject, when: JsonObject): boolean {
+  if (earlier["output"] !== when["output"]) return false;
+  if (earlier["of"] !== undefined || earlier[UNCHANGED] !== undefined)
+    return false;
+  const taken = comparedValues(earlier);
+  const values = comparedValues(when);
+  return values.length > 0 && values.every((value) => taken.includes(value));
+}
+
+/**
+ * The edges of one list whose condition holds `workUnchanged`: what it may stand beside, and that
+ * no edge before it takes every value it is about, which would leave the edge never followed.
+ */
+function checkWorkUnchanged(
+  edges: readonly Json[],
+  file: string,
+  at: string,
+): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  const before: JsonObject[] = [];
+  edges.forEach((edge, i) => {
+    const when = isObject(edge) ? whenOf(edge) : undefined;
+    if (when === undefined || !isObject(edge)) return;
+    const covered = before.some((earlier) => takesAll(earlier, when));
+    before.push(when);
+    if (when[UNCHANGED] === undefined) return;
+    const problem =
+      unchangedMisuse(when) ??
+      (covered
+        ? "is never reached: an edge before it takes the same value whether the work changed or not, so put this edge first"
+        : undefined);
+    if (problem === undefined) return;
+    const target = isString(edge["stage"]) ? edge["stage"] : `number ${i + 1}`;
+    out.push(
+      diag(
+        "x-ofs/when-work-unchanged",
+        `the edge to ${JSON.stringify(target)}: x-ofs.when.${UNCHANGED} ${problem}`,
+        { file, pointer: pointer(at, i, KEY, "when", UNCHANGED) },
+      ),
+    );
+  });
+  return out;
+}
+
 /** What one edge of a list was found to be. */
 interface EdgeCheck {
   diagnostics: Diagnostic[];
@@ -162,6 +220,7 @@ export function checkEdgeList(
     out.push(...checked.diagnostics);
     if (checked.conditional) conditional.add(i);
   });
+  out.push(...checkWorkUnchanged(edges, file, at));
   // The last edge of a conditional list may carry no condition: it is the one the runtime takes
   // when none of the others held (322). Any earlier edge without one would be unreachable
   // for the runtime and would leave the list half followed by the foreman.
