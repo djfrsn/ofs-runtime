@@ -128,6 +128,24 @@ describe("a direct landing that checks, is refused or runs twice", () => {
     expect(at.leftovers()).toEqual([]);
   });
 
+  it("keeps its own settings from the check, whose tests may read the same names", async () => {
+    const a = at.task("task-a", { "a.txt": "a\n" });
+    const names = at.checkFile(
+      "names.cjs",
+      'const seen = Object.keys(process.env).filter((n) => /^(LAND_|MEND_|PULL_REQUEST$|OFS_OUTPUTS_FILE$)/.test(n)); if (seen.length > 0 || !process.env.OFS_TASK_ID) { console.error(seen.join(" ")); process.exit(1); }',
+    );
+
+    const ran = await at.run(a, {
+      LAND_CHECK: CHECK,
+      CHECK_FILE: names,
+      LAND_TITLE: "A title",
+      MEND_STRATEGY: "strategy.mjs",
+      OFS_TASK_ID: "t-1",
+    });
+
+    expect(ran.outputs?.result, ran.outputs?.reason).toBe("merged");
+  });
+
   it("says failed with the end of the check's output, capped, and leaves the base alone", async () => {
     const before = at.tip();
     const a = at.task("task-a", { "a.txt": "a\n" });
