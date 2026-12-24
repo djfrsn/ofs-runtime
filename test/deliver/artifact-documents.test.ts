@@ -71,8 +71,11 @@ describe("x-ofs.deliver.artifacts.documents", () => {
   });
 });
 
-/** The routes a delivery with this setting calls, and its outcome, for a task that holds `a` and `b`. */
-async function deliverAB(documents: ArtifactsSpec["documents"]) {
+/**
+ * The routes a delivery calls, and its outcome, for a task that holds `a` and `b`, with
+ * `x-ofs.deliver.artifacts` as a factory writes it.
+ */
+async function deliverAB(artifacts: JsonObject) {
   const factoryDir = temp("factory");
   mkdirSync(join(factoryDir, "blobs"));
   const events = ["a", "b"].map((name) => {
@@ -87,7 +90,7 @@ async function deliverAB(documents: ArtifactsSpec["documents"]) {
   });
   const routes: (string | undefined)[] = [];
   const outcome = await publishArtifacts({
-    spec: { evidence: false, review: false, documents },
+    spec: read(artifacts),
     taskId: "t-k3m9qa",
     events,
     factoryDir,
@@ -117,21 +120,22 @@ async function deliverAB(documents: ArtifactsSpec["documents"]) {
 }
 
 describe("the documents a delivery publishes", () => {
-  it.each([
-    { documents: ["a"], published: ["a"] },
+  it.each<{ artifacts: JsonObject; published: string[] }>([
+    { artifacts: { documents: ["a"] }, published: ["a"] },
     // A name the task has no document for changes nothing for the others.
-    { documents: ["gone", "b"], published: ["b"] },
-    { documents: ["gone"], published: [] },
+    { artifacts: { documents: ["gone", "b"] }, published: ["b"] },
+    { artifacts: { documents: ["gone"] }, published: [] },
     // Compared whole: neither a part of a name nor another case of it.
-    { documents: ["A", "a.md", ""], published: [] },
-    { documents: [], published: [] },
-    { documents: false, published: [] },
-    { documents: true, published: ["a", "b"] },
+    { artifacts: { documents: ["A", "a.md", ""] }, published: [] },
+    { artifacts: { documents: [] }, published: [] },
+    { artifacts: { documents: false }, published: [] },
+    { artifacts: {}, published: [] },
+    { artifacts: { documents: true }, published: ["a", "b"] },
   ])(
-    "with $documents, calls and records $published and nothing else",
-    async ({ documents, published }) => {
+    "with $artifacts, calls and records $published and nothing else",
+    async ({ artifacts, published }) => {
       const names = published.map((name) => `ofs-document-t-k3m9qa-${name}`);
-      const { routes, outcome } = await deliverAB(documents);
+      const { routes, outcome } = await deliverAB(artifacts);
       expect(routes).toEqual(
         names.map((name) => `repos/example/demo-app/pulls/7/artifacts/${name}`),
       );
