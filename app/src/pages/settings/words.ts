@@ -113,7 +113,10 @@ export function delegateWords(delegate: DelegateData): string {
   const accept = delegate.accept.map(
     (factory) => `accepts changed files in ${factory}`,
   );
-  const rules = [...gates, ...accept];
+  const commands = delegate.commands.map(
+    (rule) => `runs ${rule.commands.join(" and ")} in ${rule.factory}`,
+  );
+  const rules = [...gates, ...accept, ...commands];
   return rules.length === 0 ? "No rule: it may do nothing" : rules.join("; ");
 }
 

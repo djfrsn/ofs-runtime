@@ -191,7 +191,7 @@ const Sessions = () => (
         can={["List factories and start tasks", "Read tasks, gates and logs"]}
         cannot={[
           "Answer a gate: you do, or a delegate the machine config declares",
-          "Cancel or retry a task",
+          "Cancel or retry a task: you do, or a delegate given the command",
           "Register a factory or change the machine config",
         ]}
       />

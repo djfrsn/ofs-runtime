@@ -150,8 +150,8 @@ export const Started = z.object({
 export type Started = z.infer<typeof Started>;
 
 /**
- * What the session may do with one task. `person` is whether it may give the commands that are a
- * person's alone (cancel, retry, resolve); `accept` whether it may accept a change of the factory's
+ * What the session may do with one task. `person` is whether it may give the commands the page
+ * gives for a person alone (cancel, retry, resolve); `accept` whether it may accept a change of the factory's
  * files for the task, which a delegate the machine config names for that factory may do too.
  * Whether the task is in a state that takes the command is the runtime's to say when it is given.
  */

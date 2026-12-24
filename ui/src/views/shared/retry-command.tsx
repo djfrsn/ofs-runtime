@@ -1,6 +1,6 @@
 /**
- * The exact command that makes a failed task runnable again, with the note that only a person
- * runs it. Used by the overview and, later, the task page.
+ * The exact command that makes a failed task runnable again, with the note of who may
+ * run it. Used by the overview and, later, the task page.
  */
 import { CommandBox } from "../../kit/command.tsx";
 import { Note } from "../../kit/text.tsx";
@@ -14,8 +14,8 @@ export function RetryCommand(props: { readonly taskId: string }) {
         label={`${command} (continue the failed task)`}
       />
       <Note icon="person">
-        Only a person retries a task, in their own terminal. This page cannot
-        retry it.
+        A person retries a task, in their own terminal, or a delegate given the
+        command. This page cannot retry it.
       </Note>
     </div>
   );

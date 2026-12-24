@@ -57,6 +57,9 @@ const Delegate = z.object({
     }),
   ),
   accept: z.array(z.string()),
+  commands: z.array(
+    z.object({ factory: z.string(), commands: z.array(z.string()) }),
+  ),
 });
 
 const Folder = z.discriminatedUnion("in", [

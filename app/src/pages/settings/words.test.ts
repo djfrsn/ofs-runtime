@@ -140,13 +140,28 @@ test("what a delegate may do, rule by rule", () => {
         { factory: "docs", gate: "review", stage: "check" },
       ],
       accept: ["web"],
+      commands: [],
     }),
   ).toBe(
     "answers ship in web with approve or reject; answers review of check in docs; accepts changed files in web",
   );
-  expect(delegateWords({ name: "idle", gates: [], accept: [] })).toBe(
-    "No rule: it may do nothing",
-  );
+  expect(
+    delegateWords({ name: "idle", gates: [], accept: [], commands: [] }),
+  ).toBe("No rule: it may do nothing");
+});
+
+test("the commands a delegate was given stand beside its gates, each with its factory", () => {
+  expect(
+    delegateWords({
+      name: "desk-bot",
+      gates: [{ factory: "web", gate: "ship" }],
+      accept: [],
+      commands: [
+        { factory: "web", commands: ["retry", "say"] },
+        { factory: "docs", commands: ["cancel"] },
+      ],
+    }),
+  ).toBe("answers ship in web; runs retry and say in web; runs cancel in docs");
 });
 
 test("the runner, and since when", () => {
