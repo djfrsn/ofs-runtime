@@ -9,7 +9,7 @@ triggers:
 x-ofs:
   poll:
     # Lists the open issues with the label `factory` that an owner, member or collaborator
-    # wrote (poll/issues.mjs says why both). Needs `gh` signed in on this machine.
+    # wrote, or this repository's own workflow (poll/issues.mjs says why both). Needs `gh` signed in on this machine.
     run: node poll/issues.mjs
     timeoutSeconds: 60
     # One task per poll: a task started here has nobody watching it start.

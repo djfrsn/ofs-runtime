@@ -130,29 +130,36 @@ describe("a file's span", () => {
 
 describe("the budget", () => {
   it("passes a suite that is under both pins, and one that is exactly on them", () => {
-    expect(overBudget(fileSpans(gate([10, 20, 29]), ROOT), PIN)).toEqual([]);
-    expect(overBudget(fileSpans(gate([30, 30, 30, 10]), ROOT), PIN)).toEqual(
-      [],
-    );
+    expect(overBudget(fileSpans(gate([10, 20, 29]), ROOT), PIN)).toEqual({
+      files: [],
+    });
+    expect(overBudget(fileSpans(gate([30, 30, 30, 10]), ROOT), PIN)).toEqual({
+      files: [],
+    });
   });
 
-  it("fails each file over the cap for one file, the slowest first", () => {
+  it("names each file over the cap for one file, the slowest first, apart from the total", () => {
     const over = overBudget(fileSpans(gate([31, 5, 40.25]), ROOT), PIN);
-    expect(over).toEqual([
-      "file   test/exec/file-2.test.ts: 40.3 s, pinned 30 s",
-      "file   test/exec/file-0.test.ts: 31.0 s, pinned 30 s",
-    ]);
+    expect(over).toEqual({
+      files: [
+        { name: "test/exec/file-2.test.ts", seconds: 40.25 },
+        { name: "test/exec/file-0.test.ts", seconds: 31 },
+      ],
+    });
   });
 
   it("fails a suite whose files add up to more than its total, though no file is over", () => {
     const over = overBudget(fileSpans(gate([25, 25, 25, 25, 1]), ROOT), PIN);
-    expect(over).toEqual(["total  101.0 s over 5 files, pinned 100 s"]);
+    expect(over).toEqual({
+      files: [],
+      total: "101.0 s over 5 files, pinned 100 s",
+    });
   });
 
   it("says both when both are over", () => {
     const over = overBudget(fileSpans(gate([60, 50]), ROOT), PIN);
-    expect(over).toHaveLength(3);
-    expect(over.at(-1)).toMatch(/^total {2}110\.0 s/);
+    expect(over.files).toHaveLength(2);
+    expect(over.total).toMatch(/^110\.0 s/);
   });
 });
 

@@ -229,25 +229,28 @@ export function wrongSystem(suite: Suite, report: Report): string | undefined {
   return undefined;
 }
 
-/** What is over its pin, one line each; empty when the suite is inside its budget. */
+/** What is over its pin. The two are kept apart: only the whole suite's time fails a change. */
+export interface OverBudget {
+  /** The files over the cap for one file, the slowest first. */
+  files: FileSpan[];
+  /** The line that says the whole suite is over; absent when it is not. */
+  total?: string;
+}
+
 export function overBudget(
   spans: readonly FileSpan[],
   pin: SuitePin,
-): string[] {
-  const lines: string[] = [];
-  for (const { name, seconds } of slowest(spans, spans.length)) {
-    if (seconds <= pin.fileSeconds) break;
-    lines.push(
-      `file   ${name}: ${seconds.toFixed(1)} s, pinned ${pin.fileSeconds} s`,
-    );
-  }
+): OverBudget {
+  const over: OverBudget = {
+    files: slowest(spans, spans.length).filter(
+      ({ seconds }) => seconds > pin.fileSeconds,
+    ),
+  };
   const { files, totalSeconds } = measure(spans);
   if (totalSeconds > pin.totalSeconds) {
-    lines.push(
-      `total  ${totalSeconds.toFixed(1)} s over ${files} files, pinned ${pin.totalSeconds} s`,
-    );
+    over.total = `${totalSeconds.toFixed(1)} s over ${files} files, pinned ${pin.totalSeconds} s`;
   }
-  return lines;
+  return over;
 }
 
 function lowered(pinned: number, highest: number, margin: number): number {
