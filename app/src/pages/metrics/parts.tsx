@@ -1,5 +1,7 @@
 /** The cards of a tab of the Metrics page, each drawn from its entry in the registry. */
 import type { ReactNode } from "react";
+import { commandClass } from "../../../../src/model/commands.ts";
+import { AgentMark } from "../../kit/agent-mark.tsx";
 import { InPlace } from "../../kit/data-state.tsx";
 import { Grid, Item } from "../../kit/layout.tsx";
 import { Figures, MetricCard, NotBuiltWords } from "../../kit/metric.tsx";
@@ -87,6 +89,9 @@ const endedWords = (parts: readonly Share[]) =>
 
 type SplitCard = Extract<Card, { kind: "split" }>;
 
+/** The server's name for the tasks whose log names no agent: it has no mark. */
+const NOT_RECORDED = "not recorded";
+
 /** The groups of the split the reader chose, a row each; the tasks together without a split. */
 function SplitView(props: { readonly card: SplitCard; readonly shown: Shown }) {
   const { card, shown } = props;
@@ -109,7 +114,14 @@ function SplitView(props: { readonly card: SplitCard; readonly shown: Shown }) {
         name:
           group.key === ""
             ? { kind: "text", text: "All tasks" }
-            : { kind: "mono", text: group.key },
+            : {
+                kind: "mono",
+                text: group.key,
+                before: chosen.by === "adapter" &&
+                  group.key !== NOT_RECORDED && (
+                    <AgentMark adapter={group.key} />
+                  ),
+              },
         ...Object.fromEntries(
           card.listed.map(({ id, read }) => [id, figure(factory, read(group))]),
         ),
@@ -227,8 +239,11 @@ function body(card: Exclude<Card, SplitCard>, shown: Shown): ReactNode {
           ),
           ...(denial.examples ?? []),
         ],
+        // A row of commands has their class as its name; any other row has the titles of tools.
+        commands: (denial.examples ?? []).filter(
+          (asked) => commandClass(asked) === denial.name,
+        ),
       }))}
-      open={data.denials.slice(0, 1).map(({ name }) => name)}
       empty="No request of an agent was refused."
     />
   );

@@ -7,6 +7,7 @@ import { useMemo } from "react";
 import "./change.css";
 import { Icon } from "./icon.tsx";
 import { languageOf, type SyntaxPiece, useHighlight } from "./syntax.ts";
+import { Pieces } from "./syntax-text.tsx";
 
 interface ChangeLine {
   readonly kind: "same" | "removed" | "added";
@@ -101,17 +102,7 @@ function Line(props: {
       </span>
       <span className="kit-change-text kit-syntax" role="cell">
         <span className="kit-spoken">{SPOKEN[line.kind]}</span>
-        {pieces === undefined
-          ? line.text
-          : pieces.map(({ from, text, token }) =>
-              token === undefined ? (
-                text
-              ) : (
-                <span key={from} data-token={token}>
-                  {text}
-                </span>
-              ),
-            )}
+        <Pieces text={line.text} pieces={pieces} />
       </span>
     </div>
   );

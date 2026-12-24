@@ -305,7 +305,6 @@ const METRICS_PARTS_STATES: readonly BenchState[] = [
       <OpeningRows
         head={["Kind of request", "Denied", "In"]}
         empty="No request of an agent was refused."
-        open={["install"]}
         rows={[
           {
             id: "install",
@@ -314,6 +313,7 @@ const METRICS_PARTS_STATES: readonly BenchState[] = [
             to: TASKS,
             within: "6 tasks",
             lines: ["npm install left-pad", UNBROKEN],
+            commands: ["npm install left-pad"],
           },
           {
             id: "push",
@@ -321,6 +321,7 @@ const METRICS_PARTS_STATES: readonly BenchState[] = [
             count: "2",
             within: "1 task",
             lines: ["git push"],
+            commands: ["git push"],
           },
         ]}
       />
