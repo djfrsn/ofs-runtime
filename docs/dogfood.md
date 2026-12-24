@@ -479,13 +479,13 @@ review rounds above are that model's. The first batch of four in the table below
 ## How many tasks at once
 
 The number the foreman's procedure (`CLAUDE.md`) points to. `limits.parallelRuns` in the home's
-`config.yaml` is 6; that is a ceiling the runtime enforces, not a number that was shown to work.
+`config.yaml` is the ceiling the runtime enforces; this table is what was shown to work.
 
 | Tasks at once | Shown | Where |
 | --- | --- | --- |
 | 1 to 3 | held | The tasks of 2026-12-19 above |
 | 4 | held once, on 2026-12-21 | Batch 1 below |
-| 5 | on trial, not tried | |
+| 5 and 6 | held on 2026-12-24 | Batch 9 below |
 | 6 to 8 | broke on 2026-12-20, when agents ran the whole suite themselves and a run took 70 to 150 s | "0.2.5 and the tasks beside it" above |
 | 8 | did not hold on 2026-12-23: the machine carried it, the landing did not | Batch 8 below, and "Eight tasks at once" |
 
@@ -510,6 +510,7 @@ answer and is not built.
 | 6 | 2026-12-22 | 2 (`X-controls`, `X-data-parts`) | not recorded | The times of the check steps were not collected. No step was killed, and no check failed on tests the change did not touch. | yes |
 | 7 | 2026-12-22 | 1, then 1 (`X-renderer`, `X-shell`) | 9.8 | The checkpoint after implementing took 67 to 69 s on `X-shell`. No step was killed. | yes |
 | 8 | 2026-12-23 | 8 (`X-zone-tests`, `X-say`, `X-ci-seen`, `X-delivery-revision`, `X-doctor-read`, `X-autonomy-shadow`, `X-notifier-plugin`, `X-checkpoints`) | not recorded for the batch; about 10 hand-built branches were checked and landed beside it | The check steps were not the fault: no step was killed and no task failed in a check. All eight were delivered and shipped. Four landed by the factory; four failed in `land` at its two-hour limit. | no |
+| 9 | 2026-12-24 | 6, refilled as tasks ended (13 tasks from 05:55 to 08:45 UTC) | not recorded | After implementing: 29 runs, 93 to 175 s, mean 134 s; 25 passed. Three of the 4 that failed were the change's own (one to two modules over a command's ceiling); the fourth failed on a test its change had not touched, two worktrees made at the same moment (`X-worktree-race`). At delivery: 27 runs, 122 to 236 s, mean 168 s, all passed. No step was killed. | yes, with that one race |
 
 ### Batch 1: four tasks, 2026-12-21
 
@@ -1016,6 +1017,18 @@ Owed: the landing's wait ends on no progress, not at a time; the routes file and
 every branch meets in are split; tasks are admitted by the files they will change; the browser
 suite is cut and its pin lowered.
 
+### Six tasks at once, 2026-12-24
+
+Thirteen tasks went through between 05:55 and 08:45 UTC with at most six at once; all thirteen
+completed. Together with the five before them that night: 18 tasks, 17 completed, $126.18 reported,
+about $7 a task (2.05 to 12.81). A task took 20 to 100 minutes from start to main.
+
+- **The machine held.** No check step was killed, and every check at delivery passed.
+- **The landing was the slow part.** Each change ran the forge's checks on its pull request and again
+  in the merge queue, and a change behind another waited for both. That is why this factory was moved
+  to landing on its own check.
+- **What comes next:** 8 at once, which the owner allowed on the condition that 6 held.
+
 ## Failed tasks: cause and fix
 
 Every task that ended as failed gets a row here, with the cause found by reading the task and
@@ -1030,6 +1043,7 @@ goes down, and that no cause appears twice after its fix.
 | 2026-12-21 | 15 | 2 | 13% |
 | 2026-12-22 | 17 | 0 | 0% |
 | 2026-12-23 | 16 | 5 | 31% |
+| 2026-12-24, to 08:45 | 18 | 1 | 6% |
 
 The count is of `task.failed` events (one task failed again after a gate and is counted on both
 days). A task that was cancelled by a person is not in it: of the 8 cancelled, 7 were cancelled on
