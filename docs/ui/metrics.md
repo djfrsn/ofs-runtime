@@ -6,13 +6,16 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 **Metrics** of a factory (`/<factory>/metrics`) has three tabs, each laid out as the design's board
 of it: **Reliability**, how the factory's tasks ended and what they needed, which reads
 `GET /api/numbers` once; and **Spend** and **Efficiency**, what the agents' turns cost, which read
-`GET /api/spend` once ([below](#spend-and-efficiency)). The page opens on Reliability.
+`GET /api/spend` once ([below](#spend-and-efficiency)). The page opens on Reliability. After them
+stands a tab for each group of measures of a plugin that is enabled for the factory
+([below](#the-tab-of-a-plugin)).
 
 - **The head** is one line: the title, the tabs, a button that says what the page is, and
   **Arrange**, which is not built. In a narrow window it wraps.
 - **The tabs** are Spend, Efficiency, Productivity, Scorers, Autonomy and Reliability, in the board's
   order: buttons with an edge, the open one filled. Productivity, which the design gives to a plugin
-  and marks as one, Scorers and Autonomy are drawn switched off, with the tooltip "Not built yet".
+  and marks as one, Scorers and Autonomy are drawn switched off, with the tooltip "Not built yet". The
+  tabs of plugins come after them, each marked as a plugin's.
 - **The filters**, in one row: Repo, Automation and Worker, and at the end of the row the range
   (Today, Last 7 days, Last 30 days, Last 90 days where the page opens, All time). Worker narrows
   every number to the tasks whose last stage turn ran on that worker; Repo and Automation are drawn
@@ -86,7 +89,7 @@ Drawn and not built yet, or not as the board has them:
 | What | Why |
 | --- | --- |
 | **Scorers** and **Autonomy** tabs | Each is drawn switched off: they need series and records the reads do not have |
-| **Productivity** tab | It comes from a plugin that does not exist yet. Drawn switched off, with the mark of a plugin |
+| **Productivity** tab | It comes from a plugin that does not exist yet. Drawn switched off, with the mark of a plugin; a plugin that has a group of that name takes its place |
 | **Arrange** | The cards cannot be moved or hidden. Drawn switched off |
 | **Repo** and **Automation** filters | A task's record has no repository apart from its factory's, and there are no automations. Drawn switched off, saying "All" |
 | "Show the 19 slowest" | The numbers read names no tasks by their time. Drawn as "Show the slowest", switched off |
@@ -108,6 +111,40 @@ Drawn and not built yet, or not as the board has them:
 
 At 1440 pixels wide the content is 1103 wide and starts 34 from the sidebar; the cards are 16 apart,
 the four numbers 264 wide each, and a card has 24 inside.
+
+## The tab of a plugin
+
+A tab for one group of a plugin's [measures](../plugins.md#measures)
+([`plugin-tab.tsx`](../../app/src/pages/metrics/plugin-tab.tsx)). Which groups there are is in the list
+of what plugins add (`GET /api/contributions?factory=<id>`), which the frame of every page asks for;
+without one the page asks for nothing more. The tab is named by the group, or by the group and the
+plugin where another tab has that name, and its address is `?tab=<plugin>/<group>`.
+
+It reads `GET /api/plugin-measures?factory=<id>&plugin=<id>&group=<name>`, with the page's `range`,
+`split` and `worker` ([`plugin-measures.ts`](../../src/ui/server/api/plugin-measures.ts)). The numbers
+are made in [`src/numbers/plugin-measures.ts`](../../src/numbers/plugin-measures.ts) of the values the
+host stored: no request starts or waits for a plugin.
+
+- **A number for each measure**, with its change against the period before, how many tasks are in it and
+  how many "had no value". The change is green or red only when the plugin said which way is
+  better. All time has no period before it.
+- **The tasks behind a number** are listed on the tab when it is opened (`?measure=<id>`, and
+  `&row=<name>` for a row of a split): each with its value, the time it is counted at, and why it has
+  none where it has none. Under the list stands what the values come to.
+- **Stacked bars**, one chart for each `stack` the measures name: a bar for each UTC day, or for each week
+  from Monday when the range has more than 92 days.
+- **Rates**: a line for each share, each day over the seven that end with it, those before the range
+  included. A gap is a time without a value.
+- **The table** has a row for each measure, with the period before and a small trend; or, split by
+  worker, model or adapter, a row for each of them with every measure that has the split, and a line
+  that names those that do not. The trend is by day up to 14 days, and by seven days, counted back from
+  the last, in a longer range.
+- **The last line** says which plugin the values are from and when it last answered. When its
+  deliveries or jobs fail, or it is paused, the tab says "Stale" with that time, and the line gives
+  `ofs plugin doctor`. When the numbers cannot be read the tab says so and the other tabs are whole.
+
+The board's table of the Productivity tab has a row for each repository. A task's record has no
+repository apart from its factory's, so a measure is not split by it.
 
 ## Spend and Efficiency
 

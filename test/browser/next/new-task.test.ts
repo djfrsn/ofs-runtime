@@ -184,7 +184,7 @@ describe("what a person does there", () => {
         stops.push(await focused());
       }
       expect(stops).toEqual([
-        "Attach a file",
+        "Attach files",
         "Templates",
         "Repository: storefront",
         "Start task",
@@ -261,7 +261,7 @@ describe("what a person does there", () => {
       await page.getByRole("heading", { name: TITLE }).waitFor();
       await fill(page, "Request", "Fix the login");
       await attach(page, "notes.md");
-      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Remove notes.md" }).waitFor();
       const cursors = await page.evaluate<Record<string, string>>(
         `Object.fromEntries([...document.querySelectorAll('main button')].map((b) => [
           (b.getAttribute('aria-label') ?? b.innerText.trim()) + (b.getAttribute('aria-disabled') === 'true' ? ' (off)' : ''),
@@ -269,7 +269,7 @@ describe("what a person does there", () => {
         ]))`,
       );
       expect(cursors).toMatchObject({
-        "Attach a file": "pointer",
+        "Attach files": "pointer",
         "Remove notes.md": "pointer",
         "Templates (off)": "default",
         "Start task (off)": "not-allowed",

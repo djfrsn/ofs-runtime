@@ -73,11 +73,11 @@ export class OwnRecords {
     const where = ["plugin = ?", "(record, id) > (?, ?)"];
     const values = [plugin, afterRecord, afterId];
     if (id !== undefined) {
-      // A view of a task is kept under its id and the task's.
+      // A view of a task and a measure are kept under their id and the task's.
       where.push(
-        "((record = 'observation' AND id = ?) OR (record = 'view' AND body ->> '$.view.id' = ?))",
+        "((record = 'observation' AND id = ?) OR (record = 'view' AND body ->> '$.view.id' = ?) OR (record = 'measure' AND body ->> '$.measure' = ?))",
       );
-      values.push(id, id);
+      values.push(id, id, id);
     }
     if (task !== undefined) {
       where.push("task = ?");

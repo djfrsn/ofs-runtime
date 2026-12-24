@@ -2,7 +2,8 @@
  * Commands that go before one past the pass limit because they are expected to have ended before it
  * could start (docs/work-pool.md, "While a heavy command cannot start anyway"): the rule by itself,
  * a run of it on a clock with estimates that are wrong, and the pool's database seen by two
- * processes. Every order of events is in `work-model-backfill.test.ts`.
+ * processes. Every order of events is in `work-model-backfill.test.ts` and
+ * `work-model-times.test.ts`.
  */
 import { execFile } from "node:child_process";
 import { dirname, join } from "node:path";

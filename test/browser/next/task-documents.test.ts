@@ -1,5 +1,5 @@
 /**
- * The Documents view of a task in a real browser: each state over the made-up server in light and
+ * The documents of a task in a real browser: each state over the made-up server in light and
  * in dark, where axe finds nothing; and over the fixture home, that an HTML document stands in a
  * frame with an empty `sandbox`, from an address the server answers under the document's own
  * policy, so nothing of it runs with the page's origin, and that a video it holds plays there.
@@ -28,9 +28,9 @@ const { on, served, factory } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["documents", /notes\.md\s+Markdown · version 1/],
+  ["documents", /notes\.md\s+Markdown · version 1 · 412 B/],
   ["documents-text", /# Notes for the nightly index/],
-  ["documents-none", /No document is attached to this task\./],
+  ["documents-none", /Nothing yet\. The pull request and any documents/],
   ["documents-left-out", /chart\.html\s+not attached by record: no such file/],
   ["documents-unread", /This document cannot be read\./],
   ["documents-long", /3\.2 MB/],
@@ -60,12 +60,12 @@ describe("the documents of a task", () => {
           });
           expect(await axeFinds(page)).toEqual([]);
           const wider = await page.evaluate<number[]>(
-            "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-documents, .ofs-documents-shown')].map((e) => e.scrollWidth - e.clientWidth)",
+            "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-documents, .ofs-artifacts, .ofs-documents-shown')].map((e) => e.scrollWidth - e.clientWidth)",
           );
           expect(wider.filter((width) => width > 0)).toEqual([]);
-          // The one that is shown takes the whole width the list leaves.
+          // The one that is shown takes the whole width of the tab: the list stands over it.
           const unused = await page.evaluate<number[]>(
-            "[...document.querySelectorAll('.ofs-documents-shown')].map((e) => Math.round(e.parentElement.getBoundingClientRect().right - e.getBoundingClientRect().right))",
+            "[...document.querySelectorAll('.ofs-documents-shown')].map((e) => Math.round(e.closest('.ofs-documents').getBoundingClientRect().width - e.getBoundingClientRect().width))",
           );
           expect(unused.filter((width) => width !== 0)).toEqual([]);
         }),
@@ -179,15 +179,18 @@ describe("over the fixture home", () => {
     await on(`/${factory("storefront")}/tasks/${id}`, async (page, w) => {
       await page.setViewportSize({ width: 1332, height: 1600 });
       // The window has the task's id for a name until the task's answer has come, and its name
-      // from then on, after the number of gates that wait: that title is the one a document must
-      // not change.
+      // from then on: that title is the one a document must not change.
       const name = await page.locator(".ofs-record-page-head h1").innerText();
-      const title = `(3) ${name} · storefront · ofs control room`;
-      await expect.poll(() => page.title(), { timeout: 10_000 }).toBe(title);
+      const title = `${name} · storefront · ofs control room`;
+      // Before it stands how many gates wait (`(3) `), which is no part of the name.
+      const said = async () => (await page.title()).replace(/^\(\d+\) /, "");
+      await expect.poll(said, { timeout: 10_000 }).toBe(title);
       const answered = page.waitForResponse((answer) =>
         /\/api\/task\/[^/]+\/document\/[^/?]+\?version=\d+$/.test(answer.url()),
       );
-      await page.getByRole("tab", { name: /Documents/ }).click();
+      await page.getByRole("tab", { name: "Artifacts" }).click();
+      const listed = page.locator("a.ofs-artifact[href*='view=documents']");
+      await listed.first().click();
       const frame = page.locator("iframe.ofs-documents-frame");
       await frame.waitFor();
       // Empty, and not absent: no script, no origin of the page, no form, no way out.
@@ -211,7 +214,7 @@ describe("over the fixture home", () => {
       expect(origin).toBe("refused");
       // The other document has a script that sets the title, a mark on its window and calls out.
       // Chosen in place, it is framed in the same way, and the browser refuses the script.
-      const second = page.locator(".ofs-documents-item").nth(1);
+      const second = listed.nth(1);
       await second.click();
       await expect.poll(() => second.getAttribute("aria-current")).toBe("true");
       expect(await frame.getAttribute("sandbox")).toBe("");
@@ -223,19 +226,17 @@ describe("over the fixture home", () => {
         .toMatch(
           /Blocked script execution .* the document's frame is sandboxed/,
         );
-      expect(await page.title()).toBe(title);
+      expect(await said()).toBe(title);
       expect(
         await page.evaluate<boolean>("'__ofsDocumentScriptRan' in window"),
       ).toBe(false);
       // That refusal is what the page is built for, and is the only thing the console says.
       expect(w.consoleErrors).toHaveLength(1);
       w.consoleErrors.length = 0;
-      // The count of the tab is the number of documents in the list.
-      const listed = await page.locator(".ofs-documents-item").count();
-      expect(listed).toBeGreaterThan(0);
+      // The count beside the name of the group is the number of documents in the list.
       expect(
-        await page.getByRole("tab", { name: /Documents/ }).innerText(),
-      ).toContain(String(listed));
+        await page.getByRole("heading", { name: /^Documents/ }).innerText(),
+      ).toContain(String(await listed.count()));
       await settled(page);
       await page.screenshot({
         path: join(SHOTS, "next-task-documents-fixture.png"),

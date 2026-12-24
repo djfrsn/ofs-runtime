@@ -84,6 +84,7 @@ import { EndPills } from "./state.tsx";
 import { LooksFinishedFirst, NearMatchRow } from "./looks-finished.tsx";
 import { SettledRow, StepIn } from "./stepped-in.tsx";
 import { useViews } from "./views.tsx";
+import { DocumentView } from "./documents.tsx";
 import { VisitPage, useVisitCrumb } from "./visit.tsx";
 import { durationText, knownAs, nameOf } from "./words.ts";
 
@@ -329,52 +330,56 @@ function Whole(props: {
           act={<HeadCancel task={task} />}
         />
         <SummarySlot views={views} />
-        <Tabs
-          label="Views of the task"
-          value={shown.value}
-          onChange={shown.onChange}
-          items={[
-            {
-              value: "Timeline",
-              label: "Timeline",
-              content: (
-                <RecordBody>
-                  <Request task={task} />
-                  {task.status === "completed" && (
-                    <StageStrip
-                      text={`Completed in ${durationText(task.durationMs)}`}
-                      more={tookWords(task)}
-                    />
-                  )}
-                  <Happened
-                    task={task}
-                    blueprint={blueprint}
-                    course={course}
-                    evidence={evidence}
-                    messages={messages}
-                    now={now}
-                  />
-                  {task.status === "completed" && (
-                    <SideCard title="Summary">
-                      <Text
-                        look="note"
-                        text="Not built yet: the last stage's own summary of the work is not shown here."
+        {shown.document === undefined ? (
+          <Tabs
+            label="Views of the task"
+            value={shown.value}
+            onChange={shown.onChange}
+            items={[
+              {
+                value: "Timeline",
+                label: "Timeline",
+                content: (
+                  <RecordBody>
+                    <Request task={task} />
+                    {task.status === "completed" && (
+                      <StageStrip
+                        text={`Completed in ${durationText(task.durationMs)}`}
+                        more={tookWords(task)}
                       />
-                    </SideCard>
-                  )}
-                  <DetailSlot views={views} />
-                </RecordBody>
-              ),
-            },
-            ...shown.more,
-          ]}
-        />
+                    )}
+                    <Happened
+                      task={task}
+                      blueprint={blueprint}
+                      course={course}
+                      evidence={evidence}
+                      messages={messages}
+                      now={now}
+                    />
+                    {task.status === "completed" && (
+                      <SideCard title="Summary">
+                        <Text
+                          look="note"
+                          text="Not built yet: the last stage's own summary of the work is not shown here."
+                        />
+                      </SideCard>
+                    )}
+                    <DetailSlot views={views} />
+                  </RecordBody>
+                ),
+              },
+              ...shown.more,
+            ]}
+          />
+        ) : (
+          <DocumentView task={task} name={shown.document} now={now} />
+        )}
         <Reply
           task={task}
           messages={messages}
           toTimeline={() => {
             // Drawn at once, so that what is looked for in it is there.
-            if (shown.value !== "Timeline")
+            if (shown.value !== "Timeline" || shown.document !== undefined)
               flushSync(() => shown.onChange("Timeline"));
           }}
         />

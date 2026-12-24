@@ -1,10 +1,16 @@
 {
   "id": "example.hello",
   "name": "Hello",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "apiVersion": 0,
   "entrypoint": "./dist/index.mjs",
-  "permissions": ["tasks:delivery", "storage:own", "jobs:sync", "ui:contribute"],
+  "permissions": [
+    "tasks:delivery",
+    "storage:own",
+    "jobs:sync",
+    "ui:contribute",
+    "metrics:contribute"
+  ],
   "events": [
     { "type": "task.ended", "version": 1 },
     { "type": "gate.opened", "version": 0, "experimental": true }

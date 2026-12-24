@@ -95,6 +95,8 @@ const plugin = z.strictObject({
       declares: z.array(
         z.strictObject({ id: z.string(), attach, title: z.string() }),
       ),
+      /** The groups of its measures, each a tab of Metrics; absent for a plugin without one. */
+      groups: z.array(z.string()).exactOptional(),
     })
     .exactOptional(),
 });

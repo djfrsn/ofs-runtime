@@ -15,7 +15,7 @@ const LIMITS = {
   textChars: 4000,
 } as const;
 
-const words = (max: number) =>
+export const words = (max: number) =>
   z
     .string()
     .max(max)

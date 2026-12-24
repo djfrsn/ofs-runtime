@@ -537,7 +537,7 @@ that `ofs answer` takes (`criteria` for a whole list, or `addCriteria`, `removeC
 | has an `Origin` that is the server's own (`http://` and the `Host` it was asked by) | 403 |
 | carries the session's token in the header `x-ofs-act-token` (compared in constant time) | 403 |
 | has `Content-Type: application/json` | 415 |
-| has a body of at most 256 KiB | 413 |
+| has a body of at most 256 KiB (a start: 20 MiB) | 413 |
 | has a body the schema reads | 400 |
 | comes from a session that acts as somebody, who may give this answer at this gate | 403, with the reason and the command |
 | names a gate that is open, of a task that still runs, with an answer the gate takes | 404, 409 or 422, with the runtime's sentence |
@@ -547,14 +547,16 @@ command that gives the same answer from a terminal. No answer carries a CORS hea
 set, `form-action 'none'` stays in the policy, and no answer names a path of this machine.
 
 **Starting a task** is `POST /api/act/start`, behind the same checks. Its body is `factory` (the
-id), `request`, and any of `ticket`, `name` and `criteria`. The criteria are text, in the format of
+id), `request`, and any of `ticket`, `name`, `criteria` and `documents`. The criteria are text, in the format of
 a criteria file ([`cli.md`](cli.md)), and never the path of one: the server opens no file a page
-names. The task is created through the function `ofs run --detach` calls, always detached: the
+names. `documents` is a list of `name` and `content`, the whole text of each file a person chose,
+under the rules of `--attach` ([`execution.md`](execution.md)); for them the body of this act alone
+may have 20 MiB. The task is created through the function `ofs run --detach` calls, always detached: the
 server queues it and runs no step of it, and the body has no field that could ask it to. The answer
 is the task's id, its factory's id and `runnerAlive`. What the runtime refuses (a key that is not
 one, a factory that requires criteria and got none, a factory that cannot run) is answered 422 in
 its sentence, an unknown factory 404, each with the `ofs run --detach` command for the same task.
-Documents (`--attach`), `--stage`, `--risk`, `--effort` and `--onto` are not taken: a task that
+`--stage`, `--risk`, `--effort` and `--onto` are not taken: a task that
 needs one is started from a terminal.
 
 **A person's commands for a task** are `POST /api/act/task/cancel`, `.../retry`, `.../resolve`,

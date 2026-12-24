@@ -3,10 +3,12 @@
  * (docs/design/contributions.md): a measure has an id, a label, a unit, which way is better, and
  * where its value is read from the numbers of a set of tasks, with the tasks behind it. A tab is a
  * list of rows of cards, in the order of the design's board; the page draws whatever is listed
- * here, so a card is one more entry and a tab one more line of `TABS`. The runtime's own measures
- * are registered here the way a plugin's will be. How a measure is aggregated is the server's
- * (`src/numbers/report.ts`), and each may be split by worker, model or adapter.
+ * here, so a card is one more entry and a tab one more line of `TABS`. How a measure is aggregated
+ * is the server's (`src/numbers/report.ts`), and each may be split by worker, model or adapter. The
+ * groups of the plugins' measures come after the runtime's own tabs (`tabsWith`): what is in one is
+ * declared by the plugin, and drawn by `plugin-tab.tsx`.
  */
+import type { PluginData } from "../../contributions/reads.ts";
 import type { GroupData, MeasureData, NamedData } from "./reads.ts";
 import type { Unit } from "./words.ts";
 
@@ -77,6 +79,12 @@ export type Card =
       readonly time: Measure;
     };
 
+/** A group of a plugin's measures: by the plugin's id, and by the name of the group. */
+export interface GroupPlace {
+  readonly plugin: string;
+  readonly name: string;
+}
+
 export interface Tab {
   readonly id: string;
   readonly label: string;
@@ -91,11 +99,13 @@ export interface Tab {
   readonly rows?: readonly (readonly Card[])[];
   /** A tab whose body is its own and reads the spend of the factory (`spend-tabs.tsx`). */
   readonly spend?: true;
+  /** The group of a plugin's measures the tab shows (`plugin-tab.tsx`). */
+  readonly group?: GroupPlace;
 }
 
 /** Whether a tab can be opened. */
 export const isBuilt = (tab: Tab) =>
-  tab.rows !== undefined || tab.spend === true;
+  tab.rows !== undefined || tab.spend === true || tab.group !== undefined;
 
 const measure = (
   id: string,
@@ -259,6 +269,37 @@ export const TABS: readonly Tab[] = [
     rows: RELIABILITY,
   },
 ];
+
+/**
+ * The runtime's own tabs, and after them one for each group of measures of a plugin that is enabled
+ * for the factory. A group is its plugin's alone: of two tabs of one name each plugin's has the
+ * plugin's name after it. The tab of the design that is a plugin's gives way to a plugin that has it.
+ */
+export function tabsWith(plugins: readonly PluginData[]): readonly Tab[] {
+  const groups = plugins.flatMap(({ id, name, enabled }) =>
+    (enabled?.groups ?? []).map((group) => ({ id, group, from: name })),
+  );
+  const own = TABS.filter(
+    ({ plugin, label }) =>
+      plugin !== true || !groups.some(({ group }) => group === label),
+  );
+  const labels = [
+    ...own.map(({ label }) => label),
+    ...groups.map(({ group }) => group),
+  ];
+  return [
+    ...own,
+    ...groups.map(({ id, group, from }): Tab => {
+      const alone = labels.filter((label) => label === group).length === 1;
+      return {
+        id: `${id}/${group}`,
+        label: alone ? group : `${group} (${from})`,
+        plugin: true,
+        group: { plugin: id, name: group },
+      };
+    }),
+  ];
+}
 
 /** The ids of the server's definitions that a tab's numbers are explained by. */
 export function definitionsOf(tab: Tab): string[] {
