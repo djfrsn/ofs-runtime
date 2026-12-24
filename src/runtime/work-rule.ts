@@ -23,7 +23,9 @@ export interface Entry {
 
 /** The units a weight takes of a pool of `size`: at least one, at most all of it. */
 export function unitsOf(weight: Weight, size: number): number {
-  if (weight === "all") return size;
+  // A weight that is no number is read as the database reads it (NULL): the whole pool. Left
+  // as it was, it would compare false with every free count and its command would wait for ever.
+  if (weight === "all" || Number.isNaN(weight)) return size;
   return Math.min(Math.max(1, Math.floor(weight)), size);
 }
 
@@ -64,7 +66,11 @@ export function grantFor(
   entries: readonly Entry[],
   rule: { size: number; now: number; passMs: number },
 ): number | undefined {
-  let free = rule.size - inUse(entries);
+  // A holder that asked for the whole pool has all of it, also when the pool grew under it.
+  const whole = entries.some(
+    (entry) => entry.granted !== undefined && entry.weight === "all",
+  );
+  let free = whole ? 0 : rule.size - inUse(entries);
   for (const waiter of serveOrder(entries, rule.now, rule.passMs)) {
     const units = unitsOf(waiter.weight, rule.size);
     if (units <= free) {

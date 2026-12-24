@@ -234,12 +234,31 @@ const SH = "/bin/sh";
 const AFTER = '__ofs_status=$?; times >&3; exit "$__ofs_status"';
 
 /**
+ * A watch inside the command's process group, for a command whose starter may be killed where
+ * it cannot hand a signal on (SIGKILL, or a kill of the starter's own group, which the command
+ * is not in). It reads descriptor 4, which only the starter holds open: when the starter is
+ * gone, however it went, the read ends, and the watch ends the group, asking first. The
+ * signals the group is sent do not end the watch itself.
+ */
+const WATCH =
+  "(trap '' INT TERM HUP; read -r _ <&4; kill -TERM -$$; sleep 2; kill -KILL -$$) " +
+  "3>&- >/dev/null 2>&1 & __ofs_watch=$!; ";
+/** After a watched command: the watch is ended before the times are printed. */
+const AFTER_WATCHED =
+  '__ofs_status=$?; kill -KILL "$__ofs_watch" 2>/dev/null; times >&3; exit "$__ofs_status"';
+
+/**
  * With `outlive`, the shell is not ended by a signal sent to the command's whole process group:
  * it waits for the command, so the command's own exit code and its times are still reported. The
- * signals are caught, not ignored, so the command itself starts with their default.
+ * signals are caught, not ignored, so the command itself starts with their default. The shell
+ * outlives a signal, never its starter: the watch above ends the group when the starter is gone,
+ * so the starter must open descriptor 4 as a pipe and keep its end.
  */
-const before = (outlive: boolean): string =>
-  outlive ? "trap : INT TERM HUP; " : "";
+function wrapped(run: string, outlive: boolean): string {
+  return outlive
+    ? `trap : INT TERM HUP; ${WATCH}${run} 3>&- 4<&-; ${AFTER_WATCHED}`
+    : `${run} 3>&-; ${AFTER}`;
+}
 
 /** How to run a shell command line so that its tree's times are printed; undefined on Windows. */
 export function timedShell(command: string, outlive = false): Argv | undefined {
@@ -247,7 +266,7 @@ export function timedShell(command: string, outlive = false): Argv | undefined {
   // `eval` runs the line in this shell, as `sh -c <line>` would: no process is added.
   return {
     file: SH,
-    args: ["-c", `${before(outlive)}eval "$1" 3>&-; ${AFTER}`, "sh", command],
+    args: ["-c", wrapped('eval "$1"', outlive), "sh", command],
   };
 }
 
@@ -260,7 +279,7 @@ export function timedArgv(
   if (process.platform === "win32") return undefined;
   return {
     file: SH,
-    args: ["-c", `${before(outlive)}"$@" 3>&-; ${AFTER}`, "sh", file, ...args],
+    args: ["-c", wrapped('"$@"', outlive), "sh", file, ...args],
   };
 }
 
