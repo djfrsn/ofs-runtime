@@ -220,7 +220,7 @@ export function Page({ factory }: PageProps) {
           </Grid>
           <TextArea
             label="Criteria"
-            hint="What must hold for the task to be done: a numbered list, or one to a paragraph. Empty for none, or for the factory to propose them where it does."
+            hint="What must hold for the task to be done: a list, or one to a paragraph. Empty for none, or for the factory to propose them where it does."
             value={criteria}
             onChange={(event) => setCriteria(event.target.value)}
           />
