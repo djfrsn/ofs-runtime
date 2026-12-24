@@ -1,0 +1,147 @@
+/**
+ * The forge as the fake `gh` plays it for the tests of the watch (`factory/poll/main.mjs`) and of
+ * the mending (`factory/land/mend.mjs`): the rules of the target branch, how the required check
+ * stands on a commit, and the workflow runs behind it.
+ */
+import { jobsPath, rerunCall, runsPath } from "../../factory/land/queue.mjs";
+import {
+  COMMIT,
+  HOST,
+  REPOSITORY,
+  rulesPath,
+} from "../../factory/poll/main.mjs";
+import type { Json } from "../../src/model/types.js";
+import type { GhReply } from "../helpers/fake-gh.js";
+
+/** The one check the rules of the target branch require, unless a test says others. */
+export const CHECK_NAME = "test";
+/** The workflow run every check of these tests belongs to. */
+const RUN = 41;
+
+const says = (match: string[], body: Json): GhReply => ({
+  match,
+  stdout: `${JSON.stringify(body)}\n`,
+});
+
+/** The rules of `main`: the checks they require. */
+export function requires(names: string[] = [CHECK_NAME]): GhReply {
+  return says(
+    ["api", rulesPath("main")],
+    [
+      { type: "deletion" },
+      {
+        type: "required_status_checks",
+        parameters: {
+          required_status_checks: names.map((context) => ({ context })),
+        },
+      },
+    ],
+  );
+}
+
+/** One report of a check on a commit; left out: `test`, passed, its run ended. */
+export interface Reported {
+  name?: string;
+  how?: "SUCCESS" | "FAILURE" | "SKIPPED";
+  /** The check itself has not ended. */
+  running?: boolean;
+  /** The check has ended and its workflow run has not. */
+  runGoesOn?: boolean;
+  startedAt?: string;
+}
+
+/** The commit at `at` (a ref or an id) with the checks that reported on it. */
+export function commitAt(
+  at: string,
+  checks: Reported[],
+  oid: string = at,
+): GhReply {
+  const [owner, name] = REPOSITORY.split("/");
+  const nodes = checks.map((check) => ({
+    __typename: "CheckRun",
+    name: check.name ?? CHECK_NAME,
+    status: check.running === true ? "IN_PROGRESS" : "COMPLETED",
+    conclusion: check.running === true ? null : (check.how ?? "SUCCESS"),
+    startedAt: check.startedAt ?? "2026-01-01T00:00:00Z",
+    detailsUrl: `https://${HOST}/${REPOSITORY}/actions/runs/${RUN}`,
+    checkSuite: {
+      status: check.runGoesOn === true ? "IN_PROGRESS" : "COMPLETED",
+      workflowRun: { databaseId: RUN },
+    },
+  }));
+  return says(
+    [
+      "api",
+      "graphql",
+      "-f",
+      `query=${COMMIT}`,
+      "-f",
+      `owner=${owner}`,
+      "-f",
+      `name=${name}`,
+      "-f",
+      `at=${at}`,
+    ],
+    {
+      data: {
+        repository: {
+          object: {
+            oid,
+            messageHeadline: "Change the greeting",
+            statusCheckRollup: { contexts: { nodes } },
+          },
+        },
+      },
+    },
+  );
+}
+
+/** The workflow run of `commit` at this attempt, ended as `conclusion` (left out: running). */
+export function runOf(
+  commit: string,
+  attempt: number,
+  conclusion?: "success" | "failure",
+): GhReply {
+  return says(["api", runsPath(REPOSITORY, commit)], {
+    workflow_runs: [
+      {
+        id: RUN,
+        run_attempt: attempt,
+        status: conclusion === undefined ? "in_progress" : "completed",
+        conclusion: conclusion ?? null,
+      },
+    ],
+  });
+}
+
+/** The jobs of one attempt: `linux-tests` failed in its step `Tests`, another passed. */
+export function jobsOf(attempt: number): GhReply {
+  return says(["api", jobsPath(REPOSITORY, RUN, attempt)], {
+    jobs: [
+      { name: "lint", conclusion: "success" },
+      {
+        name: "linux-tests",
+        conclusion: "failure",
+        steps: [
+          { name: "Install", conclusion: "success" },
+          { name: "Tests", conclusion: "failure" },
+        ],
+      },
+    ],
+  });
+}
+
+/** The forge takes the request to run the failed jobs again. */
+export const RERUNS: GhReply = {
+  match: rerunCall(HOST, REPOSITORY, RUN),
+};
+
+/** What the forge says of a red commit whose failed jobs were run again and failed again. */
+export function redAgain(commit: string): GhReply[] {
+  return [
+    requires(),
+    commitAt(commit, [{ how: "FAILURE" }]),
+    runOf(commit, 2, "failure"),
+    jobsOf(2),
+  ];
+}

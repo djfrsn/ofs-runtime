@@ -1083,7 +1083,7 @@ export interface NumbersGroupView {
     retries: InterventionView;
     cancels: InterventionView;
   };
-  /** `share.value` is a fraction of 1 over the `of` tasks that ended. */
+  /** Done autonomously: `share.value` is a fraction of 1 over the `of` tasks that ended. */
   clean: { share: MeasureView; of: number };
   /** Milliseconds from `task.created` to the completing event. */
   timeToCompletion: { median: MeasureView; p90: MeasureView };
@@ -1092,6 +1092,42 @@ export interface NumbersGroupView {
     rejectedOutputs: MeasureView;
     failedChecks: NamedMeasureView[];
   };
+  /**
+   * Acts that only exist when something went wrong. This and the next three are absent from an
+   * older server.
+   */
+  hands?: InterventionView;
+  /** Messages, answers that sent the work back, and cancels: never part of `hands`. */
+  changesOfMind?: InterventionView;
+  /** Notes written about the tasks (`ofs note`): never part of `hands`. */
+  notes?: InterventionView;
+  /**
+   * Tasks that ended for each interrupt (`mean`, null when there was none), and the interrupts by
+   * kind: tasks that `failed`, and tasks that completed with a hand (`assisted`).
+   */
+  workBetweenInterrupts?: {
+    mean: MeasureView;
+    failed: MeasureView;
+    assisted: MeasureView;
+  };
+}
+
+/** The numbers of the tasks that ended on one UTC day, each as defined for the range. */
+export interface NumbersDayView {
+  /** The day, `2026-03-01`. */
+  day: string;
+  /** Tasks that ended on it. */
+  tasks: number;
+  completed: number;
+  failed: number;
+  cancelled: number;
+  /** Tasks with at least one hand, however they ended. */
+  withHand: number;
+  changesOfMind: number;
+  /** The share done autonomously, a fraction of 1; null when no task ended on the day. */
+  clean: number | null;
+  /** Null when the day had no interrupt. */
+  workBetweenInterrupts: number | null;
 }
 
 export interface NumbersResponse {
@@ -1144,6 +1180,12 @@ export interface NumbersResponse {
   groups: NumbersGroupView[];
   /** Permission denials by the class of the request, most first. */
   denials: DenialMeasureView[];
+  /**
+   * One point for each UTC day the range touches, oldest first, over every task in the range
+   * whatever the split; all time starts on the day the first task ended. Absent from an older
+   * server.
+   */
+  days?: NumbersDayView[];
   /** One line per number, exactly as `src/numbers/report.ts` computes it. */
   definitions: Record<string, string>;
   /**

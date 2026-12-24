@@ -1067,3 +1067,14 @@ were written by an owner, a member or a collaborator, and starts one task for ea
 - **Limits.** At most one task per poll. The task's ticket key is `I-` and the issue's number.
   The command needs `gh` signed in on the machine. To stop it, set `enabled: false` in the
   automation's frontmatter.
+
+## Mending a red main: built, switched off, not run
+
+This factory also has the automation `main-red` (`factory/automations/main-red`) and the stage
+`mend`: a required check that fails on main starts a task that finds the commit and reverts it,
+has it fixed or asks ([delivery.md](delivery.md#when-the-target-branch-is-red)). It is there
+before `LAND_BY: direct` is switched on, because a direct landing meets the forge's other systems
+only after the push. For that the gate has to run on a push to main again, which it does not now:
+the watch sees only checks that ran on main's commit. The automation says `enabled: false`, and
+the strategy as shipped always asks a person. It has run in tests only, on local repositories with a fake forge; no red main of
+this repository was mended by it.
