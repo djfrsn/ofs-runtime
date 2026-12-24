@@ -64,6 +64,7 @@ const PROPOSAL_PARTS: DrawnSection[] = [
     states: [
       "one file",
       "a new file, a renamed one and one that is not text",
+      "a script, a worker and a factory's file, their words in colours",
       "long names and lines",
     ],
   },

@@ -75,6 +75,100 @@ const OTHERS: readonly ChangeFile[] = [
   },
 ];
 
+/** A hunk from its text: each line after its mark, as a diff is printed. */
+function hunkOf(at: number, text: string): ChangeFile["hunks"][number] {
+  const rows = text.split("\n");
+  const count = (mark: string) =>
+    rows.filter((row) => row.startsWith(mark) || row.startsWith(" ")).length;
+  let [before, after] = [at, at];
+  return {
+    header: `@@ -${at},${count("-")} +${at},${count("+")} @@`,
+    lines: rows.map((row) => {
+      const line = row.slice(1);
+      if (row.startsWith("-"))
+        return { kind: "removed", before: before++, text: line };
+      if (row.startsWith("+"))
+        return { kind: "added", after: after++, text: line };
+      return { kind: "same", before: before++, after: after++, text: line };
+    }),
+  };
+}
+
+const CODE: readonly ChangeFile[] = [
+  {
+    name: "scripts/report.ts",
+    change: "changed",
+    added: 8,
+    removed: 5,
+    hunks: [
+      hunkOf(
+        1,
+        ` import { readFile } from "node:fs/promises";
+ 
+-/** Prints one line. */
+-export async function report(path: string) {
+-  const text = await readFile(path);
++/**
++ * Prints how many lines a file has,
++ * or "none" for an empty one.
++ */
++export async function report(path: string): Promise<void> {
++  const text = await readFile(path, "utf8");
+   const lines = text.split("\\n").length;`,
+      ),
+      hunkOf(
+        24,
+        `-  console.log(lines + " lines"); // to the terminal
+-  return null;
++  console.log(\`\${path}:
++    \${lines > 0 ? lines : "none"} of 200\`);
+ }`,
+      ),
+    ],
+  },
+  {
+    name: "workers/reviewer/worker.md",
+    change: "changed",
+    added: 5,
+    removed: 2,
+    hunks: [
+      hunkOf(
+        1,
+        ` ---
+ name: reviewer
+-description: Reads a change.
++description: "Reads a change, and says what is wrong."
+ ---
+ # Reviewer
+ 
+-Run the tests.
++Run \`npm test\` and **say what it printed**.
++
++- A finding names its file.
++- See [the principles](docs/principles.md).`,
+      ),
+    ],
+  },
+  {
+    name: "factory.yaml",
+    change: "changed",
+    added: 3,
+    removed: 2,
+    hunks: [
+      hunkOf(
+        7,
+        ` stages:
+   - name: review
+-    maxAttempts: 1
+-    worker: 'reviewer'
++    maxAttempts: 2 # one more look
++    worker: "reviewer"
++    optional: false`,
+      ),
+    ],
+  },
+];
+
 const LONG: ChangeFile = {
   name: `workers/${UNBROKEN}/worker.md`,
   change: "changed",
@@ -102,6 +196,12 @@ const STATES: readonly BenchState[] = [
     name: "a new file, a renamed one and one that is not text",
     draw: (surface) => (
       <ChangeFiles label={`Other files, on the ${surface}`} files={OTHERS} />
+    ),
+  },
+  {
+    name: "a script, a worker and a factory's file, their words in colours",
+    draw: (surface) => (
+      <ChangeFiles label={`Code, on the ${surface}`} files={CODE} />
     ),
   },
   {

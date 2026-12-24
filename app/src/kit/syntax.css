@@ -1,0 +1,39 @@
+/*
+ * The colours of the words of code, for what `highlighter.ts` found in it. An element that holds
+ * code has the class; its plain words are its own colour. A colour that is added here is added to
+ * the pairs of `theme/pairs.ts` for each ground code stands on: a card, and the tints of a line
+ * that was put in or taken away.
+ */
+.kit-syntax {
+  color: var(--ofs-code-value);
+}
+
+.kit-syntax > [data-token="key"] {
+  color: var(--ofs-code-key);
+}
+
+.kit-syntax > [data-token="string"] {
+  color: var(--ofs-code-string);
+}
+
+.kit-syntax > [data-token="comment"] {
+  color: var(--ofs-code-line-number);
+}
+
+.kit-syntax > [data-token="constant"] {
+  color: var(--ofs-status-merge);
+}
+
+/* The face has one width for every weight, so a bold word moves nothing. */
+.kit-syntax > [data-token="strong"] {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.kit-syntax > [data-token="added"] {
+  color: var(--ofs-status-ok-ink);
+}
+
+.kit-syntax > [data-token="removed"] {
+  color: var(--ofs-status-fail);
+}
