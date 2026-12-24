@@ -959,6 +959,9 @@ with another forge writes another script; a factory with none lands with git alo
 ([Landing on the factory's own check](#landing-on-the-factorys-own-check)) or declares no such
 stage, and behaves exactly as before. While a task lands it is `waiting_retry`: no agent session is open,
 nothing is paid for, it holds no run slot, and the due time of the next look is in the log.
+That is the wait between two looks. Under `LAND_BY: direct` the check runs inside one look, so
+the task is `running` and holds a run slot for the whole check
+([below](#landing-on-the-factorys-own-check)).
 This repository's own factory lands its tasks this way since 2026-12-23.
 
 **What "completed" means is declared**, by `LAND_COMPLETE` in the stage's environment
@@ -1261,13 +1264,14 @@ land:
         LAND_CHECK: npm ci --no-audit --no-fund && npm run check
         LAND_CHECK_TIMEOUT_SECONDS: "2700"
       exitCodes: { 0: success, 75: retry }
-      retry: { intervalSeconds: 30, timeoutSeconds: 7200, backoff: { factor: 1.5, maxSeconds: 300 } }
+      # No `backoff`: a landing that waits its turn asks the forge nothing.
+      retry: { intervalSeconds: 20, timeoutSeconds: 7200 }
 ```
 
 | Variable | Meaning |
 | --- | --- |
 | `LAND_CHECK` | The command that checks the combination, run by this machine's shell (`sh`, or `cmd.exe` on Windows) in a temporary worktree at the commit that would land. The worktree is new: a check that needs installed packages installs them. Empty: see below |
-| `LAND_CHECK_TIMEOUT_SECONDS` | The check's bound, default 1800. At it the check is stopped with what it started and the landing is `failed`. The stage's `timeoutSeconds` has to be longer |
+| `LAND_CHECK_TIMEOUT_SECONDS` | The check's bound, default 1800. At it the check is stopped with what it started and the landing is `failed`. The stage's `timeoutSeconds` has to be longer: where it is not, a landing with a `LAND_CHECK` ends as `failed` before it checks anything, naming both |
 | `LAND_BASE`, `LAND_REMOTE` | The base branch (the pull request's, else `main`) and the remote (`origin`) |
 | `LAND_TITLE`, `LAND_BODY` | The commit's message where there is no pull request to read; a factory may set them from its delivering stage's outputs |
 | `LAND_SLOT_STALE_SECONDS` | The age at which a held slot is taken over, default the check's bound plus 600 |
@@ -1276,12 +1280,19 @@ land:
 **The stage's settings for a check.** The check runs inside the stage's command, so the
 stage's `timeoutSeconds` has to be longer than `LAND_CHECK_TIMEOUT_SECONDS` (plus the fetch and
 the push: 300 seconds more is ample), and `retry.timeoutSeconds` long enough for the landings
-that wait their turn. The stage keeps `weight: 0`
+that wait their turn. The script reads the stage's limit from `OFS_STAGE_TIMEOUT_SECONDS`, which
+the runtime sets. **While the check runs the task is `running` and holds a run slot**
+(`limits.parallelRuns`); only a landing that waits its turn is `waiting_retry` and holds none.
+Write `retry` without a `backoff`: a look that finds the slot held calls no forge, and a landing
+that looks every 20 seconds takes the slot soon after it is free, where an interval that
+grows to five minutes leaves it idle that long. The stage keeps `weight: 0`
 ([work pool](execution.md#checks-and-commands-under-the-work-pool-weight)): most of its runs
 only look at the slot, and a weight on the stage would make each of them wait for units. A
 heavy check takes its units itself, by being written as
-`ofs exec --weight <n> -- "<the check>"` where `ofs` is on the `PATH` of the commands the
-runtime runs; the time it waits for units then counts against the check's bound.
+`ofs exec --weight <n> -- "<the check>"`; the time it waits for units then counts against the
+check's bound. `ofs` in a stage's command is always the runtime's own CLI, on the runner's
+home: the runtime puts it first on the `PATH` of every command it runs, so nothing has to be
+installed for it (D-direct-faults-3). `ofs pool` shows the check with its task.
 
 `LAND_COMPLETE`, `LAND_RERUN` and `LAND_MERGE_METHOD` are not read: a direct landing ends when
 the commit is on the base, and there is no check of the forge to run again.
@@ -1294,7 +1305,10 @@ the commit is on the base, and there is no check of the forge to run again.
 | `gh` is on the `PATH` and does not read the pull request (no answer, no sign-in) | exit 75: without the read the base and the pull request's state are not known, so nothing is landed | `landing: gh could not read the pull request, asking again` |
 | `gh` is not on the `PATH` | lands with git alone on `LAND_BASE` (default `main`); the outputs carry `note: the pull request was left open: gh is not on the PATH` | |
 | the checkout's own git configuration (`--local`, `--worktree`) sets a merge driver or a filter | exit 1 with a sentence: each is a program git would start, and an agent can write that configuration (as the delivery's sync, decision 410) | |
-| another landing holds the slot | exit 75; it never waits inside the run | `landing: another change is landing (task <id>)` |
+| `LAND_CHECK` is set and `LAND_CHECK_TIMEOUT_SECONDS` is not smaller than the stage's `timeoutSeconds` | `{ "result": "failed", "reason" }` that names both numbers, before the slot, the forge or the check | |
+| another landing holds the slot | exit 75; it never waits inside the run. The slot is read before the forge is asked anything, so a pull request a person merged meanwhile is seen when the slot is free | `landing: another change is landing (task <id>)` |
+| the slot is this task's own, from before a restart, and its process is gone (or, on macOS and Linux, the process with that id started after the slot was taken) | takes it over as below and goes on | |
+| the slot is this task's own and its process is still there: a killed runner's landing in the seconds it is given to end, or on Windows one that goes on | exit 75 | `landing: this change's landing from before a restart is still ending, asking again` |
 | the slot's holder is not running any more, or the slot is older than its bound | takes it over, removes its worktree, and ends the check that landing left running when the process is shown to be that check; otherwise leaves the process alone and says so in `note` | |
 | the base cannot be fetched | exit 75 | `landing: <base> could not be fetched from <remote>, asking again` |
 | the commit this branch's landing pushed is on the base already (a run after a stop between the push and the outcome) | `{ "result": "merged", "commit" }` with that commit; nothing is pushed | |
@@ -1307,7 +1321,7 @@ the commit is on the base, and there is no check of the forge to run again.
 | the check fails, cannot be started, or passes its bound | `{ "result": "failed", "reason" }` with the end of its output (standard output and standard error in the order they were written, through one file beside the worktree; on Windows read from two pipes, so the end can be the end of either), at most 1,000 characters; the base is untouched. The factory's edge takes it to the gate, as a failed landing of the queue | |
 | the remote refuses the push and the base has moved | exit 75; the next run checks the new combination. Nothing is forced | `landing: <base> moved while the change was checked, landing again` |
 | the remote refuses the push and the base has not moved | `{ "result": "failed", "reason" }`: the remote's rules do not allow a direct landing, what to change, and the remote's own words when it sent any (never git's, which can quote the remote's address) | |
-| the remote takes the push | closes the pull request with a comment naming the commit, when there is one and `gh` reads it; `{ "result": "merged", "commit", "checked" }`. A pull request that could not be closed is a `note` in the outputs, never a failed landing | |
+| the remote takes the push | closes the pull request with a comment naming the commit, when there is one and `gh` reads it; `{ "result": "merged", "commit", "checked" }`. A pull request that could not be closed is a `note` in the outputs, never a failed landing. After a `LAND_CHECK` the `note` also holds the end of what the check printed, cut as for a failed one | |
 
 **The commit** is the one a squash merge of the forge would make: one commit on the base's tip,
 with the pull request's title and number as its subject and the pull request's body as its
@@ -1323,7 +1337,13 @@ change files sets `LAND_CHECK`.
 
 **A stop halfway.** The slot is a file under the repository's git folder
 (`ofs-land/slot.json`) with the process and the time; one whose process is gone, or that is
-older than its bound, is taken over by the next landing. A killed landing can leave its check
+older than its bound, is taken over by the next landing. **On macOS and Linux a landing does not
+outlive its runner**: when the runner is gone, killed or not, the command is asked to end, the
+script then ends its check, and what is left of the command is killed two seconds later
+([execution.md](execution.md#a-command-stage)). With `rerun: true` the next runner starts it
+again. On Windows a command may outlive a killed runner: a landing there can still push and
+close the pull request, and the next run finds its commit. A landing that is itself killed (at
+the stage's `timeoutSeconds`, by a cancel) can leave its check
 running: the check has a process group of its own, so that this script can stop it at its
 bound, and the runtime's kill of the command at `timeoutSeconds` does not reach it. The slot
 therefore names the check's process and when it started, and the landing that takes the slot
@@ -1356,11 +1376,11 @@ finds it on the base says `merged` with it. Those references are removed after a
   with it named (`ofs retry` lands it); a factory with a long check raises the limit, or sets
   `retry.unchangedSeconds` above the time of one check: the line of a landing that waits names
   the task that holds the slot, so it changes when the next task takes it.
-- Until the next landing takes the slot, the check of a killed landing keeps running.
-- The command is not told its stage's `timeoutSeconds`, so the script cannot refuse a
-  `LAND_CHECK_TIMEOUT_SECONDS` that is longer: a stage with the default 240 seconds and a check
-  of minutes is killed in the middle of every check, and the task fails with the timeout
-  named. The two numbers are the factory's to keep in step.
+- Until the next landing takes the slot, the check of a landing killed at the stage's limit or
+  by a cancel keeps running.
+- A check's bound just under the stage's `timeoutSeconds` is accepted, although the fetch and
+  the push need time too: the stage can then be killed after its check, and the task fails with
+  the stage and `timeoutSeconds` named.
 - Every check starts from a new worktree, so it pays for its installs each time.
 - A push the remote refuses for a sign-in that may not push reads as a refusal by its rules.
 - The slot is one machine's. Two machines landing on one remote are kept right by the push and

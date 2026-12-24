@@ -119,6 +119,9 @@ describe("a command stage", () => {
     });
     expect(result.status).toBe("failed");
     expect(result.failureReason).toContain("killed after 1s");
+    // The stage and the setting that a person changes.
+    expect(result.failureReason).toContain("stage measure: ");
+    expect(result.failureReason).toContain("x-ofs.run.timeoutSeconds");
     // No code came back, and the reason says so rather than leaving it out.
     expect(result.failureReason).toContain("exit code none");
     expect(result.failureReason).toContain("blobs/");
@@ -143,6 +146,40 @@ describe("a command stage", () => {
     },
   );
 });
+
+// A command that a signal ended said nothing with its exit code, so no entry reads one.
+describe.skipIf(process.platform === "win32")(
+  "a command stage that a signal ends",
+  () => {
+    it("fails the task with no exit code, also when every other code asks for another run", async () => {
+      const result = await run({
+        shell: "sh",
+        command: "kill -TERM $$",
+        exitCodes: { 0: "success", 143: "success", default: "retry" },
+        retry: { intervalSeconds: 30, maxRuns: 5 },
+      });
+      expect(result.status).toBe("failed");
+      expect(result.failureReason).toContain(
+        "the command could not be run with sh (exit code none)",
+      );
+      const ended = result.events.find((e) => e.type === "command.ended");
+      expect(ended?.type === "command.ended" && ended.payload.result).toBe(
+        "not-started",
+      );
+      result.store.close();
+    });
+
+    it("reads the same number as a code when the command itself exits with it", async () => {
+      const result = await run({
+        shell: "sh",
+        command: "exit 143",
+        exitCodes: { 143: "success" },
+      });
+      expect(result.status).toBe("completed");
+      result.store.close();
+    });
+  },
+);
 
 describe("the outputs file of a command stage", () => {
   it("is {} when the command writes nothing", async () => {

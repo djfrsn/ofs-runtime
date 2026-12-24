@@ -36,8 +36,9 @@ export interface FinallyStep {
 }
 
 /**
- * Variable names a step's `env` may not set: the four the runtime owns for every step, and the
- * agent-session marker (decision 222). `ofs validate` refuses them by name.
+ * Variable names a step's `env` may not set: the four the runtime owns for every step, the
+ * agent-session marker (decision 222) and the runtime's home (`command-env.ts`). `ofs validate`
+ * refuses them by name.
  */
 export const FINALLY_RESERVED_ENV_NAMES: readonly string[] = [
   "OFS_TASK_ID",
@@ -45,6 +46,7 @@ export const FINALLY_RESERVED_ENV_NAMES: readonly string[] = [
   "OFS_TASK_STATUS",
   "OFS_TASK_REASON",
   AGENT_SESSION_MARKER,
+  "OFS_HOME",
 ];
 
 /** Longest failure or cancel reason a step is given, in characters. */

@@ -21,7 +21,8 @@
 // LAND_SLOT_STALE_SECONDS (when a held slot is taken over; default the check's bound plus 600),
 // LAND_TITLE and LAND_BODY (the commit's message when there is no pull request to read),
 // PULL_REQUEST (optional: its title and body name the commit, and it is closed with a comment
-// after the push), and OFS_OUTPUTS_FILE, which the runtime sets.
+// after the push), and what the runtime sets: OFS_OUTPUTS_FILE, OFS_TASK_ID (whose slot it is)
+// and OFS_STAGE_TIMEOUT_SECONDS (the stage's own limit, inside which the check's bound must fit).
 import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -51,6 +52,9 @@ export const REASON_LIMIT = 1000;
 export const SLOT_DIR = "ofs-land";
 /** What the slot says when another landing holds it. */
 export const SLOT_HELD = "landing: another change is landing";
+/** What it says when this task's own landing, started before a restart, has not ended yet. */
+export const SLOT_OWN =
+  "landing: this change's landing from before a restart is still ending, asking again";
 /** What a remote that refuses a push to an unmoved base is told to a person as. */
 export const RULES =
   "its rules do not allow a direct landing (a protected branch, a required pull request or merge queue, a hook, or a sign-in that may not push there)";
@@ -151,6 +155,23 @@ function alive(pid) {
 }
 
 /**
+ * Whether the process with a slot's id is not the one that took it: it is this process, or it
+ * started after the slot was taken (two seconds of margin: `ps` gives whole ones). Where that
+ * cannot be read (Windows) it is not known, and the slot counts as held.
+ */
+function reused(holder) {
+  if (holder.pid === process.pid) return true;
+  if (process.platform === "win32") return false;
+  const run = spawnSync("ps", ["-o", "lstart=", "-p", String(holder.pid)], {
+    encoding: "utf8",
+    timeout: 10_000,
+    env: { ...process.env, LC_ALL: "C", TZ: "UTC" },
+  });
+  const began = Date.parse(`${(run.stdout ?? "").trim()} UTC`);
+  return Number.isFinite(began) && began > Number(holder.at) + 2000;
+}
+
+/**
  * Takes the landing slot: a file made only if it is not there (`wx`), holding this process and
  * the time. A slot whose process is gone, or that is older than `staleMs`, is taken over: it is
  * renamed away first, so of two processes that find it stale only one removes it, and a slot
@@ -185,8 +206,14 @@ function takeSlot(paths, staleMs, task) {
     // time says which.
     const readable = Number.isInteger(holder?.pid);
     const fresh = Date.now() - (readable ? Number(holder.at) || 0 : made) <= staleMs;
-    if (fresh && (!readable || alive(holder.pid)))
-      return { held: false, by: plain(holder?.task, 80) };
+    // This task's own landing from before a restart. One run of a stage is alive at a time, so
+    // it is ending or gone; its process id may be another program's by now.
+    const own = readable && task !== "" && holder.task === task;
+    const holds = !readable || (alive(holder.pid) && !(own && reused(holder)));
+    if (fresh && holds)
+      return own
+        ? { held: false, own }
+        : { held: false, by: plain(holder?.task, 80) };
     const aside = `${paths.slot}.${process.pid}.stale`;
     try {
       renameSync(paths.slot, aside);
@@ -546,17 +573,13 @@ async function attempt(env, said) {
   const bound = seconds(env, "LAND_CHECK_TIMEOUT_SECONDS", 1800);
   const stale = seconds(env, "LAND_SLOT_STALE_SECONDS", bound / 1000 + 600);
   const remote = env.LAND_REMOTE || "origin";
+  const limit = Number(env.OFS_STAGE_TIMEOUT_SECONDS);
+  if (command !== "" && limit > 0 && bound >= limit * 1000)
+    return {
+      result: "failed",
+      reason: `nothing was checked: LAND_CHECK_TIMEOUT_SECONDS is ${bound / 1000}${env.LAND_CHECK_TIMEOUT_SECONDS ? "" : " (its default)"} and the landing stage's x-ofs.run.timeoutSeconds is ${limit}, so the stage would be killed in the middle of its check. Raise timeoutSeconds above LAND_CHECK_TIMEOUT_SECONDS with room for the fetch and the push (300 more is ample), or lower LAND_CHECK_TIMEOUT_SECONDS`,
+    };
   const paths = landingPaths();
-
-  const read = readPull(url);
-  if (read.unread)
-    return { waiting: "landing: gh could not read the pull request, asking again" };
-  const pull = read.pull;
-  if (pull?.state === "MERGED")
-    return { result: "merged", commit: pull.mergeCommit?.oid ?? "" };
-  const base = env.LAND_BASE || pull?.baseRefName || "main";
-  if (!git(["check-ref-format", "--branch", base]).ok || base.startsWith("-"))
-    throw new Error(`LAND_BASE is ${plain(base, 60)}; it is the name of a branch`);
   if (!/^[\w.-]+$/.test(remote))
     throw new Error(`LAND_REMOTE is ${plain(remote, 60)}; it is the name of a remote`);
 
@@ -568,11 +591,23 @@ async function attempt(env, said) {
         "this checkout's git configuration sets a merge driver or a filter; a direct landing does not run with one: remove it (git config --local --get-regexp '^(merge|filter)\\.'), then run ofs retry",
       );
 
+  // Before the forge is asked anything: a landing that waits its turn costs it no call.
   const slot = takeSlot(paths, stale, env.OFS_TASK_ID ?? "");
+  if (slot.own) return { waiting: SLOT_OWN };
   if (!slot.held)
     return { waiting: slot.by ? `${SLOT_HELD} (task ${slot.by})` : SLOT_HELD };
   if (slot.left) said.push(slot.left);
   try {
+    const read = readPull(url);
+    if (read.unread)
+      return { waiting: "landing: gh could not read the pull request, asking again" };
+    const pull = read.pull;
+    if (pull?.state === "MERGED")
+      return { result: "merged", commit: pull.mergeCommit?.oid ?? "" };
+    const base = env.LAND_BASE || pull?.baseRefName || "main";
+    if (!git(["check-ref-format", "--branch", base]).ok || base.startsWith("-"))
+      throw new Error(`LAND_BASE is ${plain(base, 60)}; it is the name of a branch`);
+
     // Whatever a killed landing left: this process holds the slot, so nothing else uses them.
     removeTree(paths);
     forgetOld();
@@ -629,6 +664,7 @@ async function attempt(env, said) {
       );
 
     let checked = `the delivery's check: the branch holds ${base} at ${tip}, so the commit is the tree it ran on`;
+    let printed;
     if (command !== "") {
       try {
         if (!git(["worktree", "add", "--detach", paths.tree, commit.out]).ok)
@@ -640,6 +676,7 @@ async function attempt(env, said) {
         );
         if (stopped)
           throw new Error("the landing was stopped while its check ran; run ofs retry");
+        printed = tail(ran.output, REASON_LIMIT - 160);
         if (!ran.ok) {
           const how = ran.timedOut
             ? `did not end within ${bound / 1000} seconds and was stopped`
@@ -648,7 +685,7 @@ async function attempt(env, said) {
               : "could not be started";
           return {
             result: "failed",
-            reason: `the landing check ${how} on ${base} at ${tip.slice(0, 12)} with this change: ${tail(ran.output, REASON_LIMIT - 160)}`,
+            reason: `the landing check ${how} on ${base} at ${tip.slice(0, 12)} with this change: ${printed}`,
           };
         }
       } finally {
@@ -656,6 +693,13 @@ async function attempt(env, said) {
       }
       checked = "LAND_CHECK";
     }
+    // Said with an outcome only: a landing that has to go round again checks again.
+    if (printed !== undefined)
+      said.push(
+        printed === ""
+          ? "the landing check passed and printed nothing"
+          : `the landing check passed: ${printed}`,
+      );
 
     must(["update-ref", `${LANDED}/${head}`, commit.out], "keep the commit");
     const push = git(["push", "--quiet", remote, `${commit.out}:refs/heads/${base}`], {

@@ -125,6 +125,8 @@ export function makeLanding(dir: string): Landing {
           ...process.env,
           OFS_OUTPUTS_FILE: file,
           OFS_TASK_ID: `task-of-${runs}`,
+          // Not the limit of a stage that runs this suite.
+          OFS_STAGE_TIMEOUT_SECONDS: "",
           ...env,
         },
         stdio: ["ignore", "pipe", "pipe"],

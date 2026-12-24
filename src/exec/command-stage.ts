@@ -139,12 +139,16 @@ function resolveValue(
 /** When this visit of the stage started, an ISO time: the same for every run of one visit. */
 const VISIT_STARTED_ENV = "OFS_VISIT_STARTED_AT";
 
+/** The stage's `x-ofs.run.timeoutSeconds`: how long the command may run before it is killed. */
+const STAGE_TIMEOUT_ENV = "OFS_STAGE_TIMEOUT_SECONDS";
+
 /**
- * Variable names `x-ofs.run.env` may not set: the five the runtime owns for every command stage,
+ * Variable names `x-ofs.run.env` may not set: the six the runtime owns for every command stage,
  * `OFS_TASK_BASE`, which it sets after the cleaned environment is built (`task-base.ts`), the
  * agent-session marker, which is what stops a command the runtime started inside an agent session
- * from answering its own gate (decision 222), and `OFS_UNITS`, the units of the work pool the
- * command holds (D-work-pool-7). `ofs validate` refuses them by name.
+ * from answering its own gate (decision 222), `OFS_UNITS`, the units of the work pool the
+ * command holds (D-work-pool-7), and `OFS_HOME`, the runtime's own home (`command-env.ts`).
+ * `ofs validate` refuses them by name.
  */
 export const RESERVED_ENV_NAMES: readonly string[] = [
   "OFS_TASK_ID",
@@ -152,10 +156,12 @@ export const RESERVED_ENV_NAMES: readonly string[] = [
   "OFS_TASK_BRANCH",
   "OFS_OUTPUTS_FILE",
   VISIT_STARTED_ENV,
+  STAGE_TIMEOUT_ENV,
   TASK_BASE_ENV,
   AGENT_SESSION_MARKER,
   // `UNITS_ENV` of `work.ts`, written out so that reading a factory loads nothing of the pool.
   "OFS_UNITS",
+  "OFS_HOME",
 ];
 
 /**
@@ -177,6 +183,7 @@ export function commandEnv(spec: RunSpec, context: CommandContext): EnvResult {
   env.set("OFS_STAGE", context.stage);
   env.set("OFS_TASK_BRANCH", context.branch);
   env.set("OFS_OUTPUTS_FILE", context.outputsFile);
+  env.set(STAGE_TIMEOUT_ENV, String(spec.timeoutSeconds));
   env.delete(VISIT_STARTED_ENV);
   if (context.visitStartedAt !== undefined)
     env.set(VISIT_STARTED_ENV, context.visitStartedAt);

@@ -170,6 +170,12 @@ describe("ofs exec", () => {
     expect(measured[0]?.cpuMs === undefined).toBe(!POSIX);
   });
 
+  it("ends with a shell line that ends its own shell", async () => {
+    const run = new Ofs(["exec", "--", "echo said&& exit 3"], temp("exec"));
+    expect(await run.exited).toBe(3);
+    expect(run.out.trim()).toBe("said");
+  });
+
   it("reports a program that does not exist as a shell does", async () => {
     const run = new Ofs(["exec", "--", "no-such-program-here"], temp("exec"));
     expect(await run.exited).not.toBe(0);

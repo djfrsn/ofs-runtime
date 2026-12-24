@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 /** The fields of a factory that decide where its state lives. */
@@ -17,6 +24,30 @@ export function ofsHome(env: NodeJS.ProcessEnv = process.env): string {
   return fromEnv && fromEnv.trim() !== ""
     ? resolve(fromEnv)
     : join(homedir(), ".ofs");
+}
+
+/**
+ * This build's CLI entry, `dist/cli/main.js`. The path is the same from this module as `tsc`
+ * writes it (`dist/exec/`) and from the bundle (`dist/cli/`).
+ */
+export const CLI_ENTRY = fileURLToPath(
+  new URL("../cli/main.js", import.meta.url),
+);
+
+/**
+ * `$OFS_HOME/cli/<hash>`: the folder that holds an `ofs` which is this build's CLI on this Node
+ * (D-direct-faults-3). It is first on the `PATH` of every command the runtime runs
+ * (`command-env.ts`) and is written when the first of them starts (`commands.ts`): this names it
+ * and writes nothing. Named by what the `ofs` in it starts, so two builds that share a home have
+ * one each. Undefined where there is no built CLI (the sources, as the tests run them).
+ */
+export function ownCliFolder(home: string): string | undefined {
+  if (!existsSync(CLI_ENTRY)) return undefined;
+  const hash = createHash("sha256")
+    .update(`${process.execPath}\n${CLI_ENTRY}`)
+    .digest("hex")
+    .slice(0, 12);
+  return join(home, "cli", hash);
 }
 
 /** One line of the env file: `NAME=value`, with an optional `export ` and optional quotes. */
@@ -198,6 +229,25 @@ export function taskWorkspaceSpellings(
   taskId: string,
 ): string[] {
   return workspaceSpellings(join(paths.workspaces, taskId));
+}
+
+/**
+ * The factory of the home `home` that has a workspace for the task `taskId`, or undefined when
+ * none does: an id that came from outside (a variable) counts only when the home knows it.
+ */
+export function factoryOfTask(
+  home: string,
+  taskId: string,
+): string | undefined {
+  if (!SAFE_ID.test(taskId)) return undefined;
+  const factories = join(home, "factories");
+  try {
+    return readdirSync(factories).find((id) =>
+      existsSync(join(factories, id, "workspaces", taskId)),
+    );
+  } catch {
+    return undefined; // no factory has run on this home
+  }
 }
 
 /** Seven to sixty-four hex digits: an abbreviated or full commit id (SHA-1 or SHA-256). */

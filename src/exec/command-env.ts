@@ -9,11 +9,16 @@
  * shell and the common tools need to work, and the names the machine allows
  * (`commands.env.pass` in `$OFS_HOME/config.yaml`). See docs/config.md.
  *
+ * On top of both, every command is told the runtime's own home (`OFS_HOME`) and finds the
+ * runtime's own CLI as `ofs` (first on its `PATH`), whatever the two groups and the factory say:
+ * an `ofs` a command runs is the runtime that runs the command, on the same home.
+ *
  * A proof command also loses the agents' model credentials even when `commands.env.pass` names
  * one (decision 238). Agent processes keep their own rule (`buildAgentEnv` in
  * `src/harness/env.ts`) and do not go through here.
  */
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
+import { ofsHome, ownCliFolder } from "./home.js";
 
 /**
  * The fixed list on a POSIX machine. One group per reason; nothing is added to it without a test
@@ -99,9 +104,35 @@ function allows(
   });
 }
 
+/** The key `env` holds `name` under: on Windows (`fold`) in whatever case it is written. */
+function keyOf(
+  env: NodeJS.ProcessEnv,
+  name: string,
+  fold: boolean,
+): string | undefined {
+  return Object.keys(env).find((key) =>
+    fold ? key.toUpperCase() === name : key === name,
+  );
+}
+
+/** Sets the runtime's home, and puts the folder of its own `ofs` first on the search path. */
+function addOwn(env: NodeJS.ProcessEnv, home: string, fold: boolean): void {
+  const given = keyOf(env, "OFS_HOME", fold);
+  if (given !== undefined) delete env[given];
+  env["OFS_HOME"] = home;
+  const cli = ownCliFolder(home);
+  if (cli === undefined) return;
+  const path = keyOf(env, "PATH", fold) ?? "PATH";
+  // Without a `PATH` a POSIX shell looks in its own default; naming one folder would end that.
+  const rest = env[path] || (fold ? "" : "/usr/bin:/bin");
+  env[path] = rest === "" ? cli : `${cli}${fold ? ";" : ":"}${rest}`;
+}
+
 /**
  * The environment of one command: the names of both groups, then what the runtime sets for the
- * command itself (`extra`), which wins over everything else.
+ * command itself (`extra`), which wins over both, then the runtime's home and its own `ofs`,
+ * which win over everything. It only builds the environment: the folder it puts on the path is
+ * written when a command starts (`commands.ts`).
  */
 export function buildCommandEnv(
   rule: CommandEnvRule = {},
@@ -124,6 +155,7 @@ export function buildCommandEnv(
   if (marker !== undefined) env[AGENT_SESSION_MARKER] = marker;
   for (const [name, value] of Object.entries(extra))
     if (value !== undefined) env[name] = value;
+  addOwn(env, ofsHome(parent), fold);
   return env;
 }
 

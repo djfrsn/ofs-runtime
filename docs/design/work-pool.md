@@ -105,8 +105,8 @@ record an agent reads over MCP does not carry it yet.
 for an agent inside a turn, and for a person in any shell. It prints one line to standard error
 when it has to wait and one when the wait ends, passes standard input, output and the exit code
 through, forwards `SIGINT`, `SIGTERM` and `SIGHUP` to the command's process group, and leaves
-the pool when it is cancelled. It finds its task from the folder it runs in (a task's
-workspace), so nothing is added to an agent's environment.
+the pool when it is cancelled. It finds its task from the `OFS_TASK_ID` of a command the
+runtime runs, else from the folder it runs in (a task's workspace), so nothing is added to an agent's environment.
 
 A turn's stall and wall limits do not count the time its task's commands spent waiting: the
 runner reads that time from the pool (an agent's tool call that is in progress is not activity,

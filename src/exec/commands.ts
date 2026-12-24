@@ -1,7 +1,17 @@
 import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { join } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import type { Readable, Writable } from "node:stream";
+import { pathToFileURL } from "node:url";
+import { CLI_ENTRY, ofsHome, ownCliFolder } from "./home.js";
 import type { ShellArgv } from "./shells.js";
 
 export interface CommandResult {
@@ -45,28 +55,22 @@ const POSIX = process.platform !== "win32";
  * heartbeat and other tasks keep running). Only the exit code decides success.
  *
  * The shell is this machine's (`/bin/sh` or `cmd.exe`): a check and a gate's `openIf` cannot
- * choose one. A command stage does (`runShellCommand`).
+ * choose one. A command stage does (`runShellCommand`). On macOS and Linux neither outlives the
+ * process that started it, however that process ended (`WATCH`).
  */
 export function runCommand(
   command: string,
   options: CommandOptions,
 ): Promise<CommandResult> {
-  const timed = options.cpu === true ? timedShell(command) : undefined;
   return watch(
     () =>
-      timed === undefined
-        ? spawn(command, {
+      POSIX
+        ? startWatched({ file: SH, args: ["-c", command] }, options)
+        : spawn(command, {
             cwd: options.cwd,
             env: options.env ?? process.env,
             shell: true,
-            detached: POSIX,
             stdio: ["ignore", "pipe", "pipe"],
-          })
-        : spawn(timed.file, timed.args, {
-            cwd: options.cwd,
-            env: options.env ?? process.env,
-            detached: true,
-            stdio: ["ignore", "pipe", "pipe", "pipe"],
           }),
     options,
   );
@@ -76,31 +80,50 @@ export function runCommand(
  * Runs a command stage's command: the shell the factory named is the program and the command is
  * one argument to it (`sh -c <command>`), never `spawn(..., { shell: true })`. Otherwise it is
  * run and stopped exactly as a check is.
+ *
+ * A program given by its bare name is started directly, without the watch: `shellArgv` gives
+ * one for a shell this machine does not have, and the start then fails naming it.
  */
 export function runShellCommand(
   argv: ShellArgv,
   options: CommandOptions,
 ): Promise<CommandResult> {
-  const timed =
-    options.cpu === true ? timedArgv(argv.file, argv.args) : undefined;
   return watch(
     () =>
-      timed === undefined
-        ? spawn(argv.file, argv.args, {
+      POSIX && isAbsolute(argv.file)
+        ? startWatched(argv, options)
+        : spawn(argv.file, argv.args, {
             cwd: options.cwd,
             env: options.env ?? process.env,
             windowsVerbatimArguments: argv.verbatim === true,
             detached: POSIX,
             stdio: ["ignore", "pipe", "pipe"],
-          })
-        : spawn(timed.file, timed.args, {
-            cwd: options.cwd,
-            env: options.env ?? process.env,
-            detached: true,
-            stdio: ["ignore", "pipe", "pipe", "pipe"],
           }),
     options,
   );
+}
+
+/**
+ * Starts a program under the watch: inside the shell that prints its times when they are asked
+ * for (descriptor 3 brings them), else as the started process itself, so that a signal which
+ * ends it is seen as one. Descriptor 4 is the pipe the watch reads.
+ */
+function startWatched(program: Argv, options: CommandOptions): Started {
+  const timed = options.cpu === true;
+  const { file, args } = timed ? timedArgv(program) : guardedArgv(program);
+  const child = spawn(file, args, {
+    cwd: options.cwd,
+    env: options.env ?? process.env,
+    detached: true,
+    stdio: ["ignore", "pipe", "pipe", "pipe", "pipe"],
+  });
+  const pipe = child.stdio[4];
+  if (!timed && pipe && "end" in pipe) {
+    // The watch may be gone already, killed with the group at the timeout.
+    pipe.on("error", () => {});
+    child.once("exit", () => pipe.end("\n"));
+  }
+  return child;
 }
 
 /** Collects the output of a started command and kills it at the timeout. */
@@ -109,6 +132,14 @@ function watch(
   options: CommandOptions,
 ): Promise<CommandResult> {
   const maxOutput = options.maxOutput ?? 16_000;
+  let child: Started;
+  try {
+    writeOwnCli(options.env ?? process.env);
+    child = start();
+  } catch (error) {
+    const why = error instanceof Error ? error.message : String(error);
+    return Promise.resolve({ exitCode: null, timedOut: false, output: why });
+  }
   return new Promise((resolve) => {
     let output = "";
     let stdout = "";
@@ -129,7 +160,6 @@ function watch(
       overflow = true;
       stdout = stdout.slice(0, limit);
     };
-    const child = start();
     const times = readTimes(child.stdio[3]);
     const finish = (exitCode: number | null): void => {
       if (settled) return;
@@ -146,7 +176,7 @@ function watch(
           text: overflow ? stdout : stdout + decoder.end(),
           overflow,
         };
-      const cpuMs = timedOut ? undefined : times();
+      const cpuMs = timedOut || options.cpu !== true ? undefined : times();
       if (cpuMs !== undefined) result.cpuMs = cpuMs;
       resolve(result);
     };
@@ -210,77 +240,148 @@ function stop(child: Started): void {
 }
 
 // ---------------------------------------------------------------------------
-// The processor time of a command's process tree
+// The `ofs` a command finds
 // ---------------------------------------------------------------------------
 
+const quotedForSh = (path: string): string =>
+  `'${path.replaceAll("'", String.raw`'\''`)}'`;
+
+interface CliFile {
+  name: string;
+  text: string;
+}
+
+/** The files of the folder: `ofs` for a POSIX shell, and on Windows `ofs.cmd` for the others. */
+function ownCliFiles(): CliFile[] {
+  const node = process.execPath;
+  const ofs = {
+    name: "ofs",
+    text: `#!/bin/sh\nexec ${quotedForSh(node)} ${quotedForSh(CLI_ENTRY)} "$@"\n`,
+  };
+  if (POSIX) return [ofs];
+  // `cmd` reads a batch file in the machine's old code page, so a path with any other letter
+  // must not stand in it: the CLI's goes into a module as a URL, which is ASCII, and a Node in
+  // such a folder is the one on the PATH.
+  const program = /^[\x20-\x7e]+$/.test(node)
+    ? `"${node.replaceAll("%", "%%")}"`
+    : "node";
+  return [
+    ofs,
+    { name: "ofs.cmd", text: `@${program} "%~dp0ofs.mjs" %*\r\n` },
+    {
+      name: "ofs.mjs",
+      text: `await import(${JSON.stringify(pathToFileURL(CLI_ENTRY).href)});\n`,
+    },
+  ];
+}
+
 /**
- * The processor time of a command's whole process tree (D-work-pool-9).
- *
- * Node reports nothing for a child: `process.resourceUsage()` covers the calling process only.
- * On macOS and Linux the command is therefore run by a shell that prints `times` to a pipe of
- * its own (file descriptor 3) after the command ended: the kernel's sum of user and system time
- * over every descendant that was waited for. It costs no sampling. A process that detached
- * itself is not in the sum, a command that ends its shell (`exec`, `exit`) or is killed prints
- * nothing, and Windows has no such shell: there the time is not known.
+ * Writes the folder with the runtime's own `ofs` when `env` has it first on its path and it is
+ * not there: beside its place and then renamed, so a folder that is there is whole.
  */
+function writeOwnCli(env: NodeJS.ProcessEnv): void {
+  const path = Object.keys(env).find((name) => name.toUpperCase() === "PATH");
+  const first = path === undefined ? undefined : env[path]?.split(delimiter)[0];
+  const folder = ownCliFolder(ofsHome(env));
+  if (folder === undefined || first !== folder || existsSync(folder)) return;
+  mkdirSync(dirname(folder), { recursive: true });
+  const made = mkdtempSync(`${folder}.`);
+  try {
+    for (const { name, text } of ownCliFiles())
+      writeFileSync(join(made, name), text, { mode: 0o755 });
+    renameSync(made, folder);
+  } catch (error) {
+    rmSync(made, { recursive: true, force: true });
+    // Another process put the same folder there first.
+    if (!existsSync(folder)) throw error;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The watch on a command, and the processor time of its process tree
+// ---------------------------------------------------------------------------
+
 /** A program and its arguments. */
 interface Argv {
   file: string;
-  args: string[];
+  args: readonly string[];
 }
 
 const SH = "/bin/sh";
-/** After the command: its status kept, the times printed to descriptor 3, which the command never sees. */
-const AFTER = '__ofs_status=$?; times >&3; exit "$__ofs_status"';
 
 /**
  * A watch inside the command's process group, for a command whose starter may be killed where
  * it cannot hand a signal on (SIGKILL, or a kill of the starter's own group, which the command
  * is not in). It reads descriptor 4, which only the starter holds open: when the starter is
  * gone, however it went, the read ends, and the watch ends the group, asking first. The
- * signals the group is sent do not end the watch itself.
+ * signals the group is sent do not end the watch itself. It tells the shell around the command
+ * first (USR1), so that one leaves the watch to finish: what the command started may still be
+ * there when the command itself has ended.
  */
 const WATCH =
-  "(trap '' INT TERM HUP; read -r _ <&4; kill -TERM -$$; sleep 2; kill -KILL -$$) " +
+  "__ofs_gone=; trap '__ofs_gone=1' USR1; " +
+  "(trap '' INT TERM HUP; read -r _ <&4; kill -USR1 $$; kill -TERM -$$; sleep 2; kill -KILL -$$) " +
   "3>&- >/dev/null 2>&1 & __ofs_watch=$!; ";
-/** After a watched command: the watch is ended before the times are printed. */
-const AFTER_WATCHED =
-  '__ofs_status=$?; kill -KILL "$__ofs_watch" 2>/dev/null; times >&3; exit "$__ofs_status"';
+/**
+ * After the command: its status kept, the watch ended (or, when the starter is gone, waited for:
+ * it kills this shell with the rest of the group; twice, as a signal ends the first wait), and
+ * the times printed to descriptor 3, which the command never sees.
+ */
+const AFTER =
+  '__ofs_status=$?; if [ -n "$__ofs_gone" ]; then wait; wait; fi; ' +
+  'kill -KILL "$__ofs_watch" 2>/dev/null; times >&3; exit "$__ofs_status"';
 
 /**
- * With `outlive`, the shell is not ended by a signal sent to the command's whole process group:
- * it waits for the command, so the command's own exit code and its times are still reported. The
- * signals are caught, not ignored, so the command itself starts with their default. The shell
- * outlives a signal, never its starter: the watch above ends the group when the starter is gone,
- * so the starter must open descriptor 4 as a pipe and keep its end.
+ * How to run a program so that it does not outlive its starter and the processor time of its
+ * tree is printed; undefined on Windows. The starter opens descriptors 3 and 4 as pipes, keeps
+ * its end of 4, and starts this in a process group of its own.
+ *
+ * The shell is not ended by a signal sent to the whole group: it waits for the command, so the
+ * command's own exit code and its times are still reported. The signals are caught, not
+ * ignored, so the command itself starts with their default.
+ *
+ * The times (D-work-pool-9): Node reports nothing for a child, `process.resourceUsage()` covers
+ * the calling process only. The shell's `times` is the kernel's sum of user and system time over
+ * every descendant that was waited for, and costs no sampling. A process that detached itself is
+ * not in the sum, a command that is killed with its group prints nothing, and Windows has no
+ * such shell: there the time is not known.
  */
-function wrapped(run: string, outlive: boolean): string {
-  return outlive
-    ? `trap : INT TERM HUP; ${WATCH}${run} 3>&- 4<&-; ${AFTER_WATCHED}`
-    : `${run} 3>&-; ${AFTER}`;
-}
-
-/** How to run a shell command line so that its tree's times are printed; undefined on Windows. */
-export function timedShell(command: string, outlive = false): Argv | undefined {
-  if (process.platform === "win32") return undefined;
-  // `eval` runs the line in this shell, as `sh -c <line>` would: no process is added.
-  return {
-    file: SH,
-    args: ["-c", wrapped('eval "$1"', outlive), "sh", command],
-  };
-}
-
-/** How to run a program with arguments the same way; undefined on Windows. */
-export function timedArgv(
+export function watchedArgv(
   file: string,
   args: readonly string[],
-  outlive = false,
 ): Argv | undefined {
-  if (process.platform === "win32") return undefined;
-  return {
-    file: SH,
-    args: ["-c", wrapped('"$@"', outlive), "sh", file, ...args],
-  };
+  return POSIX ? timedArgv({ file, args }) : undefined;
+}
+
+/** The program in a shell that keeps the watch and prints the times (`watchedArgv`). */
+function timedArgv({ file, args }: Argv): Argv {
+  const script = `trap : INT TERM HUP; ${WATCH}"$@" 3>&- 4<&-; ${AFTER}`;
+  return { file: SH, args: ["-c", script, "sh", file, ...args] };
+}
+
+/**
+ * The program under the watch alone, for a command whose times nobody asks for. The shell
+ * becomes the program (`exec`), so the starter sees how it ended: a shell around it reports a
+ * signal as 128 plus its number, which is also what `exit 143` gives. The watch is told by a
+ * line on descriptor 4 that the program ended; an end of the pipe without one means that the
+ * starter is gone. It is started from a shell that ends at once, so it is no child of the
+ * program, which may wait for all of its children.
+ */
+function guardedArgv({ file, args }: Argv): Argv {
+  const script =
+    "( (trap '' INT TERM HUP; read -r _ <&4 || " +
+    "{ kill -TERM -$$; sleep 2; kill -KILL -$$; }) 3>&- >/dev/null 2>&1 & ); " +
+    'exec "$@" 3>&- 4<&-';
+  return { file: SH, args: ["-c", script, "sh", file, ...args] };
+}
+
+/**
+ * The same for a shell command line. It has a shell of its own: a line that ends its shell
+ * (`exit`, `exec`) would otherwise end the one around it and leave the watch, whose pipe the
+ * starter then waits on for ever.
+ */
+export function watchedShell(command: string): Argv | undefined {
+  return watchedArgv(SH, ["-c", command]);
 }
 
 /** `0m1.230s` or `1m0,5s` as milliseconds. */
