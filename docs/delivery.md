@@ -1382,14 +1382,16 @@ land:
 | --- | --- |
 | `LAND_CHECK` | The command that checks the combination, run by this machine's shell (`sh`, or `cmd.exe` on Windows) in a temporary worktree at the commit that would land. The worktree is new: a check that needs installed packages installs them. It does not see the landing's own settings (`LAND_*`, `MEND_*`, `PULL_REQUEST`, `OFS_OUTPUTS_FILE`), so it runs as it does anywhere else. Empty: see below |
 | `LAND_CHECK_TIMEOUT_SECONDS` | The check's bound, default 1800. At it the check is stopped with what it started and the landing is `failed`. The stage's `timeoutSeconds` has to be longer: where it is not, a landing with a `LAND_CHECK` ends as `failed` before it checks anything, naming both |
+| `LAND_RECHECK` | Off (empty) by default. A command that runs again what failed in `LAND_CHECK`, for a failed check to be looked into before anybody is asked ([below](#when-the-landing-check-fails)); a check stopped at its bound is then `broken`. It does not see the landing's settings either, but for two variables of its own. Without a `LAND_CHECK` it is not used |
+| `LAND_RECHECK_TIMEOUT_SECONDS` | The bound of each of the two runs of `LAND_RECHECK`, default the check's. The check's bound and twice this one have to be shorter than the stage's `timeoutSeconds`, or the landing ends as `failed` before it checks anything, naming all three |
 | `LAND_BASE`, `LAND_REMOTE` | The base branch (the pull request's, else `main`) and the remote (`origin`) |
 | `LAND_TITLE`, `LAND_BODY` | The commit's message where there is no pull request to read; a factory may set them from its delivering stage's outputs |
-| `LAND_SLOT_STALE_SECONDS` | The age at which a held slot is taken over, default the check's bound plus 600 |
+| `LAND_SLOT_STALE_SECONDS` | The age at which a held slot is taken over, default the check's bound (or the recheck's, when that is on and longer) plus 600. The age counts from the start of the holder's newest check or recheck |
 | `PULL_REQUEST` | Optional. With `gh`, its title and body name the commit and it is closed after the push |
 
 **The stage's settings for a check.** The check runs inside the stage's command, so the
 stage's `timeoutSeconds` has to be longer than `LAND_CHECK_TIMEOUT_SECONDS` (plus the fetch and
-the push: 300 seconds more is ample), and `retry.timeoutSeconds` long enough for the landings
+the push: 300 seconds more is ample; with `LAND_RECHECK`, twice its bound more), and `retry.timeoutSeconds` long enough for the landings
 that wait their turn. The script reads the stage's limit from `OFS_STAGE_TIMEOUT_SECONDS`, which
 the runtime sets. **While the check runs the task is `running` and holds a run slot**
 (`limits.parallelRuns`); only a landing that waits its turn is `waiting_retry` and holds none.
@@ -1428,7 +1430,8 @@ the commit is on the base, and there is no check of the forge to run again.
 | `LAND_CHECK` is empty and the branch holds the base's tip | no check runs: the commit's tree is the branch's own, which the delivery's check ran on. `checked` in the outputs says so | |
 | `LAND_CHECK` is empty and the base moved since | `{ "result": "behind", "reason" }`: there is nothing to check the combination with, so the delivery's sync takes the base in and its checks run (D-land-direct-2) | |
 | `LAND_CHECK` is set | runs it on the combination, whether the base moved or not | |
-| the check fails, cannot be started, or passes its bound | `{ "result": "failed", "reason" }` with the end of its output (standard output and standard error in the order they were written, through one file beside the worktree; on Windows read from two pipes, so the end can be the end of either), at most 1,000 characters; the base is untouched. The factory's edge takes it to the gate, as a failed landing of the queue | |
+| the check fails, cannot be started, or passes its bound | `{ "result": "failed", "reason" }` with the end of its output (standard output and standard error in the order they were written, through one file beside the worktree; on Windows read from two pipes, so the end can be the end of either), at most 1,000 characters; the base is untouched. The factory's edge takes it to the gate, as a failed landing of the queue. With `LAND_RECHECK` a check that ran is looked into first ([below](#when-the-landing-check-fails)) | |
+| `LAND_RECHECK` is set, and less than 15 minutes ago this same commit of the branch met this same tip of the base and the tip failed the check too | exit 75; nothing is run | `landing: <base> at <commit> fails the check too, without this change; trying again later` |
 | the remote refuses the push and the base has moved | exit 75; the next run checks the new combination. Nothing is forced | `landing: <base> moved while the change was checked, landing again` |
 | the remote refuses the push and the base has not moved | `{ "result": "failed", "reason" }`: the remote's rules do not allow a direct landing, what to change, and the remote's own words when it sent any (never git's, which can quote the remote's address) | |
 | the remote takes the push | closes the pull request with a comment naming the commit, when there is one and `gh` reads it; `{ "result": "merged", "commit", "checked" }`. A pull request that could not be closed is a `note` in the outputs, never a failed landing. After a `LAND_CHECK` the `note` also holds the end of what the check printed, cut as for a failed one | |
@@ -1495,6 +1498,86 @@ finds it on the base says `merged` with it. Those references are removed after a
 - A push the remote refuses for a sign-in that may not push reads as a refusal by its rules.
 - The slot is one machine's. Two machines landing on one remote are kept right by the push and
   not kept from checking side by side.
+
+#### When the landing check fails
+
+By default a failed `LAND_CHECK` is `failed`, and the factory's edge takes the task to a person.
+With `LAND_RECHECK` the script first finds out what the failure is, and nobody is asked about a
+flaky test, a broken base or a change that breaks it (D-land-recheck-1). `LAND_RECHECK` is a command of the factory's that runs again
+what failed. It is run as `LAND_CHECK` is, with two variables: `LAND_RECHECK_OUTPUT` is the path of
+a file with the whole output of the failed check, and `LAND_RECHECK_ON` says whether this run is on
+the `change` or on the `base`. In this order:
+
+1. **Once more, with the change**, in the same temporary worktree. It passes: the failure was
+   flaky, and the change lands. The outcome's `note` names what was flaky: what the command printed
+   on a line `flaky: ...`, or without one the end of the failed check's output.
+2. **On the base's tip, without the change**, in a new worktree beside the first. It fails there
+   too: the base is broken, not the change. Nothing is pushed, and the landing exits 75 with
+   `landing: <base> at <commit> fails the check too, without this change; trying again later`, so
+   the stage's `retry` brings it back. For 15 minutes the looks that follow run nothing while the
+   branch and the base stay where they are, and give the slot back at once: a task that mends the
+   base needs it.
+3. **It passes there**: the change breaks the base. The outcome is
+   `{ "result": "broken", "reason": "..." }` with the end of both outputs, at most 1,000
+   characters, and nothing is pushed. When the branch does not hold the base's tip, `start` tells
+   the implementer that the base has moved and how to take it in first. The factory routes
+   `broken` to the stage that implements, which gets the outputs in its prompt as it gets those of
+   every stage before it.
+
+A check stopped at its bound is `broken` without a second run, and so is a change on which the
+recheck is stopped at its own. On the base, a run stopped at its bound counts as a failed one.
+`failed` stays for what no agent can mend: a push the remote refuses, settings that do not fit,
+and a command that could not be started, for which the shell's exit codes 126 and 127 count (9009
+on Windows).
+
+```yaml
+        env:
+          # ... as above
+          LAND_RECHECK: node factory/land/recheck.mjs
+          LAND_RECHECK_TIMEOUT_SECONDS: "2700"
+  to:
+    - stage: implement
+      when: The change fails the check on the newest commit of its target.
+      x-ofs:
+        when: { output: result, equals: broken }
+    # ... the edges for behind, failed and merged as above
+```
+
+A factory that turns it on writes that edge, and lets the first edge of its delivering stage take
+`in: [behind, broken]`: the repair was reviewed, so it goes back to the landing and the person who
+accepted the change is not asked again (D-land-recheck-3). A person is asked when the visits of
+`land` run out (`maxVisits` with `atVisitLimit`). To turn it off, leave `LAND_RECHECK` out.
+
+**What it costs.** Nothing for a landing whose check passes. A flaky failure costs one run of the
+recheck, a broken change or base two; the landing slot is held through all of them, so the landings
+behind it wait that much longer, and the stage's `timeoutSeconds` has to cover the check and both.
+
+**This factory's recheck** is [`factory/land/recheck.mjs`](../factory/land/recheck.mjs). Its check
+ends in `npm run check`, a chain that stops at its first failure, so it reads from the output which
+part failed, in the runtime, `ui/` or `app/`. When tests failed it runs their files alone, then the
+part they failed in once more in full, because a run with a failed test measures no coverage, and
+then every part the check had not reached. So a commit lands only when every part of the check has
+passed on it (D-land-recheck-2). When the output names no failed test (a type error, a pin, the
+formatter), it fails at once and runs nothing. On the base's tip it installs the packages first,
+leaves out the files and the parts that the base does not have, and where no test failed runs the
+part that did: without that a type error of the change's would read as a broken base.
+
+**What is left out.**
+
+- A failure that is flaky in two runs with the change and passes on the base reads as `broken`: the
+  implementer gets it, and the prompt of this factory tells them to run such a test alone.
+- When a change is broken and the base fails in another part, the landing waits for the base first.
+- That holds for a task that mends the base too ([below](#when-the-target-branch-is-red)): when its
+  own landing fails the check while the base is still red, it waits and keeps the other landings
+  waiting. It checks again when the base has moved or 15 minutes have passed, and the wait ends
+  with another outcome or with the stage's `retry`.
+- The exit codes 126 and 127 are read wherever in the check they come from: a change whose check
+  calls a program that is not installed goes to a person as `failed`.
+- `mend.mjs` tells a slot that was left by the check's bound alone, so where it is used the
+  recheck's bound may not be longer than the check's.
+- When the implementer takes in the base as `start` says, the review's diff also shows the commits
+  that came with it.
+- It has run against local repositories and stand-ins for npm only; no real landing has used it.
 
 ### When the target branch is red
 
