@@ -1,0 +1,230 @@
+/**
+ * Real repositories for the tests of `factory/land/direct.mjs`: a bare "origin", a checkout of it
+ * and a git worktree for each task, as the runtime gives a task one. The script is run as the
+ * program a command stage runs, in the task's worktree.
+ */
+import { execFileSync, spawn } from "node:child_process";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+import { landingPaths } from "../../factory/land/direct.mjs";
+import { copyCheckout, copyRemote } from "../helpers/repo-template.js";
+
+const DIRECT_SCRIPT = fileURLToPath(
+  new URL("../../factory/land/direct.mjs", import.meta.url),
+);
+
+/** What the script may write to its outputs file, and nothing else. */
+const Outputs = z.strictObject({
+  result: z.enum(["merged", "behind", "failed"]).optional(),
+  reason: z.string().optional(),
+  commit: z.string().optional(),
+  checked: z.string().optional(),
+  note: z.string().optional(),
+  waiting: z.string().optional(),
+});
+type LandOutputs = z.infer<typeof Outputs>;
+
+/** A check the factory names: one `node` call, so `cmd.exe` and `sh` run the same line. */
+export const CHECK = 'node -e "require(process.env.CHECK_FILE)"';
+
+const SEED = { "README.md": "demo\n" };
+
+export function git(cwd: string, ...args: string[]): string {
+  return execFileSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    stdio: "pipe",
+  }).trim();
+}
+
+export interface Landing {
+  dir: string;
+  origin: string;
+  work: string;
+  /** A task's worktree on a branch of its own, cut from `main`, with one commit of `files`. */
+  task: (name: string, files: Record<string, string>) => string;
+  /** A check script in a file of the test's folder; its path goes into `CHECK_FILE`. */
+  checkFile: (name: string, body: string) => string;
+  /** Runs the script in `cwd` to its end; `started` is told its process id. */
+  run: (
+    cwd: string,
+    env?: NodeJS.ProcessEnv,
+    started?: (pid: number) => void,
+  ) => Promise<Ran>;
+  /** The commits of `main` on the origin, newest first, as `<subject>`. */
+  subjects: () => string[];
+  tip: () => string;
+  /** Whether a landing left its slot, its temporary worktree or a worktree git still lists. */
+  leftovers: () => string[];
+  slot: string;
+  /** Where a test puts a worktree that a killed landing left. */
+  tree: string;
+  /** The temporary worktrees of this repository that are there now. */
+  trees: () => string[];
+  /** Names a process the test started, so `cleanUp` ends it. */
+  mine: (pid: number) => void;
+  /** Ends every process the test named, then removes the temporary worktrees and the folder. */
+  cleanUp: () => void;
+}
+
+interface Ran {
+  code: number | null;
+  err: string;
+  out: string;
+  outputs: LandOutputs | undefined;
+}
+
+let runs = 0;
+
+export function makeLanding(dir: string): Landing {
+  const origin = copyRemote(join(dir, "origin.git"), SEED);
+  const work = copyCheckout(join(dir, "work"), SEED, origin);
+  git(work, "config", "user.name", "ofs-test");
+  git(work, "config", "user.email", "ofs-test@example.invalid");
+  const paths = landingPaths(work);
+  const owned: number[] = [];
+  const trees = () =>
+    readdirSync(dirname(paths.trees))
+      .filter((name) => name.startsWith(basename(paths.trees)))
+      .map((name) => join(dirname(paths.trees), name));
+
+  const task = (name: string, files: Record<string, string>) => {
+    const tree = join(dir, name);
+    git(work, "worktree", "add", "-q", "-b", name, tree, "main");
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(tree, path)), { recursive: true });
+      writeFileSync(join(tree, path), text);
+    }
+    git(tree, "add", ".");
+    git(tree, "commit", "-q", "-m", `Add ${Object.keys(files).join(", ")}`);
+    return tree;
+  };
+
+  const run = (
+    cwd: string,
+    env: NodeJS.ProcessEnv = {},
+    started?: (pid: number) => void,
+  ) =>
+    new Promise<Ran>((done) => {
+      runs += 1;
+      const file = join(dir, `outputs-${runs}.json`);
+      writeFileSync(file, "");
+      const child = spawn(process.execPath, [DIRECT_SCRIPT], {
+        cwd,
+        env: {
+          ...process.env,
+          OFS_OUTPUTS_FILE: file,
+          OFS_TASK_ID: `task-of-${runs}`,
+          ...env,
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      if (child.pid !== undefined) started?.(child.pid);
+      let out = "";
+      let err = "";
+      child.stdout.on("data", (chunk) => {
+        out += String(chunk);
+      });
+      child.stderr.on("data", (chunk) => {
+        err += String(chunk);
+      });
+      child.on("close", (code) => {
+        const text = readFileSync(file, "utf8");
+        done({
+          code,
+          err,
+          out,
+          outputs: text === "" ? undefined : Outputs.parse(JSON.parse(text)),
+        });
+      });
+    });
+
+  return {
+    dir,
+    origin,
+    work,
+    task,
+    run,
+    checkFile: (name, body) => {
+      const file = join(dir, name);
+      writeFileSync(file, body);
+      return file;
+    },
+    subjects: () => git(origin, "log", "--format=%s", "main").split("\n"),
+    tip: () => git(origin, "rev-parse", "main"),
+    leftovers: () => [
+      ...(existsSync(paths.slot) ? ["slot"] : []),
+      ...trees().map(() => "tree"),
+      ...git(work, "worktree", "list", "--porcelain")
+        .split("\n")
+        .filter(
+          (line) => line.startsWith("worktree ") && /ofs-land-/.test(line),
+        ),
+    ],
+    slot: paths.slot,
+    tree: `${paths.trees}left`,
+    trees,
+    cleanUp: () => {
+      for (const pid of owned) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          // It ended by itself.
+        }
+      }
+      for (const tree of [...trees(), dir]) {
+        try {
+          rmSync(tree, {
+            recursive: true,
+            force: true,
+            maxRetries: 10,
+            retryDelay: 200,
+          });
+        } catch {
+          // A folder a process is still letting go of is the temporary folder's to lose.
+        }
+      }
+    },
+    mine: (pid) => {
+      owned.push(pid);
+    },
+  };
+}
+
+/** A hook of the bare repository that refuses every update of a branch, in the remote's words. */
+export function refuseUpdates(origin: string, words: string): void {
+  const hook = join(origin, "hooks", "update");
+  mkdirSync(dirname(hook), { recursive: true });
+  // Git runs a hook with its own `sh` on Windows too.
+  writeFileSync(hook, `#!/bin/sh\necho "${words}" >&2\nexit 1\n`);
+  chmodSync(hook, 0o755);
+}
+
+/** Waits until `file` is there. */
+export async function appears(file: string): Promise<void> {
+  const until = Date.now() + 30_000;
+  while (!existsSync(file)) {
+    if (Date.now() > until) throw new Error(`${file} did not appear`);
+    await new Promise((next) => setTimeout(next, 25));
+  }
+}
+
+/** Whether a process with this id is running. */
+export function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
