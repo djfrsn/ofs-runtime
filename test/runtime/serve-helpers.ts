@@ -24,7 +24,7 @@ import {
  * Windows refuses to remove a folder whose files a process still holds open.
  */
 export const temp = useTemp();
-const built = useBuiltCli("modules");
+const built = useBuiltCli("quick");
 
 /** The built CLI entry the tests' servers run from. */
 export const builtEntry = () => built.entry();

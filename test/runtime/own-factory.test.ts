@@ -53,7 +53,7 @@ import {
   useTemp,
 } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 const PR_URL = "https://github.com/gigabrain-os/ofs-runtime/pull/42";
 const REPOSITORY = "gigabrain-os/ofs-runtime";
 
@@ -243,7 +243,7 @@ function expectBaseCameFromTheLog(s: Setup, events: readonly OfsEvent[]): void {
   );
 }
 
-describe("a task of factory/", () => {
+describe.concurrent("a task of factory/", () => {
   it("implements, reviews, delivers and waits at the ship gate, and a rework round updates the same pull request", async () => {
     const s = await setup({
       files: CODE,
@@ -354,7 +354,7 @@ describe("a task of factory/", () => {
   });
 });
 
-describe("factory verification", () => {
+describe.concurrent("factory verification", () => {
   it("runs the gate only on the approved candidate after two kickbacks", async () => {
     const s = await setup({
       files: DOCS_ONLY,
