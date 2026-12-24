@@ -35,7 +35,11 @@ const Seen = z.object({
   moved: z.object({ base: z.array(z.string()), change: z.array(z.string()) }),
 });
 
-const Waits = z.looseObject({ since: z.number(), seen: z.number() });
+const Waits = z.looseObject({
+  task: z.string(),
+  since: z.number(),
+  seen: z.number(),
+});
 
 export const SHORT = {
   LAND_MOVED_CHECK: 'node -e "require(process.env.SHORT_FILE)"',
@@ -140,8 +144,8 @@ export function useBatch() {
 
   /**
    * What the landings of `names` leave when they wait in this order for a slot that is then free,
-   * without running them: `waitInLine` does. That the two are the same is checked in
-   * `direct-batch.test.ts`.
+   * without running them: `waitInLine` does. `direct-batch.test.ts` checks that `line` is the same
+   * after both: the same records under the same names, in the same order.
    */
   function inLine(names: string[], env: NodeJS.ProcessEnv): void {
     mkdirSync(waiting(), { recursive: true });
@@ -157,19 +161,19 @@ export function useBatch() {
     }
   }
 
-  /** The records of the landings that wait, by their file, without the times. */
+  /**
+   * The records of the landings that wait and their files, the one that came first in front. The
+   * times are left out, as they differ from run to run: `since` is what gives the order.
+   */
   const line = () =>
-    Object.fromEntries(
-      readdirSync(waiting()).map((name) => {
-        const text = readFileSync(join(waiting(), name), "utf8");
-        const {
-          since: _since,
-          seen: _seen,
-          ...record
-        } = Waits.parse(JSON.parse(text));
-        return [name, record];
-      }),
-    );
+    readdirSync(waiting())
+      .map((file) => {
+        const text = readFileSync(join(waiting(), file), "utf8");
+        const { since, seen: _seen, ...record } = Waits.parse(JSON.parse(text));
+        return { since, left: { file, ...record } };
+      })
+      .toSorted((one, other) => one.since - other.since)
+      .map(({ left }) => left);
 
   /** The landings of `names` look in this order, and wait for a slot that is then free. */
   async function waitInLine(names: string[], env: NodeJS.ProcessEnv) {

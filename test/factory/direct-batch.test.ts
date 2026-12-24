@@ -4,7 +4,7 @@
  * What stops a batch halfway is in `direct-batch-stops.test.ts`.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { batchFailed } from "../../factory/land/direct.mjs";
@@ -30,12 +30,14 @@ describe("several changes that wait for the slot", () => {
     const before = t.at.tip();
     abc();
     const { env, runs } = checking();
-    await waitInLine(ABC, env);
-    // What the other tests of a batch start from is what these three landings left.
-    const left = line();
-    expect(Object.keys(left)).toHaveLength(3);
+    // The other tests of a batch start from `inLine`: it leaves what the three landings leave, in
+    // the order they came. This test lands from what the landings themselves left.
     inLine(ABC, env);
-    expect(line()).toEqual(left);
+    const written = line();
+    rmSync(join(dirname(t.at.slot), "waiting"), { recursive: true });
+    await waitInLine(ABC, env);
+    expect(line().map(({ task }) => task)).toEqual(ABC);
+    expect(line()).toEqual(written);
 
     const a = await look("t-a", { ...env, LAND_TITLE: "Title of a" });
 

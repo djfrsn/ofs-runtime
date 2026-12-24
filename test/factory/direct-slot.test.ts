@@ -24,6 +24,7 @@ import {
 } from "../../factory/land/direct.mjs";
 import type { RetrySpec } from "../../src/exec/config.js";
 import { retryInterval } from "../../src/exec/retry.js";
+import { DEAD_PID } from "../helpers/dead-pid.js";
 import { fakeGh } from "../helpers/fake-gh.js";
 import { refOf } from "../helpers/repo-again.js";
 import {
@@ -46,9 +47,6 @@ beforeEach(() => {
 afterEach(() => {
   at.cleanUp();
 });
-
-/** The id of a process that is gone: higher than any system gives one, so none has it again. */
-const GONE = 2_147_483_644;
 
 function holdSlot(holder: {
   pid: number;
@@ -151,22 +149,14 @@ describe("the landing slot", () => {
 });
 
 describe("a slot that is held or was left", () => {
-  it("takes over the slot of a process that is gone, another task's or its own, and removes the worktree it left before it checks", async () => {
+  it("takes over the slot of a process that is gone, another task's or its own", async () => {
     const a = at.task("task-a", { "a.txt": "a\n" });
-    git(at.work, "worktree", "add", "-q", "--detach", at.tree, "main");
-    writeFileSync(join(at.tree, "left-behind.txt"), "half a check\n");
-    holdSlot({ pid: GONE, at: Date.now(), task: "gone" });
-    // Fails where the old worktree's file is still there.
-    const clean = at.checkFile(
-      "clean.cjs",
-      'if (require("node:fs").existsSync("left-behind.txt")) process.exit(1);',
-    );
-    const ran = await at.run(a, { LAND_CHECK: CHECK, CHECK_FILE: clean });
-    expect(ran.outputs?.result, ran.outputs?.reason ?? ran.err).toBe("merged");
-    expect(at.leftovers()).toEqual([]);
+    holdSlot({ pid: DEAD_PID, at: Date.now(), task: "gone" });
+    const ran = await at.run(a);
+    expect(ran.outputs?.result, ran.err).toBe("merged");
 
     const b = at.task("task-b", { "b.txt": "b\n" });
-    holdSlot({ pid: GONE, at: Date.now(), task: "task-b" });
+    holdSlot({ pid: DEAD_PID, at: Date.now(), task: "task-b" });
     const own = await at.run(b, {
       OFS_TASK_ID: "task-b",
       LAND_CHECK: CHECK,
@@ -304,7 +294,7 @@ describe("what a killed landing leaves", () => {
     at.mine(pid);
     try {
       holdSlot({
-        pid: GONE,
+        pid: DEAD_PID,
         at: Date.now(),
         task: "long-ago",
         check: pid,
@@ -323,6 +313,25 @@ describe("what a killed landing leaves", () => {
     } finally {
       theirs.kill("SIGKILL");
     }
+  });
+
+  it("removes the worktree a killed landing left before it checks", async () => {
+    const a = at.task("task-a", { "a.txt": "a\n" });
+    git(at.work, "worktree", "add", "-q", "--detach", at.tree, "main");
+    writeFileSync(join(at.tree, "left-behind.txt"), "half a check\n");
+    holdSlot({ pid: DEAD_PID, at: Date.now(), task: "killed" });
+    // Fails where the old worktree's file is still there.
+    const clean = at.checkFile(
+      "clean.cjs",
+      'if (require("node:fs").existsSync("left-behind.txt")) process.exit(1);',
+    );
+
+    const ran = await at.run(a, { LAND_CHECK: CHECK, CHECK_FILE: clean });
+
+    expect(ran.outputs?.result, ran.outputs?.reason ?? ran.err + ran.out).toBe(
+      "merged",
+    );
+    expect(at.leftovers()).toEqual([]);
   });
 });
 
