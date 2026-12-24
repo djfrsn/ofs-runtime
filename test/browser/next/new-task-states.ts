@@ -13,13 +13,18 @@ type Typing = (page: Page) => Promise<void>;
 export const fill = (page: Page, label: string, text: string) =>
   page.getByRole("main").getByLabel(label).fill(text);
 
-export async function attach(page: Page, ...paths: string[]): Promise<void> {
-  await page.getByRole("button", { name: "Attach a file" }).click();
-  const path = page.getByLabel("Path of the file");
-  for (const one of paths) {
-    await path.fill(one);
-    await page.keyboard.press("Enter");
-  }
+/** Chooses made-up files of these names in the system's own chooser, which + opens. */
+export async function attach(page: Page, ...names: string[]): Promise<void> {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Attach files" }).click();
+  const files = await chooser;
+  await files.setFiles(
+    names.map((name) => ({
+      name,
+      mimeType: "text/plain",
+      buffer: Buffer.from(`The text of ${name}`),
+    })),
+  );
 }
 
 export const HOSTILE =
@@ -52,8 +57,7 @@ export const STATES: [
         "Criteria",
         "It still merges with no conflict. ".repeat(12),
       );
-      await attach(page, `docs/${"a-name-with-no-break-".repeat(8)}.md`);
-      await page.keyboard.press("Escape");
+      await attach(page, `${"a-name-with-no-break-".repeat(8)}.md`);
     },
     /ofs run 'Check that it still merges\./,
   ],
@@ -125,13 +129,12 @@ export const STATES: [
     "empty",
     async (page) => {
       await fill(page, "Request", HOSTILE);
-      await attach(page, "docs/design.html", "notes.md");
-      await page.keyboard.press("Escape");
+      await attach(page, "design.html", "notes.md");
     },
-    /--attach docs\/design\.html --attach notes\.md/,
+    /--attach design\.html --attach notes\.md/,
   ],
   [
-    "attaching",
+    "not-attached",
     "empty",
     async (page) => {
       await attach(page, "picture.png");

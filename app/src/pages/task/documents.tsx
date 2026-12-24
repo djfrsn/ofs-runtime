@@ -1,19 +1,16 @@
 /**
- * The Documents view of a task: the documents attached to it (a spec, a design, a mock-up), and
- * one of them shown. The page never makes a document part of itself: an HTML document is framed
- * from its own address (`/api/task/<id>/document/<name>`, which the server answers under the
- * document's own policy), and Markdown and plain text are read as text. A file that a command stage
- * listed and could not attach stands in the list too, with the reason.
+ * One document of a task (a spec, a design, a mock-up), opened from the list of its artifacts. The
+ * page never makes a document part of itself: an HTML document is framed from its own address
+ * (`/api/task/<id>/document/<name>`, which the server answers under the document's own policy), and
+ * Markdown and plain text are read as text.
  */
 import { useQuery } from "@tanstack/react-query";
 import {
   DocumentFrame,
-  DocumentItem,
-  DocumentLeftOut,
   DocumentSaid,
   DocumentShown,
-  Documents,
   DocumentText,
+  OpenDocument,
 } from "../../kit/documents.tsx";
 import { useServices } from "../../shell/services.ts";
 import { documentPath } from "./depth-reads.ts";
@@ -39,24 +36,6 @@ function sizeText(bytes: number): string {
 const versionPath = (task: string, one: DocumentData) =>
   `${documentPath(task, one.name)}?version=${one.version}`;
 
-function By(props: { readonly document: DocumentData }) {
-  const { by, size } = props.document;
-  return (
-    <>
-      attached{" "}
-      {by?.stage === undefined ? (
-        "with the task"
-      ) : (
-        <>
-          by <code>{by.stage}</code>
-        </>
-      )}{" "}
-      · {sizeText(size)}
-    </>
-  );
-}
-
-/** Markdown and plain text: read as text, and shown as text. */
 function Text(props: {
   readonly task: string;
   readonly document: DocumentData;
@@ -79,66 +58,46 @@ function Text(props: {
   return <DocumentText text={read.data} label={props.document.name} />;
 }
 
-export function DocumentsView(props: {
+/** The document the address names, in the place of the timeline. */
+export function DocumentView(props: {
   readonly task: TaskData;
+  readonly name: string;
   readonly now: string;
 }) {
-  const { task, now } = props;
-  const documents = task.documents ?? [];
-  const [place, go] = useTaskPlace(task.factory.id, task.id);
-  const shown = documents.find((one) => one.name === place.doc) ?? documents[0];
-  const html = shown?.kind === "html";
+  const { task, name, now } = props;
+  const [, go] = useTaskPlace(task.factory.id, task.id);
+  const shown = task.documents?.find((one) => one.name === name);
   return (
-    <Documents
-      count={documents.length}
-      about="Given to later stages as text"
-      note="A stage can attach a spec, a design or a mock-up as one self-contained HTML file."
-      list={
-        <>
-          {documents.map((one) => (
-            <DocumentItem
-              key={one.name}
-              name={one.name}
-              by={<By document={one} />}
-              chosen={one.name === shown?.name}
-              onChoose={() => go({ view: "documents", doc: one.name })}
-            />
-          ))}
-          {(task.documentsLeftOut ?? []).map((one) => (
-            <DocumentLeftOut
-              key={`${one.stage} ${one.path}`}
-              path={one.path}
-              stage={one.stage}
-              reason={one.reason}
-            />
-          ))}
-        </>
-      }
-    >
+    <OpenDocument key={name} onBack={() => go({ view: "timeline" })}>
       {shown === undefined ? (
-        <DocumentSaid text="No document is attached to this task." />
+        <DocumentSaid text={`This task has no document named ${name}.`} />
       ) : (
         <DocumentShown
           name={shown.name}
-          safe={html ? "Sandboxed · can't reach this page" : undefined}
+          safe={
+            shown.kind === "html"
+              ? "Sandboxed · can't reach this page"
+              : undefined
+          }
           facts={[
             KIND_WORDS.get(shown.kind) ?? shown.kind,
             `version ${shown.version}`,
+            sizeText(shown.size),
             ago(shown.at, now),
           ].join(" · ")}
           open={versionPath(task.id, shown)}
         >
-          {html ? (
+          {shown.kind === "html" ? (
             <DocumentFrame
               key={versionPath(task.id, shown)}
               title={shown.title === "" ? shown.name : shown.title}
               src={versionPath(task.id, shown)}
             />
           ) : (
-            <Text key={shown.name} task={task.id} document={shown} />
+            <Text task={task.id} document={shown} />
           )}
         </DocumentShown>
       )}
-    </Documents>
+    </OpenDocument>
   );
 }

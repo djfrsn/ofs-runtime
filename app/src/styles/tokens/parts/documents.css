@@ -1,17 +1,11 @@
 /* Layer 3, for one part: what `kit/documents.css` alone uses. */
 :root {
   /*
-   * The documents of a task: the list of them, each a card with its tile, and under it the frame
-   * one of them is shown in, apart from the page.
+   * A document of a task: the way back to the task, and under it the frame the document is shown
+   * in, apart from the page.
    */
-  --ofs-size-documents-list: 240px;
-  --ofs-size-documents-gap: 12px;
-  --ofs-pad-documents-head: 0 0 12px;
-  --ofs-pad-documents-item: 10px 12px;
-  --ofs-size-documents-tile: 28px;
-  --ofs-size-documents-item-gap: 10px;
-  --ofs-size-documents-between: 8px;
-  --ofs-pad-documents-note: 12px 2px 0;
+  --ofs-pad-documents-back: 2px 0 12px;
+  --ofs-size-documents-back-gap: 6px;
   --ofs-pad-documents-bar: 10px 14px 12px;
   --ofs-size-documents-bar-gap: 8px;
   --ofs-pad-documents-safe: 2px 8px;
@@ -19,6 +13,5 @@
   --ofs-size-documents-open: 14px;
   --ofs-size-documents-frame: 760px;
   --ofs-pad-documents-text: 16px;
-  --ofs-size-documents-lines: 1px;
   --ofs-surface-document: var(--ofs-grey-0);
 }

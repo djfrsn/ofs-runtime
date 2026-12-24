@@ -106,7 +106,7 @@
 }
 
 .ofs-pull-note > .kit-icon {
-  width: var(--ofs-size-pull-entry-icon);
+  width: var(--ofs-size-pull-note-icon);
   height: var(--ofs-size-pull-note-line);
   flex: none;
   color: var(--ofs-ink-quiet);
@@ -275,80 +275,4 @@ a.ofs-pull-check-name:hover {
 
 .ofs-pull-fold > summary:hover {
   color: var(--ofs-ink-900);
-}
-
-.ofs-pull-entries {
-  padding: var(--ofs-space-2);
-}
-
-.ofs-pull-entries > p {
-  margin: 0;
-  padding: var(--ofs-pad-pull-entry);
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-note);
-}
-
-.ofs-pull-entry {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  padding: var(--ofs-pad-pull-entry);
-  border-radius: var(--ofs-radius-lg);
-  color: var(--ofs-ink-900);
-  gap: var(--ofs-size-disclosure-gap);
-  text-decoration: none;
-  transition: background var(--ofs-duration-hover) var(--ofs-ease);
-}
-
-a.ofs-pull-entry:hover {
-  background: var(--ofs-surface-hover);
-}
-
-.ofs-pull-entry-tile {
-  display: flex;
-  width: var(--ofs-size-pull-entry-tile);
-  height: var(--ofs-size-pull-entry-tile);
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--ofs-radius-md);
-  background: var(--ofs-stage-implement-wash);
-  color: var(--ofs-status-merge);
-}
-
-.ofs-pull-entry-tile > .kit-icon {
-  width: var(--ofs-size-pull-entry-icon);
-  height: var(--ofs-size-pull-entry-icon);
-}
-
-.ofs-pull-entry-words {
-  display: grid;
-  min-width: 0;
-  gap: var(--ofs-size-nudge);
-}
-
-.ofs-pull-entry-words > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ofs-pull-entry-words > :first-child {
-  font: var(--ofs-text-label);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-pull-entry-words > :last-child {
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-micro);
-  line-height: var(--ofs-line-single);
-}
-
-/* On a phone what is said of a check goes under its name, whole. */
-@container style(--ofs-phone: 1) {
-  .ofs-pull-check-detail,
-  .ofs-pull-entry-words > span {
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
 }
