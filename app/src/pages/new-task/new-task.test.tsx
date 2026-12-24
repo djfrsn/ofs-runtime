@@ -116,38 +116,54 @@ test("a key that would be refused is marked, and there is no command until it is
   expect(command()).toContain("--ticket OFS-13");
 });
 
-test("a file is attached by its path, shown in the box, and taken away again", async () => {
-  await open("empty");
-  type("Request", "Build the field");
-  fireEvent.click(button("Attach a file"));
+/** Chooses files in the system's chooser, which the button opens. */
+async function choose(...files: File[]) {
+  const input = main().querySelector<HTMLInputElement>("input[type=file]");
+  if (input === null) throw new Error("no field for files");
+  const opened = vi.spyOn(input, "click").mockImplementation(() => undefined);
+  fireEvent.click(button("Attach files"));
+  expect(opened).toHaveBeenCalledOnce();
+  opened.mockRestore();
+  fireEvent.change(input, { target: { files } });
   await pass();
-  const dialog = screen.getByRole("dialog", { name: "Attach a file" });
-  const path = within(dialog).getByLabelText("Path of the file");
-  const attach = within(dialog).getByRole("button", { name: "Attach" });
+}
 
-  fireEvent.change(path, { target: { value: "picture.png" } });
-  fireEvent.click(attach);
-  expect(dialog.textContent).toContain("A document is an .html, .htm, .md");
-  expect(command()).not.toContain("--attach");
-
-  fireEvent.change(path, { target: { value: " docs/design.html " } });
-  expect(dialog.textContent).not.toContain("Error:");
-  fireEvent.click(attach);
-  fireEvent.change(path, { target: { value: "notes.md" } });
-  fireEvent.click(attach);
-  fireEvent.change(path, { target: { value: "notes.md" } });
-  fireEvent.click(attach);
-  expect(dialog.textContent).toContain("attached already");
-  expect(command()).toBe(
-    "ofs run 'Build the field' --factory storefront-00000001 --attach docs/design.html --attach notes.md",
+test("+ opens the system's chooser: what is chosen is shown in the box, taken away again, and sent with the task", async () => {
+  const server = await open("starts");
+  type("Request", "Build the field");
+  await choose(
+    new File(["<h1>Field</h1>"], "design.html"),
+    new File(["png"], "picture.png"),
+    new File(["Say thanks"], "My notes.md"),
   );
-
-  fireEvent.click(
-    screen.getByRole("button", { name: "Remove docs/design.html" }),
+  expect(screen.queryByLabelText("Path of the file")).toBeNull();
+  expect(document.body.textContent).toContain("picture.png");
+  expect(document.body.textContent).toContain(
+    "A document is an .html, .htm, .md or .txt file.",
   );
   expect(command()).toBe(
-    "ofs run 'Build the field' --factory storefront-00000001 --attach notes.md",
+    "ofs run 'Build the field' --factory storefront-00000001 --attach design.html --attach My-notes.md",
   );
+  expect(main().textContent).toContain(
+    "reads each attached file from the disk",
+  );
+  fireEvent.click(button("Remove design.html"));
+  await pass();
+  expect(command()).toBe(
+    "ofs run 'Build the field' --factory storefront-00000001 --attach My-notes.md",
+  );
+  fireEvent.click(button("Start task"));
+  await pass();
+  expect(server.sent).toEqual([
+    [
+      "/api/act/start",
+      {
+        factory: "storefront-00000001",
+        request: "Build the field",
+        documents: [{ name: "My-notes.md", content: "Say thanks" }],
+      },
+    ],
+  ]);
 });
 
 test("what the control room cannot do is drawn off, and does nothing; a server without acting routes starts no task", async () => {
@@ -241,23 +257,11 @@ test("a start the server refuses is said under the fields in its words, and can 
   expect(server.sent).toHaveLength(2);
 });
 
-test("a problem in a field, an attached file and a read-only server each turn the button off and say why", async () => {
+test("a problem in a field and a read-only server each turn the button off and say why", async () => {
   const server = await open("starts");
   type("Request", "Fix the login");
   type("Ticket", "t-k3m9qa");
   expect(button("Start task").getAttribute("aria-disabled")).toBe("true");
-  type("Ticket", "");
-  fireEvent.click(button("Attach a file"));
-  await pass();
-  const dialog = screen.getByRole("dialog", { name: "Attach a file" });
-  fireEvent.change(within(dialog).getByLabelText("Path of the file"), {
-    target: { value: "notes.md" },
-  });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Attach" }));
-  expect(button("Start task").getAttribute("aria-disabled")).toBe("true");
-  expect(main().textContent).toContain(
-    "a task with attached files starts from your terminal",
-  );
   fireEvent.click(button("Start task"));
   await pass();
   expect(server.sent).toEqual([]);

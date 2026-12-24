@@ -1,0 +1,123 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/artifacts.css";
+
+.ofs-artifacts {
+  padding: var(--ofs-space-2);
+}
+
+.ofs-artifacts > p {
+  margin: 0;
+  padding: var(--ofs-pad-artifact);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+.ofs-artifacts-head {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-artifacts-head);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-artifacts-head > span {
+  padding: var(--ofs-pad-nav-pill);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-artifact {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: var(--ofs-pad-artifact);
+  border-radius: var(--ofs-radius-lg);
+  color: var(--ofs-ink-900);
+  gap: var(--ofs-size-disclosure-gap);
+  text-decoration: none;
+  transition: background var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+a.ofs-artifact:hover {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-artifact-tile {
+  display: flex;
+  width: var(--ofs-size-artifact-tile);
+  height: var(--ofs-size-artifact-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-stage-implement-wash);
+  color: var(--ofs-status-merge);
+}
+
+.ofs-artifact-tile[data-look="text"] {
+  background: var(--ofs-status-run-bg);
+  color: var(--ofs-status-run);
+}
+
+.ofs-artifact-tile > .kit-icon {
+  width: var(--ofs-size-artifact-icon);
+  height: var(--ofs-size-artifact-icon);
+}
+
+.ofs-artifact-words {
+  display: grid;
+  min-width: 0;
+  gap: var(--ofs-size-nudge);
+}
+
+.ofs-artifact-words > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-artifact-words > :first-child {
+  font: var(--ofs-text-label);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-artifact-words > :last-child {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+}
+
+/* On a phone what is said of a check goes under its name, whole. */
+@container style(--ofs-phone: 1) {
+  .ofs-pull-check-detail,
+  .ofs-artifact-words > span {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
+/* The one that is open in the page. */
+.ofs-artifact[aria-current="true"] {
+  background: var(--ofs-accent-wash);
+}
+
+/* Not there to open: only what it was to be, and why it is not. */
+.ofs-artifact-left-out {
+  display: grid;
+  min-width: 0;
+  padding: var(--ofs-pad-artifact);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-size-nudge);
+  overflow-wrap: anywhere;
+}
+
+.ofs-artifact-left-out > :first-child {
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-label);
+}

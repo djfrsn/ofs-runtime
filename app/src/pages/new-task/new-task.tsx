@@ -5,10 +5,10 @@
  * design has that `ofs run` has no flag for is drawn off.
  */
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
-import { Button } from "../../kit/button.tsx";
+import { useRef, useState } from "react";
 import {
   Composer,
+  RequestFiles,
   RequestMark,
   RequestPick,
   RequestSend,
@@ -18,11 +18,17 @@ import {
   Suggestions,
 } from "../../kit/composer.tsx";
 import { TextArea, TextField } from "../../kit/field.tsx";
-import { Grid, Stack } from "../../kit/layout.tsx";
-import { Popover } from "../../kit/overlay.tsx";
+import { Grid } from "../../kit/layout.tsx";
+import { useToast } from "../../kit/toast.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
-import { attachProblem, commandOf, problemsOf } from "./command.ts";
+import {
+  type Attached,
+  type Chosen,
+  DOCUMENT_ENDINGS,
+  withFiles,
+} from "./attach.ts";
+import { commandOf, problemsOf } from "./command.ts";
 import { repositoriesQuery } from "./reads.ts";
 import { Result } from "./result.tsx";
 import { useStart } from "./start.ts";
@@ -44,53 +50,6 @@ export function repositoryWords(
   return more.length === 0 ? short(first) : `${short(first)} +${more.length}`;
 }
 
-/** The path of a document, typed: a page cannot learn where a chosen file is on the disk. */
-function Attach(props: {
-  readonly attached: readonly string[];
-  readonly onAttach: (path: string) => void;
-}) {
-  const [path, setPath] = useState("");
-  const [error, setError] = useState<string>();
-  const attach = (event: FormEvent) => {
-    event.preventDefault();
-    const typed = path.trim();
-    const problem = attachProblem(typed, props.attached);
-    setError(problem);
-    if (problem !== undefined) return;
-    props.onAttach(typed);
-    setPath("");
-  };
-  return (
-    <Popover
-      title="Attach a file"
-      trigger={<RequestTool label="Attach a file" mark="add" />}
-    >
-      <form onSubmit={attach}>
-        <Stack gap="small">
-          <TextField
-            label="Path of the file"
-            hint="An .html, .htm, .md or .txt file, as your terminal finds it."
-            error={error}
-            value={path}
-            placeholder="docs/design.md"
-            spellCheck={false}
-            autoComplete="off"
-            onChange={(event) => {
-              setPath(event.target.value);
-              setError(undefined);
-            }}
-          />
-          <div>
-            <Button type="submit" size="small">
-              Attach
-            </Button>
-          </div>
-        </Stack>
-      </form>
-    </Popover>
-  );
-}
-
 /** What stands in the command where the criteria's file is named: the page holds no file. */
 export const CRITERIA_FILE = "<a file with the criteria>";
 
@@ -100,15 +59,47 @@ function whyNot(
   has: {
     readonly request: boolean;
     readonly command: boolean;
-    readonly attached: boolean;
   },
 ): string | undefined {
   if (may === undefined) return "Asking the server";
   if (may !== true) return "This control room cannot start a task";
   if (!has.request) return "Write a request first";
   if (!has.command) return "Put right what is marked first";
-  if (has.attached) return "A task with attached files starts from a terminal";
   return undefined;
+}
+
+/** The files that were chosen, and the way to add more: what cannot be added is said in a toast. */
+function useAttached() {
+  const toast = useToast();
+  const [attached, setAttached] = useState<readonly Attached[]>([]);
+  // Files are read in turn, so a second choice never loses what the first one added.
+  const latest = useRef<Promise<readonly Attached[]>>(Promise.resolve([]));
+  const change = (
+    to: (have: readonly Attached[]) => Promise<readonly Attached[]>,
+  ) => {
+    latest.current = latest.current.then(to);
+    latest.current.then(setAttached, () => undefined);
+  };
+  return {
+    attached,
+    add: (files: readonly Chosen[]) =>
+      change(async (have) => {
+        const read = await withFiles(have, files);
+        for (const { file, reason } of read.refused)
+          toast({
+            state: "warn",
+            word: "Not attached",
+            title: file,
+            description: reason,
+            id: `attach-${file}`,
+          });
+        return read.attached;
+      }),
+    remove: (name: string) =>
+      change((have) =>
+        Promise.resolve(have.filter((one) => one.name !== name)),
+      ),
+  };
 }
 
 export function Page({ factory }: PageProps) {
@@ -118,7 +109,7 @@ export function Page({ factory }: PageProps) {
   const [ticket, setTicket] = useState("");
   const [name, setName] = useState("");
   const [criteria, setCriteria] = useState("");
-  const [attach, setAttach] = useState<readonly string[]>([]);
+  const { attached, add, remove } = useAttached();
   // The command takes criteria as a file, and the page as text: the command says where it goes.
   const entered = {
     factory,
@@ -126,7 +117,7 @@ export function Page({ factory }: PageProps) {
     ticket,
     name,
     criteria: criteria.trim() === "" ? "" : CRITERIA_FILE,
-    attach,
+    attach: attached.map((one) => one.name),
   };
   const problems = problemsOf(entered);
   const starting = useStart();
@@ -134,7 +125,6 @@ export function Page({ factory }: PageProps) {
   const why = whyNot(starting.may, {
     request: request.trim() !== "",
     command: command !== undefined,
-    attached: attach.length > 0,
   });
   const start = () =>
     starting.start({
@@ -143,6 +133,7 @@ export function Page({ factory }: PageProps) {
       ...(ticket.trim() !== "" && { ticket: ticket.trim() }),
       ...(name.trim() !== "" && { name: name.trim() }),
       ...(criteria.trim() !== "" && { criteria }),
+      ...(attached.length > 0 && { documents: [...attached] }),
     });
   // At rest the page is the design's alone. What the design has no place for comes with the first
   // word of a request, and goes with the last when nothing was entered in it.
@@ -157,21 +148,22 @@ export function Page({ factory }: PageProps) {
         value={request}
         onChange={(event) => setRequest(event.target.value)}
         marks={
-          attach.length > 0 &&
-          attach.map((path) => (
+          attached.length > 0 &&
+          attached.map((one) => (
             <RequestMark
-              key={path}
-              text={path}
-              removeLabel={`Remove ${path}`}
-              onRemove={() => setAttach(attach.filter((one) => one !== path))}
+              key={one.name}
+              text={one.name}
+              removeLabel={`Remove ${one.name}`}
+              onRemove={() => remove(one.name)}
             />
           ))
         }
         tools={
           <>
-            <Attach
-              attached={attach}
-              onAttach={(path) => setAttach([...attach, path])}
+            <RequestFiles
+              label="Attach files"
+              endings={DOCUMENT_ENDINGS}
+              onChoose={add}
             />
             <RequestTool label="Templates" mark={{ letter: "T" }} off />
             <RequestPick
@@ -229,7 +221,7 @@ export function Page({ factory }: PageProps) {
             command={command}
             may={starting.may}
             refused={starting.refused}
-            attached={attach.length}
+            attached={attached.length}
             criteria={criteria.trim() !== ""}
           />
         </>

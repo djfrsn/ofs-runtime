@@ -1,4 +1,4 @@
-/** Made-up answers for the Documents view of a task. Every name is made up. */
+/** Made-up answers for the documents of a task. Every name is made up. */
 import { minutesAgo } from "../../data/made-up.ts";
 import { LONG, UNBROKEN } from "../../kit/samples.ts";
 import { type PageState, PlainText } from "../bench.ts";
@@ -79,7 +79,7 @@ export const DOCUMENT_STATES: readonly (readonly [string, PageState])[] = [
       "Documents: a text document, and an HTML one beside it",
       "t-doc1",
       [NOTES, DESIGN],
-      "?view=documents",
+      "?view=documents&doc=notes.md",
       [[NOTES, NOTES_TEXT]],
     ),
   ],
@@ -130,7 +130,7 @@ export const DOCUMENT_STATES: readonly (readonly [string, PageState])[] = [
       "Documents: one that cannot be read",
       "t-doc4",
       [NOTES],
-      "?view=documents",
+      "?view=documents&doc=notes.md",
     ),
   ],
   [
@@ -139,7 +139,7 @@ export const DOCUMENT_STATES: readonly (readonly [string, PageState])[] = [
       "Documents: long names",
       "t-doc5",
       [LONG_DOC, DESIGN],
-      "?view=documents",
+      `?view=documents&doc=${UNBROKEN}.md`,
       [[LONG_DOC, `${LONG}\n${UNBROKEN}`]],
     ),
   ],

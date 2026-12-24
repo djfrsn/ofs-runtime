@@ -24,12 +24,16 @@ afterEach(() => {
 
 const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-/** Opens a state; `then` is what the server answers from now on, told by its stream. */
-async function open(state: string) {
+/**
+ * Opens a state, with `search` in its address; `then` is what the server answers from now on, told
+ * by its stream.
+ */
+async function open(state: string, search = "") {
   const server = seededServer(`task/${state}`);
   if (server === undefined) throw new Error(`no state ${state}`);
   let since: ReadonlyMap<string, object> = new Map();
-  const { ask } = server.services;
+  const { ask, addresses } = server.services;
+  addresses.go(addresses.current() + search);
   const services = {
     ...server.services,
     ask: async (path: string) => {
@@ -111,10 +115,8 @@ test("a gate that takes any words has no answers to choose: the button leads to 
   expect(document.activeElement?.tagName).toBe("TEXTAREA");
 });
 
-test("from another view of the task the button opens the timeline, where the question is", async () => {
-  await open("waiting");
-  fireEvent.click(screen.getByRole("tab", { name: /Documents/ }));
-  await pass();
+test("from an open document the button leads back to the timeline, where the question is", async () => {
+  await open("waiting", "?view=documents&doc=spec.html");
   expect(screen.queryByRole("region", { name: /^Human gate/ })).toBeNull();
   go();
   expect(focusedGate()).toBe("Human gate: ship, after review");

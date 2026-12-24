@@ -1,7 +1,8 @@
 /**
  * What the files of the model check share: the bounds of the gate and of the full run, those of
  * commands of known time, and the run of a list of cases (`work-model.test.ts`,
- * `work-model-turns.test.ts`, `work-model-backfill.test.ts`, `work-model-times.test.ts`).
+ * `work-model-turns.test.ts`, `work-model-first.test.ts`, `work-model-backfill.test.ts`,
+ * `work-model-times.test.ts`).
  */
 import type { Weight } from "../../src/exec/work.js";
 import { hasTimes, hasUrgent, type Bounds } from "./work-model.js";

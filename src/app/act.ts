@@ -42,6 +42,11 @@ export type RunnerAct = (typeof RUNNER_ACTS)[number];
 export const ACT_TOKEN_HEADER = "x-ofs-act-token";
 /** The most bytes the body of an act may have. */
 export const ACT_BODY_LIMIT = 256 * 1024;
+/**
+ * The most bytes the body of a start may have: the documents of one task (8 MiB together,
+ * `src/documents/types.ts`) as JSON, which writes a quote or a line's end in two bytes.
+ */
+export const START_BODY_LIMIT = 20 * 1024 * 1024;
 
 const line = (max: number) => z.string().trim().min(1).max(max);
 
@@ -139,6 +144,8 @@ export type Answered = z.infer<typeof Answered>;
 /**
  * A task to start, as `ofs run --detach` takes one. `criteria` is the text of a criteria file (a
  * list, numbered or with `-`, or paragraphs separated by a blank line), never the path of one.
+ * `documents` are the files a person chose, each by its name with its whole text: what `--attach`
+ * reads from the disk, the page sends, and the server opens no file for it.
  */
 export const StartBody = z.strictObject({
   factory: line(200),
@@ -146,6 +153,10 @@ export const StartBody = z.strictObject({
   ticket: line(200).optional(),
   name: line(1000).optional(),
   criteria: z.string().max(400_000).optional(),
+  documents: z
+    .array(z.strictObject({ name: line(200), content: z.string() }))
+    .max(100)
+    .optional(),
 });
 export type StartBody = z.infer<typeof StartBody>;
 

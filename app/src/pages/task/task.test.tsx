@@ -117,14 +117,10 @@ test("a gate this session may not answer shows the command of the first answer, 
 
 test("what is not built is drawn, switched off: no link, and it says so", async () => {
   await open("waiting");
-  const off = ["Rename the task", "Artifacts", "When you send", "Add a file"];
-  for (const name of off) {
-    const [control] = screen.getAllByRole(
-      name === "Artifacts" ? "tab" : "button",
-      {
-        name: new RegExp(`^${name}`),
-      },
-    );
+  for (const name of ["Rename the task", "When you send", "Add a file"]) {
+    const [control] = screen.getAllByRole("button", {
+      name: new RegExp(`^${name}`),
+    });
     expect(control?.getAttribute("aria-disabled")).toBe("true");
     expect(control?.closest("a")).toBeNull();
   }

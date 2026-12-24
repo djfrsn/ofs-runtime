@@ -1,86 +1,39 @@
 /**
- * The documents of a task: the list of them, and one shown apart from the page. A document is a
+ * A document of a task, shown apart from the page. A document is a
  * page a person or an agent wrote. It is never part of this page: an HTML document stands in a
  * frame with an empty `sandbox` (no script, no origin of the page, no form, no way out of the
  * frame), from an address that serves it under its own policy; any other document is text.
  */
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import "./documents.css";
-import { CountPill } from "./pill.tsx";
 import { RecordIcon } from "./record-icon.tsx";
 
-/** The view: its heading with how many, what the documents are for, the list and the one shown. */
-export const Documents = (props: {
-  readonly count: number;
-  /** What becomes of them, at the end of the heading's line. */
-  readonly about?: string;
-  readonly list: ReactNode;
-  /** A quiet line under the list. */
-  readonly note?: string;
+/** A document that is open in the place of the timeline, and over it the way back to the task. */
+export function OpenDocument(props: {
+  readonly onBack: () => void;
   readonly children: ReactNode;
-}) => (
-  <div className="ofs-documents">
-    <div className="ofs-documents-head">
-      <h2 className="ofs-documents-title">Documents</h2>
-      <CountPill count={props.count} label="documents" />
-      {props.about !== undefined && (
-        <span className="ofs-documents-about">{props.about}</span>
-      )}
-    </div>
-    <div className="ofs-documents-columns">
-      <div>
-        <ul className="ofs-documents-list">{props.list}</ul>
-        {props.note !== undefined && (
-          <p className="ofs-documents-note">{props.note}</p>
-        )}
-      </div>
+}) {
+  const back = useRef<HTMLButtonElement>(null);
+  // Chosen from a list that stands below the page on a phone: what was opened comes into view.
+  // The braces matter: a browser may answer the call with a promise, which is no clean-up.
+  useEffect(() => {
+    void back.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+  return (
+    <section className="ofs-documents" aria-label="Document">
+      <button
+        ref={back}
+        type="button"
+        className="ofs-documents-back"
+        onClick={props.onBack}
+      >
+        <RecordIcon name="back" />
+        Back to task
+      </button>
       {props.children}
-    </div>
-  </div>
-);
-
-/** One document of the list: its name, and who attached it and how large it is. */
-export const DocumentItem = (props: {
-  readonly name: string;
-  readonly by: ReactNode;
-  readonly chosen: boolean;
-  readonly onChoose: () => void;
-}) => (
-  <li>
-    <button
-      type="button"
-      className="ofs-documents-item"
-      aria-current={props.chosen ? "true" : undefined}
-      onClick={props.onChoose}
-    >
-      <span className="ofs-documents-tile">
-        <RecordIcon name="file" />
-      </span>
-      <span className="ofs-documents-words">
-        <span className="ofs-documents-name" title={props.name}>
-          {props.name}
-        </span>
-        <span className="ofs-documents-by">{props.by}</span>
-      </span>
-    </button>
-  </li>
-);
-
-/** A file a command stage listed that could not be attached: nothing to open, only why. */
-export const DocumentLeftOut = (props: {
-  readonly path: string;
-  readonly stage: string;
-  readonly reason: string;
-}) => (
-  <li className="ofs-documents-left-out">
-    <span className="ofs-documents-name" title={props.path}>
-      {props.path}
-    </span>
-    <span className="ofs-documents-by">
-      not attached by <code>{props.stage}</code>: {props.reason}
-    </span>
-  </li>
-);
+    </section>
+  );
+}
 
 /** The bar over a document that is shown, and under it the document (`children`). */
 export const DocumentShown = (props: {

@@ -1,5 +1,5 @@
 /**
- * The tasks of a factory as the rows of the list: which tab each is under, what its row says, and
+ * The tasks of the answer as the rows of the list: which tab each is under, what its row says, and
  * which of them are shown for the filters. Pure, so each rule is tested alone.
  */
 import { moneyText, timeText } from "../../kit/format.ts";
@@ -241,15 +241,15 @@ export interface Listed {
   readonly words: string;
 }
 
-function listed(task: TaskData, data: TasksData, factory: string): Listed {
-  const { id, name, ticket, title, rework, stepIns } = task;
+function listed(task: TaskData, data: TasksData, every: boolean): Listed {
+  const { id, name, ticket, title, rework, stepIns, factory } = task;
   // By its name alone, or by the key people report it by, or by the first line of its request.
   const text = [name, ticket, title, id].find((word) => word) ?? id;
   const said = saidOf(task, data.runtimeAlive);
   const cost = costOf(task.cost);
   const row: LongRow = {
     id,
-    to: { kind: "inside", path: taskAddress(factory, id) },
+    to: { kind: "inside", path: taskAddress(factory.id, id) },
     text,
     key: ticket === text ? undefined : ticket,
     ...said,
@@ -269,6 +269,7 @@ function listed(task: TaskData, data: TasksData, factory: string): Listed {
     task.stage,
     said.state,
     said.pill?.word,
+    every && factory.name,
   ]
     .filter((word) => word)
     .join("\n")
@@ -276,9 +277,25 @@ function listed(task: TaskData, data: TasksData, factory: string): Listed {
   return { task, tab: tabOf(task), row, words };
 }
 
-/** Every task of the answer, in the server's order: newest first. */
-export const listOf = (data: TasksData, factory: string): Listed[] =>
-  data.tasks.map((task) => listed(task, data, factory));
+/**
+ * Every task of the answer, in the server's order: newest first. Of `every` factory, a search looks
+ * through the name of the factory too.
+ */
+export const listOf = (data: TasksData, every = false): Listed[] =>
+  data.tasks.map((task) => listed(task, data, every));
+
+/** What each factory of the answer is called, by its id: two checkouts of one have one name. */
+export const factoryNames = ({
+  factories,
+}: TasksData): ReadonlyMap<string, string> =>
+  new Map(
+    factories.map(({ id, name }) => [
+      id,
+      factories.filter((other) => other.name === name).length > 1
+        ? `${name} (${id})`
+        : name,
+    ]),
+  );
 
 /** How many tasks are under each tab, whatever else narrows the list. */
 export function countsOf(list: readonly Listed[]) {
@@ -323,13 +340,14 @@ export const automationsOf = (list: readonly Listed[]): string[] =>
   ].toSorted();
 
 function matches({ task, tab, words }: Listed, filters: Filters): boolean {
-  const { ids, stage, trigger, q } = filters;
+  const { ids, factory, stage, trigger, q } = filters;
   if (filters.tab !== "all" && tab !== filters.tab) return false;
   if (filters.by !== "all") {
     const byHand = task.finishedByHand !== undefined;
     if (byHand !== (filters.by === "hand")) return false;
   }
   if (ids.length > 0 && !ids.includes(task.id)) return false;
+  if (factory !== "" && task.factory.id !== factory) return false;
   if (stage !== "" && task.stage !== stage) return false;
   if (trigger !== "" && triggerOf(task) !== trigger) return false;
   return words.includes(q.trim().toLowerCase());

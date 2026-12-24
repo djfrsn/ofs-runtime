@@ -64,13 +64,15 @@ test("an address that names nothing is known as that, with the factory it begins
 test.each([
   ["", `/${SHOP}/dashboard`],
   ["#/", `/${SHOP}/dashboard`],
-  ["#/tasks", `/${SHOP}/tasks`],
-  ["#/tasks?status=failed", `/${SHOP}/tasks?status=failed`],
+  ["#/tasks", `/${SHOP}/all-tasks`],
+  ["#/tasks?status=failed", `/${SHOP}/all-tasks?status=failed`],
   [`#/tasks?factory=${DOCS}&status=failed`, `/${DOCS}/tasks?status=failed`],
   ["#/tasks?ids=t-1,t-2", `/${DOCS}/tasks?ids=t-1%2Ct-2`],
   ["#/task/t-1", `/${DOCS}/tasks/t-1`],
   ["#/task/t-1/e-e-9", `/${DOCS}/tasks/t-1/events/e-9`],
-  ["#/inbox", `/${SHOP}/inbox`],
+  // What was of every factory still is, unless the address named one.
+  ["#/inbox", `/${SHOP}/dashboard`],
+  [`#/inbox?factory=${DOCS}`, `/${DOCS}/inbox`],
   ["#/factory", `/${SHOP}/blueprint`],
   [`#/factory/${DOCS}`, `/${DOCS}/blueprint`],
   [`#/factory/${DOCS}?stage=review`, `/${DOCS}/blueprint?stage=review`],
