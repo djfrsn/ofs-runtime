@@ -81,13 +81,10 @@ test.each([
   expect(main()).toContain(words);
 });
 
-test("each state of the workbench is one of these, and the page says task and never run", async () => {
-  for (const state of BENCH.keys()) {
-    await open(state);
-    // A stage runs, and a task is never called a run.
-    expect(main()).not.toMatch(/\b(?<!has )runs?\b(?! again)/);
-    cleanup();
-  }
+test.each([...BENCH.keys()])("%s says task and never run", async (state) => {
+  await open(state);
+  // A stage runs, and a task is never called a run.
+  expect(main()).not.toMatch(/\b(?<!has )runs?\b(?! again)/);
 });
 
 test("the name of the task is the page's heading, under the way back to the tasks", async () => {
