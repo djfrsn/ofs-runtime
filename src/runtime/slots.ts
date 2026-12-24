@@ -218,23 +218,33 @@ export function freeSlot(db: DatabaseSync, owner: string): void {
   db.prepare("DELETE FROM urgent_slots WHERE owner = ?").run(owner);
 }
 
-const taskRows = z.array(z.object({ task_id: z.string() }));
-
 /**
- * The urgent tasks that hold a run slot, whose commands go first in the work pool. None in a
- * database that no version with this table has written to.
+ * The urgent tasks that hold a run slot, whose commands go first in the work pool. A slot of a
+ * process that is gone or silent does not count, though nobody has freed it yet. None in a
+ * database without the two tables: the pool may have made it before any task ran.
  */
-export function urgentTasks(db: DatabaseSync): ReadonlySet<string> {
-  const there = db
+export function urgentTasks(
+  db: DatabaseSync,
+  stale: Stale,
+): ReadonlySet<string> {
+  const tables = db
     .prepare(
-      "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'urgent_slots'",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('slots', 'urgent_slots')",
     )
-    .get();
-  if (there === undefined) return new Set();
-  const rows = taskRows.parse(
-    db.prepare("SELECT task_id FROM urgent_slots").all(),
+    .all();
+  if (tables.length < 2) return new Set();
+  const rows = slotRows.parse(
+    db
+      .prepare(
+        "SELECT owner, pid, factory_id, task_id, heartbeat_at FROM slots WHERE owner IN (SELECT owner FROM urgent_slots)",
+      )
+      .all(),
   );
-  return new Set(rows.map((row) => row.task_id));
+  return new Set(
+    rows
+      .filter((row) => !stale(row.pid, row.heartbeat_at))
+      .map((row) => row.task_id),
+  );
 }
 
 /** A slot, with how long the task waited for it: absent when the first ask was given one. */

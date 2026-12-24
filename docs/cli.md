@@ -2399,10 +2399,11 @@ ofs exec -- "npm run build && npm test"     # one word with a blank in it is a s
   the command runs at once and is not counted again.
 - It finds the task it runs for from `OFS_TASK_ID`, which the runtime sets for the commands it
   runs, when this home has a workspace for that task, and else from the folder it is in (a
-  task's workspace). In an agent's session (`OFS_AGENT_SESSION` is set) only the folder counts,
-  so an agent cannot take the turn of another task by naming it. That is a guard against a
-  shortcut and not a wall: a command started in another task's workspace counts as that task's.
-  It reads no machine config.
+  task's workspace, or the checkout its proof commands run in). In an agent's session
+  (`OFS_AGENT_SESSION` is set, as it is for a proof command) only the folder counts, so an agent
+  cannot take the turn of another task by naming it. That is a guard against a shortcut and not a
+  wall: a command started in another task's folder counts as that task's. It reads no machine
+  config.
 - In a command the runtime runs (a stage's command, a check, a gate's `openIf`, a step), `ofs` is
   always the CLI of the runtime that runs it, on that runtime's home: the runtime puts a folder
   with it (`$OFS_HOME/cli/<hash>`) first on the command's `PATH`, on macOS, Linux and Windows. No

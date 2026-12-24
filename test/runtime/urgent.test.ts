@@ -4,6 +4,8 @@
  * processes ask. The clock is the test's own. The factory side is in `urgent-factory.test.ts`,
  * the order of the pool in the model check (docs/work-pool.md, "Checked").
  */
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import type { WorkAsk } from "../../src/exec/work.js";
 import { MachineState } from "../../src/runtime/machine.js";
@@ -151,7 +153,7 @@ describe("the work pool, for a task that goes first", () => {
     };
     const labels = (rows: "holders" | "waiters") =>
       readWorkPool(env, { now: clock.now, staleMs })[rows].map((r) => r.label);
-    return { clock, slots, a: open(), b: open(), labels };
+    return { env, clock, slots, a: open(), b: open(), labels };
   }
 
   it("grants its command first, its checks as its agent's, and stops nothing that runs", async () => {
@@ -200,9 +202,15 @@ describe("the work pool, for a task that goes first", () => {
   });
 
   it("knows a task by its run slot: without one its commands wait their turn", async () => {
-    for (const running of [true, false]) {
-      const { slots, a, b } = pools();
-      if (!running) slots[0]?.release();
+    for (const slot of ["held", "given back", "of a killed runner"]) {
+      const { env, slots, a, b } = pools();
+      if (slot === "given back") slots[0]?.release();
+      if (slot === "of a killed runner") {
+        // Nobody has asked for a slot since, so its rows are still there.
+        const db = new DatabaseSync(join(env.OFS_HOME, "runtime.db"));
+        db.exec("UPDATE slots SET pid = 2147483646 WHERE task_id = 't-u1'");
+        db.close();
+      }
       // Task t-u1 was granted units last, so by the turns alone the other one is next.
       const holder = await b.enter(all("t-u1", "first"));
       const waiting = [
@@ -211,7 +219,7 @@ describe("the work pool, for a task that goes first", () => {
       ];
       holder.done();
       const next = await Promise.race(waiting);
-      expect(next.label).toBe(running ? "u1" : "old");
+      expect(next.label, slot).toBe(slot === "held" ? "u1" : "old");
       next.held.done();
       for (const one of await Promise.all(waiting)) one.held.done();
     }

@@ -154,15 +154,15 @@ export function readWorkPool(
     const now = options.now ?? Date.now();
     const staleMs = options.staleMs ?? 60_000;
     const force = inForce(db);
-    const rows = allEntries(db).filter(
-      (r) => pidAlive(r.pid) && r.heartbeatAt >= now - staleMs,
-    );
+    const stale = (pid: number, heartbeatAt: number) =>
+      !pidAlive(pid) || heartbeatAt < now - staleMs;
+    const rows = allEntries(db).filter((r) => !stale(r.pid, r.heartbeatAt));
     const behind = turnsBehind(rows, {
       size: force.size,
       now,
       passMs: PASS_MS,
       turns: readTurns(db),
-      urgent: urgentTasks(db),
+      urgent: urgentTasks(db, stale),
     });
     const command = (r: (typeof rows)[number]): PoolCommand => {
       const out: PoolCommand = {

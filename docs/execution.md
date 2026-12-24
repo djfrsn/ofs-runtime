@@ -1775,7 +1775,7 @@ opens it to write.
 
 **Tasks that go first.** With `urgent: true` (a boolean, default `false`; anything else is an
 error of `ofs validate`) the tasks the trigger starts go first: such a task gets the next free
-run slot before every other task of every factory on the machine, whichever process asks
+run slot before every ordinary task of every factory on the machine, whichever process asks
 (`ofs start`, `ofs run`, `ofs resume`), and its commands get the next free units of the work
 pool. Nothing that runs is stopped, and two such tasks take turns as others do. What it can and
 cannot do to the other tasks is in [work-pool.md](work-pool.md#a-task-that-goes-first). It is

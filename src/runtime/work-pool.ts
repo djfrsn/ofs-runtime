@@ -257,9 +257,13 @@ export class WorkPool {
     | { behind: WorkHolder[]; size: number; used: number } {
     const { size } = inForce(this.db);
     const turns = readTurns(this.db);
-    const urgent = urgentTasks(this.db);
+    const clock = this.clock();
+    const urgent = urgentTasks(
+      this.db,
+      (pid, beat) => !pidAlive(pid) || beat < clock.now - clock.staleMs,
+    );
     const rule = {
-      ...this.clock(),
+      ...clock,
       size,
       passMs: this.passMs,
       turns,
