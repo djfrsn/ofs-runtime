@@ -88,6 +88,58 @@ describe("a file's span", () => {
     ]);
   });
 
+  describe("of a report written in another checkout", () => {
+    const FILES = new Set([
+      "test/a.test.ts",
+      "test/b.test.ts",
+      "ui/test/a.test.ts",
+      "ui/src/page.ts",
+    ]);
+    const names = (...written: string[]) =>
+      fileSpans(
+        report(written.map((name) => ({ name, seconds: 1 }))),
+        ROOT,
+        FILES,
+      ).map(({ name }) => name);
+
+    it("is named by its path in the repository, from either system", () => {
+      expect(names("D:/a/repo/repo/test/a.test.ts")).toEqual([
+        "test/a.test.ts",
+      ]);
+      expect(names("D:\\a\\repo\\repo\\test\\a.test.ts")).toEqual([
+        "test/a.test.ts",
+      ]);
+      expect(names("/home/other/copy/test/a.test.ts")).toEqual([
+        "test/a.test.ts",
+      ]);
+      // Shards whose runners had their checkouts in two places.
+      expect(names("C:/w/test/a.test.ts", "D:/w/test/b.test.ts")).toEqual([
+        "test/a.test.ts",
+        "test/b.test.ts",
+      ]);
+    });
+
+    it("keeps its whole path when the repository has no such file, and takes no other's name", () => {
+      const inside = ["D:/r/test/a.test.ts", "D:/r/test/b.test.ts"];
+      for (const strange of [
+        "D:/r/test/gone.test.ts",
+        // Each ends like `test/b.test.ts`, which is another file.
+        "D:/r/ui/test/b.test.ts",
+        "D:/r/node_modules/dep/test/b.test.ts",
+      ]) {
+        expect(names(...inside, strange)).toEqual([
+          "test/a.test.ts",
+          "test/b.test.ts",
+          strange,
+        ]);
+      }
+      expect(names("D:/r/ui/test/b.test.ts")).toEqual([
+        "D:/r/ui/test/b.test.ts",
+      ]);
+      expect(names("D:/r/ui/test/a.test.ts")).toEqual(["ui/test/a.test.ts"]);
+    });
+  });
+
   it("keeps both spans of a file that two projects ran", () => {
     const name = `${ROOT}/test/ui/server.test.ts`;
     const spans = fileSpans(
