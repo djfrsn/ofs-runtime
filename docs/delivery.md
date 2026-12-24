@@ -1005,6 +1005,7 @@ would still come back after the gate, which is what the option is there to preve
 | passed | where the review says: `deliver` or `implement` | `green` |
 | failed, and their workflow run has ended | `implement`, also when the review approved. The outputs name the failed jobs and hold the end of the output of up to six of them (60 lines or 3,000 characters each), and the implementer's prompt has them beside the review's findings | `red` |
 | failed, and this commit was sent back for them before: the implementer changed nothing | where the review says; the landing runs the failed jobs once more, as for any commit | `red` |
+| failed, and `main`'s newest commit fails every one of them too | where the review says, and `reason` says it: they judge `main` and not this change, and the watch on `main` mends it | `unused` |
 | have not ended, or the forge does not answer | it waits (`waiting: early checks: ...`), and looks again every 30 seconds | |
 | have not ended `EARLY_LIMIT_SECONDS` (1800) after the review | where the review says, and `reason` says that the checks were not waited for | `unused` |
 | never start, because the pull request conflicts with `main` (the forge then runs none), or `main` requires no check | where the review says | `unused` |
