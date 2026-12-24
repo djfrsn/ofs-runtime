@@ -78,4 +78,53 @@ export interface TaskPayloadMap {
     change: Json;
     actor?: Actor;
   };
+  "task.near_match": NearMatchFound | NearMatchRefused;
+}
+
+/** One file in which a task's change and a commit's differ. A line starts with its `+` or `-`. */
+export interface NearMatchFile {
+  path: string;
+  /** The task's repository the file is in, when it is not the commit's. */
+  repo?: string;
+  /** Set for a file only one of the two changes has: a binary one is then listed without lines. */
+  only?: "task" | "target";
+  /** How many lines only the task's change has, and the first of them. */
+  taskLines: number;
+  onlyTask: string[];
+  /** How many lines only the commit's change has, and the first of them. */
+  targetLines: number;
+  onlyTarget: string[];
+}
+
+/**
+ * The runner found a commit of the target that holds most of a failed or cancelled task's change
+ * (`src/runtime/near-match.ts`, docs/cli.md "A near match"). It resolves nothing: a person answers.
+ */
+export interface NearMatchFound {
+  kind: "found";
+  /** The repository of the commit, as `workspace.prepared` names it. */
+  repo: string;
+  /** Full commit id. */
+  commit: string;
+  title: string;
+  /** Its committer date, ISO 8601. */
+  committedAt: string;
+  /** Of the `total` lines the task added or removed, how many the commit adds or removes too. */
+  matching: number;
+  total: number;
+  /** The files that differ: the first of `filesTotal`. */
+  files: NearMatchFile[];
+  filesTotal: number;
+}
+
+/** A person or a delegate said that a commit is not the task's work (`ofs resolve --refuse`). */
+export interface NearMatchRefused extends DelegatedFields {
+  kind: "refused";
+  repo: string;
+  commit: string;
+  note?: string;
+  by: string;
+  channel: string;
+  interactive?: boolean;
+  actor?: Actor;
 }

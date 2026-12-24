@@ -137,14 +137,16 @@ async function resolveFactory(
  * A task may also be named by its **ticket key** (decision 403), which is not a shape a folder
  * can be told from, so `--note` — required for a task and meaningless for a factory — is what says
  * the argument is a task: `ofs resolve 0.2.5-2 --note "..."`. `--as`, which a factory has no use
- * for either, says it too.
+ * for either, says it too, and so do the two answers to a near match.
  */
 export async function resolveAction(
   context: CliContext,
   target: string,
   opts: SourceFlags & ResolveTaskFlags & { json?: boolean },
 ): Promise<void> {
-  const ofTask = opts.note !== undefined || opts.as !== undefined;
+  const ofTask = [opts.note, opts.as, opts.confirm, opts.refuse].some(
+    (flag) => flag !== undefined,
+  );
   if (TASK_ID_PATTERN.test(target) || ofTask) {
     const { resolveTaskAction } = await import("./resolve-task.js");
     return resolveTaskAction(context, target, opts);
