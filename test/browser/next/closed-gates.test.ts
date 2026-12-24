@@ -19,6 +19,7 @@ import {
   writeFactory,
 } from "../../runtime/helpers.js";
 import { SHOTS } from "../helpers.js";
+import { settled } from "./support.js";
 
 /** The page as built (`npm run test:browser` builds first). */
 const PAGE = join(import.meta.dirname, "../../../dist/app/page");
@@ -69,6 +70,7 @@ it("the page of a task says of a gate its command kept closed that it was not op
     await page.goto(`${r.origin}/#/task/${taskIdFrom(started.out)}`);
     const line = page.locator(".ofs-gate-line");
     await line.waitFor();
+    await settled(page);
     expect((await line.innerText()).replace(/\s+/g, " ")).toBe(
       "ship after implement Not opened · exit 3 exited 3",
     );
