@@ -341,6 +341,8 @@ export interface RunSignals {
   quit?: AbortSignal | undefined;
   /** Called before each step: aborts the signals above for a request nobody has read yet. */
   look?: () => void;
+  /** How long the task waited for its run slot, for its `slot.waited`; undefined: it did not. */
+  slotWaitedMs?: number | undefined;
   /** Who started or resumed this run, for its `runner.started`. */
   actor?: Actor | undefined;
   /** Who asked for the stop, for the `runner.stopped` of a run the stop ended. */
@@ -606,6 +608,8 @@ interface RunnerState {
   started: boolean;
   /** Who started this run (`RunSignals.actor`). */
   actor: Actor | undefined;
+  /** How long the task waited for its slot (`RunSignals.slotWaitedMs`). */
+  slotWaitedMs: number | undefined;
   /** Who stopped it, when a stop was asked for (`RunSignals.stoppedBy`). */
   stoppedBy: () => Actor | undefined;
   /** The task's workspace, once it is prepared: where its branch is read when the run ends. */
@@ -903,6 +907,7 @@ export class Executor {
       owner,
       started: false,
       actor: signals.actor,
+      slotWaitedMs: signals.slotWaitedMs,
       stoppedBy: () =>
         signals.stop?.aborted === true ? signals.stoppedBy?.() : undefined,
     };
@@ -1297,7 +1302,10 @@ export class Executor {
       if (runner.takeover !== undefined)
         payload.takeover = { previousRunner: runner.takeover };
       noteActor(payload, runner.actor);
-      this.store.append(taskId, [newEvent("runner.started", payload)], context);
+      const events: NewEvent[] = [newEvent("runner.started", payload)];
+      if (runner.slotWaitedMs !== undefined)
+        events.push(newEvent("slot.waited", { waitedMs: runner.slotWaitedMs }));
+      this.store.append(taskId, events, context);
     } else {
       const status = this.taskRecord(taskId).status;
       const payload: PayloadMap["runner.stopped"] = {

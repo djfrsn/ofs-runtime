@@ -128,6 +128,20 @@ describe("which automations are fired", () => {
       timeoutMs: 120_000,
       maxItems: 3,
       stage: "implement",
+      urgent: false,
     });
+  });
+
+  it("starts urgent tasks for `urgent: true` in x-ofs.poll, and for nothing else", () => {
+    const urgentOf = (xOfs: JsonObject) =>
+      pollTriggers({
+        a: doc("a", { triggers: [schedule], "x-ofs": xOfs }),
+      }).map((trigger) => trigger.urgent);
+    expect(urgentOf({ poll: { run: "list", urgent: true } })).toEqual([true]);
+    for (const value of [false, "true", 1, null])
+      expect(urgentOf({ poll: { run: "list", urgent: value } })).toEqual([
+        false,
+      ]);
+    expect(urgentOf({ urgent: true, poll: { run: "list" } })).toEqual([false]);
   });
 });

@@ -1722,6 +1722,7 @@ x-ofs:
     run: node inbox/list.mjs   # required
     timeoutSeconds: 60         # default 120
     maxItems: 10               # default 20
+    # urgent: true             # optional: its tasks go first, "Tasks that go first" below
     # claim: node inbox/claim.mjs   # optional: "Work sources and the claim" below
 ---
 An issue of the tracker is labelled ready. Make the change it asks for.
@@ -1791,6 +1792,17 @@ out. Each poll, the first one of an `ofs start` process included, looks up only 
 lists, so that read grows with the listing, not with the number of polls behind it. A store
 written before this table has its rows filled once from its poll records when a runtime first
 opens it to write.
+
+**Tasks that go first.** With `urgent: true` (a boolean, default `false`; anything else is an
+error of `ofs validate`) the tasks the trigger starts go first: such a task gets the next free
+run slot before every ordinary task of every factory on the machine, whichever process asks
+(`ofs start`, `ofs run`, `ofs resume`), and its commands get the next free units of the work
+pool. Nothing that runs is stopped, and two such tasks take turns as others do. What it can and
+cannot do to the other tasks is in [work-pool.md](work-pool.md#a-task-that-goes-first). It is
+for work that others wait for, such as mending a branch no change can land on. The setting is
+read when a task is created and recorded on it (`trigger.urgent`), so a later edit changes no
+task that exists. Only the automation's file sets it: `ofs run` and `start_task` have no such
+option, and nothing an item, a request or a stage's output says is read for it.
 
 **What is recorded.** Which keys have started a task is read from the event log: a task a
 trigger started records `trigger: { automation, key }` on its `task.created`

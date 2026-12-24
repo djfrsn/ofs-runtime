@@ -5,6 +5,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import type { Weight } from "../exec/work.js";
+import { URGENT_TABLES } from "./slots.js";
 import { KEEP_KEYS, KEEP_MS, KEEP_RUNS } from "./work-history.js";
 
 export const WORK_TABLES = `
@@ -23,6 +24,7 @@ export const WORK_TABLES = `
   CREATE TABLE IF NOT EXISTS work_best (
     key TEXT PRIMARY KEY, wall_ms INTEGER NOT NULL, at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS work_state (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+  ${URGENT_TABLES}
 `;
 
 const nullable = <T extends z.ZodType>(type: T) =>

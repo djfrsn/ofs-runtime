@@ -65,8 +65,14 @@ class Ofs {
   readonly gone: Promise<void>;
   private readonly child;
 
-  constructor(args: string[], home: string, env: NodeJS.ProcessEnv = {}) {
+  constructor(
+    args: string[],
+    home: string,
+    env: NodeJS.ProcessEnv = {},
+    cwd = process.cwd(),
+  ) {
     this.child = spawn(process.execPath, [main(), ...args], {
+      cwd,
       env: personEnv({ OFS_HOME: home, ...env }),
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -124,7 +130,14 @@ const pidIn = (text: string): number =>
 
 const poolSchema = z.object({
   inUse: z.number(),
-  holders: z.array(z.object({ label: z.string(), units: z.number() })),
+  holders: z.array(
+    z.object({
+      label: z.string(),
+      units: z.number(),
+      taskId: z.string().optional(),
+      factoryId: z.string().optional(),
+    }),
+  ),
   waiters: z.array(z.object({ label: z.string() })),
   history: z
     .array(
@@ -377,5 +390,48 @@ describe("the task a folder belongs to", () => {
       undefined,
     );
     expect(taskOfFolder(temp("elsewhere"), home)).toBe(undefined);
+  });
+
+  it("is all an agent's command has: it cannot name another task, as one that goes first", async () => {
+    const home = temp("exec");
+    const other = join(home, "factories", "demo-1a2b", "workspaces", "t-first");
+    mkdirSync(other, { recursive: true });
+    const named = { OFS_TASK_ID: "t-first" };
+    for (const [env, taskId] of [
+      [named, "t-first"],
+      [{ ...named, OFS_AGENT_SESSION: "t-mine:implementer" }, undefined],
+    ] as const) {
+      const release = join(home, `release-${taskId}`);
+      const args = ["exec", "--name", "it", "--", ...untilFile(release)];
+      const run = new Ofs(args, home, env);
+      await run.said("started");
+      const [holder] = (await pool(home)).holders;
+      expect(holder).toMatchObject({ label: "it" });
+      expect(holder?.taskId).toBe(taskId);
+      writeFileSync(release, "");
+      expect(await run.exited).toBe(0);
+    }
+  });
+
+  // Where a proof command runs is held by `test/proof/env.test.ts`.
+  it("is the task's own for a proof command, which runs marked as an agent's", async () => {
+    const home = temp("exec");
+    const factory = join(home, "factories", "demo-1a2b");
+    const checkout = join(factory, "proof", "t-mine", "c1", "head");
+    mkdirSync(checkout, { recursive: true });
+    mkdirSync(join(factory, "workspaces", "t-mine"), { recursive: true });
+    const release = join(home, "release");
+    const run = new Ofs(
+      ["exec", "--name", "proof", "--", ...untilFile(release)],
+      home,
+      { OFS_TASK_ID: "t-mine", OFS_AGENT_SESSION: "1" },
+      checkout,
+    );
+    await run.said("started");
+    expect((await pool(home)).holders).toMatchObject([
+      { label: "proof", taskId: "t-mine", factoryId: "demo-1a2b" },
+    ]);
+    writeFileSync(release, "");
+    expect(await run.exited).toBe(0);
   });
 });

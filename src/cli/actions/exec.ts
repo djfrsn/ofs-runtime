@@ -20,6 +20,7 @@ import {
   type WorkHeld,
   type WorkHolder,
 } from "../../exec/work.js";
+import { AGENT_SESSION_MARKER } from "../../harness/env.js";
 import { execKey } from "../../runtime/work-history.js";
 import { WorkPool } from "../../runtime/work-pool.js";
 import { holderText } from "../../runtime/work-text.js";
@@ -46,7 +47,13 @@ function real(path: string): string {
   }
 }
 
-/** The factory and task whose workspace `cwd` is in, when it is in one. */
+/**
+ * The folders of a factory's state that hold one folder for each task: its workspace, and the
+ * checkouts its proof commands run in (`src/proof/collect.ts`).
+ */
+const TASK_FOLDERS: readonly (string | undefined)[] = ["workspaces", "proof"];
+
+/** The factory and task whose workspace or proof checkout `cwd` is in, when it is in one. */
 export function taskOfFolder(
   cwd: string,
   home: string,
@@ -56,7 +63,7 @@ export function taskOfFolder(
   if (!here.startsWith(root)) return undefined;
   const [factoryId, folder, taskId] = here.slice(root.length).split(sep);
   return factoryId !== undefined &&
-    folder === "workspaces" &&
+    TASK_FOLDERS.includes(folder) &&
     taskId !== undefined &&
     taskId !== ""
     ? { factoryId, taskId }
@@ -65,14 +72,18 @@ export function taskOfFolder(
 
 /**
  * The task a command runs for: the one the runtime names to the commands it runs
- * (`OFS_TASK_ID`), wherever they run, else the one whose workspace the folder is in. An id this
- * home has no workspace for is not used: it is a task of another home.
+ * (`OFS_TASK_ID`), wherever they run, else the one whose folder it is in (`taskOfFolder`). An id
+ * this home has no workspace for is not used: it is a task of another home. In an agent's session
+ * only the folder counts: an id the agent set itself would put its command in the turn of another
+ * task, also of one that goes first (D-goes-first-5). A proof command, which runs marked as such
+ * a session, is in its task's proof checkout.
  */
 function taskOf(
   env: NodeJS.ProcessEnv,
   cwd: string,
   home: string,
 ): { factoryId: string; taskId: string } | undefined {
+  if ((env[AGENT_SESSION_MARKER] ?? "") !== "") return taskOfFolder(cwd, home);
   const taskId = env["OFS_TASK_ID"] ?? "";
   const factoryId = factoryOfTask(home, taskId);
   return factoryId === undefined
