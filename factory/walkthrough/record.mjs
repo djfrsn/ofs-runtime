@@ -74,7 +74,7 @@ const PLACES = [
   [homedir(), "~"],
 ].filter(([path]) => path !== dirname(path));
 
-/** Words without those folders: the document goes with the pull request. */
+/** Words without those folders: the document may be published. */
 const withoutPlaces = (text) =>
   PLACES.reduce((said, [path, name]) => said.replaceAll(path, () => name), text);
 

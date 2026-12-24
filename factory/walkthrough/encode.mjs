@@ -52,7 +52,19 @@ export function captionEach(steps, files, dir) {
         linkSync(files[index], join(dir, `${String(at).padStart(5, "0")}.png`));
 }
 
-/** Runs ffmpeg; rejects with what it said. */
+/**
+ * The end of what a program said: the whole lines of its last 300 characters, or its last line when
+ * that is longer. `record.mjs` takes this machine's folders out of it, which half a path would escape.
+ */
+export function lastLines(said) {
+  const text = said.trim();
+  const from = text.length - 300;
+  if (from <= 0) return text;
+  const cut = text.indexOf("\n", from - 1);
+  return text.slice((cut === -1 ? text.lastIndexOf("\n") : cut) + 1);
+}
+
+/** Runs ffmpeg; rejects with the end of what it said. */
 function ffmpeg(args, ends) {
   return new Promise((resolve, reject) => {
     const child = spawn("ffmpeg", ["-y", "-nostdin", "-loglevel", "error", ...args], {
@@ -61,11 +73,11 @@ function ffmpeg(args, ends) {
       killSignal: "SIGKILL",
     });
     let said = "";
-    child.stderr.on("data", (text) => {
-      said = (said + text).slice(-300);
+    child.stderr.setEncoding("utf8").on("data", (text) => {
+      said += text;
     });
     child.on("error", reject);
-    child.on("close", (code) => (code === 0 ? resolve() : reject(new Error(said.trim() || "it was ended"))));
+    child.on("close", (code) => (code === 0 ? resolve() : reject(new Error(lastLines(said) || "it was ended"))));
   });
 }
 

@@ -3,6 +3,9 @@ import type { Browser } from "playwright";
 /** The height of what is under the picture: the caption, and room for the player's controls. */
 export const BAR: number;
 
+/** The last lines of what a program said, each of them whole. */
+export function lastLines(said: string): string;
+
 interface Captioned {
   caption: string;
   criterion?: string;

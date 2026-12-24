@@ -14,6 +14,7 @@ import {
   LARGEST,
   type Told,
 } from "../../factory/walkthrough/document.mjs";
+import { lastLines } from "../../factory/walkthrough/encode.mjs";
 import {
   addressIn,
   MOST_STEPS,
@@ -217,7 +218,7 @@ describe("factory/walkthrough/record.mjs", () => {
     expect(r.outputs.bytes).toBe(Buffer.byteLength(r.document ?? ""));
   });
 
-  // The document goes with the pull request.
+  // The document may be published.
   it("names no folder of this machine when a build fails", () => {
     mkdirSync(join(repo, "app/node_modules/vite"), { recursive: true });
     writeFileSync(join(repo, "app/node_modules/vite/package.json"), "{}");
@@ -235,6 +236,29 @@ process.exit(1);`,
     expect(r.outputs.missing).toEqual([said]);
     expect(r.said).toContain(said);
     expect(r.document).toContain(said);
+  });
+});
+
+describe("what ffmpeg said", () => {
+  it("is cut between lines and never inside a path, which could then not be replaced", () => {
+    const path = "/home/somebody/work/pictures/00001.jpg";
+    const first = `${path}: no such file`;
+    for (let length = 1; length <= 400; length++) {
+      const last = "x".repeat(length);
+      const said = lastLines(`an older line\n${first}\n${last}\n`);
+      // The last line whole, and before it the line with the path whole or not at all.
+      expect(
+        ["", "an older line\n"].flatMap((older) => [
+          `${older}${first}\n${last}`,
+          last,
+        ]),
+      ).toContain(said);
+      if (length > 300) expect(said).toBe(last);
+    }
+    // One line that is longer than what is kept.
+    const long = `${path}: ${"x".repeat(290)}`;
+    expect(lastLines(long)).toBe(long);
+    expect(lastLines("no codec\n")).toBe("no codec");
   });
 });
 

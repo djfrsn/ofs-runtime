@@ -1138,8 +1138,7 @@ draft are not verified against GitHub.
 ## The walkthrough of a page
 
 Whoever follows this repository's own factory sees a changed page of the control room being used: a
-short recording with captions, attached to the task and published with its pull request
-([Pull request artifacts](#pull-request-artifacts)). Like the early checks this is no setting of
+short recording with captions, attached to the task. Like the early checks this is no setting of
 the runtime. It is two command stages of [`factory/`](../factory/factory.yaml) between the approval
 and `deliver`, and the scripts in `factory/walkthrough/`; no model is called
 (D-walkthrough-1). To turn it off, write `deliver` for `pages_changed` in the two edges that name it.
@@ -1169,6 +1168,12 @@ rounds fit in what a task may hold (D-walkthrough-7).
 
 The page's clock stands still while a picture is taken, so a busy machine takes longer and misses
 none (D-walkthrough-5). The document says how many the browser did not give.
+
+**On the pull request** it is not: this factory leaves that off (D-walkthrough-8). A factory turns it
+on with `artifacts: { documents: true }` under the `x-ofs.deliver` of its delivering stage
+([Pull request artifacts](#pull-request-artifacts)). That publishes the newest version of **every**
+document attached to the task, also those a person gave with `ofs run --attach`, to whoever can
+read the pull request; it cannot be limited to the recording.
 
 **With ffmpeg** on the `PATH` the recording is H.264 in MP4. Without it, or when it fails, the
 browser writes the recording, in as much time as it lasts, and when that is too large the document

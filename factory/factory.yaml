@@ -304,9 +304,9 @@ blueprint:
             when: { output: result, equals: deliver }
 
     # The walkthrough of a page (docs/delivery.md, "The walkthrough of a page"): a change of the
-    # control room's pages gets a short recording of the page being used, on the task and on its
-    # pull request. No model is called, and neither stage holds a task up: every exit code of
-    # their commands is a success, and what is missing is in the outputs and in the document.
+    # control room's pages gets a short recording of the page being used, attached to the task. No
+    # model is called, and neither stage holds a task up: every exit code of their commands is a
+    # success, and what is missing is in the outputs and in the document.
     # To turn it off, write `deliver` for `pages_changed` in the two edges that name it. Two stages,
     # so that a task that changes no page pays for one list of files and is not told that a
     # document is missing (D-walkthrough-2).
@@ -428,9 +428,6 @@ blueprint:
           draft: false
           # The description ends with what the reviews found and what was fixed.
           review: true
-          # The recording of a changed page is on the pull request too, and so is every other
-          # document attached to the task.
-          artifacts: { documents: true }
       to:
         # A person answered `ship` for this change, and then the landing found the pull request in
         # conflict with main and sent it here to take main in. It goes back to the landing and not

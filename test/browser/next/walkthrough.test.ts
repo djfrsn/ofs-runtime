@@ -246,19 +246,20 @@ it("makes H.264 at 60 pictures a second with ffmpeg, and once more at a quarter 
 }, 60_000);
 
 it("takes what the browser writes without ffmpeg, and says so", async () => {
-  // An `ffmpeg` that fails.
+  // An `ffmpeg` that fails, and names a file so far from the end that a cut falls in its path.
+  const last = `no codec${".".repeat(270)}`;
   const broken = join(dir, "bin");
   mkdirSync(broken);
   writeFileSync(
     join(broken, "ffmpeg"),
-    "#!/bin/sh\necho no codec >&2\nexit 1\n",
+    `#!/bin/sh\necho '${join(dir, "pictures")}' >&2\necho '${last}' >&2\nexit 1\n`,
   );
   chmodSync(join(broken, "ffmpeg"), 0o755);
   const made = await movingRecording(
     `${broken}${delimiter}${process.env["PATH"] ?? ""}`,
   );
   expect(made.by).toBe("the browser");
-  expect(made.notes).toEqual(["No recording by ffmpeg: no codec."]);
+  expect(made.notes).toEqual([`No recording by ffmpeg: ${last}.`]);
   expect(made.videos.map(({ slower }) => slower)).toEqual([1, 4]);
   for (const { file, type } of made.videos)
     expect(await played(type, readFileSync(file, "base64"), 0.1)).toMatchObject(

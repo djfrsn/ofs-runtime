@@ -98,11 +98,7 @@ async function task(
   const gh = setupGh(
     temp("gh"),
     home,
-    landingGh([
-      ...noPrThen(42, PR_URL),
-      createsPr(PR_URL),
-      { match: ["api"], stdout: "HTTP/2.0 201 Created\r\n\r\n{}\n" },
-    ]),
+    landingGh([...noPrThen(42, PR_URL), createsPr(PR_URL)]),
   );
   const drivers = fakeDrivers([
     {
@@ -133,7 +129,9 @@ async function task(
       turns: drivers.calls().map((call) => call.meta.stage),
       prompt: drivers.calls().findLast((c) => c.meta.stage === "deliver")
         ?.prompt,
-      artifacts: gh.calls().filter((call) => call.args[0] === "api"),
+      published: gh
+        .calls()
+        .filter((call) => call.args.join(" ").includes("artifacts/")),
     };
   } finally {
     store.close();
@@ -155,7 +153,7 @@ const kindsOf = (events: readonly OfsEvent[]) =>
   events.map((e) => e.type).filter((type) => type.startsWith("document."));
 
 describe.concurrent("the walkthrough stages of factory/", () => {
-  it("attach one document for a changed page, publish it with the pull request, and go on when it could not be recorded", async () => {
+  it("attach one document for a changed page, to the task and not to its pull request, and go on when it could not be recorded", async () => {
     const t = await task(PAGE, { walkthrough: WALKTHROUGH });
     expect(t.out).toContain("waits at a gate");
     expect(stagesOf(t.events)).toEqual([
@@ -181,9 +179,7 @@ describe.concurrent("the walkthrough stages of factory/", () => {
     // A stage after it is given its words: each caption, and what is missing.
     expect(t.prompt).toContain("The new button AC1");
     expect(t.prompt).toContain("The walkthrough could not be recorded");
-    expect(t.artifacts.map((call) => call.args.join(" "))).toEqual([
-      expect.stringMatching(/artifacts\/ofs-document-.*-walkthrough\.html/),
-    ]);
+    expect(t.published).toEqual([]);
   });
 
   it("attach nothing for a page without a walkthrough, and say so", async () => {
