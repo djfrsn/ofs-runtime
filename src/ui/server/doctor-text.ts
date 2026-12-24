@@ -120,11 +120,16 @@ function folders(config: MachineConfig | undefined): string[] {
 const longestFirst = (texts: readonly string[]) =>
   [...new Set(texts)].toSorted((a, b) => b.length - a.length);
 
-/** A function that takes this machine's folders and credentials out of a text. */
+/**
+ * A function that takes this machine's folders and credentials out of a text. Of `prose`, which
+ * people wrote for others to read, it takes out only those this machine is known to have: what
+ * merely has the shape of a path, and what an address asks for, stay.
+ */
 export function cleaner(
   home: string,
   config: MachineConfig | undefined,
   env: NodeJS.ProcessEnv,
+  { prose = false }: { prose?: boolean } = {},
 ): (text: string) => string {
   const secret = longestFirst(credentials(config, env));
   const atHome = new RegExp(known(home), "gu");
@@ -138,12 +143,13 @@ export function cleaner(
     for (const value of secret) out = out.replaceAll(value, "<credential>");
     for (const form of CREDENTIAL_FORMS)
       out = out.replace(form, "<credential>");
-    out = out.replace(ADDRESS_SIGN_IN, "$1").replace(ADDRESS_QUERY, "$1");
+    out = out.replace(ADDRESS_SIGN_IN, "$1");
+    if (!prose) out = out.replace(ADDRESS_QUERY, "$1");
     // By the name every document gives it: a fix may say to write a file there.
     out = out.replace(atHome, () => "$OFS_HOME");
     for (const { path, whole } of paths)
       if (out.includes(path)) out = out.replace(whole, asPath);
-    return withoutPaths(out);
+    return prose ? out : withoutPaths(out);
   };
 }
 

@@ -1,23 +1,22 @@
 /**
- * The pull request of a delivery, as a card under the delivery's steps: its number and what is
- * known of it, the way to it on the forge, the stack it is in, and the places of what the control
- * room does not read from the forge yet: its description and its checks.
+ * The pull request of a delivery, as a card under the delivery's steps: its number, its title and
+ * its state, the way to it on the forge and the stack it is in. What it says of itself and its
+ * checks (`pull-checks.tsx`) stand under that.
  */
 import type { ReactNode } from "react";
 import { addressOf } from "./place.ts";
 import "./pull-card.css";
 import { RecordIcon } from "./record-icon.tsx";
-import { Tooltip } from "./tooltip.tsx";
 
 export function PullCard(props: {
   readonly number: number;
-  /** The words after the number: its title, where one is known. */
+  /** The words after the number: its title, once it was read. */
   readonly title?: string | undefined;
   /** Where it is: the repository, and the branch it takes into which. */
   readonly where: ReactNode;
-  /** What the delivery did to it, in a word: `Opened`, `Updated`, `Draft`. */
+  /** How it stands, or what the delivery did to it, in a word: `Open`, `Merged`, `Updated`. */
   readonly state: string;
-  readonly tone: "ok" | "plain";
+  readonly tone: "ok" | "plain" | "merge";
   /** The address of it on the forge, and the words of the way there. */
   readonly url: string;
   readonly view: string;
@@ -33,23 +32,14 @@ export function PullCard(props: {
           <RecordIcon name="trigger" />
         </span>
         <div className="ofs-pull-text">
-          <p className="ofs-pull-name">
-            <b>#{props.number}</b>
+          <h2 className="ofs-pull-name">
+            <b>#{props.number}</b>{" "}
             {props.title === undefined ? (
-              <Tooltip text="Not built yet">
-                <span
-                  className="ofs-pull-untitled"
-                  tabIndex={0}
-                  aria-disabled="true"
-                >
-                  Pull request
-                  <span className="kit-spoken">: its title is not read</span>
-                </span>
-              </Tooltip>
+              <span className="ofs-pull-untitled">Pull request</span>
             ) : (
               <span title={props.title}>{props.title}</span>
             )}
-          </p>
+          </h2>
           <p className="ofs-pull-where">{props.where}</p>
         </div>
         <span className="ofs-pull-state" data-tone={props.tone}>
@@ -89,45 +79,4 @@ export const PullStack = (props: {
     </span>
     {props.text}
   </p>
-);
-
-/** What the card will open or list, switched off: the description, and a row for the checks. */
-export const PullOff = (props: {
-  readonly text: string;
-  readonly about: string;
-}) => (
-  <Tooltip text="Not built yet">
-    <button type="button" className="ofs-pull-off" aria-disabled="true">
-      {props.text}
-      <RecordIcon name="unfold" />
-      <span className="kit-spoken">: {props.about}</span>
-    </button>
-  </Tooltip>
-);
-
-/** The checks of the pull request: a title, what is known of them, and a row for each. */
-export const PullChecks = (props: {
-  readonly title: string;
-  readonly note: string;
-  readonly children: ReactNode;
-}) => (
-  <div className="ofs-pull-checks">
-    <p>
-      <b>{props.title}</b>
-      <span>{props.note}</span>
-    </p>
-    <ul>{props.children}</ul>
-  </div>
-);
-
-/** A row of the checks that says they are not read yet, in the place of the rows. */
-export const PullCheckOff = (props: { readonly text: string }) => (
-  <li className="ofs-pull-check" data-off="true">
-    <span className="ofs-pull-check-mark" />
-    <Tooltip text="Not built yet">
-      <span tabIndex={0} aria-disabled="true">
-        {props.text}
-      </span>
-    </Tooltip>
-  </li>
 );

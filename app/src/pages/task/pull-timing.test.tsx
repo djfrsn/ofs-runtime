@@ -1,0 +1,173 @@
+/**
+ * When the page of a task reads its pull request again: as often as the server says, only while the
+ * page is seen, and at once when it is seen again. All of it on a clock of the test.
+ */
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { seededServer } from "../../shell/seed.ts";
+import { Shell } from "../../shell/shell.tsx";
+import { PullLive } from "./pull-live.tsx";
+
+let seen: DocumentVisibilityState = "visible";
+
+beforeEach(() => {
+  seen = "visible";
+  vi.useFakeTimers();
+  vi.spyOn(document, "visibilityState", "get").mockImplementation(() => seen);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+const look = (state: DocumentVisibilityState) =>
+  act(async () => {
+    seen = state;
+    window.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+
+/**
+ * Opens the page and gives the count of its reads of the forge since; `down` makes them fail. The
+ * live stream has every page read again once when it connects: that is over by then.
+ */
+async function open(state: string) {
+  const server = seededServer(`task/${state}`);
+  if (server === undefined) throw new Error(`no state ${state}`);
+  const forge = { reads: 0, down: false };
+  const ask: typeof server.services.ask = (path, ...rest) => {
+    if (!path.includes("/pull-requests"))
+      return server.services.ask(path, ...rest);
+    forge.reads += 1;
+    return forge.down
+      ? Promise.resolve(new Response("{}", { status: 500 }))
+      : server.services.ask(path, ...rest);
+  };
+  render(<Shell services={{ ...server.services, ask }} />);
+  // The page's own code is loaded in real time, which no fake timer passes.
+  await act(() => import("./task.tsx"));
+  await pass(500);
+  expect(forge.reads).toBeGreaterThan(0);
+  forge.reads = 0;
+  return forge;
+}
+
+const checks = () =>
+  document.querySelector(".ofs-pull-checks")?.textContent ?? "";
+
+const firstTime = () =>
+  document.querySelector(".ofs-pull-check-time")?.textContent;
+
+test("a part of the page that is opened reads nothing of its own", async () => {
+  const forge = await open("delivered");
+  const tab = screen.getByRole("tab", { name: /^Artifacts/ });
+  fireEvent.mouseDown(tab);
+  fireEvent.click(tab);
+  await pass(1000);
+  expect(tab.getAttribute("aria-selected")).toBe("true");
+  expect(forge.reads).toBe(0);
+});
+
+test("while a check is under way it is read again every 10 seconds", async () => {
+  const forge = await open("delivered");
+  await pass(9000);
+  expect(forge.reads).toBe(0);
+  await pass(1000);
+  expect(forge.reads).toBe(1);
+  await pass(10_000);
+  expect(forge.reads).toBe(2);
+});
+
+test("an open one whose checks have ended is read again each minute", async () => {
+  const forge = await open("checks-passed");
+  await pass(59_000);
+  expect(forge.reads).toBe(0);
+  await pass(1000);
+  expect(forge.reads).toBe(1);
+});
+
+test("a merged one whose checks have ended is not read again", async () => {
+  const forge = await open("pull-merged");
+  await pass(600_000);
+  expect(forge.reads).toBe(0);
+});
+
+test("a hidden tab reads nothing, and reads at once when it is seen again", async () => {
+  const forge = await open("delivered");
+  await look("hidden");
+  await pass(120_000);
+  expect(forge.reads).toBe(0);
+  await look("visible");
+  expect(forge.reads).toBe(1);
+});
+
+test("a merged one is not read again when its tab is seen again", async () => {
+  const forge = await open("pull-merged");
+  await look("hidden");
+  await pass(120_000);
+  await look("visible");
+  await pass(1000);
+  expect(forge.reads).toBe(0);
+});
+
+test("a running check's time counts on each second, and a screen reader is not told", async () => {
+  await open("delivered");
+  expect(firstTime()).toBe("2m 14s");
+  await pass(3000);
+  expect(firstTime()).toBe("2m 17s");
+  const time = document.querySelector(".ofs-pull-check-time");
+  expect(time?.closest("[role=status], [aria-live]")).toBeNull();
+  expect(screen.getAllByRole("status").map((one) => one.textContent)).toContain(
+    "2 of 3 passed · GitHub Actions",
+  );
+});
+
+test("when the control room's server stops answering, what was read stays and says so", async () => {
+  const forge = await open("delivered");
+  forge.down = true;
+  await pass(12_000);
+  expect(checks()).toContain("the control room's server did not answer");
+  expect(checks()).toContain("2 of 3 passed");
+  forge.down = false;
+  await pass(12_000);
+  expect(checks()).not.toContain("did not answer");
+});
+
+test("a card that is drawn long after the answer came says the age of the reading, not its own", () => {
+  const readAt = "2026-01-15T10:41:56.000Z";
+  render(
+    <PullLive
+      number={132}
+      live={{
+        answered: {
+          now: Date.parse("2026-01-15T10:42:00.000Z"),
+          here: Date.now() - 180_000,
+        },
+        pull: {
+          url: "https://github.com/example-org/storefront/pull/132",
+          number: 132,
+          reading: {
+            readAt,
+            title: "",
+            body: "",
+            state: "open",
+            commit: "7c2e9a1f00aa12",
+            standing: "current",
+            checks: [],
+            unread: 0,
+          },
+        },
+      }}
+    />,
+  );
+  expect(checks()).toContain("read 3m ago");
+});

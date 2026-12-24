@@ -1,11 +1,5 @@
 /** A delivery among what happened: its row, each step it took, and the pull request it left. */
-import {
-  PullCard,
-  PullCheckOff,
-  PullChecks,
-  PullOff,
-  PullStack,
-} from "../../kit/pull-card.tsx";
+import { PullCard, PullStack } from "../../kit/pull-card.tsx";
 import {
   type BodyEnd,
   RuntimeRow,
@@ -19,6 +13,9 @@ import {
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import type { CoursePart } from "./course-fold.ts";
 import type { DeliveryData, SyncData } from "./depth-reads.ts";
+import { PullLive, useIsLatest } from "./pull-live.tsx";
+import { useLivePull } from "./pull-reads.ts";
+import { pullWord } from "./pull-words.ts";
 import type { TaskData } from "./reads.ts";
 import { durationText } from "./words.ts";
 
@@ -205,26 +202,46 @@ const numberOf = (url: string) => {
   return number === undefined ? url : `#${number}`;
 };
 
-function Pull(props: { readonly delivery: DeliveryData }) {
-  const { delivery } = props;
-  const pull = delivery.pullRequest;
-  if (pull === undefined) return null;
+type PullRequest = NonNullable<DeliveryData["pullRequest"]>;
+
+/** What the delivery did to it, as the log has it: said until the forge was read. */
+const didTo = (pull: PullRequest) =>
+  pull.draft ? "Draft" : pull.action === "opened" ? "Opened" : "Updated";
+
+const toneOf = (word: string) =>
+  word === "Merged" || word === "Landed"
+    ? "merge"
+    : word === "Draft" || word === "Closed"
+      ? "plain"
+      : "ok";
+
+function Pull(props: {
+  readonly n: number;
+  readonly delivery: DeliveryData;
+  readonly pull: PullRequest;
+  readonly task: TaskData;
+}) {
+  const { n, delivery, pull, task } = props;
+  const live = useLivePull(task, pull.url);
+  // A delivery that a later one came after is what it was then: how the pull request stands now
+  // is in the card of the last.
+  const latest = useIsLatest(task, pull.url, n);
   const stack = delivery.stack ?? [];
   const under = stack[stack.indexOf(pull.url) - 1];
   const onGitHub = pull.url.startsWith("https://github.com/");
+  const state = (latest ? pullWord(live) : undefined) ?? didTo(pull);
   return (
     <PullCard
       number={pull.number}
+      title={live.pull?.reading?.title}
       where={
         <>
           {delivery.repository !== undefined && `${delivery.repository} · `}
           <code>{pull.head}</code> → <code>{pull.base}</code>
         </>
       }
-      state={
-        pull.draft ? "Draft" : pull.action === "opened" ? "Opened" : "Updated"
-      }
-      tone={pull.draft ? "plain" : "ok"}
+      state={state}
+      tone={toneOf(state)}
       url={pull.url}
       view={onGitHub ? "View on GitHub" : "View pull request"}
       stack={
@@ -236,16 +253,7 @@ function Pull(props: { readonly delivery: DeliveryData }) {
         )
       }
     >
-      <PullOff
-        text="Show PR description"
-        about={`the words of pull request ${pull.number}`}
-      />
-      <PullChecks
-        title={`CI checks on #${pull.number}`}
-        note="not read from the forge yet"
-      >
-        <PullCheckOff text="A row for each check of the pull request" />
-      </PullChecks>
+      {latest && <PullLive live={live} number={pull.number} />}
     </PullCard>
   );
 }
@@ -389,12 +397,16 @@ function Conflicted({ visit, delivery, task }: BodyProps) {
 }
 
 export function DeliveryBody(props: BodyProps) {
+  const { visit, delivery, task } = props;
+  const pull = delivery.pullRequest;
   return (
     <>
       <Row {...props} />
       <Steps {...props} />
       <Conflicted {...props} />
-      <Pull delivery={props.delivery} />
+      {pull !== undefined && (
+        <Pull n={visit.n} delivery={delivery} pull={pull} task={task} />
+      )}
     </>
   );
 }

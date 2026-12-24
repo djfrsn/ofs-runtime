@@ -69,7 +69,7 @@ test.each([
   ["delivered", "Pushed to the task's own branch, now at 7c2e9a1"],
   ["delivered", "Open pull request #132"],
   ["delivered", "example-org/storefront · ofs/t-pull1 → main"],
-  ["delivered", "CI checks on #132not read from the forge yet"],
+  ["delivered", "CI checks on #1322 of 3 passed · GitHub Actions"],
   ["delivery-failed", "deliverruntimeDelivery failed"],
   ["conflict", "Conflict in 2 files: src/search/index.ts, src/search/swap.ts"],
   ["conflict", "Sent back to implement-worker at implement"],
@@ -83,7 +83,7 @@ test.each([
   ["landing", "No agent is running. Waiting costs nothing."],
   ["command-ran", "unit-testsruntimeexit 0 · success · 38s"],
   // Beside what happened: the facts the course gives.
-  ["delivered", "Target branchmain @ b0b4634CINot built yet"],
+  ["delivered", "Target branchmain @ b0b4634CI2 of 3 passed · 1 running"],
   ["conflict", "MergeConflict resolved"],
   ["review-loop", "Review round3"],
   ["landing", "Runs againin 1m · every 2m"],
