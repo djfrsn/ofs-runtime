@@ -5,7 +5,7 @@
 import type { Locator, Page } from "playwright";
 import { afterAll, beforeAll, expect } from "vitest";
 import { expectClean } from "../app/support.js";
-import { setup, watchedPage, type Setup } from "../helpers.js";
+import { setup, watchedPage, type Setup, type Watched } from "../helpers.js";
 import { SECTIONS } from "./sections.js";
 
 /** What a transition or an animation of the page was, from its start to the frame after its end. */
@@ -115,6 +115,26 @@ export const settled = (page: Page, { reading = false }: Rest = {}) =>
     })
     .toBe("");
 
+/**
+ * Runs `read` on a page that was opened in light, and once more with the system in dark: the
+ * colours change in place, so a state is loaded once for both. `read` waits with `settled` before
+ * it reads colours (they change over a transition) and leaves the page as it found it. A failure
+ * names the scheme it was read in.
+ */
+export async function inEachScheme(
+  page: Page,
+  read: (colorScheme: "light" | "dark") => Promise<void>,
+): Promise<void> {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    try {
+      await read(colorScheme);
+    } catch (cause) {
+      throw new Error(`in the ${colorScheme} scheme`, { cause });
+    }
+  }
+}
+
 /** Waits for what a section mounts after the page itself: a popup held open, a chart's values. */
 async function allMounted(page: Page, id: string): Promise<void> {
   const late = SECTIONS.find((section) => section.id === id)?.late;
@@ -124,12 +144,36 @@ async function allMounted(page: Page, id: string): Promise<void> {
       .toBe(late.count);
 }
 
+/** A strict page for the sections, with what it was opened for. */
+async function sectionPage(
+  s: Setup,
+  { reducedMotion, recorded = false, ...options }: Opened,
+): Promise<Watched> {
+  const w = await watchedPage(s, options);
+  if (reducedMotion !== undefined) await w.page.emulateMedia({ reducedMotion });
+  if (recorded) await w.page.addInitScript(RECORD);
+  // What the samples link to names no factory of the fixture home: a plain page in its place.
+  await w.page.route(/\/tasks\b/, (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<title>Tasks</title>",
+    }),
+  );
+  return w;
+}
+
 /**
  * Serves the control room for the tests of a file. What it gives opens a section, runs `body` on
  * it once all of it is mounted, and checks that nothing broke the policy.
+ *
+ * With `onePage` the tests of the file that open a section with the same options load it in one
+ * page after another, not each in a new browser context: for a file whose tests only read. The
+ * document is new for each, and what the browser keeps is cleared; a page that a test failed on
+ * is not used again.
  */
-export function servedSections() {
+export function servedSections({ onePage = false } = {}) {
   let s: Setup;
+  const kept = new Map<string, Watched>();
   beforeAll(async () => {
     s = await setup({ next: true });
   }, 120_000);
@@ -139,28 +183,25 @@ export function servedSections() {
   return async (
     id: string,
     body: (page: Page) => Promise<void>,
-    { reducedMotion, recorded = false, ...options }: Opened = {},
+    options: Opened = {},
   ): Promise<void> => {
-    const w = await watchedPage(s, options);
+    const key = JSON.stringify(options);
+    const w = kept.get(key) ?? (await sectionPage(s, options));
+    kept.delete(key);
+    let clean = false;
     try {
-      if (reducedMotion !== undefined)
-        await w.page.emulateMedia({ reducedMotion });
-      if (recorded) await w.page.addInitScript(RECORD);
-      // What the samples link to names no factory of the fixture home: a plain page in its place.
-      await w.page.route(/\/tasks\b/, (route) =>
-        route.fulfill({
-          contentType: "text/html",
-          body: "<title>Tasks</title>",
-        }),
-      );
       await w.page.goto(`${s.base}/workbench?section=${id}`);
       await w.page.locator(".bench-component h2").first().waitFor();
       await w.page.evaluate("document.fonts.ready.then(() => 0)");
       await allMounted(w.page, id);
       await body(w.page);
       await expectClean(w);
+      if (onePage)
+        await w.page.evaluate("localStorage.clear(); sessionStorage.clear()");
+      clean = true;
     } finally {
-      await w.context.close();
+      if (onePage && clean) kept.set(key, w);
+      else await w.context.close();
     }
   };
 }

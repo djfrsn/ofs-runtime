@@ -219,8 +219,8 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
     `shell` setting yet.
   - (2) Stopping a process tree. `taskkill /pid <pid> /t /f` walks the parent-process tree and
     misses a process whose parent already exited; a job object with kill-on-close would catch
-    every descendant but needs native code or a helper program. `reapGroup` in
-    `src/harness/acp-client.ts` returns at once on win32, so an agent CLI's children outlive the
+    every descendant but needs native code or a helper program. An agent has no
+    watch on win32 (`src/harness/agent-watch.ts`), so an agent CLI's children outlive the
     adapter.
   - (3) The commands `ofs improve` prints for a person to paste are quoted for a POSIX shell
     (`shellQuote` in `src/improve/propose.ts`): a path with a backslash gets single quotes,

@@ -7,7 +7,7 @@
  * The client advertises no file-system, terminal, elicitation or terminal-auth capabilities:
  * the agent works on the real file system itself, and nothing it sends can wait for a human.
  */
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { Readable, Writable } from "node:stream";
 import { z } from "zod";
 import {
@@ -28,6 +28,7 @@ import {
   type SessionConfigOption,
   type SessionNotification,
 } from "@agentclientprotocol/sdk";
+import type { StartedAgent } from "./agent-watch.js";
 import { checkInitializeCapabilities } from "./capabilities.js";
 import type { AdapterCapabilities } from "./adapters.js";
 import { describeError, HarnessError } from "./errors.js";
@@ -42,6 +43,9 @@ import {
   watchTurn,
   type Activity,
 } from "./turn-watch.js";
+
+/** How long `close` waits for the watch to end what an agent that exited left in its group. */
+const CLEARED_WAIT_MS = 3000;
 
 /** JSON-RPC error code ACP uses for `auth_required`. */
 const AUTH_REQUIRED = -32000;
@@ -129,6 +133,7 @@ export class AcpAgentProcess {
   authMethods: AuthMethod[] = [];
 
   private readonly child: ChildProcessWithoutNullStreams;
+  private readonly cleared: Promise<void>;
   private readonly connection: ClientConnection;
   private readonly sessions = new Map<string, SessionHandlers>();
   /**
@@ -151,10 +156,11 @@ export class AcpAgentProcess {
 
   private constructor(
     options: AcpProcessOptions,
-    child: ChildProcessWithoutNullStreams,
+    { child, cleared }: StartedAgent,
   ) {
     this.name = options.name;
     this.child = child;
+    this.cleared = cleared;
     this.requestTimeoutMs = options.requestTimeoutMs ?? 120_000;
     this.cancelGraceMs = options.cancelGraceMs ?? 10_000;
     this.exitPromise = new Promise((resolve) => {
@@ -197,42 +203,36 @@ export class AcpAgentProcess {
 
   /** Spawns the adapter, runs `initialize` and checks the declared capabilities against the agent's answer. */
   static async start(options: AcpProcessOptions): Promise<AcpAgentProcess> {
-    const child = await new Promise<ChildProcessWithoutNullStreams>(
-      (resolve, reject) => {
-        let proc: ChildProcessWithoutNullStreams;
-        try {
-          proc = spawn(options.command, options.args, {
-            cwd: options.cwd,
-            env: options.env,
-            stdio: ["pipe", "pipe", "pipe"],
-            // Own process group, so shutdown reaches the adapter's own children.
-            detached: process.platform !== "win32",
-          });
-        } catch (error) {
-          reject(
-            new HarnessError(
-              "spawn-failed",
-              options.name,
-              `Could not start adapter \`${options.name}\` (${options.command}): ${describeError(error)}`,
-              { cause: error },
-            ),
-          );
-          return;
-        }
-        proc.once("error", (error) => {
-          reject(
-            new HarnessError(
-              "spawn-failed",
-              options.name,
-              `Could not start adapter \`${options.name}\` (${options.command}): ${describeError(error)}`,
-              { cause: error },
-            ),
-          );
-        });
-        proc.once("spawn", () => resolve(proc));
-      },
-    );
-    const agent = new AcpAgentProcess(options, child);
+    // Loaded with the first agent: a command that starts none does without it.
+    const { startAgent } = await import("./agent-watch.js");
+    const started = await new Promise<StartedAgent>((resolve, reject) => {
+      let starting: StartedAgent;
+      try {
+        starting = startAgent(options);
+      } catch (error) {
+        reject(
+          new HarnessError(
+            "spawn-failed",
+            options.name,
+            `Could not start adapter \`${options.name}\` (${options.command}): ${describeError(error)}`,
+            { cause: error },
+          ),
+        );
+        return;
+      }
+      starting.child.once("error", (error) => {
+        reject(
+          new HarnessError(
+            "spawn-failed",
+            options.name,
+            `Could not start adapter \`${options.name}\` (${options.command}): ${describeError(error)}`,
+            { cause: error },
+          ),
+        );
+      });
+      starting.child.once("spawn", () => resolve(starting));
+    });
+    const agent = new AcpAgentProcess(options, started);
     try {
       const init = await agent.withTimeout(
         agent.connection.agent.request("initialize", {
@@ -571,24 +571,8 @@ export class AcpAgentProcess {
         }
       }
     }
-    await this.reapGroup();
-  }
-
-  /** After the adapter exited, stops whatever is left of its process group (e.g. the agent CLI it started). */
-  private async reapGroup(): Promise<void> {
-    const pid = this.child.pid;
-    if (pid === undefined || process.platform === "win32") return;
-    const send = (sig: NodeJS.Signals): boolean => {
-      try {
-        process.kill(-pid, sig);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    if (!send("SIGTERM")) return;
-    await new Promise((r) => setTimeout(r, 500));
-    send("SIGKILL");
+    // The watch ends what is left of the process group (e.g. the agent CLI the adapter started).
+    await raceTimer(this.cleared, CLEARED_WAIT_MS, undefined);
   }
 }
 
