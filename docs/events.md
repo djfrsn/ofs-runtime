@@ -728,7 +728,7 @@ on the machine; the commit the runtime makes carries ids only. Fields and states
 
 ## Messages to a running task
 
-A person's words to a worker of a task that has not ended (`ofs say`, [`cli.md`](cli.md#writing-to-a-running-task)).
+The words of a person, or of a delegate given `say`, to a worker of a task that has not ended (`ofs say`, [`cli.md`](cli.md#writing-to-a-running-task)).
 What the runtime does with them is in [`execution.md`](execution.md#a-persons-message-to-a-running-task).
 
 | Type | Payload |

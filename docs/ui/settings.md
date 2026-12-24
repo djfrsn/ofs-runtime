@@ -37,7 +37,8 @@ An address with a part the settings do not have says so, with a link back.
   session can and cannot do.
 - **Gates and autonomy.** *Answering in this app*: the page answers no gate, so the session and
   its end are drawn off, and no PIN or lock is drawn; then the delegates the machine config
-  declares, each with what it may answer and accept, and the command a gate is answered with.
+  declares, each with the gates it may answer, the factories whose changed files it may accept and
+  the commands it may run for a factory's tasks, and the command a gate is answered with.
   *Autonomy*: drawn, off. *Improvement*: the factory's two thresholds (`x-ofs.improve`).
 - **Landing.** What the factory's own `factory.yaml` sets, each part with the line it is set on
   ("Set in factory.yaml:42, so it can't be changed here"). *How a change lands*: the merge queue

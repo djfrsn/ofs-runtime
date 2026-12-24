@@ -174,6 +174,10 @@ function delegatesOf(config: MachineConfig): DoctorResponse["delegates"] {
       ...(answers !== undefined && { answers: [...answers] }),
     })),
     accept: (delegate.accept ?? []).map(({ factory }) => factory),
+    commands: (delegate.commands ?? []).map(({ factory, commands }) => ({
+      factory,
+      commands: [...commands],
+    })),
   }));
 }
 
