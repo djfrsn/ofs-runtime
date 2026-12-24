@@ -4,7 +4,8 @@
  * the factory, the time it was created and the first line of the request.
  */
 import { chooseFactory } from "../../runtime/choose-factory.js";
-import { listTasks } from "../../runtime/read.js";
+import { TERMINAL_STATUSES } from "../../exec/store.js";
+import { listTasks, type TaskSummary } from "../../runtime/read.js";
 import type { RegisteredFactory } from "../../registry/config.js";
 import { RegistryError } from "../../registry/registry.js";
 import type { CliContext } from "../context.js";
@@ -98,12 +99,14 @@ export function tasksAction(
   });
 }
 
-/** The lines under a task's row: what a waiting command waits for, and what holds the task. */
-function underLines(t: {
-  waiting?: string;
-  holds?: { message: string }[];
-}): string {
+/**
+ * The lines under a task's row: that it goes first, what a waiting command waits for, and what
+ * holds the task. A finished task waits for nothing, so it goes before nobody.
+ */
+function underLines(t: TaskSummary): string {
   const lines = (t.holds ?? []).map((hold) => `  held: ${hold.message}\n`);
   if (t.waiting !== undefined) lines.unshift(`  waiting: ${t.waiting}\n`);
+  if (t.trigger?.urgent === true && !TERMINAL_STATUSES.includes(t.status))
+    lines.unshift("  goes first\n");
   return lines.join("");
 }

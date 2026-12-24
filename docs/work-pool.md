@@ -68,8 +68,9 @@ grant; a task that was granted a command while that one ran goes after it. A tas
 machine is served by arrival, as if there were no turns.
 
 - **The pass limit is stronger.** A waiter that has waited 60 s is served by arrival, whoever
-  asks, and nothing passes it. So a task that puts many commands in the pool *at once* keeps its
-  places by arrival once they are 60 s old; the turns decide among the younger ones.
+  asks, and nothing passes it but a command of
+  [a task that goes first](#a-task-that-goes-first). So a task that puts many commands in the
+  pool *at once* keeps its places by arrival once they are 60 s old; the turns decide among the younger ones.
 - **A command that belongs to no task** (a person's `ofs exec`) is an asker of its own, never
   granted before, so it goes before the waiting commands of tasks that were, until those have
   waited 60 s. A loop of such commands in a shell is a new asker each time.
@@ -81,6 +82,41 @@ machine is served by arrival, as if there were no turns.
 `ofs pool` says `turn after <task>` in the row of a waiter that a later command of that task goes
 before, or went before, for this reason and not for lack of room
 ([`cli.md`](cli.md#the-work-pool)). There is no setting for the old order (D-work-turns-2).
+
+## A task that goes first
+
+A task whose automation says `x-ofs.poll.urgent: true`
+([`execution.md`](execution.md#poll-triggers)) is one that others wait for. While it holds a run
+slot, every command it asks units for (its checks, its command stages, its agents' `ofs exec`)
+goes before the waiting commands of all other tasks and of no task, also before those past the
+60 s limit. The pool knows such a task by its run slot (`urgent_slots` in `runtime.db`); no
+command says it of itself.
+
+What one such task **can** do to the others:
+
+- It keeps a waiting command of theirs waiting for up to **30 minutes** from when that command
+  asked, however often it asks itself. After that the command goes before the urgent task's next
+  ones too, by arrival among those that have waited as long, so no wait goes on for ever.
+- While a command of it is short of units, no other task's command that has waited less than 30
+  minutes starts. The units that come free add up for it and may stand idle until it has enough;
+  for one of weight `all` that is until everything that runs has ended.
+- It takes one run slot, the next that is free, before every ordinary task of every factory. For
+  a slot there is no 30-minute bound.
+
+What it **cannot** do:
+
+- Stop or slow down by rule anything that runs. It waits until units, or a slot, are given back.
+- Go beyond the size of the pool, the machine's `limits.parallelRuns` or its factory's share. One
+  whose factory has used its share keeps no slot free.
+- Keep its place when it asks for nothing. While none of its commands waits, the order is the one
+  above, as if there were no such task; when its process ends, or has not asked for its slot for
+  60 s, the slot is free for the others.
+- Go before another such task. Between them the turns, the arrival and the 60 s limit decide, as
+  between ordinary tasks; for a run slot, whichever asks first once one is free.
+
+That is about one task. An automation that starts such tasks without end takes every slot that
+comes free, and ordinary tasks then wait for a slot as long as that lasts. The setting is for a
+few tasks: `maxItems` is how many one poll may start.
 
 ## Weights
 
@@ -157,8 +193,8 @@ This is exhaustive for the bounds in the table and randomised beyond them. It is
 for every size, and it does not cover the database: that each look is one transaction is taken
 as given.
 
-The suite runs the smaller bounds (the "gate" column: 354,793 states in about four seconds). The
-larger ones, 1,315,161 states in 16 seconds on a fast machine, run when asked. The turns of the
+The suite runs the smaller bounds (the "gate" column: 388,812 states in about four seconds). The
+larger ones, 1,756,115 states in 18 seconds on a fast machine, run when asked. The turns of the
 tasks are part of a state, so the same commands have more states where they ask again than where
 each asks once. Run the larger bounds before a change to the rule or to these functions:
 
@@ -176,9 +212,11 @@ OFS_MODEL_FULL=1 npx vitest run test/runtime/work-model.test.ts test/runtime/wor
 | one task twice | three commands, two of one task, asking again for ever | 15,458 | sizes 1 to 3 | 9,216 |
 | for ever | three commands of every weight asking again for ever, one may die; with a silence for weights 1, 2 and the size; four of weights 1, 1, 2 and the size | 534,292 | sizes 1 to 3; the silence at size 2 only; no four commands | 143,323 |
 | a greedy task | four commands asking again for ever: two of one task and one of another, each of weight 1 or the size, and one of no task, of weight 1 | 219,517 | size 2 | 64,206 |
+| a task that goes first | three commands asking again for ever, of three tasks, one or two of them urgent, each of weight 1 or the size; one may die | 440,954 | size 2; no death | 34,019 |
 
 So the gate exhausts three commands in pools of up to 3 units, with a death, a silence (pools
-of up to 2), changes of size and the starvation check, and the greedy task in a pool of 2; only
+of up to 2), changes of size and the starvation check, and the greedy and the urgent task in a
+pool of 2; only
 the full run exhausts the other cases of four commands and pools of 4 units. Every fault the
 check found shows in the gate's bounds. The random walk and the learned-weight check below run
 in the gate in full.
@@ -195,11 +233,18 @@ The properties, each with the test that holds it:
   after the pool grew under it (`work-model.test.ts`, every case; `work-rule.test.ts`).
 - **Weight 0.** It runs at once, holds nothing and is never a row another command waits behind
   (every case; on the real path `work-checks.test.ts` and `command-factory.test.ts`).
-- **No deadlock.** When a waiter fits and no waiter past the pass limit is short of units, a
-  grant is enabled; with nothing held, some waiter may always go (every case).
+- **No deadlock.** When a waiter fits and no waiter past the pass limit or of an urgent task is
+  short of units, a grant is enabled; with nothing held, some waiter may always go (every case).
 - **No passing.** A grant never goes to a later command while a waiter past the limit could not
   go, and never takes the units such a waiter could have had (every case; on the database
-  `work-model-pool.test.ts`).
+  `work-model-pool.test.ts`). The one exception is a command of an urgent task, until the waiter
+  is past the 30 minutes.
+- **Urgent first.** A command of an ordinary task that has waited less than 30 minutes is granted
+  units only when every waiting command of an urgent task could go, before that grant and after
+  it ("a task that goes first"; on the database `urgent.test.ts`). With the rule told of no
+  urgent task the same check finds the narrow command that goes before an urgent wide one.
+- **Ordinary again.** In every state in which no command of an urgent task waits, the grants are
+  exactly those the rule gives when no task is urgent ("a task that goes first").
 - **Fair turns.** Take a grant to a command that has not waited past the limit, and the waiters
   that have not either and whose task was granted less recently than its own, or never. The grant
   keeps none of them from units it could have had; and when one of them fits in the units that
@@ -208,11 +253,14 @@ The properties, each with the test that holds it:
   there is room for both at once or the one granted waited past the limit (every case; it says
   something where tasks ask more than once: "one task twice", "for ever", "a greedy task" and
   the random walk; on the database `work-model-pool.test.ts`). With the turns taken out of the
-  model the same check finds the greedy task that is granted twice in a row.
+  model the same check finds the greedy task that is granted twice in a row. It holds among
+  urgent tasks and among ordinary ones, not across the two.
 - **No starvation.** No round of events in which every holder releases or dies and every
-  waiter keeps looking leaves a waiter waiting for ever ("for ever", "one task twice" and "a
-  greedy task"). With the pass limit taken out of the model the same check finds the heavy
-  waiter that light ones pass for ever, which is why the limit exists.
+  waiter keeps looking leaves a waiter waiting for ever ("for ever", "one task twice", "a
+  greedy task" and "a task that goes first"). With the pass limit taken out of the model the
+  same check finds the heavy waiter that light ones pass for ever, which is why the limit
+  exists; with the 30 minutes taken out it finds the ordinary waiter that urgent ones pass for
+  ever, which is why that bound does.
 - **Recovery.** After any look, no row of a dead or silent process is left, and its units
   count as free (every case with a death or a silence).
 - **Conservation.** A row holds exactly the units its command was told, and no event but a
@@ -246,4 +294,5 @@ Not checked: the transactions of SQLite, the glue of `WorkPool` around the funct
 states asking, releasing and cancelling again in its own words), a weight that changes between
 two asks of one command, more than one silence in a run of events (a waiter that goes silent
 loses its age when its row is written again), starvation while the size changes, more tasks than
-the 200 whose turns are remembered, and the learned size.
+the 200 whose turns are remembered, a task that becomes urgent or stops being it while a command
+of it waits (its run slot is given or taken away), the run slots, and the learned size.

@@ -10,6 +10,7 @@ import { ofsHome } from "../exec/home.js";
 import { waitingText } from "../exec/retry.js";
 import type { Store, TaskRecord } from "../exec/store.js";
 import { pidAlive } from "./machine.js";
+import { urgentTasks } from "./slots.js";
 import { turnsBehind } from "./work-core.js";
 import {
   allEntries,
@@ -161,6 +162,7 @@ export function readWorkPool(
       now,
       passMs: PASS_MS,
       turns: readTurns(db),
+      urgent: urgentTasks(db),
     });
     const command = (r: (typeof rows)[number]): PoolCommand => {
       const out: PoolCommand = {

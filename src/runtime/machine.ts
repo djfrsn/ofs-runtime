@@ -5,7 +5,8 @@
  * - **Run slots.** At most `limits.parallelRuns` tasks run at the same time on the machine, and
  *   at most a factory's share for one factory. A runner holds a slot only while it runs a task
  *   (a task waiting at a gate holds none). Each slot names its process and is kept alive by a
- *   heartbeat; a slot whose process is gone, or whose heartbeat stopped, is taken over.
+ *   heartbeat; a slot whose process is gone, or whose heartbeat stopped, is taken over. Who may
+ *   take one, and which tasks go first, is in `slots.ts`.
  * - **The `ofs start` lock and heartbeat.** One long-running runner per `$OFS_HOME`.
  *   Other commands read its heartbeat to know whether one is alive.
  * - **The request to stop.** `ofs stop` writes it for the process that holds the lock, and that
@@ -18,6 +19,13 @@ import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { actorIn, type Actor } from "../exec/actor.js";
 import { ofsHome } from "../exec/home.js";
+import {
+  freeSlot,
+  leaveQueue,
+  takeSlot,
+  URGENT_TABLES,
+  type SlotRequest,
+} from "./slots.js";
 
 export interface MachineTiming {
   /** A slot or runtime heartbeat older than this is stale. Default 60 s. */
@@ -114,15 +122,6 @@ const slotRowSchema = z
 
 const slotRowsSchema = z.array(slotRowSchema);
 
-/** The columns of `slots` that say whether a slot is stale. */
-const slotLivenessRowsSchema = z.array(
-  z.object({
-    owner: z.coerce.string(),
-    pid: z.coerce.number(),
-    heartbeat_at: z.coerce.number(),
-  }),
-);
-
 /** The `start` row of `processes` (every column NOT NULL), when there is one. */
 const processRowSchema = z
   .object({
@@ -143,33 +142,10 @@ const stopRowSchema = z
 /** Who asked, as JSON in `stop_actors`: a table of its own, so an older `runtime.db` needs no change. */
 const stopActorRowSchema = z.object({ actor: z.string() }).optional();
 
-/** The result of a `SELECT COUNT(*) AS n`. */
-const countRowSchema = z.object({ n: z.coerce.number() });
-
-/** A request for a run slot: the task, the machine's limit and the factory's share of it. */
-export interface SlotRequest {
-  factoryId: string;
-  taskId: string;
-  limit: number;
-  share?: number;
-}
-
-/** A slot request; `share` is left out when the factory has none. */
-export function slotRequest(
-  factoryId: string,
-  taskId: string,
-  limit: number,
-  share: number | undefined,
-): SlotRequest {
-  const request: SlotRequest = { factoryId, taskId, limit };
-  if (share !== undefined) request.share = share;
-  return request;
-}
-
 export class MachineState {
   readonly staleMs: number;
   readonly heartbeatMs: number;
-  private readonly now: () => number;
+  readonly now: () => number;
   private readonly db: DatabaseSync;
 
   private constructor(db: DatabaseSync, timing: MachineTiming) {
@@ -197,6 +173,7 @@ export class MachineState {
         started_at INTEGER NOT NULL, heartbeat_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS stop_requests (owner TEXT PRIMARY KEY, how TEXT);
       CREATE TABLE IF NOT EXISTS stop_actors (owner TEXT PRIMARY KEY, actor TEXT NOT NULL);
+      ${URGENT_TABLES}
     `);
     return new MachineState(db, timing);
   }
@@ -245,37 +222,24 @@ export class MachineState {
     return rows.filter((s) => !this.stale(s.pid, s.heartbeatAt));
   }
 
-  /** Takes a slot if one is free (and the factory is under its share). Stale slots are freed first. */
-  tryAcquireSlot(request: SlotRequest): (Held & { owner: string }) | undefined {
+  /**
+   * Takes a slot if the task may have one (`slots.ts`). Stale slots are freed first. `asker` names
+   * who will ask again when there is none (`SlotAsker`): an urgent task then keeps its place.
+   */
+  tryAcquireSlot(
+    request: SlotRequest,
+    asker?: string,
+  ): (Held & { owner: string }) | undefined {
     const owner = randomUUID();
-    const taken = this.tx(() => {
-      const held = slotLivenessRowsSchema.parse(
-        this.db.prepare("SELECT owner, pid, heartbeat_at FROM slots").all(),
-      );
-      for (const s of held) {
-        if (this.stale(s.pid, s.heartbeat_at))
-          this.db.prepare("DELETE FROM slots WHERE owner = ?").run(s.owner);
-      }
-      const total = countRowSchema.parse(
-        this.db.prepare("SELECT COUNT(*) AS n FROM slots").get(),
-      ).n;
-      if (total >= request.limit) return false;
-      if (request.share !== undefined) {
-        const mine = countRowSchema.parse(
-          this.db
-            .prepare("SELECT COUNT(*) AS n FROM slots WHERE factory_id = ?")
-            .get(request.factoryId),
-        ).n;
-        if (mine >= request.share) return false;
-      }
-      const now = this.now();
-      this.db
-        .prepare(
-          "INSERT INTO slots (owner, pid, factory_id, task_id, acquired_at, heartbeat_at) VALUES (?, ?, ?, ?, ?, ?)",
-        )
-        .run(owner, process.pid, request.factoryId, request.taskId, now, now);
-      return true;
-    });
+    const taken = this.tx(() =>
+      takeSlot(this.db, {
+        request,
+        owner,
+        asker,
+        now: this.now(),
+        stale: (pid, heartbeatAt) => this.stale(pid, heartbeatAt),
+      }),
+    );
     if (!taken) return undefined;
     const timer = this.heartbeat(
       "UPDATE slots SET heartbeat_at = ? WHERE owner = ?",
@@ -286,12 +250,21 @@ export class MachineState {
       release: () => {
         clearInterval(timer);
         try {
-          this.db.prepare("DELETE FROM slots WHERE owner = ?").run(owner);
+          this.tx(() => freeSlot(this.db, owner));
         } catch {
           // closed: the slot goes stale and is taken over
         }
       },
     };
+  }
+
+  /** The task of `request` no longer waits for a slot in the name of `asker`. */
+  leaveSlotQueue(asker: string, request: SlotRequest): void {
+    try {
+      leaveQueue(this.db, asker, request);
+    } catch {
+      // busy or closed: nobody asks for it any more, so its row goes stale
+    }
   }
 
   // -------------------------------------------------------------------------

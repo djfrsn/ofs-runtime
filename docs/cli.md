@@ -1169,7 +1169,9 @@ Tasks of the chosen factory; of every factory when neither `--factory` nor the c
 directory chooses one. The columns are the task id, its **name** with its **ticket key** in
 parentheses (the key alone when it has no name, empty when it has neither), the status, the factory,
 the time it was created and the first line of the request; with `--json` they are the fields `name`
-and `ticket`. A held task has a `held: ...` line under it (see `ofs show`). A task
+and `ticket`. A held task has a `held: ...` line under it (see `ofs show`), and one that goes
+first (`x-ofs.poll.urgent`, [`execution.md`](execution.md#poll-triggers)) a line `goes first` until
+it has ended; with `--json` that is `trigger.urgent`, which stays. A task
 that a person or the runtime resolved reads `failed (resolved)` or `cancelled (resolved)` in the
 status column (`ofs resolve <task>`).
 
@@ -2397,7 +2399,10 @@ ofs exec -- "npm run build && npm test"     # one word with a blank in it is a s
   the command runs at once and is not counted again.
 - It finds the task it runs for from `OFS_TASK_ID`, which the runtime sets for the commands it
   runs, when this home has a workspace for that task, and else from the folder it is in (a
-  task's workspace). It reads no machine config.
+  task's workspace). In an agent's session (`OFS_AGENT_SESSION` is set) only the folder counts,
+  so an agent cannot take the turn of another task by naming it. That is a guard against a
+  shortcut and not a wall: a command started in another task's workspace counts as that task's.
+  It reads no machine config.
 - In a command the runtime runs (a stage's command, a check, a gate's `openIf`, a step), `ofs` is
   always the CLI of the runtime that runs it, on that runtime's home: the runtime puts a folder
   with it (`$OFS_HOME/cli/<hash>`) first on the command's `PATH`, on macOS, Linux and Windows. No
@@ -2424,9 +2429,10 @@ waiting:
 
 `turn after <task>` is in the row of a waiter that waits for its turn: a command of that task
 asked later and goes first, because that task's last grant is longer ago
-([`work-pool.md`](work-pool.md#whose-turn-it-is)). The command it names still waits and takes no
-more units than this one, or holds units it was granted when there was room for either of the
-two and not for both. It reads `turn after a command of no task` when that command is a
+([`work-pool.md`](work-pool.md#whose-turn-it-is)) or because it is
+[a task that goes first](work-pool.md#a-task-that-goes-first). The command it names still waits
+and takes no more units than this one (or any number, for a task that goes first), or holds
+units it was granted when there was room for either of the two and not for both. It reads `turn after a command of no task` when that command is a
 person's. In `--json` it is `turnAfter`, absent in every other row.
 
 `--history` adds what the pool measured, one entry for each command it has seen (at most 200,

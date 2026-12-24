@@ -124,7 +124,13 @@ const pidIn = (text: string): number =>
 
 const poolSchema = z.object({
   inUse: z.number(),
-  holders: z.array(z.object({ label: z.string(), units: z.number() })),
+  holders: z.array(
+    z.object({
+      label: z.string(),
+      units: z.number(),
+      taskId: z.string().optional(),
+    }),
+  ),
   waiters: z.array(z.object({ label: z.string() })),
   history: z
     .array(
@@ -377,5 +383,26 @@ describe("the task a folder belongs to", () => {
       undefined,
     );
     expect(taskOfFolder(temp("elsewhere"), home)).toBe(undefined);
+  });
+
+  it("is all an agent's command has: it cannot name another task, as one that goes first", async () => {
+    const home = temp("exec");
+    const other = join(home, "factories", "demo-1a2b", "workspaces", "t-first");
+    mkdirSync(other, { recursive: true });
+    const named = { OFS_TASK_ID: "t-first" };
+    for (const [env, taskId] of [
+      [named, "t-first"],
+      [{ ...named, OFS_AGENT_SESSION: "t-mine:implementer" }, undefined],
+    ] as const) {
+      const release = join(home, `release-${taskId}`);
+      const args = ["exec", "--name", "it", "--", ...untilFile(release)];
+      const run = new Ofs(args, home, env);
+      await run.said("started");
+      const [holder] = (await pool(home)).holders;
+      expect(holder).toMatchObject({ label: "it" });
+      expect(holder?.taskId).toBe(taskId);
+      writeFileSync(release, "");
+      expect(await run.exited).toBe(0);
+    }
   });
 });

@@ -202,7 +202,14 @@ function triggerLine(t: TaskDetail): string {
       : `, whose claim ran out ${after.expired}`;
   const taken =
     after === undefined ? "" : `, taken over from ${after.by}${expired}`;
-  return `  started by: automation ${automation}, item ${JSON.stringify(key)}${claimed}${taken}\n`;
+  return `  started by: automation ${automation}, item ${JSON.stringify(key)}${claimed}${taken}\n${urgentLine(t)}`;
+}
+
+/** That the task goes first, and which automation said so; nothing once it has finished. */
+function urgentLine(t: TaskDetail): string {
+  return t.trigger?.urgent !== true || TERMINAL_STATUSES.includes(t.status)
+    ? ""
+    : `  goes first: for a run slot and in the work pool (x-ofs.poll.urgent of automation ${t.trigger.automation})\n`;
 }
 
 /** Who created the task (docs/events.md); nothing for a log that does not say. */

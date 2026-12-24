@@ -98,6 +98,11 @@ export interface TaskTrigger {
    * source said both. Absent for an item nobody held.
    */
   after?: { by: string; expired?: string };
+  /**
+   * The task goes first, for a run slot and in the work pool: the automation's file said so
+   * (`x-ofs.poll.urgent`) when the task was created. Absent for a task that waits its turn.
+   */
+  urgent?: true;
 }
 
 export interface EdgeOption {

@@ -20,6 +20,7 @@ import {
   type WorkHeld,
   type WorkHolder,
 } from "../../exec/work.js";
+import { AGENT_SESSION_MARKER } from "../../harness/env.js";
 import { execKey } from "../../runtime/work-history.js";
 import { WorkPool } from "../../runtime/work-pool.js";
 import { holderText } from "../../runtime/work-text.js";
@@ -66,13 +67,16 @@ export function taskOfFolder(
 /**
  * The task a command runs for: the one the runtime names to the commands it runs
  * (`OFS_TASK_ID`), wherever they run, else the one whose workspace the folder is in. An id this
- * home has no workspace for is not used: it is a task of another home.
+ * home has no workspace for is not used: it is a task of another home. In an agent's session only
+ * the folder counts: the runtime gives an agent no `OFS_TASK_ID`, and one it set itself would put
+ * its command in the turn of another task, also of one that goes first (D-goes-first-5).
  */
 function taskOf(
   env: NodeJS.ProcessEnv,
   cwd: string,
   home: string,
 ): { factoryId: string; taskId: string } | undefined {
+  if ((env[AGENT_SESSION_MARKER] ?? "") !== "") return taskOfFolder(cwd, home);
   const taskId = env["OFS_TASK_ID"] ?? "";
   const factoryId = factoryOfTask(home, taskId);
   return factoryId === undefined

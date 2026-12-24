@@ -16,6 +16,7 @@ import { DatabaseSync } from "node:sqlite";
 import { ofsHome } from "../exec/home.js";
 import type { WorkAsk, WorkCost, WorkHeld, WorkHolder } from "../exec/work.js";
 import { pidAlive } from "./machine.js";
+import { urgentTasks } from "./slots.js";
 import {
   chargedWeight,
   lookAt,
@@ -256,7 +257,14 @@ export class WorkPool {
     | { behind: WorkHolder[]; size: number; used: number } {
     const { size } = inForce(this.db);
     const turns = readTurns(this.db);
-    const rule = { ...this.clock(), size, passMs: this.passMs, turns };
+    const urgent = urgentTasks(this.db);
+    const rule = {
+      ...this.clock(),
+      size,
+      passMs: this.passMs,
+      turns,
+      urgent,
+    };
     const { now } = rule;
     let found = lookAt(allEntries(this.db).map(asRow), id, rule);
     for (const gone of found.gone) deleteEntry(this.db, gone);

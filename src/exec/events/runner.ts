@@ -15,6 +15,11 @@ export interface RunnerPayloadMap {
     takeover?: { previousRunner: string };
     actor?: Actor;
   };
+  /**
+   * How long the task waited for a run slot before this run, counted by the process that runs it
+   * from its first ask. Written with `runner.started`, and only when the task waited.
+   */
+  "slot.waited": { waitedMs: number };
   /** `actor`: who asked for the stop (`ofs stop`), when one ended this run before its task did. */
   "runner.stopped": { runner: string; status: TaskStatusValue; actor?: Actor };
   error: { during: string; message: string; cut?: TurnCutPayload };
