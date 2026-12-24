@@ -1,6 +1,6 @@
 /**
- * A person's commands for a task, given from its page: cancel, retry, resolve, accepting a
- * change of its factory, and a message to a worker (`reply.tsx`). Whether the session may give them is asked of the server, never guessed;
+ * A person's commands for a task, given from its page: cancel, retry, resolve, the answer to a
+ * near match (`looks-finished.tsx`), accepting a change of its factory, and a message to a worker (`reply.tsx`). Whether the session may give them is asked of the server, never guessed;
  * one that may not has the command to copy in its place, with the server's reason. After a command
  * the server took, the page reads the task again and shows what that read says.
  */
@@ -45,6 +45,8 @@ const DONE = {
   cancel: "cancelled",
   retry: "retried",
   resolve: "marked resolved",
+  confirm: "marked finished",
+  refuse: "answered",
   accept: "continued",
   say: "written to",
 } satisfies Record<Kind, string>;

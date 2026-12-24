@@ -5,12 +5,14 @@ import {
   FIELDS_ABSENT,
   FINISHED,
   FIVE_THOUSAND,
+  LOOK_FINISHED,
   LONG_NAMES,
   NO_TASK,
   NO_TASK_NO_RUNNER,
   ONE_OF_EACH,
   RUNNER_STOPPED,
 } from "./seed.ts";
+import { WITH_GUARANTEES } from "./seed-guarantees.ts";
 
 export const BENCH: PageBench = new Map([
   ["one-of-each", { name: "One task of each kind", answers: ONE_OF_EACH }],
@@ -28,11 +30,22 @@ export const BENCH: PageBench = new Map([
     },
   ],
   [
+    "looks-finished",
+    { name: "Two tasks that look finished", answers: LOOK_FINISHED },
+  ],
+  [
     "complete",
     {
       name: "The tab of complete tasks",
       at: "tasks?status=completed",
       answers: FINISHED,
+    },
+  ],
+  [
+    "guarantees",
+    {
+      name: "Tasks whose guarantees were checked",
+      answers: WITH_GUARANTEES,
     },
   ],
   [

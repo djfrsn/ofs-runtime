@@ -15,6 +15,7 @@ import type {
 } from "./reads.ts";
 
 export type { Entry } from "./entry.ts";
+import { nearMatchRows } from "./looks-finished.tsx";
 import { stepInRows } from "./stepped-in.tsx";
 import { ago, between, costText, durationText } from "./words.ts";
 
@@ -384,7 +385,7 @@ export function entriesOf(
   idle: readonly string[],
 ): Entry[] {
   // First of a moment comes the end, then what somebody did about it.
-  const timed = [...sources, endRows, stepInRows]
+  const timed = [...sources, endRows, nearMatchRows, stepInRows]
     .flatMap((source, order) =>
       source(task, now).map((group, place) => ({ ...group, order, place })),
     )

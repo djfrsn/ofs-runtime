@@ -48,3 +48,22 @@
 .ofs-progress-segment[data-done="true"] {
   background: var(--ofs-accent);
 }
+
+.ofs-share-bar {
+  display: block;
+  overflow: hidden;
+  height: var(--ofs-size-progress);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-muted);
+}
+
+.ofs-share-bar[data-small="true"] {
+  height: var(--ofs-size-meter);
+}
+
+.ofs-share-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-ok);
+}

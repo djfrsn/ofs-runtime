@@ -4,6 +4,7 @@
  */
 import type { InterventionKind } from "../../../exec/event-payloads.js";
 import type { ActorView } from "../api-types.js";
+import type { NearMatchRow } from "./near-match-types.js";
 
 /**
  * One thing done to a task from outside the factory: a `task.intervened` of any kind, or a
@@ -43,7 +44,7 @@ export interface FinishedByHandView {
 }
 
 /** What a row of the list says of it. */
-export interface StepInRow {
+export interface StepInRow extends NearMatchRow {
   /** How often somebody stepped in, notes left out; absent when nobody did. */
   stepIns?: number;
   /** Absent for a task no person landed. */

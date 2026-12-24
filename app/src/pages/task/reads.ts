@@ -5,7 +5,9 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
+import { Match } from "../../data/near-match.ts";
 import type { Ask } from "../../data/reads.ts";
+import { Findings } from "./guarantee-reads.ts";
 
 const Actor = z.object({ kind: z.string(), name: z.string(), via: z.string() });
 
@@ -31,6 +33,33 @@ const StartedBy = z
   ])
   .optional()
   .catch(undefined);
+
+/** The lines only one of the two has: how many, and the first of them, each with its sign. */
+const NearMatch = Match.extend({
+  title: z.string(),
+  committedAt: z.string(),
+  files: z.array(
+    z.object({
+      path: z.string(),
+      repo: z.string().optional(),
+      only: z.enum(["task", "target"]).optional(),
+      taskLines: z.number(),
+      onlyTask: z.array(z.string()),
+      targetLines: z.number(),
+      onlyTarget: z.array(z.string()),
+    }),
+  ),
+  filesTotal: z.number(),
+});
+
+const NearMatchStep = Match.extend({
+  kind: z.enum(["found", "refused"]),
+  by: z.string().optional(),
+  delegate: z.string().optional(),
+  for: z.string().optional(),
+  actor: Actor.optional(),
+  note: z.string().optional(),
+});
 
 const OpenGate = z.object({
   id: z.string(),
@@ -212,6 +241,10 @@ const Task = z.object({
     .object({ branch: z.string(), signal: z.enum(["named", "no-change"]) })
     .optional()
     .catch(undefined),
+  // The commit that waits for a yes or a no, the one a person confirmed, and what went before.
+  nearMatch: NearMatch.optional().catch(undefined),
+  confirmed: Match.optional().catch(undefined),
+  nearMatchSteps: z.array(NearMatchStep).optional().catch(undefined),
   createdBy: Actor.optional(),
   startedBy: StartedBy,
   request: z.string(),
@@ -246,6 +279,7 @@ const Task = z.object({
     .object({ url: z.string(), number: z.number(), draft: z.boolean() })
     .optional(),
   documents: z.array(Document).optional().catch(undefined),
+  findings: Findings.optional().catch(undefined),
   runtimeAlive: z.boolean(),
 });
 
@@ -253,6 +287,8 @@ const TaskAnswer = z.object({ now: z.string(), task: Task });
 
 export type TaskData = z.infer<typeof Task>;
 export type StepInData = z.infer<typeof StepIn>;
+export type NearMatchData = z.infer<typeof NearMatch>;
+export type NearMatchStepData = z.infer<typeof NearMatchStep>;
 export type ResolvedData = NonNullable<TaskData["resolved"]>;
 
 /**

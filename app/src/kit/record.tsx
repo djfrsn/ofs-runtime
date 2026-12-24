@@ -391,6 +391,8 @@ export function Notice(props: {
    * both on the card's own surface.
    */
   readonly tone: "fail" | "quiet" | "hand" | "found";
+  /** In place of the tone's own. */
+  readonly icon?: RecordIconName;
   readonly label: string;
   readonly title: ReactNode;
   /** After the title, said in passing: when. */
@@ -404,7 +406,7 @@ export function Notice(props: {
   return (
     <section className="ofs-notice" data-tone={tone} aria-label={label}>
       <span className="ofs-notice-tile">
-        <RecordIcon name={NOTICE_ICON[tone]} />
+        <RecordIcon name={props.icon ?? NOTICE_ICON[tone]} />
       </span>
       <div className="ofs-notice-words">
         <h2 className="ofs-notice-title">

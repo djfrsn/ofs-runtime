@@ -15,7 +15,7 @@ import { rootRunId } from "../../../src/exec/ids.js";
 import { Store } from "../../../src/exec/store.js";
 import { taskId } from "../app/support-tasks.js";
 import { SHOTS, type Setup } from "../helpers.js";
-import { servedSections, settled } from "./support.js";
+import { inEachScheme, servedSections, settled } from "./support.js";
 import { servedShell } from "./shell-support.js";
 
 const AXE = readFileSync(
@@ -58,37 +58,34 @@ async function axeFinds(page: Page): Promise<string[]> {
 }
 
 describe("every state of a visit of a task", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(STATES)(
-      `%s (${colorScheme}): it says so, axe finds nothing, and no policy is broken`,
-      async (state, words) => {
-        await on(
-          `/workbench/shell?state=task/${state}`,
-          async (page) => {
-            await page.setViewportSize({ width: 1332, height: 1900 });
-            await expect
-              .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
-              .toMatch(words);
-            await settled(page);
-            mkdirSync(SHOTS, { recursive: true });
-            await page.screenshot({
-              path: join(SHOTS, `next-task-visit-${state}-${colorScheme}.png`),
-            });
-            expect(await axeFinds(page)).toEqual([]);
-            // The window and the page area are no wider than they are seen.
-            const wider = await page.evaluate<number[]>(
-              "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages, .ofs-visit-card, .ofs-activity')].map((e) => e.scrollWidth - e.clientWidth)",
-            );
-            expect(wider.filter((width) => width > 0)).toEqual([]);
-            // Nothing says "run" for a task; a stage runs.
-            expect(await page.locator("main").innerText()).not.toMatch(
-              /\b(?<!has )runs?\b(?! again)/,
-            );
-          },
-          { colorScheme },
-        );
-      },
-    );
+  it.each(STATES)(
+    "%s, in light and in dark: it says so, axe finds nothing, and no policy is broken",
+    async (state, words) => {
+      await on(`/workbench/shell?state=task/${state}`, (page) =>
+        inEachScheme(page, async (colorScheme) => {
+          await page.setViewportSize({ width: 1332, height: 1900 });
+          await expect
+            .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
+            .toMatch(words);
+          await settled(page);
+          mkdirSync(SHOTS, { recursive: true });
+          await page.screenshot({
+            path: join(SHOTS, `next-task-visit-${state}-${colorScheme}.png`),
+          });
+          expect(await axeFinds(page)).toEqual([]);
+          // The window and the page area are no wider than they are seen.
+          const wider = await page.evaluate<number[]>(
+            "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages, .ofs-visit-card, .ofs-activity')].map((e) => e.scrollWidth - e.clientWidth)",
+          );
+          expect(wider.filter((width) => width > 0)).toEqual([]);
+          // Nothing says "run" for a task; a stage runs.
+          expect(await page.locator("main").innerText()).not.toMatch(
+            /\b(?<!has )runs?\b(?! again)/,
+          );
+        }),
+      );
+    },
+  );
 });
 
 type Box = Record<"x" | "y" | "width" | "height", number>;

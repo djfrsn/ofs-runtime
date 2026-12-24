@@ -104,6 +104,8 @@ export interface NearMatchFound {
   kind: "found";
   /** The repository of the commit, as `workspace.prepared` names it. */
   repo: string;
+  /** The target branch the commit is on; absent in a log from before it was recorded. */
+  branch?: string;
   /** Full commit id. */
   commit: string;
   title: string;

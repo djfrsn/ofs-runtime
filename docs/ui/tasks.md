@@ -42,6 +42,16 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
 - **The resolved mark**: a failed or cancelled task whose work the runner found in its target branch
   keeps its mark and its tab, and says **Resolved** in green, with the commit where its stage would
   stand.
+- **Looks finished**: a failed or cancelled task whose work [seems to have
+  landed](task.md#a-task-that-looks-finished) keeps its mark and its tab, and says **Looks finished** in
+  green, with the commit where its stage would stand, until a person answers. After a yes it is
+  **Resolved**, as one whose work the runner found.
+- **What became of the guarantees** of the task's application ([`guarantees.md`](../guarantees.md)), as
+  the last run of their checks found them: a red pill **Guarantee broke** (or "2 guarantees broke") on
+  any task whose last run broke some, and a green **6 kept** on a complete task that kept them all.
+  Nothing on a task that is at work and broke none, on one where a guarantee could not be judged (its
+  page says so), and on one without guarantees. The counts are `guarantees` of a row of `/api/tasks`,
+  absent where nothing was run.
 - **How often people stepped in**: a small hand with the number, on every task somebody stepped into. A
   note is not counted.
 - **Who finished it**, under the bar of the tab **Complete**: **All**, **By the factory**, **Finished

@@ -24,7 +24,8 @@
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled;
- *                   `apart:<ms>` for one outside that group, for that long (`mock-folder.ts`)
+ *                   `apart:<ms>` for one outside that group, for that long; `tree:<file>` for one of
+ *                   each, the second with a child of its own (`mock-folder.ts`)
  *   MOCK_FOLDER     `kept`: the folder it is started in cannot be removed (`mock-folder.ts`)
  *
  * Prompt directives (every `@write` line runs first; then the last other line starting with `@` decides):

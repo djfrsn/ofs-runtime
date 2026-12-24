@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { appendError, taskId } from "../app/support-tasks.js";
 import { SHOTS } from "../helpers.js";
 import { pathOf, servedShell } from "./shell-support.js";
-import { settled } from "./support.js";
+import { inEachScheme, settled } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -51,6 +51,26 @@ const STATES: [state: string, words: RegExp][] = [
   ["found-named", /Its commit message names this task/],
   ["found-no-change", /0 files change/],
   ["step-in-long", /These are its first words/],
+  ["looks-finished", /This failed task looks finished/],
+  ["looks-finished-partly", /About two thirds of this task's work/],
+  ["looks-finished-several", /1 of 6/],
+  ["looks-finished-refusing", /No, it isn't/],
+  ["looks-finished-sending", /Yes, it's finished/],
+  ["looks-finished-refused", /41 of 42 changed lines · 98%/],
+  ["looks-finished-elsewhere", /7c03e9a on main · 98%/],
+  ["looks-finished-delegate", /Is this task finished\?/],
+  ["looks-finished-cancelled", /This cancelled task looks finished/],
+  ["looks-finished-long", /29 more files differ/],
+  ["confirmed", /Looked finished: 7c03e9a on main matched 98%/],
+  ["not-finished", /sam said 7c03e9a on main isn't this work/],
+  ["guarantees-kept", /6 guarantees kept/],
+  ["guarantees-broken", /these numbers\. Attempt 2 of 3/],
+  ["guarantees-sent-back", /Sent back to implement\. Visit 2 of 3/],
+  ["guarantees-limit", /at the gate visit-limit, below/],
+  ["guarantees-unmeasured", /The task went on to review/],
+  ["guarantees-nothing", /two guarantees have the id index-size/],
+  ["guarantees-unreadable", /The answer of the check cannot be read/],
+  ["guarantees-long", /2 broke/],
   ["starting", /Starting at plan, the first stage/],
   ["resumed", /Running for 1m/],
   ["complete", /Completed in 58m/],
@@ -70,39 +90,36 @@ async function axeFinds(page: Page): Promise<string[]> {
 }
 
 describe("every state of a task's page", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(STATES)(
-      `%s (${colorScheme}): it says so, axe finds nothing, and no policy is broken`,
-      async (state, words) => {
-        await on(
-          `/workbench/shell?state=task/${state}`,
-          async (page) => {
-            // High enough to see the whole page in the picture.
-            await page.setViewportSize({ width: 1332, height: 1900 });
-            await expect
-              .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
-              .toMatch(words);
-            // A state that is loading keeps its read open, by design.
-            await settled(page, { reading: state.endsWith("loading") });
-            mkdirSync(SHOTS, { recursive: true });
-            await page.screenshot({
-              path: join(SHOTS, `next-task-${state}-${colorScheme}.png`),
-            });
-            expect(await axeFinds(page)).toEqual([]);
-            // The window and the page area are no wider than they are seen.
-            const wider = await page.evaluate<number[]>(
-              "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages')].map((e) => e.scrollWidth - e.clientWidth)",
-            );
-            expect(wider.filter((width) => width > 0)).toEqual([]);
-            // Nothing says "run" for a task; a stage runs.
-            expect(await page.locator("main").innerText()).not.toMatch(
-              /\b(?<!has )runs?\b(?! again)/,
-            );
-          },
-          { colorScheme },
-        );
-      },
-    );
+  it.each(STATES)(
+    "%s, in light and in dark: it says so, axe finds nothing, and no policy is broken",
+    async (state, words) => {
+      await on(`/workbench/shell?state=task/${state}`, (page) =>
+        inEachScheme(page, async (colorScheme) => {
+          // High enough to see the whole page in the picture.
+          await page.setViewportSize({ width: 1332, height: 1900 });
+          await expect
+            .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
+            .toMatch(words);
+          // A state that is loading keeps its read open, by design.
+          await settled(page, { reading: state.endsWith("loading") });
+          mkdirSync(SHOTS, { recursive: true });
+          await page.screenshot({
+            path: join(SHOTS, `next-task-${state}-${colorScheme}.png`),
+          });
+          expect(await axeFinds(page)).toEqual([]);
+          // The window and the page area are no wider than they are seen.
+          const wider = await page.evaluate<number[]>(
+            "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages')].map((e) => e.scrollWidth - e.clientWidth)",
+          );
+          expect(wider.filter((width) => width > 0)).toEqual([]);
+          // Nothing says "run" for a task; a stage runs.
+          expect(await page.locator("main").innerText()).not.toMatch(
+            /\b(?<!has )runs?\b(?! again)/,
+          );
+        }),
+      );
+    },
+  );
 });
 
 type Box = Record<"x" | "y" | "width" | "height", number>;

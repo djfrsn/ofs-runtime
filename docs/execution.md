@@ -2148,7 +2148,9 @@ stay in the session table: its next turn, after a gate is answered for
 example, starts a new process and loads the session by its id (`session/load`)
 when the adapter can, and otherwise opens a new session with the replay of the
 earlier turns ([harness.md](harness.md#sessions)). No process is kept alive
-for a task that waits: a gate can stay open for days.
+for a task that waits: a gate can stay open for days. A runner that is killed cannot do this; what
+its agents had started is ended all the same on macOS and Linux, except for the cases
+[harness.md](harness.md#when-the-runner-is-killed) names.
 
 ## Workspaces
 

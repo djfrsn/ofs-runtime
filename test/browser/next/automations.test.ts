@@ -15,7 +15,7 @@ import { FIXTURE_NOW } from "../../../src/ui/fixture/make-fixture-home.js";
 import { SHOTS } from "../helpers.js";
 import { axeFinds, mainText } from "./measure-support.js";
 import { servedShell } from "./shell-support.js";
-import { settled } from "./support.js";
+import { inEachScheme, settled } from "./support.js";
 
 const { on, served, factory } = servedShell();
 
@@ -49,36 +49,33 @@ const NOT_A_HAND = `[...document.querySelectorAll('main a[href], main button:not
   .map((e) => e.tagName + ' ' + e.textContent.trim().slice(0, 40))`;
 
 describe("every state of the Automations page", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(STATES)(
-      `%s (${colorScheme}): it says so, axe finds nothing, and no policy is broken`,
-      async (state, words) => {
-        await on(
-          stateOf(state),
-          async (page) => {
-            // High enough to see the whole page in the picture.
-            await page.setViewportSize({ width: 1332, height: 2400 });
-            await expect
-              .poll(() => mainText(page), { timeout: 20_000 })
-              .toMatch(words);
-            // A state that is loading keeps its read open, by design.
-            await settled(page, { reading: state.endsWith("loading") });
-            mkdirSync(SHOTS, { recursive: true });
-            await page.screenshot({
-              path: join(SHOTS, `next-automations-${state}-${colorScheme}.png`),
-            });
-            expect(await axeFinds(page)).toEqual([]);
-            // The window and the page area are no wider than they are seen.
-            const wider = await page.evaluate<number[]>(
-              "[document.documentElement, document.querySelector('main')].map((e) => e.scrollWidth - e.clientWidth)",
-            );
-            expect(wider.filter((width) => width > 0)).toEqual([]);
-            expect(await page.evaluate<string[]>(NOT_A_HAND)).toEqual([]);
-          },
-          { colorScheme },
-        );
-      },
-    );
+  it.each(STATES)(
+    "%s, in light and in dark: it says so, axe finds nothing, and no policy is broken",
+    async (state, words) => {
+      await on(stateOf(state), (page) =>
+        inEachScheme(page, async (colorScheme) => {
+          // High enough to see the whole page in the picture.
+          await page.setViewportSize({ width: 1332, height: 2400 });
+          await expect
+            .poll(() => mainText(page), { timeout: 20_000 })
+            .toMatch(words);
+          // A state that is loading keeps its read open, by design.
+          await settled(page, { reading: state.endsWith("loading") });
+          mkdirSync(SHOTS, { recursive: true });
+          await page.screenshot({
+            path: join(SHOTS, `next-automations-${state}-${colorScheme}.png`),
+          });
+          expect(await axeFinds(page)).toEqual([]);
+          // The window and the page area are no wider than they are seen.
+          const wider = await page.evaluate<number[]>(
+            "[document.documentElement, document.querySelector('main')].map((e) => e.scrollWidth - e.clientWidth)",
+          );
+          expect(wider.filter((width) => width > 0)).toEqual([]);
+          expect(await page.evaluate<string[]>(NOT_A_HAND)).toEqual([]);
+        }),
+      );
+    },
+  );
 });
 
 describe("the page over the made-up server", () => {

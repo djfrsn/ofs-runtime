@@ -228,7 +228,9 @@ export async function nearIn(
     if (tested === undefined || tested.head !== headIn(place)) return [];
     const { from, head, comparing } = tested;
     const git = () => gitOf(place.dir);
-    return [{ repo: place.repo.repository, git, from, head, comparing }];
+    const { branch } = place.target;
+    const { repository: repo } = place.repo;
+    return [{ repo, branch, git, from, head, comparing }];
   });
   return nearMatch(parts, state);
 }

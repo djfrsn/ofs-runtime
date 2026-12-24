@@ -29,6 +29,12 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   agent's `ofs run` or `start_task`, or the name of the automation whose poll trigger started it, with
   the item's key in its title. Last are the factory and how long ago it began to wait. The row leads to
   the task. A row has no read state, and cannot be archived or dismissed. A long list scrolls in place.
+  A failed or cancelled task whose work [seems to have landed](task.md#a-task-that-looks-finished) is
+  asked about after the other rows, and not among the failed ones too: its name, the pill **Looks
+  finished**, "`7c03e9a` on main has 98% of its lines" with the factory and since when, and **Check**,
+  which leads to the question on its page. Two or more are one item, "6 failed tasks look finished",
+  which opens to a list of them, the most alike first; **Check one by one** begins with the first. Each
+  counts as one in the number beside the title.
   While the pointer or the keyboard is in the list, or at a link or a button of the factories under
   it, rows that come or go wait until it leaves. With no row it says "Nothing waiting on you".
 - **Factories**: a card over the full width for each, one under the other, in the order the server

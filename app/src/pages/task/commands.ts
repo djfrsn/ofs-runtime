@@ -10,6 +10,12 @@ export const retryCommand = (task: string) => `ofs retry ${task}`;
 export const cancelCommand = (task: string) => `ofs cancel ${task}`;
 export const acceptCommand = (task: string) => `ofs accept ${task}`;
 
+/** The answers to a near match: each names the commit it is about. */
+export const confirmCommand = (task: string, commit: string) =>
+  `ofs resolve ${task} --confirm ${commit}`;
+export const refuseCommand = (task: string, commit: string) =>
+  `ofs resolve ${task} --refuse ${commit}`;
+
 /** `ofs resolve`: the note is required, the commit is given only when one is named. */
 export function resolveCommand(task: string, note: string, commit: string) {
   const sha = commit.trim();
