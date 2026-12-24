@@ -88,6 +88,15 @@ module that already holds the payloads of its feature, such as `src/deliver/type
 one in `src/exec/events.ts`, which only joins the modules; a new area is a new module that exports
 one `…PayloadMap`, and its name in that join.
 
+### Adding a test that holds the whole repository to a rule
+
+A test that reads the repository's files and holds all of them to a rule (every event has words, a
+folder imports only what it may, every document is linked) goes in the list of
+[`quality/repository-rules.ts`](quality/repository-rules.ts), in one line. The factory's delivery
+runs that list after it takes in main, because such a rule is what two changes break together. A
+test that lists files of the repository and is not there fails
+`test/quality/repository-rules.test.ts`, which says where to add it.
+
 ### Adding a page of the control room
 
 A page is its own folder and its own files, and adds no line to a list that another page's branch

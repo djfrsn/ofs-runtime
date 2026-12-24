@@ -201,6 +201,23 @@ describe("factory/", () => {
   });
 });
 
+// The delivery's check is quick only because the landing runs the whole one on what lands
+// (docs/delivery.md): with another way of landing it has to be the whole one again.
+it("runs a quick check at the delivery, and the whole one before the review and wherever main is changed", () => {
+  const stages = ownFactoryStages();
+  const whole = /npm run check"?$/;
+  const [delivery] = stages["deliver"]?.["x-ofs"]?.checks ?? [];
+  expect(delivery?.["run"]).toMatch(/ofs exec --weight 6 -- .*:delivery"$/s);
+  expect(stages["implement"]?.["x-ofs"]?.checks).toMatchObject([
+    { run: expect.stringMatching(whole) },
+  ]);
+  for (const name of ["land", "mend", "mend_revert"])
+    expect(stages[name]?.["x-ofs"]?.run?.env, name).toMatchObject({
+      LAND_BY: "direct",
+      LAND_CHECK: expect.stringMatching(whole),
+    });
+});
+
 /** A repository whose `mend.mjs` spares every check, and whether the delivery's check asks it. */
 function sparingRepo(dir: string) {
   const repo = copyRepo(dir, { "factory/land/mend.mjs": "process.exit(0);\n" });

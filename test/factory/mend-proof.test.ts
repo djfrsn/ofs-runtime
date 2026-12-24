@@ -107,6 +107,44 @@ describe("a revert with the tree of a commit whose required checks passed", () =
   });
 });
 
+// This factory's delivery runs a quick check where it is not spared one (quality/delivery-check.ts),
+// so nothing that passes there may stand for the whole check at the landing.
+describe("a mending that only the delivery's quick check has passed", () => {
+  it("gets the whole check at the landing when its proof is gone", () => {
+    const red = m.broken();
+    expect(mend(red).result).toBe("revert");
+    m.gh.script([requires(), commitAt(m.green, RED)]);
+    expect(spared(red).code).toBe(1);
+    expect(m.checksRun()).toBe(0);
+    const landed = land(red);
+    expect(landed.result, landed.err).toBe("merged");
+    expect(landed.checked).toBe("LAND_CHECK");
+    expect(m.checksRun()).toBe(1);
+  });
+
+  it("gets it when it is a fix, and does not land while that fails", () => {
+    const red = m.broken();
+    const fix = { ...MENDS, MEND_STRATEGY: STRATEGIES.fix };
+    expect(mend(red, fix).result).toBe("fix");
+    git(m.tree, "fetch", "-q", "origin", "main");
+    git(m.tree, "merge", "-q", "--no-edit", "FETCH_HEAD");
+    writeFileSync(join(m.tree, "fix.txt"), "half a fix\n");
+    git(m.tree, "add", ".");
+    git(m.tree, "commit", "-q", "-m", "Mend half of it");
+    expect(spared(red).code).toBe(1);
+    const before = m.checksRun();
+    expect(land(red).result).toBe("failed");
+    expect(m.at.tip()).toBe(red);
+
+    git(m.tree, "rm", "-q", "broken.txt");
+    git(m.tree, "commit", "-q", "-m", "Mend the rest");
+    const landed = land(red);
+    expect(landed.result, landed.err).toBe("merged");
+    expect(landed.checked).toBe("LAND_CHECK");
+    expect(m.checksRun()).toBe(before + 2);
+  });
+});
+
 describe("what an agent of the task could write", () => {
   /** What the script keeps of a revert it left, as far as it decides anything. */
   interface Kept {
