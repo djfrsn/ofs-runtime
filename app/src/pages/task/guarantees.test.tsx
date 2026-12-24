@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { z } from "zod";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { readTaskAnswer } from "./reads.ts";
@@ -178,8 +179,13 @@ test("what somebody did while the stage was at work comes after the run", () => 
 });
 
 test("a finding of a form this page does not know leaves the task readable", () => {
-  const answer = structuredClone(taskOf("guarantees-broken"));
-  if (answer === undefined || !("task" in answer)) throw new Error("no task");
-  Object.assign(answer.task, { findings: { of: "another version" } });
-  expect(readTaskAnswer(answer).task.findings).toBeUndefined();
+  const answer = z
+    .looseObject({ task: z.looseObject({}) })
+    .parse(taskOf("guarantees-broken"));
+  const { task } = readTaskAnswer({
+    ...answer,
+    task: { ...answer.task, findings: { of: "another version" } },
+  });
+  expect(task.id).toBe("t-broke1");
+  expect(task.findings).toBeUndefined();
 });

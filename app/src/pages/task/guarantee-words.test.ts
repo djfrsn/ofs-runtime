@@ -15,8 +15,6 @@ const finding = (other: Partial<FindingData>): FindingData => ({
   limit: 43,
   unit: "ms",
   message: "In words.",
-  command: "node speed.mjs",
-  seconds: 1,
   ...other,
 });
 
