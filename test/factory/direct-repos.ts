@@ -5,6 +5,7 @@
  */
 import { execFileSync, spawn } from "node:child_process";
 import {
+  appendFileSync,
   chmodSync,
   existsSync,
   mkdirSync,
@@ -92,8 +93,11 @@ let runs = 0;
 export function makeLanding(dir: string): Landing {
   const origin = copyRemote(join(dir, "origin.git"), SEED);
   const work = copyCheckout(join(dir, "work"), SEED, origin);
-  git(work, "config", "user.name", "ofs-test");
-  git(work, "config", "user.email", "ofs-test@example.invalid");
+  // What `git config user.name` and `user.email` write, without starting git twice for each test.
+  appendFileSync(
+    join(work, ".git", "config"),
+    "[user]\n\tname = ofs-test\n\temail = ofs-test@example.invalid\n",
+  );
   const paths = landingPaths(work);
   const owned: number[] = [];
   const trees = () =>
