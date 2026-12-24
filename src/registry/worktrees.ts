@@ -405,7 +405,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       made;
     const { locks } = made;
     const folder = path.slice(dir.length + 1);
-    const { restartAdd } = await import("./half-worktree.js");
+    const { mendWorktree, restartAdd } = await import("./half-worktree.js");
     const again =
       locks !== undefined && (await restartAdd(checkout, path, locks));
     // Reuse: the folder is already the top of a work tree (a resumed task).
@@ -414,10 +414,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       existsSync(path) &&
       (await workTreeRoot(path)) === realPath(path)
     ) {
-      if (locks !== undefined) {
-        const { mendWorktree } = await import("./git-locks.js");
-        await mendWorktree(path, locks);
-      }
+      if (locks !== undefined) await mendWorktree(path, locks);
       const baseCommit = recorded?.baseCommit ?? (await headOf(path));
       const entry = { repo: label, dir: folder, branch, baseCommit, checkout };
       if (!recorded || recorded.checkout === undefined)

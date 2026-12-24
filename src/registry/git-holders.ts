@@ -30,10 +30,11 @@ const GIT_NAME = /^git(?:-.*)?$/;
 /**
  * git's daemons stay for hours in a repository they only watch, or in none. The arguments are one
  * line, in which a message can hold any word, so a line that also names a command that writes an
- * index is never taken for one.
+ * index is never taken for one. git starts them as `git fsmonitor--daemon run --detach
+ * --ipc-threads=8` and `git credential-cache--daemon <socket>`, each with any number of options.
  */
 const DAEMON =
-  /\s(?:fsmonitor--daemon run|credential-cache--daemon)(?:\s+\S+)?$/;
+  /\s(?:fsmonitor--daemon run(?:\s+-\S+)*|credential-cache--daemon(?:\s+-\S+)*(?:\s+\S+)?)$/;
 const WRITES =
   /\s(?:add|am|apply|checkout|cherry-pick|clean|commit|merge|mv|pull|read-tree|rebase|reset|restore|revert|rm|stash|switch|update-index|worktree)\s/;
 

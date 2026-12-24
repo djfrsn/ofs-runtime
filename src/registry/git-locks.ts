@@ -18,13 +18,7 @@
  *
  * Otherwise the command waits, and after `LockTimes.waitMs` its step ends with `LockHeldError`.
  */
-import {
-  existsSync,
-  lstatSync,
-  readFileSync,
-  rmSync,
-  type Stats,
-} from "node:fs";
+import { existsSync, lstatSync, rmSync, type Stats } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { performance } from "node:perf_hooks";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -36,7 +30,7 @@ import type {
   LockRemovedPayload,
   LockTimes,
 } from "./git-lock-types.js";
-import { commonDirOf, git, realPath, UNTRANSLATED } from "./git.js";
+import { commonDirOf, realPath } from "./git.js";
 
 export const LOCK_TIMES: LockTimes = {
   pollMs: 250,
@@ -112,7 +106,7 @@ type Verdict =
 const statOf = (file: string): Stats | undefined =>
   lstatSync(file, { throwIfNoEntry: false });
 
-const ageOf = (seen: Stats): number =>
+export const ageOf = (seen: Stats): number =>
   Math.max(0, Math.round(Date.now() - seen.mtimeMs));
 
 const seconds = (ms: number): string => `${Math.round(ms / 1000)} s`;
@@ -261,7 +255,15 @@ export async function throughLocks<T extends Attempt>(
     const path = lockIn(place.dir, result.stderr);
     if (path === undefined) return result;
     // Locks that come and go: the command had its time.
-    if (until !== undefined && performance.now() >= until) return result;
+    if (until !== undefined && performance.now() >= until) {
+      const seen = statOf(path);
+      const last = seen
+        ? `last changed ${seconds(ageOf(seen))} ago`
+        : "which is gone again";
+      throw new LockHeldError(
+        `git kept meeting locks for ${seconds(times.waitMs)}, the last one ${path}, ${last}. See which git commands keep working in ${place.dir}, and once they have ended, run the task again with: ofs retry <task>`,
+      );
+    }
     until ??= performance.now() + times.waitMs;
     await free(place, path, { ask, times, until });
   }
@@ -289,54 +291,10 @@ export async function freeWorktree(dir: string, ask: LockAsk): Promise<void> {
  * not meet them either. One look and no wait: a lock that is not known to be dead stays, and the
  * command of the runtime that needs it waits.
  */
-async function clearDead(dir: string, ask: LockAsk): Promise<void> {
+export async function clearDead(dir: string, ask: LockAsk): Promise<void> {
   const times = { ...LOCK_TIMES, ...ask.times };
   for (const path of ownLocks(dir)) {
     const found = await judge(lockAt({ dir, own: true }, path), ask, times);
     if (found.state === "dead") remove(found, ask);
   }
-}
-
-/** The mark `git worktree add` keeps in a worktree's git directory until it is done. */
-export function unfinishedMark(gitDir: string): string | undefined {
-  const mark = join(gitDir, "locked");
-  if (!existsSync(mark)) return undefined;
-  return readFileSync(mark, "utf8").trim() === "initializing"
-    ? mark
-    : undefined;
-}
-
-/**
- * Ends a `git worktree add` that was killed. git writes the files of a new worktree first and its
- * index last: without an index every file counts as deleted, and the next commit would delete
- * them. No agent has worked in such a worktree, so its files are written again, as `add` does it.
- * The mark goes last, so a stop on the way is taken up again by the next run.
- */
-async function finishAdd(dir: string, ask: LockAsk): Promise<void> {
-  const gitDir = gitDirOf(join(dir, ".git"));
-  const file = gitDir && unfinishedMark(gitDir);
-  const seen = file && statOf(file);
-  if (!gitDir || !file || !seen) return;
-  if (!existsSync(join(gitDir, "index"))) {
-    const args = ["-c", "core.hooksPath=/dev/null", "reset", "-q", "--hard"];
-    const written = await throughLocks({ dir, own: true }, ask, () =>
-      git(dir, args, undefined, UNTRANSLATED),
-    );
-    if (written.code !== 0)
-      throw new Error(
-        `the git command that made the worktree ${dir} was killed before it was done, and git could not finish it: ${written.stderr.trim()}`,
-      );
-  }
-  // An `add` that was still alive has removed its mark itself.
-  if (!existsSync(file)) return;
-  const reason =
-    "the git worktree add that made this worktree was killed before it was done, and the runtime finished its work";
-  ask.removing({ file, rule: "unfinished", ageMs: ageOf(seen), reason });
-  rmSync(file, { force: true });
-}
-
-/** Mends what a killed git left in the worktree of a task that goes on. */
-export async function mendWorktree(dir: string, ask: LockAsk): Promise<void> {
-  await finishAdd(dir, ask);
-  await clearDead(dir, ask);
 }

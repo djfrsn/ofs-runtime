@@ -2004,7 +2004,8 @@ A `git` whose folder the system does not show counts in both rows. Git's own
 daemons (`fsmonitor--daemon`, `credential-cache--daemon`) do not count: they take
 none of these locks. The processes are read from `/proc` on Linux and with `ps`
 and `lsof` on macOS. Other systems, Windows among them, do not show them, so
-there the runtime removes no lock.
+there the runtime removes no lock file; only git's mark `initializing` (below) goes
+there too, on a worktree that has its index.
 
 - **The log.** Each removal is a `workspace.lock_removed` event with the file and
   the reason, in a transaction of its own right before the file is removed. A
@@ -2013,7 +2014,8 @@ there the runtime removes no lock.
 - **A lock that stays.** After 120 seconds the step ends and the task fails, with
   a reason that names the file, how long ago it changed, why it was not removed
   and what to do. The work stays in the worktree, and `ofs retry` goes on from the
-  same step. A cancel or `ofs stop --now` ends the wait at once.
+  same step. Locks that keep coming back end the step in the same way, with the
+  last one named. A cancel or `ofs stop --now` ends the wait at once.
 - **Where.** The commit after a stage, which starts again from its look at the
   worktree, so what somebody else committed meanwhile is not committed twice; the
   guard of a turn that may not change files; the move of the branch to the
@@ -2027,9 +2029,10 @@ there the runtime removes no lock.
   its files are written again. Otherwise the missing files would be committed as
   deleted. When the command was killed before it wrote any file, the worktree's
   folder is empty or holds only `.git`, and the worktree is made again
-  (`src/registry/half-worktree.ts`, D-dead-lock-5). If git has it on record, that
-  waits until no `git` runs that counts for a shared lock, for 120 seconds at
-  most; then the task fails with what to delete. A folder with other files in it
+  (`src/registry/half-worktree.ts`, D-dead-lock-5). Writing the files, and making
+  again a worktree git has on record, first wait until no `git` runs that counts
+  for a shared lock, for 120 seconds at most; then the task fails with what to
+  delete. A folder with other files in it
   that is no worktree is never touched.
 
 What the runtime runs for no task removes no lock: `ofs clean` reports git's

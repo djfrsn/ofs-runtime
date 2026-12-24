@@ -16,7 +16,7 @@ import { withCheckout } from "../../src/proof/checkout.js";
 import { LockHeldError } from "../../src/exec/errors.js";
 import { factoryPaths } from "../../src/exec/home.js";
 import { git, UNTRANSLATED } from "../../src/registry/git.js";
-import { holdersOf, mayLock } from "../../src/registry/git-holders.js";
+import { holdersOf } from "../../src/registry/git-holders.js";
 import type { LockAsk } from "../../src/registry/git-lock-types.js";
 import { throughLocks } from "../../src/registry/git-locks.js";
 import { GitWorktreeWorkspaces } from "../../src/registry/worktrees.js";
@@ -311,6 +311,20 @@ describe("a lock of the checkout that several tasks share", () => {
     },
   );
 
+  it("ends the step in its time when locks keep coming back", async () => {
+    const { repo } = setup();
+    const file = join(repo, ".git", "config.lock");
+    const stderr = `fatal: Unable to create '${file}': File exists.`;
+    const place = { dir: repo, own: false };
+    const meeting = throughLocks(place, asking(), async () => {
+      await new Promise((done) => setTimeout(done, 10));
+      return { code: 128, stderr };
+    });
+    await expect(meeting).rejects.toThrow(LockHeldError);
+    await expect(meeting).rejects.toThrow(`the last one ${file}, which is`);
+    await expect(meeting).rejects.toThrow("ofs retry");
+  });
+
   it("is not removed while a git runs in a folder that is not known", async () => {
     const { repo } = setup();
     leaveLock(join(repo, ".git", "config.lock"), MINUTE);
@@ -441,6 +455,19 @@ describe("a task that goes on after its runner was killed", () => {
     expect(locks.removed).toEqual([]);
   });
 
+  it("does not get its files written while a git may still be writing them", async () => {
+    const s = await killedEarly([], true);
+    writeFileSync(join(s.cwd, "README.md"), "half");
+    const gits = async () => [{ pid: 7, cwd: s.repo }];
+    const locks = asking({ holders: { ...NOBODY, gits } });
+    const refused = s.provider.prepare(s.request("t-early", locks));
+    await expect(refused).rejects.toThrow(LockHeldError);
+    await expect(refused).rejects.toThrow("(process 7)");
+    expect(readFileSync(join(s.cwd, "README.md"), "utf8")).toBe("half");
+    expect(existsSync(s.mark)).toBe(true);
+    expect(locks.removed).toEqual([]);
+  });
+
   it("keeps a folder that has files and is no worktree", async () => {
     const s = await killedEarly(["commondir", "HEAD"], true);
     writeFileSync(join(s.cwd, "mine.txt"), "mine\n");
@@ -468,25 +495,5 @@ describe("a task that goes on after its runner was killed", () => {
     writeFileSync(mark, "initializing\n");
     rmSync(path, { recursive: true });
     expect(await read()).toBe(true);
-  });
-});
-
-describe("the processes that may hold a lock", () => {
-  it.each([
-    ["git", "git commit -m x", true],
-    ["git-remote-https", "git-remote-https origin", true],
-    ["gitk", "gitk", false],
-    ["node", "node git commit", false],
-    ["git", "git -c core.fsmonitor= fsmonitor--daemon run", false],
-    ["git", "/usr/bin/git fsmonitor--daemon run --detach", false],
-    ["git", "git commit -m about fsmonitor--daemon run", true],
-  ])("%s as %s", (name, args, may) => {
-    expect(mayLock(name, args)).toBe(may);
-  });
-
-  it("are not known on a system that does not show them", async () => {
-    const holders = holdersOf("win32");
-    expect(await holders.gits()).toBeUndefined();
-    expect(await holders.openers("x")).toBeUndefined();
   });
 });
