@@ -154,6 +154,8 @@ export function CancelButton(props: {
   const optional = acting.person;
   return (
     <ActButton
+      // A reason is of its task: the page of another one starts without it.
+      key={task.id}
       acting={acting}
       act={{ act: "cancel" }}
       look="ghost"
@@ -215,17 +217,18 @@ export interface Asked {
   };
 }
 
-/** The question a command is asked in, opened by its button. What was written stays when it closes. */
+/** The question a command is asked in, opened by its button, which keeps what was written. */
 function AskedFirst(props: {
+  readonly written: string;
+  readonly write: (written: string) => void;
   readonly acting: TaskActing;
   readonly act: Given;
   readonly ask: Asked;
   readonly text: string;
   readonly trigger: ReactElement;
 }) {
-  const { acting, ask, text } = props;
+  const { acting, ask, text, written, write } = props;
   const { words } = ask;
-  const [written, setWritten] = useState("");
   const said = written.trim();
   const missing = said === "" ? words?.missing : undefined;
   const act = words === undefined || said === "" ? props.act : words.act(said);
@@ -241,7 +244,10 @@ function AskedFirst(props: {
           </DialogClose>
           {missing === undefined ? (
             <DialogClose>
-              <Button look="primary" onClick={() => acting.give(act)}>
+              <Button
+                look="primary"
+                onClick={() => acting.give(act, () => write(""))}
+              >
                 {text}
               </Button>
             </DialogClose>
@@ -258,7 +264,7 @@ function AskedFirst(props: {
           rows={2}
           maxLength={words.most}
           value={written}
-          onChange={(event) => setWritten(event.target.value)}
+          onChange={(event) => write(event.target.value)}
         />
       )}
     </Dialog>
@@ -268,7 +274,8 @@ function AskedFirst(props: {
 /**
  * A button that gives a command. For a session that may not, it shows the command to copy, with
  * the server's reason; it is off until the server has said which. With `ask`, it asks once before
- * it acts.
+ * it acts, and keeps the words written there until the server took the command: a button that takes
+ * words has the id of its task as its `key`, or is in a part that has (`LooksFinishedOver`).
  */
 export function ActButton(props: {
   readonly acting: TaskActing;
@@ -283,6 +290,7 @@ export function ActButton(props: {
   readonly ask?: Asked | undefined;
 }) {
   const { acting, act, text, look = "secondary", icon, ask } = props;
+  const [written, write] = useState("");
   const may = acting.may(act.act);
   // Until the server has said what the session may do, it is off and says nothing: a click then
   // would open the command of a session that may not, under a person who may.
@@ -320,6 +328,8 @@ export function ActButton(props: {
   if (ask === undefined || busy) return button(() => acting.give(act));
   return (
     <AskedFirst
+      written={written}
+      write={write}
       acting={acting}
       act={act}
       ask={ask}

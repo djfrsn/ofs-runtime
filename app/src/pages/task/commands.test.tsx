@@ -174,6 +174,88 @@ test("a delegate the config gives cancel is asked for its reason, and nothing is
   expect(main().textContent).toContain("Cancelled");
 });
 
+/** The page of `id`, on a server that has a second task `other`, like it in all but its id. */
+async function openTwo(state: string, id: string, other: string) {
+  const server = seededServer(`task/${state}`);
+  if (server === undefined) throw new Error(`no state ${state}`);
+  const ask = async (path: string) => {
+    if (!path.includes(other)) return server.services.ask(path);
+    const answer = await server.services.ask(path.replaceAll(other, id));
+    const text = (await answer.text()).replaceAll(id, other);
+    return new Response(text, { status: answer.status });
+  };
+  render(<Shell services={{ ...server.services, ask }} />);
+  await act(() => import("./task.tsx"));
+  await pass();
+  const { addresses } = server.services;
+  const first = addresses.current();
+  const go = async (to: string) => {
+    act(() => addresses.go(first.replace(id, to)));
+    await pass();
+  };
+  // Both have been read: from here one is drawn in the place of the other, with no loading between.
+  await go(other);
+  await go(id);
+  return { server, go };
+}
+
+test.each([
+  ["running-delegate-given", "t-run1", /^Cancel task/, /^Reason/],
+  ["held-person", "t-held1", /^Cancel task/, /^Reason/],
+  ["failed-delegate-given", "t-fail1", /^Retry from/, /^Note/],
+])(
+  "in %s, words put aside on one task are not there on another",
+  async (state, id, button, field) => {
+    const { server, go } = await openTwo(state, id, "t-other1");
+    const openQuestion = async () => {
+      fireEvent.click(named(button));
+      await pass();
+      return within(screen.getByRole("dialog")).getByRole<HTMLTextAreaElement>(
+        "textbox",
+        { name: field },
+      ).value;
+    };
+    const putAside = async () => {
+      fireEvent.click(inDialog(/^Not now/));
+      await pass();
+    };
+    expect(await openQuestion()).toBe("");
+    writeIn(field, "of the first task");
+    await putAside();
+    expect(await openQuestion()).toBe("of the first task");
+    await putAside();
+    await go("t-other1");
+    expect(await openQuestion()).toBe("");
+    expect(server.sent).toEqual([]);
+  },
+);
+
+test("the words of a command that was refused, or could not be sent, are there to send again", async () => {
+  for (const fails of ["refused", "not sent"]) {
+    const server = seededServer("task/running-delegate-given");
+    if (server === undefined) throw new Error("no such state");
+    const send = async () => {
+      if (fails === "not sent") throw new Error("the server is off");
+      const says = { error: "it says why in a terminal", command: "ofs" };
+      return new Response(JSON.stringify(says), { status: 500 });
+    };
+    render(<Shell services={{ ...server.services, send }} />);
+    await act(() => import("./task.tsx"));
+    await pass();
+    fireEvent.click(named("Cancel task"));
+    await pass();
+    writeIn(/^Reason/, "it repeats t-run2");
+    await pass();
+    fireEvent.click(inDialog(/^Cancel task/));
+    await pass();
+    expect(document.body.textContent).toContain("The task was not cancelled");
+    fireEvent.click(named("Cancel task"));
+    await pass();
+    expect(screen.getByDisplayValue("it repeats t-run2")).toBeTruthy();
+    cleanup();
+  }
+});
+
 test("a person may give a reason for a cancel, and it is sent", async () => {
   const server = await open("running-person");
   fireEvent.click(named("Cancel task"));

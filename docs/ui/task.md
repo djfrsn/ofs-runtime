@@ -154,7 +154,9 @@ a session that may not. While a command is sent its button turns and no other
 is taken. After it, the page reads the task again and shows what that read
 says; where the task goes on and no runner is alive, a toast says so with `ofs start`. A refusal
 stands under the buttons with the command (a message is refused [in its box](#a-message-to-a-worker)), except one that says the task is not as the page showed
-it (404 or 409), which is a toast over the task as it now is.
+it (404 or 409), which is a toast over the task as it now is. What was written in the question of
+**Cancel task** or **Retry from** is still there when it is opened again after **Not now**, or after
+a command that was refused or could not be sent. The page of another task starts without it.
 
 What the design has and the control room cannot do yet is drawn where it belongs, switched off, with
 the tooltip "Not built yet":
