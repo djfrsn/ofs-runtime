@@ -243,6 +243,10 @@ export const LANDING_SEED = {
     join(FACTORY, "land/direct.mjs"),
     "utf8",
   ),
+  "factory/land/waiting.mjs": readFileSync(
+    join(FACTORY, "land/waiting.mjs"),
+    "utf8",
+  ),
   "factory/land/mend.mjs": readFileSync(join(FACTORY, "land/mend.mjs"), "utf8"),
   "factory/poll/main.mjs": readFileSync(join(FACTORY, "poll/main.mjs"), "utf8"),
 };

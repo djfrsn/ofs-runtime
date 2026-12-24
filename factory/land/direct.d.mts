@@ -10,6 +10,15 @@ export const SLOT_HELD: string;
 /** What the task says while its own landing from before a restart has not ended yet. */
 export const SLOT_OWN: string;
 
+/** What the task says while a task that mends the base waits for the slot too. */
+export const MEND_FIRST: string;
+
+/** What it says when a change of its batch went away and there is no time for another check. */
+export const BATCH_LEFT: string;
+
+/** What it says when `count` changes failed together and there is no time to check fewer. */
+export function batchFailed(count: number): string;
+
 /** What a remote that refuses a push to an unmoved base is told to a person as. */
 export const RULES: string;
 
@@ -37,11 +46,21 @@ type Vouch = (landing: {
   tip: string;
 }) => string | undefined;
 
+interface Options {
+  /** The task repairs the base: it lands alone and goes first. */
+  mend?: boolean;
+}
+
 /** One landing attempt: the outcome, or `{ waiting }` to run again later. */
 export function land(
   env: NodeJS.ProcessEnv,
   vouch?: Vouch,
+  options?: Options,
 ): Promise<Record<string, string>>;
 
 /** Runs one attempt and writes its outcome to `OFS_OUTPUTS_FILE`. */
-export function main(env?: NodeJS.ProcessEnv, vouch?: Vouch): Promise<void>;
+export function main(
+  env?: NodeJS.ProcessEnv,
+  vouch?: Vouch,
+  options?: Options,
+): Promise<void>;

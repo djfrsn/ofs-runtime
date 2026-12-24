@@ -43,6 +43,7 @@ const SCRIPTS = Object.fromEntries(
     "factory/land/strategy.mjs",
     "factory/land/strategy.fix-first.mjs",
     "factory/land/strategy.revert-first.mjs",
+    "factory/land/waiting.mjs",
     "factory/poll/main.mjs",
   ].map((path) => [path, readFileSync(join(ROOT, path), "utf8")]),
 );
