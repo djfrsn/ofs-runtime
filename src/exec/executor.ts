@@ -2682,7 +2682,7 @@ export class Executor {
       return {
         result: "timeout",
         outputs: {},
-        reason: `the command was killed after ${spec.timeoutSeconds}s (${code}); its output is in ${where}`,
+        reason: `the command was killed after ${spec.timeoutSeconds}s, the limit x-ofs.run.timeoutSeconds sets for this stage (${code}); its output is in ${where}`,
       };
     }
     if (result.exitCode === null) {

@@ -4,12 +4,15 @@
  * the agent's next prompt, so they get a cleaned environment, never the runtime's own
  * (docs/config.md).
  */
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
   buildCommandEnv,
   commandEnvNames,
 } from "../../src/exec/command-env.js";
+import { RESERVED_ENV_NAMES } from "../../src/exec/command-stage.js";
+import { FINALLY_RESERVED_ENV_NAMES } from "../../src/exec/finally-steps.js";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply, scriptTable } from "../../src/exec/fake-agent.js";
 import { Store } from "../../src/exec/store.js";
@@ -238,11 +241,12 @@ describe("the fixed list", () => {
     EMPTY: undefined,
   };
 
-  it("passes the POSIX names, LC_* included, and nothing else", () => {
+  it("passes the POSIX names, LC_* included, and nothing else but the runtime's home", () => {
     expect(commandEnvNames({ parent, platform: "linux" })).toEqual([
       "HOME",
       "LC_ALL",
       "LC_TIME",
+      "OFS_HOME",
       "PATH",
     ]);
   });
@@ -273,6 +277,7 @@ describe("the fixed list", () => {
       }),
     ).toEqual([
       "npm_config_registry",
+      "OFS_HOME",
       "path",
       "ProgramFiles(x86)",
       "SYSTEMROOT",
@@ -287,6 +292,30 @@ describe("the fixed list", () => {
     expect(env["NPM_CONFIG_REGISTRY"]).toBe("https://registry.example.test");
     expect(env["OFS_STAGE"]).toBe("x");
     expect(env["ANTHROPIC_API_KEY"]).toBeUndefined();
+  });
+
+  it("reserves the home and the stage's limit: a factory's env may not set them", () => {
+    expect(RESERVED_ENV_NAMES).toContain("OFS_HOME");
+    expect(RESERVED_ENV_NAMES).toContain("OFS_STAGE_TIMEOUT_SECONDS");
+    expect(FINALLY_RESERVED_ENV_NAMES).toContain("OFS_HOME");
+  });
+
+  it("gives every command the runtime's own home, whatever a factory sets", () => {
+    const home = resolve("a-home-of-its-own");
+    for (const platform of ["linux", "win32"] as const) {
+      const env = buildCommandEnv(
+        { parent: { ...parent, OFS_HOME: home }, platform },
+        { OFS_HOME: "elsewhere" },
+      );
+      expect(env["OFS_HOME"]).toBe(home);
+    }
+    // Windows reads a name in any case: no second spelling is left beside it.
+    const folded = buildCommandEnv(
+      { parent: { ...parent, OFS_HOME: home }, platform: "win32" },
+      { ofs_home: "elsewhere" },
+    );
+    expect(folded["ofs_home"]).toBeUndefined();
+    expect(folded["OFS_HOME"]).toBe(home);
   });
 
   it("keeps the agent-session marker the runtime itself carries", () => {

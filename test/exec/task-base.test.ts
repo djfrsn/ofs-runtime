@@ -103,9 +103,13 @@ describe("the name on a command's environment", () => {
     const other = TASK_BASE_ENV.toLowerCase();
     expect(passed(other)[other]).toBe("a-commit-of-its-own");
     const set = withTaskBase(passed(other), BASE);
-    expect(Object.keys(set).toSorted()).toEqual([TASK_BASE_ENV, "PATH"]);
+    expect(Object.keys(set).toSorted()).toEqual([
+      "OFS_HOME",
+      TASK_BASE_ENV,
+      "PATH",
+    ]);
     expect(set[TASK_BASE_ENV]).toBe(BASE);
     const none = withTaskBase(passed(other), undefined);
-    expect(Object.keys(none)).toEqual(["PATH"]);
+    expect(Object.keys(none).toSorted()).toEqual(["OFS_HOME", "PATH"]);
   });
 });

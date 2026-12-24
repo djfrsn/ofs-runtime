@@ -5,7 +5,7 @@
  * `direct-slot.test.ts`.
  */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -155,6 +155,64 @@ describe("a direct landing that checks, is refused or runs twice", () => {
     expect(reason.length).toBeLessThanOrEqual(REASON_LIMIT);
     expect(at.tip()).toBe(before);
     expect(at.leftovers()).toEqual([]);
+  });
+});
+
+describe("a direct landing's check: what it leaves and how long it may take", () => {
+  it("keeps the end of the output of a check that passed in the note, capped", async () => {
+    const a = at.task("task-a", { "a.txt": "a\n" });
+    const loud = at.checkFile(
+      "loud.cjs",
+      'console.log("x".repeat(50000)); console.log("4242 tests passed");',
+    );
+
+    const ran = await at.run(a, { LAND_CHECK: CHECK, CHECK_FILE: loud });
+
+    expect(ran.outputs?.result, ran.err).toBe("merged");
+    const note = ran.outputs?.note ?? "";
+    expect(note).toMatch(/^the landing check passed: …x/);
+    expect(note).toMatch(/4242 tests passed$/);
+    expect(note.length).toBeLessThanOrEqual(REASON_LIMIT);
+  });
+
+  it("refuses a check's bound that does not fit inside the stage's limit, before it checks", async () => {
+    const before = at.tip();
+    const a = at.task("task-a", { "a.txt": "a\n" });
+    const ran = join(dir, "ran");
+    const check = {
+      LAND_CHECK: CHECK,
+      CHECK_FILE: at.checkFile(
+        "says.cjs",
+        `require("node:fs").writeFileSync(${JSON.stringify(ran)}, "");`,
+      ),
+    };
+    for (const bound of ["240", "2700", ""]) {
+      const refused = await at.run(a, {
+        ...check,
+        LAND_CHECK_TIMEOUT_SECONDS: bound,
+        OFS_STAGE_TIMEOUT_SECONDS: "240",
+      });
+      expect(refused.code, refused.err).toBe(0);
+      expect(refused.outputs?.result).toBe("failed");
+      // An empty bound is the default, 1800.
+      expect(refused.outputs?.reason).toContain(
+        `LAND_CHECK_TIMEOUT_SECONDS is ${bound || "1800 (its default)"}`,
+      );
+      expect(refused.outputs?.reason).toContain(
+        "x-ofs.run.timeoutSeconds is 240",
+      );
+    }
+    expect(existsSync(ran)).toBe(false);
+    expect(at.tip()).toBe(before);
+    expect(at.leftovers()).toEqual([]);
+
+    const fits = await at.run(a, {
+      ...check,
+      LAND_CHECK_TIMEOUT_SECONDS: "239",
+      OFS_STAGE_TIMEOUT_SECONDS: "240",
+    });
+    expect(fits.outputs?.result, fits.err).toBe("merged");
+    expect(existsSync(ran)).toBe(true);
   });
 
   it("stops a check at its bound and says failed", async () => {

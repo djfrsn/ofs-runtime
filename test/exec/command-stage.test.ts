@@ -119,6 +119,9 @@ describe("a command stage", () => {
     });
     expect(result.status).toBe("failed");
     expect(result.failureReason).toContain("killed after 1s");
+    // The stage and the setting that a person changes.
+    expect(result.failureReason).toContain("stage measure: ");
+    expect(result.failureReason).toContain("x-ofs.run.timeoutSeconds");
     // No code came back, and the reason says so rather than leaving it out.
     expect(result.failureReason).toContain("exit code none");
     expect(result.failureReason).toContain("blobs/");

@@ -2270,8 +2270,14 @@ ofs exec -- "npm run build && npm test"     # one word with a blank in it is a s
   piped to it, and it cannot read the keyboard.
 - Under a command that already holds units (a check that calls `ofs exec`; `OFS_UNITS` is set),
   the command runs at once and is not counted again.
-- It finds the task it runs for from the folder it is in (a task's workspace), and reads no
-  machine config. On Windows there are no signals to hand on and no processor time is measured,
+- It finds the task it runs for from `OFS_TASK_ID`, which the runtime sets for the commands it
+  runs, when this home has a workspace for that task, and else from the folder it is in (a
+  task's workspace). It reads no machine config.
+- In a command the runtime runs (a stage's command, a check, a gate's `openIf`, a step), `ofs` is
+  always the CLI of the runtime that runs it, on that runtime's home: the runtime puts a folder
+  with it (`$OFS_HOME/cli/<hash>`) first on the command's `PATH`, on macOS, Linux and Windows. No
+  `ofs` has to be installed for that.
+- On Windows there are no signals to hand on and no processor time is measured,
   so weights there stay as given.
 
 ### `ofs pool [--history] [--json]`

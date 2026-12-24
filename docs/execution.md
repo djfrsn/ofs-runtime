@@ -775,8 +775,17 @@ every process whose chain of parents leads to it, and kills the shell alone when
 `taskkill` cannot run. A process whose parent had already exited is not in that
 chain and keeps running; only a job object (which kills every process started in
 it when it closes) would catch it, and Node has no way to make one without native
-code. `cwd`
-is a path relative to the folder a check of that stage would run in (an absolute
+code.
+
+**A command does not outlive its runner** on macOS and Linux (D-direct-faults-1): a stage's
+command, a check, a gate's `openIf`, a setup or `finally` step, a proof command and a poll. When
+the process that started it is gone, however it ended (`kill -9` too), the command's process
+group is asked to end and what is left of it is killed two seconds later. A program that left
+that group (a daemon) goes on. On Windows a killed runner's commands go on to their end. What
+the next runner does with the stage is the crash rule below. A step of `x-ofs.finally` is cut
+off with its runner too, and its own crash rule holds: it is not run again.
+
+`cwd` is a path relative to the folder a check of that stage would run in (an absolute
 one is allowed); without it, that folder. A shell this machine does not have is
 reported **before the task starts** — by the check the runtime runs before every
 run, and so by `ofs doctor` for a registered factory — with the stage and the
@@ -797,10 +806,13 @@ What the command gets instead:
 | `OFS_TASK_BRANCH` | The task's branch, or empty when the task has no git worktree |
 | `OFS_OUTPUTS_FILE` | The outputs file of this run (see below) |
 | `OFS_VISIT_STARTED_AT` | When this visit of the stage started, by this machine's clock: the ISO time of its `visit.counted` event. The same for every run of one visit ([Running a command again later](#running-a-command-again-later)), so a command can tell what happened in this visit from what an earlier one left (D-merge-queue-2) |
+| `OFS_STAGE_TIMEOUT_SECONDS` | The stage's `timeoutSeconds`: how long this run may last before it is killed |
 | `OFS_TASK_BASE` | The task's base ([below](#the-base-a-command-is-given)); absent when the log holds none for the repository the command runs in |
+| `OFS_HOME` | The home of the runtime that runs the command |
+| `PATH` | The machine's, with a folder first that holds the runtime's own CLI as `ofs` ([config.md](config.md#what-a-command-the-runtime-runs-sees-and-why)) |
 
-`x-ofs.run.env` **adds** more; it cannot replace the five above, `OFS_TASK_BASE`
-or the agent-session marker (decision 222). Naming one of them is refused at
+`x-ofs.run.env` **adds** more; it cannot replace the variables above other than `PATH`, nor
+the agent-session marker (decision 222); a `PATH` it sets still gets that folder first. Naming one of them is refused at
 `ofs validate` (`x-ofs/run-reserved-env-name`), and the runtime sets its own
 values after the stage's, so a graph that reaches the executor without that check
 still cannot move `OFS_OUTPUTS_FILE`, invent a base or clear the marker. Each value is a literal
@@ -1999,8 +2011,8 @@ so a re-issued turn gets the same reply.
   names the machine config passes through (`commands.env.pass`), and on top of
   those what the runtime sets for the command itself (`OFS_TASK_ID`, `OFS_STAGE`,
   `OFS_TASK_BASE`, and for a command stage `OFS_TASK_BRANCH`,
-  `OFS_OUTPUTS_FILE`, `OFS_VISIT_STARTED_AT` and its
-  `x-ofs.run.env`) and the agent-session marker when the runtime carries one,
+  `OFS_OUTPUTS_FILE`, `OFS_VISIT_STARTED_AT`, `OFS_STAGE_TIMEOUT_SECONDS` and its
+  `x-ofs.run.env`), the runtime's `OFS_HOME` and its own `ofs` first on the `PATH`, and the agent-session marker when the runtime carries one,
   which win. `OFS_TASK_BASE` is set, or taken away, last of all
   ([above](#the-base-a-command-is-given)). A check and an `openIf` command also get `ExecutorOptions.env`, an
   embedder's own extra (a benchmark trial passes the runtime's whole environment

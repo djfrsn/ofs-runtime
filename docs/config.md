@@ -523,12 +523,21 @@ given the runtime's own environment. They get two groups and nothing else:
 2. **The names this machine allows**: `commands.env.pass` above.
 
 On top of those the runtime sets `OFS_TASK_ID` and `OFS_STAGE` for the command (a command stage
-also gets `OFS_TASK_BRANCH`, `OFS_OUTPUTS_FILE` and its own `x-ofs.run.env`, which adds names and
-cannot replace those four or the marker below, decision 247; a `finally` step gets
+also gets `OFS_TASK_BRANCH`, `OFS_OUTPUTS_FILE`, `OFS_VISIT_STARTED_AT`,
+`OFS_STAGE_TIMEOUT_SECONDS` and its own `x-ofs.run.env`, which adds names and
+cannot replace those or the marker below, decision 247; a `finally` step gets
 `OFS_TASK_ID`, `OFS_TASK_BRANCH`, `OFS_TASK_STATUS` and `OFS_TASK_REASON` instead, under the same
 rule, decision 279), and keeps
 `OFS_AGENT_SESSION` exactly as it has it, so a command started by a runtime that itself runs
 inside an agent session still cannot answer a gate. These win over both groups.
+
+Every command, a `finally` step and a proof command included, also gets **`OFS_HOME`**, the
+runtime's own home, and has a folder **first on its `PATH`** that holds an `ofs`: the CLI of
+the runtime that runs the command, on the same Node. So `ofs` in a command never depends on what
+is installed, and works on the runner's home and its work pool. Both win over everything,
+`commands.env.pass` and a factory's own `env` too. The folder is `$OFS_HOME/cli/<hash>`, one for
+each build that ran commands on this home; it is written when a command first needs it and
+may be deleted while no runner runs (D-direct-faults-2, D-direct-faults-3).
 
 A check, a gate's `x-ofs.openIf` and a command stage also get **`OFS_TASK_BASE`**: the commit the
 repository the command runs in was prepared at, from the task's log
