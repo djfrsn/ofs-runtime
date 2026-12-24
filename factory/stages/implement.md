@@ -59,7 +59,7 @@ The one exception: run the whole suite when the work needs a result from it, suc
 asks for a count, a time or a total over it. The suite shares the machine with the tasks beside
 yours, so run it through the pool, where it waits in a queue for its turn
 (`ofs exec --weight 15 -- npx vitest run`), and report the number and the command in your result.
-Never run it for confidence: the checkpoint and the delivery run the gate.
+Never run it for confidence: the checkpoint and the landing run the gate.
 
 Files a command writes for you (logs, measurements) go in `test-output/` in your worktree, which git
 ignores (`mkdir -p test-output` first), never in `/tmp` or the home folder. The permission policy
@@ -71,7 +71,8 @@ and do not repeat the attempt.
 
 When you end your turn the runtime runs the checkpoint and then `npm run check` on the packages
 you installed. If that fails you get its output in this same conversation and fix what it names.
-After review, delivery runs clean installs and the full gate again. A failed delivery check starts
+After review, delivery takes in main and runs clean installs and a quick check
+(`npm run check:delivery`), and the landing runs the full gate. A failed delivery check starts
 a new implementation visit with the output. Fix the failure and expect a fresh review.
 
 When the outputs above hold a stage `land` whose `result` is `broken`, the change was approved and
