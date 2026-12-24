@@ -36,6 +36,8 @@ import { readEventBody } from "../event-body.js";
 import { factoryMap } from "../factory-map.js";
 import type { FactoryIndex } from "../index-cache.js";
 import type { Route } from "../routes.js";
+import type { LooksFinishedView } from "./near-match-types.js";
+import { tasksThatLookFinished } from "./near-matches.js";
 
 /** How a task was started, as its `task.created` says; undefined for a task without that event. */
 export function startOf({
@@ -268,6 +270,7 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
   const gates: GateView[] = [];
   const failed: FailedTaskView[] = [];
   const held: HeldTaskView[] = [];
+  const looksFinished: LooksFinishedView[] = [];
   const factories: FactoryCardView[] = [];
   let queued = 0;
   for (const entry of home.factories()) {
@@ -304,6 +307,7 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
     held.push(
       ...heldTasks(entry, store, index, new Set(open.map(({ id }) => id))),
     );
+    looksFinished.push(...tasksThatLookFinished(entry, store, index));
     const cost = (range: typeof ranges.today): CostView =>
       costOf(index.turns, range);
     const card: FactoryCardView = {
@@ -350,6 +354,7 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
     gates,
     failed,
     held,
+    looksFinished,
     factories,
     problems: problems
       .filter(({ problem }) => problem.kind !== "missing")

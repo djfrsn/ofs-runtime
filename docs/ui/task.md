@@ -21,6 +21,8 @@ On the left, from top to bottom:
   **Waiting to run again**), a pill **Resolved** when the runner found its work in the
   target branch, the chip that says how
   it was started, as on the Dashboard, and in words who started it and how long ago.
+  A failed or cancelled task whose work seems to have landed has a green pill **Looks finished**
+  after its state, until a person answers ([below](#a-task-that-looks-finished)).
   A task a person landed has one green pill in place of both, **Finished by hand**, with the first
   seven characters of the commit where one is recorded.
 - **The request**, in a bubble as wide as the list under it; of a queued task that an automation started, in a card that names
@@ -81,7 +83,8 @@ dot, as the board has, and not the kit's square; so has the pill of one that run
 done has one notice instead. **Finished by hand**: who landed it and when, where the work is, the first
 line of the note, that it counts as finished with help, and that its own end stays in its log and its
 numbers; a completed task has it too when a merge by hand is recorded. **Resolved by the factory**:
-where the runner found the work, and by which of its two signals.
+where the runner found the work, and by which of its two signals. **Resolved by** a person: somebody
+said that a commit which looked like the task's work is it.
 
 In the top bar the page says where the reader is: the factory, **Tasks** (the way back), and the
 task's name. The window's title begins with the task's name too. A row of the Tasks list opens this
@@ -119,7 +122,7 @@ gate is no longer open (somebody else answered it, or the task ended), the reaso
 the page shows the gate as it was answered. A server that was started again has a new token, so the page asks for the session once
 more and sends the answer again before it reports a refusal.
 
-**A person's commands.** Five buttons give a command to the server (`POST /api/act/task/...`,
+**A person's commands.** Seven buttons give a command to the server (`POST /api/act/task/...`,
 [`ui.md`](../ui.md#acting-from-the-page)), each through the
 function its command calls:
 
@@ -127,6 +130,8 @@ function its command calls:
 | --- | --- | --- |
 | **Retry from** a stage | The notice of a failed task | `ofs retry <task>`, at once |
 | **Mark resolved** | The notice of a failed task | Opens a form under the notice: a note (required) and a commit (optional, 4 to 40 hexadecimal digits). Its button is off until the note is written; it asks once, then does `ofs resolve <task> --commit <sha> --note '<note>'` |
+| **Yes, it's finished** | The question of a task that looks finished | `ofs resolve <task> --confirm <sha>`, at once, with the whole id of the commit on the page |
+| **No, it isn't** | The same question | `ofs resolve <task> --refuse <sha>`, at once, with the same id |
 | **Continue on the new definition** | The card of a held task | `ofs accept <task>`, at once |
 | **Cancel task** | The head of a task that has not ended, at the end of the line of its state (a quiet button; no board draws it) | Asks once, then `ofs cancel <task>`: a runner that works on the task stops it. A refusal is a toast |
 | **Cancel task** | The card of a held task | Asks once, then `ofs cancel <task>`. Where the factory declares `x-ofs.finally` steps and no runner holds the task, the server runs them before it answers, as the command does |
@@ -155,7 +160,7 @@ the tooltip "Not built yet":
 | **Retry from** a stage | The notice of a cancelled task | The design has it; `ofs retry` takes only a task that failed |
 | **Cancel task** | The notice of a failed task | The design has it; `ofs cancel` takes only a task that has not ended |
 | **Show output** | Under an attempt that did not end well | The output of the check or the turn. The task's answer does not carry it |
-| **Open on GitHub** | The notice of a task that was finished by hand or found | Open the commit. It is a link where the task has a pull request |
+| **Open on GitHub** | The notice of a task that was finished by hand or found, and the commit of one that looks finished | Open the commit. It is a link where the task has a pull request |
 | **Compare on GitHub** | The notice of a task found by what its branch changes | Compare its branch with the branch that has the work |
 | **Queue** | The facts of a queued task | Its place among the queued tasks, which the task's answer does not say |
 | **Keep the old definition for this task** | The card of a held task | Go on under the files the task started with |
@@ -206,6 +211,49 @@ Owed to the design, and not built yet:
 - **The row of tabs** is the kit's `Tabs`, whose type is 14 pixels with 16 between tabs where the
   boards have 13.5 and 22: the kit has no size for it that leaves other pages as they are. The
   Evidence tab has no count (the board's is the number of proofs).
+
+## A task that looks finished
+
+A task that failed or was cancelled may have its work in the target branch all the same, with small
+differences. Where the runner recorded such a commit ([`cli.md`](../cli.md#a-near-match)) and nobody
+has answered for it, a card stands over both columns, in place of the notice of the failure:
+
+- **What is asked**: "This failed task looks finished" (or "cancelled"), and the two answers,
+  **No, it isn't** and **Yes, it's finished**.
+- **The commit**: its branch and repository, its short id, its title, when it was made, and whether
+  that was after the task stopped.
+- **How much of the task's work is there**, in words, as "41 of 42 changed lines · 98%", and as a bar.
+  It says 100% only when every line is there.
+- **What differs, in two lists**: the lines that only the task has, which the branch would lose with a
+  yes, and the lines that only the commit has. A list shows its first five lines, and the rest behind
+  a button. Where the record holds fewer lines or files than there are, the list says how many are
+  missing. The sign before a line says whether it was added or removed.
+- **What each answer does.** The task keeps its status and stays in every count of failures either way.
+
+After a yes the page has the notice **Resolved by** with who confirmed it, and its timeline has "Looked
+finished" and "Marked resolved". After a no the notice of the failure is back with its commands, and the
+timeline says who said no. An answer that comes too late changes nothing: the page says that it was not
+recorded, why, and shows the task as it now is. Any other refusal leaves the question, with the reason
+and the command. A session that may not answer has the command behind each button.
+
+When several tasks look finished the card says "2 of 6", with arrows to the one before and the next, the
+most alike first, over all factories. After an answer a line over the page leads to the next one.
+
+On a narrow window (under 900 pixels) the question comes before the task: it stands alone, its answers
+stay at the foot of the window, and **Open the task** leads past it. After an answer the page says so
+and offers the task and the next one.
+
+At 1440 pixels wide the card is 1103 wide and starts 24 under the top bar, its parts begin 63 inside it,
+its answers are 36 high and end 21 inside it, the bar is 8 high and the two lists are 12 apart. At 390
+the answers are 50 high.
+
+The design has four things here that the page leaves out, because nothing records them: an explanation of
+the difference written by a model, the author of the commit, the number of each line, and a line that
+says explanations are switched off.
+
+The parts it brought to the kit are `MatchCheck`, `MatchAlone`, `MatchDone`, `MatchRow` and `MatchMore`
+(`kit/match.tsx`), `MatchSides` (`kit/match-lines.tsx`), `MatchRows` for the Dashboard
+(`kit/match-rows.tsx`) and `ShareBar` (`kit/progress.tsx`).
 
 ## The acceptance criteria
 

@@ -8,6 +8,7 @@ import type { Store, TaskRecord } from "../../../exec/store.js";
 import { byRuntime } from "../../../numbers/hand-acts.js";
 import { fieldsOf } from "../../../numbers/payload.js";
 import { readFoundNote } from "../../../runtime/found-note.js";
+import type { NearMatchFacts } from "./near-match-facts.js";
 import type { StepInFacts } from "./step-in-facts.js";
 import type {
   FinishedByHandView,
@@ -25,12 +26,17 @@ const NO_REASON = "cancelled";
 
 type Ended = Pick<TaskRecord, "resolved" | "status">;
 
-/** Whether a person landed the work, as far as the log says. */
+/**
+ * Whether a person landed the work, as far as the log says. A confirmed near match does not say it:
+ * the runner found the commit, and nobody said who made it (D-looks-finished-1).
+ */
 function finishedByHand(
   task: Ended,
   mergedAt: string | undefined,
+  confirmed: boolean,
 ): FinishedByHandView | undefined {
   const { resolved, status } = task;
+  if (confirmed) return undefined;
   if (resolved !== undefined) {
     if (byRuntime(fieldsOf(resolved))) return undefined;
     const view: FinishedByHandView = { at: resolved.at };
@@ -46,10 +52,20 @@ function finishedByHand(
 export function stepInRow(
   task: Ended,
   facts: StepInFacts | undefined,
+  match?: NearMatchFacts,
 ): StepInRow {
   const row: StepInRow = {};
   if (facts !== undefined) row.stepIns = facts.count;
-  const landed = finishedByHand(task, facts?.mergedAt);
+  const { waiting, confirmed } = match ?? {};
+  if (task.resolved === undefined && waiting !== undefined)
+    row.looksFinished = waiting;
+  if (task.resolved !== undefined && confirmed !== undefined)
+    row.confirmed = confirmed;
+  const landed = finishedByHand(
+    task,
+    facts?.mergedAt,
+    row.confirmed !== undefined,
+  );
   if (landed !== undefined) row.finishedByHand = landed;
   return row;
 }
