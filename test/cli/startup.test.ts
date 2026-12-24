@@ -183,6 +183,9 @@ import ${JSON.stringify(base.href)};
     // that declare `ofs take` and `ofs note`, and `exec/intervened.ts`, with which every reader
     // of a task or of its log puts `task.intervened` into words; the bundle by that last one. The
     // commands that read neither load the two declarations more.
+    // What the runtime notices of a push and a merge (D-noticed-1) raised `doctor`, which loads the
+    // executor and the delivery, by the three files that hold it: `exec/intervention-noticed.ts`,
+    // `exec/intervention-landing.ts` and `deliver/pushed.ts`.
     const commands = [
       {
         args: ["verify", task],
@@ -220,7 +223,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [583, 535],
+        ceilings: [586, 538],
         statuses: [0, 1],
       },
     ] as const;

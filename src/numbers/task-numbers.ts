@@ -15,6 +15,7 @@ import { isPersonAction } from "./gates.js";
 import {
   byRuntime,
   interventionKind,
+  sameActTold,
   type HandKind,
   type MindKind,
 } from "./hand-acts.js";
@@ -98,6 +99,8 @@ export interface TaskNumbers {
   mindKinds: Partial<Record<MindKind, number>>;
   /** `task.intervened` events of the kind `note`. */
   notes: number;
+  /** Pushes (edits of the worktree included) and merges: how many were told, and noticed. */
+  toldAndNoticed: Record<string, { told: number; noticed: number }>;
   /**
    * The task was resolved and not retried since: by a person (`ofs resolve`, 335) or by the
    * runtime (D-found-work-3). It stays counted as failed: the factory did not finish it.
@@ -148,6 +151,7 @@ export function emptyTaskNumbers(taskId: string): TaskNumbers {
     changesOfMind: 0,
     mindKinds: {},
     notes: 0,
+    toldAndNoticed: {},
     resolved: false,
     rejectedOutputs: 0,
     failedChecks: {},
@@ -364,7 +368,8 @@ const FOLDS = new Map<string, Fold>([
     (t, _event, payload) => {
       const kind = interventionKind(payload);
       if (kind === "note") t.notes += 1;
-      else if (kind !== undefined) addHand(t, kind);
+      else if (kind !== undefined && !sameActTold(t.toldAndNoticed, payload))
+        addHand(t, kind);
     },
   ],
   ["message.sent", (t) => addMind(t, "message")],

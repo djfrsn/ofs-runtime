@@ -9,7 +9,11 @@
  * text an agent wrote is ever part of a command line.
  */
 import { z } from "zod";
+import type { NewEvent, OfsEvent } from "../exec/events.js";
+import { mayHaveLanded } from "../exec/intervention-landing.js";
+import { mergeNoticed, type MergedAs } from "../exec/intervention-noticed.js";
 import { tail, withoutCredentials } from "./programs.js";
+import { taskDelivery } from "./state.js";
 import type { DeliveryTarget, RunTool, Step } from "./target.js";
 import type { DeliverCause } from "./types.js";
 
@@ -23,6 +27,25 @@ export interface OpenPullRequest {
   base?: string;
 }
 
+/** A pull request of the task's branch that has merged, as the forge gives it. */
+export interface MergedPullRequest extends MergedAs {
+  number: number;
+}
+
+/**
+ * The event of the task's own pull request found merged, when no landing of the task can have
+ * merged it. A pull request of the branch that the task did not deliver is not looked at.
+ */
+export function mergedByOthers(
+  merged: readonly MergedPullRequest[],
+  ask: { events: readonly OfsEvent[]; landing: ReadonlySet<string> },
+): NewEvent[] {
+  const own = taskDelivery(ask.events)?.number;
+  const found = merged.find((pr) => pr.number === own);
+  if (found === undefined || mayHaveLanded(ask.events, ask.landing)) return [];
+  return [mergeNoticed("delivery", found)];
+}
+
 /** What `gh pr list --json …` answers. Anything else it prints is ignored. */
 const PrList = z.array(
   z.looseObject({
@@ -30,8 +53,14 @@ const PrList = z.array(
     url: z.string(),
     isDraft: z.boolean().optional(),
     baseRefName: z.string().optional(),
+    state: z.string().optional(),
+    mergeCommit: z.looseObject({ oid: z.string() }).nullish(),
+    mergedBy: z.looseObject({ login: z.string() }).nullish(),
   }),
 );
+
+/** How many pull requests of the branch are read, newest first. */
+const LIST_LIMIT = 30;
 
 /** How `gh` failed, read from its own message: a reader sees the cause, not a stack of text. */
 function ghCause(output: string): DeliverCause {
@@ -77,12 +106,15 @@ export function repoArgs(target: DeliveryTarget): string[] {
   return target.repo === undefined ? [] : ["--repo", target.repo];
 }
 
-/** The open pull request of the task's branch, or none. */
+/**
+ * The open pull request of the task's branch, or none, and those of the branch that have merged:
+ * one call for both.
+ */
 export async function findPullRequest(
   gh: string,
   target: DeliveryTarget,
   run: RunTool,
-): Promise<Step<{ found?: OpenPullRequest }>> {
+): Promise<Step<{ found?: OpenPullRequest; merged: MergedPullRequest[] }>> {
   const result = await run(
     gh,
     [
@@ -92,11 +124,11 @@ export async function findPullRequest(
       "--head",
       target.branch,
       "--state",
-      "open",
+      "all",
       "--limit",
-      "1",
+      String(LIST_LIMIT),
       "--json",
-      "number,url,isDraft,baseRefName",
+      "number,url,isDraft,baseRefName,state,mergeCommit,mergedBy",
     ],
     target.dir,
   );
@@ -117,8 +149,15 @@ export async function findPullRequest(
       },
     };
   }
-  const [first] = parsed;
-  if (first === undefined) return {};
+  const merged = parsed.flatMap((pr): MergedPullRequest[] => {
+    if (pr.state !== "MERGED") return [];
+    const one: MergedPullRequest = { number: pr.number };
+    if (pr.mergeCommit) one.commit = pr.mergeCommit.oid;
+    if (pr.mergedBy) one.mergedBy = pr.mergedBy.login;
+    return [one];
+  });
+  const first = parsed.find((pr) => (pr.state ?? "OPEN") === "OPEN");
+  if (first === undefined) return { merged };
   const found: OpenPullRequest = {
     number: first.number,
     // Every URL that reaches a record goes through this, whichever `gh` command it came
@@ -128,7 +167,7 @@ export async function findPullRequest(
     draft: first.isDraft ?? false,
   };
   if (first.baseRefName !== undefined) found.base = first.baseRefName;
-  return { found };
+  return { found, merged };
 }
 
 /** The pull request number in a pull request URL (`…/pull/42`). */

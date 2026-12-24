@@ -22,6 +22,7 @@ import {
   state,
   waiting,
 } from "./seed-course-parts.ts";
+import { SOME_PASSED } from "./seed-pulls.ts";
 
 const long = delivered("t-pull9", 11);
 
@@ -29,12 +30,12 @@ const long = delivered("t-pull9", 11);
 export const COURSE_STATES: readonly (readonly [string, PageState])[] = [
   [
     "delivered",
-    state("Delivered: a pull request", DELIVERED, [
-      undefined,
-      TESTED,
-      REVIEWED,
-      delivered("t-pull1", 11),
-    ]),
+    state(
+      "Delivered: a pull request",
+      DELIVERED,
+      [undefined, TESTED, REVIEWED, delivered("t-pull1", 11)],
+      SOME_PASSED,
+    ),
   ],
   [
     "delivery-failed",
