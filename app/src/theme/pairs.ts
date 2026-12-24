@@ -102,6 +102,12 @@ export const PAIR_RULES: readonly PairRule[] = [
     colours: ["status-warn-ink"],
     on: ["surface-window", "surface-card"],
   },
+  // A link on the quiet ground of Metrics' "Done autonomously".
+  {
+    use: "text",
+    colours: ["banner-fail-link"],
+    on: ["surface-node", "surface-card"],
+  },
   { use: "mark", colours: ["ink-chevron"], on: ["surface-row"] },
   { use: "text", colours: ["status-run-ink"], on: ["status-run-bg"] },
   { use: "text", colours: ["status-ok-ink"], on: ["status-ok-bg"] },

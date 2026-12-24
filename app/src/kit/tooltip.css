@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/tooltip.css";
 
 /* Out of the flow: what opens in it moves none of the control's neighbours. */
 .kit-tooltip-place {
@@ -18,4 +19,26 @@
   white-space: pre-line;
   overflow-wrap: anywhere;
   text-align: start;
+}
+
+/* What a number means, under its label: a small card with the label as its heading. */
+.kit-popup.kit-tooltip[data-look="card"] {
+  box-sizing: border-box;
+  width: var(--ofs-size-tooltip-card);
+  padding: var(--ofs-pad-tooltip-card);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-tooltip-card);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+}
+
+.kit-tooltip-title {
+  display: block;
+  margin-bottom: var(--ofs-space-1);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-label);
+  font-weight: var(--ofs-text-card-title-weight);
+  line-height: var(--ofs-line-single);
 }

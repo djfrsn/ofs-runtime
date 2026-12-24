@@ -3,6 +3,7 @@
  * of its own, the parts of a whole and counts by name as bars, a table of a few numbers, rows that
  * open, the row of filters, and a tab of the design that is not built.
  */
+import { Button } from "./button.tsx";
 import {
   type BenchSection,
   type BenchState,
@@ -30,7 +31,7 @@ const ENDED = [
   { id: "cancelled", label: "Cancelled", count: 11, tone: "off", to: TASKS },
 ] as const;
 
-function Chosen(props: { readonly look?: "underline" | "pill" }) {
+function Chosen(props: { readonly look?: "underline" | "pill" | "head" }) {
   const [value, setValue] = useHeld("reliability");
   return (
     <Tabs
@@ -38,6 +39,9 @@ function Chosen(props: { readonly look?: "underline" | "pill" }) {
       value={value}
       onChange={setValue}
       {...(props.look !== undefined && { look: props.look })}
+      {...(props.look === "head" && {
+        head: { title: "A page", end: <Button size="setting">Arrange</Button> },
+      })}
       items={[
         {
           value: "efficiency",
@@ -298,6 +302,10 @@ const METRICS_PARTS_STATES: readonly BenchState[] = [
   },
   { name: "Tabs, one not built yet", draw: () => <Chosen /> },
   { name: "Pill tabs, one not built yet", draw: () => <Chosen look="pill" /> },
+  {
+    name: "The head of a page, with its tabs",
+    draw: () => <Chosen look="head" />,
+  },
 ];
 
 export const SECTIONS: readonly BenchSection[] = [

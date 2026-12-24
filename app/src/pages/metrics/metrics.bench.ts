@@ -1,6 +1,13 @@
 /** The Metrics page's states, each at `/workbench/shell?state=metrics/<id>`. */
 import type { PageBench, PageState } from "../bench.ts";
 import {
+  BETTER,
+  DAYS_WITHOUT,
+  FEW_ENDED,
+  NOBODY_NEEDED,
+  WORSE,
+} from "./autonomy-seed.ts";
+import {
   FIELDS_ABSENT,
   LONG_NAMES,
   NONE_EVER,
@@ -41,6 +48,42 @@ export const BENCH: PageBench = new Map<string, PageState>([
     },
   ],
   ["all-time", { name: "All time", at: "metrics?range=all", answers: READY }],
+  [
+    "too-few",
+    { name: "Too few tasks", at: "metrics?range=7d", answers: FEW_ENDED },
+  ],
+  [
+    "days-without",
+    {
+      name: "Days on which no task ended",
+      at: "metrics?range=7d",
+      answers: DAYS_WITHOUT,
+    },
+  ],
+  [
+    "nobody-needed",
+    {
+      name: "Nobody was needed",
+      at: "metrics?range=30d",
+      answers: NOBODY_NEEDED,
+    },
+  ],
+  [
+    "better",
+    {
+      name: "Compared, and better",
+      at: "metrics?range=30d&compare=previous",
+      answers: BETTER,
+    },
+  ],
+  [
+    "worse",
+    {
+      name: "Compared, and worse",
+      at: "metrics?range=30d&compare=previous",
+      answers: WORSE,
+    },
+  ],
   ["one-task", { name: "One task, none before", answers: ONE_TASK }],
   [
     "none-today",

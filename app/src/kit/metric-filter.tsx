@@ -82,6 +82,70 @@ export function FilterPill(props: {
   );
 }
 
+/**
+ * Whether the numbers are compared with the period before. Off it is a quiet button that turns it
+ * on; on it says with what, behind the mark of its line in a chart, and its menu turns it off.
+ */
+export function Comparison(props: {
+  /** What the period before is called: `previous 30 days`. Empty where there is none. */
+  readonly with: string;
+  readonly on: boolean;
+  readonly onChange: (on: boolean) => void;
+}) {
+  const { on, onChange } = props;
+  if (props.with === "")
+    return (
+      <Tooltip text="There is no period before to compare with">
+        <button
+          type="button"
+          className="ofs-metric-filter"
+          data-look="quiet"
+          aria-disabled="true"
+        >
+          <Icon name="add" size="small" />
+          Compare
+        </button>
+      </Tooltip>
+    );
+  if (!on)
+    return (
+      <button
+        type="button"
+        className="ofs-metric-filter"
+        data-look="quiet"
+        onClick={() => onChange(true)}
+      >
+        <Icon name="add" size="small" />
+        Compare
+      </button>
+    );
+  return (
+    <Menu
+      label="Compare with"
+      choices={[
+        {
+          value: "previous",
+          label: `${props.with.charAt(0).toUpperCase()}${props.with.slice(1)}`,
+        },
+        { value: "", label: "Nothing" },
+      ]}
+      value="previous"
+      onChoose={(value) => onChange(value !== "")}
+      trigger={
+        <button
+          type="button"
+          className="ofs-metric-filter"
+          data-look="compared"
+        >
+          <span className="ofs-metric-dash" />
+          Compared with {props.with}
+          <Icon name="open" size="small" />
+        </button>
+      }
+    />
+  );
+}
+
 /** A few ways to see one thing, side by side; the one chosen is pressed. */
 export function Segments(props: {
   /** What is chosen: `Split by`. It is drawn before the choices. */

@@ -63,6 +63,11 @@
   padding: 0;
 }
 
+.kit-button[data-framed="true"] {
+  --kit-fill: var(--ofs-surface-card);
+  --kit-line: var(--ofs-line-hairline);
+}
+
 .kit-button[data-dense="true"] {
   min-height: var(--ofs-size-button-dense);
   padding: var(--ofs-space-1) var(--ofs-space-3);
