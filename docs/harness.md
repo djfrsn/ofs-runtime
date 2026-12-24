@@ -583,12 +583,14 @@ substitution (`$(…)` or backticks) is read as before. So is everything outside
 When it is in doubt, the whole line is read as before (decision D-refusal-reasons-3). That is so
 when the line holds: a shell, `eval`, `xargs`, `parallel` or `ssh` anywhere outside the text; a
 program that runs its input or a file, or writes where its input says (`source`, `make`, `sudo`,
-`crontab`, `patch`, …); a file it both names and starts; a substitution that names a file the line
+`crontab`, `patch`, …); a file it both names and starts, by itself or through another program
+(`ofs exec -- ./x`); a substitution that names a file the line
 writes; a script that starts processes (`child_process`, `subprocess`, `os.system`, …) or a
 manifest with `"scripts"`, unless the line only writes and reads files; or a form the reader does
 not know. Taking the text out only ever loosens: a deny rule must match the line with its
-text and without it. A line that gives `tee`, `cp`, `curl` or another command that writes where an
-argument says a path outside the workspace is read whole too. The rules about the runtime's state
+text and without it. A line with a path outside the workspace and one of `tee`, `cp`, `ln`, `rsync`,
+`install`, `touch`, `mkdir`, `tar`, `unzip`, `curl`, `wget`, `patch` or `sed -i`, which write where an
+argument says, is read whole too. The rules about the runtime's state
 folder and its variables always read the whole line, so a script that names them is refused in any
 language, and so is a quoted search for them.
 

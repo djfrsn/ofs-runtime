@@ -179,20 +179,49 @@ function runsCommands(commands: SimpleCommand[]): boolean {
 /** What a redirect names that is no file of the line: a stream, `-`, `/dev/null`. */
 const NO_FILE = /^(?:\d*-?|\/dev\/\w+)$/;
 
+/** The files the line writes: those of its redirects and of `tee`. */
+function writtenBy(commands: SimpleCommand[]): string[] {
+  const words = commands.flatMap((command) => {
+    const [program, args] = programOf(command);
+    return [...command.targets, ...(baseName(program) === "tee" ? args : [])];
+  });
+  return words.map((w) => w.value).filter((file) => !NO_FILE.test(file));
+}
+
 /** Whether a substitution names a file the line writes: what was printed may come back as words. */
 function readsBack({ commands, substitutions }: ParsedLine): boolean {
   if (substitutions.length === 0) return false;
-  const written = commands.flatMap((command) => {
-    const [program, args] = programOf(command);
-    const files = baseName(program) === "tee" ? args : [];
-    return [...command.targets, ...files].map((w) => w.value);
-  });
-  return written.some(
+  return writtenBy(commands).some(
     (file) =>
-      !NO_FILE.test(file) &&
-      (file.includes("$") ||
-        substitutions.some((text) => text.includes(baseName(file)))),
+      file.includes("$") ||
+      substitutions.some((text) => text.includes(baseName(file))),
   );
+}
+
+/** Programs that read the script named after them in their own language, not as commands. */
+const INTERPRETERS = /^(?:node|deno|bun|tsx|python[\d.]*|perl|ruby|php)$/;
+
+/**
+ * Whether a program the reader does not know as a wrapper may start a file the line writes: it is
+ * given the file as one names a program, `./x`, or with a `/` after `--` or a known wrapper.
+ */
+function startsWritten(commands: SimpleCommand[]): boolean {
+  const written = new Set(writtenBy(commands).map(baseName));
+  return commands.some((command) => {
+    const [program, args] = programOf(command);
+    if (INERT.has(baseName(program))) return false;
+    const values = [program, ...args.map((w) => w.value)];
+    return values.some((value, at) => {
+      const before = values[at - 1];
+      if (before === undefined || !value.includes("/")) return false;
+      if (INTERPRETERS.test(baseName(before))) return false;
+      const asProgram =
+        /^\.{0,2}\//.test(value) ||
+        before === "--" ||
+        WRAPPERS.has(baseName(program));
+      return asProgram && written.has(baseName(value));
+    });
+  });
 }
 
 /** Whether a script in the line may start a process: then its strings are read as commands. */
@@ -243,6 +272,7 @@ export function withoutText(line: string): string {
   const asWhole =
     RUNS_TEXT.test(rest) ||
     runsCommands(commands) ||
+    startsWritten(commands) ||
     readsBack(parsed) ||
     mayStart(commands, rest, printed);
   return asWhole ? line : rest;

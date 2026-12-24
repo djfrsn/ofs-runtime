@@ -81,7 +81,9 @@ it("the log records the reason and the rule, and every reader of a refusal shows
   );
 
   // An event written before the reason was recorded.
-  const entry = new ReadHome({ env: { OFS_HOME: home } }).factories()[0];
+  const reader = new ReadHome({ env: { OFS_HOME: home } });
+  const entry = reader.registered()[0];
+  reader.close();
   if (entry === undefined) throw new Error("no factory is registered");
   const store = Store.open(
     { name: entry.name, root: entry.path },

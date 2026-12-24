@@ -65,6 +65,8 @@ describe("a script in a here-document (AC2)", () => {
       `tee script.mjs <<-'EOF'\n\tconst f = (a) => $x; // "push"\n\tEOF`,
       `git add a.ts && cat <<'A' > a.txt; cat <<'B' > b.txt\n$x => 1\nA\n// => "push"\nB`,
       `timeout 20 node - <<'EOF'\n${SCRIPT}\nEOF`,
+      `cat > ./a.mjs <<'EOF'\n${SCRIPT}\nEOF\nofs exec -- node ./a.mjs`,
+      `cat > src/a.ts <<'EOF'\n${SCRIPT}\nEOF\ngit add -- src/a.ts && npx tsc src/a.ts`,
     ];
     expect(decisions(commands)).toEqual(all(commands, "allow"));
   });
@@ -174,6 +176,10 @@ describe("what is refused rightly stays refused (AC4)", () => {
       `echo 'rm -rf /elsewhere' > x; source x`,
       `echo 'rm -rf /elsewhere' > x; . ./x`,
       `echo 'rm -rf /elsewhere' > x; nohup nice ./x`,
+      `cat > x <<'EOF'\nrm -rf /elsewhere\nEOF\nofs exec -- ./x`,
+      `echo 'rm -rf /elsewhere' > bin/x; ofs exec --weight 2 -- bin/x`,
+      `echo 'rm -rf /elsewhere' | tee x; timeout -s KILL 10 ./x`,
+      `echo 'rm -rf /elsewhere' > bin/x; timeout -s KILL 10 bin/x`,
       `echo 'rm -rf /elsewhere' | tee x; git log $(cat x)`,
       `echo '* * * * * rm -rf /elsewhere' | crontab -`,
       `echo '{"scripts":{"x":"rm -rf /elsewhere"}}' > package.json; npm run x`,

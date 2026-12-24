@@ -26,7 +26,7 @@ beforeEach(() => {
   temp = tempDir("saved");
   root = realpathSync(temp.dir);
   config = path.join(root, "agent");
-  workspace = path.join(root, "work.space");
+  workspace = path.join(root, "work.sp_ce~1");
   mkdirSync(workspace);
 });
 afterEach(() => temp.cleanup());
@@ -38,12 +38,15 @@ const folderOf = (id: string) =>
     env: { CLAUDE_CONFIG_DIR: config },
   });
 
-/** Where Claude Code saves the output of session `id`, written out by hand. */
+/**
+ * Where Claude Code saves the output of session `id`, written out by hand. The `~` is that of a
+ * short name on Windows (`OFS-TE~1`), under which CI keeps the temp folder.
+ */
 const onDisk = (id: string) =>
   path.join(
     config,
     "projects",
-    workspace.replaceAll(/[/\\:.]/g, "-").replaceAll("_", "-"),
+    workspace.replaceAll(/[/\\:._~]/g, "-"),
     id,
     "tool-results",
   );
