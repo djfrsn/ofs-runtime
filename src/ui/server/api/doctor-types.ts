@@ -90,6 +90,10 @@ const delegate = z
     ),
     /** The factories whose changed files it may accept for a task. */
     accept: z.array(z.string()),
+    /** The commands it may run for the tasks of a factory (`--as`), one entry for each rule. */
+    commands: z.array(
+      z.object({ factory: z.string(), commands: z.array(z.string()) }).strict(),
+    ),
   })
   .strict();
 
