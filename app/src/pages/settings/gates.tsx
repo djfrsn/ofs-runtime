@@ -63,7 +63,8 @@ function Answering({ doctor }: Shown) {
       </SettingBlock>
       <SettingNote>
         <SettingCode text="delegates" /> in the machine config names each and
-        the gates it may answer.
+        what it may do: the gates it may answer, the factories whose changed
+        files it may accept, and the commands it may run for their tasks.
       </SettingNote>
       <Setting label="Add a delegate">
         <Off

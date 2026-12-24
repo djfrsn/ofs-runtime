@@ -404,8 +404,9 @@ describe("an answer that sends the task to a review", () => {
 
     const [first, second] = reviewTurns(drivers.calls());
     expect(first?.prompt).not.toContain("## Answers that sent the task");
+    // Only the note that ends every turn's prompt, one paragraph, comes after it.
     expect(second?.prompt).toMatch(
-      /## Answers that sent the task to this stage\nAnswer to gate `visit-limit` of stage `implement`: choice "again", text "Look at the empty name only\." \(answered by \S.* via cli\)$/,
+      /## Answers that sent the task to this stage\nAnswer to gate `visit-limit` of stage `implement`: choice "again", text "Look at the empty name only\." \(answered by \S.* via cli\)\n\nA message that a person, .*$/,
     );
   });
 });

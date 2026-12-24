@@ -40,6 +40,7 @@ import {
   withAttempts,
 } from "./attempts.js";
 import { gateView, startOf } from "./overview.js";
+import { stepInDetail } from "./step-ins.js";
 import { sendBlob, sendPage, SHA256 } from "./blobs.js";
 import { readEventBody } from "../event-body.js";
 import type { Json } from "../../../model/types.js";
@@ -110,6 +111,7 @@ async function taskDetailView(
       : now;
   const view: TaskDetailView = {
     ...taskRow(ctx, entry, task),
+    ...stepInDetail(store, task),
     request: task.request,
     position: detail.position,
     workspace: detail.workspace,
@@ -160,6 +162,7 @@ async function taskDetailView(
     view.factorySource = { ...detail.factorySource };
   if (detail.createdBy !== undefined) view.createdBy = detail.createdBy;
   view.decisions = detail.decisions;
+  view.nearMatch = detail.nearMatch;
   const startedBy = startOf(facts);
   if (startedBy !== undefined) view.startedBy = startedBy;
   if (detail.delivery !== undefined) {

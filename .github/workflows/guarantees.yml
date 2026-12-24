@@ -1,0 +1,73 @@
+name: Guarantees
+
+# What this project promises about itself (guarantees.yaml, docs/stress.md), under load. Once a day
+# and by hand, never on a pull request: it blocks nothing, and a scenario that kills processes at
+# random is no judge of one change. A day, because every run has a new seed and each adds
+# something; at an hour of its own, away from the other schedules of this repository.
+on:
+  schedule:
+    - cron: '43 5 * * *'
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Ids of the guarantees to run, with spaces between them; empty for all
+        default: ''
+      seed:
+        description: The seed to run the scenarios with; empty for a new one
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency: guarantees
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+            app/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: ui
+      - run: npm run build
+      - name: Check the guarantees
+        id: check
+        env:
+          ONLY: ${{ inputs.only }}
+          OFS_STRESS_SEED: ${{ inputs.seed }}
+        run: |
+          read -ra ids <<< "$ONLY"
+          node guarantees/check.mjs --json ${ids[0]:+--only "${ids[@]}"} > guarantees-report.json
+      - name: Say what was found
+        if: always() && steps.check.outcome != 'skipped'
+        run: node quality/guarantees.ts summary guarantees-report.json
+      # An issue with this label starts a task of the factory. A forge that does not answer does not
+      # hide the finding: the job has failed by then.
+      - name: Ask for a fix of each broken guarantee
+        if: always() && steps.check.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node quality/guarantees.ts ask guarantees-report.json
+      - name: Keep the report
+        if: always() && steps.check.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guarantees-report
+          path: guarantees-report.json
+          if-no-files-found: ignore
+          retention-days: 14

@@ -6,6 +6,10 @@ task, step by step. It acts too, as whoever started it: it answers a gate, start
 or retries one ([Acting from the page](#acting-from-the-page) has the whole list). With
 `--read-only` it changes nothing and shows the command to run instead.
 
+It reads one thing outside this machine: while the page of a task with a pull request is open, the
+server asks the forge how that pull request and its checks stand
+([The one read of the forge](#the-one-read-of-the-forge)).
+
 The page before this one is served by `ofs ui --classic` for one release, and is then deleted. It
 only reads. [Its views](#views-of-the-classic-page) and
 [its themes](#themes-of-the-classic-page) are described below.
@@ -25,7 +29,8 @@ The second line it prints says what the page does: `answers gates as sam`, `answ
 foreman-bot (delegate)`, `answers no gate, may start tasks` (started inside a coding agent's
 session that names no delegate) or `read-only`.
 
-It needs no network and loads nothing from another site. If port 7419 is taken, it stops and says
+It loads nothing from another site, and needs no network but for what it shows of a pull request:
+without one that card says so and the rest is whole. If port 7419 is taken, it stops and says
 to choose another with `--port`. Ctrl-C stops it. `ofs start --serve` serves the same page with
 the runner ([One command, and a hosted one](#one-command-and-a-hosted-one)). `--next`, which asked
 for this page before it was the default, is accepted and changes nothing; with `--classic` it is
@@ -67,7 +72,7 @@ factory of the address. Under the factories, **Recents** lists up to four tasks 
 and age. No record says which tasks a person opened, so these are the tasks that changed last, in
 any factory. The mark before each is its state: an amber square for one that waits for a person, a
 blue dot for one that runs or waits to try again, a red cross for one that failed, a green dot for
-one that completed, and a grey dot for one that is queued or cancelled.
+one that completed or that a person finished by hand, and a grey dot for one that is queued or cancelled.
 At the foot is the first letter and the name of who is here: the actor name the runtime
 would record for this machine (`OFS_ACTOR`, else the machine config, else the operating system's
 user). Collapsed, the sidebar is a rail with an icon for the Dashboard and one for each factory.
@@ -276,8 +281,8 @@ the inbox*), as the navigation's badge does (*3 open gates*): no number stands o
 (decision 194). Under it: every open gate in every factory, oldest first, with its question, the
 task, the permitted answers and the exact `ofs answer <gate-id> <answer>` command with a copy
 button, followed by the failed tasks. Each failed task carries the exact `ofs retry <task-id>`
-command, with the same copy widget the gates use and the same note that **only a person runs it,
-in their own terminal**.
+command, with the same copy widget the gates use and a note that **a person runs it, in their own
+terminal, or a delegate given the command**.
 
 Then one card per factory: its repositories, how many tasks are running, queued, at a gate,
 failed, completed and cancelled (each number links to the filtered task list), open gates, and the
@@ -535,7 +540,7 @@ and calls them "Needed you" and "You steered"; their definitions come with the a
 
 | Number | Definition |
 | --- | --- |
-| Needed you | Acts that only exist when something went wrong, on the tasks in the range: an answer to a gate the runtime opened at a limit (gate.opened with mode limit, such as visit-limit), a task.retried, a task.resolved by anyone but the runtime, and a task.intervened of the kinds take, push, merge, rerun, config and worktree. The mean is that count divided by the tasks in the range. |
+| Needed you | Acts that only exist when something went wrong, on the tasks in the range: an answer to a gate the runtime opened at a limit (gate.opened with mode limit, such as visit-limit), a task.retried, a task.resolved by anyone but the runtime, and a task.intervened of the kinds take, push, merge, rerun, config and worktree. A push, a merge or an edit of the worktree that was told counts once with the push or merge the runtime noticed. The mean is that count divided by the tasks in the range. |
 | What it needed you for | The times it needed a person in the range by what each was, most first: limit (an answer at a limit), retried (task.retried), resolved (task.resolved), and the kinds of task.intervened (take, push, merge, rerun, config, worktree). They add up to that number. A kind there was none of is left out. |
 | You steered | Acts a person can do at any time for any reason, which the record cannot tell from a correction, on the tasks in the range: a message to a worker (message.sent), an answer at a gate the blueprint declares that sent the work back (edge.chosen marked kickback after such a gate), and a task.cancelled by anyone but the runtime. They are never counted as times it needed a person and never lower the share done autonomously. The mean is that count divided by the tasks in the range. |
 | How you steered | The times a person steered in the range by what each was, most first: rework (sent back at a gate), cancelled (task.cancelled) and message (message.sent). They add up to that number. A kind there was none of is left out. |
@@ -677,7 +682,7 @@ cost, [events.md](events.md#what-a-turn-cost)) is shown as an estimate and never
 one: the amount carries a `~` and the note says *~$0.0123 estimated from token prices over 2
 turns*. An estimate is never added into a reported sum, so a mixed sum shows what was reported and
 says beside it how much was estimated. A failed task carries the exact `ofs retry <task-id>` command here too, with
-the note that only a person runs it. An open gate shows its answer commands right there. A task
+the same note of who may run it. An open gate shows its answer commands right there. A task
 whose runtime delivered a **pull request** ([delivery.md](delivery.md)) has one more fact: its
 number as a link, the head and base branches, and *draft* when it is one. There is no view of a
 delivery; the header is where a reader already looks for the task's facts (decision 295). The
@@ -862,6 +867,8 @@ pages where it does not name one. What it does:
   `folder` in place of `path`. `test/ui/no-paths.test.ts` holds both servers to that over a
   fixture home. Text a task's log holds, such as its request or the reason it failed, is sent as
   it was written.
+- **Asks the forge one thing without a press of a button**, signed in as this machine's `gh` is
+  ([The one read of the forge](#the-one-read-of-the-forge)).
 - **No CORS header**, and these on every response: `Content-Security-Policy: default-src 'self';
   script-src 'self'; style-src 'self'; ... frame-src 'self'; frame-ancestors 'none'` (no inline
   script or style; the only thing it may frame is a document of its own), `X-Content-Type-Options:
@@ -916,6 +923,35 @@ What it does **not** protect against:
 - **Secrets in the log.** The page shows what the log holds. If an agent printed a secret, it is
   on the page.
 
+### The one read of the forge
+
+`GET /api/task/<id>/pull-requests` answers how the task's pull requests stand on their forge: title,
+description, state, the commit, and each check of it (check runs and outside statuses) with its
+state, its times, its address and whether the target's rules require it. It is the one read a page
+makes of something outside this machine without being asked to.
+
+- **When.** Only while the page of a task that has a pull request is open and its tab is seen: about
+  every 10 seconds while a check is under way or still to come, once a minute while the pull request
+  is open and every check has ended, and not again once it is merged or closed and its checks have
+  ended. The server decides the wait (`againMs`); nothing is read for a page nobody looks at. An
+  answer serves every tab for 9 seconds, and "too many requests" for a minute. It is kept in the
+  server's memory and written nowhere.
+- **As whom.** One `gh api graphql` query for a pull request, as whoever `gh` is signed in as on the
+  machine of the server, never as an identity a factory delivers with: the server mints no token and
+  reads no key. `gh` starts without a shell, in the environment the runtime gives its commands (a
+  `GH_TOKEN` reaches it only where `commands.env.pass` names it), and is ended after 15 seconds. The
+  query changes nothing. In a hosted control room everyone who may open it sees what that sign-in
+  may read of the task's pull requests.
+- **Of what.** The request names a task. The address of the pull request comes from the task's own
+  log and must be `https://<host>/<owner>/<name>/pull/<number>`, so a page cannot have another
+  repository read. A page of another site is refused.
+- **What is passed on.** Text, drawn as text, with the folders and credentials this machine knows of
+  taken out; the description is Markdown without HTML; only `https:` addresses are links. Of a read
+  that failed the answer gives one reason from a fixed list, never what `gh` printed.
+
+A machine without `gh`, without a sign-in or without a network has the whole page; the card says
+which of these it is, and keeps what it read last, marked with its age.
+
 ### Acting from the page
 
 The control room (`ofs ui`, `ofs start --serve`) answers a gate, starts a task, gives a person's commands for one task
@@ -965,7 +1001,7 @@ proposed that wait at this gate, else those in force) and the answers that may c
 is asked of the rule the answer itself is held to (`criteriaRefusalAt` in
 `src/exec/rework-criteria.ts`), so the form and the route cannot disagree. `GET
 /api/session/task/<task id>` says what this session may do with one task: `person`, whether it may
-give the commands that are a person's alone (cancel, retry, resolve), and `accept`, whether it may
+give the commands the page gives for a person alone (cancel, retry, resolve, say), and `accept`, whether it may
 accept a change of the factory's files for the task, each with the reason when not. A delegate may
 accept where `delegates.<name>.accept` in the machine config names the task's factory (the check of
 `ofs accept --as`, made by the same function, `acceptEntryOf`), and gives no other command here: `delegates.<name>.commands` is for the CLI only. Whether
@@ -1224,6 +1260,7 @@ task in flight.
 | `--read-only` turns every acting route off, and the server loads no acting code | the same | `test/app/act.test.ts` ("is nobody on a server started read-only…"); `test/app/act-load.test.ts`; `serve-act.test.ts` ("with --read-only…") |
 | A hosted control room does not act | the same | `test/app/act.test.ts` ("is nobody for whoever holds an access token…") |
 | No path of this machine in an answer, but for the one about a task | the same | `test/ui/no-paths.test.ts` |
+| The forge is asked only about a pull request of the task's own log, with a query that changes nothing, and an answer carries no token, no folder and nothing `gh` printed | [The one read of the forge](#the-one-read-of-the-forge) | `test/ui/pull-requests.test.ts` ("is of the pull request of the log…", "is not made for a page of another site"); `test/ui/pull-checks.test.ts` ("passes on nothing of what gh printed…"); `test/ui/no-paths.test.ts` |
 | A draft is validated on a copy and published as one commit of one file at a path the format defines, on a branch of the runtime's own, by a person alone; the working copy is not touched, nothing is merged or forced. It is the one act that runs `git` and `gh` in the server's process (**the owner decides**) | the same | `test/app/act-draft.test.ts`; `test/browser/next/scorers-new.test.ts` |
 | GET only, outside `/api/act/` | [Security model](#security-model) | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |
 | Text of a log is never markup | the same | the page's own check (`app/quality/source-rules.ts`, `app/src/page-source.test.ts`) |
@@ -1356,7 +1393,7 @@ into it does not execute) and makes no request outside the origin, that "not liv
 when the stream stops, and that no view scrolls sideways in a window from 1360 px down to 320 px
 wide, under each built-in theme. For what the page says
 in words: that "Needs you" carries what it counts and the document title the same count, that a
-failed task shows its `ofs retry` command with the note that only a person runs it, that the
+failed task shows its `ofs retry` command with the note of who may run it, that the
 overview says whether a runner is alive and the header badge names the event feed, that a
 `running` task with no runner says so in the list, on the board and on its page, that the
 Finished column sorts the list and the address keeps the sort, that no status meaning is cut off,

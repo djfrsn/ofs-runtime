@@ -83,6 +83,7 @@ and a head and tail excerpt.
 | `task.cancelled` | `reason`, `by`, `channel`, `interactive?`, and for a delegate (`by: "delegate"`) `delegate?` (its name), `for?` (the person it acted for) and `rule?` (the rule of its `commands` list that allowed it, as declared: `{ factory, commands }`) | `ofs cancel`, by a person or with `--as` by a delegate |
 | `task.retried` | `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`), `previousFailure`, `note?`, `position` (where it continues) | `ofs retry`, by a person or with `--as` by a delegate |
 | `task.resolved` | `note`, `commit?` (full id), `repo?` (the repository the commit was found in, as `workspace.prepared` names it), `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`) | `ofs resolve <task>`, by a person or with `--as` by a delegate: a person finished a failed or cancelled task's work by hand ([cli.md](cli.md), decision 335). The runner (`ofs start`): it found the work in its target branch; then `by`, `channel` and `actor.kind` are `runtime`, `commit` is the target's commit and `note` names the branch ([cli.md](cli.md#resolved-by-the-runtime), D-found-work-1) |
+| `task.near_match` | `kind`. For `found`: `repo` (as `workspace.prepared` names it), `commit` (full id), `title`, `committedAt`, `matching` and `total` (of the lines the task changed, how many the commit changes too), `files` (at most 20: `path`, `repo?` when it is not the commit's, `only?` (`task` or `target`) when only that side changed the file, `taskLines` and `targetLines`, how many lines only one side has, and `onlyTask` and `onlyTarget`, the first of them with their `+` or `-`) and `filesTotal`. For `refused`: `repo`, `commit`, `note?`, `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`) | `found`: the runner found a commit of the target that holds most of a failed or cancelled task's work ([cli.md](cli.md#a-near-match), D-near-match-1); no model writes any of it. `refused`: `ofs resolve <task> --refuse`, by a person or with `--as` by a delegate; that commit is never offered for the task again. The other answer, `--confirm`, is a `task.resolved` |
 | `task.override` | `by`, `channel`, `text`, `change` | **Reserved.** A manual change of position or outputs. Not written by this version |
 
 `task.resolved` **changes nothing about the task**: the status stays `failed` or `cancelled`, the
@@ -93,6 +94,10 @@ it": a retry gives the task a step to run again, so the end that was resolved is
 end, and the row is cleared with it. Resolving a task again appends another event and the last one
 is what every reader shows; every earlier one stays in the log. The runtime appends one only to a
 task that is not resolved.
+
+`task.near_match` changes nothing about the task either, and no cache table. The one that waits for an
+answer is the last `found` with no `refused` of its commit, no `task.resolved` and no `task.retried`
+after it.
 
 ### The factory a task runs under
 
@@ -134,7 +139,7 @@ task whose claim another runtime took over is cancelled by the poll that learns 
 | Type | Payload | When |
 | --- | --- | --- |
 | `runner.started` | `runner`, `takeover?: { previousRunner }` | first step of a `run` call that does work, or at once when it took over a stale lease |
-| `runner.stopped` | `runner`, `status` | a `run` call that did work returns normally. Missing after a crash |
+| `runner.stopped` | `runner`, `status`, `branchTip?` (the commit the task's branch was at, when git's files say it; the next run compares it, [`delivery.md`](delivery.md#what-the-runtime-notices)) | a `run` call that did work returns normally. Missing after a crash |
 | `error` | `during` (phase), `message`, `cut?` | the driver or workspace provider threw. Position unchanged |
 | `work.stopped` | `during` (the phase whose work was stopped: `turn`, `checks`, `command`, `gates`, `edges`), `reason` (`cancelled`, `quit`), `message?` (what the stopped work ended with, for example the driver's error of the cancelled turn) | the runner stopped the agent turn or the command in flight, because the task was cancelled while it worked on it (after `task.cancelled`) or because `ofs start` was told to quit at once with `ofs stop --now` ([execution.md](execution.md#a-cancel-while-a-runner-works)). Status and position unchanged. Not in a deterministic trace |
 
@@ -668,7 +673,7 @@ the `visit` of the gate's stage. Those of `ofs autonomy replay --judge` have no 
 Every human action is an event with who, where and the exact words:
 `gate.opened` (what was asked and shown), `gate.answered`,
 `gate.answer_rejected`, `task.cancelled`,
-`task.retried`, `task.resolved`, `factory.accepted`, and kickbacks (`edge.chosen` with
+`task.retried`, `task.resolved`, `task.near_match` of the kind `refused`, `factory.accepted`, and kickbacks (`edge.chosen` with
 `kickback: true`).
 `task.override` is reserved for manual overrides.
 
@@ -696,6 +701,7 @@ The events that carry it:
 | `runner.started` | who began this run: `ofs run`, `ofs resume` (which writes no other event of its own), the command that answered or retried and then went on, `ofs bench`, or the runtime when `ofs start` picked the task up |
 | `runner.stopped` | who asked `ofs stop`, when that request ended this run; none on any other end |
 | `task.cancelled`, `task.retried`, `task.resolved` | who ran the command: a person, or the delegate of `--as`; the runtime for a task whose work it found in its target branch; in a benchmark, the runtime that cancels at a gate its script has no answer for |
+| `task.near_match` | who said no (`refused`): a person, or the delegate of `--as`; none on `found`, which only the runner writes |
 | `task.override` | reserved, like the event |
 | `factory.accepted` | who ran `ofs accept`: a person, or the delegate of `--as` |
 | `gate.answered`, `gate.answer_rejected` | who answered: a person, a delegate, or the runtime for the script of a benchmark |
@@ -727,7 +733,7 @@ on the machine; the commit the runtime makes carries ids only. Fields and states
 
 ## Messages to a running task
 
-A person's words to a worker of a task that has not ended (`ofs say`, [`cli.md`](cli.md#writing-to-a-running-task)).
+The words of a person, or of a delegate given `say`, to a worker of a task that has not ended (`ofs say`, [`cli.md`](cli.md#writing-to-a-running-task)).
 What the runtime does with them is in [`execution.md`](execution.md#a-persons-message-to-a-running-task).
 
 | Type | Payload |
@@ -761,12 +767,14 @@ The target that stands is read from the log alone: the last `gate.answered` with
 ## What was done to a task from outside
 
 One event for each act of a person or an agent on a task from outside the factory, written by
-[`ofs take` and `ofs note`](cli.md#recording-what-was-done-from-outside). The runtime writes none by
-itself: an act nobody recorded is not in the log.
+[`ofs take` and `ofs note`](cli.md#recording-what-was-done-from-outside), or by the runtime for a
+push or a merge it noticed by itself
+([`delivery.md`](delivery.md#what-the-runtime-notices)). An act that nobody recorded and the
+runtime cannot see is not in the log.
 
 | Type | Payload |
 | --- | --- |
-| `task.intervened` | `kind` (`take`, `push`, `merge`, `rerun`, `config`, `worktree` or `note`), `text?` (what was done and why; only a `take` may lack it), `by` (`human`, `delegate` or `agent`), `delegate?` (the declared name, when `by` is `delegate`), `channel`, `interactive?` (whether a terminal was attached), `actor?` (who recorded it, as under [Who caused an event](#who-caused-an-event)); for a `take` also `commit` (the full id of the commit taken), `repo` (its repository, as `workspace.prepared` names it) and `branch` (where it was taken to) |
+| `task.intervened` | `kind` (`take`, `push`, `merge`, `rerun`, `config`, `worktree` or `note`), `text?` (what was done and why; only a `take` may lack it), `by` (`human`, `delegate` or `agent`; `runtime` for an act it noticed), `delegate?` (the declared name, when `by` is `delegate`), `channel` (`runtime` for an act it noticed), `interactive?` (whether a terminal was attached), `actor?` (who recorded it, as under [Who caused an event](#who-caused-an-event)), `noticed?` (only on a `push` or `merge` the runtime noticed: `in`, where it did, `worktree`, `remote`, `delivery` or `landing`; `commit?`, the newest commit or the merge's; for a push `commits`, how many, `title` and `author?`, as the newest commit has them; for a merge `mergedBy?`, the login the forge gives. None of them says who acted); for a `take` also `commit` (the full id of the commit taken), `repo` (its repository, as `workspace.prepared` names it) and `branch` (where it was taken to) |
 
 It **changes nothing about the task**: no status, position or other cached state comes from it, and
 it may follow the task's end. It is not one of the [published events](published-events.md#what-is-left-out),

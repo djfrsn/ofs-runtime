@@ -3,6 +3,7 @@
  * permissions, the event types and the shape of what a plugin declares. The SDK bundles this
  * module into plugins, so it imports types only.
  */
+import type { Json } from "../model/types.js";
 import type { PublishedType } from "../published/events.js";
 
 /** The version of the interface this runtime speaks. While it is 0 it may change at any time. */
@@ -60,7 +61,10 @@ export interface Declarations {
 export interface Observation {
   readonly record: "observation";
   readonly id: string;
-  /** The task's id; it has to be the task of an event of the same delivery. */
+  /**
+   * The task's id. In the answer to a delivery it has to be the task of an event of that delivery,
+   * in the answer to a job a task of the factory.
+   */
   readonly task: string;
   /** When it happened at its source, ISO 8601 in UTC. */
   readonly time: string;
@@ -84,7 +88,7 @@ export interface ViewRecord {
   readonly record: "view";
   /** The view as data: `id`, `attach`, `title`, `components`, `body` and, if any, `summary`. */
   readonly view: ViewBody;
-  /** For a view that attaches to a task: the task it is of, a task of the same delivery. */
+  /** For a view that attaches to a task: the task it is of, held to what an observation's is. */
   readonly task?: string;
   /** When the data it shows was right, ISO 8601 in UTC. */
   readonly time: string;
@@ -105,4 +109,21 @@ export type PluginRecord = Observation | ViewRecord;
  */
 export interface DeliveryAnswer {
   readonly records?: readonly PluginRecord[];
+}
+
+/** The most bytes of a checkpoint, as JSON in UTF-8. */
+export const CHECKPOINT_BYTES = 16 * 1024;
+
+/**
+ * The answer to `jobs.run`, whose parameters are `job`, the id of one the plugin registered, and
+ * `checkpoint`, what the job answered last and `null` before that. The host keeps both fields in
+ * one step, or neither.
+ */
+export interface JobAnswer {
+  readonly records: readonly PluginRecord[];
+  /**
+   * Where the next run goes on: any JSON value of at most `CHECKPOINT_BYTES`. The host hands it back
+   * as it is and never reads into it.
+   */
+  readonly checkpoint: Json;
 }

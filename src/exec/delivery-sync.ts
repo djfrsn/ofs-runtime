@@ -217,7 +217,7 @@ interface SyncRepair {
  * off` — the stage itself, or the merge would stay in progress and the target would never land.
  */
 export function syncRepair(
-  result: SyncResult,
+  result: Pick<SyncResult, "payload" | "conflicts">,
   runtimeCommits: boolean,
 ): SyncRepair {
   const p = result.payload;

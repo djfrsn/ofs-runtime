@@ -185,6 +185,17 @@ export function guardMethod(req: IncomingMessage): void {
   }
 }
 
+/**
+ * Refuses a request that a page of another site made the browser send, for a read that starts a
+ * program: that page could not read the answer, but the program would be started. A caller that is
+ * no browser sends no such header.
+ */
+export function refuseOtherSites(req: IncomingMessage): void {
+  const site = req.headers["sec-fetch-site"];
+  if (site !== undefined && site !== "same-origin" && site !== "none")
+    throw new HttpError(403, "forbidden: asked for by another site's page");
+}
+
 /** A positive integer query parameter, or `fallback`. */
 export function intParam(
   url: URL,

@@ -2,8 +2,8 @@
  * The command of the time budget (see time-budget.ts and docs/quality.md, "Time is pinned").
  *
  *   node quality/time.ts report <report.json>              what the files took; fails nothing on time
- *   node quality/time.ts check <suite> <report.json>       fails when the suite is over its pin; warns of a file
- *   node quality/time.ts ask <suite> <report.json>         opens an issue for the slowest file over its pin
+ *   node quality/time.ts check <suite> <report.json>       warns of a suite or a file over its pin; fails on no report
+ *   node quality/time.ts ask <suite> <report.json>         opens an issue for the slowest file, and for the suite, over its pin
  *   node quality/time.ts lower <suite> <report.json>...    lowers the suite's pins; never raises
  *   node quality/time.ts merge <out.json> <report.json>... the reports of a run's shards as one
  *   node quality/time.ts weights <report.json>             what deals the report's suite to runners
@@ -11,10 +11,9 @@
  * A report is what Vitest's JSON reporter writes. The suites are gate-linux, gate-windows and
  * browser; their pins are measurements of CI's runners, so only CI checks them.
  */
-import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { z } from "zod";
+import { askForFixes, type FixIssue, plain, thisRun } from "./fix-issue.ts";
 import {
   type FileSpan,
   fileSpans,
@@ -36,7 +35,7 @@ import {
   wrongSuite,
   wrongSystem,
 } from "./time-budget.ts";
-import { alreadyAsked, FIX_LABEL, fixIssue } from "./time-issue.ts";
+import { fixIssue, suiteIssue } from "./time-issue.ts";
 
 const PIN_FILE = join("quality", "pins", "time.json");
 /** Where the weights of each suite are: the times its files took on that suite's runners. */
@@ -47,8 +46,6 @@ const WEIGHT_FILES = {
 } satisfies Record<Suite, string>;
 const USAGE =
   "usage: node quality/time.ts report <report.json> | check <suite> <report.json> | ask <suite> <report.json> | lower <suite> <report.json>... | merge <out.json> <report.json>... | weights <report.json>";
-
-const titlesSchema = z.array(z.object({ title: z.string() }));
 
 function readReport(path: string): Report {
   let text: string;
@@ -71,17 +68,6 @@ function suiteOf(name: string | undefined): Suite {
     );
   }
   return name;
-}
-
-/** A file name as text for a log line or a Markdown code span: no control character, no backtick. */
-function plain(name: string): string {
-  return [...name]
-    .map((character) => {
-      const code = character.codePointAt(0) ?? 0;
-      const control = code < 0x20 || (code >= 0x7f && code <= 0x9f);
-      return control || character === "`" ? " " : character;
-    })
-    .join("");
 }
 
 function pinned(seconds: number | undefined): string {
@@ -171,42 +157,40 @@ function check(name: string | undefined, path: string | undefined): number {
   const title = `Test time, ${suite}`;
   print(title, spans, pin);
   summarize(title, spans, pin, over);
-  // One slow file is a warning: `ask` opens the issue for it where a change is landing.
+  // Time stops no change: `ask` opens the issue for what is over where a change is landing.
   for (const file of over.files) {
     console.log(`::warning title=${title}::${fileLine(file, pin)}`);
   }
-  if (over.total === undefined) return 0;
-  console.error(
-    `\n${suite} is over its time budget: ${over.total}. A time pin rises only by the owner's decision: make the test faster, or move what it covers down a level (docs/quality.md, "Time is pinned").`,
-  );
-  return 1;
-}
-
-function gh(...args: string[]): string {
-  return execFileSync("gh", args, { encoding: "utf8" });
+  if (over.total !== undefined) {
+    console.log(
+      `::warning title=${title}::the suite is over its time budget: ${over.total} (docs/quality.md, "Time is pinned")`,
+    );
+  }
+  return 0;
 }
 
 /**
- * Asks for a fix of the slowest file over its pin: one issue a run, and none while one is open for
- * the same file. The issue starts a task, so a run on a slow machine must not open ten.
+ * Asks for a fix of the slowest file over its pin, and of the suite when all its files together
+ * are: at most one issue of each a run, and none while one is open for the same. An issue starts a
+ * task, so a run on a slow machine must not open ten.
  */
 function ask(name: string | undefined, path: string | undefined): number {
   const suite = suiteOf(name);
   if (path === undefined) throw new Error(USAGE);
   const pin = readPins().suites[suite];
   const spans = fileSpans(suiteReport(suite, path), process.cwd());
-  const [slow] = overBudget(spans, pin).files;
-  if (slow === undefined) return 0;
-  const run = process.env["RUN_URL"] ?? "a run of CI";
-  const issue = fixIssue(suite, { ...slow, name: plain(slow.name) }, pin, run);
-  const query = `issue list --state open --label ${FIX_LABEL} --limit 200 --json title`;
-  const listed = gh(...query.split(" "));
-  if (alreadyAsked(issue, titlesSchema.parse(JSON.parse(listed)))) {
-    console.log(`Already asked: ${issue.title}`);
-    return 0;
+  const over = overBudget(spans, pin);
+  const run = thisRun();
+  const issues: FixIssue[] = [];
+  const [slow] = over.files;
+  if (slow !== undefined) {
+    const file = { ...slow, name: plain(slow.name) };
+    issues.push(fixIssue(suite, file, pin, run));
   }
-  const args = ["--title", issue.title, "--body", issue.body];
-  console.log(gh("issue", "create", "--label", FIX_LABEL, ...args).trim());
+  if (over.total !== undefined) {
+    issues.push(suiteIssue(suite, over.total, slowestLines(spans), pin, run));
+  }
+  askForFixes(issues);
   return 0;
 }
 

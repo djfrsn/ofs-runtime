@@ -14,6 +14,8 @@ import { Tooltip } from "./tooltip.tsx";
 
 /** A gate that waits: its name, the stage it follows and how long it has waited, over its body. */
 export function GateCard(props: {
+  /** The id of the card in the page, for a way to it. */
+  readonly id?: string;
   readonly name: string;
   /** The stage whose work it stands after. */
   readonly after: string;
@@ -25,6 +27,7 @@ export function GateCard(props: {
   const { name, after, waiting, since, children } = props;
   return (
     <section
+      id={props.id}
       className="ofs-gate"
       aria-label={`Human gate: ${name}, after ${after}`}
     >

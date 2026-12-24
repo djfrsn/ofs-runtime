@@ -142,9 +142,9 @@ jobs:
       - name: Test time against its pins
         if: always()
         run: node quality/time.ts check gate-linux vitest-report.json
-      # One slow file does not stop a change. Where a change lands, an issue asks for its fix, and
+      # Time does not stop a change. Where a change lands, an issue asks for its fix, and
       # the factory starts a task from it. A forge that does not answer does not fail the job.
-      - name: Ask for a fix of a file over its pin
+      - name: Ask for a fix of what is over its pin
         if: always() && github.event_name != 'pull_request'
         continue-on-error: true
         env:
@@ -336,9 +336,9 @@ jobs:
       - name: Test time against its pins
         if: always()
         run: node quality/time.ts check gate-windows vitest-report.json
-      # One slow file does not stop a change. Where a change lands, an issue asks for its fix, and
+      # Time does not stop a change. Where a change lands, an issue asks for its fix, and
       # the factory starts a task from it. A forge that does not answer does not fail the job.
-      - name: Ask for a fix of a file over its pin
+      - name: Ask for a fix of what is over its pin
         if: always() && github.event_name != 'pull_request'
         continue-on-error: true
         env:

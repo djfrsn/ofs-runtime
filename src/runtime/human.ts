@@ -71,7 +71,7 @@ export class HumanOnlyError extends Error {
   /** `delegable`: the command, when the message is to say that a delegate can be given it. */
   constructor(action: string, why: string, delegable?: DelegableCommand) {
     super(
-      `refusing to ${action}: ${why}. Only a person answers gates, cancels, retries or resolves tasks, writes to a running task, accepts a changed factory, changes where one is read from or unregisters one with tasks, starts or dismisses factory proposals, and installs, links, enables, disables or uninstalls plugins; run the command in your own terminal.${delegable === undefined ? "" : delegateHint(delegable)}`,
+      `refusing to ${action}: ${why}. Without --as, only a person answers gates, cancels, retries or resolves tasks, writes to a running task, accepts a changed factory, changes where one is read from or unregisters one with tasks, starts or dismisses factory proposals, and installs, links, enables, disables or uninstalls plugins; run the command in your own terminal.${delegable === undefined ? "" : delegateHint(delegable)}`,
     );
   }
 }

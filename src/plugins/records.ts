@@ -1,29 +1,31 @@
 /**
- * The check of what a plugin answers to a delivery (docs/plugins.md, "What a plugin may answer"):
- * records only, each within the limits below, about a task of the delivery, and covered by a
- * permission. An answer with one wrong record is refused whole.
+ * The check of what a plugin answers to a delivery (docs/plugins.md, "What a plugin may answer") or
+ * to a job ("Jobs"): records, each within the limits below, about a task of the delivery or, from a
+ * job, of the factory, and covered by a permission; and a job's checkpoint. An answer with one
+ * wrong record is refused whole.
  */
 import { z } from "zod";
 import { checkView } from "../app/view.js";
 import type { PublishedEvent } from "../published/events.js";
 import { PluginError } from "./errors.js";
 import { problemsText, type PluginManifest } from "./manifest.js";
-import type {
-  Observation,
-  PluginRecord,
-  ViewDeclaration,
-  ViewRecord,
+import {
+  CHECKPOINT_BYTES,
+  type Observation,
+  type PluginRecord,
+  type ViewDeclaration,
+  type ViewRecord,
 } from "./protocol.js";
 
 /** The limits of an answer. A text is as long as a text of a view may be. */
 const RECORD_LIMITS = {
-  recordsPerDelivery: 100,
+  recordsPerAnswer: 100,
   textChars: 2000,
   idChars: 200,
   urlChars: 2000,
 } as const;
 
-const { recordsPerDelivery, textChars, idChars, urlChars } = RECORD_LIMITS;
+const { recordsPerAnswer, textChars, idChars, urlChars } = RECORD_LIMITS;
 
 const observationSchema: z.ZodType<Observation> = z.strictObject({
   record: z.literal("observation"),
@@ -66,24 +68,37 @@ const viewSchema: z.ZodType<ViewRecord> = z.strictObject({
   time: z.iso.datetime(),
 });
 
+const recordsSchema = z
+  .array(z.union([observationSchema, viewSchema]))
+  .max(recordsPerAnswer);
+
 const answerSchema = z
-  .strictObject({
-    records: z
-      .array(z.union([observationSchema, viewSchema]))
-      .max(recordsPerDelivery)
-      .optional(),
-  })
+  .strictObject({ records: recordsSchema.optional() })
   .nullable();
+
+const jobAnswerSchema = z.strictObject({
+  records: recordsSchema,
+  checkpoint: z.json(),
+});
 
 /** The permission each kind of record needs. */
 const NEEDS = { observation: "storage:own", view: "ui:contribute" } as const;
 
-/** What an answer is checked against: the plugin, what it declared, and what it was delivered. */
-export interface AnswerTo {
+/** Who gave an answer: the plugin, and what it declared. */
+interface AnswerFrom {
   readonly plugin: Pick<PluginManifest, "permissions">;
   /** The views it declared with `register` in this start. */
   readonly views: readonly ViewDeclaration[];
-  readonly events: readonly PublishedEvent[];
+}
+
+/** What the records of an answer are checked against. */
+interface AnswerTo extends AnswerFrom {
+  /** What it answered: `a delivery`, `a job`. */
+  readonly what: string;
+  /** The tasks a record may be about, in words. */
+  readonly tasks: string;
+  /** Which of the tasks that are named are among them. */
+  readonly tasksAmong: (named: readonly string[]) => ReadonlySet<string>;
 }
 
 /**
@@ -113,10 +128,39 @@ function viewProblems(
     : checked.problems.map(({ path, message }) => `view.${path}: ${message}`);
 }
 
-/** The records of an answer, checked; throws a `PluginError` that says what is wrong. */
+/** Holds the records to the rules their shape does not say; throws at the first that breaks one. */
+function checkRecords(
+  records: readonly PluginRecord[],
+  { plugin, views, what, tasks, tasksAmong }: AnswerTo,
+): void {
+  const named = records.flatMap(({ task }) =>
+    task === undefined ? [] : [task],
+  );
+  const found = tasksAmong(named);
+  for (const [at, record] of records.entries()) {
+    const needed = NEEDS[record.record];
+    if (!plugin.permissions.includes(needed))
+      throw new PluginError(
+        `answered ${what} with a record its permissions do not cover: ${record.record === "view" ? "a view" : "an observation"} needs ${needed}`,
+      );
+    const problems =
+      record.record === "view" ? viewProblems(record, views) : [];
+    const [problem] = problems;
+    if (problem !== undefined)
+      throw new PluginError(
+        `answered ${what} with what is not valid: records.${at}.${problem}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ""}`,
+      );
+    if (record.task !== undefined && !found.has(record.task))
+      throw new PluginError(
+        `answered ${what} with what is not valid: records.${at}.task: ${JSON.stringify(record.task)} is not ${tasks}`,
+      );
+  }
+}
+
+/** The records of an answer to a delivery, checked; throws a `PluginError` that says what is wrong. */
 export function checkAnswer(
   given: unknown,
-  { plugin, views, events }: AnswerTo,
+  { events, ...from }: AnswerFrom & { events: readonly PublishedEvent[] },
 ): readonly PluginRecord[] {
   const read = answerSchema.safeParse(given);
   if (!read.success)
@@ -124,24 +168,36 @@ export function checkAnswer(
       `answered a delivery with what is not valid: ${problemsText(read.error)}`,
     );
   const records = read.data?.records ?? [];
-  const tasks = new Set(events.map((event) => event.task.id));
-  for (const [at, record] of records.entries()) {
-    const needed = NEEDS[record.record];
-    if (!plugin.permissions.includes(needed))
-      throw new PluginError(
-        `answered a delivery with a record its permissions do not cover: ${record.record === "view" ? "a view" : "an observation"} needs ${needed}`,
-      );
-    const problems =
-      record.record === "view" ? viewProblems(record, views) : [];
-    const [problem] = problems;
-    if (problem !== undefined)
-      throw new PluginError(
-        `answered a delivery with what is not valid: records.${at}.${problem}${problems.length > 1 ? ` (and ${problems.length - 1} more)` : ""}`,
-      );
-    if (record.task !== undefined && !tasks.has(record.task))
-      throw new PluginError(
-        `answered a delivery with what is not valid: records.${at}.task: ${JSON.stringify(record.task)} is not the task of an event of this delivery`,
-      );
-  }
+  checkRecords(records, {
+    ...from,
+    what: "a delivery",
+    tasks: "the task of an event of this delivery",
+    tasksAmong: () => new Set(events.map((event) => event.task.id)),
+  });
   return records;
+}
+
+/** The answer to a job, checked as `checkAnswer` does, with its checkpoint as the JSON that is kept. */
+export function checkJobAnswer(
+  given: unknown,
+  from: AnswerFrom & Pick<AnswerTo, "tasksAmong">,
+) {
+  const read = jobAnswerSchema.safeParse(given);
+  if (!read.success)
+    throw new PluginError(
+      `answered a job with what is not valid: ${problemsText(read.error)}`,
+    );
+  const { records } = read.data;
+  const checkpoint = JSON.stringify(read.data.checkpoint);
+  const bytes = Buffer.byteLength(checkpoint);
+  if (bytes > CHECKPOINT_BYTES)
+    throw new PluginError(
+      `answered a job with a checkpoint of ${bytes} bytes, over the limit of ${CHECKPOINT_BYTES} bytes`,
+    );
+  checkRecords(records, {
+    ...from,
+    what: "a job",
+    tasks: "a task of the factory",
+  });
+  return { records, checkpoint };
 }
