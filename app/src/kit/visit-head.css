@@ -252,3 +252,19 @@
   border-radius: var(--ofs-radius-pill);
   background: var(--ofs-status-run);
 }
+
+/* On a phone the names are whole, and a gap alone parts the facts: a dot would begin a line. */
+@container style(--ofs-phone: 1) {
+  :is(
+    .ofs-visit-back > span,
+    .ofs-visit-name > h1,
+    .ofs-visit-stages a > code
+  ) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-visit-facts > span + span::before {
+    content: none;
+  }
+}

@@ -27,8 +27,11 @@ function withoutPaths(text: string): string {
 }
 
 function commandView(command: PoolCommand): PoolCommandView {
-  const { pid: _pid, label, ...rest } = command;
-  return { ...rest, label: withoutPaths(label) };
+  const { pid: _pid, label, wentBefore, ...rest } = command;
+  const view: PoolCommandView = { ...rest, label: withoutPaths(label) };
+  if (wentBefore !== undefined)
+    view.wentBefore = { ...wentBefore, label: withoutPaths(wentBefore.label) };
+  return view;
 }
 
 function keyView(key: PoolKey): PoolKeyView {

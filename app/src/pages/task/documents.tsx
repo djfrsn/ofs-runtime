@@ -2,12 +2,14 @@
  * The Documents view of a task: the documents attached to it (a spec, a design, a mock-up), and
  * one of them shown. The page never makes a document part of itself: an HTML document is framed
  * from its own address (`/api/task/<id>/document/<name>`, which the server answers under the
- * document's own policy), and Markdown and plain text are read as text.
+ * document's own policy), and Markdown and plain text are read as text. A file that a command stage
+ * listed and could not attach stands in the list too, with the reason.
  */
 import { useQuery } from "@tanstack/react-query";
 import {
   DocumentFrame,
   DocumentItem,
+  DocumentLeftOut,
   DocumentSaid,
   DocumentShown,
   Documents,
@@ -91,15 +93,27 @@ export function DocumentsView(props: {
       count={documents.length}
       about="Given to later stages as text"
       note="A stage can attach a spec, a design or a mock-up as one self-contained HTML file."
-      list={documents.map((one) => (
-        <DocumentItem
-          key={one.name}
-          name={one.name}
-          by={<By document={one} />}
-          chosen={one.name === shown?.name}
-          onChoose={() => go({ view: "documents", doc: one.name })}
-        />
-      ))}
+      list={
+        <>
+          {documents.map((one) => (
+            <DocumentItem
+              key={one.name}
+              name={one.name}
+              by={<By document={one} />}
+              chosen={one.name === shown?.name}
+              onChoose={() => go({ view: "documents", doc: one.name })}
+            />
+          ))}
+          {(task.documentsLeftOut ?? []).map((one) => (
+            <DocumentLeftOut
+              key={`${one.stage} ${one.path}`}
+              path={one.path}
+              stage={one.stage}
+              reason={one.reason}
+            />
+          ))}
+        </>
+      }
     >
       {shown === undefined ? (
         <DocumentSaid text="No document is attached to this task." />

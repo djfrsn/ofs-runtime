@@ -95,6 +95,7 @@ const KIND_OF = new Map<string, Kind>([
   // than a chip, an icon and a word of its own (the views are going to be redesigned).
   ["document.attached", "output"],
   ["document.not_found", "output"],
+  ["document.refused", "output"],
   ["workspace.committed", "commit"],
   // A target sync can make a merge commit on the task's branch (docs/delivery.md).
   ["deliver.synced", "commit"],

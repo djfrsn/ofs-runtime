@@ -11,6 +11,8 @@
   --ofs-space-metric-caveat: 5px 0 -3px;
   --ofs-size-metric-table-fixed: 820px;
   --ofs-size-metric-lead: 50%;
+  /* The names at the start of a table, on a phone. */
+  --ofs-size-metric-first: 92px;
   --ofs-size-metric-pair-wide: 520px;
   --ofs-size-metric-pair-narrow: 360px;
   --ofs-size-metric-head-fixed: 34px;

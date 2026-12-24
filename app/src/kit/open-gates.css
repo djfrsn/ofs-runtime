@@ -158,3 +158,43 @@
   border-radius: 0 0 var(--ofs-radius-xl) var(--ofs-radius-xl);
   background: var(--ofs-surface-card);
 }
+
+/* On a phone the words stand beside the mark, and what can be done is one line under them. */
+@container style(--ofs-phone: 1) {
+  .ofs-waits-one {
+    align-items: flex-start;
+  }
+
+  .ofs-waits-main {
+    flex: 1 1 calc(100% - var(--ofs-size-waits-mark) - var(--ofs-space-4));
+  }
+
+  .ofs-waits-name {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-waits-go {
+    margin-inline-start: calc(var(--ofs-size-waits-mark) + var(--ofs-space-4));
+  }
+
+  .ofs-waits-row {
+    position: relative;
+    padding-right: 0;
+  }
+
+  .ofs-waits-row > .ofs-waits-one {
+    padding-right: var(--ofs-space-4);
+  }
+
+  .ofs-waits-row > .kit-button {
+    position: absolute;
+    margin: 0;
+    inset: auto var(--ofs-space-4) var(--ofs-size-waits-foot) auto;
+  }
+
+  /* The wait stands at the end of the question, so none of it is cut. */
+  .ofs-waits-about {
+    -webkit-line-clamp: none;
+  }
+}

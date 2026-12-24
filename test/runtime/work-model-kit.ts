@@ -1,11 +1,12 @@
 /**
- * What the two files of the model check share: the bounds of the gate and of the full run, and
- * the run of a list of cases (`work-model.test.ts`, `work-model-turns.test.ts`).
+ * What the files of the model check share: the bounds of the gate and of the full run, and the run
+ * of a list of cases (`work-model.test.ts`, `work-model-turns.test.ts`,
+ * `work-model-backfill.test.ts`).
  */
 import type { Weight } from "../../src/exec/work.js";
-import { hasUrgent, type Bounds } from "./work-model.js";
+import { hasTimes, hasUrgent, type Bounds } from "./work-model.js";
 import { explore, type Failure } from "./work-model-check.js";
-import { starvation } from "./work-model-live.js";
+import { starvation, type Limit } from "./work-model-live.js";
 /**
  * The gate runs the cases of three commands in pools of 1 to 3 units. With `OFS_MODEL_FULL` set
  * the pools go to 4 units and the cases of four commands run too: run it before a change to
@@ -40,6 +41,12 @@ export interface Total {
   failures: Failure[];
 }
 
+/** The last limit a waiter gets past in these bounds. */
+function lastLimit(bounds: Bounds): Limit {
+  if (hasUrgent(bounds)) return "late";
+  return hasTimes(bounds) ? "shut" : "aged";
+}
+
 /** Explores each case and adds up; with `live`, also looks for a waiter that waits for ever. */
 export function run(cases: readonly Bounds[], live = false): Total {
   const total: Total = { cases: 0, states: 0, steps: 0, failures: [] };
@@ -49,7 +56,7 @@ export function run(cases: readonly Bounds[], live = false): Total {
     total.states += out.states;
     total.steps += out.steps;
     total.failures.push(...out.failures);
-    const starved = live ? starvation(out.nodes, hasUrgent(bounds)) : undefined;
+    const starved = live ? starvation(out.nodes, lastLimit(bounds)) : undefined;
     if (starved !== undefined) total.failures.push(starved);
     if (total.failures.length > 0) break;
   }

@@ -1,6 +1,7 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import {
   DocumentItem,
+  DocumentLeftOut,
   DocumentSaid,
   DocumentShown,
   Documents,
@@ -67,6 +68,23 @@ const STATES: readonly BenchState[] = [
     ),
   },
   {
+    name: "one that could not be attached",
+    draw: () => (
+      <Documents
+        count={0}
+        list={
+          <DocumentLeftOut
+            path="report.html"
+            stage="measure"
+            reason="no such file was there when the command ended"
+          />
+        }
+      >
+        <DocumentSaid text="No document is attached to this task." />
+      </Documents>
+    ),
+  },
+  {
     name: "none",
     draw: () => (
       <Documents count={0} list={null}>
@@ -82,12 +100,19 @@ const STATES: readonly BenchState[] = [
         about={LONG}
         note={LONG}
         list={
-          <DocumentItem
-            name={`${UNBROKEN}.html`}
-            by={by(UNBROKEN, "3.2 MB")}
-            chosen
-            onChoose={stay}
-          />
+          <>
+            <DocumentItem
+              name={`${UNBROKEN}.html`}
+              by={by(UNBROKEN, "3.2 MB")}
+              chosen
+              onChoose={stay}
+            />
+            <DocumentLeftOut
+              path={`${UNBROKEN}.md`}
+              stage={UNBROKEN}
+              reason={LONG}
+            />
+          </>
         }
       >
         <DocumentShown

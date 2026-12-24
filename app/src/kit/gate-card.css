@@ -633,3 +633,18 @@
 .ofs-criterion-edit .kit-field-note:empty {
   display: none;
 }
+
+/* On a phone what does not fit beside a name goes under it. */
+@container style(--ofs-phone: 1) {
+  .ofs-gate-output-head {
+    flex-wrap: wrap;
+  }
+
+  .ofs-criterion {
+    flex-wrap: wrap;
+  }
+
+  .ofs-criterion-text {
+    flex: 1 1 var(--ofs-size-column-medium);
+  }
+}

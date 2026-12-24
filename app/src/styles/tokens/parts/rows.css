@@ -8,4 +8,6 @@
   --ofs-size-row-49: 49px;
   --ofs-size-rows-opens: 52px;
   --ofs-size-row-two-wide: 65px;
+  /* On a phone. */
+  --ofs-size-rows-least: 660px;
 }

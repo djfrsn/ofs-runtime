@@ -335,3 +335,15 @@
     transition: none;
   }
 }
+
+/* On a phone a long name of a check is on as many lines as it needs, and its end stays a word. */
+@container style(--ofs-phone: 1) {
+  .ofs-walk-check > code {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-walk-check {
+    overflow-wrap: normal;
+  }
+}

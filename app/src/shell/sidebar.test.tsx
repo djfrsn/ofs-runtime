@@ -275,6 +275,26 @@ test("the choice of the rail is kept, and a narrow window has a rail without a c
   expect(services.openStorage().getItem("ofs-app-rail")).toBe("false");
 });
 
+test("the opened sidebar is a rail again at the next page on a phone, and stays open in a wider window", async () => {
+  await open("live");
+  const go = async (width: number) => {
+    act(() => {
+      window.innerWidth = width;
+      window.dispatchEvent(new Event("resize"));
+    });
+    if (rail() === "true")
+      fireEvent.click(
+        screen.getByRole("button", { name: "Expand the sidebar" }),
+      );
+    expect(rail()).toBe("false");
+    fireEvent.click(item(width === 900 ? /^Metrics/ : /^Workers/));
+    await pass();
+    return rail();
+  };
+  expect(await go(900)).toBe("false");
+  expect(await go(390)).toBe("true");
+});
+
 /** The labels of the rows with the mark that something waits there. */
 const marked = () =>
   [...document.querySelectorAll(".kit-nav-row:has(.kit-nav-mark)")].map(

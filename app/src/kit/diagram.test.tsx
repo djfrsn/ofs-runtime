@@ -4,7 +4,12 @@ import { afterEach, expect, test, vi } from "vitest";
 import { Diagram } from "./diagram.tsx";
 import { fitted, pathOf } from "./diagram-marks.tsx";
 
-afterEach(cleanup);
+const WIDE = window.innerWidth;
+
+afterEach(() => {
+  cleanup();
+  window.innerWidth = WIDE;
+});
 
 const BOX = { x: 0, y: 0, w: 264, h: 34 };
 
@@ -94,6 +99,19 @@ test("what is chosen says so, and its line has the arrow of a chosen line", () =
   ).toMatch(/-on\)$/);
   expect(part("box").getAttribute("aria-pressed")).toBe("false");
   expect(drawn("card").part("card").getAttribute("aria-pressed")).toBe("true");
+});
+
+test("on a phone the drawing opens at its first box, and in a wider window where it starts", () => {
+  const seen = vi.fn();
+  Element.prototype.scrollIntoView = function (this: Element) {
+    seen(this.getAttribute("class"));
+  };
+  drawn();
+  expect(seen).not.toHaveBeenCalled();
+  window.innerWidth = 390;
+  drawn();
+  expect(seen.mock.calls).toEqual([["kit-diagram-node"]]);
+  Reflect.deleteProperty(Element.prototype, "scrollIntoView");
 });
 
 test("a path of straight parts has its corners rounded, by no more than half a part", () => {

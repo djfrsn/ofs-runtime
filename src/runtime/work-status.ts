@@ -16,6 +16,7 @@ import {
   allEntries,
   hasWorkTables,
   readTurns,
+  readWentBefore,
   runsAfter,
   type RunRow,
 } from "./work-db.js";
@@ -44,6 +45,17 @@ export interface PoolCommand {
    * `a command of no task`. Absent when it waits only for units.
    */
   turnAfter?: string;
+  /**
+   * Of a holder that was let through before a command past the pass limit: that command, how long
+   * the holder's earlier runs took at most, and in how long the other was expected to have its
+   * units. Absent in every other row.
+   */
+  wentBefore?: {
+    label: string;
+    taskId?: string;
+    longestMs: number;
+    startsInMs: number;
+  };
 }
 
 /** What one command measured over its kept runs. */
@@ -164,6 +176,7 @@ export function readWorkPool(
       turns: readTurns(db),
       urgent: urgentTasks(db, stale),
     });
+    const passes = readWentBefore(db);
     const command = (r: (typeof rows)[number]): PoolCommand => {
       const out: PoolCommand = {
         kind: r.kind,
@@ -177,6 +190,11 @@ export function readWorkPool(
       const first = behind.get(r.id);
       if (first !== undefined)
         out.turnAfter = first.taskId ?? "a command of no task";
+      const passed = passes[r.id];
+      if (passed !== undefined) {
+        const { taskId, ...why } = passed;
+        out.wentBefore = taskId === undefined ? why : { ...why, taskId };
+      }
       return out;
     };
     const holders = rows.filter((r) => r.granted !== undefined).map(command);

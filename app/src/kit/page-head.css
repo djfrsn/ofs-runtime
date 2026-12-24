@@ -146,3 +146,15 @@
   + .kit-fact::before {
   margin-inline-end: var(--ofs-size-head-gap);
 }
+
+/* On a phone a gap alone parts the facts: a dot would begin a line. */
+@container style(--ofs-phone: 1) {
+  .kit-fact-line {
+    column-gap: var(--ofs-space-3);
+  }
+
+  .kit-fact-line[data-parted="true"] > :not(.kit-fact) + .kit-fact::before,
+  .kit-fact + .kit-fact::before {
+    content: none;
+  }
+}

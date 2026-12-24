@@ -4,8 +4,10 @@
  * The stage lists files of the folder it works in. After its checks pass and its work is
  * committed, the runtime reads each one and attaches it (docs/execution.md). A listed file that
  * is not there is not an error — the stage may have had nothing to write — and is logged as not
- * found. A file of a kind or a size the runtime does not accept fails the stage's attempt with a
- * message the agent can act on, the way a failed check does.
+ * found. A file that breaks a rule fails the stage's attempt with a message the agent can act on,
+ * the way a failed check does. A command stage (`x-ofs.run`) has nobody to ask again: there the
+ * file is left out, `document.refused` says which and why, and the task goes on
+ * (D-run-documents-1).
  *
  * Only files of that folder are read: the path is checked as written **and** with every symlink
  * resolved, so a stage cannot point the runtime at a file outside its workspace
@@ -115,6 +117,87 @@ function readListed(cwd: string, path: string): FileRead {
   return { kind: "read", content: readFileSync(file, "utf8") };
 }
 
+/** Whether the stage's work is a command (`x-ofs.run`), which cannot be asked for a better file. */
+function runsCommand(stage: Stage): boolean {
+  const x = stage.ext["x-ofs"];
+  return isObject(x) && isObject(x["run"]);
+}
+
+/**
+ * The same for a command stage, where nothing about a file may stop the task: one that is there
+ * and cannot be read (no right to, or gone since it was looked at) is left out like any other.
+ */
+function readLeniently(cwd: string, path: string): FileRead {
+  try {
+    return readListed(cwd, path);
+  } catch {
+    return { kind: "failed", reason: `${path} is there and cannot be read` };
+  }
+}
+
+/** The listed files of one stage, by what became of each. */
+interface Listed {
+  candidates: DocumentCandidate[];
+  notFound: string[];
+  /** The files of a command stage that broke a rule. */
+  refused: { path: string; reason: string }[];
+  /** Why the attempt of an agent's stage failed. */
+  failed?: string;
+}
+
+const candidateOf = (
+  ref: StageDocumentRef,
+  content: string,
+): DocumentCandidate => ({
+  name: ref.name ?? fileName(ref.path),
+  content,
+  source: ref.path,
+  file: fileName(ref.path),
+});
+
+/** An agent's stage: the first file that breaks a rule ends the reading, and the attempt. */
+function readForAgent(
+  refs: readonly StageDocumentRef[],
+  cwd: string,
+  already: number,
+): Listed {
+  const out: Listed = { candidates: [], notFound: [], refused: [] };
+  for (const ref of refs) {
+    const read = readListed(cwd, ref.path);
+    if (read.kind === "failed") return { ...out, failed: read.reason };
+    if (read.kind === "missing") out.notFound.push(ref.path);
+    else out.candidates.push(candidateOf(ref, read.content));
+  }
+  if (out.candidates.length === 0) return out;
+  const problem = documentsProblem(out.candidates, already);
+  return problem === undefined ? out : { ...out, failed: problem };
+}
+
+/** A command stage: each file is judged by itself, in the order listed, and the rest go on. */
+function readForCommand(
+  refs: readonly StageDocumentRef[],
+  cwd: string,
+  already: number,
+): Listed {
+  const out: Listed = { candidates: [], notFound: [], refused: [] };
+  for (const ref of refs) {
+    const read = readLeniently(cwd, ref.path);
+    if (read.kind === "missing") {
+      out.notFound.push(ref.path);
+      continue;
+    }
+    if (read.kind === "failed") {
+      out.refused.push({ path: ref.path, reason: read.reason });
+      continue;
+    }
+    const candidate = candidateOf(ref, read.content);
+    const reason = documentsProblem([...out.candidates, candidate], already);
+    if (reason === undefined) out.candidates.push(candidate);
+    else out.refused.push({ path: ref.path, reason });
+  }
+  return out;
+}
+
 /** The events to log for a stage's documents, or why the attempt is sent back. */
 export interface StageDocumentsResult {
   events: NewEvent[];
@@ -137,48 +220,26 @@ export function collectStageDocuments(input: {
 }): StageDocumentsResult {
   const refs = stageDocumentRefs(input.stage);
   if (refs.length === 0) return { events: [] };
-  const candidates: DocumentCandidate[] = [];
-  const notFound: string[] = [];
-  let failed: string | undefined;
-  for (const ref of refs) {
-    const read = readListed(input.cwd, ref.path);
-    if (read.kind === "failed") {
-      failed = read.reason;
-      break;
-    }
-    if (read.kind === "missing") {
-      notFound.push(ref.path);
-      continue;
-    }
-    candidates.push({
-      name: ref.name ?? fileName(ref.path),
-      content: read.content,
-      source: ref.path,
-      file: fileName(ref.path),
-    });
-  }
+  const { store, visit, context } = input;
+  const attached = store.eventsOf(input.taskId, ["document.attached"]);
+  const readAll = runsCommand(input.stage) ? readForCommand : readForAgent;
+  const read = readAll(refs, input.cwd, attachedBytes(attached));
   const events: NewEvent[] = [];
-  if (notFound.length > 0) {
+  if (read.notFound.length > 0) {
     events.push(
-      newEvent(
-        "document.not_found",
-        { visit: input.visit, paths: notFound },
-        input.context,
-      ),
+      newEvent("document.not_found", { visit, paths: read.notFound }, context),
     );
   }
-  if (failed !== undefined) return { events, failed };
-  if (candidates.length === 0) return { events };
-  const log = input.store.events(input.taskId);
-  const problem = documentsProblem(candidates, attachedBytes(log));
-  if (problem !== undefined) return { events, failed: problem };
+  if (read.failed !== undefined) return { events, failed: read.failed };
+  for (const one of read.refused)
+    events.push(newEvent("document.refused", { visit, ...one }, context));
   events.push(
     ...documentEvents({
-      store: input.store,
-      candidates,
-      by: { kind: "stage", stage: input.stage.name, visit: input.visit },
-      events: log,
-      context: input.context,
+      store,
+      candidates: read.candidates,
+      by: { kind: "stage", stage: input.stage.name, visit },
+      events: attached,
+      context,
     }),
   );
   return { events };

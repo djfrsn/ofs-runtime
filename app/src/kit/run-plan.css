@@ -192,3 +192,17 @@
     transition: none;
   }
 }
+
+/* On a phone where it is from stands under its words. */
+@container style(--ofs-phone: 1) {
+  .ofs-plan-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--ofs-space-1);
+  }
+
+  .ofs-plan-end {
+    grid-column: 2;
+    text-align: start;
+  }
+}
