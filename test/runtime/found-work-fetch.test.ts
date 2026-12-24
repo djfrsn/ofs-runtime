@@ -34,13 +34,22 @@ function setRemote(s: Failed, url: string): void {
   gitIn(s.checkout, "update-ref", "refs/remotes/origin/main", "main");
 }
 
-/** Makes the bare repository `dir`, whose `main` has the work; the checkout's own has not. */
+/** The checkout's remote-tracking branch, which only a fetch may move here. */
+const tracked = (s: Failed) =>
+  gitIn(s.checkout, "rev-parse", "refs/remotes/origin/main");
+
+/**
+ * Makes the bare repository `dir`, whose `main` has the work; the checkout's own has not, and
+ * neither has its remote-tracking branch. The bare one takes the commit by itself: since git 2.56
+ * a push from the checkout to the address of its remote moves the remote-tracking branch.
+ */
 function mergeOnRemote(s: Failed, dir: string): string {
   const start = gitIn(s.checkout, "rev-parse", "main");
   gitIn(s.checkout, "init", "-q", "--bare", "-b", "main", dir);
   const tip = squash(s);
-  gitIn(s.checkout, "push", "-q", dir, "main");
+  gitIn(dir, "fetch", "-q", s.checkout, "main:main");
   gitIn(s.checkout, "reset", "-q", "--hard", start);
+  expect(tracked(s)).toBe(start);
   return tip;
 }
 
@@ -156,10 +165,11 @@ describe("the fetch in a checkout whose own configuration an agent wrote", () =>
     const { s, ran, command } = await planted();
     const remote = join(temp("remote"), "app.git");
     setRemote(s, remote);
-    mergeOnRemote(s, remote);
+    const tip = mergeOnRemote(s, remote);
     gitIn(s.checkout, "config", "remote.origin.uploadpack", `${command} #`);
     expect(await s.start()).toContain("(local) sets remote.*.uploadpack");
     expect(existsSync(ran)).toBe(false);
+    expect(tracked(s)).not.toBe(tip);
     await expectUnresolved(s);
     // Without the runtime's care git runs it: the plant is a real one.
     expect(() => gitIn(s.checkout, "fetch", "-q", "origin")).toThrow();
@@ -170,12 +180,13 @@ describe("the fetch in a checkout whose own configuration an agent wrote", () =>
     const { s, ran } = await planted();
     const remote = join(temp("remote"), "app.git");
     setRemote(s, remote);
-    mergeOnRemote(s, remote);
+    const tip = mergeOnRemote(s, remote);
     const command = `echo ran > '${ran.replaceAll("\\", "/")}' #`;
     gitIn(s.checkout, "config", "hook.own.command", command);
     gitIn(s.checkout, "config", "hook.own.event", "reference-transaction");
     expect(await s.start()).toContain("(local) sets hook.*.command");
     expect(existsSync(ran)).toBe(false);
+    expect(tracked(s)).not.toBe(tip);
     await expectUnresolved(s);
     // A git that knows such hooks runs it in a plain fetch: the plant is a real one.
     gitIn(s.checkout, "fetch", "-q", "origin");
