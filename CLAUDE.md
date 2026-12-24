@@ -75,8 +75,7 @@ started them read only their stage times.
    - A task in `merge` (`waiting: a person must merge`): it reached the visit limit of `land`
      and a person accepted; enqueue that pull request.
 5. **What to do when a limit is passed.** Tell the owner in one message what was measured and
-   what is proposed. Cancelling and retrying are a person's commands, or those of a delegate the
-   machine config gives them to (`--as`): without that, ask for them with the exact
+   what is proposed. Cancelling and retrying are a person's commands: ask for them with the exact
    command. Take the finished work from the task's worktree into a pull request and let CI judge
    it. Do not start more tasks until the cause is fixed.
 6. **Cause before blame.** Before naming a cause (the machine, the model, the runtime), read one
