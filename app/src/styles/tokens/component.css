@@ -43,6 +43,7 @@
   --ofs-size-hit: 28px;
   --ofs-size-icon: 16px;
   --ofs-size-icon-line: 1.5px;
+  --ofs-size-icon-line-drawn: 1.7px; /* a mark on a grid of 24, in the size of one on 16 */
   /* The lines of the design's own icons, which are drawn on a grid of 24: 2 and 1.7 of it. */
   --ofs-size-icon-line-bold: 1.333px;
   --ofs-size-dot: 8px;
@@ -277,10 +278,9 @@
   --ofs-size-page-action-gap: 7px;
   /*
    * A row of a long list: as high as its name and the highest fact beside it, here with a stage.
-   * The gap to the next row, between its facts, and the places of its cost and its age.
+   * The gap between its facts, and the places of its cost and its age. The line under it is not in it.
    */
-  --ofs-size-long-row: 47px;
-  --ofs-size-long-row-gap: 2px;
+  --ofs-size-long-row: 48px;
   --ofs-size-long-row-reach: 12px;
   --ofs-size-long-fact-gap: 10px;
   --ofs-size-long-name: 260px;

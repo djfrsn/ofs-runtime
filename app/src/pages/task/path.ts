@@ -125,7 +125,12 @@ export function pathOf(
       id: "end",
       name: "End",
       depth: 0,
-      state: task.status === "completed" ? "done" : "ahead",
+      state:
+        task.status === "completed"
+          ? "done"
+          : task.finishedByHand === undefined
+            ? "ahead"
+            : "hand",
     },
   ];
 }

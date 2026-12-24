@@ -1,6 +1,6 @@
 /** What the Workers page says of what it read: every number is the server's, and none is made here. */
 import { agoText, moneyText } from "../../kit/format.ts";
-import type { RowMark } from "../../kit/long-rows.tsx";
+import type { RowMark } from "../../kit/row-mark.tsx";
 import type { WorkerTask } from "../../kit/worker-card.tsx";
 import type { StageChip } from "../../kit/worker-parts.tsx";
 import { pageAddress, taskAddress } from "../../shell/address.ts";

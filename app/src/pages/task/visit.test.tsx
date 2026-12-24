@@ -135,6 +135,22 @@ test("the words of the kinds a visit is made of", () => {
   expect(rowOf(event("message.sent", message))?.quote).toBe(message.text);
 });
 
+test("a step-in has the words of its card, and a kind that is not known says which", () => {
+  const actor = { kind: "person", name: "sam" };
+  for (const [kind, title] of [
+    ["take", "Took the work over"],
+    ["push", "Pushed to the task's branch"],
+    ["merge", "Merged it by hand"],
+    ["note", "Note"],
+  ])
+    expect(said("task.intervened", { kind, by: "human", actor })).toBe(
+      `${title} · sam`,
+    );
+  expect(said("task.intervened", { kind: "newer", by: "human" })).toBe(
+    "Stepped in · newer · human",
+  );
+});
+
 test("a text an event carries by reference is offered, with its size, and never drawn from the list", () => {
   const row = rowOf(
     event("check.ran", {

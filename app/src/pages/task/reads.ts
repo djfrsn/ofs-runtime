@@ -145,6 +145,21 @@ const Document = z.object({
 
 export type DocumentData = z.infer<typeof Document>;
 
+/** Something done to the task from outside; a kind this page does not know has a title of its own. */
+const StepIn = z.object({
+  kind: z.string(),
+  at: z.string(),
+  by: z.string(),
+  delegate: z.string().optional(),
+  for: z.string().optional(),
+  actor: Actor.optional(),
+  text: z.string().optional(),
+  textCut: z.boolean().optional(),
+  commit: z.string().optional(),
+  repo: z.string().optional(),
+  branch: z.string().optional(),
+});
+
 const Task = z.object({
   factory: z.object({ id: z.string(), name: z.string() }),
   id: z.string(),
@@ -174,11 +189,29 @@ const Task = z.object({
     .object({
       commit: z.string().optional(),
       note: z.string(),
+      repo: z.string().optional(),
       by: z.string(),
+      delegate: z.string().optional(),
+      for: z.string().optional(),
       at: z.string(),
       actor: Actor.optional(),
     })
     .optional(),
+  // A server of an older version says none of these, and the page then shows no step-in.
+  stepIns: z.number().optional().catch(undefined),
+  steppedIn: z.array(StepIn).optional().catch(undefined),
+  finishedByHand: z
+    .object({
+      at: z.string(),
+      commit: z.string().optional(),
+      repo: z.string().optional(),
+    })
+    .optional()
+    .catch(undefined),
+  found: z
+    .object({ branch: z.string(), signal: z.enum(["named", "no-change"]) })
+    .optional()
+    .catch(undefined),
   createdBy: Actor.optional(),
   startedBy: StartedBy,
   request: z.string(),
@@ -219,6 +252,8 @@ const Task = z.object({
 const TaskAnswer = z.object({ now: z.string(), task: Task });
 
 export type TaskData = z.infer<typeof Task>;
+export type StepInData = z.infer<typeof StepIn>;
+export type ResolvedData = NonNullable<TaskData["resolved"]>;
 
 /**
  * How often a visit of a stage may be tried. The factory's `maxAttempts` counts the times a worker
