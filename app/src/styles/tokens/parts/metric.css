@@ -22,6 +22,8 @@
   --ofs-pad-metric-segments: 3px;
   --ofs-pad-metric-segment: 0 10px;
   --ofs-size-metric-bar: 10px;
+  --ofs-size-metric-kpi-least: 220px;
+  --ofs-size-metric-head-least: 160px;
   --ofs-size-metric-share: 120px;
   --ofs-size-metric-row: 44px;
   --ofs-size-metric-opening-row: 36px;

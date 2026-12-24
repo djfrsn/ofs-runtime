@@ -55,6 +55,8 @@ const Plugin = z.object({
       declares: z.array(
         z.object({ id: z.string(), attach: Attach, title: z.string() }),
       ),
+      /** The groups of its measures: each is a tab of Metrics. */
+      groups: z.array(z.string()).optional(),
     })
     .optional(),
 });

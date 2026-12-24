@@ -1,9 +1,10 @@
 /** How the Metrics page writes a value of each unit, and how far it is from the one before. */
 import { numberText } from "../../kit/format.ts";
 import type { Shift } from "../../kit/metric.tsx";
+import { moneyOf } from "./spend-words.ts";
 
-/** What a measure counts in: things, milliseconds, a share of 1, or so many for each task. */
-export type Unit = "count" | "duration" | "share" | "rate";
+/** What a measure counts in: things, ms, a share of 1, so many for each task, or US dollars. */
+export type Unit = "count" | "duration" | "share" | "rate" | "money";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -40,6 +41,7 @@ export function written(unit: Unit, value: number | null): string | null {
   if (unit === "duration") return durationText(value);
   if (unit === "share") return `${percentOf(value)}%`;
   if (unit === "rate") return rateText(value);
+  if (unit === "money") return moneyOf(value);
   return numberText(value);
 }
 
@@ -47,9 +49,9 @@ export function written(unit: Unit, value: number | null): string | null {
 const LEVEL = "–";
 
 /**
- * How far a value is from the one before, as the design writes it for each unit: a count by its
- * percentage, a time by the time between, a share by its points, a rate by the difference. A count
- * that had none before is `new`: there is no percentage of nothing.
+ * How far a value is from the one before, as the design writes it for each unit: a count and money
+ * by the percentage, a time by the time between, a share by its points, a rate by the difference. A
+ * count that had none before is `new`: there is no percentage of nothing.
  */
 function distance(unit: Unit, value: number, before: number): string {
   const by = Math.abs(value - before);
@@ -66,7 +68,10 @@ function distance(unit: Unit, value: number, before: number): string {
 
 /** The line under a number: how far it is from the period before, and whether that is good. */
 export function shiftOf(
-  measure: { readonly unit: Unit; readonly better?: "up" | "down" },
+  measure: {
+    readonly unit: Unit;
+    readonly better?: "up" | "down" | undefined;
+  },
   value: number | null,
   before: number | null,
   against: string,

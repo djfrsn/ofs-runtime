@@ -42,12 +42,12 @@ function commandOf(code: string): string {
   return `"${process.execPath}" "${script}"`;
 }
 
-/** The files under the home that hold any part of the value. */
-const holding = (at: Home) =>
+/** The files under the home that hold a part of the value. */
+const holding = (at: Home, part = PART) =>
   readdirSync(at.home, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name))
-    .filter((file) => readFileSync(file).includes(PART));
+    .filter((file) => readFileSync(file).includes(part));
 
 /** Everything the commands say of the plugin. */
 async function said(at: Home): Promise<string> {
@@ -98,7 +98,7 @@ const SAYS = `return { records: [view(told.credentials.token === ${JSON.stringif
 
 const bodies = (at: Home) =>
   readRecords(at.factory.id, {}, at.env).map(({ record }) =>
-    record.record === "view" ? record.view.body : record.text,
+    record.record === "view" ? record.view.body : record,
   );
 
 describe("a credential", () => {
@@ -180,6 +180,58 @@ describe("a credential", () => {
       expect(runs.log).toHaveLength(1);
       expect(state?.jobs[0]?.outcome).toBe("failed");
       expect(state?.jobs[0]?.error).toMatch(
+        /the value of the credential token;|<credential token>/,
+      );
+      expect(bodies(at)).toEqual([]);
+    },
+  );
+});
+
+describe("a credential of several lines", () => {
+  /** Lines of 8 characters and more, one with a quote and one set in, and one that is shorter. */
+  const KEY = '-----BEGIN KEY-----\nmII"evAIBADAN\n  bgkqhkiG\nQC7==';
+  /** A part of each long line, which neither JSON nor a trim changes. */
+  const PARTS = ["BEGIN KEY", "evAIBADAN", "bgkqhkiG"];
+  const SECOND = `told.credentials.token.split("\\n")[1]`;
+
+  it.each([
+    [
+      "its standard output",
+      `process.stdout.write(told.credentials.token + "\\n"); await once(() => false);`,
+    ],
+    [
+      "a long line of its standard output, one line of it",
+      `process.stdout.write("x".repeat(60) + ${SECOND} + "\\n"); await once(() => false);`,
+    ],
+    [
+      "a record, one line of it",
+      `return { records: [view("it is " + ${SECOND})], checkpoint: null };`,
+    ],
+    [
+      "an error message, one line of it",
+      `send({ id: 2, error: { code: 1, message: "401 for " + ${SECOND} } }); await once(() => false);`,
+    ],
+  ])(
+    "that the plugin writes to %s leaves no long line in a file, a log or an output",
+    async (_, run) => {
+      const { at } = await homeWithJob(temp, { run, fields: FIELDS });
+      at.env["TRACKER_TOKEN"] = KEY;
+      await at.ofs(set("--from-env", "TRACKER_TOKEN"));
+      const clock = new Clock();
+      const runs = runner(at, clock, { failures: 2 }, { graceMs: 500 });
+      await runs.pass();
+      clock.now += 1000;
+      await runs.pass();
+      const out = `${await said(at)}${runs.log.join("\n")}`;
+      for (const part of PARTS) {
+        expect(holding(at, part)).toEqual([]);
+        expect(out).not.toContain(part);
+      }
+      // Paused, so what the runner logs was looked at too.
+      expect(runs.log).toHaveLength(1);
+      const job = (await standing(at))?.jobs[0];
+      expect(job?.outcome).toBe("failed");
+      expect(job?.error).toMatch(
         /the value of the credential token;|<credential token>/,
       );
       expect(bodies(at)).toEqual([]);
@@ -393,7 +445,10 @@ describe("Secrets", () => {
     );
     const lines = new Secrets({ key: "first line\nsecond" });
     expect(lines.within({ a: ["a first line\nsecond b"] })).toBe("key");
-    expect(lines.within({ a: "first line" })).toBeUndefined();
+    // A line of it alone is found too, when it is long enough to say something.
+    expect(lines.within({ a: "the first line of it" })).toBe("key");
+    expect(lines.within({ a: "second" })).toBeUndefined();
+    expect(lines.hide("first line, second")).toBe("<credential key>, second");
     expect(lines.hide(JSON.stringify("first line\nsecond"))).toBe(
       '"<credential key>"',
     );

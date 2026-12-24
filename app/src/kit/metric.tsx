@@ -176,6 +176,11 @@ export function Kpi(props: {
   );
 }
 
+/** Numbers on cards of one width, as many to a row as the page has room for. */
+export const KpiRow = (props: { readonly children: ReactNode }) => (
+  <div className="ofs-kpi-row">{props.children}</div>
+);
+
 /**
  * Two cards side by side as the design divides them: the first takes the wider share, and under
  * the width that holds both, each takes a row.

@@ -12,6 +12,7 @@ import {
   type FactoryIdentity,
   type JobAnswer,
   type JobDeclaration,
+  type MeasureDeclaration,
   type PluginRecord,
   type RecordPage,
   type RecordQuery,
@@ -68,6 +69,11 @@ export interface PluginContext {
   };
   readonly jobs: { register(job: PluginJob): void };
   readonly views: { register(view: ViewDeclaration): void };
+  /**
+   * A handler or a job then answers with a `MeasureRecord` for each task that has a value. The host
+   * makes every number of them, for the range a person looks at (docs/plugins.md, "Measures").
+   */
+  readonly measures: { register(measure: MeasureDeclaration): void };
 }
 
 export interface PluginDefinition {
@@ -109,6 +115,7 @@ class Activation implements PluginContext {
   private readonly handlers = new Map<EventType, EventHandler>();
   private readonly jobList: PluginJob[] = [];
   private readonly viewList: ViewDeclaration[] = [];
+  private readonly measureList: MeasureDeclaration[] = [];
 
   readonly events = {
     subscribe: (type: EventType, handler: EventHandler) => {
@@ -122,6 +129,10 @@ class Activation implements PluginContext {
   };
   readonly views = {
     register: (view: ViewDeclaration) => void this.viewList.push(view),
+  };
+  readonly measures = {
+    register: (measure: MeasureDeclaration) =>
+      void this.measureList.push(measure),
   };
 
   constructor(params: JsonObject, read: PluginContext["records"]["read"]) {
@@ -159,6 +170,8 @@ class Activation implements PluginContext {
       events: [...this.handlers.keys()],
       jobs: this.jobList.map(({ id, interval }) => ({ id, interval })),
       views: this.viewList,
+      // A host from before measures refuses the field, so it is sent by a plugin that has one.
+      ...(this.measureList.length > 0 && { measures: this.measureList }),
     };
   }
 }

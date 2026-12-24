@@ -1,7 +1,8 @@
 /**
  * What the reader chose on the Metrics page: the tab, the range, the worker the numbers are
- * narrowed to, whether they are compared, and the split. The address is where they are kept (`?range=30d&split=model`), so a
- * reload and a link keep them.
+ * narrowed to, whether they are compared, the split, and on a plugin's tab the number whose tasks
+ * are listed. The address is where they are kept (`?range=30d&split=model`), so a reload and a link
+ * keep them.
  */
 import { useSyncExternalStore } from "react";
 import { useServices } from "../../shell/services.ts";
@@ -41,7 +42,14 @@ export interface Choices {
   readonly worker: string;
   /** Whether the numbers are compared with the period before. */
   readonly compare: boolean;
+  /** On a plugin's tab: the measure whose tasks are listed; empty for none. */
+  readonly measure: string;
+  /** The worker, model or adapter they are of; empty for the tasks of every one. */
+  readonly row: string;
 }
+
+/** What closes the list of the tasks behind a number. */
+export const CLOSED = { measure: "", row: "" } as const;
 
 /** Stands for the control room's own origin while an address is read. */
 const HERE = "http://control-room.invalid";
@@ -57,6 +65,8 @@ export function readChoices(search: string): Choices {
     split: split?.value ?? FIRST_SPLIT,
     worker: query.get("worker") ?? "",
     compare: query.get("compare") === COMPARED,
+    measure: query.get("measure") ?? "",
+    row: query.get("row") ?? "",
   };
 }
 
@@ -74,6 +84,8 @@ export function withChoice(address: string, change: Partial<Choices>): string {
   put("split", next.split, FIRST_SPLIT);
   put("worker", next.worker, "");
   put("compare", next.compare ? COMPARED : "", "");
+  put("measure", next.measure, "");
+  put("row", next.row, "");
   return query.size === 0 ? pathname : `${pathname}?${query.toString()}`;
 }
 

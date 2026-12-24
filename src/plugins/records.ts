@@ -9,8 +9,10 @@ import { checkView } from "../app/view.js";
 import type { PublishedEvent } from "../published/events.js";
 import { PluginError } from "./errors.js";
 import { problemsText, type PluginManifest } from "./manifest.js";
+import { measureSchema, valueProblem } from "./measures.js";
 import {
   CHECKPOINT_BYTES,
+  type Declarations,
   type Observation,
   type PluginRecord,
   type ViewDeclaration,
@@ -19,7 +21,7 @@ import {
 
 /** The limits of an answer. A text is as long as a text of a view may be. */
 const RECORD_LIMITS = {
-  recordsPerAnswer: 100,
+  recordsPerAnswer: 500,
   textChars: 2000,
   idChars: 200,
   urlChars: 2000,
@@ -27,7 +29,7 @@ const RECORD_LIMITS = {
 
 const { recordsPerAnswer, textChars, idChars, urlChars } = RECORD_LIMITS;
 
-const observationSchema: z.ZodType<Observation> = z.strictObject({
+const observationSchema = z.strictObject({
   record: z.literal("observation"),
   id: z.string().min(1).max(idChars),
   task: z.string(),
@@ -52,10 +54,10 @@ const observationSchema: z.ZodType<Observation> = z.strictObject({
       }),
     ])
     .exactOptional(),
-});
+}) satisfies z.ZodType<Observation>;
 
 /** The frame of a view record; what the view holds is checked by `checkView`, as a page's is. */
-const viewSchema: z.ZodType<ViewRecord> = z.strictObject({
+const viewSchema = z.strictObject({
   record: z.literal("view"),
   view: z.looseObject({
     id: z.string(),
@@ -66,10 +68,16 @@ const viewSchema: z.ZodType<ViewRecord> = z.strictObject({
   }),
   task: z.string().exactOptional(),
   time: z.iso.datetime(),
-});
+}) satisfies z.ZodType<ViewRecord>;
 
 const recordsSchema = z
-  .array(z.union([observationSchema, viewSchema]))
+  .array(
+    z.discriminatedUnion("record", [
+      observationSchema,
+      viewSchema,
+      measureSchema,
+    ]),
+  )
   .max(recordsPerAnswer);
 
 const answerSchema = z
@@ -82,13 +90,17 @@ const jobAnswerSchema = z.strictObject({
 });
 
 /** The permission each kind of record needs. */
-const NEEDS = { observation: "storage:own", view: "ui:contribute" } as const;
+const NEEDS = {
+  observation: { what: "an observation", permission: "storage:own" },
+  view: { what: "a view", permission: "ui:contribute" },
+  measure: { what: "a measure", permission: "metrics:contribute" },
+} as const;
 
 /** Who gave an answer: the plugin, and what it declared. */
 interface AnswerFrom {
   readonly plugin: Pick<PluginManifest, "permissions">;
-  /** The views it declared with `register` in this start. */
-  readonly views: readonly ViewDeclaration[];
+  /** What it declared with `register` in this start. */
+  readonly declared: Pick<Declarations, "views" | "measures">;
 }
 
 /** What the records of an answer are checked against. */
@@ -128,10 +140,21 @@ function viewProblems(
     : checked.problems.map(({ path, message }) => `view.${path}: ${message}`);
 }
 
+/** What is wrong with a record beside its shape and its task. */
+function problemsOf(
+  record: PluginRecord,
+  { views, measures = [] }: AnswerFrom["declared"],
+): string[] {
+  if (record.record === "view") return viewProblems(record, views);
+  const problem =
+    record.record === "measure" ? valueProblem(record, measures) : undefined;
+  return problem === undefined ? [] : [problem];
+}
+
 /** Holds the records to the rules their shape does not say; throws at the first that breaks one. */
 function checkRecords(
   records: readonly PluginRecord[],
-  { plugin, views, what, tasks, tasksAmong }: AnswerTo,
+  { plugin, declared, what, tasks, tasksAmong }: AnswerTo,
 ): void {
   const named = records.flatMap(({ task }) =>
     task === undefined ? [] : [task],
@@ -139,12 +162,11 @@ function checkRecords(
   const found = tasksAmong(named);
   for (const [at, record] of records.entries()) {
     const needed = NEEDS[record.record];
-    if (!plugin.permissions.includes(needed))
+    if (!plugin.permissions.includes(needed.permission))
       throw new PluginError(
-        `answered ${what} with a record its permissions do not cover: ${record.record === "view" ? "a view" : "an observation"} needs ${needed}`,
+        `answered ${what} with a record its permissions do not cover: ${needed.what} needs ${needed.permission}`,
       );
-    const problems =
-      record.record === "view" ? viewProblems(record, views) : [];
+    const problems = problemsOf(record, declared);
     const [problem] = problems;
     if (problem !== undefined)
       throw new PluginError(

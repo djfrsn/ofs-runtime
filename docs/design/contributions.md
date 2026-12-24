@@ -4,9 +4,10 @@ Status: version 0, approved by the owner on 2026-12-22. Built so far: the schema
 limits and what draws it ([The schema](#the-schema)); a plugin host that checks and keeps the views
 a plugin declares, and takes and stores observations and the bodies of views
 ([`../plugins.md`](../plugins.md#what-a-plugin-may-answer); there an observation also has an `id`,
-which the table below lacks, so that a repeated delivery replaces a row and adds none); and the
-places of the control room's pages that show them ([What is built](#what-is-built)). Not built:
-measures and signals, so no plugin adds a tab to Metrics yet. It says how
+which the table below lacks, so that a repeated delivery replaces a row and adds none); the
+places of the control room's pages that show them ([What is built](#what-is-built)); and measures,
+each group of them a tab on Metrics ([`../plugins.md`](../plugins.md#measures)). Not built: signals.
+It says how
 a plugin adds to the control room. It replaces the slot lists of
 [`plugins.md`](plugins.md) (section 7) and [`ui-transition.md`](ui-transition.md)
 (section 14). While the version is 0 it is changed whenever a real plugin shows it is not
@@ -35,11 +36,10 @@ before it stores them.
 | Record | The plugin supplies | The host draws |
 | --- | --- | --- |
 | observation | a task, a time from the source, a kind, a status, short text, a link | a row on the task's timeline, placed by its own time and marked as external |
-| measure | an id, a label, a unit, how to aggregate, the splits it supports, a group, a value per task | the card or chart on Metrics, the tasks behind a number, the range filter, the comparison with the previous period, and a table with a trend when the measure is split |
+| measure | an id, a label, what it means, a unit, how to aggregate, which way is better, the splits it supports, a group, the stacked chart it is part of, a value per task | the card or chart on Metrics, the tasks behind a number, the range filter, the comparison with the previous period, and a table with a trend when the measure is split |
 | signal | a task, a time, a kind, a reason code, a reference to its evidence | evidence in a pattern of the improvement report, under the thresholds that exist |
 
-Each group of measures is a tab on Metrics. The runtime's own measures are registered the same
-way.
+Each group of measures is a tab on Metrics, after the runtime's own.
 
 ## A view
 
@@ -174,6 +174,11 @@ it is read, and a third time by the page before it is drawn.
 | A factory: summary | one line in the factory's card on the Dashboard | a view's `summary` |
 | A factory: panel | Factory settings, Integrations, under the plugins' cards | a view's body |
 | A page | an item of the factory's navigation, with a plug at its end, and the page it opens | a view's body |
+| A group of measures | a tab of Metrics after the runtime's own ([`../ui/metrics.md`](../ui/metrics.md#the-tab-of-a-plugin)) | the values of its measures |
+
+The list above names the groups of each enabled plugin (`enabled.groups`), which is how Metrics knows
+its tabs. The numbers of one are a read of their own, `GET /api/plugin-measures`, asked for when its tab
+is opened.
 
 What a place draws for each state of a view:
 
@@ -194,9 +199,8 @@ changes), so an open page shows a plugin's answer without a reload.
 list, under 1 KiB) and loads none of the renderer's code. The figures measured on the fixture home
 are in [`../ui.md`](../ui.md#what-a-plugin-adds-to-a-pages-load).
 
-**What a plugin cannot do yet**, and why: add a tab to Metrics or anything computed over time
-(that needs `measure` records and the host's aggregation; a plugin is started for one delivery or
-job and keeps nothing between two but a job's checkpoint); act (no action in version 0); draw with anything but the registered
+**What a plugin cannot do yet**, and why: give evidence to `ofs improve` (`signal` records are not
+built); act (no action in version 0); draw with anything but the registered
 components, or bring a style (the page runs no code of a plugin); supply a view but in the answer to a
 delivery or a job; write to a task, or see an event that is not published.
 
