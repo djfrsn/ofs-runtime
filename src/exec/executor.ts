@@ -120,9 +120,12 @@ import { chooseByCondition } from "./edge-output.js";
 import {
   declaredRework,
   GATE_CHOICE_EVENTS,
+  GATE_WORDS_EVENTS,
   isBehind,
   lastGateChoices,
   STAGE_START_EVENTS,
+  wordsBefore,
+  type GateWords,
 } from "./edge-gate.js";
 import { edgeCondition } from "./edge-when.js";
 import {
@@ -134,6 +137,8 @@ import {
 import { reopenUnverifiedGate } from "./gate-check.js";
 import {
   atVisitLimit,
+  inExtraRound,
+  ROUND_EVENTS,
   visitLimitAction,
   visitLimitGate,
   visitLimitReason,
@@ -149,7 +154,6 @@ import {
   reachedAt,
   runTargets,
   runToGate,
-  withNote,
   type Checkpoint,
 } from "./run-to-stop.js";
 import {
@@ -179,7 +183,6 @@ import {
   type RiskTier,
   type TaskCriterion,
   type TaskTrigger,
-  type TextRef,
   type TurnCutPayload,
 } from "./events.js";
 import { BlueprintIndex } from "./graph.js";
@@ -196,6 +199,7 @@ import {
   stageProtocol,
   stagePrompt,
   withMessages,
+  withWords,
 } from "./prompts.js";
 import {
   acceptReviewOutputs,
@@ -421,10 +425,10 @@ function enterPhase(
 function visitCounted(
   visit: number,
   maxVisits: number,
-  atLimitGate: boolean | undefined,
+  atLimitGate: boolean,
 ): PayloadMap["visit.counted"] {
   const counted: PayloadMap["visit.counted"] = { visit, maxVisits };
-  if (atLimitGate === true) counted.atLimitGate = true;
+  if (atLimitGate) counted.atLimitGate = true;
   return counted;
 }
 
@@ -1766,8 +1770,8 @@ export class Executor {
    * (`x-ofs.atVisitLimit: { gate: true, accept: <stage or end> }`, docs/execution.md). No turn is
    * made: the person sees the limit, the edge that was about to be taken and who chose it, and the
    * outputs of the stage the edge leaves. Undefined when the limit is not reached, when the stage
-   * keeps the default and the task fails at `enter` as it always did, and for the edge this gate
-   * itself let through.
+   * keeps the default and the task fails at `enter` as it always did, for the edge this gate
+   * itself let through, and for the round its answer `again` allows.
    */
   private openVisitLimitGate(
     rs: RunState,
@@ -1781,7 +1785,8 @@ export class Executor {
     if (!setting.gate || setting.accept === undefined) return undefined;
     const maxVisits = this.settings(limited).maxVisits;
     const visit = this.store.visitCount(rs.task.id, target) + 1;
-    if (visit <= maxVisits) return undefined;
+    if (visit <= maxVisits || this.inExtraRound(rs.task.id, target))
+      return undefined;
     const frame = top(pos);
     const from = pos.phase.kind === "edges" ? pos.phase.from : undefined;
     const pending: PendingLimitEdge = {
@@ -1829,9 +1834,14 @@ export class Executor {
     return commit;
   }
 
+  /** Whether the last `again` still lets the task enter `target` once past its limit. */
+  private inExtraRound(taskId: string, target: string): boolean {
+    return inExtraRound(this.store.eventsOf(taskId, ROUND_EVENTS), target);
+  }
+
   /**
-   * The answer to the visit-limit gate: `again` takes the edge that was held and allows one extra
-   * visit, `accept` takes the forward edge the limited stage names, `stop` fails the task with
+   * The answer to the visit-limit gate: `again` takes the edge that was held and allows one more
+   * round, `accept` takes the forward edge the limited stage names, `stop` fails the task with
    * today's reason plus the gate (docs/execution.md). The limit itself never changes.
    */
   private async afterVisitLimitGate(
@@ -1928,8 +1938,9 @@ export class Executor {
   }
 
   /**
-   * The answer at that gate: `iterate` enters the stage again with the note, past its visit limit
-   * (the visit is still counted), and `continue` goes on to the stage's edges.
+   * The answer at that gate: `iterate` enters the stage again, past its visit limit (the visit is
+   * still counted), and `continue` goes on to the stage's edges. The note reaches the next prompt
+   * like the text of any answer (`wordsBefore`).
    */
   private afterRunToGate(
     pos: Position,
@@ -1943,12 +1954,7 @@ export class Executor {
     );
     next.phase =
       gate.choice === ITERATE
-        ? {
-            kind: "enter",
-            stage: phase.stage,
-            force: true,
-            note: this.store.putText(gate.text ?? ""),
-          }
+        ? { kind: "enter", stage: phase.stage, force: true }
         : { kind: "edges", from: phase.stage, attempt: 1 };
     return {
       step: "gate.resumed",
@@ -1984,6 +1990,18 @@ export class Executor {
     return endedAt !== undefined ? { stages, endedAt } : { stages };
   }
 
+  /** Whether a stage may be entered on this visit, and whether only an `again` allows it. */
+  private entryAt(
+    taskId: string,
+    phase: EnterPhase,
+    visit: number,
+    maxVisits: number,
+  ): "free" | "again" | "refused" {
+    if (phase.atLimitGate === true) return "again";
+    if (visit <= maxVisits || phase.force) return "free";
+    return this.inExtraRound(taskId, phase.stage) ? "again" : "refused";
+  }
+
   private async stepEnter(
     rs: RunState,
     pos: Position,
@@ -1996,12 +2014,10 @@ export class Executor {
     const count = this.store.visitCount(taskId, stage.name) + 1;
     const ctx = this.stageContext(taskId, pos, stage, count);
     // A stage past its limit fails here only when no edge brought it: an edge that would enter one
-    // is held at the gate before it is taken (`openVisitLimitGate`), and `again` sets `atLimitGate`.
-    if (
-      count > settings.maxVisits &&
-      !phase.force &&
-      phase.atLimitGate !== true
-    ) {
+    // is held at the gate before it is taken (`openVisitLimitGate`), and `again` sets `atLimitGate`
+    // for its own stage and lets the other stages of its round through.
+    const entry = this.entryAt(taskId, phase, count, settings.maxVisits);
+    if (entry === "refused") {
       return this.fail(
         pos,
         pos,
@@ -2042,7 +2058,7 @@ export class Executor {
     const events: NewEvent[] = [
       newEvent(
         "visit.counted",
-        visitCounted(count, settings.maxVisits, phase.atLimitGate),
+        visitCounted(count, settings.maxVisits, entry === "again"),
         ctx,
       ),
       newEvent("stage.started", started, ctx),
@@ -2075,12 +2091,13 @@ export class Executor {
       next.phase = { kind: "command", stage: stage.name, visit: count };
       return { step: "stage.started", position: next, events };
     }
+    const words = wordsBefore(this.store.eventsOf(taskId, GATE_WORDS_EVENTS));
     // A delivering stage entered again at the commit it delivered last makes no turn: the words
     // of that delivery are its outputs, and its checks and the delivery follow (D-land-3).
     const kept = keptWords({
       spec: settings.deliver,
       repair: phase.repair,
-      note: phase.note,
+      told: words.length > 0,
       events: this.store.events(taskId),
       head: started.headCommit,
       earlier: this.store.outputs(taskId)[stage.name]?.outputs,
@@ -2095,25 +2112,22 @@ export class Executor {
     };
     next.phase =
       kept === undefined
-        ? this.noted(
+        ? this.told(
             await this.reviewOrTurn(rs, stage, turn, events, ctx),
-            phase.note,
+            words,
           )
         : { ...checksOf(turn), outputs: kept };
     return { step: "stage.started", position: next, events };
   }
 
   /**
-   * The first phase of a stage entered again with a person's note. A stage's prompt holds the
-   * answers of the gates before it, this one included; a prompt written here (a review's) does not.
+   * The first phase of a stage that answers with a text led to. A stage's own prompt holds them
+   * (`stepTurn`); a prompt written here (a review's) gets them at its end.
    */
-  private noted(phase: Phase, note: TextRef | undefined): Phase {
-    if (note === undefined || phase.kind !== "turn" || !phase.followUp)
+  private told(phase: Phase, words: readonly GateWords[]): Phase {
+    if (words.length === 0 || phase.kind !== "turn" || !phase.followUp)
       return phase;
-    const prompt = withNote(
-      this.store.readText(phase.followUp),
-      this.store.readText(note),
-    );
+    const prompt = withWords(this.store.readText(phase.followUp), words);
     return { ...phase, followUp: this.store.putText(prompt) };
   }
 
@@ -2189,6 +2203,10 @@ export class Executor {
           repair: phase.repair ? this.store.readText(phase.repair) : undefined,
           stage,
           stack: pos.stack,
+          words: wordsBefore(
+            this.store.eventsOf(rs.task.id, GATE_WORDS_EVENTS),
+            { stage: stage.name, visit: phase.visit },
+          ),
           outputSchema: settings.outputSchema,
           requestable,
           documents,

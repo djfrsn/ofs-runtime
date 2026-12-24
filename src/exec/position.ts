@@ -87,8 +87,6 @@ export type Phase =
        * enter once more without the limit.
        */
       force?: boolean;
-      /** The note of `iterate` at the gate `run-to`, for the first turn of this visit. */
-      note?: TextRef;
       /**
        * Set when a person answered `again` at the `visit-limit` gate: this entry is one more than
        * `maxVisits` allows, and `visit.counted` records it as such (docs/execution.md).

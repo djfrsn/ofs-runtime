@@ -7,7 +7,7 @@
 import { z } from "zod";
 import type { Json, Stage } from "../model/types.js";
 import { ConfigError, xofs } from "./config.js";
-import type { PayloadMap } from "./events.js";
+import type { EventType, OfsEvent, PayloadMap } from "./events.js";
 import {
   VISIT_LIMIT_ANSWERS,
   VISIT_LIMIT_GATE,
@@ -33,7 +33,7 @@ export type VisitLimitAction =
       /** The stage, or `end`, the edge now goes to. */
       to: string;
       answer: VisitLimitAnswer;
-      /** `again`: the limited stage may be entered one more time. */
+      /** `again`: one more round, which the limited stage starts (`inExtraRound`). */
       again: boolean;
     }
   | { kind: "stop" };
@@ -124,7 +124,7 @@ function visitLimitPrompt(pending: PendingLimitEdge, worker: string): string {
     "",
     "What each answer does:",
     `- accept: the task goes on as if ${from} had chosen the forward edge of ${to}, ${from} -> ${accept}.`,
-    `- again: ${to} is entered one more time. The limit stays ${maxVisits}, so reaching it again opens this gate again.`,
+    `- again: one more round. ${to} is entered one more time, and until the task is back at ${to} or has left its loop, each other stage may be entered once past its own limit too. The limit stays ${maxVisits}, so reaching it again opens this gate again.`,
     "- stop: the task fails, with the reason it fails with when no gate is declared.",
   ].join("\n");
 }
@@ -162,4 +162,61 @@ export function visitLimitAction(
   if (choice === "again")
     return { kind: "edge", to: pending.to, answer: "again", again: true };
   return undefined;
+}
+
+/** The event types `inExtraRound` reads; `store.eventsOf` is given this list. */
+export const ROUND_EVENTS = [
+  "edge.chosen",
+  "gate.opened",
+  "stage.started",
+] as const satisfies readonly EventType[];
+
+/**
+ * The round the last `again` allowed, while the task has not come back to its stage: one more
+ * round of the loop that stage is in, read from the task's log.
+ */
+interface Round {
+  /** The stage the `again` was given for. */
+  limited: string;
+  /** The stages entered since. */
+  entered: Set<string>;
+}
+
+function openRound(events: readonly OfsEvent[]): Round | undefined {
+  let round: Round | undefined;
+  for (const event of events) {
+    if (event.type === "edge.chosen") {
+      const limit = event.payload.atVisitLimit;
+      if (limit?.answer === "again")
+        round = { limited: limit.stage, entered: new Set() };
+    } else if (round === undefined) {
+      continue;
+    } else if (event.type === "gate.opened") {
+      // The task came back to the limited stage, and its gate opened there.
+      if (event.payload.visitLimit?.to === round.limited) round = undefined;
+    } else if (event.type === "stage.started" && event.stage !== undefined) {
+      const back =
+        event.stage === round.limited && round.entered.has(event.stage);
+      if (back) round = undefined;
+      else round.entered.add(event.stage);
+    }
+  }
+  return round;
+}
+
+/**
+ * Whether the task may enter `target`, a stage at its limit, once more because the last `again`
+ * allowed one more round: the task has not come back to the stage that `again` was given for, and
+ * has not entered `target` in this round yet. That `target` is in the loop needs no look at the
+ * blueprint: a stage at its limit was entered before the `again`, and the task came from there to
+ * the limited stage. One outside the loop is entered for the first time after it, and by the time
+ * it is at its limit it has been entered in this round.
+ */
+export function inExtraRound(
+  events: readonly OfsEvent[],
+  target: string,
+): boolean {
+  const round = openRound(events);
+  if (round === undefined || target === round.limited) return false;
+  return !round.entered.has(target);
 }
