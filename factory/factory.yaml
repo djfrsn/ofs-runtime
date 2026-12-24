@@ -81,8 +81,9 @@ blueprint:
         # A step runs in the task's workspace folder, which holds the worktree as a folder of
         # the repository's name; the first real task failed here without this line.
         cwd: ofs-runtime
+        # The folder `ui/` (the classic page) is being removed: a branch may have it or not.
         command: >-
-          npm ci --no-audit --no-fund --prefix ui &&
+          if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
           npm ci --no-audit --no-fund --prefix app &&
           npm ci --no-audit --no-fund
         timeoutSeconds: 900
@@ -341,7 +342,7 @@ blueprint:
               .trim().split('\n').map(l=>l.split(/\s/).slice(2).join(' ')).sort().join();
               let ok=false;try{ok=Boolean(b)&&here()===there()&&s(process.execPath,['factory/land/mend.mjs','proven','main'],{stdio:'inherit'}).status===0}catch{}
               process.exit(ok?0:1)" ||
-              ofs exec --weight 6 -- "npm ci --no-audit --no-fund --prefix ui &&
+              ofs exec --weight 6 -- "if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
               npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund &&
               npm run check:delivery"
@@ -495,7 +496,7 @@ blueprint:
             # the stage itself keeps `weight: 0`. `ofs` is the runtime's own CLI: the runtime puts
             # it first on the PATH of the commands it runs.
             LAND_CHECK: >-
-              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui &&
+              ofs exec --weight 15 -- "if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
               npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund && npm run check"
             LAND_CHECK_TIMEOUT_SECONDS: "2700"
@@ -613,7 +614,7 @@ blueprint:
             # task is open; `queue` holds nothing.
             LAND_BY: direct
             LAND_CHECK: >-
-              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui &&
+              ofs exec --weight 15 -- "if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
               npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund && npm run check"
             LAND_CHECK_TIMEOUT_SECONDS: "2700"
@@ -697,7 +698,7 @@ blueprint:
             LAND_BASE: main
             LAND_BY: direct
             LAND_CHECK: >-
-              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui &&
+              ofs exec --weight 15 -- "if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
               npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund && npm run check"
             LAND_CHECK_TIMEOUT_SECONDS: "2700"

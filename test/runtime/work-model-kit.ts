@@ -1,6 +1,6 @@
 /**
  * What the files of the model check share: the bounds of the gate and of the full run, and the run
- * of a list of cases (`work-model.test.ts`, `work-model-turns.test.ts`,
+ * of a list of cases (`work-model.test.ts`, `work-model-turns.test.ts`, `work-model-first.test.ts`,
  * `work-model-backfill.test.ts`).
  */
 import type { Weight } from "../../src/exec/work.js";
