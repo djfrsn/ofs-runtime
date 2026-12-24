@@ -19,7 +19,8 @@ each worker of the map, in the map's order:
 
 - **Worker**: a tile, the name as the link to its page, its description under it, and the mark
   **Custom** on a worker of this factory that extends a shared one.
-- **Model** and **Harness** (the adapter), as the factory's files name them.
+- **Model** and **Harness** (the adapter), as the factory's files name them, each after its
+  [mark](#marks).
 - **Stages**: the stages of the blueprint it is the worker of, each in the stage's own colour and
   icon and each a link to that stage on the Blueprint; two are shown and the rest counted. A
   worker that drives the task says "Whole task"; one on no stage says so.
@@ -47,7 +48,7 @@ this file goes ("Valid", "1 warning", "2 errors": the findings of the map that n
 
 Three views, named in the address (`?tab=definition`, `?tab=tasks`):
 
-- **Overview**. *Configuration*: model and reasoning level, harness, what it extends, the session
+- **Overview**. *Configuration*: model and reasoning level, harness (both with their marks), what it extends, the session
   of the stages it staffs, and its role, with a note when the role is not mapped on this machine.
   **Runner** is off: the map does not say which runner a worker's turns ran on. *Tools and
   permissions*: the rules that allow and those that refuse, which are the factory's policy and
@@ -72,6 +73,22 @@ A worker the factory does not have, a file that is not listed or cannot be shown
 stage, long names and a narrow window each have a state on the workbench
 (`/workbench/shell?state=workers/<state>`).
 
+## Marks
+
+An agent and a model have a mark before their name, here, on
+[Metrics](metrics.md), [Settings](settings.md) and the result of a [benchmark](benchmarks.md):
+
+| Mark | Before |
+| --- | --- |
+| Claude's | the agent `claude-code` |
+| Anthropic's | Anthropic's models: those of `claude-code`, and an id that begins with `anthropic/` or `claude-` |
+| OpenAI's | the agent `codex`, its models, and an id that begins with `openai/` or `gpt-` |
+| A plain tile with two letters | any other: `oc` for `opencode`, else the first two letters of the name |
+
+The marks are trademarks of their owners and only name what they stand before. A screen reader is
+given the name alone. Claude's mark keeps its own colour, a step darker on the light side of the
+themes a reader may choose; the others have the colour of the text.
+
 ## What it brought to the kit
 
 [`worker-parts`](../../app/src/kit/worker-parts.tsx): the plain table of the boards with its facts
@@ -80,7 +97,8 @@ line, a worker's name cell, the chips of stages and the two cards that explain.
 columns of cards, rows of configuration, lines of rules, the rows of stages and of tasks, the
 figures, and the link at the end of a card. Both are drawn in the sections `worker-parts` and
 `worker-head` of the workbench. A task's mark is the one the list of tasks has
-(`RowStateMark` of `long-rows`).
+(`RowStateMark` of `long-rows`). [`agent-mark`](../../app/src/kit/agent-mark.tsx) draws the marks, in
+the section `agent-mark`.
 
 Three parts the kit had took an option, each off unless asked for: `PageHead` takes `lead` (its
 sentence a step smaller and broken at 600, as these boards have it), `Tabs` of a `page` takes

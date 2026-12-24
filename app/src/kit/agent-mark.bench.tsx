@@ -1,0 +1,59 @@
+import type { BenchSection, BenchState } from "../workbench/bench.tsx";
+import { AgentBox, AgentMark, ModelMark } from "./agent-mark.tsx";
+import { Setting } from "./settings.tsx";
+import { PlainMono } from "./worker-parts.tsx";
+
+const AGENTS = ["claude-code", "codex", "opencode", "made-up-harness"];
+
+const MODELS = [
+  { adapter: "claude-code", model: "opus" },
+  { adapter: "codex", model: "gpt-made-up" },
+  { adapter: "opencode", model: "anthropic/claude-made-up" },
+  { adapter: "opencode", model: "example/qwen-coder" },
+];
+
+const AGENT_MARK_STATES: readonly BenchState[] = [
+  {
+    name: "Before the names of agents",
+    draw: () =>
+      AGENTS.map((adapter) => (
+        <p key={adapter}>
+          <PlainMono text={adapter} before={<AgentMark adapter={adapter} />} />
+        </p>
+      )),
+  },
+  {
+    name: "Before the names of models",
+    draw: () =>
+      MODELS.map(({ adapter, model }) => (
+        <p key={model}>
+          <PlainMono
+            text={model}
+            before={<ModelMark adapter={adapter} model={model} />}
+          />
+        </p>
+      )),
+  },
+  {
+    name: "In a box, before the row of an agent",
+    draw: () =>
+      AGENTS.map((adapter) => (
+        <Setting
+          key={adapter}
+          label={adapter}
+          mono
+          before={<AgentBox adapter={adapter} />}
+        />
+      )),
+  },
+];
+
+export const SECTIONS: readonly BenchSection[] = [
+  {
+    id: "agent-mark",
+    title: "Agent mark",
+    // After the heatmap, with the other parts of a table's cell.
+    order: 393,
+    states: AGENT_MARK_STATES,
+  },
+];
