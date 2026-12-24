@@ -1,0 +1,26 @@
+/* Layer 3, for one part: what `kit/match.css` alone uses. */
+:root {
+  --ofs-pad-match-row: 7px 0; /* as a row of `StageList` */
+  --ofs-pad-match: 18px 20px;
+  /* Of the way from the head to what is under it, and between the parts of that. */
+  --ofs-size-match-under: 18px;
+  --ofs-pad-match-pill: 2px 9px;
+  --ofs-pad-match-with: 12px 14px;
+  --ofs-pad-match-share: 2px 0;
+  --ofs-size-match-with-tile: 28px;
+  --ofs-radius-match-with-tile: 7px;
+  --ofs-size-match-tile-icon: 17px;
+  --ofs-size-match-foot-gap: 6px;
+  /* Alone on a narrow page: wider buttons for a thumb, over its lower edge. */
+  --ofs-pad-match-bar: 12px 16px;
+  /* The padding of a page, taken back. */
+  --ofs-space-match-bar: 0 -31px -24px -33px;
+  --ofs-size-match-answer: 50px;
+  --ofs-size-match-past: 48px;
+  --ofs-size-match-done: 64px;
+  --ofs-size-match-done-icon: 30px;
+  --ofs-size-match-done-text: 300px;
+  /* The window without the frame's bar and the page's upper padding. */
+  --ofs-size-match-done-least: calc(100dvh - var(--ofs-size-topbar) - 24px);
+  --ofs-text-match-alone: 400 0.9375rem / 1.5 var(--ofs-font-sans); /* 15px */
+}

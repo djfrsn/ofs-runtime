@@ -1042,18 +1042,19 @@ Documents (`--attach`), `--stage`, `--risk`, `--effort` and `--onto` are not tak
 needs one is started from a terminal.
 
 **A person's commands for a task** are `POST /api/act/task/cancel`, `.../retry`, `.../resolve`,
-`.../accept` and `.../say`, behind the same checks. The address names the command, and a body that names one is
+`.../confirm`, `.../refuse`, `.../accept` and `.../say`, behind the same checks. The address names the command, and a body that names one is
 refused. The body is `task` (its id or its ticket key) and what the command takes: `reason` for a
 cancel, `note` for a retry, `note` (required) and `commit` (4 to 40 hexadecimal digits) for a
-resolve, `text` (the exact words) and `to` (a worker; without it the one `ofs say` would choose) for
+resolve, `commit` (the whole id of the one the person was shown) for a confirm and a refuse, which
+answer [a near match](cli.md#a-near-match), `text` (the exact words) and `to` (a worker; without it the one `ofs say` would choose) for
 a message. Each goes through the function its command calls (`cancelTask`, `retryTask`,
-`resolveTask`, `acceptFactoryChange`, `sendMessage`, and `acceptFactoryChangeAsDelegate` for a delegate), so the
+`resolveTask`, `answerNearMatch`, `acceptFactoryChange`, `sendMessage`, and `acceptFactoryChangeAsDelegate` for a delegate), so the
 log holds what `ofs cancel`, `ofs retry`, `ofs resolve`, `ofs accept` and `ofs say` write, with `channel:
 "control-room"` and the actor's `via: "control-room"`. The answer is the task's id, its factory's
 id, its status and `runnerAlive`. A session that is nobody, and a delegate that gives a person's
 command or has no `accept` entry for the factory, is answered 403; a task or a worker that is not there 404; a
 task that is not in a state for the command (one that ended, one that did not fail, one with no
-change to accept) and a message without words 409, in the runtime's sentence; factory files that do not validate 422. Every
+change to accept, one with no near match that waits or with another commit than the one named) and a message without words 409, in the runtime's sentence; factory files that do not validate 422. Every
 refusal carries the command for a terminal, and none names a folder of this machine.
 
 The server continues no task after a retry or an accept: a runner does, and without one the task

@@ -14,18 +14,18 @@ import { minutesAgo } from "../../data/made-up.ts";
 import type { MadeUpAct } from "../bench.ts";
 import { FAILED, HELD, type Made, made, RUNNING, STATES } from "./seed.ts";
 
-const PERSON: Session = {
+export const PERSON: Session = {
   acts: { kind: "person", name: "sam" },
   token: "made-up",
 };
-const DELEGATE: Session = {
+export const DELEGATE: Session = {
   acts: { kind: "delegate", name: "foreman-bot" },
   token: "made-up",
 };
 
-const ALL: TaskRights = { person: { may: true }, accept: { may: true } };
+export const ALL: TaskRights = { person: { may: true }, accept: { may: true } };
 /** A delegate the machine config lets accept a change of this factory, and nothing else. */
-const ACCEPT_ONLY: TaskRights = {
+export const ACCEPT_ONLY: TaskRights = {
   person: {
     may: false,
     reason:
@@ -37,7 +37,7 @@ const ACCEPT_ONLY: TaskRights = {
 type View = typeof FAILED;
 
 /** A task on a server that says what the page's session may do with it. */
-const commanding = (
+export const commanding = (
   from: Made,
   view: View,
   session: Session,
@@ -54,7 +54,7 @@ const commanding = (
 });
 
 /** What the server says of a command it took, and what it answers for the task from then on. */
-const taken = (view: View, runnerAlive = true): MadeUpAct => ({
+export const taken = (view: View, runnerAlive = true): MadeUpAct => ({
   status: 200,
   says: {
     task: { id: view.id, factory: view.factory.id, status: view.status },

@@ -43,6 +43,8 @@ export interface Comparing {
 /** One repository the task committed to. */
 interface ComparedRepo {
   repo: string;
+  /** The target branch its commits are on. */
+  branch: string;
   git: () => Promise<Git>;
   /** The task's own change is `from`..`head`. */
   from: string;
@@ -273,6 +275,7 @@ export async function nearMatch(
   return {
     kind: "found",
     repo: part.repo,
+    branch: part.branch,
     commit: commit.id,
     title: plain(commit.message.split("\n", 1)[0] ?? ""),
     committedAt: new Date(commit.committedAt).toISOString(),

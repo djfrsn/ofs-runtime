@@ -1,6 +1,5 @@
 /** Rows that stay where they are while the reader is at them, or at what stands under them. */
 import { type FocusEvent, useEffect, useState } from "react";
-import type { LinkRow } from "../../kit/link-list.tsx";
 
 /** For an element: while the reader is at it, no row comes or goes. */
 export interface Hold {
@@ -10,8 +9,8 @@ export interface Hold {
   readonly onBlur: (event: FocusEvent) => void;
 }
 
-interface Still {
-  readonly rows: readonly LinkRow[];
+interface Still<Row> {
+  readonly rows: readonly Row[];
   /** How many rows came or went and are not shown so yet. */
   readonly waiting: number;
   readonly hold: Hold;
@@ -22,7 +21,9 @@ interface Still {
  * away, so nothing moves away under it; what a row says is still kept current. The rest is shown
  * when the reader leaves. `rows` must be the same array until they change.
  */
-export function useStill(rows: readonly LinkRow[]): Still {
+export function useStill<Row extends { readonly id: string }>(
+  rows: readonly Row[],
+): Still<Row> {
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
   const [kept, setKept] = useState(rows);
