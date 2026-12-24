@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { taskId } from "../app/support-tasks.js";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import { settled } from "./support.js";
+import { inEachScheme, settled } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -39,37 +39,34 @@ async function axeFinds(page: Page): Promise<string[]> {
 }
 
 describe("the documents of a task", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(STATES)(
-      `%s (${colorScheme}): it says so, axe finds nothing, and nothing is wider than it is seen`,
-      async (state, words) => {
-        await on(
-          `/workbench/shell?state=task/${state}`,
-          async (page) => {
-            await page.setViewportSize({ width: 1332, height: 1900 });
-            await expect
-              .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
-              .toMatch(words);
-            await settled(page);
-            mkdirSync(SHOTS, { recursive: true });
-            await page.screenshot({
-              path: join(SHOTS, `next-task-${state}-${colorScheme}.png`),
-            });
-            expect(await axeFinds(page)).toEqual([]);
-            const wider = await page.evaluate<number[]>(
-              "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-documents, .ofs-documents-shown')].map((e) => e.scrollWidth - e.clientWidth)",
-            );
-            expect(wider.filter((width) => width > 0)).toEqual([]);
-            // The one that is shown takes the whole width the list leaves.
-            const unused = await page.evaluate<number[]>(
-              "[...document.querySelectorAll('.ofs-documents-shown')].map((e) => Math.round(e.parentElement.getBoundingClientRect().right - e.getBoundingClientRect().right))",
-            );
-            expect(unused.filter((width) => width !== 0)).toEqual([]);
-          },
-          { colorScheme },
-        );
-      },
-    );
+  it.each(STATES)(
+    "%s, in light and in dark: it says so, axe finds nothing, and nothing is wider than it is seen",
+    async (state, words) => {
+      await on(`/workbench/shell?state=task/${state}`, (page) =>
+        inEachScheme(page, async (colorScheme) => {
+          await page.setViewportSize({ width: 1332, height: 1900 });
+          await expect
+            .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
+            .toMatch(words);
+          await settled(page);
+          mkdirSync(SHOTS, { recursive: true });
+          await page.screenshot({
+            path: join(SHOTS, `next-task-${state}-${colorScheme}.png`),
+          });
+          expect(await axeFinds(page)).toEqual([]);
+          const wider = await page.evaluate<number[]>(
+            "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-documents, .ofs-documents-shown')].map((e) => e.scrollWidth - e.clientWidth)",
+          );
+          expect(wider.filter((width) => width > 0)).toEqual([]);
+          // The one that is shown takes the whole width the list leaves.
+          const unused = await page.evaluate<number[]>(
+            "[...document.querySelectorAll('.ofs-documents-shown')].map((e) => Math.round(e.parentElement.getBoundingClientRect().right - e.getBoundingClientRect().right))",
+          );
+          expect(unused.filter((width) => width !== 0)).toEqual([]);
+        }),
+      );
+    },
+  );
 
   it("a text document is text: what looks like a script in it is written, and nothing of it is an element", async () => {
     await on("/workbench/shell?state=task/documents-text", async (page) => {
@@ -89,7 +86,11 @@ describe("over the fixture home", () => {
     const id = taskId(served(), "waiting");
     await on(`/${factory("storefront")}/tasks/${id}`, async (page, w) => {
       await page.setViewportSize({ width: 1332, height: 1600 });
-      const title = await page.title();
+      // The window has the task's id for a name until the task's answer has come, and its name
+      // from then on: that title is the one a document must not change.
+      const name = await page.locator(".ofs-record-page-head h1").innerText();
+      const title = `${name} · storefront · ofs control room`;
+      await expect.poll(() => page.title(), { timeout: 10_000 }).toBe(title);
       const answered = page.waitForResponse((answer) =>
         /\/api\/task\/[^/]+\/document\/[^/?]+\?version=\d+$/.test(answer.url()),
       );

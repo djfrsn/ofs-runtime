@@ -2,10 +2,12 @@
 import type { ClosedGateData } from "./closed-gates.tsx";
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import type { CoursePart } from "./course-fold.ts";
+import type { FindingsData } from "./guarantee-reads.ts";
 import type {
   HoldData,
   OpenGateData,
   ResolvedData,
+  NearMatchStepData,
   StepInData,
   VisitData,
 } from "./reads.ts";
@@ -62,6 +64,12 @@ export type Entry =
       readonly workers: readonly Worker[];
       readonly attempts: readonly AttemptRow[];
     }
+  /** A commit that looked like the task's work, or a no to one (`looks-finished.tsx`). */
+  | {
+      readonly kind: "near-match";
+      readonly id: string;
+      readonly step: NearMatchStepData;
+    }
   /** What somebody did to the task from outside the factory (`stepped-in.tsx`). */
   | { readonly kind: "step-in"; readonly id: string; readonly step: StepInData }
   | {
@@ -84,6 +92,12 @@ export type Entry =
       readonly text: string;
       readonly delivered: boolean;
       readonly note: string;
+    }
+  /** The last run of the checks of the application's guarantees (`guarantees.tsx`). */
+  | {
+      readonly kind: "guarantees";
+      readonly id: string;
+      readonly run: FindingsData;
     }
   | { readonly kind: "gate"; readonly id: string; readonly gate: OpenGateData }
   | { readonly kind: "hold"; readonly id: string; readonly hold: HoldData }

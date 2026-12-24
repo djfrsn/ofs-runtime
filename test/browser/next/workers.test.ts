@@ -13,7 +13,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import { settled } from "./support.js";
+import { inEachScheme, settled } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -58,33 +58,28 @@ const wider = (page: Page) =>
   );
 
 describe("every state of the Workers page", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(STATES)(
-      `%s (${colorScheme}): it says so, axe finds nothing, and no policy is broken`,
-      async (state, words) => {
-        await on(
-          stateAt(state),
-          async (page) => {
-            // High enough to see the whole page in the picture.
-            await page.setViewportSize({ width: 1280, height: 1700 });
-            await expect
-              .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
-              .toMatch(words);
-            // A state that is loading keeps its read open, by design.
-            await settled(page, { reading: state.endsWith("loading") });
-            mkdirSync(SHOTS, { recursive: true });
-            await page.screenshot({
-              path: join(SHOTS, `next-workers-${state}-${colorScheme}.png`),
-            });
-            expect((await axeFinds(page)).join("; ")).toBe("");
-            expect((await wider(page)).filter((width) => width > 0)).toEqual(
-              [],
-            );
-          },
-          { colorScheme },
-        );
-      },
-    );
+  it.each(STATES)(
+    "%s, in light and in dark: it says so, axe finds nothing, and no policy is broken",
+    async (state, words) => {
+      await on(stateAt(state), (page) =>
+        inEachScheme(page, async (colorScheme) => {
+          // High enough to see the whole page in the picture.
+          await page.setViewportSize({ width: 1280, height: 1700 });
+          await expect
+            .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
+            .toMatch(words);
+          // A state that is loading keeps its read open, by design.
+          await settled(page, { reading: state.endsWith("loading") });
+          mkdirSync(SHOTS, { recursive: true });
+          await page.screenshot({
+            path: join(SHOTS, `next-workers-${state}-${colorScheme}.png`),
+          });
+          expect((await axeFinds(page)).join("; ")).toBe("");
+          expect((await wider(page)).filter((width) => width > 0)).toEqual([]);
+        }),
+      );
+    },
+  );
 });
 
 type Box = Record<"x" | "y" | "width" | "height", number>;

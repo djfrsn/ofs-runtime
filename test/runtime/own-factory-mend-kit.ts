@@ -1,7 +1,8 @@
 /**
  * What the tests of this repository's own factory with a red target branch share
- * (`own-factory-mend.test.ts`): a copy of `factory/` with one fake check, a remote that somebody's
- * landing broke, a fake `gh` as the forge, and the scripted agent.
+ * (`own-factory-mend.test.ts`, `own-factory-mend-proof.test.ts`): a copy of `factory/` with one
+ * fake check, a remote that somebody's landing broke, a fake `gh` as the forge, and the scripted
+ * agent.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -30,7 +31,7 @@ import {
 } from "./own-factory-yaml.js";
 import { cli, fakeDrivers, gateIdFrom, present, useTemp } from "./helpers.js";
 
-export const temp = useTemp();
+export const temp = useTemp("file");
 export const PR_URL = "https://github.com/gigabrain-os/ofs-runtime/pull/42";
 const ROOT = dirname(fileURLToPath(new URL("../../factory", import.meta.url)));
 
@@ -43,6 +44,7 @@ const SCRIPTS = Object.fromEntries(
     "factory/land/strategy.mjs",
     "factory/land/strategy.fix-first.mjs",
     "factory/land/strategy.revert-first.mjs",
+    "factory/land/waiting.mjs",
     "factory/poll/main.mjs",
   ].map((path) => [path, readFileSync(join(ROOT, path), "utf8")]),
 );

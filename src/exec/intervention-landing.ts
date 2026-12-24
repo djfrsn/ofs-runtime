@@ -41,6 +41,9 @@ const DID_NOTHING = new RegExp(
     "the forge is working out ",
     "the forge did not take ",
     "another change is landing",
+    "a task that mends the base goes first",
+    "a change of the batch went away",
+    "the check of \\d+ changes together failed",
     "gh could not read the pull request",
     // These begin with the name of the base.
     "\\S+ could not be fetched from ",

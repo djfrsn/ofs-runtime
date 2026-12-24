@@ -25,13 +25,18 @@ export interface GatePayloadMap {
     gateId: string;
     gate: string;
     mode: GateMode;
+    /** What is asked: the gate's own prompt, or for `requested` the worker's question. */
     prompt: string;
     expectedOutputs: string;
     answers?: string[];
     /** `x-ofs.answeredBy` of the gate: `person` when no delegate may answer it. */
     answeredBy?: "person";
-    /** What the worker presented: the stage's outputs (completion) or its question (requested). */
+    /**
+     * What the worker presented: the stage's outputs; empty for `requested`. An older log has the
+     * worker's question here, and the gate's own prompt in `prompt`.
+     */
     presented: string;
+    /** `requested`: the worker's question. */
     question?: string;
     /** `mode: limit`: the stage that reached its limit, the limit, and the edge that was held. */
     visitLimit?: PendingLimitEdge;

@@ -1,9 +1,11 @@
 import type { Command } from "commander";
 import type { RecordsFlags } from "../actions/plugin-records.js";
-import type { CliCommand } from "../context.js";
+import type { SetFlags } from "../actions/plugin-settings.js";
+import type { CliCommand, CliContext } from "../context.js";
 
 /** The work of every one, loaded when one runs. */
 const actions = () => import("../actions/plugin.js");
+const settings = () => import("../actions/plugin-settings.js");
 
 /** The option that names one factory; there is no default, so nothing is enabled by where one stands. */
 const forFactory = (command: Command) =>
@@ -11,6 +13,57 @@ const forFactory = (command: Command) =>
     "--factory <factory>",
     "the registered factory: its name, id or path",
   );
+
+/** `ofs plugin set`, `unset` and `settings`: what a person supplies for a plugin and one factory. */
+function registerSettings(plugin: Command, context: CliContext): void {
+  forFactory(
+    plugin
+      .command("set")
+      .description(
+        "Set what a plugin needs for one factory: the value of a setting, or where a credential comes from",
+      )
+      .argument("<id>", "the plugin's id")
+      .argument("<name>", "the setting or the credential, as it declares it")
+      .argument("[value]", "the value of a setting"),
+  )
+    .option(
+      "--from-env <variable>",
+      "a credential is the value of this variable of the runner's environment",
+    )
+    .option(
+      "--from-command <command>",
+      "a credential is what this command writes on its standard output",
+    )
+    .action(
+      async (
+        id: string,
+        name: string,
+        value: string | undefined,
+        opts: SetFlags,
+      ) => (await settings()).setAction(context, { id, name, value }, opts),
+    );
+  forFactory(
+    plugin
+      .command("unset")
+      .description("Take back what was set for a plugin and one factory")
+      .argument("<id>", "the plugin's id")
+      .argument("<name>", "the setting or the credential"),
+  ).action(async (id: string, name: string, opts: { factory: string }) =>
+    (await settings()).unsetAction(context, { id, name }, opts.factory),
+  );
+  forFactory(
+    plugin
+      .command("settings")
+      .description(
+        "Show what a plugin declares and what is set for one factory; of a credential its source, never its value",
+      )
+      .argument("<id>", "the plugin's id"),
+  )
+    .option("--json", "print them as JSON")
+    .action(async (id: string, opts: { factory: string; json?: boolean }) =>
+      (await settings()).settingsAction(context, id, opts),
+    );
+}
 
 /** `ofs plugin …`: what is installed, what is enabled for which factory, and whether it works (docs/plugins.md). */
 export const pluginCommand: CliCommand = {
@@ -65,7 +118,7 @@ export const pluginCommand: CliCommand = {
       .argument("<id>", "the plugin's id")
       .option(
         "--purge",
-        "also remove the records it stored, how far it was delivered events and the checkpoints of its jobs",
+        "also remove the records it stored, how far it was delivered events, the checkpoints of its jobs and what was set for it",
       )
       .action(async (id: string, opts: { purge?: boolean }) =>
         (await actions()).uninstallAction(context, id, opts),
@@ -80,6 +133,7 @@ export const pluginCommand: CliCommand = {
       .action(async (id: string | undefined, opts: { json?: boolean }) =>
         (await actions()).pluginDoctorAction(context, id, opts),
       );
+    registerSettings(plugin, context);
     forFactory(
       plugin
         .command("records")

@@ -1,0 +1,119 @@
+@import "./kit.css";
+@import "./syntax.css";
+@import "../styles/tokens/parts/match-lines.css";
+
+.ofs-match-sides {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--ofs-space-3);
+}
+
+.ofs-match-side {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-match-side);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-match-side-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: var(--ofs-pad-match-side-head);
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-row);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-lead);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-border-width) var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-match-side-head > h3 {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: inherit;
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-match-side-head > p {
+  width: 100%;
+  margin: 0;
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-match-side-body {
+  padding: var(--ofs-pad-match-side-body);
+}
+
+.ofs-match-side-body p {
+  padding: var(--ofs-pad-match-words);
+  margin: 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+}
+
+.ofs-match-file > h4 {
+  padding: var(--ofs-pad-match-file);
+  margin: 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-mono-note);
+  font-size: var(--ofs-size-row-pill-type);
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+}
+
+.ofs-match-code {
+  display: flex;
+  padding: var(--ofs-pad-match-code);
+  font: var(--ofs-text-mono-id);
+  font-size: var(--ofs-text-note-size);
+  font-weight: var(--ofs-text-note-weight);
+  gap: var(--ofs-space-3);
+  line-height: var(--ofs-size-line-row);
+}
+
+.ofs-match-code > span {
+  width: var(--ofs-size-match-sign);
+  flex: none;
+  color: var(--ofs-ink-quiet);
+  text-align: right;
+}
+
+/* Every line is whole: one that is longer than its place goes on under itself. */
+.ofs-match-code > code {
+  min-width: 0;
+  font: inherit;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ofs-match-side-body > .kit-button {
+  margin: 0;
+  margin-left: var(--ofs-size-match-more);
+  font: var(--ofs-text-note);
+}
+
+/* Alone on a narrow page: a list is a card like the others there, and its sign takes less room. */
+.ofs-match-side[data-narrow="true"] {
+  border-radius: var(--ofs-radius-2xl);
+}
+
+.ofs-match-side[data-narrow="true"] > .ofs-match-side-head {
+  background: transparent;
+  font: var(--ofs-text-card-title);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-match-side[data-narrow="true"] > .ofs-match-side-body > .kit-button {
+  margin-left: var(--ofs-space-3);
+}
+
+.ofs-match-side[data-narrow="true"] .ofs-match-code > span {
+  width: auto;
+}

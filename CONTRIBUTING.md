@@ -39,8 +39,16 @@ Work reaches it in two ways:
   written by an owner, member or collaborator of the repository, or by its own CI workflow (a test
   file or a suite over its time limit), is taken; anybody else's is ignored, label or not. Write what should change and why, and under a heading
   `Acceptance criteria` a numbered list of given/when/then sentences: the review judges the change
-  against exactly those. A pull request that says `Closes #<number>` closes the issue when it
-  merges. `ofs triggers issues` shows each poll and what it started.
+  against exactly those. `ofs triggers issues` shows each poll and what it started.
+
+  **When the issue is closed.** The task's request asks for the line `Fixes #<number>` in the
+  description of its pull request, and the forge closes the issue when the change lands on main
+  with it. That is at the first landing, also when the issue asks for more than one change. To
+  keep it open, write `Keep this issue open` on a line of its own in the issue before the task
+  starts, or open the issue again afterwards. An issue that is opened again starts no second
+  task; for the rest of the work, file a new issue. While an issue about a slow test file or suite
+  is open, CI files no other for that file, in any suite, or for that suite, so close it when it
+  is done ([`docs/quality.md`](docs/quality.md#time-is-pinned) says how CI finds it).
 - **`ofs run`** on the machine that runs the factory, with `--ticket` and `--criteria`
   ([`docs/cli.md`](docs/cli.md)).
 
@@ -128,7 +136,10 @@ fail when a page is registered by a line in a shared file.
   `src/mcp` must not import `src/runtime/human.ts`, `src/runtime/delegate.ts`,
   `src/runtime/delegate-accept.ts`, `src/runtime/delegate-commands.ts` or
   `src/runtime/task-commands.ts` (a test checks this).
-- **No credentials.** The runtime never reads, stores or logs a credential value.
+- **No credentials.** The runtime never stores or logs a credential value, and reads one only where a
+  person said so, to hand it on: the token of a named GitHub identity to `gh`
+  ([`docs/delivery.md`](docs/delivery.md)), and a plugin's credential to that plugin
+  ([`docs/plugins.md`](docs/plugins.md#credentials)).
 - **Say what was run.** `docs/status.md` and the adapter table in the README list real results
   only. Mark anything not run as not run.
 - Every new CLI command needs a section in `docs/cli.md` (a test checks this).

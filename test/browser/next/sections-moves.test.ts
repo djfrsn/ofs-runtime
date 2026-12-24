@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { SECTIONS } from "./sections.js";
 import { servedSections } from "./support.js";
 
-const onSection = servedSections();
+const onSection = servedSections({ onePage: true });
 
 describe("what moves by itself", () => {
   it.each(SECTIONS)("$id: nothing under reduced motion", async ({ id }) => {

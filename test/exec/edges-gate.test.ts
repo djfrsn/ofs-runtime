@@ -25,6 +25,8 @@ const ctx = useTempHome();
 interface Options {
   /** The gate's `x-ofs.openIf` command; without it the gate always opens. */
   openIf?: string;
+  /** The gate's `x-ofs.cancel`. */
+  cancel?: string[];
   /** Give the second edge a condition on the answer `ship` instead of leaving it without one. */
   bothConditional?: boolean;
   /** Give the second edge a condition on the stage's output instead: one list, both forms. */
@@ -62,6 +64,7 @@ function lastEdge(options: Options): EdgeEntry {
 function factory(name: string, options: Options = {}): EffectiveFactory {
   const gateX: JsonObject = { answers: ["ship", "rework"] };
   if (options.openIf !== undefined) gateX["openIf"] = { run: options.openIf };
+  if (options.cancel !== undefined) gateX["cancel"] = options.cancel;
   const last = lastEdge(options);
   return makeFactory({
     name,
@@ -300,6 +303,16 @@ describe("an edge decided by a gate's answer", () => {
     expect(result.edges[0]?.to).toBe("end");
     expect(result.edges[0]?.condition).toBeUndefined();
     expect(result.edges[0]?.reason).toContain("no condition held");
+  });
+
+  it("follows no edge after an answer in x-ofs.cancel, and cancels the task", async () => {
+    const result = await run(
+      factory("gate-edge-cancel", { cancel: ["rework"] }),
+      [{ gate: "ship", choice: "rework", text: "Drop it." }],
+    );
+    expect(result.status).toBe("cancelled");
+    expect(result.visited).toEqual(["implement", "ship"]);
+    expect(result.edges).toEqual([]);
   });
 
   it("fails the task when no condition held and no edge carries none", async () => {

@@ -119,9 +119,11 @@ import type { TaskOnto } from "../deliver/stack-types.js";
 import { factoryTracker } from "../deliver/tracker.js";
 import { chooseByCondition, edgeFacts } from "./edge-output.js";
 import {
+  cancelledAt,
   declaredRework,
   GATE_WORDS_EVENTS,
   isBehind,
+  onlyOnRequest,
   STAGE_START_EVENTS,
   wordsBefore,
   type GateWords,
@@ -167,6 +169,7 @@ import { taskBranchName, taskCreatedBranch } from "./task-branch.js";
 import {
   isSimulatedCrash,
   LeaseLostError,
+  LockHeldError,
   TaskBusyError,
   UnknownTaskError,
 } from "./errors.js";
@@ -228,6 +231,7 @@ import {
   type WorkspaceProvider,
   type WorkspaceRequest,
 } from "./workspace.js";
+import type { LockAsk, LockTimes } from "../registry/git-lock-types.js";
 import { prepareWorkspace } from "./workspace-record.js";
 import {
   guardAfter,
@@ -283,6 +287,8 @@ export interface ExecutorOptions {
   leaseTtlMs?: number | undefined;
   /** How often a run reads whether its task was cancelled by another process. Default 500 ms. */
   cancelPollMs?: number | undefined;
+  /** How long a git command waits for a lock file, and when one is dead; tests use shorter times. */
+  lockTimes?: Partial<LockTimes> | undefined;
   /**
    * How often at most the record of the turn a runner is running is written while the turn runs
    * (`live-turn.ts`). Default `LIVE_TURN_WRITE_MS`; 0 writes every change, which tests use.
@@ -374,6 +380,8 @@ interface RunState {
   signal: AbortSignal;
   /** The runner of this run: the owner of the task's lease (`RunnerState.owner`). */
   runner: string;
+  /** For the git commands made for the task: how they go on when they meet a lock file. */
+  locks: LockAsk;
 }
 
 /** What ends the steps of a run. */
@@ -686,6 +694,7 @@ export class Executor {
   private readonly targets: string[];
   private readonly leaseTtlMs: number;
   private readonly cancelPollMs: number | undefined;
+  private readonly lockTimes: Partial<LockTimes> | undefined;
   private readonly liveTurnMs: number | undefined;
   private readonly onStep: ((info: StepInfo) => void) | undefined;
   private readonly env: NodeJS.ProcessEnv | undefined;
@@ -718,6 +727,7 @@ export class Executor {
     this.targets = runTargets(this.checkpoints, this.graph.allStages());
     this.leaseTtlMs = options.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS;
     this.cancelPollMs = options.cancelPollMs;
+    this.lockTimes = options.lockTimes;
     this.liveTurnMs = options.liveTurnMs;
     this.onStep = options.onStep;
     this.env = options.env;
@@ -989,7 +999,21 @@ export class Executor {
     if (onto !== undefined) ask.onto = onto;
     const branch = taskCreatedBranch(created);
     if (branch !== undefined) ask.branch = branch;
-    const workspace = await prepareWorkspace(this.store, this.workspaces, ask);
+    const run = { taskId, owner: runner.owner, signal };
+    // Loaded here: `ofs doctor` loads the executor and runs no task.
+    const { lockAsk } = await import("./workspace-locks.js");
+    const locks = lockAsk(this.store, run, this.lockTimes);
+    ask.locks = locks;
+    const workspace = await prepareWorkspace(
+      this.store,
+      this.workspaces,
+      ask,
+    ).catch((error: unknown) => {
+      // A cancel or a quit ended the wait for a lock: nothing was begun, and nothing failed.
+      if (stoppedFor(signal) === undefined) throw error;
+      return undefined;
+    });
+    if (workspace === undefined) return;
     runner.workspace = workspace;
     await this.noticePush(taskId, runner, workspace);
     if (!(await this.setup(taskId, runner, at, signals))) return;
@@ -1001,7 +1025,7 @@ export class Executor {
       let commit: Commit | undefined;
       try {
         commit = await this.step(
-          { task, workspace, signal, runner: runner.owner },
+          { task, workspace, signal, runner: runner.owner, locks },
           pos,
         );
       } catch (error) {
@@ -1355,6 +1379,8 @@ export class Executor {
         const context = { runId: rootRunId(taskId) };
         this.store.append(taskId, [newEvent("error", payload)], context);
         if (payload.cut) this.failAfterCuts(taskId, payload.cut, context);
+        if (error instanceof LockHeldError)
+          this.failInPlace(taskId, message, context);
       });
     } catch {
       // Recording the error must not hide it.
@@ -1396,6 +1422,15 @@ export class Executor {
         ? `x-ofs.turn.maxSeconds ${cut.limitSeconds} s, the hard limit on a turn's wall time`
         : `x-ofs.turn.stallSeconds ${cut.limitSeconds} s, the agent showing no activity`;
     const reason = `stage ${stage} had ${count} turns cut in a row in visit ${visit} with none completed between them (${MAX_TURN_CUTS} is the limit); each was cut by ${limit}`;
+    this.failInPlace(taskId, reason, context);
+  }
+
+  /** Fails the task where it stands, so `ofs retry` goes on from there. */
+  private failInPlace(
+    taskId: string,
+    reason: string,
+    context: EventContext,
+  ): void {
     const position = this.store.getPosition(taskId);
     this.store.append(
       taskId,
@@ -2296,12 +2331,18 @@ export class Executor {
     if (reply.status === "needs_gate") {
       const request = this.gateRequest(pos, phase, stage, reply);
       if ("refused" in request) return reject(request.refused);
+      // The answer may take hours or end the task: the work so far is committed as after a stage.
+      const work = await this.commitWork(rs, stage, phase.visit, ctx);
       return {
         step: "gate.opened",
         position: request.next,
         status: "waiting_gate",
         turn: asked.turn,
-        events: [...asked.events, newEvent("gate.opened", request.opened, ctx)],
+        events: [
+          ...asked.events,
+          ...work,
+          newEvent("gate.opened", request.opened, ctx),
+        ],
       };
     }
 
@@ -2845,9 +2886,11 @@ export class Executor {
       gateId,
       gate: declared.name,
       mode: "requested",
-      prompt: declared.prompt,
+      // Who answers is asked the agent's own question; the declared prompt told the agent when to
+      // ask. Nothing is presented beside it: the stage has no outputs yet.
+      prompt: reply.question,
       expectedOutputs: declared.outputs,
-      presented: reply.question,
+      presented: "",
       question: reply.question,
       targets: this.targets,
     };
@@ -3070,6 +3113,7 @@ export class Executor {
       commands: this.commands,
       identities: this.identities,
       signal: rs.signal,
+      locks: rs.locks,
       ...merge,
     });
     if (rs.signal.aborted) throw rs.signal.reason;
@@ -3455,11 +3499,11 @@ export class Executor {
     );
   }
 
-  /** Skips gates already answered in this visit; past the last gate, moves on to the edges. */
+  /** Skips gates answered in this visit or only for an agent to ask for; past the last, the edges. */
   private normalizeGates(stage: Stage, phase: GatesPhase): Phase {
     let index = phase.index;
     for (const gate of stage.gates.slice(index)) {
-      if (!phase.skip.includes(gate.name)) break;
+      if (!phase.skip.includes(gate.name) && !onlyOnRequest(gate)) break;
       index += 1;
     }
     if (index >= stage.gates.length)
@@ -3718,6 +3762,8 @@ export class Executor {
       return await this.afterVisitLimitGate(rs, pos, phase, gate);
     if (phase.gate === RUN_TO_GATE)
       return this.afterRunToGate(pos, phase, gate);
+    const cancelled = this.cancelledAtGate(rs, pos, phase, gate);
+    if (cancelled) return cancelled;
     const answer = answerOf(gate, phase.visit);
     const next = clone(pos);
     top(next).gateAnswers[`${gate.stage}/${gate.gate}`] = answer;
@@ -3772,6 +3818,32 @@ export class Executor {
       });
     }
     return { step: "gate.resumed", position: next, events };
+  }
+
+  /** The step that cancels the task when the gate lists its answer in `x-ofs.cancel`. */
+  private cancelledAtGate(
+    rs: RunState,
+    pos: Position,
+    phase: WaitPhase,
+    gate: GateRecord,
+  ): Commit | undefined {
+    const cancelled = cancelledAt(
+      this.graph.stage(phase.stage),
+      gate,
+      this.store.eventsOf(rs.task.id, ["gate.answered"]),
+    );
+    if (cancelled === undefined) return undefined;
+    const resumed = { gateId: gate.id, gate: gate.gate, mode: phase.mode };
+    const ctx = this.scopeContext(pos, phase.stage);
+    return {
+      step: "task.cancelled",
+      position: pos,
+      status: "cancelled",
+      events: [
+        newEvent("gate.resumed", resumed, ctx),
+        newEvent("task.cancelled", cancelled, ctx),
+      ],
+    };
   }
 
   /**
@@ -3995,6 +4067,7 @@ export class Executor {
         repositories: this.factory.repositories,
         taskId: rs.task.id,
         request: rs.task.request,
+        locks: rs.locks,
       },
     };
   }
@@ -4037,6 +4110,7 @@ export class Executor {
       repositories: this.factory.repositories,
       taskId: rs.task.id,
       request: rs.task.request,
+      locks: rs.locks,
       message: `ofs: ${stage.name} (task ${rs.task.id})`,
     });
     return commits.map((c) =>

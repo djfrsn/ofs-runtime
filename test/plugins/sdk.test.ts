@@ -126,6 +126,66 @@ it("runs a job with the checkpoint it is given, and refuses one it did not regis
   expect(await plugin.next()).toMatchObject({ id: 3, error: { code: -32602 } });
 });
 
+const asks = (id: string, params: Json) => ({
+  jsonrpc: "2.0",
+  id,
+  method: "records.read",
+  params,
+});
+
+it("hands over settings and credentials, and asks for its records one page at a time", async () => {
+  const plugin = served({
+    activate(ctx) {
+      ctx.jobs.register({
+        id: "sync",
+        interval: "6h",
+        run: async () => {
+          const pages = await Promise.all([
+            ctx.records.read({ kind: "a" }),
+            ctx.records.read(),
+          ]);
+          const { site = null } = ctx.settings;
+          const checkpoint = [
+            site,
+            ctx.credentials["token"] ?? null,
+            pages.map(({ next = null }) => next),
+          ];
+          return { records: [], checkpoint };
+        },
+      });
+    },
+  });
+  plugin.ask(1, "initialize", {
+    ...START,
+    settings: { site: "a site" },
+    credentials: { token: "a token" },
+  });
+  await plugin.next();
+  await plugin.next();
+  plugin.ask(2, "jobs.run", { job: "sync", checkpoint: null });
+
+  expect(await plugin.next()).toEqual(asks("records-1", { kind: "a" }));
+  plugin.tell({
+    jsonrpc: "2.0",
+    id: "records-1",
+    result: { records: [], next: "n" },
+  });
+  // The second was not sent before the first was answered.
+  expect(await plugin.next()).toEqual(asks("records-2", {}));
+  plugin.tell({ jsonrpc: "2.0", id: "records-2", result: { records: [] } });
+  expect(await plugin.next()).toMatchObject({
+    id: 2,
+    result: { checkpoint: ["a site", "a token", ["n", null]] },
+  });
+  // Refused: the handler sees it, and here lets it end the plugin.
+  plugin.ask(3, "jobs.run", { job: "sync", checkpoint: null });
+  await plugin.next();
+  const error = { code: -32600, message: "no" };
+  plugin.tell({ jsonrpc: "2.0", id: "records-3", error });
+  expect(await plugin.exitCode).toBe(1);
+  expect(String(plugin.errors.read())).toContain("refused records.read: no");
+});
+
 it("refuses a version it does not speak", async () => {
   const plugin = served({ activate: () => undefined });
   plugin.ask(1, "initialize", { ...START, apiVersion: 1 });

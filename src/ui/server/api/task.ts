@@ -39,6 +39,7 @@ import {
   foldAttempt,
   withAttempts,
 } from "./attempts.js";
+import { nearMatchDetail } from "./near-matches.js";
 import { gateView, startOf } from "./overview.js";
 import { stepInDetail } from "./step-ins.js";
 import { sendBlob, sendPage, SHA256 } from "./blobs.js";
@@ -170,6 +171,7 @@ async function taskDetailView(
   if (detail.createdBy !== undefined) view.createdBy = detail.createdBy;
   view.decisions = detail.decisions;
   view.nearMatch = detail.nearMatch;
+  Object.assign(view, nearMatchDetail(store, taskId));
   const startedBy = startOf(facts);
   if (startedBy !== undefined) view.startedBy = startedBy;
   if (detail.delivery !== undefined) {

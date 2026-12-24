@@ -50,6 +50,40 @@ export const EDGE_GATE_CASES: Case[] = [
     expect: [["gate/rework-unknown-answer", F]],
   },
   {
+    name: "gate: x-ofs.cancel names an answer the gate does not declare",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CHECK, "gates", "signoff", "x-ofs", "cancel"], ["maybe"]),
+    expect: [["gate/cancel-answer", F]],
+  },
+  {
+    name: "gate: x-ofs.cancel names an answer x-ofs.rework names too",
+    base: "full",
+    mutate: (f) => {
+      f.set(F, [...CHECK, "gates", "signoff", "x-ofs", "rework"], ["no"]);
+      f.set(F, [...CHECK, "gates", "signoff", "x-ofs", "cancel"], ["no"]);
+    },
+    expect: [["gate/cancel-answer", F]],
+  },
+  {
+    name: "gate: an answer in x-ofs.cancel needs no condition on an edge",
+    base: "full",
+    mutate: (f) => {
+      f.set(F, [...CHECK, "gates", "signoff", "x-ofs", "cancel"], ["no"]);
+      const yes = { when: { gate: "signoff", equals: "yes" } };
+      f.set(F, [...CHECK, "to", 0, "x-ofs"], yes);
+      f.set(F, [...CHECK, "to", 1, "x-ofs"], yes);
+    },
+    expect: [],
+  },
+  {
+    name: "gate: requested is the only word x-ofs.openIf takes",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CHECK, "gates", "auto", "x-ofs", "openIf"], "never"),
+    expect: [["schema/pattern", F]],
+  },
+  {
     name: "request: maxCriteria is a count from 1 to 50",
     base: "full",
     mutate: (f) => f.set(F, ["x-ofs", "request"], { maxCriteria: 0 }),

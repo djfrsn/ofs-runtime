@@ -78,7 +78,8 @@ it runs a command. The runner is killed, twice, alone or with its group. Broken 
 theirs still runs 10 seconds later.
 
 What it adds: `test/runtime/stop-process.test.ts` and `command-runner.test.ts` hold this for the
-commands of a stage. Nothing held it for what an agent started. It is a scenario of its own, and not
+commands of a stage, and `agent-children.test.ts` for what one agent started. Here four agents have to be
+ended at once, by the command as it is built. It is a scenario of its own, and not
 a part of `killed-runner`, so that each fault has its own finding.
 
 ### long-log
@@ -167,14 +168,15 @@ depend on the speed of the machine. Lower them when the workflow has shown a wee
 | `idle-memory` | 164 to 165 MB | 260 MB | Half as much again |
 | `many-tasks` | At most 6 at once of 6; 24 to 30 s | The slots; 240 s | The slots are exact. The time is only a stop for one that hangs |
 | `killed-runner` | 90 s, and 277 s at 90 tasks and 20 kills when a task was stuck | 420 s | The kills and the 160 s to end, twice |
-| `killed-agents` | See below | None left after 10 s | A command of a stage has 2 s to end ([`execution.md`](execution.md)) |
+| `killed-agents` | None left, three times in a row | None left after 10 s | A command of a stage has 2 s to end ([`execution.md`](execution.md)) |
 | `long-log` | `ofs tasks` 400 to 611 ms, `ofs show` 148 to 242 ms, the server at most 84 ms (95th percentiles) | 1,500 ms | What a person calls at once |
 | `long-log`, memory | 404 MB; 519 MB after 2,400 reads, where it levels off | 700 MB | A third over the level it reaches. A server that kept every answer reached 783 MB |
 | `work-pool` | At most 4 units of 4; the longest wait 17 to 36 s | The pool; 120 s | A command is passed for 60 s at most, and then waits for those before it |
 
-`killed-agents` is broken as of 2026-12-24: the children of a killed runner's agents stay. `killed-runner` is broken
-by some runs: a `git` killed in the middle of its work leaves its lock file, and the task can never commit
-again. Both are faults of the runtime, not of the scenarios.
+Two scenarios found faults of the runtime that are mended since. `killed-agents` was broken by every run until
+each agent got a watch that ends what it started ([`harness.md`](harness.md#when-the-runner-is-killed)), and
+`killed-runner` by some runs until the runtime learned to remove the lock file that a killed `git` leaves
+([`execution.md`](execution.md#git-locks)).
 
 ## On a schedule
 

@@ -27,6 +27,13 @@ import {
   uninstallPlugin,
   type PluginRecord,
 } from "../../plugins/store.js";
+import {
+  manifestNow,
+  missingOf,
+  missingText,
+  purgeSupplied,
+  suppliedTo,
+} from "../../plugins/settings-store.js";
 import { subscribedText } from "../../plugins/subscription.js";
 import { readConfig } from "../../registry/config.js";
 import { findFactory } from "../../registry/registry.js";
@@ -56,7 +63,7 @@ export async function run(
 }
 
 /** As `run`, for a person only: refused before anything is read (docs/cli.md, "Who can answer a gate"). */
-function runForPerson(
+export function runForPerson(
   context: CliContext,
   action: string,
   work: (env: NodeJS.ProcessEnv) => string | Promise<string>,
@@ -76,6 +83,25 @@ const listed = (names: readonly string[]) =>
 
 const subscribes = ({ events }: Pick<PluginManifest, "events">) =>
   `subscribes to: ${listed(events.map(subscribedText))}`;
+
+/** What the plugin is handed of a person's credentials, in words for whoever grants it. */
+const credentialLines = ({
+  credentials = [],
+}: Pick<PluginManifest, "credentials">): string[] =>
+  credentials.map(
+    ({ name, label, for: purpose }) =>
+      `  is handed the credential ${name} (${label}) whenever it runs for a delivery or a job, for: ${purpose}`,
+  );
+
+/** What is still missing before the plugin is started for a factory: one line, or none. */
+function missingLines(
+  manifest: PluginManifest,
+  factory: string,
+  env: NodeJS.ProcessEnv,
+): string[] {
+  const missing = missingOf(suppliedTo(manifest, factory, env));
+  return missing.length === 0 ? [] : [plain(missingText(missing))];
+}
 
 /** How deliveries to a plugin for one factory stand, in a line. */
 function deliveryText(id: string, factory: string, d: DeliveryState): string {
@@ -128,6 +154,7 @@ function newPluginText(verb: string, record: PluginRecord): string {
       : `  digest: ${record.digest}`,
     `  asks for: ${listed(permissions)}`,
     `  ${subscribes(record.manifest)}`,
+    ...credentialLines(record.manifest),
     `  not enabled yet; enable it with: ofs plugin enable ${id} --factory <factory>`,
   ].join("\n");
 }
@@ -157,8 +184,15 @@ export function enableAction(
     const { permissions } = enablePlugin(id, factory, env);
     // Enabling again is how a person lets a paused plugin go on.
     resumeDelivery(factory.id, id, env);
-    const { manifest } = readPlugin(id, env);
-    return `enabled ${id} for ${factory.name} (${factory.id}) on this machine\n  granted: ${listed(permissions)}\n  ${subscribes(manifest)}\n  try it with: ofs plugin doctor ${id}`;
+    const manifest = manifestNow(id, env);
+    return [
+      `enabled ${id} for ${factory.name} (${factory.id}) on this machine`,
+      `  granted: ${listed(permissions)}`,
+      `  ${subscribes(manifest)}`,
+      ...credentialLines(manifest),
+      ...missingLines(manifest, factory.id, env).map((line) => `  ${line}`),
+      `  try it with: ofs plugin doctor ${id}`,
+    ].join("\n");
   });
 }
 
@@ -205,48 +239,49 @@ export function uninstallAction(
     // What an uninstalled plugin left behind can still be purged.
     const installed = listPlugins(env).some((p) => p.manifest.id === id);
     if (installed || !purge) await uninstallPlugin(id, env);
+    const hadSettings = purge && purgeSupplied(id, env);
     const purged = purge ? purgePlugin(id, env) : 0;
     // Neither installed nor remembered: an id nobody knows, refused as one.
-    if (!installed && purged === 0) readPlugin(id, env);
+    if (!installed && !hadSettings && purged === 0) readPlugin(id, env);
     const done = installed
       ? `uninstalled ${id} and disabled it everywhere`
       : `${id} is not installed`;
     return purge
-      ? `${done}; removed the ${purged} records it stored, how far it was delivered events and the checkpoints of its jobs`
-      : `${done}; the records it stored are kept, and so are how far it was delivered events and the checkpoints of its jobs; remove them with: ofs plugin uninstall ${id} --purge`;
+      ? `${done}; removed the ${purged} records it stored, how far it was delivered events, the checkpoints of its jobs and what was set for it`
+      : `${done}; the records it stored are kept, and so are how far it was delivered events, the checkpoints of its jobs and what was set for it; remove them with: ofs plugin uninstall ${id} --purge`;
   });
 }
 
 /** A plugin as `ofs plugin list` gives it. A link is read as it is now, a copy as it was installed. */
 function listedPlugin(record: PluginRecord, env: NodeJS.ProcessEnv) {
-  const enabledFor = bindingsOf(record.manifest.id, env).map((b) => {
-    const { id } = record.manifest;
-    const delivery = readDelivery(b.factory.id, id, env);
-    const jobs = jobReports(id, b, env);
-    const about =
-      delivery === undefined ? b.factory : { ...b.factory, delivery };
-    return jobs.length === 0 ? about : { ...about, jobs };
-  });
-  if (record.kind === "installed") {
-    const { id, name, version, permissions, events } = record.manifest;
-    const { kind, digest } = record;
-    return { id, name, version, kind, digest, permissions, events, enabledFor };
-  }
-  const state = packageState(record, env);
+  const state =
+    record.kind === "link" ? packageState(record, env) : { ok: false as const };
   const manifest = state.ok ? state.package.manifest : record.manifest;
-  const { id, name, version, permissions, events } = manifest;
-  const { kind, path } = record;
-  const link = {
+  const { id, name, version, permissions, events, credentials } = manifest;
+  const enabledFor = bindingsOf(record.manifest.id, env).map((b) => {
+    const delivery = readDelivery(b.factory.id, record.manifest.id, env);
+    const jobs = jobReports(record.manifest.id, b, env);
+    const missing = missingOf(suppliedTo(manifest, b.factory.id, env));
+    return {
+      ...b.factory,
+      ...(delivery && { delivery }),
+      ...(jobs.length > 0 && { jobs }),
+      ...(missing.length > 0 && { missing }),
+    };
+  });
+  const about = {
     id,
     name,
     version,
-    kind,
-    path,
     permissions,
     events,
+    ...(credentials && { credentials }),
     enabledFor,
   };
-  return state.ok ? link : { ...link, problem: state.problem };
+  if (record.kind === "installed")
+    return { ...about, kind: record.kind, digest: record.digest };
+  const link = { ...about, kind: record.kind, path: record.path };
+  return "problem" in state ? { ...link, problem: state.problem } : link;
 }
 
 function listText(plugin: ReturnType<typeof listedPlugin>): string {
@@ -263,17 +298,21 @@ function listText(plugin: ReturnType<typeof listedPlugin>): string {
       : `  folder: ${plugin.path}`,
     `  asks for: ${listed(plugin.permissions)}`,
     `  subscribes to: ${listed(plugin.events.map(subscribedText))}`,
+    ...credentialLines(plugin),
     `  enabled for: ${listed(factories)}`,
   ];
   for (const factory of plugin.enabledFor) {
-    if ("delivery" in factory)
+    if (factory.missing !== undefined)
+      lines.push(
+        `  for ${factory.name}, ${plain(missingText(factory.missing))}`,
+      );
+    if (factory.delivery !== undefined)
       lines.push(
         `  deliveries for ${factory.name}: ${deliveryText(plugin.id, factory.id, factory.delivery)}`,
         ...skippedLines(factory.delivery),
       );
-    if ("jobs" in factory)
-      for (const job of factory.jobs)
-        lines.push(`  for ${factory.name}, ${jobText(job)}`);
+    for (const job of factory.jobs ?? [])
+      lines.push(`  for ${factory.name}, ${jobText(job)}`);
   }
   if ("problem" in plugin) lines.push(`  problem: ${plain(plugin.problem)}`);
   return `${lines.join("\n")}\n`;

@@ -7,10 +7,17 @@
  * repository's common git directory: two paths of one repository share a turn, two repositories
  * do not. Another process (a second runner, `ofs clean`, the user's own git) is not part of
  * that turn, so a command that failed for a half-written folder or a held lock is tried again a
- * few times. Nothing is written for either, so a killed process leaves nothing behind.
+ * few times. Nothing is written for either, so a killed process leaves nothing behind. A lock that
+ * stays longer is waited for outside the turn, or removed when it is dead (`git-locks.ts`).
  */
 import { setTimeout as sleep } from "node:timers/promises";
-import { commonDirOf, git, realPath, type GitResult } from "./git.js";
+import {
+  commonDirOf,
+  git,
+  realPath,
+  UNTRANSLATED,
+  type GitResult,
+} from "./git.js";
 
 /** The waits before each new try. With git's own short wait for a lock, about a second in all. */
 const WAITS_MS = [50, 100, 150, 200];
@@ -25,9 +32,6 @@ const BUSY = [
   /Unable to create '.+\.lock': File exists/,
   /could not lock config file .+: File exists/,
 ];
-
-/** git's messages untranslated, whatever the user's language: `BUSY` is matched against them. */
-const UNTRANSLATED = { LANGUAGE: "C" };
 
 /** The end of the last command given a turn, by common git directory. It never rejects. */
 const turns = new Map<string, Promise<void>>();

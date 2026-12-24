@@ -23,6 +23,7 @@ import {
   type Defaults,
   type StageSettings,
 } from "../../exec/config.js";
+import { onlyOnRequest } from "../../exec/edge-gate.js";
 import { checkCapabilities } from "../../harness/capabilities.js";
 import { resolveAdapters } from "../../harness/adapters.js";
 import { validateFactory } from "../../load/index.js";
@@ -32,6 +33,7 @@ import type {
   EffectiveFactory,
   EffectiveHarness,
   EffectiveWorker,
+  Gate,
   Scope,
   Stage,
 } from "../../model/types.js";
@@ -136,14 +138,19 @@ function edgeViews(
   );
 }
 
+function opensBy(stage: Stage, gate: Gate): MapGateView["opens"] {
+  if (onlyOnRequest(gate)) return "requested";
+  if (gateCondition(gate) !== undefined) return "when";
+  return gateSettings(stage, gate).openIf ? "openIf" : "always";
+}
+
 function gateViews(stage: Stage): MapGateView[] {
   return stage.gates.map((gate) => {
     const settings = gateSettings(stage, gate);
     const when = gateCondition(gate);
     const view: MapGateView = {
       name: gate.name,
-      opens:
-        when !== undefined ? "when" : settings.openIf ? "openIf" : "always",
+      opens: opensBy(stage, gate),
       prompt: gate.prompt,
       outputs: gate.outputs,
     };

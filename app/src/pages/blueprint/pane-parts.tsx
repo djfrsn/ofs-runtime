@@ -309,5 +309,6 @@ export function ToFix({ map }: { readonly map: FactoryMapData }) {
 export function opensWords(gate: GateData): string {
   if (gate.opens === "when") return `opens when: ${gate.when ?? ""}`;
   if (gate.opens === "openIf") return "opens when a command says so";
+  if (gate.opens === "requested") return "opens only when the agent asks";
   return "opens on every task";
 }

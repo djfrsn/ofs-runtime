@@ -211,7 +211,7 @@ signal above finds a task's work, the same look asks which of the target's new c
 of it. It records the best one on the task and **resolves nothing**: a person says whether it is the
 task's work.
 
-The rule (decisions D-near-match-1 to D-near-match-6):
+The rule (decisions D-near-match-1 to D-near-match-6, and D-looks-finished-1 to -6 for the control room):
 
 - Of the lines the task added or removed, it counts how many the commit adds or removes too, **in the
   same file**. A line has to be the same to the last character, and one that is there twice needs two.
@@ -262,9 +262,11 @@ waits: the runner may have found a better one meanwhile. Who may answer is who m
 resolution end the one that waits. If the task fails again, a commit nobody said no to may be offered
 once more. The task counts as failed in every number, whatever the answer.
 
-The control room's API carries it in the task's detail and in the list of what waits on a person
-([`ui/inbox.md`](ui/inbox.md)). The task page lists the event among the others; no page
-offers the two answers yet.
+The control room asks the same question. The page of the task says **This failed task looks
+finished**, with the two lists of what differs and the two answers, which do what `--confirm` and
+`--refuse` do and name the commit that was on the page
+([`ui/task.md`](ui/task.md#a-task-that-looks-finished)); the Dashboard's Inbox has it among what
+waits on you ([`ui/dashboard.md`](ui/dashboard.md)).
 
 ### `ofs register <path> [--checkout owner/name=<dir> ...] [--branch <name> | --worktree] [--json]`
 
@@ -2009,6 +2011,44 @@ refused: over-rows.view.json
 ```
 
 ### `ofs plugin <command>`: install, enable and check plugins, see [`plugins.md`](plugins.md)
+
+### `ofs plugin set <id> <name> [<value>] --factory <factory> [--from-env <variable>] [--from-command <command>]`
+
+Sets what a plugin needs for one registered factory: a [setting](plugins.md#settings) to `<value>`, or
+the source of a [credential](plugins.md#credentials), a variable of the runner's environment or a
+command whose standard output it is. `<name>` is one the plugin's manifest declares. Set again, it is
+replaced. A person's command: it is refused inside a coding agent's session.
+
+A value that does not fit its declaration, a name the plugin does not declare and a value given for a
+credential are refused with exit 2, and what was set before stays. A value that begins with a hyphen
+and is no number goes after `--`. The answer says what is still missing before the plugin is started.
+
+`ofs plugin unset <id> <name> --factory <factory>` takes it back, and says so when there was nothing.
+
+```console
+$ ofs plugin set example.tracker pages many --factory work
+error: pages: "many" is not a whole number; nothing was changed
+```
+
+### `ofs plugin settings <id> --factory <factory> [--json]`
+
+Shows the settings and credentials the plugin declares and how each stands for the factory: the value
+of a setting, or its default, and the source of a credential, never its value. It reads only, asks no
+source and starts no plugin, and an agent may run it. With `--json` it prints
+`{"plugin", "factory": {"id", "name"}, "settings", "credentials", "missing"}`: each setting as it is
+declared, with `from` (`set`, `default` or `none`) and its `value` where it has one, each credential
+with its `source` (`{"env"}` or `{"command"}`), both with a `problem` when it keeps the plugin from
+being started, and in `missing` the `kind`, `name`, `why` and `command` of each such problem.
+
+Exit 0 when they were read, also when something is missing; 2 for an unknown factory or plugin.
+
+```console
+$ ofs plugin settings example.tracker --factory work
+example.tracker for work (work-1a2b3c4d)
+  site (Address of the tracker), text, required: "https://tracker.example"
+  pages (Pages read in one run), whole number: 5 (its default)
+  credential token (API token), for: reading the issues of the site: from the variable TRACKER_TOKEN of the runner's environment
+```
 
 ### `ofs plugin records --factory <factory> [<plugin>] [--task <task>] [--limit <n>] [--json]`
 

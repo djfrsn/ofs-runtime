@@ -25,6 +25,7 @@ const DRAWN = {
   outside: "M7 17L17 7M9 7h8v8",
   send: "M12 19V5M6 11l6-6 6 6",
   add: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
   // The stages of the design, each with a mark of its own.
   triage:
     "M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3L7 7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7",
@@ -46,6 +47,10 @@ const DRAWN = {
   folder: "M3.5 6.5h6l2 2.5h9V19h-17z",
   trigger:
     "M4.3 5.5a2.2 2.2 0 1 0 4.4 0 2.2 2.2 0 1 0-4.4 0M4.3 18.5a2.2 2.2 0 1 0 4.4 0 2.2 2.2 0 1 0-4.4 0M15.3 7.5a2.2 2.2 0 1 0 4.4 0 2.2 2.2 0 1 0-4.4 0M6.5 7.7v8.6M17.5 9.7c0 4-4.5 4.3-6.5 6",
+  // What the application promises, and how the numbers of it compare.
+  target:
+    "M4 12a8 8 0 1 0 16 0 8 8 0 1 0-16 0M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0M11.6 12a.4.4 0 1 0 .8 0 .4.4 0 1 0-.8 0",
+  bars: "M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6",
   // What the runtime does itself, and a command it runs.
   runtime:
     "M8.8 12a3.2 3.2 0 1 0 6.4 0 3.2 3.2 0 1 0-6.4 0M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M18.5 5.5l-1.9 1.9M7.4 16.6l-1.9 1.9",

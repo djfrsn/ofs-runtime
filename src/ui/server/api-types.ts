@@ -5,7 +5,11 @@
  */
 
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
-import type { NearMatchView } from "./api/near-match-types.js";
+import type {
+  LooksFinishedView,
+  NearMatchDetail,
+  NearMatchView,
+} from "./api/near-match-types.js";
 import type { StepInDetail, StepInRow } from "./api/step-ins-types.js";
 
 export type TaskStatus =
@@ -187,6 +191,11 @@ export interface OverviewResponse {
   failed: FailedTaskView[];
   /** Held tasks of every factory, the latest first. A gate that is among `gates` is not repeated. */
   held?: HeldTaskView[];
+  /**
+   * The failed and cancelled tasks of every factory whose near match waits for an answer. A failed
+   * one is among `failed` too. Absent from a server of a version that does not say.
+   */
+  looksFinished?: LooksFinishedView[];
   factories: FactoryCardView[];
   /** Registered factories whose state cannot be read (none yet, a newer schema, ...). */
   problems: FactoryProblemView[];
@@ -341,6 +350,15 @@ export interface TaskRowView extends StepInRow {
   startedBy?: TaskStartView;
   /** Why a failed task failed, as its record says; absent for any other, and where none is recorded. */
   failureReason?: string;
+  /** What the last run of its application's guarantees found; absent for a task without any. */
+  guarantees?: GuaranteeCountsView;
+}
+
+/** How many guarantees one run found kept and broken, and how many it could not judge. */
+export interface GuaranteeCountsView {
+  kept: number;
+  broken: number;
+  error: number;
 }
 
 /** A task a person finished by hand, as the log records it (`ofs resolve`, 335). */
@@ -562,7 +580,10 @@ export interface CriteriaProposalView {
   waiting: boolean;
 }
 
-export interface TaskDetailView extends TaskRowView, StepInDetail {
+export interface TaskDetailView
+  extends TaskRowView,
+    StepInDetail,
+    NearMatchDetail {
   /** The latest criteria the factory proposed for the task; absent when it proposed none. */
   criteriaProposal?: CriteriaProposalView;
   /** Where the task's factory was read from; absent for a task created before it was recorded. */
@@ -749,8 +770,11 @@ export interface MapEdgeView {
 /** A gate of a stage, and how it opens. */
 export interface MapGateView {
   name: string;
-  /** `always`: unconditional. `when`: the scope's worker decides. `openIf`: a command decides. */
-  opens: "always" | "when" | "openIf";
+  /**
+   * `always`: unconditional. `when`: the scope's worker decides. `openIf`: a command decides.
+   * `requested`: only when the stage's agent asks for it.
+   */
+  opens: "always" | "when" | "openIf" | "requested";
   /** The condition, for `opens: when`. */
   when?: string;
   /** The command, for `opens: openIf`. */

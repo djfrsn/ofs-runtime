@@ -81,7 +81,10 @@ export type Report = z.infer<typeof Report>;
 const Whole = z.object({ testResults: z.array(z.unknown()) });
 
 export interface FileSpan {
-  /** The file as a path from the repository's root, with forward slashes. */
+  /**
+   * The file with forward slashes, as a path from the repository's root; its whole path when it
+   * cannot be placed in the repository.
+   */
   readonly name: string;
   readonly seconds: number;
 }
@@ -145,20 +148,90 @@ function slashes(path: string): string {
   return path.replaceAll("\\", "/");
 }
 
-/** The file as a path from `root`; a file outside it keeps its whole path. */
-function fromRoot(name: string, root: string): string {
-  const file = slashes(name);
+/** The file as a path from `root`, or undefined when it is outside it. */
+function fromRoot(file: string, root: string): string | undefined {
   const folder = `${slashes(root).replace(/\/+$/, "")}/`;
   return file.toLowerCase().startsWith(folder.toLowerCase())
     ? file.slice(folder.length)
-    : file;
+    : undefined;
+}
+
+/** Each way to cut a path in two at a slash: the folder before it, and the rest. */
+function cuts(file: string): { folder: string; rest: string }[] {
+  return [...file.matchAll(/\//g)].map(({ index }) => ({
+    folder: file.slice(0, index),
+    rest: file.slice(index + 1),
+  }));
+}
+
+/**
+ * How many of `names` each folder places when it is taken for a checkout of the repository: the
+ * names whose rest after it is one of the repository's `files`. A folder named as a top-level
+ * folder of the repository is left out: `<checkout>/app` is not a checkout, though
+ * `app/test/x.test.ts` would read as `test/x.test.ts` from there.
+ */
+function checkouts(
+  names: Iterable<string>,
+  files: ReadonlySet<string>,
+): Map<string, number> {
+  const inside = new Set(
+    [...files]
+      .filter((file) => file.includes("/"))
+      .map((file) => file.slice(0, file.indexOf("/"))),
+  );
+  const placed = new Map<string, number>();
+  for (const name of names) {
+    for (const { folder, rest } of cuts(name)) {
+      if (!files.has(rest)) continue;
+      if (inside.has(folder.slice(folder.lastIndexOf("/") + 1))) continue;
+      placed.set(folder, (placed.get(folder) ?? 0) + 1);
+    }
+  }
+  return placed;
+}
+
+/**
+ * Names the files of a report by their paths in the repository. A file under `root`, the checkout
+ * this runs in, is the path from there. Any other was written in another checkout, on this system
+ * or another. The report does not say where that was, but its files do: of the folders above a
+ * file, it is the one that places the most files of the report. A file whose rest after it is none
+ * of `files`, or that two folders place equally well, keeps its whole path.
+ */
+function namer(
+  report: Report,
+  root: string,
+  files: ReadonlySet<string>,
+): (name: string) => string {
+  const elsewhere = new Set(
+    report.testResults
+      .map(({ name }) => slashes(name))
+      .filter((file) => fromRoot(file, root) === undefined),
+  );
+  const placed = checkouts(elsewhere, files);
+  return (name) => {
+    const file = slashes(name);
+    const here = fromRoot(file, root);
+    if (here !== undefined) return here;
+    const [best, second] = cuts(file)
+      .map(({ folder, rest }) => ({ rest, count: placed.get(folder) ?? 0 }))
+      .toSorted((a, b) => b.count - a.count);
+    if (best === undefined || best.count === (second?.count ?? 0)) return file;
+    return files.has(best.rest) ? best.rest : file;
+  };
 }
 
 /**
  * One span for each file that ran a test. A file of the root suite that two projects run is in
  * the report twice and gives two spans. A file whose tests were all skipped gives none.
+ * `files` are the paths of the repository's files, to name the files of a report that was written
+ * in another checkout than the one at `root`; without them those keep their whole paths.
  */
-export function fileSpans(report: Report, root: string): FileSpan[] {
+export function fileSpans(
+  report: Report,
+  root: string,
+  files: ReadonlySet<string> = new Set(),
+): FileSpan[] {
+  const nameOf = namer(report, root, files);
   const spans: FileSpan[] = [];
   for (const result of report.testResults) {
     const { startTime, endTime } = result;
@@ -169,7 +242,7 @@ export function fileSpans(report: Report, root: string): FileSpan[] {
     const milliseconds = endTime - startTime;
     if (!ran || !Number.isFinite(milliseconds) || milliseconds <= 0) continue;
     spans.push({
-      name: fromRoot(result.name, root),
+      name: nameOf(result.name),
       seconds: milliseconds / 1000,
     });
   }
@@ -251,6 +324,18 @@ export function overBudget(
     over.total = `${totalSeconds.toFixed(1)} s over ${files} files, pinned ${pin.totalSeconds} s`;
   }
   return over;
+}
+
+/** The spans as they would be with each named file at the limit for one file, where it is over it. */
+export function atLimit(
+  spans: readonly FileSpan[],
+  names: ReadonlySet<string>,
+  pin: SuitePin,
+): FileSpan[] {
+  return spans.map(({ name, seconds }) => ({
+    name,
+    seconds: names.has(name) ? Math.min(seconds, pin.fileSeconds) : seconds,
+  }));
 }
 
 function lowered(pinned: number, highest: number, margin: number): number {

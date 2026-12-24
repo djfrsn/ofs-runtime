@@ -72,6 +72,35 @@ describe("the entry stage of a factory that delivers", () => {
     expect(deliveryEntryRefusal(gated(), "ship")).toBeUndefined();
   });
 
+  it("does not count a gate that opens only when an agent asks for it", () => {
+    const factory = makeFactory({
+      name: "asks",
+      root: "/tmp/asks",
+      workers: { boss: { role: "foreman" }, worker: {} },
+      blueprint: {
+        worker: "boss",
+        start: "implement",
+        stages: {
+          implement: {
+            worker: "worker",
+            to: "deliver",
+            gates: {
+              blocked: {
+                prompt: "Only when you cannot go on.",
+                outputs: "go-on or stop",
+                x: { openIf: "requested" },
+              },
+            },
+          },
+          deliver: DELIVERS,
+        },
+      },
+    });
+    expect(deliveryEntryRefusal(factory, "implement")).toContain(
+      "without passing a review stage or a gate",
+    );
+  });
+
   it("refuses a stage that reaches the delivery with neither", () => {
     const refusal = deliveryEntryRefusal(gated(), "polish");
     expect(refusal).toContain("stage polish");

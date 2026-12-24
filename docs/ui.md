@@ -328,8 +328,8 @@ those words beside it.
 
 First the **open gates** of every factory, oldest first. Each one shows, for one gate:
 
-- the question as the gate presented it, and what the stage presented (or what the worker asked,
-  for a gate asked for mid-work);
+- the question as the gate presented it, and what the stage presented (for a gate asked for
+  mid-work, the worker's question alone);
 - the permitted answers, or the expected free text;
 - the exact `ofs answer <gate-id> <answer>` command for each permitted answer, each with a copy
   button, and the note that **only a person answers, in their own terminal**: this page cannot;
@@ -422,7 +422,7 @@ Click a stage, or Tab to it and press Enter or Space, and its **definition** ope
 the scope, the worker and what it runs on, the session mode, the visit and attempt limits, every
 transition with its condition, the prompt, the inputs, the outputs and the output schema, the checks
 with their commands and timeouts, the gates (with **how each one opens**: always, by `when` — the
-scope worker decides — or by `x-ofs.openIf`, a command), the review and proof-plan settings, the
+scope worker decides —, by `x-ofs.openIf`, a command, or only when the agent asks), the review and proof-plan settings, the
 **permission policy** its agent answers tool requests under, and the **recent visits** of that stage
 with a link to each task. The open stage is in the address (`?stage=<name>`), so it can be linked
 to; a picker above the graph moves to another factory, and the navigation's **Map** always goes to
@@ -1042,18 +1042,19 @@ Documents (`--attach`), `--stage`, `--risk`, `--effort` and `--onto` are not tak
 needs one is started from a terminal.
 
 **A person's commands for a task** are `POST /api/act/task/cancel`, `.../retry`, `.../resolve`,
-`.../accept` and `.../say`, behind the same checks. The address names the command, and a body that names one is
+`.../confirm`, `.../refuse`, `.../accept` and `.../say`, behind the same checks. The address names the command, and a body that names one is
 refused. The body is `task` (its id or its ticket key) and what the command takes: `reason` for a
 cancel, `note` for a retry, `note` (required) and `commit` (4 to 40 hexadecimal digits) for a
-resolve, `text` (the exact words) and `to` (a worker; without it the one `ofs say` would choose) for
+resolve, `commit` (the whole id of the one the person was shown) for a confirm and a refuse, which
+answer [a near match](cli.md#a-near-match), `text` (the exact words) and `to` (a worker; without it the one `ofs say` would choose) for
 a message. Each goes through the function its command calls (`cancelTask`, `retryTask`,
-`resolveTask`, `acceptFactoryChange`, `sendMessage`, and `acceptFactoryChangeAsDelegate` for a delegate), so the
+`resolveTask`, `answerNearMatch`, `acceptFactoryChange`, `sendMessage`, and `acceptFactoryChangeAsDelegate` for a delegate), so the
 log holds what `ofs cancel`, `ofs retry`, `ofs resolve`, `ofs accept` and `ofs say` write, with `channel:
 "control-room"` and the actor's `via: "control-room"`. The answer is the task's id, its factory's
 id, its status and `runnerAlive`. A session that is nobody, and a delegate that gives a person's
 command or has no `accept` entry for the factory, is answered 403; a task or a worker that is not there 404; a
 task that is not in a state for the command (one that ended, one that did not fail, one with no
-change to accept) and a message without words 409, in the runtime's sentence; factory files that do not validate 422. Every
+change to accept, one with no near match that waits or with another commit than the one named) and a message without words 409, in the runtime's sentence; factory files that do not validate 422. Every
 refusal carries the command for a terminal, and none names a folder of this machine.
 
 The server continues no task after a retry or an accept: a runner does, and without one the task
@@ -1267,7 +1268,7 @@ task in flight.
 | GET only, outside `/api/act/` | [Security model](#security-model) | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |
 | Text of a log is never markup | the same | the page's own check (`app/quality/source-rules.ts`, `app/src/page-source.test.ts`) |
 | Every library of the page runs under the policy | [`proof-results.md`](design/proof-results.md) | `test/browser/next/proof.test.ts` (`npm run test:browser`), on the same server function; by hand once on `ofs start --serve` |
-| The runtime never stores or logs a credential value, and reads one only from a request, to hash it | [`CONTRIBUTING.md`](../CONTRIBUTING.md), bent as said above | `serve-host.test.ts` ("…keeps the token nowhere"); `access.test.ts` ("refuses a value that is not a digest, without repeating it") |
+| The runtime never stores or logs a credential value, and the server reads one only from a request, to hash it | [`CONTRIBUTING.md`](../CONTRIBUTING.md), bent as said above | `serve-host.test.ts` ("…keeps the token nowhere"); `access.test.ts` ("refuses a value that is not a digest, without repeating it") |
 | A hosted server refuses to start open | [`direction.md`](design/direction.md#decisions), "Serving" | `serve-host.test.ts` ("refuses to start open, before anything is opened"; `ofs restart` the same); `access.test.ts` ("does not start open…"); `serve-supervised.test.ts` (the server's process, started by hand, refuses as the runner does) |
 | Nothing in the server ends the runner or a task; the server ends with the runner | this section | `serve-supervised.test.ts` (killed in a request; failing at every start; a home that cannot be written; the runner's stop); `test/runtime/stop-process.test.ts` (a runner that is killed takes its server with it) |
 | A plugin runs in its own process, with a short list of variables | [`plugins.md`](plugins.md) | `test/plugins/`. Neither process of `ofs start --serve` starts a plugin: only `ofs plugin` does today |

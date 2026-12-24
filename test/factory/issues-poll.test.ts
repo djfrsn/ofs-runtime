@@ -3,8 +3,10 @@
  * become items, and how an issue's text is split into the request and the acceptance criteria.
  * An issue's text reaches an agent, so who may cause that is what these tests hold.
  */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type Issue, itemsOf, splitBody } from "../../factory/poll/issues.mjs";
+import { deliveryBody } from "../../src/deliver/description.js";
 
 function issue(over: Partial<Issue> = {}): Issue {
   return {
@@ -24,8 +26,9 @@ describe("factory/poll/issues.mjs", () => {
       {
         key: "issue-7",
         ticket: "I-7",
-        request:
-          "Refresh the list\n\nThe list is stale.\n\nFrom issue 7: https://example.test/issues/7",
+        request: expect.stringMatching(
+          /^Refresh the list\n\nThe list is stale\.\n\nFrom issue 7: https:\/\/example\.test\/issues\/7\n\n[^\n]+\n\nFixes #7$/,
+        ),
         criteria: [
           "Given a poll, when it ends, then the list shows it.",
           "Given no poll, then nothing changes.",
@@ -66,5 +69,55 @@ describe("factory/poll/issues.mjs", () => {
       splitBody("1. a step\n\n### Acceptance criteria:\n1) one\n"),
     ).toEqual({ text: "1. a step", criteria: ["one"] });
     expect(splitBody(null)).toEqual({ text: "", criteria: [] });
+  });
+});
+
+describe("the end of an issue", () => {
+  const LINE = /^Fixes #7$/m;
+
+  it("is a line of the request that the pull request's description holds as it is", () => {
+    const [item] = itemsOf([issue()]);
+    const line = item?.request.split("\n").at(-1) ?? "";
+    expect(line).toBe("Fixes #7");
+    // The stage that writes the description is told what to do with it, in the request and in its
+    // own prompt.
+    expect(item?.request).toContain("end the summary with an empty line");
+    expect(
+      readFileSync(
+        new URL("../../factory/stages/deliver.md", import.meta.url),
+        "utf8",
+      ),
+    ).toContain("`Fixes #<number>`, end the summary with");
+    // The summary is escaped on its way into the description: the line comes out unchanged.
+    const body = deliveryBody({
+      taskId: "t-abc123",
+      summary: `The list is read again.\n\n${line}`,
+      approach: "Start at list.ts.",
+      keyFunctions: [],
+      commit: "a".repeat(40),
+      ticket: `Ticket: ${item?.ticket}`,
+      testPlan: [],
+    });
+    expect(body).toMatch(LINE);
+  });
+
+  it("is left out for an issue that says it stays open, wherever it says so", () => {
+    const criteria = "## Acceptance criteria\n\n1. one";
+    const bodies = [
+      `The list is stale.\nKeep this issue open\n\n${criteria}`,
+      `The list is stale.\r\n\r\n${criteria}\r\n\r\nKeep this issue open.\r\n`,
+    ];
+    for (const body of bodies) {
+      const [item] = itemsOf([issue({ body })]);
+      expect(item?.request).toBe(
+        "Refresh the list\n\nThe list is stale.\n\nFrom issue 7: https://example.test/issues/7",
+      );
+      expect(item?.criteria).toEqual(["one"]);
+    }
+    // Words about it within a sentence are not the line.
+    const [other] = itemsOf([
+      issue({ body: `Do not keep this issue open for long.\n\n${criteria}` }),
+    ]);
+    expect(other?.request).toMatch(LINE);
   });
 });

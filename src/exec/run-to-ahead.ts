@@ -6,6 +6,7 @@
  */
 import type { Stage } from "../model/types.js";
 import {
+  declaredCancel,
   declaredRework,
   GATE_CHOICE_EVENTS,
   lastGateChoices,
@@ -141,6 +142,7 @@ function nextFrom(
     return action?.kind === "edge" ? [action.to] : undefined;
   }
   const stage = graph.stage(gate.stage);
+  if (declaredCancel(stage, gate.gate, choice)) return undefined;
   const at = stage.gates.findIndex((g) => g.name === gate.gate);
   // A later gate of the stage can still change the edge.
   const last =

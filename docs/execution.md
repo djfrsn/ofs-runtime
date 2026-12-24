@@ -657,7 +657,10 @@ After the stage turn, in this order:
    and does **not** use up an attempt. After the answer the same conversation
    continues the stage (turn `meta.gate` names the gate, the attempt number
    stays). **Choice:** a gate answered mid-work is not evaluated again at
-   completion in that visit.
+   completion in that visit. What the agent changed before it asked is committed
+   in the step that opens the gate, as at the end of a stage (below), and no
+   check runs. An answer the gate lists in `x-ofs.cancel` ends the task instead
+   ([Gates](#gates)).
 3. Validate `outputs` against `x-ofs.outputSchema` (Ajv, all errors). Invalid:
    rejected with the errors. **Choice:** formats (`format: uri`, ...) are not
    checked.
@@ -1373,11 +1376,14 @@ In declaration order, after the stage's work passed its checks:
 | --- | --- |
 | no `when` (or an empty one) | opens |
 | `x-ofs.openIf: { run }` | the command: exit 0 opens. No model call. It is given the task's base ([above](#the-base-a-command-is-given)). **Choice:** takes precedence over `when`; a timeout counts as not open |
+| `x-ofs.openIf: requested` | the stage's agent, by asking for it in the middle of its work. Passed over when the stage is done: nothing runs, no model is asked and no `gate.evaluated` is written (D-blocked-5) |
 | `when` | the scope worker, in a `gate` turn answering `{ "open": true \| false }` (re-asked like edges, bounded by the stage's `maxAttempts`) |
 
 An open gate is a row (and a `gate.opened` event with the prompt, the expected
-outputs, the allowed answers and what the worker presented: the stage outputs,
-or the question). The task becomes `waiting_gate`; `run` returns. Calling `run`
+outputs, the allowed answers and what the worker presented: the stage outputs).
+A gate an agent asked for in the middle of its work has the agent's question as its
+prompt and presents nothing: the declared `prompt` is what the agent was told about
+when to ask (D-blocked-3). The task becomes `waiting_gate`; `run` returns. Calling `run`
 again while the gate is open does nothing and writes nothing.
 
 A gate may have a policy (`x-ofs.autonomy`, [autonomy.md](autonomy.md)). When such a
@@ -1432,6 +1438,28 @@ new criteria the edge must also be one the runtime follows itself (`x-ofs.when`
 on the gate, or a single edge), as without the declaration. `ofs validate`
 refuses an entry that is not one of the gate's answers
 (`gate/rework-unknown-answer`).
+
+`x-ofs.cancel` on a gate lists the answers, among its `x-ofs.answers`, that **cancel the
+task** (D-blocked-2):
+
+```yaml
+gates:
+  blocked:
+    prompt: Only when no choice of your own can finish the task.
+    outputs: "'go-on' with the decision, or 'stop'."
+    x-ofs:
+      answers: [go-on, stop]
+      cancel: [stop]
+      openIf: requested
+```
+
+The task ends as `cancelled` when the next `run` picks the answer up: no edge is followed,
+and an agent that asked in the middle of its work gets no other turn. The reason of
+`task.cancelled` holds the answer, who gave it and its text, and the question of such an agent.
+Without the key an answer to an agent's question always goes back to the agent, whatever it
+says. An edge list that decides on the gate needs no condition for such an answer. `ofs
+validate` refuses an entry that is not one of the gate's answers, or that is in
+`x-ofs.rework` too (`gate/cancel-answer`).
 
 `answerGate(store, gateId, { choice?, text?, channel?, delegate?, rule?, to? }, answeredBy)`
 checks the gate is open and its task is not closed; with `x-ofs.answers` the
@@ -1705,7 +1733,8 @@ log counts each message as delivered once, although an agent whose turn died may
 A task usually starts when a person or an agent starts it. A **poll trigger** starts work that
 arrives by itself: `ofs start` runs a command on a schedule, the command lists items (open issues
 with a label, pull requests to review), and each new item becomes one task, once
-([`examples/poll-factory`](../examples/poll-factory)).
+([`examples/poll-factory`](../examples/poll-factory)). One that starts work when a change has landed
+is in [`guarantees.md`](guarantees.md#after-a-landing).
 
 A poll trigger is an automation (`automations/<name>/automation.md`) with a trigger of
 `provider: schedule` and, in the automation's own `x-ofs`, `poll`:
@@ -2008,6 +2037,65 @@ that is the first push, and the new holder's is then the one refused.
 - `SimulatedCrash` (thrown by the fake agent or a test's `onStep` hook) makes
   `run` exit as a killed process would: nothing is written and the lease is
   kept.
+- A git lock file the runtime cannot tell to be dead fails the task instead
+  (the next section).
+
+### Git locks
+
+A `git` that is killed leaves its lock file behind (`index.lock`, `HEAD.lock`, a
+branch's `.lock`, `config.lock`, `packed-refs.lock`), and every later command
+that needs the lock fails. When a git command the runtime runs for a task meets
+one, the runtime looks at the file four times a second until it is gone or can
+be told to be dead; a dead one is removed, and the command is run again
+(`src/registry/git-locks.ts`, D-dead-lock-1, D-dead-lock-2):
+
+| The lock | It is dead when all of these hold |
+| --- | --- |
+| `index.lock` of the task's own worktree | It belongs to this user and has not changed for 3 seconds; no process has it open; no `git` runs in that worktree or its git directory |
+| Every other lock: `HEAD.lock`, and what is in the checkout that tasks and people share | It belongs to this user and has not changed for 30 seconds; no process has it open; no `git` runs in any worktree of the repository, nor in a folder that is in no known repository |
+
+A `git` whose folder the system does not show counts in both rows. Git's own
+daemons (`fsmonitor--daemon`, `credential-cache--daemon`) do not count: they take
+none of these locks. The processes are read from `/proc` on Linux and with `ps`
+and `lsof` on macOS. Other systems, Windows among them, do not show them, so
+there the runtime removes no lock file; only git's mark `initializing` (below) goes
+there too, on a worktree that has its index.
+
+- **The log.** Each removal is a `workspace.lock_removed` event with the file and
+  the reason, in a transaction of its own right before the file is removed. A
+  runner killed between the two leaves the file, and the next one writes a second
+  event. A runner that lost the task's lease removes nothing.
+- **A lock that stays.** After 120 seconds the step ends and the task fails, with
+  a reason that names the file, how long ago it changed, why it was not removed
+  and what to do. The work stays in the worktree, and `ofs retry` goes on from the
+  same step. Locks that keep coming back end the step in the same way, with the
+  last one named. A cancel or `ofs stop --now` ends the wait at once.
+- **Where.** The commit after a stage, which starts again from its look at the
+  worktree, so what somebody else committed meanwhile is not committed twice; the
+  guard of a turn that may not change files; the move of the branch to the
+  sync's merge; adding the worktree, which waits between two of its turns in the
+  repository and holds up no other task. The sync's fetch and merge write no ref
+  and no index.
+- **When a task goes on.** The dead `index.lock` and `HEAD.lock` of its worktree
+  are removed before its agent works, with one look and no wait. Only when nothing
+  but a `git` whose folder is not shown or no longer exists keeps one does the
+  runtime look again, up to four times in about a second for both files together: on
+  Linux a `git` that is just ending has lost its folder already. A lock that is not
+  known to be dead then stays, and the runtime's command that needs it waits
+  (D-lock-looks-1). A worktree whose
+  `git worktree add` was killed half way is finished first: git marks it as
+  `initializing` until it is done and writes its index last, so without an index
+  its files are written again. Otherwise the missing files would be committed as
+  deleted. When the command was killed before it wrote any file, the worktree's
+  folder is empty or holds only `.git`, and the worktree is made again
+  (`src/registry/half-worktree.ts`, D-dead-lock-5). Writing the files, and making
+  again a worktree git has on record, first wait until no `git` runs that counts
+  for a shared lock, for 120 seconds at most; then the task fails with what to
+  delete. A folder with other files in it
+  that is no worktree is never touched.
+
+What the runtime runs for no task removes no lock: `ofs clean` reports git's
+message, and the fetch of target branches is tried again at its interval.
 
 ## Options for measurement
 
@@ -2088,7 +2176,9 @@ stay in the session table: its next turn, after a gate is answered for
 example, starts a new process and loads the session by its id (`session/load`)
 when the adapter can, and otherwise opens a new session with the replay of the
 earlier turns ([harness.md](harness.md#sessions)). No process is kept alive
-for a task that waits: a gate can stay open for days.
+for a task that waits: a gate can stay open for days. A runner that is killed cannot do this; what
+its agents had started is ended all the same on macOS and Linux, except for the cases
+[harness.md](harness.md#when-the-runner-is-killed) names.
 
 ## Workspaces
 
@@ -2137,7 +2227,8 @@ Within a process, the `git worktree` commands of `prepare`, `ofs clean` and a pr
 clean checkout run one at a time in a repository. When git reports a worktree another
 process is still writing, or a lock another process holds, the command is tried again
 for about a second and then fails with git's message; any other error is reported at
-once (D-worktree-race-1, D-worktree-race-2). A preparation that failed after git made
+once (D-worktree-race-1, D-worktree-race-2). In `prepare`, a lock that is still there then
+is waited for, or removed when it is dead ([Git locks](#git-locks)). A preparation that failed after git made
 the task's branch is continued on that branch by the next one.
 
 ## Fake agent

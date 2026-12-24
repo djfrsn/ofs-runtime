@@ -5,4 +5,4 @@
 import { everyState } from "./every-state.js";
 import { servedSections } from "./support.js";
 
-everyState(servedSections(), "dark");
+everyState(servedSections({ onePage: true }), "dark");
