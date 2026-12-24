@@ -5,6 +5,8 @@
  */
 import type { Git } from "../deliver/sync-git.js";
 import type { PreparedRepo } from "../exec/events.js";
+import type { NearMatchFound } from "../exec/events/task.js";
+import type { NearMatchState } from "../exec/resolution.js";
 import type { Resolution } from "../exec/resolve-task.js";
 import { ownChangeBase } from "../exec/task-base.js";
 import { readRef } from "../registry/git-files.js";
@@ -16,6 +18,7 @@ import {
   newCommits,
   type TargetCommit,
 } from "./found-work-git.js";
+import { type Comparing, nearMatch } from "./near-match.js";
 
 /** What the looks so far found of a task's work in one repository. */
 export interface Tested {
@@ -29,6 +32,8 @@ export interface Tested {
   tip: string;
   /** The first commit of the target that held the work. */
   landed: string | undefined;
+  /** What was compared for a near match (`near-match.ts`). */
+  comparing: Comparing;
 }
 
 /** What judging a task needs of it. */
@@ -119,7 +124,9 @@ async function testWork(
   let landed = before?.landed;
   if (landed === undefined && !empty)
     landed = await landedAt(git, head, commits);
-  const tested: Tested = { head, from, empty, tip, landed };
+  const comparing = before?.comparing ?? { pending: [], close: [] };
+  comparing.pending.push(...commits);
+  const tested: Tested = { head, from, empty, tip, landed, comparing };
   work.tested.set(targetKey(place), tested);
   return tested;
 }
@@ -201,4 +208,24 @@ export async function foundIn(
     commit: first.commit,
     repo: first.place.repo.repository,
   };
+}
+
+/**
+ * The commit that holds most of the task's change and may be offered to a person, among those
+ * `foundIn` tested: asked only after it found nothing. Throws `TooLarge` over a bound.
+ */
+export function nearIn(
+  work: Judged,
+  places: readonly TipPlace[],
+  gitOf: (dir: string) => Promise<Git>,
+  state: NearMatchState,
+): Promise<NearMatchFound | undefined> {
+  const parts = places.flatMap((place) => {
+    const tested = work.tested.get(targetKey(place));
+    if (tested === undefined || tested.head !== headIn(place)) return [];
+    const { from, head, comparing } = tested;
+    const git = () => gitOf(place.dir);
+    return [{ repo: place.repo.repository, git, from, head, comparing }];
+  });
+  return nearMatch(parts, state);
 }
