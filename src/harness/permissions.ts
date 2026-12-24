@@ -317,9 +317,9 @@ function namesUnder(query: PermissionQuery, folders: string[]): boolean {
 /**
  * Path-like words of a command line: absolute paths, `~` paths, paths with `..` segments and
  * words with a shell expansion (`$HOME/x`, `"$TMPDIR"/..`), which count as outside the workspace.
- * Left out are words whose expansion can never become a path (`permissions-state.ts`): exactly
- * `$?`, `$!`, `$$`, `$#`, `$-` and arithmetic on numbers and these, with no `/` and no other
- * expansion in the same word. `$VAR`, `$(command)`, `$@`, `$*`, `$1` and `$?/../x` all count.
+ * Left out are words that hold only safe expansions, exactly `$?`, `$!`, `$$`, `$#`, `$-` and
+ * arithmetic on numbers and these, beside plain text (`SAFE_WORD` in `permissions-state.ts`: no
+ * `/`, no other expansion). `$VAR`, `$(command)`, `$@`, `$*`, `$1` and `$?/../x` all count.
  */
 export function commandPaths(command: string): string[] {
   const found: string[] = [];

@@ -329,6 +329,8 @@ describe("expansions that cannot name a path", () => {
     '"$?"',
     "code=$?",
     '"exit:$?"',
+    '"$?:"',
+    '"$?\\n"',
   ])("%j in a word of its own does not change the decision", (word) => {
     expect(exec(redirect)).toBe("allow");
     expect(exec(`${redirect}; echo exit ${word}`)).toBe("allow");
@@ -374,6 +376,20 @@ describe("expansions that cannot name a path", () => {
     // A literal `$` and then a variable, not `$$` and then a word.
     "\\$$HOME",
     "'$'$HOME",
+    // zsh applies modifiers without braces: `:a` is the absolute path, `:h` the folder above.
+    "$?:a:h:h",
+    "$!:a:h:h",
+    "$$:a:h:h",
+    "$#:a:h:h",
+    "$-:a:h:h",
+    '"$?:a:h:h"',
+    "$#name:a:h",
+    "$((1+2)):a:h",
+    ".$?:h",
+    '"$?:&"',
+    // In zsh `=name` is the path of a command.
+    "=ls$!",
+    "x==ls$!",
     // What stands before a `=` counts too when arithmetic is in the word.
     "$HOME$((1+2))=",
     // Not plain arithmetic.

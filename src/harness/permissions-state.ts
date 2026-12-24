@@ -99,13 +99,24 @@ export function runtimeStateRules(
 // ---------------------------------------------------------------------------
 // The words of a command line
 // ---------------------------------------------------------------------------
-// The policy counts a word with a `$` as outside the workspace, except one whose expansion can
-// never name a path (decision D-safe-expansion-1). Exactly these are safe: `$?`, `$!`, `$$`, `$#`,
+// The policy counts a word with a `$` as outside the workspace, except one that cannot name a path
+// outside (decision D-safe-expansion-1). Exactly these expansions are safe: `$?`, `$!`, `$$`, `$#`,
 // `$-`, and `$(( … ))` over digits, blanks, operators, parentheses and these parameters; and only
-// in a word with no `/` and no other expansion.
+// in a word whose other text is on the list of `SAFE_WORD`, which holds no `/` and no expansion.
 
 /** The special parameters that never hold a path. */
 const SAFE_PARAMETER = /\$[?!$#-]/g;
+
+/**
+ * A word of safe parameters and plain text, and nothing else: letters, digits, `_ . , + @ % -`,
+ * quotes, `\n`, `\r` and `\t`, with an optional `name=` in front. A `:` may stand before the
+ * first parameter or end the word, but not follow a parameter otherwise: zsh reads `$?:a:h:h` as
+ * the folder above the current one. The text is a list of what is allowed, because the shells give
+ * more characters a meaning than one remembers (in zsh `=ls` is the path of `ls`). Quotes are
+ * matched where they stand, so `'$'$HOME` is not read as `$$` and then `HOME`.
+ */
+const SAFE_WORD =
+  /^['"]?(?:[\w-]+=)?(?:[\w.,:+@%'"-]|\\[nrt])*(?:\$[?!$#-](?:[\w.,+@%'"-]|\\[nrt])*)+(?::['"]*)?$/;
 
 /** What may stand inside `$(( … ))`: digits, blanks, operators, parentheses, those parameters. */
 const ARITHMETIC = /(?:\$[?!$#-]|[\d\s+\-*/%<>=!&|^~?:,()])*/y;
@@ -149,21 +160,20 @@ function foldArithmetic(command: string): FoldedCommand {
 }
 
 /**
- * Whether a word that holds a `$` can never name a path outside the current folder: its only
- * expansions are safe parameters, and the rest of it has no `/` and no other expansion (`$`, `~`,
- * braces, a glob). `before` and `after` are the text around the word. Refused too, because the
- * shell reads more than the word shows:
- * - `..`, once the parameters are taken out: `$!` is empty without a background job, so `..$!`
- *   and `.$!.` name the parent folder;
- * - a backslash: `\$$HOME` is a `$` and then `$HOME`, not `$$` and then `HOME`;
- * - a word joined to a substitution, or by a backslash to the text before it.
- * Quotes are still in the word, so `'$'$HOME` is not read as `$$` either.
+ * Whether a word that holds a `$` cannot name a path outside the current folder: it is a
+ * `SAFE_WORD`, and neither of these, where the shell reads more than the word shows:
+ * - it holds `..` once the parameters are taken out: `$!` is empty without a background job, so
+ *   `..$!` and `.$!.` name the parent folder;
+ * - it is joined to a substitution, or by a backslash to the text before it (`before` and `after`
+ *   are the text around the word);
+ * - its last `:` is followed by `&`: `"$?:&"` repeats the last substitution in zsh.
  */
 function isSafeExpansion(word: string, before: string, after: string): boolean {
   if (/(?:[`)]|\\\s)$/.test(before) || /^(?:`|[<>]?\()/.test(after))
     return false;
+  if (word.endsWith(":") && after.startsWith("&")) return false;
   const rest = word.replace(SAFE_PARAMETER, "").replace(/['"]/g, "");
-  return !/[$/\\~{}*?[]|\.\./.test(rest);
+  return SAFE_WORD.test(word) && !rest.includes("..");
 }
 
 /**

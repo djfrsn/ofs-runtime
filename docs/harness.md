@@ -461,13 +461,17 @@ that look like paths (absolute, `~`, `..`). The default policy:
 - deny destructive commands (`rm`, `mv`, `dd`, `chmod`, `git clean`, `>` and similar) that
   name a path outside the workspace. A word with a shell expansion (`$HOME/x`, `"$(git rev-parse
   --show-toplevel)"`) counts as such a path, because the policy cannot know what it becomes.
-  Expansions that can never become a path do not count (decision D-safe-expansion-1), and they
-  are exactly these: the special parameters `$?`, `$!`, `$$`, `$#` and `$-`, and arithmetic
-  `$(( … ))` whose inside holds only digits, blanks, operators, parentheses and these parameters.
+  A word does not count merely for one of these expansions, whose value is a number or a set of
+  option letters (decision D-safe-expansion-1): the special parameters `$?`, `$!`, `$$`, `$#` and
+  `$-`, and arithmetic `$(( … ))` whose inside holds only digits, blanks, operators, parentheses
+  and these parameters. No other expansion is on the list.
   So `npm test > out.txt; echo exit $?` is decided like `npm test > out.txt`. This holds only when
-  the rest of the word has no `/`, no other expansion (`$`, `~`, braces, a glob, a substitution
-  joined to it), no backslash and no `..`: `$?/../x` counts as outside, and so does `..$!`, which
-  is `..` when no job runs in the background. `$VAR`, `${VAR}`, `$(command)`, `$@`, `$*` and `$0`
+  the rest of the word is plain text: letters, digits, `_ . , + @ % -`, quotes, `\n`, `\r`, `\t`, a
+  `name=` in front, and a `:` before the first such expansion or at the end of the word (not `:&`). With
+  anything else in it (a `/`, another expansion, a glob, another backslash) the word counts as
+  outside: `$?/../x` does, and `$?:a:h:h`, which zsh reads as the folder above the current one. So
+  does a word with `..`, because `..$!` is `..` when no job runs in the background, and a word
+  joined to a substitution. `$VAR`, `${VAR}`, `$(command)`, `$@`, `$*` and `$0`
   to `$9` always count. Text in backticks is read word by word like the rest of the command, so
   `` `pwd`/../x `` counts for its `/../x`. A redirect that writes nothing
   (`2>/dev/null`, `> /dev/null`, `2>&1`) is not a write (decision 249);
