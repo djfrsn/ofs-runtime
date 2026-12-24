@@ -1,21 +1,13 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import {
-  DocumentItem,
-  DocumentLeftOut,
   DocumentSaid,
   DocumentShown,
-  Documents,
   DocumentText,
+  OpenDocument,
 } from "./documents.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
 const stay = () => {};
-
-const by = (stage: string, size: string) => (
-  <>
-    attached by <code>{stage}</code> · {size}
-  </>
-);
 
 const TEXT = "# Notes\n\n- The job starts at 02:00.\n- Keep the old index.";
 
@@ -23,35 +15,15 @@ const STATES: readonly BenchState[] = [
   {
     name: "a text document",
     draw: () => (
-      <Documents
-        count={2}
-        about="Given to later stages as text"
-        note="A stage can attach a spec, a design or a mock-up as one self-contained HTML file."
-        list={
-          <>
-            <DocumentItem
-              name="notes.md"
-              by={by("plan", "412 B")}
-              chosen
-              onChoose={stay}
-            />
-            <DocumentItem
-              name="design.html"
-              by={by("implement", "11 KB")}
-              chosen={false}
-              onChoose={stay}
-            />
-          </>
-        }
-      >
+      <OpenDocument onBack={stay}>
         <DocumentShown
           name="notes.md"
-          facts="Markdown · version 1 · 1h ago"
+          facts="Markdown · version 1 · 412 B · 1h ago"
           open="/workbench"
         >
           <DocumentText text={TEXT} label="notes.md" />
         </DocumentShown>
-      </Documents>
+      </OpenDocument>
     ),
   },
   {
@@ -60,7 +32,7 @@ const STATES: readonly BenchState[] = [
       <DocumentShown
         name="design.html"
         safe="Sandboxed · can't reach this page"
-        facts="HTML page · version 2 · 56m ago"
+        facts="HTML page · version 2 · 11 KB · 56m ago"
         open="/workbench"
       >
         <DocumentSaid text="Loading…" />
@@ -68,53 +40,17 @@ const STATES: readonly BenchState[] = [
     ),
   },
   {
-    name: "one that could not be attached",
+    name: "none of that name",
     draw: () => (
-      <Documents
-        count={0}
-        list={
-          <DocumentLeftOut
-            path="report.html"
-            stage="measure"
-            reason="no such file was there when the command ended"
-          />
-        }
-      >
-        <DocumentSaid text="No document is attached to this task." />
-      </Documents>
-    ),
-  },
-  {
-    name: "none",
-    draw: () => (
-      <Documents count={0} list={null}>
-        <DocumentSaid text="No document is attached to this task." />
-      </Documents>
+      <OpenDocument onBack={stay}>
+        <DocumentSaid text="This task has no document named notes.md." />
+      </OpenDocument>
     ),
   },
   {
     name: "long text",
     draw: () => (
-      <Documents
-        count={1}
-        about={LONG}
-        note={LONG}
-        list={
-          <>
-            <DocumentItem
-              name={`${UNBROKEN}.html`}
-              by={by(UNBROKEN, "3.2 MB")}
-              chosen
-              onChoose={stay}
-            />
-            <DocumentLeftOut
-              path={`${UNBROKEN}.md`}
-              stage={UNBROKEN}
-              reason={LONG}
-            />
-          </>
-        }
-      >
+      <OpenDocument onBack={stay}>
         <DocumentShown
           name={`${UNBROKEN}.html`}
           safe="Sandboxed · can't reach this page"
@@ -122,7 +58,7 @@ const STATES: readonly BenchState[] = [
         >
           <DocumentText text={`${LONG}\n${UNBROKEN}`} label="long" />
         </DocumentShown>
-      </Documents>
+      </OpenDocument>
     ),
   },
 ];

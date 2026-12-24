@@ -29,8 +29,6 @@
     )
     0 min(0px, calc((1lh - var(--ofs-size-hit)) / 2));
 
-  /* The pull request among what a task left, in the column beside it. */
-  --ofs-pad-pull-entry: 8px 10px;
-  --ofs-size-pull-entry-tile: 28px;
-  --ofs-size-pull-entry-icon: 15px;
+  /* The mark of a note. */
+  --ofs-size-pull-note-icon: 15px;
 }

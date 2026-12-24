@@ -2,7 +2,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "vitest";
 import {
-  attachProblem,
   commandOf,
   type Entered,
   nameProblem,
@@ -187,14 +186,4 @@ test("a name is one line of at most 100 characters", () => {
   expect(nameProblem("x".repeat(101))).toMatch(/this one has 101/);
   expect(nameProblem("a\u0007b")).toMatch(/one line of plain text/);
   expect(nameProblem("a\u2028b")).toMatch(/one line of plain text/);
-});
-
-test("a document is one of four kinds of file, attached once", () => {
-  expect(attachProblem("docs/Design.HTML", [])).toBeUndefined();
-  expect(attachProblem("a.htm", [])).toBeUndefined();
-  expect(attachProblem("a.md", [])).toBeUndefined();
-  expect(attachProblem("a.txt", ["b.txt"])).toBeUndefined();
-  expect(attachProblem("", [])).toMatch(/Type the path/);
-  expect(attachProblem("a.png", [])).toMatch(/\.html, \.htm, \.md or \.txt/);
-  expect(attachProblem("a.md", ["a.md"])).toMatch(/attached already/);
 });
