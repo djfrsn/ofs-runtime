@@ -2,7 +2,7 @@
  * The tests of the numbers do not depend on the present day (docs/quality.md, "The clock and the
  * time zone"): none reads the machine's clock, and they pass just before and just after midnight.
  */
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -97,6 +97,31 @@ const ALLOWED = [
   "beforeEach(() => { vi.setSystemTime(NOW); }); afterEach(() => vi.useRealTimers()); new Date();",
 ];
 
+/** The tests that count in days, run in a Vitest of their own that believes it is `now`. */
+function suiteAt(now: string): Promise<{ status: number | null; out: string }> {
+  const child = spawn(
+    process.execPath,
+    [
+      VITEST,
+      "run",
+      "--project=suite",
+      "test/numbers/report.test.ts",
+      "test/ui/numbers.test.ts",
+      "test/ui/clock.test.ts",
+    ],
+    { cwd: ROOT, env: { ...process.env, OFS_TEST_NOW: now } },
+  );
+  let out = "";
+  for (const stream of [child.stdout, child.stderr])
+    stream.setEncoding("utf8").on("data", (text: string) => {
+      out += text;
+    });
+  return new Promise((resolve, reject) => {
+    child.on("error", reject);
+    child.on("close", (status) => resolve({ status, out }));
+  });
+}
+
 describe("the tests of the numbers and the machine's clock", () => {
   it("finds a read of the present outside a fake clock, however it is written", () => {
     for (const source of READS)
@@ -128,25 +153,12 @@ describe("the tests of the numbers and the machine's clock", () => {
   });
 
   // The first ends its day while it runs or soon after; a build of the fixture is part of each.
-  for (const time of ["23:58", "00:01"])
-    it(`the date ranges hold at ${time}`, () => {
-      const run = spawnSync(
-        process.execPath,
-        [
-          VITEST,
-          "run",
-          "--project=suite",
-          "test/numbers/report.test.ts",
-          "test/ui/numbers.test.ts",
-          "test/ui/clock.test.ts",
-        ],
-        {
-          cwd: ROOT,
-          encoding: "utf8",
-          env: { ...process.env, OFS_TEST_NOW: `2026-12-23T${time}:00` },
-        },
-      );
-      expect(run.status, `${run.stdout}${run.stderr}`).toBe(0);
-      expect(run.stdout).toMatch(/3 passed/);
-    });
+  it.concurrent.each(["23:58", "00:01"])(
+    "the date ranges hold at %s",
+    async (time) => {
+      const run = await suiteAt(`2026-12-23T${time}:00`);
+      expect(run.status, run.out).toBe(0);
+      expect(run.out).toMatch(/3 passed/);
+    },
+  );
 });

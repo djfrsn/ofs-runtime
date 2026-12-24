@@ -17,7 +17,7 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, afterEach, expect, vi } from "vitest";
+import { afterAll, beforeAll, expect, vi } from "vitest";
 import { z } from "zod";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { defaultConfig, writeConfig } from "../../src/registry/config.js";
@@ -33,7 +33,18 @@ import {
   useTemp,
 } from "./helpers.js";
 
-export const temp = useTemp();
+export const temp = useTemp("file");
+
+/** The `fetch` of a file's tests, which may run beside each other: none of them may call it. */
+const fetched = vi.fn(() => {
+  throw new Error("the test refuses every request to the network");
+});
+beforeAll(() => {
+  vi.stubGlobal("fetch", fetched);
+});
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const SAMPLE = join(ROOT, "examples", "sample-factory");
@@ -286,10 +297,6 @@ export async function runSample(
   agents: readonly Agent[],
   why?: string,
 ) {
-  const fetched = vi.fn(() => {
-    throw new Error("the test refuses every request to the network");
-  });
-  vi.stubGlobal("fetch", fetched);
   const env = oneAgentEnv();
   for (const program of OTHER_PROGRAMS)
     expect(existsSync(join(env["PATH"] ?? "", program)), program).toBe(false);
@@ -360,7 +367,3 @@ export function ranOn(
   }
   return [...seen.values()];
 }
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});

@@ -5,8 +5,16 @@
  * the runtime stops it, with what it started, at its timeout. The Windows job has all five
  * shells (Git for Windows' `sh` and `bash`); macOS and Linux have `sh` and `bash`, and `pwsh`
  * where it is installed.
+ *
+ * The tests run beside each other, since each mostly waits for its shell: they share one home, and
+ * each has a factory, and so a store and a workspace, of its own. On Windows they run one after
+ * another: with several shells starting at once, the timeout's `taskkill` can come while a shell is
+ * starting its program, and then misses it.
  */
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { RunShell } from "../../src/exec/config.js";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { Executor } from "../../src/exec/executor.js";
@@ -14,9 +22,17 @@ import { FakeAgent, reply, scriptTable } from "../../src/exec/fake-agent.js";
 import { shellFound } from "../../src/exec/shells.js";
 import { Store } from "../../src/exec/store.js";
 import type { Json, JsonObject } from "../../src/model/types.js";
-import { drive, makeFactory, useTempHome } from "./helpers.js";
+import { drive, makeFactory } from "./helpers.js";
 
-const ctx = useTempHome();
+let home: string;
+beforeAll(() => {
+  home = mkdtempSync(join(tmpdir(), "ofs-shells-"));
+  vi.stubEnv("OFS_HOME", home);
+});
+afterAll(() => {
+  vi.unstubAllEnvs();
+  rmSync(home, { recursive: true, force: true });
+});
 
 /** What a test runs, in the syntax of one shell. */
 interface ShellCase {
@@ -73,10 +89,10 @@ const CASES: ShellCase[] = [
 ];
 
 /** `report` (an agent stage) and `measure` (the command stage with `run`), then end. */
-function factory(home: string, spec: JsonObject) {
+function factory(name: string, spec: JsonObject) {
   return makeFactory({
-    name: "shells",
-    root: `${home}/checkouts/shells`,
+    name,
+    root: join(home, "checkouts", name),
     workers: { foreman: { role: "foreman" } },
     blueprint: {
       worker: "foreman",
@@ -102,8 +118,11 @@ interface Ran {
   events: OfsEvent[];
 }
 
+let runs = 0;
+
 async function run(spec: JsonObject): Promise<Ran> {
-  const effective = factory(ctx.home, spec);
+  runs += 1;
+  const effective = factory(`shells-${runs}`, spec);
   const store = Store.open(effective);
   const executor = new Executor({
     factory: effective,
@@ -136,6 +155,7 @@ async function run(spec: JsonObject): Promise<Ran> {
 for (const c of CASES) {
   describe.skipIf(!shellFound(c.shell))(
     `a command stage run by ${c.shell}`,
+    { concurrent: process.platform !== "win32" },
     () => {
       it("takes the outputs the command wrote in its shell's syntax", async () => {
         const result = await run({ shell: c.shell, command: c.writeOutputs });
