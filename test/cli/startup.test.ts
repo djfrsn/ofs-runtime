@@ -179,44 +179,48 @@ import ${JSON.stringify(base.href)};
     // of the pool as well (`exec/work.ts`): three built, two bundled. `tasks` loads one more
     // file of the bundle: it can read the pool when a task runs, and the bundler cuts what that
     // shares with the rest into a file of its own.
+    // What was done from outside (D-intervention-3) raised the built side by three: the files
+    // that declare `ofs take` and `ofs note`, and `exec/intervened.ts`, with which every reader
+    // of a task or of its log puts `task.intervened` into words; the bundle by that last one. The
+    // commands that read neither load the two declarations more.
     const commands = [
       {
         args: ["verify", task],
         output: ": consistent (2 events)",
-        ceilings: [276, 229],
+        ceilings: [279, 230],
       },
-      { args: ["list"], output: "2 queued", ceilings: [275, 228] },
-      { args: ["inbox"], output: "no open gates", ceilings: [275, 228] },
-      { args: ["tasks"], output: "startup task 1", ceilings: [291, 245] },
+      { args: ["list"], output: "2 queued", ceilings: [278, 229] },
+      { args: ["inbox"], output: "no open gates", ceilings: [278, 229] },
+      { args: ["tasks"], output: "startup task 1", ceilings: [294, 246] },
       {
         args: ["log", task],
         output: "task created",
-        ceilings: [287, 240],
+        ceilings: [290, 241],
       },
       {
         args: ["evidence", task, "--no-open"],
         output: "no proof plan, so there is no evidence sheet",
-        ceilings: [265, 218],
+        ceilings: [267, 218],
       },
       {
         args: ["show", task],
         output: "startup task 1",
-        ceilings: [281, 234],
+        ceilings: [284, 235],
       },
       {
         args: ["validate", factory, "--json"],
         output: '"valid": true',
-        ceilings: [435, 387],
+        ceilings: [436, 387],
       },
       {
         args: ["resolve", factory],
         output: "startup-factory",
-        ceilings: [431, 383],
+        ceilings: [432, 383],
       },
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [581, 535],
+        ceilings: [583, 535],
         statuses: [0, 1],
       },
     ] as const;

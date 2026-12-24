@@ -10,6 +10,7 @@ import { describeGateEvent } from "./gate-log.js";
 import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
+import { describeInterventionEvent } from "./intervened.js";
 import { describeMessageEvent } from "./message-log.js";
 import { resolvedLogText } from "./resolution.js";
 import { answerSource, runsToText } from "./run-to.js";
@@ -388,6 +389,7 @@ function describeResolvedEvent(e: OfsEvent): string | undefined {
 const DESCRIBERS = [
   describeTaskEvent,
   describeResolvedEvent,
+  describeInterventionEvent,
   describeScopeEvent,
   describeEdgeEvent,
   describeTurnEvent,
