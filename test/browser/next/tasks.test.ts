@@ -13,7 +13,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import { settled } from "./support.js";
+import { inEachScheme, settled } from "./support.js";
 import { type Box, boxesOf } from "./tasks-support.js";
 
 const AXE = readFileSync(
@@ -58,34 +58,31 @@ const names = (page: Page) =>
   );
 
 describe("every state of the Tasks page", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(STATES)(
-      `%s (${colorScheme}): it says so, axe finds nothing, and no policy is broken`,
-      async (state, words) => {
-        await on(
-          `/workbench/shell?state=tasks/${state}`,
-          async (page) => {
-            await page.setViewportSize({ width: 1280, height: 1100 });
-            await expect
-              .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
-              .toMatch(words);
-            // A state that is loading keeps its read open, by design.
-            await settled(page, { reading: state.endsWith("loading") });
-            mkdirSync(SHOTS, { recursive: true });
-            await page.screenshot({
-              path: join(SHOTS, `next-tasks-${state}-${colorScheme}.png`),
-            });
-            expect(await axeFinds(page)).toEqual([]);
-            // The window, the page area and the list are no wider than they are seen.
-            const wider = await page.evaluate<number[]>(
-              "[document.documentElement, ...document.querySelectorAll('main, .ofs-long')].map((e) => e.scrollWidth - e.clientWidth)",
-            );
-            expect(wider.filter((width) => width > 0)).toEqual([]);
-          },
-          { colorScheme },
-        );
-      },
-    );
+  it.each(STATES)(
+    "%s, in light and in dark: it says so, axe finds nothing, and no policy is broken",
+    async (state, words) => {
+      await on(`/workbench/shell?state=tasks/${state}`, (page) =>
+        inEachScheme(page, async (colorScheme) => {
+          await page.setViewportSize({ width: 1280, height: 1100 });
+          await expect
+            .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
+            .toMatch(words);
+          // A state that is loading keeps its read open, by design.
+          await settled(page, { reading: state.endsWith("loading") });
+          mkdirSync(SHOTS, { recursive: true });
+          await page.screenshot({
+            path: join(SHOTS, `next-tasks-${state}-${colorScheme}.png`),
+          });
+          expect(await axeFinds(page)).toEqual([]);
+          // The window, the page area and the list are no wider than they are seen.
+          const wider = await page.evaluate<number[]>(
+            "[document.documentElement, ...document.querySelectorAll('main, .ofs-long')].map((e) => e.scrollWidth - e.clientWidth)",
+          );
+          expect(wider.filter((width) => width > 0)).toEqual([]);
+        }),
+      );
+    },
+  );
 });
 
 describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
