@@ -1,5 +1,5 @@
 /**
- * The workbench of `ofs ui --next` (`/workbench`) in a real browser: the design's tokens as drawn,
+ * The workbench of `ofs ui` (`/workbench`) in a real browser: the design's tokens as drawn,
  * in light and in dark, under the server's policy, with axe; reduced motion; and a person's theme.
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

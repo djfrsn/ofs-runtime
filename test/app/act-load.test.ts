@@ -17,7 +17,7 @@ const built = useBuiltCli("modules");
 /** As an address: `--import` takes no bare path of a Windows drive. */
 const PRELOAD = new URL("../helpers/loaded-modules.mjs", import.meta.url).href;
 
-/** Runs `ofs ui --next` until it has answered one act, and returns the modules it loaded. */
+/** Runs `ofs ui` until it has answered one act, and returns the modules it loaded. */
 async function loadedBy(flags: string[]): Promise<{
   loaded: string[];
   status: number;
@@ -31,7 +31,6 @@ async function loadedBy(flags: string[]): Promise<{
       PRELOAD,
       built.entry(),
       "ui",
-      "--next",
       "--no-open",
       "--port",
       "0",

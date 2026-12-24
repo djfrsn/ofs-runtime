@@ -1,6 +1,6 @@
 # Metrics
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/metrics/`](../../app/src/pages/metrics).
 
 **Metrics** of a factory (`/<factory>/metrics`) has three tabs, each laid out as the design's board
@@ -91,9 +91,9 @@ Drawn and not built yet, or not as the board has them:
 | The words under the split's card | The board says the adapter of the implement stage; the runtime counts a task by its last stage turn, and the card says that |
 | The tasks behind a time, a share or a rate | Only a count is a link; a median has no list of tasks |
 | A link from a number with a great many tasks | An address longer than 6,000 characters is not written, since a reload of it would be refused; the count then stands without a link |
-| Failed tasks resolved by hand, rejected outputs, the cost of the completed tasks, what each table's number means, the days a range covers, whether the page is live | The runtime has them and the board has no place for them, so they are off this page; `ofs ui` shows them under Numbers |
+| Failed tasks resolved by hand, rejected outputs, the cost of the completed tasks, what each table's number means, the days a range covers, whether the page is live | The runtime has them and the board has no place for them, so they are off this page; `ofs ui --classic` shows them under Numbers |
 | Numbers by day | The numbers read has them (`days`); the Reliability board draws none |
-| The numbers of every factory together | The design's Metrics is of one factory; `ofs ui` still has the scope of all |
+| The numbers of every factory together | The design's Metrics is of one factory; `ofs ui --classic` still has the scope of all |
 
 At 1440 pixels wide the content is 1103 wide and starts 34 from the sidebar; the cards are 16 apart,
 the four numbers 264 wide each, and a card has 24 inside.

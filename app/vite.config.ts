@@ -1,14 +1,14 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
-// In development only, `/api` and `/theme.css` go to an `ofs ui --next` already running on this
+// In development only, `/api` and `/theme.css` go to an `ofs ui` already running on this
 // machine (its port in OFS_UI_API_PORT, 7419 by default), so the page shows real data while it is
 // built.
 const apiPort = process.env["OFS_UI_API_PORT"] ?? "7419";
 const running = { target: `http://127.0.0.1:${apiPort}`, changeOrigin: true };
 
 /**
- * Links the person's own theme (`ofs ui --next --theme`; an empty stylesheet without one). Added
+ * Links the person's own theme (`ofs ui --theme`; an empty stylesheet without one). Added
  * after Vite has read index.html, because the file is the server's and not one to build.
  */
 function themeLink(): Plugin {

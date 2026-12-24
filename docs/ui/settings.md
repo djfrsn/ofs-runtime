@@ -1,6 +1,6 @@
 # Factory settings
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/settings/`](../../app/src/pages/settings).
 
 The page at `/<factory>/settings`: what this machine is set up as, and the one setting that is the
@@ -57,7 +57,7 @@ the tooltip "Not built yet": it shows what is so now where the server knows it (
 tasks at once, where the factory is read from) and nothing that is made up where it does not.
 Where a command does the same, the page shows it to copy: `ofs doctor`, `ofs register`,
 `ofs answer`, `ofs plugin install`, `ofs plugin enable`, `ofs plugin disable`,
-`ofs plugin doctor`, `ofs mcp` and `ofs ui --next --theme`.
+`ofs plugin doctor`, `ofs mcp` and `ofs ui --theme`.
 
 A machine config that cannot be used is said in the sections that read it; what is known without
 it (the runner, the version, the home, the agents' programs) is still shown.
@@ -67,7 +67,7 @@ it (the runner, the version, the home, the agents' programs) is still shown.
 **Colour mode** is System, Light or Dark. **Colour theme** is a card for each theme, drawn small in
 its own colours, in light and in dark: **Default**, the page's own; **Harbor**, the design's second
 theme; ten palettes many editors have (the table below); and the theme of a file given with
-`ofs ui --next --theme <file.css>`, under the name its first line gives, which can be chosen only
+`ofs ui --theme <file.css>`, under the name its first line gives, which can be chosen only
 while the server has one. Until the server has said which themes it has, the cards hold their
 place under "Loading the themes" and none is drawn as chosen. A theme sets colours only, and every theme has a light and a dark mode:
 the palette's own two, except Nord's light, which is put together here from its sixteen colours.
@@ -130,7 +130,7 @@ a test.
 | `roles`, `otherRoles` | Each role's agent, model (or the variable that names it), reasoning level, escalation and candidates, and whether the config or the default gives it |
 | `limits`, `delegates` | Tasks at once; each delegate's rules |
 | `factories` | Each registered factory: id, name, branch, its own limit, and its folder as `{in: "home", path}`, `{in: "repository", repository, path}` or `{in: "elsewhere"}` |
-| `checks`, `probed`, `checkedAt`, `leftOut` | The checks of `ofs doctor`, which the page does not show yet ([`ui.md`](../ui.md#the-new-control-room---next)) |
+| `checks`, `probed`, `checkedAt`, `leftOut` | The checks of `ofs doctor`, which the page does not show yet ([`ui.md`](../ui.md#the-page)) |
 
 The route is built from a list of what it may say, field by field, and its answer is checked
 against its schema before it is sent. What it does not do, held by `test/ui/doctor.test.ts` and

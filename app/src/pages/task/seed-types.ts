@@ -5,7 +5,7 @@ import type {
 } from "../../../../src/ui/server/api-types.ts";
 
 /**
- * A task as `ofs ui --next` answers for it: the task of the read server, with its workspace and
+ * A task as `ofs ui` answers for it: the task of the read server, with its workspace and
  * worktrees named by their paths from the runtime's home (`workspace` is `folder` and `present`,
  * and a repository has `folder` in place of `path`). The page reads none of the three.
  */

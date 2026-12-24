@@ -437,7 +437,7 @@ sends no request but a GET. Its id, its label and its icon are already in the na
 
 The workbench draws every component in every state and every theme, and draws a plugin's
 views from their files. A new page or view is reviewed there, against this document. So far it draws
-the tokens (`/workbench` of `ofs ui --next`) and the components listed above, each at
+the tokens (`/workbench` of `ofs ui`) and the components listed above, each at
 `/workbench?section=<id>`, with a link to each at the top. `/workbench?section=views` draws the view
 files of [`app/src/view/fixtures/`](../../app/src/view/fixtures), each whole and as its summary, in
 every state; it is built with the page, so a file put there shows after a build.

@@ -1,6 +1,6 @@
 # The Dashboard
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/dashboard/`](../../app/src/pages/dashboard).
 
 The **Dashboard** is the first page of the control room. From top to bottom it has:
@@ -98,7 +98,7 @@ parallel tasks, where its data is, and **Open settings**; the last activity of a
 recorded, and its row says so), in **Local runner** of the Factory settings,
 and **Start runner** on the page of a queued task while no runner is alive. They are one part,
 `app/src/shell/runner-acts.tsx`, and send `POST /api/act/runner/start`, `.../drain` and `.../stop`
-([Acting from the page](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)).
+([Acting from the page](../ui.md#acting-from-the-page)).
 
 | The session | The buttons |
 | --- | --- |
