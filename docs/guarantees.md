@@ -222,7 +222,8 @@ check of a stage or as a command stage ([`execution.md`](execution.md#a-command-
 answer of `--json` and **records it on the task**: one event `findings.recorded` for each run
 ([`events.md`](events.md#findings)), and on the task the findings of the last run with the number
 of runs (the field `findings` of `ofs show --json`, of the MCP tool `get_task` and of the control
-room's API; `ofs show` prints them). The runtime gives the command `OFS_TASK_BASE`, the commit
+room's API; `ofs show` prints them, and [the page of the task](ui/task.md#the-guarantees) and
+[its row in the list](ui/tasks.md) show them). The runtime gives the command `OFS_TASK_BASE`, the commit
 the task's change is measured from ([`execution.md`](execution.md#the-base-a-command-is-given)),
 which is what `--base` needs.
 
@@ -419,8 +420,6 @@ a key for each thing that is to become a task.
 
 ## Not built
 
-- A page of the control room that shows the findings. Its API has them; the activity on a task has
-  one line for each run, with how many are kept and broken, or why there are none.
 - Starting a task from a finding in the runtime: it records findings and starts nothing by them. An
   automation does it ([After a landing](#after-a-landing)); this repository's own workflow does it
   from outside, and opens an issue that its factory polls ([`stress.md`](stress.md#on-a-schedule)).
