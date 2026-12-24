@@ -77,6 +77,9 @@ test.each([
   ["files-do-not-validate", "Files don't validate · 2 errors"],
   ["cannot-be-shown", "its state was written by a newer version"],
   ["runner-not-running", "Runner not running"],
+  ["looks-finished", "7c03e9a on main has 98% of its lines · storefront · 3d"],
+  ["looks-finished-several", "9 waiting"],
+  ["looks-finished-alone", "2 waiting"],
   ["long-names", "with-a-name-that-does-not-fit (storefront"],
   ["fields-absent", "Held tasks: not available"],
   ["loading", "Loading the runner"],
@@ -91,7 +94,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(16 + RUNNER_STATES.length);
+  expect(BENCH.size).toBe(19 + RUNNER_STATES.length);
 });
 
 test("the Inbox has each gate, failed and held task of every factory, newest first, each leading to its task", async () => {

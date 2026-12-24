@@ -1705,7 +1705,8 @@ log counts each message as delivered once, although an agent whose turn died may
 A task usually starts when a person or an agent starts it. A **poll trigger** starts work that
 arrives by itself: `ofs start` runs a command on a schedule, the command lists items (open issues
 with a label, pull requests to review), and each new item becomes one task, once
-([`examples/poll-factory`](../examples/poll-factory)).
+([`examples/poll-factory`](../examples/poll-factory)). One that starts work when a change has landed
+is in [`guarantees.md`](guarantees.md#after-a-landing).
 
 A poll trigger is an automation (`automations/<name>/automation.md`) with a trigger of
 `provider: schedule` and, in the automation's own `x-ofs`, `poll`:
@@ -2142,7 +2143,9 @@ stay in the session table: its next turn, after a gate is answered for
 example, starts a new process and loads the session by its id (`session/load`)
 when the adapter can, and otherwise opens a new session with the replay of the
 earlier turns ([harness.md](harness.md#sessions)). No process is kept alive
-for a task that waits: a gate can stay open for days.
+for a task that waits: a gate can stay open for days. A runner that is killed cannot do this; what
+its agents had started is ended all the same on macOS and Linux, except for the cases
+[harness.md](harness.md#when-the-runner-is-killed) names.
 
 ## Workspaces
 

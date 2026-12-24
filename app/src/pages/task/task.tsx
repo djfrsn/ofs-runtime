@@ -80,6 +80,7 @@ import { Starting } from "./starting.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { Worked, Workers } from "./stage-open.tsx";
 import { EndPills } from "./state.tsx";
+import { LooksFinishedFirst, NearMatchRow } from "./looks-finished.tsx";
 import { SettledRow, StepIn } from "./stepped-in.tsx";
 import { useViews } from "./views.tsx";
 import { VisitPage, useVisitCrumb } from "./visit.tsx";
@@ -111,6 +112,8 @@ function Row(props: {
       return <CourseBody visit={entry.visit} task={task} now={now} />;
     case "resolved":
       return <SettledRow task={task} resolved={entry.resolved} now={now} />;
+    case "near-match":
+      return <NearMatchRow step={entry.step} now={now} />;
     case "step-in":
       return <StepIn step={entry.step} now={now} />;
     case "answered":
@@ -481,14 +484,16 @@ export function Page(props: PageProps) {
         blueprint={map.data ?? null}
         now={task.data.now}
       >
-        <Whole
-          task={task.data.task}
-          blueprint={map.data ?? null}
-          course={course.data ?? NO_COURSE}
-          evidence={evidence.data ?? null}
-          messages={messages.data ?? NO_MESSAGES}
-          now={task.data.now}
-        />
+        <LooksFinishedFirst task={task.data.task}>
+          <Whole
+            task={task.data.task}
+            blueprint={map.data ?? null}
+            course={course.data ?? NO_COURSE}
+            evidence={evidence.data ?? null}
+            messages={messages.data ?? NO_MESSAGES}
+            now={task.data.now}
+          />
+        </LooksFinishedFirst>
       </VisitPage>
     </Content>
   );

@@ -10,7 +10,10 @@ them and `git show` reads them — and read the request of this task. Do not bui
 then be of a diff that is not the change. Write, in plain words and without praise:
 
 1. A **title** that says what the change does, not which files it touches.
-2. A **summary**: what changed and why, for a reader who did not follow the task.
+2. A **summary**: what changed and why, for a reader who did not follow the task. When the request
+   ends with a line `Fixes #<number>`, end the summary with an empty line and then that line,
+   exactly as the request has it, also when you write the description again after a rework: the
+   forge closes the issue by it.
 3. The **approach**: what a reviewer should know to read the diff in a minute — where to start,
    the one decision that shapes the rest, and anything a reader would not expect from the request.
 4. The **key functions**: the functions, types or files that carry the change. Every entry has to

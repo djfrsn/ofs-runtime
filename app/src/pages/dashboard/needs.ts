@@ -47,6 +47,9 @@ function taskOf(id: string, task: Named) {
   } as const;
 }
 
+const whose = (task: { factory: { id: string }; id: string }) =>
+  `${task.factory.id}/${task.id}`;
+
 const startOf = ({ at }: LinkRow) => Date.parse(at ?? "") || 0;
 
 /**
@@ -58,7 +61,10 @@ export function needsOf({
   gates,
   failed,
   held = [],
+  looksFinished,
 }: DashboardData): LinkRow[] {
+  // Asked about once: as one that looks finished (`looks-finished.tsx`).
+  const asked = new Set(looksFinished.map(whose));
   const rows: LinkRow[] = [
     ...gates.map((gate) => ({
       ...taskOf(gate.taskId, { ...gate, title: gate.taskTitle }),
@@ -73,7 +79,7 @@ export function needsOf({
     // The stage is in the state's own words, so it has no chip beside them. A failed task that
     // a person finished by hand waits on nobody: it is on the Tasks page, as "Failed, resolved".
     ...failed
-      .filter(({ resolved }) => resolved === undefined)
+      .filter((task) => task.resolved === undefined && !asked.has(whose(task)))
       .map((task) => ({
         ...taskOf(task.id, task),
         id: `failed-${task.id}`,

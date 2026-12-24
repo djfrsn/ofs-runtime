@@ -18,11 +18,13 @@ export const START_PATH = "/api/act/start";
 export const TASK_RIGHTS_PATH = "/api/session/task";
 /** Where a person's commands for a task are sent: this, a slash and one of `TASK_ACTS`. */
 export const TASK_ACT_PATH = "/api/act/task";
-/** What `ofs cancel`, `ofs retry`, `ofs resolve`, `ofs accept` and `ofs say` do. */
+/** What `ofs cancel`, `ofs retry`, `ofs resolve` with its two answers, `ofs accept` and `ofs say` do. */
 export const TASK_ACTS = [
   "cancel",
   "retry",
   "resolve",
+  "confirm",
+  "refuse",
   "accept",
   "say",
 ] as const;
@@ -157,7 +159,7 @@ export type Started = z.infer<typeof Started>;
 
 /**
  * What the session may do with one task. `person` is whether it may give the commands the page
- * gives for a person alone (cancel, retry, resolve, say); `accept` whether it may accept a change of the factory's
+ * gives for a person alone (cancel, retry, resolve, confirm, refuse, say); `accept` whether it may accept a change of the factory's
  * files for the task, which a delegate the machine config names for that factory may do too.
  * Whether the task is in a state that takes the command is the runtime's to say when it is given.
  */
@@ -166,7 +168,13 @@ export type TaskRights = z.infer<typeof TaskRights>;
 
 const task = line(64);
 
-/** One of a person's commands for a task, with what the command takes. */
+/** The whole id of the commit the person was shown: an answer never counts for another one. */
+const matched = z.string().regex(/^[0-9a-f]{40,64}$/);
+
+/**
+ * One of a person's commands for a task, with what the command takes. `confirm` and `refuse` answer
+ * the near match that waits on it (docs/cli.md, "A near match").
+ */
 export const TaskAct = z.discriminatedUnion("act", [
   z.strictObject({
     act: z.literal("cancel"),
@@ -189,6 +197,8 @@ export const TaskAct = z.discriminatedUnion("act", [
       .regex(/^[0-9a-fA-F]{4,40}$/)
       .optional(),
   }),
+  z.strictObject({ act: z.literal("confirm"), task, commit: matched }),
+  z.strictObject({ act: z.literal("refuse"), task, commit: matched }),
   z.strictObject({ act: z.literal("accept"), task }),
   z.strictObject({
     act: z.literal("say"),

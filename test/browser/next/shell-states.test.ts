@@ -11,7 +11,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import { settled } from "./support.js";
+import { inEachScheme, settled } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -69,37 +69,52 @@ const seen = (page: Page, part: string) =>
  */
 const FRAME_ALONE = { reading: true } as const;
 
+/** What goes away by itself, a toast after 5 seconds: each scheme is read on a visit of its own. */
+const PASSING = new Set(["gate-opens", "gates-open"]);
+
+/** The state says itself in words, axe finds nothing, and nothing is wider than the page. */
+async function saysSo(
+  page: Page,
+  picture: string,
+  part: string,
+  words: RegExp,
+): Promise<void> {
+  await expect.poll(() => seen(page, part), { timeout: 10_000 }).toMatch(words);
+  await settled(page, FRAME_ALONE);
+  mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({
+    path: join(SHOTS, `next-shell-${picture}.png`),
+  });
+  await page.evaluate(AXE);
+  const found = await page.evaluate<string[]>(
+    "axe.run(document).then((r) => r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(', ')))",
+  );
+  expect(found).toEqual([]);
+  expect(
+    await page.evaluate<number>(
+      "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+    ),
+  ).toBe(0);
+}
+
 describe("every state of the frame", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(STATES)(
-      `%s (${colorScheme}): it says so, axe finds nothing, and no policy is broken`,
-      async (state, part, words) => {
-        await on(
-          `/workbench/shell?state=${state}`,
-          async (page) => {
-            await expect
-              .poll(() => seen(page, part), { timeout: 10_000 })
-              .toMatch(words);
-            await settled(page, FRAME_ALONE);
-            mkdirSync(SHOTS, { recursive: true });
-            await page.screenshot({
-              path: join(SHOTS, `next-shell-${state}-${colorScheme}.png`),
-            });
-            await page.evaluate(AXE);
-            const found = await page.evaluate<string[]>(
-              "axe.run(document).then((r) => r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(', ')))",
-            );
-            expect(found).toEqual([]);
-            expect(
-              await page.evaluate<number>(
-                "document.documentElement.scrollWidth - document.documentElement.clientWidth",
-              ),
-            ).toBe(0);
-          },
-          { colorScheme },
+  it.each(STATES)(
+    "%s, in light and in dark: it says so, axe finds nothing, and no policy is broken",
+    async (state, part, words) => {
+      const address = `/workbench/shell?state=${state}`;
+      const read = (page: Page, colorScheme: "light" | "dark") =>
+        saysSo(page, `${state}-${colorScheme}`, part, words);
+      if (PASSING.has(state)) {
+        await on(address, (page) => read(page, "light"));
+        await on(address, (page) => read(page, "dark"), {
+          colorScheme: "dark",
+        });
+      } else
+        await on(address, (page) =>
+          inEachScheme(page, (colorScheme) => read(page, colorScheme)),
         );
-      },
-    );
+    },
+  );
 
   it("the workbench lists every one of them", async () => {
     await on("/workbench/shell", async (page) => {

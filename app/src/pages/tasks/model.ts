@@ -8,6 +8,7 @@ import type { RowMark } from "../../kit/row-mark.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import { doerOf } from "../../data/who.ts";
 import type { Filters, Finisher, Sort, TabId } from "./filters.ts";
+import { looksFinishedOf } from "./looks-finished.ts";
 import type { CostData, TaskData, TasksData } from "./reads.ts";
 import { type Told, tipOf } from "./tip.ts";
 
@@ -111,6 +112,8 @@ function resolvedOf(task: TaskData, mark: RowMark, state: string): Said {
 function failedOf(task: TaskData): Said {
   const { stage, failureReason = "no reason is recorded" } = task;
   if (task.resolved !== undefined) return resolvedOf(task, "failed", "Failed");
+  const looks = looksFinishedOf(task, "failed" as const, "Failed");
+  if (looks !== undefined) return looks;
   return {
     mark: "failed",
     state: "Failed",
@@ -125,6 +128,8 @@ function failedOf(task: TaskData): Said {
 function cancelledOf(task: TaskData): Said {
   if (task.resolved !== undefined)
     return resolvedOf(task, "ended", "Cancelled");
+  const looks = looksFinishedOf(task, "ended" as const, "Cancelled");
+  if (looks !== undefined) return looks;
   return {
     mark: "ended",
     state: "Cancelled",
