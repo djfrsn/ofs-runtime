@@ -3,10 +3,6 @@ import { AgentText } from "./agent-text.tsx";
 import {
   PullCheckRows,
   PullChecks,
-  DocumentEntry,
-  EntriesHead,
-  PullEntries,
-  PullEntry,
   PullFold,
   PullNote,
   PullWords,
@@ -135,37 +131,9 @@ const PULL_CHECK_STATES: readonly BenchState[] = [
     ),
   },
   {
-    name: "beside the task",
-    draw: () => (
-      <PullEntries note="Not built yet: the changed files.">
-        <EntriesHead text="Pull request" count={1} />
-        <PullEntry
-          number={132}
-          title="Build the search index at night"
-          text="Open · 2 of 3 checks passed, 1 running"
-          url={URL}
-        />
-        <EntriesHead text="Documents" count={2} />
-        <DocumentEntry
-          title="Design: the nightly index"
-          text="HTML · from plan · v2"
-          look="page"
-          to="/storefront/tasks/t-made01?view=documents&doc=design.html"
-        />
-        <DocumentEntry
-          title="notes.md"
-          text="Markdown · attached by sam at start"
-          look="text"
-          to="/storefront/tasks/t-made01?view=documents&doc=notes.md"
-        />
-      </PullEntries>
-    ),
-  },
-  {
     name: "long text",
     draw: (surface) => (
       <div>
-        <PullEntry number={1320456} title={LONG} text={LONG} url={URL} />
         <PullChecks
           title="CI checks on #1320456"
           tally={LONG}

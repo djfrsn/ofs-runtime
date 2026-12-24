@@ -29,28 +29,53 @@ async function open(state: string) {
   return screen.getByRole("tab", { name: "Artifacts" });
 }
 
-test("a document given with the task is listed with who gave it, and opens in the tab Documents", async () => {
-  const tab = await open("documents-left-out");
-  fireEvent.click(tab);
-  await pass();
-  const panel = screen.getByRole("tabpanel", { name: "Artifacts" });
-  expect(within(panel).getByRole("heading").textContent).toBe("Documents1");
-  const link = within(panel).getByRole("link");
+const panel = () => screen.getByRole("tabpanel", { name: "Artifacts" });
+const heads = () =>
+  within(panel())
+    .queryAllByRole("heading")
+    .map((one) => one.textContent);
+
+test("a document given with the task is listed with who gave it, with the files a stage could not attach", async () => {
+  await open("documents-left-out");
+  expect(heads()).toEqual(["Documents1"]);
+  const link = within(panel()).getByRole("link");
   expect(link.textContent).toBe("notes.mdMarkdown · attached by sam at start");
   expect(link.getAttribute("href")).toMatch(
     /\/tasks\/t-doc6\?view=documents&doc=notes\.md$/,
   );
+  expect(panel().textContent).toContain(
+    "chart.htmlnot attached by record: no such file was there when the command ended",
+  );
 });
 
-test("a task with a pull request alone has that group alone; one with neither has the tab off", async () => {
-  const tab = await open("delivered");
-  fireEvent.click(tab);
+test("a document opens in the place of the timeline, is marked in the list, and leads back", async () => {
+  await open("documents-text");
+  expect(screen.queryByRole("tab", { name: /Documents/ })).toBeNull();
+  expect(screen.queryByRole("tab", { name: "Timeline" })).toBeNull();
+  const shown = screen.getByRole("region", { name: "Document" });
+  expect(shown.textContent).toContain("# Notes for the nightly index");
+  expect(
+    within(panel())
+      .getAllByRole("link")
+      .map((one) => one.getAttribute("aria-current")),
+  ).toEqual([null, "true"]);
+  fireEvent.click(screen.getByRole("button", { name: "Back to task" }));
   await pass();
-  const panel = screen.getByRole("tabpanel", { name: "Artifacts" });
-  expect(within(panel).getByRole("heading").textContent).toBe("Pull request1");
-  cleanup();
-  const off = await open("documents-none");
-  expect(off.getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByRole("tab", { name: "Timeline" })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Document" })).toBeNull();
+});
+
+test("a task with a pull request alone has that group alone", async () => {
+  fireEvent.click(await open("delivered"));
+  await pass();
+  expect(heads()).toEqual(["Pull request1"]);
+});
+
+test("the tab is on for a task with nothing yet, and says what will stand there", async () => {
+  await open("documents-none");
+  expect(panel().textContent).toBe(
+    "Nothing yet. The pull request and any documents a stage saves show up here.",
+  );
 });
 
 test("a document's line says what it is, whose it is, and its version from the second on", () => {

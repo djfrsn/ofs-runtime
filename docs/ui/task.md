@@ -156,7 +156,7 @@ the tooltip "Not built yet":
 | Control | Where | What it will do |
 | --- | --- | --- |
 | The pencil | After the task's name | Rename the task |
-| Most of **Artifacts** | The first tab of the card of facts; off for a task with neither a pull request nor a document | The screenshots, the commits and the changed files. The pull request and the documents are there |
+| Most of **Artifacts** | The first tab of the card of facts | The screenshots, the commits and the changed files. The pull request and the documents are there |
 | **Open full output** | A gate that waits | All of what the stage gave the gate |
 | **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage the person picks. The runtime has no such command: a task goes back only along an answer its gate declares, and those answers are choices of the form already |
 | **Retry from** a stage | The notice of a cancelled task | The design has it; `ofs retry` takes only a task that failed |
@@ -371,14 +371,14 @@ how long after the proof it changed.
 
 ## The documents
 
-Each document is also a line of the tab **Artifacts** beside the task: its name (an HTML page's
-title), what it is, and the stage it is from or who attached it at the start, with its version from
-the second on. The line opens it in the tab **Documents**.
+The documents of a task are a group of the tab **Artifacts** beside it, under its pull request
+(`documents` of the task's answer). Each is a line: its name (an HTML page's title), what it is, and
+the stage it is from or who attached it at the start, with its version from the second on. The line
+opens the document in the place of the timeline (`?view=documents&doc=<name>`), over the whole width
+of the column, with **Back to task** over it; the list stays beside it with the open one marked. The
+tab is on for every task: one with nothing yet says so.
 
-The **Documents** tab lists the documents attached to the task (`documents` of the task's answer;
-the tab's count is how many) and shows one, the first or the one the address names
-(`?view=documents&doc=<name>`). The list stands over the document, which has the whole width of the
-tab; the board draws it at the side, where a page was too narrow to read. The security model is the one of `docs/ui.md`, unchanged: a
+The security model is the one of `docs/ui.md`, unchanged: a
 document is never part of the page. An HTML document stands in an `iframe` whose `sandbox`
 attribute is empty, from `/api/task/<id>/document/<name>?version=n`, which the server answers
 under the document's own policy (`sandbox`, `default-src 'none'`, `script-src 'none'`); no script
@@ -389,14 +389,13 @@ new tab. A video that an HTML document holds as a `data:` address plays in the f
 browser's own controls (the same test plays one).
 
 A file that a command stage listed and could not attach (`documentsLeftOut` of the task's answer)
-stands at the end of the list with a broken line around it, the stage and the reason. It cannot be
-opened and is not in the tab's count. The board has no such state.
+stands at the end of the group with the stage and the reason. It cannot be
+opened and is not counted. The board has no such state.
 
 What differs from the board: the board's line under the name is an origin of the document's own
 (`doc-….ofs.localhost`); the runtime has no such origin, so the line says the document's kind, its
 version and when it was attached. The frame is 560 pixels high and scrolls by itself, where the
-board's is as high as its document: a page cannot measure a document it may not reach. The count
-beside the heading is the kit's count pill (2 pixels higher than the board's).
+board's is as high as its document: a page cannot measure a document it may not reach.
 
 ## What a stage did: delivery, review, waiting, conflict
 

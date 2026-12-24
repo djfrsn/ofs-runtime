@@ -1,105 +1,32 @@
 @import "./kit.css";
 @import "../styles/tokens/parts/documents.css";
 
-.ofs-documents-head {
-  display: flex;
-  align-items: baseline;
-  padding: var(--ofs-pad-documents-head);
-  gap: var(--ofs-space-2);
-}
-
-.ofs-documents-title {
+.ofs-documents-back {
+  display: inline-flex;
+  align-items: center;
   margin: 0;
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-card-title);
-  font-weight: var(--ofs-text-section-title-weight);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-documents-about {
-  min-width: 0;
-  flex: 1;
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-note);
-  line-height: var(--ofs-line-single);
-  text-align: end;
-}
-
-/* The list stands over the document, which takes the whole width: a page is read there, not peeked at. */
-.ofs-documents-columns {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ofs-size-documents-gap);
-}
-
-.ofs-documents-columns > * {
-  min-width: 0;
-}
-
-.ofs-documents-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  gap: var(--ofs-size-documents-between);
-  grid-template-columns: repeat(
-      auto-fill,
-      minmax(min(100%, var(--ofs-size-documents-list)), 1fr)
-    );
-  list-style: none;
-}
-
-.ofs-documents-item {
-  display: flex;
-  box-sizing: border-box;
-  width: 100%;
-  align-items: flex-start;
-  margin: 0;
-  padding: var(--ofs-pad-documents-item);
-  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
-  border-radius: var(--ofs-radius-lg);
-  background: var(--ofs-surface-card);
+  padding: var(--ofs-pad-documents-back);
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  background: none;
   color: var(--ofs-ink-quiet);
   cursor: pointer;
-  font: var(--ofs-text-micro);
-  gap: var(--ofs-size-documents-item-gap);
-  line-height: var(--ofs-line-single);
-  text-align: start;
-  transition:
-    border-color var(--ofs-duration-hover) var(--ofs-ease),
-    background-color var(--ofs-duration-hover) var(--ofs-ease);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-documents-back-gap);
 }
 
-.ofs-documents-item:is(:hover, [data-force="hover"] *) {
-  background: var(--ofs-surface-hover);
+.ofs-documents-back:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
 }
 
-.ofs-documents-item[aria-current="true"] {
-  border-color: var(--ofs-line-strong);
-}
-
-.ofs-documents-item:focus-visible {
+.ofs-documents-back:focus-visible {
   outline: var(--ofs-focus-ring);
   outline-offset: var(--ofs-focus-offset);
 }
 
-.ofs-documents-tile {
-  display: flex;
-  width: var(--ofs-size-documents-tile);
-  height: var(--ofs-size-documents-tile);
-  flex: none;
-  align-items: center;
-  align-self: center;
-  justify-content: center;
-  border-radius: var(--ofs-radius-sm);
-  background: var(--ofs-surface-muted);
-  color: var(--ofs-ink-500);
-}
-
-.ofs-documents-words {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: var(--ofs-size-documents-lines);
+.ofs-documents-back > .kit-icon {
+  width: var(--ofs-size-documents-open);
+  height: var(--ofs-size-documents-open);
 }
 
 .ofs-documents-name {
@@ -111,35 +38,6 @@
   line-height: var(--ofs-line-single);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.ofs-documents-by {
-  overflow-wrap: anywhere;
-}
-
-.ofs-documents-by code {
-  font: var(--ofs-text-mono-micro);
-  font-size: inherit;
-}
-
-/* Not a card to open: the same place in the list, with a broken line around it. */
-.ofs-documents-left-out {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  padding: var(--ofs-pad-documents-item);
-  border: var(--ofs-border-width) dashed var(--ofs-line-node);
-  border-radius: var(--ofs-radius-lg);
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-micro);
-  gap: var(--ofs-size-documents-lines);
-}
-
-.ofs-documents-note {
-  margin: 0;
-  padding: var(--ofs-pad-documents-note);
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-micro);
 }
 
 /* One document, apart from the page: a bar that says so, and under it the document's own frame. */

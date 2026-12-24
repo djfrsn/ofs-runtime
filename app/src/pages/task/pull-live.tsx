@@ -6,12 +6,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { AgentText } from "../../kit/agent-text.tsx";
 import {
+  ArtifactList,
+  ArtifactsHead,
   DocumentEntry,
-  EntriesHead,
+  LeftOutEntry,
+  PullEntry,
+} from "../../kit/artifacts.tsx";
+import {
   PullCheckRows,
   PullChecks,
-  PullEntries,
-  PullEntry,
   PullFold,
   PullNote,
   PullWords,
@@ -39,7 +42,7 @@ import {
   shortCommit,
   tallyWords,
 } from "./pull-words.ts";
-import { taskPlaceAddress } from "./place.ts";
+import { taskPlaceAddress, useTaskPlace } from "./place.ts";
 import type { TaskData } from "./reads.ts";
 import { documentWords } from "./words.ts";
 
@@ -313,33 +316,48 @@ function PullArtifact(props: {
   );
 }
 
-/** What the task was given and what it left, in the column beside it. */
+/** What the task was given and what it left, in the column beside it: one list, by kind. */
 export function Artifacts(props: { readonly task: TaskData }) {
   const { task } = props;
+  const [place] = useTaskPlace(task.factory.id, task.id);
   const documents = task.documents ?? [];
+  const leftOut = task.documentsLeftOut ?? [];
+  if (task.delivery === undefined && documents.length + leftOut.length === 0)
+    return (
+      <ArtifactList note="Nothing yet. The pull request and any documents a stage saves show up here." />
+    );
   return (
-    <PullEntries note="Not built yet: the screenshots, the commits and the changed files.">
+    <ArtifactList note="Not built yet: the screenshots, the commits and the changed files.">
       {task.delivery !== undefined && (
         <>
-          <EntriesHead text="Pull request" count={1} />
+          <ArtifactsHead text="Pull request" count={1} />
           <PullArtifact task={task} delivery={task.delivery} />
         </>
       )}
-      {documents.length > 0 && (
-        <EntriesHead text="Documents" count={documents.length} />
+      {documents.length + leftOut.length > 0 && (
+        <ArtifactsHead text="Documents" count={documents.length} />
       )}
       {documents.map((one) => (
         <DocumentEntry
           key={one.name}
-          title={one.kind === "html" ? one.title : one.name}
+          title={one.kind === "html" ? one.title || one.name : one.name}
           text={documentWords(one)}
           look={one.kind === "html" ? "page" : "text"}
+          open={place.view === "documents" && place.doc === one.name}
           to={taskPlaceAddress(task.factory.id, task.id, {
             view: "documents",
             doc: one.name,
           })}
         />
       ))}
-    </PullEntries>
+      {leftOut.map((one) => (
+        <LeftOutEntry
+          key={`${one.stage} ${one.path}`}
+          path={one.path}
+          stage={one.stage}
+          reason={one.reason}
+        />
+      ))}
+    </ArtifactList>
   );
 }

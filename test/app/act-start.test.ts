@@ -92,7 +92,9 @@ describe("starting a task from the page", () => {
       ),
     ).toMatch(/detach: true,/);
   });
+});
 
+describe("starting a task with documents", () => {
   it("takes the documents a person chose, larger than another act may be, and keeps each one's text", async () => {
     const h = await home("start-documents");
     const r = await room(h.home);
