@@ -77,6 +77,14 @@ export type Entry =
       readonly by: string;
       readonly detail: string;
     }
+  /** A message to a worker that is settled: a turn carried it, or the task ended first. */
+  | {
+      readonly kind: "message";
+      readonly id: string;
+      readonly text: string;
+      readonly delivered: boolean;
+      readonly note: string;
+    }
   | { readonly kind: "gate"; readonly id: string; readonly gate: OpenGateData }
   | { readonly kind: "hold"; readonly id: string; readonly hold: HoldData }
   | {

@@ -3,10 +3,12 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { messageRows } from "./messages.ts";
 import { pathOf } from "./path.ts";
 import { readTaskAnswer, type TaskData } from "./reads.ts";
 import { entriesOf, visitRows } from "./rows.ts";
-import { MAP, STATES, taskPath } from "./seed.ts";
+import { STATES, taskPath } from "./seed.ts";
+import { MAP } from "./seed-map.ts";
 import { STEP_IN_STATES } from "./seed-stepin.ts";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -92,6 +94,33 @@ test("a step-in stands at its time: before the end, or after it", () => {
     "step-in",
     "step-in",
   ]);
+});
+
+/** A message a turn carried as soon as it was sent. */
+const message = (id: string, at: string) => ({
+  id,
+  to: "implement-worker",
+  text: "Keep the old index.",
+  from: "sam",
+  sentAt: at,
+  deliveredAt: at,
+});
+
+test("a message to a worker and a step-in are rows of one list, each at its time", () => {
+  const task = taskOf("step-in-one");
+  const [step] = task.steppedIn ?? [];
+  if (step === undefined) throw new Error("somebody stepped in");
+  const sentAt = (minutes: number) =>
+    new Date(Date.parse(step.at) + minutes * 60_000).toISOString();
+  const messages = messageRows({
+    messages: [message("after", sentAt(1)), message("before", sentAt(-1))],
+    reply: { to: "implement-worker" },
+  });
+  expect(
+    entriesOf(task, "2026-01-15T12:00:00.000Z", [messages], [])
+      .filter(({ kind }) => kind === "message" || kind === "step-in")
+      .map(({ id }) => id.split("/").slice(0, 2).join("/")),
+  ).toEqual(["message/before", "step-in/0", "message/after"]);
 });
 
 test("whoever cancelled a task is on their card, and no second line says it was cancelled", async () => {

@@ -29,7 +29,7 @@ export const Record = (props: {
 );
 
 /** A control of the design for what cannot be done yet: off, in the focus order, and it says so. */
-export const NotBuiltMark = (props: {
+const NotBuiltMark = (props: {
   /** What it will do: its name. */
   readonly label: string;
   readonly icon: RecordIconName;

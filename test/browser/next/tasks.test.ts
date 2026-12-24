@@ -310,7 +310,7 @@ it("under 900 wide what stands beside a task's name goes under it, and nothing i
 
 describe("a row says more of its task when it is pointed at", () => {
   const TIP = "[role=tooltip]";
-  const LINK = ".ofs-long-link[href$='/t-run']";
+  const LINK = '.ofs-long-link[href$="/t-run"]';
   const NAME = `${LINK} .ofs-long-text`;
 
   it("over the row and not on it, one at a time, and the pointer goes through it to the row behind", async () => {

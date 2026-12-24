@@ -6,7 +6,6 @@
 import { timeText } from "../../kit/format.ts";
 import type { FactRow } from "../../kit/record.tsx";
 import { FactCode, FactNote, PlainPill } from "../../kit/record.tsx";
-import type { RecordIconName } from "../../kit/record-icon.tsx";
 import {
   StepInFound,
   StepInLine,
@@ -16,27 +15,11 @@ import {
 import { doerOf } from "../../data/who.ts";
 import type { ResolvedData, StepInData, TaskData } from "./reads.ts";
 import type { Source } from "./rows.ts";
+import { STEPPED_IN, stepInSays } from "./step-in-words.ts";
 import { ago } from "./words.ts";
 
 /** The first characters of a commit, as every page writes one. */
 export const shortCommit = (commit: string) => commit.slice(0, 7);
-
-/** What each kind did, and its mark. */
-const KINDS = new Map<
-  string,
-  { readonly title: string; readonly icon: RecordIconName }
->([
-  ["take", { title: "Took the work over", icon: "hand" }],
-  ["push", { title: "Pushed to the task's branch", icon: "send" }],
-  ["merge", { title: "Merged it by hand", icon: "merge" }],
-  ["rerun", { title: "Reran its checks", icon: "again" }],
-  // The log says that the machine's config changed, and not which setting or for which task.
-  ["config", { title: "Changed the machine's config", icon: "runtime" }],
-  ["worktree", { title: "Changed files in its worktree", icon: "file" }],
-  ["note", { title: "Note", icon: "edit" }],
-  ["retry", { title: "Retried the task", icon: "play" }],
-  ["cancel", { title: "Cancelled the task", icon: "cross" }],
-]);
 
 /** The step-ins as rows, each at its own time. */
 export const stepInRows: Source = (task) =>
@@ -50,10 +33,7 @@ export function StepIn(props: {
   readonly now: string;
 }) {
   const { step, now } = props;
-  const { title, icon } = KINDS.get(step.kind) ?? {
-    title: "Stepped in",
-    icon: "hand",
-  };
+  const { title, icon } = stepInSays(step.kind) ?? STEPPED_IN;
   return (
     <StepInLine
       icon={icon}
