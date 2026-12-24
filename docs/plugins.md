@@ -4,11 +4,11 @@ A plugin adds to the runtime from outside it: a program of its own, in its own p
 runtime starts when there is something for it and that is gone when it has answered. The design is
 [`design/plugins.md`](design/plugins.md); this document says what works today.
 
-**This is version 0 of the interface and its first two parts.** A plugin can be written, installed,
-enabled and checked, it is [delivered the published events](#deliveries) it subscribed to, and the
-observations it answers with are kept. The host does not yet run jobs or show views
-([What is not built yet](#what-is-not-built-yet)). While the version is 0, any part of it may
-change.
+**This is version 0 of the interface and its first parts.** A plugin can be written, installed,
+enabled and checked, it is [delivered the published events](#deliveries) it subscribed to, its
+[jobs](#jobs) are run, and the records it answers with are kept.
+[What is not built yet](#what-is-not-built-yet) lists the rest. While the version is 0, any part of
+it may change.
 
 ## Trust
 
@@ -34,7 +34,7 @@ A plugin is a folder with a manifest, `ofs-plugin.json`, and a built entry point
 {
   "id": "example.hello",
   "name": "Hello",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "apiVersion": 0,
   "entrypoint": "./dist/index.mjs",
   "permissions": ["tasks:delivery", "storage:own", "jobs:sync", "ui:contribute"],
@@ -60,9 +60,9 @@ Every field but `events` is required and no other is accepted. A refusal names t
 | Permission | Covers today |
 | --- | --- |
 | `tasks:delivery` | subscribing to events |
-| `storage:own` | answering a delivery with observations |
-| `jobs:sync` | declaring jobs |
-| `ui:contribute` | declaring views |
+| `storage:own` | answering a delivery or a job with observations |
+| `jobs:sync` | declaring [jobs](#jobs), which the runner then runs |
+| `ui:contribute` | declaring views, and answering with their bodies |
 | `metrics:contribute`, `improve:contribute` | nothing yet |
 
 ### Subscribing to events
@@ -107,10 +107,17 @@ export default definePlugin({
       status: event.outcome === "completed" ? "good" : "warning",
       text: `the task ${event.outcome}`,
     }));
-    ctx.jobs.register({ id: "greet", interval: "15m", run: () => {} });
+    ctx.jobs.register({
+      id: "greet",
+      interval: "15m",
+      run: (checkpoint) => ({
+        records: [],
+        checkpoint: { greeted: (checkpoint?.greeted ?? 0) + 1 },
+      }),
+    });
     ctx.views.register({
       id: "example.hello/greeting",
-      attach: "task",
+      attach: "factory",
       title: "Greeting",
       components: 0,
     });
@@ -124,12 +131,14 @@ export default definePlugin({
   The handler gets the published event and may return an observation, a list of them, or nothing
   ([What a plugin may answer](#what-a-plugin-may-answer)). It may be `async`. An event can be
   delivered again, so a handler does the same when it sees one twice.
-- A job has an `id` and an `interval`: a whole number of minutes, hours or days (`15m`, `6h`, `1d`).
+- A job has an `id` in lower case, an `interval`, which is a whole number of minutes, hours or days
+  (`15m`, `6h`, `1d`), and `run`. `run` gets the checkpoint it last returned, `null` the first time,
+  and returns `{ records, checkpoint }`, both of them always. It may be `async`. [Jobs](#jobs) says
+  when it is called.
 - A view is declared with exactly four fields: `id`, which starts with the plugin's id and a `/`,
   `attach`, `title` and `components`. They mean what
   [`design/contributions.md`](design/contributions.md#a-view) says. Any other field, `summary` and
   the body included, is refused in this version.
-- The function given for a job is kept and not called yet.
 - Standard output belongs to the protocol. Write logs with `console.error`.
 
 **Bundle it into one file**, the SDK included, as the example's `build.mjs` does with esbuild
@@ -172,19 +181,20 @@ ofs plugin doctor example.hello
 | --- | --- |
 | `ofs plugin install <path>` | Copies the package into `$OFS_HOME/plugins` and records its manifest and a digest of its files. No script of the package is run. From a folder, `.git` and `node_modules` are left out; a link in it is refused. At most 10,000 files and 100 MiB. Nothing is fetched from a registry |
 | `ofs plugin link <folder>` | Uses the folder itself, for development: every start reads it as it then is. It is shown as a link and has no digest |
-| `ofs plugin list [--json]` | Every plugin: version, digest or linked folder, permissions, the events it subscribes to, the factories it is enabled for, and for each how its deliveries stand |
+| `ofs plugin list [--json]` | Every plugin: version, digest or linked folder, permissions, the events it subscribes to, the factories it is enabled for, and for each how its deliveries and its jobs stand |
 | `ofs plugin records --factory <f> [<id>] [--task <task>] [--limit <n>] [--json]` | The records plugins answered with for one factory, newest first ([The extension store](#the-extension-store)) |
-| `ofs plugin enable <id> --factory <f>` | Lets the plugin run for one registered factory, on this machine, with the permissions and the subscription its manifest asks for now. Running it again grants what the manifest then asks for, and lets a paused plugin be delivered events again |
+| `ofs plugin enable <id> --factory <f>` | Lets the plugin run for one registered factory, on this machine, with the permissions and the subscription its manifest asks for now. Running it again grants what the manifest then asks for, lets a paused plugin go on, and makes each of its jobs due |
 | `ofs plugin disable <id> --factory <f>` | Takes that back. The plugin stays installed |
-| `ofs plugin uninstall <id> [--purge]` | Disables the plugin everywhere and removes the copy, or the link and not its folder. The records it stored are kept, and so is how far it was delivered events, so installing it again goes on where it stopped. With `--purge` both are removed from every factory, for good; that also works for a plugin that was uninstalled before |
+| `ofs plugin uninstall <id> [--purge]` | Disables the plugin everywhere and removes the copy, or the link and not its folder. The records it stored are kept, and so are how far it was delivered events and the checkpoints of its jobs, so installing it again goes on where it stopped. With `--purge` all of it is removed from every factory, for good; that also works for a plugin that was uninstalled before |
 
 An id is installed once: to put another version in place, uninstall the first and enable the new one
 again. A manifest for another `apiVersion` is refused.
 
-`uninstall`, and so putting another version in place, works while the plugin runs for a delivery.
+`uninstall`, and so putting another version in place, works while the plugin runs for a delivery or
+a job.
 On Windows a folder cannot be moved while a process started in it runs, so there `uninstall` first
 disables the plugin, which is then started no more, and tries the move again for up to 20 seconds,
-until that delivery has ended. If the folder is still held then, it says so and is run once more.
+until the plugin has ended. If the folder is still held then, it says so and is run once more.
 
 A command that is stopped halfway leaves no half-installed plugin. An `uninstall` that is stopped may
 leave the plugin installed and disabled; run it again. What such a command left in
@@ -197,14 +207,15 @@ for, one after the other, takes it through the three operations below and ends i
 
 ```console
 $ ofs plugin doctor
-example.hello 0.2.0  installed, digest matches
+example.hello 0.3.0  installed, digest matches
   subscribes to: task.ended@1, gate.opened@0 (experimental: may change or go in any release)
   work (work-1a2b3c4d): works
     started in: 48 ms
     events: task.ended, gate.opened
     jobs: greet every 15m
-    views: example.hello/greeting on a task
+    views: example.hello/greeting on a factory
     deliveries: 12 events delivered, the last at 2026-12-22T09:30:00.412Z answered in 3 ms
+    job greet: last run at 2026-12-22T09:20:00.105Z worked, in 2 ms; due at 2026-12-22T09:35:00.105Z
     waiting to be delivered: 0 events
 ```
 
@@ -222,6 +233,13 @@ example.hello 0.2.0  installed, digest matches
 - `warning: 2 events skipped that cannot be published`, under `deliveries`, says how many events were
   [left out](#deliveries), and when, which and why for the last one. It is a warning: the plugin is
   not paused and does not count as failed for it. `ofs plugin list` shows the same line.
+- A line for each `job` says when it was last started, how that ended (`worked` and how long it took,
+  `FAILED` and why, or that it has not ended) and when it is [due](#jobs). A time that has passed
+  means that it waits for the runner. `ofs plugin list` shows the same, for the jobs the plugin
+  declared when it last started. With `--json` both give `jobs`, for each factory that has any: `id`,
+  `interval`, `outcome` (`never`, `worked`, `failed` or `unfinished`), `startedAt`, `endedAt`, `ms`,
+  `error` and `due`, each where there is one. `doctor` itself runs no job. A job that failed does not
+  make the plugin count as failed until it is paused.
 
 Exit 0 when every enabled plugin works, 1 when one fails or is paused, 2 for an unknown id.
 
@@ -244,8 +262,8 @@ from where the last one stopped.
   still. A newly enabled plugin is delivered from its cursor if it has one (it was enabled before,
   and not purged), else from the first event of the log. A disabled one gets nothing after the
   delivery in flight. Another version is the program started for the next delivery.
-- **A plugin runs while there is something for it.** It is started for a delivery and ended when
-  nothing is left, so an event pays for a process start (see [What it costs](#what-it-costs)).
+- **A plugin runs while there is something for it.** It is started for a delivery or a job and ended
+  when nothing is left, so an event pays for a process start (see [What it costs](#what-it-costs)).
 - **In the order of the log.** Events come in the order of the factory's log, so those of one task
   in the order they happened, at most 50 in one `events.deliver`, the next when the last was
   answered.
@@ -263,7 +281,7 @@ from where the last one stopped.
   row the plugin is **paused** for that factory: nothing more is delivered to it. The runner says
   so once, and `ofs plugin list` and `doctor` say so for as long as it lasts, with the reason.
   `ofs plugin enable <id> --factory <f>` lets it go on from its cursor. One plugin's failures hold
-  up no other plugin: each is delivered to by itself.
+  up no other plugin: each is delivered to by itself. A failed [job](#jobs) counts the same.
 - **An event that cannot be published is skipped, and the skip is recorded.** The log may hold an
   event a newer runtime wrote, or one that lacks what its published event needs. A delivery leaves
   it out, and the events before and after it are delivered as ever. This is no failure and pauses
@@ -285,6 +303,8 @@ from where the last one stopped.
   not counted as a failure.
 
 ### What a plugin may answer
+
+This is about the answer to a delivery. A [job](#jobs) answers with the same records.
 
 A plugin answers `events.deliver` with `null`, `{}` or `{"records": [...]}`. Nothing else is
 accepted, and no answer changes a task. A record is one of the kinds of
@@ -320,13 +340,64 @@ task one for each task: a later one replaces it. An empty `body` is kept and sho
 is how a plugin takes a view back. The pages that show it never ask the plugin
 ([What is built](design/contributions.md#what-is-built)).
 
-### The extension store
+## Jobs
+
+A job is work that no event asks for, such as reading another system every quarter of an hour. A
+plugin with the permission `jobs:sync` registers it with an `id` and an `interval`, and the runner
+(`ofs start`) asks for it with `jobs.run` when it is due, beside the tasks as a delivery is.
+
+- **When it is due.** Once when a person enables the plugin, and then an interval after its last
+  start. The runner keeps no list of the times it missed: after it was off for a day, a job runs once
+  and then an interval after that. Enabling a plugin that is enabled already makes its jobs due
+  again, which is also the way to run one now. The runner starts it at the first look after it is
+  due; a plugin enabled meanwhile is seen within 10 seconds.
+- **How it runs.** The runner starts the plugin as for a delivery, sends `jobs.run` with the job's id
+  and the checkpoint the job last returned, and ends the plugin when nothing else is due. The first
+  time the checkpoint is `null`.
+- **What it answers.** `{"records": [...], "checkpoint": …}`, both required. The records are those
+  [a delivery may answer with](#what-a-plugin-may-answer), under the same rules and the same
+  permissions, but for one: `task` names any task of the factory, as there is no event it could be
+  of. `records` may be empty.
+- **The checkpoint** is any JSON value of at most 16 KiB (16,384 bytes, written as JSON in UTF-8). It
+  is the only thing the plugin has of its last run. The host keeps it, hands it back unchanged and
+  never reads into it.
+- **Both or neither.** The records and the checkpoint are stored in one step. When one record is
+  refused, or the checkpoint is over the limit, nothing of the answer is stored.
+- **At least once.** The checkpoint moves only with an answer that was stored. A job that failed, or
+  whose runner was stopped before it had answered, runs again from the checkpoint before, so it gives
+  its records the same ids again and what it does outside must bear being done twice.
+- **60 seconds.** A job has its own deadline, longer than the 10 seconds of a delivery. One with more
+  to do returns what it has with a checkpoint that says where to go on, and goes on at its next run.
+- **A failure is a failed delivery.** The plugin fails when a job misses its deadline, ends, or
+  answers with something that is not valid. There is one count of failures in a row for a plugin and
+  factory, and one [rule](#deliveries): the plugin waits 1, 2, 4 and 8 seconds, deliveries included,
+  and the fifth failure pauses it until it is enabled again. The count starts again when a delivery
+  or a job works, but not while a job of the plugin still fails: deliveries that work in between do
+  not hide it.
+- **One thing at a time.** For one factory a plugin has one process of the runner's: first its
+  deliveries, then its jobs that are due, one after the other. A job that comes due during a delivery
+  runs after it, and events that arrive during a job are delivered after it. Other plugins, and
+  every task, go on meanwhile.
+- **`ofs start --drain`** runs the jobs that are due and ends without waiting for a later one.
+
+The runner knows a plugin's jobs from its last start for the factory, and starts a plugin with
+`jobs:sync` that has never been started once to learn them. When the code of a linked plugin gains a
+job, the runner sees it at the plugin's next start; `ofs plugin doctor <id>` is one.
+
+A plugin bundled with the SDK of a version of `ofs` that did not run jobs answers `jobs.run` with an
+error, and is paused after five of them. Bundle it again, with a `run` that returns what is asked for.
+
+The example [`hello`](../examples/plugins/hello) has a job that counts its greetings in its
+checkpoint and answers with the body of its view.
+
+## The extension store
 
 What plugins answer is kept by the host in `$OFS_HOME/factories/<factory id>/extension.db`, beside
 the factory's task log and apart from it: no task reads it, and nothing a plugin hands over is
 written into a task's events. Every record carries the id of the plugin that supplied it and the
-time the host stored it. It is **record**, not working data: it is kept until a person removes it
-with `ofs plugin uninstall <id> --purge`.
+time the host stored it. For each job the store keeps its checkpoint and its last run: when it
+started and ended, how long it took and why it failed. All of it is **record**, not working data: it
+is kept until a person removes it with `ofs plugin uninstall <id> --purge`.
 
 `readRecords(factoryId, { task, plugin })` in
 [`src/plugins/extension-store.ts`](../src/plugins/extension-store.ts) returns the records of a
@@ -339,7 +410,7 @@ newest first, 50 unless `--limit` says otherwise ([`cli.md`](cli.md)). It starts
 changes nothing, so a person or an agent may run it at any time. The records of a
 plugin that was uninstalled without `--purge` are listed too, also by its id.
 
-### What it costs
+## What it costs
 
 Measured once on macOS (Node 24.18.1) at a load average of about 15, so read the differences and
 not the figures: the small factory of the tests, the scripted agent, a runner with a poll of 20 ms,
@@ -359,7 +430,11 @@ not the figures: the small factory of the tests, the scripted agent, a runner wi
   here, of which the example took 1 ms to answer; it runs beside the tasks.
 - **`ofs start --drain`** ends when the deliveries in flight have ended, so a plugin that does not
   answer holds its end back by the timeout (10 seconds as shipped), once: a retry is not waited for.
-- **Disk**: one row for each plugin and factory, and one for each record a plugin answers with.
+  A job that is due and does not answer holds it back by 60 seconds.
+- **Disk**: one row for each plugin and factory, one for each job, which holds its checkpoint, and one
+  for each record a plugin answers with.
+- **A job** costs the start of a process, as a delivery does, each time it is due. A job that is not
+  due starts nothing.
 - A runner on a machine without an enabled plugin loads one small module of the plugin host and
   starts nothing.
 - The files of an installed plugin are checked against their digest when something is due for it,
@@ -376,6 +451,7 @@ JSON-RPC 2.0 on standard input and output, one message in UTF-8 per line, withou
 | `initialize` | host to plugin | `apiVersion`; `factory` (`id`, `name`); `permissions`, those granted; `limits` (`messageBytes`, `requestMs`, `graceMs`) | `{"apiVersion": 0}` |
 | `register` | plugin to host, once, after `initialize` | `events`, a list of types, each one the manifest names; `jobs`, each with `id` and `interval`; `views`, each with `id`, `attach`, `title` and `components` | `null`, or an error that says what is wrong |
 | `events.deliver` | host to plugin, after `register` | `events`, a list of [published events](published-events.md) in the order of the log | `null`, or `records` ([above](#what-a-plugin-may-answer)) |
+| `jobs.run` | host to plugin, after `register` | `job`, the id of a job it registered; `checkpoint`, what that job returned last, or `null` | `records` and `checkpoint`, both required ([above](#jobs)) |
 | `shutdown` | host to plugin | none | anything; the plugin then exits with code 0 |
 
 The host starts the entry point with its own node, in the package's folder. An installed plugin must
@@ -395,6 +471,8 @@ plugin finds beside these is added by node or the system:
 | Limit | Value |
 | --- | --- |
 | Answering a request, and registering | 10 seconds each |
+| Answering `jobs.run` | 60 seconds |
+| A checkpoint | 16 KiB, as JSON in UTF-8 |
 | Ending, once asked to | 5 seconds, then it is killed |
 | One message | 1 MiB |
 | Standard error that is kept | the last 8 KiB |
@@ -415,7 +493,7 @@ $OFS_HOME/plugins/
   runs/<id>/<factory id>.json          # what it registered last, the time it took, its last error
   staging/                             # a plugin being installed or removed
 $OFS_HOME/factories/<factory id>/
-  extension.db                         # what plugins answered, each plugin's cursor, what it skipped
+  extension.db                         # what plugins answered, each plugin's cursor, what it skipped, its jobs
 ```
 
 `ofs plugin uninstall` removes everything under `plugins/` that is the plugin's, and with `--purge`
@@ -424,8 +502,12 @@ its rows of every `extension.db`.
 ## What is not built yet
 
 - Measures and signals: the other two kinds of record of the contribution contract.
-- A plugin that stays running between deliveries.
-- Running jobs.
+- A plugin that stays running between deliveries and jobs.
+- What most jobs that read another system need: a setting that says which one, and a credential for
+  it. A job can use only what its own code holds and what anyone may read.
+- Reading from the host. A job is not told which tasks there are and cannot read the records of its
+  plugin, so an observation of a job needs a task's id it learned elsewhere, and what a job knows of
+  its last run is its checkpoint. A delivery is not given that checkpoint and cannot change it.
 - A page of the plugins of the machine, and enabling, disabling or installing from the control
   room: Factory settings lists them and shows the commands.
 - `update` and `rollback`, and installing from a registry.

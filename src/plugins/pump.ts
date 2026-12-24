@@ -1,7 +1,9 @@
 /**
- * The runner's side of deliveries (docs/plugins.md, "Deliveries"): at each of its looks it says
- * how far a factory's log has come, and a pass is started when the log has grown, a plugin is due
- * for another try, or ten seconds have passed. Nothing here is awaited by the runner's loop, and the plugin host is
+ * The runner's side of deliveries and jobs (docs/plugins.md, "Deliveries" and "Jobs"): at each of
+ * its looks it says how far a factory's log has come, and a pass is started for each enabled plugin
+ * when the log has grown, a plugin is due for another try or a job, or ten seconds have passed. A
+ * plugin and factory have one pass at a time, and each goes on by itself, so a plugin that takes
+ * long holds up no other. Nothing here is awaited by the runner's loop, and the plugin host is
  * loaded only when a plugin is enabled on this machine.
  */
 import { existsSync } from "node:fs";
@@ -17,9 +19,10 @@ interface PumpOptions {
   readonly log: (line: string) => void;
   /** Called when a pass has ended, so that a loop that waits for it looks again. */
   readonly wake: () => void;
-  /** Other deadlines and sizes than a person's (tests). */
+  /** Other deadlines and sizes than a person's, and another clock (tests). */
   readonly limits?: PluginLimits | undefined;
   readonly rule?: DeliveryRule | undefined;
+  readonly now?: (() => number) | undefined;
 }
 
 /** A factory whose log stands still is looked at again after this long. */
@@ -27,69 +30,103 @@ const RECHECK_MS = 10_000;
 
 export class DeliveryPump implements LogFollower {
   private readonly options: PumpOptions;
+  private readonly now: () => number;
   private readonly enabled: string;
   private readonly ending = new AbortController();
+  /** The factories whose plugins are being listed. */
+  private readonly listing = new Map<string, Promise<void>>();
+  /** The passes that run, by factory and plugin. */
   private readonly running = new Map<string, Promise<void>>();
-  /** For each factory: the end of its log when its last pass started, and when to look again. */
+  /** Those of them that a look came upon: there may be more for the plugin once they have ended. */
+  private readonly missed = new Set<string>();
+  /** For each factory: the end of its log when it was last looked at, and when to look again. */
   private readonly seen = new Map<string, number>();
   private readonly again = new Map<string, number>();
 
   constructor(options: PumpOptions) {
     this.options = options;
+    this.now = options.now ?? Date.now;
     this.enabled = join(ofsHome(options.env), "plugins", "enabled");
   }
 
-  /** How many passes run now. */
+  /** How much of its work runs now. */
   get busy(): number {
-    return this.running.size;
+    return this.listing.size + this.running.size;
   }
 
-  /** Starts a pass for the factory when there may be something to deliver, and returns at once. */
+  /** Starts the factory's passes when there may be something for a plugin, and returns at once. */
   look(factory: RegisteredFactory, lastSeq: number): void {
     const { id } = factory;
-    if (this.running.has(id) || this.ending.signal.aborted) return;
-    const now = Date.now();
+    if (this.listing.has(id) || this.ending.signal.aborted) return;
+    const now = this.now();
     if (this.seen.get(id) === lastSeq && (this.again.get(id) ?? 0) > now)
       return;
     this.seen.set(id, lastSeq);
     // Also without news of the log: a plugin may have been enabled, or resumed, meanwhile.
     this.again.set(id, now + RECHECK_MS);
     if (!existsSync(this.enabled)) return;
-    const pass = this.pass(factory)
-      .catch((error: unknown) => {
-        const why = error instanceof Error ? error.message : String(error);
-        this.options.log(`deliveries to plugins of ${factory.name}: ${why}`);
-      })
-      .finally(() => {
-        this.running.delete(id);
-        this.options.wake();
-      });
-    this.running.set(id, pass);
+    this.track(this.listing, id, factory, this.startPasses(factory));
   }
 
   /** Ends the passes that run: their plugins are ended, and what was not answered stays due. */
   async end(): Promise<void> {
     this.ending.abort();
+    await Promise.all(this.listing.values());
     await Promise.all(this.running.values());
   }
 
-  private async pass(factory: RegisteredFactory): Promise<void> {
+  /** Counts `work` as running until it has ended, whichever way. */
+  private track(
+    among: Map<string, Promise<void>>,
+    key: string,
+    factory: RegisteredFactory,
+    work: Promise<void>,
+  ): void {
+    const ended = work
+      .catch((error: unknown) => {
+        const why = error instanceof Error ? error.message : String(error);
+        this.options.log(`plugins of ${factory.name}: ${why}`);
+      })
+      .finally(() => {
+        among.delete(key);
+        if (this.missed.delete(key)) this.lookBy(factory, 0);
+        this.options.wake();
+      });
+    among.set(key, ended);
+  }
+
+  /** Has the factory looked at again at this time, if not before. */
+  private lookBy({ id }: RegisteredFactory, at: number): void {
+    this.again.set(id, Math.min(at, this.again.get(id) ?? at));
+  }
+
+  private async startPasses(factory: RegisteredFactory): Promise<void> {
     const { env, log, limits, rule } = this.options;
-    const [{ deliverPending }, { DELIVERY_RULE }, { PLUGIN_LIMITS }] =
+    const [{ passFor, targetsOf }, { DELIVERY_RULE }, { PLUGIN_LIMITS }] =
       await Promise.all([
         import("./deliver.js"),
         import("./extension-store.js"),
         import("./connection.js"),
       ]);
-    const retryAt = await deliverPending(factory, {
+    if (this.ending.signal.aborted) return;
+    const options = {
       env,
       log,
       limits: limits ?? PLUGIN_LIMITS,
       rule: rule ?? DELIVERY_RULE,
       signal: this.ending.signal,
-    });
-    const again = this.again.get(factory.id) ?? retryAt;
-    if (retryAt !== undefined && again !== undefined)
-      this.again.set(factory.id, Math.min(retryAt, again));
+      now: this.now,
+    };
+    for (const target of targetsOf(factory, env)) {
+      const key = `${factory.id}/${target.record.manifest.id}`;
+      if (this.running.has(key)) {
+        this.missed.add(key);
+        continue;
+      }
+      const pass = passFor(target, factory, options).then((next) => {
+        if (next !== undefined) this.lookBy(factory, next);
+      });
+      this.track(this.running, key, factory, pass);
+    }
   }
 }
