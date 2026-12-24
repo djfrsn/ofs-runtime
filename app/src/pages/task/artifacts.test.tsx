@@ -68,10 +68,10 @@ test("a document opens in the place of the timeline, is marked in the list, and 
   expect(screen.queryByRole("region", { name: "Document" })).toBeNull();
 });
 
-test("a task with a pull request alone has that group alone", async () => {
+test("a task with a pull request and no document has that group, and its review as the one document", async () => {
   fireEvent.click(await open("delivered"));
   await pass();
-  expect(heads()).toEqual(["Pull request1"]);
+  expect(heads()).toEqual(["Pull request1", "Documents1"]);
 });
 
 const ways = () =>
@@ -85,8 +85,9 @@ test("the ways to the commits and to the files stand at the foot, with the forge
     "Commits2 /storefront-00000001/tasks/t-pull1?view=commits",
     "Files changed5+142 lines put in −18 lines taken away /storefront-00000001/tasks/t-pull1?view=files",
   ]);
-  // Only the screenshots are still to come.
-  expect(panel().textContent).toContain("Not built yet: the screenshots.");
+  // A task that kept no picture has no group of them, and nothing says that one is to come.
+  expect(heads()).toEqual(["Pull request1", "Documents1"]);
+  expect(panel().textContent).not.toContain("Not built yet");
   expect(panel().textContent).not.toContain("changed files.");
 });
 

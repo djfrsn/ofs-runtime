@@ -199,7 +199,7 @@ the tooltip "Not built yet":
 | Control | Where | What it will do |
 | --- | --- | --- |
 | The pencil | After the task's name | Rename the task |
-| The screenshots of **Artifacts** | The first tab of the card of facts | The pictures a task took. The pull request, the documents, the commits and the changed files are there |
+| A screenshot of a task that has no evidence sheet | The group **Screenshots** of the tab **Artifacts**, the first tab of the card of facts | Open the picture. Where the task has an evidence sheet, the picture leads to [the sheet that holds it](#the-review-the-evidence-sheet-and-the-screenshots) |
 | The mark before a changed file | The view of the [files a task changed](#the-commits-and-the-changed-files) | Open the lines of that file |
 | **Open full output** | A gate that waits | All of what the stage gave the gate |
 | **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage the person picks. The runtime has no such command: a task goes back only along an answer its gate declares, and those answers are choices of the form already |
@@ -473,6 +473,40 @@ What it shows comes from one of two places, and it says which under the rows:
 What the log does not hold is said under the rows and never made up: the subject of a commit, and
 the lines of a change. Drawn switched off with "Not built yet": the mark before a file, which will
 open its lines.
+
+## The review, the evidence sheet and the screenshots
+
+What the runtime itself makes of a task stands in the tab **Artifacts** with what the task was
+given. A task that has none of the three has no line and no group for it.
+
+- **Review**, among the documents and counted with them, once a review of the task was made (a
+  skipped review is none): "HTML · from <stage> · <verdict>, N notes", and from the second round on
+  how many rounds there were. The count is of the last round; it says "findings" where one of them
+  blocks. It opens the page of the task's reviews in the place of the timeline (`?view=review`),
+  as a document opens: every round of every review stage with its verdict and its findings.
+- **Evidence sheet**, among the documents and counted with them, for a task whose proof plan a
+  person approved (`sheet` of `GET /api/task/<id>/evidence`): how many of its proofs passed and how
+  many screenshots they kept. It opens the sheet in the same place (`?view=sheet`).
+- **Screenshots**, a group of its own with its count, for a task whose proofs kept pictures (the
+  files of its proofs with a media type `image/…`): a place for each, side by side, and under it
+  **Phone**, **Tablet** or **Desktop** by the width it was taken at (under 600, under 1024, from
+  1024), or the file's name where no width is recorded. A place holds no picture: the server serves
+  no picture by itself. Each leads to the evidence sheet, which holds the picture, and a line under
+  the group says so. A task with pictures and no sheet has them switched off.
+
+Neither page is stored. `GET /api/task/<id>/review` writes the reviews from the task's log when it
+is asked for (`src/deliver/review-html.ts`, the document a delivery may publish with the pull
+request), and `GET /api/task/<id>/sheet` does the same for the sheet; each answers 404 for a task
+that has none. The page of the task builds neither: it frames each from its own address, in the
+frame a document stands in, and the icon at the end of the bar opens the address in a new tab.
+Whether a task has a review is read from the course of its visits, which the page has already
+asked for, and the sheet and the pictures from its evidence.
+
+What differs from the board: its sheet counts "checks" and the page counts proofs, the word of the
+Evidence view; its places hold a drawing of a page and these hold the mark of a file; and a line of
+the list is cut short with "…" where the column is narrower than the board's, with the whole line
+shown on hover. Each page follows the light or dark setting of the browser, not the theme of the
+control room: it is a document of its own.
 
 ## What a stage did: delivery, review, waiting, conflict
 

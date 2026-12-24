@@ -1,12 +1,14 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import {
   ArtifactList,
+  ArtifactShots,
   ArtifactsHead,
   ArtifactWay,
   ArtifactWays,
   DocumentEntry,
   LeftOutEntry,
   PullEntry,
+  ShotEntry,
 } from "./artifacts.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
@@ -30,7 +32,7 @@ const STATES: readonly BenchState[] = [
   {
     name: "a pull request and documents, one of them open",
     draw: () => (
-      <ArtifactList note="Not built yet: the screenshots." foot={WAYS}>
+      <ArtifactList foot={WAYS}>
         <ArtifactsHead text="Pull request" count={1} />
         <PullEntry
           number={132}
@@ -83,6 +85,57 @@ const STATES: readonly BenchState[] = [
           </ArtifactWays>
         }
       />
+    ),
+  },
+  {
+    name: "the pages the runtime writes, and the pictures: one open, some switched off",
+    draw: () => (
+      <ArtifactList
+        note="Not built yet: a picture by itself. The evidence sheet holds each one."
+        foot={WAYS}
+      >
+        <ArtifactsHead text="Documents" count={3} />
+        <DocumentEntry
+          title="notes.md"
+          text="Markdown · attached by sam at start"
+          look="text"
+          to={`${TASK}notes.md`}
+        />
+        <DocumentEntry
+          title="Review"
+          text="HTML · from review · approved, 2 notes"
+          look="review"
+          to={`${CHANGED}review`}
+        />
+        <DocumentEntry
+          title="Evidence sheet"
+          text="HTML · 4 proofs passed · 3 screenshots"
+          look="sheet"
+          open
+          to={`${CHANGED}sheet`}
+        />
+        <ArtifactsHead text="Screenshots" count={5} />
+        <ArtifactShots>
+          <ShotEntry
+            label="Phone"
+            about="AC4/search-390x844.png, 390×844"
+            open
+            to={`${CHANGED}sheet`}
+          />
+          <ShotEntry
+            label="Tablet"
+            about="AC4/search-820x1180.png, 820×1180"
+            to={`${CHANGED}sheet`}
+          />
+          <ShotEntry
+            label="Desktop"
+            about="AC4/search-1440x900.png, 1440×900"
+            to={`${CHANGED}sheet`}
+          />
+          <ShotEntry label="Desktop" about="AC5/cart-1440x900.png, 1440×900" />
+          <ShotEntry label={`${UNBROKEN}.png`} about={`AC5/${UNBROKEN}.png`} />
+        </ArtifactShots>
+      </ArtifactList>
     ),
   },
   {

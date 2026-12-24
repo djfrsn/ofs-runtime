@@ -8,4 +8,10 @@
   /* Under the list, the ways to what the task changed: its commits and its files. */
   --ofs-pad-artifact-ways: 8px 8px 0;
   --ofs-pad-artifact-way: 6px 0;
+  /* The pictures a task kept, side by side: the place of each, and under it what it is of. */
+  --ofs-pad-artifact-shots: 2px 8px 6px;
+  --ofs-size-artifact-shot: 72px;
+  --ofs-size-artifact-shot-high: 48px;
+  --ofs-size-artifact-shot-gap: 4px;
+  --ofs-text-artifact-shot-size: 0.6875rem; /* 11px */
 }

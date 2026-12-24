@@ -25,6 +25,7 @@ import { useClock } from "../../shell/clock.ts";
 import { useServices } from "../../shell/services.ts";
 import { ChangeWays, useCommits } from "./changes.tsx";
 import { courseQuery } from "./depth-reads.ts";
+import { MadeEntries, madeCount, Screenshots, useMade } from "./made.tsx";
 import {
   type CheckData,
   type LivePull,
@@ -317,6 +318,14 @@ function PullArtifact(props: {
   );
 }
 
+/** Under the pictures: what of them the page cannot do, and where each is to be seen. */
+const shotsNote = ({ shots, sheet }: ReturnType<typeof useMade>) =>
+  shots.length === 0
+    ? undefined
+    : sheet === undefined
+      ? "Not built yet: opening a picture. This task has no evidence sheet that would hold them."
+      : "Not built yet: a picture by itself. The evidence sheet holds each one.";
+
 /** What the task was given and what it left, in the column beside it: one list, by kind. */
 export function Artifacts(props: { readonly task: TaskData }) {
   const { task } = props;
@@ -324,14 +333,16 @@ export function Artifacts(props: { readonly task: TaskData }) {
   const documents = task.documents ?? [];
   const leftOut = task.documentsLeftOut ?? [];
   const commits = useCommits(task) ?? [];
-  const listed = documents.length + leftOut.length + commits.length;
+  const made = useMade(task);
+  const pages = documents.length + madeCount(made);
+  const listed = pages + leftOut.length + commits.length + made.shots.length;
   if (task.delivery === undefined && listed === 0)
     return (
       <ArtifactList note="Nothing yet. The pull request and any documents a stage saves show up here." />
     );
   return (
     <ArtifactList
-      note="Not built yet: the screenshots."
+      note={shotsNote(made)}
       foot={commits.length > 0 && <ChangeWays task={task} commits={commits} />}
     >
       {task.delivery !== undefined && (
@@ -340,8 +351,8 @@ export function Artifacts(props: { readonly task: TaskData }) {
           <PullArtifact task={task} delivery={task.delivery} />
         </>
       )}
-      {documents.length + leftOut.length > 0 && (
-        <ArtifactsHead text="Documents" count={documents.length} />
+      {pages + leftOut.length > 0 && (
+        <ArtifactsHead text="Documents" count={pages} />
       )}
       {documents.map((one) => (
         <DocumentEntry
@@ -356,6 +367,7 @@ export function Artifacts(props: { readonly task: TaskData }) {
           })}
         />
       ))}
+      <MadeEntries task={task} made={made} place={place} />
       {leftOut.map((one) => (
         <LeftOutEntry
           key={`${one.stage} ${one.path}`}
@@ -364,6 +376,7 @@ export function Artifacts(props: { readonly task: TaskData }) {
           reason={one.reason}
         />
       ))}
+      <Screenshots task={task} made={made} place={place} />
     </ArtifactList>
   );
 }
