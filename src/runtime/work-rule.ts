@@ -1,10 +1,11 @@
 /**
- * Who goes next in the work pool (D-work-pool-3). Pure: every process that waits computes the
+ * Who goes next in the work pool (D-work-turns-1). Pure: every process that waits computes the
  * same answer from the same rows.
  *
- * Waiters are served in the order of what their party (a task, or a shell) holds now, fewest
- * units first, then arrival. A later waiter may pass one that does not fit yet, until that one
- * has waited `passMs`; from then on it is served strictly by arrival and nothing passes it.
+ * Waiters are served in the order of their party's (a task's, or a shell command's) last grant,
+ * the one longest ago first, then by arrival. A later waiter may pass one that does not fit yet,
+ * or one whose task was granted more recently, until that one has waited `passMs`; from then on
+ * it is served strictly by arrival and nothing passes it.
  */
 import type { Weight } from "../exec/work.js";
 
@@ -17,7 +18,7 @@ export interface Entry {
   party: string;
   weight: Weight;
   /** The units it holds; undefined while it waits. */
-  granted?: number;
+  granted?: number | undefined;
   enqueuedAt: number;
 }
 
@@ -34,25 +35,45 @@ export function inUse(entries: readonly Entry[]): number {
   return entries.reduce((sum, e) => sum + (e.granted ?? 0), 0);
 }
 
+/** What the order goes by. */
+export interface OrderRule {
+  now: number;
+  /** How long a waiter may be passed by later ones. */
+  passMs: number;
+  /**
+   * The parties that were granted units, each once, the one granted longest ago first
+   * (`turnTaken`). A party that is not in it was never granted, and goes before all that are.
+   */
+  turns: readonly string[];
+}
+
+/** How many parties' last grants are remembered. */
+const KEEP_TURNS = 200;
+
+/**
+ * `turns` after a grant to `party`: it is now the last. Past `KEEP_TURNS` the oldest is
+ * forgotten, which still puts it before all that are remembered.
+ */
+export function turnTaken(turns: readonly string[], party: string): string[] {
+  return [...turns.filter((other) => other !== party), party].slice(
+    -KEEP_TURNS,
+  );
+}
+
 /** The waiters in the order they are served. */
-function serveOrder(
-  entries: readonly Entry[],
-  now: number,
-  passMs: number,
-): Entry[] {
-  const held = new Map<string, number>();
-  for (const e of entries)
-    if (e.granted !== undefined)
-      held.set(e.party, (held.get(e.party) ?? 0) + e.granted);
+export function serveOrder<Row extends Entry>(
+  entries: readonly Row[],
+  { now, passMs, turns }: OrderRule,
+): Row[] {
+  const last = new Map(turns.map((party, at) => [party, at]));
+  const turn = (e: Entry): number => last.get(e.party) ?? -1;
   const aged = (e: Entry): boolean => now - e.enqueuedAt >= passMs;
   return entries
     .filter((e) => e.granted === undefined)
     .toSorted((a, b) => {
       if (aged(a) !== aged(b)) return aged(a) ? -1 : 1;
       if (aged(a)) return a.seq - b.seq;
-      return (
-        (held.get(a.party) ?? 0) - (held.get(b.party) ?? 0) || a.seq - b.seq
-      );
+      return turn(a) - turn(b) || a.seq - b.seq;
     });
 }
 
@@ -64,14 +85,14 @@ function serveOrder(
 export function grantFor(
   id: string,
   entries: readonly Entry[],
-  rule: { size: number; now: number; passMs: number },
+  rule: OrderRule & { size: number },
 ): number | undefined {
   // A holder that asked for the whole pool has all of it, also when the pool grew under it.
   const whole = entries.some(
     (entry) => entry.granted !== undefined && entry.weight === "all",
   );
   let free = whole ? 0 : rule.size - inUse(entries);
-  for (const waiter of serveOrder(entries, rule.now, rule.passMs)) {
+  for (const waiter of serveOrder(entries, rule)) {
     const units = unitsOf(waiter.weight, rule.size);
     if (units <= free) {
       if (waiter.id === id) return units;
