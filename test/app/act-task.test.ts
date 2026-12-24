@@ -274,7 +274,11 @@ describe("accepting a change of the factory, and who may give no command", () =>
     }
     const cancel = await give(agent, "cancel", { task: g.taskId });
     expect(cancel.status).toBe(403);
-    expect(refusal(cancel).error).toContain("only a person may cancel a task");
+    expect(refusal(cancel).error).toContain(
+      "only a person may cancel a task from the page",
+    );
+    // The command line may give it to the delegate, so the refusal says where.
+    expect(refusal(cancel).error).toContain("`delegates.<name>.commands`");
     const nobody = await room(g.home, { CLAUDECODE: "1", OFS_ACTOR: "" });
     expect((await give(nobody, "cancel", { task: g.taskId })).status).toBe(403);
     expect((await rightsOf(nobody, g.taskId)).person.may).toBe(false);

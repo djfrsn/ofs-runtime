@@ -97,7 +97,7 @@ describe("what the page says in words", () => {
       const text = await needs.innerText();
       expect(text).toContain(`ofs retry ${t("failed")}`);
       expect(text).toContain(
-        "Only a person retries a task, in their own terminal.",
+        "A person retries a task, in their own terminal, or a delegate given the command.",
       );
       // The same copy widget the gates use.
       const retry = `Copy: ofs retry ${t("failed")} (continue the failed task)`;
@@ -113,7 +113,7 @@ describe("what the page says in words", () => {
       const page = await textOf(head);
       expect(page).toContain(`ofs retry ${t("failed")}`);
       expect(page).toContain(
-        "Only a person retries a task, in their own terminal.",
+        "A person retries a task, in their own terminal, or a delegate given the command.",
       );
       expect(await head.getByRole("button", { name: retry }).count()).toBe(1);
       // A task that has not failed carries no retry command.

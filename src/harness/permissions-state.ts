@@ -21,8 +21,8 @@ const END = "['\"]?(?![\\w-])";
 
 /**
  * `ofs cancel`, `ofs retry`, `ofs accept`, `ofs say`: they change a task's state or speak to its
- * agents as a person, and only a person runs them. `accept` lets a task run under factory files
- * that changed (decision 257).
+ * agents. A person runs them, or a delegate given them, and never an agent of a task. `accept`
+ * lets a task run under factory files that changed (decision 257).
  */
 const CANCEL_RETRY = `${PROGRAM}${GAP}(?:cancel|retry|accept|say)${END}`;
 /**
@@ -73,7 +73,7 @@ export function runtimeStateRules(
       commands: [CANCEL_RETRY, IMPROVE],
       tools: ["ofs[\\w-]*(?:cancel|retry|accept)", "ofs[\\w-]*[_-]say$"],
       reason:
-        "only a person cancels, retries, writes to or accepts a factory change for a task, or starts or dismisses a proposal",
+        "an agent of a task must not cancel, retry, write to or accept a factory change for a task, or start or dismiss a proposal",
     },
     {
       action: "deny",
