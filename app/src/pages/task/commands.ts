@@ -18,6 +18,13 @@ export function resolveCommand(task: string, note: string, commit: string) {
   words.push("--note", note.trim() === "" ? "'…'" : shellWord(note.trim()));
   return words.join(" ");
 }
+/** `ofs say`: a message to a worker of a task. Words that begin with a dash are not an option. */
+export function sayCommand(task: string, to: string, text: string) {
+  const words = ["ofs", "say", task, "--to", shellWord(to)];
+  if (text.startsWith("-")) words.push("--");
+  words.push(text.trim() === "" ? "'…'" : shellWord(text));
+  return words.join(" ");
+}
 export const START_COMMAND = "ofs start";
 
 /** `ofs answer`: the command the server gives for the answer, and the note as its text. */

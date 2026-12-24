@@ -1,10 +1,10 @@
 # Self-improvement
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/improvement/`](../../app/src/pages/improvement).
 
 The page of one factory at `/<factory>/improvement`, built to the owner's boards: what waits for an
-answer, what is done, and what repeats in the factory's log. It reads what **Improve** of `ofs ui`
+answer, what is done, and what repeats in the factory's log. It reads what **Improve** of `ofs ui --classic`
 reads (`GET /api/improve` and, for one proposal, `GET /api/improve/proposal/<id>`), and one
 route more for a proposal's own page. It changes one thing: a person can dismiss a proposal. The page draws its own head: its title, what the loop does today, and under that a line
 of what is so of it (a person starts each proposal; how many signals were counted). Beside the
@@ -71,7 +71,7 @@ Beside them:
   names `ofs improve diff` and the branch to merge with git, with the button **Approve and
   merge** off; **Send back** is off; **Reject** dismisses the proposal. A person at the page
   writes why, if they wish, and **Reject the proposal** sends it
-  ([Acting from the page](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)); the
+  ([Acting from the page](../ui.md#acting-from-the-page)); the
   page then reads the proposal and the list again and shows what the record says. Under the
   button is the command that does the same, with the reason as typed, which works from any
   folder. Whoever may not dismiss (a delegate, an agent's session, a control room started with
@@ -121,7 +121,7 @@ Drawn switched off, with the tooltip "Not built yet" or the words "Not built yet
 | **Tasks the merge holds**, with **Send back to the task**, **Merge**, **Reject** and the checkbox that moves the held tasks | An open proposal | The tasks held while a change is taken, and moving them to it. Needs: which tasks run on which digest of the factory, and a merge by the runtime |
 | **Before and after**, **Open Metrics** | A merged proposal | What was measured before and after the change. Needs: the time or the digest at which the proposal's commit became the factory's definition |
 
-A row of `GET /api/improve` has one field more than `ofs ui` reads: `evidence`,
+A row of `GET /api/improve` has one field more than `ofs ui --classic` reads: `evidence`,
 `{ signals, tasks }`, how many events and how many different tasks the proposal's changes name. It
 is optional, so an older server's answer is still read; without it the line has the pattern alone.
 

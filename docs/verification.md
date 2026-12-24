@@ -80,7 +80,7 @@ No real-model tests were moved into CI or run in this study.
 | --- | --- |
 | Only `docs/` or `README.md` | Documentation contract tests, including links and registered diagnostics |
 | Only `ui/src/` | UI production and test type checks |
-| Only `app/src/` | The same for the new page |
+| Only `app/src/` | The same for the control room's page (`app/`) |
 | Only `src/` and `test/`, excluding `src/ui/` | Root type check |
 | Shared server types, mixed areas, manifests, controls, no changes, missing or invalid base, unreadable diff | All three type checks |
 

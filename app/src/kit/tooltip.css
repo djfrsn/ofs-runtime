@@ -16,7 +16,8 @@
   font: var(--ofs-text-micro);
   font-weight: var(--ofs-text-label-weight);
   /* Its own lines, whatever the line it opens beside does with its text. */
-  white-space: normal;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   text-align: start;
 }
 

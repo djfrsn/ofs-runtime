@@ -220,6 +220,12 @@ export const SAYS_FLOW = {
       { strong: str(p["choice"]) ?? "in words" },
       ...quiet(who(p), str(p["text"])),
     ),
+  "gate.answer_rejected": (p) =>
+    failed(
+      "hand",
+      { fail: "An answer was not taken" },
+      ...quiet(str(p["reason"]), who(p)),
+    ),
   "gate.reopened": (p) =>
     failed(
       "hand",

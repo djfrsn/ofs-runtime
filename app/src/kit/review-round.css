@@ -32,7 +32,8 @@
   background: var(--ofs-surface-card);
 }
 
-.ofs-round-card p {
+.ofs-round-card > p,
+.ofs-round-finding > div > p {
   margin: 0;
 }
 
@@ -133,7 +134,7 @@
   flex: 1;
 }
 
-.ofs-round-finding p {
+.ofs-round-finding > div > p {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -143,12 +144,12 @@
   line-height: var(--ofs-line-single);
 }
 
-.ofs-round-finding p > b {
+.ofs-round-finding > div > p > b {
   color: var(--ofs-ink-900);
   font-weight: var(--ofs-text-card-title-weight);
 }
 
-.ofs-round-finding p > code {
+.ofs-round-finding > div > p > code {
   min-width: 0;
   color: var(--ofs-ink-700);
   font-family: var(--ofs-font-mono);
@@ -223,7 +224,7 @@
   }
 }
 
-.ofs-round-criteria li {
+.ofs-round-criteria > ul > li {
   display: flex;
   align-items: baseline;
   padding: var(--ofs-size-nudge) 0;
@@ -233,25 +234,27 @@
   overflow-wrap: anywhere;
 }
 
-.ofs-round-criteria li > .kit-icon {
+.ofs-round-criteria > ul > li > .kit-icon {
   width: var(--ofs-size-round-decided-icon);
   height: var(--ofs-size-round-decided-icon);
   flex: none;
-  align-self: center;
+  /* Beside the first line, however many the evidence has. */
+  align-self: flex-start;
+  margin-block-start: var(--ofs-size-nudge);
   color: var(--ofs-status-ok);
 }
 
-.ofs-round-criteria li[data-met="false"] > .kit-icon {
+.ofs-round-criteria > ul > li[data-met="false"] > .kit-icon {
   color: var(--ofs-status-fail-mark);
 }
 
-.ofs-round-criteria li > code {
+.ofs-round-criteria > ul > li > code {
   flex: none;
   color: var(--ofs-ink-800);
   font-family: var(--ofs-font-mono);
 }
 
-.ofs-round-criteria li > span:last-child {
+.ofs-round-criteria > ul > li > span:last-child {
   min-width: 0;
 }
 

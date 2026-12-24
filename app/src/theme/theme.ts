@@ -1,7 +1,7 @@
 /**
  * The theme is `data-theme` on the root: `default`, the values of the token files; another of the
  * built-in themes, each a rule of `styles/tokens/themes.css`; or `custom`, the person's own file
- * (`ofs ui --next --theme`), which the server checks and serves at `/theme.css`. A theme sets
+ * (`ofs ui --theme`), which the server checks and serves at `/theme.css`. A theme sets
  * colours only (docs/design/language.md).
  *
  * Which one is shown: the one the reader chose on the Settings page, which this browser

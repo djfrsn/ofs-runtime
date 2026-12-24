@@ -1,6 +1,6 @@
 /**
- * The control room's server (`ofs ui`): a read-only control room over the event logs of every
- * factory registered in `$OFS_HOME`. See docs/ui.md.
+ * The classic page's server (`ofs ui --classic`): a read-only control room over the event logs of
+ * every factory registered in `$OFS_HOME`. See docs/ui.md.
  *
  * - Listens on loopback only: 127.0.0.1, and ::1 on the same port when the machine has it.
  *   There is no option to listen anywhere else.
@@ -42,7 +42,7 @@ export interface UiServerOptions {
   /** Folder of the built page (`index.html`, scripts, styles). Default: `pageRoot()`. */
   webRoot?: string;
   /**
-   * The person's own theme (`ofs ui --theme`), served at `/theme.css` and read on every request.
+   * The person's own theme (`ofs ui --classic --theme`), served at `/theme.css` and read on every request.
    * Without one, `/theme.css` is an empty stylesheet.
    */
   themeFile?: string;
