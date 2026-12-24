@@ -4,7 +4,9 @@ description: >-
   Checks what the application promises about itself after each change (docs/guarantees.md). A
   command stage runs the application's own checker, the runtime records its findings on the task,
   and the checker's exit code routes the task: a broken guarantee goes back to `implement`, and
-  one that could not be measured goes on, for the report to name.
+  one that could not be measured goes on, for the report to name. One that stays broken is a
+  person's to decide. After a change has landed, the automation `after-landing` checks the
+  guarantees on the target branch and starts a task for each one that is broken there.
 
 codeForges:
   - github
@@ -26,11 +28,18 @@ blueprint:
     implement:
       worker: implementer
       prompt: |
-        Make the change the request describes. When the stage before you is `guarantees`, its
-        output holds the findings of the application's guarantees: bring each one whose status is
+        Make the change the request describes. When the stage before you is `guarantees` or
+        `mended`, its output holds the findings of the application's guarantees: bring each one whose status is
         `broken` back within its limit, as its message says, and change no limit.
         Do not commit and do not push; the runtime commits your work.
       outputs: A one-line summary of the change.
+      x-ofs:
+        # A guarantee still broken after the third visit goes to a person, with its finding:
+        # `accept` lets the change go on as it is, `again` allows one more round.
+        maxVisits: 3
+        atVisitLimit:
+          gate: true
+          accept: report
       to: guarantees
 
     guarantees:
@@ -58,8 +67,67 @@ blueprint:
           when: A guarantee is broken.
           x-ofs:
             when: { output: exit, equals: 1 }
+        # Only a task that came through `broken` has this output.
+        - stage: mended
+          when: The task is to mend a guarantee that a landed change broke.
+          x-ofs:
+            when: { output: mend, of: broken, equals: true }
         - stage: report
           when: Every guarantee is kept, or one could not be measured or nothing was run.
+          x-ofs:
+            when: { output: exit, in: [0, 2] }
+
+    # Where a task of the automation `after-landing` starts, and no other task comes.
+    broken:
+      worker: foreman
+      prompt: |
+        The runtime runs a command instead of an agent turn: it reads from the key of the task's
+        item which guarantee broke, and at which commit.
+      outputs: '{ "mend": true, "guarantee": its id, "base": the commit before it broke }'
+      x-ofs:
+        run:
+          shell: sh
+          command: |
+            ofs show "$OFS_TASK_ID" --json | node -e '
+              const fs = require("node:fs");
+              const { trigger } = JSON.parse(fs.readFileSync(0, "utf8"));
+              const [guarantee, commit] = trigger.key.split("@");
+              const outputs = { mend: true, guarantee, base: commit + "^" };
+              fs.writeFileSync(process.env.OFS_OUTPUTS_FILE, JSON.stringify(outputs));
+            '
+          # It only reads, so a run that a killed runner cut short is simply made again.
+          rerun: true
+      to: implement
+
+    # The task started from a commit that has the broken number already, so `guarantees` finds one
+    # with `pin: base` kept whatever the task did. Here it is held against the commit before.
+    mended:
+      worker: foreman
+      prompt: |
+        The runtime runs a command instead of an agent turn: it checks the guarantee the task is
+        to mend, with its number at the commit before the one that broke it.
+      outputs: '{ "exit": the exit code of the checker, "answer": its findings }'
+      x-ofs:
+        run:
+          shell: sh
+          env:
+            GUARANTEE: "{{outputs.broken.guarantee}}"
+            BASE: "{{outputs.broken.base}}"
+          command: |
+            answer=$(node guarantees/check.mjs --json --only "$GUARANTEE" --base "$BASE")
+            code=$?
+            printf '%s\n' "$answer"
+            printf '{"exit":%s,"answer":%s}' "$code" "$answer" > "$OFS_OUTPUTS_FILE"
+          findings: true
+          rerun: true
+          timeoutSeconds: 900
+      to:
+        - stage: implement
+          when: The guarantee is still broken.
+          x-ofs:
+            when: { output: exit, equals: 1 }
+        - stage: report
+          when: It is mended, or it could not be measured or nothing was run.
           x-ofs:
             when: { output: exit, in: [0, 2] }
 
