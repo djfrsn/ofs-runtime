@@ -34,7 +34,10 @@ const FactoryYaml = z.looseObject({
       .optional(),
     stages: z.record(
       z.string(),
-      z.looseObject({ "x-ofs": StageSettings.optional() }),
+      z.looseObject({
+        "x-ofs": StageSettings.optional(),
+        to: z.unknown().optional(),
+      }),
     ),
   }),
 });
@@ -85,9 +88,14 @@ git("update-ref", "refs/remotes/origin/HEAD", "HEAD");
 /**
  * A copy of `factory/` whose checks are stand-in commands and whose setup is empty. Everything else —
  * the stages, the edges, the `deliver` stage and the `ship` gate's `openIf` — is the file as this
- * repository holds it.
+ * repository holds it, but for the early checks: they are off unless `early` says `wait`, the
+ * value the file has, and off is the one line its comment names (`own-factory-early.test.ts`).
  */
-export function factoryCopy(dir: string, log: string): string {
+export function factoryCopy(
+  dir: string,
+  log: string,
+  early: "off" | "wait" = "off",
+): string {
   const root = join(dir, "ofs-runtime");
   cpSync(FACTORY, root, { recursive: true });
   const script = join(root, "stand-in-check.mjs");
@@ -123,6 +131,9 @@ export function factoryCopy(dir: string, log: string): string {
   settings.checks = [
     { name: "checkpoint", run: `node "${script}"`, timeoutSeconds: 120 },
   ];
+  const implement = present(doc.blueprint.stages["implement"], "implement");
+  expect(implement.to).toBe("early_checks");
+  if (early === "off") implement.to = "review";
   // The setup installs the repository's dependencies; the copy has none to install.
   const whole = present(doc.blueprint["x-ofs"], "x-ofs of the blueprint");
   expect(whole.setup).toMatchObject([

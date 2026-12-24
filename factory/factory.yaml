@@ -2,8 +2,9 @@ schemaVersion: "0.2.0"
 name: ofs-runtime
 description: >-
   The factory this repository uses for its own changes. An implementer makes the change, the
-  runtime checks the change, and another model reviews the diff in a new session. The runtime
-  runs a clean quality gate before opening or updating the pull request. A person
+  runtime checks the change and opens a draft pull request, and another model reviews the diff in
+  a new session while the forge's checks run. The runtime runs a clean quality gate before it
+  delivers the approved change to that pull request. A person
   decides at the `ship` gate whether to merge it, and the runtime then lands it through the
   merge queue: the task is completed when its change is on main. Changes that touch only the
   control room and the documents skip the human question and are landed the same way
@@ -141,6 +142,51 @@ blueprint:
             # measured more), so this is the smallest honest figure: 15 lets two run side by
             # side on that machine, and three at once is what broke.
             weight: 15
+      # The early checks (docs/delivery.md, "The forge's checks beside the review"): the forge's
+      # checks run while the review does. The next line is the whole setting:
+      #   to: review         off, the default of the option: nothing is pushed before `deliver`,
+      #                      and the three stages `early_*` are never entered.
+      #   to: early_checks   wait: the branch is pushed and a draft pull request opened before the
+      #                      review, and the task waits for the review and for the checks.
+      # The trade-off: each implement round that changes something starts one more run of the
+      # checks, which costs money on a forge that bills its runners, and one short turn of the
+      # reporter. In exchange a fault that shows on another system only comes back with the
+      # review, not after the ship gate. This repository's runners cost nothing, so: wait.
+      to: early_checks
+
+    # The delivery as it is, only earlier and as a draft: it runs no check and waits for nothing.
+    # Its words stand until `deliver` writes the real ones.
+    early_checks:
+      worker: reporter
+      prompt: >-
+        This opens a draft pull request, so that the forge's checks run while the change is
+        reviewed. The description is written again when the change is delivered, so keep it short
+        and change no file. The title says what the change does. The summary is one or two
+        sentences. The approach is the one sentence "A draft: the review has not ended." The list
+        of key functions is empty.
+      outputs: The title, the summary, the approach and an empty list of key functions.
+      x-ofs:
+        deliver:
+          base: main
+          draft: true
+          # A round that changed nothing keeps the words and makes no turn.
+          reuse: true
+      to: early_started
+
+    # What the edges of `review` read: this stage has outputs only when the early checks are on.
+    early_started:
+      worker: reporter
+      prompt: The runtime notes that the forge's checks were started for this round.
+      outputs: '{ "checks": "started" }'
+      x-ofs:
+        run:
+          shell: sh
+          command: printf '{"checks":"%s"}' "$CHECKS" > "$OFS_OUTPUTS_FILE"
+          timeoutSeconds: 60
+          weight: 0
+          rerun: true
+          env:
+            CHECKS: started
       to: review
 
     review:
@@ -150,8 +196,13 @@ blueprint:
       x-ofs:
         review: true
       to:
-        # Both edges carry a condition on the review's verdict, so the runtime follows the list
-        # itself: nothing but the review decides whether the change is delivered.
+        # Every edge carries a condition, so the runtime follows the list itself: nothing but the
+        # review, and the forge's checks when they were started early, decides whether the change
+        # is delivered. With the early checks off the first edge never holds.
+        - stage: early_result
+          when: The forge's checks were started before this review.
+          x-ofs:
+            when: { output: checks, of: early_started, equals: started }
         - stage: implement
           when: The review requested changes (verdict changes_requested).
           x-ofs:
@@ -160,6 +211,66 @@ blueprint:
           when: The review approved the change (verdict approved).
           x-ofs:
             when: { output: verdict, equals: approved }
+
+    # No agent turn: the runtime runs the command until the required checks of the reviewed commit
+    # have ended or its limit has passed. Failed checks send the task back whatever the review
+    # said, with the failed jobs and the end of their output beside the review's findings; in
+    # every other case the review's verdict decides.
+    early_result:
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it waits for the forge's checks of
+        the commit the review judged and says whether the task goes back to the implementer.
+      outputs: >-
+        { "result": "implement" | "deliver", "review": { "verdict": "...", "findings": [...] },
+        "checks": "green" | "red" | "unused", "commit": "...", "reason": "...",
+        "failedJobs": [...], "logs": [...] }.
+      x-ofs:
+        run:
+          shell: sh
+          # The script is the one in the task's worktree. A branch cut before the script was on
+          # main has none: the review's verdict then decides, as it did before, and the outputs
+          # say so.
+          command: |
+            if [ -f factory/land/early.mjs ]; then
+              node factory/land/early.mjs
+            else
+              if [ "$REVIEW_VERDICT" = approved ]; then to=deliver; else to=implement; fi
+              printf '{"result":"%s","review":{"verdict":"%s","findings":%s},"checks":"unused","reason":"%s"}' \
+                "$to" "$REVIEW_VERDICT" "$REVIEW_FINDINGS" \
+                "the checks were not waited for: this branch has no factory/land/early.mjs" \
+                > "$OFS_OUTPUTS_FILE"
+            fi
+          # More than its calls to the forge together: each is given a minute at most.
+          timeoutSeconds: 900
+          # Calls to the forge only: it does not wait for the work pool behind a suite run.
+          weight: 0
+          # It reads and changes nothing: safe to run again after a stop.
+          rerun: true
+          env:
+            PULL_REQUEST: "{{outputs.early_checks.pullRequest}}"
+            REVIEW_VERDICT: "{{outputs.review.verdict}}"
+            # Carried into this stage's outputs: the gate at the visit limit of `implement` shows
+            # the outputs of the stage before it, and that is this one.
+            REVIEW_FINDINGS: "{{outputs.review.findings}}"
+            LAND_BASE: main
+            # From the end of the review. After it the review's verdict decides alone, and the
+            # outputs say that the checks were not waited for.
+            EARLY_LIMIT_SECONDS: "1800"
+          exitCodes: { 0: success, 75: retry }
+          # The command ends the wait itself; the time here is only a bound above its limit.
+          retry:
+            intervalSeconds: 30
+            timeoutSeconds: 7200
+      to:
+        - stage: implement
+          when: The checks failed, or the review requested changes.
+          x-ofs:
+            when: { output: result, equals: implement }
+        - stage: deliver
+          when: The review approved the change and no failed check sends it back.
+          x-ofs:
+            when: { output: result, equals: deliver }
 
     # The runtime pushes the task's branch and opens the pull request, or updates the one that is
     # already open, after this stage's commit (docs/delivery.md). The turn writes the words of
@@ -190,9 +301,14 @@ blueprint:
           # `implement` like a failed check (docs/delivery.md, decision 412).
           sync: true
           base: main
-          # Entered again from `land` with nothing new but main to take in, the stage keeps the
-          # words of its last delivery and makes no turn (docs/delivery.md, D-land-3).
-          reuse: true
+          # Not `reuse: true` (D-land-3) beside the early checks: the runtime asks whether the task
+          # delivered this commit, in any stage, and after a rework `early_checks` just did. The
+          # words kept would be this stage's own of the version before (D-early-checks-4). The
+          # price is one turn when `land` sends the task here to take in main. With the early
+          # checks off, `true` saves that turn again.
+          reuse: false
+          # How a pull request is opened when there is none. One the early checks opened stays a
+          # draft until the landing takes it out (factory/land/queue.mjs).
           draft: false
           # The description ends with what the reviews found and what was fixed.
           review: true
