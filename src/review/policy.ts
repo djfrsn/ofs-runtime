@@ -99,6 +99,8 @@ export interface ReviewPlanInput {
   visit: number;
   /** How many times the task may enter the stage (`x-ofs.maxVisits`). */
   maxVisits: number;
+  /** What the log says of this entry of the stage: whether the limit counts it, and what let it past. */
+  entry?: PayloadMap["visit.counted"] | undefined;
   workspace: PreparedWorkspace;
   /** The result protocol of the stage (output schema and the gates it may ask for). */
   protocol: string;
@@ -409,7 +411,7 @@ export class ReviewPolicy {
       ),
       diff: renderDiff(diff, settings.maxDiffBytes),
       instructions: stage.prompt,
-      standing: { visit, maxVisits: input.maxVisits, earlier },
+      standing: { ...input.entry, visit, maxVisits: input.maxVisits, earlier },
       protocol: input.protocol,
     };
     // From the second review on, the thing under review is the repair (docs/review.md).

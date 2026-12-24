@@ -65,6 +65,32 @@ export const VISIT_LIMIT_CASES: Case[] = [
     expect: [["schema/type", F]],
   },
   {
+    name: "maxTargetRounds: a bound of the rounds the target causes",
+    base: "full",
+    mutate: (f) => f.set(F, [...CODE, "x-ofs", "maxTargetRounds"], 1),
+    expect: [],
+  },
+  {
+    name: "maxTargetRounds: below 1",
+    base: "full",
+    mutate: (f) => f.set(F, [...CODE, "x-ofs", "maxTargetRounds"], 0),
+    expect: [["schema/minimum", F]],
+  },
+  {
+    name: "targetMoved: an edge the target's new commits send the task back along",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CHECK, "to", 0, "x-ofs"], { targetMoved: true }),
+    expect: [],
+  },
+  {
+    name: "targetMoved: anything but true",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CHECK, "to", 0, "x-ofs"], { targetMoved: false }),
+    expect: [["schema/const", F]],
+  },
+  {
     // `visit-limit` is the gate the runtime opens at a stage's visit limit, and nothing else.
     name: "gates: a gate named visit-limit",
     base: "full",

@@ -1646,6 +1646,15 @@ let through and the extra visit it allowed:
     visit implement #5 of 4, allowed at the visit-limit gate
 ```
 
+The number of a visit counts every entry of the stage. An entry the limit does not count, because
+only the moved target branch caused the round, says so, and so does one a retry let past the limit
+([`execution.md`](execution.md#visits)):
+
+```console
+    visit implement #2 of 1, not counted: the target moved (1 toward the limit)
+    visit review #2 of 1, allowed by the retry
+```
+
 ### `ofs events published [--factory F] [--after <cursor>] [--type <t> ...] [--limit N] [--json]`: see [Published events](published-events.md#the-command)
 
 ### `ofs verify <task> [--factory F] [--json]`, `ofs verify --all [--factory F] [--json]`
@@ -1732,6 +1741,9 @@ it to
 A task that failed because its command stage reached the limit of
 [`x-ofs.run.retry`](execution.md#running-a-command-again-later) runs that command again at once
 and with **fresh** limits: the runs made and the due time of that visit are dropped. A task that
+failed at the visit limit of a stage gets one more round of the whole loop: each stage of it may be
+entered once past its limit, until the task is back at the stage that ended it
+([`execution.md`](execution.md#visits)). A task that
 had already reached an end and is retried runs the `x-ofs.finally` steps again when it ends
 again; each run is logged with the end it belongs to.
 
@@ -2283,7 +2295,8 @@ the MCP server has no tool for it, and the control room cannot answer at all.
 One gate is the runtime's own and no factory declares it: **`visit-limit`**, which opens when a
 stage reaches its visit limit and the stage asks for a person
 ([`execution.md`](execution.md#the-gate-at-a-visit-limit)). It is answered like any other gate —
-`ofs answer <gate> accept | again | stop` — and a delegate may answer it when one of its rules
+`ofs answer <gate> accept | again | stop`, or only `again | stop` when a delivery sent the work back
+past the limit or its target conflicted with it too often — and a delegate may answer it when one of its rules
 covers the gate name `visit-limit`:
 
 ```yaml

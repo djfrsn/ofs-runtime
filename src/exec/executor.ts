@@ -136,18 +136,26 @@ import {
   recordContinued,
 } from "./factory-digest.js";
 import { reopenUnverifiedGate } from "./gate-check.js";
+import { edgeTargetMoved } from "./target-round.js";
+import {
+  ENTRY_EVENTS,
+  enterStage,
+  planEntry,
+  type EntryAsk,
+  type EntryPlan,
+} from "./visit-entry.js";
 import {
   atVisitLimit,
-  inExtraRound,
-  ROUND_EVENTS,
+  reportedEnd,
   visitLimitAction,
   visitLimitGate,
   visitLimitReason,
+  visitLimitWait,
 } from "./visit-limit.js";
-import {
-  VISIT_LIMIT_GATE,
-  type PendingLimitEdge,
-  type VisitLimitEdgePayload,
+import type {
+  DeliveryReturn,
+  PendingLimitEdge,
+  VisitLimitEdgePayload,
 } from "./visit-limit-types.js";
 import {
   approvalAnswer,
@@ -185,6 +193,7 @@ import {
   type RiskTier,
   type TaskCriterion,
   type TaskTrigger,
+  type TextRef,
   type TurnCutPayload,
 } from "./events.js";
 import { BlueprintIndex } from "./graph.js";
@@ -437,17 +446,6 @@ function enterPhase(
   return enter;
 }
 
-/** The visit a stage was entered on, as `visit.counted` records it. */
-function visitCounted(
-  visit: number,
-  maxVisits: number,
-  atLimitGate: boolean,
-): PayloadMap["visit.counted"] {
-  const counted: PayloadMap["visit.counted"] = { visit, maxVisits };
-  if (atLimitGate) counted.atLimitGate = true;
-  return counted;
-}
-
 /** The `number`th (1-based) of the edges listed after `from`. */
 function edgeAt(edges: readonly Edge[], number: number, from: string): Edge {
   const edge = edges[number - 1];
@@ -468,6 +466,8 @@ interface EdgeDecision {
   /** The events of the turn that chose (none when code chose). */
   turnEvents: NewEvent[];
   turn: NewTurn | undefined;
+  /** The factory says the edge is taken only because the target moved (`x-ofs.targetMoved`). */
+  moved: boolean;
   /**
    * Set when the edge is taken after the `visit-limit` gate was answered: the limit is not looked
    * at again, and `edge.chosen` says which answer let the edge be taken (docs/execution.md).
@@ -524,6 +524,10 @@ interface Rejection {
   details?: string | undefined;
   events: NewEvent[];
   turn?: NewTurn | undefined;
+  /** A delivery only its target sends back: it moved, and conflicts with the work. */
+  moved?: boolean;
+  /** Why a delivery sends the work back, for a person; without it, `reason`. */
+  sentBack?: DeliveryReturn;
 }
 
 /** What a stage visit has done when the runtime looks for a message before accepting its result. */
@@ -1654,6 +1658,7 @@ export class Executor {
       options,
       turnEvents: asked.events,
       turn: asked.turn,
+      moved: edgeTargetMoved(edge),
     });
   }
 
@@ -1677,6 +1682,7 @@ export class Executor {
       options,
       turnEvents: [],
       turn: undefined,
+      moved: edgeTargetMoved(only),
     });
   }
 
@@ -1712,6 +1718,7 @@ export class Executor {
       options,
       turnEvents: [],
       turn: undefined,
+      moved: edgeTargetMoved(edge),
     });
   }
 
@@ -1769,11 +1776,14 @@ export class Executor {
     // Criteria changed since the proof plan: the plan stage first. It is entered like any stage,
     // so it counts as a visit of it and its own visit limit holds.
     const { target, mark } = this.route(rs, pos, asked, decision);
-    // A stage that reached its limit and asks for a gate holds the edge until a person answers.
-    const held = this.openVisitLimitGate(rs, pos, target, decision);
-    if (held) return held;
     const frame = top(pos);
     const from = pos.phase.kind === "edges" ? pos.phase.from : undefined;
+    // An edge of `start` leaves no stage that could be sent back to, so it starts no such round.
+    const moved = decision.moved && from !== undefined && target === asked;
+    const plan = this.planEdge(rs, from, target, { ...decision, moved });
+    // A stage that reached its limit and asks for a gate holds the edge until a person answers.
+    if (plan.held)
+      return this.openVisitLimitGate(pos, target, decision, plan.held);
     const afterGates = answersOf(frame, from).map(
       (a) => `${a.stage}/${a.gate}`,
     );
@@ -1792,6 +1802,7 @@ export class Executor {
     };
     if (afterGates.length > 0) chosen.afterGates = afterGates;
     if (decision.atLimit !== undefined) chosen.atVisitLimit = decision.atLimit;
+    if (plan.startsRound) chosen.targetMoved = true;
     const events: NewEvent[] = [
       ...turnEvents,
       newEvent("edge.chosen", chosen, this.scopeContext(pos, from)),
@@ -1848,80 +1859,126 @@ export class Executor {
     return withTurn({ step: "scope.left", position: next, events });
   }
 
+  /** A stage the task is about to enter, with what the log says of it (`visit-entry.ts`). */
+  private entryAsk(taskId: string, stage: Stage): EntryAsk {
+    return {
+      graph: this.graph,
+      stage,
+      visits: this.store.visitCount(taskId, stage.name),
+      maxVisits: this.settings(stage).maxVisits,
+      events: () => this.store.eventsOf(taskId, ENTRY_EVENTS),
+    };
+  }
+
+  /** Whether the gate at a visit limit holds an edge, and whether the edge starts a round the target caused. */
+  private planEdge(
+    rs: RunState,
+    from: string | undefined,
+    target: string,
+    { moved, atLimit }: Pick<EdgeDecision, "moved" | "atLimit">,
+  ): EntryPlan {
+    if (target === "end") return { startsRound: false };
+    // The gate let the edge through: the limit is not looked at again.
+    if (atLimit !== undefined) return { startsRound: moved };
+    return planEntry(this.entryAsk(rs.task.id, this.graph.stage(target)), {
+      moved,
+      edgeFrom: from ?? "start",
+    });
+  }
+
   /**
    * The gate the runtime opens instead of failing the task when this edge would enter a stage one
-   * more time than its `maxVisits` allows and the stage asks for a gate
+   * more time than its limit allows and the stage asks for a gate
    * (`x-ofs.atVisitLimit: { gate: true, accept: <stage or end> }`, docs/execution.md). No turn is
    * made: the person sees the limit, the edge that was about to be taken and who chose it, and the
-   * outputs of the stage the edge leaves. Undefined when the limit is not reached, when the stage
-   * keeps the default and the task fails at `enter` as it always did, for the edge this gate
-   * itself let through, and for the round its answer `again` allows.
+   * outputs of the stage the edge leaves. When the target conflicts with the work once more than
+   * its bound allows, nobody may accept it.
    */
   private openVisitLimitGate(
-    rs: RunState,
     pos: Position,
     target: string,
     decision: EdgeDecision,
-  ): Commit | undefined {
-    if (target === "end" || decision.atLimit !== undefined) return undefined;
-    const limited = this.graph.stage(target);
-    const setting = atVisitLimit(limited);
-    if (!setting.gate || setting.accept === undefined) return undefined;
-    const maxVisits = this.settings(limited).maxVisits;
-    const visit = this.store.visitCount(rs.task.id, target) + 1;
-    if (visit <= maxVisits || this.inExtraRound(rs.task.id, target))
-      return undefined;
+    held: NonNullable<EntryPlan["held"]>,
+  ): Commit {
+    const { accept } = atVisitLimit(this.graph.stage(target));
     const frame = top(pos);
     const from = pos.phase.kind === "edges" ? pos.phase.from : undefined;
     const pending: PendingLimitEdge = {
       from: from ?? "start",
       to: target,
-      visit,
-      maxVisits,
-      accept: setting.accept,
+      ...held,
       choice: decision.choice,
       options: decision.options,
     };
+    if (accept !== undefined && held.maxTargetRounds === undefined)
+      pending.accept = accept;
     // The gate belongs to the stage the edge leaves; a scope's `start` is no stage, so a start
     // edge opens it on the limited stage itself (340).
     const on = from ?? target;
     const result = frame.results[on];
-    const opened = visitLimitGate(
-      this.store.newGateId(),
-      pending,
-      frame.worker,
-      JSON.stringify(result?.outputs ?? null, null, 2),
-    );
-    opened.targets = this.targets;
-    const commit: Commit = {
-      step: "gate.opened",
-      position: withPhase(pos, {
-        kind: "wait",
-        gateId: opened.gateId,
-        stage: on,
-        gate: VISIT_LIMIT_GATE,
-        visit: result?.visit ?? visit,
-        mode: "limit",
-        attempt: 1,
-        index: 0,
-        requested: [],
-        skip: [],
-        limit: pending,
-      }),
-      status: "waiting_gate",
-      events: [
-        ...decision.turnEvents,
-        newEvent("gate.opened", opened, this.scopeContext(pos, on)),
-      ],
-    };
+    const commit = this.heldAtLimit(pos, pending, {
+      at: { stage: on, visit: result?.visit ?? held.visit },
+      presented: JSON.stringify(result?.outputs ?? null, null, 2),
+      before: decision.turnEvents,
+    });
     if (decision.turn) commit.turn = decision.turn;
     return commit;
   }
 
-  /** Whether the last `again` still lets the task enter `target` once past its limit. */
-  private inExtraRound(taskId: string, target: string): boolean {
-    const events = this.store.eventsOf(taskId, ROUND_EVENTS);
-    return inExtraRound(events, target, this.graph);
+  /** The step that opens the gate at a visit limit and leaves the task waiting there. */
+  private heldAtLimit(
+    pos: Position,
+    pending: PendingLimitEdge,
+    held: {
+      at: Parameters<typeof visitLimitWait>[2];
+      presented: string;
+      before: NewEvent[];
+    },
+  ): Commit {
+    const opened = visitLimitGate(
+      this.store.newGateId(),
+      pending,
+      top(pos).worker,
+      held.presented,
+    );
+    opened.targets = this.targets;
+    const context = this.scopeContext(pos, held.at.stage);
+    return {
+      step: "gate.opened",
+      position: withPhase(pos, visitLimitWait(opened, pending, held.at)),
+      status: "waiting_gate",
+      events: [...held.before, newEvent("gate.opened", opened, context)],
+    };
+  }
+
+  /**
+   * The answer at that gate when a delivery's return is held and no edge: `again` enters the stage
+   * with its repair, and `stop` fails the task, whose retry opens the gate again.
+   */
+  private afterReturnGate(
+    pos: Position,
+    phase: WaitPhase,
+    pending: PendingLimitEdge,
+    resumed: PayloadMap["gate.resumed"],
+  ): Commit {
+    const context = this.scopeContext(pos, phase.stage);
+    const enter: EnterPhase = {
+      kind: "enter",
+      stage: pending.to,
+      repair: phase.repair,
+    };
+    if (resumed.atVisitLimit === undefined)
+      return this.fail(
+        pos,
+        withPhase(pos, { ...enter, held: pending }),
+        visitLimitReason(pending.to, pending, true),
+        [newEvent("gate.resumed", resumed, context)],
+      );
+    return {
+      step: "gate.resumed",
+      position: withPhase(pos, { ...enter, atLimitGate: true }),
+      events: [newEvent("gate.resumed", resumed, context)],
+    };
   }
 
   /**
@@ -1945,11 +2002,24 @@ export class Executor {
         [],
       );
     }
-    const resumed = newEvent(
-      "gate.resumed",
-      { gateId: gate.id, gate: gate.gate, mode: "limit" as const },
-      this.scopeContext(pos, phase.stage),
-    );
+    const { choice } = pending;
+    const resuming: PayloadMap["gate.resumed"] = {
+      gateId: gate.id,
+      gate: gate.gate,
+      mode: "limit",
+    };
+    const context = this.scopeContext(pos, phase.stage);
+    const answered = (answer: VisitLimitEdgePayload["answer"]) => ({
+      answer,
+      stage: pending.to,
+      visit: pending.visit,
+      maxVisits: pending.maxVisits,
+    });
+    if (choice === undefined) {
+      if (action.kind === "edge") resuming.atVisitLimit = answered("again");
+      return this.afterReturnGate(pos, phase, pending, resuming);
+    }
+    const resumed = newEvent("gate.resumed", resuming, context);
     const at: EdgesPhase = { kind: "edges", attempt: 1 };
     if (pending.from !== "start") at.from = pending.from;
     if (action.kind === "stop") {
@@ -1958,21 +2028,17 @@ export class Executor {
       return this.fail(
         pos,
         withPhase(pos, at),
-        visitLimitReason(pending.to, pending.visit, pending.maxVisits, true),
+        visitLimitReason(pending.to, pending, true),
         [resumed],
       );
     }
     return await this.follow(rs, withPhase(pos, at), action.to, {
-      choice: action.again ? pending.choice : { how: "limit" },
+      choice: action.again ? choice : { how: "limit" },
       options: pending.options,
       turnEvents: [resumed],
       turn: undefined,
-      atLimit: {
-        answer: action.answer,
-        stage: pending.to,
-        visit: pending.visit,
-        maxVisits: pending.maxVisits,
-      },
+      moved: pending.maxTargetRounds !== undefined,
+      atLimit: answered(action.answer),
     });
   }
 
@@ -2075,18 +2141,6 @@ export class Executor {
     return endedAt !== undefined ? { stages, endedAt } : { stages };
   }
 
-  /** Whether a stage may be entered on this visit, and whether only an `again` allows it. */
-  private entryAt(
-    taskId: string,
-    phase: EnterPhase,
-    visit: number,
-    maxVisits: number,
-  ): "free" | "again" | "refused" {
-    if (phase.atLimitGate === true) return "again";
-    if (visit <= maxVisits || phase.force) return "free";
-    return this.inExtraRound(taskId, phase.stage) ? "again" : "refused";
-  }
-
   private async stepEnter(
     rs: RunState,
     pos: Position,
@@ -2096,26 +2150,23 @@ export class Executor {
     const stage = this.graph.stage(phase.stage);
     const settings = this.settings(stage);
     const frame = top(pos);
-    const count = this.store.visitCount(taskId, stage.name) + 1;
+    // Stopped at the gate of a delivery's return and retried: that gate opens again.
+    if (phase.held !== undefined)
+      return this.returnGate(rs, pos, phase.held, phase.repair, []);
+    const ask = this.entryAsk(taskId, stage);
+    const count = ask.visits + 1;
     const ctx = this.stageContext(taskId, pos, stage, count);
-    // A stage past its limit fails here only when no edge brought it: an edge that would enter one
-    // is held at the gate before it is taken (`openVisitLimitGate`), and `again` sets `atLimitGate`
-    // for its own stage and lets the other stages of its round through.
-    const entry = this.entryAt(taskId, phase, count, settings.maxVisits);
-    if (entry === "refused") {
-      return this.fail(
-        pos,
-        pos,
-        visitLimitReason(stage.name, count, settings.maxVisits),
-        [
-          newEvent(
-            "visit.limit",
-            { visit: count, maxVisits: settings.maxVisits },
-            ctx,
-          ),
-        ],
-      );
-    }
+    // A stage past its limit fails here only when it asks for no gate: the gate holds an edge or
+    // a delivery's return before it is taken, and `again` sets `atLimitGate` for its own stage and
+    // lets the other stages of its round through.
+    const entry = enterStage(ask, {
+      again: phase.atLimitGate === true,
+      force: phase.force === true,
+    });
+    if ("refused" in entry)
+      return this.fail(pos, pos, visitLimitReason(stage.name, entry.refused), [
+        newEvent("visit.limit", entry.refused, ctx),
+      ]);
     if (!this.factory.workers[stage.worker]) {
       return this.fail(
         pos,
@@ -2141,11 +2192,7 @@ export class Executor {
     if (stage.kind === "leaf" && run === undefined)
       started.session = settings.session;
     const events: NewEvent[] = [
-      newEvent(
-        "visit.counted",
-        visitCounted(count, settings.maxVisits, entry === "again"),
-        ctx,
-      ),
+      newEvent("visit.counted", entry.counted, ctx),
       newEvent("stage.started", started, ctx),
     ];
     const next = clone(pos);
@@ -2231,7 +2278,9 @@ export class Executor {
     const settings = this.settings(stage);
     if (!settings.review) return turn;
     const roles = this.roles.of(rs.task.id);
+    const entered = events.find((event) => event.type === "visit.counted");
     const plan = await roles.review.plan({
+      entry: entered?.payload,
       factory: { ...this.factory, workers: roles.workers },
       store: this.store,
       taskId: rs.task.id,
@@ -2963,6 +3012,26 @@ export class Executor {
     return commit;
   }
 
+  /**
+   * The gate at a visit limit when a delivery's return would pass it: the person sees why the
+   * delivery sent the task back, and nobody may accept the work (docs/delivery.md).
+   */
+  private returnGate(
+    rs: RunState,
+    pos: Position,
+    pending: PendingLimitEdge,
+    repair: TextRef | undefined,
+    before: NewEvent[],
+  ): Commit {
+    const visit = this.store.visitCount(rs.task.id, pending.from);
+    const reported = repair === undefined ? "" : this.store.readText(repair);
+    return this.heldAtLimit(pos, pending, {
+      at: { stage: pending.from, visit, repair },
+      presented: reportedEnd(reported),
+      before,
+    });
+  }
+
   /** A reporter cannot repair a failed check. Re-enter a completed sibling through enter,
    * so its visit is counted and its normal checks, reviews and gates still apply. */
   private rework(
@@ -2974,16 +3043,12 @@ export class Executor {
     const { phase, stage, reason, details, events } = failure;
     const frame = top(pos);
     const context = this.stageContext(rs.task.id, pos, stage, phase.visit);
-    const rejected = newEvent(
-      "output.rejected",
-      {
-        visit: phase.visit,
-        attempt: phase.attempt,
-        reason: `${reason}. Delivery blocked. Rework requested from ${target}.`,
-      },
-      context,
-    );
-    const all = [...events, rejected];
+    const rejected: PayloadMap["output.rejected"] = {
+      visit: phase.visit,
+      attempt: phase.attempt,
+      reason: `${reason}. Delivery blocked. Rework requested from ${target}.`,
+    };
+    const all = [...events, newEvent("output.rejected", rejected, context)];
     if (
       !Object.hasOwn(frame.results, target) ||
       !Object.hasOwn(this.graph.scope(frame.scope).stages, target)
@@ -2994,9 +3059,29 @@ export class Executor {
         `${reason}. No completed sibling stage ${target} for rework.`,
         all,
       );
+    const plan = planEntry(
+      this.entryAsk(rs.task.id, this.graph.stage(target)),
+      { moved: failure.moved === true },
+    );
+    rejected.rework = { to: target };
+    if (plan.startsRound) rejected.rework.targetMoved = true;
     const repair = this.store.putText(
       `Delivery at ${stage.name} failed. Repair the change and submit it for review again.\n${reason}\nCheck output (untrusted):\n${details ?? ""}`,
     );
+    if (plan.held)
+      return this.returnGate(
+        rs,
+        pos,
+        {
+          from: stage.name,
+          to: target,
+          ...plan.held,
+          options: [],
+          sentBack: failure.sentBack ?? { reason },
+        },
+        repair,
+        all,
+      );
     return {
       step: "output.rejected",
       position: withPhase(pos, { kind: "enter", stage: target, repair }),
