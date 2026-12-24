@@ -133,8 +133,9 @@ a test.
 | `checks`, `probed`, `checkedAt`, `leftOut` | The checks of `ofs doctor`, which the page does not show yet ([`ui.md`](../ui.md#the-new-control-room---next)) |
 
 The route is built from a list of what it may say, field by field, and its answer is checked
-against its schema before it is sent. What it does not do, held by `test/ui/doctor.test.ts` and
-`test/ui/doctor-checks.test.ts`:
+against its schema before it is sent. What it does not do, held by `test/ui/doctor.test.ts`,
+`test/ui/doctor-checks.test.ts`, `test/ui/doctor-probes.test.ts` and
+`test/ui/doctor-probes-gh.test.ts`:
 
 - Without `?probe=1`, which the page does not send, it starts no agent and no `gh` and opens no
   connection; it runs `git` on this machine for the checks. "Set up" means what the files and the
