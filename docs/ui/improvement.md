@@ -48,8 +48,10 @@ and what it is made from. In the wide column:
   proposal's base and commit. Where the commit is gone, or the change has more than 2,000 lines,
   the command that prints it stands there (`ofs improve diff <id>`). A long line does not wrap:
   the lines of a file scroll together. The words of the code have the colours of the file's
-  language, which is known by the end of its name: YAML, JSON, Markdown, shell, TypeScript and
-  JavaScript, with JSX in either (`.tsx`, `.jsx`). The text is there first and takes its colours
+  language, which is known by its name: YAML, JSON, Markdown, shell, TypeScript and JavaScript with
+  JSX in either, C, C++, C#, CSS, Dart, Dockerfile, Elixir, Go, GraphQL, HTML, Java, Kotlin, Lua,
+  Makefile, PHP, PowerShell, Protocol Buffers, Python, Razor, Ruby, Rust, Scala, SCSS, SQL, Svelte,
+  Swift, Terraform, TOML, Vue and XML. The text is there first and takes its colours
   when the highlighter is loaded. A file of another kind, a line of 1,000 characters or more, and a
   change of more than 2,000 lines stay plain.
 - **Checks**: what the runtime checked after each turn, as the record says it: a turn it refused
