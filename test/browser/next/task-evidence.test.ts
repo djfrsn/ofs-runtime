@@ -61,14 +61,18 @@ const boxesOf = (page: Page, selector: string) =>
     })`,
   );
 
-const opened = async (page: Page, words: RegExp) => {
+const opened = async (
+  page: Page,
+  words: RegExp,
+  rest: Parameters<typeof settled>[1] = {},
+) => {
   await page.setViewportSize({ width: 1332, height: 2300 });
   await expect
     .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
     .toMatch(words);
   // The letters of code come with their own font: a box is measured once it is there.
   await page.evaluate("document.fonts.ready.then(() => true)");
-  await settled(page);
+  await settled(page, rest);
 };
 
 describe("every state of a task's evidence", () => {
@@ -209,7 +213,10 @@ describe("over the fixture home", () => {
     await on(
       `/${factory("docs-site")}/tasks/${id}?view=evidence`,
       async (page) => {
-        await opened(page, /Comparing the log[\s\S]*Last check: not yet/);
+        // The one read that is under way is the one held back here: it is not waited for.
+        await opened(page, /Comparing the log[\s\S]*Last check: not yet/, {
+          reading: true,
+        });
         const before = await boxesOf(page, PARTS);
         expect(before.length).toBeGreaterThan(5);
         for (const answer of release) answer();

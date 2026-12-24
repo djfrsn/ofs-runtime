@@ -4,6 +4,8 @@
  *   node quality/time.ts report <report.json>              what the files took; fails nothing on time
  *   node quality/time.ts check <suite> <report.json>       fails when a file or the suite is over its pin
  *   node quality/time.ts lower <suite> <report.json>...    lowers the suite's pins; never raises
+ *   node quality/time.ts merge <out.json> <report.json>... the reports of a run's shards as one
+ *   node quality/time.ts weights <report.json>             what deals the browser files to runners
  *
  * A report is what Vitest's JSON reporter writes. The suites are gate-linux, gate-windows and
  * browser; their pins are measurements of CI's runners, so only CI checks them.
@@ -17,6 +19,7 @@ import {
   LOWER_NEEDS,
   lowerPin,
   measure,
+  mergeReports,
   overBudget,
   parsePins,
   parseReport,
@@ -31,8 +34,9 @@ import {
 } from "./time-budget.ts";
 
 const PIN_FILE = join("quality", "pins", "time.json");
+const WEIGHT_FILE = join("test", "browser", "weights.json");
 const USAGE =
-  "usage: node quality/time.ts report <report.json> | check <suite> <report.json> | lower <suite> <report.json>...";
+  "usage: node quality/time.ts report <report.json> | check <suite> <report.json> | lower <suite> <report.json>... | merge <out.json> <report.json>... | weights <report.json>";
 
 function readReport(path: string): Report {
   let text: string;
@@ -185,12 +189,51 @@ function lower(name: string | undefined, paths: readonly string[]): number {
   return 0;
 }
 
+/** Writes the reports of a run's shards as one. A shard that wrote none is left out, and named. */
+function merge(out: string | undefined, paths: readonly string[]): number {
+  if (out === undefined) throw new Error(USAGE);
+  const texts: string[] = [];
+  for (const path of paths) {
+    try {
+      texts.push(readFileSync(path, "utf8"));
+    } catch {
+      console.error(`no report at ${path}`);
+    }
+  }
+  if (texts.length === 0) {
+    throw new Error("no report to merge: the shards wrote none");
+  }
+  writeFileSync(out, `${mergeReports(texts)}\n`);
+  console.log(`${out}: the reports of ${texts.length} shards`);
+  return 0;
+}
+
+/**
+ * Writes what each file of the browser suite took, in whole seconds, for dealing the files to
+ * CI's runners (test/browser/shards.ts). From a report of the whole suite on CI.
+ */
+function weights(path: string | undefined): number {
+  if (path === undefined) throw new Error(USAGE);
+  const spans = fileSpans(suiteReport("browser", path), process.cwd());
+  const seconds: Record<string, number> = {};
+  for (const { name, seconds: took } of spans.toSorted((a, b) =>
+    a.name.localeCompare(b.name),
+  )) {
+    seconds[name.replace(/^.*\/(?=test\/browser\/)/, "")] = Math.ceil(took);
+  }
+  writeFileSync(WEIGHT_FILE, `${JSON.stringify(seconds, null, 2)}\n`);
+  console.log(`${WEIGHT_FILE}: ${spans.length} files`);
+  return 0;
+}
+
 function main(args: readonly string[]): number {
   const [command, first, ...rest] = args;
   try {
     if (command === "report") return report(first);
     if (command === "check") return check(first, rest[0]);
     if (command === "lower") return lower(first, rest);
+    if (command === "merge") return merge(first, rest);
+    if (command === "weights") return weights(first);
     console.error(USAGE);
     return 2;
   } catch (error) {

@@ -1,11 +1,12 @@
 /**
  * The controls of the new control room by keyboard alone, in a real browser: each is reached with
- * the ring of the token around it and is large enough to hit, and each does what it is for.
+ * the ring of the token around it and is large enough to hit, and each does what it is for. That
+ * every control of every section is large enough, also those a Tab does not stop at, is read on
+ * the visit `sections.test.ts` makes of each section.
  */
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
-import { SECTIONS } from "./sections.js";
-import { colour, servedSections, settled, state } from "./support.js";
+import { colour, servedSections, state } from "./support.js";
 
 const onSection = servedSections();
 
@@ -62,22 +63,6 @@ describe("each control", () => {
       });
     },
   );
-
-  /** Also those a Tab does not stop at. */
-  it("of any section is at least 28 pixels", async () => {
-    for (const { id } of SECTIONS)
-      await onSection(id, async (page) => {
-        // What rises into place is moved by a transform, and the box of what is moved is a
-        // fraction of a pixel off its size (27.99994 for 28) until it has come to rest.
-        await settled(page);
-        const small = await page.evaluate<string[]>(
-          `[...document.querySelectorAll('.bench-component :is(button, input:not([aria-hidden=true]), textarea, [role=option])')]
-            .map((e) => ({ e, box: (e.closest('label') ?? e).getBoundingClientRect() }))
-            .filter(({ box }) => box.width < 28 || box.height < 28).map(({ e }) => e.outerHTML)`,
-        );
-        expect(small, id).toEqual([]);
-      });
-  });
 });
 
 describe("what is chosen", () => {
