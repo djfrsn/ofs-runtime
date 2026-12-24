@@ -60,8 +60,11 @@
   line-height: var(--ofs-size-glance-line);
 }
 
-/* Words with more behind them: they read as the line does, and answer to the pointer. */
+/* Words with more behind them: they read as the line does, and answer to the pointer. The
+   target is as high as every other; the margin takes the extra back, so the line stays put. */
 .ofs-glance-more {
+  min-block-size: var(--ofs-size-hit);
+  margin-block: calc((var(--ofs-size-glance-line) - var(--ofs-size-hit)) / 2);
   padding: 0;
   border: 0;
   border-radius: var(--ofs-radius-xs);
