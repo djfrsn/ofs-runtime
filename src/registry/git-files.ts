@@ -48,10 +48,11 @@ const DISCOVERY = [
 /**
  * A repository config this file does not read around: an extension (`refStorage`, `objectFormat`,
  * `worktreeConfig`), a format version git added since, `core.worktree`, and `core.bare` unless
- * false. It also matches such a word elsewhere (a branch's section), which only asks git.
+ * false. A key is matched in any section, also on the line of its header; a branch or remote whose
+ * name holds such a word is not one.
  */
 const UNKNOWN_CONFIG =
-  /extensions|worktree|\brepositoryformatversion\b(?!\s*=\s*[01]\s*$)|\bbare\b(?!\s*=\s*false\s*$)/im;
+  /^\s*(?:\[.*\]\s*)?(?:\[\s*extensions\b|worktree\b|repositoryformatversion\b(?!\s*=\s*[01]\s*$)|bare\b(?!\s*=\s*false\s*$))/im;
 
 /** The refs read here: plain names, every one valid to `git check-ref-format`. */
 const SHARED_REF =
@@ -155,6 +156,16 @@ function packedRef(commonDir: string, name: string): RefAnswer | undefined {
   return {};
 }
 
+/** What a ref with no file of its own names. */
+function withoutFile(repo: Repository, name: string): RefAnswer | undefined {
+  // A folder without `HEAD` is no git directory: git looks further up for one.
+  if (name === "HEAD") return undefined;
+  // No merge is in progress.
+  if (name === "MERGE_HEAD") return {};
+  // git writes `packed-refs` before it removes a ref's file, so reading it second misses none.
+  return packedRef(repo.commonDir, name);
+}
+
 function refIn(
   repo: Repository,
   name: string,
@@ -164,8 +175,7 @@ function refIn(
   if (depth > MAX_DEPTH || !(own || SHARED_REF.test(name))) return undefined;
   const text = plainFile(join(own ? repo.gitDir : repo.commonDir, name));
   if (text === undefined) return undefined;
-  // git writes `packed-refs` before it removes a ref's file, so this order misses none.
-  if (text === null) return own ? {} : packedRef(repo.commonDir, name);
+  if (text === null) return withoutFile(repo, name);
   const target = /^ref:\s*(refs\/\S+)\s*$/.exec(text)?.[1];
   if (target !== undefined) {
     const last = refIn(repo, target, depth + 1);

@@ -4,7 +4,7 @@
  * the callers ask git. Also the working tree's record, which is read in one `git status`.
  */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { headCommit } from "../../src/exec/workspace.js";
@@ -206,6 +206,32 @@ describe("what the files do not say for certain is asked of git", () => {
     await expectAsked(join(dir, ".git"));
     rmSync(join(dir, ".git", "config"));
     await expectAsked(dir);
+  });
+
+  it("a git directory with no HEAD, which git passes over for the one above", async () => {
+    const outer = branched();
+    const inner = makeRepo(
+      join(outer, "inner"),
+      "https://example.com/a/in.git",
+    );
+    rmSync(join(inner, ".git", "HEAD"));
+    expect(repositoryAt(inner)).toBeUndefined();
+    await expectAsked(inner);
+    expect(await workTreeRoot(inner)).toBe(outer);
+    expect(await headCommit(inner)).toBe(gitIn(outer, "rev-parse", "HEAD"));
+  });
+
+  it("a setting on the line of its section, and not a branch named like one", async () => {
+    const dir = branched();
+    for (const word of ["worktree", "extensions", "bare"])
+      gitIn(dir, "config", `branch.fix/${word}-x.remote`, "origin");
+    expectSameAsGit(dir);
+    const config = join(dir, ".git", "config");
+    const text = readFileSync(config, "utf8");
+    for (const line of ["[core] bare = true", "[Extensions] worktreeConfig"]) {
+      writeFileSync(config, `${text}${line}\n`);
+      await expectAsked(dir);
+    }
   });
 
   it("a ref file or packed-refs not in the documented form, and an unusual name", () => {
