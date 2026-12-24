@@ -1,0 +1,337 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/label-walk.css";
+
+/* How far the walk is: the count, what state the scorer is in, and a bar under both. */
+.ofs-walk-meter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2) var(--ofs-space-6);
+}
+
+.ofs-walk-meter-bar {
+  display: grid;
+  width: var(--ofs-size-walk-meter-width);
+  max-width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--ofs-space-2) var(--ofs-space-3);
+}
+
+.ofs-walk-meter-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ofs-size-hint-gap);
+}
+
+.ofs-walk-meter-track {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  height: var(--ofs-size-walk-meter);
+  border: 0;
+  border-radius: var(--ofs-radius-pill);
+  appearance: none;
+  background: var(--ofs-surface-active);
+  grid-column: 1 / -1;
+}
+
+.ofs-walk-meter-track::-webkit-progress-bar {
+  background: var(--ofs-surface-active);
+}
+
+.ofs-walk-meter-track::-webkit-progress-value {
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-ink-900);
+}
+
+.ofs-walk-meter-track::-moz-progress-bar {
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-ink-900);
+}
+
+/* The sample and, beside it, the question: the question goes under on a narrow page. */
+.ofs-walk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ofs-space-4) var(--ofs-space-6);
+}
+
+.ofs-walk-main {
+  min-width: 0;
+  flex: 999 1 var(--ofs-size-walk-main);
+}
+
+.ofs-walk-side {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-walk-side);
+}
+
+.ofs-walk-card {
+  padding: var(--ofs-pad-walk-card);
+}
+
+.ofs-walk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-walk-title {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+  line-height: var(--ofs-size-walk-title-line);
+  overflow-wrap: anywhere;
+}
+
+.ofs-walk-note {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+.ofs-walk-request {
+  padding: var(--ofs-pad-walk-request);
+  border-radius: var(--ofs-radius-lg);
+  margin: var(--ofs-space-3) 0 0;
+  background: var(--ofs-accent-bubble);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  overflow-wrap: anywhere;
+}
+
+.ofs-walk-part {
+  margin: var(--ofs-space-4) 0 var(--ofs-space-1);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-walk-checks {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  gap: var(--ofs-space-1);
+  list-style: none;
+}
+
+.ofs-walk-check {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-walk-check > .kit-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+  flex: none;
+  color: var(--ofs-status-ok);
+}
+
+.ofs-walk-check[data-passed="false"] > .kit-icon {
+  color: var(--ofs-status-fail);
+}
+
+.ofs-walk-check > code {
+  overflow: hidden;
+  min-width: 0;
+  font: var(--ofs-text-mono-note);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-walk-evidence {
+  overflow: auto;
+  max-height: var(--ofs-size-walk-evidence);
+  padding: var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  margin: 0;
+  background: var(--ofs-surface-row);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-mono-note);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ofs-walk-evidence:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+/* The labels to choose among, each with the key that chooses it. */
+.ofs-walk-options {
+  display: grid;
+  margin-top: var(--ofs-space-3);
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-walk-option {
+  display: flex;
+  min-width: 0;
+  min-height: var(--ofs-size-walk-option);
+  align-items: center;
+  padding: var(--ofs-pad-walk-option);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  font: var(--ofs-text-body);
+  gap: var(--ofs-size-walk-gap);
+  text-align: left;
+  transition:
+    background-color var(--ofs-duration-hover) var(--ofs-ease),
+    border-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-walk-option:hover:not(:disabled) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-walk-option:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-walk-option[aria-checked="true"] {
+  border-color: var(--ofs-ink-900);
+  background: var(--ofs-surface-row);
+}
+
+.ofs-walk-option:disabled {
+  cursor: default;
+}
+
+.ofs-walk-option:disabled:not([aria-checked="true"]) {
+  color: var(--ofs-ink-500);
+}
+
+.ofs-walk-key {
+  display: flex;
+  width: var(--ofs-size-walk-key);
+  height: var(--ofs-size-walk-key);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-source);
+  background: var(--ofs-surface-active);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-walk-key);
+}
+
+.ofs-walk-option-words {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ofs-walk-option-detail {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+.ofs-walk-locked {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-space-3);
+  border-radius: var(--ofs-radius-md);
+  margin: var(--ofs-size-walk-rise) 0 0;
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-size-note-line);
+}
+
+.ofs-walk-locked > .kit-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+  flex: none;
+}
+
+.ofs-walk-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--ofs-space-3);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2) var(--ofs-space-3);
+}
+
+/* What the judge said, once the person has answered. */
+.ofs-walk-said {
+  padding: var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  margin-top: var(--ofs-size-walk-rise);
+}
+
+.ofs-walk-said-over {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+.ofs-walk-said-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: var(--ofs-size-under-gap);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ofs-walk-said-score {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-walk-said-chip {
+  padding: var(--ofs-pad-walk-chip);
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-active);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-walk-said-reason {
+  margin: var(--ofs-size-count-gap) 0 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.ofs-walk-said-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: var(--ofs-space-3);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-walk-saved {
+  margin: var(--ofs-space-2) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ofs-walk-option {
+    transition: none;
+  }
+}

@@ -6,6 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
+import type { LabelWalkResponse } from "../../src/ui/server/api/label-walk-types.js";
 import type {
   ImproveProposalResponse,
   ImproveResponse,
@@ -109,6 +110,30 @@ async function pathsIn(path: string): Promise<string[]> {
 
 const factories = () => Object.values(fixture.manifest.factories);
 
+/** What the form that plans a benchmark run and the label walk read, of the factory that has both. */
+async function pathsOfMeasureForms(): Promise<string[]> {
+  const found: string[] = [];
+  const docs = factories().find(({ name }) => name === "docs-site");
+  expect(docs).toBeDefined();
+  // What the earlier trials of a suite took, for a suite that ran and one that did not.
+  for (const suite of ["smoke", "never-run"])
+    found.push(
+      ...(await pathsIn(
+        `/api/bench-estimate?factory=${docs?.id}&suite=${suite}`,
+      )),
+    );
+  // The label walk of each scorer: a sample is evidence a judge read.
+  for (const scorer of ["docs-quality", "clarity"]) {
+    const walk = `/api/label-walk?factory=${docs?.id}&scorer=${scorer}`;
+    found.push(...(await pathsIn(walk)));
+    const { todo } = await json<LabelWalkResponse>(port, walk);
+    expect(todo.length, walk).toBeGreaterThan(0);
+    for (const key of todo)
+      found.push(...(await pathsIn(`${walk}&key=${encodeURIComponent(key)}`)));
+  }
+  return found;
+}
+
 describe("no answer names a folder of this machine", () => {
   it("the improve report and every proposal of every factory: where it is kept, its diff and its benchmark", async () => {
     const found: string[] = [];
@@ -176,6 +201,7 @@ describe("no answer names a folder of this machine", () => {
         found.push(...(await pathsIn(`${added}&task=${task}`)));
       found.push(...(await pathsIn(`/api/factory/${id}/automations`)));
     }
+    found.push(...(await pathsOfMeasureForms()));
     expect(found).toEqual([]);
   });
 

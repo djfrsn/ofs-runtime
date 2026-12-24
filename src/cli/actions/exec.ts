@@ -13,6 +13,7 @@ import { readTimes, timedArgv, timedShell } from "../../exec/commands.js";
 import { ofsHome } from "../../exec/home.js";
 import {
   readWeight,
+  entersPool,
   UNITS_ENV,
   type WorkAsk,
   type WorkCost,
@@ -96,7 +97,11 @@ function askOf(
 const quoted = (word: string): string =>
   /^[\w./:=@\\-]+$/.test(word) ? word : `"${word.replaceAll('"', '""')}"`;
 
-/** Starts the command: its own process group on POSIX, with the pipe its times come back on. */
+/**
+ * Starts the command: its own process group on POSIX, with the pipe its times come back on and
+ * the pipe whose closing tells the group that this process is gone (`commands.ts`), so no
+ * command outlives its `ofs exec`.
+ */
 function start(
   words: readonly string[],
   env: NodeJS.ProcessEnv,
@@ -113,7 +118,7 @@ function start(
       cwd,
       env,
       detached: true,
-      stdio: ["inherit", "inherit", "inherit", "pipe"],
+      stdio: ["inherit", "inherit", "inherit", "pipe", "pipe"],
     });
   return spawn(line ? program : words.map(quoted).join(" "), {
     cwd,
@@ -219,7 +224,7 @@ export async function execAction(
   }
   // Under a command that holds units already (a check that calls `ofs exec`), and with weight
   // 0, the command runs at once: it would otherwise wait for its own parent (D-work-pool-7).
-  if (weight === 0 || (run.env[UNITS_ENV] ?? "") !== "") {
+  if (!entersPool(weight) || (run.env[UNITS_ENV] ?? "") !== "") {
     const ended = await runToEnd(start(run.words, run.env, cwd));
     context.setExitCode(ended.code);
     return;

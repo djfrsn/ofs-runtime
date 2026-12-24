@@ -18,6 +18,12 @@ import {
   TASK_ACTS,
   TaskAct,
 } from "../../act.js";
+import {
+  DRAFT_CHECK_PATH,
+  DRAFT_PUBLISH_PATH,
+  DraftBody,
+} from "../../act-draft.js";
+import { LABEL_PATH, LabelBody } from "../../act-label.js";
 import { DismissBody, DISMISS_PATH } from "../../act-improve.js";
 import {
   CHECKOUT_PATH,
@@ -32,6 +38,8 @@ import { actsOf, starterOf } from "../session.js";
 import { recordAnswer } from "./answer.js";
 import { mapFor } from "./checkout.js";
 import { ownPageOnly, smallBodyOnly } from "./guard.js";
+import { checkDraftFor, publishDraftFor } from "./draft.js";
+import { labelFor } from "./label.js";
 import { dismissFor } from "./improve.js";
 import { ActRefused, refusal } from "./refused.js";
 import { registerFor } from "./register.js";
@@ -108,6 +116,15 @@ export function mountAct(
   );
   act(START_PATH, StartBody, (identity, body) =>
     startFor(env, starterOf(identity, false), body),
+  );
+  act(LABEL_PATH, LabelBody, (identity, body) =>
+    labelFor(env, actsOf(identity, false), body),
+  );
+  act(DRAFT_CHECK_PATH, DraftBody, (identity, body) =>
+    checkDraftFor(env, actsOf(identity, false), body),
+  );
+  act(DRAFT_PUBLISH_PATH, DraftBody, (identity, body) =>
+    publishDraftFor(env, actsOf(identity, false), body),
   );
   act(DISMISS_PATH, DismissBody, (identity, body) =>
     dismissFor(env, actsOf(identity, false), body),

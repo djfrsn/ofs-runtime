@@ -93,7 +93,6 @@ test("each scorer has a card with its rate, what it sampled, its validation, and
 
 /** Every button of the board that the control room cannot work yet, by its words. */
 const OFF = [
-  /New scorer/,
   /^Repo/,
   /^Automation/,
   /^Worker/,
@@ -107,7 +106,7 @@ test("what the control room cannot do yet is drawn off, and says so", async () =
     const off = screen.getByRole("button", { name });
     expect(off.getAttribute("aria-disabled"), String(name)).toBe("true");
   }
-  fireEvent.focus(screen.getByRole("button", { name: /New scorer/ }));
+  fireEvent.focus(screen.getByRole("button", { name: /Last 12 weeks/ }));
   await pass();
   expect(screen.getByRole("tooltip").textContent).toBe("Not built yet");
 });

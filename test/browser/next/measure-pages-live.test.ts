@@ -4,6 +4,7 @@
  * ends by checking that the policy was not violated and that every request was a GET
  * (`shell-support.ts`).
  */
+import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -12,6 +13,7 @@ import type {
   ScorerRowView,
 } from "../../../src/ui/server/api-types.js";
 import { appendError, taskId } from "../app/support-tasks.js";
+import { SHOTS } from "../helpers.js";
 import { axeFinds, boxes, mainText } from "./measure-support.js";
 import { servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
@@ -294,6 +296,39 @@ describe("costs that change over the live stream", () => {
         .not.toBe(cost);
       await settled(page);
       expect(await boxes(page)).toEqual(was);
+    });
+  });
+});
+
+describe("planning a benchmark run", () => {
+  it("from the suite's Run to the form: the fixture's own tasks and configurations, an estimate from the run it has, the command, and nothing sent", async () => {
+    const docs = factory("docs-site");
+    await on(`/${docs}/benchmarks/smoke`, async (page) => {
+      await page.getByRole("link", { name: "Run", exact: true }).click();
+      await page.getByRole("heading", { name: "New benchmark run" }).waitFor();
+      await page.getByRole("heading", { name: "Estimate" }).waitFor();
+      await settled(page);
+      const words = await mainText(page);
+      expect(words).toMatch(/\d+ of \d+ selected · pinned to commits/);
+      expect(words).toContain(`ofs bench smoke --factory ${docs}`);
+      // What the estimate's read gave is what the card says: never a figure of its own.
+      expect(words).toMatch(
+        /Cost\s+(No estimate|≥ \$\d+\.\d\d local estimate)/,
+      );
+      expect(await axeFinds(page)).toEqual([]);
+      await page
+        .getByRole("button", { name: "One more: Trials per task" })
+        .click();
+      expect(await mainText(page)).toContain("--trials 2");
+      const queue = page.getByRole("button", { name: /Queue benchmark run/ });
+      expect(await queue.getAttribute("aria-disabled")).toBe("true");
+      await queue.click({ force: true });
+      await page.screenshot({
+        path: join(SHOTS, "next-benchmarks-new-run.png"),
+        fullPage: true,
+      });
+      await page.getByRole("link", { name: "Cancel" }).click();
+      await page.getByRole("table", { name: "Benchmark runs" }).waitFor();
     });
   });
 });

@@ -1,0 +1,194 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/run-plan.css";
+
+/* One thing to take or leave: a box, what it is, and at the row's end where it is from. */
+.ofs-plan-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding: var(--ofs-pad-plan-row);
+  cursor: pointer;
+  gap: var(--ofs-size-plan-gap);
+}
+
+.ofs-plan-row:hover {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-plan-row:has(:focus-visible) {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-plan-words {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  overflow-wrap: anywhere;
+}
+
+.ofs-plan-detail {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+}
+
+.ofs-plan-end {
+  min-width: 0;
+  flex: 0 1 auto;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-mono-note);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.ofs-plan-foot {
+  padding: var(--ofs-pad-plan-row);
+}
+
+/* A whole number, a step down and a step up. */
+.ofs-plan-stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: stretch;
+  border: var(--ofs-border-width) solid var(--ofs-line-edge);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-plan-step {
+  display: grid;
+  width: var(--ofs-size-plan-step);
+  height: var(--ofs-size-plan-step);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: none;
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  place-items: center;
+}
+
+.ofs-plan-step:hover:not(:disabled) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-plan-step:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-plan-step:disabled {
+  color: var(--ofs-ink-300);
+  cursor: default;
+}
+
+.ofs-plan-count {
+  display: grid;
+  min-width: var(--ofs-size-plan-count);
+  border-right: var(--ofs-border-width) solid var(--ofs-line-edge);
+  border-left: var(--ofs-border-width) solid var(--ofs-line-edge);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  place-items: center;
+}
+
+/* What the plan comes to: two figures, lines under them, what to do, and a note. */
+.ofs-plan-estimate {
+  display: grid;
+  padding: var(--ofs-pad-plan-card);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-plan-title {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+}
+
+.ofs-plan-figures {
+  display: grid;
+  margin: 0;
+  gap: var(--ofs-space-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ofs-plan-figure {
+  display: flex;
+  min-width: 0;
+  flex-direction: column-reverse;
+}
+
+.ofs-plan-figure > dt {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+}
+
+.ofs-plan-figure > dd {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-plan-figure);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  overflow-wrap: anywhere;
+}
+
+.ofs-plan-lines {
+  display: grid;
+  margin: 0;
+}
+
+.ofs-plan-line {
+  display: flex;
+  min-height: var(--ofs-size-plan-line);
+  align-items: center;
+  justify-content: space-between;
+  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-plan-line > dt {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+}
+
+.ofs-plan-line > dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.ofs-plan-line > dd[data-strong="true"] {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-plan-acts {
+  display: grid;
+  gap: var(--ofs-space-1);
+}
+
+.ofs-plan-out {
+  display: flex;
+  min-height: var(--ofs-size-plan-line);
+  align-items: center;
+  justify-content: center;
+}
+
+.ofs-plan-note {
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ofs-plan-row {
+    transition: none;
+  }
+}

@@ -31,6 +31,28 @@ const STATES: [page: string, state: string, words: RegExp][] = [
   ["scorers", "one-long-names", /Scored tasks/],
   ["scorers", "one-fields-absent", /338 verdicts, all time/],
   ["scorers", "one-unknown", /This factory has no scorer no-such-scorer/],
+  ["scorers", "label", /14 of 20 labelled[\s\S]*Task 15 of 20/],
+  ["scorers", "label-read-only", /started with --read-only/],
+  ["scorers", "label-done", /All 20 samples of the walk have your label/],
+  ["scorers", "label-too-few", /2 of the 20 its validation needs/],
+  ["scorers", "label-nothing", /no verdict under its current rubric/],
+  ["scorers", "label-long", /Task 15 of 20/],
+  ["scorers", "label-unknown", /no scorer pr-quality to label/],
+  ["scorers", "new", /scorers\/<name>\/scorer\.md[\s\S]*New file/],
+  ["scorers", "new-filled", /scorers\/changelog-entry\/scorer\.md/],
+  // A room that cannot publish is not told what publishing does.
+  [
+    "scorers",
+    "new-read-only",
+    /^(?![\s\S]*Publishing commits)[\s\S]*started with --read-only[\s\S]*ofs validate[\s\S]*shows the draft and changes nothing/,
+  ],
+  [
+    "scorers",
+    "new-delegate",
+    /^(?![\s\S]*Publishing commits)[\s\S]*Only a person publishes a factory file[\s\S]*It cannot publish it/,
+  ],
+  ["scorers", "new-no-stages", /gives no stage to pick/],
+  ["scorers", "new-long", /New scorer/],
   ["scorers", "cannot-be-read", /answer about the scorers cannot be read/],
   ["scorers", "loading", /Loading the scorers/],
   ["scorers", "unavailable", /server does not answer/],
@@ -51,6 +73,15 @@ const STATES: [page: string, state: string, words: RegExp][] = [
   ["benchmarks", "result-long-names", /Completed trials\s+36 \/ 36/],
   ["benchmarks", "result-unreadable", /Run b-x4hn8s cannot be shown/],
   ["benchmarks", "result-elsewhere", /No benchmark run of this factory/],
+  [
+    "benchmarks",
+    "new-run",
+    /≥ \$2\.52 local estimate[\s\S]*ofs bench checkout/,
+  ],
+  ["benchmarks", "new-run-partly", /leaves out 11 of 12 pairs/],
+  ["benchmarks", "new-run-no-estimate", /Cost\s+No estimate/],
+  ["benchmarks", "new-run-long-names", /New benchmark run/],
+  ["benchmarks", "new-run-no-suite", /declares no suite checkout/],
   ["benchmarks", "cannot-be-read", /about the benchmarks cannot be read/],
   ["benchmarks", "loading", /Loading the benchmarks/],
   ["benchmarks", "unavailable", /server does not answer/],
@@ -98,9 +129,7 @@ describe("every state of the Benchmarks and the Scorers pages", () => {
 
 /** What is behind a button of the pages: a popover, by its title, and the command in it. */
 const POPOVERS = [
-  ["benchmarks", "runs", "Run", "Run this suite", "ofs bench checkout"],
   ["benchmarks", "no-suite", "Run", "Run this suite", "ofs bench <suite>"],
-  ["benchmarks", "second-suite", "Run", "Run this suite", "ofs bench smoke"],
   [
     "benchmarks",
     "result",
