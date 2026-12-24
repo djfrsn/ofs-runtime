@@ -319,43 +319,42 @@ The pins as they were set on 2026-12-23, from the last ten successful runs on ma
 | `gate-windows` | 118.7 s | 179 | 2,174 s | 3,262 | 50% |
 | `browser` | 287.5 s | 360 | 1,281 s | 1,602 | 25% |
 
-The gate as it is since 2026-12-24, in parts ([What CI runs](#what-ci-runs)), from four
+The gate as it is since 2026-12-24, in parts ([What CI runs](#what-ci-runs)), from five
 complete runs of the pull request that made the change (all green). From the first job created
-to the later of the two required checks: 283, 296, 300 and 303 s, against a median of 802 s (602 to
+to the later of the two required checks: 283, 296, 300, 303 and 328 s, against a median of 802 s (602 to
 910) over the 25 runs before it.
 
-| Job | Highest of four | Ceiling | Its test step, highest | Step ceiling |
+| Job | Highest of five | Ceiling | Its test step, highest | Step ceiling |
 | --- | ---: | ---: | ---: | ---: |
-| `linux-checks` | 164 s | 5 min | | |
+| `linux-checks` | 203 s | 5 min | | |
 | `linux-tests` (each runner) | 182 s | 5 min | 149 s | 4 min |
 | `linux-report` | 27 s | 2 min | | |
 | `test` | 4 s | 11 min, as it was | | |
 | `windows-checks` | 272 s | 7 min | | |
-| `windows-tests` (each runner) | 267 s | 18 min, as it was | 189 s | 15 min, as it was |
-| `windows-report` | 22 s | 2 min | | |
+| `windows-tests` (each runner) | 278 s | 18 min, as it was | 200 s | 15 min, as it was |
+| `windows-report` | 27 s | 2 min | | |
 | `test-windows` | 3 s | 1 min, as it was | | |
 
-The new ceilings are the highest of the four plus the margin, rounded up to a minute, and one
-minute more where four runs are all there is (`linux-checks` and the `linux-tests` job); the
+The new ceilings are the highest of the five plus the margin, rounded up to a minute, and one
+minute more for the `linux-tests` job; the
 two report jobs have the 2 minutes of `test-browser`, which does the same work. No pin rose. The
 old ones are now loose and fall by the file's rule once five runs on main exist: `test` to 1
 minute (it runs one step), `windows-tests` to about 7 minutes with 5 for its test step.
 
 | Suite | Longest file, the runs | `fileSeconds` | Files added up, the runs | `totalSeconds` |
 | --- | ---: | ---: | ---: | ---: |
-| `gate-linux` | 25.6, 26.1 and 26.8 s | 32, as it was | 923, 1,113 and 1,157 s | 1,206, as it was |
-| `gate-windows` | 79.1, 85.9, 91.5 and 99.4 s | 179, as it was | 2,464, 2,554, 2,565 and 2,604 s | 3,262, as it was |
+| `gate-linux` | 25.5 to 26.8 s | 32, as it was | 923, 1,024, 1,056, 1,113 and 1,157 s | 1,206, as it was |
+| `gate-windows` | 73.8 to 99.4 s | 179, as it was | 2,464, 2,554, 2,565, 2,604 and 2,858 s | 3,262, as it was |
 
-(The second run's Linux report was replaced by its rerun's, so Linux has three.) **The Windows
-total means more than it did.** 3,262 s was held against each of two runners' halves, which
+**The Windows total means more than it did.** 3,262 s was held against each of two runners' halves, which
 added up to between 2,828 and 3,548 s in the six runs measured before the change. It is now held
-against the whole suite. The suite fits because the temp folder made its files faster, with a
-quarter to spare where the pin's margin was a half: a slow set of runners can put it over, and
-then the suite gets faster, as for any pin. After five runs on main `fileSeconds` for Windows can
+against the whole suite. The suite fits because the temp folder made its files faster: four
+runs had a fifth to spare and one an eighth, where the pin's margin was a half. A slow set of
+runners can put it over, and then the suite gets faster, as for any pin. After five runs on main `fileSeconds` for Windows can
 fall from 179 to about 150. **The Linux total has no room.** It was 1,157 s in one of these runs, 96% of its pin, and
 between 674 and 1,106 s in the six runs measured before the change. Between the lowest and
 the highest of these runs the same files took a fifth longer across the board, which is the
-runner and not a file; four runs do not say whether running on three runners adds to it. A run
+runner and not a file; five runs do not say whether running on three runners adds to it. A run
 over the pin fails the required check, and the answer is a faster file, not the pin:
 `test/quality/clock.test.ts` and `test/runtime/cli-binary-agent.test.ts` are the two longest.
 
