@@ -1740,7 +1740,7 @@ evidence sheet of task t-k3m9qa: /path/to/.ofs/factories/web-factory-3f9a1c2e/ev
 
 ### `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--next [--host <address>]]`
 
-The control room: a local, read-only web page over every registered factory of `$OFS_HOME`
+The control room: local and read-only, over every registered factory of `$OFS_HOME`
 (see [`ui.md`](ui.md)). It starts a server on `127.0.0.1` (and `[::1]` when the machine has it)
 at port 7419, prints the address, and opens it with the platform's opener unless `--no-open`
 (or `OFS_NO_OPEN=1`). `--port 0` picks a free port; a port in use is an error that names

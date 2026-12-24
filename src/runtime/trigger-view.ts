@@ -41,7 +41,7 @@ export interface TriggerView {
   stage?: string;
   /** The last poll; absent when it never polled. */
   lastPoll?: PollRecord;
-  /** When it is next due, ISO 8601; absent when no runtime process polls. */
+  /** When it is next due, ISO 8601; absent when no runner polls. */
   nextDue?: string;
   /** How many of its newest kept polls failed in a row; 0 when its last poll did not fail. */
   failedInRow: number;

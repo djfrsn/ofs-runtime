@@ -1,5 +1,5 @@
 /**
- * The factory map:
+ * The Blueprint:
  *
  *   GET /api/factory/<id>        the blueprint, the workers, what `extends` resolved to, the
  *                                diagnostics, and whether this machine can run the factory

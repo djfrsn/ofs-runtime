@@ -1,7 +1,7 @@
 /**
- * Per factory, what the Numbers view needs of every task, folded from the log and kept up to date
+ * Per factory, what the Metrics page needs of every task, folded from the log and kept up to date
  * by reading only the events appended since the last read (the log is append-only, so nothing
- * read changes). Only the Numbers route uses it, so the other views pay nothing for it.
+ * read changes). Only the Metrics route uses it, so the other views pay nothing for it.
  */
 import type { Store } from "../../exec/store.js";
 import {

@@ -12,7 +12,7 @@
  * commands they run (`CODING_AGENT_MARKERS`). These guards stop a well-behaved agent and
  * accidents; they are not a security boundary against a process of the same OS user that lies
  * about its environment. None of the functions runs the task: continue it with `continueTask`
- * or a runtime process.
+ * or a runner.
  */
 import { noteActor } from "../exec/actor.js";
 import { acceptFactory } from "../exec/factory-accept.js";

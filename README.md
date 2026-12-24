@@ -33,7 +33,7 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
   the branch you have checked out are not changed; your repository's `.git` gains the task branch
   and a worktree entry.
 - **A complete log.** Every decision, turn, check, gate answer and commit is an event in an
-  append-only log (`ofs log <task>`). A run that crashes resumes from its last committed step.
+  append-only log (`ofs log <task>`). A task whose process crashes resumes from its last committed step.
 - **Documents of a task.** A spec, a design or a mock-up belongs to the task, not to a pull
   request: attach one when you start it (`ofs run --attach design.html`) or let a stage write one
   (`x-ofs.documents`). Every later stage is given its text, the control room shows it in a
@@ -131,7 +131,7 @@ gate g-639h9s  sample-factory / task t-uesnkw / stage plan / gate plan_approval 
   answer with: ofs answer g-639h9s approve   or   ofs answer g-639h9s revise
 ```
 
-**4. Answer the gate yourself.** Use the gate id your run printed:
+**4. Answer the gate yourself.** Use the gate id your task printed:
 
 ```sh
 ofs answer g-639h9s approve
@@ -153,14 +153,14 @@ task t-uesnkw completed
 
 ```sh
 ofs show t-uesnkw          # state, outputs, branch and commits
-ofs log t-uesnkw           # every event of the run
+ofs log t-uesnkw           # every event of the task
 git diff HEAD ofs/t-uesnkw # the change, on its own branch
 ofs clean --finished       # remove finished worktrees (branches and logs stay)
 ofs ui                     # the control room: the same in your browser, read-only and live
 ```
 
 `ofs answer` must run in your own terminal. It refuses inside a coding agent's shell: that is
-the point of a human gate. If a model name in the sample is not offered to your account, the run
+the point of a human gate. If a model name in the sample is not offered to your account, the task
 stops with the agent's message and tells you how to continue; change `workerDefaults.model` in
 `examples/sample-factory/factory.yaml` and run `ofs resume <task>`.
 
@@ -238,9 +238,9 @@ All of these runs were on macOS. The table says what was run, not what should wo
 One factory per project, at any path; one runtime for all of them. Inside a checkout, commands
 find the factory that drives that repository. Full reference: [`docs/cli.md`](docs/cli.md).
 
-## Use it from Claude Code (MCP plugin)
+## Use it from Claude Code (the integration)
 
-The plugin lets the Claude Code session you are working in hand work to your factory and check
+The Claude Code integration lets the Claude Code session you are working in hand work to your factory and check
 on it. It can start tasks and read tasks, gates and logs. It cannot answer a gate, cancel, retry,
 resolve or write to a running task: those stay with you.
 
@@ -250,7 +250,7 @@ claude plugin install ofs@ofs-runtime
 ```
 
 `ofs` must be on your `PATH` (see [Install](#install)). Other MCP clients can run `ofs mcp`
-directly. Details and the plugin's evals: [`docs/mcp.md`](docs/mcp.md).
+directly. Details and the integration's evals: [`docs/mcp.md`](docs/mcp.md).
 
 ## Write your own factory
 
@@ -429,7 +429,7 @@ Try it with [`examples/review-factory`](examples/review-factory), and the postin
 [`examples/post-review-factory`](examples/post-review-factory). Details:
 [`docs/review.md`](docs/review.md).
 
-## Measure
+## Scorers and benchmarks
 
 - **Scorers** (`ofs score`) run an LLM judge on a finished task. Every score is marked
   `unvalidated` until you have compared the judge with labels a person wrote
@@ -443,7 +443,7 @@ Try it with [`examples/review-factory`](examples/review-factory), and the postin
 Details: [`docs/measure.md`](docs/measure.md). A real comparison of four agent and model
 combinations is in [`docs/benchmarks.md`](docs/benchmarks.md).
 
-## Improve
+## Self-improvement
 
 `ofs improve --report` reads a factory's event log and groups what went wrong (work a person
 sent back, retries and cancels, failed checks, refused outputs, rework, denied permissions,
@@ -540,7 +540,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/components.md`](docs/components.md) | `extends`, sources, versions, parameters |
 | [`docs/execution.md`](docs/execution.md), [`docs/events.md`](docs/events.md) | How a task runs; the event log |
 | [`docs/harness.md`](docs/harness.md) | ACP adapters, the environment, the permission policy |
-| [`docs/mcp.md`](docs/mcp.md) | The MCP server and the Claude Code plugin |
+| [`docs/mcp.md`](docs/mcp.md) | The MCP server and the Claude Code integration |
 | [`docs/measure.md`](docs/measure.md) | Scorers and benchmarks |
 | [`docs/autonomy.md`](docs/autonomy.md) | The policy that says which changes need no person at a gate, in shadow mode |
 | [`docs/benchmarks.md`](docs/benchmarks.md) | A real run: Claude Opus and Sonnet, a local model through OpenCode, Codex |

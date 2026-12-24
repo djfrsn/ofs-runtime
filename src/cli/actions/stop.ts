@@ -51,7 +51,7 @@ function sentence(result: StopResult): string {
   }
 }
 
-/** Stops the runtime process and says how it went. True when none is left. */
+/** Stops the runner and says how it went. True when none is left. */
 async function stop(
   io: CliIO,
   runtime: Runtime,

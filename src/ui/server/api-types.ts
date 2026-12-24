@@ -679,7 +679,7 @@ export interface EventsPageResponse {
 }
 
 // ---------------------------------------------------------------------------
-// The factory map (`#/factory/<id>`)
+// The Blueprint (`#/factory/<id>`)
 // ---------------------------------------------------------------------------
 
 /** A validation diagnostic, as the load layer reports it. Paths are factory-relative, never absolute. */
@@ -1622,9 +1622,9 @@ export interface FrameFactoryView {
    * checked out in its folder. Absent outside a git repository and on a detached HEAD.
    */
   branch?: string;
-  /** How many of the factory map's diagnostics are errors. */
+  /** How many of the Blueprint's diagnostics are errors. */
   errors: number;
-  /** `readiness.canRun` of the factory map. */
+  /** `readiness.canRun` of the Blueprint. */
   canRun: boolean;
 }
 

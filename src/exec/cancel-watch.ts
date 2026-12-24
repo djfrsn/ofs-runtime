@@ -23,7 +23,7 @@ class TaskCancelledError extends Error {
   }
 }
 
-/** The reason a run's abort signal carries when the runtime process was told to quit at once. */
+/** The reason a run's abort signal carries when the runner was told to quit at once. */
 class RuntimeQuitError extends Error {
   constructor() {
     super("the runner was told to quit at once");
@@ -39,7 +39,7 @@ export interface WorkStoppedPayloadMap {
     /** The phase whose work was stopped: `turn`, `checks`, `command`, `gates`, `edges`, ... */
     during: string;
     /**
-     * Why. `cancelled`: the task was cancelled while the work ran. `quit`: the runtime process was
+     * Why. `cancelled`: the task was cancelled while the work ran. `quit`: the runner was
      * told to quit at once (`ofs stop --now`), and the task goes on at the next start.
      */
     reason: "cancelled" | "quit";
@@ -56,7 +56,7 @@ interface RunWatchAsk {
   leaseTtlMs: number;
   /** How often the task's status is read. Default 500 ms. */
   pollMs: number | undefined;
-  /** Aborted when the runtime process quits at once: the work in flight is stopped too. */
+  /** Aborted when the runner quits at once: the work in flight is stopped too. */
   quit: AbortSignal | undefined;
 }
 

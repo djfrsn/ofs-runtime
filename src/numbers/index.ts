@@ -7,7 +7,7 @@
  * or versions this module does not know is read, not rejected: unknown events are skipped.
  *
  * `facts.ts` folds what every view needs of a task (status, stage, rework, cost); `report.ts`
- * folds what the Numbers view needs on top of it (interventions, time to completion, failed checks
+ * folds what the Metrics page needs on top of it (interventions, time to completion, failed checks
  * by name, permission denials by command, and the splits by worker, model or adapter);
  * `measure.ts` folds what the Measure view needs (a scorer's verdicts, whether its agreement
  * record validates it, and a benchmark run's cost against its pass rate); `visits.ts` folds one row

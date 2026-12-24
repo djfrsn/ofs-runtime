@@ -23,7 +23,7 @@ export function cancelAction(
     const terminal = humanTerminal(context, runtime, "cancel a task");
     const cancellation: Cancellation = { ...terminal };
     if (opts.reason !== undefined) cancellation.reason = opts.reason;
-    // The factory's `x-ofs.finally` steps run in this process when no runtime process
+    // The factory's `x-ofs.finally` steps run in this process when no runner
     // holds the task, so the command can take as long as they do (docs/cli.md).
     cancellation.onFinallyStep = (step) =>
       context.io.stdout(`  finally ${step.name}: ${step.command}\n`);

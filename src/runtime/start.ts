@@ -1,5 +1,5 @@
 /**
- * The long-running runtime process (`ofs start`): for every registered factory it picks up
+ * The long-running runner (`ofs start`): for every registered factory it picks up
  * queued tasks, tasks whose gate was answered, and tasks left running by a process that died,
  * and runs them within the machine's parallel limit. One such process per `$OFS_HOME` (a lock
  * with a heartbeat in `runtime.db`).
@@ -74,7 +74,7 @@ function leased(store: Store, taskId: string): boolean {
 }
 
 /**
- * Tasks a runtime process should run now, in creation order: queued, answered and interrupted
+ * Tasks a runner should run now, in creation order: queued, answered and interrupted
  * ones, those whose waiting command stage is due (`x-ofs.run.retry`), and finished ones whose
  * `x-ofs.finally` steps a dead process left unfinished. A task waiting for a due time that has
  * not come is not one: `runnable` says so, and the loop looks again at the next poll. A finished

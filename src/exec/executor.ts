@@ -1008,7 +1008,7 @@ export class Executor {
   /**
    * The steps of `x-ofs.setup` the task still owes, after its workspace is prepared and before its
    * first stage (docs/execution.md). Returns false when the task does not go on: a step failed it,
-   * it was cancelled while a step ran, or the runtime process stops.
+   * it was cancelled while a step ran, or the runner stops.
    */
   private async setup(
     taskId: string,

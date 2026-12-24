@@ -6,7 +6,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { Command } from "cmdk";
 import { useState } from "react";
 
-const COMMANDS = ["Go to runs", "Go to blueprint", "Go to metrics"];
+const COMMANDS = ["Go to tasks", "Go to blueprint", "Go to metrics"];
 
 export function Palette() {
   const [open, setOpen] = useState(false);

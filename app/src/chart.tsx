@@ -32,7 +32,7 @@ export function Chart() {
   return (
     <figure>
       <figcaption>
-        Runs per day (example data; nothing was recorded for sent back on
+        Tasks per day (example data; nothing was recorded for sent back on
         Wednesday)
       </figcaption>
       <ComposedChart
@@ -40,7 +40,7 @@ export function Chart() {
         height={240}
         data={DAYS}
         role="img"
-        title="Runs per day: finished and sent back"
+        title="Tasks per day: finished and sent back"
       >
         <defs>
           <pattern

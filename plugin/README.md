@@ -1,8 +1,8 @@
-# ofs plugin for Claude Code
+# ofs integration for Claude Code
 
 Hand work to your software factory (a factory written in the Open Factory Spec and run by
 [ofs-runtime](https://github.com/gigabrain-os/ofs-runtime)) from Claude Code, and ask what it is doing
-or what is waiting for you. The plugin adds the `ofs` MCP server (start a task, read tasks, gates
+or what is waiting for you. The integration adds the `ofs` MCP server (start a task, read tasks, gates
 and logs) and a skill that teaches Claude how to use it.
 
 Claude can start tasks and read state. It cannot answer a gate, cancel or retry a task, write

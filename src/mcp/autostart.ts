@@ -1,5 +1,5 @@
 /**
- * Starting a runtime process for tasks queued through MCP: when no `ofs start` process is alive
+ * Starting a runner for tasks queued through MCP: when no `ofs start` process is alive
  * and the machine config allows it (`mcp.autoStart`, default true), a detached
  * `ofs start --drain` is spawned with the same Node binary. It runs the queued tasks and exits
  * when nothing is runnable. It shares no stdio with the MCP server and is not waited for.
@@ -71,13 +71,13 @@ export interface AutoStartOptions {
   nodePath?: string;
 }
 
-/** Whether a runtime process will pick up queued tasks, and the pid of one this call started. */
+/** Whether a runner will pick up queued tasks, and the pid of one this call started. */
 interface RuntimeProcessCheck {
   state: RuntimeProcessState;
   pid?: number;
 }
 
-/** Makes sure a runtime process will pick up queued tasks, as far as the machine config allows. */
+/** Makes sure a runner will pick up queued tasks, as far as the machine config allows. */
 export function ensureRuntimeProcess(
   runtime: Runtime,
   options: AutoStartOptions = {},
@@ -85,7 +85,7 @@ export function ensureRuntimeProcess(
   if (runtimeProcessAlive(runtime)) return { state: "already_running" };
   if (!runtime.config().mcp.autoStart) return { state: "not_running" };
   mkdirSync(runtime.home, { recursive: true });
-  // The server usually runs under a coding agent's session: the runtime process is not part of
+  // The server usually runs under a coding agent's session: the runner is not part of
   // it, so it does not inherit the session's markers (agents it starts drop them too).
   const env: NodeJS.ProcessEnv = { ...runtime.env };
   for (const name of NESTED_SESSION_MARKERS) delete env[name];

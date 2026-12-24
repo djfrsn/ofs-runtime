@@ -1,5 +1,5 @@
 /**
- * Numbers per blueprint stage, for the factory map: how often a task entered each stage, the most
+ * Metrics per blueprint stage, for the Blueprint: how often a task entered each stage, the most
  * recent entries, and how many tasks sit at each stage now.
  *
  * A stage entry is one `stage.started` event. Stage names are global across scopes (the loader

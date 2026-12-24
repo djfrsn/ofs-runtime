@@ -1,5 +1,5 @@
 /**
- * The control room's server (`ofs ui`): a read-only web page over the event logs of every
+ * The control room's server (`ofs ui`): a read-only control room over the event logs of every
  * factory registered in `$OFS_HOME`. See docs/ui.md.
  *
  * - Listens on loopback only: 127.0.0.1, and ::1 on the same port when the machine has it.
@@ -145,7 +145,7 @@ export async function startUiServer(
           params: found.params,
           res,
         });
-        // A route may answer later (the factory map reads and resolves the factory's files).
+        // A route may answer later (the Blueprint reads and resolves the factory's files).
         if (value instanceof Promise) {
           value
             .then((settled) =>

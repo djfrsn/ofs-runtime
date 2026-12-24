@@ -3,7 +3,7 @@
  * task that is at an end whose steps are not all in the log (docs/execution.md).
  *
  * `ofs start` needs the steps of every registered factory on every poll, to see which tasks still
- * owe some, and `ofs cancel` needs them without a runtime process: both would be far too
+ * owe some, and `ofs cancel` needs them without a runner: both would be far too
  * expensive through `Runtime.prepare`, which validates the factory and starts its agents. The
  * steps name no shared component, so reading the `blueprint` object of the file is enough, and
  * the list it yields is the one the executor runs.
@@ -50,7 +50,7 @@ export async function taskFinallySteps(
 
 /**
  * The file's steps, by factory path and modification time. A factory read from a branch has a
- * path per commit, so a long-lived runtime process keeps only the most recently read ones.
+ * path per commit, so a long-lived runner keeps only the most recently read ones.
  */
 const cache = new RecentMap<string, { mtimeMs: number; steps: FinallyStep[] }>(
   64,

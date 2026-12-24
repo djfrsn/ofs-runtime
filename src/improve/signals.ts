@@ -5,7 +5,7 @@
  * not rejected. Definitions: docs/improve.md, "Signals".
  *
  * How a refused request is grouped — the command class, the tool name, inside or outside the
- * workspace — lives in `model/commands.ts`, so the Numbers view of the control room groups them
+ * workspace — lives in `model/commands.ts`, so the Metrics page of the control room groups them
  * by the same rule from the same code (decision 190). They are re-exported here because
  * `src/improve` is where the report reads them.
  */

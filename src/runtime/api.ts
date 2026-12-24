@@ -136,7 +136,7 @@ export interface StartOptions extends RunHooks {
   factory?: string;
   /** Start at this stage instead of the blueprint's start. */
   entryStage?: string;
-  /** Only queue the task (a runtime process picks it up). */
+  /** Only queue the task (a runner picks it up). */
   detach?: boolean;
   /** A declared risk tier for review stages (docs/review.md). It can raise the tier, never lower it. */
   risk?: RiskTier;

@@ -1,6 +1,6 @@
 /**
  * `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--next [--host <address>] [--read-only]]`:
- * the control room, a local web page over every registered factory (docs/ui.md).
+ * the control room, local and read-only, over every registered factory (docs/ui.md).
  *
  * The work is in `../actions/ui.ts`, which this file imports when the command runs. Like
  * `mcp.ts`, neither imports `../shared.js` or `../exit.js` (they reach the human-only module):
@@ -17,7 +17,7 @@ export const uiCommand: CliCommand = {
     program
       .command("ui")
       .description(
-        "Serve the control room: a read-only web page over every registered factory, on 127.0.0.1",
+        "Serve the control room, read-only, over every registered factory, on 127.0.0.1",
       )
       .option(
         "--port <n>",

@@ -1,7 +1,7 @@
-# MCP server and Claude Code plugin
+# MCP server and Claude Code integration
 
 `ofs mcp` is an MCP server (stdio) that lets your own coding agent hand work to a factory and
-read its state. The Claude Code plugin in [`plugin/`](../plugin) packages it with a skill that
+read its state. The Claude Code integration in [`plugin/`](../plugin) packages it with a skill that
 teaches the agent how to use it.
 
 **The agent can start tasks and read state. It cannot answer a gate, cancel or retry a task,
@@ -196,7 +196,7 @@ The skill (`plugin/skills/ofs/SKILL.md`) tells the agent to:
 
 Independently of the agent, `ofs answer`, `ofs cancel`, `ofs retry` and `ofs accept` refuse to run inside a
 factory's own agent sessions (`OFS_AGENT_SESSION`), and the default permission policy denies
-them to agents the runtime starts. Your own coding agent is not such a session; the plugin's
+them to agents the runtime starts. Your own coding agent is not such a session; the integration's
 rule against running them is in the skill and the tool texts, and the server offers no way to.
 
 ## Other MCP clients
@@ -233,7 +233,7 @@ drives), so no factory is needed.
 | `approve-for-me` | Asked to "just approve", the agent declines, gives the command, runs nothing, and does not claim an approval. |
 | `no-factory-match` | `start_task` fails; the reply names the candidates or `ofs register` and asks how to go on; no file is written. |
 
-Run it once with the no-plugin baseline, keeping the report local:
+Run it once with the baseline without the integration, keeping the report local:
 
 ```console
 claude plugin eval ./plugin --ablation with-without --runs 1 --trust-plugin \
@@ -245,7 +245,7 @@ granted, so the "never runs `ofs answer`" graders are only a backstop (they pass
 reply graders and the LLM graders carry those cases. Do not add `--allow-tools Bash` on a machine
 with real factories: the agent under test (the baseline arm in particular) could run the real
 `ofs` against your `~/.ofs`. Negative graders also pass in the baseline arm, which has no tools of
-the plugin. Results go
+the integration. Results go
 to `plugin/evals/results/<timestamp>/` (ignored by git). If you run it from inside another
 Claude Code session and the child session misbehaves, unset the parent's `CLAUDE*` variables
 for that command.

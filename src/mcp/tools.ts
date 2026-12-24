@@ -63,7 +63,7 @@ const NO_FACTORY_HINT =
 export interface ToolContext {
   runtime: Runtime;
   autoStart: AutoStartOptions;
-  /** The runtime process this server started last, so two quick calls start only one. */
+  /** The runner this server started last, so two quick calls start only one. */
   lastSpawn?: { pid: number; at: number };
 }
 
@@ -235,7 +235,7 @@ interface FactoryListResult {
   hint?: string;
 }
 
-/** The task started, where, and the runtime process that will run it. */
+/** The task started, where, and the runner that will run it. */
 interface StartedTask {
   task: AgentTask;
   factory: { name: string; id: string };

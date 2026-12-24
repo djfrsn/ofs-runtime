@@ -1,4 +1,4 @@
-# Measure
+# Scorers and benchmarks
 
 `src/measure` scores finished tasks with the factory's scorers and runs benchmark suites
 that compare configurations. The contract is SPEC §4 (the scorer chain), §5.7 and §5.8;
