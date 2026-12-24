@@ -22,6 +22,7 @@ import {
   usageText,
   who,
 } from "./event-parts.ts";
+import { STEPPED_IN, stepInSays } from "./step-in-words.ts";
 
 /** What a turn was asked for, by its kind. */
 function turnKind(p: Payload): string {
@@ -130,25 +131,23 @@ function findingsRecorded(p: Payload): EventRow {
   );
 }
 
-const STEPPED_IN = new Map([
-  ["take", "took the work to a branch"],
-  ["push", "pushed to the task's branch"],
-  ["merge", "merged the pull request"],
-  ["note", "left a note"],
-]);
-
 export const SAYS_WORK = {
-  "task.intervened": (p) => ({
-    ...plain(
-      "hand",
-      { strong: "Stepped in" },
-      ...quiet(
-        STEPPED_IN.get(str(p["kind"]) ?? "") ?? str(p["kind"]),
-        str(obj(p["actor"])["name"]) ?? str(p["by"]),
+  "task.intervened": (p) => {
+    const kind = str(p["kind"]) ?? "";
+    const known = stepInSays(kind);
+    const { icon, title } = known ?? STEPPED_IN;
+    return {
+      ...plain(
+        icon,
+        { strong: title },
+        ...quiet(
+          known === undefined ? kind : undefined,
+          str(obj(p["actor"])["name"]) ?? str(p["by"]),
+        ),
       ),
-    ),
-    quote: str(p["text"]),
-  }),
+      quote: str(p["text"]),
+    };
+  },
   "proof.agent_evidence.ignored": (p) =>
     plain(
       "info",

@@ -176,7 +176,7 @@ describe("a person's commands for a task, by clicks", () => {
 
 describe("a message to a worker, written on the page", () => {
   it("Enter sends what was typed, line break included, and the page shows it waiting; Shift+Enter only breaks the line", async () => {
-    const s = await scratchTask("click-say", "gate");
+    const s = await scratchTask("click-say", "held");
     await onTask(s, async ({ page, changing, errors }) => {
       const box = page.getByRole("textbox", { name: "Message to implementer" });
       const send = page.getByRole("button", { name: "Send the message" });
@@ -207,11 +207,11 @@ describe("a message to a worker, written on the page", () => {
   });
 
   it("a task that ended while the words were written refuses them: they stay, with the server's reason", async () => {
-    const s = await scratchTask("click-say-late", "gate");
+    const s = await scratchTask("click-say-late", "held");
     await onTask(s, async ({ page }) => {
       const box = page.getByRole("textbox", { name: "Message to implementer" });
       await box.fill("One more thing.");
-      // The page is told nothing of it: it still shows a task that waits.
+      // The page is told nothing of it: it still shows a task that is held.
       await page.route("**/api/task/**", (route) => route.abort());
       const ended = await cli(["cancel", s.taskId], {
         home: s.home,
@@ -249,7 +249,7 @@ describe("a failed task, and a server that only reads", () => {
       await asked.waitFor();
       expect(changing).toEqual([]);
       await asked.getByRole("button", { name: "Mark resolved" }).click();
-      await expect.poll(() => main(page)).toContain("Resolved");
+      await expect.poll(() => main(page)).toContain("Finished by hand");
       await form.waitFor({ state: "detached" });
       expect(changing).toEqual([`POST ${TASK_ACT_PATH}/resolve`]);
       expect(errors).toEqual([]);

@@ -8,6 +8,7 @@
   border-radius: var(--ofs-radius-xl);
   background: var(--ofs-surface-card);
   box-shadow: var(--ofs-shadow-gate);
+  scroll-margin-top: var(--ofs-space-4);
 }
 
 :is(.ofs-gate, .ofs-hold, .ofs-composer, .ofs-locked) .ofs-record-page-icon {

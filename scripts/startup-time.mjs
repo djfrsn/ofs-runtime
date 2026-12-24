@@ -2,7 +2,10 @@
  * Reports what the CLI costs to start: the wall-clock time of `ofs --version`, `ofs --help` and
  * `ofs tasks`, and the number of modules each loads (`scripts/count-modules.mjs`).
  *
- *   node scripts/startup-time.mjs [--runs 7] [--home <dir>]
+ *   node scripts/startup-time.mjs [--runs 7] [--home <dir>] [--json]
+ *
+ * With --json the last line holds the medians as one JSON object, `{ version, help, tasks }`, each
+ * `{ medianMs, modules }`: what `guarantees.yaml` reads.
  *
  * It fails nothing. A wall-clock time depends on the machine's load, so no check may rest on it
  * (docs/quality.md); the module counts are what `test/cli/startup.test.ts` pins. Run this on a
@@ -73,9 +76,9 @@ const options = { env, cwd, encoding: "utf8" };
 
 const cases = [
   { what: "node -e 0", args: undefined },
-  { what: "ofs --version", args: ["--version"] },
-  { what: "ofs --help", args: ["--help"] },
-  { what: "ofs tasks", args: ["tasks"] },
+  { what: "ofs --version", args: ["--version"], key: "version" },
+  { what: "ofs --help", args: ["--help"], key: "help" },
+  { what: "ofs tasks", args: ["tasks"], key: "tasks" },
 ];
 
 process.stdout.write(
@@ -83,7 +86,8 @@ process.stdout.write(
     .map((l) => l.toFixed(2))
     .join(" ")}, ${runs} runs each\n`,
 );
-for (const { what, args } of cases) {
+const measured = {};
+for (const { what, args, key } of cases) {
   const samples = [];
   for (let i = 0; i < runs; i++) {
     samples.push(
@@ -98,6 +102,8 @@ for (const { what, args } of cases) {
   }
   const { min, median, max } = stats(samples);
   const count = args === undefined ? undefined : modules(args, options);
+  if (key !== undefined)
+    measured[key] = { medianMs: Math.round(median), modules: count };
   process.stdout.write(
     `  ${what.padEnd(14)} min ${min.toFixed(0).padStart(5)} ms  median ${median
       .toFixed(0)
@@ -106,4 +112,6 @@ for (const { what, args } of cases) {
     }\n`,
   );
 }
+if (process.argv.includes("--json"))
+  process.stdout.write(`${JSON.stringify(measured)}\n`);
 if (scratch) rmSync(scratch.dir, { recursive: true, force: true });

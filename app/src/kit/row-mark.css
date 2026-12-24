@@ -1,0 +1,38 @@
+@import "./kit.css";
+
+.ofs-long-mark[data-mark="queued"],
+.ofs-long-mark[data-mark="ended"] {
+  color: var(--ofs-ink-400);
+}
+
+.ofs-long-mark[data-mark="queued"] > .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-fine);
+}
+
+.ofs-long-mark[data-mark="done"] {
+  color: var(--ofs-status-ok);
+}
+
+.ofs-long-mark[data-mark="hand"] {
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-long-mark[data-mark="ended"] > .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-bold);
+}
+
+.ofs-long-play {
+  width: var(--ofs-size-long-play);
+  height: var(--ofs-size-long-play);
+  fill: var(--ofs-status-run);
+}
+
+.ofs-long-bars {
+  width: var(--ofs-size-mark);
+  height: var(--ofs-size-mark);
+  fill: var(--ofs-status-held-ink);
+}
+
+.ofs-long-mark:is([data-mark="done"], [data-mark="hand"]) > .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}

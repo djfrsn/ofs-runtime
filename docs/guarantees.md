@@ -16,7 +16,9 @@ kept: open-todos: 1 TODO comments is no worse than the pin of 1 TODO comments. (
 ...
 ```
 
-[`examples/guarantees/`](../examples/guarantees) is that application, with a guarantee of each kind.
+[`examples/guarantees/`](../examples/guarantees) is that application, with a guarantee of each kind. This
+repository's own guarantees are in [`guarantees.yaml`](../guarantees.yaml), with stress scenarios that run the
+runtime under load ([`stress.md`](stress.md)).
 
 ## The format
 
@@ -290,8 +292,10 @@ repository runs itself with calls the checker yet.
 ## Not built
 
 - A page of the control room that shows the findings. Its API has them; the activity on a task has
-  one line for each run, with how many are kept and broken.
-- Starting a task from a finding.
+  one line for each run, with how many are kept and broken, or why there are none.
+- Starting a task from a finding: the runtime records findings and starts nothing by them. This
+  repository's own workflow does it from outside, and opens an issue that its factory polls
+  ([`stress.md`](stress.md#on-a-schedule)).
 - The findings of earlier runs on the task: they are in its log, and the task carries the last.
 - Setting budgets when work is planned.
 - This repository's own pins (`quality/pins/`) in this format. They stay as they are

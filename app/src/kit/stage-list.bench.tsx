@@ -5,7 +5,6 @@ import {
   AttemptLine,
   EventLine,
   GateLine,
-  SettledLine,
   StageList,
   StageRow,
   StageStrip,
@@ -15,6 +14,7 @@ import {
   WorkedFor,
   WorkerLine,
 } from "./stage-list.tsx";
+import { StepInLine, StepInWords } from "./step-in.tsx";
 
 const STAGE_LIST_STATES: readonly BenchState[] = [
   {
@@ -72,13 +72,15 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
           <AttemptLine attempt={2} end="done" words="Accepted" took="5m" />
           <AttemptLine attempt={3} end="run" words="Running" />
         </StageWorkers>
-        <SettledLine
-          what="Marked resolved"
+        <StepInLine
+          icon="check"
+          title="Marked resolved"
           pill={<PlainPill icon="check" text="Resolved ·" code="c41a9b2" />}
-          who="sam"
-          by="by sam · 2m ago"
-          note="Fixed by hand."
-        />
+          who={{ kind: "person", words: "sam" }}
+          when="2m ago"
+        >
+          <StepInWords text="Fixed by hand." />
+        </StepInLine>
       </StageList>
     ),
   },

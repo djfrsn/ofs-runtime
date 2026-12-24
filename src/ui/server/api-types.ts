@@ -5,6 +5,7 @@
  */
 
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
+import type { StepInDetail, StepInRow } from "./api/step-ins-types.js";
 
 export type TaskStatus =
   | "queued"
@@ -299,7 +300,7 @@ export interface TaskHoldView {
   to?: string;
 }
 
-export interface TaskRowView {
+export interface TaskRowView extends StepInRow {
   factory: FactoryRefView;
   id: string;
   /**
@@ -349,6 +350,9 @@ export interface TaskResolvedView {
   repo?: string;
   note: string;
   by: string;
+  /** The delegate that resolved it, and the person it acted for. */
+  delegate?: string;
+  for?: string;
   at: string;
   /** Who resolved it. */
   actor?: ActorView;
@@ -557,7 +561,7 @@ export interface CriteriaProposalView {
   waiting: boolean;
 }
 
-export interface TaskDetailView extends TaskRowView {
+export interface TaskDetailView extends TaskRowView, StepInDetail {
   /** The latest criteria the factory proposed for the task; absent when it proposed none. */
   criteriaProposal?: CriteriaProposalView;
   /** Where the task's factory was read from; absent for a task created before it was recorded. */
@@ -1689,6 +1693,8 @@ export interface RecentTaskView {
   status: TaskStatus;
   /** When the task's record last changed. */
   changedAt: string;
+  /** As in the list of tasks: absent for a task no person landed. */
+  finishedByHand?: StepInRow["finishedByHand"];
 }
 
 /** `GET /api/frame`: what the frame of the new control room shows of this machine. */
