@@ -13,6 +13,19 @@ export const MERGE: string;
 /** The GraphQL query that reads the checks of the commit a removal names. */
 export const CHECKS: string;
 
+/** The GraphQL query that reads whether somebody turned the pull request into a draft. */
+export const DRAFTED: string;
+
+/** The words of `gh` that take a pull request out of draft. */
+export function readyCall(url: string): string[];
+
+/** The words of `gh` that print the output of a job's failed steps. */
+export function logCall(
+  host: string,
+  repo: string,
+  job: number | string,
+): string[];
+
 /** Where the forge lists the workflow runs of a commit, each with its `run_attempt`. */
 export function runsPath(repo: string, head: string): string;
 

@@ -345,7 +345,7 @@ describe("a task of factory/", () => {
     expect(gateDecisions(events)).toEqual([{ how: "openIf", open: false }]);
     expect(events.some((e) => e.type === "gate.opened")).toBe(false);
     expect(stagesOf(events).at(-1)).toBe("land"); // delivered, and landed, all the same
-    expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create"]);
+    expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create", "pr view"]);
     expect(
       events.flatMap((e) =>
         e.type === "deliver.pull_request" ? [e.payload.url] : [],
@@ -366,7 +366,7 @@ describe("factory verification", () => {
     expect(
       events.filter((e) => e.type === "check.ran").map((e) => e.stage),
     ).toEqual(["implement", "implement", "implement", "deliver"]);
-    expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create"]);
+    expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create", "pr view"]);
   });
 
   it("a failed delivery check returns to implementation, reviews again and only pushes the repair", async () => {
@@ -482,7 +482,7 @@ describe("factory verification", () => {
           e.payload.reason.includes("Check did not run"),
       ),
     ).toBe(true);
-    expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create"]);
+    expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create", "pr view"]);
   });
 
   it("names what the delivery needs in ofs doctor, and no more than the example does", async () => {

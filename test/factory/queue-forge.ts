@@ -6,9 +6,11 @@ import { fileURLToPath } from "node:url";
 import {
   ADD,
   CHECKS,
+  DRAFTED,
   jobsPath,
   MERGE,
   READ,
+  readyCall,
   rerunCall,
   runsPath,
 } from "../../factory/land/queue.mjs";
@@ -48,6 +50,7 @@ export function removed(createdAt: string, reason: string): JsonObject {
 /** What a test says of the pull request; everything left out is "open, ready, not in the queue". */
 export interface PullIs {
   state?: "OPEN" | "MERGED" | "CLOSED";
+  draft?: boolean;
   /** Its entry in the queue. */
   queued?: { position: number; state: string };
   queue?: boolean;
@@ -78,6 +81,7 @@ export function pull(is: PullIs = {}): GhReply {
     resource: {
       id: "PR_7",
       state: is.state ?? "OPEN",
+      isDraft: is.draft ?? false,
       mergeable: is.mergeable ?? "MERGEABLE",
       baseRefName: "main",
       baseRefOid: is.base ?? "b".repeat(40),
@@ -113,6 +117,15 @@ export function pull(is: PullIs = {}): GhReply {
   });
   return is.once === true ? { ...reply, once: true } : reply;
 }
+
+/** Whether somebody turned the pull request into a draft after it was opened. */
+export function drafted(byHand: boolean): GhReply {
+  const nodes = byHand ? [{ __typename: "ConvertToDraftEvent" }] : [];
+  return answers(DRAFTED, { resource: { timelineItems: { nodes } } });
+}
+
+/** The forge takes the pull request out of draft. */
+export const READIES: GhReply = { match: readyCall(PR_URL) };
 
 /** The forge takes the pull request into the queue, third in line. */
 export function adds(): GhReply {
@@ -188,8 +201,10 @@ export function callsOf(gh: FakeGh): string[] {
     [`query=${ADD}`, "add"],
     [`query=${CHECKS}`, "checks"],
     [`query=${MERGE}`, "merge"],
+    [`query=${DRAFTED}`, "drafted"],
   ]);
   return gh.calls().map(({ args }) => {
+    if (args[0] === "pr") return `pr ${args[1]}`;
     if (args[0] === "run") return `rerun ${args[2]}`;
     if (args[1]?.includes("/attempts/")) return "jobs";
     if (args[1]?.includes("/actions/runs?")) return "runs";
