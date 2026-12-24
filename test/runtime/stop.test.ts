@@ -3,7 +3,6 @@
  * is nothing to stop, when the process cannot be asked, and when they refuse. The real processes
  * are in stop-process.test.ts.
  */
-import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
@@ -14,6 +13,7 @@ import { registerFactory } from "../../src/registry/registry.js";
 import { MachineState } from "../../src/runtime/machine.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { runStartLoop } from "../../src/runtime/start.js";
+import { DEAD_PID } from "../helpers/dead-pid.js";
 import {
   cli,
   fakeDrivers,
@@ -40,9 +40,6 @@ function lockOf(home: string, pid: number, heartbeatAt = Date.now()): void {
   db.close();
 }
 
-/** The id of a process that has ended: it names nobody. */
-const deadPid = () => spawnSync(process.execPath, ["-e", ""]).pid;
-
 describe("ofs stop with nothing to stop", () => {
   it.each([["stop"], ["stop", "--now"]])(
     "%s %s: says that no runtime process runs, and exits 0",
@@ -63,12 +60,11 @@ describe("ofs stop with nothing to stop", () => {
     "says that the process is gone when a dead one left a %s heartbeat",
     async (_, heartbeatAt) => {
       const home = temp("home");
-      const pid = deadPid();
-      lockOf(home, pid, heartbeatAt());
+      lockOf(home, DEAD_PID, heartbeatAt());
       const run = await cli(["stop"], { home });
       expect(run).toEqual({
         code: 0,
-        out: `the runner (pid ${pid}) is gone, and only its old heartbeat was left\n`,
+        out: `the runner (pid ${DEAD_PID}) is gone, and only its old heartbeat was left\n`,
         err: "",
       });
     },
@@ -209,7 +205,7 @@ describe("ofs restart", () => {
 
   it("starts when a dead process left a stale heartbeat", async () => {
     const home = temp("home");
-    lockOf(home, deadPid(), 0);
+    lockOf(home, DEAD_PID, 0);
     const run = await cli(["restart", "--drain"], { home });
     expect(run.code, run.err).toBe(0);
     expect(run.out).toMatch(/ is gone, .*\nrunner started: /);
