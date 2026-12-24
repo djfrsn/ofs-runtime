@@ -211,7 +211,7 @@ signal above finds a task's work, the same look asks which of the target's new c
 of it. It records the best one on the task and **resolves nothing**: a person says whether it is the
 task's work.
 
-The rule (decisions D-near-match-1 to D-near-match-6):
+The rule (decisions D-near-match-1 to D-near-match-6, and D-looks-finished-1 to -6 for the control room):
 
 - Of the lines the task added or removed, it counts how many the commit adds or removes too, **in the
   same file**. A line has to be the same to the last character, and one that is there twice needs two.
@@ -262,9 +262,11 @@ waits: the runner may have found a better one meanwhile. Who may answer is who m
 resolution end the one that waits. If the task fails again, a commit nobody said no to may be offered
 once more. The task counts as failed in every number, whatever the answer.
 
-The control room's API carries it in the task's detail and in the list of what waits on a person
-([`ui/inbox.md`](ui/inbox.md)). The task page lists the event among the others; no page
-offers the two answers yet.
+The control room asks the same question. The page of the task says **This failed task looks
+finished**, with the two lists of what differs and the two answers, which do what `--confirm` and
+`--refuse` do and name the commit that was on the page
+([`ui/task.md`](ui/task.md#a-task-that-looks-finished)); the Dashboard's Inbox has it among what
+waits on you ([`ui/dashboard.md`](ui/dashboard.md)).
 
 ### `ofs register <path> [--checkout owner/name=<dir> ...] [--branch <name> | --worktree] [--json]`
 
@@ -1240,8 +1242,10 @@ Tasks of the chosen factory; of every factory when neither `--factory` nor the c
 directory chooses one. The columns are the task id, its **name** with its **ticket key** in
 parentheses (the key alone when it has no name, empty when it has neither), the status, the factory,
 the time it was created and the first line of the request; with `--json` they are the fields `name`
-and `ticket`. A held task has a `held: ...` line under it (see `ofs show`), and a task with
-[a near match](#a-near-match) that waits for an answer a `near match: ...` line (field `nearMatch`). A task
+and `ticket`. A held task has a `held: ...` line under it (see `ofs show`), a task with
+[a near match](#a-near-match) that waits for an answer a `near match: ...` line (field `nearMatch`),
+and one that goes first (`x-ofs.poll.urgent`, [`execution.md`](execution.md#poll-triggers)) a line
+`goes first` until it has ended; with `--json` that is `trigger.urgent`, which stays. A task
 that a person or the runtime resolved reads `failed (resolved)` or `cancelled (resolved)` in the
 status column (`ofs resolve <task>`).
 
@@ -2476,7 +2480,11 @@ ofs exec -- "npm run build && npm test"     # one word with a blank in it is a s
   the command runs at once and is not counted again.
 - It finds the task it runs for from `OFS_TASK_ID`, which the runtime sets for the commands it
   runs, when this home has a workspace for that task, and else from the folder it is in (a
-  task's workspace). It reads no machine config.
+  task's workspace, or the checkout its proof commands run in). In an agent's session
+  (`OFS_AGENT_SESSION` is set, as it is for a proof command) only the folder counts, so an agent
+  cannot take the turn of another task by naming it. That is a guard against a shortcut and not a
+  wall: a command started in another task's folder counts as that task's. It reads no machine
+  config.
 - In a command the runtime runs (a stage's command, a check, a gate's `openIf`, a step), `ofs` is
   always the CLI of the runtime that runs it, on that runtime's home: the runtime puts a folder
   with it (`$OFS_HOME/cli/<hash>`) first on the command's `PATH`, on macOS, Linux and Windows. No
@@ -2503,9 +2511,10 @@ waiting:
 
 `turn after <task>` is in the row of a waiter that waits for its turn: a command of that task
 asked later and goes first, because that task's last grant is longer ago
-([`work-pool.md`](work-pool.md#whose-turn-it-is)). The command it names still waits and takes no
-more units than this one, or holds units it was granted when there was room for either of the
-two and not for both. It reads `turn after a command of no task` when that command is a
+([`work-pool.md`](work-pool.md#whose-turn-it-is)) or because it is
+[a task that goes first](work-pool.md#a-task-that-goes-first). The command it names still waits
+and takes no more units than this one (or any number, for a task that goes first), or holds
+units it was granted when there was room for either of the two and not for both. It reads `turn after a command of no task` when that command is a
 person's. In `--json` it is `turnAfter`, absent in every other row.
 
 `--history` adds what the pool measured, one entry for each command it has seen (at most 200,

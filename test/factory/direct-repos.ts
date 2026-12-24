@@ -31,6 +31,8 @@ const Outputs = z.strictObject({
   start: z.string().optional(),
   commit: z.string().optional(),
   checked: z.string().optional(),
+  ran: z.string().optional(),
+  moved: z.string().optional(),
   note: z.string().optional(),
   waiting: z.string().optional(),
 });

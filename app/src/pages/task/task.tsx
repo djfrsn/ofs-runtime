@@ -12,7 +12,6 @@ import { HeadCancel } from "./act.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { ClosedGateLine } from "../../kit/gate-lines.tsx";
 import { Link } from "../../kit/link.tsx";
-import { Chip } from "../../kit/pill.tsx";
 import {
   NothingYet,
   Record,
@@ -49,6 +48,7 @@ import { CriteriaEntry, criteriaRows } from "./criteria.tsx";
 import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
 import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
 import { Hold, OpenGate } from "./gate.tsx";
+import { GuaranteesEntry, guaranteeRows } from "./guarantees.tsx";
 import {
   messageRows,
   type MessagesData,
@@ -76,14 +76,62 @@ import {
 import { Side } from "./side.tsx";
 import { DetailSlot, SummarySlot, taskViews } from "./slots.tsx";
 import { stageLook } from "./stage-look.ts";
+import { StartedChip, startedWords } from "./started.tsx";
 import { Starting } from "./starting.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { Worked, Workers } from "./stage-open.tsx";
 import { EndPills } from "./state.tsx";
+import { LooksFinishedFirst, NearMatchRow } from "./looks-finished.tsx";
 import { SettledRow, StepIn } from "./stepped-in.tsx";
 import { useViews } from "./views.tsx";
 import { VisitPage, useVisitCrumb } from "./visit.tsx";
-import { ago, durationText, knownAs, nameOf, startedByWords } from "./words.ts";
+import { durationText, knownAs, nameOf } from "./words.ts";
+
+/** An entry that is one line, or a message: all of it is in the entry. */
+function Line(props: {
+  readonly entry: Extract<
+    Entry,
+    { kind: "answered" | "message" | "closed" | "event" }
+  >;
+}) {
+  const { entry } = props;
+  switch (entry.kind) {
+    case "answered":
+      return (
+        <GateLine
+          name={entry.name}
+          answer={entry.answer}
+          by={entry.by}
+          detail={entry.detail}
+        />
+      );
+    case "message":
+      return (
+        <SentMessage
+          text={entry.text}
+          delivered={entry.delivered}
+          note={entry.note}
+        />
+      );
+    case "closed":
+      return (
+        <ClosedGateLine
+          name={entry.gate.gate}
+          after={entry.gate.stage}
+          how={closedHow(entry.gate)}
+        />
+      );
+    case "event":
+      return (
+        <EventLine
+          icon={entry.icon}
+          text={entry.text}
+          fail={entry.fail}
+          from={entry.from}
+        />
+      );
+  }
+}
 
 function Row(props: {
   readonly entry: Entry;
@@ -109,19 +157,14 @@ function Row(props: {
       return <CriteriaEntry entry={entry} task={task} now={now} />;
     case "course":
       return <CourseBody visit={entry.visit} task={task} now={now} />;
+    case "guarantees":
+      return <GuaranteesEntry run={entry.run} task={task} now={now} />;
     case "resolved":
       return <SettledRow task={task} resolved={entry.resolved} now={now} />;
+    case "near-match":
+      return <NearMatchRow step={entry.step} now={now} />;
     case "step-in":
       return <StepIn step={entry.step} now={now} />;
-    case "answered":
-      return (
-        <GateLine
-          name={entry.name}
-          answer={entry.answer}
-          by={entry.by}
-          detail={entry.detail}
-        />
-      );
     case "gate":
       return (
         <StageCard>
@@ -133,37 +176,14 @@ function Row(props: {
           />
         </StageCard>
       );
-    case "message":
-      return (
-        <SentMessage
-          text={entry.text}
-          delivered={entry.delivered}
-          note={entry.note}
-        />
-      );
     case "hold":
       return (
         <StageCard>
           <Hold hold={entry.hold} task={task} />
         </StageCard>
       );
-    case "closed":
-      return (
-        <ClosedGateLine
-          name={entry.gate.gate}
-          after={entry.gate.stage}
-          how={closedHow(entry.gate)}
-        />
-      );
-    case "event":
-      return (
-        <EventLine
-          icon={entry.icon}
-          text={entry.text}
-          fail={entry.fail}
-          from={entry.from}
-        />
-      );
+    default:
+      return <Line entry={entry} />;
   }
 }
 
@@ -178,25 +198,12 @@ const sourcesOf = (
 ): readonly Source[] => [
   visitRows,
   courseRows(course),
+  guaranteeRows,
   criteriaRows(evidence),
   gateRows,
   messageRows(messages),
   observationRows([]),
 ];
-
-/** How it began, after its state: by hand, or the automation that asked for it. */
-function StartedChip({ task }: { readonly task: TaskData }) {
-  const { startedBy } = task;
-  if (startedBy === undefined) return null;
-  return startedBy.kind === "manual" ? (
-    <Chip text="Manual" detail="Started by hand" />
-  ) : (
-    <Chip
-      text={startedBy.automation}
-      detail={`Started by the poll trigger ${startedBy.automation} for ${startedBy.key}`}
-    />
-  );
-}
 
 /** The request, as the words of the person who asked or as what an automation asked for. */
 function Request({ task }: { readonly task: TaskData }) {
@@ -263,21 +270,6 @@ function Happened(props: {
       ))}
     </StageList>
   );
-}
-
-/** One quiet line after the marks: who started it and when, and when it finished. */
-function startedWords(task: TaskData, now: string): string {
-  const who = startedByWords(task);
-  const began = task.status === "queued" ? "Queued" : "Started";
-  return [
-    who === undefined ? began : `Started by ${who}`,
-    ago(task.createdAt, now),
-    task.status === "completed" && task.finishedAt !== undefined
-      ? `finished ${ago(task.finishedAt, now)}`
-      : undefined,
-  ]
-    .filter((part) => part !== undefined)
-    .join(" · ");
 }
 
 function Whole(props: {
@@ -481,14 +473,16 @@ export function Page(props: PageProps) {
         blueprint={map.data ?? null}
         now={task.data.now}
       >
-        <Whole
-          task={task.data.task}
-          blueprint={map.data ?? null}
-          course={course.data ?? NO_COURSE}
-          evidence={evidence.data ?? null}
-          messages={messages.data ?? NO_MESSAGES}
-          now={task.data.now}
-        />
+        <LooksFinishedFirst task={task.data.task}>
+          <Whole
+            task={task.data.task}
+            blueprint={map.data ?? null}
+            course={course.data ?? NO_COURSE}
+            evidence={evidence.data ?? null}
+            messages={messages.data ?? NO_MESSAGES}
+            now={task.data.now}
+          />
+        </LooksFinishedFirst>
       </VisitPage>
     </Content>
   );

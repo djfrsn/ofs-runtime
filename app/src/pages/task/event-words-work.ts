@@ -221,6 +221,8 @@ export const SAYS_WORK = {
       "Outputs accepted",
       ...quiet(Object.keys(obj(p["outputs"])).join(", ")),
     ),
+  "slot.waited": (p) =>
+    plain("clock", "Waited for a run slot", ...quiet(took(p["waitedMs"]))),
   "output.rejected": (p) =>
     failed(
       "cross",

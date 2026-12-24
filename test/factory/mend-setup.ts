@@ -81,6 +81,8 @@ const Outputs = z.looseObject({
   jobs: z.array(z.string()).optional(),
   provenBy: z.string().optional(),
   checked: z.string().optional(),
+  ran: z.string().optional(),
+  moved: z.string().optional(),
   times: Times.optional(),
   facts: Facts.optional(),
 });

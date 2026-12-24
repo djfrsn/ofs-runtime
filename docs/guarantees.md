@@ -222,7 +222,8 @@ check of a stage or as a command stage ([`execution.md`](execution.md#a-command-
 answer of `--json` and **records it on the task**: one event `findings.recorded` for each run
 ([`events.md`](events.md#findings)), and on the task the findings of the last run with the number
 of runs (the field `findings` of `ofs show --json`, of the MCP tool `get_task` and of the control
-room's API; `ofs show` prints them). The runtime gives the command `OFS_TASK_BASE`, the commit
+room's API; `ofs show` prints them, and [the page of the task](ui/task.md#the-guarantees) and
+[its row in the list](ui/tasks.md) show them). The runtime gives the command `OFS_TASK_BASE`, the commit
 the task's change is measured from ([`execution.md`](execution.md#the-base-a-command-is-given)),
 which is what `--base` needs.
 
@@ -289,13 +290,141 @@ have. Only the answer may be on standard output: a script started through npm ne
 A factory that does not declare `findings` pays nothing: no event and no field. No factory this
 repository runs itself with calls the checker yet.
 
+## Where a finding can go
+
+There are four places, and the blueprint or an automation chooses, never the runtime. The lines
+are from [`examples/guarantees/factory/`](../examples/guarantees/factory), which has all four.
+
+**Back to the implementer**, while the task runs: the edge the exit code 1 takes. The findings are
+the stage's outputs, which the implementer reads. (As a check of `implement`, the first form
+[above](#from-a-factory), it goes back in the same conversation.)
+
+```yaml
+to:
+  - stage: implement
+    when: A guarantee is broken.
+    x-ofs:
+      when: { output: exit, equals: 1 }
+```
+
+**To a gate**, when the implementer does not get it back: on the stage `implement`, a limit of
+visits at which a person is asked ([`execution.md`](execution.md#the-gate-at-a-visit-limit)). The
+gate shows the findings. `accept` goes on to `report` with the guarantee broken, `again` allows one
+more round, `stop` fails the task.
+
+```yaml
+x-ofs:
+  maxVisits: 3
+  atVisitLimit:
+    gate: true
+    accept: report
+```
+
+**Only on the record**, when nothing has to wait for it: an edge that goes on. The finding is on
+the task (`ofs show`), and here the last stage names it in its report.
+
+```yaml
+- stage: report
+  when: Every guarantee is kept, or one could not be measured or nothing was run.
+  x-ofs:
+    when: { output: exit, in: [0, 2] }
+```
+
+**To a task of its own**, after the change has landed: an automation whose command lists the
+finding as an item. The next section says how.
+
+```yaml
+x-ofs:
+  poll:
+    run: node landed/list.mjs
+    timeoutSeconds: 1800
+    maxItems: 5
+```
+
+## After a landing
+
+A guarantee can be broken on the target branch although each task was checked: a person accepted
+it at the gate, it could not be measured in the task, two changes that each stay within the limit
+pass it together, or somebody landed a change without the factory. The automation
+[`after-landing`](../examples/guarantees/factory/automations/after-landing/automation.md) of the
+example looks there. While `ofs start` runs, its command
+([`landed/list.mjs`](../examples/guarantees/factory/landed/list.mjs)) runs every minute as a
+[poll trigger](execution.md#poll-triggers):
+
+1. It asks `ofs tasks --json` and `ofs show --json` for this machine's checkout, which the newest
+   completed task names (before the first there is nothing to look at), and fetches `main` from
+   `origin`.
+2. For each commit that landed since the last look, oldest first, it makes a temporary worktree
+   and runs that commit's own `guarantees/check.mjs` there, with `--base` the commit before. The
+   first look takes the newest commit alone. With a `package-lock.json` it runs `npm ci` first; the
+   base has [`baseInstall`](#the-number-before) for that.
+3. It lists one item for each guarantee that is broken. The request names the guarantee, the number
+   before and now, the limit or pin, the commit, and the task that landed it, which the commit's
+   message or that of a commit it merged names (`(task <id>)` in the runtime's commits, or an
+   `ofs-task:` line).
+
+**One task for one breakage.** An item's key is the guarantee and the commit it was first seen
+broken at, and [a key starts a task once ever](execution.md#poll-triggers). The command lists a
+breakage at every look until it is mended, so one whose task was not started, because a look or the
+runner was stopped, starts at the next. Later landings on the broken branch give it no new key;
+once it was mended and breaks again, that is another key and another task. For a guarantee with
+`pin: base` each commit that makes it worse than its tolerance allows is a breakage of its own, and
+is listed until the number is back at the pin it broke. No second task starts when the first ends
+without mending: `ofs retry` goes on with a failed one, and after a cancelled or completed one a
+person starts another.
+
+**The mend is held against the commit before the breakage.** The task starts from a commit that
+has the worse number already, so the stage `guarantees` finds a guarantee with `pin: base` kept
+whatever the task did. The automation therefore starts its tasks at a stage of their own
+(`stage: broken`), a command that reads the guarantee and the commit from the item's key. After
+`guarantees` such a task comes to one stage more, `mended`, which checks that one guarantee with
+`--base` the commit before it broke, and sends the task back to `implement` while it is broken. No
+other task comes to the two stages.
+
+**When there is nothing to do** the command reads the task list and one task, and fetches. It
+measures nothing, and calls no model.
+
+**A commit that cannot be measured** starts no task that says it broke something. The poll fails
+with the commit, the guarantee and the reason in its record (`ofs triggers after-landing --json`),
+because the runtime keeps what a command said only of a poll that failed. A failed poll starts
+nothing, so another guarantee that is broken at that commit is listed by the poll after the record
+was written. The commit is not measured again; the next one that lands is.
+
+**What was broken before the first look** is listed too when the guarantee has a limit or a pin of
+its own. The request names the commit it was first seen at, and the task that landed that, and the
+number before, or the reason there is none, shows that it did not break there. One with `pin: base` is held only against the
+commit before, so what made it worse earlier is not seen.
+
+To use it, copy `automations/after-landing/`, `landed/` and the stages `broken` and `mended` with
+the edges to them, and change the constants at the head of the script: the factory's name, the
+branch, how the application is installed. A task starts from `origin/HEAD` of the checkout; one
+without it (`git remote set-head origin main` sets it) starts tasks from its own `HEAD`, which may
+not hold the landing yet. The command has the
+cleaned environment of [`config.md`](config.md#what-a-command-the-runtime-runs-sees-and-why), so a
+fetch that needs a variable, such as an SSH agent's, needs it in `commands.env.pass`. Its state is
+one file, `after-landing/<factory>.json` under `OFS_HOME`.
+
+### Another check after a landing
+
+The shape is the same for any check: a command that finds what landed, a check, and one item with
+a key for each thing that is to become a task.
+
+- **Another program**, such as an end-to-end test or a scan: put it in the place of the checker, and
+  list an item for each failure, with the failure and the commit as the key.
+- **A tester that uses the product** is an agent, so it runs in a task and not in the command. The
+  command measures nothing and lists one item for each commit that landed, with the commit as the
+  key, and the automation names the stage where such a task starts (`stage: try`, say), whose
+  worker is the tester. What it finds is that stage's output and goes to one of the four places as
+  any finding does: an edge to `implement` in the same task, a gate, or the record. Unlike the
+  guarantees it costs an agent's turn for every landing. The example does not have it.
+
 ## Not built
 
-- A page of the control room that shows the findings. Its API has them; the activity on a task has
-  one line for each run, with how many are kept and broken, or why there are none.
-- Starting a task from a finding: the runtime records findings and starts nothing by them. This
-  repository's own workflow does it from outside, and opens an issue that its factory polls
-  ([`stress.md`](stress.md#on-a-schedule)).
+- Starting a task from a finding in the runtime: it records findings and starts nothing by them. An
+  automation does it ([After a landing](#after-a-landing)); this repository's own workflow does it
+  from outside, and opens an issue that its factory polls ([`stress.md`](stress.md#on-a-schedule)).
+- A start at the moment of a landing: the runtime has no such trigger, so a command looks every
+  minute. Nor is it told the checkout, nor given a place for its state.
 - The findings of earlier runs on the task: they are in its log, and the task carries the last.
 - Setting budgets when work is planned.
 - This repository's own pins (`quality/pins/`) in this format. They stay as they are

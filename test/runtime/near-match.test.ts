@@ -38,6 +38,7 @@ describe("a commit that holds most of a failed task's change", () => {
       {
         kind: "found",
         repo: "acme-test/app",
+        branch: "main",
         commit: at,
         title: "Add the lines (#9)",
         committedAt: new Date(seconds * 1000).toISOString(),

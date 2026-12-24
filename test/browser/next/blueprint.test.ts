@@ -13,7 +13,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import { movesOf, settled } from "./support.js";
+import { inEachScheme, movesOf, settled } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -94,33 +94,30 @@ const panelName = (page: Page) =>
   page.locator(".kit-inspector").getAttribute("aria-label");
 
 describe("every state of the Blueprint", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(STATES)(
-      `%s (${colorScheme}): it says so, axe finds nothing, and the window is no wider than it is seen`,
-      async (state, words) => {
-        await on(
-          `/workbench/shell?state=blueprint/${state}`,
-          async (page) => {
-            await page.setViewportSize({ width: 1332, height: 836 });
-            await expect
-              .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
-              .toMatch(words);
-            // A state that is loading keeps its read open, by design.
-            await settled(page, { reading: state.endsWith("loading") });
-            mkdirSync(SHOTS, { recursive: true });
-            await page.screenshot({
-              path: join(SHOTS, `next-blueprint-${state}-${colorScheme}.png`),
-            });
-            expect(await axeFinds(page)).toEqual([]);
-            const wider = await page.evaluate<number[]>(
-              "[document.documentElement, document.querySelector('main')].map((e) => e.scrollWidth - e.clientWidth)",
-            );
-            expect(wider.filter((width) => width > 0)).toEqual([]);
-          },
-          { colorScheme },
-        );
-      },
-    );
+  it.each(STATES)(
+    "%s, in light and in dark: it says so, axe finds nothing, and the window is no wider than it is seen",
+    async (state, words) => {
+      await on(`/workbench/shell?state=blueprint/${state}`, (page) =>
+        inEachScheme(page, async (colorScheme) => {
+          await page.setViewportSize({ width: 1332, height: 836 });
+          await expect
+            .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
+            .toMatch(words);
+          // A state that is loading keeps its read open, by design.
+          await settled(page, { reading: state.endsWith("loading") });
+          mkdirSync(SHOTS, { recursive: true });
+          await page.screenshot({
+            path: join(SHOTS, `next-blueprint-${state}-${colorScheme}.png`),
+          });
+          expect(await axeFinds(page)).toEqual([]);
+          const wider = await page.evaluate<number[]>(
+            "[document.documentElement, document.querySelector('main')].map((e) => e.scrollWidth - e.clientWidth)",
+          );
+          expect(wider.filter((width) => width > 0)).toEqual([]);
+        }),
+      );
+    },
+  );
 });
 
 describe("the design's sizes, in a window 1332 by 836", () => {

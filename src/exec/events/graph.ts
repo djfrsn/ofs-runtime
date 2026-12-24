@@ -3,6 +3,7 @@
  * workspace they work in, and edges (`docs/events.md`).
  */
 import type { Json } from "../../model/types.js";
+import type { LockRemovedPayload } from "../../registry/git-lock-types.js";
 import type {
   EdgeChoice,
   EdgeOption,
@@ -44,6 +45,11 @@ export interface GraphPayloadMap {
     paths: string[];
     pathCount: number;
   };
+  /**
+   * The runtime removes a lock file a killed git left. Appended by itself, right before the file
+   * is removed (docs/execution.md, "Git locks").
+   */
+  "workspace.lock_removed": LockRemovedPayload;
   "edge.chosen": EdgeChoice & {
     scope: string;
     from: string;

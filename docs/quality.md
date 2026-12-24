@@ -298,6 +298,8 @@ change on:
   run, and where the change lands (the merge queue, or a run on main), `node quality/time.ts ask`
   opens an issue with the label `factory`, and the factory starts a task that makes it faster. One
   issue a run for the slowest file and one for the suite, and none while one is open for the same.
+  A file is named by its path in the repository, also when the report was written on another
+  system or in another checkout; one that cannot be placed there is shown by its whole path.
   The three suites are `gate-linux` (the root suite
   on Linux, with coverage), `gate-windows` (the root suite on Windows) and `browser`. Each is
   spread over runners and held against its pins once, as the reports of all its runners made one,
@@ -386,6 +388,12 @@ After those five, 230 visits were taken out of the suite (what two files read of
 at rest is read on the visit a third already made): two runs after that added up to 1,334 and
 1,497 s. Lower the total from five reports of main.
 
+It went over the pin the same day (1,717 s over 66 files). 316 visits that opened a page's state a
+second time, in dark, were then taken out: the state is loaded once and read in both schemes. The
+three files that read every section load them in one page (D-browser-visits-1, D-browser-visits-2). Each of
+the 20 files run alone on one Mac, before and after: 782 s and 587 s added up. That is not a
+measurement of CI's runners, so no pin was lowered from it.
+
 A ceiling is the highest of the ten plus a quarter, rounded up to a minute, and on Windows plus a
 half. The margin is what the runners' spread asks for, not a round number. Over 40 successful runs of
 that day, each run was held against the highest of the ten before it: on Linux no run was more
@@ -412,7 +420,8 @@ something faster or moves what it covers down a level; it does not raise the pin
 - A test that only needs what a command prints calls the CLI in process, and one that needs a
   repository copies the template: see [When a test starts a process](#when-a-test-starts-a-process).
 - A browser file that loads the page for each case can load it once for several, and a file that
-  starts its own server can share one with its neighbours.
+  starts its own server can share one with its neighbours. A state that is only read is read in
+  light and in dark on one visit (`inEachScheme`, `test/browser/next/support.ts`).
 
 **Lowering.** After work that made a suite faster, download the reports of at least five CI runs
 of that suite and lower its pins to the highest of them plus the suite's margin:

@@ -150,6 +150,20 @@ export const RESOURCE_CASES: Case[] = [
     expect: [["schema/unknown-property", NIGHTLY]],
   },
   {
+    name: "a poll trigger whose tasks go first",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["x-ofs"], { poll: { run: "./list.sh", urgent: true } }),
+    expect: [],
+  },
+  {
+    name: "a poll trigger whose `urgent` is not a boolean",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["x-ofs"], { poll: { run: "./list.sh", urgent: "yes" } }),
+    expect: [["schema/type", NIGHTLY]],
+  },
+  {
     name: "an automation's other x-ofs keys are accepted as before",
     base: "full",
     mutate: (f) => f.set(NIGHTLY, ["x-ofs"], { owner: "team" }),

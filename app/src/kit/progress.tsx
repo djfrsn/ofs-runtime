@@ -63,3 +63,21 @@ export function Progress(props: {
     </div>
   );
 }
+
+/**
+ * How much of a thing is somewhere, as a bar alone: the words beside it say the same, so it is
+ * hidden from who hears them. `share` is of one; a share that is not nothing is seen.
+ */
+export const ShareBar = (props: {
+  readonly share: number;
+  /** In a row of a list, at the width its place has. */
+  readonly small?: boolean;
+}) => (
+  <span className="ofs-share-bar" data-small={props.small} aria-hidden="true">
+    <span
+      style={{
+        width: `${Math.max(1, Math.min(1, Math.max(0, props.share)) * 100)}%`,
+      }}
+    />
+  </span>
+);

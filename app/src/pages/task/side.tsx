@@ -12,8 +12,10 @@ import {
   SideTabs,
 } from "../../kit/record.tsx";
 import { Text } from "../../kit/text.tsx";
+import { looksFinishedFacts } from "./looks-finished.tsx";
 import { closedKeys, useClosedGates } from "./closed-gates.tsx";
 import { useCourseFacts } from "./course-facts.tsx";
+import { guaranteeFacts } from "./guarantees.tsx";
 import { firstStage, isStarting, pathOf } from "./path.ts";
 import { Artifacts, PullStateFact } from "./pull-live.tsx";
 import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
@@ -247,6 +249,7 @@ function factsOf(
     ...(who === undefined ? [] : [{ label: "Started by", value: who }]),
     ...queueFacts(task),
     ...placeFacts(task, blueprint),
+    ...guaranteeFacts(task),
     ...workFacts(task, blueprint),
     ...course,
     ...costFacts(task),
@@ -254,6 +257,7 @@ function factsOf(
     ...gateFacts(task),
     ...timeFacts(task, now),
     ...settledFacts(task, now),
+    ...looksFinishedFacts(task),
   ];
 }
 

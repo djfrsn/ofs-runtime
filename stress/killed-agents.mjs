@@ -49,10 +49,14 @@ await scenario("killed-agents", SIZES, async ({ dir, size, random }) => {
         throw new Error(`the agents did not begin: ${runner.out()}`);
       await sleep(50);
     }
+    const { pid } = runner.child;
+    const running = () =>
+      startedUnder(dir).filter((found) => found.pid !== pid);
+    // An agent marks its beginning before it starts its child.
+    while (running().length < 2 * slots && Date.now() < until) await sleep(50);
     await sleep(between(random, 0, 1000));
     const how = oneOf(random, ["alone", "with its group"]);
-    const { pid } = runner.child;
-    const before = startedUnder(dir).filter((found) => found.pid !== pid);
+    const before = running();
     // Each agent has a child: fewer processes than that, and the kill would prove nothing.
     if (before.length < 2 * slots)
       throw new Error(`${before.length} processes of ${slots} agents ran`);

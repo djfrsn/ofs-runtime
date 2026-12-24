@@ -84,4 +84,17 @@ describe("the environment of a proof command", () => {
     const { events } = await runTask(h);
     expect(evidenceById(events).get("c1")?.status).toBe("passed");
   });
+
+  it("runs in a folder that names its task, by which `ofs exec` in it knows the task", async () => {
+    // `taskOfFolder` in `src/cli/actions/exec.ts` reads `factories/<factory>/proof/<task>`.
+    const h = setup(
+      command(
+        nodeCheck(
+          "((p) => p.some((x, i) => x === 'factories' && p[i + 2] === 'proof' && p[i + 3] === process.env.OFS_TASK_ID))(process.cwd().split(require('path').sep))",
+        ),
+      ),
+    );
+    const { events } = await runTask(h);
+    expect(evidenceById(events).get("c1")?.status).toBe("passed");
+  });
 });

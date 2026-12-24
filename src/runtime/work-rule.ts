@@ -6,6 +6,10 @@
  * the one longest ago first, then by arrival. A later waiter may pass one that does not fit yet,
  * or one whose task was granted more recently, until that one has waited `passMs`; from then on
  * it is served strictly by arrival and nothing passes it.
+ *
+ * The waiters of an urgent party go before all others, by that same order among themselves, and
+ * no other one passes them while they are short of units. Only a waiter that has waited
+ * `urgentPassMs` goes before them, by arrival (D-goes-first-4).
  */
 import type { Weight } from "../exec/work.js";
 
@@ -45,7 +49,14 @@ export interface OrderRule {
    * (`turnTaken`). A party that is not in it was never granted, and goes before all that are.
    */
   turns: readonly string[];
+  /** The parties that go first. Default: none. */
+  urgent?: ReadonlySet<string>;
+  /** How long a waiter may be passed by those of an urgent party. Default `URGENT_PASS_MS`. */
+  urgentPassMs?: number;
 }
+
+/** How long an urgent task may keep another's command waiting, unless a test says otherwise. */
+const URGENT_PASS_MS = 30 * 60_000;
 
 /** How many parties' last grants are remembered. */
 const KEEP_TURNS = 200;
@@ -63,14 +74,20 @@ export function turnTaken(turns: readonly string[], party: string): string[] {
 /** The waiters in the order they are served. */
 export function serveOrder<Row extends Entry>(
   entries: readonly Row[],
-  { now, passMs, turns }: OrderRule,
+  { now, passMs, turns, urgent, urgentPassMs = URGENT_PASS_MS }: OrderRule,
 ): Row[] {
   const last = new Map(turns.map((party, at) => [party, at]));
   const turn = (e: Entry): number => last.get(e.party) ?? -1;
   const aged = (e: Entry): boolean => now - e.enqueuedAt >= passMs;
+  /** 0: waited so long that nobody goes before it; 1: urgent; 2: every other. */
+  const rank = (e: Entry): number => {
+    if (now - e.enqueuedAt >= urgentPassMs) return 0;
+    return urgent?.has(e.party) === true ? 1 : 2;
+  };
   return entries
     .filter((e) => e.granted === undefined)
     .toSorted((a, b) => {
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
       if (aged(a) !== aged(b)) return aged(a) ? -1 : 1;
       if (aged(a)) return a.seq - b.seq;
       return turn(a) - turn(b) || a.seq - b.seq;
@@ -80,7 +97,8 @@ export function serveOrder<Row extends Entry>(
 /**
  * The units entry `id` may take now, or undefined while it must wait. Walks the waiters in
  * serving order, giving each that fits its units: one that does not fit is passed by those
- * after it, unless it has waited `passMs`, when everything after it waits too.
+ * after it, unless it has waited `passMs`, when everything after it waits too. One of an urgent
+ * party is passed by urgent ones only, so the units that come free add up for it.
  */
 export function grantFor(
   id: string,
@@ -92,7 +110,10 @@ export function grantFor(
     (entry) => entry.granted !== undefined && entry.weight === "all",
   );
   let free = whole ? 0 : rule.size - inUse(entries);
+  const urgent = (e: Entry): boolean => rule.urgent?.has(e.party) === true;
+  let urgentShort = false;
   for (const waiter of serveOrder(entries, rule)) {
+    if (urgentShort && !urgent(waiter)) return undefined;
     const units = unitsOf(waiter.weight, rule.size);
     if (units <= free) {
       if (waiter.id === id) return units;
@@ -101,6 +122,7 @@ export function grantFor(
     }
     if (waiter.id === id) return undefined;
     if (rule.now - waiter.enqueuedAt >= rule.passMs) return undefined;
+    urgentShort ||= urgent(waiter);
   }
   return undefined;
 }
