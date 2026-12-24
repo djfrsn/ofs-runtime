@@ -1,4 +1,5 @@
 /** The rules of the list, each alone: the tab of a task, what its row says, what the filters leave. */
+import { startKey } from "../../data/start.ts";
 import { expect, test } from "vitest";
 import { madeUpCost, madeUpId } from "../../data/made-up.ts";
 import { type Filters, NO_FILTERS } from "./filters.ts";
@@ -10,7 +11,6 @@ import {
   listOf,
   rowsFor,
   tabOf,
-  triggerOf,
 } from "./model.ts";
 import { readTasks, type TaskData, tasksPath } from "./reads.ts";
 import { FIELDS_ABSENT, ONE_OF_EACH, RUNNER_STOPPED } from "./seed.ts";
@@ -127,6 +127,11 @@ test("a cost is a lower bound, an estimate or a dash, and never $0.00", () => {
       notReported: 0,
     }),
   ).toEqual({ text: "—", detail: "No agent has taken a turn" });
+  // Nothing is told of a turn until it ends, however long the first one takes.
+  expect(costOf(madeUpCost(null), true)).toEqual({
+    text: "—",
+    detail: "Told when the first turn ends",
+  });
 });
 
 test("a row is named by the task's name, links to the task and says how it was started", () => {
@@ -293,7 +298,7 @@ test("a server that says less leaves the row's places empty", () => {
   expect(row.start).toBeUndefined();
   expect(row.place).toBeUndefined();
   expect(row.text).toBe("Limit the items of one checkout");
-  expect(triggerOf(task({}))).toBe("");
+  expect(startKey(task({}).startedBy)).toBe("");
 });
 
 test("the tab, the stage, the trigger, the text and the chosen ids each narrow the list", () => {

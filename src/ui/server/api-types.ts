@@ -73,10 +73,11 @@ export interface GateNoteView {
 
 /**
  * How a task was started: by a poll trigger (docs/execution.md), with its automation and the key of
- * the item, or by hand, which is a person's or an agent's `ofs run` or `start_task`.
+ * the item, or by somebody's `ofs run`, `start_task` or click: `by` says whose, a person's or an
+ * agent's, and is absent for a log written before that was recorded.
  */
 export type TaskStartView =
-  | { kind: "manual" }
+  | { kind: "manual"; by?: { kind: string; name: string; via: string } }
   | { kind: "trigger"; automation: string; key: string };
 
 export interface GateView {

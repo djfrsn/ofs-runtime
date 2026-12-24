@@ -2,6 +2,7 @@
  * The tasks of the answer as the rows of the list: which tab each is under, what its row says, and
  * which of them are shown for the filters. Pure, so each rule is tested alone.
  */
+import { startKey, startWord } from "../../data/start.ts";
 import { moneyText, timeText } from "../../kit/format.ts";
 import type { LongRow } from "../../kit/long-rows.tsx";
 import type { RowMark } from "../../kit/row-mark.tsx";
@@ -48,16 +49,22 @@ export function tabOf(task: TaskData): StateTabId | undefined {
 
 /**
  * A cost as it is read: a sum that misses turns is a lower bound ("≥"), one the runtime estimated is
- * marked ("~"), and one nobody reported is a dash, never $0.00.
+ * marked ("~"), and one nobody reported is a dash, never $0.00. An agent says what a turn cost when
+ * it ends, so a task that is `working` in its first turn has no cost yet.
  */
-export function costOf(cost: CostData): Told["cost"] {
+export function costOf(cost: CostData, working = false): Told["cost"] {
   const { usd, estimatedUsd, reported, estimated, notReported } = cost;
   const missing =
     notReported === 1
       ? "1 turn reported no cost"
       : `${notReported.toLocaleString("en-US")} turns reported no cost`;
   if (reported + estimated + notReported === 0)
-    return { text: "—", detail: "No agent has taken a turn" };
+    return {
+      text: "—",
+      detail: working
+        ? "Told when the first turn ends"
+        : "No agent has taken a turn",
+    };
   if (usd !== null && notReported > 0)
     return { text: `≥ ${moneyText(usd)}`, detail: `A lower bound: ${missing}` };
   if (usd !== null)
@@ -68,18 +75,6 @@ export function costOf(cost: CostData): Told["cost"] {
       detail: "Estimated by the runtime: no turn reported a cost",
     };
   return { text: "—", detail: `Not reported: ${missing}` };
-}
-
-/** How the task was started, in a word; nothing where the server does not say. */
-function startOf({ startedBy }: TaskData): LongRow["start"] {
-  if (startedBy === undefined) return undefined;
-  if (startedBy.kind === "manual")
-    return { text: "Manual", detail: "Started by hand" };
-  const { automation, key } = startedBy;
-  return {
-    text: automation,
-    detail: `Started by the poll trigger ${automation} for ${key}`,
-  };
 }
 
 /** What a hold waits for. The server's own sentence names the task and the command first. */
@@ -246,14 +241,14 @@ function listed(task: TaskData, data: TasksData, every: boolean): Listed {
   // By its name alone, or by the key people report it by, or by the first line of its request.
   const text = [name, ticket, title, id].find((word) => word) ?? id;
   const said = saidOf(task, data.runtimeAlive);
-  const cost = costOf(task.cost);
+  const cost = costOf(task.cost, task.status === "running");
   const row: LongRow = {
     id,
     to: { kind: "inside", path: taskAddress(factory.id, id) },
     text,
     key: ticket === text ? undefined : ticket,
     ...said,
-    start: startOf(task),
+    start: startWord(task.startedBy),
     cost: cost.text,
     at: task.createdAt,
     ...(stepIns !== undefined && { stepIns }),
@@ -323,12 +318,6 @@ export function finishersOf(list: readonly Listed[]) {
   } satisfies Record<Finisher, number>;
 }
 
-/** `manual`, or `by:<automation>`; empty where the server does not say how a task was started. */
-export function triggerOf({ startedBy }: TaskData): string {
-  if (startedBy === undefined) return "";
-  return startedBy.kind === "manual" ? "manual" : `by:${startedBy.automation}`;
-}
-
 /** The automations that started a task of the list, by name. */
 export const automationsOf = (list: readonly Listed[]): string[] =>
   [
@@ -349,7 +338,7 @@ function matches({ task, tab, words }: Listed, filters: Filters): boolean {
   if (ids.length > 0 && !ids.includes(task.id)) return false;
   if (factory !== "" && task.factory.id !== factory) return false;
   if (stage !== "" && task.stage !== stage) return false;
-  if (trigger !== "" && triggerOf(task) !== trigger) return false;
+  if (trigger !== "" && startKey(task.startedBy) !== trigger) return false;
   return words.includes(q.trim().toLowerCase());
 }
 

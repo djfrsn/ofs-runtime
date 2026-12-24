@@ -179,8 +179,8 @@ taking its target in, and a delivered task is not a merged one; neither is count
 **Spend** has three numbers (Reported spend with its change, Daily average over the days of the
 range, Scorer spend: the turns of kind `judge`, apart), **Spend by week** as columns with the
 running week lighter, and **Spend by model** as bars, a model named as each turn's event names it:
-a model with only estimated cost is striped and marked `~`, the turns that reported nothing are one
-row with their count, and under the rows **Rework** says how often the tasks that finished were sent
+a model with only estimated cost is striped and marked `~`, one whose turns reported nothing has their
+count in place of an amount (the board has one row for all such turns, which hid whose they were), and under the rows **Rework** says how often the tasks that finished were sent
 back (counted as the task list counts it, not as the Reliability tab's visits by stage), and what the
 stage turns of those tasks cost in every visit of a stage after its first.
 

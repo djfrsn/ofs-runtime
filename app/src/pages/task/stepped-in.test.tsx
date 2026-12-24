@@ -59,12 +59,12 @@ test.each([
   ["finished-by-hand", "Finished by hand ·9c41e7a"],
   [
     "finished-by-hand",
-    "It counts as finished with help, not done by the factory. This task failed: the check unit-tests failed 3 times. That stays in its log and its numbers.",
+    "It counts as finished, with help.The task failed: the check unit-tests failed 3 times.",
   ],
   ["finished-by-hand", "Finished by a person, outside the factory"],
   [
     "merged-by-hand",
-    "sam merged it by hand. Merged pull request 128 while the queue was stuck.It counts as finished with help, not done by the factory.",
+    "sam merged it by hand. It counts as finished, with help.",
   ],
   ["found-named", "Resolved by the factory · 2m ago"],
   ["found-named", "Its commit message names this task."],

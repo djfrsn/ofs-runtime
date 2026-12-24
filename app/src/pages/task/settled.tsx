@@ -1,18 +1,19 @@
 /**
  * Over both columns, of a task whose work is done although the factory did not finish it: that a
  * person landed it, or that the runner found it where it was to go. Both say what the task's own
- * end was, since that stays in its log and its numbers.
+ * end was.
  */
 import type { ReactNode } from "react";
 import { ButtonLink } from "../../kit/button.tsx";
 import { NotBuiltButton } from "../../kit/gate-card.tsx";
+import { Link } from "../../kit/link.tsx";
 import { Notice } from "../../kit/record.tsx";
 import { RecordIcon } from "../../kit/record-icon.tsx";
 import { branchOf, type MatchData } from "../../data/near-match.ts";
 import { doerOf } from "../../data/who.ts";
 import type { TaskData } from "./reads.ts";
 import { shortCommit } from "./stepped-in.tsx";
-import { ago, sentence } from "./words.ts";
+import { ago, durationText, sentence } from "./words.ts";
 
 /** The way to the pull request; without one nothing knows the address of a commit. */
 function OnGitHub({ task }: { readonly task: TaskData }) {
@@ -39,57 +40,92 @@ function OnGitHub({ task }: { readonly task: TaskData }) {
   );
 }
 
-/** What the task's own end was, which nothing changes. */
+/** A count of seconds as the runtime writes it, in the words of the page. */
+const inWords = (text: string) =>
+  text.replaceAll(/\b(\d{3,})s\b/g, (_, seconds: string) =>
+    durationText(Number(seconds) * 1000),
+  );
+
+/** What the task's own end was: its first clause. The timeline has the whole of the reason. */
 function ownEnd({ status, failureReason }: TaskData): string | undefined {
   if (status === "completed") return undefined;
-  const end =
-    status === "cancelled"
-      ? "This task was cancelled."
-      : sentence(
-          failureReason === undefined
-            ? "This task failed"
-            : `This task failed: ${failureReason}`,
-        );
-  return `${end} That stays in its log and its numbers.`;
+  if (status === "cancelled") return "The task was cancelled.";
+  const [first = ""] = (failureReason ?? "").split(": ");
+  return first === ""
+    ? "The task failed."
+    : sentence(`The task failed: ${inWords(first)}`);
 }
 
-/** How much of what was left a notice has room for. */
-const GIST_MOST = 280;
+/** Where the runner may find a forge, in front of the name of a repository. */
+const FORGE = /^github:/;
 
-const HELPED = "It counts as finished with help, not done by the factory.";
+const PULL_URL = /^(https:\/\/[^/]+\/([^/]+\/[^/]+))\/pull\/\d+$/;
 
-/** The first line of what was left, as a sentence after another: the card under it has all of it. */
-function gist(text = ""): string {
-  const [line = ""] = text.trim().split("\n");
-  if (line === "") return "";
-  return line.length > GIST_MOST
-    ? ` ${line.slice(0, GIST_MOST).trimEnd()}…`
-    : ` ${sentence(line)}`;
+/** The address of a repository, where the task's own data has one. */
+function repoUrl({ delivery }: TaskData, repo: string | undefined) {
+  if (repo !== undefined && FORGE.test(repo))
+    return `https://github.com/${repo.replace(FORGE, "")}`;
+  const [, url, name] = PULL_URL.exec(delivery?.url ?? "") ?? [];
+  return repo === undefined || repo === name ? url : undefined;
+}
+
+/** A word that leads outside where its address is known, and is only the word where it is not. */
+function Way(props: {
+  readonly text: string;
+  readonly url: string | undefined;
+  readonly code?: boolean;
+}) {
+  const { text, url, code } = props;
+  const words =
+    url === undefined ? (
+      text
+    ) : (
+      <Link text={text} to={{ kind: "outside", url }} />
+    );
+  return code === true ? <code>{words}</code> : words;
 }
 
 /** "A person", where nobody's name is recorded; a name is written as it is. */
 const opening = (words: string) => words.replace(/^a(?=n? )/, "A");
 
-/** Who landed it and where it is, and the words they left. */
+const HELPED = "It counts as finished, with help.";
+
+/** Who landed it and where it is. What they wrote about it stands in the timeline, in full. */
 function byHand(task: TaskData): ReactNode {
-  const { resolved } = task;
+  const { resolved, delivery } = task;
   if (resolved === undefined) {
     const merged = task.steppedIn?.findLast(({ kind }) => kind === "merge");
-    if (merged === undefined) return "A person merged it by hand.";
-    return `${opening(doerOf(merged).words)} merged it by hand.${gist(merged.text)}`;
+    const who = merged === undefined ? "A person" : doerOf(merged).words;
+    return `${opening(who)} merged it by hand. ${HELPED}`;
   }
-  const { commit, repo, note } = resolved;
+  const { commit, repo } = resolved;
+  const url = repoUrl(task, repo);
   return (
     <>
       {opening(doerOf(resolved).words)} finished the work
-      {repo !== undefined && ` in ${repo}`}
-      {commit !== undefined && (
+      {repo !== undefined && (
         <>
-          {" "}
-          as <code>{shortCommit(commit)}</code>
+          {" in "}
+          <Way text={repo.replace(FORGE, "")} url={url} />
         </>
       )}
-      .{gist(note)}
+      {commit !== undefined && (
+        <>
+          {" as "}
+          <Way
+            text={shortCommit(commit)}
+            url={url === undefined ? undefined : `${url}/commit/${commit}`}
+            code
+          />
+        </>
+      )}
+      {delivery !== undefined && (
+        <>
+          {". Its pull request is "}
+          <Way text={`#${delivery.number}`} url={delivery.url} />
+        </>
+      )}
+      . {HELPED}
     </>
   );
 }
@@ -150,7 +186,7 @@ export function Settled(props: {
         label="Finished by hand"
         title="Finished by hand"
         when={ago(hand.at, now)}
-        foot={end === undefined ? HELPED : `${HELPED} ${end}`}
+        foot={end}
         actions={actions}
       >
         {byHand(task)}

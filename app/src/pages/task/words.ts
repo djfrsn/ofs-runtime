@@ -1,4 +1,5 @@
 /** How the page of a task says a duration, a time ago, a cost and who did something. */
+import { viaWords } from "../../data/start.ts";
 import { agoText, moneyText } from "../../kit/format.ts";
 import type { CostData, DocumentData, TaskData } from "./reads.ts";
 
@@ -49,16 +50,6 @@ export function costNote({ notReported, estimated }: CostData): string {
     ? "one turn did not report cost"
     : `${silent} turns did not report cost`;
 }
-
-const VIA = new Map([
-  ["cli", "in a terminal"],
-  ["mcp", "through an agent's session"],
-  ["control-room", "in the control room"],
-  ["poll", "by a poll trigger"],
-  ["runtime", "by the runtime"],
-]);
-
-const viaWords = (via: string) => VIA.get(via) ?? `through ${via}`;
 
 /** Who started the task, in words; nothing where its log does not say. */
 export function startedByWords({

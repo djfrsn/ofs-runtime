@@ -17,7 +17,8 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   (`waiting_retry`) is under **Running**. The arrow keys go from tab to tab.
 - **The bar**: a search that narrows the list as it is typed (it looks through the name, the ticket
   key, the first line of the request, the id, the stage and the state), **Stage**, **Trigger**
-  (**Manual**, or the automation whose poll trigger started the task), and at the far end **Sort**:
+  (**Manual** for a person, **Agent** for an agent, or the automation whose poll trigger started the
+  task), and at the far end **Sort**:
   **Newest** (when the task was created), **Oldest**, **Last finished**, **Highest cost**.
 - **The list**: a row for each task, a link to the task. It begins with the mark of its state, then the
   task's name (its ticket key when it has no name, the first line of its request when it has neither). At the end of the row stand, where they
@@ -100,7 +101,7 @@ with the tooltip "Not built yet":
 | **Take the blueprint tour** | A factory with no task | A walk through the Blueprint, which is not built |
 
 For the row the answer of `/api/tasks` says two things more, each optional, so that an older server's
-answer is still read: `startedBy` of a task (`{ kind: "manual" }` or
+answer is still read: `startedBy` of a task (`{ kind: "manual", by }` or
 `{ kind: "trigger", automation, key }`), and `failureReason` of a failed one. Where `startedBy` is
 absent the chip is left out.
 
@@ -113,7 +114,9 @@ These things of the design are not there, or not as the design has them:
   task. The list's answer says the task's status and stage, not what a stage waits for, and nothing
   about a pull request.
 - The chips **Git hook**, **Automation** and **Agent session · Claude Code**. The runtime records
-  whether a poll trigger started a task and which; everything else is **Manual**.
+  whether a poll trigger started a task and which, and else who did and from where, not which agent's
+  session: an agent's (or a delegate's) `ofs run` or `start_task` is **Agent**, a person's is
+  **Manual** whether typed or clicked, and the chip's title says which.
 - A row for a blocked task, with its red triangle: there is no such state.
 - The order of the design's rows, which follows no one rule. The list is ordered by what **Sort** says.
 - The card over the list that says "1 requires human review". It belongs to the frame, which names a
