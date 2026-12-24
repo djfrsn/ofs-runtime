@@ -120,3 +120,25 @@
 .ofs-run-card .ofs-facts {
   --ofs-size-fact-gap: var(--ofs-size-fact-close);
 }
+
+/* On a phone the facts stand two abreast, whole, and the overall score under them. */
+@container style(--ofs-phone: 1) {
+  .ofs-run-facts {
+    column-gap: var(--ofs-space-4);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ofs-run-facts dd {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-run-overall {
+    width: 100%;
+    justify-items: start;
+    padding: var(--ofs-space-4) 0 0;
+    border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
+    border-left: 0;
+    text-align: start;
+  }
+}

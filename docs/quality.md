@@ -6,8 +6,9 @@ One command is the bar for every change:
 npm run check
 ```
 
-A person runs it locally. This factory runs it after each implementation turn, and again on
-each delivery candidate after clean installs (389).
+A person runs it locally. This factory runs it after each implementation turn, and again
+after clean installs on what a landing is about to push. Its delivery runs a quick check in between,
+`npm run check:delivery` ([delivery.md](delivery.md#this-factorys-delivery-check)).
 CI runs its parts side by side on pull requests and merge groups ([What CI runs](#what-ci-runs)). During implementation, use focused tests
 and leave `npm run checkpoint` to the factory. See [Verification](verification.md) for the policy,
 measurements and adoption guide. Once dependencies are installed, the gate needs no model,

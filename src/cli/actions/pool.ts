@@ -17,11 +17,19 @@ export interface PoolFlags {
 const seconds = (ms: number): string =>
   ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`;
 
+/** Why a command was let through before one that waits, on a line of its own. */
+function wentBeforeLine(c: PoolCommand): string {
+  if (c.wentBefore === undefined) return "";
+  const { label, taskId, longestMs, startsInMs } = c.wentBefore;
+  const whose = taskId === undefined ? "" : ` of ${taskId}`;
+  return `      went before ${label}${whose}: its earlier runs took at most ${seconds(longestMs)}, and that one was expected to wait another ${seconds(startsInMs)}\n`;
+}
+
 function commandLine(c: PoolCommand, verb: string): string {
   const whose = c.taskId === undefined ? "" : `  ${c.taskId}`;
   const units = String(c.units).padStart(4);
   const turn = c.turnAfter === undefined ? "" : `  turn after ${c.turnAfter}`;
-  return `${units}  ${c.label}${whose}  ${verb} ${seconds(c.forMs)}  pid ${c.pid}${turn}\n`;
+  return `${units}  ${c.label}${whose}  ${verb} ${seconds(c.forMs)}  pid ${c.pid}${turn}\n${wentBeforeLine(c)}`;
 }
 
 function keyLine(k: PoolKey): string {

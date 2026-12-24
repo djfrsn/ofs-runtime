@@ -342,3 +342,11 @@
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
 }
+
+/* On a phone a long name of a reviewer is on as many lines as it needs. */
+@container style(--ofs-phone: 1) {
+  .ofs-round-source {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

@@ -718,7 +718,8 @@ validated after the output schema and recorded (`proof.plan.recorded`) with `out
 **Documents** (see [Documents of a task](#documents-of-a-task) below). A stage with
 `x-ofs.documents` has each listed file read and attached in the same step, after its
 commit and before `stage.ended`. A file of a kind or size the runtime does not accept
-fails the attempt like a failed check; a file that is not there is logged and is no error.
+fails the attempt of an agent's stage like a failed check, and is left out, with the reason in the
+log, on a command stage; a file that is not there is logged and is no error.
 
 **Delivery** ([`delivery.md`](delivery.md)). A stage with `x-ofs.deliver` is delivered by the
 runtime in the same step, last: the task's branch is pushed and the pull request is opened, or the
@@ -931,6 +932,11 @@ command stage. A command that needs the task routed on its result exits with a
 code mapped to success and writes the result to its outputs file, where an edge
 condition can read it.
 
+**A file to show on the task.** A command stage can list files its command writes in
+`x-ofs.documents`, beside `run`: a report, a chart, a recording inside an HTML page. They are
+attached when the command ended the stage, never for a run that asks to be run again later
+([Documents of a task](#documents-of-a-task)).
+
 **A crash while the command ran.** `command.started` is logged before the command
 starts and `command.ended` after it ends. When a task is continued and the log
 holds a start with no end for the current visit, the runtime does **not** run the
@@ -1004,7 +1010,8 @@ stages as text.
    (not absolute, no `..` segment). When the stage completes — after its checks
    pass, with the stage's commit, so the file is in that commit — the runtime
    reads each listed file and attaches it, as
-   `by: { kind: "stage", stage, visit }`.
+   `by: { kind: "stage", stage, visit }`. A [command stage](#a-command-stage)
+   does the same with the files its command wrote (below).
 
 ```yaml
 design:
@@ -1027,7 +1034,7 @@ title is read from the text). What a document is follows the file it was read
 from, not the name a stage gives it: `path: design.html` under `name: design`
 is an HTML document. For `ofs run` and `start_task` a file that breaks
 one of these is a usage error naming the file and the rule, before the task
-exists. For a stage it fails the stage's **attempt** with a message the agent can
+exists. For a stage an agent works it fails the stage's **attempt** with a message the agent can
 act on, the way a failed check does, so the agent can write a shorter or a
 differently named one. A listed file that is **not there** is no error — the
 stage may have had nothing to write — and is logged as `document.not_found`
@@ -1040,10 +1047,27 @@ the file only when its real path is inside the real folder the stage works in, s
 a link the stage made inside its own workspace cannot reach a file outside it. A
 path that resolves to nothing is "not found" (decision 268).
 
-`x-ofs.documents` on a stage that holds nested stages, or beside `x-ofs.run`, is
-a validation error with its own code ([validation.md](validation.md)): the
-runtime reads the files where a leaf stage's checks pass, and a command stage
-runs no agent to write one.
+**The documents of a command stage.** The files are read once the command ended the
+stage: its exit code is mapped to `success` and its outputs are accepted. A run that asks to be
+run again later (exit 75 in the example [below](#running-a-command-again-later)) attaches nothing,
+and neither does one that fails the task. The paths are relative to the task's workspace,
+also when `run.cwd` names another folder. The end of the command and its documents are
+recorded in one step: a runner killed before that step leaves neither in the log, the crash rule of
+the stage decides whether the command runs again, and its document is attached once. A
+listed file is in the stage's commit unless the repository ignores its path; an ignored one is
+attached all the same.
+
+A command cannot be asked for a shorter file, so a file that breaks a rule does not
+stop the task (D-run-documents-1). Each file is judged by itself, in the order listed: one that is
+too large, of another kind, outside the folder, unreadable or over the 8 MiB of the task is left
+out, `document.refused` records its path and the rule, and the others are attached. A person sees
+what is missing and why, a file that was not there included, in `ofs show <task>` (*documents not
+attached*, `documentsLeftOut` with `--json`) and in the Documents tab of the task's page, until a
+later visit of the stage attaches it. A factory for which the file is needed lets the
+command check it and exit with a code that fails.
+
+`x-ofs.documents` on a stage that holds nested stages is a validation error with its own code
+([validation.md](validation.md)): the runtime reads the files where a leaf stage completes.
 
 **How it is stored.** One `document.attached` event per attachment, with the
 name, title, kind, size, sha256, version and who attached it

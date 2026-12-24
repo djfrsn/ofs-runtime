@@ -10,10 +10,9 @@ const onSection = servedSections();
 
 it("a coloured word takes the room it had: every letter is one width, every line one height", async () => {
   await onSection("change", async (page) => {
-    await page
-      .locator('.kit-change-text > [data-token="strong"]')
-      .first()
-      .waitFor();
+    // Each change on the page is coloured by itself, one after another.
+    const coloured = page.locator(".kit-change-text > [data-token]");
+    await expect.poll(() => coloured.count()).toBeGreaterThan(50);
     await settled(page);
     const letters = await page.evaluate<number[]>(
       "[...document.querySelectorAll('.kit-change-text > [data-token]')].map((word) => word.getBoundingClientRect().width / word.textContent.length)",

@@ -147,3 +147,19 @@
   justify-content: center;
   color: var(--ofs-ink-quiet);
 }
+
+/* On a phone a long choice is on as many lines as it needs. */
+@container style(--ofs-phone: 1) {
+  .ofs-choices {
+    flex: 0 1 auto;
+  }
+
+  .ofs-choice {
+    max-width: 100%;
+    height: auto;
+    min-height: var(--ofs-size-hit);
+    overflow-wrap: anywhere;
+    text-align: start;
+    white-space: normal;
+  }
+}

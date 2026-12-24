@@ -72,6 +72,51 @@ export function storedDocuments(
   return latestDocuments(store.eventsOf(taskId, ["document.attached"]));
 }
 
+/** A document a command stage listed and could not attach, and why. */
+export interface DocumentLeftOut {
+  stage: string;
+  visit: number;
+  /** The path of `x-ofs.documents`, as the stage wrote it. */
+  path: string;
+  reason: string;
+}
+
+/**
+ * What the newest finished visit of each command stage listed and could not attach: a file that
+ * was not there, or that broke a rule. The missing files of an agent's stage are not in it: its
+ * agent may have had nothing to write (decision 263).
+ */
+export function documentsLeftOut(
+  store: Store,
+  taskId: string,
+): DocumentLeftOut[] {
+  const events = store.eventsOf(taskId, [
+    "document.refused",
+    "document.not_found",
+  ]);
+  if (events.length === 0) return [];
+  const newest = new Map<string, number>();
+  for (const { stage, payload } of store.eventsOf(taskId, ["command.ended"])) {
+    if (stage !== undefined && payload.result === "success")
+      newest.set(stage, payload.visit);
+  }
+  const out: DocumentLeftOut[] = [];
+  for (const event of events) {
+    const { stage } = event;
+    const { visit } = event.payload;
+    if (stage === undefined || newest.get(stage) !== visit) continue;
+    if (event.type === "document.refused") {
+      const { path, reason } = event.payload;
+      out.push({ stage, visit, path, reason });
+      continue;
+    }
+    const reason = "no such file was there when the command ended";
+    for (const path of event.payload.paths)
+      out.push({ stage, visit, path, reason });
+  }
+  return out;
+}
+
 /** One version of one document of a task, read from the store by type. */
 export function storedDocument(
   store: Store,

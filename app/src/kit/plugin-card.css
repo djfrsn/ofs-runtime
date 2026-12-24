@@ -139,3 +139,14 @@
   flex: 1;
   gap: var(--ofs-space-2);
 }
+
+/* A line that wraps does not begin with a dot, so on a phone its gap parts the counts. */
+@container style(--ofs-phone: 1) {
+  .ofs-plugin-line {
+    column-gap: var(--ofs-space-3);
+  }
+
+  .ofs-plugin-dot {
+    display: none;
+  }
+}

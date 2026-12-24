@@ -811,3 +811,49 @@ li[data-open="true"] > .ofs-opening-row .ofs-opening-name > .kit-icon {
 .ofs-metric-pair > div:first-child {
   flex-basis: var(--ofs-size-metric-pair-wide);
 }
+
+/* On a phone what stands at the end of a head goes under it, and the names of a table keep a width. */
+@container style(--ofs-phone: 1) {
+  .ofs-metric-card {
+    padding: var(--ofs-space-4);
+  }
+
+  .ofs-metric-head {
+    flex-wrap: wrap;
+  }
+
+  .ofs-metric-head > div:first-child {
+    flex: 1 1 auto;
+  }
+
+  .ofs-kpi-label > span:not(.kit-tooltip-place),
+  .ofs-kpi-note {
+    white-space: normal;
+  }
+
+  .ofs-figure-table > table[data-fixed="false"] th:first-child {
+    min-width: var(--ofs-size-metric-first);
+  }
+
+  .ofs-bar-rows > li,
+  .ofs-bar-rows[data-names="wide"] > li {
+    padding-block: var(--ofs-space-1);
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
+    gap: var(--ofs-space-3);
+  }
+
+  :is(.ofs-bar-name, .ofs-kpi-caveat-chip > span) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-figure-line > :is(a, span):not(.ofs-figure-lead),
+  .ofs-figure-lead {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-figure-table > table[data-fixed="true"] th {
+    white-space: normal;
+  }
+}

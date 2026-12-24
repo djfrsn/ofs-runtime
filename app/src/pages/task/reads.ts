@@ -279,6 +279,13 @@ const Task = z.object({
     .object({ url: z.string(), number: z.number(), draft: z.boolean() })
     .optional(),
   documents: z.array(Document).optional().catch(undefined),
+  /** What a command stage listed and could not attach, and why. */
+  documentsLeftOut: z
+    .array(
+      z.object({ stage: z.string(), path: z.string(), reason: z.string() }),
+    )
+    .optional()
+    .catch(undefined),
   findings: Findings.optional().catch(undefined),
   runtimeAlive: z.boolean(),
 });

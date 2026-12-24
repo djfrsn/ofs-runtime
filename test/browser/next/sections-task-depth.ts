@@ -24,6 +24,7 @@ export const SECTIONS: DrawnSection[] = [
     states: [
       "a text document",
       "framed, and what is said in place of it",
+      "one that could not be attached",
       "none",
       "long text",
     ],

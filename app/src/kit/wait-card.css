@@ -397,3 +397,13 @@
   height: var(--ofs-size-banner-icon);
   stroke-width: var(--ofs-size-icon-line-fine);
 }
+
+/* On a phone a long name of a check is on as many lines as it needs. */
+@container style(--ofs-phone: 1) {
+  .ofs-wait-chip {
+    height: auto;
+    min-height: var(--ofs-size-wait-chip);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

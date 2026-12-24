@@ -139,3 +139,32 @@
 .ofs-rows-link:is(:focus-visible, [data-force="focus"] *) {
   outline-offset: calc(-1 * var(--ofs-focus-offset));
 }
+
+/*
+ * On a phone a name takes the lines it needs and the button goes under what is said of it. The
+ * rows are higher for it, so the list is too before it scrolls.
+ */
+@container style(--ofs-phone: 1) {
+  .ofs-rows {
+    max-height: calc(10.5 * var(--ofs-size-wait));
+  }
+
+  .ofs-rows-one {
+    flex-wrap: wrap;
+    padding-block-end: var(--ofs-space-2);
+    gap: 0;
+  }
+
+  .ofs-rows-link {
+    flex: 1 1 100%;
+  }
+
+  .ofs-rows-text {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-rows-one > .ofs-rows-link + * {
+    margin-inline-start: calc(var(--ofs-size-mark-place) + var(--ofs-space-3));
+  }
+}

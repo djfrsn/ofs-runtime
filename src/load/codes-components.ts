@@ -161,13 +161,6 @@ export const COMPONENT_CODES = {
     summary:
       "`x-ofs.documents` on a stage that holds nested stages: the runtime reads the files when a leaf stage's checks pass.",
   },
-  "x-ofs/documents-with-run": {
-    section: "x-ofs",
-    by: "code",
-    severity: "error",
-    summary:
-      "`x-ofs.documents` next to `x-ofs.run`: a document is written by an agent of the stage, and a command stage runs none.",
-  },
   "x-ofs/when-unknown-key": {
     section: "x-ofs",
     by: "code",

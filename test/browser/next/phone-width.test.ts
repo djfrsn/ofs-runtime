@@ -1,0 +1,123 @@
+/**
+ * Every page of the control room at the width of a phone, 390 x 844: the page is no wider than the
+ * window, no text runs past the sides of its box, and no word is broken to letters. The states
+ * are the crowded ones of each page, over its made-up server (`/workbench/shell?state=<page>/<id>`);
+ * that every state is drawn, and the colours, are the tests of the pages themselves.
+ *
+ * All states load one after another in one page and are read once, in light: a width does not
+ * depend on a colour. What is wrong is collected, so one run names every state that has a fault.
+ */
+import type { Page } from "playwright";
+import { expect, it } from "vitest";
+import { servedShell } from "./shell-support.js";
+import { settled } from "./support.js";
+
+const { on } = servedShell();
+
+const PHONE = { width: 390, height: 844 };
+
+/** Written out here and not read from the app, so a state that is lost there is missed here. */
+const STATES = [
+  "dashboard/one-of-each",
+  "dashboard/long-names",
+  "tasks/one-of-each",
+  "tasks/long-names",
+  "task/waiting",
+  "task/checks-many",
+  "task/failed",
+  "task/long-names",
+  "task/visit-long-names",
+  "new-task/long-names",
+  "inbox/waiting",
+  "inbox/answered",
+  "blueprint/overview",
+  "workers/long-names",
+  "workers/worker",
+  "automations/long-names",
+  "automations/one-long-names",
+  "scorers/long-names",
+  "scorers/label-long",
+  "improvement/long-names",
+  "improvement/proposal-open",
+  "benchmarks/long-names",
+  "benchmarks/result-seven",
+  "metrics/long-names",
+  "metrics/spend-long-names",
+  "metrics/efficiency-long-names",
+  "definition/long-names",
+  "settings/long-text",
+  "settings/long-text-gates",
+];
+
+/**
+ * What is wrong with the page as it is drawn. A box that scrolls sideways by itself (a table, a
+ * file, the drawing of the Blueprint) may hold what is wider than it, so what is in one is not
+ * read; the page area is no such box. What is only spoken is not on the screen, and the words of a
+ * drawing are placed by it. A text of more than 60 characters may end in an ellipsis: the names of
+ * the made-up states have over a hundred. A line may pass its box by the space it wraps at. A word
+ * counts as broken to letters when its lines hold two of them or less.
+ */
+const FAULTS = `(() => {
+  const main = document.querySelector("main");
+  const faults = new Set(
+    [document.documentElement, main]
+      .filter((e) => e.scrollWidth > e.clientWidth)
+      .map((e) => e.tagName + " is " + e.scrollWidth + " wide in " + e.clientWidth),
+  );
+  const said = (text) => JSON.stringify(text.trim().slice(0, 40));
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let text; (text = texts.nextNode()); ) {
+    const holder = text.parentElement;
+    if (text.data.trim() === "" || !holder.checkVisibility({ visibilityProperty: true })) continue;
+    if (holder.closest(".kit-spoken, script, style, svg, [aria-hidden='true']")) continue;
+    range.selectNodeContents(text);
+    const drawn = range.getBoundingClientRect();
+    if (drawn.width === 0) continue;
+    let scrolls = false;
+    for (let box = holder; box !== null && box !== main; box = box.parentElement) {
+      const { display, overflowX, textOverflow } = getComputedStyle(box);
+      if (display === "inline" || display === "contents") continue;
+      if (/auto|scroll/.test(overflowX) && box.scrollWidth > box.clientWidth) {
+        scrolls = true;
+        break;
+      }
+      const { left, right } = box.getBoundingClientRect();
+      if (drawn.left < left - 4 || drawn.right > right + 4) {
+        if (textOverflow !== "ellipsis" || text.data.length <= 60)
+          faults.add(said(text.data) + " is wider than " + box.tagName + "." + box.className);
+        break;
+      }
+    }
+    if (scrolls) continue;
+    for (const { index, 0: word } of text.data.matchAll(/[\\p{L}\\p{N}]{4,}/gu)) {
+      range.setStart(text, index);
+      range.setEnd(text, index + word.length);
+      const lines = new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size;
+      if (lines > 1 && word.length / lines <= 2) faults.add(said(word) + " is on " + lines + " lines");
+    }
+  }
+  return [...faults];
+})()`;
+
+const faultsOf = async (page: Page, state: string): Promise<string[]> => {
+  await page.goto(new URL(`/workbench/shell?state=${state}`, page.url()).href);
+  await page.locator("main h1, main h2").first().waitFor();
+  await settled(page);
+  return page.evaluate<string[]>(FAULTS);
+};
+
+it("reads well on every page: nothing is cut off and no word is broken to letters", async () => {
+  await on(
+    `/workbench/shell?state=${STATES[0] ?? ""}`,
+    async (page) => {
+      const found: Record<string, string[]> = {};
+      for (const state of STATES) {
+        const faults = await faultsOf(page, state);
+        if (faults.length > 0) found[state] = faults;
+      }
+      expect(found).toEqual({});
+    },
+    { before: (page) => page.setViewportSize(PHONE) },
+  );
+});

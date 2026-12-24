@@ -24,6 +24,9 @@ export type {
   Hue,
 } from "./diagram-marks.tsx";
 
+/** The width that sets `--ofs-phone`: under it the canvas is as wide as a phone. */
+const PHONE = 640;
+
 const STEPS = [25, 50, 75, 100, 125, 150, 200];
 
 /** A control that floats over the canvas and is not built yet. */
@@ -182,6 +185,13 @@ export function Diagram(props: {
     const share = Math.min(across / width, down / height);
     setZoom(Math.floor(Math.min(200, Math.max(25, share * 100))));
   };
+  // A phone shows a part of the drawing, so it opens at the first box and not at an empty corner.
+  useEffect(() => {
+    if (window.innerWidth >= PHONE) return;
+    area.current
+      ?.querySelector(".kit-diagram-node")
+      ?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, []);
   // What is chosen from a list beside the drawing is brought into view.
   useEffect(() => {
     if (selected === undefined) return;
