@@ -12,6 +12,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { TASK_RIGHTS_PATH } from "../../../../src/app/act.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 
@@ -47,6 +48,54 @@ test("a person continues a held task with one click, and the hold is gone by wha
   expect(server.sent).toEqual([["/api/act/task/accept", { task: "t-held1" }]]);
   expect(screen.queryByRole("button", { name: CONTINUE })).toBeNull();
   expect(document.body.textContent).not.toContain("No runner is alive");
+});
+
+test("until the server has said what the session may do, each command's button is off and opens nothing", async () => {
+  const server = seededServer("task/held-person");
+  if (server === undefined) throw new Error("no state held-person");
+  const held: (() => void)[] = [];
+  const said = new Promise<void>((resolve) => held.push(resolve));
+  const ask = async (path: string) => {
+    if (path.startsWith(TASK_RIGHTS_PATH)) await said;
+    return server.services.ask(path);
+  };
+  render(<Shell services={{ ...server.services, ask }} />);
+  await act(() => import("./task.tsx"));
+  await pass();
+  for (const name of [CONTINUE, "Cancel task"]) {
+    expect(named(name).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(named(name));
+  }
+  await pass();
+  expect(server.sent).toEqual([]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.body.textContent).not.toContain("ofs accept");
+  for (const say of held) say();
+  await pass();
+  expect(named(CONTINUE).getAttribute("aria-disabled")).toBeNull();
+  fireEvent.click(named(CONTINUE));
+  await pass();
+  expect(server.sent).toEqual([["/api/act/task/accept", { task: "t-held1" }]]);
+});
+
+test("a server that does not say what the session may do leaves each command to copy", async () => {
+  const server = seededServer("task/held-person");
+  if (server === undefined) throw new Error("no state held-person");
+  const ask = async (path: string) =>
+    path.startsWith(TASK_RIGHTS_PATH)
+      ? new Response("{}", { status: 500 })
+      : server.services.ask(path);
+  render(<Shell services={{ ...server.services, ask }} />);
+  await act(() => import("./task.tsx"));
+  // The read is tried once more before the page gives it up.
+  await pass(5000);
+  expect(named(CONTINUE).getAttribute("aria-disabled")).toBeNull();
+  fireEvent.click(named(CONTINUE));
+  await pass();
+  expect(server.sent).toEqual([]);
+  const shown = screen.getByRole("dialog").textContent;
+  expect(shown).toContain("ofs accept t-held1");
+  expect(shown).toContain("The server did not say what this page may do here.");
 });
 
 test("a task that goes on with no runner alive says so, with the command that starts one", async () => {

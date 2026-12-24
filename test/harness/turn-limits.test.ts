@@ -23,6 +23,13 @@ const PARENT_ENV = {
  */
 const SHORT_GRACE = { cancelGraceMs: 200 };
 
+/**
+ * For a turn that must end well on a driver whose stall limit is a fraction of a second: the
+ * small limit belongs to the turn that is cut. A turn that has to answer would otherwise race
+ * it, and lose on a loaded machine, where the mock's answer can take longer than 0.3 s.
+ */
+const NOT_UNDER_TEST = { limits: { stallMs: 60_000 } };
+
 let work: ReturnType<typeof tempDir>;
 let state: ReturnType<typeof tempDir>;
 const drivers: AcpAgentDriver[] = [];
@@ -74,7 +81,9 @@ describe("AcpAgentDriver turn limits", () => {
     expect(error.cut?.lastActivityAt).toMatch(/^\d{4}-/);
     expect(error.cut?.lastActivity).toBeUndefined();
     // The session is still usable after the cut.
-    const next = await driver.runTurn(turn(work.dir, "after\n@echo"));
+    const next = await driver.runTurn(
+      turn(work.dir, "after\n@echo", NOT_UNDER_TEST),
+    );
     expect(next.resumed).toBe(true);
   });
 

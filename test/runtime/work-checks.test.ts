@@ -126,11 +126,8 @@ describe("a check under the work pool", () => {
         behind: [{ label: "the suite", units: whole.size }],
       },
     });
-    const ran = events.find((e) => e.type === "check.ran");
-    // The wait is not the check's time.
-    expect(Number(ran?.payload["durationMs"])).toBeLessThan(
-      Number(waited?.payload["waitedMs"]) + 5000,
-    );
+    // That the wait is not the check's time is held where the clock is the test's
+    // (`test/exec/work.test.ts`): here both are a real process's speed.
     expect(events.findIndex((e) => e.type === "work.waited")).toBeLessThan(
       events.findIndex((e) => e.type === "check.ran"),
     );

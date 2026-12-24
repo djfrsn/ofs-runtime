@@ -83,10 +83,11 @@ async function boxOf(page: Page, selector: string): Promise<Box> {
   return box;
 }
 
-const opened = async (page: Page) => {
+/** The drawing in the design's window, at rest; `reading` for a test that holds a read of it. */
+const opened = async (page: Page, reading = false) => {
   await page.setViewportSize({ width: 1332, height: 836 });
   await page.locator(".kit-diagram-box").first().waitFor();
-  await settled(page);
+  await settled(page, { reading });
 };
 
 const panelName = (page: Page) =>
@@ -104,7 +105,8 @@ describe("every state of the Blueprint", () => {
             await expect
               .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
               .toMatch(words);
-            await settled(page);
+            // A state that is loading keeps its read open, by design.
+            await settled(page, { reading: state.endsWith("loading") });
             mkdirSync(SHOTS, { recursive: true });
             await page.screenshot({
               path: join(SHOTS, `next-blueprint-${state}-${colorScheme}.png`),
@@ -389,7 +391,8 @@ describe("over the fixture home", () => {
     await on(
       `/${factory("storefront")}/blueprint`,
       async (page) => {
-        await opened(page);
+        // The read of the counts is held until the drawing was measured.
+        await opened(page, true);
         const all = () =>
           boxesOf(
             page,

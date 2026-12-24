@@ -119,6 +119,9 @@ interface Pooled<T> {
   events: NewEvent[];
 }
 
+/** Whether a command of this weight waits in the pool at all: weight 0 never does. */
+export const entersPool = (weight: Weight): boolean => weight !== 0;
+
 /**
  * Runs one command of a stage under the pool. `run` is called once the units are held and is
  * told what is held; `cost` reads the command's result out of what it returned (undefined: it
@@ -136,7 +139,7 @@ export async function runPooled<T>(
   cost: (result: T) => CommandResult | undefined,
 ): Promise<Pooled<T>> {
   const { gate, ask } = input;
-  if (gate === undefined || ask.weight === 0)
+  if (gate === undefined || !entersPool(ask.weight))
     return { startedAt: Date.now(), result: await run(undefined), events: [] };
   const held = await gate.enter(ask, input.signal).catch((error: unknown) => {
     // Stopped while it waited: the executor reads the signal's own reason, as after a command.

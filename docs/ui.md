@@ -54,6 +54,12 @@ proposal of the improve loop
 ([Acting from the page](#acting-from-the-page-ofs-ui---next-ofs-start---serve)); `--read-only` turns
 that off. For everything else it shows the command, as it does to start the runner.
 
+**For what drives the page from outside** (a test, a script, a person's tooling): the root element
+has the attribute `data-reading` while the page is asking its server for anything, and not when it
+has every answer it asked for. Nothing is styled by it and nothing reads it in the page; wait for
+it to be gone before reading or measuring what the page shows. A read that failed and is tried
+again counts as under way until it is given up.
+
 **The sidebar** has the Dashboard at its top, with a button that collapses it, then one group for
 every registered factory, in the registry's order. The head of a group has the factory's icon with a
 mark of its state, its name, and at its end what needs saying: how many of its gates wait, else
@@ -797,7 +803,9 @@ The control room is a window for the person at this computer. `ofs ui` only read
   scorer and the `report.json` of each benchmark run, under that factory's folder in `$OFS_HOME`.
   They are opened for reading, parsed defensively and shown as text; a file it cannot read is
   reported with its run, never guessed at. Nothing outside the factory's folder is opened: a scorer
-  slug or run id that could leave it is refused.
+  slug or run id that could leave it is refused. The same reports give what earlier trials of a suite
+  took (`GET /api/bench-estimate`), for the form that plans a run
+  ([`ui/benchmarks.md`](ui/benchmarks.md#planning-a-run)).
 - **Reads a factory's files only to draw its map and to check it**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response.
@@ -983,6 +991,42 @@ files declare, run with the environment the machine config lets commands have, a
 takes as long as they do. A task a runner is working on is stopped by that runner, which runs the
 steps itself. The page asks once before it cancels, and before it marks a task resolved.
 
+**A factory file drafted on the page** has two acts, behind the same checks
+([`ui-transition.md`](design/ui-transition.md), section 11.10). Both take `factory` and `scorer`,
+the fields of a new scorer; neither takes a path or the text of a file. The server builds
+`scorers/<slug>/scorer.md` from the fields with the function the page previews with
+(`scorerFile`, `src/app/act-draft.ts`). `POST /api/act/draft/check` validates a copy of the
+factory's folder, made under `$OFS_HOME`, with the file added, removes the copy, and answers with the diagnostics, each
+marked as the draft's or as one the factory had before, and whether a file is already at the path.
+A person or a delegate may ask it. `POST /api/act/draft/publish` is a person's alone and goes
+through `publishDraft` (`src/runtime/draft.ts`): a new branch `ofs/draft-scorer-<slug>` from the
+repository's target branch, in a worktree of the runtime's own under `$OFS_HOME`; the factory
+validated there with the file; one commit of the one file, without the repository's hooks; the
+branch pushed with the function a delivery pushes with, never forced; and a pull request opened
+with `gh`. It refuses a file that exists, a branch that exists and a factory that does not
+validate. Without a remote the branch is left and the answer says so; a push or a `gh` that fails
+is said in the answer beside what was done. It never merges, and the person's working copy, its
+branch and its index are not touched. The answer names the branch, the commit, the target branch
+and the pull request, and no folder of the machine. **The owner decides** whether this stays: it
+is the one act that runs `git push` and `gh` in the server's process and writes refs into the
+factory's repository (`docs/decisions/acting-elsewhere.md`, 12 and 17).
+
+**A label for a scorer's sample** is `POST /api/act/label`, behind the same checks: `factory`,
+`scorer` (its slug), `key` (the sample, `<task>/<target>`) and `label` (one the scorer defines).
+Only a person labels: a delegate and a session that is nobody are answered 403, since the labels
+are what says whether a judge agrees with a person. It goes through `labelSample`
+(`src/runtime/label.ts`), which writes the label with the person's name, `channel:
+"control-room"` and the time into the scorer's `labels.json`, and, once the scorer's `minSamples`
+are labelled, writes the agreement record through the function `ofs score agreement` calls
+([`measure.md`](measure.md#labelling-one-sample-at-a-time)). The answer is the first place the
+judge's verdict of that sample is said: its label, score and reason, whether the two agree, how
+many are labelled and the record if one was written. The read beside it,
+`GET /api/label-walk?factory=<id>&scorer=<slug>[&key=<sample>]`, gives the scorer's labels, how far
+the walk is, the samples that wait and one of them with what the judge was shown, and never the
+verdict of a sample the person has not labelled. A sample that is not there is 404, a label the
+scorer does not define 422; the command of a refusal is `ofs score agreement`, which takes the
+same labels from a file.
+
 **Dismissing a proposal** is `POST /api/act/improve/dismiss`, behind the same checks of the
 request (method, `Origin`, token, JSON, size, schema: `src/app/act-improve.ts`). Its body is
 `factory` (the registered factory's id; a name or a path is not read), `proposal` and, when the
@@ -1145,6 +1189,7 @@ task in flight.
 | `--read-only` turns every acting route off, and the server loads no acting code | the same | `test/app/act.test.ts` ("is nobody on a server started read-only…"); `test/app/act-load.test.ts`; `serve-act.test.ts` ("with --read-only…") |
 | A hosted control room does not act | the same | `test/app/act.test.ts` ("is nobody for whoever holds an access token…") |
 | No path of this machine in an answer, but for the one about a task | the same | `test/ui/no-paths.test.ts` |
+| A draft is validated on a copy and published as one commit of one file at a path the format defines, on a branch of the runtime's own, by a person alone; the working copy is not touched, nothing is merged or forced. It is the one act that runs `git` and `gh` in the server's process (**the owner decides**) | the same | `test/app/act-draft.test.ts`; `test/browser/next/scorers-new.test.ts` |
 | GET only, outside `/api/act/` | [Security model](#security-model) | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |
 | Text of a log is never markup | the same | the page's own check (`app/quality/source-rules.ts`, `app/src/page-source.test.ts`) |
 | Every library of the page runs under the policy | [`proof-results.md`](design/proof-results.md) | `test/browser/next/proof.test.ts` (`npm run test:browser`), on the same server function; by hand once on `ofs start --serve` |
@@ -1313,6 +1358,15 @@ that a candidate's `ofs improve --pattern` command and an open proposal's
 proposal opens with its changes, the event links into the task timelines, the diff command and the
 bench commands, and a refused one with its reasons; that a record text holding `<script>` is shown
 as text; and that a factory with no signal says so and what to do next.
+A test of the new page that measures, takes a picture or reads what moves first waits for the page
+to be at rest, in one way (`settled` in `test/browser/next/support.ts`): every font is loaded, no
+read is under way (`data-reading`, above), no animation or transition that ends is running, and no
+box that is drawn is somewhere else a frame later. It waits as long as a locator waits, and then
+says which of the four did not hold. A state that is loading by design, and a test that holds a
+read on purpose, say so (`{ reading: true }`), and only the read is then not waited for. This is
+the state the test claims to measure, not a second try: a test never measures and then measures
+again.
+
 The new page's tests are in `test/browser/next/`: each library does its work under the strict
 policy, no request leaves the page's origin, a new event shows without a reload, and axe-core finds
 no violation of any impact. Those of its frame (`shell*.test.ts`) draw each of its states, walk the

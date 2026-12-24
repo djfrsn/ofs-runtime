@@ -12,6 +12,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { followLive, type LiveState } from "../data/live.ts";
+import { markReading } from "../data/reading.ts";
 import { queryClient } from "../data/reads.ts";
 import { staleMarks } from "../data/stale.ts";
 import { ToastProvider } from "../kit/toast.tsx";
@@ -180,6 +181,7 @@ export function Shell(props: {
 }) {
   const { services, pages = BUILT_PAGES } = props;
   const [client] = useState(queryClient);
+  useEffect(() => markReading(client, document.documentElement), [client]);
   return (
     <CSPProvider disableStyleElements>
       <QueryClientProvider client={client}>

@@ -28,7 +28,10 @@ type Kind = TaskAct["act"];
 type Given = TaskCommand;
 
 export interface TaskActing {
-  /** Undefined until the server has said; else true, or why this session may not give `kind`. */
+  /**
+   * Undefined while the server is asked; else true, or why this session may not give `kind`
+   * (that the server did not say, where it did not).
+   */
   readonly may: (kind: Kind) => true | string | undefined;
   /** The command that is being given, from the click until the task has been read again. */
   readonly sending: Kind | undefined;
@@ -50,6 +53,9 @@ export const CANCEL_ASK = {
   description:
     "It ends where it is and is not started again. Its commits stay on its branch, and its end stays in the log.",
 };
+
+/** In place of the server's reason, where it could not be asked what the session may do. */
+const NOT_SAID = "The server did not say what this page may do here";
 
 const rightOf = (rights: TaskRights | undefined, kind: Kind) => {
   if (rights === undefined) return undefined;
@@ -105,7 +111,11 @@ export function useTaskAct(
   });
   const failed = giving.error;
   return {
-    may: (kind) => rightOf(rights.data, kind),
+    // A server that does not say leaves the command to copy, as for a session that may not.
+    may: (kind) =>
+      rights.data === undefined && rights.isError
+        ? NOT_SAID
+        : rightOf(rights.data, kind),
     // Until the task has been read again: the mutation ends only when that read has.
     sending: giving.isPending ? giving.variables.act : undefined,
     refused:
@@ -155,7 +165,8 @@ export const TaskActRefused = ({ acting }: { readonly acting: TaskActing }) =>
 
 /**
  * A button that gives a command. For a session that may not, it shows the command to copy, with
- * the server's reason. With `ask`, it asks once before it acts.
+ * the server's reason; it is off until the server has said which. With `ask`, it asks once before
+ * it acts.
  */
 export function ActButton(props: {
   readonly acting: TaskActing;
@@ -171,6 +182,15 @@ export function ActButton(props: {
 }) {
   const { acting, act, text, look = "secondary", icon, ask } = props;
   const may = acting.may(act.act);
+  // Until the server has said what the session may do, it is off and says nothing: a click then
+  // would open the command of a session that may not, under a person who may.
+  if (may === undefined)
+    return (
+      <Button look={look} aria-disabled>
+        {icon}
+        {text}
+      </Button>
+    );
   if (may !== true)
     return (
       <CommandButton
@@ -178,11 +198,7 @@ export function ActButton(props: {
         icon={icon}
         text={text}
         title={props.title}
-        about={
-          may === undefined
-            ? IN_TERMINAL
-            : `${may.replace(/\.$/, "")}. ${IN_TERMINAL}`
-        }
+        about={`${may.replace(/\.$/, "")}. ${IN_TERMINAL}`}
         command={props.command}
       />
     );

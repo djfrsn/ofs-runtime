@@ -118,6 +118,35 @@ or chance agreement of 1), the thresholds, the pairs and the unmatched keys in
 `n >= minSamples` and `agreement >= minAgreement`. A label the scorer does not define is an
 error. Kappa is reported, not used as a threshold.
 
+#### Labelling one sample at a time
+
+The control room's Scorers page has a **label walk** for each scorer
+([`ui/scorers.md`](ui/scorers.md#the-label-walk)): it shows one scored sample with what the judge
+was shown, takes the person's label, and only then says what the judge said. Each label is written
+at once to `$OFS_HOME/factories/<id>/scorers/<slug>/labels.json`:
+
+```json
+{
+  "schemaVersion": 1,
+  "slug": "pr-quality",
+  "rubricDigest": "…",
+  "labels": {
+    "t-k3m9qa/implementer": { "label": "solid", "actor": { "kind": "person", "name": "sam", "via": "control-room" }, "channel": "control-room", "at": "2026-03-01T10:00:00.000Z" }
+  }
+}
+```
+
+A key is always `<task>/<target>`; the target of a score of the whole task is `task`. The walk is
+the samples the validation needs (`minSamples`), half of them ones the judge failed and half ones
+it passed where there are that many, in an order that is fixed for the scorer and is not the order
+of time. A sample is the latest verdict of the scorer for that task and target under the current
+rubric. Once `minSamples` are labelled, each further label writes the agreement record from all
+of them, as `ofs score agreement` would from a file with the same labels; before that no record is
+written, so a scorer is not marked "not validated" for a walk that is half done. A changed rubric
+starts the labels again: a file for another digest reads as empty. Only a person labels
+(`labelSample` in `src/runtime/label.ts` refuses inside an agent's session), and there is no
+command for one label: at a terminal, `ofs score agreement --labels <file>` takes them all.
+
 The rubric digest is the sha256 of the Markdown body and the labels (value, score,
 description). Editing either invalidates the record (the status says so) and old judge
 labels no longer count: score again and label again.

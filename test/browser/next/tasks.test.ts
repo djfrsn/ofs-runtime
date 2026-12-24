@@ -66,7 +66,8 @@ describe("every state of the Tasks page", () => {
             await expect
               .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
               .toMatch(words);
-            await settled(page);
+            // A state that is loading keeps its read open, by design.
+            await settled(page, { reading: state.endsWith("loading") });
             mkdirSync(SHOTS, { recursive: true });
             await page.screenshot({
               path: join(SHOTS, `next-tasks-${state}-${colorScheme}.png`),
@@ -155,8 +156,6 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
     on(`/workbench/shell?state=tasks/${state}`, async (page) => {
       await page.setViewportSize({ width: 1332, height: 1011 });
       await page.getByRole("tablist", { name: "Tasks by state" }).waitFor();
-      // Every weight the page draws in is there before anything is measured.
-      await page.evaluate("document.fonts.ready.then(() => 0)");
       await settled(page);
       await page.screenshot({
         path: join(SHOTS, `next-tasks-${state}-1332.png`),

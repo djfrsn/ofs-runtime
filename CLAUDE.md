@@ -34,8 +34,8 @@ hours rerunning the whole suite against each other, 140 runs in all, while the s
 started them read only their stage times.
 
 1. **Before starting tasks.** Start no more tasks at once than the machine has been shown to
-   carry. The number is in `docs/dogfood.md` under "How many tasks at once": **3 shown, 4 on
-   trial** since 2026-12-21. The owner raises it, one step at a time, after a batch at the
+   carry. The number is in `docs/dogfood.md` under "How many tasks at once": **4 shown**. Eight
+   were tried on 2026-12-23: the machine carried them and the landing did not (batch 8 there). The owner raises it, one step at a time, after a batch at the
    current number held; the foreman does not. A batch that did not hold ends the trial: start
    no more, read one affected turn from start to end, fix that cause, and go back to the last
    number that held. Record every batch there. Give each task a ticket key, and tasks of one
@@ -50,6 +50,9 @@ started them read only their stage times.
    does: name the shared pieces in both requests and which task owns each, or run them one after
    another. Move the main checkout only when no task is open; one at a gate, and one that is
    landing (in `land` or `merge`), count as open.
+   Work that lands beside a batch counts too: a branch is cut from main, never from a branch that
+   has not landed (its squash conflicts with every branch that carried it), and branches that
+   will be queued together are first merged in queue order on a scratch head and typechecked.
 2. **A watch is always running.** Every task that is not ended is covered by a running wait, for
    every state it can stop in, the gate included. When a wait fires for one task, start it again
    for the others in the same step. A task that waits in `land` is landing: read its `waiting`

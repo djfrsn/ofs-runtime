@@ -66,7 +66,8 @@ describe("every state of the Settings page", () => {
             await expect
               .poll(() => mainText(page), { timeout: 20_000 })
               .toMatch(words);
-            await settled(page);
+            // A state that is loading keeps its read open, by design.
+            await settled(page, { reading: state.endsWith("loading") });
             mkdirSync(SHOTS, { recursive: true });
             await page.screenshot({
               path: join(SHOTS, `next-settings-${state}-${colorScheme}.png`),
@@ -232,6 +233,8 @@ async function nordIsChosenAndKept(page: Page): Promise<void> {
     page.evaluate<string>(
       "getComputedStyle(document.querySelector('.ofs-theme-half[data-theme=\"nord\"]')).backgroundColor",
     );
+  // The cards are drawn once the page has asked which themes the server has.
+  await page.locator('.ofs-theme-half[data-theme="nord"]').first().waitFor();
   expect(await half()).toBe("rgb(229, 233, 240)");
   await page
     .getByRole("group", { name: "Colour theme" })
@@ -337,6 +340,8 @@ describe("the look of the page is the reader's own", () => {
       // The server starts with the person's file.
       await expect.poll(paper).toBe("rgb(230, 255, 250)");
       const cards = page.getByRole("group", { name: "Colour theme" });
+      // The cards are drawn once the page has asked which themes the server has.
+      await cards.locator("label", { hasText: "Teal" }).waitFor();
       const names = await page.evaluate<unknown[]>(
         `[...document.querySelectorAll('.ofs-theme')].map((card) => {
           const radio = card.querySelector('input');

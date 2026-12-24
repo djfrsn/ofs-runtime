@@ -19,9 +19,6 @@ interface PillWords {
 /** The first characters of a digest, as the design writes one. */
 export const short = (digest: string | undefined) => (digest ?? "").slice(0, 6);
 
-export const READ_ONLY =
-  "This page only reads. Run the command in a terminal on this machine; the task updates here when it is recorded.";
-
 /** The state of a task as a pill: its mark, and its word. */
 export function pillOf(task: TaskData): PillWords {
   if ((task.holds?.length ?? 0) > 0 && !task.finishedAt)

@@ -1,0 +1,302 @@
+/**
+ * A small model of the machine's work pool for the model check (`work-model.test.ts`): a few
+ * requesters that ask, look, hold, release, cancel, die and go silent, in every order. The model
+ * holds no rule of its own. Every decision is asked of the pool's real code (`work-core.ts`,
+ * `work-rule.ts`): the model only keeps the rows between the calls, as SQLite does for the pool.
+ *
+ * Time is two facts of a row: whether its waiter has waited past the pass limit (`aged`) and
+ * whether its heartbeat is old (`silent`). Arrival order is kept as a rank, so a state reached by
+ * requesters that ask again and again is one of finitely many.
+ */
+import { entersPool, type Weight } from "../../src/exec/work.js";
+import {
+  lookAt,
+  type PoolRow,
+  type PoolRule,
+} from "../../src/runtime/work-core.js";
+
+/** What a run of the explorer is bounded by. */
+export interface Bounds {
+  /** The weight each requester asks with, and whose command it is. */
+  requesters: readonly { weight: Weight; party: string }[];
+  /** The sizes the pool may have; it starts at the first. */
+  sizes: readonly number[];
+  /** How many times one requester may ask; `Infinity` lets it ask for ever. */
+  asks: number;
+  /** How many requesters may die, go silent, and how often the size may change. */
+  deaths: number;
+  silences: number;
+  resizes: number;
+  /** The model with the pass limit taken out: no waiter ever counts as aged. Default false. */
+  neverAges?: boolean;
+}
+
+interface ModelRow {
+  /** The requester it belongs to. */
+  r: number;
+  /** Arrival order among the rows that are there. */
+  seq: number;
+  granted?: number;
+  aged: boolean;
+  silent: boolean;
+}
+
+interface Requester {
+  status: "idle" | "waiting" | "holding" | "dead";
+  /** The units it was told it holds. */
+  told?: number;
+  asked: number;
+}
+
+export interface State {
+  size: number;
+  rows: readonly ModelRow[];
+  requesters: readonly Requester[];
+  deaths: number;
+  silences: number;
+  resizes: number;
+}
+
+export interface Step {
+  /** What happened, in words: `r1 looks: granted 2`. */
+  label: string;
+  kind:
+    | "ask"
+    | "look"
+    | "grant"
+    | "age"
+    | "release"
+    | "cancel"
+    | "die"
+    | "silent"
+    | "resize";
+  /** The requester that acted, when one did. */
+  r?: number;
+  to: State;
+}
+
+export const idOf = (r: number): string => `r${r}`;
+
+/** The state as the pool's code reads it: rows, and the rule of one look. */
+export function poolRows(state: State, bounds: Bounds): PoolRow[] {
+  return state.rows.map((row) => {
+    const out: PoolRow = {
+      id: idOf(row.r),
+      seq: row.seq,
+      party: bounds.requesters[row.r]?.party ?? idOf(row.r),
+      weight: bounds.requesters[row.r]?.weight ?? 1,
+      enqueuedAt: row.aged ? -1 : 0,
+      pid: row.r,
+      heartbeatAt: row.silent ? -2 : 0,
+    };
+    if (row.granted !== undefined) out.granted = row.granted;
+    return out;
+  });
+}
+
+export function ruleOf(state: State, bounds: Bounds): PoolRule {
+  return {
+    size: state.size,
+    now: 0,
+    passMs: bounds.neverAges === true ? Infinity : 1,
+    staleMs: 1,
+    alive: (pid) => state.requesters[pid]?.status !== "dead",
+  };
+}
+
+export function startOf(bounds: Bounds): State {
+  return {
+    size: bounds.sizes[0] ?? 1,
+    rows: [],
+    requesters: bounds.requesters.map(() => ({ status: "idle", asked: 0 })),
+    deaths: 0,
+    silences: 0,
+    resizes: 0,
+  };
+}
+
+/** Arrival order as ranks from 0, so that two states that differ only in old numbers are one. */
+function ranked(rows: readonly ModelRow[]): ModelRow[] {
+  return rows
+    .toSorted((a, b) => a.seq - b.seq)
+    .map((row, seq) => ({ ...row, seq }));
+}
+
+/** One string for one state. */
+export function keyOf(state: State): string {
+  let key = `${state.size}/${state.deaths}${state.silences}${state.resizes}`;
+  for (const row of state.rows)
+    key += `|${row.r},${row.granted ?? "-"},${row.aged ? "a" : ""}${row.silent ? "s" : ""}`;
+  for (const q of state.requesters)
+    key += `;${q.status[0] ?? ""}${q.told ?? "-"},${q.asked}`;
+  return key;
+}
+
+/** The units the rows hold. */
+export const heldIn = (state: State): number =>
+  state.rows.reduce((sum, row) => sum + (row.granted ?? 0), 0);
+
+function withRequester(
+  state: State,
+  r: number,
+  next: Requester,
+  rows: readonly ModelRow[] = state.rows,
+): State {
+  return {
+    ...state,
+    rows: ranked(rows),
+    requesters: state.requesters.map((q, i) => (i === r ? next : q)),
+  };
+}
+
+const without = (rows: readonly ModelRow[], r: number): ModelRow[] =>
+  rows.filter((row) => row.r !== r);
+
+const arrived = (rows: readonly ModelRow[], r: number): ModelRow[] => [
+  ...rows,
+  { r, seq: rows.length, aged: false, silent: false },
+];
+
+/**
+ * One look of a waiter, as `WorkPool.look` does it: the stale rows go, a row that was taken for
+ * stale is written again, the units are taken when the rule gives them, and the look is a
+ * heartbeat.
+ */
+export function looked(state: State, bounds: Bounds, r: number): Step {
+  const id = idOf(r);
+  const rule = ruleOf(state, bounds);
+  let found = lookAt(poolRows(state, bounds), id, rule);
+  let rows = state.rows.filter((row) => !found.gone.includes(idOf(row.r)));
+  if (found.missing) {
+    rows = arrived(rows, r);
+    found = lookAt(poolRows({ ...state, rows }, bounds), id, rule);
+  }
+  const { units } = found;
+  const asked = state.requesters[r]?.asked ?? 0;
+  if (units === undefined) {
+    const beaten = rows.map((row) =>
+      row.r === r ? { ...row, silent: false } : row,
+    );
+    const to = withRequester(state, r, { status: "waiting", asked }, beaten);
+    return { label: `${id} looks: waits`, kind: "look", r, to };
+  }
+  const held = rows.map((row) =>
+    row.r === r ? { ...row, granted: units, silent: false } : row,
+  );
+  return {
+    label: `${id} looks: granted ${units}`,
+    kind: "grant",
+    r,
+    to: withRequester(
+      state,
+      r,
+      { status: "holding", told: units, asked },
+      held,
+    ),
+  };
+}
+
+/** A release, as `done` and `leave` do it: the row goes when it is there. */
+export function released(state: State, r: number): State {
+  const asked = state.requesters[r]?.asked ?? 0;
+  return withRequester(
+    state,
+    r,
+    { status: "idle", asked },
+    without(state.rows, r),
+  );
+}
+
+function ownSteps(state: State, bounds: Bounds, r: number): Step[] {
+  const q = state.requesters[r];
+  if (q === undefined || q.status === "dead") return [];
+  const id = idOf(r);
+  const steps: Step[] = [];
+  const row = state.rows.find((x) => x.r === r);
+  if (q.status === "idle" && q.asked < bounds.asks) {
+    const asked = Number.isFinite(bounds.asks) ? q.asked + 1 : 0;
+    // Weight 0 is not the pool's to grant: the command runs at once and no row is written.
+    const to = entersPool(bounds.requesters[r]?.weight ?? 1)
+      ? withRequester(
+          state,
+          r,
+          { status: "waiting", asked },
+          arrived(state.rows, r),
+        )
+      : withRequester(state, r, { status: "holding", told: 0, asked });
+    steps.push({ label: `${id} asks`, kind: "ask", r, to });
+  }
+  if (q.status === "waiting") {
+    steps.push(looked(state, bounds, r));
+    const to = withRequester(
+      state,
+      r,
+      { status: "idle", asked: q.asked },
+      without(state.rows, r),
+    );
+    steps.push({ label: `${id} cancels`, kind: "cancel", r, to });
+    if (row !== undefined && !row.aged) {
+      const rows = state.rows.map((x) =>
+        x.r === r ? { ...x, aged: true } : x,
+      );
+      steps.push({
+        label: `${id} has waited past the pass limit`,
+        kind: "age",
+        r,
+        to: { ...state, rows },
+      });
+    }
+  }
+  if (q.status === "holding")
+    steps.push({
+      label: `${id} releases`,
+      kind: "release",
+      r,
+      to: released(state, r),
+    });
+  return steps;
+}
+
+function faultSteps(state: State, bounds: Bounds, r: number): Step[] {
+  const q = state.requesters[r];
+  if (q === undefined || (q.status !== "waiting" && q.status !== "holding"))
+    return [];
+  const id = idOf(r);
+  const steps: Step[] = [];
+  if (state.deaths < bounds.deaths) {
+    const to = withRequester({ ...state, deaths: state.deaths + 1 }, r, {
+      status: "dead",
+      asked: q.asked,
+    });
+    steps.push({ label: `${id} dies`, kind: "die", r, to });
+  }
+  const row = state.rows.find((x) => x.r === r);
+  if (state.silences < bounds.silences && row !== undefined && !row.silent) {
+    const rows = state.rows.map((x) =>
+      x.r === r ? { ...x, silent: true } : x,
+    );
+    steps.push({
+      label: `${id} goes silent`,
+      kind: "silent",
+      r,
+      to: { ...state, rows, silences: state.silences + 1 },
+    });
+  }
+  return steps;
+}
+
+/** Every event that can happen in `state`, with the state it leads to. */
+export function stepsOf(state: State, bounds: Bounds): Step[] {
+  const steps: Step[] = [];
+  for (let r = 0; r < bounds.requesters.length; r += 1)
+    steps.push(...ownSteps(state, bounds, r), ...faultSteps(state, bounds, r));
+  if (state.resizes < bounds.resizes)
+    for (const size of bounds.sizes)
+      if (size !== state.size)
+        steps.push({
+          label: `the pool's size becomes ${size}`,
+          kind: "resize",
+          to: { ...state, size, resizes: state.resizes + 1 },
+        });
+  return steps;
+}

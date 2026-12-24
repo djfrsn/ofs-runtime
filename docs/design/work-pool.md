@@ -1,7 +1,7 @@
 # The work pool: a machine-wide queue for heavy commands
 
 Status: parts 1 to 5 below are built unless a part says otherwise. The decisions are
-`D-work-pool-1` to `D-work-pool-14` in [`../decisions/work-pool.md`](../decisions/work-pool.md).
+`D-work-pool-1` to `D-work-pool-15` in [`../decisions/work-pool.md`](../decisions/work-pool.md).
 The measurements are in [`../work-pool.md`](../work-pool.md).
 
 ## The problem
