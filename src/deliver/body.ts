@@ -120,6 +120,7 @@ export async function describe(
     ticket: taskTicket(ask.events),
     tracker: ask.tracker,
     review: ask.spec.review,
+    taskTag: ask.spec.taskTag,
     dir: target.dir,
     repo: target.repo,
     commit: input.commit,

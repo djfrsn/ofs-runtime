@@ -29,6 +29,9 @@ const FORBIDDEN = [
   "exec/factory-accept.ts",
   "runtime/accept-change.ts",
   "runtime/delegate-accept.ts",
+  // Cancelling, retrying and writing to a task, for a person and for a delegate given the command.
+  "runtime/task-commands.ts",
+  "runtime/delegate-commands.ts",
   // Marking a failed task as finished by hand (`ofs resolve <task>`, 335).
   "runtime/resolve.ts",
   "exec/resolve-task.ts",

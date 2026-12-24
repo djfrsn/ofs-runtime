@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import type { Actor } from "./actor.js";
+import type { DelegatedFields } from "./event-payloads.js";
 import type {
   CriterionOp,
   EventType,
@@ -33,6 +34,15 @@ export function answererText(by: string, delegate?: string): string {
   return delegate === undefined || delegate === ""
     ? by
     : `${delegate} (${DELEGATE_BY})`;
+}
+
+/**
+ * `night (delegate) for alex` for a command a delegate gave (`ofs retry | cancel | resolve | say
+ * --as`), and the plain `by` for anyone else's.
+ */
+export function doneByText(act: { by: string } & DelegatedFields): string {
+  const who = answererText(act.by, act.delegate);
+  return act.for === undefined ? who : `${who} for ${act.for}`;
 }
 
 /** The answerer of a pre-approvable gate that an approval given at another gate answered. */

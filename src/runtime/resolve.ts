@@ -4,8 +4,9 @@
  * merged, pushed, deleted or run, and the task's status, failure and position stay as the end
  * left them.
  *
- * It acts for the human, like `cancelTask` and `retryTask`: it goes through `assertHuman`, and
- * only the CLI imports it (`src/runtime/api.ts` does not, so the MCP server cannot reach it).
+ * It acts for the human, like `cancelTask` and `retryTask`: a person goes through `assertHuman`, and
+ * a delegate given the command through `delegate-commands.ts`. `src/runtime/api.ts` does not import
+ * it, so the MCP server cannot reach it.
  *
  * `--commit` is looked for where the **task's log** says the task worked: the worktree of each
  * repository of its `workspace.prepared`, and, when that folder is gone (`ofs clean`), the
@@ -16,7 +17,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { PreparedRepo } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
-import { InterventionError } from "../exec/interventions.js";
+import { InterventionError, type Who } from "../exec/interventions.js";
 import {
   assertResolvable,
   resolveTask as writeResolution,
@@ -34,8 +35,8 @@ import type { Runtime } from "./runtime.js";
 /** A full or abbreviated commit id, and nothing else: never a branch name or a revision. */
 const COMMIT_ID = /^[0-9a-fA-F]{4,40}$/;
 
-/** What a person says when they resolve a task. */
-export interface ResolveOptions extends HumanActor {
+/** What is said of the work when a task is resolved. */
+export interface ResolvedWork {
   /** Why it counts as done. Required and not empty. */
   note: string;
   /** A full or abbreviated commit id of the work. */
@@ -143,10 +144,20 @@ export async function commitOf(
 export async function resolveTask(
   runtime: Runtime,
   named: string,
-  options: ResolveOptions,
+  options: HumanActor & ResolvedWork,
 ): Promise<TaskSummary> {
   assertHuman(runtime, "resolve a task");
-  const { entry, store, task } = locateTask(runtime, named);
+  const found = locateTask(runtime, named);
+  return resolveLocated(runtime, found, options, whoOf(runtime, options));
+}
+
+/** The same for a task that was looked up, once it is settled who resolves it. */
+export async function resolveLocated(
+  runtime: Runtime,
+  { entry, store, task }: ReturnType<typeof locateTask>,
+  options: ResolvedWork,
+  who: Who,
+): Promise<TaskSummary> {
   const taskId = task.id;
   // The status and the note before any git: a person is told what the task is, not that a
   // commit of a task they may not resolve could not be found.
@@ -163,6 +174,6 @@ export async function resolveTask(
     resolution.commit = found.commit;
     resolution.repo = found.repo;
   }
-  writeResolution(store, taskId, resolution, whoOf(runtime, options));
+  writeResolution(store, taskId, resolution, who);
   return taskSummary(entry, store.getTask(taskId) ?? task, store);
 }

@@ -3,7 +3,11 @@
  * and that the task's workspace holds exactly one repository (docs/delivery.md,
  * docs/validation.md).
  */
-import { trackerUrlProblem } from "../deliver/tracker.js";
+import {
+  isTaskTag,
+  TASK_TAG_RULE,
+  trackerUrlProblem,
+} from "../deliver/tracker.js";
 import type {
   Diagnostic,
   EffectiveFactory,
@@ -89,6 +93,26 @@ export function checkFactoryTracker(
       "x-ofs/invalid-tracker",
       `x-ofs.tracker.url cannot hold a ticket key: ${problem}. Write the address of a key with {key} where the key goes, for example https://example.atlassian.net/browse/{key}`,
       { file, pointer: pointer(at, "tracker", "url") },
+    ),
+  ];
+}
+
+/**
+ * The factory's `x-ofs.taskTag`. The schema leaves its value to this check, so that every mistake,
+ * a value that is no text among them, has the one diagnostic that says what a tag may hold.
+ */
+export function checkFactoryTaskTag(
+  value: Json,
+  file: string,
+  at: string,
+): Diagnostic[] {
+  const tag = isObject(value) ? value["taskTag"] : undefined;
+  if (tag === undefined || isTaskTag(tag)) return [];
+  return [
+    diag(
+      "x-ofs/invalid-task-tag",
+      `x-ofs.taskTag is ${JSON.stringify(tag)}: ${TASK_TAG_RULE}. The runtime writes it with a colon and the task's id as the last line of a pull request's description, for example ofs-task: t-k3m9qa`,
+      { file, pointer: pointer(at, "taskTag") },
     ),
   ];
 }

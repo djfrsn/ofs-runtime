@@ -3759,7 +3759,7 @@ export class Executor {
     // counts as delivered with the step's commit: a turn that is asked again carries it again.
     const { id } = asking.worker;
     const messages = pendingMessages(this.store, rs.task.id, id);
-    const words = messages.map((m) => m.payload.text);
+    const words = messages.map((m) => m.payload);
     const ask = { ...asking, prompt: withMessages(words, asking.prompt) };
     const { kind, sessionKey, prompt, context, meta } = ask;
     const cleanMeta: TurnRequest["meta"] = defined(meta);

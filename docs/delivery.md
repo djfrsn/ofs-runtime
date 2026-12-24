@@ -26,6 +26,7 @@ x-ofs:
   tracker:                                              # optional; the factory's issue tracker
     name: Jira
     url: https://example.atlassian.net/browse/{key}
+  taskTag: acme-task                                    # optional; default ofs-task
 
 blueprint:
   # ...
@@ -98,6 +99,9 @@ is pushed is therefore the commit the review saw (decision 305).
 place marked exactly once as `{key}`. The address must be `https` and hold `{key}` once;
 `ofs validate` refuses anything else (`x-ofs/invalid-tracker`). No tracker is built in, and a
 factory that declares none still takes a task's ticket — it is then shown as text.
+
+**The factory's task tag** (`x-ofs.taskTag`) names the last line of every description
+([below](#the-line-that-names-the-task)).
 
 [`examples/deliver-factory`](../examples/deliver-factory) implements, reviews and delivers, and
 [`factory/`](../factory/factory.yaml), the factory this repository uses for its own changes, does
@@ -341,7 +345,7 @@ Notes, which did not block (1):
 
 Written by the ofs runtime for task t-k3m9qa: the summary, the approach and the key functions are the delivering stage's own words; the test plan is the runtime's own record.
 
-Task: t-k3m9qa
+ofs-task: t-k3m9qa
 ```
 
 Where each part comes from:
@@ -355,7 +359,7 @@ Where each part comes from:
 | **Key functions** | The stage's `keyFunctions`, each checked against the delivered commit and written as a link to its line |
 | **Test plan** | The runtime's log: the checks it ran on the delivered commit, the target sync of that commit when the stage syncs ([below](#syncing-with-the-target-branch)), and the criteria of the approved proof plan |
 | **Review** | The log of the task's review stage; only with `x-ofs.deliver.review: true`, and last. The last review's findings are listed as `Blocking (n):` and `Notes, which did not block (n):`, from what each finding says it blocks as ([review.md](review.md#the-review-stage)); a review recorded before findings said so is listed as one list |
-| The footer | The runtime, with the task id. Its last line, `Task: <id>`, is a trailer: when the description becomes the message of a squash merge, the runner finds a failed task by it ([`cli.md`](cli.md#resolved-by-the-runtime)) |
+| The footer | The runtime, with the task id. Its last line names the task, `ofs-task: <id>` or with the factory's own tag ([below](#the-line-that-names-the-task)) |
 
 **The ticket.** The key belongs to the task: `ofs run --ticket <key>` or the `ticket` field of
 the MCP tool `start_task`, recorded with `task.created`. A key is letters, digits, `.`, `-`, `_`
@@ -428,6 +432,24 @@ it cannot
 
 The runtime adds nothing else an agent wrote. The title is made one line the same way; it is an
 argument of `gh`, never Markdown.
+
+### The line that names the task
+
+Every description ends with `ofs-task: <task id>`. The line is a git trailer: when a forge takes the
+description as the message of a squash merge, the line is in the target's history, and the runner
+finds a failed task by it ([`cli.md`](cli.md#resolved-by-the-runtime)).
+
+The default says where the line is from. The history is the team's, so a factory can name its own
+tag with `x-ofs.taskTag`: with `acme-task` the line is `acme-task: <task id>`. A tag holds letters,
+digits and hyphens, and at least one of them; `ofs validate` refuses anything else
+(`x-ofs/invalid-task-tag`).
+
+- **The setting is in the factory's file**, not in the machine's config: the file travels with the
+  repository, so every machine that works on it writes and reads the same tag (D-task-tag-1).
+- **`ofs-task:` and `Task:` are always read too**, whatever the setting and in any case. The runtime
+  wrote `Task:` before, and commits of other machines may carry either (D-task-tag-2).
+- **A task is found by the tag of the factory's files it ran under.** After the tag was changed, a
+  task that failed before is still found by its old one.
 
 ## Pull request artifacts
 

@@ -74,6 +74,7 @@ export function resolveTask(
     if (resolution.repo !== undefined) payload.repo = resolution.repo;
     if (who.interactive !== undefined) payload.interactive = who.interactive;
     noteActor(payload, who.actor);
+    Object.assign(payload, who.delegated);
     store.append(taskId, [newEvent("task.resolved", payload)], {
       runId: rootRunId(taskId),
     });

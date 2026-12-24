@@ -382,9 +382,12 @@ async function culprit(at, { suspects, whole }) {
 function describe(sha) {
   const [name, ...body] = must(["log", "-1", "--format=%an%n%B", sha], "read the commit").split("\n");
   const text = body.join("\n");
-  // The trailer; else "task t-..." or the branch of a task: a bare `t-shirts` is no task.
+  // The trailer the runner always reads, `ofs-task` or `Task` in any case. A tag of the factory's
+  // own (`x-ofs.taskTag`) is not known here: this script does not read the factory's file.
+  const line = /^(?:[Oo][Ff][Ss]-)?[Tt][Aa][Ss][Kk][ \t]*:[ \t]*(t-[a-z0-9]{4,16})\s*$/m;
+  // Without one, "task t-..." or the branch of a task: a bare `t-shirts` is no task.
   const said = /\b(?:task |ofs\/(?:\S*-)?)(t-[a-z0-9]{6})(?![\w-])/;
-  const task = (/^Task:\s*(\S+)\s*$/m.exec(text) ?? said.exec(text))?.[1];
+  const task = (line.exec(text) ?? said.exec(text))?.[1];
   const files = git(["diff", "--name-only", "-z", "--no-renames", `${sha}^1`, sha]).out;
   return {
     ...title(sha),

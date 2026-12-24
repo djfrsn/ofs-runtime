@@ -1654,7 +1654,9 @@ The result of a nested scope (and of the task) is
 ### A person's message to a running task
 
 `ofs say` ([`cli.md`](cli.md#writing-to-a-running-task)) logs a person's words to one worker as
-`message.sent`. The executor reads the waiting messages from the log; nothing else keeps them.
+`message.sent`. The executor reads the waiting messages from the log; nothing else keeps them. A
+delegate that was given `say` sends one with `--as`; when a prompt carries such a message, it says
+of each message whether a person or which delegate wrote it.
 
 - **Between turns.** The worker's next prompt, of whatever kind (a stage, a re-ask, an edge or a
   gate decision), starts with every message that waits for it, oldest first and word for word. The

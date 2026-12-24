@@ -3,10 +3,12 @@
  * message to a running task"). Nothing caches them: a message waits as long as no
  * `message.delivered` names it, and that event is committed with the turn that carried it.
  *
- * Nothing here writes a message: `message-send.ts` does, and only the human channel reaches it.
+ * Nothing here writes a message: `message-send.ts` does, and only a person's command and that of a
+ * delegate given it reach that.
  */
 import type { TurnKind } from "../model/types.js";
 import { noteActor, type Actor } from "./actor.js";
+import { doneByText } from "./answerer.js";
 import type { EventOf, NewEvent, OfsEvent } from "./events.js";
 import { quote } from "./finally-log.js";
 import type { Store } from "./store.js";
@@ -53,6 +55,9 @@ interface ThreadMessage {
   channel: string;
   interactive?: boolean;
   actor?: Actor;
+  /** The delegate that wrote it, when `by` is `delegate`, and the person it acted for. */
+  delegate?: string;
+  for?: string;
   /** When the turn that carried it was committed; absent while none was. */
   deliveredAt?: string;
 }
@@ -107,6 +112,9 @@ function threadMessage(
   };
   if (interactive !== undefined) out.interactive = interactive;
   noteActor(out, actor);
+  const { delegate, for: person } = event.payload;
+  if (delegate !== undefined) out.delegate = delegate;
+  if (person !== undefined) out.for = person;
   if (delivered !== undefined) out.deliveredAt = delivered.time;
   return out;
 }
@@ -143,7 +151,7 @@ export function taskThread(
 /** A message's line in the text log; undefined for every other event. */
 export function describeMessageEvent(e: OfsEvent): string | undefined {
   if (e.type === "message.sent")
-    return `message to ${e.payload.to} from ${e.payload.by} via ${e.payload.channel}: ${quote(e.payload.text)}`;
+    return `message to ${e.payload.to} from ${doneByText(e.payload)} via ${e.payload.channel}: ${quote(e.payload.text)}`;
   if (e.type !== "message.delivered") return undefined;
   const n = e.payload.messages.length;
   return `${n} message${n === 1 ? "" : "s"} delivered to ${e.payload.sessionKey.replace(`${e.taskId}:`, "")}`;

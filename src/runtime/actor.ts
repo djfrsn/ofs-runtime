@@ -109,6 +109,17 @@ export function personActor(
   return { kind: "person", name, via };
 }
 
+/**
+ * The person a delegate acts for: the one the machine config names, since that config declares the
+ * delegate, else the operating system's user. Never `OFS_ACTOR`, which in a coding agent's shell
+ * may name the delegate itself.
+ */
+export function delegatingPerson(
+  machine: Pick<Machine, "env" | "config">,
+): string {
+  return configuredName(machine) ?? systemUserName(machine.env);
+}
+
 /** A delegate of a person, under the name the machine config declares. */
 export function delegateActor(
   delegate: string,

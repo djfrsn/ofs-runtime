@@ -28,10 +28,12 @@ import { deliverSettings, rawDeliver } from "../deliver/settings.js";
 import { syncedTarget, taskOnto } from "../deliver/state.js";
 import { fetchGitIn, type Git, safeGitIn } from "../deliver/sync-git.js";
 import type { RunTool } from "../deliver/target.js";
+import { taskTagSetting } from "../deliver/tracker.js";
 import { buildCommandEnv } from "../exec/command-env.js";
+import { xofs } from "../exec/config.js";
 import type { OfsEvent, PreparedRepo } from "../exec/events.js";
 import { factoryCopy } from "../exec/factory-copy.js";
-import { factoryState } from "../exec/factory-digest.js";
+import { type DigestedFactory, factoryState } from "../exec/factory-digest.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { resolveFoundTask } from "../exec/resolve-task.js";
 import type { Store, TaskRecord } from "../exec/store.js";
@@ -69,6 +71,8 @@ interface TaskWork {
   task: TaskRecord;
   /** A commit that names the task counts only when it was made after this time, in ms. */
   namedAfter: number;
+  /** The tag the task's factory names for the line that names a task (`x-ofs.taskTag`). */
+  tag: string | undefined;
   repos: readonly PreparedRepo[];
   /** The target branch, when the task's log or its factory names one; else the default branch. */
   base: string | undefined;
@@ -119,15 +123,19 @@ function declaredBases(scope: Scope): string[] {
   });
 }
 
+/** The runtime's copy of the factory's files the task ran under, when there is one. */
+function filesOf(store: Store, taskId: string): DigestedFactory | undefined {
+  const { digest } = factoryState(store, taskId);
+  return digest === undefined ? undefined : factoryCopy(store, digest);
+}
+
 /**
  * The branch the task's work goes to, when something names it: the one its last delivery or
- * target sync recorded, else the one its factory's files declare (the runtime's copy of the files
- * the task ran under). Not the branch of the task it was started on top of: that one is itself on
- * its way to the default branch.
+ * target sync recorded, else the one its factory's files declare. Not the branch of the task it
+ * was started on top of: that one is itself on its way to the default branch.
  */
 function namedBase(
-  store: Store,
-  taskId: string,
+  files: DigestedFactory | undefined,
   events: readonly OfsEvent[],
 ): string | undefined {
   let recorded: string | undefined;
@@ -139,9 +147,7 @@ function namedBase(
       recorded = event.payload.base ?? recorded;
   if (recorded !== undefined && recorded !== taskOnto(events)?.branch)
     return recorded;
-  const { digest } = factoryState(store, taskId);
-  if (digest === undefined) return undefined;
-  const root = factoryCopy(store, digest)?.blueprint?.root;
+  const root = files?.blueprint?.root;
   const declared = new Set(root === undefined ? [] : declaredBases(root));
   // Stages that name different branches do not say which one this task was for.
   return declared.size === 1 ? [...declared][0] : undefined;
@@ -177,11 +183,14 @@ function workOf(
     "task.retried",
   ]);
   const repos = workspaceRecord(events)?.repos ?? [];
+  // A task without a repository has no work to find, so its files are not read.
+  const files = repos.length === 0 ? undefined : filesOf(store, task.id);
   return {
     task,
     namedAfter: namedAfter(events),
+    tag: taskTagSetting(xofs(files?.ext ?? {}, "factory")["taskTag"]),
     repos,
-    base: repos.length === 0 ? undefined : namedBase(store, task.id, events),
+    base: namedBase(files, events),
     synced: syncedTarget(events),
     seen: new Map(),
     tested,

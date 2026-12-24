@@ -175,6 +175,20 @@ describe("a hand", () => {
     expect(found.hands.count.value).toBe(0);
     expect(found.failedResolved.value).toBe(1);
   });
+
+  it("is a delegate's retry and resolution, and its cancel a change of mind, exactly as a person's", () => {
+    const delegate = { ...PERSON, by: "delegate", delegate: "night", for: "a" };
+    const counted = (who: Payload) => [
+      totalOf(ended("t-1", "completed", [ev("task.retried", who)])),
+      totalOf(ended("t-1", "failed", [ev("task.resolved", who)])),
+      totalOf(ended("t-1", "cancelled", [ev("task.cancelled", who)])),
+    ];
+    const [retry, resolve, cancel] = counted(delegate);
+    expect(retry?.hands.count.value).toBe(1);
+    expect(resolve?.hands.count.value).toBe(1);
+    expect(cancel?.changesOfMind.count.value).toBe(1);
+    expect(counted(delegate)).toEqual(counted(PERSON));
+  });
 });
 
 describe("a change of mind", () => {

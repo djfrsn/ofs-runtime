@@ -1,12 +1,14 @@
 /**
  * Delegates: the named answerers a person declares in the machine config so that an agent of
  * theirs may answer a gate for them (`ofs answer <gate> <choice> --as <delegate>`, docs/cli.md),
- * or accept a change of a factory's files (`ofs accept <task> --as <delegate>`).
+ * accept a change of a factory's files (`ofs accept <task> --as <delegate>`), or give a person's
+ * command for a task (`ofs retry | cancel | resolve | say <task> --as <delegate>`).
  *
  * This module holds the shape only — the schema of the config's `delegates` map and the
- * functions that say whether a rule covers a gate or a factory. Whether a given answer is
- * allowed, and the refusal when it is not, is `src/runtime/delegate.ts` (for accepting,
- * `delegate-accept.ts` beside it); nothing of the agent-facing API reaches those modules.
+ * functions that say whether a rule covers a gate, a factory or a command. Whether a given answer
+ * is allowed, and the refusal when it is not, is `src/runtime/delegate.ts` (for accepting and for
+ * the commands, `delegate-accept.ts` and `delegate-commands.ts` beside it); nothing of the
+ * agent-facing API reaches those modules.
  */
 import { z } from "zod";
 
@@ -37,18 +39,38 @@ const delegateRuleSchema = z
 /** One factory whose changed files a delegate may accept for a task. */
 const acceptRuleSchema = z.object({ factory: oneFactory }).strict();
 
+/** The commands of a person for a task that a delegate may be given, each by its own name. */
+const DELEGABLE_COMMANDS = ["retry", "cancel", "resolve", "say"] as const;
+export type DelegableCommand = (typeof DELEGABLE_COMMANDS)[number];
+
+/** One factory, and the commands a delegate may give for its tasks. */
+const commandRuleSchema = z
+  .object({
+    factory: oneFactory,
+    commands: z
+      .array(
+        z.enum(DELEGABLE_COMMANDS, {
+          error: `must be a command a delegate can be given: ${DELEGABLE_COMMANDS.join(", ")}`,
+        }),
+      )
+      .min(1),
+  })
+  .strict();
+
 /**
- * What a delegate may do. `accept` is absent in a config written before it existed: such a
- * delegate accepts nothing. `gates` may be left out only by a delegate that has `accept`.
+ * What a delegate may do. `accept` and `commands` are absent in a config written before they
+ * existed: such a delegate accepts nothing and gives no command. Each list may be left out, but
+ * not all three.
  */
 const delegateSchema = z
   .object({
     gates: z.array(delegateRuleSchema).optional(),
     accept: z.array(acceptRuleSchema).optional(),
+    commands: z.array(commandRuleSchema).optional(),
   })
   .strict()
-  .refine((d) => d.gates !== undefined || d.accept !== undefined, {
-    message: "needs gates, accept or both",
+  .refine((d) => (d.gates ?? d.accept ?? d.commands) !== undefined, {
+    message: "needs at least one of gates, accept and commands",
   });
 
 /** The machine config's `delegates`: a delegate's name to what it may do for the person. */
@@ -64,6 +86,8 @@ export type DelegateRule = z.output<typeof delegateRuleSchema>;
 export type DelegateMapping = z.output<typeof delegateSchema>;
 /** One entry of `accept`; it is written into `factory.accepted` exactly as it stands here. */
 export type AcceptRule = z.output<typeof acceptRuleSchema>;
+/** One entry of `commands`; it is written into the command's event exactly as it stands here. */
+export type CommandRule = z.output<typeof commandRuleSchema>;
 
 /** The gate a delegate is asked to answer: where it is, by the names the rules use. */
 export interface GatePlace {
@@ -101,6 +125,19 @@ export function acceptRuleFor(
 ): AcceptRule | undefined {
   return mapping.accept?.find(
     (rule) => rule.factory === factory.id || rule.factory === factory.name,
+  );
+}
+
+/** The entry of `commands` that gives `command` in the factory; `undefined` when none does. */
+export function commandRuleFor(
+  mapping: DelegateMapping,
+  factory: { id: string; name: string },
+  command: DelegableCommand,
+): CommandRule | undefined {
+  return mapping.commands?.find(
+    (rule) =>
+      (rule.factory === factory.id || rule.factory === factory.name) &&
+      rule.commands.includes(command),
   );
 }
 

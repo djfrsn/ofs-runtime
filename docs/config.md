@@ -138,7 +138,8 @@ identities:
 # `*` is refused. `stage` narrows the rule to one stage's gate; without `answers` the rule allows
 # every answer the gate declares. A gate with `x-ofs.answeredBy: person` refuses every delegate.
 # `accept` names the factories whose changed files the delegate may accept for a task
-# (`ofs accept <task> --as <name>`); left out, none.
+# (`ofs accept <task> --as <name>`); left out, none. `commands` gives it commands for the tasks
+# of a factory: retry, cancel, resolve, say (`ofs retry <task> --as <name>`); left out, none.
 delegates:
   foreman-bot:
     gates:
@@ -150,6 +151,9 @@ delegates:
         gate: ship
     accept:
       - factory: web-factory
+    commands:
+      - factory: web-factory
+        commands: [retry, say]
 
 # Your name on the events you cause (docs/events.md, "Who caused an event"). Left out, it is the
 # operating system's user name; the variable OFS_ACTOR wins over both.
@@ -194,7 +198,7 @@ prices:
 | `mcp.autoStart` | `true` | When `start_task` (MCP) queues a task and no `ofs start` process is alive, start a detached `ofs start --drain`. With `false` the task stays queued until the user runs `ofs start`. |
 | `identities` | none | Identity name (letters, digits, `-`, `_`) to one source: `{ source: gh }`, `{ source: env, name: <VARIABLE> }`, `{ source: command, run: [<program>, <arg>…] }` or `{ source: app, appId, installationId, keyFile }`. A delivering stage names one with `x-ofs.deliver.as` and the `gh` commands of that delivery act as it ([`delivery.md`](delivery.md#the-identity-a-delivery-acts-as)). An unknown key, an unknown source and a name that is not a name are refused with the config's other problems; `keyFile` must be absolute. The reserved name `default` means this machine's own `gh` sign-in and can only be declared as `{ source: gh }`. A name a factory uses and this file does not declare is an on-machine error (`identity/unmapped`), as an unmapped role is. |
 | `prices` | none | Token prices per model, over the built-in ones: `models` (model id to `{ input, cachedInput, cacheWrite?, output }` in US dollars per million tokens) and `aliases` (adapter name to the names that adapter reports for a model id of `models`). An entry replaces the built-in entry of the same model id as a whole. See "Token prices and the estimated cost of a turn" below. |
-| `delegates` | none | Delegate name (letters, digits, `-` and `_`) to `{ gates?: [ { factory, gate, stage?, answers? } … ], accept?: [ { factory } … ] }`, with at least one of the two. `accept` lists the factories whose changed files that delegate may accept for a task with `ofs accept <task> --as <name>`; a config without it declares no such delegate. `gates` lists the gates that delegate may answer for you with `ofs answer --as <name>`. `factory` names one factory by its id or its name; `*` is refused, in both lists, so several factories need one rule each. `stage` narrows a rule to the gate of one stage; a rule without it covers that gate in every stage that declares it. `answers` limits the rule to those choices; without it the rule allows every answer the gate declares. A rule is matched by the factory, the gate name and the stage, in that order, and the first rule that covers the gate is the one recorded in `gate.answered`. Unknown keys and a name with other characters are refused with the config's other problems. See [`cli.md`](cli.md#who-can-answer-a-gate). |
+| `delegates` | none | Delegate name (letters, digits, `-` and `_`) to `{ gates?: [ { factory, gate, stage?, answers? } … ], accept?: [ { factory } … ], commands?: [ { factory, commands } … ] }`, with at least one of the three. `accept` lists the factories whose changed files that delegate may accept for a task with `ofs accept <task> --as <name>`; a config without it declares no such delegate. `commands` lists, for one factory a rule, which of `retry`, `cancel`, `resolve` and `say` that delegate may run for its tasks with `--as <name>`; the default is none, a rule of `gates` or `accept` gives no command, and any other command name is refused ([`cli.md`](cli.md#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)). `gates` lists the gates that delegate may answer for you with `ofs answer --as <name>`. `factory` names one factory by its id or its name; `*` is refused, in all three lists, so several factories need one rule each. `stage` narrows a rule to the gate of one stage; a rule without it covers that gate in every stage that declares it. `answers` limits the rule to those choices; without it the rule allows every answer the gate declares. A rule is matched by the factory, the gate name and the stage, in that order, and the first rule that covers the gate is the one recorded in `gate.answered`. Unknown keys and a name with other characters are refused with the config's other problems. See [`cli.md`](cli.md#who-can-answer-a-gate). |
 
 ## How the runtime uses it
 

@@ -1,4 +1,4 @@
-/** Which tasks a commit's message names (`found-work-git.ts`, docs/cli.md, D-found-work-6). */
+/** Which tasks a commit's message names (`found-work-git.ts`, docs/cli.md, D-found-work-6, D-task-tag-2). */
 import { describe, expect, it } from "vitest";
 import { namedTasks } from "../../src/runtime/found-work-git.js";
 
@@ -11,8 +11,22 @@ describe("the tasks a commit's message names", () => {
     // The trailer counts beside other ids, and each of several trailers does.
     ["Fix it (task t-zzz999)\n\nTask: t-abc123", ["t-abc123"]],
     ["Both\n\nTask: t-abc123\nTask: t-def456", ["t-abc123", "t-def456"]],
-  ])("by a `Task:` line: %j", (message, ids) => {
+    // Read as a git trailer: any case, and blanks around the colon.
+    ["Fix\n\ntask: t-abc123", ["t-abc123"]],
+    ["Fix\n\nofs-task: t-abc123", ["t-abc123"]],
+    ["Fix\n\nOFS-Task :\tt-abc123", ["t-abc123"]],
+  ])("by a `Task:` or `ofs-task:` line: %j", (message, ids) => {
     expect(named(message)).toEqual(ids);
+    expect([...namedTasks(message, "acme-task")]).toEqual(ids);
+  });
+
+  it("by a line with the factory's own tag, in any case", () => {
+    const message = "Fix\n\nACME-task: t-abc123\nofs-task: t-def456";
+    expect([...namedTasks(message, "Acme-Task")]).toEqual([
+      "t-abc123",
+      "t-def456",
+    ]);
+    expect(named(message)).toEqual(["t-def456"]);
   });
 
   it.each([
@@ -33,7 +47,8 @@ describe("the tasks a commit's message names", () => {
     "ofs: implement (task t-abc123), after t-def456",
     "Two (task t-abc123) (task t-def456)",
     'Revert "ofs: implement (task t-abc123)"\n\nThis reverts commit 1234.',
-    "Fix\n\ntask: t-abc123",
+    "Fix\n\nacme-task: t-abc123",
+    "Revert it\n\nReverts-Task: t-abc123",
     "Fix\n\n> Task: t-abc123",
     "Nothing named",
   ])("not by %j", (message) => {

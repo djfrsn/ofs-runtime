@@ -188,7 +188,7 @@ describe("accessibility", () => {
         const overlays = [
           { open: "Open dialog", shows: "A dialog" },
           { open: "Open popover", shows: "A popover" },
-          { open: "Open commands", shows: "Go to runs" },
+          { open: "Open commands", shows: "Go to tasks" },
         ];
         for (const { open, shows } of overlays) {
           await button(page, open).click();

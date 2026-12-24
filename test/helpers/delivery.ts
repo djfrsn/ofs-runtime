@@ -119,6 +119,8 @@ export function writeDeliverFactory(
     forge?: string;
     /** The tracker the factory names (`x-ofs.tracker`). */
     tracker?: { name: string; url: string };
+    /** The tag of the line that names a task (`x-ofs.taskTag`). */
+    taskTag?: string;
     /** Close the description with the outcome of the factory's own review. */
     deliverReview?: boolean;
     /**
@@ -167,11 +169,14 @@ export function writeDeliverFactory(
   const tracker =
     options.tracker === undefined
       ? ""
-      : `x-ofs:
-  tracker:
+      : `  tracker:
     name: ${options.tracker.name}
     url: "${options.tracker.url}"
 `;
+  const taskTag =
+    options.taskTag === undefined ? "" : `  taskTag: ${options.taskTag}\n`;
+  const settings =
+    tracker + taskTag === "" ? "" : `x-ofs:\n${tracker}${taskTag}`;
   write(
     "factory.yaml",
     `schemaVersion: "0.2.0"
@@ -183,7 +188,7 @@ repositories:
     name: demo-app${options.forge === undefined ? "" : `\n    codeForge: ${options.forge}`}
 workerDefaults:
   model: test-model
-${tracker}blueprint:
+${settings}blueprint:
   worker: foreman
   start:
     to: implement

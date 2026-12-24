@@ -4,6 +4,7 @@
  * the commit at which the work was in the target.
  */
 import type { Git } from "../deliver/sync-git.js";
+import { DEFAULT_TASK_TAG } from "../deliver/tracker.js";
 
 /** The most commits of a target one look reads for a task, the newest ones (D-found-work-4). */
 const MAX_COMMITS = 300;
@@ -18,8 +19,13 @@ export interface TargetCommit {
   message: string;
 }
 
-/** The line that names the task a commit is the work of, written as `Co-Authored-By` is. */
-const TRAILER = /^Task: (t-[a-z0-9]{4,16})[ \t]*$/gm;
+/** A line that gives a task id to a tag, read as a git trailer: blanks may stand around the colon. */
+const TRAILER = /^([A-Za-z0-9-]+)[ \t]*:[ \t]*(t-[a-z0-9]{4,16})[ \t]*$/gm;
+/**
+ * The tags read whatever a factory names, in lower case: the default, and `Task`, which the runtime
+ * wrote before it. Commits made then, or by another machine, carry them (D-task-tag-2).
+ */
+const ALWAYS_READ = [DEFAULT_TASK_TAG, "task"];
 /** Any task id, as a word. */
 const ANY_ID = /(?<![\w-])t-[a-z0-9]{4,16}(?![\w-])/g;
 /**
@@ -31,13 +37,18 @@ const OWN_ID =
   /(?:^|[(;] ?|\b(?:work of|ofs runtime for) )(?:the )?(?:(?:[Ff]actory|[Dd]ogfood) )?[Tt]ask (?:[\w.#-]+ \()?t-[a-z0-9]{4,16}(?![\w-])/;
 
 /**
- * The tasks a commit's message says it is the work of. Every `Task: <id>` line counts. Without
- * one, a message that holds one task id only names that task when the id is written as `OWN_ID`
- * reads; the message of a revert quotes the one it takes back and names none (D-found-work-6).
+ * The tasks a commit's message says it is the work of. Every `<tag>: <id>` line counts whose tag is
+ * `tag`, the factory's own (`x-ofs.taskTag`), or one of `ALWAYS_READ`, in any case. Without one, a
+ * message that holds one task id only names that task when the id is written as `OWN_ID` reads; the
+ * message of a revert quotes the one it takes back and names none (D-found-work-6).
  */
-export function namedTasks(message: string): ReadonlySet<string> {
+export function namedTasks(message: string, tag?: string): ReadonlySet<string> {
   const text = message.replaceAll("\r", "");
-  const trailers = [...text.matchAll(TRAILER)].flatMap(([, id]) => id ?? []);
+  const tags = new Set(ALWAYS_READ);
+  if (tag !== undefined) tags.add(tag.toLowerCase());
+  const trailers = [...text.matchAll(TRAILER)].flatMap(([, key = "", id]) =>
+    id !== undefined && tags.has(key.toLowerCase()) ? [id] : [],
+  );
   if (trailers.length > 0) return new Set(trailers);
   const ids = new Set(text.match(ANY_ID));
   if (ids.size !== 1 || text.startsWith('Revert "')) return new Set();
@@ -78,6 +89,20 @@ export async function newCommits(
       message: fields[i + 3] ?? "",
     });
   return commits;
+}
+
+/** When `commit` was committed, in ms; git keeps whole seconds. */
+export async function committedAt(git: Git, commit: string): Promise<number> {
+  const read = await git([
+    "rev-list",
+    "--max-count=1",
+    "--no-commit-header",
+    "--format=%ct",
+    commit,
+  ]);
+  if (read.code !== 0)
+    throw new Error("git could not read the commits of the task");
+  return Number(read.stdout) * 1000;
 }
 
 /** Whether the change `from`..`head` changes nothing. */

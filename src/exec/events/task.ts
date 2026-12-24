@@ -3,6 +3,7 @@ import type { TaskOnto } from "../../deliver/stack-types.js";
 import type { Json } from "../../model/types.js";
 import type { Actor } from "../actor.js";
 import type {
+  DelegatedFields,
   RiskTier,
   TaskCriteriaPayload,
   TaskIntervenedPayload,
@@ -51,14 +52,14 @@ export interface TaskPayloadMap {
   "task.completed": { result: Json };
   "task.failed": { reason: string; step: string };
   /** `interactive`: whether the command ran in an interactive terminal (absent when not known). */
-  "task.cancelled": {
+  "task.cancelled": DelegatedFields & {
     reason: string;
     by: string;
     channel: string;
     interactive?: boolean;
     actor?: Actor;
   };
-  "task.retried": {
+  "task.retried": DelegatedFields & {
     by: string;
     channel: string;
     interactive?: boolean;
