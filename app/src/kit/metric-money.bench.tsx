@@ -160,7 +160,7 @@ const STATES: readonly BenchState[] = [
           ]}
           foot={{
             name: "Rework",
-            words: "61 stage visits above one",
+            words: "sent back 61×",
             amount: "≥ $95.93",
             to: TASKS,
           }}

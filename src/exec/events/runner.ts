@@ -16,6 +16,11 @@ export interface RunnerPayloadMap {
     actor?: Actor;
   };
   /**
+   * How long the task waited for a run slot before this run, counted by the process that runs it
+   * from its first ask. Written with `runner.started`, and only when the task waited.
+   */
+  "slot.waited": { waitedMs: number };
+  /**
    * `actor`: who asked for the stop (`ofs stop`), when one ended this run before its task did.
    * `branchTip`: the commit the task's branch was at when this run let go of it; absent for a task
    * without one git worktree and in a log written before it was recorded.

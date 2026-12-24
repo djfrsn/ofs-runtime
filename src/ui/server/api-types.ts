@@ -611,8 +611,48 @@ export interface TaskDetailView extends TaskRowView, StepInDetail {
   effort?: Record<string, string>;
   /** An `ofs start` process holds the lock: a task shown as `running` really has one running it. */
   runtimeAlive: boolean;
+  /** The last run's findings and how many runs there were; absent for a task without any. */
+  findings?: TaskFindingsView;
   /** The commit that may hold this failed task's work; absent when none waits for an answer. */
   nearMatch?: NearMatchView | undefined;
+}
+
+/** What the last command that declares `findings: true` printed (docs/guarantees.md). */
+export interface TaskFindingsView {
+  runs: number;
+  at: string;
+  stage?: string;
+  visit: number;
+  kind: "check" | "command";
+  /** `check <name>` or `stage <name>`. */
+  name: string;
+  /** The commit `before` was measured at. */
+  base?: string | undefined;
+  findings: FindingView[];
+  /** Why nothing was run. */
+  errors: string[];
+  /** Why the output could not be read; `findings` is then empty. */
+  unreadable?: string;
+}
+
+/** One guarantee of the application as that run found it. */
+export interface FindingView {
+  id: string;
+  kind: string;
+  status: "kept" | "broken" | "error";
+  says: string;
+  /** Null, with the reason beside it, when there is none; absent when no base was given. */
+  before?: number | null | undefined;
+  beforeReason?: string | undefined;
+  measured: number | null;
+  limit?: number | undefined;
+  /** On a ratchet, instead of `limit`. */
+  pin?: number | null | undefined;
+  /** Of the four numbers above. */
+  unit: string;
+  message: string;
+  command: string;
+  seconds: number;
 }
 
 /**

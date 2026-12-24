@@ -26,6 +26,9 @@ const SCRUB = [
   "GIT_PREFIX",
 ];
 
+/** git's messages untranslated, whatever the user's language: for a caller that reads them. */
+export const UNTRANSLATED = { LANGUAGE: "C" };
+
 function gitEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
   for (const name of SCRUB) delete env[name];

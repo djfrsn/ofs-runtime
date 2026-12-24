@@ -7,6 +7,7 @@ import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeEdgeChoice, insteadText } from "./edge-log.js";
 import { effortText } from "./effort.js";
 import { describeAutonomyEvent } from "../autonomy/text.js";
+import { describeFindingsEvent } from "./findings.js";
 import { describeGateEvent } from "./gate-log.js";
 import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
@@ -55,6 +56,7 @@ const RUNTIME_ONLY = new Set([
   "visit.counted",
   "turn.started",
   "session.configured",
+  "slot.waited",
 ]);
 
 /** Human-readable rendering, one line per event, indented by scope depth. */
@@ -179,6 +181,8 @@ function describeScopeEvent(
       const n = e.payload.pathCount;
       return `committed ${n} file${n === 1 ? "" : "s"} in ${e.payload.repository} as ${e.payload.commit.slice(0, 12)}`;
     }
+    case "workspace.lock_removed":
+      return `git lock removed: ${e.payload.file} (${e.payload.reason})`;
     default:
       return undefined;
   }
@@ -393,6 +397,12 @@ function describeResolvedEvent(e: OfsEvent): string | undefined {
   return resolvedLogText(e.payload, quote(e.payload.note));
 }
 
+/** How long the task waited for a run slot. */
+function describeSlotEvent(e: OfsEvent): string | undefined {
+  if (e.type !== "slot.waited") return undefined;
+  return `waited ${(e.payload.waitedMs / 1000).toFixed(1)}s for a run slot`;
+}
+
 /** The describers of the event families, tried in turn. */
 const DESCRIBERS = [
   describeTaskEvent,
@@ -403,6 +413,7 @@ const DESCRIBERS = [
   describeTurnEvent,
   describeOutputEvent,
   describeCommandEvent,
+  describeFindingsEvent,
   describeStepEvent,
   describeGateEvent,
   describeAutonomyEvent,
@@ -416,6 +427,7 @@ const DESCRIBERS = [
   describeProofEvent,
   describeSessionConfigured,
   describeMessageEvent,
+  describeSlotEvent,
 ];
 
 const targetText = (t: { kind: string; name?: string }): string =>

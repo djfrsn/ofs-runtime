@@ -67,7 +67,7 @@ describe("numbers: unit", () => {
     ).toBe("cancelled");
   });
 
-  it("rework is the visits above one, summed over stages", () => {
+  it("rework is how often the task was sent back; the visits per stage are the highest counted", () => {
     const facts = taskFacts("t-1", [
       ev("visit.counted", "x", { stage: "plan", payload: { visit: 1 } }),
       ev("visit.counted", "x", { stage: "implement", payload: { visit: 1 } }),
@@ -76,8 +76,8 @@ describe("numbers: unit", () => {
       ev("visit.counted", "x", { stage: "report", payload: { visit: 1 } }),
     ]);
     expect(facts.visits).toEqual({ plan: 2, implement: 3, report: 1 });
-    expect(reworkCount(facts)).toBe(3);
-    expect(reworkCount({ visits: {} })).toBe(0);
+    expect(reworkCount(facts)).toBe(1);
+    expect(reworkCount(taskFacts("t-1", []))).toBe(0);
   });
 
   it("a missing cost is counted as not reported, never as zero", () => {
@@ -416,7 +416,9 @@ describe("numbers: exact values on the fixture home", () => {
   });
 
   it("rework per task and time in the current state", () => {
-    expect(reworkCount(facts("storefront", "kickback"))).toBe(2);
+    // Plan, implement, and from a gate back to plan and on to implement: once, though two stages
+    // were entered again.
+    expect(reworkCount(facts("storefront", "kickback"))).toBe(1);
     expect(facts("storefront", "kickback").visits).toMatchObject({
       plan: 2,
       implement: 2,
