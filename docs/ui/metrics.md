@@ -170,7 +170,8 @@ the whole total of its session ([`harness.md`](../harness.md)). The report count
 the total less what the session had cost before it, the rule the harness uses for turns today, and
 the answer says so for a period that has any: `ownShares: { turns, lessUsd }`, how many turns were
 read so and how much lower the reported spend is for it. The page does not show it. Only this
-report reads the share; the other cost numbers of the runtime add up the cost as it was recorded.
+report and `ofs correct-models`, which counts as it does, read the share; the other cost numbers of
+the runtime add up the cost as it was recorded.
 
 **Two rules place a number in the range.** Spend is counted by the time a *turn* returned, whatever
 became of its task. A cost for each task or merge is counted by the time the *task* ended, over

@@ -30,7 +30,7 @@ const transcript = (...models: string[]) =>
     .join("\n");
 
 it("writes a line for a session with one model, and lists one with two and one without a transcript", async () => {
-  const { home, factory } = await aliasHome(temp);
+  const { home, factory, judged } = await aliasHome(temp, { unnamed: true });
   const transcripts = temp("transcripts");
   const write = (folder: string, session: string, text: string) => {
     mkdirSync(join(transcripts, folder), { recursive: true });
@@ -72,6 +72,10 @@ it("writes a line for a session with one model, and lists one with two and one w
     "s-two: its messages name claude-sonnet-5 and claude-haiku-4-5",
   );
   expect(first.stdout).toContain("s-judge: no transcript");
+  expect(first.stdout).toContain(
+    `conversation ${judged}:lost of task ${judged}: no one session is recorded for it`,
+  );
+  expect(first.stdout).toContain("left out: 3\n");
   expect(first.stdout).not.toContain("s-new");
 
   // The command takes the file as it is.

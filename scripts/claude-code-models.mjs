@@ -13,7 +13,8 @@
  *
  * It opens the factory's state read-only, reads the transcripts and writes the output file, nothing
  * else. A session whose messages name two models, one whose messages name none and one without a
- * transcript get no line and are listed. Run again, it writes the file anew.
+ * transcript get no line and are listed, and so is a conversation whose session is not known. Run
+ * again, it writes the file anew.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -36,7 +37,8 @@ const isAlias = (model = "") =>
 /**
  * The sessions whose completed turns name an alias. The log's session events say which session a
  * conversation is in; for a conversation they say nothing of (a judge's, in an old log) the stored
- * transcript of its turns does, when it names one session.
+ * transcript of its turns does, when it names one session. The conversations for which neither does
+ * are `unnamed`.
  */
 function aliasSessions(stateDb) {
   const db = new DatabaseSync(stateDb, { readOnly: true });
@@ -51,6 +53,7 @@ function aliasSessions(stateDb) {
       .all();
     const current = new Map();
     const sessions = new Set();
+    const unnamed = new Set();
     for (const { task_id: task, type, body } of events) {
       const { model, payload } = JSON.parse(body);
       const { sessionKey, sessionId } = payload;
@@ -65,9 +68,11 @@ function aliasSessions(stateDb) {
         const ids = stored.all(task, sessionKey);
         if (ids.length === 1) session = ids[0].id;
       }
-      if (session !== null) sessions.add(session);
+      if (session === null)
+        unnamed.add(`conversation ${sessionKey} of task ${task}`);
+      else sessions.add(session);
     }
-    return [...sessions];
+    return { sessions: [...sessions], unnamed: [...unnamed] };
   } finally {
     db.close();
   }
@@ -100,11 +105,14 @@ function main() {
     .filter((entry) => entry.isDirectory())
     .map(({ name }) => join(transcripts, name));
 
-  const lines = [];
-  const left = [];
-  for (const session of aliasSessions(
+  const { sessions, unnamed } = aliasSessions(
     join(home, "factories", factory, "state.db"),
-  )) {
+  );
+  const lines = [];
+  const left = unnamed.map(
+    (conversation) => `${conversation}: no one session is recorded for it`,
+  );
+  for (const session of sessions) {
     const files = folders
       .map((folder) => join(folder, `${session}.jsonl`))
       .filter((file) => existsSync(file));

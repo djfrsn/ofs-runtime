@@ -2704,8 +2704,11 @@ nothing was added; add it with: ofs correct-models models.txt --add
 With `--add` each of those turns gets a `turn.corrected` event ([`events.md`](events.md)) with the
 model, the third part of the line and who ran the command; anyone may, a person or an agent. No
 event is changed or removed: `ofs log` shows the turn as it was recorded and the correction. The
-spend report, Metrics, `ofs show` and the task's page read the corrected model. The last
-correction of a turn stands, so a wrong one is put right by another file.
+corrected model is read by the spend report, by the numbers of Metrics that are split by model, by
+the line `ofs show` has for each turn (`reportedEffort` with `--json`) and by the stage visits of
+the task's page. What names the model of something else than a turn keeps the recorded one: who
+made a decision, in `ofs show` and on the task's page, and who gave a review in its evidence. The
+last correction of a turn stands, so a wrong one is put right by another file.
 
 Every completed turn of a named session that stands under another model is corrected, one whose
 event names a version too: read the list before adding. A turn that already stands under the
@@ -2728,5 +2731,6 @@ node scripts/claude-code-models.mjs --factory <factory id> --out models.txt
 
 It reads the factory's state and Claude Code's transcripts (`--transcripts <dir>`, by default the
 folder `projects` of its config) and writes only the output file. A session whose messages name two
-models gets no line and is listed with both, as is a session without a transcript or whose
-messages name no model.
+models gets no line and is listed with both. Also listed, without a line, are a session that has no
+transcript or whose messages name no model, and a conversation with turns under an alias for which
+the factory's records do not name one session.

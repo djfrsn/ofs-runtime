@@ -89,10 +89,12 @@ function writer(store: Store, taskId: string, tick: () => void) {
  * `work` has two turns of `s-one` under `opus` with a load between them (recorded $2, then the
  * session's total, $5) and one of `s-two` under `sonnet` ($0.40). `judged` has a judge's turn under
  * `haiku` ($0.05), whose session `s-judge` only the stored transcript names, and a turn of `s-new`
- * whose event names a version ($1).
+ * whose event names a version ($1). With `unnamed`, `judged` has one more judge's turn under
+ * `haiku`, in the conversation `lost`, whose session nothing names.
  */
 export async function aliasHome(
   temp: (prefix: string) => string,
+  { unnamed = false } = {},
 ): Promise<AliasHome> {
   const home = temp("home");
   const env = personEnv({ OFS_HOME: home });
@@ -122,6 +124,7 @@ export async function aliasHome(
     two.turn("implementer", "claude-opus-5-6", 1);
     two.transcript("judge", "s-judge");
     two.turn("judge", "haiku", 0.05, "judge");
+    if (unnamed) two.turn("lost", "haiku", 0.05, "judge");
     return { home, factory: factory.id, work, judged };
   } finally {
     await runtime.close();
