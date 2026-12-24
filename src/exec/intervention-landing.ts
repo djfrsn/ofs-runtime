@@ -28,9 +28,29 @@ export function landingStages(stages: readonly Stage[]): Set<string> {
   return new Set(stages.filter(lands).map((stage) => stage.name));
 }
 
-/** What a landing's run says when it neither merged the pull request nor queued it. */
-const DID_NOTHING =
-  /^(?:landing: (?:checks (?:running|failed)|took in |the forge is working out |another change is landing|gh could not read the pull request)|waiting: a person must merge )/;
+/**
+ * What a landing's run says when it neither merged the pull request nor queued it: the waits of
+ * the shipped scripts (docs/delivery.md, "Landing") but those after which it may have. Those are
+ * the merge queue, a merge it asked for, a forge or a remote that did not answer, and a landing
+ * from before a restart that has not ended.
+ */
+const DID_NOTHING = new RegExp(
+  `^(?:waiting: a person must merge |landing: (?:${[
+    "checks (?:running|failed)",
+    "took in ",
+    "the forge is working out ",
+    "the forge did not take ",
+    "another change is landing",
+    "gh could not read the pull request",
+    // These begin with the name of the base.
+    "\\S+ could not be fetched from ",
+    "\\S+ moved while the change was checked",
+    "\\S+ at [0-9a-f]+ fails the check too",
+  ].join("|")}))`,
+);
+
+/** The results that are said of a pull request that is open and in no queue. */
+const NOT_LANDED = new Set(["behind", "failed", "broken"]);
 
 const Landed = z.looseObject({
   result: z.string(),
@@ -41,8 +61,8 @@ const Landed = z.looseObject({
 /** Whether the landing may have acted after its visit ended with `outputs`. */
 function actedAfter(outputs: Json, before: boolean): boolean {
   const said = Landed.safeParse(outputs).data;
-  // Both are said of a pull request that is open and in no queue: what came before is over.
-  if (said?.result === "behind" || said?.result === "failed") return false;
+  // What came before is over.
+  if (said !== undefined && NOT_LANDED.has(said.result)) return false;
   return before || !DID_NOTHING.test(said?.landing ?? "");
 }
 

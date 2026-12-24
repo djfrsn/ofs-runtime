@@ -80,16 +80,6 @@ describe("a landing's runs before the pull request is found merged", () => {
       true,
     ],
     [
-      "one that queued it and then found it out of the queue and behind",
-      [
-        start,
-        waited("landing: in the merge queue"),
-        start,
-        accepted({ result: "behind" }),
-      ],
-      false,
-    ],
-    [
       "one that ended in words the runtime does not know",
       [start, accepted({ result: "other" })],
       true,
@@ -97,6 +87,50 @@ describe("a landing's runs before the pull request is found merged", () => {
   ])("%s", (_name, events, may) => {
     expect(mayHaveLanded(log(...events), LAND)).toBe(may);
   });
+});
+
+describe("what a landing's run said, and a merge that is found after it", () => {
+  const AT = "3ff98582eed3";
+  /** Whether a merge the next run finds is recorded as somebody else's. */
+  const recorded = (...before: NewEvent[]) =>
+    mergedOutside(log(...before, start), "land", LAND, { result: "merged" })
+      .length === 1;
+
+  it.each([
+    "landing: checks failed once on test; running them again",
+    "landing: took in main, checks running again",
+    "landing: the forge is working out whether the branch merges into main",
+    "landing: the forge did not take https://forge.test/a/b/pull/1: not ready; asking again",
+    "landing: another change is landing (task t-other1)",
+    "landing: gh could not read the pull request, asking again",
+    "landing: main could not be fetched from origin, asking again",
+    "landing: release/2.x moved while the change was checked, landing again",
+    `landing: main at ${AT} fails the check too, without this change; trying again later`,
+    "waiting: a person must merge https://forge.test/a/b/pull/1",
+  ])("is recorded after a wait that did nothing: %s", (note) => {
+    expect(recorded(start, waited(note))).toBe(true);
+  });
+
+  it.each([
+    "landing: in the merge queue, position 2, checks running",
+    "landing: merging",
+    "landing: the forge did not answer, asking again (timeout)",
+    "landing: the forge is limiting requests (rate limit), asking again later",
+    "landing: origin did not take the push or answer, asking again",
+    "landing: this change's landing from before a restart is still ending, asking again",
+  ])("is not after a wait that may have landed it: %s", (note) => {
+    expect(recorded(start, waited(note))).toBe(false);
+  });
+
+  it.each(["behind", "failed", "broken"])(
+    "is recorded after the result %s, whatever came before it",
+    (result) => {
+      const queued = waited("landing: in the merge queue");
+      const ended = accepted({ result, reason: "why" });
+      expect(recorded(start, ended)).toBe(true);
+      expect(recorded(start, queued, start, ended)).toBe(true);
+    },
+  );
 });
 
 describe("a landing that ends with the pull request merged", () => {

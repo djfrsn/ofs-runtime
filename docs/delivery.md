@@ -1006,12 +1006,14 @@ stays what it was, a person's, also when the stage did nothing but move its bran
 and `LAND_BY` or `LAND_COMPLETE` in its environment. It ends with `result: merged`, and with
 `checked` or `note` beside it when it merged the pull request itself or has more to say of the
 merge; then nothing is recorded. Nothing is recorded either when an earlier run of it may have
-acted: one that was cut or failed, or that waited with a note other than those the shipped script
-gives for running or failed checks, a branch it took in, a pull request `gh` could not read, a
-forge that is working out whether it can merge, another change that is landing, or a person who
-must merge. A script of your own that merges and reports it in one run has to say `checked`, or
-its merge is recorded as somebody else's. With `LAND_BY: person` the merge is always a person's, so
-it is recorded (D-noticed-3).
+acted: one that was cut or ended without a result, or that waited with a note other than those the
+shipped scripts give for running or failed checks, a branch it took in, a pull request `gh` could
+not read, a forge that is working out whether it can merge or did not take it, another change that
+is landing, a base that could not be fetched, moved during the check or fails the check too, or a
+person who must merge. The results `behind`, `failed` and `broken` say that the pull request did
+not land, so a merge found after one of them is recorded. A script of your own that merges and
+reports it in one run has to say `checked`, or its merge is recorded as somebody else's. With
+`LAND_BY: person` the merge is always a person's, so it is recorded (D-noticed-3).
 
 **What it cannot see:**
 
