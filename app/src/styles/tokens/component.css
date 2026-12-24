@@ -28,6 +28,8 @@
   --ofs-size-nav-row: 36px;
   --ofs-size-button: 36px;
   --ofs-size-icon-button: 32px;
+  /* The least a card is wide beside another, in a grid that wraps. */
+  --ofs-size-card-least: 280px;
   --ofs-size-node: 36px;
   --ofs-diagram-gate-dash: 3px 2px;
   --ofs-size-canvas-foot: 64px;

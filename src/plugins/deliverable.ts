@@ -100,6 +100,22 @@ export function readDue(
   }
 }
 
+/** Which of these ids are tasks of the factory. */
+export function knownTasks(
+  factory: RegisteredFactory,
+  ids: readonly string[],
+  env: NodeJS.ProcessEnv,
+): ReadonlySet<string> {
+  if (ids.length === 0) return new Set();
+  const home = openReadHome({ env });
+  try {
+    const store = home.storeOrNone(factory);
+    return new Set(ids.filter((id) => store?.getTask(id) !== undefined));
+  } finally {
+    home.close();
+  }
+}
+
 /** How many events after a cursor can be delivered; `limit` stands for that many or more. */
 export function countDue(
   factory: RegisteredFactory,
