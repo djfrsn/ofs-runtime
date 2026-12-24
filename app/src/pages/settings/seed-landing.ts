@@ -4,7 +4,7 @@ import { minutesAgo } from "../../data/made-up.ts";
 import { UNBROKEN } from "../../kit/samples.ts";
 import { SHOP } from "./seed.ts";
 
-const ON = { automation: "main-red", on: true };
+const ON = { automation: "self-healing", on: true };
 
 /** A file that says none of it. */
 export const UNSAID: LandingResponse = {

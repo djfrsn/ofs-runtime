@@ -13,7 +13,8 @@
 //               `failedJobs` and the end of their output in `logs`. A commit is sent back for
 //               its checks once: when the implementer changed nothing after that, the verdict
 //               decides
-//       unused  there is no result to use (the limit passed, or none can come): the verdict
+//       unused  there is no result to use (the limit passed, none can come, or the base's newest
+//               commit fails the same checks, so they say nothing of this change): the verdict
 //               decides, and `reason` says why
 //   75  the checks have not ended: { "waiting": "early checks: ..." }; run again later
 //   1   a setting is missing or wrong, with one sentence on standard error.
@@ -33,7 +34,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import { HOST, readCommit, REPOSITORY, requiredChecks, standing } from "../poll/main.mjs";
+import { failing, HOST, readCommit, REPOSITORY, requiredChecks, standing } from "../poll/main.mjs";
 import { answer, ask, gh, isFailed, jobsPath, logCall, plain, READ, runsPath } from "./queue.mjs";
 
 const RETRY = 75;
@@ -162,6 +163,13 @@ function look(at, commit, short) {
     return { checks: "green", reason: `the required checks passed on ${short}` };
   if (now.state === "failed") {
     const names = now.failed.map((check) => check.name).join(", ");
+    // The forge checks the change on top of the base: a red base is not this change's to mend.
+    const there = failing(readCommit(at.base), required);
+    if (now.failed.every((check) => there.has(check.name)))
+      return {
+        checks: "unused",
+        reason: plain(`${at.base} itself fails what failed on ${short}: ${names}`, 500),
+      };
     return {
       checks: "red",
       reason: plain(`required checks failed on ${short}: ${names}`, 500),

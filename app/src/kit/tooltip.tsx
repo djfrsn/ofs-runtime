@@ -9,6 +9,31 @@ import {
 } from "react";
 import "./tooltip.css";
 
+/** From a card to what it stands under, with the room every popup keeps. */
+const CARD_GAP = 8;
+
+/** Over or beside its control; a card hangs from the start of what it stands under. */
+const placed = (
+  side: "top" | "right",
+  title: string | undefined,
+  under: RefObject<HTMLElement | null> | undefined,
+) => ({
+  ...(title === undefined
+    ? { side }
+    : {
+        side: "bottom" as const,
+        align: "start" as const,
+        sideOffset: CARD_GAP,
+      }),
+  ...(under !== undefined && { anchor: under }),
+});
+
+/** The heading of a card, over its words. */
+const Heading = ({ title }: { readonly title: string | undefined }) =>
+  title === undefined ? null : (
+    <span className="kit-tooltip-title">{title}</span>
+  );
+
 export function Tooltip(props: {
   /** Never the only place something is said: a finger cannot hover. */
   readonly text: string;
@@ -30,9 +55,12 @@ export function Tooltip(props: {
    * an element outside that list. Beside the control without it.
    */
   readonly within?: RefObject<HTMLElement | null>;
+  /** A heading over the words: they are then a small card, under `under` where it is given. */
+  readonly title?: string;
+  readonly under?: RefObject<HTMLElement | null>;
 }) {
   const { text, children, open = false } = props;
-  const { side = "top", disabled = false, stays = false } = props;
+  const { side = "top", disabled = false, stays = false, title } = props;
   const [shown, setShown] = useState(false);
   const id = useId();
   const place = useRef<HTMLSpanElement>(null);
@@ -53,9 +81,15 @@ export function Tooltip(props: {
         <Base.Positioner
           className="kit-place"
           positionMethod="fixed"
-          side={side}
+          {...placed(side, title, props.under)}
         >
-          <Base.Popup id={id} role="tooltip" className="kit-popup kit-tooltip">
+          <Base.Popup
+            id={id}
+            role="tooltip"
+            className="kit-popup kit-tooltip"
+            data-look={title === undefined ? undefined : "card"}
+          >
+            <Heading title={title} />
             {text}
           </Base.Popup>
         </Base.Positioner>

@@ -62,6 +62,13 @@ you installed. If that fails you get its output in this same conversation and fi
 After review, delivery runs clean installs and the full gate again. A failed delivery check starts
 a new implementation visit with the output. Fix the failure and expect a fresh review.
 
+When the outputs above hold a stage `land` whose `result` is `broken`, the change was approved and
+its landing failed: this is a failed landing and not a review, unless a later review among the
+outputs has findings. Main's newest commit with the change on it does not pass the full gate, and
+nothing was pushed. `reason` holds the end of the output. When there is a `start`, main has moved
+since this branch last took it in: do what `start` says first, if the branch does not hold that
+commit yet, and then fix what fails on the two together.
+
 If the runtime's run failed in a test your change cannot have touched, run that test file alone.
 If it passes alone, say so in your summary and name the test; do not raise a timeout, add a retry
 or skip the test.

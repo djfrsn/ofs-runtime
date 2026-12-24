@@ -201,7 +201,7 @@ export function EfficiencyTab({ shown }: { readonly shown: SpendShown }) {
           <HeadlineCard key={item.id} item={item} shown={shown} />
         ))}
       </Grid>
-      <Grid columns={24} gap="medium">
+      <Grid columns={24} gap="medium" wraps>
         <Item span={24}>
           <SpendCard
             own

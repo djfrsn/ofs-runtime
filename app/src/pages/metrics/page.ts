@@ -3,5 +3,6 @@ import type { PageEntry } from "../registry.ts";
 
 export const PAGE: PageEntry = {
   id: "metrics",
+  bare: true,
   load: () => import("./metrics.tsx"),
 };

@@ -46,11 +46,16 @@ interface Columns extends CSSProperties {
 export function Grid({
   gap = "medium",
   columns,
+  wraps,
   children,
-}: Box & { readonly columns: number }) {
+}: Box & {
+  readonly columns: number;
+  /** A part that would be too narrow in its columns goes to a line of its own. */
+  readonly wraps?: boolean;
+}) {
   const style: Columns = { "--columns": columns };
   return (
-    <div className="ofs-grid" data-gap={gap} style={style}>
+    <div className="ofs-grid" data-gap={gap} data-wraps={wraps} style={style}>
       {children}
     </div>
   );
