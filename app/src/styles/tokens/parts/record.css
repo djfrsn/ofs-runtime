@@ -9,8 +9,17 @@
   --ofs-size-record-side: 300px;
   --ofs-size-record-side-most: 360px;
   --ofs-size-record-columns: 28px;
-  /* What a record was asked for, as a bubble at the end of its line; the label of a fact. */
-  --ofs-size-record-bubble: 560px;
+  /*
+   * What a record was asked for, as a bubble at the end of its line: as wide as the column when
+   * it is long, and no taller than this, where it scrolls. The label of a fact.
+   */
+  --ofs-size-record-bubble-most: 248px;
+  /* A name of the code in those words: a shade of the bubble's own colour. */
+  --ofs-accent-bubble-code: color-mix(
+    in srgb,
+    var(--ofs-accent) 10%,
+    transparent
+  );
   --ofs-pad-record-bubble: 11px 14px;
   --ofs-size-record-label: 96px;
   /* What a trigger asked for, as a card; and the place of what happened while nothing has. */

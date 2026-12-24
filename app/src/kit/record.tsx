@@ -91,16 +91,24 @@ export const RecordBody = (props: { readonly children: ReactNode }) => (
   <div className="ofs-record-page-body">{props.children}</div>
 );
 
-/** What was asked for, in the words it was asked in. */
+/**
+ * What was asked for, in the words it was asked in. A short one is a bubble at the end of its
+ * line; a long one takes the width of the column and scrolls inside a bounded height, so what
+ * happened is never pushed off the page. Its text is drawn by what is given (Markdown).
+ */
 export const RequestBubble = (props: {
-  readonly text: string;
-  /** For a screen reader: whose words they are. */
+  /** Whose words they are: the name of the region. */
   readonly label: string;
+  readonly children: ReactNode;
 }) => (
-  <p className="ofs-record-page-bubble">
-    <span className="kit-spoken">{props.label}: </span>
-    {props.text}
-  </p>
+  // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls is reached by keyboard
+  <section
+    className="ofs-record-page-bubble"
+    aria-label={props.label}
+    tabIndex={0}
+  >
+    {props.children}
+  </section>
 );
 
 /** What was asked for by something that is not a person: where it came from, over its words. */
