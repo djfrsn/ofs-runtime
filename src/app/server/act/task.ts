@@ -88,9 +88,9 @@ async function asPerson(
   }
 }
 
-/** Why a delegate may not give a command that is a person's alone. */
+/** Why a delegate may not give a command that the page gives for a person alone. */
 const personOnly = (act: TaskAct["act"], name: string) =>
-  `only a person may ${act === "say" ? "write to" : act} a task, and this control room acts as the delegate ${JSON.stringify(name)}: run the command in your own terminal`;
+  `only a person may ${act === "say" ? "write to" : act} a task from the page, and this control room acts as the delegate ${JSON.stringify(name)}: run the command in your own terminal, or with --as where \`delegates.<name>.commands\` in config.yaml gives it to the delegate`;
 
 /** The refusal the page is told, in the runtime's own sentence; anything else names no cause. */
 function refusalOf(error: unknown, command: string, home: string): ActRefused {
