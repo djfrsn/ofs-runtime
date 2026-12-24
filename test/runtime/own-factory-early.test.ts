@@ -17,7 +17,12 @@ import type { Json, TurnRequest } from "../../src/model/types.js";
 import { readConfig } from "../../src/registry/config.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { lastReview } from "../../src/ui/server/api/evidence.js";
-import { FAILED_JOB, FAILED_LINE, red } from "../factory/early-forge.js";
+import {
+  FAILED_JOB,
+  FAILED_LINE,
+  red,
+  redTwice,
+} from "../factory/early-forge.js";
 import { commitAt, requires } from "../factory/mend-forge.js";
 import {
   git,
@@ -276,7 +281,7 @@ describe.concurrent("factory/ with the early checks", () => {
   it("opens a draft before the review, and sends the change back with the findings and the failed checks in one round, and an approved one when its checks failed", async () => {
     const s = await setup([
       { verdict: "changes_requested", forge: red },
-      { forge: red },
+      { forge: (commit) => redTwice(commit) },
       { forge: GREEN },
     ]);
     const task = await s.run();
