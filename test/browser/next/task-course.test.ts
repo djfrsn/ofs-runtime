@@ -13,7 +13,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
-import { settled, style } from "./support.js";
+import { inEachScheme, settled, style } from "./support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -66,32 +66,29 @@ const opened = async (page: Page, words: RegExp) => {
 };
 
 describe("every state of what a task's stages did", () => {
-  for (const colorScheme of ["light", "dark"] as const)
-    it.each(STATES)(
-      `%s (${colorScheme}): it says so, axe finds nothing, and nothing is wider than it is seen`,
-      async (state, words) => {
-        await on(
-          `/workbench/shell?state=task/${state}`,
-          async (page) => {
-            await opened(page, words);
-            mkdirSync(SHOTS, { recursive: true });
-            await page.screenshot({
-              path: join(SHOTS, `next-task-${state}-${colorScheme}.png`),
-            });
-            expect(await axeFinds(page)).toEqual([]);
-            const wider = await page.evaluate<number[]>(
-              "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages, .ofs-pull, .ofs-wait, .ofs-round-card, .ofs-body-back')].map((e) => e.scrollWidth - e.clientWidth)",
-            );
-            expect(wider.filter((width) => width > 0)).toEqual([]);
-            // Nothing says "run" for a task; a stage runs, and a command is started again.
-            expect(await page.locator("main").innerText()).not.toMatch(
-              /\b(?<!has )runs?\b(?! again)/,
-            );
-          },
-          { colorScheme },
-        );
-      },
-    );
+  it.each(STATES)(
+    "%s, in light and in dark: it says so, axe finds nothing, and nothing is wider than it is seen",
+    async (state, words) => {
+      await on(`/workbench/shell?state=task/${state}`, (page) =>
+        inEachScheme(page, async (colorScheme) => {
+          await opened(page, words);
+          mkdirSync(SHOTS, { recursive: true });
+          await page.screenshot({
+            path: join(SHOTS, `next-task-${state}-${colorScheme}.png`),
+          });
+          expect(await axeFinds(page)).toEqual([]);
+          const wider = await page.evaluate<number[]>(
+            "[document.documentElement, ...document.querySelectorAll('main, .ofs-record-page, .ofs-stages, .ofs-pull, .ofs-wait, .ofs-round-card, .ofs-body-back')].map((e) => e.scrollWidth - e.clientWidth)",
+          );
+          expect(wider.filter((width) => width > 0)).toEqual([]);
+          // Nothing says "run" for a task; a stage runs, and a command is started again.
+          expect(await page.locator("main").innerText()).not.toMatch(
+            /\b(?<!has )runs?\b(?! again)/,
+          );
+        }),
+      );
+    },
+  );
 });
 
 describe("when the stream breaks and returns", () => {

@@ -11,7 +11,7 @@ import { everyState } from "./every-state.js";
 import { SECTIONS } from "./sections.js";
 import { servedSections, state } from "./support.js";
 
-const onSection = servedSections();
+const onSection = servedSections({ onePage: true });
 
 /** How many marks of something live the section shows, by section: counted as the page appears. */
 const liveMarks = new Map<string, number>();
