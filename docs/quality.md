@@ -38,6 +38,11 @@ every pull request from a fork, goes to GitHub's runners. Without the variable n
 A job already waiting for the team's runners when they stop keeps waiting: pause between runs,
 or cancel the run and start it again.
 
+On such a machine, put the runners' work folder on a Dev Drive: on the first one, the
+antivirus used more of the processor than the tests did until it was. A Dev Drive gives no short
+names, so there the tests run under the long path, and the short one is tested only on GitHub's
+runners.
+
 **The required checks only gather.** `test` and `test-windows` are the names the repository's
 rules require, and each has one step: every job it needs must have ended as a success. A part that
 failed, was cancelled, was ended at its ceiling or did not run fails the check; a check that was

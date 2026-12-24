@@ -438,15 +438,17 @@ jobs:
         shell: pwsh
         run: |
           $drive = (Split-Path -Qualifier $env:RUNNER_TEMP)
-          # Needs an administrator, which the team's own runners are not: there the drive has
-          # short names already, and the check below still fails when the folder got none.
+          # Needs an administrator, which a team's own runners are not, and a drive that has
+          # short names, which a Dev Drive (ReFS) has not: there the tests run under the long
+          # name, and GitHub's runners are where the short one is tested.
           fsutil 8dot3name set $drive 0
           $global:LASTEXITCODE = 0
           $long = Join-Path $env:RUNNER_TEMP "ofs-tests-temp"
           New-Item -ItemType Directory -Force $long | Out-Null
           $short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($long).ShortPath
           "The temp folder of the tests: $short (long form $long)"
-          if ($short -eq $long) { throw "$long has no short name" }
+          if ($short -eq $long -and $env:RUNNER_ENVIRONMENT -ne "self-hosted") { throw "$long has no short name" }
+          if ($short -eq $long) { "::notice::The tests run under a long path here: this drive gives no short names." }
           "TEMP=$short" >> $env:GITHUB_ENV
           "TMP=$short" >> $env:GITHUB_ENV
       - name: Unit tests
