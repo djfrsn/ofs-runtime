@@ -184,6 +184,13 @@ export const SAYS_WORK = {
       ),
     ),
   "turn.completed": turnCompleted,
+  "turn.corrected": (p) =>
+    plain(
+      "info",
+      `Turn #${num(p["seq"]) ?? "?"} corrected: it ran on `,
+      { code: str(p["model"]) ?? "?" },
+      ...quiet(str(p["source"]), str(obj(p["actor"])["name"])),
+    ),
   "message.sent": (p) => ({
     ...plain(
       "send",

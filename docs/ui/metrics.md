@@ -165,6 +165,13 @@ what is left out: `plus ~$19.24 estimated over 68 turns · 34 turns reported no 
 falls as the cost rises (pull requests for $1,000) is written `≤`. A sum with no reported cost is
 "Not recorded" on a card and `~$0.20` or "not reported" in a row, never `$0`.
 
+**A turn counts with its own share.** The first turn after a loaded session was once recorded with
+the whole total of its session ([`harness.md`](../harness.md)). The report counts such a turn with
+the total less what the session had cost before it, the rule the harness uses for turns today, and
+the answer says so for a period that has any: `ownShares: { turns, lessUsd }`, how many turns were
+read so and how much lower the reported spend is for it. The page does not show it. Only this
+report reads the share; the other cost numbers of the runtime add up the cost as it was recorded.
+
 **Two rules place a number in the range.** Spend is counted by the time a *turn* returned, whatever
 became of its task. A cost for each task or merge is counted by the time the *task* ended, over
 every turn the task ever had. Weeks start on Monday where the server is, and the answer names each by that day (`2026-03-02`), which the page writes as it stands.
@@ -178,8 +185,9 @@ taking its target in, and a delivered task is not a merged one; neither is count
 
 **Spend** has three numbers (Reported spend with its change, Daily average over the days of the
 range, Scorer spend: the turns of kind `judge`, apart), **Spend by week** as columns with the
-running week lighter, and **Spend by model** as bars, a model named as each turn's event names it:
-a model with only estimated cost is striped and marked `~`, one whose turns reported nothing has their
+running week lighter, and **Spend by model** as bars, a model named as each turn's event names it, or as
+a later correction of the turn does ([`ofs correct-models`](../cli.md#correcting-the-model-of-past-turns)):
+a name without a digit (`opus`) is an alias and its row says "version not recorded" under it, a model with only estimated cost is striped and marked `~`, one whose turns reported nothing has their
 count in place of an amount (the board has one row for all such turns, which hid whose they were), and under the rows **Rework** says how often the tasks that finished were sent
 back (counted as the task list counts it, not as the Reliability tab's visits by stage), and what the
 stage turns of those tasks cost in every visit of a stage after its first.

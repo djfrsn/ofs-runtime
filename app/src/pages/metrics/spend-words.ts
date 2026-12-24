@@ -26,6 +26,14 @@ export const several = (count: number) => WHOLE.format(count);
 const turnsOf = (count: number) =>
   `${several(count)} ${count === 1 ? "turn" : "turns"}`;
 
+/**
+ * Whether a model's name says which version it is: a name without a digit (`opus`, `opus[1m]`) is
+ * an alias, which means another model from one month to the next. What is in brackets is no part
+ * of the name.
+ */
+export const namesVersion = (model: string) =>
+  /\d/.test(model.replace(/\[.*\]$/, ""));
+
 /** Whether the sum leaves a turn out: one whose cost was estimated, or not reported at all. */
 export const isLowerBound = (cost: CostData) =>
   cost.estimated > 0 || cost.notReported > 0;

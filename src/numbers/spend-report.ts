@@ -54,6 +54,11 @@ interface SpendPeriod {
   dailyUsd: number | null;
   completed: TasksCost;
   merged: MergedCost;
+  /**
+   * The turns of `spend` that were recorded with the whole total of their session and count with
+   * their own share, and how much lower `spend.usd` is for it. Absent when there is none.
+   */
+  ownShares?: { turns: number; lessUsd: number };
 }
 
 export interface SpendWeek {
@@ -84,7 +89,7 @@ interface ExpensiveTask {
 export interface SpendReport extends SpendPeriod {
   previous?: SpendPeriod;
   weeks: SpendWeek[];
-  /** By the model a turn's event names; `null` for turns that name none. Most first. */
+  /** By the model of each turn (`TurnSpend.model`); `null` for turns that name none. Most first. */
   byModel: { model: string | null; cost: CostSum }[];
   /** `rounds`: how often the finished tasks were sent back. `tasks`: those sent back at all. */
   rework: { rounds: number; tasks: string[]; cost: CostSum };
@@ -117,6 +122,18 @@ const costOfTurns = (turns: readonly TurnSpend[]): CostSum => {
   for (const turn of turns) addTurnCost(sum, turn.usage);
   return sum;
 };
+
+/** What counting turns with their own share took off the sum; no field when no turn needed it. */
+function ownSharesOf(
+  turns: readonly TurnSpend[],
+): Pick<SpendPeriod, "ownShares"> {
+  const over = turns.flatMap(({ overUsd }) =>
+    overUsd === undefined ? [] : [overUsd],
+  );
+  if (over.length === 0) return {};
+  const lessUsd = round(over.reduce((a, b) => a + b, 0));
+  return { ownShares: { turns: over.length, lessUsd } };
+}
 
 /** Whether a sum holds any amount, reported or estimated. */
 const hasAmount = (cost: CostSum) =>
@@ -201,6 +218,7 @@ function periodOf(
       ended.filter((task) => task.ended?.status === "completed"),
     ),
     merged: mergedCost(ended.filter(isMerged)),
+    ...ownSharesOf(turns.map(({ turn }) => turn)),
   };
 }
 

@@ -12,6 +12,13 @@
  * a stage records no merge, and a task of it is never counted as merged. `deliver.synced` with the
  * outcome `merged` is the task's branch taking its target in, and is not read here.
  */
+import {
+  emptySessionTotals,
+  enterSession,
+  takeTurnCost,
+  type SessionTotals,
+} from "../model/session-total.js";
+import { CORRECTION_TYPE, correctionOf } from "./corrections.js";
 import type { NumbersEvent } from "./facts.js";
 import { fieldsOf, finiteOf, numberOf, textOf } from "./payload.js";
 import {
@@ -24,7 +31,11 @@ import {
 /** Event types `foldTaskSpend` reads. Readers may fetch only these. */
 export const SPEND_EVENT_TYPES: readonly string[] = [
   "task.created",
+  "session.configured",
+  "session.started",
+  "session.resumed",
   "turn.completed",
+  CORRECTION_TYPE,
   "output.accepted",
   "deliver.pull_request",
   ...SEND_BACK_EVENT_TYPES,
@@ -32,16 +43,26 @@ export const SPEND_EVENT_TYPES: readonly string[] = [
 
 /** One agent turn that returned: when, who ran it, and what the log holds of its cost and time. */
 export interface TurnSpend {
+  /** The id of the `turn.completed` event, which a correction names. */
+  id?: string;
+  /** The agent session it ran in, where the log's session events say. */
+  session?: string;
   /** Time of the `turn.completed` event, in ms. */
   at: number;
   /** `stage`, `edge`, `gate` or `judge`. A judge's turn is a scorer's. */
   kind: string;
   worker?: string;
   adapter?: string;
+  /** What the turn's last correction says, else what its event names. */
   model?: string;
   visit?: number;
-  /** The turn's `usage` as the log holds it; read by `addTurnCost`. */
+  /**
+   * The turn's `usage` as the log holds it, read by `addTurnCost`; only a cost that was recorded
+   * as the whole total of its session is replaced by the turn's own share.
+   */
   usage: unknown;
+  /** How much more than its own share was recorded for the turn; absent when nothing was. */
+  overUsd?: number;
   /** How long the turn took, where the log says. */
   durationMs?: number;
 }
@@ -63,6 +84,8 @@ export interface TaskSpend {
   /** The automation whose poll trigger started the task; absent for a task somebody started. */
   automation?: string;
   turns: TurnSpend[];
+  /** The agent sessions of its conversations, and what each has cost so far. */
+  sessions: SessionTotals;
   /** How often the task was sent back, folded as `TaskFacts` folds it. */
   sendBacks: SendBacks;
   pullRequest?: PullRequestSeen;
@@ -71,7 +94,12 @@ export interface TaskSpend {
 }
 
 export function emptyTaskSpend(taskId: string): TaskSpend {
-  return { taskId, turns: [], sendBacks: emptySendBacks() };
+  return {
+    taskId,
+    turns: [],
+    sessions: emptySessionTotals(),
+    sendBacks: emptySendBacks(),
+  };
 }
 
 const TITLE_CHARS = 200;
@@ -95,6 +123,41 @@ function foldCreated(task: TaskSpend, event: NumbersEvent): void {
   if (automation !== undefined) task.automation = automation;
 }
 
+/** A conversation is in a session from here on: opened, resumed or loaded. */
+function foldSession(task: TaskSpend, event: NumbersEvent): void {
+  const payload = fieldsOf(event.payload);
+  enterSession(
+    task.sessions,
+    textOf(payload["sessionKey"]) ?? "",
+    textOf(payload["sessionId"]) ?? null,
+    event.type === "session.configured" && payload["action"] === "load",
+  );
+}
+
+/** Gives the turn its own share of the cost its event holds (`src/model/session-total.ts`). */
+function takeShare(task: TaskSpend, turn: TurnSpend, sessionKey: string): void {
+  const usage = fieldsOf(turn.usage);
+  const costUsd = finiteOf(usage["costUsd"]);
+  if (costUsd === undefined) return;
+  const share = takeTurnCost(
+    task.sessions,
+    sessionKey,
+    costUsd,
+    finiteOf(usage["sessionCostUsd"]),
+  );
+  if (share === costUsd) return;
+  turn.usage = { ...usage, costUsd: share };
+  turn.overUsd = costUsd - share;
+}
+
+/** The model a completed turn of the task ran on, told later. */
+function foldCorrection(task: TaskSpend, event: NumbersEvent): void {
+  const correction = correctionOf(event);
+  if (correction === undefined) return;
+  const turn = task.turns.find(({ id }) => id === correction.turn);
+  if (turn !== undefined) turn.model = correction.model;
+}
+
 function foldTurn(task: TaskSpend, event: NumbersEvent): void {
   const at = Date.parse(event.time);
   if (Number.isNaN(at)) return;
@@ -104,8 +167,12 @@ function foldTurn(task: TaskSpend, event: NumbersEvent): void {
     kind: textOf(payload["kind"]) ?? "stage",
     usage: payload["usage"],
   };
-  for (const key of ["worker", "adapter", "model"] as const)
+  for (const key of ["id", "worker", "adapter", "model"] as const)
     if (event[key] !== undefined) turn[key] = event[key];
+  const sessionKey = textOf(payload["sessionKey"]) ?? "";
+  const session = task.sessions.current.get(sessionKey) ?? undefined;
+  if (session !== undefined) turn.session = session;
+  takeShare(task, turn, sessionKey);
   const visit = numberOf(payload["visit"]);
   if (visit !== undefined) turn.visit = visit;
   const durationMs = finiteOf(payload["durationMs"]);
@@ -143,6 +210,14 @@ export function foldTaskSpend(task: TaskSpend, event: NumbersEvent): TaskSpend {
     case "turn.completed":
       foldTurn(task, event);
       break;
+    case "session.configured":
+    case "session.started":
+    case "session.resumed":
+      foldSession(task, event);
+      break;
+    case CORRECTION_TYPE:
+      foldCorrection(task, event);
+      break;
     case "deliver.pull_request":
       foldPullRequest(task, event);
       break;
@@ -158,7 +233,7 @@ export function foldTaskSpend(task: TaskSpend, event: NumbersEvent): TaskSpend {
 /** What each number of the spend report means, as `spend-report.ts` computes it. */
 export const SPEND_DEFINITIONS = {
   spend:
-    "The sum of usage.costUsd over every agent turn that returned in the range, of tasks that finished and of tasks that did not, judge turns included. A turn whose adapter reported no cost is never counted as zero, so the sum is a lower bound wherever a turn has none; a cost the runtime estimated from a turn's tokens is said beside it and never added to it.",
+    "The sum of usage.costUsd over every agent turn that returned in the range, of tasks that finished and of tasks that did not, judge turns included. A turn whose adapter reported no cost is never counted as zero, so the sum is a lower bound wherever a turn has none; a cost the runtime estimated from a turn's tokens is said beside it and never added to it. A turn that was recorded with the whole total of its session, as the first turn after a session was loaded once was, counts with its own share.",
   dailyAverage:
     "The spend of the range divided by its calendar days, today included. For all time the days run from the day of the first turn.",
   scorerSpend:
@@ -166,7 +241,7 @@ export const SPEND_DEFINITIONS = {
   spendByWeek:
     "The spend by the week a turn returned in, weeks starting on Monday. The first week holds only its days inside the range, and the last one is still running.",
   spendByModel:
-    "The spend by the model the turn's event names, as it was recorded; the turns of stages and of judges together. A model with no reported cost shows what the runtime estimated, marked as an estimate.",
+    "The spend by the model the turn's event names, or the one a later correction of the turn names (turn.corrected); the turns of stages and of judges together. A model with no reported cost shows what the runtime estimated, marked as an estimate.",
   reworkSpend:
     "Rework is how often the tasks that finished in the range were sent back, each counted as the task list counts it. Its cost is what the stage turns of those tasks reported in every visit of a stage after its first.",
   completedCost:

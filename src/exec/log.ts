@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Json, JsonObject } from "../model/types.js";
+import type { JsonObject } from "../model/types.js";
 import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
 import { actorSuffix } from "./actor.js";
 import { doneByText } from "./answerer.js";
@@ -62,6 +62,7 @@ const RUNTIME_ONLY = new Set([
   "visit.counted",
   "turn.started",
   "session.configured",
+  "turn.corrected",
   "slot.waited",
 ]);
 
@@ -91,10 +92,6 @@ export function renderLogText(
 /** The deterministic trace of a task: `renderLogText(events, { deterministic: true })`. */
 export function renderTrace(events: readonly OfsEvent[]): string {
   return renderLogText(events, { deterministic: true });
-}
-
-function compact(value: Json): string {
-  return JSON.stringify(value);
 }
 
 function textOf(ref: TextRef): string {
@@ -251,6 +248,8 @@ function describeTurnEvent(
         : "";
       return `turn ${e.payload.kind}${about} by ${worker}, attempt ${e.payload.attempt}${after}: ${quote(lastLine(textOf(e.payload.reply)), 120)}`;
     }
+    case "turn.corrected":
+      return `turn #${e.payload.seq} corrected: it ran on ${e.payload.model}, known from ${quote(e.payload.source)}`;
     case "turn.changes_undone": {
       const files = e.payload.trees.flatMap((t) => t.files).join(", ");
       return `changes undone: turn ${e.payload.kind} by ${worker} may not change files (${files || "HEAD moved"}); worktree put back${e.payload.interrupted ? " after the runtime stopped" : ""}`;
@@ -269,7 +268,7 @@ function describeOutputEvent(
     case "output.rejected":
       return `output rejected (attempt ${e.payload.attempt}): ${e.payload.reason}`;
     case "output.accepted":
-      return `outputs accepted (attempt ${e.payload.attempt}): ${compact(e.payload.outputs)}`;
+      return `outputs accepted (attempt ${e.payload.attempt}): ${JSON.stringify(e.payload.outputs)}`;
     case "check.ran":
       return `check ${e.payload.name}: ${e.payload.passed ? "passed" : e.payload.timedOut ? "timed out" : `failed (exit ${e.payload.exitCode ?? "none"})`}`;
     default:
