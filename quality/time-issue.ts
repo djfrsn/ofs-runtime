@@ -3,10 +3,60 @@
  * a change (docs/quality.md, "Time is pinned"), so something else has to come of it: the issue has
  * the label this repository's factory polls, and its text is a request with acceptance criteria.
  */
-import type { FixIssue } from "./fix-issue.ts";
-import type { FileSpan, Suite, SuitePin } from "./time-budget.ts";
+import { type FixIssue, type OpenIssue, plain } from "./fix-issue.ts";
+import {
+  type FileSpan,
+  type Suite,
+  SUITE_NAMES,
+  type SuitePin,
+  slowest,
+} from "./time-budget.ts";
 
-/** The title is the same for every run that finds the file slow, so that it is asked for once. */
+/**
+ * The line by which CI finds its own issue or comment for a file in a suite. It is a comment of
+ * Markdown, which the forge does not show, so that changing the title or the text leaves it alone.
+ */
+export function suiteMarker(file: string, suite: string): string {
+  return `<!-- over its time limit: ${file} (${suite}) -->`;
+}
+
+function fileTitle(file: string, suite: string): string {
+  return `Make ${file} fit its time limit (${suite})`;
+}
+
+/** Whether the issue is for the file in this suite: it has CI's line for it, or CI's exact title. */
+export function saysSuite(
+  { title, body }: FixIssue,
+  file: string,
+  suite: string,
+): boolean {
+  return (
+    body.includes(suiteMarker(file, suite)) || title === fileTitle(file, suite)
+  );
+}
+
+/** The open issues for a file, whichever suite each was opened for. */
+export function issuesFor(
+  file: string,
+  open: readonly OpenIssue[],
+): OpenIssue[] {
+  return open.filter((issue) =>
+    SUITE_NAMES.some((suite) => saysSuite(issue, file, suite)),
+  );
+}
+
+/** What is written on a file's open issue when the file is over in another suite too. */
+export function alsoOver(
+  suite: Suite,
+  { name, seconds }: FileSpan,
+  pin: SuitePin,
+  run: string,
+): string {
+  return `${suiteMarker(name, suite)}
+The test file \`${name}\` is over its limit in the suite \`${suite}\` too: it took ${seconds.toFixed(1)} s, and one file may take ${pin.fileSeconds} s there. Seen in ${run}. Measure the change for this suite as well.
+`;
+}
+
 export function fixIssue(
   suite: Suite,
   { name, seconds }: FileSpan,
@@ -14,8 +64,9 @@ export function fixIssue(
   run: string,
 ): FixIssue {
   return {
-    title: `Make ${name} fit its time limit (${suite})`,
-    body: `The test file \`${name}\` took ${seconds.toFixed(1)} s in the suite \`${suite}\`, and one file may take ${pin.fileSeconds} s (docs/quality.md, "Time is pinned"). Seen in ${run}.
+    title: fileTitle(name, suite),
+    body: `${suiteMarker(name, suite)}
+The test file \`${name}\` took ${seconds.toFixed(1)} s in the suite \`${suite}\`, and one file may take ${pin.fileSeconds} s (docs/quality.md, "Time is pinned"). Seen in ${run}. When CI finds the file over its limit in another suite too, it says so in a comment on this issue, with the numbers.
 
 Find what the time goes to and remove it: setup that is repeated, programs started more often than the cases need, waiting. Where the cases need the time, split the file.
 
@@ -28,11 +79,45 @@ Find what the time goes to and remove it: setup that is repeated, programs start
   };
 }
 
-/** For all files of a suite together. `total` says what they took, `slow` is one line a file. */
+/** The slowest files, one line each. */
+export function slowestLines(spans: readonly FileSpan[]): string[] {
+  return slowest(spans).map(
+    ({ name, seconds }) =>
+      `${seconds.toFixed(1).padStart(7)} s  ${plain(name)}`,
+  );
+}
+
+/** A file that an open issue asks to make faster, and the addresses of the issues that do. */
+export interface WorkedOn {
+  readonly name: string;
+  readonly urls: readonly string[];
+}
+
+function notHere(worked: readonly WorkedOn[]): string {
+  if (worked.length === 0) return "";
+  const files = worked.map(
+    ({ name, urls }) => `- \`${name}\`: ${urls.join(", ")}`,
+  );
+  return `
+These files of the suite are being worked on in open issues of their own, and are not in the list above. Leave them as they are: the suite is over its budget also with none of them over the limit for one file, so the time has to come from the others.
+
+${files.join("\n")}
+`;
+}
+
+/** The files a suite's issue names. */
+export interface SuiteFiles {
+  /** The slowest that are this issue's business, one line a file. */
+  readonly slow: readonly string[];
+  /** The ones that other issues ask to make faster. */
+  readonly worked: readonly WorkedOn[];
+}
+
+/** For all files of a suite together. `total` says what they took. */
 export function suiteIssue(
   suite: Suite,
   total: string,
-  slow: readonly string[],
+  { slow, worked }: SuiteFiles,
   pin: SuitePin,
   run: string,
 ): FixIssue {
@@ -45,7 +130,7 @@ The slowest files of that run, from the first test's start to the last test's en
 \`\`\`text
 ${slow.join("\n")}
 \`\`\`
-
+${notHere(worked)}
 Find what the time of the slowest files goes to and remove it: setup that is repeated, programs started more often than the cases need, waiting. Where a lower level can hold a case, move it there. Splitting a file does not help here: the sum stays as it is.
 
 ## Acceptance criteria
