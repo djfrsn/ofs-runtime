@@ -233,9 +233,9 @@ export function unended(commit, required) {
   );
 }
 
-/** When the last of the failed checks of a commit ended: not yet, while one may still fail. */
+/** When the last of the required checks of a red commit ended: not yet, while one still goes. */
 const redSince = (commit, required) =>
-  unended(commit, required) ? Infinity : Math.max(...redChecks(commit, required).map(endOf));
+  unended(commit, required) ? Infinity : Date.parse(standing(commit, required).ended) || 0;
 
 /** How a commit counts for the watch: one failed check makes it red, whatever else still goes. */
 function stateOf(commit, required) {

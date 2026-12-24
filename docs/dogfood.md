@@ -1096,7 +1096,8 @@ several tasks open each waited for the ones before it.
   required checks of main's newest commits. A failed one starts one task for
   the red stretch, as soon as that check has ended, which runs the check again, finds the commit, and reverts it when the check passes without it, or has it fixed. Other landings wait
   for that task. Its change goes through the `ship` gate like any other, except a revert whose files
-  are those of an earlier commit with every required check passed.
+  are those of an earlier commit with every required check passed, when its commit was the only
+  suspect, the check failed again as it was run again, and `MEND_PROVEN_REVERT` is `land`.
 - **Tried for real** on 2026-12-24 (UTC), with a test put on main on purpose that fails on Windows
   only. It landed at 09:12:45. The watch started a task at 09:30:01, which ran the failed check
   again, found the one commit it could be, checked main without it and prepared the revert. A

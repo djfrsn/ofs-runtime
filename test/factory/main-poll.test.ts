@@ -289,6 +289,23 @@ describe("factory/poll/main.mjs, when changes land faster than checks end", () =
     expect(listed(commits)).toEqual(keys);
   });
 
+  it("keeps the first red one when another landed between its failure and the end of its last check", () => {
+    const other = { name: "test-windows" };
+    const last = { ...other, completedAt: "2026-01-01T00:30:00Z" };
+    const r = poll([
+      requires(["test", "test-windows"]),
+      mainIs([
+        at("c", [...RED, other], LATER),
+        at("a", [...RED, last]),
+        at("9", [{}, other]),
+      ]),
+    ]);
+    expect(
+      r.items.map((item) => item.key),
+      r.err,
+    ).toEqual([`${"a".repeat(40)}:test`]);
+  });
+
   it("lists nothing and says so when no commit it can see has ended checks", () => {
     const r = poll([requires(), mainIs([at("b", RUNNING), at("a", RUNNING)])]);
     expect(r).toMatchObject({ code: 0, items: [] });

@@ -5,7 +5,14 @@
  * `own-factory.test.ts`.
  */
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -152,11 +159,12 @@ describe("factory/", () => {
       { stage: "ship", "x-ofs": { when: { equals: "failed" } } },
       { stage: "end", "x-ofs": { when: { in: ["merged", "delivered"] } } },
     ]);
-    // Nobody is asked at the gate again for a change that was accepted before.
+    // Nobody is asked at the gate again for a change that a person accepted before, and only then:
+    // a change the gate let through unasked goes through it again.
     expect(deliver?.to).toMatchObject([
       {
         stage: "land",
-        "x-ofs": { when: { of: "land", in: ["behind", "broken"] } },
+        "x-ofs": { when: { gate: "ship", of: "ship", equals: "ship" } },
       },
       { stage: "ship" },
     ]);
@@ -176,6 +184,19 @@ describe("factory/", () => {
       expect(prompt.text, prompt.name).not.toContain("merge-base");
   });
 });
+
+/** A repository whose `mend.mjs` spares every check, and whether the delivery's check asks it. */
+function sparingRepo(dir: string) {
+  const repo = copyRepo(dir, { "factory/land/mend.mjs": "process.exit(0);\n" });
+  const base = git(repo, "rev-parse", "HEAD");
+  const spares = (OFS_TASK_BASE = base) =>
+    spawnSync(sparing(), {
+      cwd: repo,
+      shell: true,
+      env: { ...process.env, OFS_TASK_BASE },
+    }).status === 0;
+  return { repo, spares };
+}
 
 /** The part of a command that compares `factory/` with main's. */
 const guard = (text: string) =>
@@ -200,16 +221,7 @@ describe("what this factory asks of a script in the task's worktree", () => {
   });
 
   it("asks mend.mjs only while every file of factory/ is main's own, as it is on disk", () => {
-    const dir = copyRepo(join(temp("asks"), "repo"), {
-      "factory/land/mend.mjs": "process.exit(0);\n",
-    });
-    const base = git(dir, "rev-parse", "HEAD");
-    const spares = (OFS_TASK_BASE = base) =>
-      spawnSync(sparing(), {
-        cwd: dir,
-        shell: true,
-        env: { ...process.env, OFS_TASK_BASE },
-      }).status === 0;
+    const { repo: dir, spares } = sparingRepo(join(temp("asks"), "repo"));
     expect(spares()).toBe(true);
     expect(spares("")).toBe(false);
 
@@ -224,6 +236,34 @@ describe("what this factory asks of a script in the task's worktree", () => {
     git(dir, "update-index", "--assume-unchanged", script);
     writeFileSync(join(dir, script), "process.exit(0); // mine\n");
     expect(git(dir, "status", "--porcelain")).toBe("");
+    expect(spares()).toBe(false);
+  });
+
+  // A script that is a link imports what stands beside its real file, which is the task's own.
+  // Windows lets only some accounts make a link.
+  it
+    .skipIf(process.platform === "win32")
+    .each(["factory/land/mend.mjs", "factory/land", "factory"])(
+    "does not ask it while %s is a link to an identical copy",
+    (path) => {
+      const { repo, spares } = sparingRepo(join(temp("links"), "repo"));
+      expect(spares()).toBe(true);
+      const real = join(repo, path);
+      const copy = join(temp("copy"), "copy");
+      cpSync(real, copy, { recursive: true });
+      rmSync(real, { recursive: true });
+      symlinkSync(copy, real);
+      expect(spares()).toBe(false);
+    },
+  );
+
+  // A checkout may write every line end as CRLF; a lone CR is a line end to node and not to git.
+  it("takes CRLF for a line end and a lone CR for a change", () => {
+    const { repo, spares } = sparingRepo(join(temp("ends"), "repo"));
+    const script = join(repo, "factory/land/mend.mjs");
+    writeFileSync(script, "process.exit(0);\r\n");
+    expect(spares()).toBe(true);
+    writeFileSync(script, "process.exit(0);\r\r\n");
     expect(spares()).toBe(false);
   });
 });
