@@ -74,7 +74,8 @@ the free units, but only until the first waiter has waited 60 s; from then on no
 and the pool drains until it fits.
 
 - The turns are the fairness across tasks: a task that asks again and again does not get its
-  next command in before a task that waits gets its first.
+  next command in before a waiting task that fits and was granted nothing since its last grant,
+  until the 60 s bound decides.
 - Passing keeps one test file from sitting behind a whole-pool check while 20 units are free.
 - The 60 s bound keeps the whole-pool check from starving behind an endless stream of small
   commands. It is one number and a person can say why a command waits: "behind X", "its turn

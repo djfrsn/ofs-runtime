@@ -102,26 +102,30 @@ export interface SeenRow extends Entry {
 
 /**
  * For each waiter that waits for its turn, by its id, the command of another party that asked
- * later and goes first: one that still waits, else one that holds units it was granted while
- * there was room for this one. A waiter that was passed only because it did not fit is not here.
+ * later and goes first: one that still waits and fits whenever this one does, else one that
+ * holds units it was granted when there was room for either of the two and not for both. A
+ * waiter that was passed only because it did not fit is not here.
  */
 export function turnsBehind<Row extends SeenRow>(
   rows: readonly Row[],
-  rule: OrderRule,
+  rule: OrderRule & { size: number },
 ): Map<string, Row> {
   const out = new Map<string, Row>();
   const order = serveOrder(rows, rule);
   order.forEach((row, at) => {
     const later = (other: Row): boolean =>
       other.party !== row.party && other.seq > row.seq;
-    const hadRoom = ({ granted, size, others }: Row): boolean =>
-      granted !== undefined &&
-      size !== undefined &&
-      others !== undefined &&
-      others + unitsOf(row.weight, size) <= size;
+    const noWider = (other: Row): boolean =>
+      unitsOf(other.weight, rule.size) <= unitsOf(row.weight, rule.size);
+    const tookRoom = ({ granted, size, others }: Row): boolean => {
+      if (granted === undefined || size === undefined || others === undefined)
+        return false;
+      const withThis = others + unitsOf(row.weight, size);
+      return withThis <= size && withThis + granted > size;
+    };
     const first =
-      order.slice(0, at).find(later) ??
-      rows.find((other) => later(other) && hadRoom(other));
+      order.slice(0, at).find((other) => later(other) && noWider(other)) ??
+      rows.find((other) => later(other) && tookRoom(other));
     if (first !== undefined) out.set(row.id, first);
   });
   return out;

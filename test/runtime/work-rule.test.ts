@@ -10,6 +10,7 @@ import { useTemp } from "./helpers.js";
 import { RESERVED_ENV_NAMES } from "../../src/exec/command-stage.js";
 import { parseTimes } from "../../src/exec/commands.js";
 import { UNITS_ENV } from "../../src/exec/work.js";
+import { turnsBehind, type SeenRow } from "../../src/runtime/work-core.js";
 import { execKey, learnedWidth } from "../../src/runtime/work-history.js";
 import {
   grantFor,
@@ -82,6 +83,25 @@ describe("who goes next in the work pool", () => {
     expect(grantFor("big", entries.slice(1), rule)).toBe(10);
   });
 
+  it("does not give the same free units to two waiters", () => {
+    const entries = [holder("h", 7), waiter("a", 2), waiter("b", 2)];
+    expect(grantFor("a", entries, rule)).toBe(2);
+    expect(grantFor("b", entries, rule)).toBe(undefined);
+  });
+
+  it("serves a command that waited the bound before a fairer, newer one", () => {
+    const entries = [
+      holder("h", 9, "task-1"),
+      waiter("old", 1, { party: "task-1", enqueuedAt: 2000 - 60_000 }),
+      waiter("new", 1, { party: "task-2" }),
+    ];
+    const turns = ["task-1"];
+    expect(grantFor("old", entries, { ...rule, turns })).toBe(1);
+    expect(grantFor("new", entries, { ...rule, turns })).toBe(undefined);
+  });
+});
+
+describe("the turns of the tasks in the work pool", () => {
   it("serves the task whose last grant is longest ago first, then by arrival", () => {
     const entries = [
       holder("h", 8, "task-2"),
@@ -98,6 +118,32 @@ describe("who goes next in the work pool", () => {
     expect(next(["task-1"])).toMatchObject([{ id: "a-of-2" }]);
     const fresh = [...entries, waiter("new", 2)];
     expect(next(["task-2", "task-1"], fresh)).toMatchObject([{ id: "new" }]);
+  });
+
+  it("orders by when a command was granted, not by when it ended", () => {
+    // Task a's long command ran while task b was granted a short one: both ask again.
+    const turns = turnTaken(turnTaken([], "task-a"), "task-b");
+    const entries = [
+      holder("h", 9),
+      waiter("b", 1, { party: "task-b" }),
+      waiter("a", 1, { party: "task-a" }),
+    ];
+    expect(grantFor("a", entries, { ...rule, turns })).toBe(1);
+    expect(grantFor("b", entries, { ...rule, turns })).toBe(undefined);
+  });
+
+  it("names the command a waiter's turn is after, and none when only room is short", () => {
+    const behind = (light: Entry, others: SeenRow[], turns: string[]) =>
+      turnsBehind([light, ...others], { ...rule, turns }).get(light.id)?.id;
+    const mine = waiter("mine", 2, { party: "task-a" });
+    // A later waiter that goes first and fits whenever this one does; a wider one it can pass.
+    expect(behind(mine, [waiter("same", 2)], ["task-a"])).toBe("same");
+    expect(behind(mine, [waiter("wide", 5)], ["task-a"])).toBe(undefined);
+    // A later one that holds units: 10 in all, and what the others held at its grant.
+    const held = (others: number) => [{ ...holder("h", 2), size: 10, others }];
+    expect(behind(mine, held(8), [])).toBe("h");
+    expect(behind(mine, held(9), [])).toBe(undefined);
+    expect(behind(mine, held(6), [])).toBe(undefined);
   });
 
   it("moves a task to the end of the turns at its grant, and remembers 200", () => {
@@ -151,22 +197,6 @@ describe("who goes next in the work pool", () => {
         expect(grants([party])).toEqual(expected);
       }
     expect(granted).toBeGreaterThan(100);
-  });
-
-  it("does not give the same free units to two waiters", () => {
-    const entries = [holder("h", 7), waiter("a", 2), waiter("b", 2)];
-    expect(grantFor("a", entries, rule)).toBe(2);
-    expect(grantFor("b", entries, rule)).toBe(undefined);
-  });
-
-  it("serves a command that waited the bound before a fairer, newer one", () => {
-    const entries = [
-      holder("h", 9, "task-1"),
-      waiter("old", 1, { party: "task-1", enqueuedAt: 2000 - 60_000 }),
-      waiter("new", 1, { party: "task-2" }),
-    ];
-    expect(grantFor("old", entries, rule)).toBe(1);
-    expect(grantFor("new", entries, rule)).toBe(undefined);
   });
 });
 

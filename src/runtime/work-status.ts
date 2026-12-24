@@ -156,8 +156,12 @@ export function readWorkPool(
     const rows = allEntries(db).filter(
       (r) => pidAlive(r.pid) && r.heartbeatAt >= now - staleMs,
     );
-    const turns = readTurns(db);
-    const behind = turnsBehind(rows, { now, passMs: PASS_MS, turns });
+    const behind = turnsBehind(rows, {
+      size: force.size,
+      now,
+      passMs: PASS_MS,
+      turns: readTurns(db),
+    });
     const command = (r: (typeof rows)[number]): PoolCommand => {
       const out: PoolCommand = {
         kind: r.kind,

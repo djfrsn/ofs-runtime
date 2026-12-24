@@ -62,9 +62,10 @@ transaction and no wait more: a look reads one more row, and a grant to a task w
 Among the waiters that fit, the pool grants first to **the task whose last grant is longest
 ago**; a task that was never granted goes before all that were. Within one task the order is by
 arrival. The measure is the order of the grants and nothing else: not how many units a task holds
-now, nor how long its commands ran. So a task that asks again the moment each of its commands
-ends goes behind every other task that waits, and a task alone on the machine is served by
-arrival, as if there were no turns.
+now, nor how long its commands ran or when they ended. So a task that asks again the moment each
+of its commands ends goes behind every waiting task that was granted nothing since its own last
+grant; a task that was granted a command while that one ran goes after it. A task alone on the
+machine is served by arrival, as if there were no turns.
 
 - **The pass limit is stronger.** A waiter that has waited 60 s is served by arrival, whoever
   asks, and nothing passes it. So a task that puts many commands in the pool *at once* keeps its
@@ -77,9 +78,9 @@ arrival, as if there were no turns.
   out of the list counts as never granted, which puts it where it was: before all that are
   remembered.
 
-`ofs pool` says `turn after <task>` in the row of a waiter that a later command of another task
-goes before for this reason ([`cli.md`](cli.md#the-work-pool)). There is no setting for the old
-order (D-work-turns-2).
+`ofs pool` says `turn after <task>` in the row of a waiter that a later command of that task goes
+before, or went before, for this reason and not for lack of room
+([`cli.md`](cli.md#the-work-pool)). There is no setting for the old order (D-work-turns-2).
 
 ## Weights
 
@@ -158,8 +159,8 @@ as given.
 
 The suite runs the smaller bounds (the "gate" column: 354,793 states in about four seconds). The
 larger ones, 1,315,161 states in 16 seconds on a fast machine, run when asked. The turns of the
-tasks are part of a state, which is why the cases that ask for ever are larger than the others.
-Run the larger bounds before a change to the rule or to these functions:
+tasks are part of a state, so the same commands have more states where they ask again than where
+each asks once. Run the larger bounds before a change to the rule or to these functions:
 
 ```sh
 OFS_MODEL_FULL=1 npx vitest run test/runtime/work-model.test.ts
