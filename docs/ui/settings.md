@@ -26,7 +26,7 @@ An address with a part the settings do not have says so, with a link back.
   from*: the working tree or a branch, as it is registered, then the factory's folder (relative to
   the home or to its repository's checkout, or "Outside the runtime's home") and every registered
   factory with where it is read from. *Turn limits*, *Schedules* and *Task history*: drawn, off.
-- **Agents.** *Agents and sign-in*: each agent as **Set up**, **Not set up** or **Program not
+- **Agents.** *Agents and sign-in*: each agent, with its [mark](workers.md#marks) in a box, as **Set up**, **Not set up** or **Program not
   found**, the variable its credential comes from by name, any that is set and not passed, and
   which agent runs the workers that name none and how it was chosen. Whether an agent is signed in
   cannot be known without starting it, which the page does not ask for: it shows `ofs doctor`

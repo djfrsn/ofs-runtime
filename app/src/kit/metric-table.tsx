@@ -1,17 +1,23 @@
 /** A few rows of numbers under their names, and rows that open to show what was counted. */
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Icon } from "./icon.tsx";
 import { Figure, MetricEmpty } from "./metric.tsx";
 import { type Share, ShareBar } from "./metric-bars.tsx";
 import { PartsOff } from "./metric-money.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { Sparkline } from "./sparkline.tsx";
+import { ShellText } from "./syntax-text.tsx";
 import "./metric.css";
 
 /** What stands in a cell: words, a number that may lead somewhere, or the parts of a whole. */
 export type FigureCell =
   | { readonly kind: "text"; readonly text: string }
-  | { readonly kind: "mono"; readonly text: string }
+  | {
+      readonly kind: "mono";
+      readonly text: string;
+      /** Before the words, in their line: the mark of an agent. */
+      readonly before?: ReactNode;
+    }
   | { readonly kind: "quiet"; readonly text: string }
   | {
       readonly kind: "figure";
@@ -102,6 +108,13 @@ function CellView({ cell }: { readonly cell: FigureCell }) {
   if (cell.kind === "line") return <LineView {...cell} />;
   if (cell.kind === "partsOff")
     return <PartsOff label={cell.label} recorded={cell.recorded} />;
+  if (cell.kind === "mono")
+    return (
+      <>
+        {cell.before}
+        {cell.text}
+      </>
+    );
   return cell.text;
 }
 
@@ -172,15 +185,16 @@ export interface OpeningRow {
   readonly within: string;
   /** What the row shows when it is open, a line each. */
   readonly lines: readonly string[];
+  /** Those of the lines that are shell commands: their words are coloured. */
+  readonly commands?: readonly string[];
 }
 
 function Opening(props: {
   readonly row: OpeningRow;
   readonly head: readonly [string, string, string];
-  readonly first: boolean;
 }) {
   const { row, head } = props;
-  const [open, setOpen] = useState(props.first);
+  const [open, setOpen] = useState(false);
   const id = useId();
   return (
     <li data-open={open}>
@@ -206,7 +220,13 @@ function Opening(props: {
       </div>
       <ul id={id} hidden={!open}>
         {row.lines.map((line) => (
-          <li key={line}>{line}</li>
+          <li key={line}>
+            {row.commands?.includes(line) ? (
+              <ShellText text={line} shown={open} />
+            ) : (
+              line
+            )}
+          </li>
         ))}
       </ul>
     </li>
@@ -218,11 +238,9 @@ export function OpeningRows(props: {
   /** The names of the three columns. */
   readonly head: readonly [string, string, string];
   readonly rows: readonly OpeningRow[];
-  /** Open from the start, by the row's id. */
-  readonly open?: readonly string[];
   readonly empty: string;
 }) {
-  const { head, rows, open = [] } = props;
+  const { head, rows } = props;
   if (rows.length === 0) return <MetricEmpty text={props.empty} />;
   return (
     <div className="ofs-opening-rows">
@@ -233,12 +251,7 @@ export function OpeningRows(props: {
       </div>
       <ul>
         {rows.map((row) => (
-          <Opening
-            key={row.id}
-            row={row}
-            head={head}
-            first={open.includes(row.id)}
-          />
+          <Opening key={row.id} row={row} head={head} />
         ))}
       </ul>
     </div>

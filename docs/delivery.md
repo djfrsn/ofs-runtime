@@ -1203,10 +1203,12 @@ rounds fit in what a task may hold (D-walkthrough-7).
 The page's clock stands still while a picture is taken, so a busy machine takes longer and misses
 none (D-walkthrough-5). The document says how many the browser did not give.
 
-**On the pull request** it is not: this factory leaves that off (D-walkthrough-8). A factory turns it
-on with `artifacts: { documents: [walkthrough.html] }` under the `x-ofs.deliver` of its delivering
-stage ([Pull request artifacts](#pull-request-artifacts)). That publishes the newest version of the
-recording to whoever can read the pull request. With `documents: true` it would be **every**
+**On the pull request** this factory publishes the recording and no other document of a task
+(D-walkthrough-9): its delivering stage has `artifacts: { documents: [walkthrough.html] }` under
+`x-ofs.deliver` ([Pull request artifacts](#pull-request-artifacts)). That gives the newest version of
+the recording to whoever can read the pull request, which on a public repository is everybody. It
+shows the made-up home of the tests and the workbench, never a factory of the machine. Taking the
+setting out stops it, and the task keeps its recording. With `documents: true` it would be **every**
 document attached to the task, also those a person gave with `ofs run --attach`.
 
 **With ffmpeg** on the `PATH` the recording is H.264 in MP4. Without it, or when it fails, the

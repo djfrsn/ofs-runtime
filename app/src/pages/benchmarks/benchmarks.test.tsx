@@ -132,7 +132,7 @@ test("the tasks say where each starts and what proves it; the configurations wha
   expect(configurations[0]).toBe(
     "high-quality–As the factory has itmodel-largeimplementer",
   );
-  expect(configurations[2]).toBe("fastopen-harnessmodel-smallimplementer");
+  expect(configurations[2]).toBe("fastopencodemodel-smallimplementer");
   expect(words()).toContain("benchmarks/checkout/suite.yaml");
 });
 
@@ -226,6 +226,28 @@ test("the result of a run: its facts, each configuration and each task under it"
       .getByRole("link", { name: "Checkout changes" })
       .getAttribute("href"),
   ).toBe(`/${SHOP.id}/benchmarks/checkout`);
+});
+
+/** What stands before the name of each configuration: the name of a mark, or letters. */
+const marks = () =>
+  [...table("Configurations").querySelectorAll("[data-strong]")].map((name) => [
+    name.textContent,
+    name.firstElementChild?.getAttribute("data-mark") ??
+      name.firstElementChild?.getAttribute("data-letters"),
+  ]);
+
+test("a configuration has the mark of the agent it ran, or of the model where it names no agent", async () => {
+  await open("result");
+  expect(marks()).toEqual([
+    ["high-quality", "mo"],
+    ["balanced", "claude"],
+    ["fast", "oc"],
+  ]);
+});
+
+test("a configuration the suite's file no longer has as it ran has no mark", async () => {
+  await open("result-long-names");
+  expect(marks().map(([, mark]) => mark)).toEqual([undefined, "claude", "oc"]);
 });
 
 /** What the board has and the runtime does not work out, by the name of its number. */

@@ -6,6 +6,7 @@
 import { type ReactNode, useId, useState } from "react";
 import { AgentText } from "./agent-text.tsx";
 import { RecordIcon } from "./record-icon.tsx";
+import { ShellText } from "./syntax-text.tsx";
 import "./visit-card.css";
 
 export const VisitCard = (props: {
@@ -115,17 +116,35 @@ export const CheckRun = (props: {
   </div>
 );
 
-/** A request that was denied: the tool and the command, when, and what is known of why. */
-export const DeniedCard = (props: {
+interface AskedProps {
+  /** The tool and what it was asked: `bash: npm test`. */
   readonly what: string;
-  readonly at: string;
-  readonly note?: string | undefined;
-}) => (
+  /** The shell command `what` ends with: its words are coloured. */
+  readonly command?: string | undefined;
+}
+
+function Asked({ what, command = "" }: AskedProps) {
+  if (command === "" || !what.endsWith(command)) return <code>{what}</code>;
+  return (
+    <code>
+      {what.slice(0, -command.length)}
+      <ShellText text={command} />
+    </code>
+  );
+}
+
+/** A request that was denied: the tool and the command, when, and what is known of why. */
+export const DeniedCard = (
+  props: AskedProps & {
+    readonly at: string;
+    readonly note?: string | undefined;
+  },
+) => (
   <div className="ofs-visit-denied">
     <div className="ofs-visit-denied-head">
       <RecordIcon name="lock" />
       <b>Denied</b>
-      <code>{props.what}</code>
+      <Asked what={props.what} command={props.command} />
       <span className="ofs-visit-denied-at">{props.at}</span>
     </div>
     {props.note !== undefined && <p>{props.note}</p>}
@@ -163,14 +182,15 @@ export function MiniFold(props: {
 }
 
 /** One kind of request among those allowed: how often, and what. */
-export const AllowedLine = (props: {
-  readonly count?: string | undefined;
-  readonly what: string;
-  readonly at?: string | undefined;
-}) => (
+export const AllowedLine = (
+  props: AskedProps & {
+    readonly count?: string | undefined;
+    readonly at?: string | undefined;
+  },
+) => (
   <div className="ofs-visit-allowed">
     {props.count !== undefined && <span>{props.count}</span>}
-    <code>{props.what}</code>
+    <Asked what={props.what} command={props.command} />
     {props.at}
   </div>
 );

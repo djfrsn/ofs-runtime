@@ -52,9 +52,11 @@ stands a tab for each group of measures of a plugin that is enabled for the fact
 - **Failed checks by name**: a bar for each check, counted once for each task.
   **Permission denials**: each kind of refused request with its count and its tasks, and behind a row
   that opens the reasons of the refusals, each with how many it refused, and up to three of the
-  requests as they were asked; the first row is open.
+  requests as they were asked, a shell command in the colours of its words. No row is open at
+  first.
 - **Tasks by adapter**: a table of the tasks by adapter, worker or model, or of all in one row
-  (None), chosen from the keys beside the heading, with a small bar of how each group's tasks ended.
+  (None), chosen from the keys beside the heading, with a small bar of how each group's tasks ended. An
+  adapter has its [mark](workers.md#marks) before its name; "not recorded" has none.
 
 A range in which nothing finished shows no number: it says so, how many tasks have finished in the
 factory in all, and offers the next wider range that has one as a button. A factory in which nothing
@@ -97,6 +99,8 @@ Drawn and not built yet, or not as the board has them:
 | The stage after a failed check's name ("npm test · implement"), and "7 tasks at security-check" | A failed check is counted by its name only. The row has the name; the link is drawn as "Tasks by stage", switched off |
 | The card "Tasks that finished" | It is named "Finished tasks": the owner's departure from the board's words |
 | "Counted once per task, whether or not a retry passed", under Failed checks by name | It says "Counted once per task": the owner's departure from the board's words |
+| The first kind of Permission denials, open | Every row is shut at first: the owner's departure from the board |
+| Tasks by adapter without marks | An adapter has its mark, as on the Workers page: the owner's addition |
 | "Every number opens the tasks behind it" | Only a count does, so the line under the cards says "An underlined count opens the tasks behind it" |
 | Where the Tasks page came from ("7 tasks behind: failed checks", "Back to Reliability") | A count leads to the Tasks page narrowed by `?ids=`; that page does not yet say which number it came from or lead back |
 | The words under the split's card | The board says the adapter of the implement stage; the runtime counts a task by its last stage turn, and the card says that |

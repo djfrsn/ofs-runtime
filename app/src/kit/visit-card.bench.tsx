@@ -85,12 +85,13 @@ const card = (surface: string, shown: boolean) => (
     >
       <DeniedCard
         what="bash: npm install @example/push-notifications"
+        command="npm install @example/push-notifications"
         at="09:49:30"
         note="Why it was denied is not kept."
       />
       <MiniFold title="23 allowed requests">
         <AllowedLine count="12×" what="read" />
-        <AllowedLine what="bash: npm test" at="09:46:50" />
+        <AllowedLine what="bash: npm test" command="npm test" at="09:46:50" />
       </MiniFold>
       <CardLink text="Permission rules for this factory" to="#blueprint" />
     </VisitFold>

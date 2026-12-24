@@ -28,6 +28,8 @@ const TASKS = [
 /** For each configuration: the trials of each task that passed, of three; and what a trial cost. */
 const PLAN: readonly {
   name: string;
+  /** What it runs in place of the worker's own. */
+  harness?: string;
   model: string;
   passed: readonly number[];
   cost: number | null;
@@ -42,6 +44,7 @@ const PLAN: readonly {
   },
   {
     name: "balanced",
+    harness: "claude-code",
     model: "model-medium",
     passed: [2, 2, 3, 2],
     cost: 0.2,
@@ -49,6 +52,7 @@ const PLAN: readonly {
   },
   {
     name: "fast",
+    harness: "opencode",
     model: "model-small",
     passed: [1, 1, 2, 0],
     cost: 0.12,
@@ -88,13 +92,17 @@ const cellsOf = (plan: typeof PLAN): BenchCellView[] =>
     })),
   );
 
+/** One override in the words of the server. */
+const overridesText = (harness: string | undefined, model: string) =>
+  `implementer: ${harness === undefined ? "" : `${harness} `}${model}`;
+
 const configurationsOf = (plan: typeof PLAN): BenchConfigurationView[] =>
-  plan.map(({ name, model, passed, cost, ms }) => {
+  plan.map(({ name, harness, model, passed, cost, ms }) => {
     const trials = TASKS.length * TRIALS_PER_TASK;
     const pass = passed.reduce((sum, one) => sum + one, 0);
     return {
       name,
-      overrides: `implementer: ${model}`,
+      overrides: overridesText(harness, model),
       trials,
       ran: trials,
       pass,
@@ -175,14 +183,14 @@ const SUITE: BenchSuiteView = {
     "Four changes to the checkout, each started from the commit before the change was made.",
   target: "worker implementer",
   judgeModel: "judge-large",
-  configurations: PLAN.map(({ name, model }, at) => ({
+  configurations: PLAN.map(({ name, harness, model }) => ({
     name,
-    overrides: `implementer: ${model}`,
+    overrides: overridesText(harness, model),
     parts: [
       {
         worker: "implementer",
         model,
-        ...(at === 2 && { harness: "open-harness" }),
+        ...(harness !== undefined && { harness }),
       },
     ],
   })),
