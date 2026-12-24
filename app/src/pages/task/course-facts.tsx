@@ -8,6 +8,7 @@ import { FactCode, FactNote, type FactRow } from "../../kit/record.tsx";
 import { useClock } from "../../shell/clock.ts";
 import { useServices } from "../../shell/services.ts";
 import { type CourseData, courseQuery, NO_COURSE } from "./depth-reads.ts";
+import { ChecksFact } from "./pull-live.tsx";
 import type { TaskData } from "./reads.ts";
 import { durationText } from "./words.ts";
 
@@ -19,7 +20,7 @@ const nearly = (ms: number) =>
   ms < MINUTE ? "in under 1m" : `in ${durationText(ms - (ms % MINUTE))}`;
 
 /** The target of the last delivery, and what became of a conflict with it. */
-function deliveryFacts(course: CourseData): FactRow[] {
+function deliveryFacts(task: TaskData, course: CourseData): FactRow[] {
   const deliveries = course.visits.flatMap(({ delivery }) =>
     delivery === undefined ? [] : [delivery],
   );
@@ -53,7 +54,10 @@ function deliveryFacts(course: CourseData): FactRow[] {
           : "Conflict resolved",
     });
   if (last.pullRequest !== undefined)
-    rows.push({ label: "CI", value: <FactNote text="Not built yet" /> });
+    rows.push({
+      label: "CI",
+      value: <ChecksFact task={task} url={last.pullRequest.url} />,
+    });
   return rows;
 }
 
@@ -63,7 +67,7 @@ export function useCourseFacts(task: TaskData, now: string): FactRow[] {
   const course =
     useQuery(courseQuery(ask, task.factory.id, task.id)).data ?? NO_COURSE;
   const at = useClock(now);
-  const rows = deliveryFacts(course);
+  const rows = deliveryFacts(task, course);
   const reviews = course.visits.filter(({ review }) => review !== undefined);
   if (reviews.length > 1)
     rows.push({ label: "Review round", value: String(reviews.length) });

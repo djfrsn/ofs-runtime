@@ -5,6 +5,10 @@ shows what needs a person, how each factory is doing, and what happened in each 
 step. It never answers a gate, cancels, retries or starts anything. For those it shows the
 exact command to run in your own terminal.
 
+One page of the new control room (`--next`) reads more than this machine: while the page of a task
+with a pull request is open, the server asks the forge how that pull request and its checks stand
+([The one read of the forge](#the-one-read-of-the-forge)).
+
 ![Overview](images/ui/overview-light.png)
 
 ## Start it
@@ -20,7 +24,8 @@ It serves the page from the installed package: React, built from [`ui/`](../ui) 
 `dist/ui/app`, at `/`. `npm run build` builds it, installing `ui/`'s own dependencies first when
 they are missing, so a git clone or `npm install github:…` builds it on `npm install`. The page
 only reads: every action is a command it shows for you to run (see Security model). It needs no
-network and loads nothing from another site. If port 7419 is taken, it stops and says to choose another with
+network and loads nothing from another site; what `--next` shows of a pull request needs one, and
+without it that card says so and the rest of the page is whole. If port 7419 is taken, it stops and says to choose another with
 `--port`. Ctrl-C stops it.
 
 The page stays live: a new event in any factory shows within about a second, with no reload. The
@@ -848,6 +853,8 @@ The control room is a window for the person at this computer. `ofs ui` only read
   `folder` in place of `path`. `test/ui/no-paths.test.ts` holds both servers to that over a
   fixture home. Text a task's log holds, such as its request or the reason it failed, is sent as
   it was written.
+- **Asks the forge one thing without a press of a button**, signed in as this machine's `gh` is
+  ([The one read of the forge](#the-one-read-of-the-forge)).
 - **No CORS header**, and these on every response: `Content-Security-Policy: default-src 'self';
   script-src 'self'; style-src 'self'; ... frame-src 'self'; frame-ancestors 'none'` (no inline
   script or style; the only thing it may frame is a document of its own), `X-Content-Type-Options:
@@ -897,6 +904,35 @@ What it does **not** protect against:
   open, this one included.
 - **Secrets in the log.** The page shows what the log holds. If an agent printed a secret, it is
   on the page.
+
+### The one read of the forge
+
+`GET /api/task/<id>/pull-requests` answers how the task's pull requests stand on their forge: title,
+description, state, the commit, and each check of it (check runs and outside statuses) with its
+state, its times, its address and whether the target's rules require it. It is the one read a page
+makes of something outside this machine without being asked to.
+
+- **When.** Only while the page of a task that has a pull request is open and its tab is seen: about
+  every 10 seconds while a check is under way or still to come, once a minute while the pull request
+  is open and every check has ended, and not again once it is merged or closed and its checks have
+  ended. The server decides the wait (`againMs`); nothing is read for a page nobody looks at. An
+  answer serves every tab for 9 seconds, and "too many requests" for a minute. It is kept in the
+  server's memory and written nowhere.
+- **As whom.** One `gh api graphql` query for a pull request, as whoever `gh` is signed in as on the
+  machine of the server, never as an identity a factory delivers with: the server mints no token and
+  reads no key. `gh` starts without a shell, in the environment the runtime gives its commands (a
+  `GH_TOKEN` reaches it only where `commands.env.pass` names it), and is ended after 15 seconds. The
+  query changes nothing. In a hosted control room everyone who may open it sees what that sign-in
+  may read of the task's pull requests.
+- **Of what.** The request names a task. The address of the pull request comes from the task's own
+  log and must be `https://<host>/<owner>/<name>/pull/<number>`, so a page cannot have another
+  repository read. A page of another site is refused.
+- **What is passed on.** Text, drawn as text, with the folders and credentials this machine knows of
+  taken out; the description is Markdown without HTML; only `https:` addresses are links. Of a read
+  that failed the answer gives one reason from a fixed list, never what `gh` printed.
+
+A machine without `gh`, without a sign-in or without a network has the whole page; the card says
+which of these it is, and keeps what it read last, marked with its age.
 
 ### Acting from the page (`ofs ui --next`, `ofs start --serve`)
 
@@ -1204,6 +1240,7 @@ task in flight.
 | `--read-only` turns every acting route off, and the server loads no acting code | the same | `test/app/act.test.ts` ("is nobody on a server started read-only…"); `test/app/act-load.test.ts`; `serve-act.test.ts` ("with --read-only…") |
 | A hosted control room does not act | the same | `test/app/act.test.ts` ("is nobody for whoever holds an access token…") |
 | No path of this machine in an answer, but for the one about a task | the same | `test/ui/no-paths.test.ts` |
+| The forge is asked only about a pull request of the task's own log, with a query that changes nothing, and an answer carries no token, no folder and nothing `gh` printed | [The one read of the forge](#the-one-read-of-the-forge) | `test/ui/pull-requests.test.ts` ("is of the pull request of the log…", "is not made for a page of another site"); `test/ui/pull-checks.test.ts` ("passes on nothing of what gh printed…"); `test/ui/no-paths.test.ts` |
 | A draft is validated on a copy and published as one commit of one file at a path the format defines, on a branch of the runtime's own, by a person alone; the working copy is not touched, nothing is merged or forced. It is the one act that runs `git` and `gh` in the server's process (**the owner decides**) | the same | `test/app/act-draft.test.ts`; `test/browser/next/scorers-new.test.ts` |
 | GET only, outside `/api/act/` | [Security model](#security-model) | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |
 | Text of a log is never markup | the same | the page's own check (`app/quality/source-rules.ts`, `app/src/page-source.test.ts`) |
