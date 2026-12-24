@@ -47,6 +47,8 @@ async function run(input: {
   /** What the delivering turn writes beside the words of the description. */
   extra?: Record<string, string>;
   edit?: (stages: Stages) => void;
+  /** Replies that go before the usual ones. */
+  rules?: FakeRule[];
 }) {
   const home = temp("home");
   const factory = writeDeliverFactory(join(temp("factory"), "nothing"), {
@@ -72,6 +74,7 @@ async function run(input: {
     createsPr(PR_URL),
   ]);
   const rules: FakeRule[] = [
+    ...(input.rules ?? []),
     {
       kind: "stage",
       stage: "implement",
@@ -222,6 +225,58 @@ describe("a delivery with nothing to deliver", () => {
 });
 
 describe("a delivery that syncs and has nothing to deliver", () => {
+  it("leaves a later delivery that does not sync to look for itself", async () => {
+    const words = {
+      title: "Add the greeting",
+      summary: "Adds greet().",
+      approach: "One file.",
+      keyFunctions: [],
+    };
+    const t = await run({
+      files: { "greet.js": "export const greet = () => 'hi';\n" },
+      edit: (stages) => {
+        const { deliver } = stages;
+        if (deliver === undefined) return;
+        deliver["x-ofs"] = {
+          checks: [{ name: "check", run: "git --version" }],
+          deliver: { base: "main", rework: "implement", sync: true },
+        };
+        deliver.to = "redeliver";
+        stages["redeliver"] = {
+          worker: "implementer",
+          prompt: "Write the pull request's description.",
+          outputs: "The parts of the description the runtime asks for.",
+          "x-ofs": { deliver: { base: "main" } },
+          to: "end",
+        };
+      },
+      rules: [
+        {
+          kind: "stage",
+          stage: "redeliver",
+          // Somebody merges the pull request after the sync, and the checkout sees it.
+          reply: (turn) => {
+            git(turn.cwd, "push", "-q", "origin", "HEAD:main");
+            return reply.done(words);
+          },
+        },
+      ],
+    });
+    expect(t.shown.status, t.ran.out + t.ran.err).toBe("completed");
+    expect(t.of("deliver.synced").length).toBeGreaterThan(0);
+    expect(t.of("deliver.pushed")).toHaveLength(1);
+    expect(
+      t.of("deliver.nothing").map((e) => [e.stage, e.payload]),
+    ).toMatchObject([["redeliver", { attempt: 1, commit: t.main }]]);
+    // The merge is noted without a commit: which one it was is not known here.
+    const [merge] = t.of("task.intervened").map((e) => e.payload);
+    expect(merge).toMatchObject({
+      kind: "merge",
+      noticed: { in: "delivery" },
+    });
+    expect(merge).not.toHaveProperty("noticed.commit");
+  });
+
   it("counts the runtime's own merge of the base as nothing", async () => {
     let target = "";
     const s = await sync.setup(temp, {

@@ -3,8 +3,8 @@
  * pull request's base holds every commit of the task's branch, no pull request can be opened, and
  * asking again does not change that.
  *
- * What the base holds is taken from what the delivery has: what the stage's sync found when it
- * compared the two, which is in the log, else the remote-tracking branch of the checkout. An agent
+ * What the base holds is taken from what the delivery has: what a sync found when it compared the
+ * two, which is in the log, else, unless this visit synced, the remote-tracking branch of the checkout. An agent
  * can move that one, so where it says that work of the task is on the base, the base is fetched
  * and looked at.
  * What git cannot say counts as something to deliver.
@@ -24,6 +24,7 @@ import type { DeliverNothingPayload } from "./types.js";
 export interface NothingAsk {
   events: readonly OfsEvent[];
   landing: ReadonlySet<string>;
+  stage: { name: string };
   visit: number;
   attempt: number;
 }
@@ -54,34 +55,40 @@ function beforeSyncs(
 }
 
 /**
- * The head of `base` as the last sync with it fetched it, and the one that held the task's branch
- * at one of its `heads`.
+ * The head of `base` as the last sync with it fetched it, whether that was in this visit of the
+ * stage (`fresh`), and the one that held the task's branch at one of its `heads`.
  */
 function syncedWith(
-  events: readonly OfsEvent[],
+  { events, stage, visit }: NothingAsk,
   base: string,
   heads: readonly string[],
 ) {
   const syncs = events.flatMap((e) =>
-    e.type === "deliver.synced" && e.payload.base === base ? [e.payload] : [],
+    e.type === "deliver.synced" && e.payload.base === base
+      ? [{ ...e.payload, stage: e.stage }]
+      : [],
   );
+  const last = syncs.findLast((p) => p.target !== undefined);
   return {
-    synced: syncs.findLast((p) => p.target !== undefined)?.target,
+    synced: last?.target,
+    fresh: last?.stage === stage.name && last.visit === visit,
     held: syncs.findLast((p) => p.held && heads.includes(p.head))?.target,
   };
 }
 
 /**
  * The commit of the base that holds the task's branch, which is at `head`; undefined when none
- * does. A sync has compared the two already and the log has its answer, so git is asked only when
- * the base moved since that answer, or when no sync read the base.
+ * does. A sync of this visit has compared the two already and the log has its answer. One of
+ * another visit or stage is older than what the base may hold now: when it says no, the
+ * remote-tracking branch is asked, as without any sync.
  */
 async function holding(
+  ask: NothingAsk,
   head: string,
-  events: readonly OfsEvent[],
   target: DeliveryTarget,
   tools: { git: string; run: RunTool },
 ): Promise<string | undefined> {
+  const { events } = ask;
   const { dir, remote, base } = target;
   const { git, run } = tools;
   const [own, all] = beforeSyncs(events, head);
@@ -89,11 +96,11 @@ async function holding(
     const args = ["-C", dir, "merge-base", "--is-ancestor", own, commit];
     return (await run(git, args, dir)).code === 0;
   };
-  const { synced, held } = syncedWith(events, base, all);
-  if (synced !== undefined) {
-    if (held === undefined) return undefined;
-    return held === synced || (await holds(synced)) ? synced : undefined;
-  }
+  const { synced, fresh, held } = syncedWith(ask, base, all);
+  // The base moved since a sync found that it holds the branch: git is asked about where it is now.
+  if (synced !== undefined && held !== undefined)
+    if (held === synced || (await holds(synced))) return synced;
+  if (fresh) return undefined;
   const tracked = readRef(dir, `refs/remotes/${remote}/${base}`)?.id;
   if (tracked === undefined || !(await holds(tracked))) return undefined;
   // At the commit the branch was cut from the task made nothing, whoever moved a ref since.
@@ -129,7 +136,7 @@ export async function nothingToDeliver(
   const { events } = ask;
   const head = readRef(target.dir, `refs/heads/${target.branch}`)?.id;
   if (head === undefined) return undefined;
-  const commit = await holding(head, events, target, tools);
+  const commit = await holding(ask, head, target, tools);
   if (commit === undefined) return undefined;
   const published = taskDelivery(events)?.commit;
   const merged =
@@ -145,6 +152,7 @@ export async function nothingToDeliver(
       base: target.base,
       commit,
     },
-    noticed: merged ? [mergeNoticed("delivery", { commit })] : [],
+    // Without a commit: the base's head is known here, and not which commit the merge was.
+    noticed: merged ? [mergeNoticed("delivery", {})] : [],
   };
 }

@@ -291,7 +291,7 @@ function nothingDelivered(
   return nothing === undefined ? {} : { nothingDelivered: nothing };
 }
 
-/** Adds what the task's turns say:the effort of each, and the requests that were refused. */
+/** Adds what the task's turns say: the effort of each, and the requests that were refused. */
 function noteTurns(detail: TaskDetail, store: Store): void {
   detail.reportedEffort = turnEfforts(
     store.eventsOf(detail.id, ["turn.completed"]),

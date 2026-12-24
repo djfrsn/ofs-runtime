@@ -602,9 +602,13 @@ not a failure, so the attempt stands and the agent is not asked again (D-nothing
 
 **What is compared.** The last commit of the task with the target. A stage that
 [syncs](#syncing-with-the-target-branch) has compared the two already, and the delivery reads the
-answer from the sync's event (`held`). Without a sync the commit is compared with the checkout's
-remote-tracking branch: one comparison on this machine. A merge of the base that a sync made is no
-work of the task's and does not count. A worker can move the remote-tracking branch, so where that
+answer from the sync's event (`held`). A stage that does not sync, or whose fetch failed, takes a yes from an earlier sync of
+the task, by another stage or visit, and when the base was fetched again since, compares with that
+newer commit. When there is no such yes, the commit is compared with the checkout's remote-tracking
+branch, on this machine. That branch is as new as the last fetch into the checkout, and the delivery
+makes no fetch to renew it: a merge the checkout has not seen is not found this way, and the delivery
+then asks the forge as ever. A merge of the base that a sync made is no work of the task's and does
+not count. A worker can move the remote-tracking branch, so where that
 one says that commits of the task are on the base, the base is fetched and compared before it is
 believed. When git cannot say, the delivery goes on as ever (D-nothing-to-deliver-3).
 
