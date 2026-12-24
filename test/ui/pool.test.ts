@@ -41,6 +41,9 @@ async function pool(port: number, query = ""): Promise<[string, PoolResponse]> {
   return [reply.body, answer];
 }
 
+const ask = (label: string, weight: number | "all") =>
+  ({ kind: "exec", label, key: label, weight }) as const;
+
 describe("GET /api/pool", () => {
   it("answers before anything has used the pool, and makes nothing", async () => {
     const { port } = await served();
@@ -106,5 +109,47 @@ describe("GET /api/pool", () => {
       { key: "exec - node <path> --fast", kind: "exec", runs: 1 },
     ]);
     expect(historyBody).not.toContain(home);
+  });
+
+  it("says why a command was let through, without the folder in the other's words", async () => {
+    const { home, port } = await served();
+    // The heavy command asked 61 s ago, past the pass limit.
+    let now = Date.now() - 61_000;
+    const work = WorkPool.open(
+      { OFS_HOME: home },
+      {
+        settings: { units: 4, size: "fixed", weights: "declared" },
+        timing: { pollMs: 5, staleMs: 600_000, now: () => now },
+      },
+    );
+    ends.push(() => work.close());
+    const times = { suite: 200_000, light: 9_000 };
+    for (const [label, wallMs] of Object.entries(times))
+      for (let run = 0; run < 3; run += 1)
+        (await work.enter(ask(label, 1))).done({ wallMs, exitCode: 0 });
+    const suite = await work.enter(ask("suite", 3));
+    const stop = new AbortController();
+    const heavy = work
+      .enter(ask(`node ${home}/all.mjs`, "all"), stop.signal)
+      .catch(() => undefined);
+    now += 61_000;
+    const light = await work.enter(ask("light", 1));
+
+    const [body, answer] = await pool(port);
+    expect(answer.holders).toContainEqual(
+      expect.objectContaining({
+        label: "light",
+        wentBefore: {
+          label: "node <path>",
+          longestMs: 9_000,
+          startsInMs: 139_000,
+        },
+      }),
+    );
+    expect(body).not.toContain(home);
+    stop.abort(new Error("stopped"));
+    await heavy;
+    light.done();
+    suite.done();
   });
 });
