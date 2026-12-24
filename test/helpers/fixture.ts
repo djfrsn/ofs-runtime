@@ -158,6 +158,10 @@ export class Fixture {
         cpSync(join(BASES[this.base], ...parts), target, { recursive: true });
     }
     this.given.clear();
+  }
+
+  /** Throws when the copy, put back, is not as the base is. Reads every file, so not for each case. */
+  checkRestored(): void {
     if (
       contents(this.root) !== baseContents(this.base) ||
       readdirSync(dirname(this.root)).length !== 1
@@ -195,7 +199,12 @@ export class FixturePool {
     this.free.push(fixture);
   }
 
+  /** Fails the file when a case changed a copy in a way that was not put back. */
   removeAll(): void {
-    for (const fixture of this.made) fixture.cleanup();
+    try {
+      for (const fixture of this.free) fixture.checkRestored();
+    } finally {
+      for (const fixture of this.made) fixture.cleanup();
+    }
   }
 }
