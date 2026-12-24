@@ -84,6 +84,7 @@ test.each([
   ],
   ["failed", "Failed at security-check"],
   ["guarantees", "Guarantee broke"],
+  ["looks-finished", "Looks finished"],
   ["none-in-tab", "No task has failed."],
   ["no-match", "No task matches the search and the filters."],
   ["chosen", "Only the 2 tasks a link chose are listed."],
@@ -105,7 +106,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(16);
+  expect(BENCH.size).toBe(17);
 });
 
 test("the page is named Tasks, says whose tasks it lists, and has what a person can do beside its title", async () => {

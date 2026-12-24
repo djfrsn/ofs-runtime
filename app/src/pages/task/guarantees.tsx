@@ -24,7 +24,6 @@ import { countsOf, rowOf } from "./guarantee-words.ts";
 import { isStarting } from "./path.ts";
 import { blueprintQuery, type TaskData } from "./reads.ts";
 import type { Source } from "./rows.ts";
-import { short } from "./state.tsx";
 import { ago } from "./words.ts";
 
 const said = (...words: readonly (string | undefined)[]) =>
@@ -147,8 +146,8 @@ const Foot = ({ run }: { readonly run: FindingsData }) => (
   <GuaranteeFoot>
     {run.base !== undefined && (
       <>
-        Before is commit <code>{short(run.base)}</code>, which the change is
-        measured from.{" "}
+        Before is commit <code>{run.base.slice(0, 7)}</code>, which the change
+        is measured from.{" "}
       </>
     )}
     Now is the task's work when it was checked.

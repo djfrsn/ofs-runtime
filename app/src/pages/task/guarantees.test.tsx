@@ -47,7 +47,7 @@ test.each([
     "guarantees-broken",
     "What happens nextSent back to implement with these numbers. Attempt 2 of 3.",
   ],
-  ["guarantees-broken", "Before is commit 1a2b3c, which"],
+  ["guarantees-broken", "Before is commit 1a2b3c4, which"],
   ["guarantees-broken", "Guarantees1 broke · 5 kept"],
   ["guarantees-sent-back", "checked at unit-tests"],
   ["guarantees-sent-back", "Sent back to implement. Visit 2 of 3."],

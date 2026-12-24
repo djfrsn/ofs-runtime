@@ -11,6 +11,7 @@ import {
   useTaskAct,
 } from "./act.tsx";
 import { retryCommand } from "./commands.ts";
+import { LooksFinishedOver } from "./looks-finished.tsx";
 import { ResolveForm } from "./resolve-form.tsx";
 import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
 import { Settled } from "./settled.tsx";
@@ -71,12 +72,21 @@ function Retry(props: {
   );
 }
 
-/** What stops the task, or how a person ended it, over both columns. */
-export function Over(props: {
+interface OverProps {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
   readonly now: string;
-}) {
+}
+
+/** Over both columns: whether the task is finished after all, or else what its end was. */
+export const Over = (props: OverProps) => (
+  <LooksFinishedOver task={props.task}>
+    <End {...props} />
+  </LooksFinishedOver>
+);
+
+/** What stops the task, or how a person ended it. */
+function End(props: OverProps) {
   const { task, blueprint, now } = props;
   const [resolving, setResolving] = useState(false);
   const acting = useTaskAct(task);

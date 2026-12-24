@@ -35,7 +35,11 @@ export function taskRow(
     createdAt: new Date(task.createdAt).toISOString(),
     cost: { ...facts.cost },
     rework: reworkCount(facts),
-    ...stepInRow(task, index.stepIns.get(task.id)),
+    ...stepInRow(
+      task,
+      index.stepIns.get(task.id),
+      index.nearMatches.get(task.id),
+    ),
     ...index.guarantees.get(task.id),
   };
   if (facts.ticket !== undefined) row.ticket = facts.ticket;

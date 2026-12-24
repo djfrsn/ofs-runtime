@@ -4,6 +4,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
+import { Match } from "../../data/near-match.ts";
 import type { Ask } from "../../data/reads.ts";
 
 /** How a task was started; a kind this page does not know is read as none. */
@@ -66,6 +67,8 @@ const Task = z.object({
     .object({ at: z.string().optional(), commit: z.string().optional() })
     .optional()
     .catch(undefined),
+  /** A commit that seems to hold its work, which nobody has answered for yet. */
+  looksFinished: Match.optional().catch(undefined),
   // Absent where the server is of a version that does not say.
   startedBy: StartedBy,
   failureReason: z.string().optional(),

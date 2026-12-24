@@ -5,7 +5,11 @@
  */
 
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
-import type { NearMatchView } from "./api/near-match-types.js";
+import type {
+  LooksFinishedView,
+  NearMatchDetail,
+  NearMatchView,
+} from "./api/near-match-types.js";
 import type { StepInDetail, StepInRow } from "./api/step-ins-types.js";
 
 export type TaskStatus =
@@ -187,6 +191,11 @@ export interface OverviewResponse {
   failed: FailedTaskView[];
   /** Held tasks of every factory, the latest first. A gate that is among `gates` is not repeated. */
   held?: HeldTaskView[];
+  /**
+   * The failed and cancelled tasks of every factory whose near match waits for an answer. A failed
+   * one is among `failed` too. Absent from a server of a version that does not say.
+   */
+  looksFinished?: LooksFinishedView[];
   factories: FactoryCardView[];
   /** Registered factories whose state cannot be read (none yet, a newer schema, ...). */
   problems: FactoryProblemView[];
@@ -571,7 +580,10 @@ export interface CriteriaProposalView {
   waiting: boolean;
 }
 
-export interface TaskDetailView extends TaskRowView, StepInDetail {
+export interface TaskDetailView
+  extends TaskRowView,
+    StepInDetail,
+    NearMatchDetail {
   /** The latest criteria the factory proposed for the task; absent when it proposed none. */
   criteriaProposal?: CriteriaProposalView;
   /** Where the task's factory was read from; absent for a task created before it was recorded. */

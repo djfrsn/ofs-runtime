@@ -12,6 +12,7 @@ import {
   SideTabs,
 } from "../../kit/record.tsx";
 import { Text } from "../../kit/text.tsx";
+import { looksFinishedFacts } from "./looks-finished.tsx";
 import { closedKeys, useClosedGates } from "./closed-gates.tsx";
 import { useCourseFacts } from "./course-facts.tsx";
 import { guaranteeFacts } from "./guarantees.tsx";
@@ -256,6 +257,7 @@ function factsOf(
     ...gateFacts(task),
     ...timeFacts(task, now),
     ...settledFacts(task, now),
+    ...looksFinishedFacts(task),
   ];
 }
 

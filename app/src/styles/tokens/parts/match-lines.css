@@ -1,0 +1,13 @@
+/* Layer 3, for one part: what `kit/match-lines.css` alone uses. */
+:root {
+  /* The least width of one of the two lists: under it they stand one under the other. */
+  --ofs-size-match-side: 320px;
+  --ofs-pad-match-side-head: 10px 12px;
+  --ofs-pad-match-side-body: 2px 0 10px;
+  --ofs-pad-match-file: 8px 12px 4px;
+  --ofs-pad-match-code: 2px 12px;
+  --ofs-pad-match-words: 6px 12px 2px;
+  /* Level with the code: past the sign of a line. */
+  --ofs-size-match-more: 50px;
+  --ofs-size-match-sign: 26px;
+}

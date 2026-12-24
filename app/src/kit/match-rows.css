@@ -1,0 +1,228 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/match-rows.css";
+
+.ofs-match-item {
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-pad-match-item);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-match-item-mark {
+  display: flex;
+  width: var(--ofs-size-mark-place);
+  flex: none;
+  justify-content: center;
+  color: var(--ofs-status-ok);
+}
+
+.ofs-match-item-mark > .kit-icon {
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+.ofs-match-item-words {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-pane-small);
+}
+
+/* As high as a hand needs, and for what stands under it no higher than its line. */
+.ofs-match-item-words > :is(a, button) {
+  display: flex;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  margin: var(--ofs-space-match-item-name);
+  background: transparent;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-match-item);
+  gap: var(--ofs-size-count-gap);
+  overflow-wrap: anywhere;
+  text-align: start;
+  text-decoration: none;
+}
+
+.ofs-match-item-words > :is(a, button):is(:hover, [data-force="hover"] *) {
+  text-decoration: underline;
+  text-underline-offset: var(--ofs-space-1);
+}
+
+.ofs-match-item-words > button > .kit-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+  flex: none;
+  color: var(--ofs-ink-400);
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+.ofs-match-item-facts {
+  display: flex;
+  min-height: var(--ofs-size-match-item-facts);
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ofs-match-item-facts > .kit-pill {
+  padding: var(--ofs-pad-row-pill);
+  font-size: var(--ofs-size-row-pill-type);
+}
+
+.ofs-match-item-line {
+  width: var(--ofs-border-width);
+  height: var(--ofs-size-match-item-line);
+  background: var(--ofs-line-group);
+}
+
+.ofs-match-rows code {
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-mono-note);
+}
+
+.ofs-match-item > .kit-button {
+  padding: 0 var(--ofs-pad-button-medium);
+  font: var(--ofs-text-lead);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+/* The several, opened: a line each, its columns under each other. */
+.ofs-match-list {
+  overflow: hidden;
+  padding: 0;
+  border-radius: var(--ofs-radius-lg);
+  margin: 0 0 var(--ofs-size-count-gap);
+  background: var(--ofs-surface-node);
+  list-style: none;
+}
+
+.ofs-match-list > li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: var(--ofs-pad-match-list-row);
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-3);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-match-list > li:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-match-list a {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-lead);
+  line-height: var(--ofs-line-single);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The whole line is the way to its question. */
+.ofs-match-list a::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+}
+
+.ofs-match-list-share {
+  display: flex;
+  width: var(--ofs-size-match-list-share);
+  flex: none;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-match-list-share > .ofs-share-bar {
+  width: var(--ofs-size-match-list-bar);
+  flex: none;
+}
+
+.ofs-match-list code {
+  width: var(--ofs-size-match-list-code);
+  flex: none;
+}
+
+.ofs-match-list time {
+  width: var(--ofs-size-match-list-at);
+  flex: none;
+  color: var(--ofs-ink-400);
+  text-align: right;
+}
+
+/* Narrow: one as a card, its button left out; the several with their facts under each name. */
+.ofs-match-card {
+  display: flex;
+  flex-direction: column;
+  padding: var(--ofs-pad-match-card);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-match-card-words);
+  gap: var(--ofs-space-1);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.ofs-match-card > :first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ofs-match-card > b {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-match-card);
+}
+
+.ofs-match-card time {
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-secondary);
+}
+
+.ofs-match-rows[data-narrow="true"] > .ofs-match-item {
+  flex-wrap: wrap;
+}
+
+.ofs-match-rows[data-narrow="true"] > .ofs-match-item > .ofs-match-item-words {
+  flex: 1 1 calc(100% - var(--ofs-size-mark-place) - var(--ofs-space-3));
+}
+
+.ofs-match-rows[data-narrow="true"] .ofs-match-item-line {
+  display: none;
+}
+
+.ofs-match-rows[data-narrow="true"] .ofs-match-list > li {
+  flex-wrap: wrap;
+  padding: var(--ofs-space-2);
+  gap: var(--ofs-space-1) var(--ofs-space-3);
+}
+
+.ofs-match-rows[data-narrow="true"] .ofs-match-list a {
+  flex: 1 1 calc(100% - var(--ofs-size-match-list-at) - var(--ofs-space-3));
+}
+
+/* The name and its time are one line, the rest the next. */
+.ofs-match-rows[data-narrow="true"] .ofs-match-list
+  :is(code, .ofs-match-list-share) {
+  order: 1;
+}
+
+.ofs-match-rows[data-narrow="true"]
+  .ofs-match-list
+  :is(code, .ofs-match-list-share) {
+  width: auto;
+}
+
+.ofs-match-rows[data-narrow="true"] .ofs-match-list .ofs-share-bar {
+  width: var(--ofs-size-match-list-bar);
+}
