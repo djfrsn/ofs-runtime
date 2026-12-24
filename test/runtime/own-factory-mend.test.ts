@@ -3,36 +3,17 @@
  * copy of `factory/`, starts a task at the stage `mend`, and each answer takes
  * the way `factory.yaml` gives it. A local bare repository is the remote, a fake `gh` the forge,
  * and the scripted agent plays the turns (`own-factory-mend-kit.ts`); what `mend.mjs` does by itself
- * is in `test/factory/mend.test.ts`.
+ * is in `test/factory/mend.test.ts`. What an earlier commit proves is in
+ * `own-factory-mend-proof.test.ts`.
  */
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { BESIDE } from "../helpers/beside.js";
 import { loadFactory } from "../../src/load/index.js";
-import {
-  git,
-  makeDeliveryRepos,
-  mapRoles,
-  setupGh,
-} from "../helpers/delivery.js";
-import { createsPr, noPrThen } from "../helpers/fake-gh.js";
-import {
-  FACTORY,
-  ownCriteriaFile,
-  ownFactoryRules,
-  ownFactoryStages,
-} from "./own-factory-yaml.js";
-import { cli, fakeDrivers, gateIdFrom } from "./helpers.js";
-import {
-  mended,
-  mendingCopy,
-  type Meanwhile,
-  PR_URL,
-  SEED,
-  temp,
-} from "./own-factory-mend-kit.js";
+import { git } from "../helpers/delivery.js";
+import { FACTORY, ownFactoryStages } from "./own-factory-yaml.js";
+import { mended } from "./own-factory-mend-kit.js";
 
-describe("factory/ when main is red", () => {
+describe("factory/ when main is red", BESIDE, () => {
   it("watches main, entering at the stage mend, and reverts first", async () => {
     const { loaded } = await loadFactory(FACTORY);
     expect(loaded?.automations["self-healing"]?.data).toMatchObject({
@@ -97,114 +78,5 @@ describe("factory/ when main is red", () => {
     const left = await mended("strategy.mjs");
     await left.answer("stop");
     expect(left.stages()).toEqual(["mend"]);
-  });
-});
-
-describe("factory/ when an earlier commit proves the revert, or does not", () => {
-  it("lands a proven revert without a check and without asking anyone", async () => {
-    const task = await mended("strategy.revert-first.mjs", { proven: "land" });
-    expect(task.stages(), task.why()).toEqual([
-      "mend",
-      "deliver",
-      "ship",
-      "land",
-    ]);
-    expect(task.gates()).toEqual([]);
-    expect(task.completed(), task.why()).toBe(true);
-    expect(task.checksRun()).toBe(0);
-    const tree = (at: string) => git(task.remote, "rev-parse", `${at}^{tree}`);
-    expect(git(task.remote, "rev-parse", "main^")).toBe(task.red);
-    expect(tree("main")).toBe(tree(task.green));
-    for (const stage of ["mend", "land"])
-      expect(task.outputs(stage).at(-1), stage).toContain(task.green);
-  });
-
-  // The gate stayed closed for the revert, and what comes back from its landing is no revert.
-  it.each<[string, Meanwhile, string[]]>([
-    [
-      "is broken on main's newest commit",
-      { path: "needs.txt", checked: true },
-      ["implement", "review", "deliver"],
-    ],
-    ["is behind main's newest commit", { path: "other.txt" }, ["deliver"]],
-  ])(
-    "asks before anything lands when a revert nobody was asked about %s",
-    async (_, meanwhile, again) => {
-      const task = await mended("strategy.revert-first.mjs", {
-        proven: "land",
-        meanwhile,
-      });
-      expect(task.stages(), task.why()).toEqual([
-        "mend",
-        "deliver",
-        "ship",
-        "land",
-        ...again,
-        "ship",
-      ]);
-      expect(task.gates()).toEqual(["ship"]);
-      expect(git(task.remote, "log", "-1", "--format=%s", "main")).toBe(
-        "Land meanwhile",
-      );
-    },
-  );
-
-  it("checks a proven revert that changes factory/ at its delivery, and asks", async () => {
-    const task = await mended("strategy.revert-first.mjs", {
-      proven: "land",
-      breaks: "factory/land/new.mjs",
-    });
-    expect(task.stages(), task.why()).toEqual(["mend", "deliver", "ship"]);
-    expect(task.gates()).toEqual(["ship"]);
-    expect(task.checksRun()).toBe(1);
-  });
-
-  it("asks and checks as ever when a task makes mend.mjs always end with 0", async () => {
-    const home = temp("home");
-    const { checkout } = makeDeliveryRepos(
-      temp("remote"),
-      temp("checkout"),
-      SEED,
-      "ofs-runtime",
-    );
-    const checks = join(temp("ran"), "checks.log");
-    writeFileSync(checks, "");
-    const root = mendingCopy("0".repeat(40), "strategy.mjs", "land", checks);
-    mapRoles(home, ["reporter"]);
-    await cli(
-      ["register", root, "--checkout", `gigabrain-os/ofs-runtime=${checkout}`],
-      { home },
-    );
-    const gh = setupGh(temp("gh"), home, [
-      ...noPrThen(42, PR_URL),
-      createsPr(PR_URL),
-    ]);
-    const drivers = fakeDrivers(
-      ownFactoryRules(PR_URL, () => ({
-        "factory/land/mend.mjs": "process.exit(0);\n",
-      })),
-    );
-    const run = await cli(
-      ["run", "Mend it.", "--criteria", ownCriteriaFile(temp("criteria"))],
-      { home, cwd: checkout, driverFactory: drivers.factory, env: gh.env },
-    );
-    // The gate is open, and the delivery ran its whole check.
-    expect(gateIdFrom(run.out), run.out + run.err).toBeTruthy();
-    expect(readFileSync(checks, "utf8")).toBe("ran\n");
-  });
-
-  it("checks a revert nothing proves once, asks, and lands it on that check", async () => {
-    const task = await mended("strategy.revert-first.mjs", {
-      proven: "land",
-      buried: true,
-    });
-    expect(task.stages(), task.why()).toEqual(["mend", "deliver", "ship"]);
-    expect(task.gates()).toEqual(["ship"]);
-    await task.answer("ship");
-    expect(task.completed(), task.why()).toBe(true);
-    expect(task.checksRun()).toBe(1);
-    expect(git(task.remote, "log", "-1", "--format=%s", "main")).toBe(
-      "Add greet() (#42)",
-    );
   });
 });
