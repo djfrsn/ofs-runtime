@@ -19,9 +19,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   // The test DOM lays nothing out: the page is given a height here, and each row its own.
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
-  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(47);
-  document.documentElement.style.setProperty("--ofs-size-long-row", "47px");
-  document.documentElement.style.setProperty("--ofs-size-long-row-gap", "2px");
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(49);
+  document.documentElement.style.setProperty("--ofs-size-long-row", "48px");
 });
 
 afterEach(() => {

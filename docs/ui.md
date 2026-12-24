@@ -67,7 +67,7 @@ factory of the address. Under the factories, **Recents** lists up to four tasks 
 and age. No record says which tasks a person opened, so these are the tasks that changed last, in
 any factory. The mark before each is its state: an amber square for one that waits for a person, a
 blue dot for one that runs or waits to try again, a red cross for one that failed, a green dot for
-one that completed, and a grey dot for one that is queued or cancelled.
+one that completed or that a person finished by hand, and a grey dot for one that is queued or cancelled.
 At the foot is the first letter and the name of who is here: the actor name the runtime
 would record for this machine (`OFS_ACTOR`, else the machine config, else the operating system's
 user). Collapsed, the sidebar is a rail with an icon for the Dashboard and one for each factory.
@@ -85,7 +85,8 @@ counted failed tasks there too; here they are in the Inbox of the Dashboard.
 **What is of every factory at once** is the Dashboard, whose Inbox lists every open gate, failed task
 and held task of the machine ([`ui/dashboard.md`](ui/dashboard.md)), and [All tasks](ui/all-tasks.md),
 the list of tasks that the Dashboard leads to. An old address of the Inbox or of the tasks that names
-no factory leads to them.
+no factory leads to them, unless it names tasks (`ids=`): then it leads to the factory of the first of
+those that exists.
 
 **Drawn and not built yet.** These are where the design has them, greyed, with the tooltip "Not
 built yet", and lead nowhere: the search beside the Dashboard.

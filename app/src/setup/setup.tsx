@@ -106,8 +106,12 @@ function Steps() {
   const place = readSetup(address);
   const narrow = useNarrow();
   useStepLinks();
-  // These pages follow no stream: the overview is asked for again by time.
-  const { data } = useQuery(overviewQuery(ask));
+  // These pages follow no stream: the overview is asked for again by time, also while the window is
+  // hidden, where its title is all that is seen of it.
+  const { data } = useQuery({
+    ...overviewQuery(ask),
+    refetchIntervalInBackground: true,
+  });
   useWindowTitle(data, "Set up a factory");
   if (place.kind === "create") return <Create narrow={narrow} />;
   if (place.kind === "step")

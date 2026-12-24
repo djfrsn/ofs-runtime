@@ -42,7 +42,7 @@ export function pillOf(task: TaskData): PillWords {
   }
 }
 
-export function StatePill({ task }: { readonly task: TaskData }) {
+function StatePill({ task }: { readonly task: TaskData }) {
   const { state, word } = pillOf(task);
   if (state === "none") return <PlainPill text={word} />;
   return (
@@ -53,6 +53,41 @@ export function StatePill({ task }: { readonly task: TaskData }) {
       {...(state === "fail" || state === "run" ? { mark: "dot" } : {})}
       live={state === "run" && task.turnInProgress?.runtimeAlive === true}
     />
+  );
+}
+
+/**
+ * How the task stands, as pills. A task a person landed says that in place of its status, and with
+ * `commit` the commit they named; one the runner found landed keeps its status and is resolved.
+ */
+export function EndPills(props: {
+  readonly task: TaskData;
+  readonly commit?: boolean;
+}) {
+  const { task, commit = false } = props;
+  const hand = task.finishedByHand;
+  if (hand !== undefined) {
+    const code = commit ? hand.commit?.slice(0, 7) : undefined;
+    return (
+      <PlainPill
+        good
+        icon="hand"
+        text={code === undefined ? "Finished by hand" : "Finished by hand ·"}
+        code={code}
+        detail="A person landed the work: it counts as finished, with help"
+      />
+    );
+  }
+  return (
+    <>
+      <StatePill task={task} />
+      {task.resolved !== undefined && (
+        <>
+          {" "}
+          <PlainPill icon="check" text="Resolved" />
+        </>
+      )}
+    </>
   );
 }
 

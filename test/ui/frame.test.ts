@@ -61,6 +61,7 @@ describe("GET /api/frame", () => {
       });
       expect(task.name).toBe(row?.name);
       expect(task.ticket).toBe(row?.ticket);
+      expect(task.finishedByHand).toEqual(row?.finishedByHand);
     }
   });
 });

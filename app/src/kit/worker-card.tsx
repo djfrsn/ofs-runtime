@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import type { Hue } from "./diagram.tsx";
 import { Icon, type IconName } from "./icon.tsx";
 import { StageTile } from "./inspector.tsx";
-import { type RowMark, RowStateMark } from "./long-rows.tsx";
+import { type RowMark, RowStateMark } from "./row-mark.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import { WorkerTile } from "./worker-parts.tsx";
 import "./page-head.css";

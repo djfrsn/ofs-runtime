@@ -1,4 +1,5 @@
 /** What the first-run pages say and send, over their made-up server; their look: `test/browser/next/`. */
+import { focusManager } from "@tanstack/react-query";
 import {
   act,
   cleanup,
@@ -17,6 +18,7 @@ import { Setup } from "./setup.tsx";
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
   cleanup();
+  focusManager.setFocused(undefined);
   vi.useRealTimers();
 });
 
@@ -100,8 +102,9 @@ test("the window's title counts the gates of every factory here too, and says no
   );
   await pass();
   expect(document.title).toBe("(3) Set up a factory · ofs control room");
-  // No stream tells these pages that a gate was answered: they ask again.
+  // No stream tells these pages that a gate was answered: they ask again, hidden or not.
   waiting = [0, 0];
+  focusManager.setFocused(false);
   await pass(30_000);
   expect(document.title).toBe("Set up a factory · ofs control room");
 });

@@ -6,6 +6,7 @@ import {
   automationsOf,
   costOf,
   countsOf,
+  finishersOf,
   listOf,
   rowsFor,
   tabOf,
@@ -80,8 +81,8 @@ test("every task is counted under one tab, so the counts add up to the list", ()
     running: 4,
     queued: 1,
     held: 1,
-    completed: 1,
-    failed: 2,
+    completed: 2,
+    failed: 1,
     cancelled: 1,
   });
   expect(Object.values(counts).reduce((sum, one) => sum + one, 0)).toBe(
@@ -133,35 +134,32 @@ test("a row is named by the task's name, links to the task and says how it was s
     id: "t-gate",
     to: { kind: "inside", path: `/${FACTORY}/tasks/t-gate` },
     text: "checkout-limits",
-    title: "checkout-limits · X-checkout · t-gate",
+    key: "X-checkout",
     mark: "waiting",
     state: "Waiting on you",
     pill: { state: "warn", word: "Waiting on you" },
     place: "scoping",
     start: { text: "Manual", detail: "Started by hand" },
-    cost: { text: "≥ $0.38" },
+    cost: "≥ $0.38",
   });
   expect(rowOf("t-run").start).toEqual({
     text: "issues",
     detail: "Started by the poll trigger issues for 412",
   });
   expect(rowOf("t-run").pill).toBeUndefined();
-  expect(rowOf("t-review").back).toEqual({
-    count: 2,
-    detail: EACH.definitions.rework,
-  });
+  expect(rowOf("t-review").back).toBe(2);
   expect(rowOf("t-run").back).toBeUndefined();
 });
 
 test("a row without a name has the key, then the first line of the request, then the id", () => {
   const names = (other: Partial<TaskData>) =>
     listOf({ ...EACH, tasks: [task(other)] })[0]?.row;
-  expect(names({ ticket: "X-key" })).toMatchObject({
-    text: "X-key",
-    title: "X-key · t-1",
-  });
-  expect(names({})).toMatchObject({ text: "Made up", title: "Made up · t-1" });
-  expect(names({ title: "" })).toMatchObject({ text: "t-1", title: "t-1" });
+  expect(names({ ticket: "X-key" })).toMatchObject({ text: "X-key" });
+  // The key is said once: as the name, or beside it.
+  expect(names({ ticket: "X-key" })?.key).toBeUndefined();
+  expect(names({ ticket: "X-key", name: "one" })?.key).toBe("X-key");
+  expect(names({})).toMatchObject({ text: "Made up" });
+  expect(names({ title: "" })).toMatchObject({ text: "t-1" });
 });
 
 test("each state has its mark and its words", () => {
@@ -185,7 +183,7 @@ test("each state has its mark and its words", () => {
   expect(rowOf("t-queued")).toMatchObject({
     mark: "queued",
     pill: { word: "Queued" },
-    cost: { text: "—" },
+    cost: "—",
   });
   expect(rowOf("t-queued").place).toBeUndefined();
   expect(rowOf("t-done")).toMatchObject({ mark: "done", state: "Complete" });
@@ -212,25 +210,60 @@ test("a hold that is not about the factory's files says what the server says", (
   );
 });
 
-test("a task finished by hand keeps its mark and says Resolved, with the commit", () => {
+test("a task a person landed is complete, and says it was finished by hand, with the commit", () => {
   expect(rowOf("t-resolved")).toMatchObject({
+    mark: "hand",
+    state: "Finished by hand",
+    stepIns: 3,
+    pill: {
+      state: "hand",
+      word: "Finished by hand",
+      code: "4f1c2d9",
+      detail:
+        "Failed at implement. Finished by release-desk: finished the last check by hand",
+    },
+  });
+  expect(rowOf("t-resolved").place).toBeUndefined();
+  const merged = task({ status: "completed", finishedByHand: {} });
+  const cancelled = task({
+    status: "cancelled",
+    resolved: { note: "by hand", by: "delegate", delegate: "bot", for: "sam" },
+    finishedByHand: {},
+  });
+  const both = listOf({ ...EACH, tasks: [merged, cancelled] });
+  expect(both.map(({ tab, row }) => [tab, row.pill?.detail])).toEqual([
+    ["completed", "A person merged it"],
+    ["completed", "Cancelled. Finished by bot for sam: by hand"],
+  ]);
+  expect(finishersOf(both)).toEqual({ all: 2, factory: 0, hand: 2 });
+});
+
+test("a task the runner found landed keeps its mark and says Resolved, with the commit", () => {
+  const resolved = {
+    note: "it is on main",
+    by: "runtime",
+    commit: "4f1c2d9a8b7",
+  };
+  const failed = task({ status: "failed", stage: "implement", resolved });
+  const [found] = listOf({ ...EACH, tasks: [failed] });
+  expect(found?.tab).toBe("failed");
+  expect(found?.row).toMatchObject({
     mark: "failed",
     state: "Failed, resolved",
     pill: {
       state: "ok",
       word: "Resolved",
-      detail:
-        "Failed at implement. Finished by hand by release-desk: finished the last check by hand",
+      detail: "Failed at implement. Resolved by the factory: it is on main",
     },
     place: "4f1c2d9",
   });
-  const resolved = { note: "by hand", by: "release-desk" };
-  const cancelled = task({ status: "cancelled", resolved });
+  const { commit: _commit, ...unnamed } = resolved;
+  const cancelled = task({ status: "cancelled", resolved: unnamed });
   const [one] = listOf({ ...EACH, tasks: [cancelled] });
   expect(one?.row).toMatchObject({
     mark: "ended",
     state: "Cancelled, resolved",
-    pill: { detail: "Cancelled. Finished by hand by release-desk: by hand" },
+    pill: { detail: "Cancelled. Resolved by the factory: it is on main" },
   });
   expect(one?.row.place).toBeUndefined();
 });
@@ -283,9 +316,10 @@ test("the tab, the stage, the trigger, the text and the chosen ids each narrow t
     "order-export",
     "address-book",
   ]);
-  expect(shown({ trigger: "manual", tab: "failed" })).toEqual([
-    "image-resize",
-    "coupon-codes",
+  expect(shown({ trigger: "manual", tab: "failed" })).toEqual(["image-resize"]);
+  expect(shown({ tab: "completed", by: "hand" })).toEqual(["coupon-codes"]);
+  expect(shown({ tab: "completed", by: "factory" })).toEqual([
+    "invoice-footer",
   ]);
   expect(shown({ ids: ["t-failed", "t-none"] })).toEqual(["image-resize"]);
   expect(automationsOf(list)).toEqual(["issues"]);

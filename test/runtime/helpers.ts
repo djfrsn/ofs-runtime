@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach } from "vitest";
+import { afterAll, afterEach } from "vitest";
 import type { z } from "zod";
 import { addOrigin, copyRepo } from "../helpers/repo-template.js";
 import type { CliOptions } from "../../src/cli/context.js";
@@ -68,10 +68,16 @@ export async function closeHolders(): Promise<void> {
  * held). A test that kills a runner cannot wait for what the runner had started: on Windows the
  * kill reaches the runner alone, its agent ends by itself a moment later, and until then the
  * agent stands in a folder of the home, which cannot be removed (`EPERM`).
+ *
+ * A file whose tests run beside each other (`describe.concurrent`) keeps them until its end: a
+ * hook after one test would remove the folders of the others.
  */
-export function useTemp(): (prefix: string) => string {
+export function useTemp(
+  until: "test" | "file" = "test",
+): (prefix: string) => string {
   const made: string[] = [];
-  afterEach(async () => {
+  const removeAll = until === "test" ? afterEach : afterAll;
+  removeAll(async () => {
     await closeHolders();
     for (const dir of made.splice(0))
       rmSync(dir, {
