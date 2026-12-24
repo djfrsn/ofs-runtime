@@ -130,6 +130,29 @@ interface Said {
   total?: number;
   rollup?: string;
   required?: readonly string[];
+  /** The files it changes, each with its lines added and removed; none said where it is left out. */
+  files?: readonly (readonly [string, number, number])[];
+  /** How many files it changes, when the answer does not hold all of them. */
+  fileCount?: number;
+}
+
+/** What the forge counts of the change: the sums, and the files one answer holds. */
+function changeOf({ files, fileCount }: Said) {
+  if (files === undefined) return {};
+  const sum = (which: 1 | 2) =>
+    files.reduce((all, file) => all + file[which], 0);
+  return {
+    additions: sum(1),
+    deletions: sum(2),
+    changedFiles: fileCount ?? files.length,
+    files: {
+      nodes: files.map(([path, additions, deletions]) => ({
+        path,
+        additions,
+        deletions,
+      })),
+    },
+  };
 }
 
 /** The forge's answer to the one query the server makes. */
@@ -141,6 +164,7 @@ export function forge(said: Said = {}): GhReply {
     state: said.state ?? "OPEN",
     isDraft: said.isDraft ?? false,
     headRefOid: said.head ?? commit,
+    ...changeOf(said),
     baseRef: {
       refUpdateRule: null,
       rules: {

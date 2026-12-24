@@ -35,27 +35,37 @@ import {
   findPullRequest,
   mergedByOthers,
 } from "./pr.js";
+import type { Nothing } from "./nothing.js";
 import { markReady } from "./ready.js";
-import { linkStack, planStack, stackBase, type StackOutcome } from "./stack.js";
-import { PROGRAM_TIMEOUT_MS, programPath, TOOL_ENV } from "./programs.js";
+import {
+  linkStack,
+  planStack,
+  stackBase,
+  type StackOutcome,
+  type StackPlan,
+} from "./stack.js";
+import { PROGRAM_TIMEOUT_MS, TOOL_ENV } from "./programs.js";
 import { branchCommit } from "./push.js";
 import { pushLooked } from "./pushed.js";
-import { deliveryStartedWithoutEnd } from "./state.js";
+import { deliveryStartedWithoutEnd, taskOnto } from "./state.js";
 import type { Tracker } from "./tracker.js";
 import { DELIVER_TITLE_MAX, type DeliverSpec } from "./settings.js";
 import {
   deliveryTarget,
+  findTools,
+  remoteOf,
   stopped,
   toolRunner,
   type DeliverProblem,
   type DeliveryTarget,
+  type DeliveryTools,
   type RunTool,
   type Step,
 } from "./target.js";
 import type {
+  DeliverNothingPayload,
   DeliverPullRequestPayload,
   DeliverPushedPayload,
-  DeliverRemote,
   DeliverStartedPayload,
 } from "./types.js";
 
@@ -69,21 +79,8 @@ export interface DeliveryOutcome {
    * (docs/delivery.md).
    */
   pullRequest?: string;
-}
-
-/** The `git` and `gh` of one delivery, and how each is run. */
-interface DeliveryTools {
-  git: string;
-  gh: string;
-  /**
-   * Runs `git`, with the cleaned environment minus everything a named identity could speak
-   * through: the push is git's own and is never given a token (`gitEnvironment`).
-   */
-  run: RunTool;
-  /** The cleaned environment; the `gh` of a named identity adds its two variables to it. */
-  env: NodeJS.ProcessEnv;
-  /** What the delivery notices that somebody else did: recorded however it ends. */
-  noticed: NewEvent[];
+  /** Set when there was nothing to deliver: no pull request, and no failure either. */
+  nothing?: DeliverNothingPayload;
 }
 
 /** What one delivery needs from the executor. */
@@ -191,12 +188,6 @@ async function pullRequest(input: {
   return payload;
 }
 
-/** The remote of a payload, as the log names it (never a URL). */
-function remoteOf(target: DeliveryTarget): DeliverRemote {
-  const remote = { repository: target.repository, remote: target.remote };
-  return target.host === undefined ? remote : { ...remote, host: target.host };
-}
-
 /**
  * The documents of the task on the pull request it has just opened or updated, when the stage
  * turned artifacts on. It runs **before** the stack step and after the pull request: the pull
@@ -238,20 +229,19 @@ interface Delivered {
   stack: StackOutcome;
 }
 
-/** The push, the pull request and the stack of one delivery. */
-async function deliver(
+/** Where a delivery goes and as whom, known before anything is pushed. */
+interface Aim {
+  target: DeliveryTarget;
+  plan: StackPlan | undefined;
+  runGh: RunTool;
+  identity: { identity?: string };
+}
+
+/** The target, the identity and the stack of a delivery, or that there is nothing to deliver. */
+async function aimOf(
   ask: DeliveryAsk,
   tools: DeliveryTools,
-): Promise<Step<Delivered>> {
-  const parsed = DeliverOutputs.safeParse(ask.outputs);
-  if (!parsed.success) {
-    return {
-      problem: {
-        cause: "bad-outputs",
-        reason: `stage ${ask.stage.name} delivers, so its outputs must hold a title, a summary, an approach and a list of key functions, and they do not`,
-      },
-    };
-  }
+): Promise<Step<Aim | Nothing>> {
   const found = await deliveryTarget({
     record: workspaceRecord(ask.events),
     taskDir: taskWorkspacePath(ask.paths, ask.taskId),
@@ -260,6 +250,12 @@ async function deliver(
     run: tools.run,
   });
   if (stopped(found)) return found;
+  // Asked before any token and before `gh`, except on top of another task: the forge knows that
+  // base. Loaded here, because `ofs doctor` loads this file and delivers nothing.
+  const { nothingToDeliver } = await import("./nothing.js");
+  const stacked = taskOnto(ask.events) !== undefined;
+  const none = stacked ? undefined : await nothingToDeliver(ask, found, tools);
+  if (none !== undefined) return none;
   // The identity the `gh` commands of this delivery act as: its token is asked for now, when the
   // one repository the step acts on is known, and reaches nothing but the `gh` processes below
   // (docs/delivery.md). `tools.run`, which runs `git`, is never given it.
@@ -293,6 +289,27 @@ async function deliver(
     ...found,
     base: stackBase(found, plan),
   };
+  const same = stacked ? await nothingToDeliver(ask, target, tools) : undefined;
+  return same ?? { target, plan, runGh, identity };
+}
+
+/** The push, the pull request and the stack of one delivery. */
+async function deliver(
+  ask: DeliveryAsk,
+  tools: DeliveryTools,
+): Promise<Step<Delivered | Nothing>> {
+  const parsed = DeliverOutputs.safeParse(ask.outputs);
+  if (!parsed.success) {
+    return {
+      problem: {
+        cause: "bad-outputs",
+        reason: `stage ${ask.stage.name} delivers, so its outputs must hold a title, a summary, an approach and a list of key functions, and they do not`,
+      },
+    };
+  }
+  const aim = await aimOf(ask, tools);
+  if (stopped(aim) || "nothing" in aim) return aim;
+  const { target, plan, runGh, identity } = aim;
   // The commit and the description come before the push: a key function the delivered commit
   // does not hold still fails the attempt, and nothing has reached the remote yet.
   const head = await branchCommit(
@@ -378,38 +395,6 @@ async function deliver(
   };
 }
 
-/**
- * `git` and `gh` as this machine has them, or why the delivery cannot run at all. Both are looked
- * up on the `PATH` of the cleaned environment; `git` is then run with `gitEnv`, which is that
- * environment without anything a named identity could speak through (decision 330).
- */
-function findTools(
-  env: NodeJS.ProcessEnv,
-  gitEnv: NodeJS.ProcessEnv,
-): Step<DeliveryTools> {
-  const git = programPath("git", env);
-  if (git === undefined) {
-    return {
-      problem: {
-        cause: "git-missing",
-        reason:
-          "git is not on the PATH of the commands the runtime runs, so the task's branch cannot be pushed; install git, or pass its folder through commands.env.pass (docs/config.md)",
-      },
-    };
-  }
-  const gh = programPath("gh", env);
-  if (gh === undefined) {
-    return {
-      problem: {
-        cause: "gh-missing",
-        reason:
-          "the GitHub CLI (gh) is not on the PATH of the commands the runtime runs, so no pull request can be opened; install it from cli.github.com and sign it in with: gh auth login",
-      },
-    };
-  }
-  return { git, gh, run: toolRunner(gitEnv), env, noticed: [] };
-}
-
 /** The `deliver.failed` event and the reason the stage's attempt fails with. */
 function failure(
   ask: DeliveryAsk,
@@ -459,11 +444,26 @@ export async function stageDelivery(
   );
   if (stopped(found)) return failure(ask, found.problem, context);
   const result = await deliver(ask, found);
-  const outcome = stopped(result)
-    ? failure(ask, result.problem, context)
-    : stackedOutcome(result, context);
+  const outcome = outcomeOf(ask, result, context);
   outcome.events.unshift(...inContext(found.noticed, context));
   return outcome;
+}
+
+/** What the step of a delivery records, by how it ended. */
+function outcomeOf(
+  ask: DeliveryAsk,
+  result: Step<Delivered | Nothing>,
+  context: Partial<EventContext>,
+): DeliveryOutcome {
+  if (stopped(result)) return failure(ask, result.problem, context);
+  if (!("nothing" in result)) return stackedOutcome(result, context);
+  const { nothing, noticed } = result;
+  // No failure of the attempt: a stage asked again would find the same.
+  const events = [
+    ...inContext(noticed, context),
+    newEvent("deliver.nothing", nothing, context),
+  ];
+  return { events, nothing };
 }
 
 /**

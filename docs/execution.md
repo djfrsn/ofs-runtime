@@ -539,7 +539,11 @@ to:
 - `output` is a **top-level key** of a stage's outputs. `of` names the stage
   whose outputs, or whose gate, is read; left out, it is the stage the edge
   leaves, so an edge of a scope's `start` has to name one. A named stage must be
-  of the same scope, and its **latest outputs in this task** are read.
+  of the same scope, and its **latest outputs in this task** are read. A stage
+  that delivers has the output `delivered: nothing` when there was nothing to
+  deliver, written by the runtime; a comparison of it with any other value is
+  refused (`x-ofs/when-delivered`,
+  [delivery.md](delivery.md#nothing-to-deliver)).
 - `gate` is a gate that stage declares (`x-ofs/when-unknown-gate`), and the value
   compared is one of the answers the gate declares
   (`x-ofs/when-unknown-answer`). The value read is **the choice of the last
@@ -899,7 +903,8 @@ a top-level key of that stage's latest outputs in this task (a value that is not
 a string is given as its JSON text; the reference splits at the last dot, so a
 stage name may hold one and a key may not). A reference to a stage the blueprint
 does not have is refused at `ofs validate`; a key that is missing when the stage
-runs fails the stage with a reason that names it, before the command is started.
+runs fails the stage with a reason that names it, before the command is started
+(for the `pullRequest` of a delivery that had nothing to deliver, the reason says that).
 Everything else is the cleaned environment of [`config.md`](config.md) — the same
 rule as a check's, `commands.env.pass` included (decisions 221 and 243).
 
@@ -2211,7 +2216,7 @@ flight is stopped (decision 378):
 
 | Work in flight | How it is stopped |
 | --- | --- |
-| an agent turn (a stage's, an edge's, a gate's) | as a cut turn is: `session/cancel`, then `cancelGraceMs` (10 s) for the agent to stop, then the agent process is killed, with its process group where there is one: on Windows the adapter process alone ([harness.md](harness.md#errors)) |
+| an agent turn (a stage's, an edge's, a gate's) | as a cut turn is: `session/cancel`, then `cancelGraceMs` (10 s) for the agent to stop, then the agent process is killed, with its process group where there is one: on Windows [with what it started](harness.md#when-the-runner-is-killed) ([harness.md](harness.md#errors)) |
 | a check, a gate's `openIf` command, a command stage's command | as at its timeout: the command's process group is killed (on Windows `taskkill /t /f`, as described for a command stage above) |
 
 So a cancel stops the work within about one poll interval when the agent or the
@@ -2257,7 +2262,7 @@ example, starts a new process and loads the session by its id (`session/load`)
 when the adapter can, and otherwise opens a new session with the replay of the
 earlier turns ([harness.md](harness.md#sessions)). No process is kept alive
 for a task that waits: a gate can stay open for days. A runner that is killed cannot do this; what
-its agents had started is ended all the same on macOS and Linux, except for the cases
+its agents had started is ended all the same, except for the cases
 [harness.md](harness.md#when-the-runner-is-killed) names.
 
 ## Workspaces

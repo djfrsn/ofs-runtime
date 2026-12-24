@@ -135,15 +135,36 @@ it("says when the turn that carried a message ended", async () => {
   expect(shown.out).toContain(`"deliveredAt": "${message?.deliveredAt}"`);
 });
 
-it("is refused for a delegate, whatever the config gives it at a terminal, and on a server that only reads", async () => {
-  const g = await atShipGate("say-refused");
+it("a delegate's message waits in the task's list under the delegate's name", async () => {
+  const g = await atShipGate("say-delegate");
   declare(g.home, {
     "foreman-bot": { commands: [{ factory: g.factory, commands: ["say"] }] },
   });
   const agent = await room(g.home, AGENT);
+  const sent = await agent.act(SAY, { task: g.taskId, text: WORDS });
+  expect(sent.status, sent.body).toBe(200);
+  const { messages } = await messagesOf(agent, g.taskId);
+  expect(messages).toEqual([
+    expect.objectContaining({
+      to: "implementer",
+      text: WORDS,
+      from: expect.stringMatching(/^foreman-bot \(delegate\) for /),
+    }),
+  ]);
+  expect(messages[0]).not.toHaveProperty("deliveredAt");
+});
+
+it("is refused for a delegate no rule gives say, and on a server that only reads", async () => {
+  const g = await atShipGate("say-refused");
+  declare(g.home, {
+    "foreman-bot": { commands: [{ factory: g.factory, commands: ["retry"] }] },
+  });
+  const agent = await room(g.home, AGENT);
   const asked = await agent.act(SAY, { task: g.taskId, text: "x" });
   expect(asked.status).toBe(403);
-  expect(refusal(asked).error).toContain("only a person may write to a task");
+  expect(refusal(asked).error).toContain(
+    'no rule of delegate "foreman-bot" gives it say',
+  );
   const readOnly = await room(g.home, PERSON, { readOnly: true });
   expect(
     (await readOnly.act(SAY, { task: g.taskId, text: "x" }, "x")).status,

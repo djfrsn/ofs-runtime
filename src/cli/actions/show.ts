@@ -1,5 +1,6 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
 import { assessmentText, voteText } from "../../autonomy/text.js";
+import { nothingText } from "../../deliver/state.js";
 import { actorText } from "../../exec/actor.js";
 import {
   approvalText,
@@ -405,6 +406,12 @@ function assessmentLines(gates: TaskDetail["gates"]): string {
     : `  autonomy policy (shadow: what it would have done, the gates open all the same):\n${each.join("")}`;
 }
 
+/** After the status of a completed task whose delivery had nothing to deliver: why there is no pull request. */
+const unchangedText = (t: TaskDetail): string =>
+  t.status === "completed" && t.nothingDelivered !== undefined
+    ? `: ${nothingText(t.nothingDelivered)}`
+    : "";
+
 /** The task as `ofs show` prints it. */
 function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   const { decisionsText, ...task } = record;
@@ -421,7 +428,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(criteriaLines(t));
   io.stdout(t.decisionsText);
   io.stdout(
-    `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}\n`,
+    `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}${unchangedText(t)}\n`,
   );
   // A person finished this task's work by hand: the status is unchanged (335).
   if (t.resolved !== undefined) io.stdout(`  ${resolutionLine(t.resolved)}\n`);

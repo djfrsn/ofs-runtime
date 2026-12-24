@@ -6,6 +6,7 @@ import { CLOSED_STATES } from "./seed-closed.ts";
 import { COMMAND_STATES } from "./seed-commands.ts";
 import { EARLY_STATES } from "./seed-early.ts";
 import { COURSE_STATES } from "./seed-course.ts";
+import { CHANGE_STATES } from "./seed-changes.ts";
 import { DOCUMENT_STATES } from "./seed-documents.ts";
 import { EVIDENCE_STATES } from "./seed-evidence.ts";
 import { GUARANTEE_STATES } from "./seed-guarantees.ts";
@@ -68,6 +69,13 @@ export const BENCH: PageBench = new Map([
     "running-person",
     { name: "Running: a person may cancel", ...COMMAND_STATES.running },
   ],
+  [
+    "running-delegate-given",
+    {
+      name: "Running: a delegate may cancel and write",
+      ...COMMAND_STATES.runningGiven,
+    },
+  ],
   ["resumed", { name: "Running on, after a gate", ...EARLY_STATES.resumed }],
   ["queued", { name: "Queued: the runner is offline", ...STATES.queued }],
   [
@@ -125,6 +133,13 @@ export const BENCH: PageBench = new Map([
     { name: "Failed: as a delegate", ...COMMAND_STATES.failedDelegate },
   ],
   [
+    "failed-delegate-given",
+    {
+      name: "Failed: a delegate may retry and resolve",
+      ...COMMAND_STATES.failedGiven,
+    },
+  ],
+  [
     "failed-too-late",
     {
       name: "Failed: a retry that comes too late",
@@ -141,6 +156,10 @@ export const BENCH: PageBench = new Map([
   ["cancelled", { name: "Cancelled", ...STATES.cancelled }],
   ["resolved", { name: "Failed, and marked resolved", ...STATES.resolved }],
   ["complete", { name: "Completed", ...STATES.complete }],
+  [
+    "unchanged",
+    { name: "Completed with nothing to change", ...STATES.unchanged },
+  ],
   [
     "gates-not-opened",
     {
@@ -159,6 +178,7 @@ export const BENCH: PageBench = new Map([
   ...MESSAGE_STATES,
   ...EVIDENCE_STATES,
   ...DOCUMENT_STATES,
+  ...CHANGE_STATES,
   ...COURSE_STATES,
   ...PULL_STATES,
   ...GUARANTEE_STATES,

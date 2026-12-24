@@ -9,7 +9,7 @@ import type { OfsEvent } from "../exec/events.js";
 import type { TaskArtifact } from "./artifact-types.js";
 import type { TaskOnto, TaskStack } from "./stack-types.js";
 import type { SyncTime } from "./sync-types.js";
-import type { TaskDelivery } from "./types.js";
+import type { NothingDelivered, TaskDelivery } from "./types.js";
 
 /** The event types this module reads. */
 export const DELIVER_LOG_TYPES = [
@@ -20,6 +20,7 @@ export const DELIVER_LOG_TYPES = [
   "deliver.pushed",
   "deliver.pull_request",
   "deliver.failed",
+  "deliver.nothing",
   "deliver.stack_linked",
   "deliver.stack_skipped",
   "deliver.stack_failed",
@@ -144,6 +145,32 @@ export function taskDelivery(
 }
 
 /**
+ * That the task's last delivery found nothing to deliver. Undefined for a task that ever delivered
+ * a pull request: that one is what a reader is shown.
+ */
+export function taskNothing(
+  events: readonly OfsEvent[],
+): NothingDelivered | undefined {
+  let found: NothingDelivered | undefined;
+  for (const event of events) {
+    if (event.type === "deliver.pull_request") return undefined;
+    if (event.type === "deliver.nothing") {
+      const { base, commit } = event.payload;
+      found = { base, commit, at: event.time };
+    }
+  }
+  return found;
+}
+
+/** How a completed task that had nothing to deliver ended, in words. */
+export function nothingText({
+  base,
+  commit,
+}: Pick<NothingDelivered, "base" | "commit">): string {
+  return `nothing to change; the work is on ${base} as ${commit.slice(0, 12)}`;
+}
+
+/**
  * Whether the log holds a delivery that started and has no end: the process died between the
  * `deliver.started` and the events of the step. The next process delivers again, because the
  * push and the "find, then create or edit" are safe to repeat.
@@ -157,7 +184,8 @@ export function deliveryStartedWithoutEnd(
     else if (
       event.type === "deliver.pushed" ||
       event.type === "deliver.pull_request" ||
-      event.type === "deliver.failed"
+      event.type === "deliver.failed" ||
+      event.type === "deliver.nothing"
     )
       open = false;
   }

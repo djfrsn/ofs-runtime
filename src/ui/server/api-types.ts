@@ -219,6 +219,16 @@ export interface CommitView {
   pathCount: number;
 }
 
+/** A commit of a task, with its address on its forge once the log says it was pushed there. */
+export interface TaskCommitView extends CommitView {
+  url?: string;
+}
+
+/** What `GET /api/task/<id>/commits` says: every commit the runtime made for the task, oldest first. */
+export interface TaskCommitsResponse {
+  commits: TaskCommitView[];
+}
+
 /**
  * An open gate with everything a person needs to answer it: the question, the permitted answers,
  * the task's request, the accepted outputs of the gate's stage, the task's commits, and whether
@@ -622,6 +632,11 @@ export interface TaskDetailView
   turnInProgress?: TurnInProgressView;
   /** The pull request the task delivered; absent until it has one. */
   delivery?: TaskDeliveryView;
+  /**
+   * That the last delivery had nothing to deliver: the base, its commit that holds the work, and
+   * when. Absent for a task that delivered a pull request.
+   */
+  nothingDelivered?: { base: string; commit: string; at: string };
   /**
    * The task this one was started on top of (`ofs run --onto`) and that task's branch; absent
    * for a task that stands on its own.

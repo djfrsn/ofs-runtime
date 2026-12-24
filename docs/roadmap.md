@@ -219,9 +219,8 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
     `shell` setting yet.
   - (2) Stopping a process tree. `taskkill /pid <pid> /t /f` walks the parent-process tree and
     misses a process whose parent already exited; a job object with kill-on-close would catch
-    every descendant but needs native code or a helper program. An agent has no
-    watch on win32 (`src/harness/agent-watch.ts`), so an agent CLI's children outlive the
-    adapter.
+    every descendant but needs native code or a helper program. An agent has such a program
+    (`src/harness/agent-watch-windows.ts`); a check or a command has not.
   - (3) The commands `ofs improve` prints for a person to paste are quoted for a POSIX shell
     (`shellQuote` in `src/improve/propose.ts`): a path with a backslash gets single quotes,
     which `cmd.exe` does not strip and PowerShell reads without the `'\''` escape. Whose shell

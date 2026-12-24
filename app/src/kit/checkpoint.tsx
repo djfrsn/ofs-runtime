@@ -1,14 +1,16 @@
 /**
  * Checkpoints on the page of a task: the choice, under a gate's answers, of how far the answer
- * sends the task (`RunUntil`), and the card of a task that stopped where it was sent
- * (`CheckpointCard`). The runtime keeps no checkpoints yet, so every control is off and says so
- * unless `live` is set, which only the workbench does, to show the look they will have.
+ * sends the task (`RunUntil`, which is `ofs answer --to`), and the card of a task that stopped
+ * where it was sent (`CheckpointCard`). No read serves the card yet, so its controls are off and
+ * say so unless `live` is set, which only the workbench does, to show the look they will have.
  */
 import type { ReactNode } from "react";
 import { Button } from "./button.tsx";
 import "./checkpoint.css";
+import { Command } from "./command.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import { Act } from "./thread.tsx";
+import { Tooltip } from "./tooltip.tsx";
 
 type StepHue = "triage" | "spec" | "implement" | "security" | "neutral";
 
@@ -40,6 +42,14 @@ export interface RunTarget {
   /** The way there in short: "spec · stops at spec-review". */
   readonly sub: string;
   readonly recommended?: boolean | undefined;
+  /** Why the chosen answer cannot send its task there: the target is off, and a press says this. */
+  readonly off?: string | undefined;
+}
+
+/** Why nobody at this page may choose, and the command that says it from a person's terminal. */
+export interface RunLocked {
+  readonly why: string;
+  readonly command?: string | undefined;
 }
 
 const BADGES = {
@@ -90,13 +100,29 @@ const StepBadge = (props: { readonly step: PlanStep }) => {
   );
 };
 
+interface KeyedStep {
+  readonly key: string;
+  readonly step: PlanStep;
+}
+
+/** Each step with a key of its own: two stages may each have a gate of one name. */
+function keyed(steps: readonly PlanStep[]): KeyedStep[] {
+  const seen = new Map<string, number>();
+  return steps.map((step) => {
+    const name = `${step.kind}/${step.name}`;
+    const before = seen.get(name) ?? 0;
+    seen.set(name, before + 1);
+    return { key: before === 0 ? name : `${name}/${before}`, step };
+  });
+}
+
 /** The way from the gate under one choice: each stage, gate and checkpoint, and what becomes of it. */
 const PlanList = (props: { readonly steps: readonly PlanStep[] }) => (
   <ol className="ofs-run-steps">
-    {props.steps.map((step) => (
-      <li key={`${step.kind}/${step.name}`} data-does={step.does}>
+    {keyed(props.steps).map(({ key, step }) => (
+      <li key={key} data-does={step.does}>
         <div className="ofs-run-step">
-          <StepMark kind={step.kind} hue={step.hue} />
+          <StepMark kind={step.kind} hue={step.hue} locked={step.locked} />
           <code className="ofs-run-step-name" title={step.name}>
             {step.name}
           </code>
@@ -113,6 +139,46 @@ const PlanList = (props: { readonly steps: readonly PlanStep[] }) => (
   </ol>
 );
 
+/** One place the task can be sent to; off, with why, where it cannot be chosen. */
+function TargetCard(props: {
+  readonly target: RunTarget;
+  readonly checked: boolean;
+  /** Why it cannot be chosen: the target's own reason, or the reason nobody here may choose. */
+  readonly off: string | undefined;
+  readonly onChoose: ((id: string) => void) | undefined;
+}) {
+  const { target, off, onChoose } = props;
+  const card = (
+    <button
+      type="button"
+      role="radio"
+      className="ofs-run-target"
+      aria-checked={props.checked}
+      aria-disabled={off === undefined ? undefined : true}
+      onClick={off === undefined ? () => onChoose?.(target.id) : undefined}
+    >
+      <span className="ofs-run-target-line">
+        <span className="ofs-run-radio" />
+        <span className="ofs-run-target-label" title={target.label}>
+          {target.label}
+        </span>
+        {target.recommended === true && (
+          <span className="ofs-run-recommended">Recommended</span>
+        )}
+      </span>
+      <span className="ofs-run-target-sub">{target.sub}</span>
+      {off !== undefined && <span className="kit-spoken">: {off}</span>}
+    </button>
+  );
+  return off === undefined ? (
+    card
+  ) : (
+    <Tooltip text={off} stays>
+      {card}
+    </Tooltip>
+  );
+}
+
 /** How far the answer of a gate sends its task: the places it can stop at, and the way to one. */
 export function RunUntil(props: {
   readonly targets: readonly RunTarget[];
@@ -121,10 +187,10 @@ export function RunUntil(props: {
   /** One sentence on what the chosen target does. */
   readonly summary: string;
   readonly steps: readonly PlanStep[];
-  readonly live?: boolean | undefined;
+  readonly locked?: RunLocked | undefined;
   readonly onChoose?: ((id: string) => void) | undefined;
 }) {
-  const live = props.live === true;
+  const { locked } = props;
   return (
     <div role="group" className="ofs-run-until" aria-label="Then run until">
       <div className="ofs-run-until-head">
@@ -135,28 +201,31 @@ export function RunUntil(props: {
       </div>
       <div className="ofs-run-targets" role="radiogroup" aria-label="Run until">
         {props.targets.map((target) => (
-          <Act key={target.id} live={live}>
-            <button
-              type="button"
-              role="radio"
-              className="ofs-run-target"
-              aria-checked={target.id === props.chosen}
-              onClick={live ? () => props.onChoose?.(target.id) : undefined}
-            >
-              <span className="ofs-run-target-line">
-                <span className="ofs-run-radio" />
-                <span className="ofs-run-target-label" title={target.label}>
-                  {target.label}
-                </span>
-                {target.recommended === true && (
-                  <span className="ofs-run-recommended">Recommended</span>
-                )}
-              </span>
-              <span className="ofs-run-target-sub">{target.sub}</span>
-            </button>
-          </Act>
+          <TargetCard
+            key={target.id}
+            target={target}
+            checked={target.id === props.chosen}
+            off={
+              // What nobody here may change stays readable as what the answer does.
+              locked !== undefined && target.id !== props.chosen
+                ? locked.why
+                : target.off
+            }
+            onChoose={locked === undefined ? props.onChoose : undefined}
+          />
         ))}
       </div>
+      {locked !== undefined && (
+        <div className="ofs-run-locked">
+          <p className="ofs-run-locked-why">
+            <RecordIcon name="lock" />
+            <span>{locked.why}</span>
+          </p>
+          {locked.command !== undefined && (
+            <Command look="quiet" command={locked.command} />
+          )}
+        </div>
+      )}
       <div className="ofs-run-plan">
         <div className="ofs-run-plan-title">What happens next</div>
         <p className="ofs-run-plan-summary">{props.summary}</p>
@@ -173,14 +242,12 @@ export function RunUntil(props: {
   );
 }
 
-/** The same choice where it cannot be made yet: its title at its place, and that it is not built. */
-export const RunUntilLater = () => (
-  <div className="ofs-run-until" role="group" aria-label="Then continue until">
+/** The same box at a gate whose answers take no target: its title at its place, and why. */
+export const RunUntilNone = (props: { readonly why: string }) => (
+  <div className="ofs-run-until" role="group" aria-label="Then run until">
     <div className="ofs-run-until-head">
-      <span className="ofs-run-until-title">Then continue until</span>
-      <span className="ofs-run-until-note">
-        Not built yet: an answer sends its task to the next stop of its path.
-      </span>
+      <span className="ofs-run-until-title">Then run until</span>
+      <span className="ofs-run-until-note">{props.why}</span>
     </div>
   </div>
 );

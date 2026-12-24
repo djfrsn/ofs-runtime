@@ -1,5 +1,6 @@
 /** The page of all of them: every worker in a row, and how a worker differs from a stage. */
 import { useQuery } from "@tanstack/react-query";
+import { AgentMark, ModelMark } from "../../kit/agent-mark.tsx";
 import { Button } from "../../kit/button.tsx";
 import { Section } from "../../kit/card.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
@@ -95,8 +96,16 @@ function rowOf(
         }
         about={worker.description}
       />,
-      <PlainMono key="model" text={worker.model} />,
-      <PlainMono key="harness" text={worker.adapter} />,
+      <PlainMono
+        key="model"
+        text={worker.model}
+        before={<ModelMark adapter={worker.adapter} model={worker.model} />}
+      />,
+      <PlainMono
+        key="harness"
+        text={worker.adapter}
+        before={<AgentMark adapter={worker.adapter} />}
+      />,
       chips.length === 0 && drivesTask(worker) ? (
         <PlainQuiet key="stages" text="Whole task" small />
       ) : (

@@ -195,6 +195,7 @@ function Permissions({ factory, depth }: Props) {
           <DeniedCard
             key={one.event}
             what={whatOf(one)}
+            command={one.command}
             at={clockText(one.at)}
             note={one.reason}
           />
@@ -208,6 +209,7 @@ function Permissions({ factory, depth }: Props) {
             <AllowedLine
               key={one.event}
               what={whatOf(one)}
+              command={one.command}
               at={clockText(one.at)}
             />
           ))}

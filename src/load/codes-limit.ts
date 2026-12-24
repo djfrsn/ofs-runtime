@@ -53,4 +53,12 @@ export const LIMIT_CODES = {
     summary:
       "`workUnchanged` in an edge's `x-ofs.when` is not `true`, stands without an `output` or beside a `gate` or an `of`, or is on an edge never reached because an edge before it takes the same value.",
   },
+  "x-ofs/when-delivered": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "An edge's `x-ofs.when` reads the output `delivered` of a stage that delivers and compares it with something other than `nothing`, the one value the runtime writes there: the edge could never be followed.",
+    postExpansion: true,
+  },
 } as const satisfies Record<string, CodeInfo>;

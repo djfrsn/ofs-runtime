@@ -366,11 +366,13 @@ describe("what the rules do not catch (documented gaps)", () => {
 });
 
 describe("what the rules refuse that is not what they are for (documented)", () => {
-  it("refuses a workspace file named answer.ts by its absolute path under the default home name", () => {
-    // The older `ofs … answer` rule matches `answer` anywhere after the word `ofs`, and `.ofs/`
-    // holds that word. The new rules need `ofs` as a command word and do not.
-    expect(exec(`cat ${ws}/src/answer.ts`)).toBe("deny");
+  it("no longer refuses a workspace file named answer.ts by its absolute path under the default home name", () => {
+    // The `ofs … answer` rule reads `answer` anywhere after the word `ofs`, and `.ofs/` holds
+    // that word; since 2026-12-24 it wants `answer` as a word of its own, not part of a path.
+    expect(exec(`cat ${ws}/src/answer.ts`)).toBe("allow");
     expect(exec(`cat ${ws}/src/retry.ts`)).toBe("allow");
+    // What is left of it: the word alone, after a path that holds `.ofs/`.
+    expect(exec(`ls ${ws}/src answer`)).toBe("deny");
   });
 
   it("refuses a commit message that holds the words ofs retry, and no longer a search for them", () => {

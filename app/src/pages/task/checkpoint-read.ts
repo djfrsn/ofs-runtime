@@ -1,9 +1,10 @@
 /**
- * Checkpoints as the pages will read them (NOT SERVED YET: the shapes are
- * `src/ui/server/api/checkpoint-types.ts`), and what each part of `kit/checkpoint.tsx`,
- * `kit/checkpoint-pane.tsx` and `kit/gate-lines.tsx` is given of them. Nothing asks a server for
- * them: the workbench draws the parts from made-up answers (`seed-checkpoint.ts`) read here, so
- * the day the routes exist the pages need a query each and nothing else.
+ * Checkpoints as the pages read them (the shapes are `src/ui/server/api/checkpoint-types.ts`), and
+ * what each part of `kit/checkpoint.tsx`, `kit/checkpoint-pane.tsx` and `kit/gate-lines.tsx` is
+ * given of them. How far an answer can send its task is served (`run-until.tsx` asks for it); the
+ * reads of a task's and a blueprint's checkpoints are not, and the workbench draws their parts
+ * from made-up answers (`seed-checkpoint.ts`) read here, so the day those routes exist the pages
+ * need a query each and nothing else.
  */
 import { z } from "zod";
 import type {
@@ -26,18 +27,32 @@ const Step = z.object({
   why: z.string().optional(),
 });
 
+const Way = {
+  steps: z.array(Step).catch([]),
+  branches: z.boolean().optional(),
+};
+
 const Target = z.object({
+  ...Way,
   to: z.string(),
   kind: z.enum(["next", "checkpoint", "end"]),
   stopsBefore: z.string().optional(),
   recommended: z.boolean().optional(),
-  steps: z.array(Step),
+  refused: z.string().optional(),
+});
+
+const Answer = z.object({
+  choice: z.string().optional(),
+  ends: z.boolean().optional(),
+  without: z.object({ ...Way, standing: z.string().optional() }).optional(),
+  targets: z.array(Target).catch([]),
 });
 
 const RunUntil = z.object({
   gate: z.string(),
   alwaysStops: z.string().optional(),
-  targets: z.array(Target),
+  none: z.string().optional(),
+  answers: z.array(Answer),
 });
 
 const TaskCheckpoints = z.object({
@@ -125,89 +140,166 @@ export const readBlueprintCheckpoints = (answer: unknown) =>
 const WORDS = { stage: "stage", gate: "gate", checkpoint: "checkpoint" };
 
 type StepData = z.infer<typeof Step>;
+type TargetData = z.infer<typeof Target>;
+type WayData = Pick<TargetData, "steps" | "branches">;
 
-/** What a step's badge says: a checkpoint that stops is the target, a gate that stops asks a person. */
+/** What a step's badge says: a gate that stops asks a person, anything else that stops is the target. */
 function doesOf({ kind, does }: StepData): StepDoes {
   if (does !== "stops") return does;
-  return kind === "checkpoint" ? "stops-here" : "stops-for-you";
+  return kind === "gate" ? "stops-for-you" : "stops-here";
 }
 
-function subOf(step: StepData): string | undefined {
+/** Under a gate that asks a person: why no approval answers it. */
+function gateSub(step: StepData, ahead: boolean): string {
+  if (step.why !== undefined) return `Can't be pre-approved: it ${step.why}.`;
+  return ahead
+    ? "The factory's file lets no approval answer it, so the task asks you here."
+    : "This answer names no target, so the task asks you here.";
+}
+
+function subOf(step: StepData, ahead: boolean): string | undefined {
   if (step.does === "preapproved")
     return "Answered by this approval and linked to it.";
   if (step.does !== "stops") return undefined;
-  if (step.kind === "checkpoint")
-    return "The task stops here and waits for you to continue it.";
-  return step.why === undefined
-    ? undefined
-    : `Can't be pre-approved: it ${step.why}.`;
+  if (step.kind === "gate") return gateSub(step, ahead);
+  return step.kind === "stage"
+    ? "The task stops when this stage has ended and waits for you to continue it."
+    : "The task stops here and waits for you to continue it.";
+}
+
+/** The stages a way runs before it stops, the one it stops after among them. */
+const stagesOf = (steps: readonly StepData[]) =>
+  steps
+    .filter(({ kind, does }) => kind === "stage" && does !== "later")
+    .map(({ name }) => name);
+
+function stopText(stop: StepData | undefined): string {
+  if (stop === undefined) return "The task runs to its end.";
+  return stop.kind === "stage"
+    ? `The task stops when the stage ${stop.name} has ended.`
+    : `The task stops at the ${stop.kind} ${stop.name}.`;
 }
 
 /** One sentence on a way: what runs, what is answered ahead, and where the task stops first. */
-function summaryOf(steps: readonly StepData[]): string {
-  const stages = steps.filter(
-    ({ kind, does }) => kind === "stage" && does === "runs",
-  ).length;
+function summaryOf({ steps, branches }: WayData): string {
+  const stages = stagesOf(steps).length;
   const ahead = steps
     .filter(({ does }) => does === "preapproved")
     .map(({ name }) => name);
   const stop = steps.find(({ does }) => does === "stops");
-  const runs = `${stages} ${stages === 1 ? "stage runs" : "stages run"}`;
+  // Where the way forks, the task takes one of its ways: the count is of all of them.
+  const runs =
+    branches === true
+      ? `Up to ${stages} ${stages === 1 ? "stage runs" : "stages run"}, as the task decides its way`
+      : `${stages} ${stages === 1 ? "stage runs" : "stages run"}`;
   const answered =
     ahead.length === 0
       ? ""
       : ` and ${ahead.join(", ")} ${ahead.length === 1 ? "is" : "are"} pre-approved`;
-  const stops =
-    stop === undefined
-      ? "The task runs to its end."
-      : `The task stops at the ${stop.kind} ${stop.name}.`;
-  return `${runs}${answered}. ${stops}`;
+  // A way with nothing on it: the answer's own stage was the last.
+  if (stages === 0 && ahead.length === 0) return stopText(stop);
+  return `${runs}${answered}. ${stopText(stop)}`;
 }
 
 /** How a target is named on its card: the next stage, the pull request, or the checkpoint's name. */
-const LABELS = { next: "Next stage", end: "The pull request" };
-
-function targetSub(target: z.infer<typeof Target>, always?: string): string {
-  const stages = target.steps
-    .filter(({ kind, does }) => kind === "stage" && does === "runs")
-    .map(({ name }) => name);
-  if (target.kind === "end") {
-    const last = stages.at(-1);
-    const through = last === undefined ? "to the end" : `through ${last}`;
-    return always === undefined ? through : `${through} · ${always} still asks`;
-  }
-  const way = stages.join(" → ");
-  if (target.kind === "checkpoint" || target.stopsBefore === undefined)
-    return way;
-  return `${way} · stops at ${target.stopsBefore}`;
+function labelOf(to: string): string {
+  if (to === "next") return "Next stage";
+  return to === "pull-request" ? "The pull request" : to;
 }
 
-/** The choice under a gate's answers, with the way under the target that is chosen. */
-export function runUntilOf(data: RunUntilData, chosen: string | undefined) {
-  const picked =
-    data.targets.find(({ to }) => to === chosen) ??
-    data.targets.find(({ recommended }) => recommended === true) ??
-    data.targets[0];
-  const steps = picked?.steps ?? [];
+/** The card of an answer that names no target: the next gate, or the target that still stands. */
+function withoutLabel(standing: string | undefined): string {
+  if (standing === undefined) return "Next gate";
+  if (standing === "next") return "Keep the next stage";
+  return standing === "pull-request"
+    ? "Keep the pull request"
+    : `Keep ${standing}`;
+}
+
+/** The way in a line: its stages, and the gate that stops the task before the target. */
+function waySub(way: WayData, kind: TargetData["kind"] | "none"): string {
+  const stages = stagesOf(way.steps);
+  const stop = way.steps.find(({ does }) => does === "stops");
+  const asks = stop?.kind === "gate" ? stop.name : undefined;
+  if (kind === "end") {
+    const last = stages.at(-1);
+    const through = last === undefined ? "to the end" : `through ${last}`;
+    return asks === undefined ? through : `${through} · ${asks} still asks`;
+  }
+  const line = stages.join(way.branches === true ? ", " : " → ");
+  const stops =
+    asks !== undefined
+      ? `stops at ${asks}`
+      : stop === undefined
+        ? "to the end"
+        : undefined;
+  return [
+    ...(line === "" ? [] : [line]),
+    ...(stops === undefined ? [] : [stops]),
+  ].join(" · ");
+}
+
+/** The id of the choice that names no target: what `ofs answer` does without `--to`. */
+export const NO_TARGET = "";
+
+/** The answer of a gate among those the read has: the one alone where the gate takes any words. */
+function answerOf(data: RunUntilData, choice: string) {
+  return (
+    data.answers.find((answer) => answer.choice === choice) ??
+    data.answers.find((answer) => answer.choice === undefined)
+  );
+}
+
+/**
+ * The choice under a gate's answers for the answer `choice`, with the way under the target that
+ * is chosen; without one, and for a target this answer cannot name, the way the answer goes with
+ * no target, which is what the command does without `--to`. Nothing for an answer that ends the
+ * task, and for one the read does not have.
+ */
+export function runUntilOf(
+  data: RunUntilData,
+  choice: string,
+  chosen: string | undefined,
+) {
+  const answer = answerOf(data, choice);
+  const without = answer?.without;
+  if (answer === undefined || without === undefined) return undefined;
+  const picked = answer.targets.find(
+    ({ to, refused }) => to === chosen && refused === undefined,
+  );
+  const way = picked ?? without;
+  const ahead = picked !== undefined || without.standing !== undefined;
+  const first: RunTarget = {
+    id: NO_TARGET,
+    label: withoutLabel(without.standing),
+    sub: waySub(without, "none"),
+  };
   return {
-    targets: data.targets.map(
-      (target): RunTarget => ({
-        id: target.to,
-        label: target.kind === "checkpoint" ? target.to : LABELS[target.kind],
-        sub: targetSub(target, data.alwaysStops),
-        recommended: target.recommended,
-      }),
-    ),
-    chosen: picked?.to ?? "",
-    summary: summaryOf(steps),
-    steps: steps.map(
+    targets: [
+      first,
+      ...answer.targets.map(
+        (target): RunTarget => ({
+          id: target.to,
+          label: labelOf(target.to),
+          sub:
+            target.refused === undefined
+              ? waySub(target, target.kind)
+              : "Not with this answer",
+          recommended: target.recommended,
+          off: target.refused,
+        }),
+      ),
+    ],
+    chosen: picked?.to ?? NO_TARGET,
+    summary: summaryOf(way),
+    steps: way.steps.map(
       (step): PlanStep => ({
         name: step.name,
         kind: step.kind,
         hue: step.kind === "stage" ? stageLook(step.name).hue : undefined,
         words: WORDS[step.kind],
         does: doesOf(step),
-        sub: subOf(step),
+        sub: subOf(step, ahead),
         locked:
           step.kind === "gate" &&
           step.does === "stops" &&

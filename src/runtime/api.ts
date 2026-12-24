@@ -46,6 +46,7 @@ import {
   type TaskSummary,
 } from "./records.js";
 import { chooseFactory } from "./choose-factory.js";
+import { earlierWith, type EarlierTask } from "./earlier.js";
 import { lastSeq, runTask, type RunHooks, type TaskOutcome } from "./run.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
 
@@ -146,6 +147,8 @@ export interface StartOptions extends RunHooks {
    * the task exists (docs/delivery.md).
    */
   ticket?: string;
+  /** Called once, before the task runs, when a completed task carries the same ticket. */
+  onEarlier?: (message: string) => void;
   /**
    * A friendly name for the task (`ofs run --name`, the `name` field of `start_task`), shown where
    * the task is. One that breaks a rule of `src/exec/task-name.ts` is refused before the task exists.
@@ -206,6 +209,8 @@ async function chooseForTask(
 
 export interface StartResult {
   task: TaskSummary;
+  /** The newest completed task of this factory with the same ticket; absent when there is none. */
+  earlier?: EarlierTask;
   /** Absent when the task was only queued. */
   outcome?: RunSummary;
 }
@@ -418,9 +423,13 @@ async function startOn(
   );
   const task = prepared.executor.createTask(options.request, createOptions);
   const summary = taskSummary(entry, task, prepared.store);
-  if (options.detach) return { task: summary };
+  const earlier = earlierWith(prepared.store, options.ticket);
+  if (earlier !== undefined) options.onEarlier?.(earlier.text);
+  const before = earlier === undefined ? {} : { earlier };
+  if (options.detach) return { task: summary, ...before };
   const out = await runTask(runtime, prepared, task.id, options);
   return {
+    ...before,
     task: taskSummary(
       entry,
       prepared.store.getTask(task.id) ?? task,

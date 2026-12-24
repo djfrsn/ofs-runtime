@@ -52,9 +52,11 @@ stands a tab for each group of measures of a plugin that is enabled for the fact
 - **Failed checks by name**: a bar for each check, counted once for each task.
   **Permission denials**: each kind of refused request with its count and its tasks, and behind a row
   that opens the reasons of the refusals, each with how many it refused, and up to three of the
-  requests as they were asked; the first row is open.
+  requests as they were asked, a shell command in the colours of its words. No row is open at
+  first.
 - **Tasks by adapter**: a table of the tasks by adapter, worker or model, or of all in one row
-  (None), chosen from the keys beside the heading, with a small bar of how each group's tasks ended.
+  (None), chosen from the keys beside the heading, with a small bar of how each group's tasks ended. An
+  adapter has its [mark](workers.md#marks) before its name; "not recorded" has none.
 
 A range in which nothing finished shows no number: it says so, how many tasks have finished in the
 factory in all, and offers the next wider range that has one as a button. A factory in which nothing
@@ -90,13 +92,15 @@ Drawn and not built yet, or not as the board has them:
 | What | Why |
 | --- | --- |
 | **Scorers** and **Autonomy** tabs | Each is drawn switched off: they need series and records the reads do not have |
-| **Productivity** tab | It comes from a plugin that does not exist yet. Drawn switched off, with the mark of a plugin; a plugin that has a group of that name takes its place |
+| **Productivity** tab | It comes from a plugin, such as the example [pull request outcomes](../plugins.md#a-third-example-pull-request-outcomes). While no enabled plugin has a group of that name it is drawn switched off, with the mark of a plugin; one that has takes its place. The example has no "merged without human edits" |
 | **Arrange** | The cards cannot be moved or hidden. Drawn switched off |
 | **Repo** and **Automation** filters | A task's record has no repository apart from its factory's, and there are no automations. Drawn switched off, saying "All" |
 | "Show the 19 slowest" | The numbers read names no tasks by their time. Drawn as "Show the slowest", switched off |
 | The stage after a failed check's name ("npm test · implement"), and "7 tasks at security-check" | A failed check is counted by its name only. The row has the name; the link is drawn as "Tasks by stage", switched off |
 | The card "Tasks that finished" | It is named "Finished tasks": the owner's departure from the board's words |
 | "Counted once per task, whether or not a retry passed", under Failed checks by name | It says "Counted once per task": the owner's departure from the board's words |
+| The first kind of Permission denials, open | Every row is shut at first: the owner's departure from the board |
+| Tasks by adapter without marks | An adapter has its mark, as on the Workers page: the owner's addition |
 | "Every number opens the tasks behind it" | Only a count does, so the line under the cards says "An underlined count opens the tasks behind it" |
 | Where the Tasks page came from ("7 tasks behind: failed checks", "Back to Reliability") | A count leads to the Tasks page narrowed by `?ids=`; that page does not yet say which number it came from or lead back |
 | The words under the split's card | The board says the adapter of the implement stage; the runtime counts a task by its last stage turn, and the card says that |
@@ -165,6 +169,14 @@ what is left out: `plus ~$19.24 estimated over 68 turns · 34 turns reported no 
 falls as the cost rises (pull requests for $1,000) is written `≤`. A sum with no reported cost is
 "Not recorded" on a card and `~$0.20` or "not reported" in a row, never `$0`.
 
+**A turn counts with its own share.** The first turn after a loaded session was once recorded with
+the whole total of its session ([`harness.md`](../harness.md)). The report counts such a turn with
+the total less what the session had cost before it, the rule the harness uses for turns today, and
+the answer says so for a period that has any: `ownShares: { turns, lessUsd }`, how many turns were
+read so and how much lower the reported spend is for it. The page does not show it. Only this
+report and `ofs correct-models`, which counts as it does, read the share; the other cost numbers of
+the runtime add up the cost as it was recorded.
+
 **Two rules place a number in the range.** Spend is counted by the time a *turn* returned, whatever
 became of its task. A cost for each task or merge is counted by the time the *task* ended, over
 every turn the task ever had. Weeks start on Monday where the server is, and the answer names each by that day (`2026-03-02`), which the page writes as it stands.
@@ -178,8 +190,9 @@ taking its target in, and a delivered task is not a merged one; neither is count
 
 **Spend** has three numbers (Reported spend with its change, Daily average over the days of the
 range, Scorer spend: the turns of kind `judge`, apart), **Spend by week** as columns with the
-running week lighter, and **Spend by model** as bars, a model named as each turn's event names it:
-a model with only estimated cost is striped and marked `~`, one whose turns reported nothing has their
+running week lighter, and **Spend by model** as bars, a model named as each turn's event names it, or as
+a later correction of the turn does ([`ofs correct-models`](../cli.md#correcting-the-model-of-past-turns)):
+a name without a digit (`opus`) is an alias and its row says "version not recorded" under it, a model with only estimated cost is striped and marked `~`, one whose turns reported nothing has their
 count in place of an amount (the board has one row for all such turns, which hid whose they were), and under the rows **Rework** says how often the tasks that finished were sent
 back (counted as the task list counts it, not as the Reliability tab's visits by stage), and what the
 stage turns of those tasks cost in every visit of a stage after its first.

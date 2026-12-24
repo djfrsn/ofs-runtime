@@ -111,12 +111,39 @@ interface DeliverFailedPayload extends DeliverAt {
   reason: string;
 }
 
+/**
+ * The base of the pull request holds every commit of the task's branch, so there was nothing to
+ * deliver: nothing was pushed and no pull request was asked for. The stage ends with this in its
+ * outputs and is not asked again (docs/delivery.md, "Nothing to deliver").
+ */
+export interface DeliverNothingPayload extends DeliverAt {
+  /** The task's branch, and the commit it is at. */
+  branch: string;
+  head: string;
+  /** The target branch, and a commit of it that holds what the task's branch holds. */
+  base: string;
+  commit: string;
+}
+
 /** The payloads of the events of this module, by type (part of `PayloadMap`). */
 export interface DeliverPayloadMap extends SyncPayloadMap {
   "deliver.started": DeliverStartedPayload;
   "deliver.pushed": DeliverPushedPayload;
   "deliver.pull_request": DeliverPullRequestPayload;
   "deliver.failed": DeliverFailedPayload;
+  "deliver.nothing": DeliverNothingPayload;
+}
+
+/**
+ * That a task's last delivery had nothing to deliver (`deliver.nothing`), and that the task never
+ * delivered a pull request. The readers of a task carry it where they would carry `TaskDelivery`.
+ */
+export interface NothingDelivered {
+  /** The target branch, and the commit of it that holds what the task's branch holds. */
+  base: string;
+  commit: string;
+  /** ISO time of that event. */
+  at: string;
 }
 
 /**

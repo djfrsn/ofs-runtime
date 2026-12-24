@@ -13,10 +13,10 @@ import {
 } from "../../kit/gate-card.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { AnswerForm } from "./answer-form.tsx";
-import { acceptCommand, cancelCommand } from "./commands.ts";
+import { acceptCommand } from "./commands.ts";
 import { questionId } from "./question.ts";
 import type { HoldData, OpenGateData, TaskData } from "./reads.ts";
-import { ActButton, CANCEL_ASK, TaskActRefused, useTaskAct } from "./act.tsx";
+import { ActButton, CancelButton, TaskActRefused, useTaskAct } from "./act.tsx";
 import { short } from "./state.tsx";
 import { ago, between, durationText } from "./words.ts";
 
@@ -97,15 +97,7 @@ export function Hold(props: {
           text="Keep the old definition for this task"
           about="go on under the files the task started with"
         />
-        <ActButton
-          acting={acting}
-          act={{ act: "cancel" }}
-          look="ghost"
-          text="Cancel task"
-          title="Cancel the task"
-          command={cancelCommand(task.id)}
-          ask={CANCEL_ASK}
-        />
+        <CancelButton task={task} acting={acting} />
       </HoldActions>
       <TaskActRefused acting={acting} />
     </HoldCard>

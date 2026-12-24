@@ -363,8 +363,34 @@ is ended.
 
 When an agent exits while its runner lives, by itself or because the runner closed it, the watch ends
 what is left of its process group and nothing outside it, and kills what has not ended after about
-half a second. On Windows there is no watch: when the runner is gone the agent ends because its
-input closes, and its children go on, as they do after `close()`.
+half a second.
+
+**On Windows** the watch is a small program that holds the agent in a job object
+(D-agent-children-2). Windows itself counts what the agent starts as the job's, whatever becomes of
+the processes in between. When the runner is gone, or the agent has exited, the watch ends the whole
+job at once, without asking: a detached process and a dev server left in the background too, and
+also after a `close()`. If the watch itself is killed, Windows ends the job, and so the agent. A
+program that asks to leave the job (`CREATE_BREAKAWAY_FROM_JOB`) is refused by Windows.
+
+The program is C# source in the runtime, built by the compiler of the .NET Framework 4 that is a part
+of Windows, into `%LOCALAPPDATA%\ofs-runtime`, once for each person and each version of the source.
+Nothing waits for it: the first agent starts, and is watched once the program is built. When the
+program is gone at an agent's start (removed, or taken by a virus scanner), it is built again in the
+same way. What is not reached:
+
+- A runner killed, or an agent that exited, before the watch had hold of the agent: while the
+  program is built the first time, and for the moment it takes to start after that.
+- A process the agent started before that, through a parent that had already ended by then.
+- What another service started for the agent: a container, a scheduled task, a process with raised
+  rights.
+
+Where the compiler is missing or a policy of the machine forbids the program, the agent runs all the
+same, without a watch, and the runner writes one line to its standard error, `ofs: nothing watches the
+agents of this process`, with the reason. Then Node still ends the agent itself with its runner, and
+what the agent started may go on running. A build that failed is not tried again before the runner is
+started again. `ofs doctor` has a line for it on Windows, `agent watch`, for whoever does not see
+that output: it builds the program if it is not there, starts it on a process of its own, and says
+`held` or, as a warning, the reason (D-agent-children-3).
 
 ### The times of a tool call
 
@@ -424,7 +450,10 @@ high. Past records are not rewritten. The log alone shows which turns can be aff
 `turn.completed` with a `usage.costUsd` and no `usage.sessionCostUsd`, which is the first of its
 `sessionKey` after a `session.configured` with the action `load`, and whose cost is not below the
 session's total before it. That total is the sum of the `costUsd` of the session's earlier turns,
-counted anew from each turn that followed a load. No command lists these turns or corrects them.
+counted anew from each turn that followed a load. The spend report counts such a turn with its own
+share and says how many it read so ([ui/metrics.md](ui/metrics.md#spend-and-efficiency)), and
+`ofs correct-models` counts as it does; every other cost number adds up what was recorded. A load from before `session.configured` was an event cannot
+be told from the log, and its turn counts as recorded there too.
 
 An agent that reports tokens but no cost (`codex`) gets `usage.estimatedCostUsd` instead, with
 the prices it used in `usage.estimatePrices`, when the turn's model has a price
@@ -491,7 +520,9 @@ that look like paths (absolute, `~`, `..`). The default policy:
   allowed, because a reviewer and an implementer have reason to look (decision 298). A read
   that needs a field is refused with the writes;
 - deny `gh pr merge`, `glab mr merge`, any `ofs ... answer` (an agent must not
-  answer its own gate, `--as` included; also tools named like `ofs*answer`), `sudo`/`su`;
+  answer its own gate, `--as` included; also tools named like `ofs*answer`), `sudo`/`su`. The
+  word `answer` counts when it stands alone, not inside a file's name or path, so a test run
+  that names `near-match-answer.test.ts` is allowed (D-answer-word-1);
 - deny destructive commands (`rm`, `mv`, `dd`, `chmod`, `git clean`, `>` and similar) that
   name a path outside the workspace. A word with a shell expansion (`$HOME/x`, `"$(git rev-parse
   --show-toplevel)"`) counts as such a path, because the policy cannot know what it becomes.
@@ -623,9 +654,9 @@ variable (`c=cancel; ofs $c`), an `eval`, a word split by quotes (`ofs can""cel`
 `o''fs retry`), a line continuation, a glob (`cat ~/.of?/config.yaml`), `cd ~ && ls .ofs`,
 `find / -name state.db`, a relative path out of the workspace (`cat ../.ofs-workspace.json`),
 and an `ofs improve` whose other text holds ` --report`, which reads as the read-only form. The
-older `ofs … answer` rule matches `answer` anywhere after the word `ofs`, so
-it also refuses, for example, `cat` of the workspace's own `src/answer.ts` by its absolute
-path under `~/.ofs`.
+older `ofs … answer` rule matches the word `answer` anywhere after the word `ofs`, and `.ofs/`
+holds that word, so it also refuses a command that names an absolute path under `~/.ofs` and then has the word
+alone (`ls ~/.ofs/… answer`). A file named `answer.ts` is no longer refused (D-answer-word-1).
 
 ### The kind of the turn
 

@@ -9,6 +9,7 @@ import { join } from "node:path";
 import {
   ACT_TOKEN_HEADER,
   Acted,
+  rightsWith,
   TASK_ACT_PATH,
   TASK_RIGHTS_PATH,
   TaskRights,
@@ -62,10 +63,9 @@ describe("a person's commands for a task, from the page", () => {
   it("cancel ends a task that has not ended, with the reason, and is refused for one that has", async () => {
     const s = await task("cancel", "gate");
     const r = await room(s.home);
-    expect(await rightsOf(r, s.taskId)).toEqual({
-      person: { may: true },
-      accept: { may: true },
-    });
+    expect(await rightsOf(r, s.taskId)).toEqual(
+      rightsWith(() => ({ may: true })),
+    );
     const done = await taken(r, "cancel", {
       task: s.taskId,
       reason: "superseded",
@@ -151,7 +151,7 @@ describe("a person's commands for a task, from the page", () => {
   });
 });
 
-describe("accepting a change of the factory, and who may give no command", () => {
+describe("accepting a change of the factory, and what every command is held to", () => {
   it("a commit that no repository of the task holds is refused without the folders the runtime's sentence lists", async () => {
     const s = await task("lost-commit", "failed-in-repo");
     const r = await room(s.home);
@@ -250,7 +250,10 @@ describe("accepting a change of the factory, and who may give no command", () =>
     );
     declare(d.home, { "foreman-bot": { accept: [{ factory: d.factory }] } });
     expect(await rightsOf(agent, d.taskId)).toEqual({
-      person: { may: false, reason: expect.stringContaining("delegate") },
+      ...rightsWith(() => ({
+        may: false,
+        reason: expect.stringContaining("no rule of delegate"),
+      })),
       accept: { may: true },
     });
     await taken(agent, "accept", { task: d.taskId });
@@ -263,8 +266,10 @@ describe("accepting a change of the factory, and who may give no command", () =>
       }),
     ]);
   });
+});
 
-  it("is refused for a delegate, an agent, a read-only server, a wrong act and a task that is not there", async () => {
+describe("a command from a page that may not give it", () => {
+  it("is refused for a delegate no rule gives it, an agent, a read-only server, a wrong act and a task that is not there", async () => {
     const g = await atShipGate("task-refused");
     declare(g.home, { "foreman-bot": { accept: [{ factory: g.factory }] } });
     const agent = await room(g.home, AGENT);
@@ -274,14 +279,16 @@ describe("accepting a change of the factory, and who may give no command", () =>
     }
     const cancel = await give(agent, "cancel", { task: g.taskId });
     expect(cancel.status).toBe(403);
-    expect(refusal(cancel).error).toContain(
-      "only a person may cancel a task from the page",
-    );
-    // The command line may give it to the delegate, so the refusal says where.
-    expect(refusal(cancel).error).toContain("`delegates.<name>.commands`");
+    // The refusal names the rule that would allow it, as the command line's does.
+    expect(refusal(cancel)).toEqual({
+      error: expect.stringContaining(
+        `delegates.foreman-bot.commands: [{ factory: ${g.factory}, commands: [cancel] }]`,
+      ),
+      command: `ofs cancel ${g.taskId}`,
+    });
     const nobody = await room(g.home, { CLAUDECODE: "1", OFS_ACTOR: "" });
     expect((await give(nobody, "cancel", { task: g.taskId })).status).toBe(403);
-    expect((await rightsOf(nobody, g.taskId)).person.may).toBe(false);
+    expect((await rightsOf(nobody, g.taskId)).cancel.may).toBe(false);
     const readOnly = await room(g.home, PERSON, { readOnly: true });
     expect(
       (await give(readOnly, "cancel", { task: g.taskId }, "x")).status,

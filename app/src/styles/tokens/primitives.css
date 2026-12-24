@@ -188,6 +188,10 @@
   --ofs-teal-300: #5fd0bf;
   --ofs-teal-700: #0f766e;
 
+  /* The colour of Claude's mark, and a darker step of it. */
+  --ofs-clay-500: #d97757;
+  --ofs-clay-600: #c15f3c;
+
   /* The faces the page ships (main.tsx), then what the machine has. */
   --ofs-face-inter:
     "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI",

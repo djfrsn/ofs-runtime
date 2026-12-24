@@ -234,7 +234,7 @@
               "description": "The identity the gh commands of this delivery act as (docs/delivery.md). The factory holds the name only; the machine config says where that name's token comes from (identities in $OFS_HOME/config.yaml). Default: the reserved name `default`, this machine's own gh sign-in. `git push` keeps the machine's own git credentials whatever this says."
             },
             "artifacts": {
-              "description": "Which documents of the task this delivery publishes as pull request artifacts, after the pull request was opened or updated (docs/delivery.md). Off by default. `true` is every kind; a mapping is the kinds it sets to true, and each kind is off by default. Each has one fixed name per task, so publishing again replaces it, and a publish that is refused never fails the delivery.",
+              "description": "Which documents of the task this delivery publishes as pull request artifacts, after the pull request was opened or updated (docs/delivery.md). Off by default. `true` is every kind; a mapping is the kinds it turns on, and each kind is off by default. Each has one fixed name per task, so publishing again replaces it, and a publish that is refused never fails the delivery.",
               "type": [
                 "boolean",
                 "object"
@@ -250,8 +250,15 @@
                   "description": "The reviews of the task as one self-contained HTML document: every round with its verdict and its findings."
                 },
                 "documents": {
-                  "type": "boolean",
-                  "description": "Every document attached to the task (docs/execution.md): HTML as HTML, Markdown and text as Markdown."
+                  "type": [
+                    "boolean",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "string"
+                  },
+                  "uniqueItems": true,
+                  "description": "The documents attached to the task (docs/execution.md), HTML as HTML, Markdown and text as Markdown: `true` is every document, `false` is none, and a list of names is only the documents with one of those names, compared whole. A name the task has no document for publishes nothing; an empty list is the same as `false`."
                 }
               }
             }

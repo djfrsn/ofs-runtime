@@ -266,6 +266,11 @@ const Task = z.object({
   delivery: z
     .object({ url: z.string(), number: z.number(), draft: z.boolean() })
     .optional(),
+  /** Of a task whose branch held nothing its base lacks: that base, and its commit. */
+  nothingDelivered: z
+    .object({ base: z.string(), commit: z.string(), at: z.string() })
+    .optional()
+    .catch(undefined),
   documents: z.array(Document).optional().catch(undefined),
   /** What a command stage listed and could not attach, and why. */
   documentsLeftOut: z

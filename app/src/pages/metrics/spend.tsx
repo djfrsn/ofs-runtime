@@ -25,6 +25,7 @@ import {
   lengthOf,
   lookOf,
   moneyOf,
+  namesVersion,
   reportedText,
   several,
   tickText,
@@ -85,6 +86,10 @@ function modelRows(data: SpendData): AmountRow[] {
       name: model ?? "model not recorded",
       mono: model !== null,
       aside: none ? undefined : silent(cost),
+      under:
+        model === null || namesVersion(model)
+          ? undefined
+          : "version not recorded",
       amount: none ? (silent(cost) ?? "no turn") : amountText(cost),
       share: most === 0 ? 0 : lengthOf(cost) / most,
       look: none ? "none" : lookOf(cost),

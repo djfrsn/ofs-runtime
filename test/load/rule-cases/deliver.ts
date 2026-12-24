@@ -15,7 +15,28 @@ function oneRepository(f: Fixture): Fixture {
   return f.set(F, ["repositories", 2, "deferred"], true);
 }
 
+/** The delivering stage `wrapup` with this value of `x-ofs.deliver.artifacts.documents`. */
+function publishing(f: Fixture, documents: unknown): Fixture {
+  return oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+    deliver: { artifacts: { documents } },
+  });
+}
+
 export const DELIVER_CASES: Case[] = [
+  {
+    // What the diagnostic says, and what is valid: `when-delivered.test.ts`.
+    name: "when: delivered of a delivering stage compared with a value it never has",
+    base: "full",
+    mutate: (f) =>
+      publishing(f, true)
+        .set(F, [...STAGES, "triage", "to", 0, "x-ofs"], {
+          when: { output: "delivered", of: "wrapup", equals: "all" },
+        })
+        .set(F, [...STAGES, "triage", "to", 1, "x-ofs"], {
+          when: { output: "risk", equals: "high" },
+        }),
+    expect: [["x-ofs/when-delivered", F]],
+  },
   {
     name: "deliver: rework requires an actual delivery check",
     base: "full",
@@ -149,6 +170,43 @@ export const DELIVER_CASES: Case[] = [
         deliver: { artifacts: "all" },
       }),
     expect: [["schema/type", F]],
+  },
+  {
+    name: "deliver: the documents to publish, by name",
+    base: "full",
+    mutate: (f) => publishing(f, ["walkthrough.html", "spec.md"]),
+    expect: [],
+  },
+  {
+    name: "deliver: an empty list of documents is none",
+    base: "full",
+    mutate: (f) => publishing(f, []),
+    expect: [],
+  },
+  // The path each of these four is refused at: test/deliver/artifact-documents.test.ts.
+  {
+    name: "deliver: documents as a number",
+    base: "full",
+    mutate: (f) => publishing(f, 3),
+    expect: [["schema/type", F]],
+  },
+  {
+    name: "deliver: documents as a mapping",
+    base: "full",
+    mutate: (f) => publishing(f, { a: true }),
+    expect: [["schema/type", F]],
+  },
+  {
+    name: "deliver: a document name that is no string",
+    base: "full",
+    mutate: (f) => publishing(f, ["a", 3]),
+    expect: [["schema/type", F]],
+  },
+  {
+    name: "deliver: the same document name twice",
+    base: "full",
+    mutate: (f) => publishing(f, ["a", "a"]),
+    expect: [["schema/unique-items", F]],
   },
   {
     name: "deliver: on a stage that holds nested stages",

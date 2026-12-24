@@ -76,7 +76,8 @@ blueprint:
 The stage **ends** with one output more, which no turn writes: `pullRequest`, the address of the
 pull request the runtime opened or updated. It is in `output.accepted` and in the stage's outputs,
 so a stage after the delivery is given it in its prompt like any other output of an earlier stage
-and never has to ask `gh` for it; a stage whose delivery did not finish has no such output, and
+and never has to ask `gh` for it; a stage whose delivery did not finish, or had
+[nothing to deliver](#nothing-to-deliver), has no such output, and
 neither has any other stage (decision 353). A command stage reads it with
 `{{outputs.<the delivering stage>.pullRequest}}` in `x-ofs.run.env`
 ([execution.md](execution.md#a-command-stage)), which is how the wait of
@@ -469,12 +470,38 @@ x-ofs:
       documents: true   # every document attached to the task
 ```
 
-`artifacts: true` turns every kind on; a mapping turns on exactly the kinds it sets to `true`, and
-each one is off by default, so a factory that wants the spec on the pull request and not the whole
-evidence sheet beside it writes `{ documents: true }` (345). A mapping that turns nothing on
-says the same as leaving the setting out. An unknown key under `artifacts` is refused at
-`ofs validate` (`schema/unknown-property`), and so is a value that is neither a switch nor a
-mapping of the three kinds (`schema/type`).
+`artifacts: true` turns every kind on; a mapping turns on exactly the kinds it sets to `true` (for
+`documents` also a list of names, below), and each one is off by default, so a factory that wants
+the spec on the pull request and not the whole evidence sheet beside it writes
+`{ documents: true }` (345). A mapping that turns nothing on says the same as leaving the setting
+out. An unknown key under `artifacts` is refused at `ofs validate` (`schema/unknown-property`), and
+so is a value that is neither a switch nor a mapping of the three kinds (`schema/type`).
+
+**Which documents.** `documents` takes one of three forms:
+
+| Value | What is published |
+| --- | --- |
+| `true` | Every document attached to the task, also what a person attached when starting it |
+| `false`, an empty list, or no key | None |
+| A list of names | Only the documents of the task with one of those names |
+
+Whoever can read the pull request can read what is published there. So a factory on a public
+repository names the one document it wants there, such as the recording of a changed page:
+
+```yaml
+x-ofs:
+  deliver:
+    artifacts:
+      documents: [walkthrough.html]   # this document and no other
+```
+
+A name is compared whole, upper and lower case included, with the name the task holds the document
+under ([execution.md](execution.md#documents-of-a-task)); it is no pattern. It says nothing about
+who attached the document: one that a person attached under a listed name is published too. A name
+the task has no document for publishes nothing and records nothing, and a document that is not in
+the list is not recorded as skipped (D-named-documents-1). `ofs validate` refuses a value that is
+none of the three forms and an entry that is no string (`schema/type`), and the same name twice
+(`schema/unique-items`).
 
 **What is published, and under which name.** Each kind has **one fixed name per task**, so a
 second delivery replaces what the first published instead of adding a copy. Every name carries the
@@ -484,7 +511,7 @@ task's id, which is what makes it fixed and says which task the document belongs
 | --- | --- | --- | --- |
 | `evidence` | `ofs-evidence-<task>.html` | `embedded_html` | The evidence sheet of [proof.md](proof.md#the-evidence-sheet), as `ofs evidence` writes it |
 | `review` | `ofs-review-<task>.html` | `embedded_html` | Every round of every review stage: its verdict and its findings, each with file, line, severity and description |
-| `documents` | `ofs-document-<task>-<document>` | `embedded_html` or `generic` | One per document attached to the task ([execution.md](execution.md#documents-of-a-task)), its newest version, under the document's own name |
+| `documents` | `ofs-document-<task>-<document>` | `embedded_html` or `generic` | One per document attached to the task that the setting asks for ([execution.md](execution.md#documents-of-a-task)), its newest version, under the document's own name |
 
 Both documents the runtime renders are built from the task's event log alone, by the runtime, with
 **no model call**: one HTML file each, with no script, nothing loaded from anywhere (a
@@ -563,6 +590,66 @@ are open:
   remote, and a server that does not know the route answers 404, which is recorded as
   `publish-failed`.
 
+## Nothing to deliver
+
+A task's work can turn out to be on the target branch already: another task did it, or somebody
+merged it meanwhile. The task's branch then holds no commit its base lacks, and a forge opens no pull
+request for that. The delivery sees it before it asks the forge and records it: the event
+`deliver.nothing`, with the base and the commit of the base that holds the work. It pushes
+nothing, opens no pull request and calls `gh` for nothing (only a task
+[on top of another one](#a-task-on-top-of-another-task) asks first which branch is its base). It is
+not a failure, so the attempt stands and the agent is not asked again (D-nothing-to-deliver-1).
+
+**What is compared.** The last commit of the task with the target. A stage that
+[syncs](#syncing-with-the-target-branch) has compared the two already, and the delivery reads the
+answer from the sync's event (`held`). A stage that does not sync, or whose fetch failed, takes a yes from an earlier sync of
+the task, by another stage or visit, and when the base was fetched again since, compares with that
+newer commit. When there is no such yes, the commit is compared with the checkout's remote-tracking
+branch, on this machine. That branch is as new as the last fetch into the checkout, and the delivery
+makes no fetch to renew it: a merge the checkout has not seen is not found this way, and the delivery
+then asks the forge as ever. A merge of the base that a sync made is no work of the task's and does
+not count. A worker can move the remote-tracking branch, so where that
+one says that commits of the task are on the base, the base is fetched and compared before it is
+believed. When git cannot say, the delivery goes on as ever (D-nothing-to-deliver-3).
+
+**The outputs** of the stage then hold, in place of `pullRequest`:
+
+| Output | Value |
+| --- | --- |
+| `delivered` | `nothing`. A stage that delivered a pull request has no such output |
+| `nothingDelivered` | The same in a sentence: `nothing was delivered: the branch holds what main holds (<commit>)` |
+
+Both are the runtime's, like `pullRequest`: a turn that writes one of them is not believed.
+
+**What follows is the blueprint's.** An edge reads the output like any other
+(D-nothing-to-deliver-2):
+
+```yaml
+to:
+  - stage: end
+    when: There was nothing to deliver.
+    x-ofs:
+      when: { output: delivered, equals: nothing }
+  - stage: ship
+    when: Any other delivery.
+```
+
+`ofs validate` refuses a comparison with another value, since the edge could never be followed, and
+names the edge (`x-ofs/when-delivered`). Without such an edge the task goes on as after any
+delivery. A later command stage that is given `{{outputs.<stage>.pullRequest}}` then fails once,
+before its command starts, with that sentence in its reason.
+
+**This repository's factory** sends such a task from `early_checks` to `review`, which judges the
+criteria on the files as they are. An approval completes the task by way of `nothing_to_land`, with
+no visit to `ship` or `land`; a review that asks for changes goes to `implement` with its findings.
+`deliver` has no such edge: when it is the one that finds nothing (somebody merged the early pull
+request meanwhile, or the early checks are off), the task goes on to `ship`, and the landing, which
+needs the pull request, fails once and says why (D-nothing-to-deliver-4).
+
+`ofs show` then says `status: completed: nothing to change; the work is on main as <commit>`, and
+the task's page says the same. A task that did deliver a pull request, which somebody then merged,
+shows that pull request instead. What the numbers count is in [`numbers.md`](numbers.md).
+
 ## When it cannot be done
 
 The attempt fails and the stage is asked again (within `x-ofs.maxAttempts`), with a message that
@@ -602,7 +689,8 @@ pull request that is open (decision 314). Its causes:
 ## The crash rule
 
 `deliver.started` is written on its own, in its own transaction, right before anything is pushed.
-A log that holds it with no `deliver.pushed`, `deliver.pull_request` or `deliver.failed` after it
+A log that holds it with no `deliver.pushed`, `deliver.pull_request`, `deliver.failed` or
+`deliver.nothing` after it
 says the runtime died mid-delivery. **The next process does the delivery again**, and says so
 (`deliver.started.again: true`): pushing the same branch again changes nothing, and "find, then
 create or edit" finds the pull request the dead process opened and updates it. The log shows
@@ -761,8 +849,8 @@ passes that gate, and what follows it is guarded.
   delivery's round is listed: an older one said what an older commit held.
 - `ofs log <task>` has one line per delivery event.
 - The events and their fields are in [`events.md`](events.md): `deliver.started`,
-  `deliver.pushed`, `deliver.pull_request`, `deliver.failed`, `deliver.stack_linked`,
-  `deliver.stack_skipped`, `deliver.stack_failed`, `deliver.artifact_published`,
+  `deliver.pushed`, `deliver.pull_request`, `deliver.failed`, `deliver.nothing`,
+  `deliver.stack_linked`, `deliver.stack_skipped`, `deliver.stack_failed`, `deliver.artifact_published`,
   `deliver.artifact_skipped` and `deliver.synced`. The task's page knows `deliver.synced` by
   type and shows it with the commits (the overlapping or conflicted files listed);
   `ofs show <task> --times` lists each sync with its time and its fetch's.
@@ -1000,6 +1088,7 @@ what the commit (`author`) and the forge (`mergedBy`) say, never as the one who 
 | A push to the branch on the remote | At a [sync](#syncing-with-the-target-branch), once the task has pushed | The branch's head on the remote with the commits the log names as the task's own and the ones made in its worktree |
 | The same | At the push of a delivery | Where the branch was before the push, as git's own answer says; for a push that was refused, the branch's head on the remote |
 | A merge | When a delivery looks for the branch's pull request | Whether the pull request the task delivered has merged, and no landing of the task can have done it |
+| A merge | When a delivery has [nothing to deliver](#nothing-to-deliver) after the task delivered a pull request | Whether the base holds what that pull request was opened or updated with, and no landing of the task can have done it |
 | A merge | When the [landing](#landing) finds the pull request merged | Whether an earlier run of the landing can have merged or queued it |
 
 A push is recorded once for each newest commit, with how many commits it holds (a merge counts as
@@ -1085,7 +1174,9 @@ would still come back after the gate, which is what the option is there to preve
    pushes the task's branch and opens a draft pull request, or updates the one that is open, as
    any delivery does; only the task's branch is pushed. The forge starts its checks by itself.
    The stage waits for nothing. Its turn writes a few words that `deliver` replaces.
-2. `early_started` writes one output, which the first edge of `review` reads. It is how the
+   When the branch holds nothing `main` lacks there is nothing to check, and the task goes to
+   `review` without the next stage ([Nothing to deliver](#nothing-to-deliver)).
+2. `early_started` writes one output, which the second edge of `review` reads. It is how the
    review's edges know that there are checks to wait for.
 3. The review runs. Whatever its verdict, the task goes to `early_result`, a command stage that
    reads the **required** checks (those the rules of `main` on the forge name) of the reviewed
@@ -1094,20 +1185,47 @@ would still come back after the gate, which is what the option is there to preve
 | The required checks of the reviewed commit | Where the task goes | `checks` in the outputs |
 | --- | --- | --- |
 | passed | where the review says: `deliver` or `implement` | `green` |
-| failed, and their workflow run has ended | `implement`, also when the review approved. The outputs name the failed jobs and hold the end of the output of up to six of them (60 lines or 3,000 characters each), and the implementer's prompt has them beside the review's findings | `red` |
+| failed for the first time, their workflow run has ended, and the review approved | it has the forge run the failed jobs again (`gh run rerun <run> --failed`) and waits for the second result (`waiting: early checks: a failed job runs again: windows-tests (1), cancelled`) | |
+| failed, and the review asked for changes; or failed again after the rerun; or the forge refuses the rerun | `implement`, also when the review approved. The outputs name the failed jobs and hold the end of the output of up to six of them (60 lines or 3,000 characters each), and the implementer's prompt has them beside the review's findings | `red` |
 | failed, and this commit was sent back for them before: the implementer changed nothing | where the review says; the landing runs the failed jobs once more, as for any commit | `red` |
 | failed, and `main`'s newest commit fails every one of them too | where the review says, and `reason` says it: they judge `main` and not this change, and the watch on `main` mends it | `unused` |
 | have not ended, or the forge does not answer | it waits (`waiting: early checks: ...`), and looks again every 30 seconds | |
-| have not ended `EARLY_LIMIT_SECONDS` (1800) after the review | where the review says, and `reason` says that the checks were not waited for | `unused` |
+| have not ended `EARLY_LIMIT_SECONDS` (1800) after the review, or twice that when failed jobs run again | where the review says, and `reason` says that the checks were not waited for | `unused` |
 | never start, because the pull request conflicts with `main` (the forge then runs none), or `main` requires no check | where the review says | `unused` |
 | are not read, because the task's branch was cut before `factory/land/early.mjs` was on `main` | where the review says, and `reason` says it | `unused` |
+
+**A failed job runs again once** (D-early-rerun-1). A job that the forge cut off at its ceiling, or
+a test that fails once on a slow machine, says nothing about the change, and a round of the
+implementer and the review costs more than one more run of the failed jobs. So the first red
+result of a commit whose review approved is not final; the second one is:
+
+- **Once for a commit.** Whether the jobs ran again is read from the forge and kept nowhere else: a
+  workflow run behind the required checks whose `run_attempt` is above one, whoever asked for it.
+  So a runner that is stopped and started asks for no second rerun. When the forge's list is still
+  behind, the next look asks again, the forge refuses because the jobs run already, and that is a
+  wait. A stop between the requests for two workflows leaves the second one out, and `reason` says
+  that it was not run again.
+- **`rerun`** in the outputs says that failed jobs ran again: a list of those jobs, each with how it
+  ended **before** the rerun, as `windows-tests (1): cut off by the forge after 18 min
+  (cancelled)`, or the one entry `the forge did not say which`. It is left out when nothing ran
+  again, and when the forge could not be asked.
+- **`reason`** has both results when the second one is red (`before their rerun: ...; after it:
+  ...`), and `failedJobs` and `logs` are those of the second.
+- **Cut off is not failed.** A job that ended `cancelled` or `timed_out` is named with the time it
+  ran, in `failedJobs` and in `reason`, whatever the review said: there is no failed test to look
+  for in it.
+- **No rerun** when the review asked for changes (the task goes back anyway, at once), when `main`
+  fails the same checks, when the commit was sent back for its checks before, when the check is not
+  a workflow run's, and when twice the limit has passed since the review, because the runner was
+  stopped. When the forge refuses (the run is too old, or the right is missing), `reason` holds what
+  it said and the task goes back. A forge that does not answer is asked again at the next look.
 
 **What it costs.** One more run of the checks for each implement round that changed something, on
 top of the run for the delivery when that takes `main` in, and the merge queue's own. When `main`
 has not moved, the delivery pushes the commit that was checked already, and the landing finds its
 checks green and does not wait. Each round also has one short turn of the reporter, and the time
-the checks take beyond the review. A flaky check costs a round of the implementer and the review,
-because a first failure is not run again here.
+the checks take beyond the review. A real failure of an approved commit comes back later by one more
+run of its failed jobs.
 
 **What it does not catch.** A fault that comes only from the change together with what merged into
 `main` meanwhile: the early checks run on the pull request as it was pushed, and the delivery takes
@@ -1137,11 +1255,11 @@ because a first failure is not run again here.
 - Switched off while a task is open that had an early round, that task's next review is still
   followed by `early_result`; its commit was not pushed, so the review decides after the limit.
 
-**A restart.** `early_result` changes nothing on the forge and decides each run from it, so a run
-after a crash repeats safely (`rerun: true`); the early delivery has [the crash
-rule](#the-crash-rule) of every delivery. It has run against a fake forge only: the words of
-`gh run view --job <id> --log-failed`, `gh pr ready` and the read of who made a pull request a
-draft are not verified against GitHub.
+**A restart.** `early_result` decides each run from the forge, where it also reads whether the
+failed jobs ran again, so a run after a crash repeats safely (`rerun: true`); the early delivery has
+[the crash rule](#the-crash-rule) of every delivery. It has run against a fake forge only: the words
+of `gh run view --job <id> --log-failed`, `gh pr ready`, the read of who made a pull request a
+draft, the request for the rerun and the words of its refusal are not verified against GitHub.
 
 ## The walkthrough of a page
 
@@ -1177,11 +1295,13 @@ rounds fit in what a task may hold (D-walkthrough-7).
 The page's clock stands still while a picture is taken, so a busy machine takes longer and misses
 none (D-walkthrough-5). The document says how many the browser did not give.
 
-**On the pull request** it is not: this factory leaves that off (D-walkthrough-8). A factory turns it
-on with `artifacts: { documents: true }` under the `x-ofs.deliver` of its delivering stage
-([Pull request artifacts](#pull-request-artifacts)). That publishes the newest version of **every**
-document attached to the task, also those a person gave with `ofs run --attach`, to whoever can
-read the pull request; it cannot be limited to the recording.
+**On the pull request** this factory publishes the recording and no other document of a task
+(D-walkthrough-9): its delivering stage has `artifacts: { documents: [walkthrough.html] }` under
+`x-ofs.deliver` ([Pull request artifacts](#pull-request-artifacts)). That gives the newest version of
+the recording to whoever can read the pull request, which on a public repository is everybody. It
+shows the made-up home of the tests and the workbench, never a factory of the machine. Taking the
+setting out stops it, and the task keeps its recording. With `documents: true` it would be **every**
+document attached to the task, also those a person gave with `ofs run --attach`.
 
 **With ffmpeg** on the `PATH` the recording is H.264 in MP4. Without it, or when it fails, the
 browser writes the recording, in as much time as it lasts, and when that is too large the document

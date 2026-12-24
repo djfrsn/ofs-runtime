@@ -1,21 +1,25 @@
 /**
  * A person's commands for a task, given from its page: cancel, retry, resolve, the answer to a
- * near match (`looks-finished.tsx`), accepting a change of its factory, and a message to a worker (`reply.tsx`). Whether the session may give them is asked of the server, never guessed;
- * one that may not has the command to copy in its place, with the server's reason. After a command
- * the server took, the page reads the task again and shows what that read says.
+ * near match (`looks-finished.tsx`), accepting a change of its factory, and a message to a worker
+ * (`reply.tsx`). Whether the session, a person's or a delegate's, may give each of them is asked of
+ * the server, never guessed; one that may not has the command to copy in its place, with the
+ * server's reason. After a command the server took, the page reads the task again and shows what
+ * that read says.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 import {
   ActRefused,
   sendTaskAct,
+  sessionQuery,
   type TaskAct,
   type TaskCommand,
   type TaskRights,
   taskRightsQuery,
 } from "../../data/acts.ts";
 import { Button } from "../../kit/button.tsx";
-import { ActRefused as Refused } from "../../kit/gate-card.tsx";
+import { TextArea } from "../../kit/field.tsx";
+import { ActRefused as Refused, OffButton } from "../../kit/gate-card.tsx";
 import { Dialog, DialogClose } from "../../kit/overlay.tsx";
 import { useToast } from "../../kit/toast.tsx";
 import { useServices } from "../../shell/services.ts";
@@ -33,6 +37,10 @@ export interface TaskActing {
    * (that the server did not say, where it did not).
    */
   readonly may: (kind: Kind) => true | string | undefined;
+  /** Whether the server said that a person is at the page. */
+  readonly person: boolean;
+  /** The delegate the page acts as; undefined for anybody else. */
+  readonly delegate: string | undefined;
   /** The command that is being given, from the click until the task has been read again. */
   readonly sending: Kind | undefined;
   /** What the server said of the last command, when it did not take it. */
@@ -51,19 +59,12 @@ const DONE = {
   say: "written to",
 } satisfies Record<Kind, string>;
 
-/** What is asked before a task is cancelled. */
-export const CANCEL_ASK = {
-  title: "Cancel this task?",
-  description:
-    "It ends where it is and is not started again. Its commits stay on its branch, and its end stays in the log.",
-};
-
 /** In place of the server's reason, where it could not be asked what the session may do. */
 const NOT_SAID = "The server did not say what this page may do here";
 
 const rightOf = (rights: TaskRights | undefined, kind: Kind) => {
   if (rights === undefined) return undefined;
-  const right = kind === "accept" ? rights.accept : rights.person;
+  const right = rights[kind];
   return right.may ? true : right.reason;
 };
 
@@ -80,6 +81,7 @@ export function useTaskAct(
   const client = useQueryClient();
   const toast = useToast();
   const rights = useQuery(taskRightsQuery(ask, task.factory.id, task.id));
+  const acts = useQuery(sessionQuery(ask)).data?.acts;
   const reread = () =>
     Promise.all([
       client.invalidateQueries({ queryKey: ["task", task.id] }),
@@ -124,6 +126,8 @@ export function useTaskAct(
       rights.data === undefined && rights.isError
         ? NOT_SAID
         : rightOf(rights.data, kind),
+    person: acts?.kind === "person",
+    delegate: acts?.kind === "delegate" ? acts.name : undefined,
     // Until the task has been read again: the mutation ends only when that read has.
     sending: giving.isPending ? giving.variables.act : undefined,
     refused:
@@ -138,6 +142,43 @@ export function useTaskAct(
   };
 }
 
+/**
+ * Cancels a task once it was asked for, with the reason where one is written. A delegate writes
+ * one: whoever it acts for reads in the log why their work was stopped.
+ */
+export function CancelButton(props: {
+  readonly task: TaskData;
+  readonly acting: TaskActing;
+}) {
+  const { task, acting } = props;
+  const optional = acting.person;
+  return (
+    <ActButton
+      // A reason is of its task: the page of another one starts without it.
+      key={task.id}
+      acting={acting}
+      act={{ act: "cancel" }}
+      look="ghost"
+      text="Cancel task"
+      title="Cancel the task"
+      command={cancelCommand(task.id)}
+      ask={{
+        title: "Cancel this task?",
+        description:
+          "It ends where it is and is not started again. Its commits stay on its branch, and its end stays in the log.",
+        words: {
+          label: optional ? "Reason (optional)" : "Reason (required)",
+          hint: "Kept in the task's log with the cancel.",
+          missing: optional ? undefined : "Write a reason first",
+          // The most the server reads (`src/app/act.ts`).
+          most: 2000,
+          act: (reason) => ({ act: "cancel", reason }),
+        },
+      }}
+    />
+  );
+}
+
 const ENDED = new Set(["completed", "failed", "cancelled"]);
 
 /**
@@ -147,17 +188,7 @@ const ENDED = new Set(["completed", "failed", "cancelled"]);
 export function HeadCancel({ task }: { readonly task: TaskData }) {
   const acting = useTaskAct(task, "toast");
   if (ENDED.has(task.status) || (task.holds?.length ?? 0) > 0) return null;
-  return (
-    <ActButton
-      acting={acting}
-      act={{ act: "cancel" }}
-      look="ghost"
-      text="Cancel task"
-      title="Cancel the task"
-      command={cancelCommand(task.id)}
-      ask={CANCEL_ASK}
-    />
-  );
+  return <CancelButton task={task} acting={acting} />;
 }
 
 /** What the server said of a command it did not take, under what the command was given from. */
@@ -171,10 +202,80 @@ export const TaskActRefused = ({ acting }: { readonly acting: TaskActing }) =>
     />
   );
 
+/** What is asked before a command: the question, what follows, and the words that go with it. */
+export interface Asked {
+  readonly title: string;
+  readonly description: string;
+  readonly words?: {
+    readonly label: string;
+    readonly hint: string;
+    /** Why the command cannot be given without them, where it cannot. */
+    readonly missing: string | undefined;
+    readonly most: number;
+    /** The command with them; without any it is given as it is. */
+    readonly act: (words: string) => Given;
+  };
+}
+
+/** The question a command is asked in, opened by its button, which keeps what was written. */
+function AskedFirst(props: {
+  readonly written: string;
+  readonly write: (written: string) => void;
+  readonly acting: TaskActing;
+  readonly act: Given;
+  readonly ask: Asked;
+  readonly text: string;
+  readonly trigger: ReactElement;
+}) {
+  const { acting, ask, text, written, write } = props;
+  const { words } = ask;
+  const said = written.trim();
+  const missing = said === "" ? words?.missing : undefined;
+  const act = words === undefined || said === "" ? props.act : words.act(said);
+  return (
+    <Dialog
+      trigger={props.trigger}
+      title={ask.title}
+      description={ask.description}
+      actions={
+        <>
+          <DialogClose>
+            <Button>Not now</Button>
+          </DialogClose>
+          {missing === undefined ? (
+            <DialogClose>
+              <Button
+                look="primary"
+                onClick={() => acting.give(act, () => write(""))}
+              >
+                {text}
+              </Button>
+            </DialogClose>
+          ) : (
+            <OffButton look="primary" text={text} why={missing} />
+          )}
+        </>
+      }
+    >
+      {words !== undefined && (
+        <TextArea
+          label={words.label}
+          hint={words.hint}
+          rows={2}
+          maxLength={words.most}
+          value={written}
+          onChange={(event) => write(event.target.value)}
+        />
+      )}
+    </Dialog>
+  );
+}
+
 /**
  * A button that gives a command. For a session that may not, it shows the command to copy, with
  * the server's reason; it is off until the server has said which. With `ask`, it asks once before
- * it acts.
+ * it acts, and keeps the words written there until the server took the command: a button that takes
+ * words has the id of its task as its `key`, or is in a part that has (`LooksFinishedOver`).
  */
 export function ActButton(props: {
   readonly acting: TaskActing;
@@ -185,10 +286,11 @@ export function ActButton(props: {
   /** Over the command, for a session that may not give it. */
   readonly title: string;
   readonly command: string;
-  /** What is asked before a command that is not taken back: the question and what follows. */
-  readonly ask?: { readonly title: string; readonly description: string };
+  /** What is asked before a command that is not taken back, or that takes words. */
+  readonly ask?: Asked | undefined;
 }) {
   const { acting, act, text, look = "secondary", icon, ask } = props;
+  const [written, write] = useState("");
   const may = acting.may(act.act);
   // Until the server has said what the session may do, it is off and says nothing: a click then
   // would open the command of a session that may not, under a person who may.
@@ -225,22 +327,14 @@ export function ActButton(props: {
   );
   if (ask === undefined || busy) return button(() => acting.give(act));
   return (
-    <Dialog
+    <AskedFirst
+      written={written}
+      write={write}
+      acting={acting}
+      act={act}
+      ask={ask}
+      text={text}
       trigger={button()}
-      title={ask.title}
-      description={ask.description}
-      actions={
-        <>
-          <DialogClose>
-            <Button>Not now</Button>
-          </DialogClose>
-          <DialogClose>
-            <Button look="primary" onClick={() => acting.give(act)}>
-              {text}
-            </Button>
-          </DialogClose>
-        </>
-      }
     />
   );
 }

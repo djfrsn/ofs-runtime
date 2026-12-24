@@ -1,5 +1,5 @@
 /**
- * The form that marks a task resolved. A session that may give a person's commands sends it from
+ * The form that marks a task resolved. A session that may give the command sends it from
  * here, after being asked once; one that may not has the same fields, the command they build, and
  * the server's reason. The notice of a failed task opens it; a cancelled task is resolved from a
  * terminal, as its board has no such button.
@@ -93,8 +93,7 @@ export function ResolveForm(props: {
               command={command}
               ask={{
                 title: "Mark this task resolved?",
-                description:
-                  "Your note is written to the task's log after its end, under your name. The task stays as it ended.",
+                description: `Your note is written to the task's log after its end, under ${acting.delegate === undefined ? "your name" : `the name of the delegate ${acting.delegate}`}. The task stays as it ended.`,
               }}
             />
           ) : (

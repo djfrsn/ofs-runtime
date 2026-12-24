@@ -89,6 +89,10 @@ export const SOME_PASSED = answered(
   SOON,
 );
 
+/** A pull request whose checks passed, with what the forge says it changes. */
+export const changing = (changes: NonNullable<PullReadingView["changes"]>) =>
+  answered({ reading: reading([BUILD, LINT, PASSED], { changes }) }, SELDOM);
+
 const OFFLINE = { reason: "offline", at: secondsAgo(2) } as const;
 
 /** More than a card lists: the required ones, and the parts of two suites. */

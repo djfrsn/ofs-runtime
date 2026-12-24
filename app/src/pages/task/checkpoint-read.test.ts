@@ -8,6 +8,7 @@ import {
   preApprovedOf,
   readBlueprintCheckpoints,
   readRunUntil,
+  NO_TARGET,
   readTaskCheckpoints,
   runUntilOf,
   stopOf,
@@ -36,12 +37,16 @@ test("an answer that is none is read as nothing, and one part of a task's answer
   });
 });
 
-test("the target the file recommends is chosen until a person picks one, and each is named for what it is", () => {
-  const until = read(readRunUntil(RUN_UNTIL));
-  const first = runUntilOf(until, undefined);
-  expect(first.chosen).toBe("ready-for-review");
+const until = read(readRunUntil(RUN_UNTIL));
+const under = (choice: string, to?: string) =>
+  read(runUntilOf(until, choice, to));
+
+test("no target is chosen until a person picks one, as the command without --to, and each target is named for what it is", () => {
+  const first = under("approve");
+  expect(first.chosen).toBe(NO_TARGET);
   expect(first.targets).toEqual([
-    { id: "next", label: "Next stage", sub: "spec · stops at spec-review" },
+    { id: NO_TARGET, label: "Next gate", sub: "spec · stops at spec-review" },
+    { id: "next", label: "Next stage", sub: "spec" },
     {
       id: "ready-for-review",
       label: "ready-for-review",
@@ -49,38 +54,66 @@ test("the target the file recommends is chosen until a person picks one, and eac
       recommended: true,
     },
     {
-      id: "end",
+      id: "pull-request",
       label: "The pull request",
       sub: "through review · ship still asks",
     },
   ]);
-  expect(runUntilOf(until, "no such target").chosen).toBe("ready-for-review");
+  // What the file recommends is marked, never chosen for the person.
+  expect(under("approve", "no such target").chosen).toBe(NO_TARGET);
+  expect(under("approve", "next").chosen).toBe("next");
+});
+
+test("a target the answer cannot name is off with the runtime's sentence, and choosing it sends none", () => {
+  const back = under("iterate", "ready-for-review");
+  expect(back.chosen).toBe(NO_TARGET);
+  expect(back.targets[2]).toEqual({
+    id: "ready-for-review",
+    label: "ready-for-review",
+    sub: "Not with this answer",
+    off: expect.stringContaining("does not come to checkpoint"),
+  });
+  expect(back.targets[0]?.sub).toBe("triage · stops at scoping");
+  // An answer that ends its task has no way, and neither has one the read does not know.
+  expect(runUntilOf(until, "reject", undefined)).toBeUndefined();
+  expect(runUntilOf(until, "no such answer", undefined)).toBeUndefined();
+  // At a gate that takes any words the one entry is the answer's.
+  const words = read(
+    readRunUntil({
+      gate: "ask",
+      answers: [
+        { without: { steps: [], standing: "pull-request" }, targets: [] },
+      ],
+    }),
+  );
+  expect(runUntilOf(words, "", undefined)?.targets).toEqual([
+    { id: NO_TARGET, label: "Keep the pull request", sub: "to the end" },
+  ]);
 });
 
 test("the way under a choice says what becomes of each step, and never calls a gate answered ahead a person's answer", () => {
-  const until = read(readRunUntil(RUN_UNTIL));
-  const to = (id: string) =>
-    runUntilOf(until, id).steps.map(({ name, does }) => `${name}:${does}`);
-  expect(to("next")).toEqual([
+  const to = (id?: string) =>
+    under("approve", id).steps.map(({ name, does }) => `${name}:${does}`);
+  expect(to().slice(0, 3)).toEqual([
     "spec:runs",
     "spec-review:stops-for-you",
     "spec-done:later",
-    "implement:later",
-    "security-check:later",
-    "ready-for-review:later",
-    "review:later",
-    "ship:stops-for-you",
-    "pull-request:later",
   ]);
-  expect(to("ready-for-review").slice(0, 6)).toEqual([
+  expect(to("next").slice(0, 3)).toEqual([
+    "spec:stops-here",
+    "spec-review:preapproved",
+    "spec-done:later",
+  ]);
+  expect(to("ready-for-review").slice(0, 7)).toEqual([
     "spec:runs",
     "spec-review:preapproved",
     "spec-done:passes",
     "implement:runs",
     "security-check:runs",
     "ready-for-review:stops-here",
+    "review:later",
   ]);
-  const end = runUntilOf(until, "end");
+  const end = under("approve", "pull-request");
   expect(end.summary).toBe(
     "4 stages run and spec-review is pre-approved. The task stops at the gate ship.",
   );
@@ -92,11 +125,55 @@ test("the way under a choice says what becomes of each step, and never calls a g
   });
   const ahead = end.steps.find(({ does }) => does === "preapproved");
   expect(ahead?.sub).toBe("Answered by this approval and linked to it.");
-  expect(runUntilOf(until, "next").summary).toBe(
+  const none = under("approve");
+  expect(none.summary).toBe(
     "1 stage runs. The task stops at the gate spec-review.",
   );
-  expect(runUntilOf(until, "ready-for-review").summary).toBe(
+  expect(none.steps[1]?.sub).toBe(
+    "This answer names no target, so the task asks you here.",
+  );
+  expect(under("approve", "next").summary).toBe(
+    "1 stage runs and spec-review is pre-approved. The task stops when the stage spec has ended.",
+  );
+  expect(under("approve", "ready-for-review").summary).toBe(
     "3 stages run and spec-review is pre-approved. The task stops at the checkpoint ready-for-review.",
+  );
+});
+
+test("a way that forks says that the task decides it, and a gate no approval answers says why it asks", () => {
+  const forked = read(
+    readRunUntil({
+      gate: "plan_ok",
+      answers: [
+        {
+          choice: "yes",
+          without: { steps: [] },
+          targets: [
+            {
+              to: "built",
+              kind: "checkpoint",
+              branches: true,
+              steps: [
+                { name: "build", kind: "stage", does: "runs" },
+                { name: "docs", kind: "stage", does: "runs" },
+                { name: "docs_ok", kind: "gate", does: "stops" },
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  const view = read(runUntilOf(forked, "yes", "built"));
+  expect(view.summary).toBe(
+    "Up to 2 stages run, as the task decides its way. The task stops at the gate docs_ok.",
+  );
+  expect(view.targets[1]?.sub).toBe("build, docs · stops at docs_ok");
+  expect(view.steps[2]?.sub).toBe(
+    "The factory's file lets no approval answer it, so the task asks you here.",
+  );
+  expect(runUntilOf(forked, "yes", undefined)?.summary).toBe(
+    "The task runs to its end.",
   );
 });
 

@@ -6,6 +6,7 @@ import { Notice } from "../../kit/record.tsx";
 import { RecordIcon } from "../../kit/record-icon.tsx";
 import {
   ActButton,
+  type Asked,
   type TaskActing,
   TaskActRefused,
   useTaskAct,
@@ -15,6 +16,7 @@ import { LooksFinishedOver } from "./looks-finished.tsx";
 import { ResolveForm } from "./resolve-form.tsx";
 import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
 import { Settled } from "./settled.tsx";
+import { shortCommit } from "./stepped-in.tsx";
 import { sentence } from "./words.ts";
 
 /** The stage the task was at before the one it stopped in: where it would be sent back to. */
@@ -40,6 +42,20 @@ const Kept = ({ branch }: { readonly branch: string | undefined }) =>
       Commits stay on <code>{branch}</code>.
     </>
   );
+
+/** What a delegate is asked before a retry. A person's goes at once. */
+const RETRY_ASK: Asked = {
+  title: "Retry this task?",
+  description: "It goes on from the step that failed.",
+  words: {
+    label: "Note (optional)",
+    hint: "Kept in the task's log with the retry.",
+    missing: undefined,
+    // The most the server reads (`src/app/act.ts`).
+    most: 100_000,
+    act: (note) => ({ act: "retry", note }),
+  },
+};
 
 /** The board's button that runs the task again from where it stopped. */
 function Retry(props: {
@@ -68,6 +84,7 @@ function Retry(props: {
       text={text}
       title="Retry the task"
       command={retryCommand(id)}
+      ask={props.acting.delegate === undefined ? undefined : RETRY_ASK}
     />
   );
 }
@@ -85,6 +102,22 @@ export const Over = (props: OverProps) => (
   </LooksFinishedOver>
 );
 
+/** Of a completed task whose work was on its base before: why it has no pull request. */
+function Unchanged({ task }: { readonly task: TaskData }) {
+  const { status, nothingDelivered: held } = task;
+  if (status !== "completed" || held === undefined) return null;
+  return (
+    <Notice
+      tone="found"
+      label="Nothing to change"
+      title="Completed: nothing to change"
+    >
+      The work is on <code>{held.base}</code> as{" "}
+      <code>{shortCommit(held.commit)}</code>.
+    </Notice>
+  );
+}
+
 /** What stops the task, or how a person ended it. */
 function End(props: OverProps) {
   const { task, blueprint, now } = props;
@@ -93,7 +126,8 @@ function End(props: OverProps) {
   const { status, stage } = task;
   if (task.finishedByHand !== undefined || task.resolved !== undefined)
     return <Settled task={task} now={now} />;
-  if (status !== "failed" && status !== "cancelled") return null;
+  if (status !== "failed" && status !== "cancelled")
+    return <Unchanged task={task} />;
   const at = stage === undefined ? null : <code>{stage}</code>;
   const before = stageBefore(task);
   const kept = <Kept branch={task.repositories[0]?.branch} />;

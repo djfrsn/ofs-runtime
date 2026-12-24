@@ -198,44 +198,51 @@ import ${JSON.stringify(base.href)};
     // The rounds the target caused (D-target-round-1) raised both sides of `doctor`, which loads
     // the executor, by two: `exec/visit-entry.ts`, whether a stage may be entered once more, and
     // `exec/target-round.ts`, which entries the limit does not count.
+    // The model of past turns (D-model-version-2) raised the built side by one: the file that
+    // declares `ofs correct-models`. `doctor`, which loads the agent driver, loads one more on
+    // both sides: `model/session-total.ts`, a turn's own share of its session's cost, which the
+    // driver and the spend report read alike.
+    // The line `agent watch` (D-agent-children-3) raised both sides of `doctor` by two, on Windows
+    // only, where it is listed: `doctor/agent-watch.ts` and `harness/agent-watch-windows.ts`.
+    const agentWatch = process.platform === "win32" ? 2 : 0;
     const commands = [
       {
         args: ["verify", task],
         output: ": consistent (2 events)",
-        ceilings: [282, 233],
+        ceilings: [283, 233],
       },
-      { args: ["list"], output: "2 queued", ceilings: [281, 232] },
-      { args: ["inbox"], output: "no open gates", ceilings: [281, 232] },
-      { args: ["tasks"], output: "startup task 1", ceilings: [297, 249] },
+      { args: ["list"], output: "2 queued", ceilings: [282, 232] },
+      { args: ["inbox"], output: "no open gates", ceilings: [282, 232] },
+      { args: ["tasks"], output: "startup task 1", ceilings: [298, 249] },
       {
         args: ["log", task],
         output: "task created",
-        ceilings: [293, 244],
+        ceilings: [294, 244],
       },
       {
         args: ["evidence", task, "--no-open"],
         output: "no proof plan, so there is no evidence sheet",
-        ceilings: [268, 219],
+        ceilings: [269, 219],
       },
       {
         args: ["show", task],
         output: "startup task 1",
-        ceilings: [287, 238],
+        ceilings: [288, 238],
       },
       {
         args: ["validate", factory, "--json"],
         output: '"valid": true',
-        ceilings: [436, 387],
+        ceilings: [437, 387],
       },
       {
         args: ["resolve", factory],
         output: "startup-factory",
-        ceilings: [432, 383],
+        ceilings: [433, 383],
       },
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [596, 548],
+        ceilings: [598 + agentWatch, 549 + agentWatch],
         statuses: [0, 1],
       },
     ] as const;

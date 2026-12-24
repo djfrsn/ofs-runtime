@@ -1,0 +1,24 @@
+/*
+ * Layer 3, for one part: what `kit/agent-mark.css` alone uses, the marks of agents and models.
+ *
+ * Claude's mark has its owner's colour, so it is no role that a theme sets. It has 3:1 on the card
+ * of the page's own theme; the light card of another theme may be darker than white, so there it
+ * is a darker step of the same hue (`kit/agent-mark.test.tsx` holds it to 3:1 on each).
+ */
+:root {
+  --ofs-size-agent-mark: 13px;
+  --ofs-space-agent-mark: 6px;
+  --ofs-drop-agent-mark: -2px;
+  --ofs-radius-agent-tile: 3px;
+  --ofs-text-agent-tile:
+    600 0.4375rem / 11px var(--ofs-font-mono); /* 7px, on the tile's height */
+  --ofs-size-agent-box: 32px;
+  --ofs-size-agent-box-mark: 18px;
+  --ofs-size-agent-box-claude: 20px;
+  --ofs-text-agent-box: 600 0.5625rem / 1 var(--ofs-font-mono); /* 9px */
+  --ofs-ink-agent-claude: var(--ofs-clay-500);
+}
+
+[data-theme]:not([data-theme="default"]) {
+  --ofs-ink-agent-claude: light-dark(var(--ofs-clay-600), var(--ofs-clay-500));
+}

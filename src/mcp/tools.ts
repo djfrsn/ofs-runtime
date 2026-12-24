@@ -24,6 +24,7 @@ import {
   readTaskLog,
   startTask,
   type StartOptions,
+  type StartResult,
 } from "../runtime/api.js";
 import { pidAlive } from "../runtime/machine.js";
 import type { Runtime } from "../runtime/runtime.js";
@@ -236,7 +237,7 @@ interface FactoryListResult {
 }
 
 /** The task started, where, and the runner that will run it. */
-interface StartedTask {
+interface StartedTask extends Pick<StartResult, "earlier"> {
   task: AgentTask;
   factory: { name: string; id: string };
   runtimeProcess: RuntimeProcessState;
@@ -400,6 +401,7 @@ export async function startTaskTool(
   }
   const started: StartedTask = {
     task: agentTask(created.task),
+    ...(created.earlier && { earlier: created.earlier }),
     factory: { name: entry.name, id: entry.id },
     runtimeProcess: state,
   };

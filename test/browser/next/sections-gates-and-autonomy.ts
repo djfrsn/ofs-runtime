@@ -22,12 +22,14 @@ export const SECTIONS: DrawnSection[] = [
     id: "run-until",
     surfaces: PAPER,
     states: [
+      "Chosen: no target",
       "Chosen: next",
       "Chosen: ready-for-review",
-      "Chosen: end",
+      "Chosen: pull-request",
+      "A target this answer cannot name",
+      "Off: only a person chooses",
       "Long text",
-      "Not built yet: every control off",
-      "Not built yet: as the gate form shows it today",
+      "A gate that takes no target",
     ],
   },
   {

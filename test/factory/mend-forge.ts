@@ -48,6 +48,8 @@ export interface Reported {
   running?: boolean;
   /** The check has ended and its workflow run has not. */
   runGoesOn?: boolean;
+  /** Its workflow run, when it is not the one every other check belongs to. */
+  run?: number;
   startedAt?: string;
   completedAt?: string;
 }
@@ -71,7 +73,7 @@ const commitOf = (oid: string, checks: Reported[]) => ({
         detailsUrl: `https://${HOST}/${REPOSITORY}/actions/runs/${RUN}`,
         checkSuite: {
           status: check.runGoesOn === true ? "IN_PROGRESS" : "COMPLETED",
-          workflowRun: { databaseId: RUN },
+          workflowRun: { databaseId: check.run ?? RUN },
         },
       })),
     },

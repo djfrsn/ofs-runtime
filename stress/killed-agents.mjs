@@ -2,7 +2,8 @@
  * What a killed runner leaves on the machine (docs/stress.md): agents in the middle of a turn, each
  * with a child of its own as a real agent has, and a runner that ends without a word. The seed
  * decides how long after the last agent began the kill comes, and whether it takes the runner's
- * process group with it.
+ * process group with it. For macOS and Linux: it needs `ps` and process groups. On Windows
+ * `test/runtime/agent-children-windows.test.ts` holds the same for one agent.
  */
 import { setTimeout as sleep } from "node:timers/promises";
 import {

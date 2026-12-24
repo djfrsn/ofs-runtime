@@ -5,4 +5,7 @@
   --ofs-pad-artifact: 8px 10px;
   --ofs-size-artifact-tile: 28px;
   --ofs-size-artifact-icon: 15px;
+  /* Under the list, the ways to what the task changed: its commits and its files. */
+  --ofs-pad-artifact-ways: 8px 8px 0;
+  --ofs-pad-artifact-way: 6px 0;
 }

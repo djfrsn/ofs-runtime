@@ -262,16 +262,23 @@ function factsOf(
   ];
 }
 
+/** The views that are opened from the list of artifacts. */
+const IN_ARTIFACTS: ReadonlySet<string> = new Set([
+  "documents",
+  "commits",
+  "files",
+]);
+
 export function Side(props: {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
   readonly now: string;
 }) {
   const { task, blueprint, now } = props;
-  // An address that leads to the documents opens the list they are in.
+  // An address that leads to a document, the commits or the files opens the list they are in.
   const [place] = useTaskPlace(task.factory.id, task.id);
   const [shown, setShown] = useState(
-    place.view === "documents" ? "artifacts" : "metadata",
+    IN_ARTIFACTS.has(place.view) ? "artifacts" : "metadata",
   );
   const course = useCourseFacts(task, now);
   const closed = useClosedGates(task);

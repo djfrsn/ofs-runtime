@@ -34,6 +34,8 @@ export function refusedCommands(home: string): [string, string][] {
     ['gh pr comment 12 --body "looks good"', REASONS.pullRequest],
     ["gh api -X PATCH repos/o/r/pulls/1", REASONS.pullRequest],
     ["ofs answer g-1 approve", REASONS.gate],
+    ["ofs --home /srv/ofs answer g-1 approve", REASONS.gate],
+    ["node dist/cli/main.js answer g-1 approve", REASONS.gate],
     ["ofs cancel t-abc123", REASONS.task],
     ["npx ofs retry t-abc123", REASONS.task],
     ["OFS_HUMAN_NON_INTERACTIVE=1 ofs list", REASONS.variables],

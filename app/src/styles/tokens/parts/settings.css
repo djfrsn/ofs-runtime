@@ -17,6 +17,7 @@
   --ofs-text-settings-nav: 400 13px / 16px var(--ofs-font-sans);
   --ofs-size-setting-row: 32px;
   --ofs-size-setting-words: 260px;
+  --ofs-size-setting-words-after: 200px;
   --ofs-size-setting-under-gap: 2px;
   --ofs-pad-setting-code: 1px 4px;
   --ofs-pad-settings-nav-item: 4px 10px;

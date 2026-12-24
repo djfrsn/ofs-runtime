@@ -224,7 +224,8 @@ async function mergeTarget(
     };
   // What each side changed since they parted: a file in both is an overlap git merged.
   const overlap = await overlapOf(git, { ...at, parted });
-  return { ...found, outcome: "merged", merged: commit, ...overlap };
+  const held: Partial<Found> = parted === at.head ? { held: true } : {};
+  return { ...found, outcome: "merged", merged: commit, ...held, ...overlap };
 }
 
 /**
@@ -289,7 +290,11 @@ async function sync(ask: SyncAsk, tool: SyncTools): Promise<Found> {
   const { target, branch: tip } = fetched;
   at.noticed = await remotePush(git, { dir, tip, target, events: ask.events });
   const holds = await git(["merge-base", "--is-ancestor", target, head]);
-  if (holds.code === 0) return { ...at, outcome: "current", head, target };
+  if (holds.code === 0) {
+    // Each holds the other only when they are one commit.
+    if (target === head) at.held = true;
+    return { ...at, outcome: "current", head, target };
+  }
   const merged = await mergeTarget(git, dir, {
     base,
     target,

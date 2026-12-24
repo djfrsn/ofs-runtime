@@ -11,20 +11,26 @@
  * task and not on the stage, so the rows need not add up to the task's cost.
  */
 import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
+import {
+  asCorrected,
+  CORRECTION_TYPE,
+  correctedModels,
+} from "./corrections.js";
 import type { NumbersEvent } from "./facts.js";
 import { fieldsOf, finiteOf, textOf, type PayloadFields } from "./payload.js";
 
 /** The fields of an event these rows read; `OfsEvent` fits it. */
-export interface VisitEvent extends NumbersEvent {
-  /** Event id, so a row can link to the event the visit begins at. */
-  id?: string;
-}
+export type VisitEvent = NumbersEvent;
 
-/** Event types `foldStageVisit` reads. Readers may fetch only these. */
+/**
+ * Event types a reader of the rows needs. `foldStageVisit` is given each event as `asCorrected`
+ * returns it, with the corrections of the task.
+ */
 export const VISIT_EVENT_TYPES: readonly string[] = [
   "stage.started",
   "stage.ended",
   "turn.completed",
+  CORRECTION_TYPE,
   "check.ran",
   "review.assigned",
   "review.skipped",
@@ -194,6 +200,8 @@ export function foldStageVisit(
 /** The stage visits of one task from its events, in the order the task made them. */
 export function stageVisits(events: readonly VisitEvent[]): StageVisit[] {
   const visits: StageVisit[] = [];
-  for (const event of events) foldStageVisit(visits, event);
+  const models = correctedModels(events);
+  for (const event of events)
+    foldStageVisit(visits, asCorrected(event, models));
   return visits;
 }

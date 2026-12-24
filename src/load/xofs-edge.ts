@@ -6,6 +6,10 @@
  * against the expanded graph are in `xofs-edge-gate.ts`.
  */
 import type {
+  DELIVERED_NOTHING,
+  DELIVERED_OUTPUT,
+} from "../deliver/outputs.js";
+import type {
   Diagnostic,
   EffectiveFactory,
   Json,
@@ -25,6 +29,9 @@ import {
 import { refuseFinally } from "./xofs-finally.js";
 
 const UNCHANGED = "workUnchanged";
+/** The runtime's words, held to them by type: `ofs validate` loads no module of a delivery. */
+const DELIVERED: typeof DELIVERED_OUTPUT = "delivered";
+const NOTHING: typeof DELIVERED_NOTHING = "nothing";
 const WHEN_KEYS = ["output", "gate", "of", "equals", "in", UNCHANGED];
 
 /** A JSON scalar: a string, a number, a boolean or null, never a list or a mapping. */
@@ -269,9 +276,37 @@ function checkEdgeScopes(scope: Scope, at: string, file: string): Diagnostic[] {
   }
   for (const list of lists) {
     out.push(...checkListStage(list, scope, file));
+    out.push(...checkDelivered(list, scope, file));
     out.push(...checkGateConditions(list, scope, file));
   }
   return out;
+}
+
+/**
+ * A condition on what a delivering stage delivered: the runtime writes `delivered` there itself,
+ * with one value (docs/delivery.md, "Nothing to deliver"), so a comparison with another never holds.
+ */
+function checkDelivered(
+  list: EdgeList,
+  scope: Scope,
+  file: string,
+): Diagnostic[] {
+  return list.edges.flatMap((edge, i) => {
+    const when = whenOf(edge.ext);
+    if (when?.["output"] !== DELIVERED) return [];
+    const of = isString(when["of"]) ? when["of"] : list.from;
+    const x = of === undefined ? undefined : scope.stages[of]?.ext[KEY];
+    if (!isObject(x) || x["deliver"] === undefined) return [];
+    const wrong = comparedValues(when).filter((v) => v !== NOTHING);
+    if (wrong.length === 0) return [];
+    return [
+      diag(
+        "x-ofs/when-delivered",
+        `the edge to ${JSON.stringify(edge.to)}: x-ofs.when compares the output ${DELIVERED} of stage ${JSON.stringify(of)} with ${wrong.map((v) => JSON.stringify(v)).join(", ")}; a stage that delivers has ${JSON.stringify(NOTHING)} there when there was nothing to deliver, and no such output otherwise`,
+        { file, pointer: pointer(list.at, i, KEY, "when") },
+      ),
+    ];
+  });
 }
 
 /** The stage each condition of the list reads is a stage of the scope the list is in. */

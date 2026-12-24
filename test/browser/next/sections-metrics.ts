@@ -72,6 +72,7 @@ const PAGE = {
     "Spend",
     "Spend: all time",
     "Spend: every turn reported",
+    "Spend: models without a version",
     "Spend: no turn",
     "Spend: long names",
     "Spend: loading",

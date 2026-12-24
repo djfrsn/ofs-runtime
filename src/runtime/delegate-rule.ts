@@ -1,8 +1,9 @@
 /**
- * Whether a delegate may answer a gate, and with which answers: the checks of `delegate.ts`, apart
- * from the write. A module of its own so that one who only reads (the control room's server, which
- * says for each open gate whether its session may answer it) asks the same functions the answer
- * itself goes through, and there is one list of rights. It reaches nothing that writes an answer.
+ * Whether a delegate may answer a gate, and with which answers, and whether it may give a command for
+ * a task: the checks of `delegate.ts` and `delegate-commands.ts`, apart from the write. A module of
+ * its own so that one who only reads (the control room's server, which says for each open gate and
+ * each task what its session may do) asks the same functions the act itself goes through, and there
+ * is one list of rights. It reaches nothing that writes an answer or gives a command.
  */
 import type { DelegateRulePayload } from "../exec/events.js";
 import type { GateRecord, Store } from "../exec/store.js";
@@ -10,9 +11,12 @@ import { AGENT_SESSION_MARKER } from "../harness/env.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import {
   acceptRuleFor,
+  commandRuleFor,
   coveringRule,
   placeText,
   type AcceptRule,
+  type CommandRule,
+  type DelegableCommand,
   type DelegateRule,
   type GatePlace,
 } from "../registry/delegates.js";
@@ -148,6 +152,44 @@ export function refuseInsideAgentSession(
     return;
   throw new DelegateError(
     `refusing to ${action} as ${delegate}: this command runs inside an agent session (${AGENT_SESSION_MARKER} is set), and ${why}.`,
+  );
+}
+
+/** What each command does, for a refusal. */
+const ACTIONS = {
+  retry: "retry a task",
+  cancel: "cancel a task",
+  resolve: "resolve a task",
+  say: "write to a task",
+} satisfies Record<DelegableCommand, string>;
+
+/**
+ * The rule that gives `delegate` the command for a task of this factory (`ofs <command> <task>
+ * --as <delegate>`), or the sentence that refuses it: inside an agent session of the runtime, for a
+ * name this machine does not declare, and where no rule of that name gives the command there.
+ */
+export function delegateCommandRule(
+  machine: DelegateMachine,
+  factory: Pick<RegisteredFactory, "id" | "name">,
+  command: DelegableCommand,
+  delegate: string,
+): CommandRule {
+  refuseInsideAgentSession(
+    machine,
+    delegate,
+    ACTIONS[command],
+    "a worker of a task is nobody's delegate",
+  );
+  const mapping = machine.config().delegates?.[delegate];
+  const rule = mapping && commandRuleFor(mapping, factory, command);
+  if (rule !== undefined) return rule;
+  const name = JSON.stringify(delegate);
+  const missing =
+    mapping === undefined
+      ? `this machine declares no delegate ${name}`
+      : `no rule of delegate ${name} gives it ${command} in factory ${factory.name}`;
+  throw new DelegateError(
+    `refusing to ${ACTIONS[command]} as ${delegate}: ${missing}. The rule that would allow it, which a person declares in config.yaml (docs/config.md): delegates.${delegate}.commands: [{ factory: ${factory.name}, commands: [${command}] }].`,
   );
 }
 

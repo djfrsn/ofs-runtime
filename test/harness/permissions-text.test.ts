@@ -144,6 +144,27 @@ describe("a quoted argument of a program that searches or prints (AC3)", () => {
   });
 });
 
+describe("a file whose name holds the word answer", () => {
+  it("is run, read and tested: no gate is answered", () => {
+    const lines = [
+      "ofs exec -- npx vitest run test/runtime/near-match.test.ts test/runtime/near-match-answer.test.ts",
+      "ofs exec --weight 4 -- npx vitest run test/exec/answer.test.ts",
+      "ofs exec -- npx biome format src/harness/permissions-answer.ts docs/answer/notes.md",
+      "node dist/cli/main.js exec -- npx vitest run test/app/answer-row.test.tsx",
+    ];
+    expect(decisions(lines)).toEqual(all(lines, "allow"));
+  });
+
+  it("does not hide an answer on the same line", () => {
+    const lines = [
+      "ofs answer g-1 ship --text near-match-answer.test.ts",
+      "ofs exec -- ofs answer g-1 ship",
+      'ofs "answer" g-1 ship',
+    ];
+    expect(decisions(lines)).toEqual(all(lines, "deny"));
+  });
+});
+
 describe("what is refused rightly stays refused (AC4)", () => {
   it("for the reason of its rule", () => {
     const table = refusedCommands(home);

@@ -19,11 +19,13 @@ import { routes as improveRoutes } from "./api/improve.js";
 import { routes as frameRoutes } from "./api/frame.js";
 import { routes as doctorRoutes } from "./api/doctor.js";
 import { routes as closedGateRoutes } from "./api/closed-gates.js";
+import { routes as runUntilRoutes } from "./api/run-until.js";
 import { routes as messageRoutes } from "./api/messages.js";
 import { routes as benchEstimateRoutes } from "./api/bench-estimate.js";
 import { routes as labelWalkRoutes } from "./api/label-walk.js";
 import { routes as evidenceRoutes } from "./api/evidence.js";
 import { routes as courseRoutes } from "./api/course.js";
+import { routes as commitRoutes } from "./api/commits.js";
 import { routes as pullRequestRoutes } from "./api/pull-requests.js";
 import { routes as visitRoutes } from "./api/visit.js";
 import { routes as activityRoutes } from "./api/visit-activity.js";
@@ -87,6 +89,8 @@ const ROUTES: readonly Route[] = [
   ...landingRoutes,
   ...poolRoutes,
   ...runnerRoutes,
+  ...runUntilRoutes,
+  ...commitRoutes,
 ];
 
 export function matchRoute(

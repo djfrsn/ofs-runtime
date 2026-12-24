@@ -1,0 +1,63 @@
+@import "../styles/tokens/parts/agent-mark.css";
+
+/* In a line of text, before the name: its middle is the middle of the small letters. */
+.kit-agent-mark,
+.kit-agent-tile {
+  width: var(--ofs-size-agent-mark);
+  height: var(--ofs-size-agent-mark);
+  margin-inline-end: var(--ofs-space-agent-mark);
+  vertical-align: var(--ofs-drop-agent-mark);
+}
+
+.kit-agent-mark {
+  fill: var(--ofs-ink-900);
+}
+
+.kit-agent-mark[data-mark="claude"] {
+  fill: var(--ofs-ink-agent-claude);
+}
+
+.kit-agent-tile,
+.kit-agent-box {
+  box-sizing: border-box;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+}
+
+/* The letters of what has no mark. */
+:is(.kit-agent-tile, .kit-agent-box)[data-letters]::before {
+  content: attr(data-letters);
+}
+
+/* What overflows is hidden, so its bottom edge stands on the line as a mark's does, not its letters. */
+.kit-agent-tile {
+  display: inline-block;
+  overflow: hidden;
+  border-radius: var(--ofs-radius-agent-tile);
+  font: var(--ofs-text-agent-tile);
+  text-align: center;
+}
+
+.kit-agent-box {
+  display: inline-flex;
+  width: var(--ofs-size-agent-box);
+  height: var(--ofs-size-agent-box);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-md);
+  font: var(--ofs-text-agent-box);
+}
+
+.kit-agent-box > .kit-agent-mark {
+  width: var(--ofs-size-agent-box-mark);
+  height: var(--ofs-size-agent-box-mark);
+  margin: 0;
+}
+
+/* Claude's has more air between its rays: a little larger, the two look alike. */
+.kit-agent-box > .kit-agent-mark[data-mark="claude"] {
+  width: var(--ofs-size-agent-box-claude);
+  height: var(--ofs-size-agent-box-claude);
+}

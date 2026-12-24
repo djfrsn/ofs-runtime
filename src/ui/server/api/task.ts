@@ -5,6 +5,8 @@
  * of one `TextRef` of an event, paged).
  */
 import {
+  asCorrected,
+  correctedModels,
   foldStageVisit,
   reworkCount,
   VISIT_EVENT_TYPES,
@@ -78,10 +80,12 @@ function stageVisitViews(store: Store, taskId: string): StageVisitView[] {
   const visits: StageVisit[] = [];
   const attempts: AttemptsByVisit = new Map();
   const types = [...new Set([...VISIT_EVENT_TYPES, ...ATTEMPT_EVENT_TYPES])];
-  for (const row of store.rawTaskEvents(taskId, { types })) {
-    const event = readEventBody(row.body);
-    if (event === undefined) continue;
-    foldStageVisit(visits, event);
+  const events = store
+    .rawTaskEvents(taskId, { types })
+    .flatMap((row) => readEventBody(row.body) ?? []);
+  const models = correctedModels(events);
+  for (const event of events) {
+    foldStageVisit(visits, asCorrected(event, models));
     foldAttempt(attempts, event);
   }
   return withAttempts(
@@ -95,6 +99,14 @@ const findingsOf = ({
   findings,
 }: Pick<TaskDetailView, "findings">): Pick<TaskDetailView, "findings"> =>
   findings === undefined ? {} : { findings };
+
+/** That the task's delivery had nothing to deliver; no field for any other task. */
+const nothingOf = ({
+  nothingDelivered,
+}: Pick<TaskDetailView, "nothingDelivered">): Pick<
+  TaskDetailView,
+  "nothingDelivered"
+> => (nothingDelivered === undefined ? {} : { nothingDelivered });
 
 async function taskDetailView(
   ctx: UiContext,
@@ -158,6 +170,7 @@ async function taskDetailView(
     rework: reworkCount(facts),
     runtimeAlive: ctx.home.machine().runtimeProcess?.alive ?? false,
     ...findingsOf(detail),
+    ...nothingOf(detail),
   };
   if (task.failureReason !== undefined) view.failureReason = task.failureReason;
   view.documentsLeftOut = detail.documentsLeftOut;
