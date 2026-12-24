@@ -51,7 +51,7 @@ function repeatedIds(guarantees) {
   });
 }
 
-/** The guarantees of a file, or an `InvalidError` with every problem found. */
+/** What a file says, or an `InvalidError` with every problem found. */
 export function readGuarantees(file) {
   const invalid = (problems) =>
     new InvalidError(problems.map((problem) => `${file}: ${problem}`));
@@ -66,5 +66,5 @@ export function readGuarantees(file) {
   );
   const problems = found.length > 0 ? found : repeatedIds(data.guarantees);
   if (problems.length > 0) throw invalid(problems);
-  return data.guarantees;
+  return data;
 }

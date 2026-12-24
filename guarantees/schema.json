@@ -6,6 +6,21 @@
   "additionalProperties": false,
   "properties": {
     "version": { "const": 1 },
+    "baseInstall": {
+      "description": "With --base: run once in the temporary worktree before anything is measured there.",
+      "type": "object",
+      "required": ["run"],
+      "additionalProperties": false,
+      "properties": {
+        "run": true,
+        "shell": true,
+        "timeoutSeconds": {
+          "description": "Default 600.",
+          "$ref": "#/$defs/seconds"
+        }
+      },
+      "allOf": [{ "$ref": "#/$defs/command" }]
+    },
     "guarantees": {
       "type": "array",
       "minItems": 1,
@@ -86,8 +101,9 @@
           "enum": ["lower", "higher"]
         },
         "pin": {
-          "description": "The number, or the JSON file that holds it under the guarantee's id.",
-          "type": ["number", "object"],
+          "description": "The number, the JSON file that holds it under the guarantee's id, or base: the number at the commit of --base.",
+          "type": ["number", "object", "string"],
+          "pattern": "^base$",
           "required": ["file"],
           "additionalProperties": false,
           "properties": { "file": { "type": "string", "pattern": "\\S" } }

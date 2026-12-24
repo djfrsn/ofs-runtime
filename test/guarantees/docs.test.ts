@@ -87,10 +87,10 @@ describe("docs/guarantees.md", () => {
 
   it("names every flag, exit code and field of a finding, and what is not built", () => {
     const flags = ["--file", "--only", "--kind", "--json", "--update-pins"];
-    // The fields that check.test.ts holds every finding to.
+    // The fields that check.test.ts and base.test.ts hold every finding to.
     const fields =
-      "id kind status says measured limit pin unit message command seconds";
-    for (const word of [...flags, ...fields.split(" ")])
+      "id kind status says before beforeReason measured limit pin unit message command seconds";
+    for (const word of [...flags, "--base", ...fields.split(" ")])
       expect(doc, word).toContain(`\`${word}\``);
     for (const code of [0, 1, 2]) expect(doc).toContain(`| ${code} |`);
     expect(doc).toContain("## Not built");

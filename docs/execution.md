@@ -1216,6 +1216,19 @@ too) waited, and a runner stopped while a command waits has started nothing. A w
 `work.waited`, and while it lasts the task's `waiting` field says for how many units. Setup
 steps, `openIf` commands, proof commands and poll triggers do not go through the pool.
 
+### Checks and commands that print findings (`findings`)
+
+An entry of `x-ofs.checks` and `x-ofs.run` can say `findings: true`: what the command prints on
+standard output is the answer of a guarantees checker, in the format of
+[`guarantees.md`](guarantees.md#a-finding). Each run then writes one `findings.recorded`
+([`events.md`](events.md#findings)), a run mapped to `retry` too, and the task carries the last
+run's as `findings`. An output that is not that format, or is longer than 131,072 characters, is
+recorded as not readable. Nothing else changes: the exit code decides, and a command stage's
+outputs still come from its outputs file. A failed check sends its output back as any check does;
+when the kept end of that output no longer holds the whole answer, the agent is sent the message of
+each finding that is not kept instead. How a blueprint routes on a broken guarantee is in
+[`guarantees.md`](guarantees.md#from-a-factory).
+
 ### Steps that run when the task ends (`x-ofs.finally`)
 
 The blueprint can carry a list of steps the runtime runs once **each time the task

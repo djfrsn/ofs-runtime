@@ -179,9 +179,9 @@ describe("what the page says in words", () => {
       const legend = await textOf(
         w.page.locator("main p").filter({ hasText: /^Rework: / }),
       );
-      expect(legend).toContain("stage visits above one");
+      expect(legend).toContain("how often a task was sent back");
       expect(legend).toContain(
-        "A retry, a rejected output and a failed check are counted on their own and are not rework.",
+        "A retry, a rejected output, a failed check and another run of a waiting command are not counted by themselves",
       );
       const definition = legend.replace(/^Rework: /, "");
       // A zero says what it counts, in the same words: in its tooltip and in the column's.

@@ -21,6 +21,7 @@ import type { StepPayloadMap } from "./step-types.js";
 import type { MessagePayloadMap } from "./events/message.js";
 import type { AutonomyPayloadMap } from "../autonomy/types.js";
 import type { WorkPayloadMap } from "./events/work.js";
+import type { FindingsPayloadMap } from "./events/findings.js";
 
 // The pieces the payloads are built from live next door; every reader takes them from here.
 export * from "./event-payloads.js";
@@ -69,7 +70,8 @@ export interface PayloadMap
     StepPayloadMap,
     MessagePayloadMap,
     AutonomyPayloadMap,
-    WorkPayloadMap {}
+    WorkPayloadMap,
+    FindingsPayloadMap {}
 
 export type EventType = keyof PayloadMap;
 

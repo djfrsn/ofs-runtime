@@ -102,7 +102,7 @@ function reworkFoot(shown: SpendShown) {
   if (rework.rounds === 0) return undefined;
   return {
     name: "Rework",
-    words: `${several(rework.rounds)} stage ${rework.rounds === 1 ? "visit" : "visits"} above one`,
+    words: `sent back ${several(rework.rounds)}×`,
     amount: amountText(rework.cost),
     to: tasksPlace(shown.factory, rework.tasks),
   };

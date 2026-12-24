@@ -89,6 +89,12 @@ function stageVisitViews(store: Store, taskId: string): StageVisitView[] {
   );
 }
 
+/** The findings of the task's last run; no field for a task without any (docs/guarantees.md). */
+const findingsOf = ({
+  findings,
+}: Pick<TaskDetailView, "findings">): Pick<TaskDetailView, "findings"> =>
+  findings === undefined ? {} : { findings };
+
 async function taskDetailView(
   ctx: UiContext,
   taskId: string,
@@ -150,6 +156,7 @@ async function taskDetailView(
     }),
     rework: reworkCount(facts),
     runtimeAlive: ctx.home.machine().runtimeProcess?.alive ?? false,
+    ...findingsOf(detail),
   };
   if (task.failureReason !== undefined) view.failureReason = task.failureReason;
   if (detail.onto !== undefined)
