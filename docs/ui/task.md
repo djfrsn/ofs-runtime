@@ -149,7 +149,7 @@ the tooltip "Not built yet":
 | Control | Where | What it will do |
 | --- | --- | --- |
 | The pencil | After the task's name | Rename the task |
-| **Artifacts** | The first tab of the card of facts | The pull request, the documents, the screenshots, the commits and the changed files |
+| Most of **Artifacts** | The first tab of the card of facts; off for a task without a pull request | The documents, the screenshots, the commits and the changed files. The pull request is there |
 | **Open full output** | A gate that waits | All of what the stage gave the gate |
 | **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage the person picks. The runtime has no such command: a task goes back only along an answer its gate declares, and those answers are choices of the form already |
 | **Retry from** a stage | The notice of a cancelled task | The design has it; `ofs retry` takes only a task that failed |
@@ -288,7 +288,7 @@ did (`src/ui/server/api/course-types.ts`); it is read before the page is drawn. 
 
 - **A delivery** is one row marked `runtime`, its steps (update from the base with the commits and
   what merged, push, open or update the pull request, a failed step with its reason), and
-  the pull request's card. A conflict shows the failed merge with its
+  the pull request's card ([below](#the-pull-request-live)). A conflict shows the failed merge with its
   files and the card "Sent back to <worker> at <stage>".
 - **A review** is the runtime's own review: adapter and model, the verdict, each finding with its
   file and line, its severity and what it blocks, the risk tier, the criteria, whether it was posted
@@ -299,15 +299,42 @@ did (`src/ui/server/api/course-types.ts`); it is read before the page is drawn. 
   times out, how often it ran, the last of its runs. Landing is on no board; it is drawn in the
   grammar of the board `RunWaitStage`. When a landing failed and the ship gate is open again, a note
   after the command points to the gate, and the reason is in what the gate presents.
-- The card of facts gains Target branch, Merge, Review round, "Runs again" and "Times out".
+- The card of facts gains Target branch, CI, Merge, Review round, "Runs again" and "Times out".
 
-Drawn switched off with "Not built yet", because the runtime does not store it: the pull request's
-title, its state after it was opened, its description, its CI checks one by one, who a change
+Drawn switched off with "Not built yet", because the runtime does not store it: who a change
 conflicted with, "What the reviewer sees", the checks of the last run of a wait, the table of a
 wait's ends, "Stop waiting…" and "Poll now". Not built: the strip of earlier stages and "Merge queue
 rejected" of the board `RunConflict`, the end note of `RunReviewLoop`, the side rows Base and
 Validation. The board's review shows people's comments from the forge; the page shows the runtime's
 review, with no person's initial.
+
+### The pull request, live
+
+The card of the last delivery to a pull request shows it as the forge has it: title, state, folded
+description, and a row for each check with its state and its time. The facts "Pull request" and
+"CI" and the tab **Artifacts** say the same in a line. Who reads it, when, and as whom:
+[The one read of the forge](../ui.md#the-one-read-of-the-forge). The card of an earlier delivery
+keeps what the log says of it.
+
+- **Order.** The required ones first, a failed one of them on top; then the others, a failed one of
+  those first. What passed beyond 15 rows and what was skipped are folded into a count. A skipped check is
+  in no "2 of 3 passed". A job that ran again counts once, by its newest attempt.
+- **Age.** The heading names the commit the checks are of and says how long ago they were read. A
+  running check's time counts on in its place; a screen reader hears the count of checks when it
+  changes and no seconds.
+- **Another commit.** When the task has pushed a newer commit than the forge answers for, the card
+  names both and shows no check. When the newest commit is one the task did not push, its checks are
+  shown, and the card says whose they are.
+- **A read that failed.** What was read last stays, with its age and the reason, and no time counts
+  on. With nothing read before, the card says why there is none. Nothing that was not read is called
+  passed.
+- **Landed.** A change the runtime landed with its own push leaves a pull request the forge calls
+  closed. The log knows that it landed, and the card says "Landed" with the commit.
+
+What differs from the board `RunDelivery`: the order (the board has the checks as they are declared),
+the commit and the age at the end of the heading, and the words after a check's name, which are the
+step a running or failed job is at or the workflow it is of; the board shows the job's command and a
+count of its tests, which the forge does not give.
 
 ## A stage in depth
 
