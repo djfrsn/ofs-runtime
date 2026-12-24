@@ -583,9 +583,9 @@ substitution (`$(…)` or backticks) is read as before. So is everything outside
 When it is in doubt, the whole line is read as before (decision D-refusal-reasons-3). That is so
 when the line holds: a shell, `eval`, `xargs`, `parallel` or `ssh` anywhere outside the text; a
 program that runs its input or a file, or writes where its input says (`source`, `make`, `sudo`,
-`crontab`, `patch`, …); a file it both names and starts, by itself or through another program
-(`ofs exec -- ./x`); a substitution that names a file the line
-writes; a script that starts processes (`child_process`, `subprocess`, `os.system`, …) or a
+`crontab`, `patch`, …); a file it both names and starts, by itself or through a program known
+to start another (`timeout`, `env`, `nohup`, `npx`, `ofs exec`, …); a substitution that names a file
+the line writes; a script that starts processes (`child_process`, `subprocess`, `os.system`, …) or a
 manifest with `"scripts"`, unless the line only writes and reads files; or a form the reader does
 not know. Taking the text out only ever loosens: a deny rule must match the line with its
 text and without it. A line with a path outside the workspace and one of `tee`, `cp`, `ln`, `rsync`,

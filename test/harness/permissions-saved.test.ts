@@ -39,14 +39,14 @@ const folderOf = (id: string) =>
   });
 
 /**
- * Where Claude Code saves the output of session `id`, written out by hand. The `~` is that of a
- * short name on Windows (`OFS-TE~1`), under which CI keeps the temp folder.
+ * Where Claude Code saves the output of session `id`. The temp folder may hold any character, such
+ * as the `~` of a short name on Windows (`OFS-TE~1`).
  */
 const onDisk = (id: string) =>
   path.join(
     config,
     "projects",
-    workspace.replaceAll(/[/\\:._~]/g, "-"),
+    workspace.replaceAll(/[^a-z\d]/gi, "-"),
     id,
     "tool-results",
   );

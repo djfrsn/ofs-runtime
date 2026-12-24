@@ -128,14 +128,20 @@ const RUNS_COMMANDS = new Set(
   ),
 );
 
-/** Programs that run the program their first plain argument names. */
+/**
+ * Programs that run the program their first plain argument names. `ofs`, `npm` and `npx` are here
+ * for `ofs exec -- x` and the like: `exec` is one itself, and any other subcommand starts no file.
+ */
 const WRAPPERS = new Set(
-  "command builtin exec env nohup timeout gtimeout nice setsid stdbuf".split(
+  "command builtin exec env nohup timeout gtimeout nice setsid stdbuf ofs npm npx".split(
     " ",
   ),
 );
 /** An argument of a wrapper that is not the program: an option, an assignment, a number. */
 const NOT_PROGRAM = /^(?:-|\w+=|\d)/;
+/** An option of a wrapper that may take the next word: any but `--` and those known to take none. */
+const MAY_TAKE_VALUE =
+  /^-(?!-$|i$|y$|-yes$|-foreground$|-preserve-status$|-ignore-environment$|[^-].*L$|-?\w[\w-]*=)/;
 
 /** Programs that start nothing they read or print: a script in the line is then only written. */
 const INERT = new Set(
@@ -159,11 +165,14 @@ function runsCommands(commands: SimpleCommand[]): boolean {
     const values = args.map((w) => w.value);
     programs.push(program);
     let wrapped = WRAPPERS.has(baseName(program));
+    let before = "";
     for (const value of values) {
       if (wrapped && !NOT_PROGRAM.test(value)) {
         programs.push(value);
-        wrapped = WRAPPERS.has(baseName(value));
+        // After an option the word may be the option's value, and the program still to come.
+        wrapped = WRAPPERS.has(baseName(value)) || MAY_TAKE_VALUE.test(before);
       } else named.push(baseName(value));
+      before = value;
     }
     named.push(...command.targets.map((w) => baseName(w.value)));
   }
@@ -179,49 +188,20 @@ function runsCommands(commands: SimpleCommand[]): boolean {
 /** What a redirect names that is no file of the line: a stream, `-`, `/dev/null`. */
 const NO_FILE = /^(?:\d*-?|\/dev\/\w+)$/;
 
-/** The files the line writes: those of its redirects and of `tee`. */
-function writtenBy(commands: SimpleCommand[]): string[] {
-  const words = commands.flatMap((command) => {
-    const [program, args] = programOf(command);
-    return [...command.targets, ...(baseName(program) === "tee" ? args : [])];
-  });
-  return words.map((w) => w.value).filter((file) => !NO_FILE.test(file));
-}
-
 /** Whether a substitution names a file the line writes: what was printed may come back as words. */
 function readsBack({ commands, substitutions }: ParsedLine): boolean {
   if (substitutions.length === 0) return false;
-  return writtenBy(commands).some(
-    (file) =>
-      file.includes("$") ||
-      substitutions.some((text) => text.includes(baseName(file))),
-  );
-}
-
-/** Programs that read the script named after them in their own language, not as commands. */
-const INTERPRETERS = /^(?:node|deno|bun|tsx|python[\d.]*|perl|ruby|php)$/;
-
-/**
- * Whether a program the reader does not know as a wrapper may start a file the line writes: it is
- * given the file as one names a program, `./x`, or with a `/` after `--` or a known wrapper.
- */
-function startsWritten(commands: SimpleCommand[]): boolean {
-  const written = new Set(writtenBy(commands).map(baseName));
-  return commands.some((command) => {
+  const written = commands.flatMap((command) => {
     const [program, args] = programOf(command);
-    if (INERT.has(baseName(program))) return false;
-    const values = [program, ...args.map((w) => w.value)];
-    return values.some((value, at) => {
-      const before = values[at - 1];
-      if (before === undefined || !value.includes("/")) return false;
-      if (INTERPRETERS.test(baseName(before))) return false;
-      const asProgram =
-        /^\.{0,2}\//.test(value) ||
-        before === "--" ||
-        WRAPPERS.has(baseName(program));
-      return asProgram && written.has(baseName(value));
-    });
+    const files = baseName(program) === "tee" ? args : [];
+    return [...command.targets, ...files].map((w) => w.value);
   });
+  return written.some(
+    (file) =>
+      !NO_FILE.test(file) &&
+      (file.includes("$") ||
+        substitutions.some((text) => text.includes(baseName(file)))),
+  );
 }
 
 /** Whether a script in the line may start a process: then its strings are read as commands. */
@@ -272,7 +252,6 @@ export function withoutText(line: string): string {
   const asWhole =
     RUNS_TEXT.test(rest) ||
     runsCommands(commands) ||
-    startsWritten(commands) ||
     readsBack(parsed) ||
     mayStart(commands, rest, printed);
   return asWhole ? line : rest;

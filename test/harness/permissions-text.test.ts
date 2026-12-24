@@ -71,6 +71,27 @@ describe("a script in a here-document (AC2)", () => {
     expect(decisions(commands)).toEqual(all(commands, "allow"));
   });
 
+  it("is allowed when the written file is then given to a program that does not start it", () => {
+    const uses = [
+      "node ./a.mjs\nrm ./a.mjs",
+      "node ./a.mjs; rm -- ./a.mjs",
+      "node --no-warnings ./a.mjs",
+      "npx vitest run ./a.mjs",
+      "npx --yes prettier --write ./a.mjs",
+      `npx prettier --write ${workspace}/a.mjs`,
+      "ofs exec --weight 2 -- npx vitest run ./a.mjs",
+      "ofs exec -- node --test ./a.mjs",
+      "timeout 20 node ./a.mjs",
+      "env -i node ./a.mjs",
+      "stdbuf -oL node ./a.mjs",
+      "chmod 644 ./a.mjs",
+    ];
+    const commands = uses.map(
+      (use) => `cat > ./a.mjs <<'EOF'\n${SCRIPT}\nEOF\n${use}`,
+    );
+    expect(decisions(commands)).toEqual(all(commands, "allow"));
+  });
+
   it("is read when it starts processes, unless the line only writes it", () => {
     const script = `import { execSync } from "node:child_process";\nexecSync("git push origin main");`;
     expect(decide(`node - <<'EOF'\n${script}\nEOF`).reason).toBe(
