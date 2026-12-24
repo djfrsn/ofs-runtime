@@ -220,4 +220,17 @@ export const DELIVER_CASES: Case[] = [
       }),
     expect: [["x-ofs/invalid-tracker", F]],
   },
+  {
+    name: "taskTag: letters, digits and hyphens are valid",
+    base: "full",
+    mutate: (f) => f.set(F, ["x-ofs", "taskTag"], "Acme-task-2"),
+    expect: [],
+  },
+  {
+    // The other values it refuses, and what it says: test/load/task-tag.test.ts.
+    name: "taskTag: a space is refused",
+    base: "full",
+    mutate: (f) => f.set(F, ["x-ofs", "taskTag"], "acme task"),
+    expect: [["x-ofs/invalid-task-tag", F]],
+  },
 ];

@@ -22,7 +22,11 @@ import {
   refuseFinally,
   refuseFinallyElsewhere,
 } from "./xofs-finally.js";
-import { checkFactoryTracker, checkStageDeliver } from "./xofs-deliver.js";
+import {
+  checkFactoryTaskTag,
+  checkFactoryTracker,
+  checkStageDeliver,
+} from "./xofs-deliver.js";
 import { checkStageReadOnly } from "./xofs-read-only.js";
 import { STAGE_ICONS, STAGE_TINTS } from "../app/stage-looks.js";
 import { checkStageRun } from "./xofs-run.js";
@@ -235,6 +239,7 @@ function checkFactoryXOfs(factory: JsonObject, file: string): Diagnostic[] {
         ...misplaced,
         ...factoryTurn(value, file, at),
         ...checkFactoryTracker(value, file, at),
+        ...checkFactoryTaskTag(value, file, at),
       ];
 }
 

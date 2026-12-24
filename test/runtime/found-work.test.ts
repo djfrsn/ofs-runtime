@@ -24,6 +24,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** A clock that is `minutes` ahead. */
 const inMinutes = (minutes: number) => () => Date.now() + minutes * 60_000;
 
+/** Has the factory name its own tag (`x-ofs.taskTag`). */
+const withTag = (tag: string) => (dir: string) => {
+  const file = join(dir, "factory.yaml");
+  const text = readFileSync(file, "utf8");
+  writeFileSync(file, `${text}x-ofs:\n  taskTag: ${tag}\n`);
+};
+
 describe("a failed task whose work is in its target when the runner starts", () => {
   it("is resolved by the runtime after a squash merge, once", async () => {
     const s = await failedTask();
@@ -107,7 +114,7 @@ describe("a failed task whose work is in its target when the runner starts", () 
 describe("a commit on the target that names the task", () => {
   it("resolves it although its work was edited, and merged before the task ended", async () => {
     const s = await failedTask();
-    work(s);
+    commitLater(-20, s.worktree, { "one.txt": "one\n" });
     const at = commitLater(
       -10,
       s.checkout,
@@ -123,6 +130,44 @@ describe("a commit on the target that names the task", () => {
         by: "runtime",
       },
     ]);
+  });
+
+  it("does not resolve it by name when it is older than the task's last commit", async () => {
+    const s = await failedTask();
+    work(s);
+    const trailer = `Half of it\n\nTask: ${s.taskId}`;
+    commitLater(-10, s.checkout, { "one.txt": "edited\n" }, trailer);
+    await s.start();
+    await expectUnresolved(s);
+
+    // As old, but it holds the work: the merge test says so.
+    const files = { "one.txt": "one\n", "two.txt": "two\n" };
+    const whole = commitLater(-5, s.checkout, files, trailer);
+    await s.start();
+    expect(await resolutions(s)).toMatchObject([
+      { commit: whole, note: mergedNote("main", whole) },
+    ]);
+  });
+
+  it.each(["acme-task", "Acme-Task", "ofs-task", "OFS-Task", "Task"])(
+    "resolves it by a `%s:` line when its factory names the tag acme-task",
+    async (tag) => {
+      const s = await failedTask({ factory: withTag("acme-task") });
+      work(s);
+      const message = `Edited\n\n${tag}: ${s.taskId}`;
+      const at = commitLater(1, s.checkout, { "one.txt": "b\n" }, message);
+      await s.start();
+      expect(await resolutions(s)).toMatchObject([{ commit: at }]);
+    },
+  );
+
+  it("does not resolve it by a tag its factory does not name", async () => {
+    const s = await failedTask();
+    work(s);
+    const message = `Edited\n\nacme-task: ${s.taskId}`;
+    commitLater(1, s.checkout, { "one.txt": "b\n" }, message);
+    await s.start();
+    await expectUnresolved(s);
   });
 
   it("comes before the clean merge", async () => {

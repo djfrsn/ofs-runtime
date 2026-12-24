@@ -131,16 +131,22 @@ things of them, in this order:
 
 1. **Does a commit name the task?** The note is then
    `its work is in main at 9f1c2b4e7a08: the commit names the task`. This finds work that was
-   edited before it was merged. A line `Task: t-k3m9qa` in the message, written exactly so, always
-   counts; the runtime writes it at the end of the description of each pull request it opens
-   ([`delivery.md`](delivery.md)), which a forge can take as the message of a squash merge. A
+   edited before it was merged. The message names it by a line `ofs-task: t-k3m9qa`, read as a git
+   trailer: the tag before the colon in any case. The runtime writes that line at the end of the
+   description of each pull request it opens ([`delivery.md`](delivery.md)), which a forge can take
+   as the message of a squash merge. A factory can name a tag of its own (`x-ofs.taskTag`,
+   [`delivery.md`](delivery.md#the-line-that-names-the-task)), and the one in the files the task ran
+   under is read. `ofs-task:` and `Task:`, which the runtime wrote before, are always read too,
+   because older commits and other machines' commits carry them. A
    message without such a line names a task only when it holds **one** task id and that id is
    written as `task t-k3m9qa` or `task X-name (t-k3m9qa)`, with or without `factory` or `dogfood`
    before it, at the start of a paragraph or after `(`, `;`, `work of` or `ofs runtime for`:
    `ofs: implement (task t-k3m9qa)` counts, `follows t-k3m9qa` and `follows task t-k3m9qa` do not,
-   and neither does the message of a revert (`Revert "…"`). Once a task was retried, a commit in any
-   of these forms counts only when its committer date is later than the task's last end (its failure
-   or its cancel): an older one says nothing of the work the retry added.
+   and neither does the message of a revert (`Revert "…"`). In any of these forms a commit counts
+   only when it is not older, by committer date, than the last commit of the task's branch (in
+   several repositories, of any of its branches): an older one says nothing of the work the task
+   added since. Once a task was retried, the commit must also be later than the task's last end (its
+   failure or its cancel).
 2. **Does the task's work merge there without a change?** The note is then
    `its work is in main at 9f1c2b4e7a08: merging the task's branch there changes nothing`, with the
    first commit of which git says so (`git merge-tree --write-tree --stdin`, git 2.39 or later). So
@@ -182,8 +188,8 @@ What a look reads, and what it leaves:
   plain files (another ref storage, SHA-256, a repository extension); and one in a checkout whose
   own git configuration declares a filter, which the runner's output says.
 - **What it cannot tell**: work that was edited before the merge, in a commit that does not name the
-  task, or for a retried task was made before its last end, is not found, and `ofs resolve` is there
-  for it. Work that was merged and then taken back is resolved all the same, because it was in the
+  task, or was made before the task's last commit (for a retried task, before its last end), is not
+  found, and `ofs resolve` is there for it. Work that was merged and then taken back is resolved all the same, because it was in the
   target. A message that only speaks of one other task, in one of the forms above, names it.
 
 `resolve.auto: false` in the machine config turns all of it off, the fetch included

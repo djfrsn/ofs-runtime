@@ -10,6 +10,7 @@ import { ownChangeBase } from "../exec/task-base.js";
 import { readRef } from "../registry/git-files.js";
 import {
   changesNothing,
+  committedAt,
   landedAt,
   namedTasks,
   newCommits,
@@ -35,6 +36,8 @@ interface Judged {
   task: { id: string };
   /** A commit that names the task counts only when it was made after this time, in ms. */
   namedAfter: number;
+  /** The tag its factory names for the line that names a task (`x-ofs.taskTag`). */
+  tag: string | undefined;
   /** The commit the branch was last synced with (`x-ofs.deliver.sync`). */
   synced: string | undefined;
   /** What was tested, by `targetKey`. */
@@ -124,23 +127,40 @@ async function testWork(
 const placeText = ({ target }: Place, commit: string) =>
   `${target.branch} at ${commit.slice(0, 12)}`;
 
-/** The first signal: a commit of a target whose message names the task, made after `namedAfter`. */
-function namedIn(
+/**
+ * The first signal: a commit of a target whose message names the task, made after `namedAfter` and
+ * not before the last commit of the task's branches. An older one says nothing of what the task
+ * added since (D-task-tag-3).
+ */
+async function namedIn(
   looks: readonly Look[],
-  { task: { id }, namedAfter }: Judged,
-): Resolution | undefined {
-  for (const { place, commits } of looks) {
-    const commit = commits.find(
-      (one) => one.committedAt > namedAfter && namedTasks(one.message).has(id),
-    )?.id;
-    if (commit !== undefined)
-      return {
-        note: `its work is in ${placeText(place, commit)}: the commit names the task`,
-        commit,
-        repo: place.repo.repository,
-      };
-  }
-  return undefined;
+  { task: { id }, namedAfter, tag }: Judged,
+  gitOf: (dir: string) => Promise<Git>,
+): Promise<Resolution | undefined> {
+  const naming = looks.flatMap(({ place, commits }) =>
+    commits
+      .filter(
+        (one) =>
+          one.committedAt > namedAfter && namedTasks(one.message, tag).has(id),
+      )
+      .map((commit) => ({ place, commit })),
+  );
+  // Git is asked only now: most looks find no commit that names the task.
+  if (naming.length === 0) return undefined;
+  const own = await Promise.all(
+    looks.map(async ({ place, head }) =>
+      committedAt(await gitOf(place.dir), head),
+    ),
+  );
+  const last = Math.max(...own);
+  const found = naming.find(({ commit }) => commit.committedAt >= last);
+  if (found === undefined) return undefined;
+  const { place, commit } = found;
+  return {
+    note: `its work is in ${placeText(place, commit.id)}: the commit names the task`,
+    commit: commit.id,
+    repo: place.repo.repository,
+  };
 }
 
 /**
@@ -161,7 +181,7 @@ export async function foundIn(
     if (head === place.repo.baseCommit) continue;
     looks.push(await readTarget(work, place, head, gitOf));
   }
-  const named = namedIn(looks, work);
+  const named = await namedIn(looks, work, gitOf);
   if (named !== undefined) return named;
   const found: { place: Place; commit: string }[] = [];
   let missing = false;

@@ -15,6 +15,7 @@ import {
   deliverSettings,
   type DeliverSpec,
 } from "../deliver/settings.js";
+import { taskTagSetting } from "../deliver/tracker.js";
 import { REVIEW_RESULT_SCHEMA } from "../review/judge.js";
 import {
   postReviewSettings,
@@ -74,6 +75,8 @@ export interface Defaults {
   turn: TurnSettings;
   /** `auto`: the runtime commits a leaf stage's uncommitted work when the stage ends. `off`: it never commits. */
   commit: "auto" | "off";
+  /** `x-ofs.taskTag`: the tag of the line that names a task, when the factory names one. */
+  taskTag: string | undefined;
 }
 
 /** A YAML mapping: not a list, a scalar or null. */
@@ -99,9 +102,7 @@ function isMapping(value: Json | undefined): value is JsonObject {
 }
 
 export function xofs(ext: JsonObject, where: string): JsonObject {
-  const value = ext["x-ofs"];
-  if (value === undefined || value === null) return {};
-  const x = mapping(value);
+  const x = mapping(ext["x-ofs"] ?? {});
   if (!x) throw new ConfigError(`${where}: x-ofs must be a mapping`);
   return x;
 }
@@ -167,11 +168,9 @@ function turnSettings(
 
 export function factoryDefaults(factory: EffectiveFactory): Defaults {
   const x = xofs(factory.ext, "factory");
-  const d = x["defaults"];
-  const given = mapping(d);
-  if (d !== undefined && d !== null && !given)
+  const defaults = mapping(x["defaults"] ?? {});
+  if (!defaults)
     throw new ConfigError("factory: x-ofs.defaults must be a mapping");
-  const defaults = given ?? {};
   return {
     maxAttempts: positiveInt(
       defaults["maxAttempts"],
@@ -190,6 +189,7 @@ export function factoryDefaults(factory: EffectiveFactory): Defaults {
       DEFAULT_TURN_SETTINGS,
     ),
     commit: commitMode(defaults["commit"]),
+    taskTag: setting(() => taskTagSetting(x["taskTag"])),
   };
 }
 
@@ -200,8 +200,7 @@ function commitMode(v: Json | undefined): "auto" | "off" {
 }
 
 function checkSpecs(value: Json | undefined, where: string): CheckSpec[] {
-  if (value === undefined || value === null) return [];
-  const list = z.array(z.unknown()).safeParse(value);
+  const list = z.array(z.unknown()).safeParse(value ?? []);
   if (!list.success)
     throw new ConfigError(`${where}: x-ofs.checks must be a list`);
   return list.data.map((c, i) => {
@@ -222,7 +221,7 @@ function checkSpecs(value: Json | undefined, where: string): CheckSpec[] {
   });
 }
 
-/** A stage setting read by another module, whose error becomes this layer's `ConfigError`. */
+/** A setting read by another module, whose error becomes this layer's `ConfigError`. */
 function setting<T>(read: () => T): T {
   try {
     return read();
@@ -278,6 +277,7 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
   // description an agent supplies. `ofs validate` refuses `x-ofs.outputSchema` beside it.
   const deliver = setting(() => deliverSettings(x["deliver"], where));
   if (deliver) {
+    if (defaults.taskTag !== undefined) deliver.taskTag = defaults.taskTag;
     settings.deliver = deliver;
     settings.outputSchema = DELIVER_OUTPUT_SCHEMA;
   }

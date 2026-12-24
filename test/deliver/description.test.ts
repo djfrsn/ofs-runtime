@@ -55,7 +55,7 @@ describe("the sections of a description", () => {
       "Written by the ofs runtime for task t-abc123",
     );
     // The trailer a squash merge carries into the commit, by which the runner finds the task.
-    expect(lines.slice(-2)).toEqual(["", "Task: t-abc123"]);
+    expect(lines.slice(-2)).toEqual(["", "ofs-task: t-abc123"]);
     expect([...namedTasks(body)]).toEqual(["t-abc123"]);
   });
 

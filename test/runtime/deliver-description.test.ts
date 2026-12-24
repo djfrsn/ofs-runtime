@@ -89,6 +89,8 @@ interface SetupOptions {
   deliver: FakeRule[];
   /** The factory names a tracker (the default) or none. */
   tracker?: boolean;
+  /** The tag the factory names (`x-ofs.taskTag`); none by default. */
+  taskTag?: string;
   /** The factory asks for the review section (the default). */
   reviewSection?: boolean;
 }
@@ -101,6 +103,7 @@ async function setup(options: SetupOptions) {
     deliverReview: options.reviewSection !== false,
   };
   if (options.tracker !== false) spec.tracker = TRACKER;
+  if (options.taskTag !== undefined) spec.taskTag = options.taskTag;
   const factory = writeDeliverFactory(join(temp("factory"), FACTORY), spec);
   const { remote, checkout } = makeDeliveryRepos(
     temp("remote"),
@@ -221,6 +224,16 @@ describe("the description of a delivered pull request", () => {
     expect(body).toContain("Verdict: approved, after 1 review(s).");
     expect(body).toContain("- low, greet.js:1: a name of its own would read");
     expect(body).toContain(`Written by the ofs runtime for task ${taskId}`);
+    expect(body.endsWith(`\n\nofs-task: ${taskId}\n`)).toBe(true);
+  });
+
+  it("ends with the tag the factory names, and the task's id", async () => {
+    const s = await setup({ deliver: DELIVERS, taskTag: "acme-task" });
+    const run = await cli(["run", "Add a greeting."], s.opts);
+    expect(run.err).toBe("");
+    const body = bodyOf(s.gh);
+    expect(body.endsWith(`\n\nacme-task: ${taskIdFrom(run.out)}\n`)).toBe(true);
+    expect(body).not.toContain("ofs-task:");
   });
 
   it("shows a key with no tracker as text, and leaves the review out", async () => {
