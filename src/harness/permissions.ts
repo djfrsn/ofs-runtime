@@ -107,6 +107,12 @@ const DESTRUCTIVE_COMMANDS = [
 ];
 
 /**
+ * The subcommand `answer` as a word of its own: not the end of a file's name
+ * (`near-match-answer.test.ts`), its start (`answer.ts`) or a folder (`docs/answer/`).
+ */
+const ANSWER_WORD = "(?<![\\w./-])answer(?![\\w./-])";
+
+/**
  * The subcommands of `gh pr` that change a pull request. The runtime opens and updates the pull
  * request of a task (docs/delivery.md), so none of them is an agent's; reading one (`list`,
  * `view`, `diff`, `checks`, `status`) stays allowed, because a reviewer and an implementer have
@@ -217,9 +223,12 @@ export function defaultPermissionPolicy(
       },
       {
         action: "deny",
+        // `answer` as a word of its own anywhere after the program, and not as part of a file's
+        // name or path: `ofs exec -- npx vitest run test/runtime/near-match-answer.test.ts` runs
+        // tests and answers nothing (58 such refusals in the dogfood log before 2026-12-24).
         commands: [
-          "\\bofs\\b[^;&|\\n]*\\banswer\\b",
-          "\\bcli/main\\.js\\b[^;&|\\n]*\\banswer\\b",
+          `\\bofs\\b[^;&|\\n]*${ANSWER_WORD}`,
+          `\\bcli/main\\.js\\b[^;&|\\n]*${ANSWER_WORD}`,
         ],
         tools: ["ofs[\\w-]*answer"],
         reason: "an agent must not answer its own gate",

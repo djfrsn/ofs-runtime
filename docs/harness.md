@@ -520,7 +520,9 @@ that look like paths (absolute, `~`, `..`). The default policy:
   allowed, because a reviewer and an implementer have reason to look (decision 298). A read
   that needs a field is refused with the writes;
 - deny `gh pr merge`, `glab mr merge`, any `ofs ... answer` (an agent must not
-  answer its own gate, `--as` included; also tools named like `ofs*answer`), `sudo`/`su`;
+  answer its own gate, `--as` included; also tools named like `ofs*answer`), `sudo`/`su`. The
+  word `answer` counts when it stands alone, not inside a file's name or path, so a test run
+  that names `near-match-answer.test.ts` is allowed (D-answer-word-1);
 - deny destructive commands (`rm`, `mv`, `dd`, `chmod`, `git clean`, `>` and similar) that
   name a path outside the workspace. A word with a shell expansion (`$HOME/x`, `"$(git rev-parse
   --show-toplevel)"`) counts as such a path, because the policy cannot know what it becomes.
@@ -652,9 +654,9 @@ variable (`c=cancel; ofs $c`), an `eval`, a word split by quotes (`ofs can""cel`
 `o''fs retry`), a line continuation, a glob (`cat ~/.of?/config.yaml`), `cd ~ && ls .ofs`,
 `find / -name state.db`, a relative path out of the workspace (`cat ../.ofs-workspace.json`),
 and an `ofs improve` whose other text holds ` --report`, which reads as the read-only form. The
-older `ofs … answer` rule matches `answer` anywhere after the word `ofs`, so
-it also refuses, for example, `cat` of the workspace's own `src/answer.ts` by its absolute
-path under `~/.ofs`.
+older `ofs … answer` rule matches the word `answer` anywhere after the word `ofs`, and `.ofs/`
+holds that word, so it also refuses a command that names an absolute path under `~/.ofs` and then has the word
+alone (`ls ~/.ofs/… answer`). A file named `answer.ts` is no longer refused (D-answer-word-1).
 
 ### The kind of the turn
 
