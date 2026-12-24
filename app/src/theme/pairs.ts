@@ -211,6 +211,14 @@ export const PAIR_RULES: readonly PairRule[] = [
     ],
     on: ["status-ok-bg", "status-fail-bg"],
   },
+  // Before those lines: the numbers and the sign.
+  {
+    use: "text",
+    colours: ["ink-800"],
+    on: ["diff-added", "diff-removed"],
+  },
+  { use: "text", colours: ["diff-added-ink"], on: ["diff-added"] },
+  { use: "text", colours: ["diff-removed-ink"], on: ["diff-removed"] },
   // The 300 ink is for lines and disabled marks: it is on no text pair (a test holds that).
   {
     use: "mark",

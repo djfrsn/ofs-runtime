@@ -5,7 +5,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { type ChangeFile, ChangeFiles, MOST_LINES } from "./change.tsx";
-import { highlight, LONGEST_LINE } from "./highlighter.ts";
+import { highlight, load, LONGEST_LINE } from "./highlighter.ts";
 import { languageOf } from "./syntax.ts";
 
 afterEach(cleanup);
@@ -127,22 +127,45 @@ test("Markdown and YAML have their colours, each file by its name", async () => 
 
 test("the language is the end of the name; a file without one the highlighter has is plain", async () => {
   expect(
-    ["a.b.ts", "x/A.MD", ".prettierrc.json", "run.sh"].map(languageOf),
-  ).toEqual(["typescript", "markdown", "json", "shellscript"]);
+    ["a.b.ts", "x/A.MD", ".prettierrc.json", "run.sh", "a.tsx", "a.jsx"].map(
+      languageOf,
+    ),
+  ).toEqual(["typescript", "markdown", "json", "shellscript", "tsx", "tsx"]);
   expect(
-    ["a.tsx", "Makefile", "ts", "a.ts.orig", "md/x"].map(languageOf),
+    ["a.vue", "Makefile", "ts", "a.ts.orig", "md/x"].map(languageOf),
   ).toEqual(Array.from({ length: 5 }));
   show(fileOf("Makefile", "+const a = 1;"));
   await settle();
   expect(coloured()).toBe(0);
 });
 
+test("a file of TSX brings its own grammar, and a change that turns to one keeps its colours", async () => {
+  expect(highlight(["<b />"], "tsx")).toBeUndefined();
+  const script = fileOf("a.ts", "+const a = 1;");
+  const { rerender } = show(script);
+  await colours();
+  rerender(
+    <ChangeFiles
+      label="The change"
+      files={[script, fileOf("b.jsx", '+<Card title="b">{of}</Card>')]}
+    />,
+  );
+  expect(tokensOf("const a")).toContainEqual(["const", "key"]);
+  await waitFor(() =>
+    expect(tokensOf("Card title")).toContainEqual(['"b"', "string"]),
+  );
+  // Asked for again, it is there.
+  await load(["tsx"]);
+  expect(highlight(["<b />"], "tsx")).toBeDefined();
+});
+
 test("a very long line is plain, and the lines after it keep their colours", () => {
   const long = `const a = "${"x".repeat(LONGEST_LINE)}";`;
-  const [first, second] = highlight([long, "const b = 1;"], "typescript");
+  const [first, second] = highlight([long, "const b = 1;"], "typescript") ?? [];
   expect(first).toEqual([{ from: 0, text: long }]);
   expect(second?.[0]).toEqual({ from: 0, text: "const", token: "key" });
-  const [under] = highlight([long.slice(0, LONGEST_LINE - 1)], "typescript");
+  const [under] =
+    highlight([long.slice(0, LONGEST_LINE - 1)], "typescript") ?? [];
   expect(under?.length).toBeGreaterThan(1);
 });
 
@@ -155,6 +178,15 @@ test("a change with very many lines is plain, all of it, and one line fewer is n
   await settle();
   expect(coloured()).toBe(0);
   unmount();
-  show(fileOf("a.yaml", ...rows.slice(1)), fileOf("b.yaml", "+b: 1"));
+  const short = [fileOf("a.yaml", ...rows.slice(1)), fileOf("b.yaml", "+b: 1")];
+  const { rerender } = show(...short);
   await colours();
+  // One that grows past the bound loses them, though the highlighter is here.
+  rerender(
+    <ChangeFiles
+      label="The change"
+      files={[...short, fileOf("c.yaml", "+c: 1")]}
+    />,
+  );
+  expect(coloured()).toBe(0);
 });

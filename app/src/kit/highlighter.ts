@@ -23,6 +23,21 @@ const highlighter = createHighlighterCoreSync({
 });
 
 /**
+ * Makes sure the grammars of `languages` are here. That of TSX is as large as all of TypeScript's
+ * again, so it comes in a file of its own, and only where one is shown. Without it, for lack of a
+ * connection, the other languages still have their colours.
+ */
+export async function load(languages: readonly Language[]): Promise<void> {
+  if (!languages.includes("tsx")) return;
+  try {
+    const { default: tsx } = await import("shiki/langs/tsx.mjs");
+    highlighter.loadLanguageSync(tsx);
+  } catch {
+    // Its files stay plain: `highlight` says so.
+  }
+}
+
+/**
  * A line this long or longer is drawn plain, and the lines after it go on as if it were not there.
  * It is no line a person wrote (a minified file, data on one line): the time a grammar takes over
  * one grows faster than its length, and its thousands of pieces would tell a reader nothing.
@@ -55,11 +70,13 @@ function tokenOf(color = "", style = 0): SyntaxToken | undefined {
 /**
  * Each of `lines`, read as one text in `language`, as its pieces. The pieces of a line are the line
  * as it was given, to the letter: what the grammar left out (a carriage return) is added back.
+ * Undefined for a language whose grammar is not here.
  */
 export function highlight(
   lines: readonly string[],
   language: Language,
-): SyntaxPiece[][] {
+): SyntaxPiece[][] | undefined {
+  if (!highlighter.getLoadedLanguages().includes(language)) return undefined;
   const read = highlighter.codeToTokensBase(lines.join("\n"), {
     lang: language,
     theme: "css-variables",

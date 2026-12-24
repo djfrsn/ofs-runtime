@@ -49,9 +49,9 @@ and what it is made from. In the wide column:
   the command that prints it stands there (`ofs improve diff <id>`). A long line does not wrap:
   the lines of a file scroll together. The words of the code have the colours of the file's
   language, which is known by the end of its name: YAML, JSON, Markdown, shell, TypeScript and
-  JavaScript. The text is there first and takes its colours when the highlighter is loaded. A file
-  of another kind (JSX too), a line of 1,000 characters or more, and a change of more than 2,000
-  lines stay plain.
+  JavaScript, with JSX in either (`.tsx`, `.jsx`). The text is there first and takes its colours
+  when the highlighter is loaded. A file of another kind, a line of 1,000 characters or more, and a
+  change of more than 2,000 lines stay plain.
 - **Checks**: what the runtime checked after each turn, as the record says it: a turn it refused
   with the rule and the reason, that the change it kept loosens no control, and that the changed
   factory validates. The record holds no result of these two for a change that was kept: the

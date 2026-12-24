@@ -57,7 +57,7 @@ export function Code() {
       <div ref={listPlace} />
       <pre>
         <code className="kit-syntax">
-          {highlight(sample.code.split("\n"), sample.value).map((line, at) => (
+          {highlight(sample.code.split("\n"), sample.value)?.map((line, at) => (
             <Fragment key={`line ${at + 1}`}>
               {at > 0 && "\n"}
               {line.map(({ from, text, token }) => (

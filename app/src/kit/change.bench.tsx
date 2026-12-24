@@ -127,6 +127,27 @@ const CODE: readonly ChangeFile[] = [
     ],
   },
   {
+    name: "app/src/greeting.tsx",
+    change: "changed",
+    added: 7,
+    removed: 1,
+    hunks: [
+      hunkOf(
+        3,
+        ` export function Greeting({ name }: { readonly name: string }) {
+-  return <p>Hello {name}</p>;
++  const [open, setOpen] = useState(false);
++  return (
++    <Button look="ghost" onClick={() => setOpen(!open)}>
++      {/* What a reader sees first. */}
++      Hello {open ? name : "there"}
++    </Button>
++  );
+ }`,
+      ),
+    ],
+  },
+  {
     name: "workers/reviewer/worker.md",
     change: "changed",
     added: 5,
@@ -199,7 +220,7 @@ const STATES: readonly BenchState[] = [
     ),
   },
   {
-    name: "a script, a worker and a factory's file, their words in colours",
+    name: "a script, a component, a worker and a factory's file, their words in colours",
     draw: (surface) => (
       <ChangeFiles label={`Code, on the ${surface}`} files={CODE} />
     ),

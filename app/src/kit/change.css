@@ -136,7 +136,7 @@
 }
 
 .kit-change-line[data-kind="removed"] > :not(.kit-change-text) {
-  background: var(--ofs-notice-fail-line);
+  background: var(--ofs-diff-removed);
 }
 
 /* On a tint the quiet grey of a number is too faint to read (3.98 to 1): a step darker. */
@@ -146,7 +146,7 @@
 }
 
 .kit-change-line[data-kind="removed"] > .kit-change-sign {
-  color: var(--ofs-status-fail-ink);
+  color: var(--ofs-diff-removed-ink);
 }
 
 .kit-change-line[data-kind="added"] {
@@ -154,11 +154,11 @@
 }
 
 .kit-change-line[data-kind="added"] > :not(.kit-change-text) {
-  background: var(--ofs-status-ok-ring);
+  background: var(--ofs-diff-added);
 }
 
 .kit-change-line[data-kind="added"] > .kit-change-sign {
-  color: var(--ofs-status-ok-ink);
+  color: var(--ofs-diff-added-ink);
 }
 
 .kit-change-none {

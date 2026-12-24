@@ -214,8 +214,9 @@ export function ChangeFiles(props: {
 }) {
   const { label, files } = props;
   const highlight = useHighlight(
-    files.some(({ name }) => languageOf(name) !== undefined) &&
-      linesOf(files) <= MOST_LINES,
+    linesOf(files) > MOST_LINES
+      ? []
+      : files.flatMap(({ name }) => languageOf(name) ?? []),
   );
   return (
     <ul className="kit-change" aria-label={label}>
