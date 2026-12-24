@@ -12,6 +12,7 @@ import {
   ONE_OF_EACH,
   RUNNER_STOPPED,
 } from "./seed.ts";
+import { WITH_GUARANTEES } from "./seed-guarantees.ts";
 
 export const BENCH: PageBench = new Map([
   ["one-of-each", { name: "One task of each kind", answers: ONE_OF_EACH }],
@@ -38,6 +39,13 @@ export const BENCH: PageBench = new Map([
       name: "The tab of complete tasks",
       at: "tasks?status=completed",
       answers: FINISHED,
+    },
+  ],
+  [
+    "guarantees",
+    {
+      name: "Tasks whose guarantees were checked",
+      answers: WITH_GUARANTEES,
     },
   ],
   [
