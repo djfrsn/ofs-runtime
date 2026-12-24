@@ -104,8 +104,10 @@ describe("a range of ten tasks that ended", () => {
         failed: 2,
         cancelled: 0,
         withHand: 2,
+        hands: 2,
         changesOfMind: 0,
         clean: 0.6,
+        cleanWeek: 0.6,
         workBetweenInterrupts: 2.5,
       },
     ]);
@@ -224,6 +226,44 @@ describe("a change of mind", () => {
   });
 });
 
+describe("the acts by kind", () => {
+  const { handKinds, mindKinds, hands, changesOfMind } = totalOf(
+    ended("t-1", "completed", [
+      retried,
+      retried,
+      ...answered("limit", "visit-limit", "again"),
+      intervened("merge"),
+      intervened("note"),
+      message,
+    ]),
+    ended("t-2", "completed", [
+      retried,
+      ...answered("completion", "ship", "rework"),
+      edge(true, "ship"),
+      message,
+    ]),
+    ended("t-3", "cancelled", [ev("task.cancelled", PERSON)]),
+  );
+
+  it("has each kind of hand with its tasks, most first, adding up to the hands", () => {
+    expect(handKinds).toEqual([
+      { name: "retried", value: 3, tasks: ["t-1", "t-2"] },
+      { name: "limit", value: 1, tasks: ["t-1"] },
+      { name: "merge", value: 1, tasks: ["t-1"] },
+    ]);
+    expect(hands.count.value).toBe(5);
+  });
+
+  it("has each kind of change of mind the same way", () => {
+    expect(mindKinds).toEqual([
+      { name: "message", value: 2, tasks: ["t-1", "t-2"] },
+      { name: "cancelled", value: 1, tasks: ["t-3"] },
+      { name: "rework", value: 1, tasks: ["t-2"] },
+    ]);
+    expect(changesOfMind.count.value).toBe(4);
+  });
+});
+
 describe("the numbers by day", () => {
   const now = Date.parse("2026-03-08T15:00:00Z");
   const tasks = [
@@ -254,6 +294,33 @@ describe("the numbers by day", () => {
       changesOfMind: 2,
     });
     expect(days[6]?.cancelled).toBe(1);
+  });
+
+  it("has the share of the seven days that end with each day, the days before the range included", () => {
+    const early = [
+      // Six days before the first day of the range, and seven: only the first is looked back at.
+      ended("t-6", "failed", [], "2026-02-24T12:00:00Z"),
+      ended("t-7", "failed", [], "2026-02-23T12:00:00Z"),
+    ];
+    const range = rangeOf("7d", now);
+    const { days } = numbersReport([...tasks, ...early], { range });
+    expect(days.map((d) => d.cleanWeek)).toEqual([
+      1 / 2,
+      1,
+      2 / 3,
+      2 / 3,
+      2 / 3,
+      2 / 3,
+      2 / 4,
+    ]);
+    // The range's own numbers do not hold them.
+    expect(days.reduce((sum, d) => sum + d.tasks, 0)).toBe(4);
+  });
+
+  it("counts the hands of a day, and not only the tasks that had one", () => {
+    const two = ended("t-8", "completed", [retried, retried]);
+    const [day] = numbersReport([two]).days;
+    expect(day).toMatchObject({ withHand: 1, hands: 2 });
   });
 
   it("holds every task of the range once where local midnight is not midnight in UTC", () => {

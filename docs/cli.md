@@ -758,18 +758,18 @@ runner stopped: 2 runs, 0 with errors
 
 What is armed and what it did: [`ofs triggers`](#ofs-triggers-automation---factory-f---limit-n---failed---json).
 
-**`--serve`** also serves the new control room ([`ofs ui --next`](#ofs-ui---port-n---no-open---theme-filecss---next---host-address)),
+**`--serve`** also serves the control room ([`ofs ui`](#ofs-ui---port-n---no-open---theme-filecss---host-address---read-only---classic)),
 so that one command runs the tasks and shows them
 ([`ui.md`](ui.md#one-command-and-a-hosted-one)). It listens on `127.0.0.1` (and `[::1]`) at port
 7419, or at `--port <n>` (`0` picks a free one), prints the address and opens no browser. The
 server is started first: a port in use or an option that is refused ends the command with exit
-code 2 and no runner. It reads `$OFS_HOME` as `ofs ui` does, read-only, and answers until the
+code 2 and no runner. It serves what `ofs ui` serves, and answers until the
 runner has stopped: after Ctrl-C or `ofs stop` the page stays up while the running steps end.
 `--port`, `--host` and `--read-only` without `--serve` are refused.
 
 The page answers gates as whoever ran this command: you, when you ran it in your own terminal; the
 delegate `OFS_ACTOR` names, when a coding agent ran it, and only where your config lets that
-delegate answer; nobody otherwise ([`ui.md`](ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)).
+delegate answer; nobody otherwise ([`ui.md`](ui.md#acting-from-the-page)).
 **`--read-only`** (`ofs start --serve --read-only`) turns that off: the page changes nothing,
 and shows the command for every answer. The first line then ends in `(read-only)`.
 
@@ -868,8 +868,8 @@ start with it.
 ### `ofs triggers [<automation>] [--factory F] [--limit N] [--failed] [--json]`
 
 The poll triggers `ofs start` runs, read only: it never runs a poll command, starts no task,
-arms no trigger and writes no store (it opens `$OFS_HOME` read-only, as `ofs ui` does). The
-factory's files are read as the map of `ofs ui` reads them: the working tree, or a branch's
+arms no trigger and writes no store (it opens `$OFS_HOME` read-only). The
+factory's files are read as the control room's Blueprint reads them: the working tree, or a branch's
 commit as last fetched, offline. A factory whose files do not validate polls nothing, and is
 listed with the reason.
 
@@ -1632,7 +1632,7 @@ starts the next queued task. The task stays `cancelled`: the stopped work is not
 When the factory declares `x-ofs.finally` steps, its files are the ones the task ran under, and
 no process is running the task, **this
 command runs them**, so it can take as long as the steps do. A cancel given from the control room
-([`ui.md`](ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)) is the same act: there the
+([`ui.md`](ui.md#acting-from-the-page)) is the same act: there the
 control room's server runs them. Each one is printed as it runs:
 
 ```console
@@ -1829,42 +1829,44 @@ evidence sheet of task t-k3m9qa: /path/to/.ofs/factories/web-factory-3f9a1c2e/ev
 ```
 
 
-### `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--next [--host <address>]]`
+### `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--host <address>] [--read-only] [--classic]`
 
-The control room: local and read-only, over every registered factory of `$OFS_HOME`
+The control room, on this machine, over every registered factory of `$OFS_HOME`
 (see [`ui.md`](ui.md)). It starts a server on `127.0.0.1` (and `[::1]` when the machine has it)
 at port 7419, prints the address, and opens it with the platform's opener unless `--no-open`
 (or `OFS_NO_OPEN=1`). `--port 0` picks a free port; a port in use is an error that names
-`--port` (exit 2). The page shows the gates and failed tasks that need a person, each factory's
-counts and cost, the task list and board, and each task's timeline; new events appear while it
-is open. It answers, cancels and retries nothing: a gate shows the exact `ofs answer` command to
-run in a terminal. Ctrl-C stops it.
+`--port` (exit 2). New events appear while the page is open. Ctrl-C stops it.
 
-`--theme <file.css>` gives the page your own theme: one CSS file that sets the page's CSS
-variables for `:root[data-theme="custom"]` ([`ui.md`](ui.md#themes)). It is served at
-`/theme.css`, read again on every request (edit it and reload), and offered in the page's theme
-switcher as the default (the address and a choice the browser remembers come first). A file that cannot be read, is not a regular file or is
-larger than 256 KiB is an error that names `--theme` (exit 2).
+The page acts, as whoever ran the command: it answers gates, starts tasks and gives a person's
+commands, each through the function its command calls
+([`ui.md`](ui.md#acting-from-the-page)). The second line of the output says as whom. Inside a
+coding agent's session it is the delegate `OFS_ACTOR` names, and without one it answers no gate
+and may only start tasks, as `ofs run` lets an agent do.
 
-`--next` serves the new control room instead, which is being built beside this one
-([`ui.md`](ui.md#the-new-control-room---next)). `--host <address>`
-goes with `--next` only and accepts this machine's own addresses (`127.0.0.1`, `::1`,
+**`--read-only`** turns that off: the server changes nothing and loads no code that could, and the
+page shows the command for every action.
+
+**`--host <address>`** accepts this machine's own addresses (`127.0.0.1`, `::1`,
 `localhost`), which it listens on anyway. Any other address is an error (exit 2): `ofs ui` has no
 access control. [`ofs start --serve --host`](#ofs-start---drain---serve---port-n---host-address)
 serves the control room on a network, behind an access token.
 
-With `--next` the page answers gates, as whoever ran the command
-([`ui.md`](ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)), and the second line of the
-output says as whom. `--read-only` goes with `--next` only and turns that off: the server changes
-nothing and loads no code that could.
+**`--classic`** serves the page before this one, for one release; it is then deleted. It only reads:
+a gate shows the exact `ofs answer` command to run in a terminal. `--read-only` is accepted with
+it and changes nothing; `--host` is refused (exit 2). `--next`, which asked for the control room
+before it was the default, is accepted and changes nothing; `--next --classic` is refused (exit 2).
 
-With `--next`, a `--theme` file sets colours only. The page shows it until the reader chooses the
-page's own colours on the Factory settings page, which that browser then remembers. It
+**`--theme <file.css>`** gives the page your own colours. The page shows them until the reader
+chooses the page's own on the Factory settings page, which that browser then remembers. The file
 holds comments and rules for `:root[data-theme="custom"]`, and in them only colour tokens
 ([their names](design/language.md#tokens)) with `#rgb`, `#rrggbb`, or `light-dark()` of two of
 those for light and dark. Anything else is an error that names the line (exit 2). The file is
+served at `/theme.css` and
 checked again on every request: after an edit that breaks it, `/theme.css` answers 500 with the
-line, and a page loaded then keeps its own colours.
+line, and a page loaded then keeps its own colours. A file that cannot be read, is not a regular
+file or is larger than 256 KiB is an error that names `--theme` (exit 2).
+With `--classic` the file may set any of that page's CSS variables and is not checked
+([`ui.md`](ui.md#themes-of-the-classic-page)): a theme written for that page may be refused here.
 
 ```css
 /* theme: Teal */
@@ -1876,24 +1878,24 @@ line, and a page loaded then keeps its own colours.
 ```console
 $ ofs ui --no-open
 ofs control room: http://127.0.0.1:7419/
-  read-only; Ctrl-C stops it
-
-$ ofs ui --next --no-open
-ofs control room: http://127.0.0.1:7419/
   answers gates as sam; Ctrl-C stops it
 
-$ ofs ui --next --no-open --read-only
+$ ofs ui --no-open --read-only
 ofs control room: http://127.0.0.1:7419/
   read-only; Ctrl-C stops it
 
-$ ofs ui --next --host 0.0.0.0
+$ ofs ui --no-open --classic
+ofs control room (classic): http://127.0.0.1:7419/
+  read-only; Ctrl-C stops it
+
+$ ofs ui --host 0.0.0.0
 error: --host 0.0.0.0: ofs ui listens only on this machine (127.0.0.1 and ::1); ofs start --serve --host serves it on a network, behind an access token
 
 $ ofs ui --theme missing.css
 error: --theme missing.css: cannot be read
 
-$ ofs ui --next --theme square.css
-error: --theme square.css: line 3: --ofs-radius-md is not a colour token; a theme sets colours only
+$ ofs ui --theme square.css
+error: --theme square.css: line 3: --ofs-radius-md is not a colour token; a theme sets colours only (ofs ui --classic takes any theme file)
 ```
 
 ### `ofs control-room [--port <n>] [--host <address>]`

@@ -15,6 +15,7 @@ import {
   OVERLAYS,
   PAIR_RULES,
 } from "../theme/pairs.ts";
+import { apart } from "./tokens/themes/colour.ts";
 
 /** What a token file declares in its first rule, `:root`, without the `--ofs-` of each name. */
 function declarations(file: string): Map<string, string> {
@@ -170,6 +171,17 @@ describe("contrast", () => {
         .map(({ pair, ratio }) => `${pair} is ${ratio.toFixed(2)}:1`);
       expect(failing).toEqual([]);
     });
+
+  test("a diff's two sides stand about equally far from the card", () => {
+    for (const mode of ["light", "dark"] as const) {
+      const [added = 0, removed = 0] = (
+        ["diff-added", "diff-removed"] as const
+      ).map((side) => apart(colour(side)[mode], colour("surface-card")[mode]));
+      expect(Math.max(added / removed, removed / added), mode).toBeLessThan(
+        1.2,
+      );
+    }
+  });
 
   test("the 300 and the disabled ink are never text", () => {
     const text = PAIRS.filter(({ use }) => use === "text").map((p) => p.mark);

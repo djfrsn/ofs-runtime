@@ -3,7 +3,7 @@
  * rest of a factory's index (`index-cache.ts`), so a list of thousands of tasks reads no log.
  */
 import type { NumbersEvent } from "../../../numbers/index.js";
-import { byRuntime, interventionCount } from "../../../numbers/hand-acts.js";
+import { byRuntime, interventionKind } from "../../../numbers/hand-acts.js";
 import { fieldsOf } from "../../../numbers/payload.js";
 
 export const STEP_IN_EVENT_TYPES: readonly string[] = [
@@ -28,9 +28,10 @@ export function foldStepIn(
 ): void {
   if (!STEP_IN_EVENT_TYPES.includes(event.type)) return;
   const payload = fieldsOf(event.payload);
+  const kind = interventionKind(payload);
   const counted =
     event.type === "task.intervened"
-      ? interventionCount(payload) === "hands"
+      ? kind !== undefined && kind !== "note"
       : !byRuntime(payload);
   if (!counted) return;
   const facts = all.get(taskId) ?? { count: 0 };

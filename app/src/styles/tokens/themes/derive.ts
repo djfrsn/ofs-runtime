@@ -12,7 +12,7 @@ import {
   LEAST_CONTRAST,
   PAIR_RULES,
 } from "../../../theme/pairs.ts";
-import { mix, shade } from "./colour.ts";
+import { apart, mix, shade } from "./colour.ts";
 import type { Roles } from "./roles.ts";
 
 export type Mode = "light" | "dark";
@@ -135,16 +135,41 @@ function accents(parts: Required<Roles>) {
   } satisfies Partial<Tokens>;
 }
 
+/** The share of its hue in the tint of what is done, and of what failed: a diff's rows. */
+const ROW = 0.12;
+
+/** The hue thinned into the card until it stands as `far` from it as another tint does. */
+function asFar(card: string, hue: string, far: number): string {
+  let share = 0;
+  while (share < 1 && apart(card, mix(card, hue, share)) < far) share += 0.01;
+  return mix(card, hue, share);
+}
+
+/** How much further than the lines they stand before, on the way from the card (Oklab). */
+const GUTTER = 0.035;
+
+/** The two gutters of a diff weigh the same, and more than the stronger of its two rows. */
+function diffs({ card, green, red }: Required<Roles>) {
+  const row = (hue: string) => apart(card, mix(card, hue, ROW));
+  const far = Math.max(row(green), row(red)) + GUTTER;
+  return {
+    "diff-added": asFar(card, green, far),
+    "diff-added-ink": green,
+    "diff-removed": asFar(card, red, far),
+    "diff-removed-ink": red,
+  } satisfies Partial<Tokens>;
+}
+
 function states(parts: Required<Roles>) {
   const { card, ink, sub, red, green, yellow, blue, orange } = parts;
   return {
     "status-ok": green,
-    "status-ok-bg": mix(card, green, 0.12),
+    "status-ok-bg": mix(card, green, ROW),
     "status-ok-ink": green,
     "status-ok-ring": mix(card, green, 0.22),
     "status-fail": red,
     "status-fail-mark": red,
-    "status-fail-bg": mix(card, red, 0.12),
+    "status-fail-bg": mix(card, red, ROW),
     "status-fail-ink": red,
     "status-run": blue,
     "status-run-bg": mix(card, blue, 0.12),
@@ -296,6 +321,7 @@ export function derive(roles: Roles, mode: Mode): Derived {
     ...surfaces(parts, mode),
     ...inksAndLines(parts, mode),
     ...accents(parts),
+    ...diffs(parts),
     ...states(parts),
     ...kinds(parts),
   } satisfies Tokens;
