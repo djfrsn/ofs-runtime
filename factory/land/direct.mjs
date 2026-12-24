@@ -25,10 +25,14 @@
 import { createHash } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import {
+  closeSync,
+  fstatSync,
   linkSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -366,14 +370,28 @@ let running;
 /** A signal asked this landing to stop. */
 let stopped = false;
 
+/** The last `TAIL_BYTES` of the open file `fd`, as text. */
+function lastOf(fd) {
+  try {
+    const size = fstatSync(fd).size;
+    const kept = Buffer.alloc(Math.min(size, TAIL_BYTES));
+    readSync(fd, kept, 0, kept.length, size - kept.length);
+    return kept.toString("utf8");
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Runs the factory's check in `cwd` by this machine's shell, to its end or to `timeoutMs`:
- * whether it passed, and the end of what it printed.
+ * whether it passed, and the end of what it printed. Standard output and standard error go to
+ * one file, `log`, in the order the check wrote them: read from two pipes, the last words of
+ * one can arrive before the rest of the other, and the end is what a reader is shown.
  */
-function check(command, cwd, timeoutMs, started) {
+function check(command, cwd, timeoutMs, log, started) {
   return new Promise((done) => {
-    let kept = "";
     let timedOut = false;
+    const out = openSync(log, "a+");
     const child = spawn(command, {
       cwd,
       shell: true,
@@ -382,24 +400,29 @@ function check(command, cwd, timeoutMs, started) {
       // that job ends the shell when this script is killed and leaves what the shell started
       // running with no parent, where no later landing can find it from the slot.
       detached: true,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: ["ignore", out, out],
       windowsHide: true,
     });
     running = child;
     if (child.pid !== undefined) started(child.pid);
-    const keep = (chunk) => {
-      kept = (kept + chunk.toString("utf8")).slice(-TAIL_BYTES);
-    };
-    child.stdout.on("data", keep);
-    child.stderr.on("data", keep);
     const timer = setTimeout(() => {
       timedOut = true;
       killTree(child.pid);
     }, timeoutMs);
-    const end = (code, started) => {
+    let ended = false;
+    const end = (code, began) => {
+      if (ended) return;
+      ended = true;
       clearTimeout(timer);
       running = undefined;
-      done({ ok: code === 0 && !timedOut, code, timedOut, started, output: kept });
+      const output = lastOf(out);
+      closeSync(out);
+      try {
+        rmSync(log, { force: true, maxRetries: 3 });
+      } catch {
+        // Still held by something the check started: a later landing removes it.
+      }
+      done({ ok: code === 0 && !timedOut, code, timedOut, started: began, output });
     };
     child.on("error", () => end(null, false));
     child.on("close", (code) => end(code, true));
@@ -617,7 +640,7 @@ async function attempt(env, said) {
           throw new Error(
             "git could not make the temporary worktree; run ofs retry",
           );
-        const ran = await check(command, paths.tree, bound, (pid) =>
+        const ran = await check(command, paths.tree, bound, `${paths.tree}.log`, (pid) =>
           noteCheck(paths, slot, pid),
         );
         if (stopped)

@@ -95,7 +95,8 @@ describe("the landing slot", () => {
     expect(at.tip()).toBe(before);
     // The first landing's slot and worktree are untouched by the one that waited.
     expect(JSON.parse(readFileSync(at.slot, "utf8")).task).toBe("first-task");
-    expect(at.trees()).toHaveLength(1);
+    // Its worktree, and beside it the file its check writes to.
+    expect(at.trees().filter((path) => !path.endsWith(".log"))).toHaveLength(1);
 
     writeFileSync(release, "");
     expect((await first).outputs?.result).toBe("merged");

@@ -142,7 +142,10 @@ describe("a direct landing that checks, is refused or runs twice", () => {
     expect(ran.outputs?.result).toBe("failed");
     const reason = ran.outputs?.reason ?? "";
     expect(reason).toContain("the landing check failed (exit code 3)");
-    expect(reason.endsWith("the test of greetings failed")).toBe(true);
+    expect(
+      reason.endsWith("the test of greetings failed"),
+      JSON.stringify(reason),
+    ).toBe(true);
     expect(reason.length).toBeLessThanOrEqual(REASON_LIMIT);
     expect(at.tip()).toBe(before);
     expect(at.leftovers()).toEqual([]);
