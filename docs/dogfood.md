@@ -1149,12 +1149,25 @@ task of this repository has gone through it yet.
 
 Since 2026-12-24 the stage `implement` has a second check, `budgets`: it builds, measures the four
 budgets of `guarantees.yaml` and records them on the task
-([guarantees.md](guarantees.md#from-a-factory)). A broken budget goes back to the implementer before
-the review. One that could not be measured is only recorded, and then a broken one beside it is only
-recorded too. A round costs about a minute: the check's command, run by hand on this machine that
-day at a load average of 73, took 66 seconds with the build, and all four were kept (49 of 250 ms,
-402 of 700 ms, 1,450 of 5,000 ms, 184 of 260 MB). No task has run it yet: the one that added it had
-started under the blueprint before. **There is no number before**: the base is checked out without
-a build, so nothing can be measured there, and each finding says so. That holds for a task whose
-base has this change. On an older base `scripts/startup-time.mjs` did not fail when the command it
-timed did, and the two start times get a false number before, of about 30 to 60 ms.
+([guarantees.md](guarantees.md#from-a-factory)). They are recorded, not enforced: the check passes
+whatever the checker answers, because a budget needs a machine to itself to be a verdict, and other
+tasks share this one. That was seen before the check landed: with nothing changed under `src/`,
+`task-time` was 5,974 ms of 5,000 in one run and 1,624 ms a moment later. The verdict stays with the
+daily run on the forge until there is compute a measure can have alone.
+
+- **The measure takes the whole work pool**, so nothing else that goes through the pool runs beside
+  it. What does not go through it still does.
+- **What a round costs**, from the check's command run by hand on this machine that day. Beside
+  other work, before the measure took the pool: 43 to 46 seconds with the build in five rounds at
+  load averages of 30 to 43, and 66 seconds in one at 73. With the whole pool, one round: about half
+  a minute for the build and the measure, after a wait of 301 seconds for the pool to empty. While
+  it waits and measures, other commands wait too: a stage of another task had waited 190 seconds
+  when the round ended.
+- **What it read:** all four budgets were kept in every round. With the whole pool: 36 of 250 ms,
+  121 of 700 ms, 523 of 5,000 ms, 183 of 260 MB. In the round at a load of 73: 49 ms, 402 ms,
+  1,450 ms, 184 MB.
+- **There is no number before:** the base is checked out without a build, so nothing can be measured
+  there, and each finding says so. That holds for a task whose base has this change. On an older
+  base `scripts/startup-time.mjs` did not fail when the command it timed did, and the two start
+  times get a false number before, of about 30 to 60 ms.
+- **No task has run the check yet:** the one that added it had started under the blueprint before.

@@ -290,7 +290,14 @@ have. Only the answer may be on standard output: a script started through npm ne
 A factory that does not declare `findings` pays nothing: no event and no field. This repository's
 own factory ([`factory/factory.yaml`](../factory/factory.yaml)) calls the checker as a check of its
 stage `implement`, for the kind `budget` only, after a build, because its budgets measure the built
-command. Its stress scenarios run once a day on the forge ([`stress.md`](stress.md#on-a-schedule)).
+command. There the budgets are recorded, not enforced: the command ends with `|| true`, so the check
+passes whatever the checker answers. A budget needs a machine to itself to be a verdict, and other
+tasks share that one. The checker therefore runs with the whole work pool
+(`ofs exec --weight all`, [`work-pool.md`](work-pool.md)): the reading is taken alone among the work
+that goes through the pool. That does not cover what does not go through it, such as an agent's own
+tool call that does not use `ofs exec`, a command of weight 0, or another program on the machine.
+The verdict stays with the daily run of all guarantees on the forge
+([`stress.md`](stress.md#on-a-schedule)) until there is compute a measure can have alone.
 
 ## Where a finding can go
 

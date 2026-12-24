@@ -6,6 +6,7 @@
  */
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   readdirSync,
   readFileSync,
@@ -13,7 +14,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { loadFactory } from "../../src/load/index.js";
@@ -219,54 +220,65 @@ it("runs a quick check at the delivery, and the whole one before the review and 
     });
 });
 
+/** Stands in for the runtime's CLI: writes down what `ofs exec` was asked, and runs it. */
+const FAKE_OFS = `#!/bin/sh
+echo "$*" >> asked
+while [ "$1" != "--" ]; do shift; done
+shift
+exec "$@"
+`;
+
 /** Runs the check `budgets` as the file has it, on a build and a checker that end as told. */
-function runBudgets(dir: string, ends: { build: number; checker: number }) {
+function runBudgets(ends: { build: number; checker: number }) {
   const budgets = ownFactoryStages()["implement"]?.["x-ofs"]?.checks?.[1];
-  expect(budgets).toMatchObject({ name: "budgets", findings: true });
-  const cwd = copyRepo(dir, {
+  // Under units of the check's own, the `ofs exec` inside would not ask the pool for any.
+  expect(budgets).toMatchObject({ name: "budgets", findings: true, weight: 0 });
+  const cwd = copyRepo(join(temp("budgets"), "repo"), {
+    asked: "",
+    "bin/ofs": FAKE_OFS,
     "package.json": JSON.stringify({ scripts: { build: "node build.mjs" } }),
     "build.mjs": `console.log("built"); process.exitCode = ${ends.build};\n`,
     "guarantees/check.mjs": `console.log(process.argv.slice(2).join(" ")); process.exitCode = ${ends.checker};\n`,
   });
-  const { status, stdout, stderr } = spawnSync(
-    z.string().parse(budgets?.["run"]),
-    {
-      cwd,
-      shell: true,
-      encoding: "utf8",
-      env: { ...process.env, OFS_TASK_BASE: "the-base" },
-    },
-  );
-  return { passed: status === 0, stdout, stderr };
+  chmodSync(join(cwd, "bin", "ofs"), 0o755);
+  const PATH = `${join(cwd, "bin")}${delimiter}${process.env["PATH"] ?? ""}`;
+  const { status, stdout } = spawnSync(z.string().parse(budgets?.["run"]), {
+    cwd,
+    shell: true,
+    encoding: "utf8",
+    env: { ...process.env, PATH, OFS_TASK_BASE: "the-base" },
+  });
+  const asked = readFileSync(join(cwd, "asked"), "utf8").trim().split("\n");
+  return { status, stdout, asked };
 }
+
+const BUILD = "exec --weight 3 -- npm run --silent build";
+const FLAGS = "--json --kind budget --base the-base";
 
 // Written for sh; on Windows a check runs in cmd.exe.
 describe.skipIf(process.platform === "win32")(
   "the check of this repository's own budgets",
   () => {
-    it.each([
-      { checker: 0, passed: true },
-      { checker: 1, passed: false },
-      { checker: 2, passed: true },
-    ])(
-      "builds once, then passes: $passed when the checker exits $checker",
-      ({ checker, passed }) => {
-        const dir = join(temp("budgets"), "repo");
-        const ran = runBudgets(dir, { build: 0, checker });
-        // Standard output is the checker's alone, or the runtime cannot read the findings.
-        expect(ran).toMatchObject({
-          passed,
-          stdout: "--json --kind budget --base the-base\n",
+    it.each([0, 1, 2])(
+      "builds, then measures with the whole pool, and passes when the checker exits %i",
+      (checker) => {
+        expect(runBudgets({ build: 0, checker })).toEqual({
+          status: 0,
+          // The checker's alone, or the runtime cannot read the findings.
+          stdout: `${FLAGS}\n`,
+          asked: [
+            BUILD,
+            `exec --weight all -- node guarantees/check.mjs ${FLAGS}`,
+          ],
         });
-        expect(ran.stderr.match(/built/g)).toHaveLength(1);
       },
     );
 
-    it("measures nothing after a failed build, and lets the task go on", () => {
-      const dir = join(temp("budgets"), "repo");
-      expect(runBudgets(dir, { build: 1, checker: 1 })).toMatchObject({
-        passed: true,
+    it("measures nothing after a failed build, and passes", () => {
+      expect(runBudgets({ build: 1, checker: 0 })).toEqual({
+        status: 0,
         stdout: "",
+        asked: [BUILD],
       });
     });
   },
