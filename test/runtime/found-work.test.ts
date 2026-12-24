@@ -387,9 +387,10 @@ describe("a running runner", () => {
       const all = launches();
       // Two looks, and nothing in them but reads of this repository: no fetch and no forge.
       expect(all.filter((c) => c.includes("merge-tree"))).toHaveLength(2);
+      // Windows finds the program as `git.EXE`, with the suffix as PATHEXT writes it.
       for (const command of all)
         expect(command).toMatch(
-          /git(?:\.exe)? (?:config|rev-parse|merge-tree)\b/,
+          /git(?:\.exe)? (?:config|rev-parse|merge-tree)\b/i,
         );
       await morePasses();
       expect(launches()).toEqual(all);
