@@ -91,6 +91,9 @@ with the tooltip "Not built yet":
 | **Taken**, **Last taken** | The panel of a transition | How often a task went that way, and when last |
 | **Validate again**, **Open in editor** | Where the files do not validate | Checking the files from the page, and opening them |
 
+On a phone (under 640 pixels) the panel is the lower half of the page and the drawing the upper one, which
+opens at its first box and scrolls in its place.
+
 Not there, because nothing says it: the line of the file a transition or a problem is at (a problem
 has its file and the place in it as a pointer), and so the lines of the file under a problem; a
 condition written on a line of the drawing (the rule is in the panel); the title and the line of an
