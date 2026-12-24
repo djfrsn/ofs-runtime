@@ -1,0 +1,20 @@
+/* Layer 3, for one part: what `kit/match-rows.css` alone uses. */
+:root {
+  --ofs-pad-match-item: 10px 6px;
+  --ofs-pad-match-list-row: 8px 8px 8px 36px;
+  --ofs-pad-match-card: 14px 6px;
+  /* What a name is pressed on beyond the 20 that its line takes. */
+  --ofs-space-match-item-name: -5px 0 -3px;
+  --ofs-size-match-item-facts: 22px;
+  --ofs-size-match-item-line: 12px;
+  /* The columns of the list of several: how much, which, and since when. */
+  --ofs-size-match-list-share: 190px;
+  --ofs-size-match-list-bar: 60px;
+  --ofs-size-match-list-code: 150px;
+  --ofs-size-match-list-at: 70px;
+  --ofs-text-match-item:
+    400 0.90625rem / normal var(--ofs-font-sans); /* 14.5px */
+  --ofs-text-match-card:
+    600 1.03125rem / 1.35 var(--ofs-font-sans); /* 16.5px */
+  --ofs-text-match-card-words: 400 0.90625rem / 1.45 var(--ofs-font-sans);
+}

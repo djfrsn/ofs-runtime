@@ -70,7 +70,11 @@ function recentTasks(ctx: UiContext): RecentTaskView[] {
       };
       if (facts.ticket !== undefined) view.ticket = facts.ticket;
       if (facts.name !== undefined) view.name = facts.name;
-      const { finishedByHand } = stepInRow(task, index.stepIns.get(task.id));
+      const { finishedByHand } = stepInRow(
+        task,
+        index.stepIns.get(task.id),
+        index.nearMatches.get(task.id),
+      );
       if (finishedByHand !== undefined) view.finishedByHand = finishedByHand;
       return view;
     });

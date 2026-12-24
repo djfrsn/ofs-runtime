@@ -3,6 +3,7 @@
  * the events appended since the last read (the log is append-only, so nothing read changes).
  */
 import { z } from "zod";
+import { NEAR_MATCH_EVENTS } from "../../exec/resolution.js";
 import type { Store } from "../../exec/store.js";
 import {
   emptyFacts,
@@ -19,6 +20,7 @@ import {
   type TaskFacts,
   type TurnCost,
 } from "../../numbers/index.js";
+import { foldNearMatch, type NearMatchFacts } from "./api/near-match-facts.js";
 import {
   foldStepIn,
   STEP_IN_EVENT_TYPES,
@@ -39,6 +41,7 @@ const INDEX_EVENT_TYPES: readonly string[] = [
     ...GATE_ANSWER_EVENT_TYPES,
     ...STAGE_EVENT_TYPES,
     ...STEP_IN_EVENT_TYPES,
+    ...NEAR_MATCH_EVENTS,
   ]),
 ];
 
@@ -52,6 +55,8 @@ export class FactoryIndex {
   readonly gateAnswers = new Map<string, GateAnswerFact>();
   /** What people did to a task from outside the factory, by task id; no entry where nobody did. */
   readonly stepIns = new Map<string, StepInFacts>();
+  /** The near match of a task that waits or was confirmed, by task id; no entry for any other. */
+  readonly nearMatches = new Map<string, NearMatchFacts>();
 
   private readonly store: Store;
 
@@ -85,7 +90,9 @@ export class FactoryIndex {
       });
       return;
     }
-    foldStepIn(this.stepIns, taskId, event);
+    // Whoever confirms one answers what the factory asked, and steps in no more than at a gate.
+    if (!foldNearMatch(this.nearMatches, taskId, event))
+      foldStepIn(this.stepIns, taskId, event);
     let facts = this.facts.get(taskId);
     if (!facts) {
       facts = emptyFacts(taskId);

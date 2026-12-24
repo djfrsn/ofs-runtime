@@ -5,6 +5,7 @@ import {
   FIELDS_ABSENT,
   FINISHED,
   FIVE_THOUSAND,
+  LOOK_FINISHED,
   LONG_NAMES,
   NO_TASK,
   NO_TASK_NO_RUNNER,
@@ -26,6 +27,10 @@ export const BENCH: PageBench = new Map([
       at: "tasks?status=failed",
       answers: ONE_OF_EACH,
     },
+  ],
+  [
+    "looks-finished",
+    { name: "Two tasks that look finished", answers: LOOK_FINISHED },
   ],
   [
     "complete",
