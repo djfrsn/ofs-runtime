@@ -173,36 +173,36 @@ import ${JSON.stringify(base.href)};
   it("read commands load their own dependencies within the module ceilings", () => {
     const { home, repo, factory, task } = homeWithTasks();
     // Each pair pins the built modules and the bundle respectively.
-    // The work pool (D-work-pool-13) raised the built side by two: the file that declares
+    // The work pool (1110) raised the built side by two: the file that declares
     // `ofs exec` and `ofs pool`, and `registry/limits-config.ts`, where `limits.work` is read
     // (`config.ts` had no room). `doctor`, which assembles a factory, loads the executor's side
     // of the pool as well (`exec/work.ts`): three built, two bundled. `tasks` loads one more
     // file of the bundle: it can read the pool when a task runs, and the bundler cuts what that
     // shares with the rest into a file of its own.
-    // What was done from outside (D-intervention-3) raised the built side by three: the files
+    // What was done from outside (769) raised the built side by three: the files
     // that declare `ofs take` and `ofs note`, and `exec/intervened.ts`, with which every reader
     // of a task or of its log puts `task.intervened` into words; the bundle by that last one. The
     // commands that read neither load the two declarations more.
-    // Tasks that go first (D-goes-first-3) raised both sides by one for the commands that open
+    // Tasks that go first (702) raised both sides by one for the commands that open
     // `runtime.db`: `runtime/slots.ts`, who may take a run slot, for which `machine.ts` had no room.
-    // The findings of a task (D-guarantee-stage-2) raised both sides by one for each command that
+    // The findings of a task (707) raised both sides by one for each command that
     // loads the task's detail or the words of its log: `exec/findings.ts`, which reads the event.
-    // What the runtime notices of a push and a merge (D-noticed-1) raised `doctor`, which loads the
+    // What the runtime notices of a push and a merge (877) raised `doctor`, which loads the
     // executor and the delivery, by the three files that hold it: `exec/intervention-noticed.ts`,
     // `exec/intervention-landing.ts` and `deliver/pushed.ts`.
-    // Why a request was refused (D-refusal-reasons-1) raised both sides by one for each command
+    // Why a request was refused (941) raised both sides by one for each command
     // that loads the task's detail or the words of its log: `exec/refusals.ts`, which reads the
     // event. `doctor`, which loads the agent driver, loads the six files that decide and answer a
     // request: `harness/permissions-decide.ts`, `-paths`, `-text`, `-line`, `-saved`, `-answer`.
     // A command that only checks the machine config loads none of the six.
-    // The rounds the target caused (D-target-round-1) raised both sides of `doctor`, which loads
+    // The rounds the target caused (1020) raised both sides of `doctor`, which loads
     // the executor, by two: `exec/visit-entry.ts`, whether a stage may be entered once more, and
     // `exec/target-round.ts`, which entries the limit does not count.
-    // The model of past turns (D-model-version-2) raised the built side by one: the file that
+    // The model of past turns (851) raised the built side by one: the file that
     // declares `ofs correct-models`. `doctor`, which loads the agent driver, loads one more on
     // both sides: `model/session-total.ts`, a turn's own share of its session's cost, which the
     // driver and the spend report read alike.
-    // The line `agent watch` (D-agent-children-3) raised both sides of `doctor` by two, on Windows
+    // The line `agent watch` (481) raised both sides of `doctor` by two, on Windows
     // only, where it is listed: `doctor/agent-watch.ts` and `harness/agent-watch-windows.ts`.
     const agentWatch = process.platform === "win32" ? 2 : 0;
     const commands = [

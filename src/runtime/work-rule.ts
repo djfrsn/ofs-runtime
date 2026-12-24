@@ -1,5 +1,5 @@
 /**
- * Who goes next in the work pool (D-work-turns-1). Pure: every process that waits computes the
+ * Who goes next in the work pool (1113). Pure: every process that waits computes the
  * same answer from the same rows.
  *
  * Waiters are served in the order of their party's (a task's, or a shell command's) last grant,
@@ -10,7 +10,7 @@
  *
  * The waiters of an urgent party go before all others, by that same order among themselves, and
  * no other one passes them while they are short of units. Only a waiter that has waited
- * `urgentPassMs` goes before them, by arrival (D-goes-first-4).
+ * `urgentPassMs` goes before them, by arrival (703).
  */
 import type { Weight } from "../exec/work.js";
 import {

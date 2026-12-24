@@ -155,7 +155,7 @@ export function mappedHarness(
 /**
  * The machine's role mappings for one factory: the ones the config holds, and for every role a
  * worker declares that it does not hold, a default from the harness this machine chose
- * (D-harness-detect-2, `defaultRole`): the chosen harness and its model for that kind of role,
+ * (736, `defaultRole`): the chosen harness and its model for that kind of role,
  * and for `reviewer` another harness than the `implementer`'s when one is set up. A mapping a
  * person wrote always wins.
  */

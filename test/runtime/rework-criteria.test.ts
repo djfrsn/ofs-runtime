@@ -255,7 +255,7 @@ describe("an edge into a stage that comes after the gate's own", BESIDE, () => {
     w.gateId = gateIdFrom(plain.out);
     // The task has been in `fix` now, and the log still cannot tell it from a next step that
     // is taken once more (a landing tried again): undeclared, neither is back
-    // (D-real-data-faults-1).
+    // (932).
     await refused(
       w,
       ["rework", "--criteria", file],

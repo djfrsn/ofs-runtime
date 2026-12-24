@@ -332,7 +332,7 @@ document's own inline scripts run and nothing else: `sandbox allow-scripts`, `de
 `script-src 'unsafe-inline'`, `style-src 'unsafe-inline'`, `img-src`, `media-src` and `font-src`
 of `data:` and `blob:`, `connect-src 'none'`, `frame-src 'none'`, `worker-src 'none'`,
 `object-src 'none'`, `base-uri 'none'`, `form-action 'none'`, `frame-ancestors 'self'`
-(decisions D-document-scripts-1 and 2).
+(decisions 636 and 2).
 
 An unknown name or version is a 404; a name with path characters — a slash written as
 one or as `%2F` — or a malformed `%` is a 400 and reaches no file system (a `..` segment written as
@@ -348,7 +348,7 @@ frame. It cannot read the control room's page or reach the page's own address wi
 authority. In the page, where its scripts run, a script can do the same without the reader, only
 to an address of the control room itself (the page's `frame-src 'self'` refuses any other), and
 it can open a peer connection (WebRTC), which no policy of a browser refuses today: decision
-D-document-scripts-3 lists what the frame does not protect against.
+638 lists what the frame does not protect against.
 
 ## Security model
 
@@ -728,8 +728,8 @@ ofs start --serve --host 10.0.0.5      # refused unless OFS_ACCESS_TOKEN_SHA256 
 `ofs start --serve` runs the runner and the server of `ofs ui` with one command, one lock
 and one stop ([`cli.md`](cli.md#ofs-start---drain---serve---port-n---host-address)). It is the
 proof of two rows of [the direction](design/direction.md#decisions): the runner and the server
-together, and a hosted mode that refuses to start open (decisions D-hosted-proof-1 to
-D-hosted-proof-4). Sign-in and roles are not built.
+together, and a hosted mode that refuses to start open (decisions 740 to
+743). Sign-in and roles are not built.
 
 **Two processes, one of them in charge.** The server runs in a process of its own
 (`ofs control-room`), which the runner starts and supervises (`src/cli/actions/supervise.ts`):
@@ -778,7 +778,7 @@ The runtime is given the digest when it starts, never the token: nothing in its 
 files or its output is a credential, and an agent that reads them learns nothing it can send. It
 does read the token from each request's header, to hash it, and keeps neither. That is where the
 rule "the runtime never reads a credential value" ([`CONTRIBUTING.md`](../CONTRIBUTING.md)) is
-bent, and it is the owner's to accept (decision D-hosted-proof-4). So
+bent, and it is the owner's to accept (decision 743). So
 the token must be one that cannot be guessed from its digest: make it with
 `openssl rand -hex 32`, and never choose it by hand.
 

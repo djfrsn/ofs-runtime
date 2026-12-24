@@ -1,6 +1,6 @@
 /**
  * Which fetches of a target branch start, and what is said of one that fails (`target-fetch.ts`,
- * D-found-work-5). Git is played here; `found-work.test.ts` runs the real one in a runner.
+ * 668). Git is played here; `found-work.test.ts` runs the real one in a runner.
  */
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

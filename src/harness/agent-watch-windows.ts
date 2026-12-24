@@ -1,5 +1,5 @@
 /**
- * The watch on an agent on Windows (docs/harness.md, D-agent-children-2). Windows has no process
+ * The watch on an agent on Windows (docs/harness.md, 480). Windows has no process
  * groups and gives process ids out again, so the watch is a small program that puts the agent in a
  * job object: the system itself counts every process the agent starts from then on as the job's,
  * whatever becomes of the process in between, and ends the whole job at once.

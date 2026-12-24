@@ -364,11 +364,11 @@ export interface RetrySpec {
   maxRuns?: number;
   /** Counted from the first start of the command in this visit of the stage. */
   timeoutSeconds?: number;
-  /** How long what the command says it waits for may stay the same (D-progress-wait-1). */
+  /** How long what the command says it waits for may stay the same (919). */
   unchangedSeconds?: number;
   /**
    * The interval grows: after run `n` of a visit the wait is `intervalSeconds * factor^(n-1)`
-   * seconds, at most `maxSeconds` (`x-ofs.run.retry.backoff`, D-land-7). Absent: every wait is
+   * seconds, at most `maxSeconds` (`x-ofs.run.retry.backoff`, 792). Absent: every wait is
    * `intervalSeconds`.
    */
   backoff?: { factor: number; maxSeconds: number };
@@ -397,7 +397,7 @@ export interface RunSpec {
   retry?: RetrySpec;
   /**
    * The factory says a run of this command the runtime did not see end may be run again
-   * (`x-ofs.run.rerun`, D-land-2): its command decides each run from what is there, so a second
+   * (`x-ofs.run.rerun`, 787): its command decides each run from what is there, so a second
    * run does nothing twice. Absent, the crash rule holds and such a task fails (decision 244).
    */
   rerun?: true;

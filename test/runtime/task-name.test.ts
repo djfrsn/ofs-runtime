@@ -1,5 +1,5 @@
 /**
- * A task's friendly name (`ofs run --name`, D-names-1): where it is shown and returned, what a
+ * A task's friendly name (`ofs run --name`, 859): where it is shown and returned, what a
  * task without one looks like, the names that are refused, and `ofs gates` with its older name
  * `ofs inbox`.
  */

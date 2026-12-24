@@ -1,5 +1,5 @@
 /**
- * Which agent a machine is set up for (`chooseHarness`, D-harness-detect-1) and the home's env
+ * Which agent a machine is set up for (`chooseHarness`, 735) and the home's env
  * file (`withEnvFile`). Only names are looked at: every value here is made up.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";

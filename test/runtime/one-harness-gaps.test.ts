@@ -1,5 +1,5 @@
 /**
- * Two machines the variables of an agent do not describe (decisions D-harness-gaps-1 and -2):
+ * Two machines the variables of an agent do not describe (decisions 738 and -2):
  * agents signed in by their own login, which the person lists in `OFS_HARNESSES`, and a machine
  * whose only credential is an API key written in the home's env file. Each runs the sample
  * factory as `one-harness.test.ts` does, with the scripted agent and no model call.

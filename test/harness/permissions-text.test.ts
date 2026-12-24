@@ -1,5 +1,5 @@
 /**
- * The rules about commands look at commands (decisions D-refusal-reasons-2 and -3): what is text in
+ * The rules about commands look at commands (decisions 942 and -3): what is text in
  * a command line is not read as a redirect, a path or a subcommand, and nothing that is refused
  * rightly becomes allowed by it.
  */

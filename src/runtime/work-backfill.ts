@@ -1,5 +1,5 @@
 /**
- * Which waiter may go before one that is past the pass limit (D-backfill-1): one that is expected
+ * Which waiter may go before one that is past the pass limit (517): one that is expected
  * to have ended before the other could start anyway, and that takes only units the other can do
  * without should it not have. Pure, as `work-rule.ts` is, which walks the waiters and asks here.
  */
@@ -77,7 +77,7 @@ export interface Bar {
   until: number;
   /**
    * The units they can do without in whatever order the commands ahead of them end: what goes
-   * before them takes no more, so one that never ended would not make them wait (D-backfill-2).
+   * before them takes no more, so one that never ended would not make them wait (518).
    */
   spare: number;
 }

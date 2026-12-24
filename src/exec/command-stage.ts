@@ -166,7 +166,7 @@ const STAGE_TIMEOUT_ENV = "OFS_STAGE_TIMEOUT_SECONDS";
  * `OFS_TASK_BASE`, which it sets after the cleaned environment is built (`task-base.ts`), the
  * agent-session marker, which is what stops a command the runtime started inside an agent session
  * from answering its own gate (decision 222), `OFS_UNITS`, the units of the work pool the
- * command holds (D-work-pool-7), and `OFS_HOME`, the runtime's own home (`command-env.ts`).
+ * command holds (1104), and `OFS_HOME`, the runtime's own home (`command-env.ts`).
  * `ofs validate` refuses them by name.
  */
 export const RESERVED_ENV_NAMES: readonly string[] = [
@@ -317,7 +317,7 @@ const WAITING_NOTE_MAX = 200;
 
 /**
  * What a run that asked to be run again says it waits for: the `waiting` text of its outputs
- * file, as one line (docs/execution.md, D-land-1). The file is emptied before the next run, so
+ * file, as one line (docs/execution.md, 786). The file is emptied before the next run, so
  * this is the only thing ever read from it after such a run. Anything else there, and a file
  * that is not one JSON object, gives no note: a wait never fails for what it says.
  */

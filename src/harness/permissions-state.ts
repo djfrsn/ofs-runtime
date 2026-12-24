@@ -103,7 +103,7 @@ export function runtimeStateRules(
 // The words of a command line
 // ---------------------------------------------------------------------------
 // The policy counts a word with a `$` as outside the workspace, except one that cannot name a path
-// outside (decision D-safe-expansion-1). Exactly these expansions are safe: `$?`, `$!`, `$$`, `$#`,
+// outside (decision 983). Exactly these expansions are safe: `$?`, `$!`, `$$`, `$#`,
 // `$-`, and `$(( … ))` over digits, blanks, operators, parentheses and these parameters; and only
 // in a word whose other text is on the list of `SAFE_WORD`, which holds no `/` and no expansion.
 

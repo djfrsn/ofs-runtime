@@ -1,5 +1,5 @@
 /**
- * The near match of a failed task (docs/cli.md, "A near match"; D-near-match-1 and 2): what the
+ * The near match of a failed task (docs/cli.md, "A near match"; 860 and 2): what the
  * runner records of a commit that holds most of the task's change, and what it leaves. It resolves
  * nothing by it. The answers are in `near-match-answer.test.ts`.
  */

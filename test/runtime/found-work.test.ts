@@ -1,6 +1,6 @@
 /**
  * The runner resolves a failed task whose work reached its target branch by another road
- * (docs/cli.md, "Resolved by the runtime"; D-found-work-1). The target's tip is moved here as a
+ * (docs/cli.md, "Resolved by the runtime"; 664). The target's tip is moved here as a
  * fetch or a merge moves it: by changing the ref of the checkout.
  */
 import { readFileSync, writeFileSync } from "node:fs";

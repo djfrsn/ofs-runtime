@@ -1,4 +1,4 @@
-/** The line `agent watch` of `ofs doctor` on Windows (docs/harness.md, D-agent-children-3). */
+/** The line `agent watch` of `ofs doctor` on Windows (docs/harness.md, 481). */
 import { tryWatch } from "../harness/agent-watch-windows.js";
 import type { DoctorCheck } from "./types.js";
 

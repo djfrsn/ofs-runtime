@@ -42,7 +42,7 @@ describe("examples", () => {
     const mapped = await cli(["validate", "examples/review-factory"], { home });
     expect(mapped.code, mapped.out).toBe(0);
     expect(mapped.out).not.toContain("roles/partial");
-    // A role this machine does not map resolves by default (D-harness-detect-2).
+    // A role this machine does not map resolves by default (736).
     writeRoles(home, { worker: ANTHROPIC_ONLY["worker"]! });
     const partly = await cli(["validate", "examples/review-factory"], { home });
     expect(partly.code, partly.out).toBe(0);

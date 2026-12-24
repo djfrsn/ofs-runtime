@@ -18,7 +18,7 @@ network or sign-in.
 
 CI runs the gate (`.github/workflows/ci.yml`) on pull requests, in the merge queue and on every push to main, on Linux and on Windows, in parts that
 run side by side. It is the same work as `npm run check`, cut so that no runner waits for
-another (decisions D-check-recut-1 to D-check-recut-6).
+another (decisions 554 to 559).
 
 | Job | Runs | Where |
 | --- | --- | --- |
@@ -93,7 +93,7 @@ binaries.
 
 **It is a workflow of its own.** The forge runs a workflow run's failed jobs again only when the
 whole run has ended, and the task that mends main waits for that. In one workflow with the gate, this
-suite, which is not required, kept a red required check waiting (D-main-red-9).
+suite, which is not required, kept a red required check waiting (828).
 
 **Four runners share the files.** On 2026-12-24 the suite no longer fitted its ceiling of 28
 minutes: 1,485 tests, each a visit of a page of about 0.9 seconds on a runner, spread over
@@ -327,7 +327,7 @@ against its pin of 1,206 and was over it in 7 of them, while the median of all 2
 `gate-windows` took 2,338 to 3,582 s against 3,262 over 22 runs, was over in 6, and its median was
 2,876 s. Two commits that differ in two test files measured 1,114 and 1,294 s. Several issues and
 paid tasks came from a slow set of machines. So `ask` decides like this, for a suite's total and
-for each file alike (`quality/time-median.ts`, D-time-median-1):
+for each file alike (`quality/time-median.ts`, 1066):
 
 - **The median of ten runs of main** is held against the pin: the present run and the nine newest
   finished ones whose report can be read, among the last 30 runs. Asked after each run of the two
@@ -432,7 +432,7 @@ at rest is read on the visit a third already made): two runs after that added up
 
 It went over the pin the same day (1,717 s over 66 files). 316 visits that opened a page's state a
 second time, in dark, were then taken out: the state is loaded once and read in both schemes. The
-three files that read every section load them in one page (D-browser-visits-1, D-browser-visits-2). Each of
+three files that read every section load them in one page (550, 551). Each of
 the 20 files run alone on one Mac, before and after: 782 s and 587 s added up. That is not a
 measurement of CI's runners, so no pin was lowered from it.
 
@@ -578,7 +578,7 @@ test process only, not what a launched program starts in turn.
 What the runtime itself starts is most of it. Before this pin one run of the root suite started
 26,692 programs: 23,626 were `git`, and 24,316 of the 26,692 came from `src/`. A launch costs about
 72 ms on Windows and 12 ms elsewhere. Since then the runtime reads where a repository is, `HEAD`,
-`MERGE_HEAD` and a branch from git's files (`src/registry/git-files.ts`, D-git-files-1).
+`MERGE_HEAD` and a branch from git's files (`src/registry/git-files.ts`, 695).
 
 Counted over the whole root suite on one Mac, the commit before the change and the change itself:
 

@@ -236,7 +236,7 @@ export interface WorkspacePreparedPayload {
 /**
  * The work of a failed or cancelled task is done: a person finished it **by hand** (`ofs resolve`,
  * decision 335), or the runtime found it in its target branch (`actor.kind` is `runtime`,
- * D-found-work-1). Why it counts as done, and the commit the work is in when one is named. The
+ * 664). Why it counts as done, and the commit the work is in when one is named. The
  * task's status does not change, and a later `task.retried` ends the resolution
  * (`resolution.ts`).
  */

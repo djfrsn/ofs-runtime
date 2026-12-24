@@ -1,5 +1,5 @@
 /**
- * A task's worktree whose `git worktree add` was killed (D-dead-lock-4, D-dead-lock-5).
+ * A task's worktree whose `git worktree add` was killed (601, 602).
  *
  * git marks its folder under `.git/worktrees/` as `initializing`, makes the worktree's folder,
  * writes where it is, and then its `.git` file, its HEAD, its files and its index. Killed before

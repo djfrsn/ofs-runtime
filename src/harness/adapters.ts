@@ -246,7 +246,7 @@ export function locateAdapter(
 
 /**
  * What a person whose only agent is another one reads when the chosen harness is not signed in
- * and no variable of theirs chose it: one signed-in agent is enough (D-one-harness-1), and one line of the
+ * and no variable of theirs chose it: one signed-in agent is enough (884), and one line of the
  * home's env file names it. A line for `ofs doctor`. Names the agents installed here as
  * programs; empty when there is none.
  */

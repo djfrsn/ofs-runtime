@@ -360,7 +360,7 @@ function entryStageOf(
   return proposing ?? asked;
 }
 
-/** A factory that delivers needs `gh` before its task exists (D-harness-detect-3). */
+/** A factory that delivers needs `gh` before its task exists (737). */
 function refuseWithoutTools(runtime: Runtime, prepared: FactoryRuntime): void {
   const noTool = deliveryToolRefusal(prepared.effective, {
     parent: runtime.env,

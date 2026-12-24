@@ -1,6 +1,6 @@
 /**
  * The published events: the small set of facts about tasks that a plugin, or another reader
- * outside the runtime, may see (docs/published-events.md, D-direction-3). The runtime's own log
+ * outside the runtime, may see (docs/published-events.md, 630). The runtime's own log
  * (`src/exec/events.ts`) stays private and may change; these shapes are a promise.
  *
  * Within a version only an optional field may be added. A change of meaning is a new version with

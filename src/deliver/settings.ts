@@ -66,7 +66,7 @@ export const DELIVER_OUTPUT_SCHEMA: JsonObject = {
  * (`x-ofs.deliver.artifacts`, docs/delivery.md). Three switches rather than one, because the three
  * kinds say different things to a reader and a factory that wants the spec on the pull request
  * does not always want the whole evidence sheet beside it (345). The documents can also be chosen
- * by name (D-named-documents-1). Each kind is off by default; a stage that turns none on publishes
+ * by name (858). Each kind is off by default; a stage that turns none on publishes
  * nothing and makes no extra call.
  */
 export interface ArtifactsSpec {
@@ -91,7 +91,7 @@ export interface DeliverSpec {
   sync?: true;
   /**
    * Entered again at the commit it delivered last, the stage makes no turn and delivers with the
-   * words of that delivery (`x-ofs.deliver.reuse`, docs/delivery.md, D-land-3). Off unless set.
+   * words of that delivery (`x-ofs.deliver.reuse`, docs/delivery.md, 788). Off unless set.
    */
   reuse?: true;
   /**

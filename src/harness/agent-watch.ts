@@ -1,6 +1,6 @@
 /**
  * Starts an agent so that what it started does not outlive the process that started it, however
- * that one ended (docs/harness.md, D-agent-children-1). On macOS and Linux each agent has a watch:
+ * that one ended (docs/harness.md, 479). On macOS and Linux each agent has a watch:
  * a small shell beside it, in a process group of its own, that sleeps in a read on a pipe only the
  * starter holds open, as the watch on a command does (`src/exec/commands.ts`).
  *

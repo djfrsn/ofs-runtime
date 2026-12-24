@@ -448,9 +448,9 @@ digits and hyphens, and at least one of them; `ofs validate` refuses anything el
 (`x-ofs/invalid-task-tag`).
 
 - **The setting is in the factory's file**, not in the machine's config: the file travels with the
-  repository, so every machine that works on it writes and reads the same tag (D-task-tag-1).
+  repository, so every machine that works on it writes and reads the same tag (1040).
 - **`ofs-task:` and `Task:` are always read too**, whatever the setting and in any case. The runtime
-  wrote `Task:` before, and commits of other machines may carry either (D-task-tag-2).
+  wrote `Task:` before, and commits of other machines may carry either (1041).
 - **A task is found by the tag of the factory's files it ran under.** After the tag was changed, a
   task that failed before is still found by its old one.
 
@@ -499,7 +499,7 @@ A name is compared whole, upper and lower case included, with the name the task 
 under ([execution.md](execution.md#documents-of-a-task)); it is no pattern. It says nothing about
 who attached the document: one that a person attached under a listed name is published too. A name
 the task has no document for publishes nothing and records nothing, and a document that is not in
-the list is not recorded as skipped (D-named-documents-1). `ofs validate` refuses a value that is
+the list is not recorded as skipped (858). `ofs validate` refuses a value that is
 none of the three forms and an entry that is no string (`schema/type`), and the same name twice
 (`schema/unique-items`).
 
@@ -598,7 +598,7 @@ request for that. The delivery sees it before it asks the forge and records it: 
 `deliver.nothing`, with the base and the commit of the base that holds the work. It pushes
 nothing, opens no pull request and calls `gh` for nothing (only a task
 [on top of another one](#a-task-on-top-of-another-task) asks first which branch is its base). It is
-not a failure, so the attempt stands and the agent is not asked again (D-nothing-to-deliver-1).
+not a failure, so the attempt stands and the agent is not asked again (871).
 
 **What is compared.** The last commit of the task with the target. A stage that
 [syncs](#syncing-with-the-target-branch) has compared the two already, and the delivery reads the
@@ -610,7 +610,7 @@ makes no fetch to renew it: a merge the checkout has not seen is not found this 
 then asks the forge as ever. A merge of the base that a sync made is no work of the task's and does
 not count. A worker can move the remote-tracking branch, so where that
 one says that commits of the task are on the base, the base is fetched and compared before it is
-believed. When git cannot say, the delivery goes on as ever (D-nothing-to-deliver-3).
+believed. When git cannot say, the delivery goes on as ever (873).
 
 **The outputs** of the stage then hold, in place of `pullRequest`:
 
@@ -622,7 +622,7 @@ believed. When git cannot say, the delivery goes on as ever (D-nothing-to-delive
 Both are the runtime's, like `pullRequest`: a turn that writes one of them is not believed.
 
 **What follows is the blueprint's.** An edge reads the output like any other
-(D-nothing-to-deliver-2):
+(872):
 
 ```yaml
 to:
@@ -644,7 +644,7 @@ criteria on the files as they are. An approval completes the task by way of `not
 no visit to `ship` or `land`; a review that asks for changes goes to `implement` with its findings.
 `deliver` has no such edge: when it is the one that finds nothing (somebody merged the early pull
 request meanwhile, or the early checks are off), the task goes on to `ship`, and the landing, which
-needs the pull request, fails once and says why (D-nothing-to-deliver-4).
+needs the pull request, fails once and says why (874).
 
 `ofs show` then says `status: completed: nothing to change; the work is on main as <commit>`, and
 the task's page says the same. A task that did deliver a pull request, which somebody then merged,
@@ -657,7 +657,7 @@ names the cause and what to do. `deliver.failed` carries the cause as one word:
 
 | Cause | What happened |
 | --- | --- |
-| `gh-missing`, `git-missing` | The tool is not on the `PATH` of the commands the runtime runs. A missing `gh` is found earlier when it can be: a task of a factory that declares a delivery is refused before it exists (`ofs run` says so and starts nothing), so this cause is a `gh` that went missing while the task ran (D-harness-detect-3) |
+| `gh-missing`, `git-missing` | The tool is not on the `PATH` of the commands the runtime runs. A missing `gh` is found earlier when it can be: a task of a factory that declares a delivery is refused before it exists (`ofs run` says so and starts nothing), so this cause is a `gh` that went missing while the task ran (737) |
 | `not-signed-in` | `gh` is there and not signed in for the host; the message gives the `gh auth login` command |
 | `repository-unreachable` | `gh` cannot reach the repository (unknown, no access, or the checkout has no forge remote) |
 | `remote-moved` | The remote refused the push as not fast-forward |
@@ -818,7 +818,7 @@ attempt updates it instead of opening a second one (decision 314).
 The entry stage itself counts as such a guard, so entering at the review stage before a delivery
 is allowed: its review still runs. A gate of the delivering stage is no guard — a completion gate
 opens after the stage's work, and the delivery is part of that work. Nor is a gate that opens only
-when an agent asks for it (`x-ofs.openIf: requested`, D-blocked-5). Either refusal is a usage
+when an agent asks for it (`x-ofs.openIf: requested`, 536). Either refusal is a usage
 error (exit 2, an error result for `start_task`) and names the stage (decision 296).
 
 "Reached along the blueprint's edges" means the transitions the executor makes and no others:
@@ -881,7 +881,7 @@ allows one more round of the loop ([execution.md](execution.md#visits)). When th
 `x-ofs.atVisitLimit`, the runtime opens its `visit-limit` gate instead, on the delivering stage: it
 names the failed check, and its answers are `again` (one more round) and `stop`. None accepts, so
 there is no way around a failed check
-([execution.md](execution.md#the-gate-at-a-visit-limit), D-target-round-3).
+([execution.md](execution.md#the-gate-at-a-visit-limit), 1022).
 
 When the delivering stage syncs with its target ([below](#syncing-with-the-target-branch)), the
 starting commit is followed by the merge the runtime made in that visit: the checks expect the
@@ -1074,7 +1074,7 @@ too — a reworded row is kept twice — so only appending rows is safe there.
 A task that got help must not read as done autonomously because nobody wrote the help down. So the
 runtime records by itself what it can see of a person's push and merge: one `task.intervened`
 ([`events.md`](events.md#what-was-done-to-a-task-from-outside)) of the kind `push` or `merge`, with
-`by: runtime` and what it saw in `noticed` (D-noticed-1). The numbers count it as a time the task
+`by: runtime` and what it saw in `noticed` (877). The numbers count it as a time the task
 needed you, like one told with [`ofs note`](cli.md#recording-what-was-done-from-outside), and an act that was both
 told and noticed counts once.
 
@@ -1112,7 +1112,7 @@ is landing or a mend task that goes first, a batch that failed its check or lost
 person who must merge. The results `behind`, `failed` and `broken` say that the pull request did
 not land, so a merge found after one of them is recorded. A script of your own that merges and
 reports it in one run has to say `checked`, or its merge is recorded as somebody else's. With
-`LAND_BY: person` the merge is always a person's, so it is recorded (D-noticed-3).
+`LAND_BY: person` the merge is always a person's, so it is recorded (879).
 
 **What it cannot see:**
 
@@ -1131,7 +1131,7 @@ reports it in one run has to say `checked`, or its merge is recorded as somebody
 - A merge where the log leaves open whether the landing did it: once the runtime put the pull
   request in the merge queue, a merge counts as its own.
 - A check that was run again on the forge. Only a factory's own scripts read checks, and they do
-  not read who had one run again; asking would be one more call to the forge (D-noticed-4).
+  not read who had one run again; asking would be one more call to the forge (880).
 - A change of the machine's config, and who did any of it.
 
 Tell the runtime of those with `ofs note`.
@@ -1149,7 +1149,7 @@ both fails and the target is fetched alone.
 An agent tests on the one system it runs on. A fault that shows only on another is found by the
 forge's checks, and they start with the pull request: after the review and, where the delivery
 comes before the gate, about when a person is asked. A factory can start them **before** the
-review instead and wait for both (D-early-checks-1). Like the landing this is no setting of the
+review instead and wait for both (643). Like the landing this is no setting of the
 runtime: it is three stages of [`factory/`](../factory/factory.yaml) and the script
 [`factory/land/early.mjs`](../factory/land/early.mjs), and a factory without them is as before.
 
@@ -1166,7 +1166,7 @@ Where this section says that the task goes to `deliver`, it goes there by way of
 There is no third value that does not wait. The only later place that reads the forge's checks is
 the landing, and it reads those of the commit the delivery pushed: without the wait a failure
 would still come back after the gate, which is what the option is there to prevent
-(D-early-checks-2).
+(644).
 
 **What happens with `wait`:**
 
@@ -1194,7 +1194,7 @@ would still come back after the gate, which is what the option is there to preve
 | never start, because the pull request conflicts with `main` (the forge then runs none), or `main` requires no check | where the review says | `unused` |
 | are not read, because the task's branch was cut before `factory/land/early.mjs` was on `main` | where the review says, and `reason` says it | `unused` |
 
-**A failed job runs again once** (D-early-rerun-1). A job that the forge cut off at its ceiling, or
+**A failed job runs again once** (650). A job that the forge cut off at its ceiling, or
 a test that fails once on a slow machine, says nothing about the change, and a round of the
 implementer and the review costs more than one more run of the failed jobs. So the first red
 result of a commit whose review approved is not final; the second one is:
@@ -1243,7 +1243,7 @@ run of its failed jobs.
 - `ofs run --stage implement` is refused, because a delivery follows that stage without a review
   or a gate in between ([Where a task may start](#where-a-task-may-start)). A task that starts at
   the blueprint's own start is not affected.
-- `deliver` does not set `reuse: true` beside it (D-early-checks-4), so a return from the landing
+- `deliver` does not set `reuse: true` beside it (646), so a return from the landing
   to take in `main` has a turn.
 - At the visit limit of `implement` the gate shows the outputs of `early_result`. They carry the
   review's verdict and findings (`review`) beside what the checks said.
@@ -1267,7 +1267,7 @@ Whoever follows this repository's own factory sees a changed page of the control
 short recording with captions, attached to the task. Like the early checks this is no setting of
 the runtime. It is two command stages of [`factory/`](../factory/factory.yaml) between the approval
 and `deliver`, and the scripts in `factory/walkthrough/`; no model is called
-(D-walkthrough-1). To turn it off, write `deliver` for `pages_changed` in the two edges that name it.
+(1088). To turn it off, write `deliver` for `pages_changed` in the two edges that name it.
 
 1. **The steps.** The implementer of a change a person can see gives `walkthrough` in its outputs:
    two to eight steps as data, each with a caption and, where there is one, the criterion it
@@ -1285,7 +1285,7 @@ steps with the time each begins, the commit, and a still before and after the ch
 address that the task's base has too: the commit the branch was cut from, or the newest one of
 `main` that it has taken in since. A document is at most 2 MiB; the recording
 and the stills are held to 1,000,000 bytes, a third more as text, so that the recordings of six
-rounds fit in what a task may hold (D-walkthrough-7).
+rounds fit in what a task may hold (1094).
 
 | Kind | Pictures | |
 | --- | --- | --- |
@@ -1293,10 +1293,10 @@ rounds fit in what a task may hold (D-walkthrough-7).
 | `motion`, for a changed animation | 60 a second | and once more at a quarter of the speed |
 
 The page's clock stands still while a picture is taken, so a busy machine takes longer and misses
-none (D-walkthrough-5). The document says how many the browser did not give.
+none (1092). The document says how many the browser did not give.
 
 **On the pull request** this factory publishes the recording and no other document of a task
-(D-walkthrough-9): its delivering stage has `artifacts: { documents: [walkthrough.html] }` under
+(1096): its delivering stage has `artifacts: { documents: [walkthrough.html] }` under
 `x-ofs.deliver` ([Pull request artifacts](#pull-request-artifacts)). That gives the newest version of
 the recording to whoever can read the pull request, which on a public repository is everybody. It
 shows the made-up home of the tests and the workbench, never a factory of the machine. Taking the
@@ -1307,7 +1307,7 @@ document attached to the task, also those a person gave with `ofs run --attach`.
 browser writes the recording, in as much time as it lasts, and when that is too large the document
 shows a picture of each step. The document says which. Nothing is downloaded or installed for it.
 
-**When something is missing** the task goes on (D-walkthrough-3). A step whose part is not on the
+**When something is missing** the task goes on (1090). A step whose part is not on the
 page within five seconds is marked in the document and the next one is played. Without a browser,
 or when the pages cannot be built, the document holds the captions and the reason. Without a
 walkthrough there is no document. The outputs of the stage name each in `missing`, with the
@@ -1333,7 +1333,7 @@ way the factory names, watches what becomes of it, and ends the task only when t
 This is not a setting of the runtime. It is a
 [command stage that is run again later](execution.md#running-a-command-again-later), edges
 decided by its output, the delivery's own [sync](#syncing-with-the-target-branch), and a script,
-[`factory/land/queue.mjs`](../factory/land/queue.mjs) (D-merge-queue-1, D-land-4). A factory
+[`factory/land/queue.mjs`](../factory/land/queue.mjs) (836, 789). A factory
 with another forge writes another script; a factory with none lands with git alone
 ([Landing on the factory's own check](#landing-on-the-factorys-own-check)) or declares no such
 stage, and behaves exactly as before. While a task lands it is `waiting_retry`: no agent session is open,
@@ -1344,7 +1344,7 @@ the task is `running` and holds a run slot for the whole check
 This repository's own factory lands its tasks this way since 2026-12-23.
 
 **What "completed" means is declared**, by `LAND_COMPLETE` in the stage's environment
-(D-land-5):
+(790):
 
 | `LAND_COMPLETE` | The task is `completed` |
 | --- | --- |
@@ -1361,14 +1361,14 @@ itself and pushes it ([Landing on the factory's own check](#landing-on-the-facto
 
 **What follows a failed check** is `LAND_RERUN`: `once` (the default) has the forge run the failed
 jobs of the commit again the first time and waits for them; `never` ends the landing as `failed`
-at the first failure (below, "When the pull request's own checks fail"; D-land-rerun-1).
+at the first failure (below, "When the pull request's own checks fail"; 785).
 
 **A factory that adds this stage lets the runtime merge a pull request on a person's gate answer.
 A task whose gate did not open must not reach a stage that merges.** So the edge to the stage
 carries the accepting answer as its condition, and the edge without a condition, which is the one
 a gate that did not open falls to, goes to a stage that only waits (`LAND_BY: person`) or to `end`.
 A factory whose own rule is what keeps the gate shut (`x-ofs.openIf`) may send that edge to the
-landing too, which is what this repository's factory does (D-land-6):
+landing too, which is what this repository's factory does (791):
 
 ```yaml
 deliver:
@@ -1448,7 +1448,7 @@ factory whose script is not in the repository it changes names it where it is on
 
 **One run is one step.** What to do is read from the pull request on the forge each time, never
 from a file, so a second run and a run after a crash do the same thing (`rerun: true` says so
-to the runtime, D-land-2). In order:
+to the runtime, 787). In order:
 
 | The pull request | What the run does | The task says (`waiting`) |
 | --- | --- | --- |
@@ -1478,15 +1478,15 @@ clocks; what the queue did before it was answered by an earlier visit.
 fetches the target and merges it with git as this checkout is configured — a file that merges by
 `union` here is a conflict to the forge, which is how a clean merge reaches this path at all. A
 merge git can make is checked by the stage's checks and pushed, and the stage's first edge returns
-to the landing: no person is asked and, with `reuse: true` (D-land-3; this repository's factory
-leaves it out, D-early-checks-4), no turn is made — the
+to the landing: no person is asked and, with `reuse: true` (788; this repository's factory
+leaves it out, 646), no turn is made — the
 stage is at the commit it delivered last, so it delivers with the words of that delivery. A real
 conflict goes through `rework` to the implementer, then through the factory's
 review and the delivery (which writes its words again: the commit changed) and back to the
 landing. The person who answered `ship` is not asked again on this path; a factory that wants
 that leaves the first edge of `deliver` out. In this repository's factory that edge holds only when a
 person did answer `ship`: a change its gate let through unasked goes through the stage `ship` once
-more, where the gate may open (D-main-red-16).
+more, where the gate may open (835).
 
 **When the pull request's own checks fail.** The first failure of the checks of a commit is
 followed by one more run of them, because a check fails for a slow machine or a flaky test more
@@ -1537,7 +1537,7 @@ request that moves up in the queue, or whose entry changes its state, starts the
 one that stands does not. The line leaves out how long the queue is, because a queue grows behind
 an entry that stands still. Any other change of the line counts too, a forge that does not answer
 for a moment included, so `retry.timeoutSeconds` is the upper bound (eight hours here). Both are
-the runtime's ([execution.md](execution.md#running-a-command-again-later), D-progress-wait-1);
+the runtime's ([execution.md](execution.md#running-a-command-again-later), 919);
 the script only says where the landing stands.
 
 **Every loop is bounded and in the log.** At most one rerun of a commit's failed checks; at most
@@ -1601,7 +1601,7 @@ or to merge, and to run a workflow's jobs again unless `LAND_RERUN` is `never`. 
 `LAND_BY: direct` lands a change on the strength of the check the factory runs on its own
 machine, without the forge's checks and without its merge queue. It is also how a factory with
 no forge at all lands: with no `gh` and no pull request, git and a remote are all it needs
-(D-land-direct-1). The script is [`factory/land/direct.mjs`](../factory/land/direct.mjs);
+(778). The script is [`factory/land/direct.mjs`](../factory/land/direct.mjs);
 `queue.mjs` hands the run to it when `LAND_BY` is `direct`, so the stage, its exit codes and its
 edges are the ones above, and nothing changes for a factory that does not ask for it.
 
@@ -1690,7 +1690,7 @@ heavy check takes its units itself, by being written as
 `ofs exec --weight <n> -- "<the check>"`; the time it waits for units then counts against the
 check's bound. `ofs` in a stage's command is always the runtime's own CLI, on the runner's
 home: the runtime puts it first on the `PATH` of every command it runs, so nothing has to be
-installed for it (D-direct-faults-3). `ofs pool` shows the check with its task.
+installed for it (625). `ofs pool` shows the check with its task.
 
 `LAND_COMPLETE`, `LAND_RERUN` and `LAND_MERGE_METHOD` are not read: a direct landing ends when
 the commit is on the base, and there is no check of the forge to run again.
@@ -1716,7 +1716,7 @@ the commit is on the base, and there is no check of the forge to run again.
 | the branch and the base's tip do not merge | `{ "result": "behind", "reason" }`: the delivery takes the base in, as for the queue | |
 | the base holds everything of the branch already | `{ "result": "merged", "commit": "<the base's tip>", "note" }`; nothing is pushed | |
 | `LAND_CHECK` is empty and the branch holds the base's tip | no check runs: the commit's tree is the branch's own, which the delivery's check ran on. `checked` in the outputs says so | |
-| `LAND_CHECK` is empty and the base moved since | `{ "result": "behind", "reason" }`: there is nothing to check the combination with, so the delivery's sync takes the base in and its checks run (D-land-direct-2) | |
+| `LAND_CHECK` is empty and the base moved since | `{ "result": "behind", "reason" }`: there is nothing to check the combination with, so the delivery's sync takes the base in and its checks run (779) | |
 | `LAND_CHECK` is set | runs it on the combination, whether the base moved since the delivery or not. When the base moves during the landing itself, see [below](#when-the-base-moves-during-a-landing) | |
 | the check fails, cannot be started, or passes its bound | `{ "result": "failed", "reason" }` with the end of its output (standard output and standard error in the order they were written, through one file beside the worktree; on Windows read from two pipes, so the end can be the end of either), at most 1,000 characters; the base is untouched. The factory's edge takes it to the gate, as a failed landing of the queue. With `LAND_RECHECK` a check that ran is looked into first ([below](#when-the-landing-check-fails)) | |
 | `LAND_RECHECK` is set, and less than 15 minutes ago this same commit of the branch met this same tip of the base and the tip failed the check too | exit 75; nothing is run | `landing: <base> at <commit> fails the check too, without this change; trying again later` |
@@ -1797,7 +1797,7 @@ finds it on the base says `merged` with it. Those references are removed after a
 #### This factory's delivery check
 
 The landing runs the whole check on main's newest commit plus the change before it pushes, so this
-factory's delivery does not prove the same first (D-light-delivery-1). Until 2026-12-24 it did, and
+factory's delivery does not prove the same first (800). Until 2026-12-24 it did, and
 again each time main moved while its check ran: between 07:30 and 14:25 UTC that day 23 tasks ran
 60 of these checks, 23 of them only because main had moved, for 215 minutes of checks and 175
 minutes of waiting for the work pool. After three such rounds the runtime refuses the attempt.
@@ -1839,7 +1839,7 @@ meanwhile is seen.
 By default the new combination gets the whole `LAND_CHECK` again. On a busy base that can go on for
 ever, so a factory can name a **short check**, `LAND_MOVED_CHECK`, for exactly this case: the full
 check passed on this change on an earlier tip, in this same run, and only the base's commits since
-are new (D-land-moved-1). When it passes, the landing pushes. When it fails, cannot be started or
+are new (780). When it passes, the landing pushes. When it fails, cannot be started or
 passes its bound, the full check runs on the same combination and decides, with `LAND_RECHECK` as
 ever: a change is never turned away by the short check.
 
@@ -1885,7 +1885,7 @@ Without a limit, as when the script is run by hand, it goes round for as long as
 ([`quality/moved-check.ts`](../quality/moved-check.ts)): the type checks of the root and `app/`, and the tests that changed or name a file
 that either side changed, by an import or by a relative path in quotes. A test that reaches a changed file only
 through another module does not run: following every import selects most of the suite for
-nearly any file of the runtime (D-land-moved-2). It took 14 to 37 seconds for commits of 8 and 15
+nearly any file of the runtime (781). It took 14 to 37 seconds for commits of 8 and 15
 files, and 81 for one of 35, on a busy machine. It does not run the linter and the other pins, the
 formatter, the coverage floor or the builds. The list in
 `LAND_MOVED_FULL_FILES` holds the package and lock files, the configuration of the build and of the
@@ -1897,7 +1897,7 @@ No real landing has used it yet: it ran against local repositories, and the shor
 
 One check for each change makes the third in line wait for three. With `LAND_BATCH` above 1 the
 landing that takes the slot takes the changes that wait along: **one check on all of them together,
-and one push of a commit for each** (D-land-batch-1). This factory's limit is 4.
+and one push of a commit for each** (773). This factory's limit is 4.
 
 **The line.** A landing that finds the slot held leaves a record in the slot's folder
 (`ofs-land/waiting/`): its task, its commit, since when it waits, and what names its commit on the
@@ -1974,7 +1974,7 @@ for any landing, and the line is still there.
 
 By default a failed `LAND_CHECK` is `failed`, and the factory's edge takes the task to a person.
 With `LAND_RECHECK` the script first finds out what the failure is, and nobody is asked about a
-flaky test, a broken base or a change that breaks it (D-land-recheck-1). `LAND_RECHECK` is a command of the factory's that runs again
+flaky test, a broken base or a change that breaks it (782). `LAND_RECHECK` is a command of the factory's that runs again
 what failed. It is run as `LAND_CHECK` is, with two variables: `LAND_RECHECK_OUTPUT` is the path of
 a file with the whole output of the failed check, and `LAND_RECHECK_ON` says whether this run is on
 the `change` or on the `base`. It is used for a change that fails alone, never for several
@@ -2018,9 +2018,9 @@ on Windows).
 
 A factory that turns it on writes that edge, and lets the first edge of its delivering stage take
 `in: [behind, broken]`: the repair was reviewed, so it goes back to the landing and the person who
-accepted the change is not asked again (D-land-recheck-3). Where a gate can let a change through
+accepted the change is not asked again (784). Where a gate can let a change through
 unasked, write the condition on the gate's answer instead, `{ gate: ship, of: ship, equals: ship }`, as this
-repository's factory does: a change nobody accepted then goes through the gate again (D-main-red-16).
+repository's factory does: a change nobody accepted then goes through the gate again (835).
 A person is asked when the visits of
 `land` run out (`maxVisits` with `atVisitLimit`). To turn it off, leave `LAND_RECHECK` out.
 
@@ -2033,7 +2033,7 @@ ends in `npm run check`, a chain that stops at its first failure, so it reads fr
 part failed, in the runtime or `app/`. When tests failed it runs their files alone, then the
 part they failed in once more in full, because a run with a failed test measures no coverage, and
 then every part the check had not reached. So a commit lands only when every part of the check has
-passed on it (D-land-recheck-2). When the output names no failed test (a type error, a pin, the
+passed on it (783). When the output names no failed test (a type error, a pin, the
 formatter), it fails at once and runs nothing. On the base's tip it installs the packages first,
 leaves out the files and the parts that the base does not have, and where no test failed runs the
 part that did: without that a type error of the change's would read as a broken base.
@@ -2060,7 +2060,7 @@ part that did: without that a type error of the change's would read as a broken 
 A change can break the target branch although it was checked: the forge runs its checks on
 another system, two changes meet, a test is flaky. This repository's factory has the parts to
 notice that and mend it, with scripts for everything but writing a fix. They are files of the
-factory, and the runtime knows nothing of them (D-main-red-1). `enabled` in the automation
+factory, and the runtime knows nothing of them (820). `enabled` in the automation
 [`self-healing`](../factory/automations/self-healing/automation.md) turns them on and off; here it is on.
 
 **The watch** is a [poll trigger](execution.md#poll-triggers),
@@ -2069,17 +2069,17 @@ forge's rules require on the target and goes back from its newest commit along t
 at most 30 commits in one query, past those nothing can be said of yet. The first commit with a
 failed required check, or with all of them passed, decides: a failure is one item, a pass nothing.
 A failed check counts as soon as it has ended itself, whatever else of its run still goes
-(D-main-red-11). So changes that land faster than checks end do not hide a red
+(830). So changes that land faster than checks end do not hide a red
 commit. When nothing can be said of any within the bound it lists nothing and says so on standard
 error. The item's key is a commit and a check, the one that ended first when several failed, and
 one key starts one task, ever. Without `gh`, or
 without a sign-in, it lists nothing, says so on standard error and ends with 0; a forge that was
-asked and did not answer fails the poll, which is tried again at its next due time (D-main-red-2).
+asked and did not answer fails the poll, which is tried again at its next due time (821).
 The automation's `stage: mend` is where the task starts.
 
 **One item for one red stretch.** The item is about the first red commit after the last green one,
 not the one that decided: what landed on a red target before anybody could know is red because of
-it, and starts no task of its own (D-main-red-7).
+it, and starts no task of its own (826).
 
 | On the target, oldest first | The item |
 | --- | --- |
@@ -2110,7 +2110,7 @@ commit is the mending that did not mend everything, or a landing after the task 
    workflow run reported, or a rerun the forge refuses for another reason, goes on and the facts say so.
 3. **Find the commit.** When the target has moved on and its newest commit is green, the result is
    `green` and the task ends. While landings are held and the checks of that newest commit still
-   run, the task waits for them: it may hold the mending already (D-main-red-8). Otherwise the suspects are the first-parent commits after the last
+   run, the task waits for them: it may hold the mending already (827). Otherwise the suspects are the first-parent commits after the last
    one whose required checks were green, up to the red one. One suspect is the commit. Several are
    bisected with `LAND_CHECK` in a scratch worktree, at most `MEND_BISECT_CHECKS` checks and
    `MEND_BISECT_SECONDS`. The commit counts as not found when the bound is reached, when no green
@@ -2125,11 +2125,11 @@ commit is the mending that did not mend everything, or a landing after the task 
 | Answer | What happens |
 | --- | --- |
 | `revert` | The task's branch is moved to the target's newest commit and gets the revert, whose message names the reverted commit, the failed check and, when known, the task as `Reverts-Task: <id>`. The task goes on to `deliver`, and from there through the `ship` gate to the landing, as every change of this factory does: the landing needs the pull request the delivery opens. A proven revert can pass the gate without a person ([below](#a-tree-is-checked-once)). No review stage reads it |
-| `fix` | The task goes to `implement` with the facts, and on through review, delivery and landing. The branch is not moved: when it was cut before the breakage, the outputs tell the implementer, as `start`, to merge the target's newest commit first and leave the merge uncommitted for the runtime (D-main-red-6) |
+| `fix` | The task goes to `implement` with the facts, and on through review, delivery and landing. The branch is not moved: when it was cut before the breakage, the outputs tell the implementer, as `start`, to merge the target's newest commit first and leave the merge uncommitted for the runtime (825) |
 | `ask` | The gate `mend` opens with the facts and the answers `revert`, `fix` and `stop`. `revert` makes the revert in the stage `mend_revert`, or ends the task as `green` when the target has moved on and is green by then; `stop` ends the task and leaves the target as it is |
 
 A `revert` that does not apply cleanly, or with which the check does not pass, becomes `fix`,
-also when a person asked for it (D-main-red-3). With any of the three answers the checkout's own
+also when a person asked for it (822). With any of the three answers the checkout's own
 record of the target (`refs/remotes/origin/main`) is brought up to the commit that was looked at,
 as a fetch would do.
 
@@ -2178,7 +2178,7 @@ not wait for them.
 
 **The `ship` gate** stays closed for a revert of the first row whose commit was the only suspect,
 after the rerun failed again, while `MEND_PROVEN_REVERT` of the stage `mend` is `land`
-(D-main-red-14). It stands beside `MEND_STRATEGY` in [`factory.yaml`](../factory/factory.yaml), where it is
+(833). It stands beside `MEND_STRATEGY` in [`factory.yaml`](../factory/factory.yaml), where it is
 `land`; with `ask`, which is also what a factory without the line gets, the gate treats it as any other
 change. The gate also decides as for any other change for a fix, for a revert that needed a check, when there were several suspects, when nothing was run again,
 when the target has moved since, and after a landing of this task that did not work out. The gate's
@@ -2187,7 +2187,7 @@ condition asks `mend.mjs unasked main`, which asks the forge about the commit on
 When the landing of a revert nobody was asked about ends `behind` or `broken`, the task comes back
 with another change. This factory's `deliver` therefore goes straight to `land` only when a person
 answered `ship` in the last visit of that stage (`{ gate: ship, of: ship, equals: ship }`). Any other
-delivery goes through `ship`, where the gate decides about the change as it is now (D-main-red-16).
+delivery goes through `ship`, where the gate decides about the change as it is now (835).
 
 **No task decides this for itself.** `mend.mjs` is a file of the task's own worktree. So the line in
 `factory.yaml` that asks it, at the delivery's check and at the gate, first compares every file under
@@ -2195,7 +2195,7 @@ delivery goes through `ship`, where the gate decides about the change as it is n
 newest commit as the delivery's sync logged it. With any difference the script is not run: the check
 runs, and the gate decides by its ordinary rule. A link in `factory/`, or in its place, is a difference
 wherever it leads; line ends written as CRLF are none. A revert that itself changes `factory/` is therefore
-checked at its delivery and asked about, proven or not (D-main-red-15). The target branch stands in that line too,
+checked at its delivery and asked about, proven or not (834). The target branch stands in that line too,
 and `MEND_PROVEN_REVERT` is read from the factory's file, which was just compared.
 
 **What is taken on trust.** The stage `mend` keeps a file in the worktree's git folder, which an agent
@@ -2223,7 +2223,7 @@ and one that needs a further full check gives the slot back. A mend task's own c
 held while the process it names is alive, and no process lives as long as a task. So the task
 leaves the slot naming a process that is always there (the machine's first; on Windows the
 system's own) with a time `MEND_HOLD_SECONDS` (28800) ahead: a hold that nobody gave back is
-taken over after that time and the slot's own bound (D-main-red-4). `mend.mjs land`, as the
+taken over after that time and the slot's own bound (823). `mend.mjs land`, as the
 landing's command, hands the slot to the task's own landing, and `mend.mjs release`, as a
 [step at the task's end](execution.md#steps-that-run-when-the-task-ends-x-ofsfinally), gives it
 back and takes the task out of the line. [`factory.yaml`](../factory/factory.yaml) has both beside `LAND_BY: direct`. Without them the task's own landing waits for its own

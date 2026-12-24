@@ -80,7 +80,7 @@ history 538 for eight polls, the columns of the form 585 and 485. What is left:
 | Controls of the form that work, filled in, and the file drawn | The same controls, off, with an example in grey where the board has a value; the file's card with its head and a sentence | The control room writes no file; nothing here is an automation of this factory. |
 | "Poll now", "Open in editor", "Run now", "Create" in full ink | The kit's look of a button that is off | They do nothing yet, and say "Not built yet". |
 | The line about the runner and the last card on `#fcfcfd` | `#fdfdfd`, the window's colour | No token is one step from the window; one level of 255. |
-| A card that is not polled at 86% | Only its picture is quieter | Words at 86% fall under the contrast the checks require (D-automations-10). |
+| A card that is not polled at 86% | Only its picture is quieter | Words at 86% fall under the contrast the checks require (503). |
 | The way back 16 px high | 19.5 px, its words 1 px lower | The kit's head; the title under it stands where the board's does. |
 | The form's line under its title on a line of 16 px | 20 px, 5 px lower; the form itself starts within 1 px of the board's | The kit's head. |
 | A text under the title with code in it, 41.5 px | 40.5 px, so all below is 1 px higher on one automation | The page's text has no code in it. |

@@ -430,7 +430,7 @@ which the server answers to a frame under the document's own policy (`sandbox al
 there; it has no origin, so no cookie, no storage and nothing of the page; and it can ask the
 network for no script, style, picture, frame or call, of this server or of another
 (`test/browser/next/task-document-scripts.test.ts` opens a document that tries each and reports
-it). What that does not stop is in decision D-document-scripts-3: above all a peer connection
+it). What that does not stop is in decision 638: above all a peer connection
 (WebRTC), which no policy of a browser refuses today. Markdown and plain text are read as text and
 shown preformatted. A video that an HTML document holds as a `data:` address plays in the frame
 with the browser's own controls (`test/browser/next/task-documents.test.ts` plays one).

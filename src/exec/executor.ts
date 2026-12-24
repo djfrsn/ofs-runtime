@@ -2229,7 +2229,7 @@ export class Executor {
     }
     const words = wordsBefore(this.store.eventsOf(taskId, GATE_WORDS_EVENTS));
     // A delivering stage entered again at the commit it delivered last makes no turn: the words
-    // of that delivery are its outputs, and its checks and the delivery follow (D-land-3).
+    // of that delivery are its outputs, and its checks and the delivery follow (788).
     const kept = keptWords({
       spec: settings.deliver,
       repair: phase.repair,
@@ -2610,7 +2610,7 @@ export class Executor {
     const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
     const cwd = commandCwd(rs.workspace.cwd, spec);
     // The wait for the work pool comes before `command.started`: a runner killed while it
-    // waits leaves no start without an end (the crash rule, D-work-pool-5).
+    // waits leaves no start without an end (the crash rule, 1102).
     const pooled = await runPooled(
       {
         gate: this.work,
@@ -2739,7 +2739,7 @@ export class Executor {
   ): CommandStart | { failed: string; events?: NewEvent[] } {
     const log = this.store.events(rs.task.id);
     // A command its factory declares safe to run again (`x-ofs.run.rerun`) is: the log then
-    // holds two starts and one end for that run, which says what happened (D-land-2).
+    // holds two starts and one end for that run, which says what happened (787).
     const crashed =
       spec.rerun !== true && startedWithoutEnd(log, stage.name, phase.visit);
     if (crashed) {
@@ -3458,7 +3458,7 @@ export class Executor {
       });
     }
     // Documents: the files the stage declared in `x-ofs.documents`, attached with its commit.
-    // Never `failed` for a command stage, which has no attempt to send back (D-run-documents-1).
+    // Never `failed` for a command stage, which has no attempt to send back (952).
     const documents = collectStageDocuments({
       store: this.store,
       taskId: rs.task.id,

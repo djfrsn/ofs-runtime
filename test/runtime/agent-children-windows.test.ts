@@ -1,6 +1,6 @@
 /**
  * What an agent started ends with its runner on Windows too, and nothing else does
- * (D-agent-children-2). The processes are real, and so is the watch, which the machine's own
+ * (480). The processes are real, and so is the watch, which the machine's own
  * compiler builds: those tests run on Windows only. What is said where there is no watch is
  * tested on every system.
  */

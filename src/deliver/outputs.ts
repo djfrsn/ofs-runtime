@@ -3,7 +3,7 @@
  * (`DELIVER_OUTPUT_SCHEMA`); the runtime adds the pull request it opened or updated, so a stage
  * after the delivery is given its address in its prompt like any other output of an earlier stage
  * and never has to ask `gh` for it (docs/delivery.md, decision 353). When there was nothing to
- * deliver it adds that instead, which an edge can read (D-nothing-to-deliver-2).
+ * deliver it adds that instead, which an edge can read (872).
  */
 import { z } from "zod";
 import type { Json } from "../model/types.js";

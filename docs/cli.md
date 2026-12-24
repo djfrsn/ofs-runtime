@@ -32,7 +32,7 @@ Task and gate ids (`t-k3m9qa`, `g-x7cw2p`) are looked up across every registered
 
 ## Older names
 
-These names were changed (D-names-1). The older one stays as an alias and does the same:
+These names were changed (859). The older one stays as an alias and does the same:
 
 | Name | Alias |
 | --- | --- |
@@ -120,7 +120,7 @@ gives it a step to run again, so that end is no longer its end. In the log that 
 `resolved:` line with the commit, the note, who and when. `--json` of both, the MCP task record
 and the control room's API for a task and for the task list carry a `resolved` object
 (`commit?`, `repo?`, `note`, `by`, `at`, and for a delegate's `delegate` and `for`).
-The control room's API also has what people did from outside the factory (D-step-in-1 to 4): `stepIns`
+The control room's API also has what people did from outside the factory (1012 to 4): `stepIns`
 (how often) and `finishedByHand` (`at`, `commit?`, `repo?`, also in the recent tasks of the frame) for both, and for one task `steppedIn` (each
 act: `kind`, `at`, who, `text?`, and of a take the `commit`, `repo` and `branch`) and `found` (the
 `branch` and the `signal`, `named` or `no-change`, of a task the runtime resolved).
@@ -211,7 +211,7 @@ signal above finds a task's work, the same look asks which of the target's new c
 of it. It records the best one on the task and **resolves nothing**: a person says whether it is the
 task's work.
 
-The rule (decisions D-near-match-1 to D-near-match-6, and D-looks-finished-1 to -6 for the control room):
+The rule (decisions 860 to 865, and 811 to -6 for the control room):
 
 - Of the lines the task added or removed, it counts how many the commit adds or removes too, **in the
   same file**. A line has to be the same to the last character, and one that is there twice needs two.
@@ -465,7 +465,7 @@ reports for that session, and closes the session and the process again. It sends
 so it spends nothing, and the temporary directory is removed. A directory that something still
 holds two seconds after the agent was closed (on Windows, a process the agent started) is left
 in the system's temporary directory, and the command's answer is the agent's all the same
-(D-models-folder-1).
+(857).
 
 The shape of the output (which ids an agent offers depends on the agent and the account, so
 this is an example, not a list of ids to copy):

@@ -8,7 +8,7 @@
  * delivery is allowed: its review still runs. A gate of the delivering stage is no guard — a
  * completion gate opens after the stage's work, and the delivery is part of that work. Nor is a gate
  * that opens only when an agent asks for it (`x-ofs.openIf: requested`): a stage that asks nothing
- * passes it (D-blocked-5).
+ * passes it (536).
  *
  * The walk follows the transitions the executor makes and no others: a stage's own edges, `end`
  * leaving the scope to the holder's edges, and a scope stage's `start` edges on the way **in**.
@@ -162,7 +162,7 @@ export function deliveryEntryRefusal(
  * Why a task of a factory that declares a delivery cannot be started on this machine: the GitHub
  * CLI is not where the delivery will look for it. Said before the task exists, and not at the
  * delivering stage after every turn before it was paid for. A factory that declares no delivery
- * needs no `gh` (D-one-harness-1).
+ * needs no `gh` (884).
  */
 export function deliveryToolRefusal(
   factory: EffectiveFactory,

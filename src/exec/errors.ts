@@ -19,7 +19,7 @@ export class LeaseLostError extends Error {
 /**
  * A lock file of git stops a step, and the runtime could not tell within its time that the lock is
  * dead (`src/registry/git-locks.ts`). The message names the file, its age and what to do. The task
- * fails with it rather than meet the same lock at every run (D-dead-lock-3).
+ * fails with it rather than meet the same lock at every run (600).
  */
 export class LockHeldError extends Error {}
 

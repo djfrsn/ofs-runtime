@@ -454,7 +454,7 @@ pulled into the first patch (item F9), before anything else of the issue is buil
   device (item U1 stays open). Needed before 0.3-b.
 - **O5. Pre-approved gates:** how an answer given by a run-to target is recorded, so the log and
   the control room never show it as a person's answer to that gate. Needed before 0.3-a.
-  Built as D-run-to-1.
+  Built as 955.
 - **O15. The GitHub identities a factory acts as** (see 0.2.5). Decided for this repository:
   the owner's account opens the pull requests and a GitHub App on the owner's account posts the
   reviews. **Decided (2026-12-19):** the shape of the setting as 0.2.5 proposed it, built as
@@ -820,8 +820,8 @@ without touching the worktree; a clean merge is checked and pushed; a conflict g
 implementer with the files named and is reviewed again; nothing is force-pushed. A later review
 is shown the repair without the target's files (decision 423). O13 and O14 are decided
 (decisions 424 and 425). The part that lands a task's pull request through the forge's merge queue is a
-script a factory runs in a command stage ([`delivery.md`](delivery.md#landing), D-merge-queue-1,
-D-land-1 to D-land-6), **switched on** for this repository's factory on 2026-12-23; it has not
+script a factory runs in a command stage ([`delivery.md`](delivery.md#landing), 836,
+786 to 791), **switched on** for this repository's factory on 2026-12-23; it has not
 run against the real queue yet. The real run with two tasks that met is in [`dogfood.md`](dogfood.md), batches 3 to 5: a clean
 merge by the runtime and a conflict resolved after a `rework`; the runtime's own conflict path
 has had no real run.
@@ -904,7 +904,7 @@ on the page the rebuild replaces. They are named 0.3-a and 0.3-b here; the tag `
 work ([`status.md`](status.md)).
 
 - **Built**, except the rest of E4 named below: [`execution.md`](execution.md#running-to-a-checkpoint),
-  decisions D-run-to-1 to D-run-to-8.
+  decisions 955 to 962.
 - **Changes.** The factory names checkpoints; each approval says how far the task runs (next
   stage, a checkpoint, the pull request); pre-approvable gates on the way are answered by that
   approval and recorded as such; `iterate` at a checkpoint goes back to its stage with a note.
@@ -1266,6 +1266,10 @@ enforcement items it rests on are the ones 0.2.3 and 0.2.4 pull forward.
   mapping for scorers, so that the judge can come from another model family than the author's.
 
 ## Proposed 0.3: what remains of what was built
+
+**Moved, 2026-12-24.** The tag `v0.3.0` holds other work: the new control room, and the patches
+0.3-a and 0.3-b above ([`status.md`](status.md)). What this section lists comes after it, in the
+order given; its next number is not decided. "0.3" in this section and in the ones above it means this work, not the tag.
 
 0.3 holds what 0.2.x does not pull forward. The order: enforcement first, because that is where
 the documents claim more than the code does; then costs, because every later judgement of the

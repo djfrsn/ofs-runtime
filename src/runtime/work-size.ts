@@ -1,5 +1,5 @@
 /**
- * The learned size of the work pool (D-work-pool-11): a hill climb a person can follow. Pure;
+ * The learned size of the work pool (1108): a hill climb a person can follow. Pure;
  * `work-pool.ts` keeps the state and feeds it the measured runs.
  *
  * A sample is one run that ran while the pool was nearly full: the best wall time its command

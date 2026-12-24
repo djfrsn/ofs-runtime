@@ -33,7 +33,7 @@ export interface CommandPayloadMap {
     /** Which run of this visit it was (1-based); absent for a stage without `x-ofs.run.retry`. */
     run?: number;
   };
-  /** A run ended with a code mapped to `retry`: the due time and what it waits for (D-land-1). */
+  /** A run ended with a code mapped to `retry`: the due time and what it waits for (786). */
   "command.retry_scheduled": {
     visit: number;
     /** The run that just ended (1-based). */

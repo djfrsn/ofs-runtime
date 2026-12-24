@@ -44,7 +44,7 @@ export const CLI_ENTRY = fileURLToPath(
 
 /**
  * `$OFS_HOME/cli/<hash>`: the folder that holds an `ofs` which is this build's CLI on this Node
- * (D-direct-faults-3). It is first on the `PATH` of every command the runtime runs
+ * (625). It is first on the `PATH` of every command the runtime runs
  * (`command-env.ts`) and is written when the first of them starts (`commands.ts`): this names it
  * and writes nothing. Named by what the `ofs` in it starts, so two builds that share a home have
  * one each. Undefined where there is no built CLI (the sources, as the tests run them).

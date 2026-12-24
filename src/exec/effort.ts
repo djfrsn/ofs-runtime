@@ -15,7 +15,7 @@ export type TaskEffort = Record<string, string>;
 /** The role the plain form (`--effort high`) names: the one that writes the code. */
 const IMPLEMENTER = "implementer";
 /**
- * The older name of that role, still read as the same role (D-names-1). An effort is recorded
+ * The older name of that role, still read as the same role (859). An effort is recorded
  * under it, so that the events and the JSON answers keep the key they always had.
  */
 const IMPLEMENTER_KEY = "worker";

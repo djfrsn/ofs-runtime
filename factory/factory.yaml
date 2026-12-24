@@ -373,7 +373,7 @@ blueprint:
     # success, and what is missing is in the outputs and in the document.
     # To turn it off, write `deliver` for `pages_changed` in the two edges that name it. Two stages,
     # so that a task that changes no page pays for one list of files and is not told that a
-    # document is missing (D-walkthrough-2).
+    # document is missing (1089).
     pages_changed:
       worker: reporter
       description: >-
@@ -488,14 +488,14 @@ blueprint:
           # `implement` like a failed check (docs/delivery.md, decision 412).
           sync: true
           base: main
-          # Not `reuse: true` (D-land-3) beside the early checks: the runtime asks whether the task
+          # Not `reuse: true` (788) beside the early checks: the runtime asks whether the task
           # delivered this commit, in any stage, and after a rework `early_checks` just did. The
-          # words kept would be this stage's own of the version before (D-early-checks-4). The
+          # words kept would be this stage's own of the version before (646). The
           # price is one turn when `land` sends the task here to take in main. With the early
           # checks off, `true` saves that turn again.
           reuse: false
           # The recording of a changed page goes on the pull request, and no other document of the
-          # task: whoever can read the pull request can read it (D-walkthrough-9). To stop
+          # task: whoever can read the pull request can read it (1096). To stop
           # publishing it, take these two lines out; the task keeps its recording either way.
           artifacts:
             documents: [walkthrough.html]
@@ -508,11 +508,11 @@ blueprint:
         # A person answered `ship` for this change, and then the landing found the pull request in
         # conflict with main and sent it here to take main in. It goes back to the landing and not
         # to the gate, also after a conflict the implementer resolved and the review approved
-        # (D-land-4). The same holds for a landing that found the change broken: it was fixed and
-        # reviewed since, and nobody is asked again (D-land-recheck-3). A landing that failed goes
+        # (789). The same holds for a landing that found the change broken: it was fixed and
+        # reviewed since, and nobody is asked again (784). A landing that failed goes
         # through `ship` again, which starts without an answer. The condition is the answer and
         # not the landing's result: a change nobody was asked about, a proven revert for one, may
-        # be another one after its landing, so `ship` decides about it anew (D-main-red-16).
+        # be another one after its landing, so `ship` decides about it anew (835).
         - stage: land
           when: The ship gate was answered 'ship' for this change and the landing sent it back.
           x-ofs:
@@ -580,7 +580,7 @@ blueprint:
             when: { gate: ship, equals: ship }
         # The gate did not open: this factory's own rule (`openIf` above) let the change through
         # without a person, so it is landed like an accepted one and nobody has to merge it by
-        # hand (D-land-6). `end` for `land` here turns that off too.
+        # hand (791). `end` for `land` here turns that off too.
         - stage: land
           when: The ship gate did not open.
 

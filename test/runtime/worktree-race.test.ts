@@ -1,7 +1,7 @@
 /**
  * Tasks that start or are cleaned at the same moment in one checkout: one `git worktree` command
  * at a time within a process, and a short bounded retry for what another process causes
- * (D-worktree-race-1, D-worktree-race-2). git is real except where a test counts its tries.
+ * (1123, 1124). git is real except where a test counts its tries.
  */
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

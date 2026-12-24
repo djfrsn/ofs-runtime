@@ -1,7 +1,7 @@
 /**
  * What git keeps in plain files, read without starting git: where a folder's repository is, and
  * the commit `HEAD`, `MERGE_HEAD` or a branch names (gitrepository-layout(5),
- * D-git-files-1). A launch of git costs 12 ms, and 72 ms on Windows; these reads cost none.
+ * 695). A launch of git costs 12 ms, and 72 ms on Windows; these reads cost none.
  *
  * Every function answers what git would, or `undefined`: **ask git**, which each caller then does
  * (`refId` in `git.ts` is the plain case). It is undefined for

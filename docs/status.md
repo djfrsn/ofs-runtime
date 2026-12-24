@@ -1,6 +1,6 @@
 # Status
 
-The current version is 0.2.7. This page says, for each published tag, what that version holds
+The current version is 0.3.0. This page says, for each published tag, what that version holds
 and what was run for it. What is still missing, weak or unverified, and a proposed order for the
 next versions, is in [`roadmap.md`](roadmap.md).
 
@@ -20,6 +20,7 @@ never run in CI.
 | `v0.2.5` | `136fc4f` | Named GitHub identities; this repository's factory delivers a pull request and its `ship` gate decides against the base from the task's log; a factory's review posted on the pull request; the review loop from people as an example factory; pull request artifacts. Beside it: edges decided by a gate's answer, delegates, `ofs resolve <task>`, a gate at a visit limit, estimated cost, a faster CLI start, a cancel that stops the work in flight. | Deterministic tests on Linux and Windows (1,955 passed, 19 skipped on the release commit; the Windows job passed on its second run, after a temporary folder could not be removed in one test); the page's 426 tests; 71 browser tests on one machine; one real run of each of the four GitHub features against a scratch repository; the package installed from the tag and three commands run from it. |
 | `v0.2.7` | `e591a7e` | Tasks that meet on the same files (a delivery that takes in its target branch); poll triggers, with `ofs triggers` and the control room's list; a review against acceptance criteria in place of the adversarial one, and a replay of recorded reviews; a factory read from a named branch; the reasoning effort of every turn in the record. 0.2.6 has no tag of its own | CI passed on Linux and Windows at the tag; its counts were not read. On macOS, the whole gate on the same tree: 2439, 20 skipped, and 438 of the page's own |
 | `v0.2.8` | `1804498` | Setup steps a factory declares (`x-ofs.setup`); a reasoning level passed in the agent's environment, for models newer than the agent's own list; this repository's factory polling its issues; decisions kept in a file per change; harder cases for the reviewer benchmark; the control room's triggers list kept current | CI green on the tagged commit; counts from the gate run on the release branch on macOS: 2507, 20 skipped, and 444 of the page's |
+| `v0.3.0` | the tagged commit | The new control room, which acts as well as shows; a factory that lands its own changes; acceptance criteria as a list; running to a checkpoint; plugins; the work pool; the agent chosen from what is set up; application guarantees | read from CI at the tag |
 
 Of the skipped tests, 2 need a local clone of Warp's components and 1 is a rule fixture marked to
 skip. The others depend on the machine: on Linux, tests of a shell it does not have (Windows
@@ -251,24 +252,6 @@ the owner's standing instruction, none by a person.
 - A person at any gate.
 - The first-time walk of the control room on the rebuilt page.
 
-## Not run in any version
-
-- A run with `CLAUDE_CODE_OAUTH_TOKEN`. Every real run used the machine's existing Claude Code
-  sign-in. That the token stays in the agent's environment while `ANTHROPIC_API_KEY` is removed
-  is covered by a deterministic test only.
-- Any real-model run on Linux or Windows. CI runs the deterministic tests on Linux and on
-  `windows-latest` (roadmap F9).
-- A person answering a gate by hand in a terminal (see M5). This includes the proof plan gate and
-  all seven gates of the dogfood record.
-
-## Not done
-
-See "Known limits" in the [README](../README.md), and [`roadmap.md`](roadmap.md) for everything
-known to be missing, weak or unverified, with a proposed order. In short: local execution only; no
-network policy, hooks or secret injection (factories that declare them are rejected); automations
-are validated but never fired; no pull requests; on Windows only the deterministic tests have run
-(CI).
-
 ## v0.2.3: waits and end steps, two guards, attached documents, turns that may not write
 
 The second patch of the path from a ticket to a pull request ([`roadmap.md`](roadmap.md), patch
@@ -335,64 +318,6 @@ scratch home with the implementer on `gpt-6.1-terra` and the reviewer on Sonnet.
 - A delivery from this repository's own factory: its `ship` gate still leaves the merge to a
   person, and the gate does not yet decide against the base from the log (the open half of E6).
 - Any forge but GitHub, any real-model run on Windows or Linux, a person at any gate.
-
-## v0.2.7: tasks that meet, poll triggers, and a review against criteria
-
-Two patches of the roadmap in one tag; 0.2.6 has no tag of its own.
-
-- **0.2.6, tasks that meet on the same files.** Before the delivery checks the runtime fetches
-  the target branch and merges it into the task's branch (`x-ofs.deliver.sync`); a conflict goes
-  back to the implementer and is reviewed again; nothing is force-pushed. Not built: sending a
-  task back when the forge's merge queue rejects its pull request, which waits for a repository
-  that has a queue.
-- **0.2.7, poll triggers.** An automation with a schedule and `x-ofs.poll` is polled by
-  `ofs start`, and each new item starts one task, once. `ofs triggers` and the control room list
-  them.
-- **The review.** One behaviour replaces the adversarial review: a request carries acceptance
-  criteria, the reviewer answers each, and beyond them only a security hole, lost data or a
-  regression blocks. `ofs bench reviewers` replays a recorded review against any model.
-- **Beside them:** a factory read from a named branch, with its guard; the reasoning effort of
-  every turn in the record; a faster CI in four jobs; `docs/principles.md`.
-
-**Real runs.** Six tasks went through this repository's factory under the new review and were
-approved and merged ([`dogfood.md`](dogfood.md), batches 3 to 5), one of them after its target
-moved twice.
-
-**Not run for 0.2.7:** no poll trigger has polled for real; the runtime's own conflict path in
-the delivery sync has run only with a scripted agent; a factory read from a branch has not been
-used for real tasks; the review against criteria was replayed on four recorded tasks and used
-on six, all of this repository.
-
-## v0.2.8: setup steps, models newer than the agent, and a factory fed by its issues
-
-Work of 2026-12-21 and 22, after `v0.2.7`. The record of the runs is in
-[`dogfood.md`](dogfood.md).
-
-- **Setup steps.** `blueprint.x-ofs.setup` lists commands the runtime runs once per task, after
-  the worktree is made and before the first stage; a step that fails ends the task with the
-  step's output as the reason, and `ofs retry` runs the setup again from its first step
-  (decision 441). A step runs in the task's workspace folder unless it names a `cwd`. Real runs:
-  four tasks of this repository's factory, 5 to 6 s each with the packages cached; and one
-  failure, of this factory's own first declaration.
-- **A reasoning level in the agent's environment.** The Claude adapter passes the level in
-  `CLAUDE_CODE_EFFORT_LEVEL` as well as by the agent's option, so a model the agent does not
-  list yet still gets it (decision 440); `ofs models` says when that is the only way. Real runs:
-  `claude-opus-5-6` as implementer in four tasks, `claude-sonnet-5-6` as a reviewer in the
-  benchmark. That the level is applied is read from output token counts, not from the agent.
-- **This repository's factory polls its issues.** An open issue with the label `factory`,
-  written by an owner, member or collaborator, starts one task. One real poll started one task.
-- **Decisions in a file per change**, numbered once before a release by
-  `scripts/number-decisions.mjs`. This release is the first numbered that way: six rows, 442 to
-  447.
-- **The reviewer benchmark.** Ten harder cases, each with a proof that runs without a model, and
-  cases that carry acceptance criteria. Not achieved: the cases do not tell reviewers apart;
-  every set-up tried, the smallest model included, catches nearly all of them.
-- **The control room's triggers list** shows a new poll without a reload.
-- **Two unsteady tests** fixed at their cause: the zoom's first fit after the drawing was shown
-  (a fault of the page), and `git maintenance` writing in a repository a test was copying.
-
-**Not run:** a setup step on Windows outside the tests; a poll of issues that lists more than
-one item; the delivery sync's own conflict path, as before.
 
 ## v0.2.5: the review loop, identities, and what a pull request carries
 
@@ -468,3 +393,123 @@ same agent through the owner's `gh` sign-in.
   at any gate.
 
 Reported cost of the seven tasks: 3.20 USD.
+
+## v0.2.7: tasks that meet, poll triggers, and a review against criteria
+
+Two patches of the roadmap in one tag; 0.2.6 has no tag of its own.
+
+- **0.2.6, tasks that meet on the same files.** Before the delivery checks the runtime fetches
+  the target branch and merges it into the task's branch (`x-ofs.deliver.sync`); a conflict goes
+  back to the implementer and is reviewed again; nothing is force-pushed. Not built: sending a
+  task back when the forge's merge queue rejects its pull request, which waits for a repository
+  that has a queue.
+- **0.2.7, poll triggers.** An automation with a schedule and `x-ofs.poll` is polled by
+  `ofs start`, and each new item starts one task, once. `ofs triggers` and the control room list
+  them.
+- **The review.** One behaviour replaces the adversarial review: a request carries acceptance
+  criteria, the reviewer answers each, and beyond them only a security hole, lost data or a
+  regression blocks. `ofs bench reviewers` replays a recorded review against any model.
+- **Beside them:** a factory read from a named branch, with its guard; the reasoning effort of
+  every turn in the record; a faster CI in four jobs; `docs/principles.md`.
+
+**Real runs.** Six tasks went through this repository's factory under the new review and were
+approved and merged ([`dogfood.md`](dogfood.md), batches 3 to 5), one of them after its target
+moved twice.
+
+**Not run for 0.2.7:** no poll trigger has polled for real; the runtime's own conflict path in
+the delivery sync has run only with a scripted agent; a factory read from a branch has not been
+used for real tasks; the review against criteria was replayed on four recorded tasks and used
+on six, all of this repository.
+
+## v0.2.8: setup steps, models newer than the agent, and a factory fed by its issues
+
+Work of 2026-12-21 and 22, after `v0.2.7`. The record of the runs is in
+[`dogfood.md`](dogfood.md).
+
+- **Setup steps.** `blueprint.x-ofs.setup` lists commands the runtime runs once per task, after
+  the worktree is made and before the first stage; a step that fails ends the task with the
+  step's output as the reason, and `ofs retry` runs the setup again from its first step
+  (decision 441). A step runs in the task's workspace folder unless it names a `cwd`. Real runs:
+  four tasks of this repository's factory, 5 to 6 s each with the packages cached; and one
+  failure, of this factory's own first declaration.
+- **A reasoning level in the agent's environment.** The Claude adapter passes the level in
+  `CLAUDE_CODE_EFFORT_LEVEL` as well as by the agent's option, so a model the agent does not
+  list yet still gets it (decision 440); `ofs models` says when that is the only way. Real runs:
+  `claude-opus-5-6` as implementer in four tasks, `claude-sonnet-5-6` as a reviewer in the
+  benchmark. That the level is applied is read from output token counts, not from the agent.
+- **This repository's factory polls its issues.** An open issue with the label `factory`,
+  written by an owner, member or collaborator, starts one task. One real poll started one task.
+- **Decisions in a file per change**, numbered once before a release by
+  `scripts/number-decisions.mjs`. This release is the first numbered that way: six rows, 442 to
+  447.
+- **The reviewer benchmark.** Ten harder cases, each with a proof that runs without a model, and
+  cases that carry acceptance criteria. Not achieved: the cases do not tell reviewers apart;
+  every set-up tried, the smallest model included, catches nearly all of them.
+- **The control room's triggers list** shows a new poll without a reload.
+- **Two unsteady tests** fixed at their cause: the zoom's first fit after the drawing was shown
+  (a fault of the page), and `git maintenance` writing in a repository a test was copying.
+
+**Not run:** a setup step on Windows outside the tests; a poll of issues that lists more than
+one item; the delivery sync's own conflict path, as before.
+
+## v0.3.0: a control room that acts, a factory that lands its own work, and plugins
+
+Work of 2026-12-22 to 24, after `v0.2.8`. The record of the runs is in [`dogfood.md`](dogfood.md).
+
+- **The new control room.** `ofs ui` serves it, and `ofs start --serve` serves it beside the
+  runner. It answers gates, starts, cancels and retries tasks, writes to a running worker and
+  starts and stops the runner, as whoever started it; `--read-only` turns that off. It sets a
+  factory up in four steps, has colour themes and reads on a phone's width. The page before it is
+  removed: `ofs ui --classic` ends with a usage error.
+- **Landing.** Example scripts in `factory/land/` let a factory take a change to its target branch
+  after the last gate: through GitHub's merge queue or on the factory's own check. A task is then
+  completed when its change is there. A failed task whose work reached the target another way is
+  marked as resolved by the runner.
+- **Acceptance criteria as a list,** with ids and a history; an answer at a gate can change single
+  ones, and a factory can have them proposed for a request that has none.
+- **Running to a checkpoint** (patch 0.3-a): an approval can say how far the task goes, with
+  `ofs answer --to`.
+- **Working beside a task:** `ofs say` writes to a running worker, `ofs take` and `ofs note` record
+  what was done from outside, and a blocked implementer can ask at a gate its factory declares.
+- **The runner:** `ofs stop` and `ofs restart`; a work pool that shares the machine between heavy
+  commands (`ofs exec`, `ofs pool`); a poll trigger's claim on an item, and urgent automations.
+- **The agent is chosen from what is set up,** with default models for each role.
+- **Plugins,** version 0 of the interface: install and enable, settings and credentials, published
+  events, jobs, records, views and measures that Metrics draws.
+- **What a task made** is on its page: documents in a viewer, reviews, evidence, screenshots, commits
+  and changed files. A delivery can publish named documents on the pull request.
+- **A delivery with nothing to deliver** ends as completed, without a pull request.
+- **Refused commands** say why, in the log, `ofs show`, the task page and Metrics.
+- **`ofs correct-models`** records the exact model version of past turns as corrections.
+- **Application guarantees:** a YAML format and a checker that runs without the factory.
+- **Off, or recording only:** the policy that would keep a gate closed records what it would have
+  done and answers nothing. The mending of a red target branch and the forge's checks beside the
+  review are the files of a factory, and on in this repository's own.
+
+The format of the state store did not change.
+
+**Real runs.** This repository's factory made much of this version: 18 tasks on the night of
+2026-12-24, 17 completed. One red `main` was mended by the factory, from a test that was put there
+on purpose.
+
+**Not run:** the scenarios of this repository's own guarantees in CI (the workflow has no run yet);
+the forge's checks beside the review on a real task; two accounts claiming from one list of work;
+any real-model run on Linux or Windows.
+
+## Not run in any version
+
+- A run with `CLAUDE_CODE_OAUTH_TOKEN`. Every real run used the machine's existing Claude Code
+  sign-in. That the token stays in the agent's environment while `ANTHROPIC_API_KEY` is removed
+  is covered by a deterministic test only.
+- Any real-model run on Linux or Windows. CI runs the deterministic tests on Linux and on
+  `windows-latest` (roadmap F9).
+- A person answering a gate by hand in a terminal (see M5). This includes the proof plan gate and
+  all seven gates of the dogfood record.
+
+## Not done
+
+See "Known limits" in the [README](../README.md), and [`roadmap.md`](roadmap.md) for everything
+known to be missing, weak or unverified, with a proposed order. In short: local execution only; no
+network policy, hooks or secret injection for agents (factories that declare them are rejected);
+only poll triggers are fired; pull requests on GitHub only; on Windows only the deterministic
+tests have run (CI).

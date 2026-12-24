@@ -1,6 +1,6 @@
 /**
  * How often `clearDead` looks at a lock of a task's worktree before the task goes on
- * (D-lock-looks-1). The lock files are real and the processes made up, so each look is counted.
+ * (810). The lock files are real and the processes made up, so each look is counted.
  */
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";

@@ -284,7 +284,7 @@ describe("a landing the queue does not take", BESIDE, () => {
     const done = await s.run(id);
     expect(done.status, done.failureReason).toBe("completed");
     // Both answers sent the task on to the landing: the second is no kickback, though the task
-    // had been in `land` before (D-real-data-faults-1).
+    // had been in `land` before (932).
     expect(
       s
         .events(id)

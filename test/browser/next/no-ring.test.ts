@@ -1,6 +1,6 @@
 /**
  * No page of the control room draws a focus ring when it is loaded: nobody has pressed a key or a
- * button, so a ring then is the browser's guess and says nothing (D-real-data-faults-3). Every page
+ * button, so a ring then is the browser's guess and says nothing (934). Every page
  * the app has an address for (its own list of pages) and every one the sidebar leads to is loaded
  * fresh, of every factory of the fixture home, and so is a task in each state and a worker: a page
  * that is added is in that list, so it is in this test without a line here. The focus is nowhere, or in the page area, which draws no ring for it; it is never put on
