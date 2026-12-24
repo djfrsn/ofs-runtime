@@ -44,10 +44,28 @@ const at = (
     { colorScheme },
   );
 
-/** Of each element whose text is wider than it is drawn, its name. */
-const CUT = `[document.documentElement, ...document.querySelectorAll("main, .ofs-guarantees, .ofs-guarantees *")]
-  .filter((e) => e.scrollWidth - e.clientWidth > 1 && e.clientWidth > 1 && !e.matches(".kit-spoken, svg *"))
-  .map((e) => e.className || e.tagName)`;
+/**
+ * What is wider than the window or the page, and each text of the card or of a pill that goes past
+ * the box it is in, or is cut by it. A button's room for a finger may go past its line.
+ */
+const CUT = `[
+  ...[document.documentElement, document.querySelector("main")]
+    .filter((e) => e.scrollWidth > e.clientWidth)
+    .map((e) => e.tagName),
+  ...[...document.querySelectorAll(".ofs-guarantees, .ofs-guarantees-pill")].flatMap((part) => {
+    const out = [];
+    const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
+    for (let text; (text = texts.nextNode()); ) {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const drawn = range.getBoundingClientRect();
+      const box = text.parentElement.closest("td, th, p, div, li, .kit-pill").getBoundingClientRect();
+      if (text.parentElement.closest(".kit-spoken") || drawn.width === 0) continue;
+      if (drawn.left < box.left - 1 || drawn.right > box.right + 1) out.push(text.data);
+    }
+    return out;
+  }),
+]`;
 
 /** Of the words on a scale, the pairs that lie over each other. */
 const OVER = `[...document.querySelectorAll(".ofs-guarantee-scale")].flatMap((scale) => {
@@ -149,7 +167,9 @@ describe("the card of the guarantees, 1440 wide, at the design's sizes", () => {
       // The whole line is the button's.
       await page.mouse.click(closed.x + 60, closed.y + closed.height / 2);
       await page.locator(".ofs-guarantees-table").waitFor();
-      expect((await boxOf(page, ".ofs-guarantees")).y).toBe(closed.y);
+      // A card has a little more room over it than a line.
+      const opened = await boxOf(page, ".ofs-guarantees");
+      expect(opened.y - closed.y).toBeLessThanOrEqual(6);
       const button = page.getByRole("button", { name: "Each guarantee" });
       expect(await button.getAttribute("aria-expanded")).toBe("true");
       await button.focus();

@@ -161,6 +161,22 @@ test("the run stands right after the stage it was a part of", () => {
   expect(ids.slice(at + 1)).not.toContain("stage");
 });
 
+test("what somebody did while the stage was at work comes after the run", () => {
+  const { task } = readTaskAnswer(taskOf("guarantees-broken"));
+  // The stage began 52 minutes ago, and its check ended 3 minutes ago.
+  const at = new Date(Date.parse(task.findings?.at ?? "") - 60_000);
+  const kinds = entriesOf(
+    {
+      ...task,
+      steppedIn: [{ kind: "rerun", at: at.toISOString(), by: "human" }],
+    },
+    "2026-01-15T12:00:00.000Z",
+    [visitRows, guaranteeRows],
+    [],
+  ).map((entry) => entry.kind);
+  expect(kinds.indexOf("guarantees")).toBe(kinds.indexOf("step-in") - 1);
+});
+
 test("a finding of a form this page does not know leaves the task readable", () => {
   const answer = structuredClone(taskOf("guarantees-broken"));
   if (answer === undefined || !("task" in answer)) throw new Error("no task");

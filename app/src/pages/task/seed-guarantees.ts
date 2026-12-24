@@ -165,7 +165,7 @@ const broken = task("t-broke1", {
       attempts: [CHECKED, { attempt: 2, startedAt: minutesAgo(3) }],
     }),
   ],
-  findings: run([slow, ...KEPT]),
+  findings: run([...KEPT, slow]),
 });
 
 const THIRD = visit("unit-tests", 5, 3, { visit: 3, turns: 0 });
