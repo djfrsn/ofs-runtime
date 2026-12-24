@@ -4,15 +4,15 @@ A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next))
 [`app/src/pages/settings/`](../../app/src/pages/settings).
 
 The page at `/<factory>/settings`: what this machine is set up as, and the one setting that is the
-page's own, its look. It reads `GET /api/doctor`, `GET /api/themes` and, for the factory's two
-thresholds, `GET /api/improve`, and changes nothing on the machine. It is built to the owner's
-boards `Settings` and `SettingsCategory`: five groups as tabs, each with its sections one under
+page's own, its look. It reads `GET /api/doctor`, `GET /api/themes`, for the factory's two
+thresholds `GET /api/improve` and for its landing `GET /api/factory/<id>/landing`, and changes nothing on the machine. It is built to the owner's
+boards `Settings`, `SettingsCategory` and `Land_*`: six groups as tabs, each with its sections one under
 the other and the way to each beside them.
 
 | Address | Shows |
 | --- | --- |
 | `/<factory>/settings` | The first group, Machine |
-| `/<factory>/settings/<group>` | Every section of a group: `machine`, `agents`, `gates`, `integrations`, `app` |
+| `/<factory>/settings/<group>` | Every section of a group: `machine`, `agents`, `gates`, `landing`, `integrations`, `app` |
 | `/<factory>/settings/<group>/<section>` | One section alone, its way marked beside it, and its name in the top bar after a link back to the group |
 
 An address with a part the settings do not have says so, with a link back.
@@ -39,6 +39,15 @@ An address with a part the settings do not have says so, with a link back.
   its end are drawn off, and no PIN or lock is drawn; then the delegates the machine config
   declares, each with what it may answer and accept, and the command a gate is answered with.
   *Autonomy*: drawn, off. *Improvement*: the factory's two thresholds (`x-ofs.improve`).
+- **Landing.** What the factory's own `factory.yaml` sets, each part with the line it is set on
+  ("Set in factory.yaml:42, so it can't be changed here"). *How a change lands*: the merge queue
+  or the factory's own check; merging without a queue and waiting for a person are said where the
+  file sets them. *Other systems during review*: whether the forge's checks run beside the review
+  and are waited for. *When main turns red*: ask, revert first, fix forward first, or a script of
+  the team's own, by its path in the factory; and a warning when no automation that is on would
+  start it. *Commit tag*: the tag and how it reads on a made-up commit. A part the file does not
+  set has nothing chosen and says "This factory's file doesn't say"; the tag then shows what the
+  runtime writes by itself.
 - **Integrations.** *Plugins*: a card for each plugin enabled for the factory, as
   `ofs plugin list` has it: its name, id and version, how its deliveries stand (Up to date,
   Behind · retrying, Paused, Never synced, or Not started when it asks for more than was granted),
@@ -147,3 +156,23 @@ against its schema before it is sent. What it does not do, held by `test/ui/doct
 - It writes nothing, and answers only GET.
 - The reason a machine config cannot be used is not passed on, since it can quote the file:
   `ofs doctor` says it.
+
+`GET /api/factory/<id>/landing` (`src/ui/server/api/landing.ts`, its types beside it in
+`landing-types.ts`) reads the factory's files as they are now and runs nothing:
+
+| Field | Read from |
+| --- | --- |
+| `repositories` | The names under `repositories` |
+| `base` | `LAND_BASE` of the landing stage, or the one the other stages agree on |
+| `lands` | `LAND_BY` (`direct`, `queue`, `merge` or `person`) of the first stage that has it, that an edge goes to, and that has no `MEND_*` variable |
+| `early` | The stage whose command names `early.mjs` takes `PULL_REQUEST` from the stage that opens the draft. `wait` is true when an edge goes to that one |
+| `red` | `MEND_STRATEGY`. `does` is `ask`, `revert` or `fix` when the script only ever prints that word, and `custom` otherwise; `watch` is the automation whose `stage` is the stage that has the variable, and whether it is on |
+| `tag`, `defaultTag` | `x-ofs.taskTag`, and what the runtime writes without it |
+| `problem` | Said, with nothing else, when the file cannot be read |
+
+Only `x-ofs.taskTag` is a setting of the runtime. The variables are conventions of the landing
+scripts ([`delivery.md`](../delivery.md)), and this route is the one place of the control room that
+knows them. A part the file does not set is absent; a value that is not known is given with its
+line alone. `line` is absent for what is set through an alias. A script outside the factory's
+folder, or behind a symlink, is named without its folder and not read.
+`test/ui/landing.test.ts` holds this, also against this repository's own factory.

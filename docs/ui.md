@@ -98,7 +98,8 @@ when its stream connects or a factory becomes readable, and otherwise every five
 
 The Factory settings page reads `GET /api/doctor`: what this machine is set up as, from the machine
 config, the names of the environment's variables and the files of the home. Its answer holds no
-value of a variable, no credential and no folder of this machine
+value of a variable, no credential and no folder of this machine. Its Landing tab reads
+`GET /api/factory/<id>/landing`: how the factory's own file says its changes land
 ([`ui/settings.md`](ui/settings.md#what-the-server-says)).
 
 The same read gives the checks of [`ofs doctor`](cli.md#ofs-doctor---no-sessions---offline---json),
