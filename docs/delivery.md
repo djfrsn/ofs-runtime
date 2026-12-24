@@ -729,7 +729,8 @@ attempt updates it instead of opening a second one (decision 314).
 
 The entry stage itself counts as such a guard, so entering at the review stage before a delivery
 is allowed: its review still runs. A gate of the delivering stage is no guard — a completion gate
-opens after the stage's work, and the delivery is part of that work. Either refusal is a usage
+opens after the stage's work, and the delivery is part of that work. Nor is a gate that opens only
+when an agent asks for it (`x-ofs.openIf: requested`, D-blocked-5). Either refusal is a usage
 error (exit 2, an error result for `start_task`) and names the stage (decision 296).
 
 "Reached along the blueprint's edges" means the transitions the executor makes and no others:

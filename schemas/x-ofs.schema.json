@@ -605,7 +605,11 @@
       }
     },
     "openIf": {
-      "type": "object",
+      "type": [
+        "object",
+        "string"
+      ],
+      "pattern": "^requested$",
       "required": [
         "run"
       ],
@@ -640,9 +644,18 @@
           },
           "description": "The answers, among `answers`, that send the task back to work, wherever their edge leads: such an answer may carry new criteria (`ofs answer --criteria`) and its edge is a kickback even into a stage the task has not been in yet. Left out: an answer sends the task back when its edge leads to a stage the task has been in."
         },
+        "cancel": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "description": "The answers, among `answers` and not among `rework`, that cancel the task: it ends as cancelled, no edge is followed, and an agent that asked in the middle of its work gets no other turn (docs/execution.md). Left out: no answer does."
+        },
         "openIf": {
           "$ref": "#/$defs/openIf",
-          "description": "A mechanical condition used instead of `when`."
+          "description": "Used instead of `when`. `{ run }`: a command decides when the stage is done. `requested`: the gate never opens by itself, only when the stage's agent asks for it in the middle of its work."
         },
         "answeredBy": {
           "enum": [

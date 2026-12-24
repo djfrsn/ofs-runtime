@@ -119,9 +119,11 @@ import type { TaskOnto } from "../deliver/stack-types.js";
 import { factoryTracker } from "../deliver/tracker.js";
 import { chooseByCondition, edgeFacts } from "./edge-output.js";
 import {
+  cancelledAt,
   declaredRework,
   GATE_WORDS_EVENTS,
   isBehind,
+  onlyOnRequest,
   STAGE_START_EVENTS,
   wordsBefore,
   type GateWords,
@@ -2288,12 +2290,18 @@ export class Executor {
     if (reply.status === "needs_gate") {
       const request = this.gateRequest(pos, phase, stage, reply);
       if ("refused" in request) return reject(request.refused);
+      // The answer may take hours or end the task: the work so far is committed as after a stage.
+      const work = await this.commitWork(rs, stage, phase.visit, ctx);
       return {
         step: "gate.opened",
         position: request.next,
         status: "waiting_gate",
         turn: asked.turn,
-        events: [...asked.events, newEvent("gate.opened", request.opened, ctx)],
+        events: [
+          ...asked.events,
+          ...work,
+          newEvent("gate.opened", request.opened, ctx),
+        ],
       };
     }
 
@@ -2837,9 +2845,11 @@ export class Executor {
       gateId,
       gate: declared.name,
       mode: "requested",
-      prompt: declared.prompt,
+      // Who answers is asked the agent's own question; the declared prompt told the agent when to
+      // ask. Nothing is presented beside it: the stage has no outputs yet.
+      prompt: reply.question,
       expectedOutputs: declared.outputs,
-      presented: reply.question,
+      presented: "",
       question: reply.question,
       targets: this.targets,
     };
@@ -3447,11 +3457,11 @@ export class Executor {
     );
   }
 
-  /** Skips gates already answered in this visit; past the last gate, moves on to the edges. */
+  /** Skips gates answered in this visit or only for an agent to ask for; past the last, the edges. */
   private normalizeGates(stage: Stage, phase: GatesPhase): Phase {
     let index = phase.index;
     for (const gate of stage.gates.slice(index)) {
-      if (!phase.skip.includes(gate.name)) break;
+      if (!phase.skip.includes(gate.name) && !onlyOnRequest(gate)) break;
       index += 1;
     }
     if (index >= stage.gates.length)
@@ -3710,6 +3720,8 @@ export class Executor {
       return await this.afterVisitLimitGate(rs, pos, phase, gate);
     if (phase.gate === RUN_TO_GATE)
       return this.afterRunToGate(pos, phase, gate);
+    const cancelled = this.cancelledAtGate(rs, pos, phase, gate);
+    if (cancelled) return cancelled;
     const answer = answerOf(gate, phase.visit);
     const next = clone(pos);
     top(next).gateAnswers[`${gate.stage}/${gate.gate}`] = answer;
@@ -3764,6 +3776,32 @@ export class Executor {
       });
     }
     return { step: "gate.resumed", position: next, events };
+  }
+
+  /** The step that cancels the task when the gate lists its answer in `x-ofs.cancel`. */
+  private cancelledAtGate(
+    rs: RunState,
+    pos: Position,
+    phase: WaitPhase,
+    gate: GateRecord,
+  ): Commit | undefined {
+    const cancelled = cancelledAt(
+      this.graph.stage(phase.stage),
+      gate,
+      this.store.eventsOf(rs.task.id, ["gate.answered"]),
+    );
+    if (cancelled === undefined) return undefined;
+    const resumed = { gateId: gate.id, gate: gate.gate, mode: phase.mode };
+    const ctx = this.scopeContext(pos, phase.stage);
+    return {
+      step: "task.cancelled",
+      position: pos,
+      status: "cancelled",
+      events: [
+        newEvent("gate.resumed", resumed, ctx),
+        newEvent("task.cancelled", cancelled, ctx),
+      ],
+    };
   }
 
   /**

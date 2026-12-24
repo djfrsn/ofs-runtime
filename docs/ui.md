@@ -326,8 +326,8 @@ those words beside it.
 
 First the **open gates** of every factory, oldest first. Each one shows, for one gate:
 
-- the question as the gate presented it, and what the stage presented (or what the worker asked,
-  for a gate asked for mid-work);
+- the question as the gate presented it, and what the stage presented (for a gate asked for
+  mid-work, the worker's question alone);
 - the permitted answers, or the expected free text;
 - the exact `ofs answer <gate-id> <answer>` command for each permitted answer, each with a copy
   button, and the note that **only a person answers, in their own terminal**: this page cannot;
@@ -420,7 +420,7 @@ Click a stage, or Tab to it and press Enter or Space, and its **definition** ope
 the scope, the worker and what it runs on, the session mode, the visit and attempt limits, every
 transition with its condition, the prompt, the inputs, the outputs and the output schema, the checks
 with their commands and timeouts, the gates (with **how each one opens**: always, by `when` — the
-scope worker decides — or by `x-ofs.openIf`, a command), the review and proof-plan settings, the
+scope worker decides —, by `x-ofs.openIf`, a command, or only when the agent asks), the review and proof-plan settings, the
 **permission policy** its agent answers tool requests under, and the **recent visits** of that stage
 with a link to each task. The open stage is in the address (`?stage=<name>`), so it can be linked
 to; a picker above the graph moves to another factory, and the navigation's **Map** always goes to

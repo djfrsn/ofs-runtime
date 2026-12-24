@@ -17,10 +17,11 @@
  * log, so nothing else is recorded for it.
  */
 import { isObject } from "../load/json.js";
-import type { Stage } from "../model/types.js";
+import type { Gate, Stage } from "../model/types.js";
 import { actorText } from "./actor.js";
 import { answererText } from "./answerer.js";
-import type { EventOf, EventType, OfsEvent } from "./events.js";
+import type { EventOf, EventType, OfsEvent, PayloadMap } from "./events.js";
+import type { GateRecord } from "./store.js";
 import type { VisitLimitAnswer } from "./visit-limit-types.js";
 
 /** The event types `lastGateChoices` reads; `store.eventsOf` is given this list. */
@@ -70,6 +71,28 @@ export function lastGateChoices(events: readonly OfsEvent[]): GateChoices {
 }
 
 /**
+ * Whether the gate opens only when an agent asks for it in the middle of its work
+ * (`x-ofs.openIf: requested`, docs/execution.md): it is passed over when its stage is done, so it
+ * puts nobody between the stage and what follows.
+ */
+export function onlyOnRequest(gate: Gate): boolean {
+  const x = gate.ext["x-ofs"];
+  return isObject(x) && x["openIf"] === "requested";
+}
+
+/** Whether the list `key` in the `x-ofs` of the stage's gate names `choice`. */
+function listsAnswer(
+  key: "rework" | "cancel",
+  stage: Stage,
+  gate: string,
+  choice: string | undefined,
+): boolean {
+  const x = stage.gates.find((g) => g.name === gate)?.ext["x-ofs"];
+  const answers = isObject(x) ? x[key] : undefined;
+  return Array.isArray(answers) && answers.includes(choice ?? null);
+}
+
+/**
  * Whether the gate's stage declares `choice` as an answer that sends the task back to work
  * (`x-ofs.rework` on the gate, docs/execution.md), wherever its edge leads.
  */
@@ -78,9 +101,46 @@ export function declaredRework(
   gate: string,
   choice: string | undefined,
 ): boolean {
-  const x = stage.gates.find((g) => g.name === gate)?.ext["x-ofs"];
-  const rework = isObject(x) ? x["rework"] : undefined;
-  return Array.isArray(rework) && rework.includes(choice ?? null);
+  return listsAnswer("rework", stage, gate, choice);
+}
+
+/**
+ * Whether the gate's stage declares `choice` as an answer that cancels the task (`x-ofs.cancel`
+ * on the gate, docs/execution.md): no edge is followed and no agent gets another turn.
+ */
+export function declaredCancel(
+  stage: Stage,
+  gate: string,
+  choice: string | undefined,
+): boolean {
+  return listsAnswer("cancel", stage, gate, choice);
+}
+
+/**
+ * The `task.cancelled` payload when the answer of `gate` cancels the task; undefined for any other
+ * answer. `answers` are the task's `gate.answered` events. The reason holds the answer, who gave
+ * it and its text, and the question of an agent that asked in the middle of its work.
+ */
+export function cancelledAt(
+  stage: Stage,
+  gate: GateRecord,
+  answers: readonly EventOf<"gate.answered">[],
+): PayloadMap["task.cancelled"] | undefined {
+  if (!declaredCancel(stage, gate.gate, gate.choice)) return undefined;
+  const answer = answers.findLast((e) => e.payload.gateId === gate.id)?.payload;
+  const by = gate.answeredBy ?? "human";
+  const said = gate.text === undefined ? "" : `: ${gate.text}`;
+  const asked =
+    gate.mode === "requested" ? `\nThe question was: ${gate.prompt}` : "";
+  const cancelled: PayloadMap["task.cancelled"] = {
+    reason: `gate ${gate.gate} of stage ${stage.name} was answered ${gate.choice} by ${answererText(by, gate.delegate)}${said}${asked}`,
+    by,
+    channel: gate.channel ?? "api",
+  };
+  if (answer?.interactive !== undefined)
+    cancelled.interactive = answer.interactive;
+  if (answer?.actor !== undefined) cancelled.actor = answer.actor;
+  return cancelled;
 }
 
 /** A stage's start, as `isBehind` reads it; `store.eventsOf(task, STAGE_START_EVENTS)` fits. */

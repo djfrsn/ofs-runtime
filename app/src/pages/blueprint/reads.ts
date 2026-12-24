@@ -12,7 +12,7 @@ const Edge = z.object({ to: z.string(), when: z.string().optional() });
 
 const Gate = z.object({
   name: z.string(),
-  opens: z.enum(["always", "when", "openIf"]),
+  opens: z.enum(["always", "when", "openIf", "requested"]),
   when: z.string().optional(),
   openIf: z.string().optional(),
   prompt: z.string(),

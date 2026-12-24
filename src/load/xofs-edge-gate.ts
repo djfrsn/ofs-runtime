@@ -44,6 +44,13 @@ function declaredAnswers(gate: Gate): string[] | undefined {
   return answers.length > 0 ? answers : undefined;
 }
 
+/** One list of answers in a gate's `x-ofs`, as written; empty when it has none. */
+function listed(gate: Gate, key: "rework" | "cancel"): Json[] {
+  const x = gate.ext[KEY];
+  const list = isObject(x) ? x[key] : undefined;
+  return Array.isArray(list) ? list : [];
+}
+
 /** The values one condition compares against, as written. */
 export function comparedValues(when: JsonObject): Json[] {
   const list = when["in"];
@@ -139,7 +146,9 @@ function checkCoverage(
     const stage = stages[first.of];
     const gate = stage ? gateOf(stage, first.gate) : undefined;
     const answers = gate ? declaredAnswers(gate) : undefined;
-    if (answers === undefined) continue;
+    if (gate === undefined || answers === undefined) continue;
+    // An answer that cancels the task follows no edge.
+    for (const answer of listed(gate, "cancel")) values.add(answer);
     const missing = answers.filter((answer) => !values.has(answer));
     if (missing.length === 0) continue;
     out.push(
@@ -153,10 +162,28 @@ function checkCoverage(
   return out;
 }
 
+/** Each entry of the gate's `x-ofs.cancel` is one of its answers, and none is in `x-ofs.rework`. */
+function checkCancel(gate: Gate, where: string, file: string): Diagnostic[] {
+  const rework = listed(gate, "rework");
+  const answers = declaredAnswers(gate) ?? [];
+  return listed(gate, "cancel").flatMap((answer) => {
+    const known = isString(answer) && answers.includes(answer);
+    if (known && !rework.includes(answer)) return [];
+    const why = known
+      ? "which its x-ofs.rework sends back to work"
+      : `which is not one of its answers (${answers.length === 0 ? "it declares none in x-ofs.answers" : answers.join(", ")})`;
+    return diag(
+      "gate/cancel-answer",
+      `gate ${JSON.stringify(gate.name)} declares ${JSON.stringify(answer)} as an answer that cancels the task (x-ofs.cancel), ${why}`,
+      { file, pointer: pointer(where, KEY, "cancel") },
+    );
+  });
+}
+
 /**
  * The checks of a stage's gates themselves: a gate opens either by `when` or by `x-ofs.openIf`,
- * and the answers it declares as sending the task back to work (`x-ofs.rework`) are answers it
- * declares at all.
+ * and the answers it declares as sending the task back to work (`x-ofs.rework`) or as cancelling it
+ * (`x-ofs.cancel`) are answers it declares at all, and none is both.
  */
 export function checkGates(
   stage: Stage,
@@ -176,9 +203,9 @@ export function checkGates(
           { file, pointer: where },
         ),
       );
-    const rework = Array.isArray(xofs["rework"]) ? xofs["rework"] : [];
+    out.push(...checkCancel(gate, where, file));
     const answers = declaredAnswers(gate) ?? [];
-    for (const answer of rework) {
+    for (const answer of listed(gate, "rework")) {
       if (isString(answer) && answers.includes(answer)) continue;
       out.push(
         diag(
