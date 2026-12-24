@@ -21,6 +21,7 @@
  * (`task-resolved`).
  */
 import { noteActor, type Actor } from "./actor.js";
+import { doneByText } from "./answerer.js";
 import type { OfsEvent, TaskResolvedPayload } from "./events.js";
 
 /** A resolution as every reader carries it (`ofs show --json`, the MCP record, the API). */
@@ -31,6 +32,9 @@ export interface TaskResolution {
   repo?: string;
   note: string;
   by: string;
+  /** The delegate that resolved it, when `by` is `delegate`, and the person it acted for. */
+  delegate?: string;
+  for?: string;
   /** Time of the `task.resolved` event. */
   at: string;
   /** Who resolved it, as the event records them; absent in a log from before that. */
@@ -57,6 +61,9 @@ export function resolutionOf(
   };
   if (event.payload.commit !== undefined) out.commit = event.payload.commit;
   if (event.payload.repo !== undefined) out.repo = event.payload.repo;
+  const { delegate, for: person } = event.payload;
+  if (delegate !== undefined) out.delegate = delegate;
+  if (person !== undefined) out.for = person;
   noteActor(out, event.payload.actor);
   return out;
 }
@@ -73,5 +80,5 @@ export function resolvedLogText(
     payload.commit === undefined
       ? ""
       : ` (commit ${payload.commit.slice(0, 12)}${payload.repo === undefined ? "" : ` in ${payload.repo}`})`;
-  return `task resolved by ${payload.by} via ${payload.channel}${where}: ${note}`;
+  return `task resolved by ${doneByText(payload)} via ${payload.channel}${where}: ${note}`;
 }

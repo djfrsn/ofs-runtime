@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Json, JsonObject } from "../model/types.js";
 import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
 import { actorSuffix } from "./actor.js";
+import { doneByText } from "./answerer.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeEdgeChoice, insteadText } from "./edge-log.js";
 import { effortText } from "./effort.js";
@@ -132,9 +133,9 @@ function describeTaskEvent(
     case "task.failed":
       return `task failed: ${e.payload.reason}`;
     case "task.cancelled":
-      return `task cancelled by ${e.payload.by} via ${e.payload.channel}: ${quote(e.payload.reason)}`;
+      return `task cancelled by ${doneByText(e.payload)} via ${e.payload.channel}: ${quote(e.payload.reason)}`;
     case "task.retried":
-      return `task retried by ${e.payload.by} via ${e.payload.channel}${e.payload.note ? `: ${quote(e.payload.note)}` : ""}`;
+      return `task retried by ${doneByText(e.payload)} via ${e.payload.channel}${e.payload.note ? `: ${quote(e.payload.note)}` : ""}`;
     case "task.override":
       return `task overridden by ${e.payload.by} via ${e.payload.channel}: ${quote(e.payload.text)}`;
     case "runner.started":

@@ -1,7 +1,11 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
 import { assessmentText, voteText } from "../../autonomy/text.js";
 import { actorText } from "../../exec/actor.js";
-import { approvalText, criteriaChangeText } from "../../exec/answerer.js";
+import {
+  approvalText,
+  criteriaChangeText,
+  doneByText,
+} from "../../exec/answerer.js";
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
@@ -299,6 +303,19 @@ function interventionLines(t: TaskDetail): string {
     : `  done from outside the factory:\n${lines.join("")}`;
 }
 
+/** The retries and cancels a delegate gave, oldest first: when, by whom, for whom and why. */
+function delegatedLines(t: TaskDetail): string {
+  const lines = (t.delegated ?? []).map((act) => {
+    const what = act.command === "retry" ? "retried" : "cancelled";
+    const text =
+      act.text === undefined
+        ? ""
+        : `: ${act.text.split("\n").join("\n      ")}`;
+    return `    ${act.at} ${what} by ${doneByText(act)}${text}\n`;
+  });
+  return lines.length === 0 ? "" : `  done by a delegate:\n${lines.join("")}`;
+}
+
 /** Whether a person's message was delivered, for the line under it. */
 function deliveryState(
   t: TaskDetail,
@@ -322,8 +339,8 @@ function threadLines(t: TaskDetail): string {
     conversations.set(entry.sessionKey, lines);
     if (entry.kind === "message") {
       const who =
-        entry.actor === undefined
-          ? `${entry.by} via ${entry.channel}`
+        entry.actor === undefined || entry.delegate !== undefined
+          ? `${doneByText(entry)} via ${entry.channel}`
           : actorText(entry.actor);
       const text = entry.text.split("\n").join("\n      ");
       lines.push(
@@ -392,6 +409,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   // A person finished this task's work by hand: the status is unchanged (335).
   if (t.resolved !== undefined) io.stdout(`  ${resolutionLine(t.resolved)}\n`);
   io.stdout(interventionLines(t));
+  io.stdout(delegatedLines(t));
   if (t.waiting !== undefined) io.stdout(`  waiting: ${t.waiting}\n`);
   if (t.retryDueAt !== undefined)
     io.stdout(`  next run of its command stage: ${t.retryDueAt}\n`);

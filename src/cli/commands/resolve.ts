@@ -23,8 +23,8 @@ export function withSourceFlags(command: Command): Command {
  * expanded factory is printed. A factory folder whose own name looks like a task id is named as a
  * path (`./t-k3m9qa`).
  *
- * A task may also be named by its **ticket key** (decision 403); `--note`, which only a task
- * takes, is what says the argument is a task (`../actions/resolve.ts`).
+ * A task may also be named by its **ticket key** (decision 403); `--note` or `--as`, which
+ * only a task takes, is what says the argument is a task (`../actions/resolve.ts`).
  */
 export const resolveCommand: CliCommand = {
   register(program, context) {
@@ -46,6 +46,10 @@ export const resolveCommand: CliCommand = {
         .option(
           "--commit <sha>",
           "a task: the commit the work is in, full or abbreviated",
+        )
+        .option(
+          "--as <delegate>",
+          "a task: resolve as a delegate the machine config gives this command for the task's factory (`delegates.<name>.commands`)",
         ),
     ).action(
       async (

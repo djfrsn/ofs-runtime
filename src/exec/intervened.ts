@@ -1,8 +1,10 @@
 /**
  * What was done to a task from outside the factory, read back from its log (`task.intervened`,
- * docs/events.md) and put into words. Nothing here writes one: `intervene.ts` does.
+ * docs/events.md) and put into words, and the retries and cancels delegates gave. Nothing here
+ * writes one: `intervene.ts` and `interventions.ts` do.
  */
 import { answererText } from "./answerer.js";
+import type { DelegatedCommand } from "./delegated.js";
 import type {
   InterventionKind,
   OfsEvent,
@@ -26,6 +28,34 @@ export function taskInterventions(
     .eventsOf(taskId, ["task.intervened"])
     .map((event) => ({ ...event.payload, at: event.time }));
   return interventions.length === 0 ? {} : { interventions };
+}
+
+/**
+ * The retries and cancels delegates gave (`--as`, docs/cli.md), oldest first, as the field of the
+ * task's detail; no field for a task without any.
+ */
+export function delegatedCommands(
+  store: Store,
+  taskId: string,
+): { delegated?: DelegatedCommand[] } {
+  const delegated = store
+    .eventsOf(taskId, ["task.retried", "task.cancelled"])
+    .flatMap((event): DelegatedCommand[] => {
+      const { by, delegate, for: person } = event.payload;
+      if (delegate === undefined) return [];
+      const retried = event.type === "task.retried";
+      const text = retried ? event.payload.note : event.payload.reason;
+      const act: DelegatedCommand = {
+        at: event.time,
+        command: retried ? "retry" : "cancel",
+        by,
+        delegate,
+      };
+      if (person !== undefined) act.for = person;
+      if (text !== undefined) act.text = text;
+      return [act];
+    });
+  return delegated.length === 0 ? {} : { delegated };
 }
 
 const WORDS = {
