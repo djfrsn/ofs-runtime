@@ -4,6 +4,7 @@
  * place. A text that is asked for (the output of a check, a prompt, a reply) is shown as text.
  */
 import { type ReactNode, useId, useState } from "react";
+import { AgentText } from "./agent-text.tsx";
 import { RecordIcon } from "./record-icon.tsx";
 import "./visit-card.css";
 
@@ -245,16 +246,28 @@ export const ShowText = (props: {
 export const LoadedText = (props: {
   readonly label: string;
   readonly text: string | undefined;
+  /** The same text as it is to be read, for one that an agent wrote or was sent. */
+  readonly written?: ReactNode;
   /** What is said in place of the text, or under it. */
   readonly note?: string | undefined;
 }) => (
   <div className="ofs-visit-text">
-    {props.text !== undefined && (
-      // Focusable, so the keyboard can scroll it.
-      <pre tabIndex={0} aria-label={props.label}>
-        {props.text}
-      </pre>
-    )}
+    {/* Focusable, so the keyboard can scroll it. */}
+    {props.text !== undefined &&
+      (props.written === undefined ? (
+        <pre tabIndex={0} aria-label={props.label}>
+          {props.text}
+        </pre>
+      ) : (
+        <div
+          className="ofs-visit-written"
+          role="group"
+          tabIndex={0}
+          aria-label={props.label}
+        >
+          <AgentText>{props.written}</AgentText>
+        </div>
+      ))}
     {props.note !== undefined && <p role="status">{props.note}</p>}
   </div>
 );

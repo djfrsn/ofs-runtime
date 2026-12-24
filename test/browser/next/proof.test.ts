@@ -1,5 +1,5 @@
 /**
- * The proof page (`/workbench/proof` of `ofs ui --next`) in a real browser: each library of the new
+ * The proof page (`/workbench/proof` of `ofs ui`) in a real browser: each library of the new
  * stack does its work under the server's own policy. Every test ends by checking that the policy was not violated, that no
  * request left the server's origin and that nothing was logged as an error (`expectClean`).
  */

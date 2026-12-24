@@ -8,7 +8,6 @@ import { Command } from "./command.tsx";
 import {
   AnswerCards,
   AnswerRefused,
-  Composer,
   GateActions,
   GateCard,
   GateOutput,
@@ -223,16 +222,6 @@ const GATE_CARD_STATES: readonly BenchState[] = [
           <NotBuiltButton text="Keep the old one" about="go on as before" />
         </HoldActions>
       </HoldCard>
-    ),
-  },
-  {
-    name: "reply, switched off",
-    draw: (surface) => (
-      <Composer
-        to={`worker-${surface}`}
-        context="at review · waiting on you"
-        hint="Messages to a worker cannot be sent yet."
-      />
     ),
   },
 ];

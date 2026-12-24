@@ -83,7 +83,7 @@ test("the code is highlighted, and every language can be chosen", async () => {
     fireEvent.click(option);
     await expect.poll(() => code()?.textContent).toBe(text);
     const colours = [...document.querySelectorAll("pre span")].map((span) =>
-      span.getAttribute("style"),
+      span.getAttribute("data-token"),
     );
     expect(new Set(colours).size, label).toBeGreaterThan(1);
   }

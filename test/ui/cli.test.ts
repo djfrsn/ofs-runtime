@@ -1,6 +1,6 @@
 /**
- * `ofs ui`: prints the address, serves until stopped, and exits 2 naming `--port` on a busy or
- * bad port. Opening the browser is left out here (OFS_NO_OPEN=1; `proof/open.ts` has its tests).
+ * `ofs ui`: prints the address, serves the control room until stopped (the page before it with
+ * `--classic`), and exits 2 naming the option on a busy or bad port and on what it refuses. Opening the browser is left out here (OFS_NO_OPEN=1; `proof/open.ts` has its tests).
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -66,11 +66,16 @@ describe("ofs ui", () => {
       async (url) => {
         const port = Number(new URL(url).port);
         expect((await http(port, "/api/overview")).status).toBe(200);
+        // A route only the control room's own server has.
+        const session = await http(port, "/api/session");
+        expect(JSON.parse(session.body)).toMatchObject({
+          acts: { kind: "person", name: "sam" },
+        });
       },
     );
-    expect(result.code).toBe(0);
+    expect([result.code, result.err]).toEqual([0, ""]);
     expect(result.out).toMatch(
-      /^ofs control room: http:\/\/127\.0\.0\.1:\d+\/\n {2}read-only; Ctrl-C stops it\n/,
+      /^ofs control room: http:\/\/127\.0\.0\.1:\d+\/\n {2}answers gates as sam; Ctrl-C stops it\n/,
     );
     expect(result.out).toContain("control room stopped");
   });
@@ -101,11 +106,50 @@ describe("ofs ui", () => {
   });
 });
 
-describe("ofs ui --next", () => {
-  it("serves the new control room on loopback, by any of its names", async () => {
-    for (const host of [[], ["--host", "127.0.0.1"], ["--host", "localhost"]]) {
+describe("ofs ui --classic", () => {
+  const classic = ["--classic", "--port", "0", "--no-open"];
+
+  it("serves the page before, which only reads, and takes --read-only as it did", async () => {
+    for (const args of [classic, [...classic, "--read-only"]]) {
+      const result = await ui(args, scratchEnv(), async (url) => {
+        const port = Number(new URL(url).port);
+        expect((await http(port, "/api/overview")).status).toBe(200);
+        expect((await http(port, "/api/session")).status).toBe(404);
+        const act = await http(port, "/api/act/answer", { method: "POST" });
+        expect(act.status).toBe(405);
+      });
+      expect([result.code, result.err]).toEqual([0, ""]);
+      expect(result.out).toMatch(
+        /^ofs control room \(classic\): http:\/\/127\.0\.0\.1:\d+\/\n {2}read-only; Ctrl-C stops it\n/,
+      );
+    }
+  });
+
+  it("refuses --next and --host, and starts nothing", async () => {
+    for (const [args, message] of [
+      [["--next"], "--classic and --next ask for two different pages"],
+      [
+        ["--host", "127.0.0.1"],
+        "--host is not an option of ofs ui --classic, which listens only on this machine",
+      ],
+      [["--host", "0.0.0.0"], "--host is not an option of ofs ui --classic"],
+    ] as const) {
+      const result = await ui([...classic, ...args], scratchEnv());
+      expect([result.code, result.out], args.join(" ")).toEqual([2, ""]);
+      expect(result.err, args.join(" ")).toContain(`error: ${message}`);
+    }
+  });
+});
+
+describe("the options of ofs ui", () => {
+  it("serves on loopback by any of its names, and takes --next as nothing", async () => {
+    for (const more of [
+      ["--next"],
+      ["--host", "127.0.0.1"],
+      ["--next", "--host", "localhost"],
+    ]) {
       const result = await ui(
-        ["--next", "--port", "0", "--no-open", ...host],
+        ["--port", "0", "--no-open", ...more],
         scratchEnv(),
         async (url) => {
           const port = Number(new URL(url).port);
@@ -114,27 +158,37 @@ describe("ofs ui --next", () => {
       );
       expect(result.code).toBe(0);
       expect(result.out).toMatch(
-        /^ofs control room \(next\): http:\/\/127\.0\.0\.1:\d+\/\n {2}answers gates as sam; Ctrl-C stops it\n/,
+        /^ofs control room: http:\/\/127\.0\.0\.1:\d+\/\n {2}answers gates as sam; Ctrl-C stops it\n/,
       );
     }
   });
 
   it("says as whom it answers gates, and with --read-only that it answers none", async () => {
-    const next = ["--next", "--port", "0", "--no-open"];
+    const plain = ["--port", "0", "--no-open"];
     const agent = { ...scratchEnv(), CLAUDECODE: "1", OFS_ACTOR: "" };
-    for (const [args, env, line, acts] of [
-      [next, agent, "read-only", { kind: "none" }],
+    for (const [args, env, line, session] of [
       [
-        next,
+        plain,
+        agent,
+        "answers no gate, may start tasks",
+        { acts: { kind: "none" }, start: { may: true } },
+      ],
+      [
+        plain,
         { ...agent, OFS_ACTOR: "foreman-bot" },
         "answers gates as foreman-bot (delegate)",
-        { kind: "delegate", name: "foreman-bot" },
+        { acts: { kind: "delegate", name: "foreman-bot" } },
       ],
-      [[...next, "--read-only"], scratchEnv(), "read-only", { kind: "none" }],
+      [
+        [...plain, "--read-only"],
+        scratchEnv(),
+        "read-only",
+        { acts: { kind: "none" }, start: { may: false } },
+      ],
     ] as const) {
       const result = await ui([...args], env, async (url) => {
         const reply = await http(Number(new URL(url).port), "/api/session");
-        expect(JSON.parse(reply.body)).toMatchObject({ acts });
+        expect(JSON.parse(reply.body)).toMatchObject(session);
       });
       expect(result.code, line).toBe(0);
       expect(result.out).toContain(`\n  ${line}; Ctrl-C stops it\n`);
@@ -144,7 +198,7 @@ describe("ofs ui --next", () => {
   it("refuses any other address: serving on a network needs sign-in", async () => {
     for (const host of ["0.0.0.0", "::", "192.168.1.20", "example.com"]) {
       const result = await ui(
-        ["--next", "--port", "0", "--no-open", "--host", host],
+        ["--port", "0", "--no-open", "--host", host],
         scratchEnv(),
       );
       expect(result.code, host).toBe(2);
@@ -156,20 +210,12 @@ describe("ofs ui --next", () => {
     }
   });
 
-  it("refuses --host without --next", async () => {
-    const host = await ui(["--port", "0", "--host", "127.0.0.1"], scratchEnv());
-    expect([host.code, host.err]).toEqual([
-      2,
-      "error: --host is an option of ofs ui --next\n",
-    ]);
-  });
-
   it("takes a theme of colours, and exits 2 with the line of anything else in it", async () => {
     const env = scratchEnv();
     const theme = join(dirs.at(-1) ?? "", "mine.css");
     const css = ':root[data-theme="custom"] {\n  --ofs-accent: #0f766e;\n}\n';
     writeFileSync(theme, css);
-    const args = ["--next", "--port", "0", "--theme", theme];
+    const args = ["--port", "0", "--theme", theme];
     const taken = await ui(args, env, async (url) => {
       const served = await http(Number(new URL(url).port), "/theme.css");
       expect(served.body).toBe(css);
@@ -181,7 +227,7 @@ describe("ofs ui --next", () => {
     expect([refused.code, refused.out, refused.err]).toEqual([
       2,
       "",
-      `error: --theme ${theme}: line 2: color is not a colour token; a theme sets colours only\n`,
+      `error: --theme ${theme}: line 2: color is not a colour token; a theme sets colours only (ofs ui --classic takes any theme file)\n`,
     ]);
 
     rmSync(theme);
@@ -193,7 +239,7 @@ describe("ofs ui --next", () => {
   });
 });
 
-describe("ofs ui --theme", () => {
+describe("ofs ui --classic --theme", () => {
   function scratchDir(): string {
     const dir = mkdtempSync(join(tmpdir(), "ofs-ui-theme-"));
     dirs.push(dir);
@@ -204,7 +250,7 @@ describe("ofs ui --theme", () => {
     const theme = join(scratchDir(), "mine.css");
     writeFileSync(theme, "/* theme: Mine */\n:root { --ofs-radius-md: 0; }\n");
     const result = await ui(
-      ["--port", "0", "--theme", theme],
+      ["--classic", "--port", "0", "--theme", theme],
       scratchEnv(),
       async (url) => {
         const port = Number(new URL(url).port);
@@ -230,10 +276,14 @@ describe("ofs ui --theme", () => {
       [big, "is larger than 256 KiB (262145 bytes)"],
     ];
     for (const [path, reason] of cases) {
-      const result = await ui(["--port", "0", "--theme", path], scratchEnv());
-      expect(result.code, path).toBe(2);
-      expect(result.err, path).toBe(`error: --theme ${path}: ${reason}\n`);
-      expect(result.out, path).toBe("");
+      // The control room says the same of such a file, without the hint about its text.
+      for (const page of [["--classic"], []]) {
+        const args = [...page, "--port", "0", "--theme", path];
+        const result = await ui(args, scratchEnv());
+        expect(result.code, path).toBe(2);
+        expect(result.err, path).toBe(`error: --theme ${path}: ${reason}\n`);
+        expect(result.out, path).toBe("");
+      }
     }
   });
 });

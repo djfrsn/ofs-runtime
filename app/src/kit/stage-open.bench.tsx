@@ -28,8 +28,8 @@ const glance = (late: "there" | "waiting" | "none") => (
       <GlanceLate>
         <GlanceLine
           mark="lock"
-          text="1 request denied:"
-          tail="bash: npm install @example/push-notifications"
+          text="1 request denied"
+          more="npm install @example/push-notifications"
         />
       </GlanceLate>
     )}
@@ -88,7 +88,7 @@ const STATES: readonly BenchState[] = [
         <GlanceLine text={LONG} />
         <GlanceLine mark="fail" code={UNBROKEN} text={LONG} />
         <GlanceLate>
-          <GlanceLine mark="lock" text="1 request denied:" tail={UNBROKEN} />
+          <GlanceLine mark="lock" text="1 request denied" more={UNBROKEN} />
         </GlanceLate>
         <GlanceTotals text={LONG} link="Open stage" to="#stage" />
       </StageGlance>

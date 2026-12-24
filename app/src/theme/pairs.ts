@@ -199,6 +199,26 @@ export const PAIR_RULES: readonly PairRule[] = [
     colours: ["code-line-number", "code-key", "code-value", "code-string"],
     on: ["surface-window", "surface-card", "code-highlight"],
   },
+  // The words of code (`kit/syntax.css`) on the tints of a diff's lines put in and taken away.
+  {
+    use: "text",
+    colours: [
+      "code-line-number",
+      "code-key",
+      "code-value",
+      "code-string",
+      "status-merge",
+    ],
+    on: ["status-ok-bg", "status-fail-bg"],
+  },
+  // Before those lines: the numbers and the sign.
+  {
+    use: "text",
+    colours: ["ink-800"],
+    on: ["diff-added", "diff-removed"],
+  },
+  { use: "text", colours: ["diff-added-ink"], on: ["diff-added"] },
+  { use: "text", colours: ["diff-removed-ink"], on: ["diff-removed"] },
   // The 300 ink is for lines and disabled marks: it is on no text pair (a test holds that).
   {
     use: "mark",

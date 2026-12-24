@@ -162,7 +162,7 @@ describe("the packed package", () => {
     expect(packed).toContain("dist/cli/program.js");
     expect(packed).toContain("dist/mcp/server.js");
     expect(packed).toContain("dist/ui/server/server.js");
-    // `ofs ui --next`: its server, its page, and the licenses of the fonts it serves.
+    // `ofs ui`: its server, its page, and the licenses of the fonts it serves.
     expect(packed).toContain("dist/app/server/server.js");
     expect(packed).toContain("dist/app/page/index.html");
     expect(

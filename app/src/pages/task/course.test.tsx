@@ -70,7 +70,6 @@ test.each([
   ["delivered", "Open pull request #132"],
   ["delivered", "example-org/storefront · ofs/t-pull1 → main"],
   ["delivered", "CI checks on #132not read from the forge yet"],
-  ["delivered", "The runtime pushes; agents can't."],
   ["delivery-failed", "deliverruntimeDelivery failed"],
   ["conflict", "Conflict in 2 files: src/search/index.ts, src/search/swap.ts"],
   ["conflict", "Sent back to implement-worker at implement"],

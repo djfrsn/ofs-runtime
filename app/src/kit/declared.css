@@ -1,0 +1,297 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/declared.css";
+
+/*
+ * What a file sets and the control room only shows. `data-set` on a control: the file sets it, so it
+ * stands on the quiet fill and what is set can still be told from the rest. Without it nothing is
+ * known to be set, and the control is drawn as one that is not built yet.
+ */
+.ofs-declared-lead {
+  display: block;
+  max-width: var(--ofs-size-declared-lead);
+}
+
+/* A row under a section's lead stands a little further from it than a card does. */
+.ofs-declared-row {
+  padding-top: var(--ofs-space-1);
+}
+
+.ofs-declared-options {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-declared-option {
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-declared-option);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-declared-options[data-across="true"] > .ofs-declared-option {
+  flex-basis: 100%;
+}
+
+.ofs-declared-options[data-set="true"] > .ofs-declared-option {
+  background: var(--ofs-surface-muted);
+}
+
+.ofs-declared-option[data-chosen="true"] {
+  border: var(--ofs-border-selected) solid var(--ofs-line-group);
+}
+
+.ofs-declared-radio {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  align-items: flex-start;
+  padding: var(--ofs-space-3);
+  border: 0;
+  border-radius: inherit;
+  margin: 0;
+  background: none;
+  color: var(--ofs-ink-900);
+  cursor: default;
+  gap: var(--ofs-space-3);
+  text-align: start;
+}
+
+.ofs-declared-options[data-set="true"] .ofs-declared-radio {
+  color: var(--ofs-ink-500);
+}
+
+:is(
+  .ofs-declared-radio,
+  .ofs-declared-segment,
+  .ofs-declared-field
+):focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-declared-mark {
+  width: var(--ofs-size-check);
+  height: var(--ofs-size-check);
+  box-sizing: border-box;
+  flex: none;
+  border: var(--ofs-border-selected) solid var(--ofs-line-group);
+  border-radius: var(--ofs-radius-pill);
+  margin-top: var(--ofs-size-declared-ring-rise);
+}
+
+.ofs-declared-options[data-set="true"] .ofs-declared-mark {
+  border-color: var(--ofs-line-hairline);
+}
+
+.ofs-declared-radio[aria-checked="true"] > .ofs-declared-mark {
+  border: var(--ofs-size-declared-ring) solid var(--ofs-ink-disabled);
+}
+
+.ofs-declared-words {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--ofs-space-1);
+  overflow-wrap: anywhere;
+}
+
+.ofs-declared-name {
+  font: var(--ofs-text-declared-name);
+}
+
+.ofs-declared-aside {
+  color: var(--ofs-ink-quiet);
+  font-weight: var(--ofs-text-body-weight);
+}
+
+.ofs-declared-detail {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-declared-detail);
+}
+
+/* What belongs to one option stands under its words, in its card. */
+.ofs-declared-option[data-more="true"] > .ofs-declared-radio {
+  padding-bottom: 0;
+}
+
+.ofs-declared-more {
+  padding: var(--ofs-pad-declared-script-place);
+}
+
+.ofs-declared-script {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-declared-script);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-declared-small);
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ofs-declared-script > .kit-icon {
+  color: var(--ofs-ink-400);
+}
+
+.ofs-declared-script > .ofs-declared-code {
+  min-width: 0;
+}
+
+.ofs-declared-script-file {
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-declared-small-code);
+}
+
+/* Where it is set, with the way there. */
+.ofs-declared-bar {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: var(--ofs-pad-declared-bar);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  margin-top: var(--ofs-space-3);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-size-declared-bar-gap);
+}
+
+.ofs-declared-bar-set > .kit-icon {
+  color: var(--ofs-ink-400);
+}
+
+/* The lock stays beside the words where the button goes below them. */
+.ofs-declared-bar-set {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-declared-bar-words);
+  align-items: center;
+  gap: var(--ofs-size-declared-bar-gap);
+}
+
+.ofs-declared-bar-words {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ofs-declared-code {
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-declared-code);
+}
+
+/* What follows from it. */
+.ofs-declared-notice {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  padding: var(--ofs-pad-declared-bar);
+  border-radius: var(--ofs-radius-md);
+  margin: var(--ofs-space-3) 0 0;
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+  overflow-wrap: anywhere;
+}
+
+.ofs-declared-notice > .kit-icon {
+  margin-top: var(--ofs-size-declared-icon-rise);
+  color: var(--ofs-ink-400);
+}
+
+.ofs-declared-notice[data-tone="warn"] {
+  background: var(--ofs-status-warn-bg);
+  color: var(--ofs-status-warn-ink);
+}
+
+.ofs-declared-notice[data-tone="warn"] > .kit-icon {
+  color: inherit;
+}
+
+/* One of two ways, at the end of a setting's row. */
+.ofs-declared-segments {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  padding: var(--ofs-pad-declared-segments);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-muted);
+  gap: var(--ofs-pad-declared-segments);
+}
+
+.ofs-declared-segment {
+  height: var(--ofs-size-declared-segment);
+  padding: var(--ofs-pad-declared-segment);
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  margin: 0;
+  background: transparent;
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+  font: var(--ofs-text-label);
+  white-space: nowrap;
+}
+
+.ofs-declared-segment[aria-checked="true"] {
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-segment);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-declared-field {
+  width: var(--ofs-size-declared-field);
+  max-width: 100%;
+  height: var(--ofs-size-declared-field-height);
+  box-sizing: border-box;
+  padding: 0 var(--ofs-space-3);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-md);
+  margin: 0;
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+  cursor: default;
+  font: var(--ofs-text-declared-field);
+  text-overflow: ellipsis;
+}
+
+.ofs-declared-field[data-set="true"] {
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+}
+
+/* How it reads where it is written. */
+.ofs-declared-preview {
+  min-width: 0;
+  padding: var(--ofs-pad-declared-bar);
+  border-radius: var(--ofs-radius-md);
+  margin-top: var(--ofs-space-2);
+  background: var(--ofs-surface-muted);
+  overflow-wrap: anywhere;
+}
+
+.ofs-declared-preview-title {
+  margin: 0 0 var(--ofs-size-declared-preview-gap);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-declared-small);
+}
+
+.ofs-declared-preview-text {
+  margin: 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-declared-preview);
+  white-space: pre-wrap;
+}
+
+.ofs-declared-preview-last {
+  color: var(--ofs-ink-500);
+}

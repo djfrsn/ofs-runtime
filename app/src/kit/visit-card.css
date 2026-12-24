@@ -40,7 +40,7 @@
   .ofs-visit-mini,
   .ofs-visit-link,
   .ofs-visit-show,
-  .ofs-visit-text > pre
+  .ofs-visit-text > :is(pre, .ofs-visit-written)
 ):focus-visible {
   outline: var(--ofs-focus-ring);
   outline-offset: calc(var(--ofs-focus-offset) * -1);
@@ -391,7 +391,7 @@
   flex: 1 1 100%;
 }
 
-.ofs-visit-text > pre {
+.ofs-visit-text > :is(pre, .ofs-visit-written) {
   overflow: auto;
   max-height: var(--ofs-size-visit-text-most);
   box-sizing: border-box;
@@ -405,6 +405,13 @@
   line-height: var(--ofs-size-visit-text-line);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.ofs-visit-text > .ofs-visit-written {
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-size-visit-text-line);
+  white-space: normal;
 }
 
 .ofs-visit-text > p {

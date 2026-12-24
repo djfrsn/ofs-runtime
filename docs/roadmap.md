@@ -955,8 +955,9 @@ This is not part of issue 1. The owner asked for it after reading a proposal for
 agents ([`design/agent-messaging.md`](design/agent-messaging.md)), which is not planned. What the
 owner wants from that proposal is narrower: to reply to any agent run and steer it, and to be the
 one a stuck agent reaches. Built of it: `ofs say`, its delivery between turns and after a turn, and
-the thread in `ofs show` ([`execution.md`](execution.md#a-persons-message-to-a-running-task)). Not
-built: `--interrupt`, the `blocked` result, everything on the page, and all of 0.2.11.
+the thread in `ofs show` ([`execution.md`](execution.md#a-persons-message-to-a-running-task)). The
+Task page sends one and shows where each stands ([`ui/task.md`](ui/task.md#a-message-to-a-worker)).
+Not built: `--interrupt`, the `blocked` result, taking a message back, and all of 0.2.11.
 
 ### What it is
 

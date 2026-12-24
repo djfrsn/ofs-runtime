@@ -371,7 +371,7 @@ function Scorers(props: {
         <Unavailable
           what="The server's answer about the scorers cannot be read."
           next="The page and the server may be of two versions. Stop the control room and start it again."
-          action={<Command command="ofs ui --next" />}
+          action={<Command command="ofs ui" />}
         />
       </Stack>
     );

@@ -18,8 +18,14 @@ export const START_PATH = "/api/act/start";
 export const TASK_RIGHTS_PATH = "/api/session/task";
 /** Where a person's commands for a task are sent: this, a slash and one of `TASK_ACTS`. */
 export const TASK_ACT_PATH = "/api/act/task";
-/** What `ofs cancel`, `ofs retry`, `ofs resolve` and `ofs accept` do. */
-export const TASK_ACTS = ["cancel", "retry", "resolve", "accept"] as const;
+/** What `ofs cancel`, `ofs retry`, `ofs resolve`, `ofs accept` and `ofs say` do. */
+export const TASK_ACTS = [
+  "cancel",
+  "retry",
+  "resolve",
+  "accept",
+  "say",
+] as const;
 /** Where the page reads the runner of this machine (`src/ui/server/api/runner-types.ts`). */
 export const RUNNER_PATH = "/api/runner";
 /** Where a person's commands for the runner are sent: this, a slash and one of `RUNNER_ACTS`. */
@@ -130,7 +136,7 @@ export type Answered = z.infer<typeof Answered>;
 
 /**
  * A task to start, as `ofs run --detach` takes one. `criteria` is the text of a criteria file (a
- * numbered list, or paragraphs separated by a blank line), never the path of one.
+ * list, numbered or with `-`, or paragraphs separated by a blank line), never the path of one.
  */
 export const StartBody = z.strictObject({
   factory: line(200),
@@ -151,7 +157,7 @@ export type Started = z.infer<typeof Started>;
 
 /**
  * What the session may do with one task. `person` is whether it may give the commands that are a
- * person's alone (cancel, retry, resolve); `accept` whether it may accept a change of the factory's
+ * person's alone (cancel, retry, resolve, say); `accept` whether it may accept a change of the factory's
  * files for the task, which a delegate the machine config names for that factory may do too.
  * Whether the task is in a state that takes the command is the runtime's to say when it is given.
  */
@@ -184,6 +190,14 @@ export const TaskAct = z.discriminatedUnion("act", [
       .optional(),
   }),
   z.strictObject({ act: z.literal("accept"), task }),
+  z.strictObject({
+    act: z.literal("say"),
+    task,
+    /** The worker it is for; without it, the one of the agent stage the task entered last. */
+    to: line(200).optional(),
+    /** The person's exact words. The runtime refuses blank ones. */
+    text: z.string().max(100_000),
+  }),
 ]);
 export type TaskAct = z.infer<typeof TaskAct>;
 

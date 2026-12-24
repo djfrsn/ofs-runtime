@@ -1,5 +1,5 @@
 /**
- * A person's own theme (`ofs ui --theme <file.css>`): one CSS file, served at the fixed path
+ * A person's own theme for the classic page (`ofs ui --classic --theme <file.css>`): one CSS file, served at the fixed path
  * `/theme.css` and read from disk on every request, so an edit shows on the next reload. The
  * path comes from the command line only; no request names a file. Without a theme the route
  * serves an empty stylesheet, so the page can always link it.

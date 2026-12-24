@@ -1,11 +1,11 @@
 # New task
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/new-task/`](../../app/src/pages/new-task).
 
 **New task** (`/<factory>/new-task`) is where a person writes what a task of that factory should do,
 and starts it. **Start task** sends the request to the server, which queues the task as
-`ofs run --detach` would ([Acting from the page](../ui.md#acting-from-the-page-ofs-ui---next-ofs-start---serve)),
+`ofs run --detach` would ([Acting from the page](../ui.md#acting-from-the-page)),
 and the page goes to the new task. Under the fields stands the command that does the same from a
 terminal, written again at every keystroke; it is the only way where the page may not start a task.
 The page asks the server who it acts as (`/api/session`); the repository in its box is from the
@@ -37,7 +37,7 @@ server opens no file a page names. The same holds for `--stage`, `--risk`, `--ef
 While nothing is written the page is the design's alone: the title, the box, the suggestions and
 the drawing. With the first word of a request, three fields the design does not have come under the
 suggestions: **Ticket** (`--ticket`) and **Name** (`--name`) side by side, and **Criteria** under
-them, a box for the acceptance criteria as text: a numbered list, or one to a paragraph, as a
+them, a box for the acceptance criteria as text: a list, numbered or with `-`, or one to a paragraph, as a
 criteria file holds them. Left empty the task has none, and a factory that proposes criteria
 (`x-ofs.request.criteria: proposed`) starts at the stage that does; one that requires them refuses
 the task, and the page says so. The command reads criteria from a file, so where some are typed it

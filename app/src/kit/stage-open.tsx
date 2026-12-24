@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import { RecordIcon } from "./record-icon.tsx";
 import "./stage-open.css";
+import { Tooltip } from "./tooltip.tsx";
 
 export const StageGlance = (props: { readonly children: ReactNode }) => (
   <div className="ofs-glance">{props.children}</div>
@@ -19,14 +20,15 @@ export const GlanceLate = (props: { readonly children: ReactNode }) => (
 const MARKS = { ok: "check", fail: "cross", lock: "lock" } as const;
 
 /**
- * One line: a mark, an identifier, and words; `tail` is an identifier after the words that is cut
- * where the line ends, and whole in its title. Without `text` the line waits for what it will say.
+ * One line: a mark, an identifier, and words. `more` is what the words count, a line each: it is
+ * shown while the pointer or the focus is on them, and after a press. Without `text` the line waits
+ * for what it will say.
  */
 export const GlanceLine = (props: {
   readonly mark?: keyof typeof MARKS | undefined;
   readonly code?: string | undefined;
   readonly text?: ReactNode;
-  readonly tail?: string | undefined;
+  readonly more?: string | undefined;
   /** What the line will say, for who cannot see that it waits. */
   readonly waiting?: string | undefined;
 }) => (
@@ -40,12 +42,16 @@ export const GlanceLine = (props: {
     )}
     {props.mark !== undefined && <RecordIcon name={MARKS[props.mark]} />}
     {props.code !== undefined && <code>{props.code}</code>}
-    {props.text !== undefined && <span>{props.text}</span>}
-    {props.tail !== undefined && (
-      <code className="ofs-glance-tail" title={props.tail}>
-        {props.tail}
-      </code>
-    )}
+    {props.text !== undefined &&
+      (props.more === undefined ? (
+        <span>{props.text}</span>
+      ) : (
+        <Tooltip text={props.more} stays>
+          <button type="button" className="ofs-glance-more">
+            {props.text}
+          </button>
+        </Tooltip>
+      ))}
   </p>
 );
 

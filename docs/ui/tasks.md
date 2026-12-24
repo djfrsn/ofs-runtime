@@ -1,6 +1,6 @@
 # Tasks
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/tasks/`](../../app/src/pages/tasks).
 
 **Tasks** is at `/<factory>/tasks`: every task of one factory as a list. It asks the
@@ -34,7 +34,7 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
 
 The tab, the filters, the search and the order are kept in the address (`status`, `stage`, `trigger`,
 `q`, `sort`, and `ids` for the tasks a link from elsewhere chose), so a reload, a link and the way back
-show the same list; these are the names the page of `ofs ui` uses, and its links lead here. A letter
+show the same list; these are the names the page of `ofs ui --classic` uses, and its links lead here. A letter
 typed replaces the address and leaves one way back. While the pointer or the keyboard is at the list,
 or at the tabs, no row comes, goes or changes its place and no count of a tab changes; the bar says
 how many rows wait, and they are shown when the reader leaves. What the reader asks for (a tab, a filter, a search) is shown at once. A row's own

@@ -1,0 +1,184 @@
+/**
+ * Made-up answers for a task a person writes to from its page: the messages that were sent and
+ * where each stands, and what the server does with one that is sent. Every name is made up.
+ */
+import {
+  type Acted,
+  type Refused,
+  type Session,
+  SESSION_PATH,
+  TASK_RIGHTS_PATH,
+  type TaskRights,
+} from "../../../../src/app/act.ts";
+import type {
+  TaskMessagesResponse,
+  TaskMessageView,
+} from "../../../../src/ui/server/api/messages-types.ts";
+import { minutesAgo } from "../../data/made-up.ts";
+import type { MadeUpAct, PageState } from "../bench.ts";
+import { COMMAND_STATES } from "./seed-commands.ts";
+import { messagesOf } from "./seed-reply-to.ts";
+import { made, RUNNING, task } from "./seed.ts";
+
+const WORKER = "implement-worker";
+
+const DELIVERED: TaskMessageView = {
+  id: "m-1",
+  to: WORKER,
+  text: "Keep the old index until the new one is whole.",
+  sentAt: minutesAgo(45),
+  from: "sam",
+  deliveredAt: minutesAgo(41),
+};
+const BY_DELEGATE: TaskMessageView = {
+  id: "m-2",
+  to: WORKER,
+  text: "The nightly job starts at 02:00:\nno second one may start beside it.",
+  sentAt: minutesAgo(3),
+  from: "foreman-bot (delegate) for sam",
+};
+const SENT: TaskMessageView = {
+  id: "m-3",
+  to: WORKER,
+  text: "Log how long the build of the index took.",
+  sentAt: minutesAgo(0),
+  from: "sam",
+};
+
+const PERSON: Session = {
+  acts: { kind: "person", name: "sam" },
+  token: "made-up",
+};
+const READ_ONLY =
+  "this control room was started with --read-only: it changes nothing. Run the command in a terminal on this machine";
+const NOBODY: Session = { acts: { kind: "none", reason: READ_ONLY } };
+const MAY: TaskRights = { person: { may: true }, accept: { may: true } };
+const MAY_NOT: TaskRights = {
+  person: { may: false, reason: READ_ONLY },
+  accept: { may: false, reason: READ_ONLY },
+};
+
+type View = typeof RUNNING;
+
+/** The task with these messages, on a server that says what the session may do. */
+function writing(
+  view: View,
+  messages: readonly TaskMessageView[],
+  act?: MadeUpAct,
+  session = PERSON,
+): Omit<PageState, "name"> {
+  const { at, answers } = made(view, undefined, messages);
+  return {
+    at,
+    answers: new Map<string, object>([
+      ...answers,
+      [SESSION_PATH, session],
+      [
+        `${TASK_RIGHTS_PATH}/${view.id}`,
+        session.acts.kind === "person" ? MAY : MAY_NOT,
+      ],
+    ]),
+    ...(act !== undefined && { act }),
+  };
+}
+
+/** What the server says from then on: the task as `view`, with these messages. */
+const then = (view: View, messages: readonly TaskMessageView[]) => ({
+  task: view.id,
+  answers: made(view, undefined, messages).answers,
+});
+
+const taken = (view: View, runnerAlive = true): MadeUpAct => ({
+  status: 200,
+  says: {
+    task: { id: view.id, factory: view.factory.id, status: view.status },
+    runnerAlive,
+  } satisfies Acted,
+  after: then(view, [DELIVERED, SENT]),
+});
+
+/** The running task once it has ended. */
+const { turnInProgress: _turn, ...IDLE } = RUNNING;
+const OVER: View = {
+  ...IDLE,
+  status: "completed",
+  statusSince: minutesAgo(0),
+  finishedAt: minutesAgo(0),
+};
+const refusedFor = ({ reply }: TaskMessagesResponse) =>
+  "refused" in reply ? reply.refused : "";
+
+const STOPPED = task("t-stop2", {
+  ...IDLE,
+  id: "t-stop2",
+  status: "cancelled",
+  statusSince: minutesAgo(1),
+  finishedAt: minutesAgo(1),
+});
+const NO_RUNNER: View = { ...IDLE, runtimeAlive: false };
+
+export const MESSAGE_STATES: readonly (readonly [string, PageState])[] = [
+  [
+    "message-sent",
+    {
+      name: "A message the server takes",
+      ...writing(RUNNING, [DELIVERED], taken(RUNNING)),
+    },
+  ],
+  [
+    "message-sending",
+    {
+      name: "A message the server has not taken yet",
+      ...writing(RUNNING, [DELIVERED], { status: "never" }),
+    },
+  ],
+  [
+    "message-refused",
+    {
+      name: "A message the server refuses: the task ended",
+      ...writing(RUNNING, [DELIVERED], {
+        status: 409,
+        says: {
+          error: refusedFor(messagesOf(OVER)),
+          command: `ofs say ${RUNNING.id} --to ${WORKER} '${SENT.text}'`,
+        } satisfies Refused,
+        after: then(OVER, [DELIVERED]),
+      }),
+    },
+  ],
+  [
+    "message-later",
+    {
+      name: "A message that waits for the next prompt",
+      ...writing(RUNNING, [DELIVERED, BY_DELEGATE]),
+    },
+  ],
+  [
+    "message-no-runner",
+    {
+      name: "A message with no runner alive",
+      ...writing(NO_RUNNER, [DELIVERED], taken(NO_RUNNER, false)),
+    },
+  ],
+  [
+    "message-read-only",
+    {
+      name: "A server that only reads: no message can be sent",
+      ...writing(RUNNING, [DELIVERED], undefined, NOBODY),
+    },
+  ],
+  [
+    "message-delegate",
+    {
+      name: "A delegate's page: no message can be sent",
+      ...COMMAND_STATES.runningDelegate,
+    },
+  ],
+  [
+    "message-ended",
+    {
+      name: "Cancelled before a message was delivered",
+      ...writing(STOPPED, [DELIVERED, BY_DELEGATE]),
+    },
+  ],
+];

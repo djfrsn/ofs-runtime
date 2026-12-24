@@ -66,10 +66,6 @@ const STAGE_BODY_STATES: readonly BenchState[] = [
             <StepLine>2 artifacts published</StepLine>
           </StageStep>
         </StageSteps>
-        <StageNote icon="lock">
-          The runtime pushes; agents can't. It pushes only to this task's
-          branch.
-        </StageNote>
       </StageList>
     ),
   },

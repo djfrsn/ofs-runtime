@@ -1,6 +1,6 @@
 # Benchmarks
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/benchmarks/`](../../app/src/pages/benchmarks).
 
 The page of one factory at `/<factory>/benchmarks/<suite>` (without a suite, the first), built to

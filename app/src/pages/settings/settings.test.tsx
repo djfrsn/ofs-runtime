@@ -48,7 +48,7 @@ test("every state of the bench opens the page", () => {
     expect(seededServer(`settings/${id}`), id).toBeDefined();
 });
 
-test("the page has the board's five groups, each with its sections in the board's order", () => {
+test("the page has the boards' six groups, each with its sections in the board's order", () => {
   expect(
     GROUPS.map(({ label, sections }) => [
       label,
@@ -77,6 +77,15 @@ test("the page has the board's five groups, each with its sections in the board'
     [
       "Gates and autonomy",
       ["Answering in this app", "Autonomy", "Improvement"],
+    ],
+    [
+      "Landing",
+      [
+        "How a change lands",
+        "Other systems",
+        "When main turns red",
+        "Commit tag",
+      ],
     ],
     ["Integrations", ["Plugins", "CI", "Notifications"]],
     ["App", ["Appearance", "Tour", "About"]],
@@ -327,7 +336,7 @@ test("without a file of the person's, Custom is off and the command that gives o
   const appearance = region("Appearance");
   const custom = within(appearance).getByRole("radio", { name: /^Custom/ });
   expect(custom.getAttribute("aria-disabled")).toBe("true");
-  expect(appearance.textContent).toContain("ofs ui --next --theme <file.css>");
+  expect(appearance.textContent).toContain("ofs ui --theme <file.css>");
   expect(appearance.textContent).not.toMatch(/~\/|\.ofs\//);
 });
 

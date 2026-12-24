@@ -1,6 +1,6 @@
 # Factory definition
 
-A page of the new control room ([`ui.md`](../ui.md#the-new-control-room---next)), in
+A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/definition/`](../../app/src/pages/definition).
 
 The files one factory is defined by, at `/<factory>/definition`, built to the owner's board. It
