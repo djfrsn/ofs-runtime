@@ -276,9 +276,31 @@ export interface TakenWork {
   branch: string;
 }
 
+/**
+ * What the runtime saw of a push or a merge it noticed by itself (docs/delivery.md, "What the
+ * runtime notices"). The names in it are what the commit and the forge say, never who acted.
+ */
+export interface NoticedAct {
+  /** The task's branch in its `worktree` or on the `remote`, or the step that read the pull request. */
+  in: "worktree" | "remote" | "delivery" | "landing";
+  /** Full id of the newest commit of a push, or of the merge as the forge gives it. */
+  commit?: string;
+  /** How many commits a push holds, a merge of another branch counted as one. */
+  commits?: number;
+  /** The first line of the newest commit of a push. */
+  title?: string;
+  /** The author field of that commit. */
+  author?: string;
+  /** The login the forge gives as the one that merged. */
+  mergedBy?: string;
+}
+
 /** Who made an intervention, as the other events a person makes record it. */
 export interface IntervenedBy {
-  /** `human`, `delegate`, or `agent` for an agent that names no delegate. */
+  /**
+   * `human`, `delegate`, `agent` for an agent that names no delegate, or `runtime` for an act the
+   * runtime noticed: it says who made the record, and nobody is named as the one who acted.
+   */
   by: string;
   /** The delegate's declared name, when `by` is `delegate`. */
   delegate?: string;
@@ -289,14 +311,19 @@ export interface IntervenedBy {
 }
 
 /**
- * A person or an agent did something to the task from outside the factory (`ofs take`,
- * `ofs note`). A record only: no state of the task comes from it. `text` is what was done and
- * why.
+ * Something was done to the task from outside the factory: told with `ofs take` or `ofs note`, or
+ * `noticed` by the runtime. A record only: no state of the task comes from it. `text` is what was
+ * done and why.
  */
 export type TaskIntervenedPayload = IntervenedBy &
   (
     | ({ kind: "take"; text?: string } & TakenWork)
-    | { kind: Exclude<InterventionKind, "take">; text: string }
+    | {
+        kind: Exclude<InterventionKind, "take">;
+        text: string;
+        /** Set on an act the runtime noticed by itself; absent on one that was told. */
+        noticed?: NoticedAct;
+      }
   );
 
 /**

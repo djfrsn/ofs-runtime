@@ -14,6 +14,12 @@ const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
 /** What git says when the remote holds commits the branch being pushed does not. */
 const NOT_FAST_FORWARD = /non-fast-forward|fetch first|stale info|\[rejected]/i;
 
+/** What git says of a branch it moved on the remote: `   1f2e3d4..5a6b7c8  <from> -> <to>`. */
+const MOVED = /^\s+([0-9a-f]{7,64})\.\.[0-9a-f]{7,64}\s/m;
+
+/** What git says of a push that moved nothing: the remote held the commit already. */
+const HELD = /^Everything up-to-date$/m;
+
 /**
  * The commit the task's branch points at: what a push would put on the remote, and the commit
  * the description is written for. It is read before anything is pushed, because the key functions
@@ -56,14 +62,16 @@ export async function branchCommit(
 
 /**
  * Pushes only to the task's branch. For guarded deliveries pin the source to the verified
- * commit so that even a branch move during description generation cannot change it.
+ * commit so that even a branch move during description generation cannot change it. `before` is
+ * where the branch was on the remote: abbreviated when this push moved it, `head` itself when it
+ * was there already, and undefined for a branch the push made.
  */
 export async function pushTaskBranch(
   git: string,
   target: DeliveryTarget,
   run: RunTool,
   head: { commit: string; source: string },
-): Promise<Step<{ commit: string }>> {
+): Promise<Step<{ commit: string; before: string | undefined }>> {
   const ref = `refs/heads/${target.branch}`;
   const pushed = await run(
     git,
@@ -78,7 +86,12 @@ export async function pushTaskBranch(
     ],
     target.dir,
   );
-  if (pushed.code === 0) return { commit: head.commit };
+  if (pushed.code === 0) {
+    const before = HELD.test(pushed.stderr)
+      ? head.commit
+      : MOVED.exec(pushed.stderr)?.[1];
+    return { commit: head.commit, before };
+  }
   const output = `${pushed.stdout}\n${pushed.stderr}`;
   if (NOT_FAST_FORWARD.test(output)) {
     return {
