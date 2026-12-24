@@ -145,7 +145,7 @@ export async function startUiServer(
           params: found.params,
           res,
         });
-        // A route may answer later (the factory map reads and resolves the factory's files).
+        // A route may answer later (the Blueprint reads and resolves the factory's files).
         if (value instanceof Promise) {
           value
             .then((settled) =>

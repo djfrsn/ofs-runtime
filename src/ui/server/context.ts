@@ -39,7 +39,7 @@ export class UiContext {
     return index;
   }
 
-  /** The Numbers index of a factory whose store is readable, refreshed to the end of its log. */
+  /** The Metrics index of a factory whose store is readable, refreshed to the end of its log. */
   numbers(entry: RegisteredFactory): NumbersIndex {
     let index = this.numberIndexes.get(entry.id);
     if (!index) {

@@ -1,5 +1,5 @@
 /**
- * What the runtime process of a home was asked to stop by, read from `runtime.db` opened
+ * What the runner of a home was asked to stop by, read from `runtime.db` opened
  * read-only (no folder, no table, no pragma, no write), as `readMachineStatus` reads who holds the
  * lock. For a reader that only shows it: the control room says that a runner is stopping.
  */

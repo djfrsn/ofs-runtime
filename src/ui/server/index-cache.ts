@@ -37,7 +37,7 @@ export class FactoryIndex {
   private lastSeq = 0;
   readonly facts = new Map<string, TaskFacts>();
   readonly turns: TurnCost[] = [];
-  /** Entries into each stage of the blueprint, over every task (the factory map). */
+  /** Entries into each stage of the blueprint, over every task (the Blueprint). */
   readonly stages: StageFacts = emptyStageFacts();
   /** How each gate of this factory was answered, by gate id (the gate table has no `interactive`). */
   readonly gateAnswers = new Map<string, GateAnswerFact>();

@@ -1,7 +1,7 @@
 /**
  * The factory a task runs under (decisions 256 to 259, roadmap E7).
  *
- * A runtime process builds a factory from its files and keeps it while the factory has tasks
+ * A runner builds a factory from its files and keeps it while the factory has tasks
  * in flight; every new process reads the files again. So that a factory edited while a task
  * waits does not change that task's rules unnoticed, `task.created` records a digest of the
  * resolved factory, and each `run` compares it with the digest of the factory the process built;

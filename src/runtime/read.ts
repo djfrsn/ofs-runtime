@@ -319,7 +319,7 @@ export interface StoreProblem {
 export interface ReadHomeOptions {
   /** Environment that decides `$OFS_HOME`. Default `process.env`. */
   env?: NodeJS.ProcessEnv;
-  /** Clock in ms (gate ages, liveness of the runtime process). Default `Date.now`. */
+  /** Clock in ms (gate ages, liveness of the runner). Default `Date.now`. */
   now?: () => number;
 }
 

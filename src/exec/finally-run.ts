@@ -356,7 +356,7 @@ export interface SetupRunOptions {
   commands: CommandEnvRule;
   /** Aborted when the task is cancelled: the step running is killed and nothing more runs. */
   signal?: AbortSignal;
-  /** Asked before each step: true when the runtime process stops, and no other one starts. */
+  /** Asked before each step: true when the runner stops, and no other one starts. */
   stopping?: () => boolean;
   /** Called before each step runs. */
   onStep?: (step: FinallyStep) => void;

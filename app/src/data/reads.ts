@@ -172,7 +172,7 @@ export type FactoryState = z.infer<typeof FactoryStates>["factories"][number];
 const STATES_MS = 5 * 60_000;
 
 /**
- * Of every registered factory: its branch, and what the factory map finds wrong with it. The
+ * Of every registered factory: its branch, and what the Blueprint finds wrong with it. The
  * server reads every factory's files for it (about 20 ms for six factories), and no event tells
  * that a file changed: it is asked for once the overview is there (`ready`), when the stream
  * connects or a factory becomes readable, and otherwise every five minutes.

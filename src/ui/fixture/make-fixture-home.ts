@@ -29,7 +29,7 @@
  * refused — written the way the runtime writes them, with no model asked.
  * The third factory (`release-train`)
  * is registered but never run: it holds a nested scope, three loops, a gate a command opens and a
- * worker that extends a shared component, for the factory map. `--large` adds a fourth factory
+ * worker that extends a shared component, for the Blueprint. `--large` adds a fourth factory
  * with 500 tasks and one task with 5,000 events.
  *
  * Human actions go through `runtime/human.ts`, nearly all as a non-interactive operator does

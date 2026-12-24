@@ -26,7 +26,7 @@ function serveOptions(command: Command): Command {
     );
 }
 
-/** `ofs start [--drain]`: the runtime process for every registered factory. */
+/** `ofs start [--drain]`: the runner for every registered factory. */
 export const startCommand: CliCommand = {
   register(program, context) {
     serveOptions(
@@ -43,7 +43,7 @@ export const startCommand: CliCommand = {
   },
 };
 
-/** `ofs stop [--now]`: asks the runtime process of this `$OFS_HOME` to stop, and waits for it. */
+/** `ofs stop [--now]`: asks the runner of this `$OFS_HOME` to stop, and waits for it. */
 export const stopCommand: CliCommand = {
   register(program, context) {
     program

@@ -47,7 +47,7 @@ export interface Route {
   pattern: RegExp;
   /**
    * Returns a value to send as JSON, or `undefined` when it wrote the response itself. A promise
-   * is awaited (the factory map reads and resolves the factory's files).
+   * is awaited (the Blueprint reads and resolves the factory's files).
    */
   handle(request: RouteRequest): RouteAnswer | Promise<RouteAnswer>;
 }
