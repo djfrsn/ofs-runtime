@@ -6,8 +6,10 @@
  */
 import { z } from "zod";
 import type { Json, Stage } from "../model/types.js";
-import { ConfigError, xofs } from "./config.js";
+import { ConfigError, gateCondition, gateSettings, xofs } from "./config.js";
+import { edgeCondition } from "./edge-when.js";
 import type { EventType, OfsEvent, PayloadMap } from "./events.js";
+import type { BlueprintIndex } from "./graph.js";
 import {
   VISIT_LIMIT_ANSWERS,
   VISIT_LIMIT_GATE,
@@ -109,7 +111,12 @@ function chosenBy(pending: PendingLimitEdge, worker: string): string {
     condition.digest === undefined
       ? JSON.stringify(condition.value)
       : `sha256 ${condition.digest.slice(0, 12)} (${condition.length} characters)`;
-  return `by the runtime: ${read} is ${saw}`;
+  const same = condition.workUnchanged;
+  const unchanged =
+    same === undefined
+      ? ""
+      : `, and the work has not changed since visit ${same.visit}`;
+  return `by the runtime: ${read} is ${saw}${unchanged}`;
 }
 
 /** What the person is asked at the gate: the limit, the edge, and what each answer does. */
@@ -164,6 +171,55 @@ export function visitLimitAction(
   return undefined;
 }
 
+/** The edges of `stage` the task can take with none of the stage's own gates answered. */
+function ungatedTargets(stage: Stage): string[] {
+  const always = stage.gates.some(
+    (gate) =>
+      gateCondition(gate) === undefined &&
+      gateSettings(stage, gate).openIf === undefined,
+  );
+  if (always) return [];
+  return stage.to.flatMap((edge) => {
+    const condition = edgeCondition(edge);
+    const answered =
+      condition?.gate !== undefined &&
+      (condition.of ?? stage.name) === stage.name;
+    return answered ? [] : [edge.to];
+  });
+}
+
+/**
+ * Whether `name` is in the loop of `limited`: it is nested in that stage, or the edges lead from it
+ * back there on a way that needs no gate answered and does not end the task. Only edges count: the
+ * return of a failed delivery check (`x-ofs.deliver.rework`) is none.
+ */
+export function inLoopOf(
+  graph: BlueprintIndex,
+  limited: string,
+  name: string,
+): boolean {
+  if (graph.pathTo(name).includes(limited)) return true;
+  const entered = new Set<string>();
+  const leaves = (stage: Stage): boolean =>
+    ungatedTargets(stage).some((target) => {
+      if (target !== "end") return enters(target);
+      // The end of a nested scope ends the stage that holds it.
+      const holder = graph.pathTo(stage.name).at(-2);
+      return holder !== undefined && leaves(graph.stage(holder));
+    });
+  const enters = (target: string): boolean => {
+    if (target === limited) return true;
+    if (entered.has(target)) return false;
+    entered.add(target);
+    const stage = graph.stage(target);
+    if (stage.kind === "leaf") return leaves(stage);
+    return stage.scope.start.some((edge) =>
+      edge.to === "end" ? leaves(stage) : enters(edge.to),
+    );
+  };
+  return enters(name);
+}
+
 /** The event types `inExtraRound` reads; `store.eventsOf` is given this list. */
 export const ROUND_EVENTS = [
   "edge.chosen",
@@ -172,8 +228,8 @@ export const ROUND_EVENTS = [
 ] as const satisfies readonly EventType[];
 
 /**
- * The round the last `again` allowed, while the task has not come back to its stage: one more
- * round of the loop that stage is in, read from the task's log.
+ * The round the last `again` allowed, while the task has neither come back to its stage nor left
+ * that stage's loop (`inLoopOf`). Read from the task's log and the blueprint's edges.
  */
 interface Round {
   /** The stage the `again` was given for. */
@@ -182,7 +238,10 @@ interface Round {
   entered: Set<string>;
 }
 
-function openRound(events: readonly OfsEvent[]): Round | undefined {
+function openRound(
+  events: readonly OfsEvent[],
+  graph: BlueprintIndex,
+): Round | undefined {
   let round: Round | undefined;
   for (const event of events) {
     if (event.type === "edge.chosen") {
@@ -197,7 +256,8 @@ function openRound(events: readonly OfsEvent[]): Round | undefined {
     } else if (event.type === "stage.started" && event.stage !== undefined) {
       const back =
         event.stage === round.limited && round.entered.has(event.stage);
-      if (back) round = undefined;
+      if (back || !inLoopOf(graph, round.limited, event.stage))
+        round = undefined;
       else round.entered.add(event.stage);
     }
   }
@@ -206,17 +266,16 @@ function openRound(events: readonly OfsEvent[]): Round | undefined {
 
 /**
  * Whether the task may enter `target`, a stage at its limit, once more because the last `again`
- * allowed one more round: the task has not come back to the stage that `again` was given for, and
- * has not entered `target` in this round yet. That `target` is in the loop needs no look at the
- * blueprint: a stage at its limit was entered before the `again`, and the task came from there to
- * the limited stage. One outside the loop is entered for the first time after it, and by the time
- * it is at its limit it has been entered in this round.
+ * allowed one more round: `target` is in the loop of the stage that `again` was given for, the task
+ * has not come back to that stage or left the loop since, and it has not entered `target` in this
+ * round yet. A stage outside the loop is held to its limit, however often the task was in it.
  */
 export function inExtraRound(
   events: readonly OfsEvent[],
   target: string,
+  graph: BlueprintIndex,
 ): boolean {
-  const round = openRound(events);
+  const round = openRound(events, graph);
   if (round === undefined || target === round.limited) return false;
-  return !round.entered.has(target);
+  return !round.entered.has(target) && inLoopOf(graph, round.limited, target);
 }

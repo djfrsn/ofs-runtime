@@ -32,6 +32,10 @@ export interface ProgramOptions {
   cwd: string;
   env: NodeJS.ProcessEnv;
   timeoutMs: number;
+  /** Written to the program's standard input, which is then closed. */
+  input?: string | undefined;
+  /** Aborting it kills the program, which then ends with code `null`. */
+  signal?: AbortSignal | undefined;
 }
 
 /** How long one `git` or `gh` command may take before it is killed. */
@@ -93,7 +97,7 @@ export function runProgram(
   options: ProgramOptions,
 ): Promise<ProgramResult> {
   return new Promise((done) => {
-    execFile(
+    const child = execFile(
       file,
       [...args],
       {
@@ -102,6 +106,7 @@ export function runProgram(
         timeout: options.timeoutMs,
         maxBuffer: 8 * 1024 * 1024,
         windowsHide: true,
+        signal: options.signal,
       },
       (error, stdout, stderr) => {
         if (!error) {
@@ -116,6 +121,10 @@ export function runProgram(
         });
       },
     );
+    if (options.input === undefined) return;
+    // A program that ended early closes the pipe; how it ended is what the caller is told.
+    child.stdin?.on("error", () => undefined);
+    child.stdin?.end(options.input);
   });
 }
 

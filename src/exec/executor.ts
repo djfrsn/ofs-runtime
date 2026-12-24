@@ -116,13 +116,11 @@ import { attemptSyncs, newestMerge } from "../deliver/sync-log.js";
 import type { BeforePush } from "../deliver/fresh.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { factoryTracker } from "../deliver/tracker.js";
-import { chooseByCondition } from "./edge-output.js";
+import { chooseByCondition, edgeFacts } from "./edge-output.js";
 import {
   declaredRework,
-  GATE_CHOICE_EVENTS,
   GATE_WORDS_EVENTS,
   isBehind,
-  lastGateChoices,
   STAGE_START_EVENTS,
   wordsBefore,
   type GateWords,
@@ -1612,8 +1610,7 @@ export class Executor {
     const picked = chooseByCondition(
       edges,
       fromName,
-      this.store.outputs(rs.task.id),
-      lastGateChoices(this.store.eventsOf(rs.task.id, GATE_CHOICE_EVENTS)),
+      edgeFacts(this.store, rs.task.id),
     );
     if ("failed" in picked) return this.fail(pos, pos, picked.failed, []);
     const edge = edgeAt(edges, picked.choice, fromName);
@@ -1836,7 +1833,8 @@ export class Executor {
 
   /** Whether the last `again` still lets the task enter `target` once past its limit. */
   private inExtraRound(taskId: string, target: string): boolean {
-    return inExtraRound(this.store.eventsOf(taskId, ROUND_EVENTS), target);
+    const events = this.store.eventsOf(taskId, ROUND_EVENTS);
+    return inExtraRound(events, target, this.graph);
   }
 
   /**

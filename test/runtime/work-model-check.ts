@@ -114,16 +114,21 @@ function enabled(state: State, bounds: Bounds): Map<number, number> {
   return out;
 }
 
+/** The units a look may give: none beside a holder that asked for the whole pool. */
+function freeOf(state: State, live: readonly PoolRow[]): number {
+  const whole = live.some(
+    (row) => row.granted !== undefined && row.weight === "all",
+  );
+  return whole ? 0 : state.size - inUse(live);
+}
+
 /** With waiters and room for one of them, a grant is enabled; and no two grants overdraw. */
 function progress(state: State, bounds: Bounds): Found[] {
   const out: Found[] = [];
   const live = liveRows(state, bounds);
   const waiting = live.filter((row) => row.granted === undefined);
   const can = enabled(state, bounds);
-  const whole = live.some(
-    (row) => row.granted !== undefined && row.weight === "all",
-  );
-  const free = whole ? 0 : state.size - inUse(live);
+  const free = freeOf(state, live);
   if (waiting.length > 0 && inUse(live) === 0 && can.size === 0)
     out.push(["no deadlock", "waiters, nothing held, and no grant enabled"]);
   // Stated without the rule's order: when some waiter fits and no aged waiter is short of
@@ -224,6 +229,46 @@ function passingFailures(from: State, step: Step, bounds: Bounds): Found[] {
   return out;
 }
 
+/**
+ * Fair turns. Take a grant to a command that has not aged, and the waiters that have not aged
+ * whose task was granted less recently than its own (or never). None of them that could go
+ * before the grant is kept from it by the grant; and when one of them fits in the units that are
+ * free and not an aged waiter's, one of them could go. So of two tasks that keep asking, neither
+ * is granted twice in a row while the other waits and fits, unless both fit together.
+ */
+function turnFailures(from: State, step: Step, bounds: Bounds): Found[] {
+  const r = step.r ?? -1;
+  if ((step.to.requesters[r]?.told ?? 0) === 0) return [];
+  if (from.rows.some((row) => row.r === r && row.aged)) return [];
+  const turn = (x: number): number =>
+    from.turns.indexOf(bounds.requesters[x]?.party ?? "");
+  const before = enabled(from, bounds);
+  const after = enabled(step.to, bounds);
+  const live = liveRows(from, bounds);
+  const others = live.filter(
+    (row) => row.pid !== r && row.granted === undefined,
+  );
+  const aged = others.filter((row) => row.enqueuedAt < 0);
+  const room = aged.reduce(
+    (free, row) => free - (before.get(row.pid) ?? 0),
+    freeOf(from, live),
+  );
+  const first = others.filter(
+    (row) => row.enqueuedAt >= 0 && turn(row.pid) < turn(r),
+  );
+  const out: Found[] = [];
+  for (const row of first)
+    if (before.has(row.pid) && !after.has(row.pid))
+      out.push(["fair turns", `${idOf(r)} took the turn of ${row.id}`]);
+  const fits = first.find((row) => unitsOf(row.weight, from.size) <= room);
+  if (fits !== undefined && !first.some((row) => before.has(row.pid)))
+    out.push([
+      "fair turns",
+      `${idOf(r)} went while ${fits.id} waited, fitted, and had the earlier turn`,
+    ]);
+  return out;
+}
+
 /** What a grant must be: within the pool, the clamp of its weight, and not past an aged waiter. */
 function grantFailures(from: State, step: Step, bounds: Bounds): Found[] {
   const out: Found[] = [];
@@ -246,6 +291,7 @@ function grantFailures(from: State, step: Step, bounds: Bounds): Found[] {
       `a whole-pool command runs beside ${used - units}`,
     ]);
   out.push(...passingFailures(from, step, bounds));
+  out.push(...turnFailures(from, step, bounds));
   return out;
 }
 

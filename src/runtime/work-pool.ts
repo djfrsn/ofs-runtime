@@ -30,13 +30,15 @@ import {
   deleteEntry,
   insertRun,
   pruneRuns,
+  readTurns,
   runsAfter,
   runsOfKey,
   WORK_TABLES,
+  writeState,
   type EntryRow,
   type RunRow,
 } from "./work-db.js";
-import { unitsOf } from "./work-rule.js";
+import { turnTaken, unitsOf } from "./work-rule.js";
 import {
   inForce,
   keepLearner,
@@ -55,6 +57,9 @@ export interface WorkTiming {
   passMs?: number;
   now?: () => number;
 }
+
+/** How long a waiter may be passed by later ones, unless a test says otherwise. */
+export const PASS_MS = 60_000;
 
 /** How long a write waits for another process's. */
 const BUSY_MS = 5000;
@@ -129,7 +134,7 @@ export class WorkPool {
     this.db = db;
     this.staleMs = timing.staleMs ?? 60_000;
     this.pollMs = timing.pollMs ?? 250;
-    this.passMs = timing.passMs ?? 60_000;
+    this.passMs = timing.passMs ?? PASS_MS;
     this.now = timing.now ?? Date.now;
   }
 
@@ -250,7 +255,8 @@ export class WorkPool {
     | { units: number; size: number; others: number; at: number }
     | { behind: WorkHolder[]; size: number; used: number } {
     const { size } = inForce(this.db);
-    const rule = { ...this.clock(), size, passMs: this.passMs };
+    const turns = readTurns(this.db);
+    const rule = { ...this.clock(), size, passMs: this.passMs, turns };
     const { now } = rule;
     let found = lookAt(allEntries(this.db).map(asRow), id, rule);
     for (const gone of found.gone) deleteEntry(this.db, gone);
@@ -265,12 +271,12 @@ export class WorkPool {
         .prepare("UPDATE work_entries SET heartbeat_at = ? WHERE id = ?")
         .run(now, id);
       const behind = holdersOf(allEntries(this.db));
-      // Nothing holds units and it still waits: it is behind a waiter nothing may pass.
+      // Nothing holds units and it still waits: it is behind a waiter that goes first.
       return {
         behind:
           behind.length > 0
             ? behind
-            : [{ label: "an earlier command that waits", units: 0 }],
+            : [{ label: "a command that goes first", units: 0 }],
         size,
         used,
       };
@@ -280,6 +286,9 @@ export class WorkPool {
         "UPDATE work_entries SET granted = ?, size = ?, others = ?, granted_at = ?, heartbeat_at = ? WHERE id = ?",
       )
       .run(units, size, used, now, now, id);
+    // A command of no task is its own asker and does not ask again: nothing to remember.
+    if (ask.taskId !== undefined)
+      writeState(this.db, "turns", turnTaken(turns, ask.taskId));
     return { units, size, others: used, at: now };
   }
 

@@ -16,6 +16,11 @@ export interface PoolCommandView {
   units: number;
   /** How long it has held its units, or waited for them. */
   forMs: number;
+  /**
+   * Of a waiter that waits for its turn: the task whose command asked later and goes first, or
+   * `a command of no task`. Absent when it waits only for units.
+   */
+  turnAfter?: string;
 }
 
 /** What the pool measured of one command over the runs it keeps. */

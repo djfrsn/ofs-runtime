@@ -9,8 +9,7 @@
  * included, is a no: what it runs is work of the factory's files, not the closing of a task.
  */
 import type { EffectiveFactory } from "../model/types.js";
-import { GATE_CHOICE_EVENTS, lastGateChoices } from "./edge-gate.js";
-import { decidedTarget } from "./edge-output.js";
+import { decidedTarget, edgeFacts } from "./edge-output.js";
 import { reopenUnverifiedGate } from "./gate-check.js";
 import { BlueprintIndex } from "./graph.js";
 import type { Phase, Position } from "./position.js";
@@ -103,11 +102,7 @@ export function onlyClosingLeft(
     const target =
       at.to ??
       (walk.graph.hasStage(at.from)
-        ? decidedTarget(
-            walk.graph.stage(at.from),
-            store.outputs(taskId),
-            lastGateChoices(store.eventsOf(taskId, GATE_CHOICE_EVENTS)),
-          )
+        ? decidedTarget(walk.graph.stage(at.from), edgeFacts(store, taskId))
         : undefined);
     if (target !== "end") return false;
     if (frame.wrapperVisit === undefined) return true;

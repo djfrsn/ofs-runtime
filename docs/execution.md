@@ -23,10 +23,10 @@ choice the spec does not make is marked **Choice**.
 | `retry.ts` | When the next run of a command stage is due and which limit ends the waiting (`x-ofs.run.retry`) |
 | `finally-steps.ts`, `finally-run.ts` | The steps of `x-ofs.finally` and `x-ofs.setup`: reading them, their environment, running the ones an end still owes, and the setup steps a task still owes before its first stage |
 | `edge-when.ts` | `x-ofs.when` on an edge, as the runtime reads it |
-| `edge-output.ts` | Edges the runtime follows from a stage's outputs or from a gate's answer |
+| `edge-output.ts` | Edges the runtime follows from a stage's outputs or from a gate's answer, and whether the task's work is the same as when a stage was last left with the same value ([below](#when-the-work-has-not-changed)) |
 | `edge-gate.ts` | The gate answers such an edge reads, taken from the log alone (decision 254), and the texts of the answers that led the task to a stage, for its worker's prompt |
 | `edge-log.ts` | How an edge was chosen, in one phrase, for the text log |
-| `visit-limit.ts`, `visit-limit-types.ts` | `x-ofs.atVisitLimit`: the gate the runtime opens at a stage's visit limit, what it shows, what each answer does, and the round one `again` allows |
+| `visit-limit.ts`, `visit-limit-types.ts` | `x-ofs.atVisitLimit`: the gate the runtime opens at a stage's visit limit, what it shows, what each answer does, the round one `again` allows, and which stages are in the loop it covers |
 | `run-to.ts`, `run-to-ahead.ts`, `run-to-stop.ts`, `run-to-types.ts` | How far an answer lets a task run: the target as the log says it, whether it is still ahead of the gate, and where the executor stops and which gates it answers ([below](#running-to-a-checkpoint)) |
 | `workspace.ts` | `WorkspaceProvider` and the plain-folder provider |
 | `fake-agent.ts` | A scripted `AgentDriver` for deterministic tests |
@@ -574,6 +574,77 @@ to:
   it leaves in this visit and its target is a stage the task entered no later
   than that one, a delegate's answer included (334). A condition on a gate's answer reads a delegate's answer
   like any other: the choice is the choice, whoever gave it.
+
+#### When the work has not changed
+
+A condition on an output can ask one more thing, `workUnchanged: true`
+(D-stuck-review-1): that the task's work is the same as it was when the stage was
+last left with this value. A review loop that cannot end is then a route of the
+blueprint, and not a failure at the visit limit:
+
+```yaml
+review:
+  worker: reviewer
+  prompt: ...
+  x-ofs: { review: true }
+  to:
+    - stage: stuck
+      when: The review requested changes again and the work has not changed since it last did.
+      x-ofs:
+        when: { output: verdict, equals: changes_requested, workUnchanged: true }
+    - stage: implement
+      when: The review requested changes.
+      x-ofs:
+        when: { output: verdict, equals: changes_requested }
+    - stage: deliver
+      when: The review approved the change.
+      x-ofs:
+        when: { output: verdict, equals: approved }
+
+stuck:
+  worker: foreman
+  prompt: Write a short note for the person who decides.
+  x-ofs: { readOnly: true }
+  gates:
+    stuck:
+      prompt: The review and the implementer do not agree. What now?
+      outputs: "'again' (with a text for the implementer), 'accept' or 'stop'."
+      x-ofs: { answers: [again, accept, stop] }
+  to:
+    - stage: implement
+      when: Answered again.
+      x-ofs: { when: { gate: stuck, equals: again } }
+    - stage: deliver
+      when: Answered accept.
+      x-ofs: { when: { gate: stuck, equals: accept } }
+    - stage: end
+      when: Answered stop.
+      x-ofs: { when: { gate: stuck, equals: stop } }
+```
+
+[`examples/deliver-factory`](../examples/deliver-factory/factory.yaml) has this
+route in a whole factory.
+
+- **What is compared** is the head commit of the task's branch at the end of two
+  visits of the stage: this one, and the last one after which the stage was left
+  with the value the output has now. Changes nobody committed do not count (with
+  `x-ofs.defaults.commit: auto` the runtime commits a stage's work), and a merge
+  of the target branch into the task's branch does.
+- **One round without a change is not it.** When the implementer changes nothing
+  and the review then approves, the value is another one and the condition does
+  not hold. When there is a commit between two reviews that both ask for changes,
+  it does not hold either.
+- The condition holds again at every later visit that asks on the same commit, so
+  a person whose `again` changed nothing is asked again.
+- Where the log holds no commit the runtime cannot tell, and the condition never
+  holds: a task without a repository, and one with several (D-stuck-review-2).
+- It stands beside `output` and is about the stage the edge leaves: no `gate`, no
+  `of`, no other value than `true`. An edge after one that takes the same value
+  would never be reached, so the narrower edge comes first. `ofs validate`
+  refuses each of these and names the edge (`x-ofs/when-work-unchanged`).
+- `edge.chosen` says in `condition.workUnchanged` which earlier visit and which
+  commit it saw ([events.md](events.md)), and `ofs log` adds `, the work unchanged
+  since visit <n>` to the edge's line.
 
 ### A leaf stage
 
@@ -1446,8 +1517,14 @@ and the visit is recorded like the first (`atLimitGate: true`). So with `impleme
 both at their limits, one `again` at `implement` lets both run.
 
 The round is over when the task comes back to the limited stage, whose gate then opens again, or
-when it leaves the loop: a stage outside the loop has not been entered before, so it uses its own
-visits. A stage the task comes to a second time in one round is held to its limit there: its gate
+when it leaves the loop (D-stuck-review-3). **In the loop** is a stage from which the blueprint's
+edges lead back to the limited stage without a gate that has to be answered on the way, and a stage
+nested in the limited one. Every other stage is outside, however often the task has been in it: its
+own limit holds as if no `again` had been given, and entering it ends the round. So with a `land`
+after the review whose way back to `implement` goes through the answer at a `ship` gate, `again` at
+`implement` covers `review` and not `land`. A gate that always opens has to be answered whatever
+edge follows; one with a `when` or an `x-ofs.openIf` only for an edge whose condition reads it. The
+return of a failed delivery check (`x-ofs.deliver.rework`) is not an edge and is not followed. A stage the task comes to a second time in one round is held to its limit there: its gate
 opens, or the task fails. After the round every limit is as before, and the visits made in it
 count. An `again` at another stage's gate during a round starts a new round, of that stage.
 

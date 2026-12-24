@@ -151,6 +151,15 @@ export interface EdgeConditionPayload {
   digest?: string;
   /** Length of that JSON text in characters. */
   length?: number;
+  /** Set when the condition also asked for unchanged work: the earlier visit it is the same as. */
+  workUnchanged?: SameWork;
+}
+
+/** An earlier visit of a stage that ended at the commit the last one ended at. */
+export interface SameWork {
+  visit: number;
+  /** The head commit of the task's branch at the end of both visits. */
+  commit: string;
 }
 
 /** Longest value an `edge.chosen` event holds as it is; a longer one goes in by digest. */
