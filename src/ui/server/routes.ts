@@ -26,6 +26,7 @@ import { routes as courseRoutes } from "./api/course.js";
 import { routes as visitRoutes } from "./api/visit.js";
 import { routes as contributionRoutes } from "./api/contributions.js";
 import { routes as automationsRoutes } from "./api/automations.js";
+import { routes as landingRoutes } from "./api/landing.js";
 import { routes as poolRoutes } from "./api/pool.js";
 import { routes as runnerRoutes } from "./api/runner.js";
 
@@ -75,6 +76,7 @@ const ROUTES: readonly Route[] = [
   ...visitRoutes,
   ...contributionRoutes,
   ...automationsRoutes,
+  ...landingRoutes,
   ...poolRoutes,
   ...runnerRoutes,
 ];

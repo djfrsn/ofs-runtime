@@ -28,6 +28,17 @@ const STATES: [state: string, words: RegExp][] = [
   ["agents-nothing", /Program not found/],
   ["gates", /release-desk-bot/],
   ["gates-no-delegate", /this machine declares none/],
+  ["landing", /factory\.yaml:42/],
+  ["landing-own-check", /No other system checks a change/],
+  ["landing-revert", /shop-task: t-/],
+  ["landing-custom", /land\/on-red-main\.mjs/],
+  ["landing-unwatched", /is switched off/],
+  ["landing-unsaid", /This factory's file doesn't say/],
+  ["landing-not-known", /away\.mjs/],
+  ["landing-unread", /can't be read here/],
+  ["landing-no-answer", /The server does not say/],
+  ["one-tag", /How it reads on a commit/],
+  ["long-text-landing", /When main turns red/],
   ["integrations", /Notifications/],
   ["app", /Follows the system/],
   ["app-custom", /Harvest/],
@@ -85,7 +96,13 @@ describe("every state of the Settings page", () => {
       },
     );
 
-  it.each(["machine", "agents", "long-text-gates"])(
+  it.each([
+    "machine",
+    "agents",
+    "long-text-gates",
+    "landing-custom",
+    "long-text-landing",
+  ])(
     "settings/%s in a narrow window: nothing is wider than the window",
     async (state) => {
       await on(`/workbench/shell?state=settings/${state}`, async (page) => {
@@ -110,6 +127,7 @@ describe("over the fixture home", () => {
         "Machine",
         "Agents",
         "Gates and autonomy",
+        "Landing",
         "Integrations",
         "App",
       ]) {

@@ -48,7 +48,7 @@ test("every state of the bench opens the page", () => {
     expect(seededServer(`settings/${id}`), id).toBeDefined();
 });
 
-test("the page has the board's five groups, each with its sections in the board's order", () => {
+test("the page has the boards' six groups, each with its sections in the board's order", () => {
   expect(
     GROUPS.map(({ label, sections }) => [
       label,
@@ -77,6 +77,15 @@ test("the page has the board's five groups, each with its sections in the board'
     [
       "Gates and autonomy",
       ["Answering in this app", "Autonomy", "Improvement"],
+    ],
+    [
+      "Landing",
+      [
+        "How a change lands",
+        "Other systems",
+        "When main turns red",
+        "Commit tag",
+      ],
     ],
     ["Integrations", ["Plugins", "CI", "Notifications"]],
     ["App", ["Appearance", "Tour", "About"]],
