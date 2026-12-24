@@ -13,6 +13,7 @@ import { type FakeAnswer, fakeServices, json } from "../../testing/fakes.ts";
 import { single } from "./layout/test-blueprints.ts";
 import { FactoryView } from "./factory-view.tsx";
 import { answers, liveResponse, mapResponse } from "./test-data.ts";
+import { gateOpening } from "./words.ts";
 import { stamp } from "../../format.ts";
 
 function show(hash: string, table: Map<string, FakeAnswer> = answers()) {
@@ -377,6 +378,13 @@ test("a live layer that fails says so; visits that fail say nothing is in the lo
   expect(screen.getByText("No task has entered this stage yet.")).toBeTruthy();
   // A count that could not be loaded is not shown as zero.
   expect(screen.queryByText(/unfinished task/)).toBeNull();
+});
+
+test("a gate only the agent asks for says so", () => {
+  const gate = { name: "blocked", prompt: "", outputs: "" };
+  expect(gateOpening({ ...gate, opens: "requested" })).toBe(
+    "opens only when the agent asks",
+  );
 });
 
 test("a visit's time is in its tooltip as a local date and time", async () => {

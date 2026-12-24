@@ -12,10 +12,11 @@ import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { BENCH } from "./blueprint.bench.ts";
 import { addressOf, chosenIn } from "./blueprint.tsx";
-import { madeUpStage, NESTED } from "./layout/blueprints.ts";
+import { madeUpGate, madeUpStage, NESTED } from "./layout/blueprints.ts";
 import { layoutBlueprint } from "./layout/layout.ts";
 import { lookOfStage } from "./looks.ts";
 import { diagramOf, listed, markOf, plural, tasksText } from "./model.ts";
+import { opensWords } from "./pane-parts.tsx";
 import { FACTORY, madeUpLive } from "./seed.ts";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -381,6 +382,11 @@ test("the words for how many", () => {
   expect(tasksText(999)).toBe("999 tasks");
   expect(tasksText(12_340)).toBe("12.3k tasks");
   expect(tasksText(250_000)).toBe("250k tasks");
+});
+
+test("a gate only the agent asks for says so", () => {
+  const gate = madeUpGate("blocked", { opens: "requested" });
+  expect(opensWords(gate)).toBe("opens only when the agent asks");
 });
 
 const stage = (name: string) => NESTED.stages.find((one) => one.name === name);

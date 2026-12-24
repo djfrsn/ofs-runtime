@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { agoText } from "./format.ts";
+import { GuaranteePill } from "./guarantees.tsx";
 import { Icon } from "./icon.tsx";
 import "./long-rows.css";
 import { Badge, Chip, StatusPill } from "./pill.tsx";
@@ -43,6 +44,10 @@ export interface LongRow {
   readonly back?: number | undefined;
   /** How often people stepped in from outside; absent when nobody did. */
   readonly stepIns?: number | undefined;
+  /** What became of what its application promises: some broke, or all were kept. */
+  readonly guarantees?:
+    | { readonly end: "kept" | "broken"; readonly text: string }
+    | undefined;
   /** What it waits for or how it ended, where the mark alone does not say it. */
   readonly pill?:
     | {
@@ -110,7 +115,7 @@ function RowLink(props: {
   readonly tip: RowTipOf;
 }) {
   const { id, to, text, mark, state, back, pill, place, start } = props.row;
-  const { cost, at, added, stepIns, key, tip } = props.row;
+  const { cost, at, added, stepIns, key, tip, guarantees } = props.row;
   const name = useRef<HTMLSpanElement>(null);
   const pointed = useMemo(
     () => ({
@@ -149,6 +154,11 @@ function RowLink(props: {
               {stepIns.toLocaleString("en-US")}
               <span className="kit-spoken">× people stepped in</span>
             </span>{" "}
+          </>
+        )}
+        {guarantees !== undefined && (
+          <>
+            <GuaranteePill {...guarantees} icon="target" />{" "}
           </>
         )}
         {pill !== undefined && <Pill pill={pill} />}{" "}

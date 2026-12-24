@@ -729,7 +729,8 @@ attempt updates it instead of opening a second one (decision 314).
 
 The entry stage itself counts as such a guard, so entering at the review stage before a delivery
 is allowed: its review still runs. A gate of the delivering stage is no guard — a completion gate
-opens after the stage's work, and the delivery is part of that work. Either refusal is a usage
+opens after the stage's work, and the delivery is part of that work. Nor is a gate that opens only
+when an agent asks for it (`x-ofs.openIf: requested`, D-blocked-5). Either refusal is a usage
 error (exit 2, an error result for `start_task`) and names the stage (decision 296).
 
 "Reached along the blueprint's edges" means the transitions the executor makes and no others:
@@ -1010,7 +1011,7 @@ merge; then nothing is recorded. Nothing is recorded either when an earlier run 
 acted: one that was cut or ended without a result, or that waited with a note other than those the
 shipped scripts give for running or failed checks, a branch it took in, a pull request `gh` could
 not read, a forge that is working out whether it can merge or did not take it, another change that
-is landing, a base that could not be fetched, moved during the check or fails the check too, or a
+is landing or a mend task that goes first, a batch that failed its check or lost a change, a base that could not be fetched, moved during the check or fails the check too, or a
 person who must merge. The results `behind`, `failed` and `broken` say that the pull request did
 not land, so a merge found after one of them is recorded. A script of your own that merges and
 reports it in one run has to say `checked`, or its merge is recorded as somebody else's. With
@@ -1414,13 +1415,14 @@ edges are the ones above, and nothing changes for a factory that does not ask fo
 **What it guarantees.** One landing at a time takes the repository's landing slot, and the check
 runs on the real combination, the base branch's tip as the remote has it plus this change, so
 **the base branch only ever receives a commit the factory's check passed on**. The push is a
-plain one of a commit whose only parent is the tip that was checked: the remote takes it only
-while the base is still that tip. The slot saves work and does not carry the guarantee. Two
+plain one of a commit whose only parent is the tip that was checked (of a batch, a chain of such
+commits): the remote takes it only while the base is still that tip. The slot saves work and does not carry the guarantee. Two
 landings that both held it (two machines, or a slot taken over too early) would each check
 their own combination, and the remote would take the first push and refuse the second.
 With `LAND_MOVED_CHECK` a combination can also be one that a shorter check passed on, after the
 whole check passed on the same change a few commits earlier
-([below](#when-the-base-moves-during-a-landing)).
+([below](#when-the-base-moves-during-a-landing)). With `LAND_BATCH` one check can cover several
+changes, and it is their combination that passed ([below](#when-several-changes-wait)).
 
 **What it gives up, compared with the forge's checks.**
 
@@ -1473,6 +1475,8 @@ land:
 | `LAND_MOVED_CHECK_TIMEOUT_SECONDS` | Its bound, default the check's. At it the short check is stopped and the full one decides |
 | `LAND_MOVED_MAX_TIMES`, `LAND_MOVED_MAX_COMMITS` | The full check runs again when the base moved more than this many times (default 3), or by more than this many commits (default 20), since it passed |
 | `LAND_MOVED_FULL_FILES` | Git pathspecs from the repository's root, separated by spaces (`*package.json` matches in every folder, `scripts/` a whole folder). The full check runs again when either side changed a file they match. Empty by default: no file does |
+| `LAND_BATCH` | How many changes that wait for the slot one check may cover ([below](#when-several-changes-wait)), default 1: each lands by itself. Without a `LAND_CHECK` it is not used |
+| `LAND_WAIT_STALE_SECONDS` | A landing that waits and has not looked for this long counts as gone, default 600. Longer than the time between two looks, also when every run slot is taken |
 | `LAND_BASE`, `LAND_REMOTE` | The base branch (the pull request's, else `main`) and the remote (`origin`) |
 | `LAND_TITLE`, `LAND_BODY` | The commit's message where there is no pull request to read; a factory may set them from its delivering stage's outputs |
 | `LAND_SLOT_STALE_SECONDS` | The age at which a held slot is taken over, default the longest bound of the checks that are set plus 600. The age counts from the start of the holder's newest check of any kind, and anew when the base moved |
@@ -1508,6 +1512,8 @@ the commit is on the base, and there is no check of the forge to run again.
 | the checkout's own git configuration (`--local`, `--worktree`) sets a merge driver or a filter | exit 1 with a sentence: each is a program git would start, and an agent can write that configuration (as the delivery's sync, decision 410) | |
 | `LAND_CHECK` is set and `LAND_CHECK_TIMEOUT_SECONDS` is not smaller than the stage's `timeoutSeconds` | `{ "result": "failed", "reason" }` that names both numbers, before the slot, the forge or the check | |
 | another landing holds the slot | exit 75; it never waits inside the run. The slot is read before the forge is asked anything, so a pull request a person merged meanwhile is seen when the slot is free | `landing: another change is landing (task <id>)` |
+| a batch of another task's landing put this change on the base | before the slot is read: closes the pull request with a comment as below and answers `{ "result": "merged", "commit", "checked" }`. Only a change with a receipt of a batch costs a fetch here | |
+| a [mend task](#when-the-target-branch-is-red) waits for the slot, and this is no mend task | exit 75, also when the slot is free | `landing: a task that mends the base goes first (task <id>)` |
 | the slot is this task's own, from before a restart, and its process is gone (or, on macOS and Linux, the process with that id started after the slot was taken) | takes it over as below and goes on | |
 | the slot is this task's own and its process is still there: a killed runner's landing in the seconds it is given to end, or on Windows one that goes on | exit 75 | `landing: this change's landing from before a restart is still ending, asking again` |
 | the slot's holder is not running any more, or the slot is older than its bound | takes it over, removes its worktree, and ends the check that landing left running when the process is shown to be that check; otherwise leaves the process alone and says so in `note` | |
@@ -1579,10 +1585,9 @@ finds it on the base says `merged` with it. Those references are removed after a
   not read from one.
 - A base that moves faster than the check runs sends every landing round again, inside one run for
   as long as the stage's limit has room and then within its retry limits. A short check
-  ([below](#when-the-base-moves-during-a-landing)) makes that rarer. Batching several changes into
-  one check is not built.
-- Landings wait in line for the slot inside the stage's `retry.timeoutSeconds`. With a check
-  of 45 minutes and a limit of two hours the third task in line passes the limit and fails
+  ([below](#when-the-base-moves-during-a-landing)) makes that rarer.
+- Landings wait in line for the slot inside the stage's `retry.timeoutSeconds`. Without `LAND_BATCH`,
+  with a check of 45 minutes and a limit of two hours, the third task in line passes the limit and fails
   with it named (`ofs retry` lands it); a factory with a long check raises the limit, or sets
   `retry.unchangedSeconds` above the time of one check: the line of a landing that waits names
   the task that holds the slot, so it changes when the next task takes it.
@@ -1619,7 +1624,8 @@ The full check runs again, and not the short one, when
 - the base moved more than `LAND_MOVED_MAX_TIMES` times, or by more than `LAND_MOVED_MAX_COMMITS`
   commits, since it passed;
 - either side changed a file that `LAND_MOVED_FULL_FILES` matches;
-- the branch has other commits, or the base no longer holds the tip it passed on.
+- the branch has other commits, the batch has other changes, or the base no longer holds the tip it
+  passed on.
 
 The outcome's `note` says which, but for the first. When the base moves again during a short check, the next one again looks at
 everything since the full check, not since the last short one.
@@ -1633,8 +1639,8 @@ combination, so a command that needs it builds it again.
 | --- | --- |
 | `LAND_MOVED_FROM` | The tip that the full check passed on |
 | `LAND_MOVED_TO` | The base's tip now, the parent of the commit in the worktree |
-| `LAND_MOVED_CHANGE` | The change's own commit: the head of the task's branch |
-| `LAND_MOVED_FILES` | A JSON file, `{ "base": [...], "change": [...] }`: the paths that the base's new commits changed, and those that the change does. A rename is both of its names |
+| `LAND_MOVED_CHANGE` | The change's own commit: the head of the task's branch. Of a batch the head of each branch, in order, with spaces between |
+| `LAND_MOVED_FILES` | A JSON file, `{ "base": [...], "change": [...] }`: the paths that the base's new commits changed, and those that the change does, or all the changes of a batch. A rename is both of its names |
 
 **The net under it.** After a landing on the short check the watch on the base
 ([below](#when-the-target-branch-is-red)) judges the commit by the forge's full checks, as after every
@@ -1657,9 +1663,86 @@ nearly any file of the runtime (D-land-moved-2). It took 14 to 37 seconds for co
 files, and 81 for one of 35, on a busy machine. It does not run the linter and the other pins, the
 formatter, the coverage floor or the builds. The list in
 `LAND_MOVED_FULL_FILES` holds the package and lock files, the configuration of the build and of the
-tests, the gate, the tests' helpers and the landing itself.
+tests, the gate, the tests' helpers, the mock agent they start, and the landing itself.
 
 No real landing has used it yet: it ran against local repositories, and the short check on past commits.
+
+#### When several changes wait
+
+One check for each change makes the third in line wait for three. With `LAND_BATCH` above 1 the
+landing that takes the slot takes the changes that wait along: **one check on all of them together,
+and one push of a commit for each** (D-land-batch-1). This factory's limit is 4.
+
+**The line.** A landing that finds the slot held leaves a record in the slot's folder
+(`ofs-land/waiting/`): its task, its commit, since when it waits, and what names its commit on the
+base. Every look renews it, and a new commit starts at the end of the line. The landing with the slot
+makes the combination: the base's tip, its own change, then each change of the line in the order they
+came, up to the limit. Each is one commit with its own title, text and co-authors, as when it lands
+alone. In each round it reads the pull request of each change it would take along with `gh`, when
+there is one. Left out, to wait as before, is a change that
+
+- conflicts with the combination so far, or adds nothing to it;
+- has another base, remote or `LAND_CHECK` than the one that has the slot;
+- has a pull request that `gh` does not read or that is not open;
+- met this very tip of the base broken in the last 15 minutes
+  ([below](#when-the-landing-check-fails)).
+
+**It passes.** Just before the push the landing looks at the line once more. When a change is gone or
+has a new commit, nothing is pushed: the combination is made again without it, or with the new commit
+of the change that has the slot, and gets a full check of its own. Otherwise the commits go to the base in one push,
+so it has all of them or none. Before the push a receipt for each change is written beside the slot;
+it counts once the base holds the commit it names. The next look of each task finds its receipt before
+it reads the slot, closes its own pull request and ends as `merged`. `checked` says which command ran,
+on which commit, and for which tasks.
+
+**It fails.** Nobody is blamed for a check that several changes failed together, and nothing is run
+again to see what was flaky. The landing goes on with the first half of the combination, rounded
+down, and halves again until a check passes or its own change, which is in front, is alone. Only then
+is a failed check what it is for any landing: `failed`, or looked into with `LAND_RECHECK`. So each
+run decides about its own change, and the others are decided by the landings that follow. The combinations
+that failed are kept for a day in the slot's folder (`failed.json`), by their files and the command:
+the next landing does not check the second half again when it is, on top of the first, what failed
+already, but halves it at once. Of three changes with a broken second one, that is four checks: all
+three, the first, the second alone, and the third.
+
+| The run finds | What it does | The task says (`waiting`) |
+| --- | --- | --- |
+| the check of several changes failed, and the stage's limit has no room for the next check | exit 75; the next run starts with fewer | `landing: the check of <n> changes together failed, landing fewer of them next` |
+| a change went away or has a new commit, and there is no room for another check | exit 75 | `landing: a change of the batch went away while it was checked, landing again` |
+| a mend task began to wait since the check started, and another full check is needed | exit 75; the mend task takes the slot | `landing: a task that mends the base goes first (task <id>)` |
+
+**A task that ends has to leave the line.** The landing cannot see that a task was cancelled. A step at
+the [task's end](execution.md#steps-that-run-when-the-task-ends-x-ofsfinally) removes its record:
+`node factory/land/direct.mjs release`, or `mend.mjs release`, which does the same and which this
+factory has. Without it a cancelled task's change can still land until its worktree is gone or
+`LAND_WAIT_STALE_SECONDS` have passed since its last look.
+
+```yaml
+blueprint:
+  x-ofs:
+    finally:
+      - name: leave-the-line
+        shell: sh
+        # The task's worktree, a folder of the repository's name in its workspace.
+        cwd: my-repository
+        command: node factory/land/direct.mjs release
+```
+
+**A stop halfway.** A landing killed before its push leaves the base as it was; one killed during it
+leaves all of the batch or nothing, and the receipts tell the tasks which. The slot is taken over as
+for any landing, and the line is still there.
+
+**What to know.**
+
+- Only the last commit of a batch was checked, with all of the changes in it. The ones before it on
+  the base were not checked by themselves. A forge that checks a push checks its last commit too, so when that
+  is red every change of the batch is a suspect, and the mend task bisects them.
+- The landing that takes the slot is in front of its batch, also when another has waited longer.
+- A batch that fails for a flaky test costs further checks: the halves are checked, and nothing says
+  that it was flaky.
+- A change that goes away while the check runs is seen when the check has ended, not before.
+- The order in the line, the records and the receipts are of one machine, as the slot is.
+- It has run against local repositories only; no real landing has used it.
 
 #### When the landing check fails
 
@@ -1668,7 +1751,8 @@ With `LAND_RECHECK` the script first finds out what the failure is, and nobody i
 flaky test, a broken base or a change that breaks it (D-land-recheck-1). `LAND_RECHECK` is a command of the factory's that runs again
 what failed. It is run as `LAND_CHECK` is, with two variables: `LAND_RECHECK_OUTPUT` is the path of
 a file with the whole output of the failed check, and `LAND_RECHECK_ON` says whether this run is on
-the `change` or on the `base`. In this order:
+the `change` or on the `base`. It is used for a change that fails alone, never for several
+[together](#when-several-changes-wait). In this order:
 
 1. **Once more, with the change**, in the same temporary worktree. It passes: the failure was
    flaky, and the change lands. The outcome's `note` names what was flaky: what the command printed
@@ -1677,7 +1761,8 @@ the `change` or on the `base`. In this order:
    too: the base is broken, not the change. Nothing is pushed, and the landing exits 75 with
    `landing: <base> at <commit> fails the check too, without this change; trying again later`, so
    the stage's `retry` brings it back. For 15 minutes the looks that follow run nothing while the
-   branch and the base stay where they are, and give the slot back at once: a task that mends the
+   branch and the base stay where they are, also those of the changes that were to land with it, and
+   give the slot back at once: a task that mends the
    base needs it.
 3. **It passes there**: the change breaks the base. The outcome is
    `{ "result": "broken", "reason": "..." }` with the end of both outputs, at most 1,000
@@ -1903,6 +1988,11 @@ took and, as `untilBegan` and `untilDecided`, the time from the failure. A part 
 left out. The failure and the end of the rerun are the forge's times, the others this machine's. How
 long the delivery and the landing took is in the task's log, as for every stage.
 
+**A mend task goes first.** Under `LAND_BY: direct`, while another landing has the slot, the task's record
+in the [line](#when-several-changes-wait) says that it mends the base. No other landing takes the slot
+until it has had its turn, or has not looked for `LAND_WAIT_STALE_SECONDS`, whatever `LAND_BATCH` is,
+and one that needs a further full check gives the slot back. A mend task's own change is never part of a batch.
+
 **New landings wait** while a mend task is open, under `LAND_BY: direct` only. The slot counts as
 held while the process it names is alive, and no process lives as long as a task. So the task
 leaves the slot naming a process that is always there (the machine's first; on Windows the
@@ -1910,7 +2000,7 @@ system's own) with a time `MEND_HOLD_SECONDS` (28800) ahead: a hold that nobody 
 taken over after that time and the slot's own bound (D-main-red-4). `mend.mjs land`, as the
 landing's command, hands the slot to the task's own landing, and `mend.mjs release`, as a
 [step at the task's end](execution.md#steps-that-run-when-the-task-ends-x-ofsfinally), gives it
-back. [`factory.yaml`](../factory/factory.yaml) has both beside `LAND_BY: direct`. Without them the task's own landing waits for its own
+back and takes the task out of the line. [`factory.yaml`](../factory/factory.yaml) has both beside `LAND_BY: direct`. Without them the task's own landing waits for its own
 hold until that runs out.
 
 **A stop halfway.** The stage may be run again (`rerun: true`): it decides from the forge and from

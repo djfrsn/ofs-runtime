@@ -15,6 +15,7 @@ export function gateOpening(gate: MapGateView): string {
   if (gate.opens === "when")
     return "opens when the scope worker decides the condition holds";
   if (gate.opens === "openIf") return "opens when a command exits 0";
+  if (gate.opens === "requested") return "opens only when the agent asks";
   return "always opens";
 }
 

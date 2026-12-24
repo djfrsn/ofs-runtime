@@ -7,7 +7,12 @@
  * itself follows an edge from the gate's stage to a stage the task entered no later than that
  * one (`isBehind`), or the gate declares the answer as a rework.
  */
-import { declaredRework, isBehind, STAGE_START_EVENTS } from "./edge-gate.js";
+import {
+  declaredCancel,
+  declaredRework,
+  isBehind,
+  STAGE_START_EVENTS,
+} from "./edge-gate.js";
 import {
   CRITERIA_EVENTS,
   criteriaProposal,
@@ -54,6 +59,7 @@ function sendsBack(
   graph: BlueprintIndex,
   choice: string,
 ): boolean {
+  if (declaredCancel(graph.stage(gate.stage), gate.gate, choice)) return false;
   const target = targetOf(store, gate, graph, choice);
   if (target === undefined || target === "end") return false;
   return (
@@ -111,7 +117,7 @@ function reworkCriteriaRefusal(
   if (gate.gate === RUN_TO_GATE)
     return `${refused}: it is the gate where the task had run as far as it was told to, and neither of its answers is a rework`;
   if (gate.mode === "requested")
-    return `${refused}: stage ${gate.stage} asked for it in the middle of its work and goes on after any answer`;
+    return `${refused}: stage ${gate.stage} asked for it in the middle of its work, and none of its answers is a rework`;
   const graph = blueprintOf(store, gate.taskId);
   if (graph === undefined || !graph.hasStage(gate.stage))
     return `${refused}: the runtime holds no copy of the factory this task runs under, so it cannot tell which answer sends the task back to work`;

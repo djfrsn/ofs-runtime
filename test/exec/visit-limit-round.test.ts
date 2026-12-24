@@ -448,6 +448,11 @@ describe("which stages are in the loop of a stage", () => {
       gate: { ...ask, x: { openIf: { run: "exit 1" } } },
       stays: true,
     },
+    {
+      name: "one only its agent asks for",
+      gate: { ...ask, x: { openIf: "requested" } },
+      stays: true,
+    },
   ])("a gate on the stage itself: $name", ({ gate, stays }) => {
     const index = graph({
       implement: { worker: "builder", to: "review" },

@@ -118,7 +118,7 @@ export function agentGate(gate: GateSummary): AgentGate {
     taskId: gate.taskId,
     stage: gate.stage,
     gate: gate.gate,
-    question: cut(gate.question, 2000),
+    question: cut(gate.question, 4000),
     presented: cut(gate.presented, 4000),
     allowedAnswers:
       gate.answers && gate.answers.length > 0
