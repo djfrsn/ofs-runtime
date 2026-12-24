@@ -253,6 +253,29 @@ describe("the reports of a run's shards", () => {
       "the report is malformed",
     );
   });
+
+  it("keep both runs of a file that two projects ran on one runner", () => {
+    // The root suite runs the server tests in two projects: one report holds the file twice.
+    const twice = JSON.stringify(
+      report([
+        { name: `${ROOT}/test/ui/server.test.ts`, seconds: 7 },
+        { name: `${ROOT}/test/ui/server.test.ts`, seconds: 9 },
+      ]),
+    );
+    const other = JSON.stringify(
+      report([{ name: `${ROOT}/test/load/rules.test.ts`, seconds: 4 }]),
+    );
+    const merged = parseReport(mergeReports([twice, other]));
+    expect(measure(fileSpans(merged, ROOT))).toEqual({
+      files: 3,
+      fileSeconds: 9,
+      totalSeconds: 20,
+    });
+    // The same runner's report given twice is still refused.
+    expect(() => mergeReports([twice, other, twice])).toThrow(
+      "test/ui/server.test.ts is in two of the reports",
+    );
+  });
 });
 
 describe("a report of the wrong suite", () => {

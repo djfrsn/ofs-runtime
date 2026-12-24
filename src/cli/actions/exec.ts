@@ -9,8 +9,8 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { constants } from "node:os";
 import { join, resolve, sep } from "node:path";
-import { readTimes, timedArgv, timedShell } from "../../exec/commands.js";
-import { ofsHome } from "../../exec/home.js";
+import { readTimes, watchedArgv, watchedShell } from "../../exec/commands.js";
+import { factoryOfTask, ofsHome } from "../../exec/home.js";
 import {
   readWeight,
   entersPool,
@@ -63,6 +63,23 @@ export function taskOfFolder(
     : undefined;
 }
 
+/**
+ * The task a command runs for: the one the runtime names to the commands it runs
+ * (`OFS_TASK_ID`), wherever they run, else the one whose workspace the folder is in. An id this
+ * home has no workspace for is not used: it is a task of another home.
+ */
+function taskOf(
+  env: NodeJS.ProcessEnv,
+  cwd: string,
+  home: string,
+): { factoryId: string; taskId: string } | undefined {
+  const taskId = env["OFS_TASK_ID"] ?? "";
+  const factoryId = factoryOfTask(home, taskId);
+  return factoryId === undefined
+    ? taskOfFolder(cwd, home)
+    : { factoryId, taskId };
+}
+
 /** `--weight` as given: a whole number from 0, or `all`. Undefined: not one. */
 function weightFlag(text: string | undefined): WorkAsk["weight"] | undefined {
   if (text === undefined) return 1;
@@ -73,10 +90,10 @@ function askOf(
   words: readonly string[],
   opts: ExecFlags,
   weight: WorkAsk["weight"],
-  where: { cwd: string; home: string },
+  where: { cwd: string; home: string; env: NodeJS.ProcessEnv },
 ): WorkAsk {
   const line = words.join(" ");
-  const task = taskOfFolder(where.cwd, where.home);
+  const task = taskOf(where.env, where.cwd, where.home);
   const key = execKey(words, (word) => existsSync(resolve(where.cwd, word)));
   const ask: WorkAsk = {
     kind: "exec",
@@ -110,11 +127,9 @@ function start(
   const [program = "", ...rest] = words;
   // One word with a blank in it is a shell line; several words are a program and its arguments.
   const line = rest.length === 0 && /\s/.test(program);
-  const timed = line
-    ? timedShell(program, true)
-    : timedArgv(program, rest, true);
-  if (timed !== undefined)
-    return spawn(timed.file, timed.args, {
+  const watched = line ? watchedShell(program) : watchedArgv(program, rest);
+  if (watched !== undefined)
+    return spawn(watched.file, watched.args, {
       cwd,
       env,
       detached: true,
@@ -234,7 +249,7 @@ export async function execAction(
   try {
     const entered = await enter(
       pool,
-      askOf(run.words, opts, weight, { cwd, home }),
+      askOf(run.words, opts, weight, { cwd, home, env: run.env }),
       (line) => io.stderr(`${line}\n`),
     );
     if ("cancelledBy" in entered) {

@@ -2,9 +2,10 @@
  * The ceilings and the time steps of .github/workflows/ci.yml are what quality/pins/time.json
  * says. The workflow cannot be read by the script that checks the budget, so this test holds the
  * two together: a ceiling raised in the workflow alone fails here, and so does a job without one,
- * a test step that writes no report, and a job that no longer checks its suite's time. A suite
- * whose job is spread over runners and gathered by a second job is checked there, once, from the
- * reports of all of them.
+ * a test step that writes no report, and a suite whose time is no longer checked. Every suite is
+ * spread over runners, and a second job holds the reports of all of them against the pins, once.
+ * The two required checks, `test` and `test-windows`, only gather: each fails unless every job it
+ * needs succeeded. And what `npm run check` chains is what the Linux jobs run, part by part.
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -19,8 +20,19 @@ import {
 } from "../../quality/time-budget.ts";
 
 const REPORT = "vitest-report.json";
-/** The suite whose job is a matrix of shards, and the job that gathers them. */
-const GATHERED = { suite: "browser", job: "test-browser" } as const;
+/** The job that holds each suite's shards against the pins as one. */
+const REPORTS = {
+  "gate-linux": "linux-report",
+  "gate-windows": "windows-report",
+  browser: "test-browser",
+} satisfies Record<Suite, string>;
+/** The required checks, which run nothing themselves. */
+const GATES = ["test", "test-windows"] as const;
+/** The events the gate runs on, as the workflow writes them. */
+const ON_A_CHANGE =
+  "github.event_name == 'pull_request' || github.event_name == 'merge_group'";
+/** An expression of the workflow, as it writes them. */
+const expression = (text: string) => ["$", `{{ ${text} }}`].join("");
 /** A shard's number and how many there are, as the workflow writes them. */
 const SHARD = ["$", "{{ matrix.shard }}"].join("");
 const SHARDS = ["$", "{{ strategy.job-total }}"].join("");
@@ -46,7 +58,11 @@ const Workflow = z.object({
     z.string(),
     z.object({
       "timeout-minutes": z.number().optional(),
-      needs: z.string().optional(),
+      if: z.string().optional(),
+      // One job or several: read as a list either way.
+      needs: z
+        .union([z.string().transform((job) => [job]), z.array(z.string())])
+        .optional(),
       strategy: z
         .object({ matrix: z.object({ shard: z.array(z.number()) }) })
         .optional(),
@@ -63,6 +79,15 @@ const suites = Object.keys(SUITES).filter((name): name is Suite =>
 
 function stepsOf(job: string): z.infer<typeof Step>[] {
   return workflow.jobs[job]?.steps ?? [];
+}
+
+function needsOf(job: string): string[] {
+  return workflow.jobs[job]?.needs ?? [];
+}
+
+/** The name the workflow gives a needed job's result in a step's environment. */
+function resultName(job: string): string {
+  return `${job.toUpperCase().replaceAll("-", "_")}_RESULT`;
 }
 
 /** Whether the step runs tests that write the JSON report the time step reads. */
@@ -119,67 +144,61 @@ describe("the time step of each suite", () => {
     expect(new Set(jobs).size).toBe(jobs.length);
   });
 
-  it("runs after the tests of the suite's job, whether they passed or not", () => {
-    for (const suite of suites.filter((name) => name !== GATHERED.suite)) {
-      const steps = stepsOf(pins.suites[suite].job);
-      const command = `node quality/time.ts check ${suite} ${REPORT}`;
-      const checks = steps.filter((step) =>
-        (step.run ?? "").includes("quality/time.ts"),
+  it.each(suites)(
+    "of %s is in the job that gathers its runners: every shard keeps its report, and the reports are checked as one",
+    (suite) => {
+      const job = REPORTS[suite];
+      const tests = pins.suites[suite].job;
+      const shards = workflow.jobs[tests]?.strategy?.matrix.shard ?? [];
+      expect(shards.length).toBeGreaterThan(1);
+      // Each runner takes its share of the files, writes a report and keeps it, passed or not.
+      const run = stepsOf(tests).find(writesReport)?.run ?? "";
+      expect(run).toContain(` --shard=${SHARD}/${SHARDS} `);
+      expect(
+        stepsOf(tests).filter((step) => (step.run ?? "").includes("time.ts")),
+      ).toEqual([]);
+      const kept = stepsOf(tests).find(
+        (step) => step.with?.["path"] === REPORT,
       );
-      expect(checks, suite).toHaveLength(1);
-      expect(checks[0]?.run, suite).toBe(command);
-      expect(checks[0]?.if, suite).toBe("always()");
-      const tests = steps.findIndex(writesReport);
-      expect(tests, suite).toBeGreaterThanOrEqual(0);
-      expect(steps.findIndex((step) => step.run === command)).toBeGreaterThan(
-        tests,
+      expect(kept?.if).toBe("always()");
+      expect(kept?.with?.["name"]).toBe(`vitest-report-${suite}-${SHARD}`);
+      // The job that gathers them runs whatever became of the shards, and its three steps are in
+      // this order: fetch every shard's report, make one of them, hold that one against the pins.
+      expect(needsOf(job)).toEqual([tests]);
+      expect(workflow.jobs[job]?.if).toMatch(/^always\(\) && /);
+      const steps = stepsOf(job).map((step) => step.run ?? "");
+      const fetch = steps.findIndex(
+        (text) =>
+          text.startsWith("gh run download ") &&
+          text.includes(
+            ` --pattern 'vitest-report-${suite}-*' --dir shard-reports`,
+          ),
       );
-    }
-  });
+      const merge = steps.indexOf(
+        `node quality/time.ts merge ${REPORT} shard-reports/*/${REPORT}`,
+      );
+      const check = steps.indexOf(
+        `node quality/time.ts check ${suite} ${REPORT}`,
+      );
+      expect(fetch).toBeGreaterThanOrEqual(0);
+      expect(merge).toBeGreaterThan(fetch);
+      expect(check).toBeGreaterThan(merge);
+      expect(stepsOf(job)[merge]?.if).toBe("always()");
+      expect(stepsOf(job)[check]?.if).toBe("always()");
+      expect(
+        steps.filter((text) => text.includes("time.ts check")),
+      ).toHaveLength(1);
+    },
+  );
 
-  it("of a suite spread over runners is in the job that gathers them: every shard keeps its report, and the reports are checked as one", () => {
-    const { suite, job } = GATHERED;
-    const tests = pins.suites[suite].job;
-    const shards = workflow.jobs[tests]?.strategy?.matrix.shard ?? [];
-    expect(shards.length).toBeGreaterThan(1);
-    // Each runner takes its share of the files, writes a report and keeps it, passed or not.
-    const run = stepsOf(tests).find(writesReport)?.run ?? "";
-    expect(run).toContain(` --shard=${SHARD}/${SHARDS} `);
-    expect(
-      stepsOf(tests).filter((step) => (step.run ?? "").includes("time.ts")),
-    ).toEqual([]);
-    const kept = stepsOf(tests).find((step) => step.with?.["path"] === REPORT);
-    expect(kept?.if).toBe("always()");
-    expect(kept?.with?.["name"]).toBe(`vitest-report-${suite}-${SHARD}`);
-    // The job that gathers them runs whatever became of the shards, and its three steps are in
-    // this order: fetch every shard's report, make one of them, hold that one against the pins.
-    expect(workflow.jobs[job]?.needs).toBe(tests);
-    const steps = stepsOf(job).map((step) => step.run ?? "");
-    const fetch = steps.findIndex(
-      (text) =>
-        text.startsWith("gh run download ") &&
-        text.includes(
-          ` --pattern 'vitest-report-${suite}-*' --dir shard-reports`,
-        ),
+  it("the browser suite's job fails when a shard did, after the time was checked", () => {
+    const steps = stepsOf(REPORTS.browser);
+    const runs = steps.map((step) => step.run ?? "");
+    const required = runs.indexOf('test "$BROWSER_RESULT" = success');
+    expect(required).toBeGreaterThan(
+      runs.indexOf(`node quality/time.ts check browser ${REPORT}`),
     );
-    const merge = steps.indexOf(
-      `node quality/time.ts merge ${REPORT} shard-reports/*/${REPORT}`,
-    );
-    const check = steps.indexOf(
-      `node quality/time.ts check ${suite} ${REPORT}`,
-    );
-    expect(fetch).toBeGreaterThanOrEqual(0);
-    expect(merge).toBeGreaterThan(fetch);
-    expect(check).toBeGreaterThan(merge);
-    expect(stepsOf(job)[merge]?.if).toBe("always()");
-    expect(stepsOf(job)[check]?.if).toBe("always()");
-    expect(steps.filter((text) => text.includes("time.ts check"))).toHaveLength(
-      1,
-    );
-    // And it fails when a shard did, after the time was checked.
-    const required = steps.indexOf('test "$BROWSER_RESULT" = success');
-    expect(required).toBeGreaterThan(check);
-    expect(stepsOf(job)[required]?.if).toBe("always()");
+    expect(steps[required]?.if).toBe("always()");
   });
 
   it("a suite's whole budget fits under the ceilings of the runners that share its files, each running its own one by one", () => {
@@ -189,6 +208,83 @@ describe("the time step of each suite", () => {
     const shards = workflow.jobs[job]?.strategy?.matrix.shard.length ?? 1;
     expect(totalSeconds).toBeLessThan(
       (pins.jobs[job]?.testsMinutes ?? 0) * 60 * shards,
+    );
+  });
+});
+
+describe("the required checks", () => {
+  it.each(GATES)(
+    "%s runs nothing itself and fails unless every job it needs succeeded",
+    (gate) => {
+      const job = workflow.jobs[gate];
+      const needs = needsOf(gate);
+      expect(needs.length).toBeGreaterThan(1);
+      // It runs whatever became of the jobs it needs: a failed need would otherwise skip it, and
+      // a required check that was skipped counts as passed.
+      expect(job?.if).toBe(`always() && (${ON_A_CHANGE})`);
+      expect(job?.steps).toHaveLength(1);
+      const [step] = job?.steps ?? [];
+      expect(step?.if).toBeUndefined();
+      // Success only: a job that failed, was cancelled, ended at its ceiling or was skipped is
+      // none of it.
+      expect(step?.env).toEqual(
+        Object.fromEntries(
+          needs.map((need) => [
+            resultName(need),
+            expression(`needs.${need}.result`),
+          ]),
+        ),
+      );
+      expect(step?.run).toBe(
+        needs
+          .map((need) => `test "$${resultName(need)}" = success`)
+          .join(" && "),
+      );
+    },
+  );
+
+  it("gather the other checks, a suite's tests and the job that holds them against the pins", () => {
+    expect(needsOf("test")).toEqual([
+      "linux-checks",
+      pins.suites["gate-linux"].job,
+      REPORTS["gate-linux"],
+    ]);
+    expect(needsOf("test-windows")).toEqual([
+      "windows-checks",
+      pins.suites["gate-windows"].job,
+      REPORTS["gate-windows"],
+    ]);
+  });
+
+  it("need only jobs that run on a pull request and in the merge queue, and none of them runs on a push to main", () => {
+    for (const need of GATES.flatMap(needsOf)) {
+      expect([ON_A_CHANGE, `always() && (${ON_A_CHANGE})`], need).toContain(
+        workflow.jobs[need]?.if,
+      );
+    }
+  });
+});
+
+describe("the parts of npm run check", () => {
+  const Package = z.object({ scripts: z.record(z.string(), z.string()) });
+  const scripts = Package.parse(JSON.parse(read("package.json"))).scripts;
+  const parts = (scripts["check"] ?? "").split(" && ");
+
+  it("each run on Linux: the root tests on the shards, their floor where the shards are one, and every other part as a step of linux-checks", () => {
+    expect(parts).toContain("npm run test:coverage");
+    expect(scripts["test:coverage"]).toBe("vitest run --coverage");
+    const runs = stepsOf("linux-checks").map((step) => step.run ?? "");
+    expect(runs.filter((run) => run.startsWith("npm run "))).toEqual(
+      parts.filter((part) => part !== "npm run test:coverage"),
+    );
+    // A runner alone covers part of the source and is held to no floor; the report job merges
+    // the shards' coverage with the floor of vitest.config.ts in force.
+    const tests = stepsOf(pins.suites["gate-linux"].job).find(writesReport);
+    expect(tests?.run).toMatch(/^npx vitest run --coverage /);
+    expect(tests?.run).toContain(" --reporter=blob ");
+    const floor = stepsOf(REPORTS["gate-linux"]).map((step) => step.run);
+    expect(floor).toContain(
+      "npx vitest run --merge-reports --coverage --reporter=default",
     );
   });
 });

@@ -1,6 +1,8 @@
 name: ci
 
 on:
+  # The browser suite alone. The gate does not run again on a push: the merge queue has just
+  # passed the same commit (docs/quality.md, "What runs on main").
   push:
     branches: [main]
   pull_request:
@@ -15,11 +17,14 @@ on:
 # are quality/pins/time.json, and test/quality/time-ci.test.ts fails when this file and that one
 # differ: a ceiling is not raised by editing this file alone (docs/quality.md, "Time is pinned").
 jobs:
-  # The whole gate, the same command a person and the factory run (docs/quality.md).
-  test:
-    if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+  # The gate on Linux (docs/quality.md) in parts that run side by side: everything of
+  # `npm run check` but the root tests here, the root tests on three runners in `linux-tests`,
+  # their time and coverage as one suite in `linux-report`. `test` gathers the three. None of
+  # them runs on a push to main: the merge queue has just passed the same commit.
+  linux-checks:
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
-    timeout-minutes: 11
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,16 +41,110 @@ jobs:
       - run: npm ci
         working-directory: app
       - run: npm ci
-      # The root suite also writes Vitest's JSON report (vitest.config.ts reads OFS_TEST_REPORT).
-      - name: The gate
-        run: npm run check
-        timeout-minutes: 10
+      # One step for each part, so that one failure does not hide the next.
+      - name: Type check
+        if: always()
+        run: npm run typecheck
+      - name: Format check
+        if: always()
+        run: npm run format:check
+      - name: Lint pins
+        if: always()
+        run: npm run pins
+      - name: The gate rejects what it exists to reject
+        if: always()
+        run: npm run test:floor
+      - name: The ui package's check
+        if: always()
+        run: npm run check:ui
+      - name: The app package's check
+        if: always()
+        run: npm run check:app
+
+  # The root tests with coverage, their files dealt to three runners by the time each took on
+  # CI (test/helpers/shards-by-time.ts, test/weights/linux.json). A runner alone covers part of
+  # the source, so it is held to no floor here; `linux-report` holds the three together to it.
+  linux-tests:
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+            app/package-lock.json
+      # Root prepare builds both pages and would install ui and app again on a fresh checkout.
+      - run: npm ci
+        working-directory: ui
+      - run: npm ci
+        working-directory: app
+      - run: npm ci
+      - name: Root tests
+        run: npx vitest run --coverage --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=blob --reporter=json --outputFile.json=vitest-report.json
+        timeout-minutes: 4
+      # For `linux-report`, which holds the three against the pins as one suite.
+      - name: Keep the shard's report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-report-gate-linux-${{ matrix.shard }}
+          path: vitest-report.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
+      - name: Keep the shard's coverage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-blob-gate-linux-${{ matrix.shard }}
+          path: .vitest/blob
+          include-hidden-files: true
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 1
+
+  # The root suite on Linux as one: the time of its files against the pins, the coverage floor, and the report
+  # of the whole run. It runs whatever became of the shards.
+  linux-report:
+    needs: linux-tests
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+            app/package-lock.json
+      # The time check reads the pins with the root's packages; nothing is built for it.
+      - run: npm ci --ignore-scripts
+      - name: Fetch the reports of the shards
         env:
-          OFS_TEST_REPORT: vitest-report.json
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'vitest-report-gate-linux-*' --dir shard-reports
+      - name: The reports as one
+        if: always()
+        run: node quality/time.ts merge vitest-report.json shard-reports/*/vitest-report.json
       - name: Test time against its pins
         if: always()
         run: node quality/time.ts check gate-linux vitest-report.json
-      # Kept for lowering the pins. A failed upload does not fail the job.
+      # Kept for lowering the pins and for the weights. A failed upload does not fail the job.
       - name: Keep the test report
         if: always()
         continue-on-error: true
@@ -56,6 +155,32 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
           retention-days: 14
+      # Each runner covered a third of the source. Together they must meet the floor of
+      # `npm run test:coverage` (vitest.config.ts), which no runner was held to alone.
+      - name: Fetch the coverage of the shards
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'vitest-blob-gate-linux-*' --dir shard-blobs
+          mkdir -p .vitest/blob
+          mv shard-blobs/*/*.json .vitest/blob/
+      - name: Coverage of the whole suite against its floor
+        run: npx vitest run --merge-reports --coverage --reporter=default
+
+  # The required check `test`: the gate on Linux. It fails when a part failed, was cancelled, was ended
+  # at its ceiling or did not run.
+  test:
+    needs: [linux-checks, linux-tests, linux-report]
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    runs-on: ubuntu-latest
+    timeout-minutes: 11
+    steps:
+      - name: Require every part
+        env:
+          LINUX_CHECKS_RESULT: ${{ needs.linux-checks.result }}
+          LINUX_TESTS_RESULT: ${{ needs.linux-tests.result }}
+          LINUX_REPORT_RESULT: ${{ needs.linux-report.result }}
+        run: test "$LINUX_CHECKS_RESULT" = success && test "$LINUX_TESTS_RESULT" = success && test "$LINUX_REPORT_RESULT" = success
 
   # The control room in a real browser. Not a required check and not run on a pull request or
   # in the merge queue: a test that raced once dropped every change queued behind it
@@ -176,15 +301,68 @@ jobs:
           else
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$line"
           fi
-  # The deterministic gate on Windows, each part as its own step so that one failure does not
-  # hide the next. No browser tests. The tests run with the runner's TEMP, an 8.3 short name
-  # (RUNNER~1): paths the runtime compares must come out in the long form git prints.
+
+  # The deterministic gate on Windows, in parts that run side by side as on Linux. No browser
+  # tests. Here everything but the root tests, each part as its own step so that one failure
+  # does not hide the next.
+  windows-checks:
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: windows-latest
+    timeout-minutes: 7
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+            app/package-lock.json
+      # Root prepare builds both pages and would install ui and app again on a fresh checkout.
+      - run: npm ci
+        working-directory: ui
+      - run: npm ci
+        working-directory: app
+      - run: npm ci
+      - name: Type check
+        if: always()
+        run: npm run typecheck
+      - name: Format check
+        if: always()
+        run: npm run format:check
+      - name: Lint pins
+        if: always()
+        run: npm run pins
+      - name: The gate rejects what it exists to reject
+        if: always()
+        run: npm run test:floor
+      - name: Build
+        if: always()
+        run: npm run build
+      - name: The ui package's check
+        id: ui-check
+        if: always()
+        run: npm run check:ui
+      # The check builds ui/dist on success. Keep the independent build as a fallback.
+      - name: The ui package's build
+        if: always() && steps.ui-check.outcome != 'success'
+        run: npm --prefix ui run build
+      - name: The app package's check
+        if: always()
+        run: npm run check:app
+
+  # The root tests on six runners, their files dealt by the time each took on CI
+  # (test/helpers/shards-by-time.ts, test/weights/windows.json). `windows-report` holds the six
+  # against the time pins as one suite.
   windows-tests:
-    if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4, 5, 6]
     runs-on: windows-latest
     timeout-minutes: 18
     steps:
@@ -205,31 +383,33 @@ jobs:
       - run: npm ci
         working-directory: app
       - run: npm ci
-      # Shard 1 has less root test work, so it also runs the other gates once.
-      - name: Type check
-        if: always() && matrix.shard == 1
-        run: npm run typecheck
-      - name: Format check
-        if: always() && matrix.shard == 1
-        run: npm run format:check
-      - name: Lint pins
-        if: always() && matrix.shard == 1
-        run: npm run pins
+      # The tests make their repositories and homes in the temp folder. The runner's own is on
+      # the system drive under the user's profile; a folder on the workspace drive is faster
+      # (docs/quality.md). The profile's folder has an 8.3 short name in its path (RUNNER~1), and
+      # the tests are to keep running under one: paths the runtime compares must come out in the
+      # long form git prints. So short names are switched on for the workspace drive, and the
+      # step fails when the folder did not get one.
+      - name: The tests' temp folder on the workspace drive, under a short name
+        shell: pwsh
+        run: |
+          $drive = (Split-Path -Qualifier $env:RUNNER_TEMP)
+          fsutil 8dot3name set $drive 0
+          $long = Join-Path $env:RUNNER_TEMP "ofs-tests-temp"
+          New-Item -ItemType Directory -Force $long | Out-Null
+          $short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($long).ShortPath
+          "The temp folder of the tests: $short (long form $long)"
+          if ($short -eq $long) { throw "$long has no short name" }
+          "TEMP=$short" >> $env:GITHUB_ENV
+          "TMP=$short" >> $env:GITHUB_ENV
       - name: Unit tests
-        if: always()
         timeout-minutes: 15
         run: npx vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile.json=vitest-report.json
       - name: Summarize unit test results
         if: always()
         run: node .github/windows-summary.mjs vitest-report.json "Unit tests on Windows (${{ matrix.shard }}/${{ strategy.job-total }})"
-      # One pin for both shards: each shard's report is held against it.
-      - name: Test time against its pins
+      # For `windows-report`, which holds the six against the pins as one suite.
+      - name: Keep the shard's report
         if: always()
-        run: node quality/time.ts check gate-windows vitest-report.json
-      # Kept for lowering the pins. A failed upload does not fail the job.
-      - name: Keep the test report
-        if: always()
-        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vitest-report-gate-windows-${{ matrix.shard }}
@@ -237,32 +417,62 @@ jobs:
           if-no-files-found: ignore
           overwrite: true
           retention-days: 14
-      - name: The gate rejects what it exists to reject
-        if: always() && matrix.shard == 1
-        run: npm run test:floor
-      - name: Build
-        if: always() && matrix.shard == 1
-        run: npm run build
-      - name: The ui package's check
-        id: ui-check
-        if: always() && matrix.shard == 1
-        run: npm run check:ui
-      # The check builds ui/dist on success. Keep the independent build as a fallback.
-      - name: The ui package's build
-        if: always() && matrix.shard == 1 && steps.ui-check.outcome != 'success'
-        run: npm --prefix ui run build
-      - name: The app package's check
-        if: always() && matrix.shard == 1
-        run: npm run check:app
 
-  # Preserve the check name and reject a failed, skipped or cancelled matrix.
-  test-windows:
+  # The root suite on Windows as one: the time of its files against the pins and the report
+  # of the whole run. It runs whatever became of the shards.
+  windows-report:
     needs: windows-tests
-    if: always() && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+            app/package-lock.json
+      # The time check reads the pins with the root's packages; nothing is built for it.
+      - run: npm ci --ignore-scripts
+      - name: Fetch the reports of the shards
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'vitest-report-gate-windows-*' --dir shard-reports
+      - name: The reports as one
+        if: always()
+        run: node quality/time.ts merge vitest-report.json shard-reports/*/vitest-report.json
+      - name: Test time against its pins
+        if: always()
+        run: node quality/time.ts check gate-windows vitest-report.json
+      # Kept for lowering the pins and for the weights. A failed upload does not fail the job.
+      - name: Keep the test report
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-report-gate-windows
+          path: vitest-report.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
+
+  # The required check `test-windows`: the gate on Windows. It fails when a part failed, was cancelled, was ended
+  # at its ceiling or did not run.
+  test-windows:
+    needs: [windows-checks, windows-tests, windows-report]
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group')
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:
-      - name: Require both Windows shards
+      - name: Require every part
         env:
-          WINDOWS_RESULT: ${{ needs.windows-tests.result }}
-        run: test "$WINDOWS_RESULT" = success
+          WINDOWS_CHECKS_RESULT: ${{ needs.windows-checks.result }}
+          WINDOWS_TESTS_RESULT: ${{ needs.windows-tests.result }}
+          WINDOWS_REPORT_RESULT: ${{ needs.windows-report.result }}
+        run: test "$WINDOWS_CHECKS_RESULT" = success && test "$WINDOWS_TESTS_RESULT" = success && test "$WINDOWS_REPORT_RESULT" = success

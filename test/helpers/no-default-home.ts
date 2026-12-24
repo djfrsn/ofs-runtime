@@ -1,12 +1,17 @@
 /**
  * Runs before every test file. The default `$OFS_HOME` (`~/.ofs`) of the machine is a person's
  * real record and tests never touch it: each test file gets a throwaway home directory, so a test
- * that forgets to set `OFS_HOME` lands there, and then fails here.
+ * that forgets to set `OFS_HOME` lands there, and then fails here. An `OFS_HOME` from around the
+ * suite would lead it past this folder, so it is removed first, with the other variables the
+ * runtime gives the commands it runs (`runner-env.ts`).
  */
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect } from "vitest";
+import { clearRunnerVariables } from "./runner-env.js";
+
+clearRunnerVariables(process.env);
 
 // Playwright finds its downloaded browsers under the home directory: keep that pointed at the real
 // one (browser tests with OFS_UI_BROWSER=chromium, as in CI).

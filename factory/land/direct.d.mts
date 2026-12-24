@@ -7,6 +7,9 @@ export const SLOT_DIR: string;
 /** What the task says while another landing holds the slot. */
 export const SLOT_HELD: string;
 
+/** What the task says while its own landing from before a restart has not ended yet. */
+export const SLOT_OWN: string;
+
 /** What a remote that refuses a push to an unmoved base is told to a person as. */
 export const RULES: string;
 

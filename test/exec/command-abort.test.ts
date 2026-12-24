@@ -60,6 +60,22 @@ describe("a command and an abort signal", () => {
   });
 });
 
+// How a check, a gate's `openIf` and a `finally` step are run too.
+describe.skipIf(process.platform === "win32")(
+  "a command that a signal ends",
+  () => {
+    it("has no exit code, and one that exits with 128 plus a number has that one", async () => {
+      const options = { cwd: ctx.home, timeoutMs: 600_000 };
+      expect(await runCommand("echo out; kill -KILL $$", options)).toEqual({
+        exitCode: null,
+        timedOut: false,
+        output: "out\n",
+      });
+      expect((await runCommand("exit 137", options)).exitCode).toBe(137);
+    });
+  },
+);
+
 describe("a command stage and a runtime that quits at once", () => {
   it("is logged as stopped, not as an error, and fails under the crash rule until ofs retry", async () => {
     const { command, pidFile } = hanging();

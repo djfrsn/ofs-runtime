@@ -288,9 +288,9 @@ blueprint:
             LAND_BY: queue
             # To land on this factory's own check instead, without the forge's checks and its
             # queue (docs/delivery.md, "Landing on the factory's own check"): take the three
-            # lines below in place of `LAND_BY: queue`, and raise `timeoutSeconds` above to more
-            # than the check's bound (3000), because the check runs inside the command. It
-            # checks main's tip plus the change on this machine only and pushes that commit to
+            # lines below in place of `LAND_BY: queue`, raise `timeoutSeconds` above to more
+            # than the check's bound (3000), because the check runs inside the command, and take
+            # the `retry` written in the comment under `retry` below. It checks main's tip plus the change on this machine only and pushes that commit to
             # main; the rules of main must allow that push, and while they ask for the queue a
             # direct landing ends as `failed` and says so.
             # One change is checked at a time and the others wait their turn within the bounds
@@ -299,9 +299,10 @@ blueprint:
             # LAND_BY: direct
             # LAND_CHECK: ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui && npm ci --no-audit --no-fund --prefix app && npm ci --no-audit --no-fund && npm run check"
             # (`ofs exec` so the check takes its units of the work pool like the delivery's;
-            # the stage itself keeps `weight: 0`. The script is not told this stage's
-            # `timeoutSeconds`, so nothing refuses a check bound that is longer than it: a run
-            # is then killed in the middle of its check.)
+            # the stage itself keeps `weight: 0`. `ofs` is the runtime's own CLI: the runtime
+            # puts it first on the PATH of the commands it runs. The script is told this stage's
+            # `timeoutSeconds` and ends as `failed`, with nothing checked, when the check's
+            # bound does not fit inside it.)
             # LAND_CHECK_TIMEOUT_SECONDS: "2700"
             # `merged`: the task is completed when the change is on main. `delivered`: it is
             # completed once the pull request is in the queue, and nothing waits.
@@ -320,6 +321,10 @@ blueprint:
             unchangedSeconds: 3600
             timeoutSeconds: 28800
             backoff: { factor: 1.5, maxSeconds: 300 }
+          # With `LAND_BY: direct` this one instead, without `backoff`: a landing that waits its
+          # turn reads the slot and asks the forge nothing, so it looks every 20 seconds and
+          # the slot does not stand idle.
+          # retry: { intervalSeconds: 20, unchangedSeconds: 3600, timeoutSeconds: 28800 }
       to:
         # A conflict with main: the delivery takes main in, runs the gate again and pushes; a
         # real conflict goes to `implement` through its `rework`.
