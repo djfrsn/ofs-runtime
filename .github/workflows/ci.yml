@@ -385,16 +385,20 @@ jobs:
       - run: npm ci
       # The tests make their repositories and homes in the temp folder. The runner's own is on
       # the system drive under the user's profile; a folder on the workspace drive is faster
-      # (docs/quality.md). Its 8.3 short name is used where the drive gives one, as the profile's
-      # folder has one (RUNNER~1): paths the runtime compares must come out in the long form git
-      # prints.
-      - name: The tests' temp folder on the workspace drive
+      # (docs/quality.md). The profile's folder has an 8.3 short name in its path (RUNNER~1), and
+      # the tests are to keep running under one: paths the runtime compares must come out in the
+      # long form git prints. So short names are switched on for the workspace drive, and the
+      # step fails when the folder did not get one.
+      - name: The tests' temp folder on the workspace drive, under a short name
         shell: pwsh
         run: |
+          $drive = (Split-Path -Qualifier $env:RUNNER_TEMP)
+          fsutil 8dot3name set $drive 0
           $long = Join-Path $env:RUNNER_TEMP "ofs-tests-temp"
           New-Item -ItemType Directory -Force $long | Out-Null
           $short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($long).ShortPath
           "The temp folder of the tests: $short (long form $long)"
+          if ($short -eq $long) { throw "$long has no short name" }
           "TEMP=$short" >> $env:GITHUB_ENV
           "TMP=$short" >> $env:GITHUB_ENV
       - name: Unit tests
