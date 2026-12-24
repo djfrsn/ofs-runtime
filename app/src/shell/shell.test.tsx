@@ -116,7 +116,7 @@ test("the top bar says where the reader is: the factory and the page, or the pag
   expect(where()).toEqual(["storefront", "Tasks"]);
   fireEvent.click(screen.getByRole("link", { name: "Dashboard" }));
   expect(where()).toEqual(["Dashboard"]);
-  expect(document.title).toBe("Dashboard · ofs control room");
+  expect(document.title).toBe("(2) Dashboard · ofs control room");
   expect(
     screen
       .getByRole("link", { name: "Dashboard" })
@@ -142,7 +142,7 @@ test("a link goes inside the page, unless a key asks for another window", async 
   const opened = await open("live");
   fireEvent.click(item(/Blueprint/));
   expect(heading()).toBe("Blueprint");
-  expect(document.title).toBe("Blueprint · storefront · ofs control room");
+  expect(document.title).toBe("(2) Blueprint · storefront · ofs control room");
   const left = fireEvent.click(item(/Metrics/), { metaKey: true });
   expect(left).toBe(true);
   expect(at(opened)).toBe("/storefront-00000001/blueprint");
@@ -213,7 +213,8 @@ async function startAt(hash: string) {
 
 test.each([
   ["", "/storefront-00000001/dashboard"],
-  ["#/inbox", "/storefront-00000001/inbox"],
+  ["#/inbox", "/storefront-00000001/dashboard"],
+  ["#/tasks", "/storefront-00000001/all-tasks"],
   ["#/task/t-1", "/docs-site-00000002/tasks/t-1"],
   ["#/measure?run=r-1", "/docs-site-00000002/benchmarks?run=r-1"],
   // The first two tasks of the list are gone; the third is there.
@@ -380,7 +381,7 @@ test("the page of one task is another than its list's, and its steps, which may 
   expect(where()).toEqual(["Task t-1"]);
   await pass();
   expect(where()).toEqual(["storefront", "Tasks", "Fix t-1"]);
-  expect(document.title).toBe("Fix t-1 · storefront · ofs control room");
+  expect(document.title).toBe("(2) Fix t-1 · storefront · ofs control room");
   expect(screen.getByText("One task")).toBeTruthy();
   const bar = screen.getByRole("navigation", { name: "Where you are" });
   const back = within(bar).getByRole("link", { name: "Tasks" });
@@ -389,7 +390,7 @@ test("the page of one task is another than its list's, and its steps, which may 
   fireEvent.click(back);
   await pass();
   expect(where()).toEqual(["storefront", "Tasks"]);
-  expect(document.title).toBe("Tasks · storefront · ofs control room");
+  expect(document.title).toBe("(2) Tasks · storefront · ofs control room");
   expect(screen.getByText("The list")).toBeTruthy();
   expect(heading()).toBe("Tasks");
   act(() => addresses.replace("/storefront-00000001/tasks/t-1"));

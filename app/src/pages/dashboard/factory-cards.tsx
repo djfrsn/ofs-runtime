@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 import { Banner } from "../../kit/banner.tsx";
 import { ButtonLink } from "../../kit/button.tsx";
 import { Divider, Section } from "../../kit/card.tsx";
-import { Disclosure } from "../../kit/disclosure.tsx";
 import { Fact, Facts } from "../../kit/facts.tsx";
 import { agoText, moneyText, numberText } from "../../kit/format.ts";
 import { Tile, tintOf } from "../../kit/icon.tsx";
@@ -16,6 +15,7 @@ import type { Place } from "../../kit/place.ts";
 import { type StateCount, StateCounts } from "../../kit/state-counts.tsx";
 import { Hint, Text } from "../../kit/text.tsx";
 import { type PageId, pageAddress } from "../../shell/address.ts";
+import { Problems } from "./problems.tsx";
 import type { CardData, CostData, DashboardData } from "./reads.ts";
 import type { Hold } from "./still.ts";
 
@@ -267,24 +267,6 @@ function StoppedCard(
         </Stack>
       </div>
     </Section>
-  );
-}
-
-function Problems(props: {
-  readonly problems: DashboardData["problems"];
-  readonly titleOf: (problem: { id: string; name: string }) => string;
-}): ReactNode {
-  const { problems, titleOf } = props;
-  const names = problems.map(titleOf);
-  return (
-    <Disclosure
-      title={`${howMany(problems.length, "factory", "factories")} can't be shown`}
-      beside={names.join(", ")}
-    >
-      {problems.map(({ id, message }, at) => (
-        <Text key={id} text={`${names[at]}: ${message}`} />
-      ))}
-    </Disclosure>
   );
 }
 

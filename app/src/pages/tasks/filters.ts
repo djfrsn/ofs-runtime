@@ -31,6 +31,8 @@ export interface Filters {
   readonly tab: TabId;
   /** Narrows the tab Complete, and is `all` on every other. */
   readonly by: Finisher;
+  /** The id of a factory, on the list of every factory; empty for all. */
+  readonly factory: string;
   /** A stage's name; empty for all. */
   readonly stage: string;
   /** `manual`, or `by:<automation>`; empty for all. */
@@ -44,6 +46,7 @@ export interface Filters {
 export const NO_FILTERS: Filters = {
   tab: "all",
   by: "all",
+  factory: "",
   stage: "",
   trigger: "",
   q: "",
@@ -67,6 +70,7 @@ export function readFilters(search: string): Filters {
   return {
     tab,
     by: FINISHERS.find((id) => id === by) ?? "all",
+    factory: query.get("factory") ?? "",
     stage: query.get("stage") ?? "",
     trigger: query.get("trigger") ?? "",
     q: query.get("q") ?? "",
@@ -81,6 +85,7 @@ export function filtersSearch(filters: Filters): string {
   if (filters.tab !== "all") query.set("status", filters.tab);
   if (filters.tab === "completed" && filters.by !== "all")
     query.set("by", filters.by);
+  if (filters.factory !== "") query.set("factory", filters.factory);
   if (filters.stage !== "") query.set("stage", filters.stage);
   if (filters.trigger !== "") query.set("trigger", filters.trigger);
   if (filters.q !== "") query.set("q", filters.q);
@@ -91,5 +96,9 @@ export function filtersSearch(filters: Filters): string {
 }
 
 /** Whether anything but the tab narrows the list. */
-export const narrowed = ({ stage, trigger, q, ids }: Filters) =>
-  stage !== "" || trigger !== "" || q.trim() !== "" || ids.length > 0;
+export const narrowed = ({ factory, stage, trigger, q, ids }: Filters) =>
+  factory !== "" ||
+  stage !== "" ||
+  trigger !== "" ||
+  q.trim() !== "" ||
+  ids.length > 0;
