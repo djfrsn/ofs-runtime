@@ -53,7 +53,8 @@ export const NOT_A_RULE = {
   "test/ui/doctor.test.ts": "lists the folders it made itself",
 } satisfies Record<string, string>;
 
-const LISTS_FILES = /\breaddir(?:Sync)?\(|\bls-files\b|\bglob(?:Sync)?\(/;
+const LISTS_FILES =
+  /\breaddir(?:Sync)?\(|\bls-files\b|\bglob(?:Sync)?(?:<[^(]*>)?\(/;
 const NAMES_THE_REPOSITORY =
   /\bimport\.meta\.(?:url|dirname|filename|glob)\b|\bprocess\.cwd\(\)|["'`](?:src|test|docs|examples)["'`]/;
 

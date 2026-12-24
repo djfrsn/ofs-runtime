@@ -7,7 +7,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { posix } from "node:path";
 import type { Package } from "./moved-tests.ts";
 import { rulesOf } from "./repository-rules.ts";
 
@@ -26,9 +26,10 @@ function npm(name: Package, ...args: string[]): void {
 }
 
 const began = Date.now();
-// Vitest passes over a path that matches nothing while another one matches.
+// Vitest passes over a path that matches nothing while another one matches. The paths are named
+// as the list writes them, with `/` on Windows too.
 const gone = PACKAGES.flatMap((name) =>
-  rulesOf(name).map((file) => join(name, file)),
+  rulesOf(name).map((file) => posix.join(name, file)),
 ).filter((file) => !existsSync(file));
 if (gone.length > 0)
   throw new Error(

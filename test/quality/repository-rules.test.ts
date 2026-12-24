@@ -63,6 +63,7 @@ describe("the tests that hold the whole repository to a rule", () => {
     );
     expect(looksLikeARule(`readdirSync(join("src", "pages"))`)).toBe(true);
     expect(looksLikeARule(`import.meta.glob("../pages/*/page.ts")`)).toBe(true);
+    expect(looksLikeARule(`import.meta.glob<Page>("./*/page.ts")`)).toBe(true);
     expect(looksLikeARule(`readdirSync(temp("home"))`)).toBe(false);
     expect(looksLikeARule(`new URL("./a.json", import.meta.url)`)).toBe(false);
   });
