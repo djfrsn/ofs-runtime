@@ -198,6 +198,9 @@ import ${JSON.stringify(base.href)};
     // The rounds the target caused (D-target-round-1) raised both sides of `doctor`, which loads
     // the executor, by two: `exec/visit-entry.ts`, whether a stage may be entered once more, and
     // `exec/target-round.ts`, which entries the limit does not count.
+    // The line `agent watch` (D-agent-children-3) raised both sides of `doctor` by two, on Windows
+    // only, where it is listed: `doctor/agent-watch.ts` and `harness/agent-watch-windows.ts`.
+    const agentWatch = process.platform === "win32" ? 2 : 0;
     const commands = [
       {
         args: ["verify", task],
@@ -235,7 +238,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [596, 548],
+        ceilings: [596 + agentWatch, 548 + agentWatch],
         statuses: [0, 1],
       },
     ] as const;

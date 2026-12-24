@@ -130,8 +130,10 @@ in the order the command prints them (`checks`): the `name` of each, its `state`
 - **The answer is bounded**: at most 200 entries of each list and 400 characters of each text.
   Failed checks are kept before warnings, and warnings before the rest; `leftOut` counts what was
   left out.
-- **It writes nothing**, so a factory is checked from its files as they are here: a branch is not
-  fetched, and one whose commit is not copied yet is a warning that says so.
+- **It writes nothing of the home or a factory**, so a factory is checked from its files as they are
+  here: a branch is not fetched, and one whose commit is not copied yet is a warning that says so.
+  On Windows, trying the watch builds its program into `%LOCALAPPDATA%\ofs-runtime` when it is not
+  there, also with `--read-only`.
 
 **Mode and theme** are the reader's own and are chosen on the Factory settings page: light, dark
 or the system's, and one of the built-in themes ([`ui/settings.md`](ui/settings.md#the-look-of-the-page)
@@ -429,8 +431,10 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   fixed path `/theme.css` as `text/css` with `nosniff` and `no-store`, under the same policy as the
   page. No request can name a file: a query or a path under `/theme.css` reads nothing else. A
   file over 256 KiB or that is not a regular file is refused, and the reason given names no path.
-- **A read writes nothing to disk.** What an act writes is what its command writes
-  ([Acting from the page](#acting-from-the-page)). With `--read-only` the server writes nothing.
+- **A read writes nothing to disk**, but for one program on Windows: `GET /api/doctor` builds the
+  agents' watch when it is not there ([harness.md](harness.md#when-the-runner-is-killed)). What an act
+  writes is what its command writes ([Acting from the page](#acting-from-the-page)). With
+  `--read-only` the server writes nothing but that program.
 
 What it does **not** protect against:
 
