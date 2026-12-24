@@ -23,6 +23,7 @@ const STATES = [
   "tasks/one-of-each",
   "tasks/long-names",
   "task/waiting",
+  "task/checks-many",
   "task/failed",
   "task/long-names",
   "task/visit-long-names",
