@@ -269,8 +269,8 @@ beside the heading is the kit's count pill (2 pixels higher than the board's).
 did (`src/ui/server/api/course-types.ts`); it is read before the page is drawn. In what happened:
 
 - **A delivery** is one row marked `runtime`, its steps (update from the base with the commits and
-  what merged, push, open or update the pull request, a failed step with its reason), the pull
-  request's card and the note that the runtime pushes. A conflict shows the failed merge with its
+  what merged, push, open or update the pull request, a failed step with its reason), and
+  the pull request's card. A conflict shows the failed merge with its
   files and the card "Sent back to <worker> at <stage>".
 - **A review** is the runtime's own review: adapter and model, the verdict, each finding with its
   file and line, its severity and what it blocks, the risk tier, the criteria, whether it was posted
@@ -294,15 +294,18 @@ review, with no person's initial.
 ## A stage in depth
 
 - **Opened in place** (the board `RunStageOpen`): "Launched 1 worker" opens the visit at a glance
-  (adapter, model, visit n of the limit, a line a check, turns, tokens, cost); the denied requests
-  and the number of commits come from `GET /api/task/<id>/visit/<n>` when it is opened, into a line
+  (adapter, model, visit n of the limit, a line a check, turns, tokens, cost); how many requests were
+  denied, with their commands while the pointer or the focus is on it, and the number of commits come from `GET /api/task/<id>/visit/<n>` when it is opened, into a line
   kept for them. "Worked for …" and "Open stage" lead to the visit's own page.
 - **The visit's page** (the board `RunStageDetail`) is at `?stage=<n>`, `n` being the visit's place
   among the task's visits: the checks attempt by attempt with their output, the requests that were
   denied and allowed, the commits, the turns with their prompt and reply, who reviewed it and why,
   and the activity: the events of the visit in pages of 100, by kind, with "Runtime steps" off at
   first, or all events of the task. A row gives its address ("Copy link") and the event as stored
-  ("View JSON"). Texts are loaded when asked for and are shown as text.
+  ("View JSON"). Texts are loaded when asked for: a prompt and a reply are drawn as Markdown, the
+  output of a command as text. The page opens on the checks
+  and on the turns, with the reply of the last turn that ended; the permissions, with how many were
+  denied beside their name, and the commits are shut.
 - **An event of a kind the page does not know** is a plain row with its type and what it carries,
   as sent; it is never dropped.
 - **The address of one event**, `/<factory>/tasks/<task>/events/<event>`, opens the visit the event

@@ -96,7 +96,31 @@ function commandEnded(p: Payload, what: string): EventRow {
   };
 }
 
+const STEPPED_IN = new Map([
+  ["take", "took the work to a branch"],
+  ["push", "pushed to the task's branch"],
+  ["merge", "merged the pull request"],
+  ["note", "left a note"],
+]);
+
 export const SAYS_WORK = {
+  "task.intervened": (p) => ({
+    ...plain(
+      "hand",
+      { strong: "Stepped in" },
+      ...quiet(
+        STEPPED_IN.get(str(p["kind"]) ?? "") ?? str(p["kind"]),
+        str(obj(p["actor"])["name"]) ?? str(p["by"]),
+      ),
+    ),
+    quote: str(p["text"]),
+  }),
+  "proof.agent_evidence.ignored": (p) =>
+    plain(
+      "info",
+      "Evidence the agent gave was not used",
+      ...quiet(str(p["reason"])),
+    ),
   "session.started": (p) =>
     plain(
       "worker",
@@ -127,6 +151,27 @@ export const SAYS_WORK = {
       ),
     ),
   "turn.completed": turnCompleted,
+  "message.sent": (p) => ({
+    ...plain(
+      "send",
+      { strong: "Message" },
+      ` from ${str(obj(p["actor"])["name"]) ?? str(p["by"]) ?? "somebody"}`,
+      str(p["to"]) && ` to ${str(p["to"])}`,
+    ),
+    // What was said is what the row is for: whole, where another kind shows its first words.
+    quote: str(p["text"]),
+  }),
+  "message.delivered": (p) =>
+    plain(
+      "check",
+      `${plural(Math.max(1, list(p["messages"]).length), "message")} delivered with the turn's prompt`,
+    ),
+  "work.waited": (p) =>
+    plain(
+      "clock",
+      "Waited for the machine's work pool",
+      ...quiet(took(p["waitedMs"]), str(p["name"])),
+    ),
   "permission.decided": (p) => {
     const denied = str(p["decision"]) === "denied";
     const what = [str(p["tool"]) ?? str(p["toolKind"]), str(p["command"])]
