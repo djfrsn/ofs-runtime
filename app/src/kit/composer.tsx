@@ -8,6 +8,7 @@ import {
   type ReactElement,
   type ReactNode,
   useId,
+  useRef,
 } from "react";
 import "./composer.css";
 import { Heading } from "./text.tsx";
@@ -133,6 +134,44 @@ export function RequestTool(
         )}
       </button>
     </Off>
+  );
+}
+
+/**
+ * The control that adds files: it opens the system's own file chooser, where several can be
+ * chosen at once. The field behind it is never drawn or reached; the button is the control.
+ */
+export function RequestFiles(props: {
+  readonly label: string;
+  /** What the chooser offers, by the end of a name: `.md`. */
+  readonly endings: readonly string[];
+  readonly onChoose: (files: readonly File[]) => void;
+}) {
+  const field = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={field}
+        type="file"
+        multiple
+        hidden
+        tabIndex={-1}
+        aria-hidden="true"
+        accept={props.endings.join(",")}
+        onChange={({ currentTarget }) => {
+          props.onChoose([...(currentTarget.files ?? [])]);
+          // The same file can be chosen again once it was taken away.
+          currentTarget.value = "";
+        }}
+      />
+      <Tooltip text={props.label}>
+        <RequestTool
+          label={props.label}
+          mark="add"
+          onClick={() => field.current?.click()}
+        />
+      </Tooltip>
+    </>
   );
 }
 

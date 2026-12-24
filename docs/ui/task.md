@@ -156,7 +156,7 @@ the tooltip "Not built yet":
 | Control | Where | What it will do |
 | --- | --- | --- |
 | The pencil | After the task's name | Rename the task |
-| Most of **Artifacts** | The first tab of the card of facts; off for a task without a pull request | The documents, the screenshots, the commits and the changed files. The pull request is there |
+| Most of **Artifacts** | The first tab of the card of facts; off for a task with neither a pull request nor a document | The screenshots, the commits and the changed files. The pull request and the documents are there |
 | **Open full output** | A gate that waits | All of what the stage gave the gate |
 | **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage the person picks. The runtime has no such command: a task goes back only along an answer its gate declares, and those answers are choices of the form already |
 | **Retry from** a stage | The notice of a cancelled task | The design has it; `ofs retry` takes only a task that failed |
@@ -342,7 +342,8 @@ What differs from the board: the board's rows are one line of words; the page pu
 them and lets them wrap. The board's head says "From the spec" at its end; the page says the real
 source, on a second line where it does not fit (the first row then starts 20 pixels lower). "Evidence"
 at the end of a row is on the first row only, in the timeline's card, and leads to the Evidence view.
-On the board the documents also stand under the evidence; the page has them in their own tab only.
+On the board the documents also stand under the evidence; the page has them in their own tab and among
+the **Artifacts**.
 
 ## The evidence
 
@@ -369,6 +370,10 @@ the screenshot has no picture and no "Matches"; the flag says the file and the b
 how long after the proof it changed.
 
 ## The documents
+
+Each document is also a line of the tab **Artifacts** beside the task: its name (an HTML page's
+title), what it is, and the stage it is from or who attached it at the start, with its version from
+the second on. The line opens it in the tab **Documents**.
 
 The **Documents** tab lists the documents attached to the task (`documents` of the task's answer;
 the tab's count is how many) and shows one, the first or the one the address names

@@ -288,6 +288,25 @@ a.ofs-pull-check-name:hover {
   font: var(--ofs-text-note);
 }
 
+.ofs-pull-entries-head {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-pull-entries-head);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-pull-entries-head > span {
+  padding: var(--ofs-pad-nav-pill);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
 .ofs-pull-entry {
   display: flex;
   min-width: 0;
@@ -314,6 +333,11 @@ a.ofs-pull-entry:hover {
   border-radius: var(--ofs-radius-md);
   background: var(--ofs-stage-implement-wash);
   color: var(--ofs-status-merge);
+}
+
+.ofs-pull-entry-tile[data-look="text"] {
+  background: var(--ofs-status-run-bg);
+  color: var(--ofs-status-run);
 }
 
 .ofs-pull-entry-tile > .kit-icon {

@@ -281,8 +281,9 @@ export function Side(props: {
             {
               id: "artifacts",
               label: "Artifacts",
-              ...(task.delivery !== undefined && {
-                content: <Artifacts task={task} delivery={task.delivery} />,
+              ...((task.delivery !== undefined ||
+                (task.documents ?? []).length > 0) && {
+                content: <Artifacts task={task} />,
               }),
             },
             {

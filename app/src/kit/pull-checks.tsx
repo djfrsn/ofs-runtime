@@ -163,6 +163,41 @@ export const PullEntries = (props: {
   </div>
 );
 
+/** The name of a group of them, and how many it has. */
+export const EntriesHead = (props: {
+  readonly text: string;
+  readonly count: number;
+}) => (
+  <h3 className="ofs-pull-entries-head">
+    {props.text}
+    <span>{props.count}</span>
+  </h3>
+);
+
+/** A document among them: it opens in the page. */
+export const DocumentEntry = (props: {
+  readonly title: string;
+  /** What it is and who gave it, in a line. */
+  readonly text: string;
+  /** Drawn as a page, or as text. */
+  readonly look: "page" | "text";
+  /** Its address in the control room. */
+  readonly to: string;
+}) => (
+  <a
+    className="ofs-pull-entry"
+    href={addressOf({ kind: "inside", path: props.to })}
+  >
+    <span className="ofs-pull-entry-tile" data-look={props.look}>
+      <RecordIcon name={props.look === "page" ? "grid" : "file"} />
+    </span>
+    <span className="ofs-pull-entry-words">
+      <span title={props.title}>{props.title}</span>
+      <span>{props.text}</span>
+    </span>
+  </a>
+);
+
 /** The pull request among what a task left: one link. */
 export function PullEntry(props: {
   readonly number: number;

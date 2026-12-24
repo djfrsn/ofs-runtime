@@ -4,12 +4,19 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { Refused, START_PATH, Started } from "../../src/app/act.js";
+import {
+  ACT_BODY_LIMIT,
+  ACT_TOKEN_HEADER,
+  Refused,
+  START_BODY_LIMIT,
+  START_PATH,
+  Started,
+} from "../../src/app/act.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { logOf, registered } from "../review/helpers.js";
 import { ANTHROPIC_ONLY } from "../review/machines.js";
 import { personEnv, useTemp, writeFactory } from "../runtime/helpers.js";
-import { PERSON, room } from "./act-helpers.js";
+import { PERSON, room, send } from "./act-helpers.js";
 
 const temp = useTemp();
 
@@ -84,6 +91,56 @@ describe("starting a task from the page", () => {
         "utf8",
       ),
     ).toMatch(/detach: true,/);
+  });
+
+  it("takes the documents a person chose, larger than another act may be, and keeps each one's text", async () => {
+    const h = await home("start-documents");
+    const r = await room(h.home);
+    const long = `# The plan\n${'a "line" of it\n'.repeat(40_000)}`;
+    expect(long.length).toBeGreaterThan(ACT_BODY_LIMIT);
+    const body = { factory: h.factory, request: "build it" };
+    const sent = await r.act(START_PATH, {
+      ...body,
+      documents: [
+        { name: "plan.md", content: long },
+        { name: "design.html", content: "<title>The field</title>" },
+      ],
+    });
+    expect(sent.status, sent.body).toBe(200);
+    const { task } = Started.parse(JSON.parse(sent.body));
+    const read = await r.get(`/api/task/${task.id}`);
+    expect(JSON.parse(read.body).task.documents).toMatchObject([
+      {
+        name: "plan.md",
+        title: "The plan",
+        by: { kind: "person" },
+        actor: { kind: "person", name: "sam", via: "control-room" },
+      },
+      { name: "design.html", title: "The field" },
+    ]);
+    const text = await r.get(`/api/task/${task.id}/document/plan.md`);
+    expect(text.body).toBe(long);
+    // The rules of `ofs run --attach`, in its sentences, and no path of the server's disk is read.
+    for (const [name, says] of [
+      ["photo.png", /\.html, \.htm, \.md, \.txt/],
+      ["../../etc/hosts.md", /plain file name/],
+    ] as const) {
+      const refused = await r.act(START_PATH, {
+        ...body,
+        documents: [{ name, content: "x" }],
+      });
+      expect([refused.status, refused.body]).toEqual([422, refused.body]);
+      expect(Refused.parse(JSON.parse(refused.body)).error).toMatch(says);
+    }
+    // Refused by its length alone: nothing of the body is sent, so nothing is cut off under way.
+    const { token } = await r.session();
+    const over = await send(r.port, "POST", START_PATH, {
+      Origin: r.origin,
+      "Content-Type": "application/json",
+      "Content-Length": String(START_BODY_LIMIT + 1),
+      [ACT_TOKEN_HEADER]: token ?? "",
+    });
+    expect(over.status).toBe(413);
   });
 
   it("an agent may start one, as `ofs run` lets it, and is recorded as an agent", async () => {
