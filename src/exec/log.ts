@@ -13,7 +13,7 @@ import { describeHoldEvent } from "./hold-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
 import { describeInterventionEvent } from "./intervened.js";
 import { describeMessageEvent } from "./message-log.js";
-import { resolvedLogText } from "./resolution.js";
+import { nearMatchLogText, resolvedLogText } from "./resolution.js";
 import { answerSource, runsToText } from "./run-to.js";
 import { describeStepEvent, quote, stepDurationSuffix } from "./finally-log.js";
 import type { Store } from "./store.js";
@@ -381,8 +381,15 @@ function describeProofEvent(
   }
 }
 
-/** A task a person finished by hand; its sentence is built in `resolution.ts` (335). */
+/** A task a person finished by hand, and a near match; `resolution.ts` has the sentences (335). */
 function describeResolvedEvent(e: OfsEvent): string | undefined {
+  if (e.type === "task.near_match") {
+    const note = "note" in e.payload ? e.payload.note : undefined;
+    return nearMatchLogText(
+      e.payload,
+      note === undefined ? "" : `: ${quote(note)}`,
+    );
+  }
   if (e.type !== "task.resolved") return undefined;
   return resolvedLogText(e.payload, quote(e.payload.note));
 }

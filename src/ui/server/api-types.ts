@@ -5,6 +5,7 @@
  */
 
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
+import type { NearMatchView } from "./api/near-match-types.js";
 import type { StepInDetail, StepInRow } from "./api/step-ins-types.js";
 
 export type TaskStatus =
@@ -610,6 +611,8 @@ export interface TaskDetailView extends TaskRowView, StepInDetail {
   effort?: Record<string, string>;
   /** An `ofs start` process holds the lock: a task shown as `running` really has one running it. */
   runtimeAlive: boolean;
+  /** The commit that may hold this failed task's work; absent when none waits for an answer. */
+  nearMatch?: NearMatchView | undefined;
 }
 
 /**

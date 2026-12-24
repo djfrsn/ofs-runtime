@@ -83,6 +83,7 @@ and a head and tail excerpt.
 | `task.cancelled` | `reason`, `by`, `channel`, `interactive?`, and for a delegate (`by: "delegate"`) `delegate?` (its name), `for?` (the person it acted for) and `rule?` (the rule of its `commands` list that allowed it, as declared: `{ factory, commands }`) | `ofs cancel`, by a person or with `--as` by a delegate |
 | `task.retried` | `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`), `previousFailure`, `note?`, `position` (where it continues) | `ofs retry`, by a person or with `--as` by a delegate |
 | `task.resolved` | `note`, `commit?` (full id), `repo?` (the repository the commit was found in, as `workspace.prepared` names it), `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`) | `ofs resolve <task>`, by a person or with `--as` by a delegate: a person finished a failed or cancelled task's work by hand ([cli.md](cli.md), decision 335). The runner (`ofs start`): it found the work in its target branch; then `by`, `channel` and `actor.kind` are `runtime`, `commit` is the target's commit and `note` names the branch ([cli.md](cli.md#resolved-by-the-runtime), D-found-work-1) |
+| `task.near_match` | `kind`. For `found`: `repo` (as `workspace.prepared` names it), `commit` (full id), `title`, `committedAt`, `matching` and `total` (of the lines the task changed, how many the commit changes too), `files` (at most 20: `path`, `repo?` when it is not the commit's, `only?` (`task` or `target`) when only that side changed the file, `taskLines` and `targetLines`, how many lines only one side has, and `onlyTask` and `onlyTarget`, the first of them with their `+` or `-`) and `filesTotal`. For `refused`: `repo`, `commit`, `note?`, `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`) | `found`: the runner found a commit of the target that holds most of a failed or cancelled task's work ([cli.md](cli.md#a-near-match), D-near-match-1); no model writes any of it. `refused`: `ofs resolve <task> --refuse`, by a person or with `--as` by a delegate; that commit is never offered for the task again. The other answer, `--confirm`, is a `task.resolved` |
 | `task.override` | `by`, `channel`, `text`, `change` | **Reserved.** A manual change of position or outputs. Not written by this version |
 
 `task.resolved` **changes nothing about the task**: the status stays `failed` or `cancelled`, the
@@ -93,6 +94,10 @@ it": a retry gives the task a step to run again, so the end that was resolved is
 end, and the row is cleared with it. Resolving a task again appends another event and the last one
 is what every reader shows; every earlier one stays in the log. The runtime appends one only to a
 task that is not resolved.
+
+`task.near_match` changes nothing about the task either, and no cache table. The one that waits for an
+answer is the last `found` with no `refused` of its commit, no `task.resolved` and no `task.retried`
+after it.
 
 ### The factory a task runs under
 
@@ -669,7 +674,7 @@ the `visit` of the gate's stage. Those of `ofs autonomy replay --judge` have no 
 Every human action is an event with who, where and the exact words:
 `gate.opened` (what was asked and shown), `gate.answered`,
 `gate.answer_rejected`, `task.cancelled`,
-`task.retried`, `task.resolved`, `factory.accepted`, and kickbacks (`edge.chosen` with
+`task.retried`, `task.resolved`, `task.near_match` of the kind `refused`, `factory.accepted`, and kickbacks (`edge.chosen` with
 `kickback: true`).
 `task.override` is reserved for manual overrides.
 
@@ -697,6 +702,7 @@ The events that carry it:
 | `runner.started` | who began this run: `ofs run`, `ofs resume` (which writes no other event of its own), the command that answered or retried and then went on, `ofs bench`, or the runtime when `ofs start` picked the task up |
 | `runner.stopped` | who asked `ofs stop`, when that request ended this run; none on any other end |
 | `task.cancelled`, `task.retried`, `task.resolved` | who ran the command: a person, or the delegate of `--as`; the runtime for a task whose work it found in its target branch; in a benchmark, the runtime that cancels at a gate its script has no answer for |
+| `task.near_match` | who said no (`refused`): a person, or the delegate of `--as`; none on `found`, which only the runner writes |
 | `task.override` | reserved, like the event |
 | `factory.accepted` | who ran `ofs accept`: a person, or the delegate of `--as` |
 | `gate.answered`, `gate.answer_rejected` | who answered: a person, a delegate, or the runtime for the script of a benchmark |

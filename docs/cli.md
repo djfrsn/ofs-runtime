@@ -101,6 +101,8 @@ and a count of how many of them are resolved is a number of its own
   **full** id is what is stored, with the repository as the log names it. A commit that resolves
   nowhere is a usage error that lists the repositories it was looked for in. Without `--commit`
   the note stands alone.
+- `--confirm <sha>` or `--refuse <sha>` answers [a near match](#a-near-match) instead. `--note` is
+  then optional, and `--commit` is refused.
 
 ```console
 $ ofs resolve t-k3m9qa --commit 9f1c2b4 --note "finished and merged by hand after the visit limit"
@@ -194,12 +196,75 @@ What a look reads, and what it leaves:
   plain files (another ref storage, SHA-256, a repository extension); and one in a checkout whose
   own git configuration declares a filter, which the runner's output says.
 - **What it cannot tell**: work that was edited before the merge, in a commit that does not name the
-  task, or was made before the task's last commit (for a retried task, before its last end), is not
-  found, and `ofs resolve` is there for it. Work that was merged and then taken back is resolved all the same, because it was in the
+  task, or was made before the task's last commit (for a retried task, before its last end), does
+  not resolve the task. When most of its lines are in one commit it is [a near match](#a-near-match);
+  else `ofs resolve` is there for it. Work that was merged and then taken back is resolved all the same, because it was in the
   target. A message that only speaks of one other task, in one of the forms above, names it.
 
-`resolve.auto: false` in the machine config turns all of it off, the fetch included
-([`config.md`](config.md#fields)).
+`resolve.auto: false` in the machine config turns all of it off, the fetch and the near match
+included ([`config.md`](config.md#fields)).
+
+#### A near match
+
+Work often lands with small differences: somebody corrects a line and pushes it by hand. When neither
+signal above finds a task's work, the same look asks which of the target's new commits holds **most**
+of it. It records the best one on the task and **resolves nothing**: a person says whether it is the
+task's work.
+
+The rule (decisions D-near-match-1 to D-near-match-6):
+
+- Of the lines the task added or removed, it counts how many the commit adds or removes too, **in the
+  same file**. A line has to be the same to the last character, and one that is there twice needs two.
+  A merge commit's change is the one against its first parent. A renamed file is one removed and one
+  added.
+- The best commit is offered when at least **60%** of the task's lines are there; of two that hold as
+  many, the older. A task that changed fewer than **10 lines** is left out: so few match by chance.
+- Lines and files that only one of the two has are the differences a person is shown. The ones that
+  only the commit has do not lower the count. A file without lines, such as a binary one, counts for
+  nothing, and is shown when only one of the two changed it.
+- A task in several repositories counts the lines of all of them, and the commit is in one.
+- It is bounded: in each repository at most 100 files of the task and the lines of at most 50
+  commits, and 8 MB and 2 minutes for each git command. Over a bound the runner prints
+  `not judged for a near match: the task changed 312 files, and at most 100 are compared`, say, and
+  records nothing.
+
+`ofs show` prints the one that waits, with the lines that differ and the two answers; `ofs tasks` has
+a line under the task:
+
+```console
+$ ofs show t-k3m9qa
+  ...
+  near match: 41 of 42 changed lines are in example-org/web at 9f1c2b4e7a08 "Fix the header", committed 2026-03-08T11:04:00.000Z
+    src/header.ts
+      only in the task's work:
+        +const height = 40;
+      only on the target:
+        +const height = 44;
+    it is the task's work: ofs resolve t-k3m9qa --confirm 9f1c2b4e7a08
+    it is not: ofs resolve t-k3m9qa --refuse 9f1c2b4e7a08
+```
+
+The record holds at most 20 files, 20 lines of a file on each side and 100 lines in all, each cut at
+200 characters, and says how many there are.
+
+- **Yes** (`--confirm`) resolves the task with that commit, exactly as `ofs resolve --commit` does. The
+  note says it was confirmed:
+  `near match confirmed by a person: the commit holds 41 of the 42 lines the task changed`, with your
+  `--note` after it.
+- **No** (`--refuse`) records that this commit is not the task's work. The task stays failed, and the
+  same commit is **never offered for it again**, whichever runner looks and also after a retry. A
+  commit that comes later is offered only when it holds a larger share of the task's lines than every
+  one offered since the task's last retry.
+
+Either answer names the commit, in full or abbreviated, and is refused when that is not the one that
+waits: the runner may have found a better one meanwhile. Who may answer is who may run
+`ofs resolve <task>`: a person, or with `--as` a delegate that was given `resolve`. `ofs retry` and any
+resolution end the one that waits. If the task fails again, a commit nobody said no to may be offered
+once more. The task counts as failed in every number, whatever the answer.
+
+The control room's API carries it in the task's detail and in the list of what waits on a person
+([`ui/inbox.md`](ui/inbox.md)). The task page lists the event among the others; no page
+offers the two answers yet.
 
 ### `ofs register <path> [--checkout owner/name=<dir> ...] [--branch <name> | --worktree] [--json]`
 
@@ -1175,9 +1240,10 @@ Tasks of the chosen factory; of every factory when neither `--factory` nor the c
 directory chooses one. The columns are the task id, its **name** with its **ticket key** in
 parentheses (the key alone when it has no name, empty when it has neither), the status, the factory,
 the time it was created and the first line of the request; with `--json` they are the fields `name`
-and `ticket`. A held task has a `held: ...` line under it (see `ofs show`), and one that goes
-first (`x-ofs.poll.urgent`, [`execution.md`](execution.md#poll-triggers)) a line `goes first` until
-it has ended; with `--json` that is `trigger.urgent`, which stays. A task
+and `ticket`. A held task has a `held: ...` line under it (see `ofs show`), a task with
+[a near match](#a-near-match) that waits for an answer a `near match: ...` line (field `nearMatch`),
+and one that goes first (`x-ofs.poll.urgent`, [`execution.md`](execution.md#poll-triggers)) a line
+`goes first` until it has ended; with `--json` that is `trigger.urgent`, which stays. A task
 that a person or the runtime resolved reads `failed (resolved)` or `cancelled (resolved)` in the
 status column (`ofs resolve <task>`).
 
@@ -1486,7 +1552,8 @@ design.html version 2 (html, 1412 bytes): /tmp/design.html
 
 A resolved task shows a `resolved:` line under its status, with the commit, the
 note, who recorded it and when (field `resolved`; `ofs resolve <task>`). The status itself is
-unchanged.
+unchanged. A failed or cancelled task with [a near match](#a-near-match) that waits for an answer shows
+it there, with the lines that differ and the commands that answer it (field `nearMatch`).
 
 A task that is `waiting_retry` also shows the time the next run of its command stage is due,
 and, when the command said so, what it waits for: a line such as

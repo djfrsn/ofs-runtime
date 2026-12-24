@@ -26,7 +26,7 @@ import {
 import type { TaskTimes } from "../../exec/times.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
-import { resolutionLine } from "../resolution-line.js";
+import { nearMatchLines, resolutionLine } from "../resolution-line.js";
 import {
   formatGate,
   formatRepositories,
@@ -414,6 +414,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   );
   // A person finished this task's work by hand: the status is unchanged (335).
   if (t.resolved !== undefined) io.stdout(`  ${resolutionLine(t.resolved)}\n`);
+  io.stdout(nearMatchLines(t));
   io.stdout(interventionLines(t));
   io.stdout(delegatedLines(t));
   if (t.waiting !== undefined) io.stdout(`  waiting: ${t.waiting}\n`);

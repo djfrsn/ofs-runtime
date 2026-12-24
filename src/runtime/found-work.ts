@@ -8,6 +8,9 @@
  * the task's head merges without changing anything. The second holds after a squash merge and
  * after commits on top, which ancestry does not, and never for a branch that changes nothing.
  *
+ * **Almost.** When neither holds, the commit that has most of the task's lines is recorded for a
+ * person to answer (`near-match.ts`, D-near-match-1). It never resolves a task.
+ *
  * **When.** Every pass of the runner's loop reads the target's tip from git's files, which starts
  * no program. A task is looked at when that tip is not the one of its last look, and only the
  * commits since are tested. What was tested is kept in memory (D-found-work-4), so a runner looks
@@ -35,7 +38,12 @@ import type { OfsEvent, PreparedRepo } from "../exec/events.js";
 import { factoryCopy } from "../exec/factory-copy.js";
 import { type DigestedFactory, factoryState } from "../exec/factory-digest.js";
 import { taskWorkspacePath } from "../exec/home.js";
-import { resolveFoundTask } from "../exec/resolve-task.js";
+import {
+  NEAR_MATCH_EVENTS,
+  nearMatchState,
+  nearMatchText,
+} from "../exec/resolution.js";
+import { recordNearMatch, resolveFoundTask } from "../exec/resolve-task.js";
 import type { Store, TaskRecord } from "../exec/store.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { Scope } from "../model/types.js";
@@ -44,6 +52,7 @@ import { readRef } from "../registry/git-files.js";
 import {
   foundIn,
   hasCommits,
+  nearIn,
   type Place,
   targetKey,
   type Tested,
@@ -236,7 +245,7 @@ export class FoundWork {
   private readonly stop: AbortSignal;
   private readonly known = new Map<string, Known>();
   private readonly running = new Map<string, Promise<void>>();
-  /** Why a factory's tasks could not be looked at, as last said, so it is said once. */
+  /** Why a factory, or a task, by its id, could not be judged, as last said, so it is said once. */
   private readonly said = new Map<string, string>();
   private readonly fetches: TargetFetch;
 
@@ -399,7 +408,14 @@ export class FoundWork {
       const { id } = work.task;
       try {
         const found = await foundIn(work, places, gitOf);
-        if (found !== undefined && resolveFoundTask(store, id, found))
+        if (found === undefined)
+          await this.near(
+            { work, places },
+            `${entry.name} ${id}`,
+            store,
+            gitOf,
+          );
+        else if (resolveFoundTask(store, id, found))
           this.log(`${entry.name} ${id} resolved: ${found.note}`);
       } catch (error) {
         // The stop ended git: the next runner makes this look again.
@@ -408,6 +424,31 @@ export class FoundWork {
           `${entry.name} ${id}: cannot tell whether its work is in its target branch: ${messageOf(error)}`,
         );
       }
+    }
+  }
+
+  /** Records the near match of a task, when there is one to offer; `name` names it in a line. */
+  private async near(
+    { work, places }: Candidate,
+    name: string,
+    store: Store,
+    gitOf: (dir: string) => Promise<Git>,
+  ): Promise<void> {
+    const { id } = work.task;
+    const state = nearMatchState(store.eventsOf(id, NEAR_MATCH_EVENTS));
+    try {
+      const found = await nearIn(work, places, gitOf, state);
+      if (found !== undefined && recordNearMatch(store, id, found))
+        this.log(
+          `${name} has a near match, which waits for an answer (ofs show ${id}): ${nearMatchText(found)}`,
+        );
+    } catch (error) {
+      // The stop ends git too: the next runner makes this look again.
+      if (this.stop.aborted) throw error;
+      const why = messageOf(error);
+      if (this.said.get(id) !== why)
+        this.log(`${name} not judged for a near match: ${why}`);
+      this.said.set(id, why);
     }
   }
 

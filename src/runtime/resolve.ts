@@ -19,7 +19,9 @@ import type { PreparedRepo } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { InterventionError, type Who } from "../exec/interventions.js";
 import {
+  answerNearMatch as writeAnswer,
   assertResolvable,
+  type NearMatchAnswer,
   resolveTask as writeResolution,
   type Resolution,
 } from "../exec/resolve-task.js";
@@ -176,4 +178,28 @@ export async function resolveLocated(
   }
   writeResolution(store, taskId, resolution, who);
   return taskSummary(entry, store.getTask(taskId) ?? task, store);
+}
+
+/**
+ * Answers the near match that waits on a failed or cancelled task (docs/cli.md, "A near match"):
+ * yes resolves the task with that commit, no keeps it from being offered again.
+ */
+export function answerNearMatch(
+  runtime: Runtime,
+  named: string,
+  options: HumanActor & NearMatchAnswer,
+): TaskSummary {
+  assertHuman(runtime, "resolve a task");
+  const found = locateTask(runtime, named);
+  return answerLocated(found, options, whoOf(runtime, options));
+}
+
+/** The same for a task that was looked up, once it is settled who answers. */
+export function answerLocated(
+  { entry, store, task }: ReturnType<typeof locateTask>,
+  answer: NearMatchAnswer,
+  who: Who,
+): TaskSummary {
+  writeAnswer(store, task.id, answer, who);
+  return taskSummary(entry, store.getTask(task.id) ?? task, store);
 }
