@@ -43,6 +43,20 @@ That includes the suite in parts: do not run a list of test folders that togethe
 last pass before you end your turn. A run names the test files of what you changed, or the one
 folder they are in. "Did I break something elsewhere" is the question the runtime's gate answers
 about a minute after you end your turn, at no cost to you.
+The one exception: run the whole suite when the work needs a result from it, such as a criterion that
+asks for a count, a time or a total over it. The suite shares the machine with the tasks beside
+yours, so run it through the pool, where it waits in a queue for its turn
+(`ofs exec --weight 15 -- npx vitest run`), and report the number and the command in your result.
+Never run it for confidence: the checkpoint and the delivery run the gate.
+
+Files a command writes for you (logs, measurements) go in `test-output/` in your worktree, which git
+ignores (`mkdir -p test-output` first), never in `/tmp` or the home folder. The permission policy
+denies a command that writes or deletes (a redirect, `rm`, `mv`) outside the workspace, and any word
+with a dollar sign counts as outside: write plain paths and leave out `echo exit $?`.
+When a criterion cannot be proved in this stage at all (it needs the forge, a push or another
+machine), say so in one sentence of your result, with what you could prove. Do not invent a proof
+and do not repeat the attempt.
+
 When you end your turn the runtime runs the checkpoint and then `npm run check` on the packages
 you installed. If that fails you get its output in this same conversation and fix what it names.
 After review, delivery runs clean installs and the full gate again. A failed delivery check starts
