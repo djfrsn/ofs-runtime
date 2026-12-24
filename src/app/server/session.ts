@@ -1,16 +1,27 @@
 /**
- * What the page is told about acting, as reads: who it acts as (`GET /api/session`) and what that
- * session may do at one gate (`GET /api/session/gate/<id>`). Both are answered from the request's
- * identity (`access.ts`), the machine config and the stores opened read-only; they write nothing
- * and reach nothing that answers a gate. The rights of a delegate are asked of the functions an
- * answer itself goes through (`src/runtime/delegate-rule.ts`), so there is one list of rights.
+ * What the page is told about acting, as reads: who it acts as (`GET /api/session`), and what that
+ * session may do at one gate (`GET /api/session/gate/<id>`) and with one task
+ * (`GET /api/session/task/<id>`). All are answered from the request's identity (`access.ts`), the
+ * machine config and the stores opened read-only; they write nothing and reach nothing that acts.
+ * The rights of a delegate are asked of the functions the act itself goes through
+ * (`src/runtime/delegate-rule.ts`), so there is one list of rights.
  */
 import { randomBytes } from "node:crypto";
-import type { Acts, GateRights, Right, Session, TaskRights } from "../act.js";
+import {
+  type Acts,
+  type GateRights,
+  type Right,
+  rightsWith,
+  type Session,
+  type TaskAct,
+  type TaskRights,
+} from "../act.js";
 import { CRITERIA_EVENTS, criteriaOnTable } from "../../exec/answerer.js";
 import { criteriaRefusalAt } from "../../exec/rework-criteria.js";
+import type { DelegableCommand } from "../../registry/delegates.js";
 import {
   acceptEntryOf,
+  delegateCommandRule,
   DelegateError,
   delegateRuleAt,
 } from "../../runtime/delegate-rule.js";
@@ -72,9 +83,45 @@ function choicesOf(
   return declared.filter((answer) => allowed?.includes(answer) ?? true);
 }
 
-/** Why a session that is no person may not cancel, retry, resolve or write to a task from the page. */
-const PERSON_ONLY = (name: string) =>
-  `this control room acts as the delegate ${JSON.stringify(name)}, and only a person cancels, retries, resolves or writes to a task from the page: run the command in your own terminal, or with --as where \`delegates.<name>.commands\` in config.yaml gives it to the delegate`;
+type Act = TaskAct["act"];
+type Factory = ReturnType<FactoryStores["task"]>["entry"];
+
+/** The command each act is, by the name a rule of `delegates.<name>.commands` gives it. */
+const COMMANDS = {
+  cancel: "cancel",
+  retry: "retry",
+  resolve: "resolve",
+  // The two answers to a near match are options of `ofs resolve`.
+  confirm: "resolve",
+  refuse: "resolve",
+  say: "say",
+} satisfies Record<Exclude<Act, "accept">, DelegableCommand>;
+
+/** Whether the delegate may do one act with a task of the factory, by the rule of its command. */
+function delegateRight(
+  machine: Machine,
+  factory: Factory,
+  act: Act,
+  delegate: string,
+): Right {
+  if (act === "accept") {
+    const rule = acceptEntryOf(machine, factory, delegate);
+    return "missing" in rule
+      ? {
+          may: false,
+          reason: `${rule.missing} (a person declares it under \`delegates\` in config.yaml, see docs/config.md)`,
+        }
+      : { may: true };
+  }
+  try {
+    delegateCommandRule(machine, factory, COMMANDS[act], delegate);
+    return { may: true };
+  } catch (error) {
+    if (error instanceof DelegateError)
+      return { may: false, reason: error.message };
+    throw error;
+  }
+}
 
 /** What a session that acts as `acts` may do with task `taskId`; 404 for a task that is not there. */
 export function taskRights(
@@ -83,7 +130,7 @@ export function taskRights(
   acts: Acts,
   taskId: string,
 ): TaskRights {
-  let entry: ReturnType<FactoryStores["task"]>["entry"];
+  let entry: Factory;
   try {
     ({ entry } = stores.task(taskId));
   } catch (error) {
@@ -91,22 +138,12 @@ export function taskRights(
     throw error;
   }
   if (acts.kind === "none") {
-    const no: Right = { may: false, reason: acts.reason };
-    return { person: no, accept: no };
+    const { reason } = acts;
+    return rightsWith(() => ({ may: false, reason }));
   }
-  if (acts.kind === "person")
-    return { person: { may: true }, accept: { may: true } };
-  const rule = acceptEntryOf(machine, entry, acts.name);
-  return {
-    person: { may: false, reason: PERSON_ONLY(acts.name) },
-    accept:
-      "missing" in rule
-        ? {
-            may: false,
-            reason: `${rule.missing} (a person declares it under \`delegates\` in config.yaml, see docs/config.md)`,
-          }
-        : { may: true },
-  };
+  if (acts.kind === "person") return rightsWith(() => ({ may: true }));
+  const { name } = acts;
+  return rightsWith((act) => delegateRight(machine, entry, act, name));
 }
 
 type At = ReturnType<FactoryStores["gate"]>;

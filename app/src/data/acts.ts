@@ -12,6 +12,7 @@ import {
   Answered,
   GATE_RIGHTS_PATH,
   GateRights,
+  rightsWith,
   RUNNER_ACT_PATH,
   type RunnerAct,
   RunnerActed,
@@ -100,8 +101,8 @@ export const taskRightsQuery = (ask: Ask, factory: string, task: string) =>
       const reply = await ask(
         `${TASK_RIGHTS_PATH}/${encodeURIComponent(task)}`,
       );
-      const no = { may: false, reason: NO_ACTS } as const;
-      if (reply.status === 404) return { person: no, accept: no };
+      if (reply.status === 404)
+        return rightsWith(() => ({ may: false, reason: NO_ACTS }));
       if (!reply.ok)
         throw new Error(`the task's rights answered ${reply.status}`);
       return TaskRights.parse(await reply.json());

@@ -124,13 +124,13 @@ test("when somebody answered first, it says so beside what the task is now, and 
   expect(said()).not.toContain("--confirm");
 });
 
-test("a delegate is shown the question, and has the command where a person has the answer", async () => {
+test("a delegate no rule gives resolve is shown the question, and has the command where a person has the answer", async () => {
   const server = await open("looks-finished-delegate");
   await press(NO);
   expect(document.body.textContent).toContain(
     `ofs resolve ${task} --refuse ${commit}`,
   );
-  expect(document.body.textContent).toContain("a person's commands");
+  expect(document.body.textContent).toContain("gives it resolve in factory");
   expect(server.sent).toEqual([]);
 });
 

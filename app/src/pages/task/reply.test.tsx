@@ -115,7 +115,10 @@ test("where nothing can be sent the box is off and says why, from the server", a
 test("a session that may send none has the command to copy, with the server's reason", async () => {
   for (const [state, why] of [
     ["message-read-only", "started with --read-only"],
-    ["message-delegate", "acts as the delegate"],
+    [
+      "message-delegate",
+      'no rule of delegate "foreman-bot" gives it say in factory storefront',
+    ],
   ] as const) {
     const server = await open(state);
     expect(words().readOnly, state).toBe(true);
@@ -130,6 +133,17 @@ test("a session that may send none has the command to copy, with the server's re
     expect(server.sent, state).toEqual([]);
     cleanup();
   }
+});
+
+test("a delegate the machine config gives say writes in the box as a person does", async () => {
+  const server = await open("running-delegate-given");
+  expect(
+    screen.queryByRole("button", { name: "Send from a terminal" }),
+  ).toBeNull();
+  write(TEXT);
+  fireEvent.click(send());
+  await pass();
+  expect(server.sent).toEqual(SENT);
 });
 
 test("the box says when a message reaches the worker, by where the task stands", async () => {

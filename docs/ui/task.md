@@ -131,25 +131,32 @@ function its command calls:
 
 | Button | Where | What it does |
 | --- | --- | --- |
-| **Retry from** a stage | The notice of a failed task | `ofs retry <task>`, at once |
+| **Retry from** a stage | The notice of a failed task | `ofs retry <task>`, at once for a person. A delegate is asked once, and may write a note (`--note`) |
 | **Mark resolved** | The notice of a failed task | Opens a form under the notice: a note (required) and a commit (optional, 4 to 40 hexadecimal digits). Its button is off until the note is written; it asks once, then does `ofs resolve <task> --commit <sha> --note '<note>'` |
 | **Yes, it's finished** | The question of a task that looks finished | `ofs resolve <task> --confirm <sha>`, at once, with the whole id of the commit on the page |
 | **No, it isn't** | The same question | `ofs resolve <task> --refuse <sha>`, at once, with the same id |
 | **Continue on the new definition** | The card of a held task | `ofs accept <task>`, at once |
-| **Cancel task** | The head of a task that has not ended, at the end of the line of its state (a quiet button; no board draws it) | Asks once, then `ofs cancel <task>`: a runner that works on the task stops it. A refusal is a toast |
-| **Cancel task** | The card of a held task | Asks once, then `ofs cancel <task>`. Where the factory declares `x-ofs.finally` steps and no runner holds the task, the server runs them before it answers, as the command does |
+| **Cancel task** | The head of a task that has not ended, at the end of the line of its state (a quiet button; no board draws it) | Asks once, with a field for the reason (`--reason`), then `ofs cancel <task>`: a runner that works on the task stops it. A person may leave the reason out; for a delegate the button of the question is off until one is written. A refusal is a toast |
+| **Cancel task** | The card of a held task | The same question, then `ofs cancel <task>`. Where the factory declares `x-ofs.finally` steps and no runner holds the task, the server runs them before it answers, as the command does |
 
-Whether the session may give them is asked of the server (`GET /api/session/task/<task id>`). A
-person may give all of them. A delegate may continue a held task where the machine config lets it
-accept for the factory, and nothing else. A session that may not give a command has the button as
-before: it opens the command to copy, with the server's reason over it, and the form that marks a
+Whether the session may give them is asked of the server for each (`GET /api/session/task/<task
+id>`). A person may give all of them. **A delegate's control room** may do what the same delegate
+may with `--as` in a terminal: continue a held task where `delegates.<name>.accept` in the machine
+config names the factory, and retry, cancel, resolve and write [a message](#a-message-to-a-worker)
+where a rule of `delegates.<name>.commands` gives it that command there
+([`cli.md`](../cli.md#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)).
+The two answers to a task that looks finished go with `resolve`. The log names the delegate. A
+session that may not give a command has the button in its place: it opens the command to copy, with
+the server's reason over it, which for a delegate names the rule that is missing, and the form that marks a
 task resolved writes its command and is marked "Read only". Until the server has answered, each
 of these buttons is off and says nothing; where it does not answer, each opens its command, as for
 a session that may not. While a command is sent its button turns and no other
 is taken. After it, the page reads the task again and shows what that read
 says; where the task goes on and no runner is alive, a toast says so with `ofs start`. A refusal
 stands under the buttons with the command (a message is refused [in its box](#a-message-to-a-worker)), except one that says the task is not as the page showed
-it (404 or 409), which is a toast over the task as it now is.
+it (404 or 409), which is a toast over the task as it now is. What was written in the question of
+**Cancel task** or **Retry from** is still there when it is opened again after **Not now**, or after
+a command that was refused or could not be sent. The page of another task starts without it.
 
 What the design has and the control room cannot do yet is drawn where it belongs, switched off, with
 the tooltip "Not built yet":
@@ -559,7 +566,7 @@ No message interrupts a turn, and the line at the foot of the box says when one 
 with its next prompt, after a turn under way; if the task gives it one, where the task waits at a
 gate or is held; or when a runner is back. The box is off, with the reason, for a task that has
 ended and one whose stages have had no agent, in the sentence of `ofs say`. On a server that only
-reads, and for a delegate, it is off and **Send from a terminal** opens the command with the
+reads, and for a delegate no rule gives `say`, it is off and **Send from a terminal** opens the command with the
 server's reason. A server without the read is one that takes no message.
 
 ## Parts the runtime cannot fill yet

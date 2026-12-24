@@ -491,7 +491,7 @@ would give that process, and nothing the reader of the page types changes it:
 | The server was started | The page acts as | An answer is recorded |
 | --- | --- | --- |
 | by a person: no marker of an agent's session in its environment, the check `ofs answer` makes | that person, under the name their events carry (`OFS_ACTOR`, else the name `ofs` works out) | as `ofs answer` records one, with `channel: "control-room"`, `interactive: false` and the actor `{ kind: "person", via: "control-room" }` |
-| inside a coding agent's session, with `OFS_ACTOR` naming a delegate | that delegate, and only at the gates where `delegates` in `$OFS_HOME/config.yaml` lets it answer: the check of `ofs answer --as`, made by the same function | as `ofs answer --as` records one, with the rule that allowed it, `channel: "control-room"` and the actor `{ kind: "delegate", via: "control-room" }` |
+| inside a coding agent's session, with `OFS_ACTOR` naming a delegate | that delegate, and only at the gates where `delegates` in `$OFS_HOME/config.yaml` lets it answer: the check of `ofs answer --as`, made by the same function. With a task it may do what that config gives it (below) | as `ofs answer --as` records one, with the rule that allowed it, `channel: "control-room"` and the actor `{ kind: "delegate", via: "control-room" }` |
 | inside a coding agent's session with no `OFS_ACTOR`, or as a worker of a task | nobody | never: the route answers 403 with the sentence a person-only command gives, and the command a person would run |
 | with `--read-only` | nobody | never: every acting route answers 403, and the server's process does not load the acting code at all |
 | on a network, behind an access token | nobody, for now | never: a token names no person. Acting from a hosted control room waits for sign-in |
@@ -524,11 +524,13 @@ task's criteria it also gives `criteria`: the list such an answer changes (crite
 proposed that wait at this gate, else those in force) and the answers that may carry a change. That
 is asked of the rule the answer itself is held to (`criteriaRefusalAt` in
 `src/exec/rework-criteria.ts`), so the form and the route cannot disagree. `GET
-/api/session/task/<task id>` says what this session may do with one task: `person`, whether it may
-give the commands the page gives for a person alone (cancel, retry, resolve, say), and `accept`, whether it may
-accept a change of the factory's files for the task, each with the reason when not. A delegate may
-accept where `delegates.<name>.accept` in the machine config names the task's factory (the check of
-`ofs accept --as`, made by the same function, `acceptEntryOf`), and gives no other command here: `delegates.<name>.commands` is for the CLI only. Whether
+/api/session/task/<task id>` says what this session may do with one task: for each act
+(`cancel`, `retry`, `resolve`, `confirm`, `refuse`, `accept`, `say`) whether it may, with the reason
+when not. A person may do all of them. A delegate may accept where `delegates.<name>.accept` in the
+machine config names the task's factory (the check of `ofs accept --as`, made by the same function,
+`acceptEntryOf`), and may cancel, retry, resolve and write where a rule of
+`delegates.<name>.commands` gives it that command there (the check of `ofs <command> --as`, made by
+the same function, `delegateCommandRule`); `confirm` and `refuse` go with `resolve`. Whether
 the task is in a state that takes the command is not said here: the runtime says it when the
 command is given. All three only read.
 
@@ -572,11 +574,12 @@ cancel, `note` for a retry, `note` (required) and `commit` (4 to 40 hexadecimal 
 resolve, `commit` (the whole id of the one the person was shown) for a confirm and a refuse, which
 answer [a near match](cli.md#a-near-match), `text` (the exact words) and `to` (a worker; without it the one `ofs say` would choose) for
 a message. Each goes through the function its command calls (`cancelTask`, `retryTask`,
-`resolveTask`, `answerNearMatch`, `acceptFactoryChange`, `sendMessage`, and `acceptFactoryChangeAsDelegate` for a delegate), so the
+`resolveTask`, `answerNearMatch`, `acceptFactoryChange`, `sendMessage`; for a delegate those of the
+same commands with `--as`, in `src/runtime/delegate-commands.ts` and `delegate-accept.ts`), so the
 log holds what `ofs cancel`, `ofs retry`, `ofs resolve`, `ofs accept` and `ofs say` write, with `channel:
 "control-room"` and the actor's `via: "control-room"`. The answer is the task's id, its factory's
-id, its status and `runnerAlive`. A session that is nobody, and a delegate that gives a person's
-command or has no `accept` entry for the factory, is answered 403; a task or a worker that is not there 404; a
+id, its status and `runnerAlive`. A session that is nobody, and a delegate whose rules do not
+give it the command or accepting for the factory, is answered 403; a task or a worker that is not there 404; a
 task that is not in a state for the command (one that ended, one that did not fail, one with no
 change to accept, one with no near match that waits or with another commit than the one named) and a message without words 409, in the runtime's sentence; factory files that do not validate 422. Every
 refusal carries the command for a terminal, and none names a folder of this machine.

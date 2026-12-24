@@ -191,6 +191,12 @@ describe("import graph of the control room", () => {
       "registry/registry: registerFactory",
       "runtime/api: startTask",
       "runtime/delegate-accept: acceptFactoryChangeAsDelegate",
+      // A delegate's commands for a task, each held to `delegates.<name>.commands`.
+      "runtime/delegate-commands: answerNearMatchAsDelegate",
+      "runtime/delegate-commands: cancelTaskAsDelegate",
+      "runtime/delegate-commands: resolveTaskAsDelegate",
+      "runtime/delegate-commands: retryTaskAsDelegate",
+      "runtime/delegate-commands: sendMessageAsDelegate",
       "runtime/delegate: DelegateError",
       "runtime/delegate: answerGateAsDelegate",
       "runtime/draft: DraftError",
