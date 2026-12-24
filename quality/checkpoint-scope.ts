@@ -13,25 +13,30 @@ function paths(cwd: string, args: string[]): string[] {
     .filter(Boolean);
 }
 
+/** The scope of a change to these files, named from the repository's root. */
+export function scopeOf(files: readonly string[]): Scope {
+  if (!files.length) return "both";
+  if (files.every((file) => file.startsWith("docs/") || file === "README.md"))
+    return "docs";
+  if (files.every((file) => file.startsWith("ui/src/"))) return "ui";
+  if (files.every((file) => file.startsWith("app/src/"))) return "app";
+  if (
+    files.every(
+      (file) => /^(src|test)\//.test(file) && !file.startsWith("src/ui/"),
+    )
+  )
+    return "runtime";
+  return "both";
+}
+
 /** Compare the whole worktree with the logged base. Count both sides of a rename. */
 export function checkpointScope(cwd: string, base: string | undefined): Scope {
   if (!base || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(base)) return "both";
   try {
-    const files = [
+    return scopeOf([
       ...paths(cwd, ["diff", "--name-only", "--no-renames", "-z", base, "--"]),
       ...paths(cwd, ["ls-files", "--others", "--exclude-standard", "-z"]),
-    ];
-    if (!files.length) return "both";
-    if (files.every((file) => file.startsWith("docs/") || file === "README.md"))
-      return "docs";
-    if (files.every((file) => file.startsWith("ui/src/"))) return "ui";
-    if (files.every((file) => file.startsWith("app/src/"))) return "app";
-    if (
-      files.every(
-        (file) => /^(src|test)\//.test(file) && !file.startsWith("src/ui/"),
-      )
-    )
-      return "runtime";
+    ]);
   } catch {
     // Missing history, a plain workspace or too much output to classify safely.
   }
