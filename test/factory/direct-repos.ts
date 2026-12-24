@@ -18,6 +18,12 @@ import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { landingPaths } from "../../factory/land/direct.mjs";
+import {
+  commitAgain,
+  putOn,
+  refOf,
+  worktreeAgain,
+} from "../helpers/repo-again.js";
 import { copyCheckout, copyRemote } from "../helpers/repo-template.js";
 
 const DIRECT_SCRIPT = fileURLToPath(
@@ -57,6 +63,8 @@ export interface Landing {
   work: string;
   /** A task's worktree on a branch of its own, cut from `main`, with one commit of `files`. */
   task: (name: string, files: Record<string, string>) => string;
+  /** Puts the commit of a worktree on the origin's `main`, as somebody else's push leaves it. */
+  putOnBase: (tree: string) => string;
   /** A check script in a file of the test's folder; its path goes into `CHECK_FILE`. */
   checkFile: (name: string, body: string) => string;
   /** Runs the script in `cwd` to its end; `started` is told its process id. */
@@ -105,15 +113,20 @@ export function makeLanding(dir: string): Landing {
       .filter((name) => name.startsWith(basename(paths.trees)))
       .map((name) => join(dirname(paths.trees), name));
 
+  /** The linked worktrees as `git worktree list` finds them: by the file git keeps of each. */
+  const listed = () => {
+    const kept = join(work, ".git", "worktrees");
+    return existsSync(kept)
+      ? readdirSync(kept).map((name) =>
+          readFileSync(join(kept, name, "gitdir"), "utf8").trim(),
+        )
+      : [];
+  };
+
   const task = (name: string, files: Record<string, string>) => {
     const tree = join(dir, name);
-    git(work, "worktree", "add", "-q", "-b", name, tree, "main");
-    for (const [path, text] of Object.entries(files)) {
-      mkdirSync(dirname(join(tree, path)), { recursive: true });
-      writeFileSync(join(tree, path), text);
-    }
-    git(tree, "add", ".");
-    git(tree, "commit", "-q", "-m", `Add ${Object.keys(files).join(", ")}`);
+    worktreeAgain(work, tree, name);
+    commitAgain(tree, files, `Add ${Object.keys(files).join(", ")}`);
     return tree;
   };
 
@@ -164,21 +177,18 @@ export function makeLanding(dir: string): Landing {
     work,
     task,
     run,
+    putOnBase: (tree) => putOn(origin, tree),
     checkFile: (name, body) => {
       const file = join(dir, name);
       writeFileSync(file, body);
       return file;
     },
     subjects: () => git(origin, "log", "--format=%s", "main").split("\n"),
-    tip: () => git(origin, "rev-parse", "main"),
+    tip: () => refOf(origin, "refs/heads/main"),
     leftovers: () => [
       ...(existsSync(paths.slot) ? ["slot"] : []),
       ...trees().map(() => "tree"),
-      ...git(work, "worktree", "list", "--porcelain")
-        .split("\n")
-        .filter(
-          (line) => line.startsWith("worktree ") && /ofs-land-/.test(line),
-        ),
+      ...listed().filter((path) => /ofs-land-/.test(path)),
     ],
     slot: paths.slot,
     tree: `${paths.trees}left`,
@@ -219,14 +229,21 @@ export function refuseUpdates(origin: string, words: string): void {
   chmodSync(hook, 0o755);
 }
 
-/** Waits until `file` is there. */
-export async function appears(file: string): Promise<void> {
-  const until = Date.now() + 30_000;
-  while (!existsSync(file)) {
-    if (Date.now() > until) throw new Error(`${file} did not appear`);
+/**
+ * Waits until `there` says yes, however long a busy machine takes. The bound is near the longest
+ * limit a test has (vitest.config.ts): it only ends the look of a test that is over.
+ */
+export async function until(there: () => boolean, what: string): Promise<void> {
+  const last = Date.now() + 170_000;
+  while (!there()) {
+    if (Date.now() > last) throw new Error(`waited in vain: ${what}`);
     await new Promise((next) => setTimeout(next, 25));
   }
 }
+
+/** Waits until `file` is there. */
+export const appears = (file: string): Promise<void> =>
+  until(() => existsSync(file), `${file} is there`);
 
 /** Whether a process with this id is running. */
 export function isRunning(pid: number): boolean {

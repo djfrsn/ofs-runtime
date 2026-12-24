@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { fakeGh } from "../helpers/fake-gh.js";
+import { commitAgain, refOf } from "../helpers/repo-again.js";
 import { CHECK, git, type Landing, makeLanding } from "./direct-repos.js";
 import { PR_URL } from "./queue-forge.js";
 
@@ -27,8 +28,8 @@ afterEach(() => {
 const Seen = z.object({
   /** `full1`, `short1`, ...: which check, and its how-many-eth run. */
   run: z.string(),
-  /** The tip of the base under the commit that is checked. */
-  tip: z.string(),
+  /** The commit that is checked. */
+  commit: z.string(),
   /** The process that holds the slot. */
   holder: z.number(),
   /** Whether what the full check installed, and what it left lying about, is there. */
@@ -62,7 +63,7 @@ function checks(
       const run = "${kind}" + (before.length + 1);
       const told = Object.fromEntries(Object.entries(process.env).filter(([n]) => /^(LAND_|PULL_REQUEST$|OFS_OUTPUTS_FILE$)/.test(n)));
       fs.appendFileSync(${JSON.stringify(notes)}, JSON.stringify({
-        run, tip: git(".", "rev-parse", "HEAD^"),
+        run, commit: fs.readFileSync(fs.readFileSync(".git", "utf8").replace("gitdir: ", "").trim() + "/HEAD", "utf8").trim(),
         holder: JSON.parse(fs.readFileSync(${JSON.stringify(at.slot)}, "utf8")).pid,
         installed: fs.existsSync("installed"), stray: fs.existsSync("stray.txt"), told,
         files: told.LAND_MOVED_FILES ? JSON.parse(fs.readFileSync(told.LAND_MOVED_FILES, "utf8")) : null,
@@ -74,6 +75,11 @@ function checks(
       if (${JSON.stringify(fails)}.includes(run)) process.exit(1);
       `,
     );
+  const runs = () =>
+    readFileSync(notes, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => Seen.parse(JSON.parse(line)));
   return {
     env: {
       LAND_CHECK: CHECK,
@@ -81,11 +87,14 @@ function checks(
       LAND_MOVED_CHECK: 'node -e "require(process.env.SHORT_FILE)"',
       SHORT_FILE: script("short"),
     },
-    runs: () =>
-      readFileSync(notes, "utf8")
-        .split("\n")
-        .filter(Boolean)
-        .map((line) => Seen.parse(JSON.parse(line))),
+    runs,
+    /** Each run with the tip of the base under the commit it checked. */
+    ranOn: () => {
+      const seen = runs();
+      const parents = seen.map((run) => `${run.commit}^`);
+      const tips = git(at.work, "rev-parse", ...parents).split("\n");
+      return seen.map((run, nth) => [run.run, tips[nth]]);
+    },
   };
 }
 
@@ -93,14 +102,11 @@ function checks(
 function theirs(...files: Record<string, string>[]) {
   const [first = {}, ...more] = files;
   const tree = at.task("other", first);
-  const commits = [git(tree, "rev-parse", "HEAD")];
-  for (const next of more) {
-    for (const [path, text] of Object.entries(next))
-      writeFileSync(join(tree, path), text);
-    git(tree, "add", ".");
-    git(tree, "commit", "-q", "-m", `Add ${Object.keys(next).join(", ")}`);
-    commits.push(git(tree, "rev-parse", "HEAD"));
-  }
+  const commits = [refOf(tree)];
+  for (const next of more)
+    commits.push(
+      commitAgain(tree, next, `Add ${Object.keys(next).join(", ")}`),
+    );
   const nth = (n: number) => commits[n] ?? "";
   return { tree, first: nth(0), second: nth(1) };
 }
@@ -110,23 +116,31 @@ const mine = () =>
 const short = (sha: string) => sha.slice(0, 12);
 
 describe("a base that moves while a landing checks, with LAND_MOVED_CHECK", () => {
-  it("runs only the short check on the new combination, in one run that keeps its slot", async () => {
+  it("runs only the short check on the new combination, in one run that keeps its slot, and says so on the pull request", async () => {
     const before = at.tip();
     const other = theirs({ "other.txt": "o\n" });
     const a = mine();
-    const { env, runs } = checks(other.tree, { full1: other.first });
+    const { env, runs, ranOn } = checks(other.tree, { full1: other.first });
+    const pull = {
+      number: 7,
+      title: "Add a",
+      body: "",
+      state: "OPEN",
+      baseRefName: "main",
+      mergeCommit: null,
+    };
+    const gh = fakeGh(dir, [
+      { match: ["pr", "view", PR_URL], stdout: JSON.stringify(pull) },
+      { match: ["pr", "close", PR_URL] },
+    ]);
 
-    const ran = await at.run(a, env);
+    const ran = await at.run(a, { ...gh.env, ...env, PULL_REQUEST: PR_URL });
 
     expect(ran.outputs?.result, ran.err).toBe("merged");
     expect(ran.outputs?.commit).toBe(at.tip());
-    expect(at.subjects()).toEqual([
-      "Add a.txt, .gitignore",
-      "Add other.txt",
-      "initial",
-    ]);
+    expect(at.subjects()).toEqual(["Add a (#7)", "Add other.txt", "initial"]);
     const [full, moved] = runs();
-    expect(runs().map((run) => [run.run, run.tip])).toEqual([
+    expect(ranOn()).toEqual([
       ["full1", before],
       ["short1", other.first],
     ]);
@@ -137,7 +151,7 @@ describe("a base that moves while a landing checks, with LAND_MOVED_CHECK", () =
     expect(moved?.told).toEqual({
       LAND_MOVED_FROM: before,
       LAND_MOVED_TO: other.first,
-      LAND_MOVED_CHANGE: git(a, "rev-parse", "HEAD"),
+      LAND_MOVED_CHANGE: refOf(a),
       LAND_MOVED_FILES: expect.any(String),
     });
     expect(moved?.files).toEqual({
@@ -152,11 +166,24 @@ describe("a base that moves while a landing checks, with LAND_MOVED_CHECK", () =
       `LAND_CHECK on main at ${short(before)}, and LAND_MOVED_CHECK on main at ${short(other.first)} for what it took in since`,
     );
     expect(at.leftovers()).toEqual([]);
+
+    // Read once more for the second round: a person may have merged or closed it meanwhile.
+    expect(gh.calls().map((call) => call.args[1])).toEqual([
+      "view",
+      "view",
+      "close",
+    ]);
+    // The comment says which check ran on which tip, and how often the base moved.
+    const comment = gh.calls().at(-1)?.args[4] ?? "";
+    expect(comment).toContain(`Landed on main as ${at.tip()}`);
+    expect(comment).toContain(
+      `Checks this landing ran: LAND_CHECK on main at ${short(before)} passed; LAND_MOVED_CHECK on main at ${short(other.first)} passed. main moved once during the landing.`,
+    );
   });
 
   it("lands a change that only the short check fails, on the full check", async () => {
     const other = theirs({ "other.txt": "o\n" });
-    const { env, runs } = checks(other.tree, { full1: other.first }, [
+    const { env, runs, ranOn } = checks(other.tree, { full1: other.first }, [
       "short1",
     ]);
 
@@ -165,7 +192,7 @@ describe("a base that moves while a landing checks, with LAND_MOVED_CHECK", () =
     expect(ran.outputs?.result, ran.err).toBe("merged");
     expect(git(at.origin, "rev-parse", "main^")).toBe(other.first);
     expect(runs().map((run) => run.run)).toEqual(["full1", "short1", "full2"]);
-    expect(runs().at(-1)?.tip).toBe(other.first);
+    expect(ranOn().at(-1)).toEqual(["full2", other.first]);
     // The full check starts from a new worktree, as ever.
     expect(runs().at(-1)?.installed).toBe(false);
     expect(ran.outputs?.checked).toBe("LAND_CHECK");
@@ -212,7 +239,7 @@ describe("a base that moves while a landing checks, with LAND_MOVED_CHECK", () =
   it("checks what is new since the full check again when the base moves during the short one", async () => {
     const before = at.tip();
     const other = theirs({ "one.txt": "1\n" }, { "two.txt": "2\n" });
-    const { env, runs } = checks(other.tree, {
+    const { env, runs, ranOn } = checks(other.tree, {
       full1: other.first,
       short1: other.second,
     });
@@ -221,7 +248,7 @@ describe("a base that moves while a landing checks, with LAND_MOVED_CHECK", () =
 
     expect(ran.outputs?.result, ran.err).toBe("merged");
     const seen = runs();
-    expect(seen.map((run) => [run.run, run.tip])).toEqual([
+    expect(ranOn()).toEqual([
       ["full1", before],
       ["short1", other.first],
       ["short2", other.second],
@@ -244,7 +271,7 @@ describe("when the full check runs again and not the short one", () => {
   ])("is a listed file on %s", async (_side, their, my) => {
     const other = theirs({ [their]: "o\n" });
     const a = at.task("task-a", { [my]: "a\n" });
-    const { env, runs } = checks(other.tree, { full1: other.first });
+    const { env, runs, ranOn } = checks(other.tree, { full1: other.first });
 
     const ran = await at.run(a, {
       ...env,
@@ -252,10 +279,7 @@ describe("when the full check runs again and not the short one", () => {
     });
 
     expect(ran.outputs?.result, ran.err).toBe("merged");
-    expect(runs().map((run) => [run.run, run.tip])).toContainEqual([
-      "full2",
-      other.first,
-    ]);
+    expect(ranOn()).toContainEqual(["full2", other.first]);
     expect(runs()).toHaveLength(2);
     expect(ran.outputs?.note).toMatch(
       /the full check ran again: locks\/\w+\.lock changed/,
@@ -264,7 +288,7 @@ describe("when the full check runs again and not the short one", () => {
 
   it("is a base that moved more often than the set number since the full check passed", async () => {
     const other = theirs({ "one.txt": "1\n" }, { "two.txt": "2\n" });
-    const { env, runs } = checks(other.tree, {
+    const { env, runs, ranOn } = checks(other.tree, {
       full1: other.first,
       short1: other.second,
     });
@@ -273,7 +297,7 @@ describe("when the full check runs again and not the short one", () => {
 
     expect(ran.outputs?.result, ran.err).toBe("merged");
     expect(runs().map((run) => run.run)).toEqual(["full1", "short1", "full2"]);
-    expect(runs().at(-1)?.tip).toBe(other.second);
+    expect(ranOn().at(-1)).toEqual(["full2", other.second]);
     expect(ran.outputs?.note).toContain("main moved 2 times since it passed");
   });
 
@@ -291,7 +315,7 @@ describe("when the full check runs again and not the short one", () => {
   it("is a tree that was vouched for before the base moved, which no check passed on", async () => {
     const other = theirs({ "other.txt": "o\n" });
     const a = mine();
-    const { env, runs } = checks(other.tree, {});
+    const { env, ranOn } = checks(other.tree, {});
     // Vouches for the first tree only, and the base moves before that is pushed.
     const script = at.checkFile(
       "vouches.mjs",
@@ -323,9 +347,7 @@ describe("when the full check runs again and not the short one", () => {
       checked: "LAND_CHECK",
       moved: "1",
     });
-    expect(runs().map((run) => [run.run, run.tip])).toEqual([
-      ["full1", other.first],
-    ]);
+    expect(ranOn()).toEqual([["full1", other.first]]);
   });
 });
 
@@ -385,42 +407,5 @@ describe("a base that moves, and the settings and limits of the landing", () => 
     expect(path.err).toContain("LAND_MOVED_FULL_FILES");
     expect(runs()).toEqual([]);
     expect(existsSync(at.slot)).toBe(false);
-  });
-
-  it("says in the comment which check ran on which tip, and how often the base moved", async () => {
-    const before = at.tip();
-    const other = theirs({ "other.txt": "o\n" });
-    const { env } = checks(other.tree, { full1: other.first });
-    const pull = {
-      number: 7,
-      title: "Add a",
-      body: "",
-      state: "OPEN",
-      baseRefName: "main",
-      mergeCommit: null,
-    };
-    const gh = fakeGh(dir, [
-      { match: ["pr", "view", PR_URL], stdout: JSON.stringify(pull) },
-      { match: ["pr", "close", PR_URL] },
-    ]);
-
-    const ran = await at.run(mine(), {
-      ...gh.env,
-      ...env,
-      PULL_REQUEST: PR_URL,
-    });
-
-    expect(ran.outputs?.result, ran.err).toBe("merged");
-    // Read once more for the second round: a person may have merged or closed it meanwhile.
-    expect(gh.calls().map((call) => call.args[1])).toEqual([
-      "view",
-      "view",
-      "close",
-    ]);
-    const comment = gh.calls().at(-1)?.args[4] ?? "";
-    expect(comment).toContain(`Landed on main as ${at.tip()}`);
-    expect(comment).toContain(
-      `Checks this landing ran: LAND_CHECK on main at ${short(before)} passed; LAND_MOVED_CHECK on main at ${short(other.first)} passed. main moved once during the landing.`,
-    );
   });
 });

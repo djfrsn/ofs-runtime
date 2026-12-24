@@ -3,7 +3,7 @@
  * and what a killed landing leaves behind: one landing at a time in a repository, never a
  * blocked one, never a forced push.
  */
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -25,6 +25,7 @@ import {
 import type { RetrySpec } from "../../src/exec/config.js";
 import { retryInterval } from "../../src/exec/retry.js";
 import { fakeGh } from "../helpers/fake-gh.js";
+import { refOf } from "../helpers/repo-again.js";
 import {
   appears,
   CHECK,
@@ -32,6 +33,7 @@ import {
   isRunning,
   type Landing,
   makeLanding,
+  until,
 } from "./direct-repos.js";
 import { PR_URL } from "./queue-forge.js";
 
@@ -45,17 +47,8 @@ afterEach(() => {
   at.cleanUp();
 });
 
-/** The id of a process that has ended. */
-function deadPid(): number {
-  const ended = spawnSync(
-    process.execPath,
-    ["-e", "process.stdout.write(String(process.pid))"],
-    {
-      encoding: "utf8",
-    },
-  );
-  return Number(ended.stdout);
-}
+/** The id of a process that is gone: higher than any system gives one, so none has it again. */
+const GONE = 2_147_483_644;
 
 function holdSlot(holder: {
   pid: number;
@@ -158,14 +151,22 @@ describe("the landing slot", () => {
 });
 
 describe("a slot that is held or was left", () => {
-  it("takes over the slot of a process that is gone, another task's or its own", async () => {
+  it("takes over the slot of a process that is gone, another task's or its own, and removes the worktree it left before it checks", async () => {
     const a = at.task("task-a", { "a.txt": "a\n" });
-    holdSlot({ pid: deadPid(), at: Date.now(), task: "gone" });
-    const ran = await at.run(a);
-    expect(ran.outputs?.result, ran.err).toBe("merged");
+    git(at.work, "worktree", "add", "-q", "--detach", at.tree, "main");
+    writeFileSync(join(at.tree, "left-behind.txt"), "half a check\n");
+    holdSlot({ pid: GONE, at: Date.now(), task: "gone" });
+    // Fails where the old worktree's file is still there.
+    const clean = at.checkFile(
+      "clean.cjs",
+      'if (require("node:fs").existsSync("left-behind.txt")) process.exit(1);',
+    );
+    const ran = await at.run(a, { LAND_CHECK: CHECK, CHECK_FILE: clean });
+    expect(ran.outputs?.result, ran.outputs?.reason ?? ran.err).toBe("merged");
+    expect(at.leftovers()).toEqual([]);
 
     const b = at.task("task-b", { "b.txt": "b\n" });
-    holdSlot({ pid: deadPid(), at: Date.now(), task: "task-b" });
+    holdSlot({ pid: GONE, at: Date.now(), task: "task-b" });
     const own = await at.run(b, {
       OFS_TASK_ID: "task-b",
       LAND_CHECK: CHECK,
@@ -280,10 +281,7 @@ describe("what a killed landing leaves", () => {
       // by itself (docs/delivery.md), so its end is not asserted there; `cleanUp` ends it.
       if (process.platform === "win32") return;
       expect(ran.outputs?.note, note).toContain(CHECK_ENDED);
-      const until = Date.now() + 20_000;
-      while (isRunning(check) && Date.now() < until)
-        await new Promise((next) => setTimeout(next, 25));
-      expect(isRunning(check), note).toBe(false);
+      await until(() => !isRunning(check), `the check ended; ${note}`);
       expect(at.leftovers()).toEqual([]);
     } finally {
       // A failure here must not leave the check running on the machine.
@@ -306,7 +304,7 @@ describe("what a killed landing leaves", () => {
     at.mine(pid);
     try {
       holdSlot({
-        pid: deadPid(),
+        pid: GONE,
         at: Date.now(),
         task: "long-ago",
         check: pid,
@@ -325,23 +323,6 @@ describe("what a killed landing leaves", () => {
     } finally {
       theirs.kill("SIGKILL");
     }
-  });
-
-  it("removes the worktree a killed landing left before it checks", async () => {
-    const a = at.task("task-a", { "a.txt": "a\n" });
-    git(at.work, "worktree", "add", "-q", "--detach", at.tree, "main");
-    writeFileSync(join(at.tree, "left-behind.txt"), "half a check\n");
-    holdSlot({ pid: deadPid(), at: Date.now(), task: "killed" });
-    // Fails where the old worktree's file is still there.
-    const clean = at.checkFile(
-      "clean.cjs",
-      'if (require("node:fs").existsSync("left-behind.txt")) process.exit(1);',
-    );
-
-    const ran = await at.run(a, { LAND_CHECK: CHECK, CHECK_FILE: clean });
-
-    expect(ran.outputs?.result, ran.outputs?.reason ?? ran.err).toBe("merged");
-    expect(at.leftovers()).toEqual([]);
   });
 });
 
@@ -375,7 +356,7 @@ describe("a base that moves while a change is checked", () => {
       waiting:
         "landing: main moved while the change was checked, landing again",
     });
-    const theirs = git(other, "rev-parse", "HEAD");
+    const theirs = refOf(other);
     expect(at.tip()).toBe(theirs);
     expect(git(a, "for-each-ref", "refs/ofs")).toBe("");
     expect(at.leftovers()).toEqual([]);
