@@ -343,3 +343,12 @@ a.ofs-pull-entry:hover {
   font: var(--ofs-text-micro);
   line-height: var(--ofs-line-single);
 }
+
+/* On a phone what is said of a check goes under its name, whole. */
+@container style(--ofs-phone: 1) {
+  .ofs-pull-check-detail,
+  .ofs-pull-entry-words > span {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

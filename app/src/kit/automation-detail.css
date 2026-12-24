@@ -589,3 +589,44 @@ button.ofs-poll-time:focus-visible {
   background: var(--ofs-status-ok);
   box-shadow: var(--ofs-shadow-runner-note-dot);
 }
+
+/* On a phone a fact is whole, and the polls scroll in their own box. */
+@container style(--ofs-phone: 1) {
+  .ofs-file-fact > dd {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-file-fact code {
+    display: inline-block;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .ofs-poll-table-out {
+    position: relative;
+    overflow-x: auto;
+  }
+
+  .ofs-poll-table {
+    min-width: var(--ofs-size-poll-table-least);
+  }
+
+  .ofs-poll-number-note {
+    white-space: normal;
+  }
+
+  .ofs-detail-card-head {
+    flex-wrap: wrap;
+  }
+
+  .ofs-detail-card-head > h2 {
+    flex: 1 1 auto;
+    overflow-wrap: break-word;
+  }
+
+  .ofs-poll-table :is(.ofs-poll-under, .ofs-poll-started) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

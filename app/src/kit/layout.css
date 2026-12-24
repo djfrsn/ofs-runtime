@@ -124,3 +124,18 @@
   padding-inline: var(--ofs-space-4) 0;
   border-inline-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
 }
+
+/* On a phone the parts of a grid stand one under the other. */
+@container style(--ofs-phone: 1) {
+  .ofs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ofs-grid > .ofs-item {
+    grid-column: auto;
+  }
+
+  .ofs-row[data-apart="true"] {
+    row-gap: var(--ofs-space-2);
+  }
+}

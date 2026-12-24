@@ -218,7 +218,7 @@ export function Rows(props: {
   return look === "wide" ? (
     <div className="kit-box ofs-rows-box">{table}</div>
   ) : (
-    table
+    <div className="ofs-rows-scroll">{table}</div>
   );
 }
 

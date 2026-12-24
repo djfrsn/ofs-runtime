@@ -232,3 +232,41 @@
   min-height: var(--ofs-size-icon-button);
   padding: var(--ofs-pad-automation-run);
 }
+
+/* On a phone the words stand beside the picture, whole, and what can be done under both. */
+@container style(--ofs-phone: 1) {
+  .ofs-automation-card {
+    align-items: flex-start;
+  }
+
+  .ofs-automation-words {
+    flex: 1 1 0;
+  }
+
+  :is(
+    .ofs-automation-name,
+    .ofs-automation-about,
+    .ofs-automation-facts > span
+  ) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-automation-end {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+  .ofs-automation-end > hr {
+    display: none;
+  }
+
+  .ofs-automation-card .ofs-plain-pill {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-automation-end {
+    gap: 0 var(--ofs-space-2);
+  }
+}

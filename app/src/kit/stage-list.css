@@ -547,3 +547,57 @@
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
 }
+
+/* On a phone a line is as many lines as it needs, each under the name: nothing in it is cut. */
+@container style(--ofs-phone: 1) {
+  :is(.ofs-stage-row, .ofs-stage-gate, .ofs-stage-event[data-fail]) {
+    flex-wrap: wrap;
+    row-gap: var(--ofs-space-1);
+  }
+
+  .ofs-stage-row {
+    padding-inline-start: calc(
+      var(--ofs-size-stage-tile) +
+      var(--ofs-size-disclosure-gap)
+    );
+  }
+
+  .ofs-stage-row > .ofs-stage-tile {
+    margin-inline-start: calc(
+      -1 *
+      (var(--ofs-size-stage-tile) + var(--ofs-size-disclosure-gap))
+    );
+  }
+
+  :is(
+    .ofs-stage-name,
+    .ofs-stage-words,
+    .ofs-stage-answer,
+    .ofs-stage-by,
+    .ofs-stage-from,
+    .ofs-stage-worker > code,
+    .ofs-stage-worker-text,
+    .ofs-stage-starting > ol > li > span:last-child
+  ) {
+    flex-shrink: 1;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ofs-stage-worker {
+    flex-wrap: wrap;
+    padding-inline-start: calc(
+      var(--ofs-space-3) +
+      var(--ofs-size-mark-square) +
+      var(--ofs-size-stage-worker-gap)
+    );
+    row-gap: 0;
+  }
+
+  .ofs-stage-worker > :first-child {
+    margin-inline-start: calc(
+      -1 *
+      (var(--ofs-size-mark-square) + var(--ofs-size-stage-worker-gap))
+    );
+  }
+}

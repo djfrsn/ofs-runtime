@@ -89,3 +89,15 @@
   clip-path: inset(50%);
   pointer-events: none;
 }
+
+/* On a phone the sidebar may lie over the page, so its column is there without it. */
+@container style(--ofs-phone: 1) {
+  .shell-window {
+    grid-template-columns: var(--ofs-size-rail) minmax(0, 1fr);
+  }
+
+  .shell-top,
+  .shell-page {
+    grid-column: 2;
+  }
+}

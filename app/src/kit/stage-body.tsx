@@ -3,6 +3,7 @@
  * the runtime did it, the steps it took with what became of each, a note after them, the card of
  * work that was sent back, and the line of what it left in the log.
  */
+import { After } from "./after.tsx";
 import type { ReactNode } from "react";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./stage-body.css";
@@ -218,7 +219,9 @@ export const StageLog = (props: {
     <p>
       <RecordIcon name="more" />
       {props.way}
-      <span>{props.text}</span>
+      <span>
+        <After text={props.text} />
+      </span>
     </p>
   </li>
 );

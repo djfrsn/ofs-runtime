@@ -665,3 +665,22 @@ button.kit-pick:is(:active, [data-force="pressed"] *) {
   flex: none;
   color: var(--ofs-ink-500);
 }
+
+/* On a phone the panel is under the canvas, each with its own scrolling. */
+@container style(--ofs-phone: 1) {
+  .kit-workspace:has(> .kit-inspector) {
+    grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr);
+  }
+
+  .kit-inspector {
+    width: auto;
+    border-width: var(--ofs-border-width) 0 0;
+    border-radius: 0;
+    margin: 0;
+  }
+
+  :is(.kit-inspector-sub, .kit-pick-note, .kit-pick-name, .kit-fold-note) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
