@@ -25,6 +25,9 @@ const StageSettings = z.looseObject({
   checks: z.array(Check).optional(),
   atVisitLimit: z.looseObject({ accept: z.string().optional() }).optional(),
   deliver: z.unknown().optional(),
+  run: z
+    .looseObject({ env: z.record(z.string(), z.string()).optional() })
+    .optional(),
 });
 
 const FactoryYaml = z.looseObject({
@@ -49,6 +52,11 @@ function readFactoryYaml(file: string): FactoryYamlDocument {
 /** The stages of this repository's own `factory.yaml`, as it stands in the repository. */
 export function ownFactoryStages(): FactoryYamlDocument["blueprint"]["stages"] {
   return readFactoryYaml(join(FACTORY, "factory.yaml")).blueprint.stages;
+}
+
+/** The settings of the whole blueprint (`x-ofs`) in the same file. */
+export function ownFactorySettings(): FactoryYamlDocument["blueprint"]["x-ofs"] {
+  return readFactoryYaml(join(FACTORY, "factory.yaml")).blueprint["x-ofs"];
 }
 
 /**
@@ -123,6 +131,13 @@ export function factoryCopy(dir: string, log: string): string {
   settings.checks = [
     { name: "checkpoint", run: `node "${script}"`, timeoutSeconds: 120 },
   ];
+  // A landing here would install this repository and run its whole gate.
+  const landing = present(
+    doc.blueprint.stages["land"]?.["x-ofs"]?.run?.env,
+    "the environment of the land stage",
+  );
+  expect(landing["LAND_CHECK"]).toContain("npm run check");
+  landing["LAND_CHECK"] = 'node -e "process.exit(0)"';
   // The setup installs the repository's dependencies; the copy has none to install.
   const whole = present(doc.blueprint["x-ofs"], "x-ofs of the blueprint");
   expect(whole.setup).toMatchObject([
@@ -196,18 +211,40 @@ export function ownCriteriaFile(dir: string): string {
 }
 
 /**
- * What the repository of a task of this factory holds for the landing: the script, as the task's
- * own branch holds it here (`node factory/land/queue.mjs` runs in the task's worktree).
+ * What the repository of a task of this factory holds for the landing: the scripts, as the task's
+ * own branch holds them here (`node factory/land/mend.mjs land` runs in the task's worktree).
  */
 export const LANDING_SEED = {
   "factory/land/queue.mjs": readFileSync(QUEUE_SCRIPT, "utf8"),
+  "factory/land/direct.mjs": readFileSync(
+    join(FACTORY, "land/direct.mjs"),
+    "utf8",
+  ),
+  "factory/land/mend.mjs": readFileSync(join(FACTORY, "land/mend.mjs"), "utf8"),
+  "factory/poll/main.mjs": readFileSync(join(FACTORY, "poll/main.mjs"), "utf8"),
 };
 
 /**
- * The forge's replies with the landing's read after them: the pull request reads as merged
- * already, so a task that reaches `land` or `merge` ends there. What the queue does on the way
+ * The forge's replies with the landing's reads after them (`land` asks with `gh pr view`, `merge`
+ * with the queue's query): the pull request reads as merged already, so a task that reaches
+ * either ends there. What the queue does on the way
  * is in `landing.test.ts`.
  */
 export function landingGh(replies: readonly GhReply[]): GhReply[] {
-  return [...replies, pull({ state: "MERGED", commit: "d".repeat(40) })];
+  const commit = "d".repeat(40);
+  return [
+    ...replies,
+    pull({ state: "MERGED", commit }),
+    {
+      match: ["pr", "view"],
+      stdout: JSON.stringify({
+        number: 42,
+        title: "Add greet()",
+        body: "",
+        state: "MERGED",
+        baseRefName: "main",
+        mergeCommit: { oid: commit },
+      }),
+    },
+  ];
 }

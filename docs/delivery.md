@@ -1415,9 +1415,8 @@ finds it on the base says `merged` with it. Those references are removed after a
 A change can break the target branch although it was checked: the forge runs its checks on
 another system, two changes meet, a test is flaky. This repository's factory has the parts to
 notice that and mend it, with scripts for everything but writing a fix. They are files of the
-factory, and the runtime knows nothing of them (D-main-red-1). **They are switched off**: the
-automation [`main-red`](../factory/automations/main-red/automation.md) says `enabled: false`, and
-`enabled: true` there turns them on.
+factory, and the runtime knows nothing of them (D-main-red-1). `enabled` in the automation
+[`main-red`](../factory/automations/main-red/automation.md) turns them on and off; here it is on.
 
 **The watch** is a [poll trigger](execution.md#poll-triggers),
 [`factory/poll/main.mjs`](../factory/poll/main.mjs). It reads the checks that the forge's rules
@@ -1464,8 +1463,8 @@ as a fetch would do.
 `MEND_STRATEGY` names another one beside it. It gets the facts as JSON on standard input and
 prints one word: `revert`, `fix` or `ask`. It decides and never acts. A non-zero exit code, no
 answer within `MEND_STRATEGY_TIMEOUT_SECONDS` (10), and any other output are `ask`. No model takes
-part, and there is no rule about the size of the failure. The one shipped always answers `ask`.
-Beside it are two examples, `strategy.revert-first.mjs` and `strategy.fix-first.mjs`; the comment
+part, and there is no rule about the size of the failure. `strategy.mjs` always answers `ask`.
+Beside it are `strategy.revert-first.mjs`, which this factory uses, and `strategy.fix-first.mjs`; the comment
 in `strategy.mjs` has a third, which fixes forward when a migration was changed.
 
 **What it costs**, in runs of the check:
@@ -1486,8 +1485,7 @@ system's own) with a time `MEND_HOLD_SECONDS` (28800) ahead: a hold that nobody 
 taken over after that time and the slot's own bound (D-main-red-4). `mend.mjs land`, as the
 landing's command, hands the slot to the task's own landing, and `mend.mjs release`, as a
 [step at the task's end](execution.md#steps-that-run-when-the-task-ends-x-ofsfinally), gives it
-back. Both are written in comments of [`factory.yaml`](../factory/factory.yaml) beside
-`LAND_BY: direct`, and are taken with it. Without them the task's own landing waits for its own
+back. [`factory.yaml`](../factory/factory.yaml) has both beside `LAND_BY: direct`. Without them the task's own landing waits for its own
 hold until that runs out.
 
 **A stop halfway.** The stage may be run again (`rerun: true`): it decides from the forge and from
@@ -1504,10 +1502,9 @@ landing. Its worktree stays until a later run of the same task makes one again.
   branch must first undo the revert.
 - **Starting a task for a flaky check.** The result names the check and the jobs, and that is all.
 - It was run against local bare repositories and a fake forge only. No real red commit was mended.
-- **The watch sees only checks that ran on the target's commit.** This repository's gate does not
-  run on a push to main ([quality.md](quality.md#what-runs-on-main)), so after a direct landing
-  there is nothing to see: before `LAND_BY: direct` is used with the watch, the gate has to run on
-  push again.
+- **The watch sees only checks that ran on the target's commit.** Where changes land with
+  `LAND_BY: direct`, the forge has to run the gate on a push to the target, as this repository's
+  does ([quality.md](quality.md#what-runs-on-main)); otherwise there is nothing to see.
 - When an implementer makes that merge and commits nothing of its own, and the task then fails or
   is cancelled, the runtime finds nothing on its branch that the target lacks, and can record it as
   resolved while the target is red. The review's diff of such a task also shows the merged commits

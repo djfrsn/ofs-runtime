@@ -1,6 +1,6 @@
 /**
- * This repository's own factory when its target branch is red: the automation `main-red`,
- * switched on in a copy of `factory/`, starts a task at the stage `mend`, and each answer takes
+ * This repository's own factory when its target branch is red: the automation `main-red`, in a
+ * copy of `factory/`, starts a task at the stage `mend`, and each answer takes
  * the way `factory.yaml` gives it. A local bare repository is the remote, a fake `gh` the forge,
  * and the scripted agent plays the turns; what `mend.mjs` does by itself is in
  * `test/factory/mend.test.ts`.
@@ -29,6 +29,7 @@ import {
   factoryCopy,
   landingGh,
   ownFactoryRules,
+  ownFactoryStages,
 } from "./own-factory-yaml.js";
 import { cli, fakeDrivers, gateIdFrom, present, useTemp } from "./helpers.js";
 
@@ -71,7 +72,7 @@ const Yaml = z.looseObject({
   }),
 });
 
-/** The copy with the watch on, a fake check, and the key the runtime's own CLI would give. */
+/** The copy with a fake check, and the key the runtime's own CLI would give. */
 function mendingCopy(red: string, strategy: string): string {
   const root = factoryCopy(temp("factory"), join(temp("checks"), "log"));
   const file = join(root, "factory.yaml");
@@ -87,13 +88,6 @@ function mendingCopy(red: string, strategy: string): string {
     env["MEND_STRATEGY"] = strategy;
   }
   writeFileSync(file, stringify(doc));
-  const automation = join(root, "automations/main-red/automation.md");
-  const text = readFileSync(automation, "utf8");
-  expect(text).toContain("\nenabled: false\n");
-  writeFileSync(
-    automation,
-    text.replace("\nenabled: false\n", "\nenabled: true\n"),
-  );
   return root;
 }
 
@@ -238,12 +232,15 @@ async function mended(strategy: string) {
 }
 
 describe("factory/ when main is red", () => {
-  it("ships the watch switched off, entering at the stage mend", async () => {
+  it("watches main, entering at the stage mend, and reverts first", async () => {
     const { loaded } = await loadFactory(FACTORY);
     expect(loaded?.automations["main-red"]?.data).toMatchObject({
-      enabled: false,
+      enabled: true,
       stage: "mend",
       "x-ofs": { poll: { run: "node poll/main.mjs" } },
+    });
+    expect(ownFactoryStages()["mend"]?.["x-ofs"]?.run?.env).toMatchObject({
+      MEND_STRATEGY: "strategy.revert-first.mjs",
     });
   });
 
@@ -283,7 +280,7 @@ describe("factory/ when main is red", () => {
     expect(await reverted.resolvedAfterCancel()).toBe(false);
   });
 
-  it("asks at the gate as shipped, and does what the person answers", async () => {
+  it("asks at the gate when the strategy asks, and does what the person answers", async () => {
     const reverted = await mended("strategy.mjs");
     expect(reverted.stages(), reverted.why()).toEqual(["mend"]);
     expect(reverted.gates()).toEqual(["mend"]);

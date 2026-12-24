@@ -4,8 +4,8 @@ description: >-
   The factory this repository uses for its own changes. An implementer makes the change, the
   runtime checks the change, and another model reviews the diff in a new session. The runtime
   runs a clean quality gate before opening or updating the pull request. A person
-  decides at the `ship` gate whether to merge it, and the runtime then lands it through the
-  merge queue: the task is completed when its change is on main. Changes that touch only the
+  decides at the `ship` gate whether to merge it, and the runtime then checks it on
+  main's newest commit and pushes it: the task is completed when its change is on main. Changes that touch only the
   control room and the documents skip the human question and are landed the same way
   (see docs/dogfood.md).
 
@@ -65,6 +65,14 @@ blueprint:
     # every implementer used to spend its first minute finding the dependencies missing and
     # installing them. Not repeated when a task changes a lock file; the delivery check still
     # installs from clean.
+    # Every task's end gives back the landing slot, if it is a mend task that holds it: landings
+    # go on. For any other task the command does nothing.
+    finally:
+      - name: landings-go-on
+        shell: sh
+        cwd: ofs-runtime
+        command: node factory/land/mend.mjs release
+        timeoutSeconds: 60
     setup:
       - name: install
         shell: sh
@@ -217,8 +225,8 @@ blueprint:
         ship:
           prompt: >-
             Read the note, the review and the pull request of this task. Answer 'ship' to accept
-            the change as it is: the runtime then waits for the pull request's checks and puts
-            it into the merge queue, and the task is completed when the change is on main. When
+            the change as it is: the runtime then checks it on main's newest commit on this
+            machine and pushes it, and the task is completed when the change is on main. When
             the note says the landing failed, 'ship' tries the landing again. Or answer 'rework'
             with what to change, which sends the task back to `implement` and delivers again to
             the same pull request.
@@ -262,9 +270,9 @@ blueprint:
     land:
       worker: reporter
       prompt: >-
-        The runtime runs a command instead of an agent turn: it waits for the pull request's
-        checks, adds it to the merge queue, and asks what became of it, every 30 seconds at first
-        and every five minutes after a while.
+        The runtime runs a command instead of an agent turn: it checks main's newest commit with
+        this change on it, pushes that commit to main when the check passes, and waits its turn
+        while another change lands.
       outputs: >-
         { "result": "merged", "commit": "..." }, or { "result": "behind" | "failed" |
         "delivered", ... } with the reason.
@@ -277,68 +285,41 @@ blueprint:
           accept: merge
         run:
           shell: sh
-          command: node factory/land/queue.mjs
-          timeoutSeconds: 240
-          # One call to the forge: it does not wait for the work pool behind a suite run.
+          # The direct landing, which also hands the slot that a mend task holds to that task's own
+          # landing.
+          command: node factory/land/mend.mjs land
+          # More than the check's bound: the check runs inside this command.
+          timeoutSeconds: 3000
+          # Most runs only read the landing slot; the check takes its own units (LAND_CHECK).
           weight: 0
-          # Each run decides from the pull request on the forge: safe to run again after a stop.
+          # Each run decides from git and the pull request: safe to run again after a stop.
           rerun: true
           env:
             PULL_REQUEST: "{{outputs.deliver.pullRequest}}"
-            LAND_BY: queue
-            # To land on this factory's own check instead, without the forge's checks and its
-            # queue (docs/delivery.md, "Landing on the factory's own check"): take the three
-            # lines below in place of `LAND_BY: queue`, raise `timeoutSeconds` above to more
-            # than the check's bound (3000), because the check runs inside the command, and take
-            # the `retry` written in the comment under `retry` below. It checks main's tip plus the change on this machine only and pushes that commit to
-            # main; the rules of main must allow that push, and while they ask for the queue a
-            # direct landing ends as `failed` and says so.
-            # One change is checked at a time and the others wait their turn within the bounds
-            # of `retry` below: the line of a landing that waits its turn names the task that
-            # lands, so it changes with every landing, and one check fits in an hour.
-            # LAND_BY: direct
-            # LAND_CHECK: ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui && npm ci --no-audit --no-fund --prefix app && npm ci --no-audit --no-fund && npm run check"
-            # (`ofs exec` so the check takes its units of the work pool like the delivery's;
-            # the stage itself keeps `weight: 0`. `ofs` is the runtime's own CLI: the runtime
-            # puts it first on the PATH of the commands it runs. The script is told this stage's
-            # `timeoutSeconds` and ends as `failed`, with nothing checked, when the check's
-            # bound does not fit inside it.)
-            # LAND_CHECK_TIMEOUT_SECONDS: "2700"
-            # With it, so that landings wait while main is being mended (`mend` below): set
-            # `LAND_BY: direct` in `mend` and `mend_revert` too; take
-            #   command: node factory/land/mend.mjs land
-            # above, which hands the slot a mend task holds to its own landing and is the same
-            # direct landing for any other task; and give the slot back at every task's end, by
-            # this under the blueprint's `x-ofs`:
-            #   finally:
-            #     - name: landings-go-on
-            #       shell: sh
-            #       cwd: ofs-runtime
-            #       command: node factory/land/mend.mjs release
-            #       timeoutSeconds: 60
-            # and raise `unchangedSeconds` of `retry` below to 28800: the line of a landing that
-            # waits for a mend task stays the same for as long as that task is open.
-            # `merged`: the task is completed when the change is on main. `delivered`: it is
-            # completed once the pull request is in the queue, and nothing waits.
-            LAND_COMPLETE: merged
-            # The first failure of a commit's checks: the forge runs the failed jobs again and
-            # the landing waits. A second failure of the same commit goes to the gate. `never`
-            # sends the first there.
-            LAND_RERUN: once
+            # Main's tip plus this change is checked on this machine and pushed to main as one
+            # commit: the forge's checks and its queue have no part in it (docs/delivery.md,
+            # "Landing on the factory's own check"). The rules of main must allow that push.
+            # Windows is checked after it, by the run on main; `mend` below acts when it is red.
+            # One change is checked at a time and the others wait their turn.
+            # Back to the merge queue: `LAND_BY: queue` here, in `mend` and in `mend_revert`, the
+            # command `node factory/land/queue.mjs`, `timeoutSeconds: 240`, and under `retry`
+            # `intervalSeconds: 30` with `backoff: { factor: 1.5, maxSeconds: 300 }`.
+            LAND_BY: direct
+            # `ofs exec` takes the check's units of the work pool, as the delivery's check does;
+            # the stage itself keeps `weight: 0`. `ofs` is the runtime's own CLI: the runtime puts
+            # it first on the PATH of the commands it runs.
+            LAND_CHECK: >-
+              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui &&
+              npm ci --no-audit --no-fund --prefix app &&
+              npm ci --no-audit --no-fund && npm run check"
+            # Smaller than `timeoutSeconds` above, or the landing ends as `failed` unchecked.
+            LAND_CHECK_TIMEOUT_SECONDS: "2700"
           exitCodes: { 0: success, 75: retry }
-          # A look is one call to the forge. Looks start 30 s apart and thin out to one every
-          # five minutes, so a task that waits costs the forge about 12 calls an hour. A visit
-          # waits while the line it shows changes (the position in the queue, the state of the
-          # entry): an hour without a change ends it, and eight hours do in any case.
-          retry:
-            intervalSeconds: 30
-            unchangedSeconds: 3600
-            timeoutSeconds: 28800
-            backoff: { factor: 1.5, maxSeconds: 300 }
-          # With `LAND_BY: direct` this one instead, without `backoff`: a landing that waits its
-          # turn reads the slot and asks the forge nothing, so it looks every 20 seconds and
-          # the slot does not stand idle.
-          # retry: { intervalSeconds: 20, unchangedSeconds: 3600, timeoutSeconds: 28800 }
+          # A landing that waits its turn reads the slot and asks the forge nothing, so it looks
+          # every 20 seconds and the slot does not stand idle. Its line names the task that lands
+          # and changes with every landing, except while main is being mended: it stays the same
+          # for as long as the mend task is open, so eight hours without a change end a visit.
+          retry: { intervalSeconds: 20, unchangedSeconds: 28800, timeoutSeconds: 28800 }
       to:
         # A conflict with main: the delivery takes main in, runs the gate again and pushes; a
         # real conflict goes to `implement` through its `rework`.
@@ -346,14 +327,14 @@ blueprint:
           when: The pull request conflicts with main.
           x-ofs:
             when: { output: result, equals: behind }
-        # Checks failed on the pull request after they were run again once, or the queue dropped
-        # it twice: a person decides, with the failed checks in the note.
+        # The check failed on main's newest commit with this change on it, or the rules of main
+        # refused the push: a person decides, with the end of the check's output in the note.
         - stage: ship
-          when: The pull request's checks failed twice, or the merge queue dropped it twice.
+          when: The check failed, or main did not take the push.
           x-ofs:
             when: { output: result, equals: failed }
         - stage: end
-          when: The pull request has merged.
+          when: The change is on main.
           x-ofs:
             when: { output: result, in: [merged, delivered] }
 
@@ -383,8 +364,8 @@ blueprint:
             timeoutSeconds: 604800
       to: end
 
-    # Entered only by the task that the automation `main-red` starts (switched off:
-    # automations/main-red/automation.md) when a required check failed on main. No agent turn:
+    # Entered only by the task that the automation `main-red` starts
+    # (automations/main-red/automation.md) when a required check failed on main. No agent turn:
     # the command runs the failed check again, finds the commit that broke it, gathers the facts
     # and asks the strategy what to do (docs/delivery.md, "When the target branch is red").
     mend:
@@ -410,7 +391,7 @@ blueprint:
             LAND_BASE: main
             # The same value as `land` has above. `direct` makes new landings wait while a mend
             # task is open; `queue` holds nothing.
-            LAND_BY: queue
+            LAND_BY: direct
             LAND_CHECK: >-
               ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui &&
               npm ci --no-audit --no-fund --prefix app &&
@@ -418,8 +399,9 @@ blueprint:
             LAND_CHECK_TIMEOUT_SECONDS: "2700"
             MEND_BISECT_CHECKS: "5"
             MEND_BISECT_SECONDS: "7200"
-            # The file beside mend.mjs that chooses between revert, fix and ask.
-            MEND_STRATEGY: strategy.mjs
+            # The file beside mend.mjs that chooses between revert, fix and ask. Main is made
+            # green first and the change is repaired later.
+            MEND_STRATEGY: strategy.revert-first.mjs
           exitCodes: { 0: success, 75: retry }
           retry:
             intervalSeconds: 60
@@ -485,7 +467,7 @@ blueprint:
           env:
             MEND_FACTS: "{{outputs.mend.facts}}"
             LAND_BASE: main
-            LAND_BY: queue
+            LAND_BY: direct
             LAND_CHECK: >-
               ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix ui &&
               npm ci --no-audit --no-fund --prefix app &&

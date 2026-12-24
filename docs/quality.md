@@ -15,7 +15,7 @@ network or sign-in.
 
 ### What CI runs
 
-CI runs the gate on pull requests and in the merge queue, on Linux and on Windows, in parts that
+CI runs the gate on pull requests, in the merge queue and on every push to main, on Linux and on Windows, in parts that
 run side by side. It is the same work as `npm run check`, cut so that no runner waits for
 another (decisions D-check-recut-1 to D-check-recut-6).
 
@@ -69,16 +69,12 @@ job switches them on for that drive and fails when the folder did not get one.
 
 #### What runs on main
 
-Nothing of the gate runs on a push to main. The merge queue tests the commit it is about to put
-on main, and the push run tested that same commit again: in the last 400 runs, each of the 59
-push runs had the commit of a merge-group run that had just passed. The browser suite does run
-on every push ([below](#the-browser-suite-runs-after-the-merge)), because the queue does not
-run it.
-
-This holds while the queue is the only way onto main. **A push that did not come through the
-queue is checked by nothing**: when a factory lands on its own check (`LAND_BY: direct`) with the
-ruleset's bypass, the gate must run on push again, on both systems, as the check after the
-landing. The reports for lowering the time pins now come from merge-group runs.
+The whole gate, on Linux and on Windows, and the browser suite
+([below](#the-browser-suite-runs-after-the-merge)). This repository's factory lands a change on
+its own check, on one machine, and pushes it past the queue with the ruleset's bypass
+([dogfood.md](dogfood.md#landing-on-its-own-check)): the run on main is where another system sees
+the change first, and what the factory's watch on main reads. A change that came through the merge
+queue is checked twice that way; the queue is what a pull request by hand still takes.
 
 ### The browser suite runs after the merge
 
