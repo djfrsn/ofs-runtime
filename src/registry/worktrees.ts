@@ -332,26 +332,37 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
         `${path} exists but is not a git worktree; remove it to let the task continue`,
       );
 
-    const branchExists =
+    const hasBranch = async () =>
       (await refId(checkout, `refs/heads/${branch}`)) !== undefined;
     const baseCommit =
       recorded?.baseCommit ??
-      (branchExists
+      ((await hasBranch())
         ? await branchBase(checkout, branch, onto)
         : await startPoint(checkout, onto));
     const entry = { repo: label, dir: folder, branch, baseCommit, checkout };
     // Record the base before creating anything, so a crash in between keeps the same base.
     this.record(dir, manifest, entry);
-    // The task branch exists when an earlier run made it and its folder is gone: `--force` lets git reuse
-    // the branch and the registration of that missing folder. Nothing else of the checkout is touched
-    // (no prune: the user's own worktrees keep their records).
-    const args = branchExists
-      ? ["worktree", "add", "--force", path, branch]
-      : ["worktree", "add", "-b", branch, path, baseCommit];
-    const added = await git(checkout, [...NO_HOOKS, ...args]);
+    // Loaded here: `ofs doctor` assembles a factory and makes no worktree.
+    const { busyLine, worktreeCommand } = await import("./worktree-command.js");
+    // The task branch exists when an earlier run made it and its folder is gone, or when a try that
+    // failed had made it: `--force` lets git reuse the branch and the registration of that missing
+    // folder. Nothing else of the checkout is touched (no prune: the user's own worktrees keep
+    // their records).
+    const added = await worktreeCommand(checkout, async () => [
+      ...NO_HOOKS,
+      "worktree",
+      "add",
+      ...((await hasBranch())
+        ? ["--force", path, branch]
+        : ["-b", branch, path, baseCommit]),
+    ]);
     if (added.code !== 0) {
+      // Below the line that names a held lock, git prints advice; the line is what to report.
+      const why =
+        busyLine(added.stderr) ??
+        added.stderr.trim().split("\n").slice(-2).join(" ");
       throw new WorkspaceError(
-        `could not add a worktree of ${label} for the task: ${added.stderr.trim().split("\n").slice(-2).join(" ")}`,
+        `could not add a worktree of ${label} for the task: ${why}`,
       );
     }
     return entry;

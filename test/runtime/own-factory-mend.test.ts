@@ -1,5 +1,5 @@
 /**
- * This repository's own factory when its target branch is red: the automation `main-red`, in a
+ * This repository's own factory when its target branch is red: the automation `self-healing`, in a
  * copy of `factory/`, starts a task at the stage `mend`, and each answer takes
  * the way `factory.yaml` gives it. A local bare repository is the remote, a fake `gh` the forge,
  * and the scripted agent plays the turns; what `mend.mjs` does by itself is in
@@ -23,7 +23,7 @@ import {
   setupGh,
 } from "../helpers/delivery.js";
 import { createsPr, noPrThen } from "../helpers/fake-gh.js";
-import { commitAt, redAgain } from "../factory/mend-forge.js";
+import { commitAt, mainIs, redAgain } from "../factory/mend-forge.js";
 import {
   FACTORY,
   factoryCopy,
@@ -121,7 +121,7 @@ async function mended(strategy: string) {
     temp("gh"),
     home,
     landingGh([
-      commitAt("refs/heads/main", [{ how: "FAILURE" }], red),
+      mainIs([{ oid: red, checks: [{ how: "FAILURE" }] }]),
       ...redAgain(red),
       commitAt(green, [{}]),
       ...noPrThen(42, PR_URL),
@@ -234,7 +234,7 @@ async function mended(strategy: string) {
 describe("factory/ when main is red", () => {
   it("watches main, entering at the stage mend, and reverts first", async () => {
     const { loaded } = await loadFactory(FACTORY);
-    expect(loaded?.automations["main-red"]?.data).toMatchObject({
+    expect(loaded?.automations["self-healing"]?.data).toMatchObject({
       enabled: true,
       stage: "mend",
       "x-ofs": { poll: { run: "node poll/main.mjs" } },

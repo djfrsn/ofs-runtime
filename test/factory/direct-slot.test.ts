@@ -143,7 +143,7 @@ describe("the landing slot", () => {
       ),
       written(
         "../../factory/factory.yaml",
-        /LAND_BY: direct\n(?:.*\n){1,20}?\s+retry: (\{.*\})/,
+        /LAND_BY: direct\n(?:.*\n){1,30}?\s+retry: (\{.*\})/,
       ),
     ];
     for (const { backoff, intervalSeconds } of settings) {

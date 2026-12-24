@@ -1097,8 +1097,11 @@ export interface NumbersGroupView {
    * older server.
    */
   hands?: InterventionView;
+  /** `hands` by what each was, most first; a kind there was none of is absent. */
+  handKinds?: NamedMeasureView[];
   /** Messages, answers that sent the work back, and cancels: never part of `hands`. */
   changesOfMind?: InterventionView;
+  mindKinds?: NamedMeasureView[];
   /** Notes written about the tasks (`ofs note`): never part of `hands`. */
   notes?: InterventionView;
   /**
@@ -1123,9 +1126,13 @@ export interface NumbersDayView {
   cancelled: number;
   /** Tasks with at least one hand, however they ended. */
   withHand: number;
+  /** Hands on them. This and `cleanWeek` are absent from an older server. */
+  hands?: number;
   changesOfMind: number;
   /** The share done autonomously, a fraction of 1; null when no task ended on the day. */
   clean: number | null;
+  /** The same over this day and the six before it, those before the range included. */
+  cleanWeek?: number | null;
   /** Null when the day had no interrupt. */
   workBetweenInterrupts: number | null;
 }
@@ -1156,6 +1163,8 @@ export interface NumbersResponse {
     tasks: number;
     total: NumbersGroupView;
     denials: DenialMeasureView[];
+    /** Its days, as `days` below. Absent from an older server. */
+    days?: NumbersDayView[];
   };
   /** The first and last finishing times in this scope, whatever the range; absent when nothing has finished. */
   finished?: { first: string; last: string };

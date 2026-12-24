@@ -1,0 +1,39 @@
+/*
+ * Layer 3, for one part: what `kit/autonomy.css` alone uses, the numbers of how often a person was
+ * needed, as the design's Reliability board has them.
+ */
+:root {
+  /* The first number takes a wider share of the row than the three after it. */
+  --ofs-size-autonomy-lead: 314px;
+  --ofs-size-autonomy-tile: 234px;
+  --ofs-size-autonomy-tile-height: 118px;
+  --ofs-size-autonomy-card: 410px;
+  --ofs-pad-autonomy-card: 24px;
+  --ofs-text-autonomy-lead:
+    650 2.125rem / 1.1176 var(--ofs-font-sans); /* 34px, 38 high */
+  --ofs-text-autonomy-value:
+    650 1.6875rem / 1.1852 var(--ofs-font-sans); /* 27px, 32 high */
+  --ofs-text-autonomy-tracking: -0.4px;
+  --ofs-size-autonomy-lead-line: 38px;
+  --ofs-size-autonomy-value-line: 32px;
+  /* The button of what a number means: as large as a hand needs, in the room of what it shows. */
+  --ofs-size-autonomy-about: 18px;
+  --ofs-pad-autonomy-about: calc(
+    (var(--ofs-size-autonomy-about) - var(--ofs-size-hit)) /
+    2
+  );
+  --ofs-radius-autonomy-about: 5px;
+  --ofs-pad-autonomy-pill: 0 7px;
+  --ofs-size-autonomy-row: 34px;
+  --ofs-size-autonomy-name: 38%;
+  --ofs-size-autonomy-count: 40px;
+  --ofs-size-autonomy-end: 52px;
+  --ofs-size-autonomy-underline: 3px;
+  --ofs-space-autonomy-list: 14px;
+  --ofs-pad-autonomy-none: 18px;
+  --ofs-size-autonomy-none-tile: 36px;
+  --ofs-size-autonomy-none-icon: 18px;
+  --ofs-text-autonomy-none:
+    600 0.875rem / var(--ofs-line-single) var(--ofs-font-sans);
+  --ofs-pad-autonomy-few: 12px 14px;
+}

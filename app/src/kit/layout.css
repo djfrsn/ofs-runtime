@@ -55,6 +55,29 @@
   grid-column: span min(var(--span), var(--columns));
 }
 
+/*
+ * A grid whose parts go to a line of their own: each is as wide as its columns and what is between
+ * them, which the pixel left over grows back to the whole line, and no narrower than a card can be.
+ */
+.ofs-grid[data-wraps="true"] {
+  --kit-between: var(--ofs-space-4);
+
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.ofs-grid[data-wraps="true"] > .ofs-item {
+  min-width: min(100%, var(--ofs-size-card-least));
+  flex: var(--span) 1
+    calc(
+      (100% + var(--kit-between)) *
+      var(--span) /
+      var(--columns) -
+      var(--kit-between) -
+      var(--ofs-border-width)
+    );
+}
+
 .ofs-row > .ofs-item[data-size="small"] {
   width: var(--ofs-size-column-small);
 }

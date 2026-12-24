@@ -29,7 +29,7 @@ export const runCommand: CliCommand = {
       )
       .option(
         "--criteria <file>",
-        "a text file with the acceptance criteria of the request: a numbered list, or paragraphs separated by a blank line (docs/cli.md). They are recorded with the task as AC1, AC2, ..., given to the implementing stages and validated by a review",
+        "a text file with the acceptance criteria of the request: a list, numbered or with `-`, or paragraphs separated by a blank line (docs/cli.md). They are recorded with the task as AC1, AC2, ..., given to the implementing stages and validated by a review",
       )
       .option(
         "--name <text>",

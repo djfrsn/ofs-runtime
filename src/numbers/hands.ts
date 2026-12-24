@@ -3,11 +3,15 @@
  * went wrong, the changes of mind counted apart from them, the notes, and the mean work between
  * interrupts, over a range and by day. Folded per task in `task-numbers.ts`; summed here.
  */
+import { byName, type NamedMeasure } from "./by-name.js";
 import type { TimeRange } from "./range.js";
 import type { Intervention } from "./report.js";
 import { terminalAt, type TaskNumbers } from "./task-numbers.js";
 
 const DAY = 86_400_000;
+
+/** How many days the share of a day looks back over, that day included. */
+const WEEK_DAYS = 7;
 
 /** Done autonomously: the task completed and nobody gave it a hand. */
 export const isClean = (t: TaskNumbers): boolean =>
@@ -29,8 +33,12 @@ const workBetween = (ended: number, interrupts: number): number | null =>
 export interface HandNumbers {
   /** Acts that only exist when something went wrong. */
   hands: Intervention;
+  /** `hands` by what each was (`HandKind`), most first; a kind there was none of is absent. */
+  handKinds: NamedMeasure[];
   /** Acts that may be a correction or a change of mind: never part of `hands`. */
   changesOfMind: Intervention;
+  /** `changesOfMind` by what each was (`MindKind`), most first. */
+  mindKinds: NamedMeasure[];
   /** `task.intervened` of kind `note`: never part of `hands`. */
   notes: Intervention;
   /** Tasks that ended for each interrupt, and the two kinds of interrupt it divides by. */
@@ -60,7 +68,9 @@ export function handNumbers(tasks: readonly TaskNumbers[]): HandNumbers {
   const interrupts = [...failed, ...assisted];
   return {
     hands: acts("hands"),
+    handKinds: byName(tasks, (t) => t.handKinds),
     changesOfMind: acts("changesOfMind"),
+    mindKinds: byName(tasks, (t) => t.mindKinds),
     notes: acts("notes"),
     workBetweenInterrupts: {
       mean: measure(workBetween(tasks.length, interrupts.length), interrupts),
@@ -81,15 +91,29 @@ export interface DayNumbers {
   cancelled: number;
   /** How many of them had a hand, however they ended. */
   withHand: number;
+  /** Hands on them, on whatever day each was given. */
+  hands: number;
   /** Changes of mind on them, on whatever day each was made. */
   changesOfMind: number;
   /** The share (0 to 1) done autonomously; null when no task ended. */
   clean: number | null;
+  /**
+   * The same share over the tasks that ended on this day and the six before it, those before the
+   * range included; null when none did.
+   */
+  cleanWeek: number | null;
   /** Tasks that ended for each interrupt; null when there was no interrupt. */
   workBetweenInterrupts: number | null;
 }
 
-function dayNumbers(day: number, tasks: readonly TaskNumbers[]): DayNumbers {
+const cleanShare = (tasks: readonly TaskNumbers[]): number | null =>
+  tasks.length === 0 ? null : tasks.filter(isClean).length / tasks.length;
+
+function dayNumbers(
+  day: number,
+  tasks: readonly TaskNumbers[],
+  week: readonly TaskNumbers[],
+): DayNumbers {
   const count = (is: (t: TaskNumbers) => boolean) => tasks.filter(is).length;
   const { failed, assisted } = interruptsOf(tasks);
   return {
@@ -99,8 +123,10 @@ function dayNumbers(day: number, tasks: readonly TaskNumbers[]): DayNumbers {
     failed: failed.length,
     cancelled: count((t) => t.status === "cancelled"),
     withHand: count((t) => t.hands > 0),
+    hands: tasks.reduce((sum, t) => sum + t.hands, 0),
     changesOfMind: tasks.reduce((sum, t) => sum + t.changesOfMind, 0),
-    clean: tasks.length === 0 ? null : count(isClean) / tasks.length,
+    clean: cleanShare(tasks),
+    cleanWeek: cleanShare(week),
     workBetweenInterrupts: workBetween(
       tasks.length,
       failed.length + assisted.length,
@@ -108,15 +134,8 @@ function dayNumbers(day: number, tasks: readonly TaskNumbers[]): DayNumbers {
   };
 }
 
-/**
- * One point for each UTC day the range touches, oldest first, over `tasks`, which ended in it. A
- * range without a start of its own (all time, from the epoch) starts on the day the first of them
- * ended, and has no point when none did.
- */
-export function numbersByDay(
-  tasks: readonly TaskNumbers[],
-  range: TimeRange | undefined,
-): DayNumbers[] {
+/** The tasks by the UTC day each ended on, as a count of days. */
+function byEndDay(tasks: readonly TaskNumbers[]): Map<number, TaskNumbers[]> {
   const days = new Map<number, TaskNumbers[]>();
   for (const t of tasks) {
     const end = terminalAt(t);
@@ -126,6 +145,22 @@ export function numbersByDay(
     if (list === undefined) days.set(day, [t]);
     else list.push(t);
   }
+  return days;
+}
+
+/**
+ * One point for each UTC day the range touches, oldest first, over `tasks`, which ended in it. A
+ * range without a start of its own (all time, from the epoch) starts on the day the first of them
+ * ended, and has no point when none did. `before` are the tasks that ended before the range, which
+ * only the share of seven days reads.
+ */
+export function numbersByDay(
+  tasks: readonly TaskNumbers[],
+  range: TimeRange | undefined,
+  before: readonly TaskNumbers[] = [],
+): DayNumbers[] {
+  const days = byEndDay(tasks);
+  const earlier = byEndDay(before);
   const ended = [...days.keys()].toSorted((a, b) => a - b);
   const first =
     range !== undefined && range.from > 0
@@ -135,8 +170,15 @@ export function numbersByDay(
     range === undefined ? ended.at(-1) : Math.floor((range.to - 1) / DAY);
   if (first === undefined || last === undefined) return [];
   const points: DayNumbers[] = [];
-  for (let day = first; day <= last; day++)
-    points.push(dayNumbers(day, days.get(day) ?? []));
+  for (let day = first; day <= last; day++) {
+    const week: TaskNumbers[] = [];
+    for (let back = 0; back < WEEK_DAYS; back++)
+      week.push(
+        ...(days.get(day - back) ?? []),
+        ...(earlier.get(day - back) ?? []),
+      );
+    points.push(dayNumbers(day, days.get(day) ?? [], week));
+  }
   return points;
 }
 
@@ -144,15 +186,19 @@ export function numbersByDay(
 export const HAND_DEFINITIONS = {
   hands:
     "Acts that only exist when something went wrong, on the tasks in the range: an answer to a gate the runtime opened at a limit (gate.opened with mode limit, such as visit-limit), a task.retried, a task.resolved by anyone but the runtime, and a task.intervened of the kinds take, push, merge, rerun, config and worktree. The mean is that count divided by the tasks in the range.",
+  handKinds:
+    "The times it needed a person in the range by what each was, most first: limit (an answer at a limit), retried (task.retried), resolved (task.resolved), and the kinds of task.intervened (take, push, merge, rerun, config, worktree). They add up to that number. A kind there was none of is left out.",
   changesOfMind:
-    "Acts a person can do at any time for any reason, which the record cannot tell from a correction, on the tasks in the range: a message to a worker (message.sent), an answer at a gate the blueprint declares that sent the work back (edge.chosen marked kickback after such a gate), and a task.cancelled by anyone but the runtime. They are never counted as hands and never lower the share done autonomously. The mean is that count divided by the tasks in the range.",
+    "Acts a person can do at any time for any reason, which the record cannot tell from a correction, on the tasks in the range: a message to a worker (message.sent), an answer at a gate the blueprint declares that sent the work back (edge.chosen marked kickback after such a gate), and a task.cancelled by anyone but the runtime. They are never counted as times it needed a person and never lower the share done autonomously. The mean is that count divided by the tasks in the range.",
+  mindKinds:
+    "The times a person steered in the range by what each was, most first: rework (sent back at a gate), cancelled (task.cancelled) and message (message.sent). They add up to that number. A kind there was none of is left out.",
   notes:
-    "task.intervened events of the kind note, on the tasks in the range: something written down about a task. A note is not a hand. The mean is that count divided by the tasks in the range.",
+    "task.intervened events of the kind note, on the tasks in the range: something written down about a task. A note is not a time it needed a person. The mean is that count divided by the tasks in the range.",
   workBetweenInterrupts:
-    "Mean work between interrupts (after SEMI E10): the tasks that ended in the range, divided by the interrupts among them. An interrupt is a failed task or a completed task with at least one hand. There is no value when there was no interrupt.",
+    "Mean work between interrupts (after SEMI E10): the tasks that ended in the range, divided by the interrupts among them. An interrupt is a failed task or a completed task that needed a person at least once. There is no value when there was no interrupt.",
   interruptsFailed:
-    "Interrupts that were failures: tasks whose last terminal event in the range set the status failed, with or without a hand.",
+    "Interrupts that were failures: tasks whose last terminal event in the range set the status failed, whether or not a person had stepped in.",
   interruptsAssisted:
-    "Interrupts that were assists: completed tasks in the range with at least one hand, each counted once however many hands it had.",
-  days: "One point for each UTC day the range touches, over the tasks in the range that ended on that day: how many ended, completed, failed and were cancelled, how many had a hand, their changes of mind, the share done autonomously and the mean work between interrupts, each as defined for the range. An act counts on the day its task ended, not the day it was made. The first and the last day hold only what is inside the range; all time starts on the day the first task ended. A day on which no task ended has no share and no mean.",
+    "Interrupts that were assists: completed tasks in the range that needed a person, each counted once however often it did.",
+  days: "One point for each UTC day the range touches, over the tasks in the range that ended on that day: how many ended, completed, failed and were cancelled, how many needed a person, how often they did, how often a person steered them, the share done autonomously and the mean work between interrupts, each as defined for the range, and the share done autonomously over the seven days that end with that day, which reads the days before the range as well. An act counts on the day its task ended, not the day it was made. The first and the last day hold only what is inside the range; all time starts on the day the first task ended. A day on which no task ended has no share and no mean.",
 } as const satisfies Record<string, string>;

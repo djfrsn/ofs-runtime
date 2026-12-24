@@ -1,0 +1,388 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/autonomy.css";
+
+/* The numbers in one row; those that do not fit go to a line of their own. */
+.ofs-autonomy-tiles,
+.ofs-autonomy-cards {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--ofs-space-4);
+}
+
+.ofs-autonomy-tile {
+  display: flex;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--ofs-size-autonomy-tile-height);
+  flex: 1 1 var(--ofs-size-autonomy-tile);
+  flex-direction: column;
+  padding: var(--ofs-space-4);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-size-mark);
+}
+
+.ofs-autonomy-tile[data-look="lead"] {
+  flex: 1.4 1 var(--ofs-size-autonomy-lead);
+}
+
+.ofs-autonomy-tile[data-look="uncounted"],
+.ofs-autonomy-card[data-look="uncounted"] {
+  background: var(--ofs-surface-node);
+}
+
+.ofs-autonomy-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+
+/* The label and its button: the card of what it means opens at its start. */
+.ofs-autonomy-label {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-space-1);
+}
+
+/* A line of its own, as high as the heading and no higher. */
+.ofs-autonomy-card-head .ofs-autonomy-label {
+  display: flex;
+}
+
+.ofs-autonomy-name {
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-autonomy-about {
+  display: inline-flex;
+  width: var(--ofs-size-hit);
+  height: var(--ofs-size-hit);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: var(--ofs-pad-autonomy-about);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ofs-ink-400);
+  cursor: pointer;
+}
+
+.ofs-autonomy-about-icon {
+  display: inline-flex;
+  width: var(--ofs-size-autonomy-about);
+  height: var(--ofs-size-autonomy-about);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-autonomy-about);
+}
+
+.ofs-autonomy-about-icon > .kit-icon {
+  width: var(--ofs-size-hint-icon);
+  height: var(--ofs-size-hint-icon);
+}
+
+.ofs-autonomy-about:is(:hover, [aria-describedby], [data-force="hover"] *)
+  .ofs-autonomy-about-icon {
+  background: var(--ofs-surface-hover);
+  color: var(--ofs-ink-800);
+}
+
+/* The ring is around what is drawn, and not around the room a hand has. */
+.ofs-autonomy-about:is(:focus-visible, [data-force="focus"] *) {
+  outline: none;
+}
+
+.ofs-autonomy-about:is(:focus-visible, [data-force="focus"] *)
+  .ofs-autonomy-about-icon {
+  outline: var(--ofs-focus-ring);
+}
+
+.ofs-autonomy-uncounted {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: var(--ofs-size-pill);
+  flex: none;
+  align-items: center;
+  padding: var(--ofs-pad-autonomy-pill);
+  border: var(--ofs-border-width) solid var(--ofs-line-group);
+  border-radius: var(--ofs-radius-pill);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-pill-small);
+  white-space: nowrap;
+}
+
+/* A height of its own, so a word in place of the number takes the room of the number. */
+.ofs-autonomy-value {
+  display: flex;
+  min-height: var(--ofs-size-autonomy-value-line);
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin-top: var(--ofs-space-2);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-autonomy-value);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: 0 var(--ofs-size-head-gap);
+  letter-spacing: var(--ofs-text-autonomy-tracking);
+}
+
+.ofs-autonomy-tile[data-look="lead"] .ofs-autonomy-value {
+  min-height: var(--ofs-size-autonomy-lead-line);
+  font: var(--ofs-text-autonomy-lead);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+.ofs-autonomy-tile:is([data-look="uncounted"], [data-quiet="true"])
+  .ofs-autonomy-value {
+  color: var(--ofs-ink-400);
+}
+
+.ofs-autonomy-value > .kit-in-place {
+  font: var(--ofs-text-body);
+  letter-spacing: var(--ofs-text-body-tracking);
+}
+
+.ofs-autonomy-moved {
+  color: var(--ofs-status-fail-ink);
+  font: var(--ofs-text-note);
+  font-weight: var(--ofs-text-label-weight);
+  letter-spacing: 0;
+  line-height: var(--ofs-line-single);
+  white-space: nowrap;
+}
+
+.ofs-autonomy-moved[data-good="true"] {
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-autonomy-note {
+  min-height: var(--ofs-size-mark);
+  margin-top: var(--ofs-space-1);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+}
+
+/* A card of the section: its heading, a line under it, and what it holds. */
+.ofs-autonomy-card {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--ofs-pad-autonomy-card);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-autonomy-cards > .ofs-autonomy-card {
+  flex: 1 1 var(--ofs-size-autonomy-card);
+}
+
+.ofs-autonomy-wide {
+  min-width: 0;
+  flex: 1 0 100%;
+}
+
+.ofs-autonomy-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ofs-space-3);
+}
+
+.ofs-autonomy-card-head > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.ofs-autonomy-card-head > .ofs-autonomy-value {
+  margin-top: 0;
+  color: var(--ofs-ink-400);
+}
+
+.ofs-autonomy-title {
+  margin: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-card-title);
+  line-height: var(--ofs-size-line-row);
+}
+
+.ofs-autonomy-under {
+  margin-top: var(--ofs-space-1);
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-size-mark);
+}
+
+/* What was done by kind: its name, a bar, how many, and how many for each task. */
+.ofs-autonomy-rows {
+  margin: var(--ofs-space-autonomy-list) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-autonomy-rows > li {
+  display: flex;
+  min-height: var(--ofs-size-autonomy-row);
+  align-items: center;
+  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-autonomy-row-name {
+  width: var(--ofs-size-autonomy-name);
+  flex: none;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-autonomy-bar {
+  overflow: hidden;
+  height: var(--ofs-size-progress);
+  flex: 1;
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-surface-muted);
+}
+
+.ofs-autonomy-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-chart-orange);
+}
+
+.ofs-autonomy-card[data-look="uncounted"] .ofs-autonomy-bar > span {
+  background: var(--ofs-count-line);
+}
+
+.ofs-autonomy-count {
+  min-width: var(--ofs-size-autonomy-count);
+  flex: none;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-label);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+  text-align: end;
+}
+
+.ofs-autonomy-count[data-none="true"] {
+  color: var(--ofs-ink-400);
+}
+
+.ofs-autonomy-card[data-look="uncounted"]
+  .ofs-autonomy-count:not([data-none="true"]) {
+  color: var(--ofs-ink-700);
+}
+
+.ofs-autonomy-count > a {
+  border-radius: var(--ofs-radius-xs);
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--ofs-line-group);
+  text-underline-offset: var(--ofs-size-autonomy-underline);
+  transition: color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-autonomy-count > a:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-banner-fail-link);
+  text-decoration-color: currentcolor;
+}
+
+.ofs-autonomy-end {
+  width: var(--ofs-size-autonomy-end);
+  flex: none;
+  color: var(--ofs-ink-300);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+  text-align: end;
+}
+
+/* Nobody was needed: a tile with a hand on the quiet ground. */
+.ofs-autonomy-none {
+  display: flex;
+  align-items: center;
+  margin-top: var(--ofs-space-4);
+  padding: var(--ofs-pad-autonomy-none);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-autonomy-list);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-autonomy-none-tile {
+  display: inline-flex;
+  box-sizing: border-box;
+  width: var(--ofs-size-autonomy-none-tile);
+  height: var(--ofs-size-autonomy-none-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-autonomy-none-tile > .kit-icon {
+  width: var(--ofs-size-autonomy-none-icon);
+  height: var(--ofs-size-autonomy-none-icon);
+}
+
+.ofs-autonomy-none-title {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-autonomy-none);
+}
+
+.ofs-autonomy-none-text {
+  margin-top: var(--ofs-size-nudge);
+}
+
+.ofs-autonomy-words {
+  margin: var(--ofs-space-autonomy-list) 0 0;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-line-single);
+}
+
+/* Over the numbers when there are too few tasks behind them. */
+.ofs-autonomy-few {
+  display: flex;
+  align-items: flex-start;
+  padding: var(--ofs-pad-autonomy-few);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-size-head-gap);
+}
+
+.ofs-autonomy-few > p {
+  margin: 0;
+}
+
+.ofs-autonomy-few strong {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-autonomy-few > .kit-icon {
+  margin-top: var(--ofs-border-width);
+  color: var(--ofs-ink-500);
+}
+
+/*
+ * In a sentence a link has a line under it: its colour alone does not tell it from the words. The
+ * colour is the accent as it is on a fill, where the accent itself is too light to read.
+ */
+.ofs-autonomy-few a {
+  color: var(--ofs-banner-fail-link);
+  text-decoration: underline;
+  text-underline-offset: var(--ofs-size-autonomy-underline);
+}

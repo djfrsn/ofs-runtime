@@ -1,10 +1,15 @@
 /**
- * The issue that asks for a fix of a slow test file: it must be one the factory's poll turns into
- * a task with criteria, and the same file must not be asked for twice.
+ * The issues that ask for a fix of a slow test file or suite: each must be one the factory's poll
+ * turns into a task with criteria, and the same thing must not be asked for twice.
  */
 import { describe, expect, it } from "vitest";
 import { itemsOf } from "../../factory/poll/issues.mjs";
-import { alreadyAsked, FIX_LABEL, fixIssue } from "../../quality/time-issue.ts";
+import {
+  alreadyAsked,
+  FIX_LABEL,
+  fixIssue,
+  suiteIssue,
+} from "../../quality/time-issue.ts";
 
 const PIN = { job: "tests", margin: 0.25, fileSeconds: 32, totalSeconds: 100 };
 const SLOW = { name: "test/exec/slow.test.ts", seconds: 33.72 };
@@ -43,5 +48,37 @@ describe("the issue for a file over its pin", () => {
       alreadyAsked(fixIssue("gate-windows", SLOW, PIN, RUN), [issue]),
     ).toBe(false);
     expect(alreadyAsked(issue, [])).toBe(false);
+  });
+});
+
+describe("the issue for a suite over its budget", () => {
+  const total = "1225.3 s over 482 files, pinned 1206 s";
+  const slow = ["   26.9 s  test/a.test.ts", "   24.5 s  test/b.test.ts"];
+  const issue = suiteIssue("gate-linux", total, slow, PIN, RUN);
+
+  it("becomes a task of the factory that names the slowest files", () => {
+    const [item] = itemsOf([
+      {
+        number: 10,
+        ...issue,
+        html_url: "https://example.test/issues/10",
+        author_association: "NONE",
+        user: { login: "github-actions[bot]", type: "Bot" },
+        labels: [{ name: FIX_LABEL }],
+      },
+    ]);
+    expect(item?.request).toContain(total);
+    expect(item?.request).toContain(slow.join("\n"));
+    expect(item?.criteria).toHaveLength(3);
+  });
+
+  it("is asked for once for each suite, beside the issue for a file", () => {
+    const later = suiteIssue("gate-linux", "1300 s", [], PIN, "other");
+    expect(alreadyAsked(later, [issue])).toBe(true);
+    const windows = suiteIssue("gate-windows", total, slow, PIN, RUN);
+    expect(alreadyAsked(windows, [issue])).toBe(false);
+    expect(alreadyAsked(issue, [fixIssue("gate-linux", SLOW, PIN, RUN)])).toBe(
+      false,
+    );
   });
 });
