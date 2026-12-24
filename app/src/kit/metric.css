@@ -51,7 +51,8 @@ span.ofs-figure:hover {
   line-height: var(--ofs-line-single);
 }
 
-.ofs-kpi-label > span,
+/* Not the place a tooltip opens in, which is a span here too: it would cut the tooltip off. */
+.ofs-kpi-label > span:not(.kit-tooltip-place),
 .ofs-kpi-note {
   overflow: hidden;
   min-width: 0;
