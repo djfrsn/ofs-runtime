@@ -52,6 +52,14 @@ older server:
 | `previous` (`from`, `to`, `tasks`, `total`, `denials`) | The same report over the period before: as many whole calendar days as the range, ending where the range starts. Absent for all time |
 | `worker=<name>` in the request, `worker` in the answer | Only the tasks whose last stage turn ran on that worker, in the range and in the period before |
 | `workers` | The names of the workers the factory's tasks ran on, whatever the range and before `worker` narrows them: what the filter offers. Without it the filter is off |
+| `hands`, `changesOfMind`, `notes` (of `total`, of each group and of `previous.total`) | How often the factory needed a hand, the acts that may be a change of mind, and the notes: each a count with its tasks, and its mean for each task that ended |
+| `workBetweenInterrupts` (`mean`, `failed`, `assisted`; in the same places) | The tasks that ended for each interrupt, and the two kinds of interrupt it divides by. `mean` is null when there was none |
+| `days` | One point for each UTC day the range touches: `day`, `tasks`, `completed`, `failed`, `cancelled`, `withHand`, `changesOfMind`, `clean` and `workBetweenInterrupts`; the last two are null on a day no task ended. Of the whole range, whatever the split, and narrowed by `worker` |
+
+The page does not draw the last three rows yet. What each number means is in the answer's
+`definitions` and in [`ui.md`](../ui.md). **Done autonomously** (`clean`) is the share of the tasks
+that ended that completed with no hand. Work sent back at a gate is a change of mind and does not
+lower it (`D-hands-1`).
 
 Two of the numbers are put together in the page from what the server sends: Tasks finished is the
 server's count of tasks in the range, and Interventions per task is the sum of its four means (gate
@@ -84,7 +92,7 @@ Drawn and not built yet, or not as the board has them:
 | The tasks behind a time, a share or a rate | Only a count is a link; a median has no list of tasks |
 | A link from a number with a great many tasks | An address longer than 6,000 characters is not written, since a reload of it would be refused; the count then stands without a link |
 | Failed tasks resolved by hand, rejected outputs, the cost of the completed tasks, what each table's number means, the days a range covers, whether the page is live | The runtime has them and the board has no place for them, so they are off this page; `ofs ui` shows them under Numbers |
-| Numbers by day | The numbers read has no series over time, and the Reliability board draws none |
+| Numbers by day | The numbers read has them (`days`); the Reliability board draws none |
 | The numbers of every factory together | The design's Metrics is of one factory; `ofs ui` still has the scope of all |
 
 At 1440 pixels wide the content is 1103 wide and starts 34 from the sidebar; the cards are 16 apart,

@@ -66,8 +66,8 @@ describe("GET /api/numbers", () => {
     expect(n.total.interventions.gateAnswersPerson.count.tasks).toEqual([
       task("completed"),
     ]);
-    // Three of the seven that ended: the failed and the cancelled one count against it.
-    expect(n.total.clean.share.value).toBe(3 / 7);
+    // Four of the seven that ended: the failed, the cancelled and the retried one count against it.
+    expect(n.total.clean.share.value).toBe(4 / 7);
     expect(n.total.clean.of).toBe(7);
     expect(n.total.timeToCompletion.p90.value).toBe(16_230_000);
     expect(n.total.rework.failedChecks.map((c) => c.name)).toEqual([
@@ -75,11 +75,56 @@ describe("GET /api/numbers", () => {
     ]);
     expect(n.denials.map((d) => d.value)).toEqual([3, 3]);
   });
+});
 
+describe("GET /api/numbers, how often the factory needed a hand", () => {
+  it("says how often the factory needed a hand, and gives it by day", async () => {
+    const factory = fixture.manifest.factories.storefront.id;
+    for (const query of ["", `?factory=${factory}`]) {
+      const n = await numbers(query);
+      const { hands, changesOfMind, notes, workBetweenInterrupts } = n.total;
+      expect(hands?.count).toEqual({ value: 1, tasks: [task("retried")] });
+      // The answer that sent the work back, and the cancel.
+      expect(changesOfMind?.count).toEqual({
+        value: 2,
+        tasks: [task("cancelled"), task("kickback")].toSorted(),
+      });
+      expect(notes?.count.value).toBe(0);
+      expect(workBetweenInterrupts?.failed.tasks).toEqual([task("failed")]);
+      expect(workBetweenInterrupts?.assisted.tasks).toEqual([task("retried")]);
+      // One failed task and one that had a hand.
+      expect(workBetweenInterrupts?.mean.value).toBe(n.tasks / 2);
+      expect(n.days).toHaveLength(7);
+      expect(n.days?.[0]?.day).toBe("2026-03-02");
+      expect(n.days?.reduce((sum, day) => sum + day.tasks, 0)).toBe(n.tasks);
+      // Nothing ended on the last day of the range.
+      expect(n.days?.[6]).toEqual({
+        day: "2026-03-08",
+        tasks: 0,
+        completed: 0,
+        failed: 0,
+        cancelled: 0,
+        withHand: 0,
+        changesOfMind: 0,
+        clean: null,
+        workBetweenInterrupts: null,
+      });
+    }
+  });
+});
+
+describe("GET /api/numbers", () => {
   it("sends one line per number, exactly as src/numbers computes it", async () => {
     const n = await numbers();
     expect(n.definitions).toEqual({ ...NUMBER_DEFINITIONS });
     for (const key of [
+      "hands",
+      "changesOfMind",
+      "notes",
+      "workBetweenInterrupts",
+      "interruptsFailed",
+      "interruptsAssisted",
+      "days",
       "range",
       "scope",
       "split",
