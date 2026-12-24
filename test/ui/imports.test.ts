@@ -70,6 +70,7 @@ const HUMAN_ONLY = [
   "measure/label-write.ts",
   "exec/gates.ts",
   "exec/interventions.ts",
+  "exec/message-send.ts",
   "exec/factory-accept.ts",
   "exec/index.ts",
   // The CLI modules that reach the human-only ones (371).
@@ -202,6 +203,7 @@ describe("import graph of the control room", () => {
       "runtime/human: cancelTask",
       "runtime/human: dismissImprovement",
       "runtime/human: retryTask",
+      "runtime/human: sendMessage",
       "runtime/label: labelSample",
       "runtime/records: LookupError",
       "runtime/resolve: resolveTask",

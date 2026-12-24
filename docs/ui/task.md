@@ -40,8 +40,9 @@ On the left, from top to bottom:
   card "Nothing has run yet" instead, and one that is starting a card with the stage it starts at
   and the stages ahead, each with its description from the factory's file. A completed task has one line over the list: how long it took,
   and how many stages, gates and workers.
-- **The place of a reply** to the worker, switched off; before the first stage has begun, one line
-  that says a reply can be written then.
+- **The box of a reply** to the worker, with the messages that wait over it
+  ([below](#a-message-to-a-worker)); before the first stage has begun, one line that says a reply can
+  be written then.
 
 A queued task whose machine has no runner alive has a strip over the page that says so, with
 **Start runner**: it starts one for a session that acts as a person, and shows `ofs start` to
@@ -125,7 +126,7 @@ of these buttons is off and says nothing; where it does not answer, each opens i
 a session that may not. While a command is sent its button turns and no other
 is taken. After it, the page reads the task again and shows what that read
 says; where the task goes on and no runner is alive, a toast says so with `ofs start`. A refusal
-stands under the buttons with the command, except one that says the task is not as the page showed
+stands under the buttons with the command (a message is refused [in its box](#a-message-to-a-worker)), except one that says the task is not as the page showed
 it (404 or 409), which is a toast over the task as it now is.
 
 What the design has and the control room cannot do yet is drawn where it belongs, switched off, with
@@ -144,7 +145,8 @@ the tooltip "Not built yet":
 | **Queue** | The facts of a queued task | Its place among the queued tasks, which the task's answer does not say |
 | **Keep the old definition for this task** | The card of a held task | Go on under the files the task started with |
 | **View changes** | The card of a held task | What changed in the factory's files |
-| The reply, its history, its file and its send button | Under what happened | Write to the worker |
+| The clock and **Add a file** in the reply | Under what happened | Choose whether a message waits for the turn or interrupts it; attach a file |
+| **Cancel** of a message that waits | Under what happened | Take it back before it is delivered |
 | **Scorers**, **Summary** | A completed task | Each is a card that says "Not built yet" |
 
 **Criteria at a gate.** Where the server says an answer may change the task's criteria
@@ -335,9 +337,37 @@ opened**, and a ring of dashes with "not opened" at its step of the path: neithe
 person's answer. A server without the route, or one that does not answer it, is read as naming none,
 and the page is the page it was.
 
+## A message to a worker
+
+The box at the foot of the page sends what `ofs say` sends (`POST /api/act/task/say`,
+[`cli.md`](../cli.md)), to the worker it names. **Enter** sends and **Shift+Enter** breaks the line;
+the button is on once there are words. While the message is sent the button's mark pulses, the
+words cannot be changed and no second one goes. When the server has taken it the words go and the
+message shows where it stands. A refusal leaves the words, with the server's reason and the
+command under them.
+
+The page reads `/api/task/<id>/messages`: the messages of the task, oldest first, each with who
+sent it, to which worker, when, and when it was delivered; and `reply`, whom a message sent now
+would go to or why the task takes none, by the rule the command is held to (`recipientOf`,
+`src/exec/message-rule.ts`).
+
+| The message | Where it stands |
+| --- | --- |
+| Waits for the worker's next prompt | Over the box, with an edge of dashes: "Queued". It counts as delivered when the turn that carries it ends, as in `ofs show` |
+| Was delivered | Among what happened, at the time it was sent, with when it was delivered |
+| Was not delivered before the task ended | The same place, and it says so |
+
+No message interrupts a turn, and the line at the foot of the box says when one reaches the worker:
+with its next prompt, after a turn under way; if the task gives it one, where the task waits at a
+gate or is held; or when a runner is back. The box is off, with the reason, for a task that has
+ended and one whose stages have had no agent, in the sentence of `ofs say`. On a server that only
+reads, and for a delegate, it is off and **Send from a terminal** opens the command with the
+server's reason. A server without the read is one that takes no message.
+
 ## Parts the runtime cannot fill yet
 
-Checkpoints, a thread with a worker (a queued message, an interrupt, a blocked worker, reopening)
+Checkpoints, the rest of a thread with a worker (taking a message back, an interrupt, a blocked
+worker, reopening)
 and a policy's assessment of a gate are drawn in the workbench only, from made-up answers of the
 reads they will have. Each read's shape stands beside where its handler will be, marked as not
 served (`src/ui/server/api/checkpoint-types.ts`, `thread-types.ts`, `autonomy-types.ts`); the page's

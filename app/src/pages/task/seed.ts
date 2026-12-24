@@ -4,6 +4,7 @@ import type {
   GateView,
   StageVisitView,
 } from "../../../../src/ui/server/api-types.ts";
+import type { TaskMessageView } from "../../../../src/ui/server/api/messages-types.ts";
 import type { TaskDetailView, TaskResponse } from "./seed-types.ts";
 import {
   madeUpCost,
@@ -11,6 +12,8 @@ import {
   madeUpId,
   minutesAgo,
 } from "../../data/made-up.ts";
+import { messagesPath } from "./messages.ts";
+import { messagesOf, older } from "./seed-reply-to.ts";
 import type { MapData } from "./reads.ts";
 
 const SHOP = { id: madeUpId("storefront", 0), name: "storefront" };
@@ -465,11 +468,16 @@ export interface Made {
   readonly answers: ReadonlyMap<string, object>;
 }
 
-/** What the made-up server answers for a task: the task, and the map of its factory. */
-export const made = (view: TaskDetailView, map: MapData = MAP): Made => ({
+/** What the made-up server answers for a task: the task, its messages, and its factory's map. */
+export const made = (
+  view: TaskDetailView,
+  map: MapData = MAP,
+  messages?: readonly TaskMessageView[],
+): Made => ({
   at: `tasks/${view.id}`,
   answers: new Map<string, object>([
     [taskPath(view.id), answer(view)],
+    [messagesPath(view.id), messagesOf(view, messages)],
     [MAP_PATH, map],
   ]),
 });
@@ -485,5 +493,5 @@ export const STATES = {
   complete: made(COMPLETE),
   longNames: made(LONG_NAMES),
   // The files of the factory do not validate: its map has no blueprint.
-  fieldsAbsent: made(fieldsAbsent(), {}),
+  fieldsAbsent: older(made(fieldsAbsent(), {})),
 } as const;

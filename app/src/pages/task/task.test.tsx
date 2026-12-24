@@ -119,7 +119,7 @@ test("a gate this session may not answer shows the command of the first answer, 
 
 test("what is not built is drawn, switched off: no link, and it says so", async () => {
   await open("complete");
-  const off = ["Rename the task", "Artifacts", "Send the reply", "Add a file"];
+  const off = ["Rename the task", "Artifacts", "When you send", "Add a file"];
   for (const name of off) {
     const [control] = screen.getAllByRole(
       name === "Artifacts" ? "tab" : "button",

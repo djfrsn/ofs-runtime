@@ -243,6 +243,7 @@ describe("no answer names a folder of this machine", () => {
       found.push(...(await pathsIn(`/api/task/${task}`)));
       found.push(...(await pathsIn(`/api/task/${task}/events`)));
       found.push(...(await pathsIn(`/api/task/${task}/closed-gates`)));
+      found.push(...(await pathsIn(`/api/task/${task}/messages`)));
       found.push(...(await pathsIn(`/api/task/${task}/evidence`)));
       found.push(...(await pathsIn(`/api/task/${task}/verify`)));
       const course = `/api/task/${task}/course`;
