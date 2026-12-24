@@ -442,6 +442,11 @@ blueprint:
           # price is one turn when `land` sends the task here to take in main. With the early
           # checks off, `true` saves that turn again.
           reuse: false
+          # The recording of a changed page goes on the pull request, and no other document of the
+          # task: whoever can read the pull request can read it (D-walkthrough-9). To stop
+          # publishing it, take these two lines out; the task keeps its recording either way.
+          artifacts:
+            documents: [walkthrough.html]
           # How a pull request is opened when there is none. One the early checks opened stays a
           # draft until the landing takes it out (factory/land/queue.mjs).
           draft: false
