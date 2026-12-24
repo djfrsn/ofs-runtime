@@ -1063,6 +1063,9 @@ runtime: it is three stages of [`factory/`](../factory/factory.yaml) and the scr
 | `review` | off, the default of the option | Nothing is pushed and no pull request is opened before the delivery. The three stages are never entered |
 | `early_checks` | wait | The checks start before the review, and the task waits for the review and the checks. This repository's own factory is set to this, because its runners cost nothing |
 
+Where this section says that the task goes to `deliver`, it goes there by way of `pages_changed`
+([The walkthrough of a page](#the-walkthrough-of-a-page)).
+
 There is no third value that does not wait. The only later place that reads the forge's checks is
 the landing, and it reads those of the commit the delivery pushed: without the wait a failure
 would still come back after the gate, which is what the option is there to prevent
@@ -1131,6 +1134,59 @@ after a crash repeats safely (`rerun: true`); the early delivery has [the crash
 rule](#the-crash-rule) of every delivery. It has run against a fake forge only: the words of
 `gh run view --job <id> --log-failed`, `gh pr ready` and the read of who made a pull request a
 draft are not verified against GitHub.
+
+## The walkthrough of a page
+
+Whoever follows this repository's own factory sees a changed page of the control room being used: a
+short recording with captions, attached to the task and published with its pull request
+([Pull request artifacts](#pull-request-artifacts)). Like the early checks this is no setting of
+the runtime. It is two command stages of [`factory/`](../factory/factory.yaml) between the approval
+and `deliver`, and the scripts in `factory/walkthrough/`; no model is called
+(D-walkthrough-1). To turn it off, write `deliver` for `pages_changed` in the two edges that name it.
+
+1. **The steps.** The implementer of a change a person can see gives `walkthrough` in its outputs:
+   two to eight steps as data, each with a caption and, where there is one, the criterion it
+   shows ([`implement.md`](../factory/stages/implement.md)). A step opens an address of the
+   workbench or of the browser tests' made-up home, clicks or types at a part named by its role and
+   name, presses a key, or waits for a part.
+2. **`pages_changed`** lists the files the task changed under `app/src`, tests left out. With none
+   the task goes to `deliver`.
+3. **`walkthrough`** builds the page, serves it as the browser tests do, and plays the steps in the
+   installed Chrome (`OFS_UI_BROWSER` names another). Each step is shown for four seconds or more,
+   the whole for 20 to 40 seconds.
+
+**The document** (`walkthrough.html`) holds the recording with each caption under the picture, the
+steps with the time each begins, the commit, and a still before and after the change of each
+address that the commit the branch was cut from has too. A document is at most 2 MiB; the recording
+and the stills are held to 1,000,000 bytes, a third more as text, so that the recordings of six
+rounds fit in what a task may hold (D-walkthrough-7).
+
+| Kind | Pictures | |
+| --- | --- | --- |
+| `standard`, the default | 15 a second | |
+| `motion`, for a changed animation | 60 a second | and once more at a quarter of the speed |
+
+The page's clock stands still while a picture is taken, so a busy machine takes longer and misses
+none (D-walkthrough-5). The document says how many the browser did not give.
+
+**With ffmpeg** on the `PATH` the recording is H.264 in MP4. Without it, or when it fails, the
+browser writes the recording, in as much time as it lasts, and when that is too large the document
+shows a picture of each step. The document says which. Nothing is downloaded or installed for it.
+
+**When something is missing** the task goes on (D-walkthrough-3). A step whose part is not on the
+page within five seconds is marked in the document and the next one is played. Without a browser,
+or when the pages cannot be built, the document holds the captions and the reason. Without a
+walkthrough there is no document. The outputs of the stage name each in `missing`, with the
+seconds each part of the work took.
+
+**What it costs a task.** One that changes no page: about 0.04 seconds of a command. One that
+does, on the 30-core machine with other tasks running: 19 seconds for a standard recording of 20
+seconds (0.6 MB), 41 for one of 40 seconds (1.2 MB), and 57 for a motion one of 20 seconds
+(1.2 MB), half of it or more for the pictures. On a busier machine a standard one took 33 and a
+motion one 84. It takes 3 units of the work pool, and waits for them as any command does.
+
+**A restart.** Each run starts from nothing, in `test-output/`, and writes the same files again
+(`rerun: true`); the document is attached once, when the command has ended the stage.
 
 ## Landing
 

@@ -45,6 +45,7 @@ describe("factory/ when main is red", BESIDE, () => {
       "mend",
       "implement",
       "review",
+      "pages_changed",
       "deliver",
       "ship",
     ]);
