@@ -220,7 +220,7 @@ test("marking resolved needs a note and a commit that is one, asks once, and sen
       { task: "t-fail1", note: "fixed by hand", commit: "c41a9b2" },
     ],
   ]);
-  expect(main().textContent).toContain("FailedResolved");
+  expect(main().textContent).toContain("Finished by handManual");
   expect(screen.queryByRole("button", { name: "Mark resolved" })).toBeNull();
 });
 

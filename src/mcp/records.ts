@@ -306,6 +306,8 @@ interface AgentTaskProgress extends AgentTaskState {
    * turn ends.
    */
   turnEffort?: string[];
+  /** The findings of the last run that recorded any, and how many runs did (docs/guarantees.md). */
+  findings?: TaskDetail["findings"];
 }
 
 /** The effort of the task's turns, counted and per turn, as `get_task` carries them. */
@@ -373,6 +375,7 @@ export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
       progress.estimatedCostUsd = task.cost.estimatedUsd;
     progress.cost = costTotalsText(task.cost);
   }
+  if (task.findings !== undefined) progress.findings = task.findings;
   return {
     ...progress,
     ...effortOf(task.reportedEffort),

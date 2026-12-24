@@ -458,11 +458,10 @@ describe("a message while the last check runs", () => {
       'while (!existsSync("go") && Date.now() < end)',
       "  await new Promise((r) => setTimeout(r, 10));",
       'process.exitCode = existsSync("go") ? 0 : 1;',
-      "",
     ].join("\n");
     const bench = new Bench(
       factoryOf({
-        implement: { checks: [{ name: "slow", run: "node wait.mjs" }] },
+        implement: { checks: [{ run: "node wait.mjs", findings: true }] },
       }),
       [
         {
@@ -495,5 +494,7 @@ describe("a message while the last check runs", () => {
     expect(types.indexOf("message.delivered")).toBeLessThan(
       types.indexOf("output.accepted"),
     );
+    // Neither run of the check loses the event of its output to the message.
+    expect(types.filter((t) => t === "findings.recorded")).toHaveLength(2);
   });
 });

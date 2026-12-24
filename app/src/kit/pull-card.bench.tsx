@@ -1,28 +1,10 @@
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
-import {
-  PullCard,
-  PullCheckOff,
-  PullChecks,
-  PullOff,
-  PullStack,
-} from "./pull-card.tsx";
+import { PullCard, PullStack } from "./pull-card.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import { StageList } from "./stage-list.tsx";
 
 /** The pull request under the one shown. */
 const UNDER = `#${129}`;
-
-const rest = (number: number) => (
-  <>
-    <PullOff text="Show PR description" about="the pull request's own words" />
-    <PullChecks
-      title={`CI checks on #${number}`}
-      note="not read from the forge"
-    >
-      <PullCheckOff text="The checks of the pull request, one a row" />
-    </PullChecks>
-  </>
-);
 
 const PULL_CARD_STATES: readonly BenchState[] = [
   {
@@ -40,9 +22,7 @@ const PULL_CARD_STATES: readonly BenchState[] = [
           tone="ok"
           url="https://github.com/example-org/storefront/pull/132"
           view="View on GitHub"
-        >
-          {rest(132)}
-        </PullCard>
+        />
       </StageList>
     ),
   },
@@ -68,9 +48,23 @@ const PULL_CARD_STATES: readonly BenchState[] = [
               text="the pull request under it in the stack"
             />
           }
-        >
-          {rest(132)}
-        </PullCard>
+        />
+      </StageList>
+    ),
+  },
+  {
+    name: "merged",
+    draw: (surface) => (
+      <StageList label={`A merged one, on ${surface}`}>
+        <PullCard
+          number={132}
+          title="Build the search index at night"
+          where={<code>ofs/t-1</code>}
+          state="Merged"
+          tone="merge"
+          url="https://github.com/example-org/storefront/pull/132"
+          view="View on GitHub"
+        />
       </StageList>
     ),
   },
@@ -91,9 +85,7 @@ const PULL_CARD_STATES: readonly BenchState[] = [
           url="https://github.com/example-org/storefront/pull/1320456"
           view="View on GitHub"
           stack={<PullStack on={UNDER} text={LONG} />}
-        >
-          {rest(1320456)}
-        </PullCard>
+        />
       </StageList>
     ),
   },

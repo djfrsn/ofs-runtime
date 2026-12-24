@@ -38,7 +38,7 @@ import {
   type Agent,
 } from "./one-harness-kit.js";
 
-describe("a machine with one agent only", () => {
+describe.concurrent("a machine with one agent only", () => {
   it("the built-in harnesses are the three the smoke test runs on", () => {
     expect(Object.keys(builtinAdapters()).toSorted()).toEqual(AGENTS);
   });

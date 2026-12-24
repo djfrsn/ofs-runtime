@@ -5,6 +5,8 @@
  */
 
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
+import type { NearMatchView } from "./api/near-match-types.js";
+import type { StepInDetail, StepInRow } from "./api/step-ins-types.js";
 
 export type TaskStatus =
   | "queued"
@@ -299,7 +301,7 @@ export interface TaskHoldView {
   to?: string;
 }
 
-export interface TaskRowView {
+export interface TaskRowView extends StepInRow {
   factory: FactoryRefView;
   id: string;
   /**
@@ -349,6 +351,9 @@ export interface TaskResolvedView {
   repo?: string;
   note: string;
   by: string;
+  /** The delegate that resolved it, and the person it acted for. */
+  delegate?: string;
+  for?: string;
   at: string;
   /** Who resolved it. */
   actor?: ActorView;
@@ -557,7 +562,7 @@ export interface CriteriaProposalView {
   waiting: boolean;
 }
 
-export interface TaskDetailView extends TaskRowView {
+export interface TaskDetailView extends TaskRowView, StepInDetail {
   /** The latest criteria the factory proposed for the task; absent when it proposed none. */
   criteriaProposal?: CriteriaProposalView;
   /** Where the task's factory was read from; absent for a task created before it was recorded. */
@@ -606,6 +611,48 @@ export interface TaskDetailView extends TaskRowView {
   effort?: Record<string, string>;
   /** An `ofs start` process holds the lock: a task shown as `running` really has one running it. */
   runtimeAlive: boolean;
+  /** The last run's findings and how many runs there were; absent for a task without any. */
+  findings?: TaskFindingsView;
+  /** The commit that may hold this failed task's work; absent when none waits for an answer. */
+  nearMatch?: NearMatchView | undefined;
+}
+
+/** What the last command that declares `findings: true` printed (docs/guarantees.md). */
+export interface TaskFindingsView {
+  runs: number;
+  at: string;
+  stage?: string;
+  visit: number;
+  kind: "check" | "command";
+  /** `check <name>` or `stage <name>`. */
+  name: string;
+  /** The commit `before` was measured at. */
+  base?: string | undefined;
+  findings: FindingView[];
+  /** Why nothing was run. */
+  errors: string[];
+  /** Why the output could not be read; `findings` is then empty. */
+  unreadable?: string;
+}
+
+/** One guarantee of the application as that run found it. */
+export interface FindingView {
+  id: string;
+  kind: string;
+  status: "kept" | "broken" | "error";
+  says: string;
+  /** Null, with the reason beside it, when there is none; absent when no base was given. */
+  before?: number | null | undefined;
+  beforeReason?: string | undefined;
+  measured: number | null;
+  limit?: number | undefined;
+  /** On a ratchet, instead of `limit`. */
+  pin?: number | null | undefined;
+  /** Of the four numbers above. */
+  unit: string;
+  message: string;
+  command: string;
+  seconds: number;
 }
 
 /**
@@ -1649,6 +1696,8 @@ export interface RecentTaskView {
   status: TaskStatus;
   /** When the task's record last changed. */
   changedAt: string;
+  /** As in the list of tasks: absent for a task no person landed. */
+  finishedByHand?: StepInRow["finishedByHand"];
 }
 
 /** `GET /api/frame`: what the frame of the new control room shows of this machine. */

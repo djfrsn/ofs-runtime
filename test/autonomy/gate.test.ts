@@ -23,7 +23,7 @@ import {
   type AgentScript,
 } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
 /** Runs a task to its gate and returns what the policy said, and how often the judge was asked. */
 async function assess(script: AgentScript, autonomy = AUTONOMY) {
@@ -44,7 +44,7 @@ async function assess(script: AgentScript, autonomy = AUTONOMY) {
   };
 }
 
-describe("shadow mode changes nothing (AC1)", () => {
+describe.concurrent("shadow mode changes nothing (AC1)", () => {
   it.each([["no-person" as const], ["person" as const]])(
     "a policy that says %s leaves the same route as no policy",
     async (vote) => {
@@ -85,7 +85,7 @@ describe("shadow mode changes nothing (AC1)", () => {
   });
 });
 
-describe("steps 1 and 2 decide without the judge", () => {
+describe.concurrent("steps 1 and 2 decide without the judge", () => {
   it("AC2: a check that failed once", async () => {
     const { assessed, judged } = await assess({
       extra: [
@@ -174,7 +174,7 @@ describe("steps 1 and 2 decide without the judge", () => {
   });
 });
 
-describe("the judge", () => {
+describe.concurrent("the judge", () => {
   it("AC4: each vote is a conversation of its own, on the scorer's model and the default adapter, with the whole evidence and no agent's words", async () => {
     const { judged, assessed, repo } = await assess({});
     expect(judged).toHaveLength(3);
@@ -305,7 +305,7 @@ describe("the judge", () => {
   });
 });
 
-describe("the log and ofs show", () => {
+describe.concurrent("the log and ofs show", () => {
   it("AC6: the assessment names the gate, mode, result, step, facts, votes and policy", async () => {
     const { home, taskId, gateId, assessed } = await assess({
       votes: ["no-person", "person"],

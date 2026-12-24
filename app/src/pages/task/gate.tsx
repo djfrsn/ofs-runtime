@@ -14,6 +14,7 @@ import {
 import { Markdown } from "../../markdown.tsx";
 import { AnswerForm } from "./answer-form.tsx";
 import { acceptCommand, cancelCommand } from "./commands.ts";
+import { questionId } from "./question.ts";
 import type { HoldData, OpenGateData, TaskData } from "./reads.ts";
 import { ActButton, CANCEL_ASK, TaskActRefused, useTaskAct } from "./act.tsx";
 import { short } from "./state.tsx";
@@ -32,6 +33,7 @@ export function OpenGate(props: {
   )?.worker;
   return (
     <GateCard
+      id={questionId(gate)}
       name={gate.gate}
       after={gate.stage}
       waiting={durationText(between(gate.openedAt, now))}

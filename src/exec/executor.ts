@@ -85,6 +85,7 @@ import {
 } from "./finally-steps.js";
 import { stoppedFor, watchRun, workStopped } from "./cancel-watch.js";
 import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
+import { checkDetails, findingsEvents, findingsLimit } from "./findings.js";
 import {
   declaredWeight,
   type PausableLimits,
@@ -237,6 +238,13 @@ import {
 } from "./turn-guard.js";
 import { reportedContext, sessionConfigured } from "./turn-cost.js";
 import { toolTime } from "./turn-times.js";
+import { landingStages, mergedOutside } from "./intervention-landing.js";
+import {
+  branchTip,
+  inContext,
+  tipLeft,
+  withoutRepeats,
+} from "./intervention-noticed.js";
 import {
   checkStageOutputs,
   evidenceStartRefusal,
@@ -600,6 +608,8 @@ interface RunnerState {
   actor: Actor | undefined;
   /** Who stopped it, when a stop was asked for (`RunSignals.stoppedBy`). */
   stoppedBy: () => Actor | undefined;
+  /** The task's workspace, once it is prepared: where its branch is read when the run ends. */
+  workspace?: PreparedWorkspace;
 }
 
 /** `T` with every key whose value may be undefined made optional and its undefined removed. */
@@ -975,6 +985,8 @@ export class Executor {
     const branch = taskCreatedBranch(created);
     if (branch !== undefined) ask.branch = branch;
     const workspace = await prepareWorkspace(this.store, this.workspaces, ask);
+    runner.workspace = workspace;
+    await this.noticePush(taskId, runner, workspace);
     if (!(await this.setup(taskId, runner, at, signals))) return;
     while (!stopping()) {
       const task = this.taskRecord(taskId);
@@ -1005,6 +1017,36 @@ export class Executor {
       this.steps += 1;
       this.onStep?.({ taskId, step: commit.step, count: this.steps });
     }
+  }
+
+  /**
+   * Before a run works on the task's branch: records commits it got since the last run let go of
+   * it. No worker and no command of the task ran in between, so they are none of the task's own
+   * (docs/delivery.md, "What the runtime notices"). Git is started only when the branch moved.
+   */
+  private async noticePush(
+    taskId: string,
+    runner: RunnerState,
+    workspace: PreparedWorkspace,
+  ): Promise<void> {
+    const before = tipLeft(this.store, taskId);
+    const tip = before === undefined ? undefined : branchTip(workspace);
+    if (before === undefined || tip === undefined || tip === before) return;
+    const { worktreePush } = await import("../deliver/pushed.js");
+    const found = await worktreePush(this.commands, workspace.cwd, {
+      before,
+      tip,
+      events: this.store.eventsOf(taskId, ["task.intervened"]),
+    });
+    this.store.transaction(() => {
+      const lease = this.store.leaseOwner(taskId);
+      if (!lease || lease.owner !== runner.owner)
+        throw new LeaseLostError(taskId);
+      const events = withoutRepeats(this.store, taskId, found);
+      if (events.length === 0) return;
+      if (!runner.started) this.appendRunnerEvent(taskId, runner, "started");
+      this.store.append(taskId, events, { runId: rootRunId(taskId) });
+    });
   }
 
   /**
@@ -1230,7 +1272,7 @@ export class Executor {
       this.store.append(
         taskId,
         [
-          ...commit.events,
+          ...withoutRepeats(this.store, taskId, commit.events),
           newEvent("step.committed", {
             step: commit.step,
             status,
@@ -1262,6 +1304,8 @@ export class Executor {
         runner: runner.owner,
         status,
       };
+      const tip = runner.workspace && branchTip(runner.workspace);
+      if (tip !== undefined) payload.branchTip = tip;
       // Only a stop ends a run whose task could go on; any other end is the task's own.
       if (status === "running" || status === "queued")
         noteActor(payload, runner.stoppedBy());
@@ -2488,6 +2532,7 @@ export class Executor {
             timeoutMs: spec.timeoutSeconds * 1000,
             signal: rs.signal,
             cpu: held !== undefined,
+            stdoutLimit: findingsLimit(spec.findings),
             // The cleaned environment and the variables the runtime resolved for this command,
             // and nothing else: `ExecutorOptions.env` is an embedder's own extra and does not
             // reach a command stage (docs/config.md). `OFS_TASK_BASE` is the base of the
@@ -2537,6 +2582,14 @@ export class Executor {
         }),
         ctx,
       ),
+      ...findingsEvents({
+        kind: "command",
+        name: `stage ${stage.name}`,
+        visit: phase.visit,
+        declared: spec.findings,
+        result,
+        context: ctx,
+      }),
     ];
     if (end.result === "retry") {
       return this.scheduleRetry(pos, phase, {
@@ -2553,6 +2606,13 @@ export class Executor {
     }
     if (end.reason !== undefined)
       return this.fail(pos, pos, `stage ${stage.name}: ${end.reason}`, events);
+    const merged = mergedOutside(
+      this.store.events(rs.task.id),
+      stage.name,
+      landingStages(this.graph.allStages()),
+      end.outputs,
+    );
+    events.push(...inContext(merged, ctx));
     return this.completeStage(rs, pos, {
       stage,
       visit: phase.visit,
@@ -2955,11 +3015,12 @@ export class Executor {
     const earlier = attemptSyncs(events, phase);
     const payload = capped(result.payload, earlier);
     const route = syncRoute(payload, earlier);
-    if (route.to === "on") return { events: [] };
     const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
+    const noticed = inContext(result.noticed, ctx);
+    if (route.to === "on") return { events: noticed };
     const event = newEvent("deliver.synced", payload, ctx);
-    if (route.to === "record") return { events: [event] };
-    const step = [...sync.before, event];
+    if (route.to === "record") return { events: [...noticed, event] };
+    const step = [...sync.before, ...noticed, event];
     if (route.to === "checks")
       return {
         step: "deliver.synced",
@@ -3143,6 +3204,7 @@ export class Executor {
           env: unitsEnv(env, held),
           signal: rs.signal,
           cpu: held !== undefined,
+          stdoutLimit: findingsLimit(check.findings),
         }),
       (result) => result,
     );
@@ -3173,7 +3235,15 @@ export class Executor {
       }),
       checkContext,
     );
-    const ranEvents = [...pooled.events, ran];
+    const found = findingsEvents({
+      kind: "check",
+      name: `check ${check.name}`,
+      visit: phase.visit,
+      declared: check.findings,
+      result: run,
+      context: checkContext,
+    });
+    const ranEvents = [...pooled.events, ran, ...found];
     if (!passed) {
       const why = checkFailure(run, changed, check.timeoutSeconds);
       const reason = `check ${check.name} failed: \`${check.run}\` ${why}`;
@@ -3182,7 +3252,7 @@ export class Executor {
         stage,
         settings,
         reason,
-        details: run.output,
+        details: checkDetails(run, found),
         events: ranEvents,
       };
       return target === undefined
@@ -3197,7 +3267,8 @@ export class Executor {
       };
     }
     // Written while the last check ran: the last look before the result is accepted.
-    const written = this.messageTurn(rs, pos, { ...look, events: [ran] });
+    const last = { ...look, events: ranEvents };
+    const written = this.messageTurn(rs, pos, last);
     if (written !== undefined) return written;
     return this.completeStage(rs, pos, {
       stage,
@@ -3998,6 +4069,7 @@ export class Executor {
         events: this.store.events(rs.task.id),
         pending: at.pending,
         beforePush: at.beforePush,
+        landing: landingStages(this.graph.allStages()),
         tracker: factoryTracker(this.factory),
         commands: this.commands,
         identities: this.identities,

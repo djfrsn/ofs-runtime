@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 
 const webAddress = (url: string) => (/^https?:\/\//i.test(url) ? url : "");
+const secureAddress = (url: string) => (/^https:\/\//i.test(url) ? url : "");
 
 function Link(props: {
   readonly href?: string | undefined;
@@ -49,17 +50,24 @@ const under = (levels: number) => ({
 
 /** The headings of a text in a card are under the card's own, which is of the second level. */
 const IN_CARD = under(2);
+/** Those of a pull request's description begin at the second level, by custom. */
+const OF_PULL = under(1);
 
 export function Markdown(props: {
   readonly text: string;
   /** In a card with a heading of its own: the text's headings are under it. */
   readonly inCard?: boolean;
+  /**
+   * The description of a pull request, in its card: it came from outside this machine, so only an
+   * `https:` address in it becomes a link.
+   */
+  readonly ofPull?: boolean;
 }) {
   return (
     <ReactMarkdown
-      components={props.inCard ? IN_CARD : COMPONENTS}
+      components={props.ofPull ? OF_PULL : props.inCard ? IN_CARD : COMPONENTS}
       disallowedElements={LEFT_OUT}
-      urlTransform={webAddress}
+      urlTransform={props.ofPull ? secureAddress : webAddress}
     >
       {props.text}
     </ReactMarkdown>

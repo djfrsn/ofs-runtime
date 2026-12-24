@@ -310,6 +310,13 @@ describe("a delivery that cannot be finished", () => {
     expect(failed.type === "deliver.failed" && failed.payload.cause).toBe(
       "remote-moved",
     );
+    // The commit that stopped it is on the record, noticed by the runtime.
+    const noticed = events.flatMap((e) =>
+      e.type === "task.intervened" ? [e.payload] : [],
+    );
+    expect(noticed).toMatchObject([
+      { kind: "push", by: "runtime", noticed: { in: "remote", commits: 1 } },
+    ]);
   });
 
   // The owner and the name alone are not the repository: the same path exists on every forge.

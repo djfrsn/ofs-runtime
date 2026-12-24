@@ -18,6 +18,17 @@ import { z } from "zod";
 /** The factory folder of this repository. */
 export const FACTORY = fileURLToPath(new URL("../../factory", import.meta.url));
 
+/** What stands between the two commands of the delivery's check. */
+const ELSE = " || ofs exec ";
+
+/** What the delivery's check of this factory runs first: with exit code 0 nothing else runs. */
+export function sparing(): string {
+  const [check] = ownFactoryStages()["deliver"]?.["x-ofs"]?.checks ?? [];
+  const run = z.string().parse(check?.["run"]);
+  expect(run).toContain(ELSE);
+  return present(run.split(ELSE)[0], "the first command of the check");
+}
+
 /** One `x-ofs.checks` entry, as a test reads it. */
 const Check = z.looseObject({ name: z.string() });
 
@@ -133,7 +144,8 @@ export function factoryCopy(
   delivery.checks = [
     {
       name: "check",
-      run: `node -e "const fs=require('node:fs');if(fs.existsSync('broken') && fs.readFileSync('broken','utf8')==='bad')throw Error('broken candidate');if(fs.existsSync('dirty') && !fs.existsSync('extra'))fs.writeFileSync('extra','changed')"`,
+      // What spares a proven revert the check stays in front of it, as the file has it.
+      run: `${sparing()} || node -e "const fs=require('node:fs');if(fs.existsSync('broken') && fs.readFileSync('broken','utf8')==='bad')throw Error('broken candidate');if(fs.existsSync('dirty') && !fs.existsSync('extra'))fs.writeFileSync('extra','changed')"`,
     },
   ];
   settings.checks = [

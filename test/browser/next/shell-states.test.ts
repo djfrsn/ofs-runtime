@@ -69,32 +69,50 @@ const seen = (page: Page, part: string) =>
  */
 const FRAME_ALONE = { reading: true } as const;
 
+/** What goes away by itself, a toast after 5 seconds: each scheme is read on a visit of its own. */
+const PASSING = new Set(["gate-opens", "gates-open"]);
+
+/** The state says itself in words, axe finds nothing, and nothing is wider than the page. */
+async function saysSo(
+  page: Page,
+  picture: string,
+  part: string,
+  words: RegExp,
+): Promise<void> {
+  await expect.poll(() => seen(page, part), { timeout: 10_000 }).toMatch(words);
+  await settled(page, FRAME_ALONE);
+  mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({
+    path: join(SHOTS, `next-shell-${picture}.png`),
+  });
+  await page.evaluate(AXE);
+  const found = await page.evaluate<string[]>(
+    "axe.run(document).then((r) => r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(', ')))",
+  );
+  expect(found).toEqual([]);
+  expect(
+    await page.evaluate<number>(
+      "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+    ),
+  ).toBe(0);
+}
+
 describe("every state of the frame", () => {
   it.each(STATES)(
     "%s, in light and in dark: it says so, axe finds nothing, and no policy is broken",
     async (state, part, words) => {
-      await on(`/workbench/shell?state=${state}`, (page) =>
-        inEachScheme(page, async (colorScheme) => {
-          await expect
-            .poll(() => seen(page, part), { timeout: 10_000 })
-            .toMatch(words);
-          await settled(page, FRAME_ALONE);
-          mkdirSync(SHOTS, { recursive: true });
-          await page.screenshot({
-            path: join(SHOTS, `next-shell-${state}-${colorScheme}.png`),
-          });
-          await page.evaluate(AXE);
-          const found = await page.evaluate<string[]>(
-            "axe.run(document).then((r) => r.violations.map((v) => v.id + ' ' + v.nodes.map((n) => n.target.join(' ')).join(', ')))",
-          );
-          expect(found).toEqual([]);
-          expect(
-            await page.evaluate<number>(
-              "document.documentElement.scrollWidth - document.documentElement.clientWidth",
-            ),
-          ).toBe(0);
-        }),
-      );
+      const address = `/workbench/shell?state=${state}`;
+      const read = (page: Page, colorScheme: "light" | "dark") =>
+        saysSo(page, `${state}-${colorScheme}`, part, words);
+      if (PASSING.has(state)) {
+        await on(address, (page) => read(page, "light"));
+        await on(address, (page) => read(page, "dark"), {
+          colorScheme: "dark",
+        });
+      } else
+        await on(address, (page) =>
+          inEachScheme(page, (colorScheme) => read(page, colorScheme)),
+        );
     },
   );
 

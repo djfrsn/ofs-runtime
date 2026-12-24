@@ -41,6 +41,7 @@
 
 .ofs-documents-columns > :last-child {
   flex: 1 1 var(--ofs-size-documents-least);
+  max-width: none;
 }
 
 .ofs-documents-list {

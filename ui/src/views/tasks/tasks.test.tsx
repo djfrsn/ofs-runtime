@@ -20,7 +20,7 @@ import { TasksView } from "./tasks-view.tsx";
 
 const NOW = "2026-03-08T12:00:00.000Z";
 const REWORK =
-  "Rework is stage visits above one, summed over the stages: a stage a task entered three times adds 2. A retry, a rejected output and a failed check are counted on their own and are not rework.";
+  "Rework is how often a task was sent back. A retry, a rejected output and a failed check are not counted by themselves.";
 
 function task(over: Partial<TaskRowView> = {}): TaskRowView {
   return {
@@ -393,7 +393,7 @@ test("the board has a column per stage in order, the unstarted last, and links p
   expect(
     within(columns[1]!).getByText("running · no runtime process"),
   ).toBeTruthy();
-  expect(within(columns[1]!).getByText(/rework 2/)).toBeTruthy();
+  expect(within(columns[1]!).getByText(/sent back 2×/)).toBeTruthy();
   fireEvent.click(screen.getByRole("radio", { name: "List" }));
   expect(window.location.hash).toBe("#/tasks");
   expect(screen.getByRole("table", { name: "Tasks" })).toBeTruthy();

@@ -2,7 +2,8 @@
  * Starting, draining and stopping the runner from the control room, on real processes of the built
  * CLI whose agent is the mock ACP agent held in its turn by a file. What is tested is which process
  * holds the home, that it outlives the server that started it, that there is never a second one,
- * and that a terminal and the page stop each other's runner: so the processes are real. Nothing
+ * and that a terminal and the page stop each other's runner: so the processes are real. The first
+ * test runs them from the build as it ships, the others from its quick form (`built-cli.ts`). Nothing
  * waits for a time: each test waits for a file the agent writes, a line a process prints, a process
  * to exit, or what the read says.
  */
@@ -33,18 +34,18 @@ import { closeBeforeRemoval, personEnv } from "../runtime/helpers.js";
 import { http, PAGE_ROOT } from "../ui/helpers.js";
 import { send } from "./act-helpers.js";
 
-const { entry: main } = useBuiltCli("modules");
+const { entry: main, modules: shipped } = useBuiltCli("quick");
 
 const pathOf = (act: RunnerAct) => `${RUNNER_ACT_PATH}/${act}`;
 const acted = (body: string) => RunnerActed.parse(JSON.parse(body));
 /** The control room of a person over `home`, whose "start" runs the CLI built for this suite. */
-const personRoom = (home: string) =>
-  room(home, PERSON, { runner: { entry: main() } });
+const personRoom = (home: string, entry = main()) =>
+  room(home, PERSON, { runner: { entry } });
 
 describe("the runner, started from the page", () => {
   it("is a process of its own that takes up the queued task, outlives the page's request, and is stopped from a terminal", async () => {
     const held = await heldTask();
-    const r = await personRoom(held.home);
+    const r = await personRoom(held.home, shipped());
     expect(await runnerOn(r.port)).toMatchObject({ alive: false, running: 0 });
 
     const sent = await r.act(pathOf("start"), {});
@@ -72,7 +73,7 @@ describe("the runner, started from the page", () => {
     );
 
     // A terminal stops the runner the page started, after its step.
-    const stop = new Terminal(main(), held.home, ["stop"]);
+    const stop = new Terminal(shipped(), held.home, ["stop"]);
     await stop.said(/waiting for 1 running step to end/);
     expect(await runnerOn(r.port)).toMatchObject({
       alive: true,

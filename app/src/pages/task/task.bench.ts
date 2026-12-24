@@ -9,6 +9,8 @@ import { COURSE_STATES } from "./seed-course.ts";
 import { DOCUMENT_STATES } from "./seed-documents.ts";
 import { EVIDENCE_STATES } from "./seed-evidence.ts";
 import { MESSAGE_STATES } from "./seed-messages.ts";
+import { PULL_STATES } from "./seed-pulls.ts";
+import { STEP_IN_STATES } from "./seed-stepin.ts";
 import { VISIT_STATES } from "./seed-visit.ts";
 
 export const BENCH: PageBench = new Map([
@@ -20,6 +22,14 @@ export const BENCH: PageBench = new Map([
   [
     "waiting-delegate",
     { name: "Waiting at a gate: as a delegate", ...ACTING_STATES.delegate },
+  ],
+  ["waiting-two", { name: "Waiting at two gates", ...ACTING_STATES.twoGates }],
+  [
+    "waiting-looked-at",
+    {
+      name: "Waiting at a gate: a delegate is at it",
+      ...ACTING_STATES.lookedAt,
+    },
   ],
   [
     "waiting-criteria",
@@ -148,5 +158,7 @@ export const BENCH: PageBench = new Map([
   ...EVIDENCE_STATES,
   ...DOCUMENT_STATES,
   ...COURSE_STATES,
+  ...PULL_STATES,
   ...VISIT_STATES,
+  ...STEP_IN_STATES,
 ]);

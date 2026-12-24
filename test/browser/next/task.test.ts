@@ -28,6 +28,8 @@ const STATES: [state: string, words: RegExp][] = [
   ["waiting", /Human gate\s+ship\s+after\s+review/],
   ["waiting-read-only", /was started with --read-only/],
   ["waiting-delegate", /As foreman-bot, a delegate/],
+  ["waiting-two", /Human gate\s+docs\s+after\s+review/],
+  ["waiting-looked-at", /foreman-bot is looking at it/],
   ["waiting-criteria", /Your answer/],
   ["answering", /Your answer/],
   ["answer-refused", /Your answer/],
@@ -39,7 +41,16 @@ const STATES: [state: string, words: RegExp][] = [
   ["held", /The factory changed after this task started/],
   ["failed", /Failed at\s+unit-tests/],
   ["cancelled", /Cancelled during\s+implement/],
-  ["resolved", /Resolved by sam · 2m ago/],
+  ["resolved", /Finished by hand · 2m ago/],
+  ["step-in-one", /Reran its checks/],
+  ["step-in-delegate", /by foreman-bot for sam · 9m ago/],
+  ["step-in-cancelled", /Cancelled the task/],
+  ["step-in-note", /None · 1 note/],
+  ["finished-by-hand", /Took the work over/],
+  ["merged-by-hand", /sam merged it by hand/],
+  ["found-named", /Its commit message names this task/],
+  ["found-no-change", /0 files change/],
+  ["step-in-long", /These are its first words/],
   ["starting", /Starting at plan, the first stage/],
   ["resumed", /Running for 1m/],
   ["complete", /Completed in 58m/],
@@ -194,6 +205,22 @@ describe("the design's sizes, in a window 1332 wide", () => {
       expect(
         await page.locator(".ofs-gate .kit-command-text").innerText(),
       ).toBe("ofs answer g-ship1 reject --text 'not yet'");
+    });
+  });
+
+  it("a step-in is a card as wide as the request, with its words under its title", async () => {
+    await at1332("finished-by-hand", async (page) => {
+      const cards = await boxesOf(page, ".ofs-step-in");
+      const bubble = await firstOf(boxesOf(page, ".ofs-record-page-bubble"));
+      expect(cards).toHaveLength(3);
+      for (const card of cards)
+        expect([card.x, card.width]).toEqual([bubble.x, bubble.width]);
+      const tiles = await boxesOf(page, ".ofs-step-in-tile");
+      expect(tiles.map(({ width, height }) => [width, height])).toEqual([
+        [24, 24],
+        [24, 24],
+        [24, 24],
+      ]);
     });
   });
 

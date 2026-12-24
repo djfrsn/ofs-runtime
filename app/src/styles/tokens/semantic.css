@@ -262,8 +262,6 @@
   /* The marks of the sidebar: a factory this machine cannot run, and one whose files have errors. */
   --ofs-mark-blocked: light-dark(var(--ofs-orange-700), var(--ofs-orange-430));
   --ofs-mark-error: light-dark(var(--ofs-red-550), var(--ofs-red-420));
-  /* The triangle before a task under way in a long list, which the design draws orange. */
-  --ofs-mark-running: light-dark(var(--ofs-orange-500), var(--ofs-orange-400));
 
   /* What a change is made to, on its tile and its badge: the factory's own files. */
   --ofs-kind-factory: light-dark(var(--ofs-violet-800), var(--ofs-violet-200));

@@ -91,7 +91,7 @@ Playwright version and browser manifest; every run installs system dependencies 
 binaries.
 
 **It is a workflow of its own.** The forge runs a workflow run's failed jobs again only when the
-whole run has ended, and the watch on main waits for that. In one workflow with the gate, this
+whole run has ended, and the task that mends main waits for that. In one workflow with the gate, this
 suite, which is not required, kept a red required check waiting (D-main-red-9).
 
 **Four runners share the files.** On 2026-12-24 the suite no longer fitted its ceiling of 28
@@ -179,7 +179,8 @@ test reads the checkout's existing `dist/`, which the tests leave untouched.
 
 `npm run startup` (`scripts/startup-time.mjs`) reports wall-clock times for `node -e 0`,
 `ofs --version`, `ofs --help` and `ofs tasks` over several runs, on a scratch home it builds
-itself with three queued tasks. **It fails nothing**, and no check may rest on it.
+itself with three queued tasks. **It fails nothing**, and no check of a pull request may rest on it.
+`guarantees.yaml` holds its medians to a wide limit once a day ([`stress.md`](stress.md)).
 
 Measured with that script on macOS (Node 24.18.1), 9 runs each, the two builds one after the
 other so that both saw the same machine. It was **not a quiet machine**: the load average was
@@ -257,7 +258,7 @@ the pins of another:
 
 | File | Covers |
 | --- | --- |
-| `quality/pins/runtime.json` | `src/` except `src/ui/`, and `scripts/` |
+| `quality/pins/runtime.json` | `src/` except `src/ui/`, `scripts/` and `stress/` |
 | `quality/pins/tests.json` | `test/` except `test/ui/` and `test/browser/` |
 | `quality/pins/ui.json` | `src/ui/`, `test/ui/`, `test/browser/` |
 
@@ -385,10 +386,10 @@ After those five, 230 visits were taken out of the suite (what two files read of
 at rest is read on the visit a third already made): two runs after that added up to 1,334 and
 1,497 s. Lower the total from five reports of main.
 
-It went over the pin the same day (1,717 s over 66 files). 318 visits that opened a page's state a
+It went over the pin the same day (1,717 s over 66 files). 316 visits that opened a page's state a
 second time, in dark, were then taken out: the state is loaded once and read in both schemes. The
 three files that read every section load them in one page (D-browser-visits-1, D-browser-visits-2). Each of
-the 20 files run alone on one Mac, before and after: 782 s and 585 s added up. That is not a
+the 20 files run alone on one Mac, before and after: 782 s and 587 s added up. That is not a
 measurement of CI's runners, so no pin was lowered from it.
 
 A ceiling is the highest of the ten plus a quarter, rounded up to a minute, and on Windows plus a
@@ -468,6 +469,19 @@ set the speed. So:
   `git maintenance`, which writes in `.git/objects` after the command has returned, so the tests'
   `.gitconfig` (`test/helpers/no-default-home.ts`) turns it off. A helper that gives git another
   global config passes `-c maintenance.auto=false` itself.
+- The same `.gitconfig` has git neither wait for the disk (`core.fsync`) nor write its sample hooks:
+  a repository of a test is gone when the test ends.
+- A file whose tests mostly wait for programs (`git`, `gh`, the CLI) runs them beside each other:
+  `describe.concurrent`, and `useTemp("file")`, which removes the folders when all have ended. Each
+  test then has a home, a repository and an agent of its own, and none touches the process
+  (`process.env`, a stubbed global, a spy on a class, a signal); one that does stays outside.
+- A test that starts the built CLI takes it from `useBuiltCli` (`test/helpers/built-cli.ts`). At
+  least one test of each behaviour runs `modules`, the entry as it ships. The others may run
+  `quick`: the same sources in few files, which start sooner, and a look every 20 ms in place of
+  500. The scripted agent (`test/harness/fixtures/mock-agent.ts`) is made one file per run too.
+- A file with hundreds of cases on one factory takes its copies from a `FixturePool`
+  (`test/helpers/fixture.ts`): what a case changed is put back, and the pool fails a case that
+  changed a file it did not ask the fixture for.
 - Benchmark suites share one history built by `examples/bench/make-repo.mjs` per run.
   Each suite copies the whole repository before checking out a commit or creating worktrees.
   A watch rerun uses a new build folder. Outside global setup the fixture script runs directly.

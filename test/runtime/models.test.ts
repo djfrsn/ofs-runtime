@@ -15,7 +15,7 @@ import {
 import { MOCK_AGENT } from "../harness/helpers.js";
 import { cli, useTemp, parseJson, present } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
 /** An adapter that runs the mock agent with the given environment. */
 function mock(env: Record<string, string>) {
@@ -99,7 +99,7 @@ function home(stateDir: string): string {
   return dir;
 }
 
-describe("ofs models", () => {
+describe.concurrent("ofs models", () => {
   it("lists the models the agent reports, marking the default", async () => {
     const run = await cli(["models", "mock"], { home: home(temp("state")) });
     expect(run.err).toBe("");
@@ -225,7 +225,7 @@ describe("ofs models", () => {
 
 // Some agents offer the levels only for the model in use (Codex offers them after a model is
 // chosen), so a person must be able to ask for the model their task will really run on.
-describe("ofs models --model", () => {
+describe.concurrent("ofs models --model", () => {
   // The scripted agent offers `extra` for `mock-large` only, so a command that read the levels
   // from the session's first answer (before the model was selected) would fail here.
   it("selects the model first, so the levels are the ones that model offers", async () => {
@@ -281,7 +281,7 @@ describe("ofs models --model", () => {
 
 // How the model gets selected follows the adapter: through its environment variable when it has
 // one (the agent process is started with it), else through the model config option.
-describe("ofs models --model, the way the adapter selects one", () => {
+describe.concurrent("ofs models --model, the way the adapter selects one", () => {
   // An agent that answers the request and still reports the model it had selected nothing: the
   // levels read after that answer would be another model's, so the command fails as a turn does.
   it("refuses an agent that answers the request without switching", async () => {
@@ -381,7 +381,7 @@ describe("ofs models --model, the way the adapter selects one", () => {
 
 // An id given to an agent is a request; the model is what the agent itself reports. The two are
 // named apart, and the environment route is never read as proof that the request took.
-describe("ofs models --model, the id asked for and the model reported", () => {
+describe.concurrent("ofs models --model, the id asked for and the model reported", () => {
   // An agent that moves to a name of its own for the id it was given is on that model, and the
   // command names the two apart: Claude takes `claude-sonnet-4-5` and its picker reports
   // `sonnet`, so the levels are `sonnet`'s and the request is still named beside it.

@@ -19,10 +19,17 @@
  * into `tasks.resolved`, the row every reader reads. `ofs verify` compares the two, so a
  * `resolved` value in the row that no event of the log leads to is a difference
  * (`task-resolved`).
+ *
+ * **A near match** is a commit of the target that holds most of a failed task's change and may be
+ * its work (docs/cli.md, "A near match"). `src/runtime/near-match.ts` finds one and
+ * `resolve-task.ts` writes the events; what the log says of one is read here too, so that no
+ * command loads a module more for it.
  */
 import { noteActor, type Actor } from "./actor.js";
 import { doneByText } from "./answerer.js";
+import type { NearMatchFound, NearMatchRefused } from "./events/task.js";
 import type { OfsEvent, TaskResolvedPayload } from "./events.js";
+import type { Store, TaskRecord } from "./store.js";
 
 /** A resolution as every reader carries it (`ofs show --json`, the MCP record, the API). */
 export interface TaskResolution {
@@ -81,4 +88,95 @@ export function resolvedLogText(
       ? ""
       : ` (commit ${payload.commit.slice(0, 12)}${payload.repo === undefined ? "" : ` in ${payload.repo}`})`;
   return `task resolved by ${doneByText(payload)} via ${payload.channel}${where}: ${note}`;
+}
+
+/** The near match that waits for an answer, as every reader carries it. */
+export interface NearMatch extends Omit<NearMatchFound, "kind"> {
+  /** When the runner found it. */
+  at: string;
+}
+
+/** How much of a task's change a commit holds. */
+type Share = Pick<NearMatchFound, "commit" | "matching" | "total">;
+
+/** The events a near match is read from. */
+export const NEAR_MATCH_EVENTS = [
+  "task.near_match",
+  "task.retried",
+  "task.resolved",
+] as const;
+
+export interface NearMatchState {
+  /** The one that waits for an answer. */
+  waiting?: NearMatch;
+  /** The commits somebody said are not the task's work. */
+  refused: ReadonlySet<string>;
+  /** What was offered since the last retry, which gives the task other work. */
+  offered: readonly Share[];
+}
+
+/** Reads the state from the task's `NEAR_MATCH_EVENTS`, in log order. */
+export function nearMatchState(events: readonly OfsEvent[]): NearMatchState {
+  const refused = new Set<string>();
+  let offered: Share[] = [];
+  let waiting: NearMatch | undefined;
+  for (const event of events) {
+    if (event.type === "task.retried") offered = [];
+    if (event.type !== "task.near_match") {
+      // A resolution and a retry both end it.
+      waiting = undefined;
+      continue;
+    }
+    if (event.payload.kind === "found") {
+      const { kind: _kind, ...found } = event.payload;
+      waiting = { ...found, at: event.time };
+      offered.push(found);
+      continue;
+    }
+    refused.add(event.payload.commit);
+    if (waiting?.commit === event.payload.commit) waiting = undefined;
+  }
+  return waiting === undefined
+    ? { refused, offered }
+    : { waiting, refused, offered };
+}
+
+/** Whether a commit may be offered: nobody refused it, and it is better than each one offered. */
+export function mayOffer(state: NearMatchState, one: Share): boolean {
+  return (
+    !state.refused.has(one.commit) &&
+    state.offered.every(
+      (before) => one.matching * before.total > before.matching * one.total,
+    )
+  );
+}
+
+/** The near match that waits for an answer on a failed or cancelled task nobody resolved. */
+export function waitingNearMatch(
+  store: Store,
+  task: TaskRecord,
+): NearMatch | undefined {
+  if (task.status !== "failed" && task.status !== "cancelled") return undefined;
+  if (task.resolved !== undefined) return undefined;
+  return nearMatchState(store.eventsOf(task.id, NEAR_MATCH_EVENTS)).waiting;
+}
+
+/** `41 of 42 changed lines are in example-org/web at 9f1c2b4e7a08 "Fix the header"`. */
+export function nearMatchText(
+  match: Pick<
+    NearMatchFound,
+    "matching" | "total" | "repo" | "commit" | "title"
+  >,
+): string {
+  return `${match.matching} of ${match.total} changed lines are in ${match.repo} at ${match.commit.slice(0, 12)} ${JSON.stringify(match.title)}`;
+}
+
+/** The line `ofs log` prints for a `task.near_match` event; `note` as in `resolvedLogText`. */
+export function nearMatchLogText(
+  payload: NearMatchFound | NearMatchRefused,
+  note: string,
+): string {
+  if (payload.kind === "found")
+    return `near match found: ${nearMatchText(payload)}`;
+  return `near match refused by ${doneByText(payload)} via ${payload.channel}: commit ${payload.commit.slice(0, 12)} in ${payload.repo} is not the task's work${note}`;
 }

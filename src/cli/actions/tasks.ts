@@ -3,6 +3,7 @@
  * task id, its name (its ticket key when it has no name, empty when it has neither), the status,
  * the factory, the time it was created and the first line of the request.
  */
+import { nearMatchText, type NearMatch } from "../../exec/resolution.js";
 import { chooseFactory } from "../../runtime/choose-factory.js";
 import { listTasks } from "../../runtime/read.js";
 import type { RegisteredFactory } from "../../registry/config.js";
@@ -98,12 +99,21 @@ export function tasksAction(
   });
 }
 
-/** The lines under a task's row: what a waiting command waits for, and what holds the task. */
+/**
+ * The lines under a task's row: what a waiting command waits for, what holds the task, and the
+ * near match that waits for an answer.
+ */
 function underLines(t: {
+  id: string;
+  nearMatch?: NearMatch;
   waiting?: string;
   holds?: { message: string }[];
 }): string {
   const lines = (t.holds ?? []).map((hold) => `  held: ${hold.message}\n`);
+  if (t.nearMatch !== undefined)
+    lines.push(
+      `  near match: ${nearMatchText(t.nearMatch)} (ofs show ${t.id})\n`,
+    );
   if (t.waiting !== undefined) lines.unshift(`  waiting: ${t.waiting}\n`);
   return lines.join("");
 }

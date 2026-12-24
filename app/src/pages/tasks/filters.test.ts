@@ -13,6 +13,7 @@ test("every filter is read from the address and written back as it was", () => {
   const filters = readFilters(search);
   expect(filters).toEqual({
     tab: "failed",
+    by: "all",
     stage: "implement",
     trigger: "by:issues",
     q: "check out",
@@ -20,6 +21,15 @@ test("every filter is read from the address and written back as it was", () => {
     sort: "cost",
   });
   expect(filtersSearch(filters)).toBe(search);
+});
+
+test("who finished the tasks narrows the tab Complete alone", () => {
+  const search = "?status=completed&by=hand";
+  expect(readFilters(search)).toMatchObject({ tab: "completed", by: "hand" });
+  expect(filtersSearch(readFilters(search))).toBe(search);
+  expect(readFilters("?status=failed&by=hand").by).toBe("all");
+  expect(readFilters("?status=completed&by=nobody").by).toBe("all");
+  expect(filtersSearch({ ...NO_FILTERS, by: "hand" })).toBe("");
 });
 
 test("a link of the page before this one still leads to its list", () => {

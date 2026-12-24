@@ -14,6 +14,7 @@ import { useTaskAct } from "./act.tsx";
 import { sayCommand } from "./commands.ts";
 import { deliveryWords, type MessagesData, waitingOf } from "./messages.ts";
 import { isStarting } from "./path.ts";
+import { useQuestion } from "./question.ts";
 import type { TaskData } from "./reads.ts";
 import { CommandButton, IN_TERMINAL, pillOf } from "./state.tsx";
 
@@ -26,11 +27,14 @@ function contextOf(task: TaskData): string {
 interface ReplyProps {
   readonly task: TaskData;
   readonly messages: MessagesData;
+  /** Opens the view of the task its questions are in. */
+  readonly toTimeline: () => void;
 }
 
-function Box({ task, messages }: ReplyProps) {
+function Box({ task, messages, toTimeline }: ReplyProps) {
   const [text, setText] = useState("");
   const acting = useTaskAct(task, "here");
+  const cover = useQuestion(task, toTimeline);
   const { reply } = messages;
   const last = task.stageVisits.findLast((visit) => visit.worker)?.worker;
   const to = "to" in reply ? reply.to : (last ?? "the worker");
@@ -52,6 +56,7 @@ function Box({ task, messages }: ReplyProps) {
       onSend={() => acting.give({ act: "say", to, text }, () => setText(""))}
       sending={acting.sending === "say"}
       off={closed !== undefined || may !== true}
+      cover={cover}
       hint={closed === undefined ? hint : undefined}
     >
       {refused !== undefined && (
@@ -78,7 +83,8 @@ function Box({ task, messages }: ReplyProps) {
   );
 }
 
-export function Reply({ task, messages }: ReplyProps) {
+export function Reply(props: ReplyProps) {
+  const { task, messages } = props;
   if (task.status === "queued" || isStarting(task))
     return (
       <QuietLine text="You can message the task once its first stage starts." />
@@ -88,7 +94,7 @@ export function Reply({ task, messages }: ReplyProps) {
       {waitingOf(task, messages).map(({ id, text, when }) => (
         <QueuedMessage key={id} text={text} when={when} />
       ))}
-      <Box task={task} messages={messages} />
+      <Box {...props} />
     </>
   );
 }

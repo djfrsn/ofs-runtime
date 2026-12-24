@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { reworkCount, taskFacts } from "../../src/numbers/index.js";
 import { git } from "../helpers/delivery.js";
 import {
   baseOf,
@@ -116,6 +117,16 @@ describe("a delivery that syncs with its target branch", () => {
     const all = syncs(events);
     expect(all.map((p) => p.outcome)).toEqual(["conflict", "current"]);
     expect(all[0]).toMatchObject({ target, conflicts: ["shared.txt"] });
+    // No edge led from the delivery back, and the numbers count the task as sent back once.
+    expect(
+      events.some(
+        (e) =>
+          e.type === "edge.chosen" &&
+          e.payload.to === "implement" &&
+          e.payload.from !== "start",
+      ),
+    ).toBe(false);
+    expect(reworkCount(taskFacts(id, events))).toBe(1);
     // The conflict was a rework, with the files and the commit in the repair.
     const repair = s.drivers
       .calls()

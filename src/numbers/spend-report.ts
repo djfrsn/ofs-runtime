@@ -22,7 +22,7 @@ export interface SpendTask {
   spend: TaskSpend;
   /** `completed`, `failed` or `cancelled`, with the time of that event; absent while it runs. */
   ended?: { status: string; at: number };
-  /** Highest visit number per stage. */
+  /** Highest visit number per stage. Rework is not read from it but from `spend.sendBacks`. */
   visits: Record<string, number>;
 }
 
@@ -86,6 +86,7 @@ export interface SpendReport extends SpendPeriod {
   weeks: SpendWeek[];
   /** By the model a turn's event names; `null` for turns that name none. Most first. */
   byModel: { model: string | null; cost: CostSum }[];
+  /** `rounds`: how often the finished tasks were sent back. `tasks`: those sent back at all. */
   rework: { rounds: number; tasks: string[]; cost: CostSum };
   /** By the automation that started the task; `null` for a task somebody started. */
   byAutomation: { automation: string | null; merged: TasksCost }[];
@@ -280,9 +281,9 @@ function modelsOf(turns: readonly TurnSpend[]): SpendReport["byModel"] {
 }
 
 function reworkOf(ended: readonly SpendTask[]): SpendReport["rework"] {
-  const again = ended.filter((task) => reworkCount(task) > 0);
+  const again = ended.filter((task) => reworkCount(task.spend) > 0);
   return {
-    rounds: ended.reduce((sum, task) => sum + reworkCount(task), 0),
+    rounds: ended.reduce((sum, task) => sum + reworkCount(task.spend), 0),
     tasks: again.map((task) => task.spend.taskId),
     cost: costOfTurns(
       again.flatMap((task) =>

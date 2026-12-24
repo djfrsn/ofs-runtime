@@ -20,6 +20,7 @@ import {
 import type { TaskDecision } from "../exec/decisions.js";
 import type { TaskCriterion } from "../exec/events.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-log.js";
+import { taskFindings, type TaskFindings } from "../exec/findings.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { gateNoteView, type StaleMinutes } from "../exec/gate-note.js";
 import type { DelegatedCommand } from "../exec/delegated.js";
@@ -158,6 +159,11 @@ export interface TaskDetail extends TaskSummary {
    * (`TaskDetailOptions.reportedEffort`): the control room reads it per turn from the events.
    */
   reportedEffort?: TurnEffort[];
+  /**
+   * The findings of the last run of a check or a command stage that declares `findings: true`
+   * (docs/guarantees.md), and how many such runs the task has had. Absent for a task without any.
+   */
+  findings?: TaskFindings;
 }
 
 /**
@@ -301,6 +307,7 @@ export function taskDetail(
     finallyProblems: finallyProblems(store, task.id),
     ...taskInterventions(store, task.id),
     ...delegatedCommands(store, task.id),
+    ...taskFindings(store, task.id),
   };
   if (task.result !== undefined) detail.result = task.result;
   const runTo = taskRunTo(store, task.id);

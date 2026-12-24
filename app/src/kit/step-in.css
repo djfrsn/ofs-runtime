@@ -1,0 +1,166 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/step-in.css";
+
+/* A card among the rows of what happened: what somebody did to the record from outside. */
+.ofs-step-in {
+  display: flex;
+  padding: var(--ofs-pad-step-in);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  margin: var(--ofs-space-1) 0;
+  background: var(--ofs-surface-card);
+  gap: var(--ofs-size-disclosure-gap);
+}
+
+.ofs-step-in-tile {
+  display: flex;
+  width: var(--ofs-size-stage-tile);
+  height: var(--ofs-size-stage-tile);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-700);
+}
+
+.ofs-step-in[data-good] > .ofs-step-in-tile {
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-step-in-tile > .kit-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+.ofs-step-in-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.ofs-step-in-head {
+  display: flex;
+  min-height: var(--ofs-size-stage-tile);
+  flex-wrap: wrap;
+  align-items: center;
+  font: var(--ofs-text-lead);
+  gap: 0 var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-step-in-head > b {
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+  overflow-wrap: anywhere;
+}
+
+.ofs-step-in-who {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  gap: var(--ofs-size-count-gap);
+  overflow-wrap: anywhere;
+}
+
+.ofs-step-in-who > span:last-child {
+  min-width: 0;
+}
+
+/* Who did it: the first letter of a person's name, or the mark of what is no person. */
+.ofs-step-in-face {
+  display: inline-flex;
+  width: var(--ofs-size-icon-source);
+  height: var(--ofs-size-icon-source);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-overline);
+}
+
+.ofs-step-in-face[data-kind="person"] {
+  background: var(--ofs-surface-avatar);
+  color: var(--ofs-ink-inverse);
+}
+
+.ofs-step-in-face[data-kind="runtime"] {
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-step-in-face > .kit-icon {
+  width: var(--ofs-size-icon-chip);
+  height: var(--ofs-size-icon-chip);
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+.ofs-step-in-text {
+  margin: var(--ofs-size-step-in-text) 0 0;
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-secondary);
+  line-height: var(--ofs-line-step-in);
+  overflow-wrap: anywhere;
+}
+
+/* The words as they were written, their lines kept. */
+.ofs-step-in-words {
+  overflow: auto;
+  max-height: var(--ofs-size-step-in-most);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  white-space: pre-line;
+}
+
+.ofs-step-in-words:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+/* A note is its words alone, so they are set as something to read. */
+.ofs-step-in-words[data-note] {
+  margin: var(--ofs-space-1) 0 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-lead);
+  line-height: var(--ofs-line-step-in-note);
+}
+
+.ofs-step-in-text code,
+.ofs-step-in-found code {
+  color: var(--ofs-ink-800);
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-text-note-size);
+}
+
+.ofs-step-in-found {
+  padding: var(--ofs-pad-step-in-found);
+  border-radius: var(--ofs-radius-md);
+  margin: var(--ofs-size-count-gap) 0 0;
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-step-in-found);
+  overflow-wrap: anywhere;
+}
+
+.ofs-step-in-found > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--ofs-space-3);
+}
+
+.ofs-step-in-found > p {
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-step-in-found strong {
+  color: var(--ofs-status-ok-ink);
+  font-weight: var(--ofs-text-label-weight);
+}

@@ -14,6 +14,12 @@
  */
 import type { NumbersEvent } from "./facts.js";
 import { fieldsOf, finiteOf, numberOf, textOf } from "./payload.js";
+import {
+  emptySendBacks,
+  foldSendBack,
+  SEND_BACK_EVENT_TYPES,
+  type SendBacks,
+} from "./sent-back.js";
 
 /** Event types `foldTaskSpend` reads. Readers may fetch only these. */
 export const SPEND_EVENT_TYPES: readonly string[] = [
@@ -21,6 +27,7 @@ export const SPEND_EVENT_TYPES: readonly string[] = [
   "turn.completed",
   "output.accepted",
   "deliver.pull_request",
+  ...SEND_BACK_EVENT_TYPES,
 ];
 
 /** One agent turn that returned: when, who ran it, and what the log holds of its cost and time. */
@@ -56,13 +63,15 @@ export interface TaskSpend {
   /** The automation whose poll trigger started the task; absent for a task somebody started. */
   automation?: string;
   turns: TurnSpend[];
+  /** How often the task was sent back, folded as `TaskFacts` folds it. */
+  sendBacks: SendBacks;
   pullRequest?: PullRequestSeen;
   /** Set once a stage's accepted output said `result: merged`. */
   merged?: { at: string; commit?: string };
 }
 
 export function emptyTaskSpend(taskId: string): TaskSpend {
-  return { taskId, turns: [] };
+  return { taskId, turns: [], sendBacks: emptySendBacks() };
 }
 
 const TITLE_CHARS = 200;
@@ -126,6 +135,7 @@ function foldAccepted(task: TaskSpend, event: NumbersEvent): void {
 
 /** Folds one event into `task` (mutates and returns it). Events must come in log order. */
 export function foldTaskSpend(task: TaskSpend, event: NumbersEvent): TaskSpend {
+  foldSendBack(task.sendBacks, event);
   switch (event.type) {
     case "task.created":
       foldCreated(task, event);
@@ -158,7 +168,7 @@ export const SPEND_DEFINITIONS = {
   spendByModel:
     "The spend by the model the turn's event names, as it was recorded; the turns of stages and of judges together. A model with no reported cost shows what the runtime estimated, marked as an estimate.",
   reworkSpend:
-    "Rework is stage visits above one, summed over the tasks that finished in the range. Its cost is what the stage turns of those visits reported.",
+    "Rework is how often the tasks that finished in the range were sent back, each counted as the task list counts it. Its cost is what the stage turns of those tasks reported in every visit of a stage after its first.",
   completedCost:
     "The cost every agent turn of a completed task reported, summed over the tasks completed in the range and divided by their number. A task counts in a range by the time of its last terminal event.",
   merged:

@@ -1216,6 +1216,19 @@ too) waited, and a runner stopped while a command waits has started nothing. A w
 `work.waited`, and while it lasts the task's `waiting` field says for how many units. Setup
 steps, `openIf` commands, proof commands and poll triggers do not go through the pool.
 
+### Checks and commands that print findings (`findings`)
+
+An entry of `x-ofs.checks` and `x-ofs.run` can say `findings: true`: what the command prints on
+standard output is the answer of a guarantees checker, in the format of
+[`guarantees.md`](guarantees.md#a-finding). Each run then writes one `findings.recorded`
+([`events.md`](events.md#findings)), a run mapped to `retry` too, and the task carries the last
+run's as `findings`. An output that is not that format, or is longer than 131,072 characters, is
+recorded as not readable. Nothing else changes: the exit code decides, and a command stage's
+outputs still come from its outputs file. A failed check sends its output back as any check does;
+when the kept end of that output no longer holds the whole answer, the agent is sent the message of
+each finding that is not kept instead. How a blueprint routes on a broken guarantee is in
+[`guarantees.md`](guarantees.md#from-a-factory).
+
 ### Steps that run when the task ends (`x-ofs.finally`)
 
 The blueprint can carry a list of steps the runtime runs once **each time the task
@@ -1656,11 +1669,18 @@ The result of a nested scope (and of the task) is
 `ofs say` ([`cli.md`](cli.md#writing-to-a-running-task)) logs a person's words to one worker as
 `message.sent`. The executor reads the waiting messages from the log; nothing else keeps them. A
 delegate that was given `say` sends one with `--as`; when a prompt carries such a message, it says
-of each message whether a person or which delegate wrote it.
+of each message whether a person or which delegate wrote it, and quotes each line of the delegate's
+with `>`.
+
+A request, a document, a file or a tool's output can hold text laid out like such a message. So the
+prompt of every turn of a worker ends with a note of the runtime: a message comes only in front of
+the runtime's own prompt, this prompt carries so many (or none), one that an earlier prompt carried
+still holds, and such text anywhere else is not one (`D-delegate-words-1`). A judge's turn takes no
+message and has no note.
 
 - **Between turns.** The worker's next prompt, of whatever kind (a stage, a re-ask, an edge or a
-  gate decision), starts with every message that waits for it, oldest first and word for word. The
-  runtime's own prompt follows.
+  gate decision), starts with every message that waits for it, oldest first and word for word (a
+  delegate's quoted). The runtime's own prompt follows.
 - **During a stage's turn, or while its checks run.** The turn, or the check, ends first. The runtime
   looks when the turn has ended, before each check and after the last one. If a message waits, it
   drops the result it has and asks one more turn in the same visit, with the words in front; the

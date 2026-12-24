@@ -22,11 +22,10 @@ beforeEach(() => {
   vi.useFakeTimers();
   // The test DOM lays nothing out: the page is given a height here, and each row its own.
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
-  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(47);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(49);
   // It has no style sheet either. The list reads the height of a row it has not drawn from this
   // token: without it every row is no height at all, all of them are in view, and all are drawn.
-  document.documentElement.style.setProperty("--ofs-size-long-row", "47px");
-  document.documentElement.style.setProperty("--ofs-size-long-row-gap", "2px");
+  document.documentElement.style.setProperty("--ofs-size-long-row", "48px");
 });
 
 /** The steps of a case that have not ended yet. */
@@ -91,6 +90,8 @@ test.each([
   ["five-thousand", "task-5000"],
   ["long-names", "sent back 2,000×"],
   ["fields-absent", "Limit the items of one checkout"],
+  ["complete", "By the factory2"],
+  ["by-hand", "Finished by hand2"],
   ["loading", "Loading the tasks"],
   ["unavailable", "The control room's server does not answer"],
 ])("the state %s says %j, and React reports nothing", async (state, words) => {
@@ -103,7 +104,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(13);
+  expect(BENCH.size).toBe(15);
 });
 
 test("the page is named Tasks, says whose tasks it lists, and has what a person can do beside its title", async () => {
@@ -142,14 +143,12 @@ test("every task is listed newest first, each a link to its own address", async 
   expect(row.textContent).toBe(
     "checkout-limits, Waiting on you  Waiting on you: A gate of this task is open scoping Manual ≥ $0.38 12m",
   );
-  expect(within(row).getByText("≥ $0.38").title).toBe(
-    "A lower bound: 2 turns reported no cost",
-  );
+  expect(within(row).getByText("≥ $0.38").title).toBe("");
   const resolved = screen.getByRole("link", { name: /coupon-codes/ });
   expect(resolved.textContent).toContain(
-    "coupon-codes, Failed, resolved  Resolved: Failed at implement. Finished by hand by release-desk",
+    "coupon-codes, Finished by hand  3× people stepped in Finished by hand ·4f1c2d9: Failed at implement. Finished by release-desk",
   );
-  expect(resolved.textContent).toMatch(/ 4f1c2d9 Manual \$4\.12 3d$/);
+  expect(resolved.textContent).toMatch(/ Manual \$4\.12 3d$/);
   expect(resolved.getAttribute("aria-setsize")).toBeNull();
   expect(resolved.parentElement?.getAttribute("aria-setsize")).toBe("11");
 });
@@ -170,7 +169,7 @@ test("the tabs are those of the design: each state with its count, and those not
     ["Queued1", "false", null],
     ["Held1", "false", null],
     ["Complete", "false", null],
-    ["Failed2", "false", null],
+    ["Failed1", "false", null],
     ["Blocked", "false", "true"],
     ["Cancelled", "false", null],
     ["Archived", "false", "true"],
@@ -182,14 +181,45 @@ test("the tabs are those of the design: each state with its count, and those not
 test("a tab shows the tasks of its state and is kept in the address; one that is off shows nothing", async () => {
   const { services } = await open("one-of-each");
   fireEvent.click(tab(/^Failed/));
-  expect(names()).toEqual(["image-resize", "coupon-codes"]);
+  expect(names()).toEqual(["image-resize"]);
   expect(services.addresses.current()).toBe(`/${FACTORY}/tasks?status=failed`);
   expect(tab(/^Failed/).getAttribute("aria-selected")).toBe("true");
   fireEvent.click(tab("Blocked"));
-  expect(names()).toEqual(["image-resize", "coupon-codes"]);
+  expect(names()).toEqual(["image-resize"]);
   fireEvent.click(tab("All tasks"));
   expect(services.addresses.current()).toBe(`/${FACTORY}/tasks`);
   expect(names()).toHaveLength(11);
+});
+
+const parts = () => within(screen.getByRole("group", { name: "Finished by" }));
+
+test("the tab Complete is parted by who finished the tasks, which the address keeps and another tab forgets", async () => {
+  const { services } = await open("complete");
+  expect(
+    parts()
+      .getAllByRole("button")
+      .map((one) => one.textContent),
+  ).toEqual(["All4", "By the factory2", "Finished by hand2"]);
+  expect(names()).toHaveLength(4);
+  fireEvent.click(parts().getByRole("button", { name: /^Finished by hand/ }));
+  expect(names()).toEqual(["sales-tax", "coupon-codes"]);
+  expect(services.addresses.current()).toBe(
+    `/${FACTORY}/tasks?status=completed&by=hand`,
+  );
+  fireEvent.click(parts().getByRole("button", { name: /^By the factory/ }));
+  expect(names()).toEqual(["invoice-footer", "empty-cart"]);
+  fireEvent.click(tab(/^Failed/));
+  expect(screen.queryByRole("group", { name: "Finished by" })).toBeNull();
+  expect(services.addresses.current()).toBe(`/${FACTORY}/tasks?status=failed`);
+  expect(names()).toContain("order-notes");
+});
+
+test("a part of the tab Complete with no task says whose there is none of", async () => {
+  const { services } = await open("none-in-tab");
+  act(() =>
+    services.addresses.go(`/${FACTORY}/tasks?status=completed&by=hand`),
+  );
+  expect(main().textContent).toContain("No task was finished by hand.");
 });
 
 test("the arrow keys go from tab to tab and show each, and stop at one that is off without showing it", async () => {
@@ -360,7 +390,7 @@ const answerOf = (count: number): TasksResponse => ({
   factories: [{ id: FACTORY, name: "storefront" }],
   stages: ["implement"],
   runtimeAlive: true,
-  definitions: { rework: "Visits above one." },
+  definitions: { rework: "How often a task was sent back." },
 });
 
 test("a task that comes while nobody is at the list is listed at once", async () => {

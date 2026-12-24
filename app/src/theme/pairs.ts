@@ -165,7 +165,7 @@ export const PAIR_RULES: readonly PairRule[] = [
   // The squares before the counts by state.
   {
     use: "mark",
-    colours: ["mark-blocked", "mark-error"],
+    colours: ["mark-blocked"],
     on: ["surface-card"],
   },
   { use: "text", colours: ["status-warn-ink"], on: ["status-warn-bg"] },
@@ -262,6 +262,8 @@ export const PAIR_RULES: readonly PairRule[] = [
     colours: ["ink-chevron", "mark-blocked", "mark-error"],
     on: ["surface-sidebar", "surface-hover", "surface-active"],
   },
+  // The cross of a failed task among those that changed last, in the red of the task's own page.
+  { use: "mark", colours: ["status-fail-mark"], on: ["surface-sidebar"] },
   // The figure of a factory's tile, or the icon of a tile before a thing's name, on the ground of its hue.
   // The kind of a case: its word in a badge, and its icon on a tile.
   { use: "text", colours: ["kind-factory"], on: ["kind-factory-wash"] },
@@ -297,7 +299,7 @@ export const PAIR_RULES: readonly PairRule[] = [
 /**
  * Colours that carry nothing a reader needs by themselves, and so are held to no ratio: each is
  * under 3:1 on a card in light. A quiet line only groups what spacing groups already, a mark
- * stands beside its word (`mark-running`, `status-warn`, a stage's icon), and a chart's series also
+ * stands beside its word (`status-warn`, a stage's icon), and a chart's series also
  * differs by shape.
  */
 export const NEVER_ALONE: readonly ColourToken[] = [
@@ -310,7 +312,6 @@ export const NEVER_ALONE: readonly ColourToken[] = [
   "line-quiet",
   "count-line",
   "count-held",
-  "mark-running",
   "line-wire",
   "line-gate",
   "line-queued",

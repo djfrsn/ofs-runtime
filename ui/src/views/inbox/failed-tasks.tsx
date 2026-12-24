@@ -1,6 +1,6 @@
 /**
  * The failed tasks of every factory, most recent failure first, each with its exact
- * `ofs retry` command and the note that only a person runs it. The inbox response does not carry
+ * `ofs retry` command and the note of who may run it. The inbox response does not carry
  * them; the overview's does, so this part reads `/api/overview`.
  */
 import type { FailedTaskView } from "../../../../src/ui/server/api-types.ts";
