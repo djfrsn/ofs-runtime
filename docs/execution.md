@@ -1733,7 +1733,8 @@ log counts each message as delivered once, although an agent whose turn died may
 A task usually starts when a person or an agent starts it. A **poll trigger** starts work that
 arrives by itself: `ofs start` runs a command on a schedule, the command lists items (open issues
 with a label, pull requests to review), and each new item becomes one task, once
-([`examples/poll-factory`](../examples/poll-factory)).
+([`examples/poll-factory`](../examples/poll-factory)). One that starts work when a change has landed
+is in [`guarantees.md`](guarantees.md#after-a-landing).
 
 A poll trigger is an automation (`automations/<name>/automation.md`) with a trigger of
 `provider: schedule` and, in the automation's own `x-ofs`, `poll`:
