@@ -38,6 +38,8 @@ export interface CheckSpec {
   name: string;
   run: string;
   timeoutSeconds: number;
+  /** Its standard output is findings (`findings.ts`); absent for any other check. */
+  findings?: true;
 }
 
 export interface StageSettings {
@@ -199,25 +201,32 @@ function commitMode(v: Json | undefined): "auto" | "off" {
   throw new ConfigError("factory: x-ofs.defaults.commit must be auto or off");
 }
 
+/** An entry with a command, and the command with its time limit; `at` names the setting. */
+function timedCommand(value: unknown, at: string) {
+  const entry = CommandEntry.safeParse(value);
+  if (!entry.success) throw new ConfigError(`${at} needs a run command`);
+  const { data } = entry;
+  const timeoutSeconds = positiveInt(
+    data["timeoutSeconds"],
+    `${at}.timeoutSeconds`,
+    DEFAULT_CHECK_TIMEOUT_SECONDS,
+  );
+  return { data, command: { run: data.run, timeoutSeconds } };
+}
+
 function checkSpecs(value: Json | undefined, where: string): CheckSpec[] {
   const list = z.array(z.unknown()).safeParse(value ?? []);
   if (!list.success)
     throw new ConfigError(`${where}: x-ofs.checks must be a list`);
   return list.data.map((c, i) => {
-    const entry = CommandEntry.safeParse(c);
-    if (!entry.success) {
-      throw new ConfigError(`${where}: x-ofs.checks[${i}] needs a run command`);
-    }
-    const name = CheckName.safeParse(entry.data["name"]);
-    return {
+    const { data, command } = timedCommand(c, `${where}: x-ofs.checks[${i}]`);
+    const name = CheckName.safeParse(data["name"]);
+    const spec: CheckSpec = {
       name: name.success ? name.data : `check-${i + 1}`,
-      run: entry.data.run,
-      timeoutSeconds: positiveInt(
-        entry.data["timeoutSeconds"],
-        `${where}: x-ofs.checks[${i}].timeoutSeconds`,
-        DEFAULT_CHECK_TIMEOUT_SECONDS,
-      ),
+      ...command,
     };
+    if (data["findings"] === true) spec.findings = true;
+    return spec;
   });
 }
 
@@ -322,20 +331,9 @@ export function gateSettings(stage: Stage, gate: Gate): GateSettings {
     }
     settings.answers = answers.data;
   }
-  if (x["openIf"] !== undefined && x["openIf"] !== null) {
-    const openIf = CommandEntry.safeParse(x["openIf"]);
-    if (!openIf.success) {
-      throw new ConfigError(`${where}: x-ofs.openIf needs a run command`);
-    }
-    settings.openIf = {
-      run: openIf.data.run,
-      timeoutSeconds: positiveInt(
-        openIf.data["timeoutSeconds"],
-        `${where}: x-ofs.openIf.timeoutSeconds`,
-        DEFAULT_CHECK_TIMEOUT_SECONDS,
-      ),
-    };
-  }
+  const openIf = x["openIf"];
+  if (openIf !== undefined && openIf !== null)
+    settings.openIf = timedCommand(openIf, `${where}: x-ofs.openIf`).command;
   // `person` is the only value the schema accepts; anything else is refused at `ofs validate`.
   if (x["answeredBy"] === "person") settings.personOnly = true;
   return settings;
@@ -403,6 +401,8 @@ export interface RunSpec {
    * run does nothing twice. Absent, the crash rule holds and such a task fails (decision 244).
    */
   rerun?: true;
+  /** Its standard output is findings (`findings.ts`); absent for any other command. */
+  findings?: true;
 }
 
 const RunEntry = z.looseObject({ shell: z.enum(RUN_SHELLS), command: Command });
@@ -450,6 +450,7 @@ export function runSettings(stage: Stage): RunSpec | undefined {
   const retry = retrySettings(entry.data["retry"], where);
   if (retry) spec.retry = retry;
   if (entry.data["rerun"] === true) spec.rerun = true;
+  if (entry.data["findings"] === true) spec.findings = true;
   return spec;
 }
 

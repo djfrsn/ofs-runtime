@@ -21,9 +21,9 @@ import {
   type TaskStatus,
 } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
-import { slotRequest, type Held } from "./machine.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
 import { sleep } from "./sleep.js";
+import { SlotAsker, slotRequestOf, type WaitedSlot } from "./slots.js";
 
 /**
  * A run of the task stopped with an error before the task reached a stable state (for example
@@ -172,28 +172,41 @@ function retryDueIn(store: Store, task: TaskRecord): number | undefined {
   return left > 0 ? left : undefined;
 }
 
-/** Waits for a free slot (machine limit and factory share). */
+/** Waits for a free slot (machine limit and factory share), after the tasks that go first. */
 async function acquireSlot(
   runtime: Runtime,
   factory: RegisteredFactory,
   taskId: string,
   hooks: RunHooks = {},
-): Promise<Held | undefined> {
+): Promise<WaitedSlot | undefined> {
+  const asker = new SlotAsker(runtime.machine);
+  try {
+    return await askForSlot(runtime, asker, { factory, taskId }, hooks);
+  } finally {
+    asker.end();
+  }
+}
+
+/** Asks at every poll interval until there is a slot, or the run is stopped. */
+async function askForSlot(
+  runtime: Runtime,
+  asker: SlotAsker,
+  { factory, taskId }: { factory: RegisteredFactory; taskId: string },
+  hooks: RunHooks,
+): Promise<WaitedSlot | undefined> {
+  const store = runtime.store(factory);
   let told = false;
   for (;;) {
-    const config = runtime.config();
-    const share =
-      config.limits.factories[factory.id] ??
-      config.limits.factories[factory.name];
-    const held = runtime.machine.tryAcquireSlot(
-      slotRequest(factory.id, taskId, config.limits.parallelRuns, share),
-    );
+    const { limits } = runtime.config();
+    const request = slotRequestOf(factory, store, taskId, limits);
+    const { share } = request;
+    const held = asker.tryAcquire(request);
     if (held) return held;
     if (hooks.signal?.aborted) return undefined;
     if (!told) {
       told = true;
       const busy = runtime.machine.slots();
-      const limit = `${config.limits.parallelRuns} at a time${share !== undefined ? `, ${share} for ${factory.name}` : ""}`;
+      const limit = `${limits.parallelRuns} at a time${share !== undefined ? `, ${share} for ${factory.name}` : ""}`;
       hooks.onWait?.(
         `waiting for a free run slot (${busy.length} task${busy.length === 1 ? "" : "s"} running; limit ${limit})`,
       );
@@ -245,7 +258,10 @@ export async function runTask(
         seq = emitNew(store, taskId, seq, hooks.onEvent);
     });
     try {
-      await prepared.executor.run(taskId, { actor: hooks.actor });
+      await prepared.executor.run(taskId, {
+        actor: hooks.actor,
+        slotWaitedMs: slot.waitedMs,
+      });
     } catch (error) {
       if (!(error instanceof TaskBusyError)) {
         seq = emitNew(store, taskId, seq, hooks.onEvent);

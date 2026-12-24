@@ -81,8 +81,7 @@ export const SAMPLE_DEFINITIONS = {
   clean: "def clean",
   ttcMedian: "def ttcMedian",
   ttcP90: "def ttcP90",
-  rework:
-    "Rework is stage visits above one, summed over the stages: a stage a task entered three times adds 2.",
+  rework: "Rework is how often a task was sent back.",
   reworkStages: "def reworkStages",
   rejectedOutputs: "def rejectedOutputs",
   failedChecks: "def failedChecks",

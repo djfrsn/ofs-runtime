@@ -5,8 +5,9 @@
  * `work-rule.ts`): the model only keeps the rows between the calls, as SQLite does for the pool.
  *
  * Time is two facts of a row: whether its waiter has waited past the pass limit (`aged`) and
- * whether its heartbeat is old (`silent`). Arrival order is kept as a rank, so a state reached by
- * requesters that ask again and again is one of finitely many.
+ * whether its heartbeat is old (`silent`). Beside a task that goes first there is a third: whether
+ * it has waited so long that no such task goes before it any more (`late`). Arrival order is kept
+ * as a rank, so a state reached by requesters that ask again and again is one of finitely many.
  */
 import { entersPool, type Weight } from "../../src/exec/work.js";
 import {
@@ -21,8 +22,14 @@ export interface Bounds {
   /**
    * The weight each requester asks with, and whose command it is. With `noTask` it is a command
    * of no task: the pool remembers no grant of it, as each such command is an asker of its own.
+   * With `urgent` it is a command of a task that goes first.
    */
-  requesters: readonly { weight: Weight; party: string; noTask?: boolean }[];
+  requesters: readonly {
+    weight: Weight;
+    party: string;
+    noTask?: boolean;
+    urgent?: boolean;
+  }[];
   /** The sizes the pool may have; it starts at the first. */
   sizes: readonly number[];
   /** How many times one requester may ask; `Infinity` lets it ask for ever. */
@@ -35,7 +42,13 @@ export interface Bounds {
   neverAges?: boolean;
   /** The model with the turns taken out: the rule is told of no earlier grant. Default false. */
   noTurns?: boolean;
+  /** The model with the bound on urgent tasks taken out: no waiter is ever late. Default false. */
+  neverLate?: boolean;
 }
+
+/** Whether a task goes first in these bounds. Without one no row becomes late. */
+export const hasUrgent = (bounds: Bounds): boolean =>
+  bounds.requesters.some((q) => q.urgent === true);
 
 interface ModelRow {
   /** The requester it belongs to. */
@@ -44,6 +57,8 @@ interface ModelRow {
   seq: number;
   granted?: number;
   aged: boolean;
+  /** It has waited past the bound on what an urgent task may do; it has aged too. */
+  late: boolean;
   silent: boolean;
 }
 
@@ -88,6 +103,12 @@ export interface Step {
 
 export const idOf = (r: number): string => `r${r}`;
 
+/** When a row's command asked, on a clock that stands at 0. */
+function arrivedAt(row: ModelRow): number {
+  if (row.late) return -2;
+  return row.aged ? -1 : 0;
+}
+
 /** The state as the pool's code reads it: rows, and the rule of one look. */
 export function poolRows(state: State, bounds: Bounds): PoolRow[] {
   return state.rows.map((row) => {
@@ -96,7 +117,7 @@ export function poolRows(state: State, bounds: Bounds): PoolRow[] {
       seq: row.seq,
       party: bounds.requesters[row.r]?.party ?? idOf(row.r),
       weight: bounds.requesters[row.r]?.weight ?? 1,
-      enqueuedAt: row.aged ? -1 : 0,
+      enqueuedAt: arrivedAt(row),
       pid: row.r,
       heartbeatAt: row.silent ? -2 : 0,
     };
@@ -111,6 +132,10 @@ export function ruleOf(state: State, bounds: Bounds): PoolRule {
     now: 0,
     passMs: bounds.neverAges === true ? Infinity : 1,
     turns: bounds.noTurns === true ? [] : state.turns,
+    urgent: new Set(
+      bounds.requesters.filter((q) => q.urgent === true).map((q) => q.party),
+    ),
+    urgentPassMs: bounds.neverLate === true ? Infinity : 2,
     staleMs: 1,
     alive: (pid) => state.requesters[pid]?.status !== "dead",
   };
@@ -139,7 +164,7 @@ function ranked(rows: readonly ModelRow[]): ModelRow[] {
 export function keyOf(state: State): string {
   let key = `${state.size}/${state.deaths}${state.silences}${state.resizes}`;
   for (const row of state.rows)
-    key += `|${row.r},${row.granted ?? "-"},${row.aged ? "a" : ""}${row.silent ? "s" : ""}`;
+    key += `|${row.r},${row.granted ?? "-"},${row.aged ? "a" : ""}${row.late ? "l" : ""}${row.silent ? "s" : ""}`;
   for (const q of state.requesters)
     key += `;${q.status[0] ?? ""}${q.told ?? "-"},${q.asked}`;
   return `${key}/${state.turns.join()}`;
@@ -193,7 +218,7 @@ const without = (rows: readonly ModelRow[], r: number): ModelRow[] =>
 
 const arrived = (rows: readonly ModelRow[], r: number): ModelRow[] => [
   ...rows,
-  { r, seq: rows.length, aged: false, silent: false },
+  { r, seq: rows.length, aged: false, late: false, silent: false },
 ];
 
 /**
@@ -245,6 +270,36 @@ export function released(state: State, r: number): State {
   );
 }
 
+/**
+ * Time passes for a waiter: past the pass limit, then past the bound on urgent tasks. That second
+ * one is passed in the order of arrival, as it is on a clock.
+ */
+function ageStep(
+  state: State,
+  bounds: Bounds,
+  row: ModelRow,
+): Step | undefined {
+  const id = idOf(row.r);
+  const older = (label: string, change: Partial<ModelRow>): Step => ({
+    label,
+    kind: "age",
+    r: row.r,
+    to: {
+      ...state,
+      rows: state.rows.map((x) => (x.r === row.r ? { ...x, ...change } : x)),
+    },
+  });
+  if (!row.aged)
+    return older(`${id} has waited past the pass limit`, { aged: true });
+  const first = state.rows.every(
+    (x) => x.granted !== undefined || x.late || x.seq >= row.seq,
+  );
+  if (row.late || !first || !hasUrgent(bounds)) return undefined;
+  return older(`${id} has waited past the bound on urgent tasks`, {
+    late: true,
+  });
+}
+
 function ownSteps(state: State, bounds: Bounds, r: number): Step[] {
   const q = state.requesters[r];
   if (q === undefined || q.status === "dead") return [];
@@ -273,17 +328,8 @@ function ownSteps(state: State, bounds: Bounds, r: number): Step[] {
       without(state.rows, r),
     );
     steps.push({ label: `${id} cancels`, kind: "cancel", r, to });
-    if (row !== undefined && !row.aged) {
-      const rows = state.rows.map((x) =>
-        x.r === r ? { ...x, aged: true } : x,
-      );
-      steps.push({
-        label: `${id} has waited past the pass limit`,
-        kind: "age",
-        r,
-        to: { ...state, rows },
-      });
-    }
+    const older = row === undefined ? undefined : ageStep(state, bounds, row);
+    if (older !== undefined) steps.push(older);
   }
   if (q.status === "holding")
     steps.push({

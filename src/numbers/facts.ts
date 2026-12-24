@@ -1,9 +1,15 @@
 /**
  * Per-task facts folded from a task's events in log order: status and since when, the current
- * stage, visits per stage, rework, the reported cost, and the task's ticket key.
+ * stage, visits per stage, how often it was sent back, the reported cost, and the task's ticket key.
  */
 import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
 import { fieldsOf, numberOf, textOf } from "./payload.js";
+import {
+  emptySendBacks,
+  foldSendBack,
+  SEND_BACK_EVENT_TYPES,
+  type SendBacks,
+} from "./sent-back.js";
 
 /** The fields of an event the numbers read. `OfsEvent` fits it; so does an event of an unknown type. */
 export interface NumbersEvent {
@@ -46,7 +52,7 @@ export const FACT_EVENT_TYPES: readonly string[] = [
   "task.cancelled",
   "task.retried",
   "stage.started",
-  "visit.counted",
+  ...SEND_BACK_EVENT_TYPES,
   "turn.started",
   "turn.completed",
   "autonomy.voted",
@@ -107,6 +113,8 @@ export interface TaskFacts {
   stage?: string;
   /** Highest visit number per stage (`visit.counted`). */
   visits: Record<string, number>;
+  /** How often the task was sent back, with the stages it was in (`sent-back.ts`). */
+  sendBacks: SendBacks;
   /** Cost the agents reported, over every turn of the task (judge turns included). */
   cost: CostSum;
   /** A turn asked whose answer the log does not hold yet; absent when no turn is in flight. */
@@ -116,7 +124,12 @@ export interface TaskFacts {
 }
 
 export function emptyFacts(taskId: string): TaskFacts {
-  return { taskId, visits: {}, cost: emptyCost() };
+  return {
+    taskId,
+    visits: {},
+    sendBacks: emptySendBacks(),
+    cost: emptyCost(),
+  };
 }
 
 const isStatus = (v: unknown): v is TaskStatusName =>
@@ -185,6 +198,7 @@ export function foldTaskFacts(
   event: NumbersEvent,
 ): TaskFacts {
   facts.lastEventAt = event.time;
+  foldSendBack(facts.sendBacks, event);
   switch (event.type) {
     case "task.created":
       foldTaskCreated(facts, event);
@@ -234,12 +248,9 @@ export function taskFacts(
   return facts;
 }
 
-/** Rework: the visits of each stage above one, summed over the stages (a stage entered 3 times adds 2). */
-export function reworkCount(facts: Pick<TaskFacts, "visits">): number {
-  return Object.values(facts.visits).reduce(
-    (sum, v) => sum + Math.max(0, v - 1),
-    0,
-  );
+/** Rework: how often the task was sent back (`sent-back.ts`), not how many stages it went through again. */
+export function reworkCount(facts: Pick<TaskFacts, "sendBacks">): number {
+  return facts.sendBacks.count;
 }
 
 /** Milliseconds since the current status was set, or undefined when the log has no status yet. */

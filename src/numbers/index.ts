@@ -11,8 +11,9 @@
  * by name, permission denials by command, and the splits by worker, model or adapter);
  * `measure.ts` folds what the Measure view needs (a scorer's verdicts, whether its agreement
  * record validates it, and a benchmark run's cost against its pass rate); `visits.ts` folds one row
- * per stage visit of a task (who ran it, its checks, its cost). A new number goes in one of them,
- * or in a file of its own re-exported here, never in the page.
+ * per stage visit of a task (who ran it, its checks, its cost); `sent-back.ts` counts how often a
+ * task was sent back, for `facts.ts` and `spend.ts` alike. A new number goes in one of them, or in
+ * a file of its own re-exported here, never in the page.
  */
 export * from "./facts.js";
 export * from "./cost.js";

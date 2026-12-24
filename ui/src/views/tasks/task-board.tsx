@@ -45,7 +45,7 @@ function BoardCard(props: {
 }) {
   const { task } = props;
   const age = `${ageOrDash(task.statusSince, props.now)} in status`;
-  const facts = task.rework > 0 ? `${age} · rework ${task.rework}` : age;
+  const facts = task.rework > 0 ? `${age} · sent back ${task.rework}×` : age;
   return (
     <li>
       <a

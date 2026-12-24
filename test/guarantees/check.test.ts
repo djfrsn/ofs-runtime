@@ -18,6 +18,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import { z } from "zod";
+import { readGuarantees } from "../../guarantees/format.mjs";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const CHECK = join(ROOT, "guarantees", "check.mjs");
@@ -77,7 +78,7 @@ interface Entry extends Command {
   max?: number;
   min?: number;
   direction?: string;
-  pin?: number | { file: string };
+  pin?: number | string | { file: string };
   tolerance?: number | string;
   withinSeconds?: number;
   /** A key the format does not have. */
@@ -284,7 +285,7 @@ describe("a replay and a stress scenario", () => {
   it("are broken by a non-zero exit and by the time limit, and the message says which", () => {
     const { code, findings } = report([
       replay("console.error('order 7 differs'); process.exit(3)", { id: "a" }),
-      replay("setInterval(() => {}, 1000)", { id: "b", withinSeconds: 1 }),
+      replay("setInterval(() => {}, 1000)", { id: "b", withinSeconds: 0.3 }),
       replay("", { id: "c", kind: "stress" }),
     ]);
     expect(code).toBe(1);
@@ -295,7 +296,7 @@ describe("a replay and a stress scenario", () => {
     ]);
     expect(findings[0]?.message).toContain("exited with code 3");
     expect(findings[0]?.message).toContain("order 7 differs");
-    expect(findings[1]?.message).toContain("ran past its limit of 1 seconds");
+    expect(findings[1]?.message).toContain("ran past its limit of 0.3 seconds");
   });
 
   it("a command that is stopped is ended with what it started", async () => {
@@ -326,15 +327,18 @@ describe("a replay and a stress scenario", () => {
   });
 
   it("a stress scenario's number is taken while it runs", () => {
-    // The scenario goes on for 3 seconds after the measure saw it: time for the measure to end.
+    // The scenario ends only once the measure's process is gone, which it is when the checker has
+    // taken its end; and a little later, for a system that says so sooner.
     const scenario =
       "const fs = require('fs'); fs.writeFileSync('up', ''); " +
-      "const t = setInterval(() => { if (fs.existsSync('seen')) { clearInterval(t); " +
-      "setTimeout(() => {}, 3000); } }, 20)";
+      "const t = setInterval(() => { if (!fs.existsSync('pid')) return; " +
+      "try { process.kill(Number(fs.readFileSync('pid', 'utf8')), 0); } " +
+      "catch { clearInterval(t); setTimeout(() => {}, 300); } }, 20)";
     const measure = {
       run: node(
         "const fs = require('fs'); const t = setInterval(() => { if (fs.existsSync('up')) " +
-          "{ clearInterval(t); fs.writeFileSync('seen', ''); console.log(120); } }, 20)",
+          "{ clearInterval(t); fs.writeFileSync('pid.tmp', String(process.pid)); " +
+          "fs.renameSync('pid.tmp', 'pid'); console.log(120); } }, 20)",
       ),
       unit: "MB",
     };
@@ -360,8 +364,8 @@ describe("a measure that gives no number", () => {
     ["cannot be started", { run: ["no-such-program-here"] }, "not be started"],
     [
       "runs too long",
-      { run: node("setInterval(() => {}, 1000)"), timeoutSeconds: 0.5 },
-      "limit of 0.5 seconds",
+      { run: node("setInterval(() => {}, 1000)"), timeoutSeconds: 0.2 },
+      "limit of 0.2 seconds",
     ],
   ])("because it %s is an error, never kept", (_, measure, message) => {
     const { code, findings } = report([budget({ unit: "ms", ...measure })]);
@@ -400,25 +404,24 @@ describe("a file that is not valid", () => {
     ["a list for a shell", replay("", { shell: true }), "a string"],
     ["a stress limit of nothing", replay("", { kind: "stress", max: 1 }), "no"],
     ["a tolerance in words", ratchet(1, { tolerance: "some" }), "tolerance"],
+    ["a pin in words", ratchet(1, { pin: "main" }), "pin"],
     ["no time at all", replay("", { withinSeconds: 0 }), "more than 0"],
-  ])("with %s exits 2, says where, and runs nothing", (_name, entry, says) => {
-    // The first entry is sound and would leave a file behind if it ran.
-    const first = replay("require('fs').writeFileSync('ran', '')");
+  ])("with %s is refused, and the problem says where", (_name, entry, says) => {
+    const first = replay("");
     write(first, entry);
-    const { code, out, err } = check();
-    expect(code).toBe(2);
-    expect(out).toBe("");
-    expect(err).toContain(says);
-    expect(existsSync(join(dir, "ran"))).toBe(false);
+    expect(() => readGuarantees(file)).toThrow(says);
     // Another validator agrees with the checker's own reading of the schema.
     expect(validator({ version: 1, guarantees: [first, entry] })).toBe(false);
     expect(validator({ version: 1, guarantees: [first] })).toBe(true);
   });
 
   it("with a repeated id, broken YAML or no file at all exits 2 with the reason in --json", () => {
-    const twice = report([budget(prints(1)), budget(prints(1))]);
+    // Each would leave a file behind if it ran.
+    const leaves = replay("require('fs').writeFileSync('ran', '')");
+    const twice = report([leaves, leaves]);
     expect(twice).toMatchObject({ code: 2, findings: [] });
-    expect(twice.errors.join()).toContain('the id "speed"');
+    expect(twice.errors.join()).toContain('the id "recorded"');
+    expect(existsSync(join(dir, "ran"))).toBe(false);
     writeFileSync(file, "version: 1\nguarantees: [\n");
     expect(check("--json").code).toBe(2);
     rmSync(file);

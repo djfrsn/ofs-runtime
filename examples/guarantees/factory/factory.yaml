@@ -1,0 +1,74 @@
+schemaVersion: "0.2.0"
+name: guarantee-factory
+description: >-
+  Checks what the application promises about itself after each change (docs/guarantees.md). A
+  command stage runs the application's own checker, the runtime records its findings on the task,
+  and the checker's exit code routes the task: a broken guarantee goes back to `implement`, and
+  one that could not be measured goes on, for the report to name.
+
+codeForges:
+  - github
+
+# The application holds a guarantees.yaml at its root and the checker's folder `guarantees/`.
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  model: sonnet
+
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+
+  stages:
+    implement:
+      worker: implementer
+      prompt: |
+        Make the change the request describes. When the stage before you is `guarantees`, its
+        output holds the findings of the application's guarantees: bring each one whose status is
+        `broken` back within its limit, as its message says, and change no limit.
+        Do not commit and do not push; the runtime commits your work.
+      outputs: A one-line summary of the change.
+      to: guarantees
+
+    guarantees:
+      worker: foreman
+      prompt: |
+        The runtime runs a command instead of an agent turn: it checks the application's
+        guarantees, with each number at the commit the task started from beside the number now.
+      outputs: '{ "exit": the exit code of the checker, "answer": its findings }'
+      x-ofs:
+        run:
+          shell: sh
+          # What is printed is the checker's answer and nothing else: the runtime reads it as
+          # findings. The outputs file gets the exit code, which the edges read, and the answer,
+          # which `implement` reads. A checker that did not run leaves no answer, so the file is
+          # not JSON and the task fails instead of going on unchecked.
+          command: |
+            answer=$(node guarantees/check.mjs --json --base "$OFS_TASK_BASE")
+            code=$?
+            printf '%s\n' "$answer"
+            printf '{"exit":%s,"answer":%s}' "$code" "$answer" > "$OFS_OUTPUTS_FILE"
+          findings: true
+          timeoutSeconds: 900
+      to:
+        - stage: implement
+          when: A guarantee is broken.
+          x-ofs:
+            when: { output: exit, equals: 1 }
+        - stage: report
+          when: Every guarantee is kept, or one could not be measured or nothing was run.
+          x-ofs:
+            when: { output: exit, in: [0, 2] }
+
+    report:
+      worker: foreman
+      prompt: >-
+        Summarise what changed and what the guarantees said. Name each guarantee whose status is
+        `broken`, and each whose status is `error`: that one was not checked, so nobody knows yet
+        whether it holds. When the answer has `errors`, nothing was checked: say so, and give them
+        word for word.
+      outputs: A short report.
+      to: end

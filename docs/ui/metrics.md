@@ -142,8 +142,9 @@ taking its target in, and a delivered task is not a merged one; neither is count
 range, Scorer spend: the turns of kind `judge`, apart), **Spend by week** as columns with the
 running week lighter, and **Spend by model** as bars, a model named as each turn's event names it:
 a model with only estimated cost is striped and marked `~`, the turns that reported nothing are one
-row with their count, and under the rows **Rework** is the cost of the stage turns of a visit above
-one, in the tasks that finished (the visits counted as the Reliability tab counts them).
+row with their count, and under the rows **Rework** says how often the tasks that finished were sent
+back (counted as the task list counts it, not as the Reliability tab's visits by stage), and what the
+stage turns of those tasks cost in every visit of a stage after its first.
 
 **Efficiency** has Cost per merged PR, PRs merged per $1K, Agent hours / merged PR (the time the
 turns of the merged tasks say they took) and Cost per completed task; **Cost per merged PR** by week
@@ -164,7 +165,7 @@ Drawn and not built yet in the two tabs, or not as the boards have them:
 | "excludes 6 cut turns" on the chip | A turn has no record of having been cut at a limit. The chip says what the log does hold: the estimated cost and the turns with none |
 | "Estimated spend", "Weekly, estimated", "Lower bound, estimated locally" | The sums are reported cost, so the words say "Reported spend", "Reported cost" and "A lower bound: reported cost only" |
 | A fourth number, Cost per completed task | Not on the board. It was asked for, and it is the one number a factory without a landing stage has |
-| "Review rounds" under Spend by model | Named "Rework", after the runtime's count of visits above one, and it is their cost |
+| "Review rounds" under Spend by model | Named "Rework": how often the finished tasks were sent back, and the cost of their later visits |
 | "Observers grading 84 sampled tasks" | "Judges scoring N tasks": the tasks whose log holds a judge's turn in the range |
 | The lighter column of the running week | The series colour at half strength, where the board has a lighter violet of its own |
 | **Repo** and **Automation** filters, **Arrange** | As on the Reliability tab: drawn switched off |

@@ -309,10 +309,12 @@ that have not finished after them; the sort is in the address (`?sort=finished`)
 be linked to and survives a reload.
 
 **Rework** is one number with one definition, stated under the list and used unchanged by the
-Numbers view: *stage visits above one, summed over the stages; a retry, a rejected output and a
-failed check are counted on their own and are not rework*. A task with rejected outputs or a retry
-can therefore show `0` here — the column says what it counts, in its header's tooltip and in the
-legend under the table, so the zero is never a bare one (decision 195).
+Numbers view: *how often a task was sent back*, whatever the number of stages it then goes through
+again (the whole definition is under [The numbers](#the-numbers); decision D-sent-back-1). A retry, a
+rejected output, a failed check and another run of a waiting command are not counted by themselves.
+A task with rejected outputs or a retry can therefore show `0` here — the column says what it
+counts, in its header's tooltip and in the legend under the table, so the zero is never a bare one
+(decision 195).
 
 A task whose status is `running` while **no runner is alive** is shown as **running · no
 runtime process** — in the list, on the board and on its own page. The status is what the log says;
@@ -527,7 +529,7 @@ shows under the number):
 | No intervention but a required gate answer | Of every task that ended in the range (completed, failed or cancelled), the share that completed without needing a person: no act that only exists when something went wrong (an answer to a gate opened at a limit, a retry, a resolution by a person, or work done on the task from outside the factory): a failed or cancelled task counts against it. |
 | Time to completion, median | The middle time from task.created to the completing event, over the completed tasks in the range. |
 | Time to completion, 90th percentile | The time from task.created to the completing event at the 90th percentile by nearest rank: the value at position ceil(0.9 × n) of the sorted times. |
-| Rework | Rework is stage visits above one, summed over the stages: a stage a task entered three times adds 2. A retry, a rejected output and a failed check are counted on their own and are not rework. |
+| Rework | Rework is how often a task was sent back: the times it entered a stage it had been in before and had first entered earlier than the stage it left, or entered the stage it had just left once more. From review back to implement and on to review again is one. A retry, a rejected output, a failed check and another run of a waiting command are not counted by themselves: only entering a stage is. |
 | Stage visits above one | Visits of each stage above one, summed over the tasks in the range: a stage a task entered three times adds 2. |
 | Rejected outputs | output.rejected events: a stage result the runtime sent back, because it did not match the output schema or because a check failed. |
 | Failed checks | check.ran events with passed false, by check name. |
@@ -795,7 +797,7 @@ in its section above; these are the ones the other views show.
 | Finished (task list) | The time of the task's terminal event: the event that set `completed`, `failed` or `cancelled`. A task that has not finished has none, and sorting by it puts those last. |
 | Duration (task page) | Wall time from `task.created` to the terminal event — to now while the task has not finished — waiting at a gate included. |
 | Stage visits (task page) | One row per `stage.started`, closed by the `stage.ended` of the same stage: the worker, the adapter and model of its own turns (`turn.completed` with `kind: "stage"`), the reviewer a `review.assigned` names, each check of the visit with the result of its **last** run and whether an earlier run failed, and the cost of those turns. |
-| Rework | For each stage, its visits above one, summed over the stages: a stage entered three times adds 2. A retry, a rejected output and a failed check are counted on their own and are not rework. |
+| Rework | How often the task was sent back: the `visit.counted` events that name a stage the task had been in before and had first entered earlier than the stage it left, or the stage it had just left. The stage it left is the one of the latest `visit.counted` or `stage.ended`, so leaving a stage that holds stages is judged from that stage. `edge.chosen` is not read: a delivery that meets a conflict sends the work back without one, and it counts. A retry, a rejected output, a failed check and another run of a waiting command write no `visit.counted` and are not counted by themselves. The task's page names beside it each stage with more than one visit, with its visits. |
 | Needs you | Open gates plus failed tasks, over every factory. The navigation's badge is the open gates alone, and both say which they are. |
 | A task running with no runtime process | A task whose status is `running` while no live process holds a slot in `runtime.db`: shown as `running · no runtime process`. |
 | Cost | The sum of `usage.costUsd` over the task's agent turns (`turn.completed`), judge turns included. A turn that reported no cost is **not reported**, never zero; a sum says how many turns did not report. A task with no turn shows "—". |

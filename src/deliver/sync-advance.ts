@@ -7,6 +7,7 @@ import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { taskWorkspacePath } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
+import type { LockAsk } from "../registry/git-lock-types.js";
 import {
   revParse,
   safeGitIn,
@@ -46,11 +47,20 @@ interface Move {
  * anywhere else, is left where it is, and the delivery's candidate check refuses what it finds.
  *
  * A refusal over files in the way is `blocked`, with those files, for `rework`; any other failure
- * (a locked index, a branch that moved meanwhile) is `failed`, with git's exit code and none of
- * its words. Nothing is reset. A run cancelled before the branch moves goes back to the branch.
+ * (a branch that moved meanwhile) is `failed`, with git's exit code and none of its words. Nothing
+ * is reset. A run cancelled before the branch moves goes back to the branch.
+ *
+ * With `locks`, a lock of the worktree is waited for before the files move, since git moves the
+ * files before it finds HEAD locked, and each step goes on once a lock it met is free
+ * (`src/registry/git-locks.ts`). Without them a lock is a failure like any other.
  */
 export async function advanceToMerge(
-  ask: GitAsk & { from: string; to: string; signal?: AbortSignal | undefined },
+  ask: GitAsk & {
+    from: string;
+    to: string;
+    signal?: AbortSignal | undefined;
+    locks?: LockAsk | undefined;
+  },
 ): Promise<Advance> {
   const tool = tools(ask);
   const [repo, ...more] = workspaceRecord(ask.events)?.repos ?? [];
@@ -58,7 +68,7 @@ export async function advanceToMerge(
   const dir = join(taskWorkspacePath(ask.paths, ask.taskId), repo.dir);
   const safe = await safeGitIn(tool, dir);
   if ("refused" in safe) return { failed: safe.refused };
-  const { git } = safe;
+  const git = await waitingGit(safe.git, dir, ask.locks);
   const move: Move = {
     from: ask.from,
     to: ask.to,
@@ -77,6 +87,21 @@ export async function advanceToMerge(
   const branchAt = await revParse(git, move.ref);
   if (branchAt === move.from) return finish(git, move);
   return branchAt === move.to ? attach(git, move) : {};
+}
+
+/** `git` that goes on once a lock it met is free, after the locks there are now were. */
+async function waitingGit(
+  git: Git,
+  dir: string,
+  locks: LockAsk | undefined,
+): Promise<Git> {
+  if (locks === undefined) return git;
+  const { freeWorktree, throughLocks } = await import(
+    "../registry/git-locks.js"
+  );
+  await freeWorktree(dir, locks);
+  return (args, input) =>
+    throughLocks({ dir, own: true }, locks, () => git(args, input));
 }
 
 /** A checkout that never overwrites a file git does not track. */

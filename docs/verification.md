@@ -90,6 +90,10 @@ Persistence, permissions, execution and cross-cutting changes need callers and i
 boundaries exercised during development. Risk rules still control reviewer escalation.
 Path rules alone miss imports, schema consumers, dynamic loading, shell commands and packaged
 assets. No calculated dependency subset replaces coverage, packaging, end-to-end or browser tests.
+The landing has one use for such a subset, after the full gate passed on the same change and main
+moved by a few commits: `npm run checkpoint:moved`
+([delivery.md](delivery.md#when-the-base-moves-during-a-landing)). The forge's full checks on main
+judge the commit afterwards.
 
 ### Installation, evidence and interruption
 

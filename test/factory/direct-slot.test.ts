@@ -143,7 +143,7 @@ describe("the landing slot", () => {
       ),
       written(
         "../../factory/factory.yaml",
-        /LAND_BY: direct\n(?:.*\n){1,30}?\s+retry: (\{.*\})/,
+        /LAND_BY: direct\n(?:.*\n){1,60}?\s+retry: (\{.*\})/,
       ),
     ];
     for (const { backoff, intervalSeconds } of settings) {
@@ -346,7 +346,7 @@ describe("what a killed landing leaves", () => {
 });
 
 describe("a base that moves while a change is checked", () => {
-  it("is not pushed over: the landing waits, and the next run checks and lands on the new tip", async () => {
+  it("is not pushed over: with no room in the stage's limit the landing waits, and the next run lands on the new tip", async () => {
     const a = at.task("task-a", { "a.txt": "a\n" });
     const other = at.task("other", { "other.txt": "a person's change\n" });
     const pushed = join(dir, "pushed");
@@ -363,6 +363,9 @@ describe("a base that moves while a change is checked", () => {
       CHECK_FILE: moves,
       PUSHED: pushed,
       OTHER: other,
+      // Room for one check at its bound, and not for a second after it.
+      LAND_CHECK_TIMEOUT_SECONDS: "1800",
+      OFS_STAGE_TIMEOUT_SECONDS: "2000",
     };
 
     const first = await at.run(a, env);

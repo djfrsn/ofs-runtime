@@ -3,9 +3,10 @@
  * task id, its name (its ticket key when it has no name, empty when it has neither), the status,
  * the factory, the time it was created and the first line of the request.
  */
-import { nearMatchText, type NearMatch } from "../../exec/resolution.js";
+import { nearMatchText } from "../../exec/resolution.js";
 import { chooseFactory } from "../../runtime/choose-factory.js";
-import { listTasks } from "../../runtime/read.js";
+import { TERMINAL_STATUSES } from "../../exec/store.js";
+import { listTasks, type TaskSummary } from "../../runtime/read.js";
 import type { RegisteredFactory } from "../../registry/config.js";
 import { RegistryError } from "../../registry/registry.js";
 import type { CliContext } from "../context.js";
@@ -100,20 +101,18 @@ export function tasksAction(
 }
 
 /**
- * The lines under a task's row: what a waiting command waits for, what holds the task, and the
- * near match that waits for an answer.
+ * The lines under a task's row: that it goes first, what a waiting command waits for, what holds
+ * the task, and the near match that waits for an answer. A finished task waits for nothing, so it
+ * goes before nobody.
  */
-function underLines(t: {
-  id: string;
-  nearMatch?: NearMatch;
-  waiting?: string;
-  holds?: { message: string }[];
-}): string {
+function underLines(t: TaskSummary): string {
   const lines = (t.holds ?? []).map((hold) => `  held: ${hold.message}\n`);
   if (t.nearMatch !== undefined)
     lines.push(
       `  near match: ${nearMatchText(t.nearMatch)} (ofs show ${t.id})\n`,
     );
   if (t.waiting !== undefined) lines.unshift(`  waiting: ${t.waiting}\n`);
+  if (t.trigger?.urgent === true && !TERMINAL_STATUSES.includes(t.status))
+    lines.unshift("  goes first\n");
   return lines.join("");
 }
