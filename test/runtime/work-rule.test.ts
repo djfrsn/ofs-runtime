@@ -101,6 +101,50 @@ describe("who goes next in the work pool", () => {
   });
 });
 
+/** A waiter that has waited so many minutes. */
+const minutes = (n: number) => ({ enqueuedAt: 2000 - n * 60_000 });
+
+describe("a task that goes first in the work pool", () => {
+  const urgent = new Set(["first", "second"]);
+  /** The waiters that may go now, by id. */
+  const next = (entries: Entry[], turns: string[] = []) =>
+    entries
+      .filter((e) => grantFor(e.id, entries, { ...rule, turns, urgent }))
+      .map((e) => e.id);
+
+  it("goes before every other, and its units are kept while it is short of them", () => {
+    const old = waiter("old", 1, minutes(29));
+    const all = waiter("first", "all");
+    expect(next([holder("h", 9), old, waiter("first", 1)])).toEqual(["first"]);
+    // Nothing is stopped: it waits for the holder, and nobody takes the unit that is free.
+    expect(next([holder("h", 9), old, all])).toEqual([]);
+    expect(next([old, all])).toEqual(["first"]);
+    expect(next([holder("h", 9), old])).toEqual(["old"]);
+  });
+
+  it("goes behind one that has waited 30 minutes", () => {
+    const entries = [waiter("old", "all", minutes(30)), waiter("first", 1)];
+    expect(next(entries)).toEqual(["old"]);
+  });
+
+  it("takes turns with another such task, and its narrow command may pass a wide one", () => {
+    const one = waiter("first", "all");
+    const two = waiter("second", "all");
+    expect(next([one, two])).toEqual(["first"]);
+    expect(next([one, two], ["first"])).toEqual(["second"]);
+    const narrow = waiter("second", 1);
+    expect(next([holder("h", 9), one, narrow])).toEqual(["second"]);
+  });
+
+  it("is named as what the others' turn is after, however wide it is", () => {
+    const mine = waiter("mine", 1);
+    const wide = waiter("first", 5);
+    const behind = turnsBehind([mine, wide], { ...rule, urgent });
+    expect(behind.get("mine")?.id).toBe("first");
+    expect(behind.has("first")).toBe(false);
+  });
+});
+
 describe("the turns of the tasks in the work pool", () => {
   it("serves the task whose last grant is longest ago first, then by arrival", () => {
     const entries = [

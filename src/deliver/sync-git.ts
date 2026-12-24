@@ -9,6 +9,7 @@ import { buildCommandEnv, type CommandEnvRule } from "../exec/command-env.js";
 import type { OfsEvent } from "../exec/events.js";
 import type { FactoryPaths } from "../exec/home.js";
 import type { Identities } from "../identity/tokens.js";
+import { UNTRANSLATED } from "../registry/git.js";
 import { gitEnvironment } from "./identity.js";
 import { programPath, TOOL_ENV, type ProgramResult } from "./programs.js";
 import type { DeliverSpec } from "./settings.js";
@@ -55,7 +56,8 @@ export interface SyncTools {
 
 /** The tools of one sync, or undefined when there is no `git`. */
 export function tools(ask: GitAsk): SyncTools | undefined {
-  const env = buildCommandEnv(ask.commands, TOOL_ENV);
+  // Untranslated: a held lock is read from git's message (`git-locks.ts`).
+  const env = buildCommandEnv(ask.commands, { ...TOOL_ENV, ...UNTRANSLATED });
   const gitPath = programPath("git", env);
   if (gitPath === undefined) return undefined;
   const run = toolRunner(

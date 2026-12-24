@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import type { RepoRef } from "../model/types.js";
 import { readRef } from "../registry/git-files.js";
+import type { LockAsk } from "../registry/git-lock-types.js";
 import type { PreparedRepo } from "./events.js";
 import { runShellCommand } from "./commands.js";
 import { taskWorkspacePath, type FactoryPaths } from "./home.js";
@@ -34,6 +35,12 @@ export interface WorkspaceRequest {
    * branch's tip is this task's base (docs/delivery.md).
    */
   onto?: TaskOnto;
+  /**
+   * How a provider whose git command meets a lock file goes on: it waits for a live one, and
+   * removes a dead one through the task's log (`src/registry/git-locks.ts`). Absent: such a
+   * command fails as git does, and nothing is removed.
+   */
+  locks?: LockAsk;
 }
 
 export interface PreparedWorkspace {

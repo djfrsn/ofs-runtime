@@ -88,7 +88,7 @@ function owned(paths: readonly string[]): boolean {
 }
 
 /** The git directory `.git` is, or the one it names (a linked worktree, a submodule). */
-function gitDirOf(dotGit: string): string | undefined {
+export function gitDirOf(dotGit: string): string | undefined {
   if (isFolder(dotGit)) return dotGit;
   const named = /^gitdir: ([^\r\n]+)[\r\n]*$/.exec(plainFile(dotGit) ?? "");
   return named?.[1] === undefined

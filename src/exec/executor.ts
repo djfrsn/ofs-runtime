@@ -167,6 +167,7 @@ import { taskBranchName, taskCreatedBranch } from "./task-branch.js";
 import {
   isSimulatedCrash,
   LeaseLostError,
+  LockHeldError,
   TaskBusyError,
   UnknownTaskError,
 } from "./errors.js";
@@ -228,6 +229,7 @@ import {
   type WorkspaceProvider,
   type WorkspaceRequest,
 } from "./workspace.js";
+import type { LockAsk, LockTimes } from "../registry/git-lock-types.js";
 import { prepareWorkspace } from "./workspace-record.js";
 import {
   guardAfter,
@@ -283,6 +285,8 @@ export interface ExecutorOptions {
   leaseTtlMs?: number | undefined;
   /** How often a run reads whether its task was cancelled by another process. Default 500 ms. */
   cancelPollMs?: number | undefined;
+  /** How long a git command waits for a lock file, and when one is dead; tests use shorter times. */
+  lockTimes?: Partial<LockTimes> | undefined;
   /**
    * How often at most the record of the turn a runner is running is written while the turn runs
    * (`live-turn.ts`). Default `LIVE_TURN_WRITE_MS`; 0 writes every change, which tests use.
@@ -341,6 +345,8 @@ export interface RunSignals {
   quit?: AbortSignal | undefined;
   /** Called before each step: aborts the signals above for a request nobody has read yet. */
   look?: () => void;
+  /** How long the task waited for its run slot, for its `slot.waited`; undefined: it did not. */
+  slotWaitedMs?: number | undefined;
   /** Who started or resumed this run, for its `runner.started`. */
   actor?: Actor | undefined;
   /** Who asked for the stop, for the `runner.stopped` of a run the stop ended. */
@@ -372,6 +378,8 @@ interface RunState {
   signal: AbortSignal;
   /** The runner of this run: the owner of the task's lease (`RunnerState.owner`). */
   runner: string;
+  /** For the git commands made for the task: how they go on when they meet a lock file. */
+  locks: LockAsk;
 }
 
 /** What ends the steps of a run. */
@@ -606,6 +614,8 @@ interface RunnerState {
   started: boolean;
   /** Who started this run (`RunSignals.actor`). */
   actor: Actor | undefined;
+  /** How long the task waited for its slot (`RunSignals.slotWaitedMs`). */
+  slotWaitedMs: number | undefined;
   /** Who stopped it, when a stop was asked for (`RunSignals.stoppedBy`). */
   stoppedBy: () => Actor | undefined;
   /** The task's workspace, once it is prepared: where its branch is read when the run ends. */
@@ -682,6 +692,7 @@ export class Executor {
   private readonly targets: string[];
   private readonly leaseTtlMs: number;
   private readonly cancelPollMs: number | undefined;
+  private readonly lockTimes: Partial<LockTimes> | undefined;
   private readonly liveTurnMs: number | undefined;
   private readonly onStep: ((info: StepInfo) => void) | undefined;
   private readonly env: NodeJS.ProcessEnv | undefined;
@@ -714,6 +725,7 @@ export class Executor {
     this.targets = runTargets(this.checkpoints, this.graph.allStages());
     this.leaseTtlMs = options.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS;
     this.cancelPollMs = options.cancelPollMs;
+    this.lockTimes = options.lockTimes;
     this.liveTurnMs = options.liveTurnMs;
     this.onStep = options.onStep;
     this.env = options.env;
@@ -903,6 +915,7 @@ export class Executor {
       owner,
       started: false,
       actor: signals.actor,
+      slotWaitedMs: signals.slotWaitedMs,
       stoppedBy: () =>
         signals.stop?.aborted === true ? signals.stoppedBy?.() : undefined,
     };
@@ -984,7 +997,21 @@ export class Executor {
     if (onto !== undefined) ask.onto = onto;
     const branch = taskCreatedBranch(created);
     if (branch !== undefined) ask.branch = branch;
-    const workspace = await prepareWorkspace(this.store, this.workspaces, ask);
+    const run = { taskId, owner: runner.owner, signal };
+    // Loaded here: `ofs doctor` loads the executor and runs no task.
+    const { lockAsk } = await import("./workspace-locks.js");
+    const locks = lockAsk(this.store, run, this.lockTimes);
+    ask.locks = locks;
+    const workspace = await prepareWorkspace(
+      this.store,
+      this.workspaces,
+      ask,
+    ).catch((error: unknown) => {
+      // A cancel or a quit ended the wait for a lock: nothing was begun, and nothing failed.
+      if (stoppedFor(signal) === undefined) throw error;
+      return undefined;
+    });
+    if (workspace === undefined) return;
     runner.workspace = workspace;
     await this.noticePush(taskId, runner, workspace);
     if (!(await this.setup(taskId, runner, at, signals))) return;
@@ -996,7 +1023,7 @@ export class Executor {
       let commit: Commit | undefined;
       try {
         commit = await this.step(
-          { task, workspace, signal, runner: runner.owner },
+          { task, workspace, signal, runner: runner.owner, locks },
           pos,
         );
       } catch (error) {
@@ -1297,7 +1324,10 @@ export class Executor {
       if (runner.takeover !== undefined)
         payload.takeover = { previousRunner: runner.takeover };
       noteActor(payload, runner.actor);
-      this.store.append(taskId, [newEvent("runner.started", payload)], context);
+      const events: NewEvent[] = [newEvent("runner.started", payload)];
+      if (runner.slotWaitedMs !== undefined)
+        events.push(newEvent("slot.waited", { waitedMs: runner.slotWaitedMs }));
+      this.store.append(taskId, events, context);
     } else {
       const status = this.taskRecord(taskId).status;
       const payload: PayloadMap["runner.stopped"] = {
@@ -1347,6 +1377,8 @@ export class Executor {
         const context = { runId: rootRunId(taskId) };
         this.store.append(taskId, [newEvent("error", payload)], context);
         if (payload.cut) this.failAfterCuts(taskId, payload.cut, context);
+        if (error instanceof LockHeldError)
+          this.failInPlace(taskId, message, context);
       });
     } catch {
       // Recording the error must not hide it.
@@ -1388,6 +1420,15 @@ export class Executor {
         ? `x-ofs.turn.maxSeconds ${cut.limitSeconds} s, the hard limit on a turn's wall time`
         : `x-ofs.turn.stallSeconds ${cut.limitSeconds} s, the agent showing no activity`;
     const reason = `stage ${stage} had ${count} turns cut in a row in visit ${visit} with none completed between them (${MAX_TURN_CUTS} is the limit); each was cut by ${limit}`;
+    this.failInPlace(taskId, reason, context);
+  }
+
+  /** Fails the task where it stands, so `ofs retry` goes on from there. */
+  private failInPlace(
+    taskId: string,
+    reason: string,
+    context: EventContext,
+  ): void {
     const position = this.store.getPosition(taskId);
     this.store.append(
       taskId,
@@ -3062,6 +3103,7 @@ export class Executor {
       commands: this.commands,
       identities: this.identities,
       signal: rs.signal,
+      locks: rs.locks,
       ...merge,
     });
     if (rs.signal.aborted) throw rs.signal.reason;
@@ -3987,6 +4029,7 @@ export class Executor {
         repositories: this.factory.repositories,
         taskId: rs.task.id,
         request: rs.task.request,
+        locks: rs.locks,
       },
     };
   }
@@ -4029,6 +4072,7 @@ export class Executor {
       repositories: this.factory.repositories,
       taskId: rs.task.id,
       request: rs.task.request,
+      locks: rs.locks,
       message: `ofs: ${stage.name} (task ${rs.task.id})`,
     });
     return commits.map((c) =>

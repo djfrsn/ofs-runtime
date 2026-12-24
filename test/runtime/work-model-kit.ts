@@ -3,7 +3,7 @@
  * the run of a list of cases (`work-model.test.ts`, `work-model-turns.test.ts`).
  */
 import type { Weight } from "../../src/exec/work.js";
-import type { Bounds } from "./work-model.js";
+import { hasUrgent, type Bounds } from "./work-model.js";
 import { explore, type Failure } from "./work-model-check.js";
 import { starvation } from "./work-model-live.js";
 /**
@@ -49,7 +49,7 @@ export function run(cases: readonly Bounds[], live = false): Total {
     total.states += out.states;
     total.steps += out.steps;
     total.failures.push(...out.failures);
-    const starved = live ? starvation(out.nodes) : undefined;
+    const starved = live ? starvation(out.nodes, hasUrgent(bounds)) : undefined;
     if (starved !== undefined) total.failures.push(starved);
     if (total.failures.length > 0) break;
   }

@@ -288,7 +288,7 @@ test("a failed task shows why and the command that retries it", async () => {
   const head = screen.getByRole("region", { name: TASK });
   expect(head.textContent).toContain("not reported · 2 turns reported no cost");
   expect(head.textContent).toContain("Tokensnot reported");
-  expect(head.textContent).toContain("2 (implement ×3)");
+  expect(head.textContent).toContain("sent back 2× (visits: implement ×3)");
   expect(head.textContent).toContain(
     "no git worktree (a plain folder, or not started)",
   );
