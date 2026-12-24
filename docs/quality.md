@@ -298,6 +298,8 @@ change on:
   run, and where the change lands (the merge queue, or a run on main), `node quality/time.ts ask`
   opens an issue with the label `factory`, and the factory starts a task that makes it faster. One
   issue a run for the slowest file and one for the suite, and none while one is open for the same.
+  A file is named by its path in the repository, also when the report was written on another
+  system or in another checkout; one that cannot be placed there is shown by its whole path.
   The three suites are `gate-linux` (the root suite
   on Linux, with coverage), `gate-windows` (the root suite on Windows) and `browser`. Each is
   spread over runners and held against its pins once, as the reports of all its runners made one,
