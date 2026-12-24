@@ -7,6 +7,7 @@ import { jobsPath, rerunCall, runsPath } from "../../factory/land/queue.mjs";
 import {
   COMMIT,
   HOST,
+  LINE,
   REPOSITORY,
   rulesPath,
 } from "../../factory/poll/main.mjs";
@@ -48,33 +49,44 @@ export interface Reported {
   /** The check has ended and its workflow run has not. */
   runGoesOn?: boolean;
   startedAt?: string;
+  completedAt?: string;
 }
 
-/** The commit at `at` (a ref or an id) with the checks that reported on it. */
-export function commitAt(
-  at: string,
-  checks: Reported[],
-  oid: string = at,
-): GhReply {
-  const [owner, name] = REPOSITORY.split("/");
-  const nodes = checks.map((check) => ({
-    __typename: "CheckRun",
-    name: check.name ?? CHECK_NAME,
-    status: check.running === true ? "IN_PROGRESS" : "COMPLETED",
-    conclusion: check.running === true ? null : (check.how ?? "SUCCESS"),
-    startedAt: check.startedAt ?? "2026-01-01T00:00:00Z",
-    detailsUrl: `https://${HOST}/${REPOSITORY}/actions/runs/${RUN}`,
-    checkSuite: {
-      status: check.runGoesOn === true ? "IN_PROGRESS" : "COMPLETED",
-      workflowRun: { databaseId: RUN },
+/** What the forge says of one commit and of the checks that reported on it. */
+const commitOf = (oid: string, checks: Reported[]) => ({
+  oid,
+  messageHeadline: "Change the greeting",
+  statusCheckRollup: {
+    contexts: {
+      nodes: checks.map((check) => ({
+        __typename: "CheckRun",
+        name: check.name ?? CHECK_NAME,
+        status: check.running === true ? "IN_PROGRESS" : "COMPLETED",
+        conclusion: check.running === true ? null : (check.how ?? "SUCCESS"),
+        startedAt: check.startedAt ?? "2026-01-01T00:00:00Z",
+        completedAt:
+          check.running === true
+            ? null
+            : (check.completedAt ?? "2026-01-01T00:10:00Z"),
+        detailsUrl: `https://${HOST}/${REPOSITORY}/actions/runs/${RUN}`,
+        checkSuite: {
+          status: check.runGoesOn === true ? "IN_PROGRESS" : "COMPLETED",
+          workflowRun: { databaseId: RUN },
+        },
+      })),
     },
-  }));
+  },
+});
+
+/** The answer to `query` about the commit at `at`. */
+function answers(query: string, at: string, object: Json): GhReply {
+  const [owner, name] = REPOSITORY.split("/");
   return says(
     [
       "api",
       "graphql",
       "-f",
-      `query=${COMMIT}`,
+      `query=${query}`,
       "-f",
       `owner=${owner}`,
       "-f",
@@ -82,19 +94,36 @@ export function commitAt(
       "-f",
       `at=${at}`,
     ],
-    {
-      data: {
-        repository: {
-          object: {
-            oid,
-            messageHeadline: "Change the greeting",
-            statusCheckRollup: { contexts: { nodes } },
-          },
-        },
-      },
-    },
+    { data: { repository: { object } } },
   );
 }
+
+/** The commit at `at` (a ref or an id) with the checks that reported on it. */
+export const commitAt = (at: string, checks: Reported[]): GhReply =>
+  answers(COMMIT, at, commitOf(at, checks));
+
+/** One commit of `main`; left out: made at the hour, before any check of these tests ended. */
+export interface Landed {
+  oid: string;
+  checks: Reported[];
+  committedDate?: string;
+  /** Left out: the next one of the list. */
+  parent?: string;
+}
+
+/** The commits of `main` as the watch reads them, newest first. */
+export const mainIs = (commits: Landed[]): GhReply =>
+  answers(LINE, "refs/heads/main", {
+    history: {
+      nodes: commits.map(({ oid, checks, committedDate, parent }, i) => ({
+        ...commitOf(oid, checks),
+        committedDate: committedDate ?? "2026-01-01T00:00:00Z",
+        parents: {
+          nodes: [{ oid: parent ?? commits[i + 1]?.oid ?? "0".repeat(40) }],
+        },
+      })),
+    },
+  });
 
 /** The workflow run of `commit` at this attempt, ended as `conclusion` (left out: running). */
 export function runOf(

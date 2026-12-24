@@ -11,6 +11,7 @@ import {
   CriterionRow,
 } from "../../kit/criteria.tsx";
 import { Link } from "../../kit/link.tsx";
+import { Markdown } from "../../markdown.tsx";
 import { criteriaMoments, criteriaView } from "./criteria-view.ts";
 import { useServices } from "../../shell/services.ts";
 import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
@@ -40,9 +41,15 @@ export function Criteria(props: {
         <CriterionRow
           key={`${row.id}/${row.mark}/${row.text}`}
           id={row.id}
-          text={row.text}
+          text={<Markdown text={row.text} inCard />}
           mark={row.mark}
           under={row.under.length === 0 ? undefined : row.under.join(" · ")}
+          said={
+            row.said && {
+              words: row.said.words,
+              text: <Markdown text={row.said.text} inCard />,
+            }
+          }
           flag={row.flag}
           end={
             task !== undefined && at === 0 ? (

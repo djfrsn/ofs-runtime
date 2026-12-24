@@ -18,13 +18,33 @@ const reviewed = (
       id="AC1"
       text={FIRST}
       mark="met"
-      under="Met, says the review: test/index/nightly.test.ts:41"
+      said={{
+        words: "Met, says the review:",
+        text: (
+          <p>
+            <code>test/index/nightly.test.ts:41</code> searches after the job.
+          </p>
+        ),
+      }}
     />
     <CriterionRow
       id="AC2"
       text={SECOND}
       mark="unmet"
-      under="Not met, says the review: src/index/swap.ts:88 swaps too early"
+      said={{
+        words: "Not met, says the review:",
+        text: (
+          <>
+            <p>The index is swapped too early:</p>
+            <ul>
+              <li>
+                <code>src/index/swap.ts:88</code> swaps before the last batch.
+              </li>
+              <li>Nothing tests a job that fails half way.</li>
+            </ul>
+          </>
+        ),
+      }}
       flag="flagged proof"
     />
     <CriterionRow

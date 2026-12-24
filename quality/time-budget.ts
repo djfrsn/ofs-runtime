@@ -38,7 +38,7 @@ const Minutes = z.number().int().positive();
 const Seconds = z.number().int().positive();
 
 const SuitePin = z.strictObject({
-  /** The job of .github/workflows/ci.yml that checks this suite. */
+  /** The job of .github/workflows that runs this suite: in ci.yml, or browser.yml for `browser`. */
   job: z.string(),
   /** How far over the highest measurement a lowered pin is set: 0.25 is a quarter more. */
   margin: z.number().min(0).max(1),
@@ -229,7 +229,7 @@ export function wrongSystem(suite: Suite, report: Report): string | undefined {
   return undefined;
 }
 
-/** What is over its pin. The two are kept apart: only the whole suite's time fails a change. */
+/** What is over its pin. The two are kept apart: each is asked for in an issue of its own. */
 export interface OverBudget {
   /** The files over the cap for one file, the slowest first. */
   files: FileSpan[];

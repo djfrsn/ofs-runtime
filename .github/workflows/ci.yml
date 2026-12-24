@@ -8,21 +8,19 @@ on:
   pull_request:
   # A merge queue checks each pull request on top of the ones queued before it.
   merge_group:
-  # The browser suite alone, on main as it is.
-  schedule:
-    - cron: "17 */2 * * *"
-  workflow_dispatch:
 
 # Every job has a ceiling (timeout-minutes), and so has the step that runs its tests. The numbers
 # are quality/pins/time.json, and test/quality/time-ci.test.ts fails when this file and that one
 # differ: a ceiling is not raised by editing this file alone (docs/quality.md, "Time is pinned").
+#
+# The browser suite is a workflow of its own (browser.yml): the forge runs a run's failed jobs
+# again only when the whole run has ended, and a red required check is not to wait for it.
 jobs:
   # The gate on Linux (docs/quality.md) in parts that run side by side: everything of
   # `npm run check` but the root tests here, the root tests on three runners in `linux-tests`,
   # their time and coverage as one suite in `linux-report`. `test` gathers the three. They
   # run on a push to main as well: the watch on main reads their result there.
   linux-checks:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -65,7 +63,6 @@ jobs:
   # CI (test/helpers/shards-by-time.ts, test/weights/linux.json). A runner alone covers part of
   # the source, so it is held to no floor here; `linux-report` holds the three together to it.
   linux-tests:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push'
     strategy:
       fail-fast: false
       matrix:
@@ -116,7 +113,7 @@ jobs:
   # of the whole run. It runs whatever became of the shards.
   linux-report:
     needs: linux-tests
-    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push')
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -145,9 +142,9 @@ jobs:
       - name: Test time against its pins
         if: always()
         run: node quality/time.ts check gate-linux vitest-report.json
-      # One slow file does not stop a change. Where a change lands, an issue asks for its fix, and
+      # Time does not stop a change. Where a change lands, an issue asks for its fix, and
       # the factory starts a task from it. A forge that does not answer does not fail the job.
-      - name: Ask for a fix of a file over its pin
+      - name: Ask for a fix of what is over its pin
         if: always() && github.event_name != 'pull_request'
         continue-on-error: true
         env:
@@ -181,7 +178,7 @@ jobs:
   # at its ceiling or did not run.
   test:
     needs: [linux-checks, linux-tests, linux-report]
-    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push')
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 11
     steps:
@@ -192,140 +189,10 @@ jobs:
           LINUX_REPORT_RESULT: ${{ needs.linux-report.result }}
         run: test "$LINUX_CHECKS_RESULT" = success && test "$LINUX_TESTS_RESULT" = success && test "$LINUX_REPORT_RESULT" = success
 
-  # The control room in a real browser. Not a required check and not run on a pull request or
-  # in the merge queue: a test that raced once dropped every change queued behind it
-  # (docs/quality.md, "The browser suite runs after the merge"). It runs on every push to main,
-  # every two hours and on request, its files spread over four runners; each runner runs its
-  # files one at a time, as one runner did. `test-browser` below gathers the four.
-  browser-tests:
-    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    runs-on: ubuntu-latest
-    timeout-minutes: 29
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            ui/package-lock.json
-            app/package-lock.json
-      - run: npm ci
-        working-directory: ui
-      - run: npm ci
-        working-directory: app
-      - run: npm ci
-      # Playwright's own Chromium on CI (a developer's machine uses its installed Chrome; see
-      # docs/ui.md). The lockfile pins Playwright. Its browser manifest pins the shell and FFmpeg.
-      - name: Cache Playwright headless shell and FFmpeg
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/playwright-core/package.json', 'node_modules/playwright-core/browsers.json') }}
-      # Always install system dependencies and any missing binaries, even on cache hits.
-      - run: npx playwright install --with-deps --only-shell chromium
-      # Root prepare already built dist/ui/app and dist/app/page on this checkout.
-      # The reporters are the two a run on CI has by default, and the JSON report.
-      - name: Browser tests
-        run: npx vitest run --config vitest.browser.config.ts --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=vitest-report.json
-        timeout-minutes: 28
-        env:
-          OFS_UI_BROWSER: chromium
-      # For `test-browser`, which holds the four against the pins as one suite.
-      - name: Keep the shard's report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: vitest-report-browser-${{ matrix.shard }}
-          path: vitest-report.json
-          if-no-files-found: ignore
-          overwrite: true
-          retention-days: 14
-
-  # The browser suite as one: the time of its files against the pins, the report of the whole
-  # run, and one issue when it is red on main, however many of its runners failed.
-  test-browser:
-    needs: browser-tests
-    if: always() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions:
-      actions: read
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            ui/package-lock.json
-            app/package-lock.json
-      # The time check reads the pins with the root's packages; nothing is built for it.
-      - run: npm ci --ignore-scripts
-      - name: Fetch the reports of the shards
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'vitest-report-browser-*' --dir shard-reports
-      - name: The reports as one
-        if: always()
-        run: node quality/time.ts merge vitest-report.json shard-reports/*/vitest-report.json
-      - name: Test time against its pins
-        if: always()
-        run: node quality/time.ts check browser vitest-report.json
-      # One slow file does not stop a change. Where a change lands, an issue asks for its fix, and
-      # the factory starts a task from it. A forge that does not answer does not fail the job.
-      - name: Ask for a fix of a file over its pin
-        if: always() && github.event_name != 'pull_request'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: node quality/time.ts ask browser vitest-report.json
-      # Kept for lowering the pins. A failed upload does not fail the job.
-      - name: Keep the test report
-        if: always()
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: vitest-report-browser
-          path: vitest-report.json
-          if-no-files-found: ignore
-          overwrite: true
-          retention-days: 14
-      # A shard that failed, or that the forge ended at its ceiling, fails this job too.
-      - name: Require every shard
-        if: always()
-        env:
-          BROWSER_RESULT: ${{ needs.browser-tests.result }}
-        run: test "$BROWSER_RESULT" = success
-      - name: Say so in an issue when the suite is red on main
-        if: failure() && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TITLE: The browser suite is red on main
-        run: |
-          line="Red at ${GITHUB_SHA} (${GITHUB_EVENT_NAME}): ${RUN_URL}"
-          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')
-          if [ -n "$open" ]; then
-            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "$line"
-          else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$line"
-          fi
-
   # The deterministic gate on Windows, in parts that run side by side as on Linux. No browser
   # tests. Here everything but the root tests, each part as its own step so that one failure
   # does not hide the next.
   windows-checks:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push'
     runs-on: windows-latest
     timeout-minutes: 7
     steps:
@@ -377,7 +244,6 @@ jobs:
   # (test/helpers/shards-by-time.ts, test/weights/windows.json). `windows-report` holds the six
   # against the time pins as one suite.
   windows-tests:
-    if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push'
     strategy:
       fail-fast: false
       matrix:
@@ -441,7 +307,7 @@ jobs:
   # of the whole run. It runs whatever became of the shards.
   windows-report:
     needs: windows-tests
-    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push')
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -470,9 +336,9 @@ jobs:
       - name: Test time against its pins
         if: always()
         run: node quality/time.ts check gate-windows vitest-report.json
-      # One slow file does not stop a change. Where a change lands, an issue asks for its fix, and
+      # Time does not stop a change. Where a change lands, an issue asks for its fix, and
       # the factory starts a task from it. A forge that does not answer does not fail the job.
-      - name: Ask for a fix of a file over its pin
+      - name: Ask for a fix of what is over its pin
         if: always() && github.event_name != 'pull_request'
         continue-on-error: true
         env:
@@ -495,7 +361,7 @@ jobs:
   # at its ceiling or did not run.
   test-windows:
     needs: [windows-checks, windows-tests, windows-report]
-    if: always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push')
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:

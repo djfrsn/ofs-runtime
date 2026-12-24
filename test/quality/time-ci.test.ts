@@ -1,7 +1,8 @@
 /**
- * The ceilings and the time steps of .github/workflows/ci.yml are what quality/pins/time.json
- * says. The workflow cannot be read by the script that checks the budget, so this test holds the
- * two together: a ceiling raised in the workflow alone fails here, and so does a job without one,
+ * The ceilings and the time steps of .github/workflows/ci.yml (the gate) and browser.yml (the
+ * browser suite) are what quality/pins/time.json says. The workflows cannot be read by the script
+ * that checks the budget, so this test holds them together: a ceiling raised in a workflow alone
+ * fails here, and so does a job without one,
  * a test step that writes no report, and a suite whose time is no longer checked. Every suite is
  * spread over runners, and a second job holds the reports of all of them against the pins, once.
  * The two required checks, `test` and `test-windows`, only gather: each fails unless every job it
@@ -28,9 +29,6 @@ const REPORTS = {
 } satisfies Record<Suite, string>;
 /** The required checks, which run nothing themselves. */
 const GATES = ["test", "test-windows"] as const;
-/** The events the gate runs on, as the workflow writes them. */
-const ON_A_CHANGE =
-  "github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'push'";
 /** An expression of the workflow, as it writes them. */
 const expression = (text: string) => ["$", `{{ ${text} }}`].join("");
 /** A shard's number and how many there are, as the workflow writes them. */
@@ -54,6 +52,7 @@ const Step = z.object({
 });
 
 const Workflow = z.object({
+  on: z.record(z.string(), z.unknown()),
   jobs: z.record(
     z.string(),
     z.object({
@@ -72,7 +71,10 @@ const Workflow = z.object({
 });
 
 const pins = parsePins(read("quality/pins/time.json"));
-const workflow = Workflow.parse(parse(read(".github/workflows/ci.yml")));
+const ci = Workflow.parse(parse(read(".github/workflows/ci.yml")));
+const browser = Workflow.parse(parse(read(".github/workflows/browser.yml")));
+/** The jobs of both; no name is in the two, which a test below holds. */
+const workflow = { jobs: { ...ci.jobs, ...browser.jobs } };
 const suites = Object.keys(SUITES).filter((name): name is Suite =>
   Object.hasOwn(SUITES, name),
 );
@@ -100,6 +102,28 @@ function writesReport(step: z.infer<typeof Step>): boolean {
     run.includes(` --outputFile.json=${REPORT}`)
   );
 }
+
+describe("the two workflows", () => {
+  it("the gate runs on every change and on main, the browser suite apart from it on main", () => {
+    const main = { branches: ["main"] };
+    expect(ci.on).toEqual({
+      push: main,
+      pull_request: null,
+      merge_group: null,
+    });
+    expect(browser.on).toEqual({
+      push: main,
+      schedule: [{ cron: "17 */2 * * *" }],
+      workflow_dispatch: null,
+    });
+    // A failed required check runs again only when its whole run has ended: nothing else is in it.
+    const suite = [pins.suites.browser.job, REPORTS.browser];
+    expect(Object.keys(browser.jobs)).toEqual(suite);
+    expect(Object.keys(ci.jobs).toSorted()).toEqual(
+      [...GATES, ...GATES.flatMap(needsOf)].toSorted(),
+    );
+  });
+});
 
 describe("the ceilings of the CI jobs", () => {
   it("every job has the ceiling the pin file gives it, and the pin file names no other job", () => {
@@ -165,7 +189,7 @@ describe("the time step of each suite", () => {
       // The job that gathers them runs whatever became of the shards, and its three steps are in
       // this order: fetch every shard's report, make one of them, hold that one against the pins.
       expect(needsOf(job)).toEqual([tests]);
-      expect(workflow.jobs[job]?.if).toMatch(/^always\(\) && /);
+      expect(workflow.jobs[job]?.if).toBe("always()");
       const steps = stepsOf(job).map((step) => step.run ?? "");
       const fetch = steps.findIndex(
         (text) =>
@@ -227,7 +251,7 @@ describe("the required checks", () => {
       expect(needs.length).toBeGreaterThan(1);
       // It runs whatever became of the jobs it needs: a failed need would otherwise skip it, and
       // a required check that was skipped counts as passed.
-      expect(job?.if).toBe(`always() && (${ON_A_CHANGE})`);
+      expect(job?.if).toBe("always()");
       expect(job?.steps).toHaveLength(1);
       const [step] = job?.steps ?? [];
       expect(step?.if).toBeUndefined();
@@ -262,12 +286,9 @@ describe("the required checks", () => {
     ]);
   });
 
-  it("need only jobs that run on a pull request and in the merge queue, and none of them runs on a push to main", () => {
-    for (const need of GATES.flatMap(needsOf)) {
-      expect([ON_A_CHANGE, `always() && (${ON_A_CHANGE})`], need).toContain(
-        workflow.jobs[need]?.if,
-      );
-    }
+  it("need only jobs that run on every event of their workflow", () => {
+    for (const need of GATES.flatMap(needsOf))
+      expect([undefined, "always()"], need).toContain(workflow.jobs[need]?.if);
   });
 });
 

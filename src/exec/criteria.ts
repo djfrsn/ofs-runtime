@@ -35,12 +35,16 @@ export type ParsedCriteria =
 
 /** A numbered item: `1.` or `1)` and the text after it. */
 const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
+/** An item with a mark: `-`, `*` or `+`, a checkbox or none, and the text after them. */
+const MARKED = /^(\s*)[-*+]\s+(?:\[[ xX]\]\s+)?(.*)$/;
 /** A heading line (`# Acceptance criteria`): left out wherever it stands. */
 const HEADING = /^\s*#/;
 
 /**
- * The texts of a criteria file. Two forms, and a file is read as one of them:
+ * The texts of a criteria file. Three forms, and a file is read as one of them:
  *
+ * - **a list with marks**, when its first line starts with `-`, `*` or `+`: each such line starts
+ *   a criterion, and one further in than the first is a part of the criterion it stands under;
  * - **a numbered list**, when any line starts with `1.` or `1)` (any number): each such line
  *   starts a criterion, and the lines up to the next numbered line belong to it;
  * - **paragraphs** otherwise: each block of lines between blank lines is one criterion.
@@ -54,6 +58,8 @@ function criteriaTexts(text: string): string[] | { problem: string } {
     .split(/\r?\n/)
     .filter((line) => !HEADING.test(line))
     .map((line) => line.trimEnd());
+  const mark = MARKED.exec(lines.find((line) => line.trim() !== "") ?? "");
+  if (mark !== null) return markedTexts(lines, mark[1]?.length ?? 0);
   if (!lines.some((line) => NUMBERED.test(line)))
     return lines
       .join("\n")
@@ -69,6 +75,17 @@ function criteriaTexts(text: string): string[] | { problem: string } {
       return {
         problem: `the text ${JSON.stringify(line.trim())} stands before the first numbered item and belongs to no criterion`,
       };
+  }
+  return items.map((item) => item.join("\n").trim());
+}
+
+/** The items of a list with marks whose first item stands `indent` characters in. */
+function markedTexts(lines: readonly string[], indent: number): string[] {
+  const items: string[][] = [];
+  for (const line of lines) {
+    const [, before = "", text = ""] = MARKED.exec(line) ?? [];
+    if (MARKED.test(line) && before.length <= indent) items.push([text]);
+    else items.at(-1)?.push(line);
   }
   return items.map((item) => item.join("\n").trim());
 }
