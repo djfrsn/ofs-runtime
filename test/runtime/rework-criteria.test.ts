@@ -10,6 +10,7 @@ import { criteriaInForce } from "../../src/exec/answerer.js";
 import { reply } from "../../src/exec/fake-agent.js";
 import { updateConfig } from "../../src/registry/config.js";
 import { logOf } from "../review/helpers.js";
+import { BESIDE } from "../helpers/beside.js";
 import { gateIdFrom, personEnv, present } from "./helpers.js";
 import {
   criteriaFile,
@@ -26,7 +27,7 @@ import {
   waiting,
 } from "./rework-helpers.js";
 
-describe("a rework with --criteria", () => {
+describe("a rework with --criteria", BESIDE, () => {
   it("records them with who answered, and tells the implementer and the reviewer the new ones", async () => {
     const w = await waiting();
     const answer = await w.run(
@@ -124,7 +125,7 @@ describe("a rework with --criteria", () => {
   });
 });
 
-describe("--criteria refused, with nothing logged", () => {
+describe("--criteria refused, with nothing logged", BESIDE, () => {
   it("with a choice that does not send the task back, and with none", async () => {
     const w = await waiting();
     const file = criteriaFile(NEW);
@@ -224,7 +225,7 @@ const edge = (stage: string, choice: string) => ({
 const ahead = (stage: string) =>
   `does not (it leads to stage ${stage}, which comes after stage ship in this task, and only a stage the task entered no later than the gate's own counts as back, unless the factory declares the answer in the gate's x-ofs.rework)`;
 
-describe("an edge into a stage that comes after the gate's own", () => {
+describe("an edge into a stage that comes after the gate's own", BESIDE, () => {
   it("takes no criteria on its first use or a later one, and the refusal names the stage and the key that says otherwise", async () => {
     // `rework` goes to `fix` and `ship` to `deliver`: the task enters each only from this gate.
     const next = {
@@ -271,47 +272,51 @@ describe("an edge into a stage that comes after the gate's own", () => {
   });
 });
 
-describe("an answer the gate declares as a rework (x-ofs.rework)", () => {
-  it("takes criteria into a stage the task has not been in, and its edge is a kickback", async () => {
-    const next = {
-      worker: "implementer",
-      prompt: "Go on.",
-      outputs: "A note.",
-    };
-    const gate = {
-      prompt: "Ship it?",
-      outputs: "ship or rework",
-      "x-ofs": { answers: ["ship", "rework"], rework: ["rework"] },
-    };
-    const w = await waiting({
-      ship: {
-        gates: { ship: gate },
-        to: [edge("fix", "rework"), edge("deliver", "ship")],
-      },
-      stages: {
-        fix: { ...next, to: "review" },
-        deliver: { ...next, to: "end" },
-      },
-      extra: [
-        { kind: "stage", stage: "fix", reply: reply.done({ note: "x" }) },
-      ],
+describe(
+  "an answer the gate declares as a rework (x-ofs.rework)",
+  BESIDE,
+  () => {
+    it("takes criteria into a stage the task has not been in, and its edge is a kickback", async () => {
+      const next = {
+        worker: "implementer",
+        prompt: "Go on.",
+        outputs: "A note.",
+      };
+      const gate = {
+        prompt: "Ship it?",
+        outputs: "ship or rework",
+        "x-ofs": { answers: ["ship", "rework"], rework: ["rework"] },
+      };
+      const w = await waiting({
+        ship: {
+          gates: { ship: gate },
+          to: [edge("fix", "rework"), edge("deliver", "ship")],
+        },
+        stages: {
+          fix: { ...next, to: "review" },
+          deliver: { ...next, to: "end" },
+        },
+        extra: [
+          { kind: "stage", stage: "fix", reply: reply.done({ note: "x" }) },
+        ],
+      });
+      // The declaration is of one answer: the other still leads forward and takes none.
+      await refused(
+        w,
+        ["ship", "--criteria", criteriaFile(NEW)],
+        `${ahead("deliver")}: only rework does`,
+      );
+      const first = await w.run(rework(w.gateId, [NEW]));
+      expect(first.code, first.err).toBe(0);
+      expect(w.prompts("fix")[0]).toContain(`- \`AC2\` ${NEW}`);
+      expect((await w.run(["log", w.taskId])).out).toMatch(
+        /edge ship -> fix \(by gate ship = "rework"\) \[kickback\]/,
+      );
     });
-    // The declaration is of one answer: the other still leads forward and takes none.
-    await refused(
-      w,
-      ["ship", "--criteria", criteriaFile(NEW)],
-      `${ahead("deliver")}: only rework does`,
-    );
-    const first = await w.run(rework(w.gateId, [NEW]));
-    expect(first.code, first.err).toBe(0);
-    expect(w.prompts("fix")[0]).toContain(`- \`AC2\` ${NEW}`);
-    expect((await w.run(["log", w.taskId])).out).toMatch(
-      /edge ship -> fix \(by gate ship = "rework"\) \[kickback\]/,
-    );
-  });
-});
+  },
+);
 
-describe("a rework without --criteria", () => {
+describe("a rework without --criteria", BESIDE, () => {
   it("leaves the criteria, the prompts and the record as they were", async () => {
     const w = await waiting();
     const answer = await w.run(["answer", w.gateId, "rework", "--text", "Go."]);

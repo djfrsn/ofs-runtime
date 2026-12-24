@@ -5,14 +5,16 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { taskOfFolder } from "../../src/cli/actions/exec.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
+import { BESIDE } from "../helpers/beside.js";
 import { parseJson, personEnv, present, useTemp } from "./helpers.js";
 
 const { entry: main } = useBuiltCli("modules");
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 const POSIX = process.platform !== "win32";
 
 /** Every `ofs` a test started, and every file a command of one waits for. */
@@ -36,10 +38,10 @@ async function goneWithin(pid: number, ms: number): Promise<boolean> {
   return !alive(pid);
 }
 
-// Whatever a test did or failed to do, nothing it started is left: the files its commands wait
+// Whatever the tests did or failed to do, nothing it started is left: the files its commands wait
 // for are written, and an `ofs` that still runs is told to end (it hands that on to its
 // command) and then killed (its command's group ends itself when its `ofs exec` is gone).
-afterEach(async () => {
+afterAll(async () => {
   for (const file of awaited.splice(0)) {
     try {
       writeFileSync(file, "");
@@ -157,7 +159,7 @@ async function pool(home: string, ...flags: string[]) {
   return parseJson(poolSchema, run.out);
 }
 
-describe("ofs exec", () => {
+describe("ofs exec", BESIDE, () => {
   it("hands on the command's output and exit code, and tells it its units", async () => {
     const home = temp("exec");
     const run = new Ofs(
@@ -239,7 +241,7 @@ describe("ofs exec", () => {
   });
 });
 
-describe("ofs exec when its holder or it is stopped", () => {
+describe("ofs exec when its holder or it is stopped", BESIDE, () => {
   it("takes the units of a holder that was killed", async () => {
     const home = temp("exec");
     const release = join(home, "release");
@@ -368,7 +370,7 @@ describe("ofs exec when its holder or it is stopped", () => {
   );
 });
 
-describe("the task a folder belongs to", () => {
+describe("the task a folder belongs to", BESIDE, () => {
   it("is read from a workspace path under the home", () => {
     const home = temp("exec");
     const inside = join(

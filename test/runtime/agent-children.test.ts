@@ -12,21 +12,23 @@ import {
   writeFileSync,
 } from "node:fs";
 import { delimiter, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import { startAgent } from "../../src/harness/agent-watch.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { fileWritten } from "../harness/fixtures/mock-until.js";
 import { alive, mockAdapter } from "../harness/helpers.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
+import { BESIDE } from "../helpers/beside.js";
 import { cli, personEnv, present, useTemp } from "./helpers.js";
 
 const built = useBuiltCli("quick");
-const temp = useTemp();
+// The tests run beside each other: most of their time is spent waiting for programs.
+const temp = useTemp("file");
 
-/** Processes a test started or caused, killed whatever the test did. */
+/** Processes a test started or caused, killed whatever the tests did. */
 const started: number[] = [];
-afterEach(() => {
+afterAll(() => {
   for (const pid of started.splice(0)) {
     try {
       process.kill(pid, "SIGKILL");
@@ -137,6 +139,7 @@ async function heldRunner(more: Record<string, string> = {}) {
 
 describe.skipIf(process.platform === "win32")(
   "what an agent started, when its runner is killed",
+  BESIDE,
   () => {
     it.each([
       ["alone", 1],
@@ -177,6 +180,7 @@ describe.skipIf(process.platform === "win32")(
 
 describe.skipIf(process.platform === "win32")(
   "an agent under its watch",
+  BESIDE,
   () => {
     const env = { PATH: process.env["PATH"] ?? "" };
 
