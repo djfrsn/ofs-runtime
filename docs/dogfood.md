@@ -487,6 +487,7 @@ The number the foreman's procedure (`CLAUDE.md`) points to. `limits.parallelRuns
 | 4 | held once, on 2026-12-21 | Batch 1 below |
 | 5 | on trial, not tried | |
 | 6 to 8 | broke on 2026-12-20, when agents ran the whole suite themselves and a run took 70 to 150 s | "0.2.5 and the tasks beside it" above |
+| 8 | did not hold on 2026-12-23: the machine carried it, the landing did not | Batch 8 below, and "Eight tasks at once" |
 
 Since then the suite takes about 30 s, the implementer may not run the whole gate, and the
 runtime runs it after each implementation turn and again at delivery. One task alone on
@@ -508,6 +509,7 @@ answer and is not built.
 | 5 | 2026-12-21 | 1, then 1 | 9 | After implementing: 5 runs, 4 to 56 s; 4 passed, and the one that failed was the change's own. At delivery: 3 runs, 62 s each, all passed. | yes |
 | 6 | 2026-12-22 | 2 (`X-controls`, `X-data-parts`) | not recorded | The times of the check steps were not collected. No step was killed, and no check failed on tests the change did not touch. | yes |
 | 7 | 2026-12-22 | 1, then 1 (`X-renderer`, `X-shell`) | 9.8 | The checkpoint after implementing took 67 to 69 s on `X-shell`. No step was killed. | yes |
+| 8 | 2026-12-23 | 8 (`X-zone-tests`, `X-say`, `X-ci-seen`, `X-delivery-revision`, `X-doctor-read`, `X-autonomy-shadow`, `X-notifier-plugin`, `X-checkpoints`) | not recorded for the batch; about 10 hand-built branches were checked and landed beside it | The check steps were not the fault: no step was killed and no task failed in a check. All eight were delivered and shipped. Four landed by the factory; four failed in `land` at its two-hour limit. | no |
 
 ### Batch 1: four tasks, 2026-12-21
 
@@ -964,6 +966,56 @@ request as well as the list.
 **Not run.** No task has gone through the proposing stage of this factory yet. Whether proposed
 criteria change review rounds, time or cost against hand-written ones is not measured.
 
+### Eight tasks at once, and a merge queue that stood for hours, 2026-12-23
+
+The owner raised the number of tasks at once to 8 for one batch. The machine carried it: no
+check step was killed and no task failed in a check. All eight were delivered and shipped by the
+delegate. The batch did not hold at the landing. About ten branches built by hand were landing
+through the same merge queue at the same time, most of them pages of one control room.
+
+What was measured that day:
+
+- **Four of eight tasks failed in `land`**, each when the stage's two-hour limit ran out. Two
+  waited on a conflict the landing misread; two were healthy and queued.
+- **The queue rebuilds everything behind a failure.** The required checks took 20 to 24 minutes,
+  of which the browser suite was all but 8 to 11.
+- **Seven changes were dropped by browser tests that raced**, none of them touched by the change
+  dropped. Three of the races were page defects: a page drew what a reader may not do before the
+  server had said who the reader is.
+- **Two branches passed alone and failed the typecheck together**, which stood the queue for
+  about 50 minutes.
+- **Branches that carried another branch's commits conflicted with its squash** once it merged,
+  and had main merged in again, some three times. The server's routes file, the list of events
+  and the startup ceilings were where they met.
+- **The browser suite's test step grew from 66 to 99 s to 1,320 s in 32 hours** of page work,
+  and nothing stopped it.
+- **The foreman put two pairs of tasks side by side that met in one file**: `X-ci-seen` with
+  `X-doctor-read` in the doctor's command, and `X-checkpoints` with `X-autonomy-shadow` in the
+  executor's gate path.
+
+What changed because of it, all on main:
+
+- The landing reads the target as it is now (pull request 182).
+- The browser suite is not a required check: it runs on main after each merge, every two hours
+  and on request, and a red run opens an issue (189). The owner's decision.
+- The time of the checks is pinned, a ceiling per job and a budget on test time, and a pin does
+  not rise without the owner (191).
+- A work pool gives heavy commands units of the machine (181), with its rule checked over every
+  state of small pools (193).
+- Tests that measured real time were given a clock: the pool's, the turn limits', the size
+  learner's (192, 196).
+- A factory can land on its own check, one landing at a time, without the forge's checks or
+  queue (`LAND_BY: direct`, pull request 190, not yet used by this factory).
+
+What the foreman does differently: before branches are queued together they are merged in queue
+order on a scratch head and typechecked; a branch is cut from main, not from a branch that has
+not landed; and the files each task of a batch will change are named before it starts, as
+`CLAUDE.md` already said.
+
+Owed: the landing's wait ends on no progress, not at a time; the routes file and the other lists
+every branch meets in are split; tasks are admitted by the files they will change; the browser
+suite is cut and its pin lowered.
+
 ## Failed tasks: cause and fix
 
 Every task that ended as failed gets a row here, with the cause found by reading the task and
@@ -977,6 +1029,7 @@ goes down, and that no cause appears twice after its fix.
 | 2026-12-20 | 12 | 2 | 17% |
 | 2026-12-21 | 15 | 2 | 13% |
 | 2026-12-22 | 17 | 0 | 0% |
+| 2026-12-23 | 16 | 5 | 31% |
 
 The count is of `task.failed` events (one task failed again after a gate and is counted on both
 days). A task that was cancelled by a person is not in it: of the 8 cancelled, 7 were cancelled on
@@ -988,6 +1041,9 @@ below.
 | The review had no end: with no criteria to judge against, each review found something new, and the implementer ran out of visits. | `t-ecsu23`, `t-62a9e7`, `t-7pbue5`, `t-mvqf26`, `t-xhk6kn`, `t-63586t` | A review against the task's acceptance criteria and a short list of blocking kinds (decisions 418 to 423), on for this factory since 2026-12-21. | The runtime's review brief; every task is started with `--criteria`. | No, in 11 tasks: all 11 were approved, 5 on the first review, 4 on the second and 2 on the third. |
 | The check was the whole suite, and several tasks ran it at once on one machine until it failed on tests the change did not touch. | `t-zvqg4g` (read from the record of that day, not from its turns) | Checks that take turns, a faster suite, the stage's prompt telling the agent to run the tests of what it changed, and the foreman's limits in `CLAUDE.md`. | The runtime's check queue, the implementer's prompt, the foreman. | No. |
 | This factory's first setup step ran in the workspace folder, not the worktree. | `t-z3g62a` | The step names the worktree (`cwd`). | `factory/factory.yaml`. | No, in 4 tasks. |
+| The landing read a real conflict as one it had already taken in: it compared the branch with the base the forge remembered for the pull request, not with the base as it was, so it waited until the stage's two-hour limit. | `t-mjgpyn`, `t-8uaw3j` | The landing asks the forge for the target branch's tip each time and ends as `behind` when the branch does not hold it (pull request 182). The work was merged by hand as pull requests 178 and 179. | `factory/land/queue.mjs`. | Not yet run again. |
+| A healthy pull request waited in a merge queue that other changes kept resetting, and the land stage's two-hour limit ended the task while it still waited. | `t-bnhu43`, `t-drkepp` | Not fixed yet: the landing is to end a wait when nothing moves, not at a time (owed). The causes of the resets are fixed: see "Eight tasks at once" below. The work merged from the queue as pull request 169 and inside pull request 181. | `factory/land/queue.mjs`, `factory/factory.yaml`. | The cause can still appear. |
+| The review of a page against a design board had no end the implementer could reach in six visits. | `t-rpnryw` | The page was finished by hand outside the factory; pages built to a board are done by hand until 0.3 (the owner, 2026-12-22). Criteria written from the board before the task starts are the fix inside the factory. | The request. | Not run again. |
 
 **What the runtime records, and what it does not.** A failure is a `task.failed` event with the
 step and the reason, and `ofs improve --report` counts failures with the other signals. Nothing
