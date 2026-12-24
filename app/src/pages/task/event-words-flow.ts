@@ -50,6 +50,17 @@ export const SAYS_FLOW = {
     plain("play", "Task retried", ...quiet(who(p), str(p["note"]))),
   "task.resolved": (p) =>
     plain("check", "Task marked resolved", ...quiet(who(p), str(p["note"]))),
+  "task.near_match": (p) => {
+    const refused = p["kind"] === "refused";
+    return plain(
+      refused ? "cross" : "info",
+      refused ? "Near match refused: " : "Near match found: ",
+      { code: shortCommit(str(p["commit"]) ?? "") },
+      ...(refused
+        ? quiet(who(p), str(p["note"]))
+        : quiet(`${num(p["matching"]) ?? 0} of ${num(p["total"]) ?? 0} lines`)),
+    );
+  },
   "task.override": (p) =>
     plain("edit", "Task overridden by hand", ...quiet(who(p), str(p["text"]))),
   "factory.changed": (p) =>

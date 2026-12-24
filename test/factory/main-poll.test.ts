@@ -11,7 +11,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { rulesPath } from "../../factory/poll/main.mjs";
 import { pollItems } from "../../src/runtime/poll-items.js";
 import { fakeGh, type GhReply } from "../helpers/fake-gh.js";
-import { type Landed, mainIs, type Reported, requires } from "./mend-forge.js";
+import {
+  type Landed,
+  mainIs,
+  type Reported,
+  requires,
+  runOf,
+} from "./mend-forge.js";
 
 const SCRIPT = fileURLToPath(
   new URL("../../factory/poll/main.mjs", import.meta.url),
@@ -72,10 +78,6 @@ describe("factory/poll/main.mjs", () => {
     ["the check passed", [{}]],
     ["the check is running", [{ running: true }]],
     [
-      "the failed check's run has not ended",
-      [{ how: "FAILURE", runGoesOn: true }],
-    ],
-    [
       "the failed check is running again",
       [
         { how: "FAILURE" },
@@ -95,6 +97,55 @@ describe("factory/poll/main.mjs", () => {
   ])("lists nothing when %s", (_, checks) => {
     const r = poll([requires(), head(checks)]);
     expect(r).toEqual({ code: 0, err: "", items: [] });
+  });
+
+  it.each<[string, Reported[], string, string]>([
+    [
+      "a part of its run that is not required still goes",
+      [
+        { how: "FAILURE", runGoesOn: true },
+        { name: "browser", running: true },
+      ],
+      "test",
+      "failed on main.",
+    ],
+    [
+      "another required check still goes",
+      [
+        { name: "test-windows", how: "FAILURE", runGoesOn: true },
+        { running: true, runGoesOn: true },
+      ],
+      "test-windows",
+      "failed on main.",
+    ],
+    [
+      // The key of the case before: the check that fails later starts no second task.
+      "the other required check has failed after it",
+      [
+        { name: "test-windows", how: "FAILURE" },
+        { how: "FAILURE", completedAt: "2026-01-01T00:15:00Z" },
+      ],
+      "test-windows",
+      "(failed as well: test)",
+    ],
+  ])(
+    "lists a commit whose required check failed while %s",
+    (_, checks, check, says) => {
+      const r = poll([requires(["test", "test-windows"]), head(checks)]);
+      expect(r.code, r.err).toBe(0);
+      expect(r.items.map((item) => item.key)).toEqual([`${HEAD}:${check}`]);
+      expect(r.items[0]?.request).toContain(says);
+    },
+  );
+
+  it("lists nothing while the run of the failed check goes on a second time, for its mend task", () => {
+    const checks = head([{ how: "FAILURE", runGoesOn: true }]);
+    expect(poll([requires(), checks, runOf(HEAD, 1)]).items).toHaveLength(1);
+    expect(poll([requires(), checks, runOf(HEAD, 2)])).toEqual({
+      code: 0,
+      err: "",
+      items: [],
+    });
   });
 
   it("lists nothing and does not fail without gh, or without a sign-in", () => {
@@ -208,6 +259,18 @@ describe("factory/poll/main.mjs, when changes land faster than checks end", () =
       ["d"],
     ],
     [
+      "the first red one still, while a newer one is red and the first's other checks go on",
+      [
+        at("c", RED, LATER),
+        at("a", [
+          { how: "FAILURE", runGoesOn: true },
+          { name: "browser", running: true },
+        ]),
+        G,
+      ],
+      ["a"],
+    ],
+    [
       "a red one past a commit no check was run on",
       [at("c", []), at("a", RED), at("b", []), G],
       ["a"],
@@ -224,6 +287,23 @@ describe("factory/poll/main.mjs, when changes land faster than checks end", () =
     ],
   ])("lists %s", (_, commits, keys) => {
     expect(listed(commits)).toEqual(keys);
+  });
+
+  it("keeps the first red one when another landed between its failure and the end of its last check", () => {
+    const other = { name: "test-windows" };
+    const last = { ...other, completedAt: "2026-01-01T00:30:00Z" };
+    const r = poll([
+      requires(["test", "test-windows"]),
+      mainIs([
+        at("c", [...RED, other], LATER),
+        at("a", [...RED, last]),
+        at("9", [{}, other]),
+      ]),
+    ]);
+    expect(
+      r.items.map((item) => item.key),
+      r.err,
+    ).toEqual([`${"a".repeat(40)}:test`]);
   });
 
   it("lists nothing and says so when no commit it can see has ended checks", () => {

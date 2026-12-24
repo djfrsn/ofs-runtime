@@ -9,6 +9,7 @@ import {
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { factorySourceText } from "../../exec/factory-source-types.js";
+import { findingsText } from "../../exec/findings.js";
 import { interventionBy, interventionText } from "../../exec/intervened.js";
 import { targetText } from "../../exec/run-to.js";
 import { TERMINAL_STATUSES } from "../../exec/store.js";
@@ -26,7 +27,7 @@ import {
 import type { TaskTimes } from "../../exec/times.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
-import { resolutionLine } from "../resolution-line.js";
+import { nearMatchLines, resolutionLine } from "../resolution-line.js";
 import {
   formatGate,
   formatRepositories,
@@ -407,6 +408,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   );
   // A person finished this task's work by hand: the status is unchanged (335).
   if (t.resolved !== undefined) io.stdout(`  ${resolutionLine(t.resolved)}\n`);
+  io.stdout(nearMatchLines(t));
   io.stdout(interventionLines(t));
   io.stdout(delegatedLines(t));
   if (t.waiting !== undefined) io.stdout(`  waiting: ${t.waiting}\n`);
@@ -432,6 +434,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(costLine(t));
   io.stdout(reportedEffortLines(t));
   io.stdout(documentLines(t.documents));
+  io.stdout(findingsText(t.findings));
   io.stdout(threadLines(t));
   for (const gate of t.openGates)
     io.stdout(formatGate(gate).replace(/^/gm, "  "));

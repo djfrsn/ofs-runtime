@@ -127,6 +127,8 @@ describe("foldTaskSpend", () => {
       "turn.completed",
       "output.accepted",
       "deliver.pull_request",
+      "visit.counted",
+      "stage.ended",
     ]);
     const { spend } = task("t", [event("gate.opened", at(3), {})]);
     expect(spend).toEqual(emptyTaskSpend("t"));
@@ -231,11 +233,21 @@ describe("spendReport", () => {
     expect(report.previous?.spend.usd).toBe(4);
     expect(report.previous?.days).toBe(7);
   });
+});
 
-  it("counts rework by the visits of the tasks that ended, with the cost of the later visits", () => {
+describe("spendReport: rework and the most expensive tasks", () => {
+  it("counts how often the tasks that ended were sent back, with the cost of the later visits", () => {
+    const entered = (stage: string, visit: number) =>
+      event("visit.counted", at(3), { visit, maxVisits: 5 }, { stage });
     const again = task(
       "t",
       [
+        entered("build", 1),
+        entered("review", 1),
+        entered("build", 2),
+        entered("review", 2),
+        entered("build", 3),
+        entered("review", 3),
         turn(at(3), { costUsd: 1 }),
         event("turn.completed", at(3, 13), {
           kind: "stage",
@@ -249,9 +261,13 @@ describe("spendReport", () => {
         }),
       ],
       { status: "completed", at: at(3, 15) },
-      { build: 3, review: 1 },
+      { build: 3, review: 3 },
     );
-    const { rework } = spendReport([again], options());
+    const once = task("o", [entered("build", 1), entered("review", 1)], {
+      status: "completed",
+      at: at(3, 15),
+    });
+    const { rework } = spendReport([again, once], options());
     expect(rework.rounds).toBe(2);
     expect(rework.tasks).toEqual(["t"]);
     expect(rework.cost.usd).toBe(0.5);

@@ -145,9 +145,16 @@ describe("routes", () => {
     const kickback = all.tasks.find((t) => t.id === task("kickback"));
     expect(kickback).toMatchObject({
       status: "completed",
-      rework: 2,
+      rework: 1,
       title: "Show the delivery estimate on the cart page",
     });
+    // The task's page has the same count, beside the visits of each stage.
+    const page = await json<TaskResponse>(
+      port,
+      `/api/task/${task("kickback")}`,
+    );
+    expect(page.task.rework).toBe(1);
+    expect(page.task.visits).toMatchObject({ plan: 2, implement: 2 });
     const queued = all.tasks.find((t) => t.id === task("queued"));
     expect(queued?.cost).toEqual({
       usd: null,
@@ -283,7 +290,7 @@ describe("routes", () => {
     const all = await json<TasksResponse>(port, "/api/tasks");
     // No `ofs start` process holds the lock on the fixture home.
     expect(all.runtimeAlive).toBe(false);
-    expect(all.definitions.rework).toContain("stage visits above one");
+    expect(all.definitions.rework).toContain("how often a task was sent back");
     const finished = all.tasks.find((t) => t.id === task("completed"));
     // A finished task's terminal event is the one that set its current status.
     expect(finished?.finishedAt).toBe(finished?.statusSince);

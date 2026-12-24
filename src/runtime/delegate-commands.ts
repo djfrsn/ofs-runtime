@@ -15,6 +15,7 @@
  */
 import { DELEGATE_BY } from "../exec/answerer.js";
 import type { Who } from "../exec/interventions.js";
+import type { NearMatchAnswer } from "../exec/resolve-task.js";
 import {
   commandRuleFor,
   type CommandRule,
@@ -23,7 +24,7 @@ import {
 import { delegateActor, delegatingPerson } from "./actor.js";
 import { DelegateError, refuseInsideAgentSession } from "./delegate-rule.js";
 import { locateTask, type TaskSummary } from "./records.js";
-import { resolveLocated, type ResolvedWork } from "./resolve.js";
+import { answerLocated, resolveLocated, type ResolvedWork } from "./resolve.js";
 import type { Runtime } from "./runtime.js";
 import {
   cancelLocated,
@@ -129,6 +130,16 @@ export async function resolveTaskAsDelegate(
 ): Promise<TaskSummary> {
   const { found, who } = given(runtime, named, "resolve", options);
   return resolveLocated(runtime, found, options, who);
+}
+
+/** `ofs resolve <task> --confirm | --refuse <sha> --as <delegate>`: the rule is `resolve`'s. */
+export function answerNearMatchAsDelegate(
+  runtime: Runtime,
+  named: string,
+  options: CommandDelegate & NearMatchAnswer,
+): TaskSummary {
+  const { found, who } = given(runtime, named, "resolve", options);
+  return answerLocated(found, options, who);
 }
 
 /** `ofs say <task> --as <delegate>`. */

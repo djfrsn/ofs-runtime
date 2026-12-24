@@ -1,6 +1,6 @@
 /* Layer 3, for one part: what `kit/pull-card.css` alone uses. */
 :root {
-  /* The pull request of a delivery as a card: its head with the tile, the stack, and its checks. */
+  /* The pull request of a delivery as a card: its head with the tile, and the stack. */
   --ofs-pad-pull: 16px 18px;
   --ofs-size-pull-tile: 28px;
   --ofs-size-pull-text: 240px;
@@ -11,14 +11,4 @@
   --ofs-size-pull-view-icon: 14px;
   --ofs-pad-pull-stack: 3px 10px;
   --ofs-size-pull-stack-icon: 12px;
-  --ofs-size-pull-checks-gap: 14px;
-  --ofs-pad-pull-check: 10px 0;
-  --ofs-size-pull-check-mark: 18px;
-
-  /* A control lower than the hit size is given that size and drawn back by this, so its line keeps its height. */
-  --ofs-pad-pull-off: calc(
-      var(--ofs-space-3) +
-      min(0px, calc((1lh - var(--ofs-size-hit)) / 2))
-    )
-    0 min(0px, calc((1lh - var(--ofs-size-hit)) / 2));
 }

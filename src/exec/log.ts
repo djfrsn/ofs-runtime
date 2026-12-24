@@ -7,13 +7,14 @@ import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeEdgeChoice, insteadText } from "./edge-log.js";
 import { effortText } from "./effort.js";
 import { describeAutonomyEvent } from "../autonomy/text.js";
+import { describeFindingsEvent } from "./findings.js";
 import { describeGateEvent } from "./gate-log.js";
 import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
 import { describeInterventionEvent } from "./intervened.js";
 import { describeMessageEvent } from "./message-log.js";
-import { resolvedLogText } from "./resolution.js";
+import { nearMatchLogText, resolvedLogText } from "./resolution.js";
 import { answerSource, runsToText } from "./run-to.js";
 import { describeStepEvent, quote, stepDurationSuffix } from "./finally-log.js";
 import type { Store } from "./store.js";
@@ -382,8 +383,15 @@ function describeProofEvent(
   }
 }
 
-/** A task a person finished by hand; its sentence is built in `resolution.ts` (335). */
+/** A task a person finished by hand, and a near match; `resolution.ts` has the sentences (335). */
 function describeResolvedEvent(e: OfsEvent): string | undefined {
+  if (e.type === "task.near_match") {
+    const note = "note" in e.payload ? e.payload.note : undefined;
+    return nearMatchLogText(
+      e.payload,
+      note === undefined ? "" : `: ${quote(note)}`,
+    );
+  }
   if (e.type !== "task.resolved") return undefined;
   return resolvedLogText(e.payload, quote(e.payload.note));
 }
@@ -398,6 +406,7 @@ const DESCRIBERS = [
   describeTurnEvent,
   describeOutputEvent,
   describeCommandEvent,
+  describeFindingsEvent,
   describeStepEvent,
   describeGateEvent,
   describeAutonomyEvent,

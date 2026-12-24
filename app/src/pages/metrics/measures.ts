@@ -199,7 +199,8 @@ const RELIABILITY: readonly (readonly Card[])[] = [
       id: "reworkStages",
       title: "Rework by stage",
       span: 12,
-      under: "Stage visits above one: each is the task going back over work",
+      under:
+        "Stage visits above one: going back once adds one at every stage done again",
       read: ({ total }) => total.rework.stages,
       count: "value",
       empty: "No stage was visited twice.",

@@ -105,6 +105,10 @@ what was unclear, chosen and the alternative, the stage, the visit and who decid
 on one a later decision replaced, and `namedIn` with the gates whose answer named it. The open
 ones are also under the question of the task's gates.
 
+**Findings**: the record `get_task` returns carries `findings` when a check or a command stage of
+the task recorded any ([`guarantees.md`](guarantees.md#from-a-factory)): the application's
+guarantees as the last run found them, and `runs`, how many runs there were.
+
 **Acceptance criteria** (`start_task`): `criteria` is a list of statements, one per entry, of what
 must be true when the work is done — the same thing `ofs run --criteria` reads from a file
 ([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)).

@@ -128,7 +128,12 @@ A value that names nothing is a 400. Its answer says more than before, all of it
 page does not read: `who` of each answered gate (`kind`, and `name` and `via` where the log has
 them), `startedBy` of each gate, `direction` of an answered gate (`on` or `back`, absent where the
 log has no edge for the answer), `createdBy` (the actor on the task's `task.created`: `kind`, `name`,
-`via`), and `answeredGates` and `answeredStarts`, the names there are to narrow by. `answeredTotal` and `answeredNext` are of what the filters leave. The types are in
+`via`), and `answeredGates` and `answeredStarts`, the names there are to narrow by. `answeredTotal` and `answeredNext` are of what the filters leave.
+`nearMatches` are the failed and cancelled tasks whose
+[near match](../cli.md#a-near-match) waits for an answer, oldest first, of the factory asked for: the
+task (`factory`, `taskId`, `ticket`, `name`, `taskTitle`, `status`) and `nearMatch`, as the task's
+detail (`GET /api/task/<id>`) has it: the commit, the counts and the bounded list of lines that differ.
+It is absent when none waits, no filter but `factory` narrows it, and this page does not draw it yet. The types are in
 `src/ui/server/api/inbox-history-types.ts`.
 
 At 1440 pixels wide, as in the design: the lines about the page are 620 wide and three lines, the

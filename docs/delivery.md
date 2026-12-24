@@ -1292,7 +1292,9 @@ stage is at the commit it delivered last, so it delivers with the words of that 
 conflict goes through `rework` to the implementer on a counted visit, then through the factory's
 review and the delivery (which writes its words again: the commit changed) and back to the
 landing. The person who answered `ship` is not asked again on this path; a factory that wants
-that leaves the first edge of `deliver` out.
+that leaves the first edge of `deliver` out. In this repository's factory that edge holds only when a
+person did answer `ship`: a change its gate let through unasked goes through the stage `ship` once
+more, where the gate may open (D-main-red-16).
 
 **When the pull request's own checks fail.** The first failure of the checks of a commit is
 followed by one more run of them, because a check fails for a slow machine or a flaky test more
@@ -1625,7 +1627,10 @@ on Windows).
 
 A factory that turns it on writes that edge, and lets the first edge of its delivering stage take
 `in: [behind, broken]`: the repair was reviewed, so it goes back to the landing and the person who
-accepted the change is not asked again (D-land-recheck-3). A person is asked when the visits of
+accepted the change is not asked again (D-land-recheck-3). Where a gate can let a change through
+unasked, write the condition on the gate's answer instead, `{ gate: ship, of: ship, equals: ship }`, as this
+repository's factory does: a change nobody accepted then goes through the gate again (D-main-red-16).
+A person is asked when the visits of
 `land` run out (`maxVisits` with `atVisitLimit`). To turn it off, leave `LAND_RECHECK` out.
 
 **What it costs.** Nothing for a landing whose check passes. A flaky failure costs one run of the
@@ -1668,13 +1673,15 @@ factory, and the runtime knows nothing of them (D-main-red-1). `enabled` in the 
 [`self-healing`](../factory/automations/self-healing/automation.md) turns them on and off; here it is on.
 
 **The watch** is a [poll trigger](execution.md#poll-triggers),
-[`factory/poll/main.mjs`](../factory/poll/main.mjs). It reads the checks that the forge's rules
-require on the target and goes back from its newest commit along the first parents, at most 30
-commits in one query, past those whose required checks have not ended (a failed one has ended when
-its workflow run has). The first commit whose checks have ended decides: when they failed it lists
-one item, when they passed nothing. So changes that land faster than checks end do not hide a red
-commit. When none within the bound has ended it lists nothing and says so on standard error. The
-item's key is a commit and a check, and one key starts one task, ever. Without `gh`, or
+[`factory/poll/main.mjs`](../factory/poll/main.mjs), every minute. It reads the checks that the
+forge's rules require on the target and goes back from its newest commit along the first parents,
+at most 30 commits in one query, past those nothing can be said of yet. The first commit with a
+failed required check, or with all of them passed, decides: a failure is one item, a pass nothing.
+A failed check counts as soon as it has ended itself, whatever else of its run still goes
+(D-main-red-11). So changes that land faster than checks end do not hide a red
+commit. When nothing can be said of any within the bound it lists nothing and says so on standard
+error. The item's key is a commit and a check, the one that ended first when several failed, and
+one key starts one task, ever. Without `gh`, or
 without a sign-in, it lists nothing, says so on standard error and ends with 0; a forge that was
 asked and did not answer fails the poll, which is tried again at its next due time (D-main-red-2).
 The automation's `stage: mend` is where the task starts.
@@ -1687,6 +1694,7 @@ it, and starts no task of its own (D-main-red-7).
 | --- | --- |
 | green, red A, B and C running | A |
 | green, red A, red B, red C | A, whose key is used once its task was started |
+| green, red A whose other checks still run, red C | A |
 | green, A running again for its mend task, red C | none: A's result decides where the stretch begins |
 | green, red A, red C, the change that mends A running | A still, so nothing new |
 | the same, and that change ends red | that change: something is left to mend |
@@ -1702,9 +1710,13 @@ commit is the mending that did not mend everything, or a landing after the task 
 1. **Hold the landings.** Under `LAND_BY: direct` the task takes the landing slot (below). Under
    any other way of landing there is no slot, and it says that nothing is held.
 2. **Run the failed check once more.** The forge is asked once to run the failed jobs of the red
-   commit again, and the task waits. When they pass, the check is **flaky**: the result names the
+   commit again, and the task waits. The forge does not run a job again while its run goes on: that
+   is a wait, and the task asks again when the run has ended. Steps 3 and 4 are done meanwhile, as
+   far as they can be, so that the revert is checked at the same time; every `MEND_LOOK_SECONDS`
+   (20) the task looks at the forge. When the jobs pass, the check is **flaky**: the check
+   under way here is stopped with what it started, the result names the
    check and the jobs that had failed, nothing is changed, and the task ends. A check that no
-   workflow run reported, or a rerun the forge refuses, goes on and the facts say so.
+   workflow run reported, or a rerun the forge refuses for another reason, goes on and the facts say so.
 3. **Find the commit.** When the target has moved on and its newest commit is green, the result is
    `green` and the task ends. While landings are held and the checks of that newest commit still
    run, the task waits for them: it may hold the mending already (D-main-red-8). Otherwise the suspects are the first-parent commits after the last
@@ -1715,12 +1727,13 @@ commit is the mending that did not mend everything, or a landing after the task 
    answer is then `ask`, and the strategy is not run.
 4. **Gather the facts**, as one JSON object: the failed check and jobs, the suspect (its files, and
    the task its message names), whether `git revert` of it applies on the target's newest commit and
-   whether the check passes with it, and the commits landed after it.
+   whether the check passes with it or an earlier commit proves it
+   ([below](#a-tree-is-checked-once)), and the commits landed after it.
 5. **Ask the strategy** (below), and **act** on its answer.
 
 | Answer | What happens |
 | --- | --- |
-| `revert` | The task's branch is moved to the target's newest commit and gets the revert, whose message names the reverted commit, the failed check and, when known, the task as `Reverts-Task: <id>`. The task goes on to `deliver`, and from there through the `ship` gate to the landing, as every change of this factory does: the landing needs the pull request the delivery opens. No review stage reads it |
+| `revert` | The task's branch is moved to the target's newest commit and gets the revert, whose message names the reverted commit, the failed check and, when known, the task as `Reverts-Task: <id>`. The task goes on to `deliver`, and from there through the `ship` gate to the landing, as every change of this factory does: the landing needs the pull request the delivery opens. A proven revert can pass the gate without a person ([below](#a-tree-is-checked-once)). No review stage reads it |
 | `fix` | The task goes to `implement` with the facts, and on through review, delivery and landing. The branch is not moved: when it was cut before the breakage, the outputs tell the implementer, as `start`, to merge the target's newest commit first and leave the merge uncommitted for the runtime (D-main-red-6) |
 | `ask` | The gate `mend` opens with the facts and the answers `revert`, `fix` and `stop`. `revert` makes the revert in the stage `mend_revert`, or ends the task as `green` when the target has moved on and is green by then; `stop` ends the task and leaves the target as it is |
 
@@ -1743,10 +1756,72 @@ in `strategy.mjs` has a third, which fixes forward when a migration was changed.
 | --- | --- |
 | The rerun | one, of the failed jobs only, on the forge |
 | The bisection | none with one suspect; with `n` at most log2(`n`) rounded up, and one more when none of those failed; never more than `MEND_BISECT_CHECKS` (5) |
-| The revert | at most one, and none when it does not apply. One more when a person answers `revert` after the target moved |
+| The revert | none when it does not apply or is proven, else one, for the mending, the delivery and the landing together. One more when the target has moved since |
 
-So with one suspect a revert is on the branch after about two runs. Its delivery and its landing
-then check it as they check any change.
+#### A tree is checked once
+
+Reverting the newest commit gives back the files of the commit before it, and the forge has checked
+those. So the task compares trees, git's name for the whole content of a commit: two commits with
+the same tree hold the same files, byte for byte.
+
+| The tree of the revert | At the stage `mend` | At the delivery | At the landing |
+| --- | --- | --- | --- |
+| is that of an earlier first-parent commit of the target on which every required check passed on the forge | no check | no check | no check |
+| any other: no commit has it, or a required check of the one that has it failed, is missing or has not ended | `LAND_CHECK`, once | no check when it passed on this tree | no check when it passed on this tree and the command is the same |
+
+**Why that is safe.** A check would run on the same files again. In the first row it is the forge
+that passed them, on every system it checks, where this machine is one. The delivery and the landing
+do not take the stage's word for it: each works out the tree it holds and asks the forge about the
+commit again. When the forge does not answer, the check runs. The landing compares the tree it is
+about to push, so when anything else landed meanwhile that is another tree, and it is checked. The
+delivery is spared only while the worktree holds nothing uncommitted. What the first row takes for
+granted is what every green commit does: that a pass on the forge was not luck.
+
+**The outputs name the proof**: `provenBy` of the stage `mend`, with the reason; the output of the
+delivery's check; and `checked` of the landing.
+
+The delivery's check asks first, as `<mend.mjs proven main> || <the check>`. For a branch
+that is no revert of this kind the first command ends with 1, and the check runs as before. This factory's
+check takes its units of the work pool itself (`ofs exec`), so that a delivery without a check does
+not wait for them.
+
+**The `ship` gate** stays closed for a revert of the first row whose commit was the only suspect,
+after the rerun failed again, while `MEND_PROVEN_REVERT` of the stage `mend` is `land`
+(D-main-red-14). It stands beside `MEND_STRATEGY` in [`factory.yaml`](../factory/factory.yaml), where it is
+`land`; with `ask`, which is also what a factory without the line gets, the gate treats it as any other
+change. The gate also decides as for any other change for a fix, for a revert that needed a check, when there were several suspects, when nothing was run again,
+when the target has moved since, and after a landing of this task that did not work out. The gate's
+condition asks `mend.mjs unasked main`, which asks the forge about the commit once more.
+
+When the landing of a revert nobody was asked about ends `behind` or `broken`, the task comes back
+with another change. This factory's `deliver` therefore goes straight to `land` only when a person
+answered `ship` in the last visit of that stage (`{ gate: ship, of: ship, equals: ship }`). Any other
+delivery goes through `ship`, where the gate decides about the change as it is now (D-main-red-16).
+
+**No task decides this for itself.** `mend.mjs` is a file of the task's own worktree. So the line in
+`factory.yaml` that asks it, at the delivery's check and at the gate, first compares every file under
+`factory/` in the worktree, untracked ones too, with the target's at `OFS_TASK_BASE`, the target's
+newest commit as the delivery's sync logged it. With any difference the script is not run: the check
+runs, and the gate decides by its ordinary rule. A link in `factory/`, or in its place, is a difference
+wherever it leads; line ends written as CRLF are none. A revert that itself changes `factory/` is therefore
+checked at its delivery and asked about, proven or not (D-main-red-15). The target branch stands in that line too,
+and `MEND_PROVEN_REVERT` is read from the factory's file, which was just compared.
+
+**What is taken on trust.** The stage `mend` keeps a file in the worktree's git folder, which an agent
+could write. A proof is never taken from it: the forge is asked. But that the stage's own check passed
+on a tree, and with which command, stands only there, and both the delivery and the landing skip their
+check for it. So that the entry is worth little, it counts only for a tree that is exactly the revert of
+one of the target's commits on its newest one. An agent whose change is exactly such a revert could
+write the entry and have it land with no check at all; the `ship` gate would treat it as any other
+change, and the forge's checks run after the landing. No other change can skip a check this way, and
+the gate stays closed for a mend only when the forge proves the tree.
+
+**How long it took.** `times` in the outputs of the stage `mend` says when the check `failed`, when
+the task `began`, when the `rerun` was `asked` for and `ended`, when the `bisection` and the `check`
+of the revert `started` and `ended`, and when the stage `decided`. `seconds` has how long each part
+took and, as `untilBegan` and `untilDecided`, the time from the failure. A part that did not happen is
+left out. The failure and the end of the rerun are the forge's times, the others this machine's. How
+long the delivery and the landing took is in the task's log, as for every stage.
 
 **New landings wait** while a mend task is open, under `LAND_BY: direct` only. The slot counts as
 held while the process it names is alive, and no process lives as long as a task. So the task
@@ -1760,8 +1835,9 @@ hold until that runs out.
 
 **A stop halfway.** The stage may be run again (`rerun: true`): it decides from the forge and from
 git, and finds a revert it already left. In the git folder of the task's worktree it keeps when it
-asked for the rerun, so the forge is not asked twice, and the last result, which the gate's
-condition reads. A stop by signal ends a running check with what it started. A kill at the
+asked for the rerun, so the forge is not asked twice, the trees that were checked, so that none is
+checked twice, and the last result, which the gates' conditions read. A check that was stopped
+halfway is not kept: it runs again. A stop by signal ends a running check with what it started. A kill at the
 stage's `timeoutSeconds` can leave the check running until it ends by itself, as for a direct
 landing. Its worktree stays until a later run of the same task makes one again.
 
@@ -1771,7 +1847,8 @@ landing. Its worktree stays until a later run of the same task makes one again.
   into the reverted task's branch would delete the work, because the target holds its revert: the
   branch must first undo the revert.
 - **Starting a task for a flaky check.** The result names the check and the jobs, and that is all.
-- It was run against local bare repositories and a fake forge only. No real red commit was mended.
+- One real red commit was mended ([dogfood.md](dogfood.md#landing-on-its-own-check)), before a tree
+  was checked once and beside the rerun: that has run against local repositories and a fake forge only.
 - **The watch sees only checks that ran on the target's commit.** Where changes land with
   `LAND_BY: direct`, the forge has to run the gate on a push to the target, as this repository's
   does ([quality.md](quality.md#what-runs-on-main)); otherwise there is nothing to see.
@@ -1779,9 +1856,22 @@ landing. Its worktree stays until a later run of the same task makes one again.
   is cancelled, the runtime finds nothing on its branch that the target lacks, and can record it as
   resolved while the target is red. The review's diff of such a task also shows the merged commits
   of others. Both are the runtime's to change.
+- **A revert that conflicts with the target by the time it is delivered fails its task.** A conflict
+  goes back to the stage `implement`, and a task that went from `mend` straight to `deliver` has not
+  been there. The revert does not land. The task's end gives the landing slot back, so other landings
+  go on, and the target stays red until another change or a person mends it. The conflict's way back
+  is the runtime's to change too.
 - One task is started for a key, also when that task was cancelled or failed: what is then still
   red is a person's to mend. When a rerun mends only the first of several failed checks, the same
   commit gets a second key and a second task.
+- When the checks run again and only the one that names the item passes, or they end in another
+  order, the same commit can get a second key. Its task waits for the slot and ends as `green` when
+  the first has mended the target.
+- The landing itself (`mend.mjs land`, `direct.mjs`) runs from the task's worktree without that
+  comparison, as it did before: a task that changes those files lands with its own copy, after its
+  review, its delivery's check and the `ship` gate.
+- `merge-tree --merge-base` needs git 2.40. With an older one a revert that was checked at the stage
+  `mend` is checked again at the delivery and at the landing.
 - The check on this machine is not the forge's. For a failure that only happens elsewhere (on
   Windows, say) a bisection ends in `ask`, and with one suspect "the check passes with the revert"
   says little, because it would pass without it too.

@@ -363,8 +363,8 @@ describe("a running runner", () => {
       await expect.poll(() => merges(launches()), { timeout: 20_000 }).toBe(1);
       await morePasses();
       const settled = launches();
-      // One for the checkout and three for the task.
-      expect(settled).toHaveLength(4);
+      // One for the checkout, three for the task and one for the size of its change.
+      expect(settled).toHaveLength(5);
       await morePasses();
       expect(launches()).toEqual(settled);
 
@@ -384,7 +384,7 @@ describe("a running runner", () => {
       // Windows finds the program as `git.EXE`, with the suffix as PATHEXT writes it.
       for (const command of all)
         expect(command).toMatch(
-          /git(?:\.exe)? (?:config|rev-list|rev-parse|merge-tree)\b/i,
+          /git(?:\.exe)? (?:config|rev-list|rev-parse|merge-tree|diff-tree)\b/i,
         );
       await morePasses();
       expect(launches()).toEqual(all);

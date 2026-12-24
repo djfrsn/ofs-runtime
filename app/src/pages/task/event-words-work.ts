@@ -97,6 +97,40 @@ function commandEnded(p: Payload, what: string): EventRow {
   };
 }
 
+/** What a guarantees checker found (docs/guarantees.md): how many of each, or why there is none. */
+function findingsRecorded(p: Payload): EventRow {
+  const name = str(p["name"]);
+  const unreadable = str(p["unreadable"]);
+  if (unreadable !== undefined)
+    return plain(
+      "info",
+      "Guarantees could not be read",
+      ...quiet(name, unreadable),
+    );
+  const errors = list(p["errors"]).map(str);
+  if (errors.length > 0)
+    return plain(
+      "info",
+      "Guarantees were not checked",
+      ...quiet(name, ...errors),
+    );
+  const statuses = list(p["findings"]).map((found) =>
+    str(obj(found)["status"]),
+  );
+  const count = (status: string) =>
+    statuses.filter((found) => found === status).length;
+  const broken = count("broken");
+  const unknown = count("error");
+  const row = broken > 0 ? failed : unknown > 0 ? plain : good;
+  return row(
+    broken > 0 ? "cross" : unknown > 0 ? "info" : "check",
+    `Guarantees: ${count("kept")} kept`,
+    broken > 0 ? { fail: `, ${broken} broken` } : undefined,
+    unknown > 0 ? `, ${unknown} with an error` : undefined,
+    ...quiet(name),
+  );
+}
+
 export const SAYS_WORK = {
   "task.intervened": (p) => {
     const kind = str(p["kind"]) ?? "";
@@ -171,6 +205,7 @@ export const SAYS_WORK = {
       "Waited for the machine's work pool",
       ...quiet(took(p["waitedMs"]), str(p["name"])),
     ),
+  "findings.recorded": findingsRecorded,
   "permission.decided": (p) => {
     const denied = str(p["decision"]) === "denied";
     const what = [str(p["tool"]) ?? str(p["toolKind"]), str(p["command"])]
