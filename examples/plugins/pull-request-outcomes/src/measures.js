@@ -85,11 +85,12 @@ export const pullsOf = (records) =>
 const STILL_OPEN = "the pull request is still open";
 const LEFT = "the pull request was abandoned";
 
-/** When the pull requests ended and how many ended so: none is a nought once one is settled. */
+/** When the pull requests ended and how many ended so: none is a nought once all are settled. */
 function ended(facts, field, { open = STILL_OPEN }) {
   const settled = facts.flatMap((one) => one.shippedAt ?? one.abandonedAt ?? []);
-  if (settled.length === 0) return [facts[0].openedAt, open];
   const times = facts.flatMap((one) => one[field] ?? []);
+  if (times.length === 0 && settled.length < facts.length)
+    return [facts[0].openedAt, open];
   return [Math.min(...(times.length > 0 ? times : settled)), times.length];
 }
 

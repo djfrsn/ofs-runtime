@@ -185,7 +185,8 @@ describe("each outcome", () => {
     await host.run();
     expect(host.number("opened").value).toBe(2);
     expect(host.number("shipped").value).toBe(1);
-    expect(host.number("abandoned").value).toBe(0);
+    // The one that is open may still be abandoned.
+    expect(host.value("abandoned", "t-1")?.unknown).toMatch(/still open/);
     expect(host.number("request-to-open").value).toBe(HOUR);
   });
 });

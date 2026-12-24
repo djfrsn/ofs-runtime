@@ -230,8 +230,12 @@ async function goThrough(look, repos) {
     } catch (error) {
       const known = [NoAnswer, NoRoom, Refused, TimeIsUp, Wait];
       if (!known.some((kind) => error instanceof kind)) throw error;
-      // One that never answers, or always asks to wait, must not keep the others from their turn.
-      if (error instanceof NoAnswer || error instanceof Wait)
+      // One that never answers, or always asks to wait, must not keep the others from their turn, nor
+      // one with so many that cannot be read that asking for them again takes the whole run.
+      const tried =
+        error instanceof TimeIsUp &&
+        !repos.get(repo).some(isOf([KIND.unread]));
+      if (error instanceof NoAnswer || error instanceof Wait || tried)
         look.state.turn = names[(at + 1) % names.length];
       return error;
     }

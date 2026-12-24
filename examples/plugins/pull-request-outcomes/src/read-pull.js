@@ -99,7 +99,8 @@ async function revertOf(look, pull, branch, facts) {
   if (until < look.now())
     return {
       why: {
-        revert: "it had shipped more than four weeks before it was first read",
+        revert:
+          "its target branch was not read for a revert within four weeks of its shipping",
       },
     };
   const { found, head } = await search(look, pull, {

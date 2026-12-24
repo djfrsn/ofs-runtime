@@ -229,6 +229,35 @@ describe("a pull request that is gone", () => {
     expect(host.number("opened").value).toBe(3);
   });
 
+  it("keeps no other repository from its turn when asking for all that are gone takes a whole run", async () => {
+    const { github, host } = await setup();
+    github.pulls.clear();
+    const shipped = { at: ago(HOUR), sha: sha(9) };
+    github.pull("acme/zoo#1", { created: ago(DAY), merged: shipped });
+    github.commit(shipped.at, sha(9), "Animals (#1)", "acme/zoo@main");
+    await host.deliver([
+      ...[4, 5, 6].map((n) => delivered(`t-${n}`, ago(DAY), `acme/shop#${n}`)),
+      delivered("t-9", ago(DAY), "acme/zoo#1"),
+    ]);
+    // Four requests take the 40 seconds a run has for asking, and six are gone.
+    github.instead = () => void (host.now += 10_000);
+    for (let run = 0; run < 8; run += 1) {
+      await host.run();
+      host.now += 15 * MINUTE;
+    }
+    expect(host.value("shipped", "t-9")?.value).toBe(1);
+  });
+
+  it("leaves no nought behind when the task has another that was abandoned", async () => {
+    const { github, host } = await setup();
+    github.pull("acme/shop#4", { created: ago(DAY), closed: ago(HOUR) });
+    await host.deliver([delivered("t-1", ago(DAY), "acme/shop#4")]);
+    github.pulls.delete("acme/shop#1");
+    await host.runAll();
+    expect(host.value("abandoned", "t-1")?.value).toBe(1);
+    expect(host.value("shipped", "t-1")?.unknown).toMatch(/does not have/);
+  });
+
   it("is told apart from a branch that is gone, of which only the revert is not known", async () => {
     const { github, host } = await setup();
     github.branches.clear();
