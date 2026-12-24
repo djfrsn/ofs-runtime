@@ -352,6 +352,14 @@ jobs:
         run: |
           git config --global core.autocrlf false
           git config --global core.fsmonitor false
+      # GitHub's image has Git's shell and its small programs (`test`, `grep`) on the path, and the
+      # tests' commands use them. Git's own installer puts only `git` there. The small programs go
+      # last, so that they hide none of Windows' own.
+      - name: Put Git's shell and programs on the path
+        if: runner.environment == 'self-hosted'
+        run: |
+          "$env:ProgramFiles\Git\bin" >> $env:GITHUB_PATH
+          "PATH=$env:Path;$env:ProgramFiles\Git\usr\bin" >> $env:GITHUB_ENV
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -413,6 +421,14 @@ jobs:
         run: |
           git config --global core.autocrlf false
           git config --global core.fsmonitor false
+      # GitHub's image has Git's shell and its small programs (`test`, `grep`) on the path, and the
+      # tests' commands use them. Git's own installer puts only `git` there. The small programs go
+      # last, so that they hide none of Windows' own.
+      - name: Put Git's shell and programs on the path
+        if: runner.environment == 'self-hosted'
+        run: |
+          "$env:ProgramFiles\Git\bin" >> $env:GITHUB_PATH
+          "PATH=$env:Path;$env:ProgramFiles\Git\usr\bin" >> $env:GITHUB_ENV
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
