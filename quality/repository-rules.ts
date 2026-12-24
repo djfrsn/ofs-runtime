@@ -25,6 +25,8 @@ export const REPOSITORY_RULES = {
   "test/improve/imports.test.ts": "what src/improve may import",
   "test/mcp/imports.test.ts": "what the MCP server may import",
   "test/mcp/plugin.test.ts": "the plugin's files agree with the server",
+  "test/plugins/pull-request-outcomes-apart.test.ts":
+    "src/ knows nothing of the example plugin, which imports the SDK only",
   "test/published/project.test.ts": "who imports src/published; its document",
   "test/quality/launches.test.ts": "how many programs a task starts",
   "test/quality/projects.test.ts": "every test runs once, on one runner",

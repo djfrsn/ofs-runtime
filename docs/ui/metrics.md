@@ -92,7 +92,7 @@ Drawn and not built yet, or not as the board has them:
 | What | Why |
 | --- | --- |
 | **Scorers** and **Autonomy** tabs | Each is drawn switched off: they need series and records the reads do not have |
-| **Productivity** tab | It comes from a plugin that does not exist yet. Drawn switched off, with the mark of a plugin; a plugin that has a group of that name takes its place |
+| **Productivity** tab | It comes from a plugin, such as the example [pull request outcomes](../plugins.md#a-third-example-pull-request-outcomes). While no enabled plugin has a group of that name it is drawn switched off, with the mark of a plugin; one that has takes its place. The example has no "merged without human edits" |
 | **Arrange** | The cards cannot be moved or hidden. Drawn switched off |
 | **Repo** and **Automation** filters | A task's record has no repository apart from its factory's, and there are no automations. Drawn switched off, saying "All" |
 | "Show the 19 slowest" | The numbers read names no tasks by their time. Drawn as "Show the slowest", switched off |
