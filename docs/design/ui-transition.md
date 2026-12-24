@@ -683,7 +683,7 @@ is built beside these slices (9.4); the page draws plugin content in slices 25 a
 | 13a | **Themes.** The Appearance setting (theme and colour mode); one more built-in colour theme to prove the mechanism; the scheduled sweep of real screens with its coverage setting | A second theme | 1 |
 | 13b | **One set of words** (11.11): CLI and MCP names with aliases, documents, printed messages | The same words in the terminal and the page | none |
 | 13 | **Workers, Factory definition, Gate history, Runs board.** From the map, the file route, answered gates and positions | Every read-only page | 9 |
-| 14 | **The switch.** *First half built (D-ui-switch-1 to 4); the deletion is still to come.* `ofs ui` starts the new page; `--classic` starts the old for one release; documents (`docs/ui.md`, `docs/cli.md`) rewritten. The following task deletes the old page, the old server shell and the old browser tests | One page | 3 to 13 |
+| 14 | **The switch.** *Built (D-ui-switch-1 to 4, D-classic-removed-1).* `ofs ui` starts the new page; `--classic` starts the old for one release; documents (`docs/ui.md`, `docs/cli.md`) rewritten. The following task deletes the old page, the old server shell and the old browser tests | One page | 3 to 13 |
 
 Slices 3, 4, 8, 11 and 12 depend only on slice 2 and can run at the same time, in separate
 tasks; they touch different folders. Slices 5 to 7 are a chain. The number of tasks at once is

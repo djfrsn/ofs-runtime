@@ -18,7 +18,7 @@ import { getTask } from "../../src/runtime/api.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { openRuntime, type DriverFactory } from "../../src/runtime/runtime.js";
 import type { EventsPageResponse } from "../../src/ui/server/api-types.js";
-import { startUiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
 import { logOf, registered, reviewRules } from "../review/helpers.js";
 import { ANTHROPIC_ONLY } from "../review/machines.js";
@@ -300,7 +300,7 @@ describe("where else the effort a turn reports is read", () => {
     }
     const reader = new ReadHome({ env: { ...process.env, OFS_HOME: home } });
     try {
-      const server = await startUiServer({
+      const server = await startAppServer({
         home: reader,
         port: 0,
         webRoot: PAGE_ROOT,

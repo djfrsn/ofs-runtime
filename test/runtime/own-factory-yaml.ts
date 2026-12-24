@@ -137,7 +137,7 @@ export function factoryCopy(
     {
       name: "check",
       run: expect.stringContaining(
-        'npm ci --no-audit --no-fund --prefix ui && npm ci --no-audit --no-fund --prefix app && npm ci --no-audit --no-fund && npm run check:delivery"',
+        'npm ci --no-audit --no-fund --prefix app && npm ci --no-audit --no-fund && npm run check:delivery"',
       ),
     },
   ]);

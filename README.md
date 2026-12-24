@@ -349,8 +349,7 @@ It listens on `127.0.0.1` only, answers only requests for its own address, and l
 another site. It acts as whoever started it, with the rights the command line gives them, through
 one set of routes that ask for the page's own origin and a token of the session; every read opens
 the state stores read-only. There is no login: any process on this computer can use it while it
-runs. **`ofs ui --read-only`** changes nothing and shows the commands instead. The page before this
-one, which only reads, is `ofs ui --classic` for one release. See [`docs/ui.md`](docs/ui.md). This
+runs. **`ofs ui --read-only`** changes nothing and shows the commands instead. See [`docs/ui.md`](docs/ui.md). This
 repository was changed through its own factory while the page was built;
 [`docs/dogfood.md`](docs/dogfood.md) is
 the record, with the costs and what went wrong. A task of that factory
@@ -566,8 +565,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 ## Development
 
 ```sh
-npm install --prefix ui  # once: each page's package has its own dependencies
-npm install --prefix app # once: the page of `ofs ui`
+npm install --prefix app # once: the page of `ofs ui` has its own dependencies
 npm run check      # the quality gate: types, format, pinned lint, tests with a coverage floor
 npm run test:real  # drives real agents; spends model credit; never runs in CI
 npm run test:browser # the control room in your installed Chrome (see docs/ui.md)

@@ -60,7 +60,7 @@ test("an address that names nothing is known as that, with the factory it begins
   expect(readAddress("/#/tasks")).toEqual({ kind: "start", hash: "#/tasks" });
 });
 
-/** Every form of `ui/src/shell/routes.ts`, with the parameters its views read. */
+/** Every form an address of the page before this one had, with the parameters its views read. */
 test.each([
   ["", `/${SHOP}/dashboard`],
   ["#/", `/${SHOP}/dashboard`],

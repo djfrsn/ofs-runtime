@@ -1,7 +1,6 @@
-// Builds one page of the control room from its package into `dist/`, for `build-ui-app.mjs` (`ui/`)
-// and `build-app.mjs` (`app/`). `npm run build` runs both, and so does `prepare`: a package
-// installed from git is built in a fresh clone where only the root's dependencies are installed, so
-// this installs the page's own (from its lock file) when they are missing. Then it checks what Vite
+// Builds the control room's page from its package into `dist/`, for `build-app.mjs` (`app/`).
+// `npm run build` runs it, and so does `prepare`: a package installed from git is built in a fresh
+// clone where only the root's dependencies are installed, so this installs the page's own (from its lock file) when they are missing. Then it checks what Vite
 // wrote against what the page's server accepts and what its Content-Security-Policy allows, and
 // fails loudly if anything is off.
 import { spawnSync } from "node:child_process";
@@ -36,7 +35,7 @@ function files(dir) {
 
 /**
  * Builds the package in `folder` into `out`. `asset` is the server's pattern: every file but
- * index.html must fit it. Gives the built index.html and what ends the build with a message.
+ * index.html must fit it.
  */
 export function buildPage({ name, folder, out, asset }) {
   const fail = (message) => {
@@ -89,5 +88,4 @@ export function buildPage({ name, folder, out, asset }) {
     if (!/\ssrc="\/[^"]+"/.test(tag))
       fail(`index.html has an inline script: ${tag}`);
   }
-  return { html, fail };
 }

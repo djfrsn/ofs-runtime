@@ -21,7 +21,7 @@ export {
 
 const page = extract((state) => probe(state.document, state.window));
 
-// React has no error boundary here, so one throw in a view empties the whole page.
+// The title is drawn with every page, so an empty page area is a throw that took the frame with it.
 export const neverStaysBlank = always(
   now(() => page.current.blank).implies(
     eventually(() => !page.current.blank).within(5, "seconds"),
@@ -33,52 +33,42 @@ export const loadingEnds = always(
   ),
 );
 export const noErrorBox = always(() => page.current.errors.length === 0);
-// One pixel is allowed, as in test/browser/app/access.test.ts.
+// One pixel is allowed, as in test/browser/next/phone-width.test.ts.
 export const noSidewaysScroll = always(() => page.current.sideways <= 1);
 export const feedComesBack = always(
   now(() => !page.current.live).implies(
     eventually(() => page.current.live).within(10, "seconds"),
   ),
 );
-// The marked navigation entry is the view in the address.
+// The marked entry of the sidebar is the page in the address. None is marked while the factory's
+// pages are folded away, or where the address names no page.
+const UNDER = new Map([
+  ["inbox", "tasks"],
+  ["all-tasks", "dashboard"],
+]);
 const navFollows = () => {
   const { path, activeNav } = page.current;
-  if (path === "/kit" || activeNav === null)
-    return path === "/kit" || page.current.blank;
-  const want =
-    path === "/"
-      ? "#/"
-      : path.startsWith("/task")
-        ? "#/tasks"
-        : `#/${path.split("/")[1]}`;
-  return activeNav === want;
+  if (activeNav === null) return true;
+  const [factory, name = "dashboard", ...rest] = path.split("/").slice(1);
+  const want = name === "views" ? ["views", ...rest] : [UNDER.get(name) ?? name];
+  return activeNav === `/${[factory, ...want].join("/")}`;
 };
 export const navMatchesAddress = always(
   now(() => !navFollows()).implies(eventually(navFollows).within(2, "seconds")),
 );
-// "(N)" counts open gates and failed tasks, so it is never less than the badge on Inbox.
+// "(N)" counts the open gates of every factory: the sum of what the sidebar says at their heads.
 export const titleCountsTheGates = always(
   now(() => page.current.navCount > 0).implies(
     eventually(
       () =>
-        parseInt(/^\((\d+)\)/.exec(page.current.title)?.[1] ?? "0", 10) >=
-        page.current.navCount,
+        parseInt(/^\((\d+)\+?\)/.exec(page.current.title)?.[1] ?? "0", 10) >=
+        Math.min(99, page.current.navCount),
     ).within(2, "seconds"),
   ),
 );
 
-// The default actions never operate a <select>, and type only into text, email, number and
-// textarea fields; the page's filters are <select> and <input type="search">.
-const choose = registerCustomAction(
-  "choose",
-  async (document, _window, at: number, option: number) => {
-    const selects = [...document.querySelectorAll<HTMLSelectElement>("select")];
-    const select = selects[at % Math.max(1, selects.length)];
-    if (!select || select.options.length === 0) return;
-    select.value = select.options[option % select.options.length]!.value;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  },
-);
+// The default actions type only into text, email, number and textarea fields; a list of the page
+// is searched in an <input type="search">.
 const search = registerCustomAction(
   "search",
   async (document, _window, text: string) => {
@@ -93,20 +83,16 @@ const search = registerCustomAction(
     input.dispatchEvent(new Event("input", { bubbles: true }));
   },
 );
-const controls = extract((state) => ({
-  selects: state.document.querySelectorAll("select").length,
-  search: state.document.querySelector('input[type="search"]') !== null,
-}));
-const filters = actions(() => [
-  ...Array.from({ length: controls.current.selects }, (_, at) =>
-    [0, 1, 2, 3].map((o) => choose(at, o)),
-  ).flat(),
-  ...(controls.current.search
+const searchable = extract(
+  (state) => state.document.querySelector('input[type="search"]') !== null,
+);
+const searches = actions(() =>
+  searchable.current
     ? ["", "t-", "%", "<b>", "\\", "gate"].map((t) => search(t))
-    : []),
-]);
-// The filters have a low weight: exported beside the defaults, they took 47% of the steps.
+    : [],
+);
+// Searches have a low weight, so that most steps are the defaults.
 export const everything = weighted([
   [10, defaultActions],
-  [1, filters],
+  [1, searches],
 ]);

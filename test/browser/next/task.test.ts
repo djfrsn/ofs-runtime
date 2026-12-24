@@ -11,7 +11,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
-import { appendError, taskId } from "../app/support-tasks.js";
+import { appendError, taskId } from "./fixture.js";
 import { SHOTS } from "../helpers.js";
 import { pathOf, servedShell } from "./shell-support.js";
 import { inEachScheme, settled } from "./support.js";

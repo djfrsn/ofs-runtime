@@ -76,7 +76,7 @@ const reporting =
 // with `npm run test:browser` (vitest.browser.config.ts).
 export default defineConfig({
   test: {
-    // For Knip, which without it would take the tests of ui/ and app/ for this suite's. A project
+    // For Knip, which without it would take the tests of app/ for this suite's. A project
     // that extended this configuration would add it to its own list and run every test, so none
     // does (`extends: false`; test/quality/projects.test.ts checks the lists).
     include: ["test/**/*.test.ts"],
@@ -85,26 +85,9 @@ export default defineConfig({
         extends: false,
         test: { ...shared, name: "suite", include: ["test/**/*.test.ts"] },
       },
-      {
-        extends: false,
-        // The control room's server tests once more, against the server of `ofs ui`
-        // (`startUiServer` in test/ui/helpers.ts). Two files are not tests of a server: one is of
-        // the command, one reads the source.
-        test: {
-          ...shared,
-          name: "next-server",
-          include: ["test/ui/**/*.test.ts"],
-          exclude: [
-            ...shared.exclude,
-            "test/ui/cli.test.ts",
-            "test/ui/imports.test.ts",
-          ],
-          env: { OFS_TEST_UI_SERVER: "next" },
-        },
-      },
     ],
     ...reporting,
-    // Once per run, for both projects.
+    // Once per run.
     globalSetup: ["test/helpers/global-setup.ts"],
     // With `--shard` (CI spreads the suite over runners) the files are dealt by the time each
     // took on that system's runners, not by a hash of their names (docs/quality.md).
@@ -118,7 +101,7 @@ export default defineConfig({
         ),
       ),
     },
-    // The floor of `npm run test:coverage` (docs/quality.md). Each page has its own, in ui/ and app/.
+    // The floor of `npm run test:coverage` (docs/quality.md). The page has its own, in app/.
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],

@@ -8,7 +8,7 @@
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import type { InboxHistoryResponse } from "../../../src/ui/server/api/inbox-history-types.js";
-import { appendError, taskId } from "../app/support-tasks.js";
+import { appendError, taskId } from "./fixture.js";
 import { pathOf, servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
 import { boxesOf } from "./tasks-support.js";

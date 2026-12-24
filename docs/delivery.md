@@ -1609,7 +1609,7 @@ again each time main moved while its check ran: between 07:30 and 14:25 UTC that
 60 of these checks, 23 of them only because main had moved, for 215 minutes of checks and 175
 minutes of waiting for the work pool. After three such rounds the runtime refuses the attempt.
 
-Now the delivery installs the three packages and runs `npm run check:delivery`
+Now the delivery installs the packages and runs `npm run check:delivery`
 ([`quality/delivery-check.ts`](../quality/delivery-check.ts)): the types and the format of every
 package, the pins, and the tests that hold the whole repository to a rule, which
 [`quality/repository-rules.ts`](../quality/repository-rules.ts) lists. That is what mostly breaks
@@ -1689,8 +1689,7 @@ run starts again with the full check. So a limit with room for a second full che
 Without a limit, as when the script is run by hand, it goes round for as long as the base moves.
 
 **This factory's short check** is `npm run checkpoint:moved`
-([`quality/moved-check.ts`](../quality/moved-check.ts)): the type checks of the root and `app/` (and
-of `ui/`, when the files are of the kinds for which the checkpoint checks it), and the tests that changed or name a file
+([`quality/moved-check.ts`](../quality/moved-check.ts)): the type checks of the root and `app/`, and the tests that changed or name a file
 that either side changed, by an import or by a relative path in quotes. A test that reaches a changed file only
 through another module does not run: following every import selects most of the suite for
 nearly any file of the runtime (D-land-moved-2). It took 14 to 37 seconds for commits of 8 and 15
@@ -1838,7 +1837,7 @@ behind it wait that much longer, and the stage's `timeoutSeconds` has to cover t
 
 **This factory's recheck** is [`factory/land/recheck.mjs`](../factory/land/recheck.mjs). Its check
 ends in `npm run check`, a chain that stops at its first failure, so it reads from the output which
-part failed, in the runtime, `ui/` or `app/`. When tests failed it runs their files alone, then the
+part failed, in the runtime or `app/`. When tests failed it runs their files alone, then the
 part they failed in once more in full, because a run with a failed test measures no coverage, and
 then every part the check had not reached. So a commit lands only when every part of the check has
 passed on it (D-land-recheck-2). When the output names no failed test (a type error, a pin, the

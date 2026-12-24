@@ -24,7 +24,7 @@ import { getTask } from "../../src/runtime/api.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import type { InboxResponse } from "../../src/ui/server/api-types.js";
-import { startUiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import { json as httpJson, PAGE_ROOT } from "../ui/helpers.js";
 import {
   cli,
@@ -416,7 +416,7 @@ describe("the readers of a delegate's answer", () => {
     }
 
     const home = new ReadHome({ env: personEnv({ OFS_HOME: g.home }) });
-    const server = await startUiServer({
+    const server = await startAppServer({
       home,
       port: 0,
       webRoot: PAGE_ROOT,

@@ -7,7 +7,7 @@
 //
 // The check is `npm run check`, a chain that stops at its first failure, and npm prints the name
 // and the command of each script it starts. So the output says which part failed, in this package
-// or in `ui/` and `app/`, and the parts after it have not run. With the change:
+// or in `app/`, and the parts after it have not run. With the change:
 //
 // - tests failed: runs their files alone, then the part they failed in once more, because a run
 //   with a failed test measures no coverage, then every part after it. When this script ends with
@@ -25,8 +25,8 @@ import { stripVTControlCharacters } from "node:util";
 
 /** The part that runs the tests, in each package. */
 const TESTS = "test:coverage";
-/** In the order the check installs them: the root's install builds both pages. */
-const PACKAGES = ["ui", "app", "."];
+/** In the order the check installs them: the root's install builds the page. */
+const PACKAGES = ["app", "."];
 
 /** The scripts a chain of `npm run <script>` names. */
 const partsOf = (command) =>

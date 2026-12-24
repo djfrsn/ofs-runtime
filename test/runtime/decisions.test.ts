@@ -13,7 +13,7 @@ import type { Json } from "../../src/model/types.js";
 import { agentTaskRecord } from "../../src/mcp/records.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { logOf } from "../review/helpers.js";
-import { startUiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
 import { gateIdFrom, parseJson, present } from "./helpers.js";
 import { waiting, type Waiting } from "./rework-helpers.js";
@@ -137,7 +137,7 @@ describe("a stage that declares x-ofs.decisions", () => {
     expect((await show(w)).decisions).toMatchObject(decisions);
     // The read the control room's task page uses.
     const home = new ReadHome({ env: { ...process.env, OFS_HOME: w.home } });
-    const server = await startUiServer({ home, port: 0, webRoot: PAGE_ROOT });
+    const server = await startAppServer({ home, port: 0, webRoot: PAGE_ROOT });
     try {
       const page = await json<{ task: z.infer<typeof Shown> }>(
         server.port,

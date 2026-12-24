@@ -8,7 +8,7 @@ import { z } from "zod";
 import { agentTask } from "../../src/mcp/records.js";
 import { listTasks, ReadHome } from "../../src/runtime/read.js";
 import type { TaskResponse } from "../../src/ui/server/api-types.js";
-import { startUiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import { logOf, registered, reviewRules } from "../review/helpers.js";
 import { ANTHROPIC_ONLY } from "../review/machines.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
@@ -79,7 +79,7 @@ describe("what the task asked for", () => {
       if (summary !== undefined)
         expect(agentTask(summary).effort).toEqual(ASKED);
 
-      const server = await startUiServer({
+      const server = await startAppServer({
         home: reader,
         port: 0,
         webRoot: PAGE_ROOT,

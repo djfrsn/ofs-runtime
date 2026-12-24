@@ -17,7 +17,7 @@ import type {
   TaskResponse,
   TasksResponse,
 } from "../../src/ui/server/api-types.js";
-import { startUiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
 import {
   cli,
@@ -155,7 +155,7 @@ describe("examples/guarantees/factory", () => {
       "    kept: speed: before 41 ms, now 42 ms, pin 41 ms. ",
     );
     const read = new ReadHome({ env: { ...process.env, OFS_HOME: home } });
-    const server = await startUiServer({
+    const server = await startAppServer({
       home: read,
       port: 0,
       webRoot: PAGE_ROOT,

@@ -13,7 +13,7 @@ import { rulesOf } from "./repository-rules.ts";
 
 /** How many test files run at once: with it the check fits the weight factory.yaml gives it. */
 const WORKERS = "--maxWorkers=4";
-const PACKAGES: readonly Package[] = [".", "app", "ui"];
+const PACKAGES: readonly Package[] = [".", "app"];
 
 function npm(name: Package, ...args: string[]): void {
   const where = name === "." ? [] : ["--prefix", name];
@@ -39,10 +39,8 @@ if (gone.length > 0)
 for (const name of PACKAGES) npm(name, "run", "typecheck");
 for (const name of PACKAGES) npm(name, "run", "format:check");
 npm(".", "run", "pins");
-// `suite` alone: the root's other project runs the tests of test/ui a second time.
-npm(".", "test", "--", "--project=suite", WORKERS, ...rulesOf("."));
-for (const name of ["app", "ui"] as const)
-  npm(name, "test", "--", WORKERS, ...rulesOf(name));
+npm(".", "test", "--", WORKERS, ...rulesOf("."));
+npm("app", "test", "--", WORKERS, ...rulesOf("app"));
 
 const seconds = Math.round((Date.now() - began) / 1000);
 console.log(

@@ -827,7 +827,7 @@ runner stopped: 2 runs, 0 with errors
 
 What is armed and what it did: [`ofs triggers`](#ofs-triggers-automation---factory-f---limit-n---failed---json).
 
-**`--serve`** also serves the control room ([`ofs ui`](#ofs-ui---port-n---no-open---theme-filecss---host-address---read-only---classic)),
+**`--serve`** also serves the control room ([`ofs ui`](#ofs-ui---port-n---no-open---theme-filecss---host-address---read-only)),
 so that one command runs the tasks and shows them
 ([`ui.md`](ui.md#one-command-and-a-hosted-one)). It listens on `127.0.0.1` (and `[::1]`) at port
 7419, or at `--port <n>` (`0` picks a free one), prints the address and opens no browser. The
@@ -1910,7 +1910,7 @@ evidence sheet of task t-k3m9qa: /path/to/.ofs/factories/web-factory-3f9a1c2e/ev
 ```
 
 
-### `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--host <address>] [--read-only] [--classic]`
+### `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--host <address>] [--read-only]`
 
 The control room, on this machine, over every registered factory of `$OFS_HOME`
 (see [`ui.md`](ui.md)). It starts a server on `127.0.0.1` (and `[::1]` when the machine has it)
@@ -1932,10 +1932,8 @@ page shows the command for every action.
 access control. [`ofs start --serve --host`](#ofs-start---drain---serve---port-n---host-address)
 serves the control room on a network, behind an access token.
 
-**`--classic`** serves the page before this one, for one release; it is then deleted. It only reads:
-a gate shows the exact `ofs answer` command to run in a terminal. `--read-only` is accepted with
-it and changes nothing; `--host` is refused (exit 2). `--next`, which asked for the control room
-before it was the default, is accepted and changes nothing; `--next --classic` is refused (exit 2).
+**`--next`**, which asked for the control room before it was the default, is accepted and changes
+nothing. **`--classic`**, which served the page before it, is an error (exit 2): that page was removed.
 
 **`--theme <file.css>`** gives the page your own colours. The page shows them until the reader
 chooses the page's own on the Factory settings page, which that browser then remembers. The file
@@ -1946,8 +1944,6 @@ served at `/theme.css` and
 checked again on every request: after an edit that breaks it, `/theme.css` answers 500 with the
 line, and a page loaded then keeps its own colours. A file that cannot be read, is not a regular
 file or is larger than 256 KiB is an error that names `--theme` (exit 2).
-With `--classic` the file may set any of that page's CSS variables and is not checked
-([`ui.md`](ui.md#themes-of-the-classic-page)): a theme written for that page may be refused here.
 
 ```css
 /* theme: Teal */
@@ -1965,9 +1961,8 @@ $ ofs ui --no-open --read-only
 ofs control room: http://127.0.0.1:7419/
   read-only; Ctrl-C stops it
 
-$ ofs ui --no-open --classic
-ofs control room (classic): http://127.0.0.1:7419/
-  read-only; Ctrl-C stops it
+$ ofs ui --classic
+error: --classic: the classic page was removed; ofs ui serves the control room
 
 $ ofs ui --host 0.0.0.0
 error: --host 0.0.0.0: ofs ui listens only on this machine (127.0.0.1 and ::1); ofs start --serve --host serves it on a network, behind an access token
@@ -1976,7 +1971,7 @@ $ ofs ui --theme missing.css
 error: --theme missing.css: cannot be read
 
 $ ofs ui --theme square.css
-error: --theme square.css: line 3: --ofs-radius-md is not a colour token; a theme sets colours only (ofs ui --classic takes any theme file)
+error: --theme square.css: line 3: --ofs-radius-md is not a colour token; a theme sets colours only
 ```
 
 ### `ofs control-room [--port <n>] [--host <address>]`

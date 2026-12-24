@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
-import { appendError, taskId } from "../app/support-tasks.js";
+import { appendError, taskId } from "./fixture.js";
 import { pathOf, servedShell } from "./shell-support.js";
 import { attach, fill, HOSTILE, STATES } from "./new-task-states.js";
 import { settled } from "./support.js";

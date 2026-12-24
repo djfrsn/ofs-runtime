@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { documentEvents } from "../../../src/documents/attach.js";
 import { Store } from "../../../src/exec/store.js";
 import { readConfig } from "../../../src/registry/config.js";
-import { taskId } from "../app/support-tasks.js";
+import { taskId } from "./fixture.js";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
 import { inEachScheme, settled } from "./support.js";
@@ -179,9 +179,10 @@ describe("over the fixture home", () => {
     await on(`/${factory("storefront")}/tasks/${id}`, async (page, w) => {
       await page.setViewportSize({ width: 1332, height: 1600 });
       // The window has the task's id for a name until the task's answer has come, and its name
-      // from then on: that title is the one a document must not change.
+      // from then on, after the number of gates that wait: that title is the one a document must
+      // not change.
       const name = await page.locator(".ofs-record-page-head h1").innerText();
-      const title = `${name} · storefront · ofs control room`;
+      const title = `(3) ${name} · storefront · ofs control room`;
       await expect.poll(() => page.title(), { timeout: 10_000 }).toBe(title);
       const answered = page.waitForResponse((answer) =>
         /\/api\/task\/[^/]+\/document\/[^/?]+\?version=\d+$/.test(answer.url()),

@@ -22,11 +22,11 @@ another (decisions D-check-recut-1 to D-check-recut-6).
 
 | Job | Runs | Where |
 | --- | --- | --- |
-| `linux-checks` | Every part of `npm run check` but the root tests: types, format, pins, the floor, `check:ui`, `check:app` | One Linux runner |
+| `linux-checks` | Every part of `npm run check` but the root tests: types, format, pins, the floor, `check:app` | One Linux runner |
 | `linux-tests` | The root tests with coverage | Three Linux runners |
 | `linux-report` | The three runners' reports as one against the time pins, and their coverage as one against the floor | One Linux runner |
 | **`test`** | Nothing itself: it fails unless the three above succeeded | Required check |
-| `windows-checks` | Types, format, pins, the floor, the build, `check:ui`, `check:app` | One Windows runner |
+| `windows-checks` | Types, format, pins, the floor, the build, `check:app` | One Windows runner |
 | `windows-tests` | The root tests | Six Windows runners |
 | `windows-report` | The six runners' reports as one against the time pins | One Linux runner |
 | **`test-windows`** | Nothing itself: it fails unless the three above succeeded | Required check |
@@ -86,8 +86,8 @@ or adds a line to the open one. The owner decided this on 2026-12-23: the suite 
 minutes against 8 to 11 for everything else, and tests that raced dropped seven changes from the
 queue in a day, each time with every change behind them. What it gives up: a change that breaks a
 page in the browser can reach main and is found after, so whoever changes a page runs that page's
-browser files before the pull request. Each runner of the job installs all three packages, builds
-both pages and launches Playwright's default headless shell, cached with FFmpeg by platform,
+browser files before the pull request. Each runner of the job installs both packages, builds
+the page and launches Playwright's default headless shell, cached with FFmpeg by platform,
 Playwright version and browser manifest; every run installs system dependencies and any missing
 binaries.
 
@@ -129,8 +129,7 @@ of 300 seconds).
 | Pins | `npm run pins` | A new finding of the linter, the stricter compiler flags or the unused-code check; a new comment that switches a check off; a new type assertion; a pin that is higher than the code |
 | Tests and coverage | `npm run test:coverage` | A failing test, or coverage of `src` under the floor: 90% of lines, statements and functions, 80% of branches |
 | The floor | `npm run test:floor` | A gate that accepts a fixture it exists to reject, or rejects it for another reason |
-| The page's package | `npm run check:ui` | Any finding at all in [`ui/`](../ui): it has its own gate and nothing pinned |
-| The control room's package | `npm run check:app` | The same, in [`app/`](../app) |
+| The page's package | `npm run check:app` | Any finding at all in [`app/`](../app): it has its own gate and nothing pinned |
 
 The startup check is part of the tests: see [How long a command takes to start](#how-long-a-command-takes-to-start).
 
@@ -312,7 +311,7 @@ change on:
   The three suites are `gate-linux` (the root suite
   on Linux, with coverage), `gate-windows` (the root suite on Windows) and `browser`. Each is
   spread over runners and held against its pins once, as the reports of all its runners made one,
-  so its total is the whole suite's whichever runner a file went to. The tests of `ui/` and `app/`
+  so its total is the whole suite's whichever runner a file went to. The tests of `app/`
   are inside the job ceilings only.
 
 The job that gathers a suite's runners (`linux-report`, `windows-report`, `test-browser`) runs
@@ -422,7 +421,7 @@ with the same step of the runs before it.
 **A new test should fit.** A change that puts a suite over still lands. The task that follows makes
 something faster or moves what it covers down a level; it does not raise the pin.
 
-- A permutation of formatting or of a view's state belongs in a component test of `ui/` or `app/`,
+- A permutation of formatting or of a view's state belongs in a component test of `app/`,
   not in a browser test: see the performance study in
   [Verification](verification.md#performance-study). The browser keeps focus, layout, the
   clipboard, streaming and accessibility.
@@ -518,7 +517,7 @@ hard link: a link is the machine's own `node`, and decision 386 says what that c
 column says how many seconds ago the started program was written when that is under a minute.
 
 CI spreads the root suite over fresh runners, six on Windows and three on Linux
-([What CI runs](#what-ci-runs)). Each installs all three packages, and every runner finishes
+([What CI runs](#what-ci-runs)). Each installs both packages, and every runner finishes
 even if one fails. This trades installs for less elapsed time: an install is 15 s on Linux and
 40 s on Windows, and the tests were 5 to 9 minutes. Local `npm run check` runs the whole suite.
 
@@ -527,10 +526,6 @@ every job that runs tests does the same from its time step ([Time is pinned](#ti
 The Vitest JSON report measures from the first test start through the last test finish.
 File spans overlap and omit setup before the first test. Use the job step duration for
 the total. To inspect a local report, run `node .github/windows-summary.mjs vitest-report.json`.
-
-To profile browser accessibility and layout checks, build once with `npm run build`, then run
-`OFS_UI_ACCESS_TIMING=1 npx vitest run --config vitest.browser.config.ts --reporter=default test/browser/app/access.test.ts`.
-The per-case timings are diagnostic only. All themes, schemes, views and widths still run.
 
 To count the launches of a run: `OFS_SPAWN_LOG=/tmp/spawns.tsv npx vitest run [path]`, then
 `node scripts/spawn-report.mjs /tmp/spawns.tsv` (launches per program and per test file; the log
@@ -583,7 +578,7 @@ fails and prints the count found. `npm run pins:lower` does not touch this file.
 
 A test reads neither the machine's zone nor its present day. Every Vitest configuration of the
 deterministic and browser tests sets the zone to UTC, and a test in each project fails when it is
-not; a test that needs another zone on purpose sets it itself and says why (in `ui/` and `app/` by
+not; a test that needs another zone on purpose sets it itself and says why (in `app/` by
 naming the zone in the call, because `TZ` set inside a worker thread has no effect). A test whose
 result depends on the present gives the code a fixed `now` that fits its fixture's dates
 (`FIXTURE_NOW` for the fixture home), or sets the time of Vitest's fake clock first;
@@ -594,35 +589,23 @@ It moves `Date` in the test process only, not in a program the test starts.
 
 ## The page's package
 
-[`ui/`](../ui) is the control room's classic page: React and Tailwind, its own `package.json` and
-lock file, and its own gate (`npm run check` in that folder, or `npm run check:ui` here). It
+[`app/`](../app) is the page of `ofs ui` ([`ui.md`](ui.md#the-page)): React, with its own
+`package.json` and lock file, and its own gate (`npm run check` in that folder, or
+`npm run check:app` here). It
 started empty, so it has no pins: every rule above applies in full, with the React rules added
 (the rules of hooks, no array index as a key, and no markup written from a string, because
-every text the page shows comes from an event log and is untrusted). Its coverage floor is the
-same. `ui/quality/source-rules.ts` states three rules over the source text: no comment that
-switches a check off, no HTML sink, and an exact count of `SAFETY:` comments;
-`ui/src/page-source.test.ts` adds that the page's HTML has no inline style, handler or script
+every text the page shows comes from an event log and is untrusted). It has a coverage floor of its
+own. `app/quality/source-rules.ts` states its rules over the source text;
+`app/src/page-source.test.ts` adds that the page's HTML has no inline style, handler or script
 and that no source loads anything from another origin.
 
-`ofs ui --classic` serves this page, for one release, built into `dist/ui/app`. Its browser tests are in
-`test/browser/app/`. The page it replaced, under `src/ui/web`, has been deleted (decision 233),
-and with it everything the gate held only for that page: its pins (the `ui` total fell from 343
-to 18), the browser override of `.oxlintrc.json`, its Knip entry and its exclusion from the
-coverage floor.
+It is built into `dist/app/page`, and its browser tests are in `test/browser/next/`. Its server,
+`src/app/server/`, is part of the root's gate, and the tests of the reading API it serves
+(`test/ui`) run against it.
 
 The API's types, `src/ui/server/api-types.ts`, are the contract between the server and the page.
-Most of them are read only by `ui/`, which the root's Knip does not scan, so the file is a Knip
-entry: an exported type is not reported as unused because only the page imports it. Every type
-in it is imported by the server, its tests or the page. The file's `max-lines` pin moved with it
-from `src/ui/web/api-types.ts`, unchanged.
-
-[`app/`](../app) is the page of `ofs ui` ([`ui.md`](ui.md#the-page)): a
-package of the same kind, with a copy of the same rules, its own coverage floor and nothing pinned
-(`npm run check:app`). It is built into `dist/app/page`, and its browser tests are in
-`test/browser/next/`. Its server, `src/app/server/`, is part of the root's gate. The server tests of
-`test/ui` run twice, as two projects of `vitest.config.ts`: `suite` against the server of
-`ofs ui --classic`, and `next-server` against the one of `ofs ui` (`OFS_TEST_UI_SERVER=next`, read in `test/ui/helpers.ts`). For
-one of them alone: `npx vitest run --project next-server test/ui/server.test.ts`.
+Most of them are read only by `app/`, which the root's Knip does not scan, so the file is a Knip
+entry: an exported type is not reported as unused because only the page imports it.
 
 ## Changing the gate
 

@@ -11,8 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
-import { expectClean } from "../app/support.js";
-import { setup, SHOTS, watchedPage } from "../helpers.js";
+import { expectClean, setup, SHOTS, watchedPage } from "../helpers.js";
 import { axeFinds, mainText } from "./measure-support.js";
 import { framed, servedShell } from "./shell-support.js";
 import { inEachScheme, settled } from "./support.js";
@@ -339,7 +338,7 @@ describe("the look of the page is the reader's own", () => {
       themeFile,
       '/* theme: Teal */\n:root[data-theme="custom"] { --ofs-surface-window: light-dark(#e6fffa, #042f2e); }\n',
     );
-    const themed = await setup({ next: true, themeFile });
+    const themed = await setup({ themeFile });
     try {
       const w = await watchedPage(themed);
       const { page } = w;

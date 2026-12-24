@@ -1,7 +1,7 @@
 /**
  * The security rules of the control room as middleware (docs/design/ui-transition.md, section
- * 10). The rules themselves are those of `src/ui/server/http.ts`, imported and not copied, so the
- * two servers cannot come apart: the same headers, the same `Host` values, the same methods.
+ * 10). The rules themselves are in `src/ui/server/http.ts`: the headers, the `Host` values, the
+ * methods.
  */
 import { type HttpBindings, RequestError } from "@hono/node-server";
 import { RESPONSE_ALREADY_SENT } from "@hono/node-server/utils/response";

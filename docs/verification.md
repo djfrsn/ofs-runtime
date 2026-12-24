@@ -85,13 +85,12 @@ No real-model tests were moved into CI or run in this study.
 | Paths, all relative to the task base | Checkpoint |
 | --- | --- |
 | Only `docs/` or `README.md` | Documentation contract tests, including links and registered diagnostics |
-| Only `ui/src/` | UI production and test type checks |
-| Only `app/src/` | The same for the control room's page (`app/`) |
+| Only `app/src/` | Type checks of the control room's page and its tests (`app/`) |
 | Only `src/` and `test/`, excluding `src/ui/` | Root type check |
-| Shared server types, mixed areas, manifests, controls, no changes, missing or invalid base, unreadable diff | All three type checks |
+| Shared server types, mixed areas, manifests, controls, no changes, missing or invalid base, unreadable diff | Both type checks |
 
 The fallback broadens static feedback. It cannot reduce final testing. Use `npm test -- test/exec/times.test.ts`
-or `npm --prefix ui test -- src/format.test.ts` for focused behavioural feedback.
+or `npm --prefix app test -- src/shell/address.test.ts` for focused behavioural feedback.
 Persistence, permissions, execution and cross-cutting changes need callers and integration
 boundaries exercised during development. Risk rules still control reviewer escalation.
 Path rules alone miss imports, schema consumers, dynamic loading, shell commands and packaged
@@ -104,13 +103,12 @@ judge the commit afterwards.
 ### Installation, evidence and interruption
 
 Root `npm ci` invokes `prepare`, which builds the CLI and page. When Vite is absent the build
-installs UI dependencies first. In a fresh checkout the previous explicit UI install then
-installed them again. With existing modules the old order could build against yesterday's UI
-packages. Installing UI first fixes both, and `app/` is installed first for the same
-reason. The final check uses all three lockfiles and clean installs,
+installs the page's dependencies first. In a fresh checkout an explicit install of them after it
+would install them again, and with existing modules the build could run against yesterday's
+packages. Installing `app/` first fixes both. The final check uses both lockfiles and clean installs,
 even when the worker prepared the workspace. npm's download cache can survive these installs.
-The UI gate builds its own output. Linux browser tests consume the validated page in
-`dist/ui/app` from root preparation in the same job. Local `npm run test:browser` still builds.
+The page's gate builds its own output. Linux browser tests consume the validated page in
+`dist/app/page` from root preparation in the same job. Local `npm run test:browser` still builds.
 
 A stage rejection formerly restarted both installs and the gate. Review and ship kickbacks
 repeated them on each implementation visit. Three configured re-asks allow four attempts per
@@ -312,14 +310,14 @@ Use two trusted disposable Git checkouts, one at the baseline and one at the can
 Record CPU count, load, Node and npm versions, browser channel, cache state and competing
 pools. Time each command with `/usr/bin/time -p` on macOS. Use separate report names per run.
 Run prepared suites twice without flushing system caches. Use the original installation
-order for the baseline install comparison and UI first for the candidate. Exclude the
+order for the baseline install comparison and the page's package first for the candidate. Exclude the
 browser build by running it explicitly.
 
 ```sh
-npm ci --no-audit --no-fund --prefix ui
+npm ci --no-audit --no-fund --prefix app
 npm ci --no-audit --no-fund
 node_modules/.bin/vitest run --reporter=default --reporter=json --outputFile.json=/tmp/root.json
-npm --prefix ui test
+npm --prefix app test
 npm run build
 node_modules/.bin/vitest run --config vitest.browser.config.ts --reporter=default --reporter=json --outputFile.json=/tmp/browser.json
 npm run check
@@ -335,9 +333,9 @@ comment to the named file. Use these commands after the edit.
 | --- | --- | --- |
 | Docs | `docs/note.md` | None |
 | Bug | `src/review/risk.ts` | `npm test -- test/review/risk.test.ts` |
-| UI | `ui/src/format.ts` | `npm --prefix ui test -- src/format.test.ts` |
+| Page | `app/src/shell/address.ts` | `npm --prefix app test -- src/shell/address.test.ts` |
 | Runtime and interruption | `src/exec/times.ts` | `npm test -- test/exec/times.test.ts` |
-| Cross-cutting | Both UI and runtime files | `npm test -- test/runtime/own-factory.test.ts` and the UI command |
+| Cross-cutting | Both page and runtime files | `npm test -- test/runtime/own-factory.test.ts` and the page's command |
 
 Run `OFS_TASK_BASE=$(git rev-parse HEAD) npm run checkpoint`, commit in the disposable clone,
 repeat the installation pair and run `npm run check`. For the interruption sample insert an
