@@ -1,5 +1,6 @@
 import { availableParallelism } from "node:os";
 import { defineConfig } from "vitest/config";
+import { ShardsByTime } from "./test/browser/shards.ts";
 
 // The tests run in UTC on every machine. Set here, in the process that starts the workers, which
 // inherit it.
@@ -24,6 +25,9 @@ export default defineConfig({
     // Keyboard and improve exercise the system clipboard. A second file can steal focus
     // or overwrite the clipboard, and load measures real latency against fixed bounds.
     fileParallelism: false,
+    // With `--shard` (CI spreads the suite over runners) the files are dealt by the time each
+    // took there, not by a hash of their names.
+    sequence: { sequencer: ShardsByTime },
     // Only the axe matrix opts in. Each case owns a context and unique screenshot paths.
     maxConcurrency: Math.min(
       3,
