@@ -7,6 +7,7 @@ import type {
   Stage,
 } from "../model/types.js";
 import { answererText } from "./answerer.js";
+import type { GateWords } from "./edge-gate.js";
 import type { Frame, GateAnswer } from "./position.js";
 import { resultBlock } from "./protocol.js";
 import type { TurnRecord } from "./store.js";
@@ -24,16 +25,39 @@ function heading(title: string, body: string | undefined): string[] {
     : [];
 }
 
-function answerText(a: GateAnswer): string {
+function answerText(
+  a: Pick<GateAnswer, "choice" | "text">,
+  by: string,
+): string {
   const parts: string[] = [];
   if (a.choice !== undefined) parts.push(`choice "${a.choice}"`);
   if (a.text !== undefined) parts.push(`text ${JSON.stringify(a.text)}`);
-  return `${parts.join(", ")} (answered by ${answererText(a.answeredBy, a.delegate)})`;
+  return `${parts.join(", ")} (answered by ${by})`;
 }
 
-/** Outputs of earlier stages and gate answers of the scope runs on the stack (outermost first). */
-function contextSection(stack: Frame[]): string[] {
+/** The answerer of a gate answer the position holds, in words. */
+const answererOf = (a: GateAnswer): string =>
+  answererText(a.answeredBy, a.delegate);
+
+function answerLine(
+  a: Pick<GateAnswer, "stage" | "gate" | "choice" | "text">,
+  by: string,
+): string {
+  return `Answer to gate \`${a.gate}\` of stage \`${a.stage}\`: ${answerText(a, by)}`;
+}
+
+/**
+ * Outputs of earlier stages and gate answers of the scope runs on the stack (outermost first).
+ * `words` are the answers with a text that led to this stage: their lines name who gave them as
+ * the log does, and one that no scope run on the stack holds (at the runtime's gate at a visit
+ * limit, or in a nested scope that has ended) comes last.
+ */
+function contextSection(
+  stack: Frame[],
+  words: readonly GateWords[] = [],
+): string[] {
   const lines: string[] = [];
+  const others = new Set(words);
   for (const frame of stack) {
     const results = Object.entries(frame.results);
     const answers = Object.values(frame.gateAnswers);
@@ -47,13 +71,26 @@ function contextSection(stack: Frame[]): string[] {
         "```",
       );
     }
-    for (const a of answers)
-      lines.push(
-        `Answer to gate \`${a.gate}\` of stage \`${a.stage}\`: ${answerText(a)}`,
-      );
+    for (const a of answers) {
+      const said = words.find((w) => w.stage === a.stage && w.gate === a.gate);
+      if (said !== undefined) others.delete(said);
+      lines.push(answerLine(a, said?.by ?? answererOf(a)));
+    }
     lines.push("");
   }
+  if (others.size > 0)
+    lines.push(...[...others].map((w) => answerLine(w, w.by)), "");
   return lines.length > 0 ? ["## Context", ...lines] : [];
+}
+
+/** The answers with a text that led to a review stage, after its prompt, which has no context. */
+export function withWords(prompt: string, words: readonly GateWords[]): string {
+  return [
+    prompt,
+    "",
+    "## Answers that sent the task to this stage",
+    ...words.map((w) => answerLine(w, w.by)),
+  ].join("\n");
 }
 
 /**
@@ -103,6 +140,8 @@ export function stagePrompt(input: {
   request: string;
   stage: LeafStage;
   stack: Frame[];
+  /** The answers with a text that led to this visit (`wordsBefore`). */
+  words?: readonly GateWords[];
   outputSchema: JsonObject | undefined;
   requestable: Gate[];
   /** The "Documents attached to this task" section, or "" (`src/documents/prompt.ts`). */
@@ -134,7 +173,7 @@ export function stagePrompt(input: {
     ...documents,
     ...heading("About this stage", stage.description),
     ...heading("Inputs", stage.inputs),
-    ...contextSection(input.stack),
+    ...contextSection(input.stack, input.words),
     ...heading("Delivery verification", input.repair),
     ...heading("Instructions", stage.prompt),
     ...heading("Expected outputs", stage.outputs),
@@ -179,7 +218,7 @@ export function afterGatePrompt(input: {
   return [
     `# Stage \`${input.stage.name}\`: gate \`${input.answer.gate}\` answered`,
     "",
-    `The human answered: ${answerText(input.answer)}.`,
+    `The human answered: ${answerText(input.answer, answererOf(input.answer))}.`,
     "Continue the stage with this answer.",
     "",
     stageProtocol(input.stage, input.outputSchema, input.requestable),

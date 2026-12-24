@@ -7,7 +7,14 @@
  */
 import { describe, expect, it } from "vitest";
 import type { TurnRequest } from "../../src/model/types.js";
-import { cli, fakeDrivers, taskIdFrom, useTemp } from "../runtime/helpers.js";
+import { reply } from "../../src/exec/fake-agent.js";
+import {
+  cli,
+  fakeDrivers,
+  gateIdFrom,
+  taskIdFrom,
+  useTemp,
+} from "../runtime/helpers.js";
 import {
   APPROVED,
   IMPLEMENTER_CHAT,
@@ -373,6 +380,33 @@ describe("risk tiers", () => {
       escalationMissing: true,
     });
     expect(run.out).toContain("no escalation model set");
+  });
+});
+
+describe("an answer that sends the task to a review", () => {
+  it("has its text at the end of the review's prompt, with who gave it", async () => {
+    const { home, repo } = await registered(temp, ANTHROPIC_ONLY, {
+      reviewXofs: {
+        review: true,
+        maxVisits: 1,
+        atVisitLimit: { gate: true, accept: "end" },
+      },
+    });
+    const drivers = fakeDrivers(
+      reviewRules({
+        extra: [{ kind: "edge", stage: "review", reply: reply.edge(1) }],
+      }),
+    );
+    const env = { home, cwd: repo, driverFactory: drivers.factory };
+    const run = await cli(["run", "Add a greet function."], env);
+    const words = "Look at the empty name only.";
+    await cli(["answer", gateIdFrom(run.out), "again", "--text", words], env);
+
+    const [first, second] = reviewTurns(drivers.calls());
+    expect(first?.prompt).not.toContain("## Answers that sent the task");
+    expect(second?.prompt).toMatch(
+      /## Answers that sent the task to this stage\nAnswer to gate `visit-limit` of stage `implement`: choice "again", text "Look at the empty name only\." \(answered by \S.* via cli\)$/,
+    );
   });
 });
 

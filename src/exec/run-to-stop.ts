@@ -158,8 +158,3 @@ export function approvalAnswer(
     actor,
   };
 }
-
-/** The note of an `iterate`, after the prompt of a review stage, which holds no gate answers. */
-export function withNote(prompt: string, note: string): string {
-  return `${prompt}\n\n## Note from the person who sent this stage back\n${note}`;
-}

@@ -156,7 +156,7 @@ the message:
 | --- | --- | --- |
 | `scope.entered` | `scope` | the root scope at creation; a nested scope when its wrapper is entered |
 | `scope.left` | `scope`, `endedAt`, `result` | a scope reached `end` |
-| `visit.counted` | `visit`, `maxVisits`, `atLimitGate?` (true when this entry is the extra one a person allowed at the `visit-limit` gate) | a stage was entered (the counter's new value) |
+| `visit.counted` | `visit`, `maxVisits`, `atLimitGate?` (true when this entry is past the limit and `again` at the `visit-limit` gate allowed it: the limited stage, or another stage in the round that followed) | a stage was entered (the counter's new value) |
 | `visit.limit` | `visit`, `maxVisits` | entering would exceed `maxVisits` (followed by `task.failed`) |
 | `stage.started` | `visit`, `kind` (`leaf` / `scope`), `mode` (`inline` / `child`), `session?` (`worker` / `fresh`), `headCommit`, `baseCommit` (from `workspace.prepared`) | a stage was entered |
 | `workspace.prepared` | `baseCommit` (of a workspace that is one git work tree, else null), `repos` (`[{ repository, dir, branch, baseCommit }]`, `dir` relative to the task's workspace folder), `from` (`prepare` / `stage.started`) | once per task, when the runtime first prepares its workspace, before any agent turn. Proofs, the review diff, the risk tier and `stage.started` take the base from here, never from the workspace manifest (decision 235), and every reader takes the **branch** from here too, never rebuilt from the task id (decision 404). `from: stage.started`: a task started by an older version, whose base is its first `stage.started` (decision 237). No cache table is written from it |

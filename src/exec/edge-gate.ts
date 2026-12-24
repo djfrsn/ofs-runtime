@@ -11,10 +11,17 @@
  * Here too is what "back" is for an edge that follows a gate's answer (`isBehind`,
  * `declaredRework`): the one rule the `kickback` mark of `edge.chosen` and
  * `ofs answer --criteria` share.
+ *
+ * And here are the texts of the answers that led the task to a stage (`wordsBefore`): what the
+ * next prompt of that stage's worker says of them, and whose they are. They too are read from the
+ * log, so nothing else is recorded for it.
  */
 import { isObject } from "../load/json.js";
 import type { Stage } from "../model/types.js";
-import type { EventType, OfsEvent } from "./events.js";
+import { actorText } from "./actor.js";
+import { answererText } from "./answerer.js";
+import type { EventOf, EventType, OfsEvent } from "./events.js";
+import type { VisitLimitAnswer } from "./visit-limit-types.js";
 
 /** The event types `lastGateChoices` reads; `store.eventsOf` is given this list. */
 export const GATE_CHOICE_EVENTS = [
@@ -103,4 +110,73 @@ export function isBehind(
     if (event.stage === target) return true;
   }
   return false;
+}
+
+/** An answer that carries a text, and who gave it, in words. */
+export interface GateWords {
+  stage: string;
+  gate: string;
+  choice?: string;
+  text: string;
+  by: string;
+}
+
+/** The event types `wordsBefore` reads; `store.eventsOf` is given this list. */
+export const GATE_WORDS_EVENTS = [
+  "stage.started",
+  "gate.opened",
+  "gate.answered",
+  "gate.reopened",
+] as const satisfies readonly EventType[];
+
+const STOP: VisitLimitAnswer = "stop";
+
+function wordsOf(
+  answer: EventOf<"gate.answered">,
+  opened: EventOf<"gate.opened"> | undefined,
+): GateWords | undefined {
+  const { gate, choice, text, by, delegate, actor } = answer.payload;
+  if (text === undefined || opened?.stage === undefined) return undefined;
+  const { mode } = opened.payload;
+  // The agent that asked in the middle of its work has the answer in its own conversation, and
+  // `stop` at a visit limit sends the task to no stage.
+  if (mode === "requested" || (mode === "limit" && choice === STOP))
+    return undefined;
+  const words: GateWords = {
+    stage: opened.stage,
+    gate,
+    text,
+    by: actor === undefined ? answererText(by, delegate) : actorText(actor),
+  };
+  if (choice !== undefined) words.choice = choice;
+  return words;
+}
+
+/**
+ * The answers with a text given since the last stage without nested stages started: those that
+ * sent the task to the stage it enters now, or, with `entry`, to that visit of a stage. A gate
+ * that opened again counts with its newest answer only.
+ */
+export function wordsBefore(
+  events: readonly OfsEvent[],
+  entry?: { stage: string; visit: number },
+): GateWords[] {
+  const opened = new Map<string, EventOf<"gate.opened">>();
+  const words = new Map<string, GateWords>();
+  for (const event of events) {
+    if (event.type === "stage.started") {
+      const { kind, visit } = event.payload;
+      if (event.stage === entry?.stage && visit === entry?.visit) break;
+      if (kind === "leaf") words.clear();
+    } else if (event.type === "gate.opened") {
+      opened.set(event.payload.gateId, event);
+      words.delete(`${event.stage}/${event.payload.gate}`);
+    } else if (event.type === "gate.reopened") {
+      words.delete(`${event.stage}/${event.payload.gate}`);
+    } else if (event.type === "gate.answered") {
+      const said = wordsOf(event, opened.get(event.payload.gateId));
+      if (said) words.set(`${said.stage}/${said.gate}`, said);
+    }
+  }
+  return [...words.values()];
 }
