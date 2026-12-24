@@ -41,21 +41,12 @@ function name(run: { project: string; path: string }): string {
 describe("the projects of the suite", () => {
   const files = listedFiles();
 
-  it("run every test once, and only the server's tests again on the new server", () => {
-    expect([...files.keys()].toSorted()).toEqual(["next-server", "suite"]);
+  it("are one, which runs every test once", () => {
+    expect([...files.keys()]).toEqual(["suite"]);
     const suite = files.get("suite") ?? [];
     expect(new Set(suite).size).toBe(suite.length);
     expect(suite).toContain("test/cli/packed.test.ts");
-    // Two files of test/ui test no server: one is of the command, one reads the source.
-    const serverTests = suite.filter(
-      (file) =>
-        file.startsWith("test/ui/") &&
-        !["test/ui/cli.test.ts", "test/ui/imports.test.ts"].includes(file),
-    );
-    expect(serverTests).toContain("test/ui/server.test.ts");
-    expect((files.get("next-server") ?? []).toSorted()).toEqual(
-      serverTests.toSorted(),
-    );
+    expect(suite).toContain("test/ui/server.test.ts");
   });
 
   it.each([

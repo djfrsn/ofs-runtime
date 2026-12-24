@@ -5,20 +5,18 @@
 import { posix } from "node:path";
 
 /** The packages with a suite. Paths are named from the repository's root. */
-export type Package = "." | "app" | "ui";
+export type Package = "." | "app";
 
 /** Test files by the package whose suite runs them. */
 export interface PackageTests {
   ".": string[];
   app: string[];
-  ui: string[];
 }
 
 /** A test file each suite runs by itself: not the real-model tests, nor the browser's. */
 const SUITES = {
   ".": /^test\/(?!real\/|browser\/).*\.test\.ts$/,
   app: /^app\/src\/.*\.test\.tsx?$/,
-  ui: /^ui\/src\/.*\.test\.tsx?$/,
 } satisfies Record<Package, RegExp>;
 
 /** A path without its ending: an import says `x.js` for `x.ts`, and `x.mjs` has `x.d.mts` beside it. */
@@ -54,5 +52,5 @@ export function testsNaming(
     .map(([file]) => file);
   const of = (name: Package) =>
     touched.filter((file) => SUITES[name].test(file));
-  return { ".": of("."), app: of("app"), ui: of("ui") };
+  return { ".": of("."), app: of("app") };
 }

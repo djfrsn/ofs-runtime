@@ -95,6 +95,35 @@ describe("the documents of docs/", () => {
   });
 });
 
+/** The documents a reader is sent through, outside `docs/decisions/`, whose rows are read in `docs/`. */
+describe("a link to a file of the repository", () => {
+  const ROOT = new URL("../", import.meta.url);
+  const pages = [
+    "README.md",
+    "CONTRIBUTING.md",
+    "bombadil/README.md",
+    ...["docs/", "docs/design/", "docs/ui/"].flatMap((folder) =>
+      readdirSync(new URL(folder, ROOT))
+        .filter((name) => name.endsWith(".md"))
+        .map((name) => folder + name),
+    ),
+  ];
+
+  it("leads to one that is there", () => {
+    const broken = pages.flatMap((page) => {
+      const at = new URL(page, ROOT);
+      const prose = readFileSync(at, "utf8")
+        .replace(/```[\s\S]*?```/g, "")
+        .replace(/`[^`\n]*`/g, "");
+      return [...prose.matchAll(/\]\(([^)\s:#]+)(?:#[^)\s]*)?\)/g)]
+        .map(([, file = ""]) => file)
+        .filter((file) => !existsSync(new URL(file, at)))
+        .map((file) => `${page}: ${file}`);
+    });
+    expect(broken).toEqual([]);
+  });
+});
+
 /**
  * A page of the new control room has a document of its own, so that two branches which each build
  * a page do not meet in `ui.md`. The list above does not read a folder, so these are held here.

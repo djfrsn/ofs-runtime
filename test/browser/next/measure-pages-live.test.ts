@@ -12,7 +12,7 @@ import type {
   MeasureResponse,
   ScorerRowView,
 } from "../../../src/ui/server/api-types.js";
-import { appendError, taskId } from "../app/support-tasks.js";
+import { appendError, taskId } from "./fixture.js";
 import { SHOTS } from "../helpers.js";
 import { axeFinds, boxes, mainText } from "./measure-support.js";
 import { servedShell } from "./shell-support.js";

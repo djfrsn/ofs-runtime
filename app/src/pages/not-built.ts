@@ -7,26 +7,26 @@ interface Today {
   readonly command: string | undefined;
 }
 
-const present = (name: string): Today => ({
-  next: `The classic page has it in ${name}.`,
-  command: "ofs ui --classic",
-});
+const IN_TERMINAL: Today = {
+  next: "The runtime's commands, which read the same data, are listed in your terminal.",
+  command: "ofs --help",
+};
 
 export const NOT_BUILT = {
-  dashboard: present("Overview, its first page"),
-  inbox: present("Inbox"),
-  tasks: present("Tasks"),
-  "all-tasks": present("Tasks"),
-  blueprint: present("Map"),
-  workers: present("Map, under Workers"),
+  dashboard: IN_TERMINAL,
+  inbox: IN_TERMINAL,
+  tasks: IN_TERMINAL,
+  "all-tasks": IN_TERMINAL,
+  blueprint: IN_TERMINAL,
+  workers: IN_TERMINAL,
   automations: {
     next: "The poll triggers of a factory are listed in your terminal.",
     command: "ofs triggers",
   },
-  metrics: present("Numbers"),
-  benchmarks: present("Measure"),
-  scorers: present("Measure"),
-  improvement: present("Improve"),
+  metrics: IN_TERMINAL,
+  benchmarks: IN_TERMINAL,
+  scorers: IN_TERMINAL,
+  improvement: IN_TERMINAL,
   definition: {
     next: "The definition of a factory is in its files.",
     command: undefined,

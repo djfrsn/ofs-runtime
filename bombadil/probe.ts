@@ -5,7 +5,6 @@ export interface Probe {
   path: string;
   activeNav: string | null;
   title: string;
-  theme: string | null;
   navCount: number;
   errors: string[];
   loading: boolean;
@@ -14,36 +13,30 @@ export interface Probe {
 }
 
 export function probe(document: Document, window: Window): Probe {
-  const main = document.querySelector("main");
-  const text = (main?.textContent ?? "").trim();
-  const path = window.location.hash.replace(/^#/, "").split("?")[0] || "/";
+  const path = window.location.pathname;
+  // The workbench shows every state on purpose: a loading one stays, an error is a sample.
+  const samples = path.startsWith("/workbench");
+  const text = (selector: string) =>
+    [...document.querySelectorAll(selector)].map((e) =>
+      (e.textContent ?? "").trim(),
+    );
   const root = document.documentElement;
-  const nav = document.querySelector(
-    '[data-slot="nav-link"][aria-current="page"]',
-  );
-  const count = document.querySelector('[data-slot="nav-count"]')?.textContent;
   return {
-    blank: text === "",
+    blank: text(samples ? "body" : "main").join("") === "",
     path,
-    activeNav: nav?.getAttribute("href") ?? null,
-    title: document.title,
-    theme: root.getAttribute("data-theme"),
-    navCount: count ? parseInt(count, 10) : 0,
-    errors:
-      path === "/kit"
-        ? []
-        : [...document.querySelectorAll('main [data-slot="error-title"]')].map(
-            (e) => e.textContent ?? "",
-          ),
-    loading:
-      /^Loading/.test(text) ||
-      [...document.querySelectorAll("main p, main h1, main h2")].some((e) =>
-        /^Loading/.test((e.textContent ?? "").trim()),
-      ),
-    live:
+    activeNav:
       document
-        .querySelector('[data-slot="feed-badge"]')
-        ?.getAttribute("data-live") === "true",
+        .querySelector('a.kit-nav-row[data-rail="false"][aria-current="page"]')
+        ?.getAttribute("href") ?? null,
+    title: document.title,
+    navCount: text(".shell-waiting").reduce(
+      (sum, count) => sum + (parseInt(count, 10) || 0),
+      0,
+    ),
+    errors: samples ? [] : text('main [role="alert"] .kit-notice-what'),
+    loading: !samples && text("main .kit-loading-word").length > 0,
+    // The top bar says so while the page does not follow the server, and only then.
+    live: text(".shell-live").join("") === "",
     sideways: root.scrollWidth - root.clientWidth,
   };
 }

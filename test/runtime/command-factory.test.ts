@@ -15,7 +15,7 @@ import { ReadHome } from "../../src/runtime/read.js";
 import { WorkPool } from "../../src/runtime/work-pool.js";
 import { readWorkPool } from "../../src/runtime/work-status.js";
 import type { TaskResponse } from "../../src/ui/server/api-types.js";
-import { startUiServer } from "../../src/ui/server/server.js";
+import { startAppServer } from "../../src/app/server/server.js";
 import { json } from "../ui/helpers.js";
 import {
   cli,
@@ -247,7 +247,7 @@ describe("examples/command-factory", () => {
       "documents not attached:\n    chart.html (stage measure visit 1): no such file was there when the command ended\n",
     );
     const read = new ReadHome({ env: { ...process.env, OFS_HOME: home } });
-    const server = await startUiServer({
+    const server = await startAppServer({
       home: read,
       port: 0,
       webRoot: EXAMPLE,

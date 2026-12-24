@@ -1,8 +1,7 @@
 /**
  * The one place of the control room's server that knows a factory's stores. Every read goes
- * through here: the routes of the API, answered by the same handlers as
- * `ofs ui --classic` (`src/ui/server/api/`; the one about a task then loses its paths, `task.ts`), and the live
- * stream that follows the logs. A further store of a factory
+ * through here: the routes of the API (`src/ui/server/api/`; the answer about a task then loses
+ * its paths, `task.ts`), and the live stream that follows the logs. A further store of a factory
  * (a plugin's own) is added here and nowhere else; `test/app/server.test.ts` holds the rest of
  * the server to that.
  */

@@ -7,9 +7,14 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { expectClean } from "../app/support.js";
-import { appendError, taskId } from "../app/support-tasks.js";
-import { setup, watchedPage, type Setup, type Watched } from "../helpers.js";
+import { appendError, taskId } from "./fixture.js";
+import {
+  expectClean,
+  setup,
+  watchedPage,
+  type Setup,
+  type Watched,
+} from "../helpers.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -18,7 +23,7 @@ const AXE = readFileSync(
 
 let s: Setup;
 beforeAll(async () => {
-  s = await setup({ next: true });
+  s = await setup();
 }, 120_000);
 afterAll(async () => {
   await s?.close();

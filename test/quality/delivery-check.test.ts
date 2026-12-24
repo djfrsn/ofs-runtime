@@ -67,7 +67,6 @@ function seed() {
     ),
     "package.json": manifest("root", "node words.cjs"),
     "app/package.json": manifest("app"),
-    "ui/package.json": manifest("ui"),
     "vitest.config.mjs": `export default { test: { include: ["${EVENT_WORDS}"] } };\n`,
     // Of the tests it is given it runs the one that is real.
     "words.cjs": `const { spawnSync } = require("node:child_process");
@@ -131,14 +130,11 @@ it("runs the types, the format, the pins and the tests of the list, and no whole
   expect(ran).toEqual([
     "root typecheck",
     "app typecheck",
-    "ui typecheck",
     "root format:check",
     "app format:check",
-    "ui format:check",
     "root pins",
-    `root test --project=suite --maxWorkers=4 ${rulesOf(".").join(" ")}`,
+    `root test --maxWorkers=4 ${rulesOf(".").join(" ")}`,
     `app test --maxWorkers=4 ${rulesOf("app").join(" ")}`,
-    `ui test --maxWorkers=4 ${rulesOf("ui").join(" ")}`,
   ]);
   expect(rulesOf(".")).toContain(EVENT_WORDS);
   expect(out).toMatch(/quick check passed in \d+ s/);

@@ -21,7 +21,6 @@ describe("the tests that name a changed file", () => {
     ["test/none.test.ts", 'import { join } from "node:path";'],
     ["test/browser/a.test.ts", 'import { a } from "../../src/a.js";'],
     ["app/src/view.test.tsx", 'import { View } from "./view";'],
-    ["ui/src/a.test.ts", 'import { a } from "../../src/a";'],
   ]);
 
   it("are those that import it or name its path, by package, and changed tests themselves", () => {
@@ -29,7 +28,6 @@ describe("the tests that name a changed file", () => {
     expect(naming("src/a.ts")).toEqual({
       ".": ["test/a.test.ts"],
       app: [],
-      ui: ["ui/src/a.test.ts"],
     });
     expect(naming("src/b/index.ts")["."]).toEqual(["test/b.test.ts"]);
     expect(naming("factory/x.d.mts")["."]).toEqual(["test/script.test.ts"]);
@@ -41,7 +39,6 @@ describe("the tests that name a changed file", () => {
     expect(naming("src/aa.ts", "test/browser/a.test.ts", "gone.ts")).toEqual({
       ".": [],
       app: [],
-      ui: [],
     });
   });
 });
@@ -59,7 +56,6 @@ function repo(rootTest = "") {
   return copyRepo(temp("moved"), {
     "package.json": manifest("root", rootTest),
     "app/package.json": manifest("app"),
-    "ui/package.json": manifest("ui"),
     "test/a.test.ts": 'import "../src/a.js";',
     "test/docs.test.ts": "",
     "app/src/v.test.tsx": 'import "./v";',
@@ -81,9 +77,7 @@ function run(cwd: string, moved: { base: string[]; change: string[] }) {
   return {
     status: ran.status,
     err: ran.stderr,
-    said: said
-      .map((line) => line.trim())
-      .filter((l) => /^(root|app|ui)/.test(l)),
+    said: said.map((line) => line.trim()).filter((l) => /^(root|app)/.test(l)),
   };
 }
 
@@ -99,10 +93,9 @@ describe("this repository's short check of a landing", () => {
 
     const both = run(repo(), {
       base: ["app/src/v.tsx"],
-      change: ["docs/x.md", "ui/src/u.ts"],
+      change: ["docs/x.md", "app/src/u.ts"],
     });
     expect(both.said).toEqual([
-      "ui:types",
       "app:types",
       "root:types",
       "root test/docs.test.ts",

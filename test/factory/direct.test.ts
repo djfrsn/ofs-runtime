@@ -46,35 +46,17 @@ describe("a direct landing with git alone", () => {
     expect(ran.outputs?.commit).toBe(at.tip());
     expect(ran.outputs?.checked).toContain("the delivery's check");
     // One commit more, whose only parent is the old tip and whose tree is the branch's.
-    expect(git(at.origin, "rev-parse", "main^")).toBe(before);
-    expect(git(at.origin, "rev-list", "--count", `${before}..main`)).toBe("1");
-    expect(git(at.origin, "rev-parse", "main^{tree}")).toBe(
-      git(a, "rev-parse", "HEAD^{tree}"),
-    );
-    expect(git(at.origin, "log", "-1", "--format=%B", "main").trim()).toBe(
-      "Add a.txt\n\n- Say more about a",
+    const tree = git(a, "rev-parse", "HEAD^{tree}");
+    expect(git(at.origin, "log", "-1", "--format=%P%n%T%n%B", "main")).toBe(
+      `${before}\n${tree}\nAdd a.txt\n\n- Say more about a`,
     );
     expect(at.leftovers()).toEqual([]);
-  });
-
-  it("names the commit by LAND_TITLE and LAND_BODY when the factory gives them", async () => {
-    const a = at.task("task-a", { "a.txt": "a\n" });
-    const ran = await at.run(a, {
-      ...noGh(),
-      LAND_TITLE: "Greet the reader",
-      LAND_BODY: "Why: nobody did.",
-    });
-    expect(ran.outputs?.result, ran.err).toBe("merged");
-    expect(git(at.origin, "log", "-1", "--format=%B", "main").trim()).toBe(
-      "Greet the reader\n\nWhy: nobody did.",
-    );
   });
 
   it("says behind for a textual conflict and leaves the base alone", async () => {
     const a = at.task("task-a", { "README.md": "from a\n" });
     const b = at.task("task-b", { "README.md": "from b\n" });
-    expect((await at.run(a)).outputs?.result).toBe("merged");
-    const landed = at.tip();
+    const landed = at.putOnBase(a);
 
     const ran = await at.run(b, { LAND_CHECK: CHECK });
 
@@ -90,8 +72,7 @@ describe("a direct landing with git alone", () => {
   it("says behind when the base moved and the factory names no check of its own", async () => {
     const a = at.task("task-a", { "a.txt": "a\n" });
     const b = at.task("task-b", { "b.txt": "b\n" });
-    expect((await at.run(a)).outputs?.result).toBe("merged");
-    const landed = at.tip();
+    const landed = at.putOnBase(a);
 
     const ran = await at.run(b);
 
@@ -113,7 +94,7 @@ describe("a direct landing that checks, is refused or runs twice", () => {
   it("runs the check on the combination and lands on top of what landed meanwhile", async () => {
     const a = at.task("task-a", { "a.txt": "a\n" });
     const b = at.task("task-b", { "b.txt": "b\n" });
-    expect((await at.run(a)).outputs?.result).toBe("merged");
+    at.putOnBase(a);
     // Passes only where both changes are: the branch alone has no a.txt.
     const both = at.checkFile(
       "both.cjs",
@@ -128,22 +109,33 @@ describe("a direct landing that checks, is refused or runs twice", () => {
     expect(at.leftovers()).toEqual([]);
   });
 
-  it("keeps its own settings from the check, whose tests may read the same names", async () => {
+  it("names the commit by LAND_TITLE and LAND_BODY, and keeps its settings from the check, whose tests may read the same names, and the end of its output in the note", async () => {
     const a = at.task("task-a", { "a.txt": "a\n" });
     const names = at.checkFile(
       "names.cjs",
-      'const seen = Object.keys(process.env).filter((n) => /^(LAND_|MEND_|PULL_REQUEST$|OFS_OUTPUTS_FILE$)/.test(n)); if (seen.length > 0 || !process.env.OFS_TASK_ID) { console.error(seen.join(" ")); process.exit(1); }',
+      'const seen = Object.keys(process.env).filter((n) => /^(LAND_|MEND_|PULL_REQUEST$|OFS_OUTPUTS_FILE$)/.test(n)); if (seen.length > 0 || !process.env.OFS_TASK_ID) { console.error(seen.join(" ")); process.exit(1); }' +
+        'console.log("x".repeat(50000)); console.log("4242 tests passed");',
     );
 
     const ran = await at.run(a, {
       LAND_CHECK: CHECK,
       CHECK_FILE: names,
-      LAND_TITLE: "A title",
+      ...noGh(),
+      LAND_TITLE: "Greet the reader",
+      LAND_BODY: "Why: nobody did.",
       MEND_STRATEGY: "strategy.mjs",
       OFS_TASK_ID: "t-1",
     });
 
     expect(ran.outputs?.result, ran.outputs?.reason).toBe("merged");
+    expect(git(at.origin, "log", "-1", "--format=%B", "main")).toBe(
+      "Greet the reader\n\nWhy: nobody did.",
+    );
+    // The end of what the check printed, capped.
+    const note = ran.outputs?.note ?? "";
+    expect(note).toMatch(/^the landing check passed: …x/);
+    expect(note).toMatch(/4242 tests passed$/);
+    expect(note.length).toBeLessThanOrEqual(REASON_LIMIT);
   });
 
   it("says failed with the end of the check's output, capped, and leaves the base alone", async () => {
@@ -177,22 +169,6 @@ describe("a direct landing that checks, is refused or runs twice", () => {
 });
 
 describe("a direct landing's check: what it leaves and how long it may take", () => {
-  it("keeps the end of the output of a check that passed in the note, capped", async () => {
-    const a = at.task("task-a", { "a.txt": "a\n" });
-    const loud = at.checkFile(
-      "loud.cjs",
-      'console.log("x".repeat(50000)); console.log("4242 tests passed");',
-    );
-
-    const ran = await at.run(a, { LAND_CHECK: CHECK, CHECK_FILE: loud });
-
-    expect(ran.outputs?.result, ran.err).toBe("merged");
-    const note = ran.outputs?.note ?? "";
-    expect(note).toMatch(/^the landing check passed: …x/);
-    expect(note).toMatch(/4242 tests passed$/);
-    expect(note.length).toBeLessThanOrEqual(REASON_LIMIT);
-  });
-
   it("refuses a check's bound that does not fit inside the stage's limit, before it checks", async () => {
     const before = at.tip();
     const a = at.task("task-a", { "a.txt": "a\n" });
@@ -284,8 +260,7 @@ describe("a direct landing's check: what it leaves and how long it may take", ()
     const b = at.task("task-b", { "b.txt": "b\n" });
     git(b, "fetch", "-q", "origin", "main");
     git(b, "merge", "-q", "--no-edit", "FETCH_HEAD");
-    expect((await at.run(b)).outputs?.result).toBe("merged");
-    const tip = at.tip();
+    const tip = at.putOnBase(b);
 
     const second = await at.run(a, { LAND_CHECK: "node -e process.exit(1)" });
 

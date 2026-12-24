@@ -92,8 +92,8 @@ describe("a file's span", () => {
     const FILES = new Set([
       "test/a.test.ts",
       "test/b.test.ts",
-      "ui/test/a.test.ts",
-      "ui/src/page.ts",
+      "app/test/a.test.ts",
+      "app/src/page.ts",
     ]);
     const names = (...written: string[]) =>
       fileSpans(
@@ -124,7 +124,7 @@ describe("a file's span", () => {
       for (const strange of [
         "D:/r/test/gone.test.ts",
         // Each ends like `test/b.test.ts`, which is another file.
-        "D:/r/ui/test/b.test.ts",
+        "D:/r/app/test/b.test.ts",
         "D:/r/node_modules/dep/test/b.test.ts",
       ]) {
         expect(names(...inside, strange)).toEqual([
@@ -133,10 +133,10 @@ describe("a file's span", () => {
           strange,
         ]);
       }
-      expect(names("D:/r/ui/test/b.test.ts")).toEqual([
-        "D:/r/ui/test/b.test.ts",
+      expect(names("D:/r/app/test/b.test.ts")).toEqual([
+        "D:/r/app/test/b.test.ts",
       ]);
-      expect(names("D:/r/ui/test/a.test.ts")).toEqual(["ui/test/a.test.ts"]);
+      expect(names("D:/r/app/test/a.test.ts")).toEqual(["app/test/a.test.ts"]);
     });
   });
 

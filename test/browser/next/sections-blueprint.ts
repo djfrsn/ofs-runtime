@@ -64,6 +64,7 @@ const BLUEPRINT_PAGE = {
     "Twenty stages",
     "Long names",
     "No task yet",
+    "A stage no task has come to",
     "A server that does not say where the tasks are",
     "Files with warnings",
     "Files that do not validate",

@@ -49,7 +49,6 @@ x-ofs:
           - "**/package.json"
           - "**/package-lock.json"
           - "scripts/**"
-          - "ui/quality/**"
           - "app/quality/**"
           - "tools/oxlint/**"
           - "**/.oxlintrc*.json"
@@ -81,9 +80,7 @@ blueprint:
         # A step runs in the task's workspace folder, which holds the worktree as a folder of
         # the repository's name; the first real task failed here without this line.
         cwd: ofs-runtime
-        # The folder `ui/` (the classic page) is being removed: a branch may have it or not.
         command: >-
-          if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
           npm ci --no-audit --no-fund --prefix app &&
           npm ci --no-audit --no-fund
         timeoutSeconds: 900
@@ -96,6 +93,9 @@ blueprint:
     # --add-criterion`, `--remove-criterion`, `--change-criterion`). To turn this off, write
     # `required` for `x-ofs.request.criteria` above.
     criteria:
+      description: >-
+        Writes the acceptance criteria of a request that came without any. A person approves
+        them before work starts.
       worker: foreman
       prompt:
         file: stages/criteria.md
@@ -126,6 +126,9 @@ blueprint:
           when: The criteria were approved.
 
     implement:
+      description: >-
+        Makes the change with its tests, and mends what a check, a review or the forge sends
+        back.
       worker: implementer
       prompt:
         file: stages/implement.md
@@ -188,6 +191,9 @@ blueprint:
     # The delivery as it is, only earlier and as a draft: it runs no check and waits for nothing.
     # Its words stand until `deliver` writes the real ones.
     early_checks:
+      description: >-
+        Opens a draft pull request before the review, so that the forge's checks run while the
+        change is reviewed.
       worker: reporter
       prompt: >-
         This opens a draft pull request, so that the forge's checks run while the change is
@@ -206,6 +212,9 @@ blueprint:
 
     # What the edges of `review` read: this stage has outputs only when the early checks are on.
     early_started:
+      description: >-
+        Notes that the forge's checks were started for this round, so that their result is
+        waited for after the review.
       worker: reporter
       prompt: The runtime notes that the forge's checks were started for this round.
       outputs: '{ "checks": "started" }'
@@ -248,6 +257,9 @@ blueprint:
     # said, with the failed jobs and the end of their output beside the review's findings; in
     # every other case the review's verdict decides.
     early_result:
+      description: >-
+        Waits for the forge's checks of the reviewed commit. Red checks go back to the
+        implementer together with the review's findings.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it waits for the forge's checks of
@@ -312,6 +324,9 @@ blueprint:
     # document is missing (D-walkthrough-2).
     pages_changed:
       worker: reporter
+      description: >-
+        Notes whether the change touches a page of the control room. A change that touches
+        none goes straight to delivery.
       prompt: The runtime notes whether the change touches a page of the control room.
       outputs: '{ "pages": "changed" | "none", "reason": "why the files could not be listed" }'
       x-ofs:
@@ -339,6 +354,9 @@ blueprint:
     # Plays the steps the implementer gave (stages/implement.md) in the installed Chrome.
     walkthrough:
       worker: reporter
+      description: >-
+        Plays the implementer's steps on the changed pages in a browser and attaches the
+        recording to the task. It never holds a task up.
       prompt: >-
         The runtime runs a command instead of an agent turn: it plays the implementer's
         walkthrough on the changed pages and records it.
@@ -365,6 +383,8 @@ blueprint:
     # the description and may not change files, so what is delivered is the commit the review
     # saw; no agent of this factory pushes or runs `gh`.
     deliver:
+      description: >-
+        Takes in main, runs a quick check and writes the pull request.
       worker: reporter
       prompt:
         file: stages/deliver.md
@@ -376,7 +396,7 @@ blueprint:
         # which runs the whole check on what lands. A factory that lands in any other way ends this
         # line with `npm run check`, at weight 15, or it loses its last whole check.
         # One durable step. A restart before the push repeats preparation and the check.
-        # Installing ui and app first prevents prepare from installing them a second time.
+        # Installing app first prevents prepare from installing it a second time.
         # The first command ends with 0 only for a revert of the stage `mend` whose files have
         # been checked already, byte for byte (docs/delivery.md, "A tree is checked once"): the
         # rest then does not run. For every other branch it ends with 1 and the check runs.
@@ -399,8 +419,7 @@ blueprint:
               .trim().split('\n').map(l=>l.split(/\s/).slice(2).join(' ')).sort().join();
               let ok=false;try{ok=Boolean(b)&&here()===there()&&s(process.execPath,['factory/land/mend.mjs','proven','main'],{stdio:'inherit'}).status===0}catch{}
               process.exit(ok?0:1)" ||
-              ofs exec --weight 6 -- "if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
-              npm ci --no-audit --no-fund --prefix app &&
+              ofs exec --weight 6 -- "npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund &&
               npm run check:delivery"
             # 900 for the check, which takes about a minute, and 2700 for its wait for units, which
@@ -445,6 +464,9 @@ blueprint:
           when: Any other delivery.
 
     ship:
+      description: >-
+        Writes the note for the person who decides whether the change is merged. Changes to the
+        control room and the documents alone pass without asking.
       worker: reporter
       prompt:
         file: stages/ship.md
@@ -484,7 +506,7 @@ blueprint:
                 let ok=false;try{ok=Boolean(b)&&here()===there()&&s(process.execPath,['factory/land/mend.mjs','unasked','main'],{stdio:'ignore'}).status===0}catch{}
                 if(ok)process.exit(1);if(!b)process.exit(0);
                 const a=['diff','--quiet',b,'HEAD','--','.'];
-                for(const p of ['src/ui','src/numbers','test/ui','test/browser','test/numbers','ui/src','docs'])a.push(':(exclude)'+p);
+                for(const p of ['src/ui','src/numbers','test/ui','test/browser','test/numbers','docs'])a.push(':(exclude)'+p);
                 const r=require('node:child_process').spawnSync('git',a,{stdio:'ignore'});
                 process.exit(r.status===0?1:0)"
       to:
@@ -509,6 +531,9 @@ blueprint:
     # has merged (docs/delivery.md, "Landing"). The task waits as `waiting_retry`, holds no run
     # slot, and `ofs show` says what it waits for.
     land:
+      description: >-
+        Checks the change on main's newest commit and pushes it to main. Changes that wait
+        together are checked together.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it checks main's newest commit with
@@ -553,8 +578,7 @@ blueprint:
             # the stage itself keeps `weight: 0`. `ofs` is the runtime's own CLI: the runtime puts
             # it first on the PATH of the commands it runs.
             LAND_CHECK: >-
-              ofs exec --weight 15 -- "if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
-              npm ci --no-audit --no-fund --prefix app &&
+              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund && npm run check"
             LAND_CHECK_TIMEOUT_SECONDS: "2700"
             # When the check fails nobody is asked: this runs what failed once more, and then on
@@ -577,7 +601,7 @@ blueprint:
             LAND_MOVED_FULL_FILES: >-
               *package.json *package-lock.json *.npmrc .nvmrc
               *tsconfig*.json *vite.config.* *vitest*.config.* *biome.json *knip.json *.oxlintrc*
-              scripts/ quality/ tools/ test/helpers/ app/src/test-setup.ts ui/src/test-setup.ts
+              scripts/ quality/ tools/ test/helpers/ app/src/test-setup.ts
               test/harness/fixtures/mock-agent.ts factory/land/ factory/factory.yaml
             # Up to four changes that wait are checked together and landed with one push, a commit
             # for each; when they fail together, fewer are tried (docs/delivery.md, "When several
@@ -620,6 +644,9 @@ blueprint:
     # the pull request themselves: the task says "waiting: a person must merge" and is completed
     # when somebody has, for up to a week.
     merge:
+      description: >-
+        Waits for a person to merge the pull request, after landing was tried too often and a
+        person took it over.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it asks every five minutes whether
@@ -647,6 +674,9 @@ blueprint:
     # the command runs the failed check again, finds the commit that broke it, gathers the facts
     # and asks the strategy what to do (docs/delivery.md, "When the target branch is red").
     mend:
+      description: >-
+        Runs when a required check fails on main. It finds the commit that broke main and
+        decides: put a revert in, have it fixed, or ask a person.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it runs the failed check of main
@@ -673,8 +703,7 @@ blueprint:
             # task is open; `queue` holds nothing.
             LAND_BY: direct
             LAND_CHECK: >-
-              ofs exec --weight 15 -- "if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
-              npm ci --no-audit --no-fund --prefix app &&
+              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund && npm run check"
             LAND_CHECK_TIMEOUT_SECONDS: "2700"
             MEND_BISECT_CHECKS: "5"
@@ -738,6 +767,9 @@ blueprint:
 
     # Reached only from the gate of `mend`: puts the revert a person asked for on the branch.
     mend_revert:
+      description: >-
+        Puts the revert of the commit that broke main on the task's branch. Runs only when a
+        person answers 'revert' at the gate of `mend`.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it leaves the revert of the commit
@@ -757,8 +789,7 @@ blueprint:
             LAND_BASE: main
             LAND_BY: direct
             LAND_CHECK: >-
-              ofs exec --weight 15 -- "if [ -f ui/package.json ]; then npm ci --no-audit --no-fund --prefix ui; fi &&
-              npm ci --no-audit --no-fund --prefix app &&
+              ofs exec --weight 15 -- "npm ci --no-audit --no-fund --prefix app &&
               npm ci --no-audit --no-fund && npm run check"
             LAND_CHECK_TIMEOUT_SECONDS: "2700"
           exitCodes: { 0: success, 75: retry }

@@ -14,8 +14,16 @@ import {
 import type { FactoryPaths } from "../../src/exec/home.js";
 import type { DeliverSpec } from "../../src/deliver/settings.js";
 import type { TaskOnto } from "../../src/deliver/stack-types.js";
-import type { SyncAsk } from "../../src/deliver/sync.js";
-import { cloneCheckout, git, makeRemote } from "../helpers/delivery.js";
+import { type SyncAsk, syncTarget } from "../../src/deliver/sync.js";
+import { git, makeDeliveryRepos } from "../helpers/delivery.js";
+import {
+  commitAgain,
+  keepObjects,
+  putOn,
+  refOf,
+  worktreeAgain,
+} from "../helpers/repo-again.js";
+import { copyCheckout } from "../helpers/repo-template.js";
 
 export const TASK = "t-sync1";
 const BRANCH = `ofs/${TASK}`;
@@ -137,6 +145,9 @@ function prepared(base: string, branch: string): OfsEvent {
   };
 }
 
+/** What the remote holds before anybody works. */
+const SEED = { "README.md": "# demo\n", "shared.txt": `${SHARED}\n` };
+
 /** Another person's pull request merging into a branch of the remote (`main` by default). */
 export function moveMain(
   temp: (name: string) => string,
@@ -145,13 +156,20 @@ export function moveMain(
   branch = "main",
 ): string {
   const work = join(temp("other"), "work");
-  git(temp("clone"), "clone", "-q", "-b", branch, remote, work);
+  const message = "somebody else's change";
+  copyCheckout(work, SEED, remote);
+  // The first change of `main`: the copy of a clone is the clone git would make now.
+  if (branch === "main" && refOf(work) === refOf(remote, "refs/heads/main")) {
+    commitAgain(work, files, message);
+    return putOn(remote, work);
+  }
+  git(work, "fetch", "-q", "origin", branch);
+  git(work, "checkout", "-q", "-B", branch, "FETCH_HEAD");
   for (const [path, text] of Object.entries(files))
     writeFileSync(join(work, path), text);
   git(work, "add", ".");
-  git(work, "commit", "-q", "-m", "somebody else's change");
-  git(work, "push", "-q", "origin", branch);
-  return git(work, "rev-parse", "HEAD");
+  git(work, "commit", "-q", "-m", message);
+  return putOn(remote, work, branch);
 }
 
 export interface SyncSetup {
@@ -168,11 +186,11 @@ export function setup(
   temp: (name: string) => string,
   change: Record<string, string>,
 ): SyncSetup {
-  const remote = makeRemote(temp("remote"), {
-    "README.md": "# demo\n",
-    "shared.txt": `${SHARED}\n`,
-  });
-  const checkout = cloneCheckout(temp("checkout"), remote);
+  const { remote, checkout } = makeDeliveryRepos(
+    temp("remote"),
+    temp("checkout"),
+    SEED,
+  );
   const workspaces = temp("workspaces");
   const paths: FactoryPaths = {
     home: temp("home"),
@@ -182,13 +200,9 @@ export function setup(
     workspaces,
   };
   const dir = join(workspaces, TASK, "demo-app");
-  git(checkout, "worktree", "add", "-q", "-b", BRANCH, dir, "origin/main");
-  const base = git(dir, "rev-parse", "HEAD");
-  for (const [path, text] of Object.entries(change))
-    writeFileSync(join(dir, path), text);
-  git(dir, "add", ".");
-  git(dir, "commit", "-q", "-m", "the task's change");
-  const head = git(dir, "rev-parse", "HEAD");
+  worktreeAgain(checkout, dir, BRANCH, "refs/remotes/origin/main");
+  const base = refOf(dir);
+  const head = commitAgain(dir, change, "the task's change");
   const ask: SyncAsk = {
     paths,
     taskId: TASK,
@@ -200,4 +214,25 @@ export function setup(
     head,
   };
   return { remote, checkout, dir, base, head, ask };
+}
+
+/** The merges the sync made in this test process, by the two commits each is of. */
+const merges = new Map<string, { id: string; put: (to: string) => void }>();
+
+/**
+ * A task whose target moved, with the merge the sync made of the two; the branch is still at its
+ * parent. The commits are the same in every test, so the sync runs once in a file and its merge is
+ * put into the next copy. A sync also leaves a `FETCH_HEAD`, which `advanceToMerge` does not read.
+ */
+export async function synced(temp: (name: string) => string) {
+  const s = setup(temp, { "feature.txt": "new\n" });
+  const target = moveMain(temp, s.remote, { "other.txt": "theirs\n" });
+  const key = `${s.head} ${target}`;
+  let merge = merges.get(key);
+  if (merge === undefined) {
+    const { payload } = await syncTarget(s.ask);
+    merge = { id: payload.merged ?? "", put: keepObjects(s.checkout) };
+    merges.set(key, merge);
+  } else merge.put(s.checkout);
+  return { s, to: { ...s.ask, from: s.head, to: merge.id } };
 }

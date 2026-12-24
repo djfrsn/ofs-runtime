@@ -390,6 +390,6 @@ Start from the current repository boundaries. Keep plugin types out of the core 
 | [Runtime assembly](../../src/runtime/) and [CLI](../../src/cli/) | Add host supervision, lifecycle commands, sync and watch |
 | [Numbers](../../src/numbers/report.ts) | Reuse cohort selection and join extension values by factory and task |
 | [Improvement reads](../../src/improve/read.ts) and [patterns](../../src/improve/patterns.ts) | Merge validated signals and preserve namespaced evidence identities |
-| [Control room server](../../src/ui/server/) and [UI kit](../../ui/src/kit/) | Serve local projections and render validated contributions |
+| [Control room server](../../src/ui/server/) and [UI kit](../../app/src/kit/) | Serve local projections and render validated contributions |
 
 **Boundary for future changes.** If a second company wants a different tracker, its developer should be able to replace the source adapter, workflow mapping and presentation definitions entirely within a plugin. A new core extension point is justified only when a capability is missing from the public contract.

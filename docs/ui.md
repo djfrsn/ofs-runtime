@@ -10,10 +10,6 @@ It reads one thing outside this machine: while the page of a task with a pull re
 server asks the forge how that pull request and its checks stand
 ([The one read of the forge](#the-one-read-of-the-forge)).
 
-The page before this one is served by `ofs ui --classic` for one release, and is then deleted. It
-only reads. [Its views](#views-of-the-classic-page) and
-[its themes](#themes-of-the-classic-page) are described below.
-
 ## Start it
 
 ```sh
@@ -22,7 +18,6 @@ ofs ui --read-only     # the same, changing nothing
 ofs ui --no-open       # print the address only (or set OFS_NO_OPEN=1)
 ofs ui --port 0        # any free port
 ofs ui --theme my.css  # your own colours
-ofs ui --classic       # the page before this one, which only reads
 ```
 
 The second line it prints says what the page does: `answers gates as sam`, `answers gates as
@@ -33,12 +28,10 @@ It loads nothing from another site, and needs no network but for what it shows o
 without one that card says so and the rest is whole. If port 7419 is taken, it stops and says
 to choose another with `--port`. Ctrl-C stops it. `ofs start --serve` serves the same page with
 the runner ([One command, and a hosted one](#one-command-and-a-hosted-one)). `--next`, which asked
-for this page before it was the default, is accepted and changes nothing; with `--classic` it is
-refused. `--host` is not an option of `--classic`.
+for this page before it was the default, is accepted and changes nothing.
 
-`npm run build` builds both pages, installing the dependencies of [`app/`](../app) and
-[`ui/`](../ui) first when they are missing, so a git clone or `npm install github:…` builds them on
-`npm install`.
+`npm run build` builds the page, installing the dependencies of [`app/`](../app) first when they are
+missing, so a git clone or `npm install github:…` builds it on `npm install`.
 
 The page stays live: a new event in any factory shows within about a second, with no reload.
 
@@ -84,8 +77,8 @@ version. While the page does not hear of changes it says so there ("Paused since
 **The window's title** begins with how many gates wait, in every factory together: "(3) Tasks ·
 storefront · ofs control room". It is the sum of what the heads of the groups say, `99+` over 99,
 and nothing when no gate waits. The [first-run pages](first-run.md), outside the frame, say it too;
-they follow no stream, so they ask for the overview again every 30 seconds. The page before this one
-counted failed tasks there too; here they are in the Inbox of the Dashboard.
+they follow no stream, so they ask for the overview again every 30 seconds. Failed tasks are not
+counted there: they are in the Inbox of the Dashboard.
 
 **What is of every factory at once** is the Dashboard, whose Inbox lists every open gate, failed task
 and held task of the machine ([`ui/dashboard.md`](ui/dashboard.md)), and [All tasks](ui/all-tasks.md),
@@ -172,346 +165,62 @@ holds and why these stay shared.
 
 Its addresses are `/<factory>/<page>`, where `<factory>` is the factory's id, and deeper:
 `/<factory>/tasks/<task>` and `/<factory>/tasks/<task>/events/<event>`, and for a page that has
-places of its own `/<factory>/<page>/<part>` (a proposal: `/<factory>/improvement/<proposal>`). An address of the
-classic page (`/#/task/<id>` and every other form) leads to the one that has it here. [The
+places of its own `/<factory>/<page>/<part>` (a proposal: `/<factory>/improvement/<proposal>`). An address
+from before this page (`/#/task/<id>` and every other form) leads to the one that has it here. [The
 frame](design/language.md#the-frame) says how it is laid out, and [Adding a
 page](design/language.md#adding-a-page) how a page is added to it.
 
 The page is [`app/`](../app), built into `dist/app/page`, and its server is `src/app/server/`. The
-server mounts the same API handlers as the classic page's and keeps every rule of the [security model](#security-model)
+server mounts the API handlers of `src/ui/server/api/` and keeps every rule of the [security model](#security-model)
 below; besides, it serves the page's fonts (`.woff2`) and answers any address of the page, however
 deep, with the page. For those who build it there are the workbench (`/workbench`) and the page that
 uses each library once (`/workbench/proof`). What the libraries needed to run under the policy, and what the server costs in memory, is in
 [Results of the proof](design/proof-results.md). `npm run ui-memory` measures the memory again.
 
-## Themes of the classic page
+## The numbers
 
-The classic page (`ofs ui --classic`) has three built-in themes: **Default** (quiet greys, one amber accent), **Terminal**
-(square corners, heavy borders, one monospace face) and **Soft** (large radii, tinted surfaces,
-cards on shadows). The switcher in the header chooses one and this browser remembers it. The
-address can choose too: `http://127.0.0.1:7419/?theme=terminal` (before any `#`).
+All numbers come from pure functions over events in `src/numbers/` (tested on their own): no page
+computes a number of its own.
 
-Your own theme is one CSS file, given at start:
-
-```sh
-ofs ui --classic --theme ~/square-teal.css
-```
-
-```css
-/* theme: Square teal */
-:root[data-theme="custom"] {
-  --ofs-radius-sm: 0;
-  --ofs-radius-md: 0;
-  --ofs-radius-lg: 0;
-  --ofs-radius-round: 0;
-  --ofs-accent: light-dark(#0f766e, #2dd4bf);
-  --ofs-accent-tint: light-dark(#f0fdfa, #042f2e);
-  --ofs-accent-line: light-dark(#99f6e4, #115e59);
-}
-```
-
-The server serves the file at `/theme.css`, and the page links it after its own stylesheet and
-outside every cascade layer, so what it sets wins. It is read again on every request: edit it and
-reload the page, no restart. The switcher lists it as **Custom**, or under the name a comment on
-the file's first line gives (`/* theme: Square teal */`, at most 40 characters), and it is the
-default: the order of choice is the address, then the choice this browser remembers, then the
-file given with `--theme` (Default without one). If you once picked another theme in the
-switcher, pick yours there once. Choosing it sets `data-theme="custom"` on the root element, so
-write its rules for `:root[data-theme="custom"]` as above; a rule written for plain `:root` would
-apply under every theme. Without `--theme`, `/theme.css` is an empty stylesheet.
-
-What a theme can set is a set of CSS variables in three layers. **Primitives** are raw values
-(the grey and amber scales, the font stacks) that only the token files read. **Semantic** tokens
-say what a value is for: the page, a surface, a line, text, the accent and its tints, the fonts and
-text sizes, `--ofs-density` for spacing, the corner radii and border widths. **Component** tokens
-(`--ofs-card-radius`, `--ofs-button-*`, `--ofs-badge-radius`, …) let one component differ from the
-rest, and each defaults to a semantic token. Every part of every component also carries a stable
-`data-slot` attribute a theme may target. The full list of tokens and slots is in
-[`ui/README.md`](../ui/README.md). The kit page, `#/kit`, shows every component in every state
-under the theme chosen, so a theme can be checked in one place.
-
-The file is the person's own, on their own machine, but it is served under the page's own policy
-(see Security model): the browser blocks `@import` and `url()` that point at another origin, so a
-theme cannot load a web font, an image or another stylesheet from the network, and fonts are
-system stacks. Nothing in the file is parsed or checked by the server. `ofs ui --classic` stops at start
-(exit 2) when the file cannot be read, is not a regular file, or is larger than 256 KiB; if it
-becomes so later, `/theme.css` answers 500 with the reason and the page keeps its own look.
-
-## Views of the classic page
-
-This section is about the page of `ofs ui --classic`, which is [`ui/`](../ui), built into
-`dist/ui/app`. It only reads: for every action it shows the command to run in your own terminal.
-
-![Overview](images/ui/overview-light.png)
-
-The page follows the event stream. The header badge says what it is about in its own text —
-**event feed: live** — so it is never read as "a runtime process is running", which is a different
-fact and is on the overview (decision 192). If the stream stops (the server stopped, the laptop
-slept), it says **event feed: not live since HH:MM:SS · retrying**, and the page reconnects on its
-own.
-
-The views that show **open gates** (the overview, the inbox and a task page) also read their gates
-again every minute. A gate carries one thing the log does not decide — whether the note on it is
-stale, which the server works out from its own clock when it reads ([`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json))
-— and a gate nobody touches sends no event at all, so there would be nothing to follow.
-
-The document title carries what needs a person while that is above zero: `(3) Inbox · ofs control
-room`. It counts the same things the overview's **Needs you** does (open gates and failed tasks)
-and follows the event stream, so a window in the background still says that something is waiting.
-
-The header holds the product name, the views (Overview, Tasks, Inbox with the number of **open
-gates** beside it — the badge says what it counts, in its text and in its tooltip — Map, Numbers,
-Measure, Improve), a "read-only" note and the event-feed indicator. A window narrower than 976 px
-shows the view icons alone; their labels stay in the markup for the keyboard, the tooltip and a
-screen reader. Under 560 px (a phone) the header has two rows, the view icons on the second. The
-page does not scroll sideways at any width from 320 px up. Every view has its own address, so
-links and the back button work:
-
-| Address | View |
+| Number | Definition |
 | --- | --- |
-| `#/` | Overview |
-| `#/tasks` | Tasks (filters in the address: `?factory=`, `status=`, `stage=`, `q=`, `ids=`, `view=board`) |
-| `#/inbox` | Inbox |
-| `#/factory` | Map of the first registered factory (where the navigation's **Map** goes, from wherever it is clicked) |
-| `#/factory/<factory-id>` | Map of one factory (`?stage=<name>` opens one stage) |
-| `#/numbers` | Numbers (`?range=`, `factory=`, `split=`) |
-| `#/measure` | Measure (`?run=<run-id>` shows one benchmark run) |
-| `#/improve` | Improve, for the first registered factory (`?factory=<id>`, `proposal=<id>`) |
-| `#/task/<task-id>` | One task |
-| `#/task/<task-id>/e-<event-id>` | One task, scrolled to one event (event ids start with `e-`, so this reads `e-e-…`) |
+| Tasks by status | The status in the task's latest `step.committed` (or `queued` after `task.created` and `task.retried`, `cancelled` after `task.cancelled`). |
+| Time in current state | Now minus the time of the event that set the current status. An event that repeats the same status does not reset it. |
+| Finished (task list) | The time of the task's terminal event: the event that set `completed`, `failed` or `cancelled`. A task that has not finished has none, and sorting by it puts those last. |
+| Duration (task page) | Wall time from `task.created` to the terminal event — to now while the task has not finished — waiting at a gate included. |
+| Stage visits (task page) | One row per `stage.started`, closed by the `stage.ended` of the same stage: the worker, the adapter and model of its own turns (`turn.completed` with `kind: "stage"`), the reviewer a `review.assigned` names, each check of the visit with the result of its **last** run and whether an earlier run failed, and the cost of those turns. |
+| Rework | How often the task was sent back: the `visit.counted` events that name a stage the task had been in before and had first entered earlier than the stage it left, or the stage it had just left. The stage it left is the one of the latest `visit.counted` or `stage.ended`, so leaving a stage that holds stages is judged from that stage. `edge.chosen` is not read: a delivery that meets a conflict sends the work back without one, and it counts. A retry, a rejected output, a failed check and another run of a waiting command write no `visit.counted` and are not counted by themselves. |
+| What waits on a person | Open gates, failed tasks and held tasks, over every factory: the Dashboard's Inbox. The heads of the sidebar and the window's title count the open gates alone. |
+| A task running with no runtime process | A task whose status is `running` while no live process holds a slot in `runtime.db`: the list of tasks says **No runner** of it. |
+| Cost | The sum of `usage.costUsd` over the task's agent turns (`turn.completed`), judge turns included. A turn that reported no cost is **not reported**, never zero; a sum says how many turns did not report. A task with no turn shows "—". |
+| Cost today / 7 days (per factory) | The same sum over the turns whose event time falls since local midnight (today), or since local midnight six days ago (7 days), up to now. |
+| Turn in flight | The task's latest `turn.started`, unless a `turn.completed` for the same session key came after it. An older unanswered announcement is a turn that died, not one still running: a task's turns are asked one at a time. It counts for nothing (not a turn, not a cost): it only says what is running now, and only on a task whose status is `running`. |
+| Run slots | Slots held in `runtime.db` by live processes, out of `limits.parallelRuns` of the machine config. |
+| Tasks at a stage (Blueprint) | Tasks whose status is `queued`, `running`, `waiting_gate` or `waiting_retry` (a command stage waiting to be run again, [`execution.md`](execution.md#running-a-command-again-later)) and whose latest `stage.started` names that stage. A task that has started no stage is at none. |
+| Entries into a stage (Blueprint) | `stage.started` events for that stage, over every task of the factory. The ten most recent are kept with their task and visit number. |
+| Scorer pass rate (Scorers) | `score.recorded` events of that scorer with `passed` true, over all of them. A scorer with no verdict in the log has no pass rate: "not reported", never 0%. |
+| Scorer state (Scorers) | Validated only when the agreement record's `n` and `agreement` meet the thresholds it stores (the same test `meetsThresholds` makes, not the record's own `validated` flag) and its `rubricDigest` is the one the scorer's latest `score.recorded` names. A record or a latest score that names no rubric validates nothing; a scorer with no score at all is judged on its record alone. Anything else is unvalidated, with the reason. |
+| Judge verdicts and cost (Benchmarks) | Verdicts are the judge labels of the run's trials; the cost is summed over the judge turns whose adapter reported one, which need not be the same trials. A verdict whose turn reported no cost is still a verdict, and a judge turn that gave no label still counts what it spent. |
+| Cost against pass rate (Benchmarks) | One point per configuration of the shown run: the cost summed over the trials that reported one, against `pass / (pass + fail)`. A configuration that reported no cost, or that no code check decided, is listed under the chart instead of drawn at zero. |
 
-**Overview.** At the top, in words as plain as the heading: **runtime process running**, or **no
-runtime process: queued and running tasks will not move**. That is the one fact that decides
-whether anything on the page is moving (the runtime process is the page's word for the runner,
-`ofs start`). Beside it, run slots in use out of the machine limit; when
-no process is alive and tasks are queued or running, a callout says they will not move until you
-run `ofs start`.
+### The numbers of a range
 
-Then **Needs you**: its count carries what it counts, in the same words as the lists under it —
-*3 open gates · 1 failed task* — and the link beside the heading says the same (*Open 3 gates in
-the inbox*), as the navigation's badge does (*3 open gates*): no number stands on its own
-(decision 194). Under it: every open gate in every factory, oldest first, with its question, the
-task, the permitted answers and the exact `ofs answer <gate-id> <answer>` command with a copy
-button, followed by the failed tasks. Each failed task carries the exact `ofs retry <task-id>`
-command, with the same copy widget the gates use and a note that **a person runs it, in their own
-terminal, or a delegate given the command**.
-
-Then one card per factory: its repositories, how many tasks are running, queued, at a gate,
-failed, completed and cancelled (each number links to the filtered task list), open gates, and the
-cost today and over 7 days. A factory registered but never run shows as a card with no tasks and
-the `ofs run` command; a factory whose store cannot be read (a newer schema, say) is named below
-the cards with the reason. Each card links to that factory's **Map**. An empty home says how to
-begin (`ofs register`, `ofs run`).
-
-**Tasks.** A list or a board (columns by stage). Filter by factory, status, stage, or free text
-(id, **ticket key**, request, factory). Press `/` to jump to the filter. Each row shows the id with
-the task's ticket key under it when it carries one (`ofs run --ticket`: which slice of the plan the
-task is), the first line of
-the request, the stage, the status with what it means (the meaning wraps over as many lines as it
-needs; nothing is cut off), its age, the time in its current status, when it **finished**, the
-cost, and the rework count. A card of the board names the key beside the id, and the task's own
-page shows it beside the id in its title row. Long lists load in pages as you scroll. `?ids=t-a,t-b` narrows the list
-to exactly those tasks and says so above it, with a button that drops the filter again: that is how
-each number of the **Numbers** view and each pattern of the **Improve** view link to the tasks
-behind them.
-
-**Finished** is the time of the task's terminal event, and is empty for a task that has not
-finished. The column header is a button that sorts the list by it, newest first, with the tasks
-that have not finished after them; the sort is in the address (`?sort=finished`), so the order can
-be linked to and survives a reload.
-
-**Rework** is one number with one definition, stated under the list and used unchanged by the
-Numbers view: *how often a task was sent back*, whatever the number of stages it then goes through
-again (the whole definition is under [The numbers](#the-numbers); decision D-sent-back-1). A retry, a
-rejected output, a failed check and another run of a waiting command are not counted by themselves.
-A task with rejected outputs or a retry can therefore show `0` here — the column says what it
-counts, in its header's tooltip and in the legend under the table, so the zero is never a bare one
-(decision 195).
-
-A task whose status is `running` while **no runner is alive** is shown as **running · no
-runtime process** — in the list, on the board and on its own page. The status is what the log says;
-whether anything is working on it is what the machine says, and the page says both.
-
-**Inbox.** Everything a person has to decide, in one place. The "Needs you" strip of the overview
-links here (*Open 3 gates in the inbox*), and the navigation carries the number of open gates with
-those words beside it.
-
-![Inbox](images/ui/inbox-light.png)
-
-First the **open gates** of every factory, oldest first. Each one shows, for one gate:
-
-- the question as the gate presented it, and what the stage presented (for a gate asked for
-  mid-work, the worker's question alone);
-- the permitted answers, or the expected free text;
-- the exact `ofs answer <gate-id> <answer>` command for each permitted answer, each with a copy
-  button, and the note that **only a person answers, in their own terminal**: this page cannot;
-- when someone said they are looking at this gate, a line with who, how long ago and what they are
-  doing, marked *stale* past the machine's limit (`ofs gate note`,
-  [`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json)). It is a note,
-  not a claim: whoever may answer the gate still answers it, and this page writes no note. The
-  overview's gates and the task page's open gates carry the same line (`note` in the API's gate
-  record: `by`, `delegate?`, `text`, `at`, `stale`). Whether it is stale is the **server's** answer,
-  by its own clock and the machine's limit, as it is for every other reader; the page shows what it
-  was told and decides nothing of its own. Because a gate nobody touches sends no event — while its
-  note goes stale, is withdrawn or is replaced — the three views that show gates (this one, the
-  overview and a task page) **read their gates again every minute** besides the events they follow,
-  so what is shown is at most a minute behind a fresh read, and a reload an event lost (one that
-  arrived while a request was in flight) is picked up by the next read;
-- the task's request, in full;
-- the accepted outputs of the gate's stage, as they are stored;
-- every commit of the task with its changed paths (the log keeps at most 50 per commit, and says
-  how many more there were);
-- a slot for the task's **evidence sheet**.
-
-The evidence sheet is the same HTML `ofs evidence <task>` writes, made from the task's events. It
-is shown when the task has an **approved proof plan**, in a frame with an empty `sandbox`
-attribute, served from its own address (`/api/task/<id>/sheet`) under its own policy: inline style
-and the images and videos it inlines as `data:` URIs, no script, nothing over the network, and
-framing only by this page. When the task has no proof plan the slot says *no evidence sheet: this
-task has no proof plan*; when it has one nobody has approved yet, it says so.
-
-Below them, the **answered gates** of every factory, most recently answered first, twenty at a
-time ("show more" loads the next page). Each shows the gate, the task, the answer, the person's
-exact words, and `by`, `channel` and whether the answer was interactive. An answer recorded as
-non-interactive, or from a script, test, CI or bot channel or operator, is labelled **not a
-person**, never as one — the same rule as the timeline (decision 86). `by` and `channel` are read
-as words separated by `-`, `_` or a space, so `ci-runner` and `bot-api` count as much as `ci` and
-`bot` (decision 128).
-
-Every text on this view comes from the event log and is shown as text.
-
-**Map.** The blueprint of one registered factory, drawn as a graph.
-
-![Map](images/ui/map-light.png)
-
-The blueprint comes from the factory's files, loaded and resolved by the very functions a run uses
-(`validateFactory`: the schemas, the invariants, `extends`, the §4 cascade and the post-expansion
-checks; then the machine's role mapping, its adapters and its permission policy). Component sources
-are opened **offline**: a git source is read from its cache or reported as unavailable, and nothing
-is fetched or written (decision 95).
-
-The graph shows, per stage: its name, its worker, the **adapter and model it runs on this machine**
-(after the machine's `roles` mapping, so a role worker shows the model this machine gives it), its
-**session mode** — `inline` when the stage's worker already drives its scope, `child` when the scope
-worker opens a run of its own — and how many checks and gates it has, and its `maxVisits` when that
-is not the runtime's default of five. A stage with `x-ofs.review: true` has **no one model**: its
-box says *reviewer chosen per task*, and its panel, the workers list and the list under the graph
-say **who reviews** — that the review policy picks the reviewer for each task, by independence from
-the author's model, and the candidates in the order it would rank them on this machine (the role's
-own mapping, then its `candidates`; ties go to the first), with the escalation models when the
-mapping names them. The first entry of a role mapping is never shown as if that model reviewed
-(decision 191; docs/review.md). A **nested scope** is a box that holds its own graph. Each transition carries its
-`when` text; a transition back to a stage the task has already passed is drawn as a **loop**: dashed,
-out of the top of the box, down a lane on the left and back in above the target, so it never runs
-through another box. `start` and `end` are rounded boxes.
-
-A **live layer** over the drawing marks each stage that has tasks in it with the number, and the
-panel **Where the tasks are** lists every unfinished task with its stage and a link to it. Its
-count says what it counts — *2 unfinished tasks of this factory* — beside the number (decision
-194). Both follow the event stream: a task that moves shows within about a second, with no reload.
-
-The panel **Triggers** lists the factory's poll triggers, as `ofs triggers --factory` prints them
-([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---failed---json)): each automation with its
-schedule, the time and result of its last poll (`ok` or `failed` with the reason) and its counts,
-how many polls in a row failed when the last one did, a link to each task that poll started, and
-when it is next due. When no `ofs start` process runs
-it says the triggers are not being polled and gives no due time; a factory without one says so.
-
-A new poll shows in the panel within about a second, with no reload, also when it started no task
-and so wrote no event. While a page is connected, the server reads the number of the newest poll in
-each factory's poll log each time it looks for new events (every half second, one index lookup),
-and announces a new one on the event stream as `polls`, with the factory's id. The page then asks
-for the triggers again. It also asks when the stream opens, for a poll recorded while it was not
-live, and on this factory's events, as the live layer does. With none of these it asks for nothing
-and draws nothing again.
-
-The panel's data is
-`GET /api/factory/<id>/triggers`; `GET /api/factory/<id>/triggers/<automation>` (`?limit=`,
-default 20) gives one trigger's polls newest first, as `ofs triggers <automation>` does. Both read
-the poll log from the store opened read-only and never run a poll.
-
-Click a stage, or Tab to it and press Enter or Space, and its **definition** opens beside the graph:
-the scope, the worker and what it runs on, the session mode, the visit and attempt limits, every
-transition with its condition, the prompt, the inputs, the outputs and the output schema, the checks
-with their commands and timeouts, the gates (with **how each one opens**: always, by `when` — the
-scope worker decides —, by `x-ofs.openIf`, a command, or only when the agent asks), the review and proof-plan settings, the
-**permission policy** its agent answers tool requests under, and the **recent visits** of that stage
-with a link to each task. The open stage is in the address (`?stage=<name>`), so it can be linked
-to; a picker above the graph moves to another factory, and the navigation's **Map** always goes to
-the first registered one.
-
-The permission policy is the effective one, built as a run builds it (`defaultPermissionPolicy`,
-then the machine config's `permissions`, then the factory's `x-ofs.permissions`): what applies when
-no rule matches, then every rule in order with its action, the kinds, location, command, tool and
-path patterns it matches, its reason, and **which layer it came from** — the runtime, this machine
-or the factory. When a layer used `mode: replace`, the panel says that it dropped the rules before
-it. `x-ofs` has no per-stage override, so one policy answers for every stage and the panel says so.
-
-Beside the graph:
-
-- **whether this machine can run the factory**: it says yes only when a run would start. It says no
-  for an unmapped role, a harness type with no adapter, a declared repository with no checkout or
-  whose checkout folder is gone (with `ofs checkout <owner>/<name> <directory>`), a `factory.yaml`
-  that now names the factory something else than the registry does (with `ofs register`), a
-  permission override the runtime refuses, and a setting the schema allows but the executor's
-  readers cannot read;
-- the **workers**: the role each declares, the adapter and model it runs on here, the shared
-  component it extends, and what it runs in this blueprint;
-- **from `extends`**: each resolved component with the reference as authored, the version chosen and
-  the source it came from (never a path of this machine), and each stage an import supplied;
-- the **validation diagnostics**, with their code, file and pointer.
-
-The whole blueprint is also an ordered list under the graph (**Stages and transitions as a list**),
-scope by scope, with every stage's worker, model, session and visit limit, each transition with its
-condition in full, and how each gate opens: the drawing is never the only way to read it, and no
-text a box had to clip is lost. Each entry in the list opens the same stage panel.
-
-The drawing is SVG built element by element — no HTML string anywhere — laid out by the page's own
-code (`ui/src/views/factory/layout/`, no dependency). The layout is a pure function of the
-blueprint, so the same factory looks the same on every reload; it is tested on its own
-(`ui/src/views/factory/layout/map-layout.test.ts`: determinism, no two boxes and no two condition
-labels on each other, a blueprint with forty stages, nested scopes and loops). The graph scrolls, and the zoom buttons shrink it, enlarge it or fit it to
-the window; it opens fitted.
-
-A factory that does not load or does not validate has **no graph**: its diagnostics stand where the
-graph would, with the `ofs validate` command. The live layer still works, because the event log is
-readable even when the files are not. A factory whose files are fine but which this machine cannot
-run (a checkout that is gone, a rename) keeps its graph and says so beside it.
-
-![Map of a factory with a nested scope](images/ui/map-scopes-light.png)
-
-![A review stage: who reviews is the candidates the policy ranks](images/ui/map-review-light.png)
-
-**Numbers.** What finished, what it cost, and what needed a person.
-
-![Numbers](images/ui/numbers-light.png)
-
-Three controls sit above the numbers, and all three are in the address
-(`#/numbers?range=30d&factory=<id>&split=model`):
+`GET /api/numbers` gives what finished in a range, what it cost and what needed a person, for one
+factory or for all of them (`src/numbers/report.ts`). The Metrics page shows most of them
+([`ui/metrics.md`](ui/metrics.md)).
 
 - **Range**: today, 7 days, 30 days, 90 days, all.
   *A task counts in a range by the time of its last terminal event: the event that set its final status of completed, failed or cancelled.*
   A task that failed and was retried counts by whatever finished it in the end; a task still
-  running counts in no range. **All** has no start of its own, so it never prints `1970-01-01`: it
-  says **all time**, with the dates of the first and the last task that finished in that scope.
+  running counts in no range. **All** has no start of its own.
 - **Scope**: *One registered factory, or every registered factory together.*
-  Every registered factory is offered, readable or not; one whose state cannot be read has no
-  numbers and says why, in the words of the read layer.
+  One whose state cannot be read has no numbers and says why, in the words of the read layer.
 - **Split**: none, by worker, by model, by adapter. The whole range comes first, then one block per
   group.
   *The worker, model or adapter of the task’s last stage turn (a judge’s turn does not count); a task whose log records none is in the group “not recorded”.*
 
-Every number carries its definition on the card under it, and its value is a link to the task list
-filtered to exactly the tasks it counted (`#/tasks?ids=…`). A number the log does not report is
-shown as **not reported**, never as zero — and it still leads to the tasks it is about: when no
-completed task reported a cost, the sum says *not reported* and links to the completed tasks
-themselves (decision 193). A range in which nothing finished shows no numbers at all: it says so,
-says what to do, says how many tasks have finished in that scope in all, and offers **the next
-wider range that has something** as a link (*Show 7 days — 7 tasks finished in it*). When no wider
-range has anything either, it says that another scope does.
-
-The numbers, as the code computes them (`src/numbers/report.ts`; each line is the one the page
-shows under the number):
+A number the log does not report is **not reported**, never zero. The definitions, as the code
+sends them with the numbers:
 
 | Number | Definition |
 | --- | --- |
@@ -549,7 +258,7 @@ shows under the number):
 
 `GET /api/numbers` also answers how often the factory needed a person (`hands`, `handKinds`,
 `changesOfMind`, `mindKinds`, `notes` and `workBetweenInterrupts` of each group, and `days`). The
-new control room's Reliability tab shows them, all but the notes ([`metrics.md`](ui/metrics.md)),
+Metrics page's Reliability tab shows them, all but the notes ([`metrics.md`](ui/metrics.md)),
 and calls them "Needed you" and "You steered"; their definitions come with the answer as the others do:
 
 | Number | Definition |
@@ -564,9 +273,6 @@ and calls them "Needed you" and "You steered"; their definitions come with the a
 | …interrupts that were assists | Interrupts that were assists: completed tasks in the range that needed a person, each counted once however often it did. |
 | By day | One point for each UTC day the range touches, over the tasks in the range that ended on that day: how many ended, completed, failed and were cancelled, how many needed a person, how often they did, how often a person steered them, the share done autonomously and the mean work between interrupts, each as defined for the range, and the share done autonomously over the seven days that end with that day, which reads the days before the range as well. An act counts on the day its task ended, not the day it was made. The first and the last day hold only what is inside the range; all time starts on the day the first task ended. A day on which no task ended has no share and no mean. |
 
-The **Rework** line is the one the task list states under its own Rework column: one definition,
-two views.
-
 The **permission denials** are grouped by the *class* of the request, by the very function the
 improvement report groups by (`src/model/commands.ts`, which both `src/improve` and `src/numbers`
 import — one implementation, decision 190; the rule itself is decisions 166 and 168). So fifteen
@@ -574,194 +280,34 @@ different `rm …` lines are one row, `rm`, not fifteen. No row holds more than 
 none holds a path of this machine; a row opens on up to three of the requests as they were asked,
 each cut at 300 characters.
 
-A tool call is *inside* or *outside* **the task's own workspace folder**, which the view is told,
+A tool call is *inside* or *outside* **the task's own workspace folder**, which the report is told,
 as the improvement report is: `$OFS_HOME/factories/<id>/workspaces/<task>`, and the same folder
 with its links resolved (`workspaceSpellings` in `src/exec/home.ts`), because an agent writes the
 path either way. Neither view reads the shape of the path instead: a path that merely looks like a
 workspace, in another home, is outside this task's (decision 190).
 
 Every number but the permission denials follows the split; the denials are always of the whole
-range. A fifth control is not needed for the stages, the checks and the request classes: each of
-those is a short list, with one row per name and its count.
+range.
 
-**Measure.** How well the work scores, and what the benchmark runs compared. Read-only, from each
-factory's own records: the scores in its event log, the agreement record of each scorer
-(`factories/<id>/scorers/<slug>/agreement.json`) and the benchmark reports under
-`factories/<id>/bench/runs/<run-id>/` in `$OFS_HOME`. Nothing here runs a scorer or a suite; for
-that it shows the command.
+### The polls of a trigger
 
-![Measure](images/ui/measure-light.png)
+`GET /api/factory/<id>/triggers` gives the factory's poll triggers as `ofs triggers --factory` prints
+them ([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---failed---json)), and
+`GET /api/factory/<id>/triggers/<automation>` (`?limit=`, default 20) one trigger's polls newest
+first. Both read the poll log from the store opened read-only and never run a poll.
 
-**Scorers.** One card per scorer of each factory — a scorer with a verdict in the log, a scorer
-with an agreement record, or both. Each one carries:
-
-- its **state**, from its agreement record alone: **validated** only when the record's `n` and
-  `agreement` meet the thresholds the record itself stores *and* it was computed under the rubric
-  the latest verdict was made with. The numbers are checked again here; the record's own
-  `validated` flag decides nothing, so a stale or hand-written file cannot turn an unvalidated
-  judge into a measurement. The rubric must be named on **both** sides: a record that does not say
-  which rubric it is of, and a latest score that does not say which rubric it was made under, each
-  leave the scorer unvalidated, because neither can then be tied to the other. Only a scorer with
-  no score in the log at all is judged on its record alone. Anything else is **unvalidated**, with
-  the reason in words (no record yet, no rubric named, no thresholds to judge by, the rubric or the
-  labels changed since the record, or the agreement is below the thresholds);
-- its **pass rate** with the number of verdicts behind it (`passed / verdicts`), which is **not
-  reported** when the log holds no verdict of it, never 0%;
-- the record's own numbers: the agreement, `n`, Cohen's kappa (reported, never a threshold) and
-  the thresholds it was judged against;
-- its **last verdicts**, at most ten, newest first: the label, pass or fail, the target
-  (`worker <id>`, `stage <name>` or `task`), the judge's reason as text, when it was recorded, and
-  a link to the task it judged.
-
-**Every score of a scorer that is not validated carries "unvalidated" beside it** — the rule of
-docs/measure.md, in the view: an LLM judge is a measurement only after it agrees with a person's
-labels. A validated scorer's scores say "validated" instead, by the scorer's state now, not by the
-flag the event carried when it was written (decision 132).
-
-**Benchmarks.** Every run of every factory, newest first, with its suite, its factory, when it
-started and how much it holds. One of them is shown — the newest whose report file reads, or the
-one `?run=<run-id>` asks for — as:
-
-- its **configurations**: what each overrode, its code pass rate (`pass / (pass + fail)`), its cost
-  and its mean duration. A configuration that did not run says so with the reason instead of a rate,
-  and a cost no adapter reported is **not reported**, never `$0.0000`;
-- a **chart of cost against pass rate**, one point per configuration, drawn by the page's own code
-  as SVG (`ui/src/kit/chart-layout.ts`, no library): the pass-rate axis is always the whole of 0 to
-  100%, and the cost axis runs from zero to a round number at or above the highest cost. A
-  configuration with no reported cost **is not drawn at zero**: it stands under the chart as *cost
-  not reported*. The same values are in a table beside it, so the drawing is never the only way to
-  read them;
-- a **table of configuration by task**: each cell holds that pair's trials with the outcome the
-  task's **code checks** decided, the time and the cost. A cell that did not run says **not run**
-  with the reason (a filter, a setup error, or a provider that refused), and a cost the adapter did
-  not report says **not reported**;
-- the **judge**: how many verdicts it gave and what its turns cost, apart from the configurations'
-  cost and never counted in it, as the report of `ofs bench` prints it. The two are counted apart: a
-  verdict is a label the judge gave, whether or not its adapter said what the turn cost, and a judge
-  turn that gave no label still counts what it spent. A judge verdict is always unvalidated.
-
-A run whose `report.json` cannot be read is still in the list, with the reason, and the newest
-readable run is still shown: one broken file never takes the view down. A home with no scorer and
-no run says what to do, with the commands (`ofs score`, `ofs bench`). Every text on this view comes
-from a log or from a run file and is shown as text.
-
-**Improve.** What repeats in one factory's log, and the changes a person has proposed from it
-([improve.md](improve.md)). Read-only like every view: it starts no proposal and dismisses none.
-
-![Improve](images/ui/improve-light.png)
-
-A **factory** control sits above it, as the map has one, and is in the address
-(`#/improve?factory=<id>`); the navigation's **Improve** goes to the first registered factory.
-Under it stands the rule the report works by: *a pattern is a candidate with at least `minSignals`
-signals from `minTasks` different tasks* — the thresholds in force for that factory
-(`x-ofs.improve`) — and what was left out (the signals of a merged or dismissed proposal are not
-counted again).
-
-Then the **patterns**, candidates first and then the rest, in the order `ofs improve --report`
-prints them. Each one shows its id, its label, how many signals it holds and from how many tasks,
-when its last signal was, whether it is a **roll-up** (with its largest members and their counts)
-and whether a proposal is open on it. Its tasks are a link to the task list filtered to exactly
-them (`#/tasks?ids=…`). A candidate with no open proposal carries the exact command —
-`ofs improve --pattern <id> --factory <name>` — with a copy button, and the note that **only a
-person starts a proposal, in their own terminal**, and that it runs one agent session.
-
-Below them the **proposals** of the factory, newest first: the state (open, merged, dismissed,
-refused), the pattern, the branch or the patch file, the cost the record states or *not reported*,
-and when it was started. Opening one (`?proposal=<id>`, so it can be linked to) shows:
-
-- the agent's summary, who started it and from where, and the worker, adapter and model its
-  session ran on;
-- each **change**: the file, what changed, what it is expected to prevent, and the pattern and the
-  event ids behind it — each event id a link to that task's timeline at that event;
-- the **diff**: the text when the record holds one, otherwise the command that prints it
-  (`ofs improve diff <id>`, from any folder) with a copy button. The server never runs git for a
-  diff;
-- the command that compares the current factory with the proposed one on its benchmark
-  (`ofs improve compare <id>`, from any folder) with a copy button, or the record's note that the
-  factory has no suite;
-- for an open proposal, `ofs improve dismiss <id> --factory <name>`, with the note that **only a
-  person runs it**;
-- for a refused one, every reason the runtime gave, turn by turn, and that nothing was kept.
-
-Everything on this view comes from the event log or from a proposal record, and is shown as text.
-
-**Task.** The header holds the full request, the status and what it means, the position in the
-blueprint, the workspace and branch, the base and head commit of each repository, duration,
-tokens, cost and rework. **Duration** says what it measures beside the number and in its tooltip:
-*wall time from the task's creation to its terminal event, waiting included* — not the time its
-agents worked. A gap in the **cost** says what was not reported in words — *1 turn reported no
-cost* — the same words the Numbers view uses for its *Turns that reported no cost*, never a bare
-*(1 not reported)*. A cost the runtime **estimated** (a turn whose adapter reported tokens but no
-cost, [events.md](events.md#what-a-turn-cost)) is shown as an estimate and never as a reported
-one: the amount carries a `~` and the note says *~$0.0123 estimated from token prices over 2
-turns*. An estimate is never added into a reported sum, so a mixed sum shows what was reported and
-says beside it how much was estimated. A failed task carries the exact `ofs retry <task-id>` command here too, with
-the same note of who may run it. An open gate shows its answer commands right there. A task
-whose runtime delivered a **pull request** ([delivery.md](delivery.md)) has one more fact: its
-number as a link, the head and base branches, and *draft* when it is one. There is no view of a
-delivery; the header is where a reader already looks for the task's facts (decision 295). The
-task's response also carries `onto` — the task it was started on top of and that task's branch —
-and, on the delivery, `stack`, the pull requests of its stack bottom to top
-([delivery.md](delivery.md#a-task-on-top-of-another-task)); the page does not show either yet.
-
-Above the timeline stands the **stage summary**: one row per stage visit, in the order the task
-made them (`src/numbers/visits.ts`). Each row holds the stage and its visit number (a second visit
-is marked *rework*), the worker and the adapter and model its turns ran on — for a review stage,
-the reviewer the **review policy** chose for that visit, with how independent it was, or the
-reason the review was skipped — every check of the visit with the result that stood (a check that
-failed and later passed shows the final result first and *after failing earlier in this visit*),
-what the visit's own turns cost (*not reported* when no turn reported one), and when it ran. The
-stage name is a link that scrolls the timeline to that visit; when that part of the log has not
-loaded yet, it is scrolled to as soon as it has. The cost of a row is the cost of the stage's own
-turns: an edge choice, a gate decision and a judge are counted on the task, not on the stage
-(decision 196), and the rows say so.
-
-Below is the **timeline**, grouped by stage visit (a stage entered twice has two groups, and the
-second is marked *rework*). A rail on the left marks each event by kind:
-
-- Agent turns: worker, adapter, model, the reasoning effort the agent reported and who decided
-  it (*effort medium (default)*, *effort high (selected)*, or *effort not reported*; the event's
-  `reasoning`, [`events.md`](events.md)), tool calls, tokens and cost — *cost not reported* when neither the
-  adapter nor a price gave one, and *~$0.0031 estimated* when the runtime worked it out — and the
-  first line of the reply. The full
-  prompt and reply unfold in place, loaded only when you open them, in pages for large ones. A
-  turn that was asked but has not answered yet shows as *Agent turn asked*, from its
-  `turn.started`. A session the driver opened or loaded shows as *Session opened* or *Session
-  loaded*, with the adapter, model and effort it was configured with (`session.configured`), and
-  a kept session whose level the agent changed between turns as *Session kept, level changed*.
-- Checks: the command, exit code and duration; the output on demand, or **no output** when the
-  command printed nothing (never a button offering 0 B).
-- Permission decisions (allowed or denied, with the command), outputs accepted or rejected (with
-  the reason), commits (with paths), sessions, errors.
-- Edges: every option with its condition, the one chosen and the reason. A *kickback* (back to
-  a stage already visited) is marked.
-- Gates opened and answered. Human interventions (a gate answer, a cancel, a retry) stand apart,
-  with the person's exact words and the recorded `by` and `channel`. An answer given by a
-  non-interactive operator (a script, a test, CI) is labelled **not a person**, never as a
-  person.
-- Proof plans, criteria and their evidence, the computed risk tier, the reviewer chosen, scores
-  (always marked *unvalidated* unless the scorer's agreement with a person's labels validated it).
-
-**A turn in flight.** At the foot of the timeline stands the turn the runtime is waiting for: the
-task's latest `turn.started`, unless a `turn.completed` for the same session key came after it,
-and while the task is still `running`. Only the latest one can be running — a task's turns are
-asked one at a time — so an older announcement without an answer is a turn that died with its
-process, and showing it would be a lie. It reads *Turn running since `<time>`*, with the stage (or
-the decision), the attempt, and the worker, adapter and model the turn runs on. It goes away as
-soon as the turn completes or the task leaves `running`. When **no runner is alive** — the
-same fact the overview shows — it says *Turn started `<time>`; no runtime process is running it
-now* instead: the turn was announced and nothing is working on it, which is what a runner that
-died leaves behind. This changes nothing in the task list: its *In status* cell still says when
-the status last changed.
+A poll that started no task writes no event. So while a page is connected, the server reads the
+number of the newest poll in each factory's poll log each time it looks for new events (every half
+second, one index lookup), and announces a new one on the event stream as `polls`, with the
+factory's id. The page then asks again for what it shows of that factory's automations.
 
 ### Documents of a task
 
-Under the header stands a **Documents** block when the task has any
-([execution.md](execution.md#documents-of-a-task)): a spec, a design or a mock-up
-attached by the person who started the task or by one of its stages. It lists them —
-title, kind, size, who attached it, version and when — and shows the chosen one below, with a link
-that opens it in its own tab. The newest version of each name is what the page shows; an earlier
-one is read with `ofs document <task> <name> --version n`.
+The Documents tab of a task's page ([`ui/task.md`](ui/task.md#the-documents)) lists what the person
+who started the task or one of its stages attached
+([execution.md](execution.md#documents-of-a-task)): a spec, a design or a mock-up. The newest
+version of each name is what the page shows; an earlier one is read with
+`ofs document <task> <name> --version n`.
 
 A document is a page written by a person or by an agent, so it is **never part of the control
 room's own page**. It is served the way the evidence sheet is: from its own address under the task
@@ -787,49 +333,11 @@ request to an address of its choosing when someone opens it, and that address th
 frame. It cannot read the control room's page, run a script or reach the page's own address
 with the reader's authority.
 
-The block is built on the shared kit alone and is deliberately plain: the views are going to be
-redesigned.
-
-Chips above the timeline show or hide each kind of event. Runtime bookkeeping (steps, runners,
-leases) is hidden at first. Each event has a link to itself and a **JSON** button that shows the
-stored event as it is.
-
-An event of a type this page does not know, or with a newer `schemaVersion`, is shown as a plain
-row with its raw JSON. It is never dropped.
-
-## The numbers
-
-All numbers come from pure functions over events in `src/numbers/` (tested on their own), the
-Numbers view's included: no view computes a number of its own. The ones the Numbers view shows are
-in its section above; these are the ones the other views show.
-
-| Number | Definition |
-| --- | --- |
-| Tasks by status | The status in the task's latest `step.committed` (or `queued` after `task.created` and `task.retried`, `cancelled` after `task.cancelled`). |
-| Time in current state | Now minus the time of the event that set the current status. An event that repeats the same status does not reset it. |
-| Finished (task list) | The time of the task's terminal event: the event that set `completed`, `failed` or `cancelled`. A task that has not finished has none, and sorting by it puts those last. |
-| Duration (task page) | Wall time from `task.created` to the terminal event — to now while the task has not finished — waiting at a gate included. |
-| Stage visits (task page) | One row per `stage.started`, closed by the `stage.ended` of the same stage: the worker, the adapter and model of its own turns (`turn.completed` with `kind: "stage"`), the reviewer a `review.assigned` names, each check of the visit with the result of its **last** run and whether an earlier run failed, and the cost of those turns. |
-| Rework | How often the task was sent back: the `visit.counted` events that name a stage the task had been in before and had first entered earlier than the stage it left, or the stage it had just left. The stage it left is the one of the latest `visit.counted` or `stage.ended`, so leaving a stage that holds stages is judged from that stage. `edge.chosen` is not read: a delivery that meets a conflict sends the work back without one, and it counts. A retry, a rejected output, a failed check and another run of a waiting command write no `visit.counted` and are not counted by themselves. The task's page names beside it each stage with more than one visit, with its visits. |
-| Needs you | Open gates plus failed tasks, over every factory. The navigation's badge is the open gates alone, and both say which they are. |
-| A task running with no runtime process | A task whose status is `running` while no live process holds a slot in `runtime.db`: shown as `running · no runtime process`. |
-| Cost | The sum of `usage.costUsd` over the task's agent turns (`turn.completed`), judge turns included. A turn that reported no cost is **not reported**, never zero; a sum says how many turns did not report. A task with no turn shows "—". |
-| Cost today / 7 days (per factory) | The same sum over the turns whose event time falls since local midnight (today), or since local midnight six days ago (7 days), up to now. |
-| Turn in flight | The task's latest `turn.started`, unless a `turn.completed` for the same session key came after it. An older unanswered announcement is a turn that died, not one still running: a task's turns are asked one at a time. It counts for nothing (not a turn, not a cost): it only says what is running now, and only on a task whose status is `running`. |
-| Run slots | Slots held in `runtime.db` by live processes, out of `limits.parallelRuns` of the machine config. |
-| Tasks at a stage (map) | Tasks whose status is `queued`, `running`, `waiting_gate` or `waiting_retry` (a command stage waiting to be run again, [`execution.md`](execution.md#running-a-command-again-later)) and whose latest `stage.started` names that stage. A task that has started no stage is at none. |
-| Entries into a stage (map) | `stage.started` events for that stage, over every task of the factory. The ten most recent are kept with their task and visit number. |
-| Scorer pass rate (measure) | `score.recorded` events of that scorer with `passed` true, over all of them. A scorer with no verdict in the log has no pass rate: "not reported", never 0%. |
-| Scorer state (measure) | Validated only when the agreement record's `n` and `agreement` meet the thresholds it stores (the same test `meetsThresholds` makes, not the record's own `validated` flag) and its `rubricDigest` is the one the scorer's latest `score.recorded` names. A record or a latest score that names no rubric validates nothing; a scorer with no score at all is judged on its record alone. Anything else is unvalidated, with the reason. |
-| Judge verdicts and cost (measure) | Verdicts are the judge labels of the run's trials; the cost is summed over the judge turns whose adapter reported one, which need not be the same trials. A verdict whose turn reported no cost is still a verdict, and a judge turn that gave no label still counts what it spent. |
-| Cost against pass rate (measure) | One point per configuration of the shown run: the cost summed over the trials that reported one, against `pass / (pass + fail)`. A configuration that reported no cost, or that no code check decided, is listed under the chart instead of drawn at zero. |
-
 ## Security model
 
 The control room is a window for the person at this computer. It reads, and it acts through one
 folder of routes ([Acting from the page](#acting-from-the-page)) unless it was started with
-`--read-only`; the classic page (`--classic`) has no such routes. Everything here holds for both
-pages where it does not name one. What it does:
+`--read-only`. What it does:
 
 - **Listens on loopback only**: `127.0.0.1`, and `[::1]` when the machine has it. `ofs ui`
   listens on no other address: `--host <address>` refuses every one that is not this machine's own.
@@ -847,14 +355,14 @@ pages where it does not name one. What it does:
   store with a newer schema is named on the overview, not migrated. When no other process has a
   database open, SQLite itself creates its `-shm` and `-wal` files beside it on the first read; the
   database file and every other file stay byte-for-byte the same (a test checks this).
-- **Reads a factory's own measurement records** for the Measure view — the agreement record of each
+- **Reads a factory's own measurement records** for the Scorers and Benchmarks pages — the agreement record of each
   scorer and the `report.json` of each benchmark run, under that factory's folder in `$OFS_HOME`.
   They are opened for reading, parsed defensively and shown as text; a file it cannot read is
   reported with its run, never guessed at. Nothing outside the factory's folder is opened: a scorer
   slug or run id that could leave it is refused. The same reports give what earlier trials of a suite
   took (`GET /api/bench-estimate`), for the form that plans a run
   ([`ui/benchmarks.md`](ui/benchmarks.md#planning-a-run)).
-- **Reads a factory's files only to draw its map and to check it**, with the loader and resolver a run uses, and
+- **Reads a factory's files only to draw its blueprint and to check it**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response.
 - **Sends a factory's own files as text, by the names of a listing**
@@ -875,12 +383,10 @@ pages where it does not name one. What it does:
   answers hold none of them: the repository and the patch file go by their names, the commands
   name the proposal alone (`ofs improve diff`, `ofs improve compare`), and the folder of the
   record is named from the runtime's home. The answer about one task
-  (`GET /api/task/<id>`) of `ofs ui --classic` is the one that names folders of this machine, the task's
-  workspace (`workspace`) and the worktree of each of its repositories (`repositories[].path`).
-  `ofs ui` names them from the runtime's home: `workspace` is `folder`
-  (`factories/<factory>/workspaces/<task>`) and `present`, whether it exists, and a repository has
-  `folder` in place of `path`. `test/ui/no-paths.test.ts` holds both servers to that over a
-  fixture home. Text a task's log holds, such as its request or the reason it failed, is sent as
+  (`GET /api/task/<id>`) names the task's workspace and worktrees from the runtime's home:
+  `workspace` is `folder` (`factories/<factory>/workspaces/<task>`) and `present`, whether it
+  exists, and each of its repositories has a `folder`. `test/ui/no-paths.test.ts` holds the server
+  to that over a fixture home. Text a task's log holds, such as its request or the reason it failed, is sent as
   it was written.
 - **Asks the forge one thing without a press of a button**, signed in as this machine's `gh` is
   ([The one read of the forge](#the-one-read-of-the-forge)).
@@ -890,15 +396,14 @@ pages where it does not name one. What it does:
   nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`,
   `Cache-Control: no-store`.
 - **Treats all log text as untrusted.** The page writes it as text (React's text nodes); nothing
-  writes markup from a string (`ui/quality/source-rules.ts` checks the source for every HTML sink). A URL in a log is
+  writes markup from a string (`app/quality/source-rules.ts` checks the source for every HTML sink). A URL in a log is
   plain text: nothing is clickable or loaded. Blobs are served by SHA-256 only (64 lowercase hex
   characters, inside the factory's blob folder) as `text/plain`, in pages.
 - **Keeps the evidence sheet apart.** The sheet is HTML the runtime generates (`src/proof/sheet.ts`,
   docs/proof.md), never built from log text by the page. It is served from `/api/task/<id>/sheet`
   as its own document, under its own policy — `default-src 'none'; style-src 'unsafe-inline';
-  img-src data:; media-src data:; script-src 'none'; frame-ancestors 'self'` — and the page frames
-  it with an empty `sandbox` attribute, so it gets an opaque origin, runs no script, submits no
-  form and reaches nothing of the page. The route answers only for a task with an approved proof
+  img-src data:; media-src data:; script-src 'none'; frame-ancestors 'self'` — and the page links to
+  it, so it opens as a document of its own that runs no script. The route answers only for a task with an approved proof
   plan; anything else is a 404.
 - **Keeps a task's documents apart in the same way.** A document is a page written by a person or
   by an agent ([execution.md](execution.md#documents-of-a-task)), never built from log text by the
@@ -915,7 +420,7 @@ pages where it does not name one. What it does:
   route sees it, so it names no document and is a 404 (decision 271); either way nothing of
   the name reaches a file system.
 - **Serves only the page's own files** by name: `index.html` at `/`, and files whose path is
-  lower-case letters, digits and dashes with one `.js`, `.css` or `.svg` extension, and `.woff2` for the fonts the classic page does not have (the page's
+  lower-case letters, digits and dashes with one `.js`, `.css` or `.svg` extension, and `.woff2` for the fonts (the page's
   build names its files to fit, and fails if it did not). Anything else is a 404, and a path that
   leaves the page's folder is refused.
 - **Reads one more file, named on the command line only**: the theme of `--theme`, served at the
@@ -923,8 +428,7 @@ pages where it does not name one. What it does:
   page. No request can name a file: a query or a path under `/theme.css` reads nothing else. A
   file over 256 KiB or that is not a regular file is refused, and the reason given names no path.
 - **A read writes nothing to disk.** What an act writes is what its command writes
-  ([Acting from the page](#acting-from-the-page)). With `--read-only`, and on the classic page,
-  the server writes nothing.
+  ([Acting from the page](#acting-from-the-page)). With `--read-only` the server writes nothing.
 
 What it does **not** protect against:
 
@@ -973,8 +477,7 @@ The control room (`ofs ui`, `ofs start --serve`) answers a gate, starts a task, 
 (cancel, retry, resolve and accept), dismisses a proposal of the improve loop, labels a sample of a
 scorer, publishes the draft of a scorer, registers a factory or a checkout, and starts and stops
 the runner of the machine. Those are the
-things it changes, and what follows holds them. `--read-only` turns all of them off, and
-`ofs ui --classic` has none of them.
+things it changes, and what follows holds them. `--read-only` turns all of them off.
 
 **Who the page acts as** is whoever started its server, with exactly the rights the command line
 would give that process, and nothing the reader of the page types changes it:
@@ -1259,8 +762,8 @@ One token is one identity: it names no person and has no role.
 ### The rules, and what holds each
 
 The server that `ofs start --serve` supervises is the one function `ofs ui` starts
-(`startAppServer`), so a rule held for one is held for both. Every file of `test/ui/` runs
-against that server (the `next-server` project of `vitest.config.ts`);
+(`startAppServer`), so a rule held for one is held for both. The tests of `test/ui/` run
+against that server;
 `test/runtime/serve.test.ts` asks the server of a running `ofs start --serve` once more, with a
 task in flight.
 
@@ -1277,7 +780,7 @@ task in flight.
 | An act is a `POST` of JSON under a size limit, from the server's own origin, with the session's token; each refusal has its own answer | the same | `test/app/act-refused.test.ts` ("has its own answer for each rule it breaks…") |
 | `--read-only` turns every acting route off, and the server loads no acting code | the same | `test/app/act.test.ts` ("is nobody on a server started read-only…"); `test/app/act-load.test.ts`; `serve-act.test.ts` ("with --read-only…") |
 | A hosted control room does not act | the same | `test/app/act.test.ts` ("is nobody for whoever holds an access token…") |
-| No path of this machine in an answer, but for the one about a task | the same | `test/ui/no-paths.test.ts` |
+| No path of this machine in an answer | the same | `test/ui/no-paths.test.ts` |
 | The forge is asked only about a pull request of the task's own log, with a query that changes nothing, and an answer carries no token, no folder and nothing `gh` printed | [The one read of the forge](#the-one-read-of-the-forge) | `test/ui/pull-requests.test.ts` ("is of the pull request of the log…", "is not made for a page of another site"); `test/ui/pull-checks.test.ts` ("passes on nothing of what gh printed…"); `test/ui/no-paths.test.ts` |
 | A draft is validated on a copy and published as one commit of one file at a path the format defines, on a branch of the runtime's own, by a person alone; the working copy is not touched, nothing is merged or forced. It is the one act that runs `git` and `gh` in the server's process (**the owner decides**) | the same | `test/app/act-draft.test.ts`; `test/browser/next/scorers-new.test.ts` |
 | GET only, outside `/api/act/` | [Security model](#security-model) | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |
@@ -1343,7 +846,7 @@ make one candidate, one roll-up of two patterns and one pattern under the thresh
 is a git repository; and three proposal records written the way the runtime writes them, with no
 model asked — one open (a branch with one commit and its worktree under `$OFS_HOME`), one
 dismissed (a patch file), one refused (every turn refused, nothing kept). The third,
-`release-train`, is registered but never run: it is the blueprint the map view needs — a nested
+`release-train`, is registered but never run: it is the blueprint the Blueprint page needs — a nested
 build scope, three loops back to an earlier stage, a gate a command opens (`x-ofs.openIf`),
 per-stage `maxVisits`, a permission rule of its own (`x-ofs.permissions`), and a worker that
 `extends` a shared component from the local registry in `components/` beside the factories. Human
@@ -1390,7 +893,7 @@ that has a view's body to draw, and a view's one line and a task's chip need non
 npm run test:browser
 ```
 
-Builds, then drives both pages (`dist/app/page` and the classic `dist/ui/app`) in a real browser with Playwright (a pinned dev dependency), from
+Builds, then drives the page (`dist/app/page`) in a real browser with Playwright (a pinned dev dependency), from
 vitest (`vitest.browser.config.ts`). Not part of `npm test`. The browser is chosen by
 `OFS_UI_BROWSER`: `chrome` (default: the installed Google Chrome; nothing is downloaded),
 `msedge`, or `chromium` (Playwright's own build: run `npx playwright install chromium` first; CI
@@ -1402,52 +905,6 @@ two runs at the same time never share one, and no fixed path is in the tests or 
 (decision 197). The base is preferred for carrying no user name, because the fixture's paths are
 in the screenshots.
 
-The classic page's tests are in `test/browser/app/`. They check each view's content on the fixture home, that markup in a reply shows as text with no
-dialog, that **no request leaves the page's origin** (all others are intercepted and fail the
-test), that there is no CSP violation or console error, that an appended event shows within 2 s
-without a reload, that a gate's answer command can be reached and copied with the keyboard only
-(on the overview and in the inbox), that the inbox's evidence frame runs no script (a script put
-into it does not execute) and makes no request outside the origin, that "not live since" shows
-when the stream stops, and that no view scrolls sideways in a window from 1360 px down to 320 px
-wide, under each built-in theme. For what the page says
-in words: that "Needs you" carries what it counts and the document title the same count, that a
-failed task shows its `ofs retry` command with the note of who may run it, that the
-overview says whether a runner is alive and the header badge names the event feed, that a
-`running` task with no runner says so in the list, on the board and on its page, that the
-Finished column sorts the list and the address keeps the sort, that no status meaning is cut off,
-that Rework is stated in the same words in the list and in the Numbers view, that a task's stage
-summary names who ran each visit and links into the timeline, and that Duration, a cost gap and a
-check with no output all say what they mean. For a task's **documents**: that the block lists them
-with their kind, size, version and who attached them, that the chosen one is shown in a frame with
-an empty `sandbox` attribute and no `allow-scripts`, and that the script inside the fixture's
-mock-up does not run — the page's title, a global on it and the request it would make all stay
-untouched. For the map: that every
-stage of a flat and of a nested blueprint is drawn in its own box, that loops come out as back
-edges, that a stage is reached and opened with the keyboard only and shows its definition, its
-permission rules and its recent visits, that the live counts match the tasks, that zoom and fit
-change the drawing and not the page, that each factory card and the navigation reach it, that a
-checkout whose folder is gone makes it say the machine cannot run the factory while the graph
-stays, that a factory that does not load shows its diagnostics and no graph, and that a review
-stage names its reviewer candidates rather than one model. For the numbers:
-that the fixture's values appear, that each range, scope and split control can be reached and
-worked with the keyboard only and changes the numbers, that a number links to exactly the tasks
-behind it, that a range in which nothing finished says so instead of showing zeros and offers the
-next wider range that has something, that "all" says all time with the first and last finish and
-never 1970, that refused requests are grouped by the class of the request, one line each, with the
-commands behind them, and that a
-command the log holds which carries `<script>` is shown as text. For the measure: that both
-scorers show with their state, their pass rate and their verdicts, that every score of the
-unvalidated one carries "unvalidated", that the run's cells hold the outcomes with the one that did
-not run, that the chart draws a point per configuration with a cost and lists the one without under
-it with the same values in a table, that the judge's cost stands apart, that a run of the list is
-reached and opened with the keyboard only, and that a provider's message holding `<script>` is
-shown as text. For improve: that the fixture's
-patterns show with their counts, candidates first, with the thresholds and the roll-up's members;
-that a candidate's `ofs improve --pattern` command and an open proposal's
-`ofs improve dismiss` command can each be reached and copied with the keyboard only; that one
-proposal opens with its changes, the event links into the task timelines, the diff command and the
-bench commands, and a refused one with its reasons; that a record text holding `<script>` is shown
-as text; and that a factory with no signal says so and what to do next.
 A test of the control room that measures, takes a picture or reads what moves first waits for the page
 to be at rest, in one way (`settled` in `test/browser/next/support.ts`): every font is loaded, no
 read is under way (`data-reading`, above), no animation or transition that ends is running, and no
@@ -1462,36 +919,19 @@ policy, no request leaves the page's origin, a new event shows without a reload,
 no violation of any impact. Those of its frame (`shell*.test.ts`) draw each of its states, walk the
 navigation by keyboard, follow an old address, and read the sidebar and the toast frame by frame.
 
-axe-core runs on each view under each built-in theme, in light and dark, and must
-find no serious or critical violation; it is injected in a separate browser context that bypasses
-the CSP, so the other tests keep the strict policy.
+A run writes screenshots of the states it opens to `test-output/ui-screenshots/` (git-ignored). The
+fixture of a run lives in that run's own temporary folder, whose name holds no personal path, so
+none appears in a screenshot.
 
-Each run writes one screenshot per view, theme and colour scheme to
-`test-output/ui-screenshots/app/<theme>/` (git-ignored). `OFS_UI_DOCS_SCREENSHOTS=1 npm run
-test:browser` also rewrites the screenshots of the classic page this document shows, in
-`docs/images/ui/`: the Default theme in light, as the window first shows each view. The fixture of a run lives in that run's own temporary folder, whose name holds
-no personal path, so none appears in a screenshot. The inbox shot waits until the evidence sheet's
-frame has rendered, so the sheet is in the picture and not an empty slot.
+## Adding a route
 
-## Adding a view to the classic page
+A page asks the server for what it shows, and where no route has it a route is added
+([Adding a page](#adding-a-page) has the rest):
 
-The classic page gets no new view: a page is added to the control room ([Adding a
-page](#adding-a-page)). Until it is deleted, this is how its views are built.
-
-1. **Data.** Add a read-only route in `src/ui/server/api/<name>.ts` (a `Route` with a pattern and
-   a `handle` that returns JSON, or a promise of it) and list it in `ROUTES` in
+1. **The route.** A read-only one in `src/ui/server/api/<name>.ts` (a `Route` with a pattern and
+   a `handle` that returns JSON, or a promise of it), listed in `ROUTES` in
    `src/ui/server/routes.ts`. Read
    through `UiContext` (the `ReadHome` and the per-factory numbers index); never import
    `runtime/api.ts`, `runtime/runtime.ts` or `runtime/human.ts`. Put any new number in
    `src/numbers/` with unit tests. Add the response type to `src/ui/server/api-types.ts`.
-2. **View.** Build it in `ui/src/views/<name>/`, as [`ui/README.md`](../ui/README.md) describes:
-   the view's file, its parts from the component kit, and a `schema.ts` typed by the response type,
-   so the compiler says when the page and the server drift apart. Add its address and its entry in
-   the navigation to `ui/src/shell/routes.ts`, and show it from `ui/src/app.tsx`.
-3. **Rules.** Every text from the API is untrusted: React writes it as text, and nothing writes
-   markup from a string or loads anything from another origin (`ui/`'s gate fails on either). No
-   inline style sets the look; tokens and `data-slot` names do, so themes reach it. Every status shows its shape and label. Every empty state says what to do,
-   with the command. Use the accent colour only for what needs a person. Anything drawn is also
-   available as text, as the map's list of stages is.
-4. **Tests.** An HTTP test in `test/ui/`, the view's own tests in `ui/`, and a browser test in
-   `test/browser/app/` (content, no outside request, axe under every theme in light and dark).
+2. **Its test**, over HTTP, in `test/ui/`.

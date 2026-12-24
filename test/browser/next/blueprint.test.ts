@@ -36,6 +36,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["twenty-stages", /20 stages/],
   ["long-names", /a-scope-with-a-name-that-is-far-longer/],
   ["no-tasks", /7 stages/],
+  ["no-tasks-stage", /No task of this factory has come to this stage/],
   ["fields-absent", /7 stages/],
   ["problems", /Problems\s*1/],
   ["invalid-files", /This blueprint can't be drawn/],

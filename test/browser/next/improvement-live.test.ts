@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { ImproveResponse } from "../../../src/ui/server/api-types.js";
 import { rootRunId } from "../../../src/exec/ids.js";
 import { Store } from "../../../src/exec/store.js";
-import { taskId } from "../app/support-tasks.js";
+import { taskId } from "./fixture.js";
 import { servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
 

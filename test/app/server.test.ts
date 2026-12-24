@@ -1,7 +1,7 @@
 /**
- * What the server of `ofs ui` adds to the one of `ofs ui --classic`. Everything they share is tested
- * by `test/ui/`, which runs against both; here are the page's own addresses, the fonts, a request
- * Hono never sees, and that one module of the server knows the stores.
+ * What the server of `ofs ui` adds to the reading API, which `test/ui/` tests on the same server:
+ * the page's own addresses, the fonts, a request Hono never sees, and that one module of the
+ * server knows the stores.
  */
 import {
   mkdirSync,

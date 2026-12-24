@@ -4,10 +4,10 @@ What slice 0 of [the plan](ui-transition.md) found: which libraries run under th
 Content-Security-Policy, what each needed for that, what the new server costs in memory, and how
 large the built page is. The proof page is now at `/workbench/proof` of `ofs ui`; its tests
 are in `test/browser/next/proof.test.ts`. In the tables `ofs ui --next` is what `ofs ui` starts now,
-and `ofs ui` the page before it (`ofs ui --classic`). The figures below are those of slice 0.
+and `ofs ui` the page before it, which was removed. The figures below are those of slice 0.
 
 **No library was dropped, and the policy was not changed.** The header is the one today's page has
-(`SECURITY_HEADERS` in `src/ui/server/http.ts`, used by both servers). Four libraries needed a
+(`SECURITY_HEADERS` in `src/ui/server/http.ts`). Four libraries needed a
 setting or another way of use, and slices that use them must keep to it.
 
 ## Each library
