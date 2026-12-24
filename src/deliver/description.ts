@@ -18,6 +18,7 @@ import {
   DELIVER_WHY_MAX,
 } from "./settings.js";
 import type { PlanLine } from "./test-plan.js";
+import { DEFAULT_TASK_TAG } from "./tracker.js";
 
 /** The description of one delivery, as the runtime knows it when it writes the body. */
 export interface DeliveryDescription {
@@ -43,6 +44,8 @@ export interface DeliveryDescription {
   testPlan: readonly PlanLine[];
   /** The review section's lines; absent when the factory did not ask for one. */
   review?: readonly string[];
+  /** The tag of the last line, `<tag>: <task id>`; absent for the default one. */
+  taskTag?: string;
 }
 
 /** One key function: a link to its line at the delivered commit, or its place as text. */
@@ -97,10 +100,10 @@ function testPlanSection(description: DeliveryDescription): string[] {
 /**
  * Who wrote the description and which task it belongs to. The last line is a trailer: a forge can
  * take the description as the message of the commit it squashes a pull request into, and the runner
- * finds the task by that line (`src/runtime/found-work-git.ts`, D-found-work-6).
+ * finds the task by that line (`src/runtime/found-work-git.ts`, D-task-tag-2).
  */
-function footer(taskId: string): string {
-  return `Written by the ofs runtime for task ${taskId}: the summary, the approach and the key functions are the delivering stage's own words; the test plan is the runtime's own record.\n\nTask: ${taskId}`;
+function footer(taskId: string, tag = DEFAULT_TASK_TAG): string {
+  return `Written by the ofs runtime for task ${taskId}: the summary, the approach and the key functions are the delivering stage's own words; the test plan is the runtime's own record.\n\n${tag}: ${taskId}`;
 }
 
 /** The whole description of the pull request of a task. */
@@ -117,7 +120,7 @@ export function deliveryBody(description: DeliveryDescription): string {
     description.review === undefined
       ? []
       : ["## Review", ...description.review],
-    [footer(description.taskId)],
+    [footer(description.taskId, description.taskTag)],
   ];
   return `${sections
     .filter((section) => section.length > 0)

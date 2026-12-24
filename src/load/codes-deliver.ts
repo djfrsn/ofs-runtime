@@ -40,6 +40,13 @@ export const DELIVER_CODES = {
     summary:
       "`x-ofs.tracker.url` cannot hold a ticket key: it is not an https address, or it does not hold `{key}` exactly once.",
   },
+  "x-ofs/invalid-task-tag": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.taskTag` is empty, is no text, or holds anything but letters, digits and hyphens.",
+  },
   "x-ofs/deliver-rework": {
     section: "x-ofs",
     by: "code",

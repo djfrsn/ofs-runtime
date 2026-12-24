@@ -118,6 +118,11 @@ export interface DeliverSpec {
    * uses its own sign-in, as it always has. `git push` is never changed by it.
    */
   as?: string;
+  /**
+   * The tag of the description's last line. It is the factory's setting (`x-ofs.taskTag`), which
+   * `stageSettings` adds; absent, the line has the default tag (`tracker.ts`).
+   */
+  taskTag?: string;
 }
 
 const ArtifactsValue = z.union([

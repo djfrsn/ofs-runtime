@@ -49,6 +49,8 @@ export interface ComposeInput {
   stackedOn?: { url: string; number: number } | undefined;
   /** Close the description with the outcome of the factory's own review. */
   review: boolean;
+  /** The tag of the last line, when the factory names one (`x-ofs.taskTag`). */
+  taskTag?: string | undefined;
   /** The worktree of the task, `host/owner/name` of the remote, and the commit being delivered. */
   dir: string;
   repo?: string | undefined;
@@ -99,6 +101,7 @@ function render(
     testPlan: testPlan(events, input.commit, input.heldMerges),
   };
   if (input.repo !== undefined) description.repo = input.repo;
+  if (input.taskTag !== undefined) description.taskTag = input.taskTag;
   const ticket = ticketLine(input.ticket, input.tracker);
   if (ticket !== undefined) description.ticket = ticket;
   // The runtime's own line, from the log: no agent supplies which pull request this one is on.

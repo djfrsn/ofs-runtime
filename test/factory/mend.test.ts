@@ -191,6 +191,10 @@ describe("mend.mjs and what is around the revert", () => {
     ["Fold the t-shirts page", undefined],
     ["Greet louder (task t-abc123)", "t-abc123"],
     ["Merge ofs/fix-t-shirts-t-abc123", "t-abc123"],
+    // The line that names the task counts before a mention of another one.
+    ["Louder, after task t-def456\n\nofs-task: t-abc123", "t-abc123"],
+    ["Louder, after task t-def456\n\nOFS-Task: t-abc123", "t-abc123"],
+    ["Louder, after task t-def456\n\ntask: t-abc123", "t-abc123"],
   ])("reads the task of the commit from its message: %s", (message, task) => {
     const red = m.land(message, { "broken.txt": "x\n" });
     m.gh.script([...redAgain(red), commitAt(m.green, [{}])]);
