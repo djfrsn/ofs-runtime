@@ -6,7 +6,8 @@
  */
 import { useState } from "react";
 import { Button } from "./button.tsx";
-import { languageOf, type SyntaxPiece, useHighlight } from "./syntax.ts";
+import { languageOf, useHighlight } from "./syntax.ts";
+import { Pieces } from "./syntax-text.tsx";
 import "./match-lines.css";
 
 interface MatchLine {
@@ -76,22 +77,6 @@ function moreText({ count }: MatchSide, shown: readonly MatchFile[]): string {
   const more = count - shown.reduce((sum, { lines }) => sum + lines.length, 0);
   return more > 1 ? `${more.toLocaleString("en-US")} more lines` : "Show all";
 }
-
-const Pieces = (props: {
-  readonly text: string;
-  readonly pieces: readonly SyntaxPiece[] | undefined;
-}) =>
-  props.pieces === undefined
-    ? props.text
-    : props.pieces.map(({ from, text, token }) =>
-        token === undefined ? (
-          text
-        ) : (
-          <span key={from} data-token={token}>
-            {text}
-          </span>
-        ),
-      );
 
 function File(props: {
   readonly file: MatchFile;

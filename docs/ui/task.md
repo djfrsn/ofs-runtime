@@ -466,7 +466,7 @@ count of its tests, which the forge does not give.
   kept for them. "Worked for …" and "Open stage" lead to the visit's own page.
 - **The visit's page** (the boards `StageLive`, `StageLive_Open` and `StageLive_Done`) is at
   `?stage=<n>`, `n` being the visit's place among the task's visits. It has a card of what the visit
-  came to (the checks run by run with their output, the requests that were denied, the commits, the
+  came to (the checks run by run with their output, the requests that were denied, a shell command in the colours of its words, the commits, the
   turns with their prompt and reply, who reviewed it and why), every section shut with its count and
   a word beside it ("2 failed", "passed · 2 failed before", "all allowed", "3 denied"), and the
   activity. The activity comes first while the visit runs and under the card once it has ended; the
