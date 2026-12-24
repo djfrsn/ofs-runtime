@@ -25,7 +25,10 @@ import { SpendTabs } from "./spend-tabs.tsx";
 export function Action() {
   return (
     <Row gap="small">
-      <Tooltip text="How the tasks of this factory ended and what they needed. Counts come from each task's log on this machine.">
+      <Tooltip
+        stays
+        text="How the tasks of this factory ended and what they needed. Counts come from each task's log on this machine."
+      >
         <IconButton label="About these metrics" icon={<Icon name="info" />} />
       </Tooltip>
       <Tooltip text="Not built yet">
