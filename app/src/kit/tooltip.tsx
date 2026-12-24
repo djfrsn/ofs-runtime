@@ -21,13 +21,18 @@ export function Tooltip(props: {
   /** Keeps it shown, for the workbench. */
   readonly open?: boolean;
   /**
+   * A press shows it and leaves it shown, for a button whose only work is to say this: a press
+   * on any other control hides its tooltip, since the press did what the words were about.
+   */
+  readonly stays?: boolean;
+  /**
    * Where it is drawn, for a control in a list that may hold nothing else, as a tab in its row:
    * an element outside that list. Beside the control without it.
    */
   readonly within?: RefObject<HTMLElement | null>;
 }) {
   const { text, children, open = false } = props;
-  const { side = "top", disabled = false } = props;
+  const { side = "top", disabled = false, stays = false } = props;
   const [shown, setShown] = useState(false);
   const id = useId();
   const place = useRef<HTMLSpanElement>(null);
@@ -37,6 +42,8 @@ export function Tooltip(props: {
     <Base.Root open={visible} onOpenChange={setShown} disabled={disabled}>
       <Base.Trigger
         render={children}
+        closeOnClick={!stays}
+        onClick={stays ? () => setShown(true) : undefined}
         aria-describedby={visible ? id : undefined}
       />
       {props.within === undefined && (
