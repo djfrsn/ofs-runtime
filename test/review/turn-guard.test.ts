@@ -99,6 +99,37 @@ function decisions(log: LogEvent[]): string[] {
 const EDIT = [{ kind: "edit", path: "src/greet.js" }];
 
 describe("the permission rules of a turn's kind, through the runtime", () => {
+  it("a review builds a copy in the task's scratch folder and changes nothing of the task", async () => {
+    const { home, repo } = await setup();
+    const d = drivers([
+      {
+        kind: "stage",
+        stage: "review",
+        reply: ({ scratch = "" }) => {
+          const copy = join(scratch, "greet.js");
+          writeFileSync(copy, "// measured\n");
+          return {
+            result: { status: "done", outputs: APPROVED },
+            asks: [{ kind: "edit", path: copy }, ...EDIT],
+          };
+        },
+      },
+      ...reviewRules(),
+    ]);
+    const opts = { home, cwd: repo, driverFactory: d.factory };
+    const run = await cli(["run", "Add a greeting"], opts);
+    expect(run.code, run.err + run.out).toBe(0);
+    const log = await logOf(home, taskIdFrom(run.out));
+    expect(decisions(log)).toEqual([
+      "stage review: edit allowed",
+      "stage review: edit denied",
+    ]);
+    expect(log.map((e) => e.type)).not.toContain("turn.changes_undone");
+    const last = log.findLast((e) => e.type === "permission.decided");
+    const { scratch } = d.calls().find((c) => c.review === true) ?? {};
+    expect(last?.payload["reason"]).toContain(`scratch folder is ${scratch}`);
+  });
+
   it("an edge turn's edit and a review's edit are refused, a stage's edit is allowed, even under an override that allows everything", async () => {
     const { home, repo } = await setup({
       permissions: {

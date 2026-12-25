@@ -12,6 +12,7 @@ import type { Json, JsonObject } from "../model/types.js";
 import { EXIT_CODE_DEFAULT, type ExitResult, type RunSpec } from "./config.js";
 import type { OfsEvent } from "./events.js";
 import { slugify, type FactoryPaths } from "./home.js";
+import { SCRATCH_ENV, scratchEnv } from "./scratch.js";
 import { TASK_BASE_ENV } from "./task-base.js";
 
 /**
@@ -42,6 +43,8 @@ export interface CommandContext {
   visitStartedAt: string | undefined;
   /** Latest outputs of each stage of this task. */
   outputs: StageOutputs;
+  /** The task's scratch folder, as `openScratch` returns it. */
+  scratch: string | undefined;
 }
 
 /** The outputs file of one visit of a command stage. */
@@ -162,7 +165,7 @@ const VISIT_STARTED_ENV = "OFS_VISIT_STARTED_AT";
 const STAGE_TIMEOUT_ENV = "OFS_STAGE_TIMEOUT_SECONDS";
 
 /**
- * Variable names `x-ofs.run.env` may not set: the six the runtime owns for every command stage,
+ * Variable names `x-ofs.run.env` may not set: the seven the runtime owns for every command stage,
  * `OFS_TASK_BASE`, which it sets after the cleaned environment is built (`task-base.ts`), the
  * agent-session marker, which is what stops a command the runtime started inside an agent session
  * from answering its own gate (decision 222), `OFS_UNITS`, the units of the work pool the
@@ -176,6 +179,7 @@ export const RESERVED_ENV_NAMES: readonly string[] = [
   "OFS_OUTPUTS_FILE",
   VISIT_STARTED_ENV,
   STAGE_TIMEOUT_ENV,
+  SCRATCH_ENV,
   TASK_BASE_ENV,
   AGENT_SESSION_MARKER,
   // `UNITS_ENV` of `work.ts`, written out so that reading a factory loads nothing of the pool.
@@ -192,12 +196,17 @@ export const RESERVED_ENV_NAMES: readonly string[] = [
  * in code) still cannot move `OFS_OUTPUTS_FILE` or clear the session marker.
  */
 export function commandEnv(spec: RunSpec, context: CommandContext): EnvResult {
-  const env = new Map<string, string>();
+  // The temporary folder is the task's unless the stage names one; `OFS_SCRATCH` always is.
+  const { scratch } = context;
+  const own = scratch === undefined ? {} : scratchEnv(scratch);
+  const env = new Map<string, string>(Object.entries(own));
   for (const [name, value] of Object.entries(spec.env)) {
     const resolved = resolveValue(name, envValue(value), context);
     if ("failed" in resolved) return { failed: resolved.failed };
     env.set(name, resolved.text);
   }
+  env.delete(SCRATCH_ENV);
+  if (scratch !== undefined) env.set(SCRATCH_ENV, scratch);
   env.set("OFS_TASK_ID", context.taskId);
   env.set("OFS_STAGE", context.stage);
   env.set("OFS_TASK_BRANCH", context.branch);

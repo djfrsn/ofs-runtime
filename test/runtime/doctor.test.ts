@@ -3,11 +3,12 @@
  * opens one session per adapter and sends no prompt. The adapters are the scripted ACP agent of
  * `test/harness/fixtures/mock-agent.ts`; no real agent and no model are involved.
  */
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { runCli } from "../../src/cli/program.js";
+import { Store } from "../../src/exec/store.js";
 import {
   defaultConfig,
   readConfig,
@@ -24,6 +25,7 @@ import {
   writeFactory,
   type FactoryFiles,
 } from "./helpers.js";
+import { tamper } from "./verify-helpers.js";
 
 const temp = useTemp();
 
@@ -97,6 +99,39 @@ describe("ofs doctor: where the state lives", () => {
       (await cli(["doctor", "--no-sessions", "--json"], { home })).out,
     );
     expect(report.home).toEqual({ path: home, from: "OFS_HOME" });
+  });
+
+  it("prints its whole report when a factory's state cannot be read, and opens none it need not", async () => {
+    const home = machine();
+    await registerFactory(home);
+    const [entry] = readConfig({ OFS_HOME: home }).factories;
+    const { name, path, id } = present(entry, "the registered factory");
+    Store.open({ name, root: path }, { env: { OFS_HOME: home } }).close();
+    const db = join(home, "factories", id, "state.db");
+    tamper(db, ["UPDATE schema_version SET version = 1000000"]);
+
+    const text = await cli(["doctor", "--no-sessions"], { home });
+    expect(text.code).toBe(1);
+    expect(text.err).toBe("");
+    expect(text.out).toContain("is newer than this runtime");
+    expect(text.out).toContain("some checks failed\n");
+    expect(text.out).toContain(
+      "scratch folders: none; not counted: 1 factory whose state cannot be read\n",
+    );
+    expect(text.out).toContain("command environment");
+    const json = await cli(["doctor", "--no-sessions", "--json"], { home });
+    expect(parseJson(reportSchema, json.out)).toMatchObject({
+      ok: false,
+      scratch: { tasks: 0, bytes: 0, unread: 1 },
+    });
+
+    // A factory whose folder is gone, without a state: looking makes none.
+    rmSync(dirname(db), { recursive: true });
+    rmSync(path, { recursive: true });
+    const gone = await cli(["doctor", "--no-sessions"], { home });
+    expect(gone.out).toContain("the factory folder is gone");
+    expect(gone.out).toContain("scratch folders: none\n");
+    expect(existsSync(db)).toBe(false);
   });
 
   it("shows how long a poll's record is kept: the defaults, then the machine's values", async () => {

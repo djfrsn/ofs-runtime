@@ -31,6 +31,7 @@ choice the spec does not make is marked **Choice**.
 | `visit-limit.ts`, `visit-limit-types.ts` | `x-ofs.atVisitLimit`: the gate the runtime opens at a stage's visit limit, what it shows, what each answer does, the round one `again` or a retry allows, and which stages are in the loop it covers |
 | `run-to.ts`, `run-to-ahead.ts`, `run-to-stop.ts`, `run-to-types.ts` | How far an answer lets a task run: the target as the log says it, whether it is still ahead of the gate, and where the executor stops and which gates it answers ([below](#running-to-a-checkpoint)) |
 | `workspace.ts` | `WorkspaceProvider` and the plain-folder provider |
+| `scratch.ts` | The task's scratch folder: where it is, making it, the variables that name it and the note in a stage's prompt ([below](#the-scratch-folder-of-a-task)) |
 | `fake-agent.ts` | A scripted `AgentDriver` for deterministic tests |
 | `index.ts` | The module's entry: everything above in one import (the reading API in [`events.md`](events.md)) |
 
@@ -452,7 +453,9 @@ for the stage that plans a fix from a review ([review-loop.md](review-loop.md)).
 **The permission rules of the turn's kind** ([harness.md](harness.md#permission-policy)).
 The driver decides each permission request by the turn in flight: an edge, gate
 or judge turn may read and search inside the workspace and nothing else; the turn
-of a review stage or of a delivering stage may not edit, delete or move. An
+of a review stage, of a delivering stage or of a read-only one may not edit, delete or
+move, except in [the task's scratch folder](#the-scratch-folder-of-a-task) and the machine's
+temporary folder: a reviewer can build a copy of the old code there and measure it. An
 override cannot loosen this. These
 rules only reach an agent that asks; Codex and OpenCode, as configured by the
 built-in presets, do not ask ([harness.md](harness.md#what-each-adapter-asks-about)),
@@ -890,9 +893,12 @@ What the command gets instead:
 | `OFS_STAGE_TIMEOUT_SECONDS` | The stage's `timeoutSeconds`: how long this run may last before it is killed |
 | `OFS_TASK_BASE` | The task's base ([below](#the-base-a-command-is-given)); absent when the log holds none for the repository the command runs in |
 | `OFS_HOME` | The home of the runtime that runs the command |
+| `OFS_SCRATCH` | [The task's scratch folder](#the-scratch-folder-of-a-task) |
+| `TMPDIR`, `TMP`, `TEMP` | The scratch folder too |
 | `PATH` | The machine's, with a folder first that holds the runtime's own CLI as `ofs` ([config.md](config.md#what-a-command-the-runtime-runs-sees-and-why)) |
 
-`x-ofs.run.env` **adds** more; it cannot replace the variables above other than `PATH`, nor
+`x-ofs.run.env` **adds** more; it cannot replace the variables above other than `PATH` and the three of
+the temporary folder, nor
 the agent-session marker (decision 222); a `PATH` it sets still gets that folder first. Naming one of them is refused at
 `ofs validate` (`x-ofs/run-reserved-env-name`), and the runtime sets its own
 values after the stage's, so a graph that reaches the executor without that check
@@ -2328,6 +2334,38 @@ for about a second and then fails with git's message; any other error is reporte
 once (D-worktree-race-1, D-worktree-race-2). In `prepare`, a lock that is still there then
 is waited for, or removed when it is dead ([Git locks](#git-locks)). A preparation that failed after git made
 the task's branch is continued on that branch by the next one.
+
+### The scratch folder of a task
+
+Each task has one folder for what is not part of its change: a copy of the repository at another
+commit, a benchmark, its results (D-scratch-1). `prepareWorkspace` makes it with the workspace
+(`src/exec/scratch.ts`), and it is made again before a turn or a command stage when an agent
+removed it.
+
+| The task's workspace | Its scratch folder |
+| --- | --- |
+| git worktrees | `.scratch` in the task's workspace folder, beside the worktrees |
+| a plain folder | `$OFS_HOME/factories/<id>/scratch/<task>`, because the workspace folder is what the task delivers |
+
+- **Who may use it.** Every agent turn of a stage, also one that
+  [may not change files](#turns-that-may-not-change-files), and every command stage. An edge, a gate
+  and a judge turn may not. The permission rules are in [harness.md](harness.md#the-scratch-folder).
+- **How it is found.** `OFS_SCRATCH` names it. `TMPDIR`, `TMP` and `TEMP` name it too.
+  The first prompt a stage gives a conversation says where the folder is, how long it lasts and that
+  nothing in it is delivered. Checks, `openIf` commands, `x-ofs.setup` and `x-ofs.finally` steps and
+  proof commands do not get `OFS_SCRATCH` and keep the machine's temporary folder.
+- **How long it lasts.** Until the workspace is removed. No end of a turn, a round or a run clears it,
+  so a later stage, a later round and a retry find what an earlier turn left.
+  [`ofs clean`](cli.md#ofs-clean-task----finished---force---json) removes it with the task's last
+  worktree, and keeps it while a worktree is kept. A benchmark trial's goes with the trial's worktree.
+- **What it holds is not the task's work.** It is in no worktree, so nothing in it is committed, and
+  the guard by result does not look at it.
+- **Its size** has no limit. `ofs show` says what one task's folder holds, and `ofs doctor` what they
+  hold together.
+
+A socket's path may be about 100 characters long on macOS and Linux. The names are short for that
+reason, and a home with a long path can still make `TMPDIR` too long for a tool that puts a socket
+there. Give the command another one (`x-ofs.run.env`, or `adapters.<type>.env` for an agent).
 
 ## Fake agent
 
