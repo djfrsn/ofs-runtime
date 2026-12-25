@@ -7,11 +7,17 @@
  * no such part: the frame draws it while the page's code is still loading.
  */
 import type { Page } from "playwright";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { expectClean, setup, type Setup, watchedPage } from "../helpers.js";
 import { openGate } from "./load-support.js";
 
 const NO_MORE = async () => {};
+
+/**
+ * How often a page is looked at for the part. Playwright's own `waitFor` looks after 270 ms and
+ * then only after 770 and 1,270, so a part that came at 280 was measured half a second late.
+ */
+const LOOK = { interval: 20, timeout: 30_000 };
 
 /** The question of the gate a task of the fixture waits at: the Inbox of the first view has it. */
 const FIRST_VIEW = 'main :text("Ship this change to the storefront?")';
@@ -39,7 +45,11 @@ async function opened(
   try {
     const start = Date.now();
     await w.page.goto(s.base + address);
-    await w.page.locator(part).first().waitFor();
+    const first = w.page.locator(part).first();
+    await vi.waitFor(async () => {
+      if (!(await first.isVisible()))
+        throw new Error(`no ${part} at ${address}`);
+    }, LOOK);
     const ms = Date.now() - start;
     await body(w.page);
     await expectClean(w);

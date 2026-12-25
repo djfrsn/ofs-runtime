@@ -169,6 +169,8 @@ const TASK_SECTION: DrawnSection = {
     "Checks: of a commit the task did not push",
     "Checks: never read",
     "Checks: read before the forge was out of reach",
+    "Checks: read some minutes ago, and being read again",
+    "A landed change before the forge has answered",
     "Checks: more than fifteen",
     "A pull request that was merged",
     "A pull request that was closed",
