@@ -11,16 +11,16 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { SECURITY_HEADERS } from "../../src/ui/server/http.js";
+import { BESIDE } from "../helpers/beside.js";
 import { http } from "../ui/helpers.js";
 import { cli, parseJson, personEnv } from "./helpers.js";
 import {
   finished,
   forget,
-  heldAgent,
   interrupt,
   listening,
+  runners,
   queued,
-  start,
   temp,
 } from "./serve-helpers.js";
 
@@ -34,8 +34,11 @@ const statusOf = (body: string, task: string): string[] =>
     .tasks.filter((t) => t.id === task)
     .map((t) => t.status);
 
-describe("ofs start --serve: one process", () => {
-  it("runs a task and shows it, and one signal ends both after the running step", async () => {
+describe("ofs start --serve: one process", BESIDE, () => {
+  it("runs a task and shows it, and one signal ends both after the running step", async ({
+    onTestFinished,
+  }) => {
+    const { heldAgent, start } = runners(onTestFinished);
     const { home, task } = await queued();
     const agent = heldAgent();
     const started = start(["--serve", "--port", "0"], home, {
@@ -71,7 +74,10 @@ describe("ofs start --serve: one process", () => {
     expect(next.out).toContain("control room stopped");
   });
 
-  it("keeps every rule of the server while the runner runs beside it", async () => {
+  it("keeps every rule of the server while the runner runs beside it", async ({
+    onTestFinished,
+  }) => {
+    const { heldAgent, start } = runners(onTestFinished);
     const { home, task } = await queued();
     const agent = heldAgent();
     const started = start(["--serve", "--port", "0"], home, {
@@ -131,7 +137,10 @@ describe("ofs start --serve: one process", () => {
     await started.said(new RegExp(`${task} waiting_gate`));
   });
 
-  it("ends on a signal while a page follows the event stream", async () => {
+  it("ends on a signal while a page follows the event stream", async ({
+    onTestFinished,
+  }) => {
+    const { start } = runners(onTestFinished);
     const started = start(["--serve", "--port", "0"], temp("home"));
     const port = await started.port();
     const closed = new Promise<void>((streamClosed, reject) => {
@@ -147,7 +156,8 @@ describe("ofs start --serve: one process", () => {
     expect(await listening(port)).toBe(false);
   });
 
-  it("ends both on ofs stop", async () => {
+  it("ends both on ofs stop", async ({ onTestFinished }) => {
+    const { start } = runners(onTestFinished);
     const home = temp("home");
     const started = start(["--serve", "--port", "0"], home);
     const port = await started.port();
@@ -163,7 +173,7 @@ describe("ofs start --serve: one process", () => {
   });
 });
 
-describe("ofs start --serve: when one of the two cannot start", () => {
+describe("ofs start --serve: when one of the two cannot start", BESIDE, () => {
   it("starts no runner when the port is taken", async () => {
     const home = temp("home");
     const blocker = createServer();

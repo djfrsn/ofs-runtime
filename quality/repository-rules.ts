@@ -23,6 +23,7 @@ export const REPOSITORY_RULES = {
   "test/guarantees/docs.test.ts": "what guarantees/ imports and its document",
   "test/hermetic-env.test.ts": "no test reads an agent's marker",
   "test/improve/imports.test.ts": "what src/improve may import",
+  "test/load/schemas.test.ts": "every schema shipped here is a valid one",
   "test/mcp/imports.test.ts": "what the MCP server may import",
   "test/mcp/plugin.test.ts": "the plugin's files agree with the server",
   "test/plugins/pull-request-outcomes-apart.test.ts":
