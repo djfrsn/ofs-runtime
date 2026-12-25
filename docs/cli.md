@@ -1536,8 +1536,8 @@ Two commands need a word about it. **`ofs resolve`** carries two things in one a
 336), and a key is not a shape a factory folder can be told from, so `--note` — required for a
 task and meaningless for a factory — is what says the argument is a task:
 `ofs resolve 0.2.5-2 --note "finished by hand"`. **`ofs score`** has subcommands called `list`,
-`agreement`, `repeat` and `last`, which the argument parser reads first, so those four keys name their
-task through the flag instead: `ofs score --task agreement`.
+`agreement`, `repeat` and `last`, which the argument parser reads first, so a task with one of those four
+keys is named by its id: `ofs score t-a1b2c3`.
 
 ### `ofs show <task> [--json] [--times] [--wide]`
 
@@ -2160,8 +2160,7 @@ the code, why. See [`measure.md`](measure.md#what-the-judge-reads).
 
 The task is named by its id or by a ticket key only one task of the factory carries
 ([above](#naming-a-task-by-its-ticket-key)). A key this command reads as a subcommand of its own —
-`list`, `agreement`, `repeat` or `last` — is passed as **`--task`**, which names the task instead of the
-argument: `ofs score --task agreement`. A key several of the factory's tasks carry is a usage error
+`list`, `agreement`, `repeat` or `last` — names no task here; use the task's id. A key several of the factory's tasks carry is a usage error
 (exit 2) that lists them, as it is everywhere else.
 
 ### `ofs score list [--factory F] [--json]`

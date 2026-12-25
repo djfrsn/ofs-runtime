@@ -27,10 +27,11 @@ import { GradeVeil } from "../../measure/veil.js";
 import { LookupError, storedTicket, taskNamed } from "../../runtime/records.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
+import { oldSpelling } from "../old-spelling.js";
 import { taskName } from "../shared.js";
 
 export interface ScoreFlags {
-  /** The task, when it is given as a flag instead of the argument (`--task`). */
+  /** The task by the old spelling, `--task`. */
   task?: string;
   scorer?: string;
   factory?: string;
@@ -192,7 +193,7 @@ export async function scoreAction(
   const { io, setExitCode } = context;
   const named = opts.task ?? task;
   if (named === undefined) {
-    io.stderr("error: ofs score needs a task (an argument or --task)\n");
+    io.stderr("error: ofs score needs a task: ofs score <task>\n");
     setExitCode(EXIT.usage);
     return;
   }
@@ -212,6 +213,8 @@ export async function scoreAction(
     async (f) => {
       // A task id, or a ticket key only one task of this factory carries (decision 403).
       const taskId = taskNamed(f.store, named, f.factory.name).id;
+      if (opts.task !== undefined)
+        oldSpelling(io, "ofs score --task", `ofs score ${taskId}`);
       // What the result calls the task: its id with its key beside it, as every reader does.
       const label = taskName(taskId, storedTicket(f.store, taskId));
       const driver = f.createDriver({ kind: "judge" });

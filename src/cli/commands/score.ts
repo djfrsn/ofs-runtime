@@ -29,11 +29,12 @@ export function createScoreCommand(deps?: MeasureDeps): CliCommand {
         )
         .argument(
           "[task]",
-          "task id, e.g. t-k3m9qa, or a ticket key only one task of the factory carries (--task for a key this command reads as a subcommand: list, agreement, repeat or last)",
+          "task id, e.g. t-k3m9qa, or a ticket key only one task of the factory carries (the task id for a key this command reads as a subcommand: list, agreement, repeat or last)",
         )
-        .option(
-          "--task <task>",
-          "the task to score, instead of the argument: the way to name a task whose ticket key is a subcommand of this command (list, agreement, repeat or last)",
+        .addOption(
+          program
+            .createOption("--task <task>", "old spelling of the argument")
+            .hideHelp(),
         )
         .option("--scorer <name>", "only this scorer (slug or name)")
         .option(
