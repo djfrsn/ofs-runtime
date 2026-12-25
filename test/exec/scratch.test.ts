@@ -140,7 +140,7 @@ describe("the scratch folder of a task", () => {
         kind: "stage",
         reply: (turn) => {
           const scratch = scratchOf(turn);
-          seen.push(readdirSync(scratch).filter((name) => name !== "tmp"));
+          seen.push(readdirSync(scratch));
           const { stage, visit } = turn.meta;
           writeFileSync(join(scratch, `${stage}-${visit}`), "");
           const fails = broken && visit === 2;
@@ -224,7 +224,7 @@ describe("the scratch folder of a task", () => {
 });
 
 describe("a command stage (AC4)", () => {
-  it("has the folder, and its temporary folder lies in it", async () => {
+  it("has the folder, also as its temporary folder", async () => {
     const { store, executor, task } = start([onwards, done], {
       run: `node -e "const fs=require('fs');fs.writeFileSync(require('os').tmpdir()+'/left.txt','x');fs.writeFileSync(process.env.OFS_OUTPUTS_FILE,JSON.stringify({scratch:process.env.OFS_SCRATCH}))"`,
     });
@@ -234,7 +234,7 @@ describe("a command stage (AC4)", () => {
       join(store.paths.workspaces, task.id, ".scratch"),
     );
     expect(store.outputs(task.id)["measure"]?.outputs).toEqual({ scratch });
-    expect(readFileSync(join(scratch, "tmp", "left.txt"), "utf8")).toBe("x");
+    expect(readFileSync(join(scratch, "left.txt"), "utf8")).toBe("x");
   });
 
   it("keeps a temporary folder its stage names, and never another scratch folder", () => {

@@ -1,12 +1,14 @@
 /** The work of `ofs doctor`; `src/cli/commands/doctor.ts` declares the command. */
+import { existsSync } from "node:fs";
 import { checkConfigured, checkMachine } from "../../doctor/checks.js";
 import type { DoctorCheck, DoctorHost } from "../../doctor/types.js";
 import { commandEnvNames } from "../../exec/command-env.js";
+import { factoryPaths } from "../../exec/home.js";
+import { Store } from "../../exec/store.js";
 import {
   FactoryNotRunnableError,
   type Runtime,
 } from "../../runtime/runtime.js";
-import { allStores } from "../../runtime/records.js";
 import { sizeText, taskScratch } from "../../runtime/scratch.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
@@ -52,24 +54,48 @@ function runtimeHost(runtime: Runtime, offline: boolean): DoctorHost {
 interface ScratchTotal {
   tasks: number;
   bytes: number;
+  /** Factories whose state could not be read, so that their tasks are not counted. */
+  unread: number;
 }
 
 /**
  * How many tasks have a scratch folder on this home, and what they hold together. Not a check: the
  * checks are the control room's too, and adding up the folders is too slow for a page.
+ *
+ * Each state is opened for reading alone, so that looking makes and migrates none, and one that
+ * cannot be read costs its own tasks and not the report.
  */
 function scratchTotal(runtime: Runtime): ScratchTotal {
-  const folders = allStores(runtime).flatMap(({ store }) =>
-    store.listTasks().flatMap((task) => taskScratch(store, task.id) ?? []),
-  );
-  const bytes = folders.reduce((sum, folder) => sum + folder.bytes, 0);
-  return { tasks: folders.length, bytes };
+  const total: ScratchTotal = { tasks: 0, bytes: 0, unread: 0 };
+  for (const { name, path } of runtime.factories()) {
+    try {
+      const paths = factoryPaths({ name, root: path }, runtime.env);
+      if (!existsSync(paths.stateDb)) continue;
+      const store = Store.openReadOnly(paths);
+      try {
+        const folders = store
+          .listTasks()
+          .flatMap((task) => taskScratch(store, task.id) ?? []);
+        total.tasks += folders.length;
+        for (const { bytes } of folders) total.bytes += bytes;
+      } finally {
+        store.close();
+      }
+    } catch {
+      total.unread += 1;
+    }
+  }
+  return total;
 }
 
 function scratchLine(total: ScratchTotal): string {
-  if (total.tasks === 0) return "scratch folders: none\n";
+  const unread =
+    total.unread === 0
+      ? ""
+      : `; not counted: ${total.unread} ${total.unread === 1 ? "factory" : "factories"} whose state cannot be read`;
+  if (total.tasks === 0) return `scratch folders: none${unread}\n`;
   const tasks = `${total.tasks} task${total.tasks === 1 ? "" : "s"}`;
-  return `scratch folders: ${tasks}, ${sizeText(total.bytes)} together (ofs show <task> says what one holds; ofs clean removes a finished task's)\n`;
+  return `scratch folders: ${tasks}, ${sizeText(total.bytes)} together (ofs show <task> says what one holds; ofs clean removes a finished task's)${unread}\n`;
 }
 
 function printChecks(

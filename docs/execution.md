@@ -894,7 +894,7 @@ What the command gets instead:
 | `OFS_TASK_BASE` | The task's base ([below](#the-base-a-command-is-given)); absent when the log holds none for the repository the command runs in |
 | `OFS_HOME` | The home of the runtime that runs the command |
 | `OFS_SCRATCH` | [The task's scratch folder](#the-scratch-folder-of-a-task) |
-| `TMPDIR`, `TMP`, `TEMP` | The folder `tmp` in the scratch folder |
+| `TMPDIR`, `TMP`, `TEMP` | The scratch folder too |
 | `PATH` | The machine's, with a folder first that holds the runtime's own CLI as `ofs` ([config.md](config.md#what-a-command-the-runtime-runs-sees-and-why)) |
 
 `x-ofs.run.env` **adds** more; it cannot replace the variables above other than `PATH` and the three of
@@ -2337,7 +2337,7 @@ removed it.
 - **Who may use it.** Every agent turn of a stage, also one that
   [may not change files](#turns-that-may-not-change-files), and every command stage. An edge, a gate
   and a judge turn may not. The permission rules are in [harness.md](harness.md#the-scratch-folder).
-- **How it is found.** `OFS_SCRATCH` names it. `TMPDIR`, `TMP` and `TEMP` name the folder `tmp` in it.
+- **How it is found.** `OFS_SCRATCH` names it. `TMPDIR`, `TMP` and `TEMP` name it too.
   The first prompt a stage gives a conversation says where the folder is, how long it lasts and that
   nothing in it is delivered. Checks, `openIf` commands, `x-ofs.setup` and `x-ofs.finally` steps and
   proof commands do not get `OFS_SCRATCH` and keep the machine's temporary folder.

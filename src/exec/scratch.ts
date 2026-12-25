@@ -32,20 +32,20 @@ export function taskScratchPath(
     : join(paths.dir, "scratch", taskId);
 }
 
-/** The temporary folder inside a scratch folder. Short: some tools make sockets in it. */
-export const temporaryIn = (scratch: string): string => join(scratch, "tmp");
-
 /**
- * Makes the folder and the temporary folder in it, when they are not there (an agent may have
- * removed them), and returns its path with the links above it resolved. The folder itself is not
+ * Makes the folder when it is not there (an agent may have removed it), and returns its path with the links above it resolved. The folder itself is not
  * resolved: a link in its place would make another folder the scratch folder.
  */
 export function openScratch(scratch: string): string {
-  mkdirSync(temporaryIn(scratch), { recursive: true });
+  mkdirSync(scratch, { recursive: true });
   return join(realpathSync.native(dirname(scratch)), basename(scratch));
 }
 
-/** What a process that works for the task is given: the folder, and its temporary folder in it. */
+/**
+ * What a process that works for the task is given. The folder itself is the temporary folder and not
+ * one in it: some tools make sockets there, whose path must be short, and an agent whose own sandbox
+ * lets it write in its workspace and in `TMPDIR` can then write in all of the folder.
+ */
 interface ScratchVariables {
   [SCRATCH_ENV]: string;
   TMPDIR: string;
@@ -55,18 +55,17 @@ interface ScratchVariables {
 }
 
 export function scratchEnv(scratch: string): ScratchVariables {
-  const temporary = temporaryIn(scratch);
   return {
     [SCRATCH_ENV]: scratch,
-    TMPDIR: temporary,
-    TMP: temporary,
-    TEMP: temporary,
+    TMPDIR: scratch,
+    TMP: scratch,
+    TEMP: scratch,
   };
 }
 
 /** What a stage's agent is told of the folder. */
 const scratchNote = (scratch: string): string =>
-  `The task has a scratch folder, \`${scratch}\` (\`${SCRATCH_ENV}\` in your commands, whose temporary folder is inside it): read and write anything there, such as a copy of the repository at another commit to build, test or measure, also when you may not change the task's files. Prefer it to \`/tmp\`, and use it when a path elsewhere is refused. It lasts until the task's workspace is removed, every stage of the task sees the same folder, and nothing in it is committed or delivered.`;
+  `The task has a scratch folder, \`${scratch}\` (\`${SCRATCH_ENV}\` in your commands): read and write anything there, such as a copy of the repository at another commit to build, test or measure, also when you may not change the task's files. Prefer it to \`/tmp\`, and use it when a path elsewhere is refused. It lasts until the task's workspace is removed, every stage of the task sees the same folder, and nothing in it is committed or delivered.`;
 
 /**
  * A stage's prompt with the note, once per conversation: not when an earlier prompt of it already

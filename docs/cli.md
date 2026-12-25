@@ -409,7 +409,7 @@ above).
 
 After the checks, the line `scratch folders` says how many tasks have a scratch folder on this home
 and how much they hold together (`3 tasks, 4.2 GB together`), or `none`; with `--json` it is
-`scratch`. It is no check, because there is no limit, and the control room does not show it.
+`scratch`. A factory whose state cannot be read is left out, and the line says how many are (`unread`). It is no check, because there is no limit, and the control room does not show it.
 
 Under a heading of its own it then prints, by name and never by value, the variables a command
 the runtime runs for a factory (a check, a gate's `openIf`) would be given on this machine, so a
@@ -431,7 +431,7 @@ all checks passed
 ```
 
 With `--json`: `{ ok, home: { path, from }, sessions: [{ adapter, ok, models?, error?, used }],
-checks: [{ status, check, detail }], scratch: { tasks, bytes }, commandEnv: [name] }`. `sessions` is empty with
+checks: [{ status, check, detail }], scratch: { tasks, bytes, unread }, commandEnv: [name] }`. `sessions` is empty with
 `--no-sessions` and with `--offline`.
 
 A line **`default branch checks`** says whether CI is green on the default branch, one line for

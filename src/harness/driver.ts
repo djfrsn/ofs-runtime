@@ -368,7 +368,12 @@ export class AcpAgentDriver implements AgentDriver {
       cwd,
       env: { ...this.parentEnv, ...adapter.env },
     });
-    const decision = decideTurnPermission(this.policy, query, request, saved);
+    const decision = decideTurnPermission(
+      this.policy,
+      query,
+      { ...request, tmpdir: adapter.env?.["TMPDIR"] },
+      saved,
+    );
     const answer = permissionAnswer(decision, params.options);
     collector.recordPermission(tool, answer);
     this.emit?.({

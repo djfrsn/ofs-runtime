@@ -8,7 +8,7 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { openScratch, temporaryIn } from "../../src/exec/scratch.js";
+import { openScratch } from "../../src/exec/scratch.js";
 import { SCRATCH_HINT } from "../../src/model/commands.js";
 import { AcpAgentDriver } from "../../src/harness/driver.js";
 import {
@@ -39,10 +39,7 @@ const HELD: Turn[] = [
 const PLACES = {
   worktree: path.join(WORKTREE, "src", "a.ts"),
   scratch: path.join(SCRATCH, "old", "src", "a.ts"),
-  "the scratch folder's temporary folder": path.join(
-    temporaryIn(SCRATCH),
-    "x.json",
-  ),
+  "the scratch folder's top": path.join(SCRATCH, "x.json"),
   "/tmp": path.resolve("/tmp/ofs-bench/x.mjs"),
   "the system's temporary folder": path.join(tmpdir(), "ofs-bench", "x.mjs"),
   "another task's worktree": path.join(TASKS, "t-other", "web", "a.ts"),
@@ -123,6 +120,18 @@ describe("commands (AC1)", () => {
     // The way back out of the folder, by path: a command's is read so on POSIX alone.
     const paths = [`${SCRATCH}/../../t-other/web/a.ts`];
     expect(ask({ kind: "delete", paths }, STAGE).action).toBe("deny");
+  });
+
+  it("$TMPDIR is the folder the machine's config names for the agent, when it names one", () => {
+    const tmpdirs = path.resolve("/srv/agent-tmp");
+    const by: Turn = { ...STAGE, tmpdir: tmpdirs };
+    expect(run("rm -rf $TMPDIR/x", by).action).toBe("allow");
+    const edit = { kind: "edit", paths: [path.join(tmpdirs, "x")] };
+    expect(ask(edit, by).action).toBe("allow");
+    expect(ask(edit, STAGE).action).toBe("deny");
+    // One folder up is not in it, as it would be if the variable were read as the scratch folder.
+    const up = `rm -rf $TMPDIR/../user/code`;
+    if (process.platform !== "win32") expect(run(up, by).action).toBe("deny");
   });
 
   it("the other rules hold in the folder as anywhere", () => {
@@ -234,9 +243,7 @@ writeFileSync(${JSON.stringify(said)}, JSON.stringify([process.env.OFS_SCRATCH, 
       }
       return readFileSync(said, "utf8");
     };
-    expect(await seen({})).toBe(
-      JSON.stringify([scratch, temporaryIn(scratch)]),
-    );
+    expect(await seen({})).toBe(JSON.stringify([scratch, scratch]));
     const own = homedir();
     expect(await seen({ TMPDIR: own, TEMP: own, TMP: own })).toBe(
       JSON.stringify([scratch, own]),

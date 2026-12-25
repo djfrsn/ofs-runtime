@@ -5,7 +5,7 @@
  */
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
-import { SCRATCH_ENV, temporaryIn } from "../exec/scratch.js";
+import { SCRATCH_ENV } from "../exec/scratch.js";
 import { SCRATCH_HINT } from "../model/commands.js";
 import type {
   PermissionDecision,
@@ -14,9 +14,12 @@ import type {
 } from "./permissions.js";
 import { commandPaths, isBeside, locate } from "./permissions-paths.js";
 
-/** The machine's temporary folders. A variable that names the root or the home names none. */
-function temporaryFolders(): string[] {
-  return ["/tmp", tmpdir()]
+/**
+ * The machine's temporary folders, and the agent's own (`agentTmpdir`). A variable that names the
+ * root or the home names none.
+ */
+function temporaryFolders(agentTmpdir: string): string[] {
+  return ["/tmp", tmpdir(), agentTmpdir]
     .map((p) => path.resolve(p))
     .filter((p) => p !== path.parse(p).root && p !== homedir());
 }
@@ -31,18 +34,23 @@ function writtenOut(command: string, name: string, value: string): string {
   return command.replace(used, () => value);
 }
 
-/** The request of a turn that has a scratch folder: with these places, and its variables written out. */
+/**
+ * The request of a turn that has a scratch folder: with these places, and its variables written out.
+ * `agentTmpdir` is the `TMPDIR` the machine's config gives the agent; without one it is the folder.
+ */
 export function withScratch(
   query: PermissionQuery,
   scratch: string | undefined,
+  agentTmpdir: string | undefined,
 ): PermissionQuery {
   if (scratch === undefined) return query;
-  const placed = { ...query, scratch, temporary: temporaryFolders() };
+  const tmp = agentTmpdir ?? scratch;
+  const placed = { ...query, scratch, temporary: temporaryFolders(tmp) };
   if (query.command === undefined) return placed;
   const command = writtenOut(
     writtenOut(query.command, SCRATCH_ENV, scratch),
     "TMPDIR",
-    temporaryIn(scratch),
+    tmp,
   );
   if (command === query.command || query.kind !== "execute") return placed;
   const read = new Set(commandPaths(query.command));

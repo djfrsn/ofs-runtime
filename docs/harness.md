@@ -658,14 +658,16 @@ inside it (`permissions-scratch.ts`, D-scratch-2):
 So a file tool may read and write there, and a command may name them in a redirect, an `rm` or an
 `mv`. Links are resolved first: a link in the scratch folder that leads elsewhere is judged by where
 it leads. In a command, `$OFS_SCRATCH`, `${OFS_SCRATCH}`, `$TMPDIR` and `${TMPDIR}` are read as the
-folders they name, unless the same line also names the variable without the `$`, because it may set it.
+folders they name in the agent's process, unless the same line also names the variable without the `$`, because it may set it.
 Any other variable, and `$(mktemp -d)`, still counts as outside for a command that writes or
 deletes. Every other rule holds there as anywhere: a push is refused, and so is what a factory's own
 deny rule matches.
 
-The agent's process gets `OFS_SCRATCH`, and `TMPDIR`, `TMP` and `TEMP` that name the folder `tmp` in
-it, so what a tool writes to the system's temporary folder lies in the scratch folder. A `TMPDIR`
-under `adapters.<type>.env` in the machine config wins.
+The agent's process gets `OFS_SCRATCH`, and `TMPDIR`, `TMP` and `TEMP` that name the
+same folder, so what a tool writes to the system's temporary folder lies in the scratch folder. A
+`TMPDIR` under `adapters.<type>.env` in the machine config wins, and the folder it names is then a
+temporary folder to the rules too. On macOS, `mktemp` without a template, or with `-t`, uses the user's own temporary folder of the
+system before `TMPDIR`: that is allowed, and lies outside the scratch folder.
 
 A refusal of a turn that has the folder ends with `; the task's scratch folder is <path>` when the
 request was refused for the place it reaches or by the rule of the turn's kind. It is in the recorded

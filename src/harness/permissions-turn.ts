@@ -43,6 +43,8 @@ interface TurnOfRequest {
   readOnly?: boolean | undefined;
   /** The task's scratch folder, when the turn has one. */
   scratch?: string | undefined;
+  /** The `TMPDIR` the machine's config gives the agent, which wins over the scratch folder. */
+  tmpdir?: string | undefined;
 }
 
 const READ_ONLY_KINDS: ReadonlySet<TurnKind> = new Set([
@@ -124,6 +126,7 @@ export function decideTurnPermission(
   const query = withScratch(
     asked,
     turnAccess(turn) === "read-only" ? undefined : turn.scratch,
+    turn.tmpdir,
   );
   return namingScratch(decide(policy, query, turn, savedOutput), policy, query);
 }
