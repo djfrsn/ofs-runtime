@@ -1178,3 +1178,19 @@ every task was built, tried by hand on this machine, and taken out before it lan
   `ofs exec --weight all`; [guarantees.md](guarantees.md#from-a-factory) says what that does not cover.
 - **What came of it:** `scripts/startup-time.mjs` gave the time of a command that failed as if it had
   run. It fails now.
+
+## A red browser suite starts a task: built, not run on the forge
+
+On 2026-12-24 pull request 334 added a state to the task page that the list the browser test compares
+with did not have. The browser suite is not a required check, so nothing stopped it: the suite was
+red on main from e594707d (21:04 UTC) to 0a3f6f80 (23:50 UTC), over 14 finished runs, until a person
+looked, and pull request 354 mended it. The workflow had said so, in issue 321. But that issue had no
+label, so the poll never saw it; it held a line and a link for each red run; and nothing closed it, so
+it had stayed open through the green runs before.
+
+The workflow now writes the issue as a request with the label `factory`, comments on it while the
+suite stays red, and closes it when the suite is green
+([quality.md](quality.md#a-red-browser-suite-starts-a-task)). So "opens an issue and starts no task",
+further up, no longer holds. It has run in tests only, against a fake forge: no red run on main has
+opened such an issue yet. The nightly exploration (`.github/workflows/bombadil.yml`) is left as it
+was: it opens no issue, and its findings are in another form than a test report.
