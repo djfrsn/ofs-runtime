@@ -75,6 +75,12 @@ async function readAfter(
   return { at, ended, ...(reading && { reading }), failed, asking: false };
 }
 
+/** The last reading of a pull request that worked, however old. The forge is not asked. */
+export const lastReading = (
+  ctx: UiContext,
+  url: string,
+): ForgeReading | undefined => kept.get(ctx)?.get(url)?.reading;
+
 /**
  * What is known of a pull request now, at once. Where that was read too long ago, or before
  * `notBefore`, the forge is asked, and a later call has what it said.

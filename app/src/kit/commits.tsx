@@ -5,6 +5,7 @@
  */
 import { type ReactNode, useId, useState } from "react";
 import "./commits.css";
+import { FileName } from "./file-name.tsx";
 import { RecordIcon } from "./record-icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
@@ -54,6 +55,8 @@ export const ChangeCard = (props: {
 /** A file that was changed. Its lines are not shown yet: the mark that would open them is off. */
 export const FileRow = (props: {
   readonly path: string;
+  /** Its path as the way to it (`file-name.tsx`); the path as text without it. */
+  readonly name?: ReactNode;
   readonly lines?: Lines | undefined;
 }) => (
   <li className="ofs-commits-row">
@@ -67,8 +70,8 @@ export const FileRow = (props: {
         <span className="kit-spoken">Show the lines of {props.path}</span>
       </button>
     </Tooltip>
-    <span className="ofs-commits-path" title={props.path}>
-      {props.path}
+    <span className="ofs-commits-path">
+      {props.name ?? <FileName text={props.path} />}
     </span>
     {props.lines !== undefined && <LineCounts {...props.lines} />}
   </li>

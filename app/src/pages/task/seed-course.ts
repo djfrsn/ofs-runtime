@@ -22,6 +22,7 @@ import {
   state,
   waiting,
 } from "./seed-course-parts.ts";
+import { withEditor } from "./seed-editor.ts";
 import { SOME_PASSED } from "./seed-pulls.ts";
 
 const long = delivered("t-pull9", 11);
@@ -122,80 +123,90 @@ export const COURSE_STATES: readonly (readonly [string, PageState])[] = [
   ],
   [
     "review-loop",
-    state("Review round 2, with findings, and a review skipped", LOOP, [
-      undefined,
-      TESTED,
-      {
-        ...REVIEWED,
-        review: {
-          round: 1,
-          tier: "high",
-          tierReasons: ["the change touches the save path"],
-          reviewer: { adapter: "codex", model: "gpt-terra", escalated: true },
-          verdict: "changes_requested",
-          corrected: true,
-          criteria: [
-            {
-              id: "C1",
-              met: true,
-              evidence: "jobs/index.ts builds the index at 02:00.",
+    withEditor(
+      state("Review round 2, with findings, and a review skipped", LOOP, [
+        undefined,
+        TESTED,
+        {
+          ...REVIEWED,
+          review: {
+            round: 1,
+            tier: "high",
+            tierReasons: ["the change touches the save path"],
+            reviewer: { adapter: "codex", model: "gpt-terra", escalated: true },
+            verdict: "changes_requested",
+            corrected: true,
+            criteria: [
+              {
+                id: "C1",
+                met: true,
+                evidence: "jobs/index.ts builds the index at 02:00.",
+              },
+              {
+                id: "C2",
+                met: false,
+                evidence: "No test swaps the two indexes.",
+              },
+            ],
+            findings: [
+              {
+                file: "src/jobs/index.ts",
+                line: 42,
+                severity: "major",
+                description:
+                  "The old index is deleted before the new one is whole. A search between the two finds nothing.",
+                blocks: "merge",
+              },
+              {
+                file: "src/search/swap.ts",
+                line: 118,
+                severity: "minor",
+                description: "The swap is not covered by a test.",
+                blocks: "none",
+              },
+            ],
+            postFailed: {
+              cause: "no-pull-request",
+              reason: "the task has no pull request yet",
             },
-            {
-              id: "C2",
-              met: false,
-              evidence: "No test swaps the two indexes.",
-            },
-          ],
-          findings: [
-            {
-              file: "src/jobs/index.ts",
-              line: 42,
-              severity: "major",
-              description:
-                "The old index is deleted before the new one is whole. A search between the two finds nothing.",
-              blocks: "merge",
-            },
-            {
-              file: "src/search/swap.ts",
-              line: 118,
-              severity: "minor",
-              description: "The swap is not covered by a test.",
-              blocks: "none",
-            },
-          ],
-          postFailed: {
-            cause: "no-pull-request",
-            reason: "the task has no pull request yet",
           },
         },
-      },
-      undefined,
-      {
-        stage: "review",
-        visit: 2,
-        startedAt: minutesAgo(8),
-        review: {
-          ...REVIEWED.review,
-          round: 2,
-          tierReasons: [],
-          criteria: [],
-          findings: [],
+        undefined,
+        {
+          stage: "review",
+          visit: 2,
+          startedAt: minutesAgo(8),
+          review: {
+            ...REVIEWED.review,
+            round: 2,
+            tierReasons: [],
+            criteria: [],
+            findings: [],
+          },
         },
-      },
-      {
-        stage: "review",
-        visit: 3,
-        startedAt: minutesAgo(5),
-        review: {
-          round: 3,
-          tierReasons: [],
-          skipped:
-            "The change since the last review is of low risk: documents only.",
-          criteria: [],
-          findings: [],
+        {
+          stage: "review",
+          visit: 3,
+          startedAt: minutesAgo(5),
+          review: {
+            round: 3,
+            tierReasons: [],
+            skipped:
+              "The change since the last review is of low risk: documents only.",
+            criteria: [],
+            findings: [],
+          },
         },
-      },
-    ]),
+      ]),
+      LOOP.id,
+      [
+        { file: "src/jobs/index.ts", line: 42 },
+        {
+          file: "src/search/swap.ts",
+          why: "The task's workspace has no such file now.",
+        },
+      ],
+    ),
   ],
   [
     "landing",

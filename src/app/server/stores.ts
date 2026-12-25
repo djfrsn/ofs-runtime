@@ -26,6 +26,7 @@ export class FactoryStores {
       options.home,
       now,
       options.offsetMinutes ?? (() => -new Date(now()).getTimezoneOffset()),
+      options.openAddress,
     );
     this.live = new LiveHub(this.context, options.pollMs ?? 500);
   }

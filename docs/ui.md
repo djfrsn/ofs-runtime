@@ -452,6 +452,12 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   it was written.
 - **Asks the forge one thing without a press of a button**, signed in as this machine's `gh` is
   ([The one read of the forge](#the-one-read-of-the-forge)).
+- **Opens a file of a task in VS Code when a person clicks its name**
+  ([A file in the editor](ui/task.md#a-file-in-the-editor)), also with `--read-only`: it changes
+  nothing of the runtime. The server hands the file to the system's opener itself, so no answer
+  says where the file is. A request gives a name the task's own records hold, never a path; a name
+  that leads outside the task's workspace, links followed, is refused, and so is a page of another
+  site and every request to a server that is not reached at a loopback address.
 - **No CORS header**, and these on every response: `Content-Security-Policy: default-src 'self';
   script-src 'self'; style-src 'self'; ... frame-src 'self'; frame-ancestors 'none'` (no inline
   script or style; the only thing it may frame is a document of its own), `X-Content-Type-Options:
@@ -875,6 +881,7 @@ task in flight.
 | `--read-only` turns every acting route off, and the server loads no acting code | the same | `test/app/act.test.ts` ("is nobody on a server started read-only…"); `test/app/act-load.test.ts`; `serve-act.test.ts` ("with --read-only…") |
 | A hosted control room does not act | the same | `test/app/act.test.ts` ("is nobody for whoever holds an access token…") |
 | No path of this machine in an answer | the same | `test/ui/no-paths.test.ts` |
+| A file is opened in the editor only by a name of the task's records, inside its workspace, and on this machine | the same | `test/ui/editor.test.ts` |
 | The forge is asked only about a pull request of the task's own log, with a query that changes nothing, and an answer carries no token, no folder and nothing `gh` printed | [The one read of the forge](#the-one-read-of-the-forge) | `test/ui/pull-requests.test.ts` ("is of the pull request of the log…", "is not made for a page of another site"); `test/ui/pull-checks.test.ts` ("passes on nothing of what gh printed…"); `test/ui/no-paths.test.ts` |
 | A draft is validated on a copy and published as one commit of one file at a path the format defines, on a branch of the runtime's own, by a person alone; the working copy is not touched, nothing is merged or forced. It is the one act that runs `git` and `gh` in the server's process (**the owner decides**) | the same | `test/app/act-draft.test.ts`; `test/browser/next/scorers-new.test.ts` |
 | GET only, outside `/api/act/` | [Security model](#security-model) | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |

@@ -1,5 +1,6 @@
 /** Made-up answers for the commits of a task and the files it changed. Every name is made up. */
 import type { TaskCommitView } from "../../../../src/ui/server/api-types.ts";
+import type { EditorFileView } from "../../../../src/ui/server/api/editor-types.ts";
 import type { TaskPullRequestsResponse } from "../../../../src/ui/server/api/pull-requests-types.ts";
 import { minutesAgo } from "../../data/made-up.ts";
 import { UNBROKEN } from "../../kit/samples.ts";
@@ -13,6 +14,7 @@ import {
   state,
   TESTED,
 } from "./seed-course-parts.ts";
+import { REMOVED, withEditor } from "./seed-editor.ts";
 import { changing } from "./seed-pulls.ts";
 import type { TaskDetailView } from "./seed-types.ts";
 
@@ -80,6 +82,9 @@ const CHANGES = {
 
 const LONG_PATH = `src/${UNBROKEN}/${UNBROKEN}.ts`;
 
+/** A file among the changes of the pull request, by the anchor the forge gives it. */
+const ON_FORGE = `https://github.com/${REPO}/pull/132/files#diff-${"0f".repeat(32)}`;
+
 function one(
   id: string,
   name: string,
@@ -88,16 +93,22 @@ function one(
     readonly view: "commits" | "files";
     readonly commits: readonly TaskCommitView[];
     readonly pulls?: TaskPullRequestsResponse;
+    /** What the server says of the files, for an editor. */
+    readonly editor?: readonly EditorFileView[];
   },
 ): readonly [string, PageState] {
   const view = has.task ?? DELIVERED;
-  const drawn = state(
-    name,
-    view,
-    view === DELIVERED
-      ? [undefined, TESTED, REVIEWED, delivered(DELIVERED.id, 11)]
-      : [],
-    has.pulls,
+  const drawn = withEditor(
+    state(
+      name,
+      view,
+      view === DELIVERED
+        ? [undefined, TESTED, REVIEWED, delivered(DELIVERED.id, 11)]
+        : [],
+      has.pulls,
+    ),
+    view.id,
+    has.editor ?? [],
   );
   return [
     id,
@@ -123,6 +134,15 @@ export const CHANGE_STATES: readonly (readonly [string, PageState])[] = [
     view: "files",
     commits: COMMITS,
     pulls: changing(CHANGES),
+    editor: CHANGES.list.map(({ path }) =>
+      path === "src/search/night.ts"
+        ? {
+            file: path,
+            why: "The task's workspace has no such file now.",
+            forge: ON_FORGE,
+          }
+        : { file: path },
+    ),
   }),
   one(
     "changes-files-more",
@@ -139,6 +159,9 @@ export const CHANGE_STATES: readonly (readonly [string, PageState])[] = [
           ...CHANGES.list,
         ],
       }),
+      editor: [LONG_PATH, ...CHANGES.list.map(({ path }) => path)].map(
+        (file) => ({ file, why: REMOVED, forge: ON_FORGE }),
+      ),
     },
   ),
   one(
@@ -148,6 +171,10 @@ export const CHANGE_STATES: readonly (readonly [string, PageState])[] = [
       task: { ...WAITING, id: "t-chg1" },
       view: "files",
       commits: [FIRST, WIDE],
+      editor: [...FIRST.paths, ...WIDE.paths].map((file) => ({
+        file,
+        why: REMOVED,
+      })),
     },
   ),
   one("changes-commits-log", "Changes: commits that are not on a forge", {

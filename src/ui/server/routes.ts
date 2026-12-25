@@ -36,6 +36,7 @@ import { routes as landingRoutes } from "./api/landing.js";
 import { routes as poolRoutes } from "./api/pool.js";
 import { routes as runnerRoutes } from "./api/runner.js";
 import { routes as reviewPageRoutes } from "./api/review-page.js";
+import { routes as editorRoutes } from "./api/editor.js";
 
 interface RouteRequest {
   ctx: UiContext;
@@ -93,6 +94,7 @@ const ROUTES: readonly Route[] = [
   ...runUntilRoutes,
   ...commitRoutes,
   ...reviewPageRoutes,
+  ...editorRoutes,
 ];
 
 export function matchRoute(

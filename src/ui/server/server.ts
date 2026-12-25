@@ -19,6 +19,11 @@ export interface UiServerOptions {
   offsetMinutes?: () => number;
   /** How often the live stream checks the logs. Default 500 ms. */
   pollMs?: number;
+  /**
+   * Hands an address to the program this machine has for it, and says whether that worked. Default:
+   * the system's own opener (`src/proof/open.ts`); a test gives one that opens nothing.
+   */
+  openAddress?: (address: string) => Promise<boolean>;
 }
 
 export interface UiServer {

@@ -151,10 +151,14 @@
   color: var(--ofs-ink-chevron);
 }
 
+/* It cuts what is drawn out of the line too: with room around it for the focus ring of a link. */
 .ofs-commits-path {
+  position: relative;
   overflow: hidden;
   min-width: 0;
   flex: 1;
+  margin: calc(-1 * var(--ofs-space-1));
+  padding: var(--ofs-space-1);
   color: var(--ofs-ink-800);
   font: var(--ofs-text-mono-note);
   line-height: var(--ofs-line-single);
