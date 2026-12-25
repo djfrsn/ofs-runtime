@@ -33,23 +33,34 @@ x-ofs:
     # a new and real finding in every review (docs/dogfood.md).
     maxVisits: 6
   risk:
-    # What no rule names is medium, the default, and is reviewed. Changes to what keeps people in
-    # control are high risk.
+    # What no rule names is medium, the default, and is reviewed. High risk is for a change whose
+    # fault could take a decision from a person, push to main by itself, or let a bad change pass
+    # the checks unseen: prompts, documents, scripts, pins and lists of exceptions are medium
+    # (D-risk-rules-1). `ofs reviews` and the evidence sheet show what each change was rated.
     rules:
+      # Who is asked, and what an agent may do.
       - tier: high
         paths:
           - "src/runtime/human.ts"
           - "src/exec/gates.ts"
           - "src/harness/permissions.ts"
           - "src/harness/env.ts"
+          - "src/review/risk.ts"
+          - "src/review/policy.ts"
           - "src/proof/collect.ts"
-          - ".github/**"
-          - "factory/**"
-          # The quality gate itself: a change here can weaken every check (docs/quality.md).
-          - "quality/**"
-          - "**/package.json"
-          - "**/package-lock.json"
-          - "scripts/**"
+          - "factory/factory.yaml"
+      # What pushes to main, and the checks it relies on (docs/quality.md).
+      - tier: high
+        paths:
+          - "factory/land/**"
+          - ".github/workflows/ci.yml"
+          - "quality/checkpoint.ts"
+          - "quality/checkpoint-scope.ts"
+          - "quality/delivery-check.ts"
+          - "quality/moved-check.ts"
+          - "quality/pins.ts"
+          - "quality/ratchet.ts"
+          - "quality/verify-floor.ts"
           - "app/quality/**"
           - "tools/oxlint/**"
           - "**/.oxlintrc*.json"
@@ -57,6 +68,11 @@ x-ofs:
           - "**/knip.json"
           - "**/tsconfig*.json"
           - "**/vitest*.config.ts"
+      # What other people's code runs here.
+      - tier: high
+        paths:
+          - "**/package.json"
+          - "**/package-lock.json"
     testFiles: ["test/**"]
 
 blueprint:
