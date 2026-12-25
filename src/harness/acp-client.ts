@@ -94,6 +94,14 @@ export interface PromptOptions {
   limits?: TurnLimits;
 }
 
+/** The `initialize` answer of an agent that takes a message during a turn. */
+const takesMessagesSchema = z.object({
+  _meta: z.object({ steering: z.object({ supported: z.literal(true) }) }),
+});
+
+/** The answer to `_session/steering`. */
+const steeringAnswerSchema = z.object({ outcome: z.string() });
+
 /** An error object that carries a numeric JSON-RPC `code`. */
 const codedErrorSchema = z.object({ code: z.number() });
 
@@ -131,6 +139,8 @@ export class AcpAgentProcess {
   readonly name: string;
   agentCapabilities: AgentCapabilities | undefined;
   authMethods: AuthMethod[] = [];
+  /** The agent says it takes a message during a turn (`steer`). */
+  canSteer = false;
 
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly cleared: Promise<void>;
@@ -244,6 +254,7 @@ export class AcpAgentProcess {
       );
       agent.agentCapabilities = init.agentCapabilities;
       agent.authMethods = init.authMethods ?? [];
+      agent.canSteer = takesMessagesSchema.safeParse(init).success;
       if (options.declared) {
         const problems = checkInitializeCapabilities(
           options.name,
@@ -512,6 +523,28 @@ export class AcpAgentProcess {
       this.activity.delete(sessionId);
       if (onAbort) options.signal?.removeEventListener("abort", onAbort);
     }
+  }
+
+  /**
+   * Hands the turn that runs on this session one more message (`_session/steering`, an extension
+   * the agents share). True when it went into that turn, whose `session/prompt` is then answered
+   * only after it. With no turn running the agent is asked to leave the message to the runtime
+   * (`promptRequired`); one that starts a turn of its own all the same has it cancelled, because
+   * nothing would wait for that turn. An agent that answers `failed` (Codex) has failed the
+   * request as one that answers with an error has.
+   */
+  async steer(sessionId: string, prompt: ContentBlock[]): Promise<boolean> {
+    const { outcome } = steeringAnswerSchema.parse(
+      await this.connection.agent.request("_session/steering", {
+        sessionId,
+        prompt,
+        _meta: { steering: { idleBehavior: "promptRequired" } },
+      }),
+    );
+    if (outcome === "failed")
+      throw new Error("The agent could not take the message.");
+    if (outcome === "startedNewTurn") await this.cancel(sessionId);
+    return outcome === "injected";
   }
 
   /** Sends `session/cancel` and answers that session's later permission requests with `cancelled`. */

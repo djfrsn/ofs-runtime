@@ -121,6 +121,7 @@ const TASK_SECTION: DrawnSection = {
     "A message the server has not taken yet",
     "A message the server refuses: the task ended",
     "A message that waits for the next prompt",
+    "A message that arrived during a turn",
     "A message with no runner alive",
     "A server that only reads: no message can be sent",
     "A delegate's page: no message can be sent",

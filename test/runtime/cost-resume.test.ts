@@ -9,7 +9,7 @@ import { expect, it } from "vitest";
 import { stringify } from "yaml";
 import { z } from "zod";
 import { defaultConfig, writeConfig } from "../../src/registry/config.js";
-import { mockAdapter } from "../harness/helpers.js";
+import { mockAdapterSetting } from "../harness/helpers.js";
 import { cli, gateIdFrom, taskIdFrom, useTemp } from "./helpers.js";
 
 const temp = useTemp();
@@ -79,7 +79,7 @@ function writeCostFactory(dir: string): string {
 it("records a turn's own share after a gate answer loaded its session again", async () => {
   const home = temp("home");
   const config = defaultConfig();
-  config.adapters = { mock: mockAdapter(temp("mock-state")) };
+  config.adapters = { mock: mockAdapterSetting(temp("mock-state")) };
   writeConfig(config, { OFS_HOME: home });
   const run = (...args: string[]) => cli(args, { home, cwd: home });
   const reg = await run("register", writeCostFactory(temp("factory")));

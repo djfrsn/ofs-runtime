@@ -205,7 +205,7 @@ export const SAYS_WORK = {
   "message.delivered": (p) =>
     plain(
       "check",
-      `${plural(Math.max(1, list(p["messages"]).length), "message")} delivered with the turn's prompt`,
+      `${plural(Math.max(1, list(p["messages"]).length), "message")} delivered ${str(p["duringTurnAt"]) === undefined ? "with the turn's prompt" : "during the turn"}`,
     ),
   "work.waited": (p) =>
     plain(

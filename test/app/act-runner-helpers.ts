@@ -11,7 +11,7 @@ import { stringify } from "yaml";
 import { RUNNER_PATH } from "../../src/app/act.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import type { RunnerResponse } from "../../src/ui/server/api/runner-types.js";
-import { alive, mockAdapter } from "../harness/helpers.js";
+import { alive, mockAdapterSetting } from "../harness/helpers.js";
 import {
   cli,
   closeBeforeRemoval,
@@ -37,7 +37,7 @@ export async function heldTask(): Promise<Held> {
   writeFileSync(
     join(home, "config.yaml"),
     stringify({
-      adapters: { mock: mockAdapter(temp("mock-state")) },
+      adapters: { mock: mockAdapterSetting(temp("mock-state")) },
       roles: { worker: { adapter: "mock", model: "mock-small" } },
     }),
   );

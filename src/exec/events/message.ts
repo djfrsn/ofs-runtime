@@ -21,10 +21,12 @@ export interface MessagePayloadMap {
     interactive?: boolean;
     actor?: Actor;
   };
-  /** The turn completed just before this event carried these messages in its prompt. */
+  /** The turn completed just before this event carried these messages, in its prompt or while it ran. */
   "message.delivered": {
-    /** The ids of the `message.sent` events, in the order the prompt held them. */
+    /** The ids of the `message.sent` events, in the order the agent got them. */
     messages: string[];
     sessionKey: string;
+    /** When the agent took them into the turn that was running; absent when the prompt held them. */
+    duringTurnAt?: string;
   };
 }

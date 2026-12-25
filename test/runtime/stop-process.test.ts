@@ -16,7 +16,7 @@ import type { OfsEvent } from "../../src/exec/events.js";
 import { readControlRoomState } from "../../src/runtime/control-room-state.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { fileWritten } from "../harness/fixtures/mock-until.js";
-import { alive, mockAdapter } from "../harness/helpers.js";
+import { alive, mockAdapterSetting } from "../harness/helpers.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
 import { http } from "../ui/helpers.js";
 import {
@@ -128,7 +128,7 @@ async function heldTask(): Promise<Held> {
   writeFileSync(
     join(home, "config.yaml"),
     stringify({
-      adapters: { mock: mockAdapter(temp("mock-state")) },
+      adapters: { mock: mockAdapterSetting(temp("mock-state")) },
       roles: { worker: { adapter: "mock", model: "mock-small" } },
     }),
   );

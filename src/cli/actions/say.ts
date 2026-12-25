@@ -44,7 +44,7 @@ export function sayAction(
       return EXIT.ok;
     }
     io.stdout(
-      `message logged for ${sent.worker} of ${taskName(task.id, task.ticket, task.name)} in ${task.factory.name}${asDelegateText(opts.as)}\n  it goes with that worker's next prompt; a turn that runs now ends first\n  see whether it was delivered: ofs show ${task.id}\n`,
+      `message logged for ${sent.worker} of ${taskName(task.id, task.ticket, task.name)} in ${task.factory.name}${asDelegateText(opts.as)}\n  it goes into a turn that runs now where the agent can take it, else with that worker's next prompt\n  see whether it was delivered: ofs show ${task.id}\n`,
     );
     return EXIT.ok;
   });

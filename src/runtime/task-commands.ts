@@ -110,7 +110,7 @@ export interface SentMessage extends WrittenMessage {
 
 /**
  * Sends words to a worker of a running task: `to`, or else the worker of the agent stage the task
- * entered last. They go out with that worker's next prompt.
+ * entered last. They go into that worker's running turn, or out with its next prompt.
  */
 export async function sendLocated(
   runtime: Runtime,

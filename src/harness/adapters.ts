@@ -30,6 +30,12 @@ export interface AdapterCapabilities {
   reasoningLevel: boolean;
   /** The agent sends `session/request_permission` for tool calls, so the runtime's policy applies. */
   permissionRequests: boolean;
+  /**
+   * The agent takes a message into a turn that is running (`_session/steering`), as this adapter
+   * was tried to do. Used only with an agent that also reports it at `initialize`, so an older
+   * version of one is asked nothing it does not know. Not a setting of the machine config.
+   */
+  steering: boolean;
   /** Hook file formats the runtime can enforce for this adapter. None in this version. */
   hooks: string[];
 }
@@ -117,6 +123,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
         modelSelection: true,
         reasoningLevel: true,
         permissionRequests: true,
+        steering: true,
         hooks: [],
       },
       modelVia: {
@@ -162,6 +169,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
         // that configures Codex to ask sets `permissionRequests: true` under `adapters.codex`
         // in the machine config (docs/harness.md, "Agents that do not ask").
         permissionRequests: false,
+        steering: true,
         hooks: [],
       },
       modelVia: { configOptions: ["model"], category: "model" },
@@ -183,6 +191,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
         modelSelection: true,
         reasoningLevel: true,
         permissionRequests: true,
+        steering: true,
         hooks: [],
       },
       modelVia: { configOptions: ["model"], category: "model" },
@@ -339,6 +348,7 @@ const NO_CAPABILITIES: AdapterCapabilities = {
   modelSelection: false,
   reasoningLevel: false,
   permissionRequests: false,
+  steering: false,
   hooks: [],
 };
 
@@ -385,6 +395,7 @@ function mergeAdapter(
       reasoningLevel: caps?.reasoningLevel ?? base.capabilities.reasoningLevel,
       permissionRequests:
         caps?.permissionRequests ?? base.capabilities.permissionRequests,
+      steering: base.capabilities.steering,
       hooks: caps?.hooks ?? base.capabilities.hooks,
     },
     modelVia: mergeRoute(base.modelVia, over.modelVia),

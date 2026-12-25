@@ -7,7 +7,7 @@ export const sayCommand: CliCommand = {
     program
       .command("say")
       .description(
-        "Write to an agent of a running task; it gets your words with its next prompt",
+        "Write to an agent of a running task; it gets your words in the turn it is in, or with its next prompt",
       )
       .argument("<task>", "task id, or a ticket key only one task carries")
       .argument("<words>", "what to tell it, quoted as one argument")

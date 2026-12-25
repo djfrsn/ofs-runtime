@@ -693,8 +693,8 @@ would go to or why the task takes none, by the rule the command is held to (`rec
 
 | The message | Where it stands |
 | --- | --- |
-| Waits for the worker's next prompt | Over the box, with an edge of dashes: "Queued". It counts as delivered when the turn that carries it ends, as in `ofs show` |
-| Was delivered | Among what happened, at the time it was sent, with when it was delivered |
+| Waits for the worker | Over the box, with an edge of dashes: "Queued". It counts as delivered when the turn that carries it ends, as in `ofs show`, also when the agent got it during that turn |
+| Was delivered | Among what happened, at the time it was sent, with when it was delivered, and "during the turn" when it arrived in one |
 | Was not delivered before the task ended | The same place, and it says so |
 
 While a gate of the task is open a layer in the colour of a gate that waits lies over the whole box:
@@ -710,8 +710,8 @@ to another worker while they stand in the box they stay in it, for that worker. 
 for its task or its gate, for the note of a gate's answer, the reason of a cancel, and the note of a retry
 and of **Mark resolved**; each goes when the server has taken what it was for.
 
-No message interrupts a turn, and the line at the foot of the box says when one reaches the worker:
-with its next prompt, after a turn under way; if the task gives it one, where the task waits at a
+No message cuts a turn, and the line at the foot of the box says when one reaches the worker: in the
+turn under way where the agent can take it, else with its next prompt; if the task gives it one, where the task waits at a
 gate or is held; or when a runner is back. The box is off, with the reason, for a task that has
 ended and one whose stages have had no agent, in the sentence of `ofs say`. On a server that only
 reads, and for a delegate no rule gives `say`, it is off and **Send from a terminal** opens the command with the

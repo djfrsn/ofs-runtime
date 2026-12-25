@@ -195,9 +195,13 @@ export function describeSessionConfigured(e: OfsEvent): string | undefined {
 /**
  * The end of a returned turn's line in `ofs log`: what it ran on, then what it cost. Both are
  * left out of the deterministic trace (decisions 363 and 406); so is what a configured
- * session ran on.
+ * session ran on, and when a message arrived during its turn.
  */
 export function turnLineSuffix(event: OfsEvent): string {
+  if (event.type === "message.delivered") {
+    const { duringTurnAt } = event.payload;
+    return duringTurnAt === undefined ? "" : `, at ${duringTurnAt}`;
+  }
   return `${turnRanOn(event)}${turnCostSuffix(event)}`;
 }
 

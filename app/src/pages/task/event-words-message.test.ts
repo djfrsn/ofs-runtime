@@ -16,3 +16,14 @@ test("a message says who sent it and to whom, with its text whole", () => {
   );
   expect(rowOf(event("message.sent", message))?.quote).toBe(message.text);
 });
+
+test("a delivery says whether the words came with the prompt or during the turn", () => {
+  const sessionKey = "t-1:implementer";
+  expect(said("message.delivered", { messages: ["m-1"], sessionKey })).toBe(
+    "1 message delivered with the turn's prompt",
+  );
+  const duringTurnAt = "2026-01-15T12:00:00.000Z";
+  expect(
+    said("message.delivered", { messages: ["m-1"], sessionKey, duringTurnAt }),
+  ).toBe("1 message delivered during the turn");
+});

@@ -199,6 +199,7 @@ import {
 import { BlueprintIndex } from "./graph.js";
 import { rootRunId, visitSessionKey, workerSessionKey } from "./ids.js";
 import { pendingMessages } from "./message-log.js";
+import { TurnMessages } from "./message-steer.js";
 import type { Frame, GateAnswer, Phase, Position } from "./position.js";
 import {
   afterGatePrompt,
@@ -295,7 +296,10 @@ export interface ExecutorOptions {
   workspaces?: WorkspaceProvider;
   /** A runner holds a task's lease for this long without a heartbeat. Default 60 s. */
   leaseTtlMs?: number | undefined;
-  /** How often a run reads whether its task was cancelled by another process. Default 500 ms. */
+  /**
+   * How often a run reads whether another process cancelled its task or, during a turn, sent it a
+   * message. Default 500 ms.
+   */
   cancelPollMs?: number | undefined;
   /** How long a git command waits for a lock file, and when one is dead; tests use shorter times. */
   lockTimes?: Partial<LockTimes> | undefined;
@@ -4065,6 +4069,16 @@ export class Executor {
       const event = sessionConfigured(request, opened, configured);
       this.store.append(rs.task.id, [event], reportedContext(context, opened));
     };
+    // What a person writes while the turn runs goes into it, where its agent takes that.
+    const during = new TurnMessages({
+      store: this.store,
+      taskId: rs.task.id,
+      worker: id,
+      carried: messages,
+      signal: rs.signal,
+      pollMs: this.cancelPollMs,
+    });
+    request.onSteerable = during.begin;
     // Like a check's duration, read from the machine's clock: the store's may be a test's.
     const began = Date.now();
     let result: TurnResult;
@@ -4078,7 +4092,11 @@ export class Executor {
       if (trees && !isSimulatedCrash(error))
         await guardAfter(guard, guarded, trees, context).catch(() => "");
       throw error;
+    } finally {
+      during.stop();
     }
+    const heard = await during.taken(result);
+    const said = [prompt, ...heard.map(({ text }) => text)].join("\n\n");
     // The turn's own time: `turn.completed` is appended when its step ends, which is later. It is
     // read before the record of the running turn is forgotten, so that waiting for the store's
     // writer never counts as the agent's time.
@@ -4094,7 +4112,8 @@ export class Executor {
       trees ? guardAfter(guard, guarded, trees, ctx) : undefined,
     );
 
-    const turn = turnRecord(rs.task.id, ask, cleanMeta, result);
+    const sent = { ...ask, prompt: said };
+    const turn = turnRecord(rs.task.id, sent, cleanMeta, result);
     const events = sessionEvents(earlier.at(-1), result, {
       sessionKey,
       replayed: replay !== undefined,
@@ -4107,7 +4126,7 @@ export class Executor {
       visit: meta.visit,
       gate: kind === "gate" ? meta.gate : undefined,
       afterGate: kind === "stage" ? meta.gate : undefined,
-      prompt: this.store.putText(prompt),
+      prompt: this.store.putText(said),
       reply: this.store.putText(result.text),
       toolCalls: result.toolCalls.length,
       usage: result.usage,
@@ -4118,6 +4137,10 @@ export class Executor {
     events.push(newEvent("turn.completed", completed, ctx));
     if (messages.length > 0) {
       const delivered = { messages: messages.map((m) => m.id), sessionKey };
+      events.push(newEvent("message.delivered", delivered, ctx));
+    }
+    for (const { ids, at } of heard) {
+      const delivered = { messages: ids, sessionKey, duringTurnAt: at };
       events.push(newEvent("message.delivered", delivered, ctx));
     }
     events.push(...permissionEvents(result, ctx));

@@ -10,8 +10,13 @@ export interface TaskMessageView {
   sentAt: string;
   /** Who sent it: the name the event has, a delegate with the person it acted for. */
   from: string;
-  /** When the turn that carried it ended; absent while no completed turn did. */
+  /**
+   * When the agent took it into a running turn (`duringTurn`), else when the turn whose prompt
+   * carried it ended; absent while no completed turn did.
+   */
   deliveredAt?: string;
+  /** It reached the agent while a turn was running. */
+  duringTurn?: true;
 }
 
 export interface TaskMessagesResponse {

@@ -2617,9 +2617,10 @@ ofs say X-search --to reviewer "The slow query is known; look at the rest."
 - `--to <worker>` names the worker. Without it the message goes to the worker of the agent stage
   the task entered last. Before any agent stage was entered, `--to` is needed.
 - The command logs the message (`message.sent`) and returns. It does not run the task and stops
-  nothing. The words go out with that worker's next prompt. When that worker is in a turn of its
-  stage, the turn ends first, and the runtime then asks one more turn in the same visit before it
-  accepts the stage's result ([`execution.md`](execution.md#a-persons-message-to-a-running-task)).
+  nothing. When that worker is in a turn and its agent can take a message there (Claude Code, Codex
+  and OpenCode can), the words reach it during that turn, after the step it is at. Otherwise they go
+  out with that worker's next prompt: a turn of its stage that runs ends first, and the runtime then
+  asks one more turn in the same visit before it accepts the stage's result ([`execution.md`](execution.md#a-persons-message-to-a-running-task)).
 - A message to a worker that gets no further turn before the task ends is never delivered.
   `ofs show` says so.
 - `--json` prints `id` (of the `message.sent` event), `at`, `task`, `to` and `sessionKey`.
@@ -2633,7 +2634,7 @@ It is also refused for a task that has ended, for blank words and for a worker t
 have. Every refusal exits with 2 and logs nothing.
 
 `ofs show <task>` prints the thread of each conversation a person or a delegate wrote into: the
-messages word for word, each with whether it was delivered, and one line per turn with the start of the agent's
+messages word for word, each with whether it was delivered, when, and whether that was during a turn, and one line per turn with the start of the agent's
 reply. `ofs show --json` has the same as `thread`, which a task without messages does not have.
 
 ## How far a task runs: `ofs answer --to`

@@ -26,6 +26,9 @@
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled;
  *                   `apart:<ms>` for one outside that group, for that long; `tree:<file>` for one of
  *                   each, the second with a child of its own (`mock-folder.ts`)
+ *   MOCK_STEER      `1`: it takes a message during a turn and says so; `starts`: it starts a turn of its
+ *                   own with one that comes while none runs; `refuses`: it says so and fails each
+ *                   (`mock-steer.ts`)
  *   MOCK_FOLDER     `kept`: the folder it is started in cannot be removed (`mock-folder.ts`)
  *
  * Prompt directives (every `@write` line runs first; then the last other line starting with `@` decides):
@@ -45,6 +48,7 @@
  *   @calls <step>...           tool calls over time: `+a` reports call `a` as pending, `-a` as completed, `!a` as failed, a number waits that many ms
  *   @tool-hang <title>         report an `execute` tool call as pending, then wait for ever (a command that hangs)
  *   @permission-hang <command> ask permission for an `execute` tool call (nothing else), then wait for ever
+ *   @steered <when> [<kind> <path>]  wait for a message into the turn, then reply with it (`mock-steer.ts`)
  *   @sleep [ready]   wait until cancelled, optionally sending a readiness message
  *   @hang            ignore cancellation and never answer
  *   @crash           exit with code 3
@@ -75,7 +79,15 @@ import {
 } from "./mock-config.ts";
 import { keepFolder, startChild } from "./mock-folder.ts";
 import { changeEffort } from "./mock-effort.ts";
+import {
+  cancelOwnTurn,
+  steerable,
+  steerAnswer,
+  steered,
+  steerMeta,
+} from "./mock-steer.ts";
 import { ticks } from "./mock-ticks.ts";
+import { askTool } from "./mock-tool.ts";
 import { heldUntil } from "./mock-until.ts";
 
 /** A session as the mock agent saves it in its state folder. */
@@ -244,7 +256,11 @@ const app = agent({ name: "mock-agent" })
     protocolVersion: 1,
     agentCapabilities: mockCapabilities(),
     authMethods: [],
+    ...steerMeta(),
   }))
+  .onRequest("_session/steering", steerable, ({ params }) =>
+    steerAnswer(params),
+  )
   .onRequest("session/new", async ({ params, client }) => {
     if (process.env["MOCK_AUTH"] === "required")
       throw RequestError.authRequired();
@@ -337,6 +353,7 @@ const app = agent({ name: "mock-agent" })
   })
   .onNotification("session/cancel", ({ params }) => {
     cancels.get(params.sessionId)?.();
+    cancelOwnTurn(params.sessionId);
   })
   .onRequest("session/prompt", async ({ params, client }) => {
     const session = sessions.get(params.sessionId);
@@ -389,51 +406,9 @@ const app = agent({ name: "mock-agent" })
       case "@effort":
         await changeEffort(client, session, rest, () => save(session));
         break;
-      case "@tool": {
-        const [kind = "other", ...target] = rest;
-        const arg = target.join(" ");
-        const toolCallId = randomUUID();
-        const rawInput =
-          kind === "execute" ? { command: arg } : { file_path: arg };
-        await update(client, session.id, {
-          sessionUpdate: "tool_call",
-          toolCallId,
-          title: `${kind} ${arg}`,
-          kind: kind as never,
-          status: "pending",
-          rawInput,
-        });
-        const answer = await client.request("session/request_permission", {
-          sessionId: session.id,
-          toolCall: {
-            toolCallId,
-            title: `${kind} ${arg}`,
-            kind: kind as never,
-            rawInput,
-          },
-          options: [
-            { optionId: "yes-always", name: "Always", kind: "allow_always" },
-            { optionId: "yes", name: "Allow", kind: "allow_once" },
-            { optionId: "no", name: "Deny", kind: "reject_once" },
-          ],
-        });
-        const allowed =
-          answer.outcome.outcome === "selected" &&
-          answer.outcome.optionId === "yes";
-        await update(client, session.id, {
-          sessionUpdate: "tool_call_update",
-          toolCallId,
-          status: allowed ? "completed" : "failed",
-        });
-        await say(
-          client,
-          session.id,
-          allowed
-            ? "ALLOWED"
-            : `DENIED(${answer.outcome.outcome === "selected" ? answer.outcome.optionId : "cancelled"})`,
-        );
+      case "@tool":
+        await askTool(client, session.id, rest);
         break;
-      }
       case "@tick":
         stopReason = await ticks(client, session.id, rest, cancels);
         break;
@@ -445,6 +420,9 @@ const app = agent({ name: "mock-agent" })
         break;
       case "@permission-hang":
         await permissionHang(client, session.id, rest.join(" "));
+        break;
+      case "@steered":
+        await steered(client, session.id, rest, cancels);
         break;
       case "@sleep":
         await sleepUntilCancelled(client, session.id, rest[0]);

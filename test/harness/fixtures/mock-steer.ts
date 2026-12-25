@@ -1,0 +1,151 @@
+/**
+ * `_session/steering` of the scripted agent in `mock-agent.ts`: a message into a turn that runs,
+ * as Claude Code, Codex and OpenCode take one. `@steered <when> [<kind> <path>]` is a turn that
+ * waits for it, where `<when>` is what the agent is doing as it arrives:
+ *
+ *   tool        a tool call runs: the message is taken in when the call ends
+ *   after       the reply is written and no tool call is left: it is a second cycle of the turn
+ *   permission  a permission request is open: the message is held until that is answered
+ *   hang        a tool call runs, and the agent never ends the turn after the message
+ *
+ * The turn then says `HEARD:<text>` and, with `<kind> <path>`, asks permission for that call and
+ * says ALLOWED or DENIED. The prompt is answered once, after all of it.
+ */
+import { writeFileSync } from "node:fs";
+import path from "node:path";
+import {
+  RequestError,
+  type AgentContext,
+  type InitializeResponse,
+  type SessionUpdate,
+  type ToolKind,
+} from "@agentclientprotocol/sdk";
+import { z } from "zod";
+
+const mode = process.env["MOCK_STEER"];
+
+export const steerable = z.object({
+  sessionId: z.string(),
+  prompt: z.array(z.object({ type: z.literal("text"), text: z.string() })),
+  _meta: z.object({
+    steering: z.object({ idleBehavior: z.literal("promptRequired") }),
+  }),
+});
+
+/** What `initialize` says of it: nothing unless the agent takes messages. */
+export const steerMeta = (): Pick<InitializeResponse, "_meta"> =>
+  mode === undefined ? {} : { _meta: { steering: { supported: true } } };
+
+/** The turns that wait for a message, by session. */
+const waiting = new Map<string, (text: string) => void>();
+const cancelled = new Map<string, () => void>();
+
+async function send(
+  client: AgentContext,
+  sessionId: string,
+  update: SessionUpdate,
+): Promise<void> {
+  await client.notify("session/update", { sessionId, update });
+}
+
+const say = (client: AgentContext, sessionId: string, text: string) =>
+  send(client, sessionId, {
+    sessionUpdate: "agent_message_chunk",
+    content: { type: "text", text },
+  });
+
+interface SteerAnswer {
+  outcome: "injected" | "promptRequired" | "startedNewTurn" | "failed";
+}
+
+/** The answer to a `_session/steering`: whether the running turn took the message. */
+export function steerAnswer({
+  sessionId,
+  prompt,
+}: z.output<typeof steerable>): SteerAnswer {
+  if (mode === "refuses") throw RequestError.internalError();
+  if (mode === "fails") return { outcome: "failed" };
+  const hear = waiting.get(sessionId);
+  if (hear !== undefined) {
+    waiting.delete(sessionId);
+    hear(prompt.map(({ text }) => text).join(""));
+    return { outcome: "injected" };
+  }
+  if (mode !== "starts") return { outcome: "promptRequired" };
+  // A turn of the agent's own: the file says that the client cancelled it.
+  const file = path.join(process.env["MOCK_STATE_DIR"] ?? "", "own-turn-over");
+  cancelled.set(sessionId, () => writeFileSync(file, ""));
+  return { outcome: "startedNewTurn" };
+}
+
+/** `session/cancel`: ends the turn the agent started by itself. */
+export function cancelOwnTurn(sessionId: string): void {
+  cancelled.get(sessionId)?.();
+  cancelled.delete(sessionId);
+}
+
+async function permitted(
+  client: AgentContext,
+  sessionId: string,
+  kind: ToolKind,
+  target: string,
+): Promise<boolean> {
+  const { outcome } = await client.request("session/request_permission", {
+    sessionId,
+    toolCall: {
+      toolCallId: `ask-${target}`,
+      title: `${kind} ${target}`,
+      kind,
+      rawInput: { file_path: target },
+    },
+    options: [
+      { optionId: "yes", name: "Allow", kind: "allow_once" },
+      { optionId: "no", name: "Deny", kind: "reject_once" },
+    ],
+  });
+  return outcome.outcome === "selected" && outcome.optionId === "yes";
+}
+
+/** The turn of `@steered`; see the head of this file. */
+export async function steered(
+  client: AgentContext,
+  sessionId: string,
+  [when = "tool", kind, target = "file.txt"]: string[],
+  cancels: Map<string, () => void>,
+): Promise<void> {
+  const message = new Promise<string>((resolve) =>
+    waiting.set(sessionId, resolve),
+  );
+  const toolCallId = "long";
+  if (when === "permission") {
+    let open = true;
+    const held = message.then(() => open);
+    await permitted(client, sessionId, "read", "first.txt");
+    open = false;
+    await say(client, sessionId, `HELD:${await held}\n`);
+  } else if (when === "after") {
+    await say(client, sessionId, "FIRST REPLY\n");
+  } else {
+    await send(client, sessionId, {
+      sessionUpdate: "tool_call",
+      toolCallId,
+      title: "a long command",
+      kind: "execute",
+      status: "in_progress",
+    });
+  }
+  const text = await message;
+  if (when === "tool")
+    await send(client, sessionId, {
+      sessionUpdate: "tool_call_update",
+      toolCallId,
+      status: "completed",
+    });
+  await say(client, sessionId, `HEARD:${text}\n`);
+  if (when === "hang")
+    await new Promise<void>((resolve) => cancels.set(sessionId, resolve));
+  if (kind === undefined) return;
+  const asked = z.enum(["read", "edit"]).parse(kind);
+  const allowed = await permitted(client, sessionId, asked, target);
+  await say(client, sessionId, allowed ? "ALLOWED" : "DENIED");
+}

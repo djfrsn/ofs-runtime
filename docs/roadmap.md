@@ -1000,7 +1000,8 @@ Not built: `--interrupt`, the `blocked` result, taking a message back, and all o
     stage's result. With `--interrupt`, or the button, the runtime cancels the running turn
     (`session/cancel`, as a cut turn does) and sends the message as the next prompt. An
     interrupted turn is not a cut and uses up no attempt. The steering extension is not used: it
-    is not part of the protocol and the adapters differ.
+    is not part of the protocol and the adapters differ. (Since 2026-12-24 it is, and the message
+    reaches a running turn: `D-say-steer-1`.)
   - **A worker that cannot go on.** A new result, `{ "status": "blocked", "reason": "..." }`. The
     task waits (a new status beside `waiting_gate`), the inbox shows the reason, and the next
     message in the thread continues the same conversation. It uses up no attempt. The standard

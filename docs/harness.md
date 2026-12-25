@@ -105,7 +105,7 @@ An adapter is data, keyed by `harness.type`:
 | `command`, `args` | How to start the agent. `command` is looked up on `PATH` unless absolute. |
 | `env` | Extra variables for the agent process. |
 | `stripEnv` | Variable names removed from the agent's environment. In the machine config also `true` (the default billing keys) or `false` (strip nothing). |
-| `capabilities` | `loadSession`, `mcp: { stdio, http, sse }`, `modelSelection`, `reasoningLevel`, `permissionRequests`, `hooks` (formats; none in this version). |
+| `capabilities` | `loadSession`, `mcp: { stdio, http, sse }`, `modelSelection`, `reasoningLevel`, `permissionRequests`, `hooks` (formats; none in this version). A preset also declares `steering` ([below](#a-message-during-a-turn)), which is no setting. |
 | `modelVia`, `reasoningVia` | `{ configOptions: [ids], category?, env? }`: the ACP config option ids (then category) to set, or an environment variable for the process. |
 | `systemPrompt` | `meta`: the worker prompt goes in `_meta.systemPrompt.append` on `session/new` and `session/load`. `prompt`: it is prepended to the first prompt of a new session. |
 | `sessionMeta` | Merged into `_meta` of `session/new` and `session/load`. |
@@ -131,6 +131,33 @@ adapters:
     args: [--experimental-acp]
     capabilities: { loadSession: true, permissionRequests: true, mcp: { stdio: true } }
 ```
+
+## A message during a turn
+
+A turn can be handed a message while it runs (`TurnRequest.onSteerable`, `src/harness/steering.ts`).
+The driver sends it as `_session/steering`, a request outside the protocol's pages that the three
+agents share, and asks the agent to leave the message to the runtime when no turn is running
+(`idleBehavior: promptRequired`). The answer says whether the message went into the turn
+(`injected`). The turn's one `session/prompt` is then answered after it, so the turn's text, usage,
+cost, limits, cut and permission rules are those of the whole turn, and nothing is added up.
+
+It is used when the adapter declares `steering` and the agent reports `_meta.steering.supported` at
+`initialize`: an older version of an agent is asked nothing. The three presets declare it. An adapter
+added by configuration does not, and there is no key for it. A message counts as not taken when the
+agent says it has no turn for it, fails the request (with an error, or with `failed` as its answer),
+or gives no answer within the grace of a cancel (10 s) after the turn ended. An agent that fails the
+request is not asked again in that turn; one with no turn for it is, while the turn runs. A message
+that was not taken when the turn ends goes by the rule for an agent that cannot
+([`execution.md`](execution.md#a-persons-message-to-a-running-task)). One that starts a turn of its own with the message has that turn cancelled.
+
+What each agent did on 2026-12-24, in real sessions (a turn that ran `sleep 15` and then another
+command, and one that wrote a long reply with no tool):
+
+| Agent | `_session/steering` during the command | The same during the last reply | A second `session/prompt` during the command |
+| --- | --- | --- | --- |
+| Claude Code (`claude-agent-acp` 0.118.1) | Used in the turn's reply, after the command; one answer, with the whole usage | A second cycle; the prompt was answered after it | Taken in after the command; the first prompt was answered there with a usage of zeros, the second at the end |
+| Codex (`codex-acp` 2.16.1) | The same | The prompt was answered with the usage of two model calls; the model wrote nothing about the message | Waited for the turn to end, then ran as a turn of its own |
+| OpenCode 2.5.1 | The same | A second cycle; the prompt was answered after it | Refused: "Session already has an active ACP prompt" |
 
 ## Environment
 
@@ -851,7 +878,8 @@ and none of the errors, which say what this machine refuses to run rather than w
 the files (step 6 of [validation.md](validation.md), 289).
 
 At session start the declared `loadSession` and HTTP/SSE MCP support are compared with
-what `initialize` reports; a mismatch fails the turn with `capability-mismatch`.
+what `initialize` reports; a mismatch fails the turn with `capability-mismatch`. `steering` is not:
+an agent that does not report it only gets its messages between turns.
 
 ## Tests
 

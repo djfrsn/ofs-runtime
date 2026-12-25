@@ -374,8 +374,12 @@ export interface TurnRequest {
   onToolCalls?: (calls: readonly ToolCallRecord[]) => void;
   /** The driver opened or loaded the turn's session, before the prompt; `configured` false: its settings failed (405). */
   onSession?: (opened: OpenedSession, configured: boolean) => void;
+  /** Called once, when the prompt is with an agent that takes a message during a turn (docs/harness.md). */
+  onSteerable?: (steer: Steer) => void;
 }
 
+/** Hands the running turn a message; false: the agent did not take it. Resolves before the turn does, never rejects. */
+export type Steer = (text: string) => Promise<boolean>;
 export interface ToolCallRecord {
   /** ACP tool kind when known: read, edit, delete, move, search, execute, think, fetch, other. */
   kind: string;
@@ -476,10 +480,6 @@ export interface AgentDriver {
   close(): Promise<void>;
 }
 
-// ---------------------------------------------------------------------------
-// Session table (implemented by the state store, used by the harness layer)
-// ---------------------------------------------------------------------------
-
 export interface SessionRecord {
   /** The executor's conversation key. */
   sessionKey: string;
@@ -492,7 +492,7 @@ export interface SessionRecord {
   turns: number;
 }
 
-/** Maps conversation keys to adapter sessions. One table per factory. */
+/** Maps conversation keys to adapter sessions: the state store implements it, the harness layer uses it. One per factory. */
 export interface SessionTable {
   get(sessionKey: string): SessionRecord | undefined;
   put(record: SessionRecord): void;

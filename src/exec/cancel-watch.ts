@@ -11,8 +11,11 @@ import { LeaseLostError } from "./errors.js";
 import { newEvent, type NewEvent } from "./events.js";
 import type { Store } from "./store.js";
 
-/** How often a runner looks whether its task was cancelled, when the embedder names no interval. */
-const DEFAULT_CANCEL_POLL_MS = 500;
+/**
+ * How often a runner looks whether its task was cancelled, and during a turn whether a message
+ * came, when the embedder names no interval.
+ */
+export const DEFAULT_CANCEL_POLL_MS = 500;
 
 /** The reason a run's abort signal carries when the task was cancelled while the run worked on it. */
 class TaskCancelledError extends Error {

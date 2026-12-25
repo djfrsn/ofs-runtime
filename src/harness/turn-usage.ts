@@ -23,6 +23,12 @@ import type { EstimatePrices, TurnRequest, TurnUsage } from "../model/types.js";
 import type { HarnessEvent } from "./events.js";
 import { priceOf, type PriceTable, type PricedModel } from "./prices.js";
 
+/** The total a session last reported before this run of the driver, from the task's log. */
+export type PreviousCost = (
+  turn: Pick<TurnRequest, "taskId" | "sessionKey">,
+  sessionId: string,
+) => number | undefined;
+
 export interface TurnUsageInput {
   /** The usage the agent sent with its `session/prompt` response, when it sent any. */
   reported: AcpUsage | null | undefined;

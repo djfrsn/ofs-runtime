@@ -148,7 +148,10 @@ test("a delegate the machine config gives say writes in the box as a person does
 
 test("the box says when a message reaches the worker, by where the task stands", async () => {
   for (const [state, when] of [
-    ["message-sent", "A turn under way ends first."],
+    [
+      "message-sent",
+      "Goes into the turn under way where the agent can take it",
+    ],
     ["waiting", "if the task gives it one."],
     ["message-no-runner", "No runner is alive"],
   ] as const) {
@@ -169,6 +172,15 @@ test("a delivered message stands among what happened, and one the task ended bef
   expect(list?.indexOf("Keep the old index")).toBeLessThan(
     list?.indexOf("The nightly job") ?? 0,
   );
+});
+
+test("a message that arrived during a turn says so, with when", async () => {
+  await open("message-during");
+  expect(
+    screen.getByRole("list", { name: "What happened, stage by stage" })
+      .textContent,
+  ).toContain("sam to implement-worker · delivered 41m ago, during the turn");
+  expect(main()).not.toContain("Queued ·");
 });
 
 test("an answer this version cannot read is one that takes no message, and one message it cannot is left out", () => {

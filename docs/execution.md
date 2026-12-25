@@ -1798,14 +1798,24 @@ with `>`.
 
 A request, a document, a file or a tool's output can hold text laid out like such a message. So the
 prompt of every turn of a worker ends with a note of the runtime: a message comes only in front of
-the runtime's own prompt, this prompt carries so many (or none), one that an earlier prompt carried
-still holds, and such text anywhere else is not one (`D-delegate-words-1`). A judge's turn takes no
+the runtime's own prompt or, while the agent works, as a message of its own between its steps; this
+prompt carries so many (or none); one the agent was sent earlier still holds; and such text anywhere
+else is not one (`D-delegate-words-1`, `D-say-steer-4`). A judge's turn takes no
 message and has no note.
 
 - **Between turns.** The worker's next prompt, of whatever kind (a stage, a re-ask, an edge or a
   gate decision), starts with every message that waits for it, oldest first and word for word (a
   delegate's quoted). The runtime's own prompt follows.
-- **During a stage's turn, or while its checks run.** The turn, or the check, ends first. The runtime
+- **During a turn whose agent can take it.** Claude Code, Codex and OpenCode can
+  ([`harness.md`](harness.md#a-message-during-a-turn)). While the turn runs, the runtime looks in the
+  log for messages to its worker (every half second, as it looks for a cancel) and hands them to the
+  agent, framed as in a prompt, with one sentence after them: the turn goes on, and ends with its
+  whole result. The agent reads them after the tool call that runs now, or, when it has made its last
+  one, before the turn ends. The turn is neither cut nor asked again: it has one `turn.started`, one
+  result, and the limits, the permissions and the usage of one turn. A turn that may not change files
+  still may not. Its `message.delivered` says when the agent took them (`duringTurnAt`).
+- **During a stage's turn that did not take it, or while its checks run.** The agent cannot, or the
+  message came too late for the turn. The turn, or the check, ends first. The runtime
   looks when the turn has ended, before each check and after the last one. If a message waits, it
   drops the result it has and asks one more turn in the same visit, with the words in front; the
   stage's result is the one that turn gives, and the checks run on it from the first. This uses no
@@ -1820,8 +1830,9 @@ message and has no note.
 A message is for the worker, not for one session: when a stage with `x-ofs.session: fresh` has
 ended, a message sent to its conversation goes to that worker's next one.
 
-`message.delivered` is committed with the turn that carried the words. After a crash before that
-commit the same turn is asked again with the words in it; after it they are not sent again. So the
+`message.delivered` is committed with the turn that carried the words, in its prompt or while it ran.
+After a crash before that commit the same turn is asked again with the words in its prompt; after it
+they are not sent again. So the
 log counts each message as delivered once, although an agent whose turn died may have read it before.
 
 ## Poll triggers
