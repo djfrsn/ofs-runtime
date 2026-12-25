@@ -1,19 +1,25 @@
 /**
  * `scripts/claude-code-models.mjs` over made-up transcripts: a line for each session whose turns
- * name an alias and whose messages name one model, in the form `ofs correct-models` reads.
+ * name an alias and whose messages name one model, in the form
+ * `scripts/correct-models.mjs` reads, and that script over it.
  */
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
+import { useBuiltCli } from "../helpers/built-cli.js";
 import { aliasHome } from "../runtime/alias-home.js";
-import { cli, personEnv, useTemp } from "../runtime/helpers.js";
+import { personEnv, useTemp } from "../runtime/helpers.js";
 
 const SCRIPT = fileURLToPath(
   new URL("../../scripts/claude-code-models.mjs", import.meta.url),
 );
+const CORRECT = fileURLToPath(
+  new URL("../../scripts/correct-models.mjs", import.meta.url),
+);
 const temp = useTemp();
+const { entry: builtCli } = useBuiltCli("modules");
 
 /** A transcript whose messages name these models, with lines that name none and one cut short. */
 const transcript = (...models: string[]) =>
@@ -78,13 +84,26 @@ it("writes a line for a session with one model, and lists one with two and one w
   expect(first.stdout).toContain("left out: 3\n");
   expect(first.stdout).not.toContain("s-new");
 
-  // The command takes the file as it is.
-  const added = await cli(
-    ["correct-models", out, "--factory", factory, "--add"],
-    { home },
+  // The other script takes the file as it is, shows what it would do, does it, and once.
+  const correct = (...args: string[]) =>
+    spawnSync(
+      process.execPath,
+      [CORRECT, ...args, "--dist", dirname(dirname(builtCli()))],
+      { encoding: "utf8", env: personEnv({ OFS_HOME: home }) },
+    );
+  const flags = [out, "--factory", factory];
+  const shown = correct(...flags);
+  expect(shown).toMatchObject({ status: 0, stderr: "" });
+  expect(shown.stdout).toContain(
+    `nothing was added; add it with: node scripts/correct-models.mjs ${out} --add`,
   );
-  expect(added.code, added.err).toBe(0);
-  expect(added.out).toContain("opus -> claude-opus-5: 2 turns");
+  const added = correct(...flags, "--add");
+  expect(added.status, added.stderr).toBe(0);
+  expect(added.stdout).toContain("corrected 2 turns");
+  expect(added.stdout).toContain("opus -> claude-opus-5: 2 turns");
+  expect(correct(...flags, "--add").stdout).toContain("nothing to correct");
+  expect(correct().status).toBe(2);
+  expect(correct().stderr).toContain("one file is needed");
   // The turns' own events still name the alias, so the file comes out the same.
   expect(script().status).toBe(0);
   expect(readFileSync(out, "utf8")).toContain("s-one, claude-opus-5,");

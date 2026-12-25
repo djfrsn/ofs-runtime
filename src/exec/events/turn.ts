@@ -60,7 +60,7 @@ export interface TurnPayloadMap {
     others?: { harness: string; agent: string; what: string }[];
   };
   /**
-   * A later record of the model a completed turn ran on (`ofs correct-models`). The turn's own
+   * A later record of the model a completed turn ran on (`scripts/correct-models.mjs`). The turn's own
    * event stays as it is; a reader of the turn's model for a number takes the last correction.
    */
   "turn.corrected": {

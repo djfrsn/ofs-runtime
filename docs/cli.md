@@ -1622,7 +1622,7 @@ last reported them: which, the share used and when it resets), and the MCP tool 
 words in its own `reportedEffort` and the per-turn lines in `turnEffort` (decision 407).
 A level is printed on one line: white space and control characters in it become one space;
 the JSON keeps it as the agent sent it. A turn whose model was corrected later
-([`ofs correct-models`](#ofs-correct-models-file---add---factory-factory---json)) is listed with
+([below](#correcting-the-model-of-past-turns)) is listed with
 the corrected model and the one its event names, `claude-code/claude-opus-5 (recorded as opus)`;
 in the JSON `model` is the first and `recordedModel` the second.
 
@@ -3267,31 +3267,35 @@ twice, a command records twice. A refusal exits with 2 and records nothing.
 
 ## Correcting the model of past turns
 
-### `ofs correct-models <file> [--add] [--factory <factory>] [--json]`
+A script of this repository, since it is rarely needed. In a checkout, after `npm run build`:
+
+```sh
+node scripts/correct-models.mjs <file> [--add] [--factory <factory>] [--json]
+```
 
 A turn's event names the model its adapter reported, or else the one the worker asked for, which
-can be an alias (`opus`) that says no version. When the version is known from somewhere else, this
-command adds it to the log. The file has one line for each agent session:
+can be an alias (`opus`) that says no version. When the version is known from somewhere else, the
+script adds it to the log. The file has one line for each agent session:
 
 ```
 <session id>, <model>, <where that is known from>
 ```
 
 The third part is free words and may hold commas; empty lines are passed over. Without `--add` the
-command only says what would change: how many turns of how many tasks, and the cost that moves, by
+script only says what would change: how many turns of how many tasks, and the cost that moves, by
 model, as the spend report counts it.
 
 ```console
-$ ofs correct-models models.txt
+$ node scripts/correct-models.mjs models.txt
 would correct 4 turns of 2 tasks in web-factory; cost that moves: $5.4500 reported
   opus -> claude-opus-5: 2 turns, $5.0000 reported
   sonnet -> claude-sonnet-5: 1 turn, $0.4000 reported
   haiku -> claude-haiku-4-5-20251001: 1 turn, $0.0500 reported
-nothing was added; add it with: ofs correct-models models.txt --add
+nothing was added; add it with: node scripts/correct-models.mjs models.txt --add
 ```
 
 With `--add` each of those turns gets a `turn.corrected` event ([`events.md`](events.md)) with the
-model, the third part of the line and who ran the command; anyone may, a person or an agent. No
+model, the third part of the line and who ran the script; anyone may, a person or an agent. No
 event is changed or removed: `ofs log` shows the turn as it was recorded and the correction. The
 corrected model is read by the spend report, by the numbers of Metrics that are split by model, by
 the line `ofs show` has for each turn (`reportedEffort` with `--json`) and by the stage visits of
@@ -3310,8 +3314,7 @@ its line.
 `--factory` chooses the factory as for `ofs run`. `--json` prints `factory`, `added`, `turns`,
 `tasks`, `cost` and `models` (`from`, `to`, `turns`, `cost` each).
 
-**From Claude Code's transcripts.** In a checkout of this repository,
-`scripts/claude-code-models.mjs` writes such a file for the sessions of a factory whose turns name
+**From Claude Code's transcripts.** `scripts/claude-code-models.mjs` writes such a file for the sessions of a factory whose turns name
 an alias (a name without a digit):
 
 ```sh
@@ -3323,3 +3326,8 @@ folder `projects` of its config) and writes only the output file. A session whos
 models gets no line and is listed with both. Also listed, without a line, are a session that has no
 transcript or whose messages name no model, and a conversation with turns under an alias for which
 the factory's records do not name one session.
+
+### `ofs correct-models`
+
+The old spelling of the script, for one version: it takes the same arguments, does the same and says
+what to write.

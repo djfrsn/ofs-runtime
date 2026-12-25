@@ -1,5 +1,5 @@
 /**
- * Writes the file `ofs correct-models` reads, from Claude Code's own transcripts: the model version
+ * Writes the file `scripts/correct-models.mjs` reads, from Claude Code's own transcripts: the model version
  * that answered in each session of a factory whose turns name an alias (`opus`), which says no
  * version.
  *

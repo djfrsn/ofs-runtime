@@ -1,4 +1,7 @@
-/** The work of `ofs correct-models`; `src/cli/commands/correct-models.ts` declares the command. */
+/**
+ * The work of `scripts/correct-models.mjs`, which runs it from the build, and of its old spelling
+ * `ofs correct-models`; `src/cli/commands/correct-models.ts` declares that.
+ */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { costTotalsText, type TurnCostTotals } from "../../exec/turn-cost.js";
@@ -11,6 +14,9 @@ import {
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { json, withRuntime } from "../shared.js";
+
+/** How the script is run, in a checkout of this repository. */
+export const SCRIPT = "node scripts/correct-models.mjs";
 
 export interface CorrectModelsFlags {
   /** `--add`: write the corrections; without it nothing changes. */
@@ -48,9 +54,7 @@ function resultText(
     ),
   ];
   if (!added)
-    lines.push(
-      `nothing was added; add it with: ofs correct-models ${file} --add`,
-    );
+    lines.push(`nothing was added; add it with: ${SCRIPT} ${file} --add`);
   return `${lines.join("\n")}\n`;
 }
 
