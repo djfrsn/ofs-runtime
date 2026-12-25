@@ -4,31 +4,22 @@
  * here: `human.ts` wraps `runImprove` and `dismissImprovement` with the human-only guard, and only
  * the CLI imports that module.
  */
-import { newEvent, type PayloadMap } from "../exec/events.js";
-import { rootRunId, TASK_ID_PATTERN } from "../exec/ids.js";
+import { TASK_ID_PATTERN } from "../exec/ids.js";
 import type { Who } from "../exec/interventions.js";
 import type { Store } from "../exec/store.js";
-import {
-  changeProposal,
-  changeProposals,
-  isAbout,
-  isOpenChange,
-} from "../improve/change-proposals.js";
+import { changeProposal } from "../improve/change-proposals.js";
 import type { Pattern } from "../improve/patterns.js";
 import {
   improveReport,
-  listProposals,
   type FactoryImproveReport,
   type ReportRequest,
 } from "../improve/read.js";
 import { ImproveError, dismissProposal } from "../improve/record-write.js";
 import type { ProposalRecord } from "../improve/records.js";
-import { casesOf, proposalRequest, turnedDown } from "../improve/request.js";
-import { problemOf } from "../improve/watch.js";
 import { changeStage } from "../load/xofs-read-only.js";
 import type { RegisteredFactory } from "../registry/config.js";
-import { locateFactory } from "../registry/source-snapshot.js";
-import { chooseFactory, runtimeProcessAlive, startTask } from "./api.js";
+import { chooseFactory, runtimeProcessAlive } from "./api.js";
+import { startProposal } from "./propose.js";
 import { taskNamed, type TaskSummary } from "./records.js";
 import type { Runtime } from "./runtime.js";
 
@@ -122,36 +113,9 @@ function requestOf(
   return request;
 }
 
-/** Throws when a proposal on the group, or on one that shares its events, is open: one at a time. */
-function refuseSecond(store: Store, group: Pattern): void {
-  const open = changeProposals(store).find(
-    (p) => isOpenChange(p) && isAbout(p, group),
-  );
-  if (open !== undefined)
-    throw new ImproveError(
-      `proposal ${open.id} on ${open.asked.group} is open already${open.asked.group === group.id ? "" : `, and holds problems of ${group.id}`} (ofs improve show ${open.id})`,
-    );
-}
-
-function askedOf(group: Pattern, who: Who): PayloadMap["improvement.asked"] {
-  const asked: PayloadMap["improvement.asked"] = {
-    group: group.id,
-    problem: problemOf(group),
-    cases: casesOf(group),
-    evidence: group.eventIds,
-    by: who.by,
-    channel: who.channel ?? "api",
-  };
-  if (who.interactive !== undefined) asked.interactive = who.interactive;
-  if (who.actor !== undefined) asked.actor = who.actor;
-  return asked;
-}
-
 /**
- * Chooses a candidate and starts the task that proposes for it, queued as `ofs run --detach` queues
- * one. What it was asked about is written in the transaction that creates the task, where it is
- * looked once more for an open proposal on the same group. The task spends the allowance: call it
- * for a person only.
+ * Chooses a candidate and starts the task that proposes for it (`startProposal`). The task spends
+ * the allowance: call it for a person only.
  */
 export async function runImprove(
   runtime: Runtime,
@@ -174,33 +138,8 @@ export async function runImprove(
     throw new ImproveError(
       `${entry.name} has no stage that proposes a change (x-ofs.proposeChange): docs/improve.md, "The stage that proposes", has one to copy into factory.yaml`,
     );
-  const { store } = prepared;
-  refuseSecond(store, chosen);
   const { who } = options;
-  const earlier = turnedDown(
-    chosen,
-    changeProposals(store),
-    listProposals(entry, runtime.env),
-  );
-  const prefix = (await locateFactory(entry.path))?.prefix;
-  const text = proposalRequest(chosen, { earlier, prefix });
-  const start: Parameters<typeof startTask>[1] = {
-    request: text,
-    item: { title: `Propose: ${problemOf(chosen)}`, request: text },
-    factory: entry.id,
-    detach: true,
-    purpose: "propose",
-    onCreated: (taskId) => {
-      refuseSecond(store, chosen);
-      store.append(
-        taskId,
-        [newEvent("improvement.asked", askedOf(chosen, who))],
-        { runId: rootRunId(taskId) },
-      );
-    },
-  };
-  if (who.actor !== undefined) start.actor = who.actor;
-  const { task } = await startTask(runtime, start);
+  const task = await startProposal(runtime, { entry, group: chosen, who });
   const runnerAlive = runtimeProcessAlive(runtime);
   return { kind: "task", report, pattern: chosen, task, runnerAlive };
 }

@@ -57,6 +57,21 @@ const PARTS: DrawnSection[] = [
   },
 ];
 
+const LOOP_PARTS: DrawnSection[] = [
+  {
+    id: "loop-list",
+    surfaces: PAPER,
+    states: [
+      "On, off, waiting and failing",
+      "Hover",
+      "Focus",
+      "A row without a page",
+      "Empty",
+      "Long text",
+    ],
+  },
+];
+
 const PROPOSAL_PARTS: DrawnSection[] = [
   {
     id: "change",
@@ -129,7 +144,17 @@ const PAGE: DrawnSection = {
     "A delegate at the form of a new loop",
     "The form of a new loop in a control room that only reads",
     "A new loop in a factory read from a branch",
+    "The loops of a factory",
+    "A delegate at the loops",
+    "The loops without a runner",
+    "A factory without a loop",
+    "Loops of files that cannot be read",
   ],
 };
 
-export const SECTIONS: DrawnSection[] = [...PARTS, ...PROPOSAL_PARTS, PAGE];
+export const SECTIONS: DrawnSection[] = [
+  ...PARTS,
+  ...LOOP_PARTS,
+  ...PROPOSAL_PARTS,
+  PAGE,
+];

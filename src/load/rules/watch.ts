@@ -36,9 +36,16 @@ export type Loop = (typeof LOOPS)[number];
 /** `ofs improve`'s own thresholds, and two weeks back. */
 const DEFAULTS = { min: 3, tasks: 2, days: 14 };
 
-/** What a `watch` counts: signals of one kind, or the tasks a scorer failed. */
+/** The word of `problems` for every kind at once. */
+export const ANY_PROBLEM = "any";
+
+/** Whether the word names a kind of the log's problems, or all of them. */
+const isProblem = (word: string): word is LogSignalKind | typeof ANY_PROBLEM =>
+  word === ANY_PROBLEM || isLogKind(word);
+
+/** What a `watch` counts: signals of one kind or of any, or the tasks a scorer failed. */
 export type Watch = (
-  | { problems: LogSignalKind; grades?: undefined }
+  | { problems: LogSignalKind | typeof ANY_PROBLEM; grades?: undefined }
   | { grades: string; problems?: undefined }
 ) & {
   /** Only what happened in this stage. */
@@ -71,7 +78,7 @@ export function watchOf(poll: JsonObject): Watch | undefined {
     days: count(watch["days"], DEFAULTS.days),
   };
   if (isString(at)) limits.at = at;
-  if (isString(problems) && grades === undefined && isLogKind(problems))
+  if (isString(problems) && grades === undefined && isProblem(problems))
     return { problems, ...limits };
   if (isString(grades) && problems === undefined) return { grades, ...limits };
   return undefined;
@@ -161,11 +168,11 @@ function watchProblems(watch: Json, file: string): Diagnostic[] {
         { file, pointer: AT },
       ),
     ];
-  if (isString(problems) && !isLogKind(problems))
+  if (isString(problems) && !isProblem(problems))
     return [
       diag(
         "automations/watch-unknown-problem",
-        `no problem is named ${JSON.stringify(problems)}; allowed: ${Object.keys(KIND_WORDS).join(", ")}`,
+        `no problem is named ${JSON.stringify(problems)}; allowed: ${[ANY_PROBLEM, ...Object.keys(KIND_WORDS)].join(", ")}`,
         { file, pointer: `${AT}/problems` },
       ),
     ];

@@ -268,7 +268,8 @@ directly. Details and the integration's evals: [`docs/mcp.md`](docs/mcp.md).
 Start from [`examples/sample-factory`](examples/sample-factory) and the
 [spec](https://github.com/warpdotdev/open-factory-spec). Its scorer `quality` judges whether a finished
 task did what was asked, when you ask: `ofs score <task> --scorer quality`
-([`docs/measure.md`](docs/measure.md#the-built-in-scorer-quality)). The runtime's own settings sit under the
+([`docs/measure.md`](docs/measure.md#the-built-in-scorer-quality)). Its two self-improvement loops are off until
+you switch them on ([`docs/improve.md`](docs/improve.md#the-loops-of-a-new-factory)). The runtime's own settings sit under the
 `x-ofs` key, which other OFS tools ignore:
 
 ```yaml

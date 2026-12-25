@@ -152,6 +152,7 @@ const Asked = z.object({
   problem: z.string(),
   by: z.string(),
   channel: z.string(),
+  automation: z.string().optional(),
   task: Task,
   versions: z.array(
     z.object({

@@ -112,7 +112,7 @@ server that is stopped in between leaves an `asked` alone; the setting is then a
 asked, and the page shows which. A request says how the setting shall be, never "one more", so
 sending it twice leaves it as the first one did; enabling a plugin twice grants the same again, and
 is recorded again. The same changes made with a command are not in this file. It also has each automation that
-was switched on or off, or made, from the page ([Acting from the page](../ui.md#acting-from-the-page)).
+was switched on or off, or made, from the page, and each switch of the agents' complaints ([Acting from the page](../ui.md#acting-from-the-page)).
 
 ## Notifications
 

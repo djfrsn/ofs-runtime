@@ -758,8 +758,8 @@ the factory does not have, and one that is off in its file when no person asks, 
 unknown factory 404, each with the command.
 
 **Writing an automation's file is a person's alone**, behind the same checks; a delegate, an agent's session
-and a worker get 403. Both acts go through `src/runtime/automation-file.ts`, write in the factory's folder and commit
-nothing, and refuse a factory that is read from a branch (422). Neither body has a path or the text of a file.
+and a worker get 403. The three acts go through `src/runtime/automation-file.ts`, write in the factory's folder and commit
+nothing, and refuse a factory that is read from a branch (422). No body has a path or the text of a file.
 
 - `POST /api/act/automation/switch` takes `factory` (the id), `automation` (its name) and `on` (how it shall
   be, so a request that is sent twice leaves it so). It changes `enabled` in the file and nothing else, by a
@@ -770,6 +770,9 @@ nothing, and refuse a factory that is read from a branch (422). Neither body has
   validates a copy of the factory with it. It answers `written: true` with the automation's name and path, or
   `written: false` with `problems`, each a `message` and, where it is about one, the `field`. The new folder appears in
   one step with its file in it, and never in the place of another.
+- `POST /api/act/complaints/switch` takes `factory` and `on`. It changes `x-ofs.complaints` in `factory.yaml`, or
+  adds it ([complaints.md](complaints.md#turning-it-off)), in the way the first of these changes `enabled`, and
+  answers `changed` too.
 
 Each change is recorded in `$OFS_HOME/setting-changes.jsonl`, as a changed setting is.
 

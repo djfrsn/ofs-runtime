@@ -135,7 +135,7 @@ describe("the defaults leave the harness to the machine", () => {
     expect(named).toEqual(NAMES_A_HARNESS);
   });
 
-  it("the sample factory gives every worker a role and declares no delivery, posted review or poll", async () => {
+  it("the sample factory gives every worker a role and declares no delivery, posted review or poll command", async () => {
     const resolved = await cli(["resolve", SAMPLE, "--json"], {
       home: temp("home"),
     });
@@ -162,11 +162,13 @@ describe("the defaults leave the harness to the machine", () => {
       expect(worker.harness.type, worker.id).toBe(CLAUDE_CODE);
     // Each of these would ask the machine for something one agent's sign-in is not: `gh` and a
     // GitHub sign-in, or a poll command.
-    const needsMore = ["deliver", "postReview", "poll"];
+    const needsMore = ["deliver", "postReview", "claim"];
     for (const file of shippedFiles("examples/sample-factory")) {
       const keys = keysOf(file);
       for (const key of needsMore)
         expect(keys.has(key), `${file}: ${key}`).toBe(false);
+      const polls = yamlOf(file).hasIn(["x-ofs", "poll", "run"]);
+      expect(polls, `${file}: a poll command`).toBe(false);
       // Every worker declares a role, so the machine chooses its agent and model
       // (773): that is what lets any one agent run the sample unchanged.
       if (/workers\/[^/]+\/worker\.md$/.test(file))

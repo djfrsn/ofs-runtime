@@ -11,7 +11,7 @@
  * command loads no module more for them; what the executor does with them is `exec/proposal.ts`.
  *
  * So are the settings of the stage that proposes an improvement (docs/improve.md),
- * `x-ofs.proposeChange`, which only `ofs improve` starts a task at, and of the stage that checks
+ * `x-ofs.proposeChange`, which only `ofs improve` and a loop that watches the log start a task at, and of the stage that checks
  * a merged change (docs/review.md), `x-ofs.checkMerged`, which only `ofs qa check` does.
  */
 import { z } from "zod";
@@ -212,7 +212,7 @@ type Blueprint = Pick<EffectiveFactory, "blueprint">;
 const rootStage = ({ blueprint }: Blueprint, is: (stage: Stage) => boolean) =>
   Object.values(blueprint?.root.stages ?? {}).find(is);
 
-/** The stage of the root scope that proposes an improvement, where only `ofs improve` starts. */
+/** The stage of the root scope that proposes an improvement, where only `ofs improve` and a loop that watches the log start. */
 export const changeStage = (factory: Blueprint): Stage | undefined =>
   rootStage(factory, (stage) => changeGate(stage) !== undefined);
 

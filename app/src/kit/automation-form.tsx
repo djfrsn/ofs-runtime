@@ -157,10 +157,11 @@ export interface PickCard {
   readonly icon: IconName;
   readonly title: string;
   readonly line: string;
-  readonly notBuilt?: boolean;
+  /** Why it cannot be chosen now. */
+  readonly off?: string | undefined;
 }
 
-/** The same cards, one of them chosen; one that is not built yet says so and cannot be. */
+/** The same cards, one of them chosen; one that cannot be says why. */
 export const PickCards = (props: {
   /** What is chosen: the accessible name of the group. */
   readonly label: string;
@@ -169,15 +170,15 @@ export const PickCards = (props: {
   readonly onPick: (value: string) => void;
 }) => (
   <div className="ofs-start-cards" role="group" aria-label={props.label}>
-    {props.cards.map(({ value, icon, title, line, notBuilt = false }) => {
+    {props.cards.map(({ value, icon, title, line, off }) => {
       const card = (
         <button
           key={value}
           type="button"
-          aria-disabled={notBuilt || undefined}
+          aria-disabled={off !== undefined || undefined}
           aria-pressed={value === props.value}
           onClick={() => {
-            if (!notBuilt) props.onPick(value);
+            if (off === undefined) props.onPick(value);
           }}
         >
           <span className="ofs-start-card-title">
@@ -187,12 +188,12 @@ export const PickCards = (props: {
           <span className="ofs-start-card-line">{line}</span>
         </button>
       );
-      return notBuilt ? (
-        <Tooltip key={value} text="Not built yet">
+      return off === undefined ? (
+        card
+      ) : (
+        <Tooltip key={value} text={off}>
           {card}
         </Tooltip>
-      ) : (
-        card
       );
     })}
   </div>

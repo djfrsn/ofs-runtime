@@ -18,7 +18,8 @@ export interface SettingChange {
     | "parallel-tasks"
     | "factory-source"
     | "plugin"
-    | "automation";
+    | "automation"
+    | "complaints";
   readonly factory?: string;
   readonly plugin?: string;
   readonly automation?: string;

@@ -3,7 +3,8 @@
  * task for what it lists. Each new item the command lists starts one task, queued as
  * `ofs run --detach` queues it, so the limit of tasks at once holds. A trigger with a `watch` runs
  * no command: its items are what `watch-items.ts` finds in the factory's own log. One with a `landed`
- * has merged changes checked: `landed-items.ts` lists them, and each starts a QA task. A key starts a task once ever
+ * has merged changes checked: `landed-items.ts` lists them, and each starts a QA task. A `watch` whose
+ * stage is the one that proposes has an improvement proposed for each item (`propose.ts`). A key starts a task once ever
  * for its automation: the keys are read from the event log. Every poll goes into the factory's
  * poll log (`Store.recordPoll`), which removes the records past their lifetime.
  *
@@ -28,6 +29,7 @@ import type { BuildUse } from "./factory-runtime.js";
 import { startTask, type StartOptions } from "./api.js";
 import { readerName } from "./actor.js";
 import { tendClaims } from "./claim-tend.js";
+import { proposesFor } from "./entry-stage.js";
 import { openTasks, refuseTwice } from "./loop-tasks.js";
 import { type PollItem, pollItems } from "./poll-items.js";
 import { commandFailure, MAX_STDOUT_CHARS, pollLine } from "./poll-lines.js";
@@ -57,6 +59,8 @@ interface Polled {
   trigger: PollTrigger;
   record: PollRecord;
   at: BranchCommit | undefined;
+  /** What it finds in the log is proposed for, not fixed. */
+  proposes: boolean;
 }
 
 /**
@@ -113,6 +117,7 @@ interface Listing {
 interface Ran {
   trigger: PollTrigger;
   listing: Listing;
+  proposes: boolean;
 }
 
 /**
@@ -120,10 +125,13 @@ interface Ran {
  * command would, and it is tried again when the schedule next comes.
  */
 async function logListing(
-  use: BuildUse,
-  store: Store,
-  { automation, watch, landed }: PollTrigger,
+  runtime: Runtime,
+  entry: RegisteredFactory,
+  { build: { effective } }: BuildUse,
+  trigger: PollTrigger,
 ): Promise<Listing> {
+  const store = runtime.store(entry);
+  const { automation, watch, landed } = trigger;
   const listing: Listing = { items: [], exitCode: null };
   const last = store.recentPolls(automation, 1).polls[0];
   try {
@@ -133,9 +141,17 @@ async function logListing(
     }
     if (watch !== undefined) {
       const { watchItems } = await import("./watch-items.js");
-      const { effective } = use.build;
       const watched = { effective, paths: store.paths, store };
-      listing.items = watchItems(watched, automation, watch, last?.waiting);
+      const answered = proposesFor(effective, trigger)
+        ? (await import("./propose.js")).proposedFor(runtime, entry)
+        : [];
+      listing.items = watchItems(
+        watched,
+        automation,
+        watch,
+        last?.waiting,
+        answered,
+      );
     }
   } catch (error) {
     listing.waiting = last?.waiting;
@@ -168,12 +184,12 @@ export class PollRunner {
     const use = await this.runtime.use(entry);
     let ran: Ran | undefined;
     try {
-      ran = await this.runOn(use, { trigger: scheduled, ask }, store);
+      ran = await this.runOn(entry, use, { trigger: scheduled, ask }, store);
     } finally {
       await use.done();
     }
     if (ran === undefined) return false;
-    const { trigger, listing } = ran;
+    const { trigger, listing, proposes } = ran;
     const record: PollRecord = {
       automation: trigger.automation,
       at: new Date(at).toISOString(),
@@ -192,6 +208,7 @@ export class PollRunner {
       trigger,
       record,
       at: commit === undefined ? undefined : { commit },
+      proposes,
     };
     // The claims this runtime holds are looked after whatever the listing says.
     const claiming = claimingOf(trigger);
@@ -235,6 +252,7 @@ export class PollRunner {
 
   /** The trigger as the held build has it, and what it lists now. */
   private async runOn(
+    entry: RegisteredFactory,
     use: BuildUse,
     { trigger: scheduled, ask }: Asked,
     store: Store,
@@ -248,9 +266,13 @@ export class PollRunner {
     const { run } = trigger;
     const listing =
       run === undefined
-        ? await logListing(use, store, trigger)
+        ? await logListing(this.runtime, entry, use, trigger)
         : await this.commandListing(use, store, trigger, run);
-    return { trigger, listing };
+    return {
+      trigger,
+      listing,
+      proposes: proposesFor(use.build.effective, trigger),
+    };
   }
 
   /** Runs the command in the build's folder and reads the items it prints. */
@@ -434,6 +456,10 @@ export class PollRunner {
   ): Promise<string> {
     const { trigger } = poll;
     if (trigger.landed !== undefined) return this.startCheck(store, poll, item);
+    if (poll.proposes) {
+      const { proposeItem } = await import("./propose.js");
+      return proposeItem(this.runtime, entry, poll, item);
+    }
     const options: StartOptions = {
       request: requestOf(trigger, item),
       item,

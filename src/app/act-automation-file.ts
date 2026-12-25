@@ -9,6 +9,8 @@ import { z } from "zod";
 
 export const AUTOMATION_SWITCH_PATH = "/api/act/automation/switch";
 export const AUTOMATION_CREATE_PATH = "/api/act/automation/create";
+/** Whether the factory's agents are asked for complaints: `x-ofs.complaints` of factory.yaml. */
+export const COMPLAINTS_SWITCH_PATH = "/api/act/complaints/switch";
 
 /** An automation's folder under `automations/`, as this form names one. */
 const SLUG_LENGTH = 63;
@@ -229,6 +231,11 @@ export type AutomationSwitchBody = z.infer<typeof AutomationSwitchBody>;
 /** False when its file said so already. */
 export const AutomationSwitched = z.object({ changed: z.boolean() });
 export type AutomationSwitched = z.infer<typeof AutomationSwitched>;
+
+export const ComplaintsSwitchBody = AutomationSwitchBody.omit({
+  automation: true,
+});
+export type ComplaintsSwitchBody = z.infer<typeof ComplaintsSwitchBody>;
 
 export const AutomationCreateBody = z.strictObject({
   factory: z.string().min(1).max(200),

@@ -6,6 +6,7 @@
  * nor scorers, and `problem` says why no file is written; the form itself still opens.
  */
 import { stringList } from "../../../load/json.js";
+import { changeStage } from "../../../load/xofs-read-only.js";
 import { stageRefusal, stagesOf } from "../../../runtime/entry-stage.js";
 import { effectiveFactory } from "../../../runtime/trigger-view.js";
 import type { UiContext } from "../context.js";
@@ -38,6 +39,8 @@ async function loopForm(ctx: UiContext, id: string): Promise<LoopFormResponse> {
     name,
     starts: stageRefusal({ entry, effective }, name) === undefined,
   }));
+  const proposing = changeStage(effective)?.name;
+  if (proposing !== undefined) answer.proposing = proposing;
   answer.scorers = Object.entries(effective.loaded.scorers).map(
     ([name, { data }]) => ({ name, stages: stringList(data["stages"]) }),
   );

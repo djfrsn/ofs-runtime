@@ -19,6 +19,8 @@ const Choices = z.object({
   now: z.string(),
   zone: z.object({ name: z.string(), offsetMinutes: z.number() }),
   stages: z.array(z.object({ name: z.string(), starts: z.boolean() })),
+  /** The stage that proposes an improvement; without one no loop starts a proposal. */
+  proposing: z.string().optional(),
   scorers: z.array(z.object({ name: z.string(), stages: z.array(z.string()) })),
   problem: z.string().optional(),
 });
@@ -39,8 +41,9 @@ export const loopFormQuery = (ask: Ask, factory: string) =>
     },
   });
 
-/** Every kind of problem a loop can watch today, those of the design first. */
+/** Every kind of problem a loop can watch, all of them at once first, and then those of the design. */
 export const PROBLEMS = {
+  any: "Any problem",
   "check-failed": "Failed checks",
   rework: "Work sent back",
   "permission-denied": "Commands not allowed",
@@ -54,7 +57,7 @@ export const PROBLEMS = {
   cancelled: "Cancelled tasks",
   error: "Errors",
   "judge-failed": "Failed judges",
-} satisfies Record<LogSignalKind, string>;
+} satisfies Record<LogSignalKind | "any", string>;
 
 /** What is wrong, by the field that says it. */
 export type LoopErrors = Partial<Record<LoopField, string>>;
@@ -74,7 +77,9 @@ export interface LoopForm {
   readonly repeat: LoopSchedule["repeat"];
   readonly time: string;
   readonly zone: "machine" | "utc";
-  /** Where its tasks start; empty for the blueprint's start. */
+  /** Whether it has a change proposed for a person to approve, or work started at once. */
+  readonly starts: "proposal" | "fix";
+  /** Where its fix tasks start; empty for the blueprint's start. */
   readonly stage: string;
   readonly tell: string;
   readonly maxOpen: string;
@@ -95,6 +100,7 @@ export const BLANK: LoopForm = {
   repeat: "day",
   time: "06:00",
   zone: "machine",
+  starts: "fix",
   stage: "",
   tell: "",
   maxOpen: "1",
@@ -129,25 +135,49 @@ function watchOf(form: LoopForm): LoopDraft["watch"] {
     : { kind: "grades", grades: form.grades, ...enough };
 }
 
+/** What the form needs to know of the factory to come to a file. */
+type Given = Pick<LoopChoices, "zone" | "proposing" | "stages">;
+
+/** Why no proposal can be started for what is watched; undefined when one can. */
+export function proposalOff(
+  { kind }: Pick<LoopForm, "kind">,
+  { proposing, stages }: Pick<LoopChoices, "proposing" | "stages">,
+): string | undefined {
+  // Every factory has stages: none here means that they are not read yet, or cannot be.
+  if (stages.length === 0) return "The factory's stages are not known";
+  if (proposing === undefined)
+    return "This factory has no stage that proposes a change (docs/improve.md)";
+  return kind === "command"
+    ? "Only for problems in this factory's log, not for a command's"
+    : undefined;
+}
+
+/** The proposing stage where a proposal is chosen and can be started; else the one chosen, if any. */
+function stageOf(form: LoopForm, given: Given): string | undefined {
+  if (form.starts === "proposal" && proposalOff(form, given) === undefined)
+    return given.proposing;
+  return form.stage === "" ? undefined : form.stage;
+}
+
 /** The draft the form comes to, whether or not it can be sent yet. */
-export const draftOf = (
-  form: LoopForm,
-  machine: LoopChoices["zone"],
-): LoopDraft => ({
-  name: form.name,
-  watch: watchOf(form),
-  schedule: scheduleOf(form, machine),
-  ...(form.stage !== "" && { stage: form.stage }),
-  tell: form.tell,
-  maxOpen: numberOf(form.maxOpen),
-  on: form.on,
-});
+export function draftOf(form: LoopForm, given: Given): LoopDraft {
+  const stage = stageOf(form, given);
+  return {
+    name: form.name,
+    watch: watchOf(form),
+    schedule: scheduleOf(form, given.zone),
+    ...(stage !== undefined && { stage }),
+    tell: form.tell,
+    maxOpen: numberOf(form.maxOpen),
+    on: form.on,
+  };
+}
 
 const or = (text: string, instead: string) =>
   text.trim() === "" ? instead : text;
 
 /** The file as far as the form is filled in: what is missing stands in it as `<what it is>`. */
-export function previewOf(form: LoopForm, machine: LoopChoices["zone"]) {
+export function previewOf(form: LoopForm, given: Given) {
   const filled = draftOf(
     {
       ...form,
@@ -156,7 +186,7 @@ export function previewOf(form: LoopForm, machine: LoopChoices["zone"]) {
       run: or(form.run, "<command>"),
       time: or(form.time, "00:00"),
     },
-    machine,
+    given,
   );
   const { path, text } = loopFile(filled);
   return {

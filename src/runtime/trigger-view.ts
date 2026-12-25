@@ -11,6 +11,7 @@
  */
 import { existsSync } from "node:fs";
 import type { Actor } from "../exec/actor.js";
+import { complaintsAsked } from "../exec/complaints.js";
 import type { PollRecord } from "../exec/poll-types.js";
 import type { Landed, Watch } from "../load/rules/watch.js";
 import type { EffectiveFactory, LoadedMarkdownFile } from "../model/types.js";
@@ -29,6 +30,7 @@ import {
   componentSourceOptions,
   type RegisteredFactory,
 } from "../registry/config.js";
+import { proposesFor } from "./entry-stage.js";
 import type { ReadHome } from "./read.js";
 import { watchWaits } from "./watch-waits.js";
 
@@ -65,6 +67,8 @@ export interface TriggerView {
   timeoutSeconds?: number;
   /** The stage its tasks start at; absent: the blueprint's start. */
   stage?: string;
+  /** Its tasks propose an improvement for what the watch finds, and change nothing. */
+  proposes?: true;
   /** The request to run it now that no runner has taken yet (`ofs triggers run`). */
   asked?: { at: string; by?: Actor };
   /** The last poll, or the last start of its task; absent when it never ran. */
@@ -267,6 +271,8 @@ function isPolling(home: ReadHome): boolean {
  */
 export interface FactoryAutomationsView extends FactoryTriggersView {
   automations: Readonly<Record<string, LoadedMarkdownFile>>;
+  /** Whether the agents are asked for complaints (docs/complaints.md); absent with a `problem`. */
+  complaints?: boolean;
   /** By automation, ISO 8601: when `ofs start` first saw its poll trigger. */
   armed: Record<string, string>;
   claimantId?: string;
@@ -295,6 +301,7 @@ export async function factoryAutomations(
   }
   const { effective } = read;
   out.automations = effective.loaded.automations;
+  out.complaints = complaintsAsked(effective.loaded.factory.data);
   const { polls, tasks } = readAutomations(out.automations);
   const triggers = [...polls, ...tasks].toSorted((a, b) =>
     a.automation.localeCompare(b.automation),
@@ -310,8 +317,9 @@ export async function factoryAutomations(
   out.triggers = triggers.map((t) => triggerView(t, store, polling, now));
   const paths = factoryPaths({ name: entry.name, root: entry.path }, home.env);
   for (const view of out.triggers) {
-    const waits =
-      view.watch && watchWaits({ effective, paths, store }, view.watch);
+    if (view.watch === undefined) continue;
+    if (proposesFor(effective, view)) view.proposes = true;
+    const waits = watchWaits({ effective, paths, store }, view.watch);
     if (waits !== undefined) view.waiting = waits;
   }
   for (const { automation } of polls) {

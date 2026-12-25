@@ -40,6 +40,28 @@ test.each([
   [
     {
       kind: "trigger",
+      automation: "repeated-problems",
+      key: "p-1a2b3c4d-0f0f0f0f0f0f",
+      loop: "self-improvement",
+    } as const,
+    "by:repeated-problems",
+    "repeated-problems",
+    "Started by the loop repeated-problems",
+  ],
+  [
+    {
+      kind: "trigger",
+      automation: "self-healing",
+      key: "4be1c0d",
+      loop: "self-improvement",
+    } as const,
+    "by:self-healing",
+    "self-healing",
+    "Started by the loop self-healing for 4be1c0d",
+  ],
+  [
+    {
+      kind: "trigger",
       automation: "nightly",
       key: "2026-01-15T03:00:00.000Z",
       cause: "schedule",

@@ -71,7 +71,7 @@ const STATES: readonly BenchState[] = [
             icon: "improvement",
             title: "A proposal",
             line: "Suggests one change.",
-            notBuilt: true,
+            off: "Only for problems in the log",
           },
           {
             value: "fix",

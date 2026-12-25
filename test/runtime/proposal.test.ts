@@ -188,7 +188,7 @@ describe.concurrent("asking for a proposal", () => {
     const t = await proposalFactory(temp, { rules: [] });
     const run = await t.command("run", "Look", "--stage", "propose");
     expect(run.code).not.toBe(0);
-    expect(run.err).toContain("which only ofs improve gives it");
+    expect(run.err).toContain("which only ofs improve and a loop");
   });
 
   it("says what a factory without the stage needs", async () => {

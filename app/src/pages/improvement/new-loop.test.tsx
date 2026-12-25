@@ -14,6 +14,7 @@ import {
 } from "../../../../src/app/act-automation-file.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { BLANK, proposalOff } from "./loop-form.ts";
 import { FACTORY } from "./seed.ts";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -234,9 +235,44 @@ test.each([
   expect(server.sent).toEqual([]);
 });
 
+test("a loop that has a change proposed starts at the stage that proposes, for any problem", async () => {
+  const server = await open("improvement/new-loop");
+  type("Name", "Repeated problems");
+  pick("Problem", "Any problem");
+  fireEvent.click(button(/^A proposal/));
+  expect(button(/^A proposal/).getAttribute("aria-pressed")).toBe("true");
+  // Where it starts is the factory's one stage for it, and no choice.
+  expect(
+    within(main()).queryByRole("combobox", { name: "Start at stage" }),
+  ).toBeNull();
+  expect(file()).toContain('stage: "propose"\n');
+  expect(file()).toContain('problems: "any"');
+  await create();
+  expect(AutomationCreateBody.parse(server.sent[0]?.[1]).loop).toMatchObject({
+    stage: "propose",
+    watch: { kind: "problems", problems: "any" },
+    on: false,
+  });
+});
+
+test("a proposal is only for problems of the log, and for a factory with the stage", async () => {
+  await open("improvement/new-loop");
+  fireEvent.click(button(/^A proposal/));
+  watch(/^A command/);
+  const proposal = () => button(/^A proposal/);
+  expect(proposal().getAttribute("aria-disabled")).toBe("true");
+  expect(button(/^A fix task/).getAttribute("aria-pressed")).toBe("true");
+  expect(file()).not.toContain("stage:");
+  watch(/^Repeated problems/);
+  expect(proposal().getAttribute("aria-disabled")).toBeNull();
+  const stages = [{ name: "implement", starts: true }];
+  expect(proposalOff(BLANK, { stages })).toContain("no stage that proposes");
+  expect(proposalOff(BLANK, { stages, proposing: "propose" })).toBeUndefined();
+  expect(proposalOff(BLANK, { stages: [] })).toContain("are not known");
+});
+
 test("what no loop can do yet, and a stage its task may not enter, is drawn with why and cannot be chosen", async () => {
   await open("improvement/new-loop");
-  expect(button(/^A proposal/).getAttribute("aria-disabled")).toBe("true");
   const off = (name: string) =>
     within(list(name))
       .getAllByRole<HTMLOptionElement>("option")
@@ -245,6 +281,7 @@ test("what no loop can do yet, and a stage its task may not enter, is drawn with
   expect(off("Repeat")).toEqual(["After each landing · Not built yet"]);
   expect(off("Start at stage")).toEqual([
     "Land · a loop's task may not enter here",
+    "Propose · a loop's task may not enter here",
   ]);
   // The loop can still watch what goes wrong in that stage.
   expect(off("Stage")).toEqual([]);

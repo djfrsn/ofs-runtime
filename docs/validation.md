@@ -370,7 +370,7 @@ expanded graph.
 | `automations/landed-without-stage` | error | §5.4 | code (post-expansion) | `x-ofs.poll.landed` in a factory without a stage that sets `x-ofs.checkMerged`: there is nothing that could check a merged change. |
 | `automations/watch-not-one` | error | §5.4 | code | `x-ofs.poll.watch` has both `problems` and `grades`, or neither; it counts exactly one of them. |
 | `automations/watch-with-claim` | error | §5.4 | code | `x-ofs.poll` has `claim` beside `watch` or `landed`: what they find is in the factory's own log, so there is no source to claim it in. |
-| `automations/watch-unknown-problem` | error | §5.4 | code | `x-ofs.poll.watch.problems` is not a signal of the factory's log (docs/improve.md, "Signals"). A plugin's signal cannot be watched. |
+| `automations/watch-unknown-problem` | error | §5.4 | code | `x-ofs.poll.watch.problems` is neither `any` nor a signal of the factory's log (docs/improve.md, "Signals"). A plugin's signal cannot be watched. |
 | `automations/watch-unknown-scorer` | error | §5.4 | code | `x-ofs.poll.watch.grades` is not a directory under `scorers/`. |
 | `automations/watch-unknown-stage` | error | §5.4 | code (post-expansion) | `x-ofs.poll.watch.at` is not a stage of the expanded blueprint, or, with `grades`, not a stage the scorer grades. |
 | `automations/unknown-setting` | warning | x-ofs | code | The `x-ofs` of an automation holds a key other than `poll` and `loop`, the ones this runtime reads: it does nothing. |

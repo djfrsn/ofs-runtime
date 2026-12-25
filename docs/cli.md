@@ -1094,7 +1094,7 @@ as written), its command and `maxItems`, the time and result of its **last poll*
 because another runtime holds them), or `never`, and when it is **next due**. A trigger with a
 claim names its claim command beside its list command (`claim: node source/claim.mjs`). One that watches
 the log says what it looks for in place of a command
-(`watch: check-failed at implement, 3 in 2 tasks within 14 days`), one with `maxOpen` names it, a loop is
+(`watch: check-failed at implement, 3 in 2 tasks within 14 days`; `any problem` for `any`), one with `maxOpen` names it, a loop is
 named after them (`self-improvement loop`), and one whose scorer is not validated says
 `starts nothing: ` and why ([improve.md](improve.md#loops-that-start-tasks)). A failed
 poll's reason is on the line, cut to 60 terminal columns with `…` when it is wider; `--json`

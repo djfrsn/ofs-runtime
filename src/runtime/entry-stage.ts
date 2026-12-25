@@ -5,6 +5,7 @@
  */
 import { deliveryEntryRefusal } from "../deliver/entry.js";
 import type { TaskCriterion } from "../exec/events.js";
+import type { PollTrigger } from "../load/poll.js";
 import {
   changeStage,
   mergedCheckStage,
@@ -29,7 +30,8 @@ interface Entry {
 
 /**
  * What a task is for that makes no change of its own: it proposes an improvement (`ofs improve`)
- * or checks a merged change (`ofs qa check`). Each has a stage no other start may name.
+ * or checks a merged change (`ofs qa check`), for a person or for the loop that looks for it. Each
+ * has a stage no other start may name.
  */
 export type Purpose = "propose" | "check";
 
@@ -46,7 +48,7 @@ export function refuseEntry(
   }
   if (asked === changeStage(effective)?.name)
     throw new LookupError(
-      `stage ${asked} of ${entry.name} proposes an improvement from problems of earlier tasks, which only ofs improve gives it: run ofs improve`,
+      `stage ${asked} of ${entry.name} proposes an improvement from problems of earlier tasks, which only ofs improve and a loop with x-ofs.poll.watch give it: run ofs improve`,
     );
   if (asked === mergedCheckStage(effective)?.name)
     throw new LookupError(
@@ -94,10 +96,34 @@ export const stagesOf = ({ blueprint }: EffectiveFactory): string[] =>
   blueprint === undefined ? [] : [...stageNames(blueprint.root, new Set())];
 
 /**
- * Why a task an automation starts, which has no criteria, may not enter at the stage; undefined
- * when it may. The control room asks before a stage is written into an automation's file.
+ * Whether an automation's tasks propose an improvement for what its `watch` finds in the log. Only
+ * a loop's do: a loop is on only where its file says so, and a proposal has a person behind it.
  */
-export function stageRefusal(factory: In, stage: string): string | undefined {
+export const proposesFor = (
+  effective: EffectiveFactory,
+  {
+    loop,
+    stage,
+    watch,
+  }: Pick<PollTrigger, "stage" | "watch"> & { loop?: string },
+): boolean =>
+  loop !== undefined &&
+  watch !== undefined &&
+  stage !== undefined &&
+  changeStage(effective)?.name === stage;
+
+/**
+ * Why a task an automation starts, which has no criteria, may not enter at the stage; undefined
+ * when it may. One that watches the log may have improvements proposed. The control room asks
+ * before a stage is written into an automation's file.
+ */
+export function stageRefusal(
+  factory: In,
+  stage: string,
+  watches = false,
+): string | undefined {
+  if (watches && stage === changeStage(factory.effective)?.name)
+    return undefined;
   try {
     refuseEntry(factory, stage, stagesOf(factory.effective));
     entryStageOf(factory, { entryStage: stage });

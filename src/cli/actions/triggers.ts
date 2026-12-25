@@ -5,6 +5,7 @@
  */
 import { actorText } from "../../exec/actor.js";
 import type { PollRecord } from "../../exec/poll-types.js";
+import { ANY_PROBLEM } from "../../load/rules/watch.js";
 import type { RegisteredFactory } from "../../registry/config.js";
 import { selectFactory } from "../../registry/registry.js";
 import {
@@ -116,7 +117,10 @@ function sourceText({ run, watch, landed }: TriggerView): string {
     return `checks merged changes: every one of high risk, one in ${landed.oneIn} of the others, within ${landed.days} day${landed.days === 1 ? "" : "s"}`;
   if (watch === undefined) return `run: ${run ?? ""}`;
   const { problems, grades, at, min, tasks, days } = watch;
-  const what = problems ?? `tasks ${grades} failed`;
+  const what =
+    problems === ANY_PROBLEM
+      ? "any problem"
+      : (problems ?? `tasks ${grades} failed`);
   return `watch: ${what}${at === undefined ? "" : ` at ${at}`}, ${min} in ${tasks} task${tasks === 1 ? "" : "s"} within ${days} day${days === 1 ? "" : "s"}`;
 }
 

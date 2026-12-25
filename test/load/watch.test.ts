@@ -28,7 +28,7 @@ describe("a loop that is refused", () => {
     ["{ loop: healing }", /"healing"; allowed: self-improvement, qa$/],
     [
       "{ poll: { watch: { problems: slow } } }",
-      /"slow"; allowed: kickback, retried, cancelled, check-failed, /,
+      /"slow"; allowed: any, kickback, retried, cancelled, check-failed, /,
     ],
     [
       "{ poll: { watch: { problems: check-failed, at: ghost } } }",
@@ -49,6 +49,10 @@ describe("a loop that is refused", () => {
   ])("%s names the value and what is allowed (AC5)", async (xofs, message) => {
     const messages = await said(xofs);
     expect(messages.join("\n")).toMatch(new RegExp(message.source, "m"));
+  });
+
+  it("takes any problem at once, and says nothing against it", async () => {
+    expect(await said("{ poll: { watch: { problems: any } } }")).toEqual([]);
   });
 
   it("says that neither a command nor a watch is there", () => {

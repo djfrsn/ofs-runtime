@@ -59,7 +59,7 @@ export function startedByWords({
   startedBy,
 }: TaskData): string | undefined {
   if (startedBy?.kind === "trigger")
-    return `the automation ${startedBy.automation}`;
+    return `the ${startedBy.loop === undefined ? "automation" : "loop"} ${startedBy.automation}`;
   if (createdBy === undefined) return undefined;
   return `${createdBy.name} ${viaWords(createdBy.via)}`;
 }

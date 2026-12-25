@@ -5,7 +5,7 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 
 The page of one factory at `/<factory>/automations`: every automation of its files, what fires
 each, when it last started a task and when it is due next. One can be run now, and switched on or off on
-its own page; **New loop** leads to the form of a self-improvement loop. Nothing else is changed
+its own page, a self-improvement loop also in [the list of loops](improvement.md#the-loops); **New loop** leads to the form of a self-improvement loop. Nothing else is changed
 from here, and a control for what is not built is drawn where the design has it, off, and says "Not
 built yet". It is built to the
 owner's boards `Automations`, `AutomationPoll` and `AutomationNew`.
@@ -14,11 +14,11 @@ owner's boards `Automations`, `AutomationPoll` and `AutomationNew`.
 
 - `GET /api/factory/<id>/automations`: each automation of `automations/<name>/automation.md` with
   its kind (`poll`, `schedule`, `hook` or `none`), its schedule, whether its file switches it off,
-  which loop it says it is, what it watches in the log, why that starts nothing now and its `maxOpen`
-  (the page draws none of these four yet), whether `ofs start` fires it by itself, a request to run it that waits, since when a poll is armed,
+  which loop it says it is, what it watches in the log, whether it has improvements proposed for that, why it
+  starts nothing now and its `maxOpen`, whether `ofs start` fires it by itself, a request to run it that waits, since when a poll is armed,
   its last run, the last one that started a task, when it is next due and how many failed in a row;
-  whether a runner is on; and the name this machine claims under where
-  an automation claims.
+  whether a runner is on; whether the agents are asked for complaints; and the name this machine claims
+  under where an automation claims.
 - `GET /api/factory/<id>/automations/<name>?limit=<n>`: the same automation and its last `n` polls, or starts of its task
   (20 unless asked, 200 at most), newest first, each with the tasks it started (their title and
   state), what it refused and why, what it held and what another machine had claimed; how many
@@ -58,8 +58,10 @@ or adds the line where the file has none, and leaves every other character as it
   runs. So is a file that was changed meanwhile, or is written in a form that cannot be edited in place. A
   toast gives the reason, and the switch stays as the file has it.
 
-The switch is a part of its own (`AutomationSwitch`, `app/src/pages/automations/switch.tsx`), for any list
-of automations; the cards of the list here do not have it.
+The switch is a part of its own (`AutomationSwitch`, `app/src/pages/automations/switch.tsx`). The
+[loops of the Self-improvement page](improvement.md#the-loops) have it in each row; the cards of the list here do
+not. The switch of the agents' complaints there (`ComplaintsSwitch`, in the same file) does the same with
+`x-ofs.complaints` in `factory.yaml`, by `POST /api/act/complaints/switch`.
 
 ## The list
 
@@ -85,18 +87,20 @@ At `/<factory>/automations/<name>`. The head with the switch **On**, **Poll now*
 and it says so where more are kept), and the polls that failed in the last 24 hours. Then:
 
 - **Trigger**: what its file says: how often, the command, how a task starts, the claim and the
-  name this machine claims under.
+  name this machine claims under. One that watches the log says what it watches, and how much is enough, in place
+  of a command.
 - **Poll history**: a row for each poll with its time, its result, the items it saw, the new ones
   and the tasks it started. A row with more to say opens in place: why it failed, the end of the
   command's output, each task it started (a link to the task), each item it refused, held or found
   claimed. **Show older polls** asks for forty more, up to 200.
 - **Items in the last poll**: what the last poll started, refused or held, by key.
-- **Limits**: what the file sets (`maxItems`, `timeoutSeconds`, `claim.leaseSeconds`); parallel
+- **Limits**: what the file sets (`maxItems`, `maxOpen`, `timeoutSeconds`, `claim.leaseSeconds`); parallel
   tasks and a queue are drawn as not built.
 
 An automation without a poll has the same parts in its own words: its last and next start, **Start
 history** with the task of each start and who asked for it, and **The last start**. One that nothing
-fires by itself says so over them.
+fires by itself says so over them, and one that watches the grades of a scorer that is not validated says that it
+starts nothing until it is, and why.
 
 ## The form
 

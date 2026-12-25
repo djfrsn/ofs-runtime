@@ -35,7 +35,10 @@ function stepsOf(data: AskedData, now: string): Step[] {
       at: data.proposal.createdAt,
       icon: "play",
       title: "Started",
-      note: parts(data.by, data.channel),
+      note:
+        data.automation === undefined
+          ? parts(data.by, data.channel)
+          : `the loop ${data.automation}`,
     },
     ...data.versions.map(
       ({ at, kind, title }, index): At => ({

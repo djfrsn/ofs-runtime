@@ -32,6 +32,8 @@ import {
   AUTOMATION_SWITCH_PATH,
   AutomationCreateBody,
   AutomationSwitchBody,
+  COMPLAINTS_SWITCH_PATH,
+  ComplaintsSwitchBody,
 } from "../../act-automation-file.js";
 import {
   BENCH_CANCEL_PATH,
@@ -65,7 +67,11 @@ import type { AppEnv } from "../policy.js";
 import { actsOf, starterOf } from "../session.js";
 import { recordAnswer } from "./answer.js";
 import { runAutomationFor } from "./automation.js";
-import { createLoopFor, switchAutomationFor } from "./automation-file.js";
+import {
+  createLoopFor,
+  switchAutomationFor,
+  switchComplaintsFor,
+} from "./automation-file.js";
 import { cancelBenchFor, hurryBenchFor, startBenchFor } from "./bench.js";
 import { mapFor } from "./checkout.js";
 import { ownPageOnly, boundedBodyOnly } from "./guard.js";
@@ -230,6 +236,9 @@ export function mountAct(
   );
   act(AUTOMATION_CREATE_PATH, AutomationCreateBody, (identity, body) =>
     createLoopFor(env, actsOf(identity, false), body),
+  );
+  act(COMPLAINTS_SWITCH_PATH, ComplaintsSwitchBody, (identity, body) =>
+    switchComplaintsFor(env, actsOf(identity, false), body),
   );
   app.all(ACT_ROUTES, () => {
     throw new HttpError(404, "no such act");

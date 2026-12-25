@@ -74,6 +74,11 @@ const STATES: [state: string, words: RegExp][] = [
   ["new-loop-delegate", /only a person makes a loop/],
   ["new-loop-read-only", /was started with --read-only/],
   ["new-loop-branch", /The factory is read from the branch main/],
+  ["loops", /Needs a validated scorer/],
+  ["loops-delegate", /Needs a validated scorer/],
+  ["loops-no-runner", /No runner/],
+  ["loops-none", /Agents' complaints/],
+  ["loops-not-read", /The loops are not known/],
 ];
 
 /** What axe finds wrong in the page as it is. */
@@ -107,7 +112,7 @@ describe("every state of the Self-improvement page", () => {
           expect(await axeFinds(page)).toEqual([]);
           // The window, the page area and the lists are no wider than they are seen.
           const wider = await page.evaluate<number[]>(
-            "[document.documentElement, ...document.querySelectorAll('main, .kit-cases, .kit-meters, .kit-entries')].map((e) => e.scrollWidth - e.clientWidth)",
+            "[document.documentElement, ...document.querySelectorAll('main, .ofs-loops, .kit-cases, .kit-meters, .kit-entries')].map((e) => e.scrollWidth - e.clientWidth)",
           );
           expect(wider.filter((width) => width > 0)).toEqual([]);
         }),
@@ -146,7 +151,9 @@ describe.each(["light", "dark"] as const)("what opens (%s)", (scheme) => {
     await on(
       stateAt("to-review"),
       async (page) => {
-        await page.getByRole("button", { name: "Run now" }).click();
+        await page
+          .getByRole("button", { name: "Run now", exact: true })
+          .click();
         const dialog = page.getByRole("dialog", { name: "Start a proposal" });
         await dialog.waitFor();
         await expect.poll(() => opacityOf(page, ".kit-dialog")).toBe("1");
@@ -324,7 +331,7 @@ describe("the boards' sizes, in a window 1440 wide", () => {
       expect([about.y - title.y - title.height, about.width]).toEqual([4, 640]);
       // The buttons beside it are 36 high; the line of facts stands 10 under the words.
       const buttons = await find(".kit-page-head-action .kit-button");
-      expect(buttons.map(({ height }) => height)).toEqual([36, 36, 36]);
+      expect(buttons.map(({ height }) => height)).toEqual([36, 36]);
       const facts = await firstOf(find(".kit-page-head > .kit-fact-line"));
       expect(facts.y - about.y - about.height).toBe(10);
       // The cards begin 24 under the head: the wide column, 24 of room, and 300 beside.
@@ -334,7 +341,7 @@ describe("the boards' sizes, in a window 1440 wide", () => {
       expect(Math.round(side.x - main.x - main.width)).toBe(24);
       expect(Math.round(side.width)).toBe(300);
       const cards = await find(".kit-with-aside-main > *");
-      expect(cards).toHaveLength(3);
+      expect(cards).toHaveLength(4);
       for (const [at, card] of cards.entries()) {
         const next = cards[at + 1];
         if (next !== undefined)
@@ -380,17 +387,6 @@ describe("the boards' sizes, in a window 1440 wide", () => {
       expect([bar.height, Math.round(bar.x - meter.x)]).toEqual([6, 16]);
       const amounts = await find(".kit-amount");
       expect(amounts.map(({ height }) => Math.round(height))).toContain(33);
-    });
-  });
-
-  it("what is not built says so in a tooltip: the schedule and the benchmarks' cost", async () => {
-    await on(stateAt("to-review"), async (page) => {
-      await page.getByText("Schedule: not built yet").hover();
-      await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
-      await page.mouse.move(0, 0);
-      await page.getByRole("tooltip").waitFor({ state: "detached" });
-      await page.locator(".kit-amount-off").focus();
-      await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
     });
   });
 
@@ -444,6 +440,31 @@ describe("the boards' sizes, in a window 1440 wide", () => {
       const side = await firstOf(find(".kit-with-aside-side"));
       expect(Math.round(side.width)).toBe(300);
     });
+  });
+});
+
+it("a loop: its columns, its button of 28 and its switch, and the row opens its page", async () => {
+  await on(stateAt("loops"), async (page) => {
+    await page.setViewportSize({ width: 1440, height: 1400 });
+    await page.locator(".ofs-loop").first().waitFor();
+    await settled(page);
+    const find = (selector: string) => boxesOf(page, selector);
+    const run = await firstOf(find(".ofs-loop-run > .kit-button"));
+    const toggle = await firstOf(find(".ofs-loop-switch .kit-switch"));
+    expect([run.height, toggle.width, toggle.height]).toEqual([28, 36, 20]);
+    const { x, width } = await firstOf(find(".ofs-loop"));
+    expect(Math.round(x + width - toggle.x - toggle.width)).toBe(16);
+    // Beside its words and its controls, all of the row is the way to the automation.
+    const fact = await firstOf(find(".ofs-loop:nth-child(2) .ofs-loop-fact"));
+    await page.mouse.click(fact.x + 2, fact.y + 2);
+    await page.getByRole("heading", { name: "Failed grades" }).waitFor();
+  });
+});
+
+it("what is not built says so in a tooltip: the benchmarks' cost", async () => {
+  await on(stateAt("to-review"), async (page) => {
+    await page.locator(".kit-amount-off").focus();
+    await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
   });
 });
 

@@ -16,7 +16,7 @@ import { Tooltip } from "../../kit/tooltip.tsx";
 import { WithAside } from "../../kit/with-aside.tsx";
 import { useServices } from "../../shell/services.ts";
 import { type ImprovementData, improvementQuery } from "./reads.ts";
-import { NewLoopLink } from "./loop-link.tsx";
+import { Loops } from "./loops.tsx";
 import { RunNow } from "./run-now.tsx";
 import { type Hold, useStill } from "./still.ts";
 import {
@@ -83,28 +83,20 @@ const changesNote = (waiting: number) => {
     : `${waiting} changes are shown when you move away`;
 };
 
-/** What the page is about: the loop as the runtime has it. */
+/** What the page is about: the loops as the runtime has them. */
 const ABOUT =
-  "The runtime reads this factory's log for what repeats across its tasks. For a pattern you choose, one task proposes a change and waits for your answer. If you approve, a second task makes the change, and you review it like any other.";
+  "Loops watch this factory and start a fix task or a proposal. A proposal waits for your answer. If you approve, another task makes the change, and you review it like any other.";
 
 interface Part {
   readonly loading: boolean;
   readonly data: ImprovementData;
 }
 
-/** What is so of the loop now, under what the page is about. */
+/** What is so of the log now, under what the page is about. */
 const Standing = ({ loading, data }: Part) => (
   <FactLine
     icon="clock"
-    facts={[
-      <Tooltip key="schedule" text="Not built yet">
-        <span aria-disabled="true" tabIndex={0}>
-          Schedule: not built yet
-        </span>
-      </Tooltip>,
-      "a person starts each proposal",
-      loading ? "" : countedText(data),
-    ]}
+    facts={["a person switches each loop on", loading ? "" : countedText(data)]}
   />
 );
 
@@ -313,7 +305,6 @@ export function ListPage(props: {
       action={
         <>
           <Settings />
-          <NewLoopLink factory={props.factory} />
           <RunNow data={known} />
         </>
       }
@@ -363,6 +354,7 @@ export function ListPage(props: {
         >
           <ToReview {...part} hold={still.hold} waiting={waiting} />
           <InFlight {...part} />
+          <Loops factory={props.factory} />
           <Done {...part} />
         </WithAside>
       </Content>

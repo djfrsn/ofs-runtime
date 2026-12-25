@@ -12,12 +12,18 @@ interface LabelledInput extends NativeInput {
 }
 
 /** Takes effect at once. Green when it is on, as the design draws it; the switch itself says its state aloud. */
-export function Switch(props: LabelledInput & { readonly checked: boolean }) {
-  const { label, ...rest } = props;
+export function Switch(
+  props: LabelledInput & {
+    readonly checked: boolean;
+    /** Its label is read and not drawn: in a row that says what it switches. */
+    readonly bare?: boolean;
+  },
+) {
+  const { label, bare = false, ...rest } = props;
   return (
     <label className="kit-choice">
       <input {...rest} type="checkbox" role="switch" className="kit-switch" />
-      <span className="kit-choice-label">{label}</span>
+      <span className={bare ? "kit-spoken" : "kit-choice-label"}>{label}</span>
     </label>
   );
 }

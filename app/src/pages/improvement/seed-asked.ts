@@ -143,7 +143,13 @@ const MACHINE = asked("t-m4ch1n", "waiting", {
     },
   ],
 });
-const PROPOSING = asked("t-pr0p0s", "proposing", { versions: [] });
+const PROPOSING = asked("t-pr0p0s", "proposing", {
+  versions: [],
+  by: "runtime",
+  channel: "poll",
+  interactive: false,
+  automation: "repeated-problems",
+});
 const SENT_BACK = asked("t-s3ntb4", "sent-back", {
   answers: [answer("send-back", 2, NOTE)],
 });

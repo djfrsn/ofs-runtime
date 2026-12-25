@@ -46,7 +46,7 @@ blueprint:
         - stage: end
           when: The change was approved.
 
-    # No edge leads here: only `ofs improve` starts a task at this stage.
+    # No edge leads here: only `ofs improve`, or a loop that watches the log, starts a task at this stage.
     propose:
       description: Proposes one improvement from problems that repeat in earlier tasks.
       worker: foreman

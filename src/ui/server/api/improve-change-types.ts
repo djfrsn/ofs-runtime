@@ -52,6 +52,8 @@ export interface ImproveChangeResponse {
   by: string;
   channel: string;
   interactive: boolean;
+  /** The automation that started it by itself, where one did: a loop. */
+  automation?: string;
   /** The task that proposes. */
   task: ImproveTaskView;
   /** Oldest first. */

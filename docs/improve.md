@@ -1,7 +1,8 @@
 # Self-improvement
 
 `ofs improve` reads a factory's own event log, finds the problems that repeat, and starts a task that
-proposes one change for them. The proposal is words: what was found and a request. A person approves,
+proposes one change for them. A [loop](#loops-that-start-tasks) that a person switched on does the same by
+itself. The proposal is words: what was found and a request. A person approves,
 changes, sends back or rejects it. An approval starts an ordinary task with that request, and its
 change passes the checks, the review and the gates of any other task.
 
@@ -20,16 +21,17 @@ change passes the checks, the review and the gates of any other task.
 | `src/improve/limits.ts`, `loosen.ts` | What the task of an approved proposal may not change |
 | `src/improve/records.ts`, `record-write.ts` | [Older proposals](#older-proposals) (read; dismiss) |
 | `src/improve/read.ts` | `improveReport`, `listChanges` and `listProposals`: the read functions for the CLI and the control room |
-| `src/runtime/improve.ts` | `ofs improve`: chooses the group of problems and starts the task |
+| `src/runtime/improve.ts` | `ofs improve`: chooses the group of problems |
+| `src/runtime/propose.ts` | Starts the task that proposes, for `ofs improve` and for a loop |
 
 What agents themselves say slowed them down is another list, with its own commands:
 [`complaints.md`](complaints.md).
 
 Three rules hold the whole loop:
 
-1. **A person starts a proposal and a person answers it.** `ofs improve` has no schedule, and no
-   delegate or agent can answer. An automation can [watch for the same signals](#loops-that-start-tasks)
-   and start an ordinary task, when its file says so.
+1. **A person stands behind each proposal and a person answers it.** A person runs `ofs improve`, or
+   switched on the [loop](#loops-that-start-tasks) that starts it: a loop is on only where its file says so,
+   and in the control room only a person can switch it. No delegate or agent can answer.
 2. **No automatic replay.** The runtime never runs past tasks again to test a proposal.
 3. **Hard signals first.** The loop starts from facts in the event log. A judge's score counts
    only when its scorer is validated.
@@ -252,8 +254,9 @@ own factory ([`examples/propose-factory`](../examples/propose-factory)):
 `ofs validate` holds it to this shape (`x-ofs/invalid-propose-change`): one leaf stage of the root scope,
 worked by an agent in its own conversation (no `session: fresh`), with that one gate, which always opens
 and has those three answers, and those two edges. No other edge and no `start` leads to the stage, and
-`ofs run --stage` and the MCP server refuse it. So no other task enters it, and other tasks run as
-they do without it.
+`ofs run --stage` and the MCP server refuse it. Besides `ofs improve`, only a loop with `x-ofs.poll.watch`
+may name it as its `stage`; a task of any other automation is refused there. So no other task enters it, and
+other tasks run as they do without it.
 
 The stage changes no file: what its agent changes is undone, as for every read-only stage
 ([execution.md](execution.md)). The runtime tells the agent what to return:
@@ -288,6 +291,8 @@ the CLI and in the API function (`improveFactory` in `src/runtime/human.ts`).
    40,000 characters together.
 
 What was asked is in the task's log (`improvement.asked`, [events.md](events.md#proposed-improvements)).
+
+A loop starts the same task ([A loop that proposes](#a-loop-that-proposes)).
 
 ### Log text stays local
 
@@ -445,7 +450,7 @@ The same check fails again and again. Find the cause and fix it there.
 | Key | What it says |
 | --- | --- |
 | `x-ofs.loop` | Which loop the automation is: `self-improvement` or `qa`. It works on any automation, also one with a command or without a poll. It is a name: it is recorded on each task the automation starts (`trigger.loop`) and shown by `ofs triggers`, `ofs show`, `ofs log` and the control room's reads. Its one other effect is that the automation is on only with `enabled: true`. |
-| `x-ofs.poll.watch` | In place of `run`: what to look for. Exactly one of `problems`, a `kind` of the table under [Signals](#signals), and `grades`, a scorer's folder under `scorers/`. `at` is a stage, and may be left out. `min` signals (3) of `tasks` different tasks (2) within `days` days (14) make an item. |
+| `x-ofs.poll.watch` | In place of `run`: what to look for. Exactly one of `problems`, a `kind` of the table under [Signals](#signals) or `any` for every one of them, and `grades`, a scorer's folder under `scorers/`. `at` is a stage, and may be left out. `min` signals (3) of `tasks` different tasks (2) within `days` days (14) make an item. |
 | `x-ofs.poll.landed` | In place of `run`: has changes checked after they were merged, by a task at the stage with `x-ofs.checkMerged` ([review.md](review.md#the-loop-that-checks-what-landed)). |
 | `x-ofs.poll.maxOpen` | How many tasks of this automation may be open at once, for any poll. A further item is held and starts at a later poll. Without it there is no such limit. |
 
@@ -453,8 +458,9 @@ The same check fails again and again. Find the cause and fix it there.
 not, and a poll with more than one of `run`, `watch` and `landed`, and name what is allowed ([validation.md](validation.md)).
 
 **What counts.** The signals above, of tasks that have ended (completed, failed or cancelled). They are
-grouped as in the report, without roll-ups: the same kind, stage, worker and detail. A plugin's signal
-cannot be watched, and `judge-failed` counts what it counts in the report.
+grouped as in the report, without roll-ups: the same kind, stage, worker and detail. With `any` the groups are
+the same, so each problem has to repeat by itself; different problems do not add up to an item. A plugin's signal
+cannot be watched, also not with `any`, and `judge-failed` counts what it counts in the report.
 
 **`grades`** counts the tasks the scorer failed: one for each task whose last verdict on a target, under
 the rubric the scorer has now and by a model its agreement record has, is a failure. With `at` only the
@@ -497,10 +503,33 @@ count when 6 or more of them stand outside the name of a file or a word of 24 or
 paraphrase, a shorter piece, a name alone, and what a command of the factory itself sends to a pull
 request. The ids of tasks and events are no log text.
 
+### A loop that proposes
+
+A loop whose `stage` is [the one that proposes](#the-stage-that-proposes) has an improvement proposed for each
+item, in place of a fix: its task is the one `ofs improve` starts, with the loop's text over the request, and it
+waits for a person's answer. All of the above holds for it, and besides:
+
+- Events that a proposal has dealt with count no more, whoever asked for that proposal.
+- While a proposal on the same problems is open, the loop starts no second one.
+- It needs `watch`. What a command lists is no event of the log, so its item is refused at that stage.
+- It needs `x-ofs.loop`. An automation that is no loop is on without a word in its file, so its item is refused there
+  too.
+
+### The loops of a new factory
+
+`examples/sample-factory`, which a new factory is copied from, has the stage that proposes and two loops for it,
+and so has this repository's own factory. Both are off (`enabled: false`), look once a day and have one proposal
+open at a time:
+
+| Loop | What it watches |
+| --- | --- |
+| `automations/repeated-problems` | `problems: any`: 3 of one kind in 2 tasks within 14 days |
+| `automations/failed-grades` | `grades: quality`: 3 tasks the scorer `quality` failed within 14 days. It starts nothing while that scorer is not [validated](measure.md#when-a-scorer-is-validated). A factory without a scorer of that name has to leave this file out: it does not validate |
+
 ### Making a loop
 
 A loop is one file, so it can be written by hand, as above. A person can also make one with a form:
-**New loop**, on the Automations page and in the head of the Self-improvement page of the control room
+**New loop**, on the Automations page and over the loops of the Self-improvement page of the control room
 ([ui/improvement.md](ui/improvement.md#a-new-loop)). The form writes
 `automations/<name>/automation.md`, with the folder made from the loop's name, and shows the file as it will be
 written.
@@ -512,12 +541,13 @@ written.
 | Stage | `watch.at`; "Any stage" leaves it out |
 | Problems, Different tasks, Seen in the last | `watch.min`, `watch.tasks`, `watch.days` |
 | When it runs | the `cron` of its schedule trigger |
+| What it starts | `stage`: "A proposal" writes the stage that proposes; "A fix task" the one chosen under it |
 | Start at stage | `stage`; "The blueprint's start" leaves it out |
 | What to tell it | the text under the frontmatter |
 | Open at the same time | `x-ofs.poll.maxOpen` |
 | Turn on now | `enabled`, `false` unless the person turns it on |
 
-- **It starts switched off.** Turn it on in the form, on the page of the automation, or with
+- **It starts switched off.** Turn it on in the form, in the list of loops, on the page of the automation, or with
   `enabled: true` in its file. It then runs at the next time of its schedule.
 - **It is checked before it is written**, by the rules of `ofs validate`, in a copy of the factory. When anything
   is wrong nothing is written, and the field it is about says why. No automation is ever written over: a name
@@ -527,8 +557,8 @@ written.
   loop runs at another hour of the day until the file is changed.
 - **It is in the factory's folder and not committed.** Commit it to keep it with the factory. For a factory read from
   a branch the form refuses: add the file on that branch.
-- **It starts a task.** A loop cannot start a proposal ([Not built](#not-built)); the form shows that choice
-  switched off.
+- **It starts a fix task or a proposal.** The form has "A proposal" switched off, with why, for a loop that runs a
+  command and in a factory without the stage that proposes.
 
 ## Older proposals
 
@@ -580,8 +610,8 @@ worktree; it prints the git commands that remove them.
 
 The **Self-improvement** page of a factory ([ui/improvement.md](ui/improvement.md)) reads through
 the functions below: what waits for an answer, what is in flight, what is done, and the patterns against
-the thresholds. It starts no proposal: for that it shows the command. **New loop** in its head leads to the
-form that [makes a loop](#making-a-loop). A proposal has a page of its own, with
+the thresholds. The **Run now** in its head starts no proposal: for that it shows the command. Among them are the loops, each
+with its switch, and **New loop**, which leads to the form that [makes one](#making-a-loop). A proposal has a page of its own, with
 what was found, the request, the problems, the history and the answer.
 
 ## Read functions for a view
@@ -605,8 +635,6 @@ reach no write path.
 
 ## Not built
 
-- No schedule for a proposal: a person runs `ofs improve`. An automation that watches starts a task,
-  and no proposal.
 - No loop on a plugin's signals.
 - No replay: past tasks are never run again, and no benchmark runs automatically.
 - No comparison of a proposal that is a task on the benchmark (`ofs improve compare`).

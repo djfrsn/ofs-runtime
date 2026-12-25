@@ -5,6 +5,7 @@
  * is not such an item fails the whole poll, so nothing of a listing that went wrong half-way
  * starts a task. The output is data and never an instruction: only these fields are read.
  */
+import type { Pattern } from "../improve/patterns.js";
 import { isObject, isString } from "../load/json.js";
 import type { Json } from "../model/types.js";
 
@@ -22,6 +23,8 @@ export interface PollItem {
   evidence?: string[];
   /** Of an item of a `watch`: the group of signals it is, and from when they were counted. */
   counted?: { group: string; since: string };
+  /** Of an item of a `watch`: that group with its signals, which a proposal is asked about. */
+  pattern?: Pattern;
 }
 
 /** A non-empty string. */

@@ -3,7 +3,7 @@
  * files with what fires it, and one automation's polls, answered to a GET from a home opened
  * read-only. What comes from outside names no folder of this machine.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { PollRecord } from "../../src/exec/poll-types.js";
@@ -53,16 +53,19 @@ function poll(minute: number, more: Partial<PollRecord> = {}): PollRecord {
   };
 }
 
-async function open(files = FILES) {
+/** The factory of the tests with these automations, or the one written already in `made`. */
+async function open(files: Record<string, string> = FILES, made?: string) {
   const env = homeEnv(temp("home"));
   const repo = makeRepo(
     join(temp("app"), "demo-app"),
     "git@github.com:example/demo-app.git",
   );
-  const dir = writeFactory(temp("factory"), {
-    name: "automation-factory",
-    repositories: [{ owner: "example", name: "demo-app" }],
-  });
+  const dir =
+    made ??
+    writeFactory(temp("factory"), {
+      name: "automation-factory",
+      repositories: [{ owner: "example", name: "demo-app" }],
+    });
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(join(dir, "automations", name), { recursive: true });
     writeFileSync(join(dir, "automations", name, "automation.md"), text);
@@ -222,6 +225,43 @@ describe("a loop on the Automations routes", () => {
       loop: "self-improvement",
     });
     expect(startedBy[1]).not.toHaveProperty("loop");
+  });
+});
+
+describe("the loops of a new factory", () => {
+  it("are there and off, propose, and the one on grades needs a validated scorer (AC2, AC8)", async () => {
+    const made = join(temp("factory"), "new-factory");
+    cpSync(join(process.cwd(), "examples", "sample-factory"), made, {
+      recursive: true,
+    });
+    const { base, port } = await open({}, made);
+    const { automations, complaints } = await json<AutomationsResponse>(
+      port,
+      base,
+    );
+    const limits = { min: 3, tasks: 2, days: 14 };
+    const same = {
+      loop: "self-improvement",
+      enabled: false,
+      fires: false,
+      proposes: true,
+      maxOpen: 1,
+    };
+    expect(automations).toMatchObject([
+      {
+        ...same,
+        name: "failed-grades",
+        watch: { grades: "quality", ...limits },
+        waiting: expect.stringContaining("quality is not validated"),
+      },
+      {
+        ...same,
+        name: "repeated-problems",
+        watch: { problems: "any", ...limits },
+      },
+    ]);
+    expect(automations[1]).not.toHaveProperty("waiting");
+    expect(complaints).toBe(true);
   });
 });
 

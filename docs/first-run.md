@@ -96,7 +96,7 @@ sh scripts/try.sh rm              # stop it and delete the folder
 ```
 
 It copies [`examples/sample-factory`](../examples/sample-factory) (plan, approve, implement,
-review, report) and [`examples/demo-app`](../examples/demo-app) from the installed package, so it
+review, report; its [two loops](improve.md#the-loops-of-a-new-factory) are off) and [`examples/demo-app`](../examples/demo-app) from the installed package, so it
 needs `ofs` on the PATH and a sign-in for Claude Code. Nothing of it touches `~/.ofs`: the folder
 holds its own `$OFS_HOME`, and a task ends as commits on a local branch of `app/`. The same port
 is used the next time the same one comes up. It is a script and not a command of `ofs` yet.

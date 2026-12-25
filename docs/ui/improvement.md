@@ -4,14 +4,15 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/improvement/`](../../app/src/pages/improvement).
 
 The page of one factory at `/<factory>/improvement`, built to the owner's boards: what waits for an
-answer, what is under way, what is done, and what repeats in the factory's log. A proposal is a task that
+answer, what is under way, the loops that look for problems, what is done, and what repeats in the factory's log. A proposal is a task that
 ends at a gate ([`improve.md`](../improve.md#the-stage-that-proposes)); one that an older version made is a
-record with a change on a branch, and has the page it had. The page reads `GET /api/improve` and, for one
+record with a change on a branch, and has the page it had. The page reads `GET /api/improve`, for the loops
+`GET /api/factory/<id>/automations` ([`automations.md`](automations.md#what-it-reads)) and, for one
 proposal, `GET /api/improve/change/<task>` or, for an older one, `GET /api/improve/proposal/<id>` and its
 `/detail`. A person can answer a proposal, and dismiss an older one. The page draws its own head: its title,
-what the loop does, and under that a line of what is so of it (a person starts each proposal; how many
-signals were counted in the log, and how many plugins gave). Beside the title are **New loop**, which leads to
-[its form](#a-new-loop), **Settings**, which is off, and **Run now**, which opens a dialog: the patterns that
+what the loops do, and under that a line of what is so (a person switches each loop on; how many
+signals were counted in the log, and how many plugins gave). Beside the title are **Settings**, which is off,
+and **Run now**, which opens a dialog: the patterns that
 are candidates without a proposal, a field for one task (`--task`), and the command that starts a proposal as
 chosen (`ofs improve --pattern <id> --factory <name>`). The dialog starts nothing itself.
 
@@ -24,6 +25,7 @@ In the wide column:
   change is kept; at the end **Review** leads to its page. Ten rows are shown, and a button shows all of them.
 - **In flight**: the proposals an agent is at work on, for the first time or on a note, and the approved ones
   whose task makes the change, with the gate that task waits at.
+- **Loops**, with how many: [below](#the-loops). **New loop** at its head leads to [the form](#a-new-loop).
 - **Done**, closed until it is opened: merged, completed, marked done, rejected, nothing in common, ended
   without a result, and the older ones that are merged, dismissed or refused.
 
@@ -39,6 +41,37 @@ Beside them:
 - **What the loop costs**: what this factory's proposals cost to make, added up, without the tasks that make
   the changes; a proposal without a cost makes the sum a lower bound, and the row says so. Reading the log costs
   nothing. The cost of benchmarks is recorded nowhere, and its row is off.
+
+### The loops
+
+Each automation of the factory whose file says `x-ofs.loop: self-improvement`, by name, and after them the agents'
+complaints. A loop of another kind (`qa`) is on the Automations page alone. A row has:
+
+- **Its name**, which leads to the page of the automation; pressing the row beside it does the same.
+- **What it watches**, in plain words: from `watch` ("Failures that repeat across tasks", "Tasks the scorer quality
+  failed", each with its stage where it has one), or, for a loop that runs a command, the first sentence of its
+  text, and the command where it has no text.
+- **Needs a validated scorer**, where the scorer it watches is not; why is on the page of the automation.
+- **What it started** last, as a link to the task, and how long ago.
+- **Starts**: Proposal, for a `watch` at the stage that proposes, or Fix task.
+- **Last run**, "Never" before the first, and in red where it failed; **Next run**, which says "Off", that no runner
+  is on, or that the loop was asked for, where one of them is so.
+- **Run now** and **the switch**, those of [the Automations page](automations.md#what-it-does).
+
+The row **Agents' complaints** ([`complaints.md`](../complaints.md)) is no automation: it has no run, no page and
+starts nothing. Its switch is the setting of the factory, `x-ofs.complaints` in `factory.yaml`, and works as the
+switch of a loop does: a dialog shows the line that is written, and only a person confirms it. It is on where the
+file says nothing. Tasks that have begun wait after a change until a person accepts the changed factory
+(`ofs accept`), which the dialog says.
+
+On a phone the facts of a row stand under its name, each with the name of its column. Where the factory's files or the
+server's answer cannot be read, the card says so, and the rest of the page stands. The list is a part of the kit
+(`LoopList`, `app/src/kit/loop-list.tsx`).
+
+A task that a loop started names the loop on its own page: "the loop <name>" as who started it, and "Started by the
+loop <name>", with the item where a command listed one. So does the page of a proposal that a loop started.
+
+### A proposal
 
 A proposal has a page of its own at `/<factory>/improvement/<proposal>`, so it can be sent to
 somebody; the top bar names the page and the proposal, and the page begins with the way back.
@@ -146,8 +179,9 @@ by one function (`loopFile`, `src/app/act-automation-file.ts`) for the page and 
 shown is what is written; what is not filled in yet stands in it as `<name>`.
 
 - **What it can offer** comes from `GET /api/factory/<id>/loop-form`: the server's time and the machine's time
-  zone, the factory's stages, the scorers and the stages each grades, and why no loop can be made where the
-  factory's files do not validate or are read from a branch. The problems are the kinds a `watch` takes. A
+  zone, the factory's stages and which of them proposes, the scorers and the stages each grades, and why no loop can
+  be made where the factory's files do not validate or are read from a branch. The problems are the kinds a `watch`
+  takes, with **Any problem** for all of them. A
   stage that a task started by an automation may not enter stays in the list of **Start at stage**, off, with
   why after its name.
 - **Its rows** are those of the board `LoopNew`: Problem beside Stage; Problems, Different tasks and Seen in the
@@ -155,6 +189,8 @@ shown is what is written; what is not filled in yet stands in it as `<name>`.
   file wraps.
 - **When it runs**: every hour, every day or every Monday, at a time in the machine's zone or in UTC, with the next
   three times.
+- **What it starts** is a fix task unless the person chooses **A proposal**, which takes the place of **Start at
+  stage**. It is off, with why, for a command and in a factory without a stage that proposes.
 - **Create loop** says at its field what is wrong, and sends nothing until that is put right. Then it sends
   `POST /api/act/automation/create`; what the server refuses is said at its field too, and what is about no
   field under the form. Once the file is written, the page of the new automation opens, with its
@@ -175,9 +211,7 @@ Drawn switched off, with the tooltip "Not built yet" or the words "Not built yet
 | Control | Where | What it will do |
 | --- | --- | --- |
 | **Settings** | Beside the title | Change the thresholds and the schedule of the loop |
-| **Schedule** | The line under what the page is about | Say when the loop checks by itself: the runtime has no schedule, a person starts each proposal |
 | **Start the proposal** | The dialog of Run now | Start it from the page; today the dialog gives the command |
-| **A proposal** | A new loop, What it starts | Have a loop start a proposal. Needs: an automation that may start the stage that proposes |
 | **After each landing** | A new loop, When it runs | Look each time a task has landed. Needs: a trigger other than a schedule |
 | **Benchmarks** | What the loop costs | What comparing proposals on the benchmark has cost |
 | **Approve and merge** | An older proposal, under "Your answer" | Merge the change. Needs: a merge by the runtime, with who merged and when in the record |
@@ -189,8 +223,7 @@ A row of `GET /api/improve` has the field `evidence`,
 `{ signals, tasks }`, how many events and how many different tasks the proposal is made from. It
 is optional, so an older server's answer is still read; without it the line has the pattern alone.
 
-Not there, because the runtime does not have it. From the board of the page: a schedule, with its
-last check and how many tasks it started today; a scorer's verdict on each failed task, whether a scorer is
+Not there, because the runtime does not have it. From the board of the page: snoozing a proposal; a scorer's verdict on each failed task, whether a scorer is
 validated, and the mark of thin evidence; the costs of judging and of improvement tasks over thirty days.
 From the boards of a proposal: a PIN that unlocks the answer (the control room has none: who may act is
 decided by who started its server); the comparison on the benchmark, the pass rates before and after, and

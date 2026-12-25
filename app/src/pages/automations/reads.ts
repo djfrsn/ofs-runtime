@@ -50,6 +50,15 @@ const Poll = z.object({
   output: z.string().optional(),
 });
 
+const Watch = z.object({
+  problems: z.string().optional(),
+  grades: z.string().optional(),
+  at: z.string().optional(),
+  min: z.number(),
+  tasks: z.number(),
+  days: z.number(),
+});
+
 const Automation = z.object({
   name: z.string(),
   title: z.string().optional(),
@@ -71,6 +80,15 @@ const Automation = z.object({
   maxItems: z.number().optional(),
   timeoutSeconds: z.number().optional(),
   stage: z.string().optional(),
+  /** The kind of loop its file says it is. */
+  loop: z.string().optional(),
+  /** In place of a command: what it looks for in the factory's log. */
+  watch: Watch.optional(),
+  /** Why the watch starts nothing now. */
+  waiting: z.string().optional(),
+  maxOpen: z.number().optional(),
+  /** Its tasks propose an improvement, and change nothing. */
+  proposes: z.boolean().optional(),
   lastPoll: Poll.optional(),
   lastTask: Poll.optional(),
   nextDue: z.string().optional(),
@@ -87,6 +105,8 @@ const Head = z.object({
 
 const List = Head.extend({
   automations: z.array(Automation),
+  /** Whether the factory's agents are asked what slowed them down. */
+  complaints: z.boolean().optional(),
   problem: z.string().optional(),
 });
 

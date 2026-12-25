@@ -2,6 +2,7 @@
  * A proposal that is a task, over the control room's server: the row of the list, the proposal in
  * full, the count in the frame, and an answer given on its page (docs/ui/improvement.md).
  */
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { ANSWER_PATH } from "../../src/app/act.js";
 import type { ImproveChangeResponse } from "../../src/ui/server/api/improve-change-types.js";
@@ -130,4 +131,25 @@ it("is not there for a task that is no proposal", async () => {
   );
   expect(await page.status(other.id)).toBe(404);
   expect(await page.status("t-nothing")).toBe(404);
+});
+
+it("names the loop that started it, and no automation for one a person asked for", async () => {
+  const shipped = readFileSync(
+    "examples/sample-factory/automations/repeated-problems/automation.md",
+    "utf8",
+  );
+  const t = await proposalFactory(temp, {
+    rules: [{ kind: "stage", stage: "propose", reply: proposes() }],
+    automations: {
+      "repeated-problems": shipped.replace("enabled: false", "enabled: true"),
+    },
+  });
+  await t.look(1);
+  const { taskId } = present(t.started()[0], "the proposing task");
+  expect((await (await reads(t.home)).one(taskId)).automation).toBe(
+    "repeated-problems",
+  );
+  const asked = await waiting();
+  const one = await (await reads(asked.t.home)).one(asked.id);
+  expect(one).not.toHaveProperty("automation");
 });

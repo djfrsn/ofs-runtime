@@ -223,6 +223,7 @@ function firedView(
   if (trigger.leaseSeconds !== undefined)
     view.leaseSeconds = trigger.leaseSeconds;
   if (trigger.stage !== undefined) view.stage = trigger.stage;
+  if (trigger.proposes) view.proposes = true;
   if (trigger.nextDue !== undefined) view.nextDue = trigger.nextDue;
   if (trigger.lastPoll !== undefined)
     view.lastPoll = pollView(trigger.lastPoll, store, scrub);
@@ -285,6 +286,7 @@ async function readAll(ctx: UiContext, id: string) {
       .map(([name, doc]) => automationView(name, doc, read, store, scrub))
       .toSorted((a, b) => a.name.localeCompare(b.name)),
   };
+  if (read.complaints !== undefined) response.complaints = read.complaints;
   if (read.problem !== undefined) response.problem = problemOf(read.problem);
   if (read.claimantId !== undefined)
     response.claimant = `${readerName(ctx.home)}/${read.claimantId}`;

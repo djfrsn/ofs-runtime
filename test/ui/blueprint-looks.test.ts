@@ -56,6 +56,7 @@ it("sends what the factory chose: for a stage, a scope and a gate, each key by i
     review: { icon: undefined, tint: "plum" },
     report: { icon: "send", tint: "sand" },
     answer: { icon: undefined, tint: undefined },
+    propose: { icon: undefined, tint: undefined },
   });
   const plan = map.blueprint?.stages.find((stage) => stage.name === "plan");
   expect(looks(plan?.gates ?? [])).toEqual({

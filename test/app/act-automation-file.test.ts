@@ -201,7 +201,7 @@ describe("a new loop", () => {
     if (watch.kind !== "problems") throw new Error("not a watch of problems");
     const limits = { min: 3, tasks: 2, days: 14 };
     for (const [loop, field, says] of [
-      [{ watch: { ...watch, problems: "any" } }, "problems", /no problem is/],
+      [{ watch: { ...watch, problems: "slow" } }, "problems", /no problem is/],
       [{ watch: { ...watch, at: "nowhere" } }, "at", /no blueprint stage/],
       [
         { watch: { kind: "grades", grades: "taste", ...limits } },

@@ -204,6 +204,7 @@ describe("imports of the acting folder", () => {
       "runtime/automation-file: NoAutomationError",
       "runtime/automation-file: ReadFromBranchError",
       "runtime/automation-file: nameTaken",
+      "runtime/automation-file: planComplaints",
       "runtime/automation-file: planCreate",
       "runtime/automation-file: planSwitch",
       // A benchmark run (`act/bench.ts`): written down here, and run by the runner.

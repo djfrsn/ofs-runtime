@@ -144,7 +144,8 @@ blueprint:
         - stage: implement
           when: The criteria were approved.
 
-    # Entered only by a task `ofs improve` starts, with problems of earlier tasks as its evidence
+    # Entered only by a task `ofs improve` starts, or the automations `repeated-problems` and
+    # `failed-grades`, which are off, with problems of earlier tasks as its evidence
     # (docs/improve.md): one agent that reads and changes nothing, on the role `foreman`. Only a
     # person answers its gate; an approval starts an ordinary task at `implement`.
     propose:

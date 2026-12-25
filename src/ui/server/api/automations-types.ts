@@ -59,7 +59,7 @@ export interface AutomationPollView {
 
 /** What a poll looks for in the factory's own log. */
 interface WatchView {
-  /** A signal of docs/improve.md; absent when `grades` is set. */
+  /** A signal of docs/improve.md, or `any`; absent when `grades` is set. */
   problems?: string | undefined;
   /** The scorer whose failed tasks count. */
   grades?: string | undefined;
@@ -108,6 +108,8 @@ export interface AutomationView {
   timeoutSeconds?: number;
   /** The stage its tasks start at; absent: the blueprint's start. */
   stage?: string;
+  /** Its tasks propose an improvement for what it watches; absent: they do the work themselves. */
+  proposes?: true;
   /** The last poll, or the last start of its task. */
   lastPoll?: AutomationPollView;
   /** The newest kept poll that started a task; absent when none of the kept polls did. */
@@ -127,6 +129,8 @@ export interface AutomationsResponse {
   /** The name this runtime claims items under; absent when it never asked for a claim. */
   claimant?: string;
   automations: AutomationView[];
+  /** Whether the factory's agents are asked what slowed them down (docs/complaints.md). */
+  complaints?: boolean;
   /** Why the automations could not be read; `automations` is empty then. */
   problem?: string;
 }

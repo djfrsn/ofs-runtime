@@ -16,10 +16,10 @@ import { FACTORY } from "./seed.ts";
 const CHOICES: LoopFormResponse = {
   now: minutesAgo(0),
   zone: { name: "Europe/London", offsetMinutes: 60 },
-  stages: ["triage", "spec", "implement", "review", "land"].map((name) => ({
-    name,
-    starts: name !== "land",
-  })),
+  stages: ["triage", "spec", "implement", "review", "land", "propose"].map(
+    (name) => ({ name, starts: name !== "land" && name !== "propose" }),
+  ),
+  proposing: "propose",
   scorers: [
     { name: "change-quality", stages: ["implement"] },
     { name: "whole-task", stages: [] },

@@ -115,3 +115,31 @@ blueprint:
       worker: foreman
       prompt: Answer the question directly. Point to the relevant files when it helps.
       to: end
+
+    # No edge leads here: only `ofs improve` starts a task at this stage, and the loops in
+    # automations/, which are off until a person switches them on (docs/improve.md).
+    propose:
+      description: Proposes one improvement from problems that repeat in earlier tasks.
+      worker: foreman
+      prompt: |
+        Find the cause the problems share, and the smallest change that prevents it.
+      outputs: What was found, the cases that show it, and one request.
+      x-ofs:
+        proposeChange:
+          gate: proposal
+        maxVisits: 10
+      gates:
+        proposal:
+          prompt: >-
+            Read what was found and what is asked for. 'approve' starts a task with the request;
+            'send-back' with a note asks for another version; 'reject' with a reason ends it.
+          outputs: "'approve', 'send-back' with a note, or 'reject' with a reason."
+          x-ofs:
+            answers: [approve, send-back, reject]
+      to:
+        - stage: propose
+          when: The proposal was sent back.
+          x-ofs:
+            when: { gate: proposal, equals: send-back }
+        - stage: end
+          when: The proposal was answered, or the problems share nothing.

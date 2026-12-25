@@ -32,6 +32,8 @@ export interface WatchItem {
   evidence: string[];
   /** The group of signals it is, and from when they were counted, ISO 8601. */
   counted: { group: string; since: string };
+  /** The group itself, for a loop that has an improvement proposed for it. */
+  pattern: Pattern;
 }
 
 export interface WatchInput {
@@ -149,6 +151,7 @@ function itemOf(p: Pattern, since: number): WatchItem {
     request: requestOf(p),
     evidence: events,
     counted: { group: p.id, since: new Date(since).toISOString() },
+    pattern: p,
   };
 }
 

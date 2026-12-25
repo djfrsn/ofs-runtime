@@ -137,6 +137,8 @@ export function improveChange(
     cases: casesOf(ctx, entry, shown),
     hiddenSignals: shown.hiddenSignals,
   };
+  const { trigger } = ctx.index(entry).task(id);
+  if (trigger !== undefined) response.automation = trigger.automation;
   if (gateId !== undefined) response.gateId = gateId;
   if (approved !== undefined)
     response.approved = {

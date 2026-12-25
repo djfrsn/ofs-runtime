@@ -1,6 +1,7 @@
 /**
  * Writes an automation's file for the page (docs/ui.md, "Acting from the page"): switches one on or
- * off, and adds a new self-improvement loop from the fields of its form. Both are a person's acts
+ * off, and adds a new self-improvement loop from the fields of its form; and switches the agents'
+ * complaints, which stand among the loops, in factory.yaml. All are a person's acts
  * alone, change the factory's folder and commit nothing, and are recorded (`setting-changes.ts`).
  */
 import type { Acts } from "../../act.js";
@@ -9,6 +10,7 @@ import {
   type AutomationCreated,
   type AutomationSwitchBody,
   type AutomationSwitched,
+  type ComplaintsSwitchBody,
   type LoopDraft,
   type LoopField,
   loopFile,
@@ -21,6 +23,7 @@ import {
   type AutomationProblem,
   nameTaken,
   NoAutomationError,
+  planComplaints,
   planCreate,
   planSwitch,
   ReadFromBranchError,
@@ -33,8 +36,10 @@ import { PERSON_ONLY } from "./register.js";
 import { recorded } from "./setting-changes.js";
 
 /** What opens the file in a terminal: the person puts the factory's folder in its place. */
+const openFile = (file: string) =>
+  `\${EDITOR:-vi} <the factory's folder>/${shell([file])}`;
 const openCommand = (automation: string) =>
-  `\${EDITOR:-vi} <the factory's folder>/${shell([`automations/${automation}/automation.md`])}`;
+  openFile(`automations/${automation}/automation.md`);
 
 /** What has a factory read from its folder: only then does a file there change what runs. */
 const FROM_FOLDER = "ofs register <the factory's folder> --worktree";
@@ -114,6 +119,33 @@ export const switchAutomationFor = (
     },
   );
 
+/** Switches whether the factory's agents are asked for complaints, in factory.yaml. */
+export const switchComplaintsFor = (
+  env: NodeJS.ProcessEnv,
+  acts: Acts,
+  { factory, on }: ComplaintsSwitchBody,
+): Promise<AutomationSwitched> =>
+  asPerson(
+    env,
+    acts,
+    {
+      what: "switch the agents' complaints on or off",
+      command: openFile("factory.yaml"),
+    },
+    async (runtime, name) => {
+      const plan = await planComplaints(runtime, factory, on);
+      if (!plan.changes) return { changed: false };
+      const change = {
+        setting: "complaints",
+        factory: plan.entry.id,
+        from: word(!on),
+        to: word(on),
+      } as const;
+      await recorded(runtime.env, name, change, plan.write);
+      return { changed: true };
+    },
+  );
+
 /** Which field of the form wrote a place of the file. */
 const FIELD_AT: ReadonlyArray<readonly [string, LoopField]> = [
   ["/displayName", "name"],
@@ -153,7 +185,8 @@ function newLoop(draft: LoopDraft) {
     title: `Add the automation ${automation}`,
     branch: "",
   };
-  return { automation, name: draft.name, stage: draft.stage, file };
+  const watches = draft.watch.kind !== "command";
+  return { automation, name: draft.name, stage: draft.stage, watches, file };
 }
 
 /** Writes the loop of `body` as a new automation, or says at which fields it is wrong. */

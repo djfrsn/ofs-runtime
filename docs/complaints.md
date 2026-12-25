@@ -102,7 +102,7 @@ its fix stands. `ofs complaints <group>` prints its complaints with their tasks.
 anyone may run them.
 
 The control room's server answers `GET /api/complaints?factory=<id>` with the same object as
-`ofs complaints --json`. No page draws it yet.
+`ofs complaints --json`. No page draws the groups yet.
 
 ## Dismissing a group
 
@@ -148,12 +148,15 @@ x-ofs:
   complaints: false
 ```
 
+A person can also switch it in the control room, on the row **Agents' complaints** among the loops of the
+[Self-improvement page](ui/improvement.md#the-loops), which writes that line.
+
 Then no prompt has a line about complaints, and a complaint an agent gives anyway is not recorded.
 Those recorded before stay on the list. `ofs register` says whether the agents of the factory are
 asked and how to change it, and `ofs complaints` says when they are not.
 
 ## Not built
 
-- A page of the control room that shows the groups, and the switch on its setup page.
+- A page of the control room that shows the groups.
 - Anything that starts by itself: a schedule, a nightly run, a limit.
 - Issues on a forge, a model that groups, and a link to a metric.

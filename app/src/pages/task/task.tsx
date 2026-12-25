@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import { flushSync } from "react-dom";
 import { Command } from "../../kit/command.tsx";
 import { listedName } from "../../data/listed-tasks.ts";
+import { itemWord } from "../../data/start.ts";
 import { HeadCancel } from "./act.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Link } from "../../kit/link.tsx";
@@ -118,15 +119,17 @@ const sourcesOf = (
 /** The request, as the words of the person who asked or as what an automation asked for. */
 function Request({ task }: { readonly task: TaskData }) {
   const { startedBy } = task;
-  if (task.status === "queued" && startedBy?.kind === "trigger")
+  if (task.status === "queued" && startedBy?.kind === "trigger") {
+    const { automation, key, loop } = startedBy;
     return (
       <RequestCard
-        from="Request from the automation"
-        name={startedBy.automation}
-        about={startedBy.key}
+        from={`Request from the ${loop === undefined ? "automation" : "loop"}`}
+        name={automation}
+        about={itemWord(key) ?? "found in the log"}
         text={task.request}
       />
     );
+  }
   return (
     <RequestBubble label="The request">
       <Markdown text={task.request} />

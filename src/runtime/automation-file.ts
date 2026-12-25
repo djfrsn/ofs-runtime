@@ -1,6 +1,7 @@
 /**
  * Writes an automation's file in the factory's folder, for a person at the control room
- * (docs/ui.md, "Acting from the page"): switches one on or off, and adds a new one. It writes the
+ * (docs/ui.md, "Acting from the page"): switches one on or off, and adds a new one; and switches
+ * `x-ofs.complaints` of factory.yaml, which stands among the loops there. It writes the
  * working copy and commits nothing, so the person's own commit keeps it with the factory. A factory
  * read from a branch is refused: a file in its folder would change nothing that runs.
  *
@@ -17,10 +18,12 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { isMap, isScalar, parseDocument } from "yaml";
+import { isMap, isScalar, parseDocument, type YAMLMap } from "yaml";
+import { complaintsAsked } from "../exec/complaints.js";
 import { shortId } from "../exec/ids.js";
 import { entryKind, normaliseNewlines, walkPath } from "../load/fs.js";
 import { parseMarkdownWithFrontmatter } from "../load/frontmatter.js";
+import { isObject } from "../load/json.js";
 import { isEnabled } from "../load/poll.js";
 import type { Diagnostic, EffectiveFactory } from "../model/types.js";
 import type { RegisteredFactory } from "../registry/config.js";
@@ -51,6 +54,9 @@ async function writable(
   return entry;
 }
 
+const pairOf = (map: YAMLMap, name: string) =>
+  map.items.find(({ key }) => isScalar(key) && key.value === name);
+
 const readBack = (text: string) =>
   parseMarkdownWithFrontmatter(
     normaliseNewlines(text.replace(/^﻿/, "")),
@@ -70,9 +76,7 @@ export function withEnabled(text: string, on: boolean): string | undefined {
   const rest = text.slice(open.length);
   const close = /^---[ \t]*$/m.exec(rest)?.index ?? 0;
   const root = parseDocument(rest.slice(0, close)).contents;
-  const pair = isMap(root)
-    ? root.items.find(({ key }) => isScalar(key) && key.value === "enabled")
-    : undefined;
+  const pair = isMap(root) ? pairOf(root, "enabled") : undefined;
   let after: string;
   if (pair === undefined) {
     const eol = /[\r\n]+$/.exec(open)?.[0] ?? "\n";
@@ -84,6 +88,79 @@ export function withEnabled(text: string, on: boolean): string | undefined {
   }
   const asked = { data: { ...before.data, enabled: on }, body: before.body };
   return isDeepStrictEqual(readBack(after), asked) ? after : undefined;
+}
+
+/** A whole YAML file as data; undefined for one with errors, or that is no mapping. */
+function yamlData(text: string) {
+  const doc = parseDocument(text);
+  const data: unknown = doc.errors.length > 0 ? undefined : doc.toJS();
+  return isObject(data) ? data : undefined;
+}
+
+/** The file with the setting edited in, or undefined where its form gives no place for it. */
+function editComplaints(
+  text: string,
+  root: YAMLMap,
+  on: boolean,
+): string | undefined {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const settings = pairOf(root, "x-ofs");
+  if (settings === undefined) {
+    const end = /[\r\n]$/.test(text) ? "" : eol;
+    return `${text}${end}x-ofs:${eol}  complaints: ${on}${eol}`;
+  }
+  if (!isMap(settings.value)) return undefined;
+  const own = pairOf(settings.value, "complaints");
+  if (own !== undefined) {
+    const range = isScalar(own.value) ? own.value.range : undefined;
+    return range
+      ? `${text.slice(0, range[0])}${on}${text.slice(range[1])}`
+      : undefined;
+  }
+  const key = isScalar(settings.key) ? settings.key.range : undefined;
+  const next = settings.value.items[0]?.key;
+  const first = isScalar(next) ? next.range : undefined;
+  if (!key || !first) return undefined;
+  const line = text.indexOf("\n", key[1]) + 1;
+  const indent = text.slice(text.lastIndexOf("\n", first[0]) + 1, first[0]);
+  return `${text.slice(0, line)}${indent}complaints: ${on}${eol}${text.slice(line)}`;
+}
+
+/**
+ * The text of factory.yaml with `x-ofs.complaints` as asked and every other character as it was:
+ * the value in its place, a first line under `x-ofs`, or an `x-ofs` at the end. Undefined for a file
+ * whose form this cannot edit; what was written is read back.
+ */
+export function withComplaints(text: string, on: boolean): string | undefined {
+  const before = yamlData(text);
+  const root = parseDocument(text).contents;
+  if (before === undefined || !isMap(root)) return undefined;
+  const after = editComplaints(text, root, on);
+  if (after === undefined) return undefined;
+  const settings = before["x-ofs"];
+  const asked = { ...before, "x-ofs": { complaints: on } };
+  if (isObject(settings)) asked["x-ofs"] = { ...settings, complaints: on };
+  return isDeepStrictEqual(yamlData(after), asked) ? after : undefined;
+}
+
+/** Puts `next` in the file's place in one step, unless somebody changed it since `text` was read. */
+function replaceFile(
+  root: string,
+  file: string,
+  { text, next }: { text: string; next: string },
+): void {
+  const path = join(root, file);
+  const temporary = join(dirname(path), `.${shortId("switch")}`);
+  try {
+    writeFileSync(temporary, next, { mode: lstatSync(path).mode });
+    if (readFileSync(path, "utf8") !== text)
+      throw new AutomationFileError(
+        `${file} was changed meanwhile: look at it again, and switch it then`,
+      );
+    renameSync(temporary, path);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
 }
 
 export interface SwitchPlan {
@@ -110,8 +187,7 @@ export async function planSwitch(
     throw new NoAutomationError(
       `${automation} is no automation of ${entry.name}`,
     );
-  const path = join(entry.path, file);
-  const text = readFileSync(path, "utf8");
+  const text = readFileSync(join(entry.path, file), "utf8");
   const doc = readBack(text);
   if (doc !== undefined && isEnabled(doc.data) === on)
     return { entry, changes: false, write: () => {} };
@@ -123,18 +199,32 @@ export async function planSwitch(
   const write = () => {
     // Before the file: times that passed while it was off are then not late when it is on.
     if (on) runtime.store(entry).automations.forget(automation);
-    const temporary = join(dirname(path), `.${shortId("switch")}`);
-    try {
-      writeFileSync(temporary, next, { mode: lstatSync(path).mode });
-      if (readFileSync(path, "utf8") !== text)
-        throw new AutomationFileError(
-          `${file} was changed meanwhile: look at it again, and switch it then`,
-        );
-      renameSync(temporary, path);
-    } finally {
-      rmSync(temporary, { force: true });
-    }
+    replaceFile(entry.path, file, { text, next });
   };
+  return { entry, changes: true, write };
+}
+
+const FACTORY_FILE = "factory.yaml";
+
+/** Prepares switching whether the factory's agents are asked for complaints (docs/complaints.md). */
+export async function planComplaints(
+  runtime: Runtime,
+  factory: string,
+  on: boolean,
+): Promise<SwitchPlan> {
+  assertHuman(runtime, "switch the agents' complaints on or off");
+  const entry = await writable(runtime, factory);
+  const cannot = new AutomationFileError(
+    `${FACTORY_FILE} is written in a way that cannot be changed here: set complaints: ${on} under x-ofs in it yourself`,
+  );
+  if (walkPath(entry.path, FACTORY_FILE).kind !== "file") throw cannot;
+  const text = readFileSync(join(entry.path, FACTORY_FILE), "utf8");
+  const data = yamlData(text);
+  if (data !== undefined && complaintsAsked(data) === on)
+    return { entry, changes: false, write: () => {} };
+  const next = withComplaints(text, on);
+  if (next === undefined) throw cannot;
+  const write = () => replaceFile(entry.path, FACTORY_FILE, { text, next });
   return { entry, changes: true, write };
 }
 
@@ -157,6 +247,8 @@ export interface NewAutomation {
   readonly file: DraftFile;
   /** The stage its tasks start at. */
   readonly stage: string | undefined;
+  /** Whether it looks for problems in the log: only such a loop has improvements proposed. */
+  readonly watches: boolean;
 }
 
 /** The folder of another automation that is shown under this name. */
@@ -208,7 +300,7 @@ export async function planCreate(
 ): Promise<CreatePlan> {
   assertHuman(runtime, "add an automation");
   const entry = await writable(runtime, factory);
-  const { automation, file, stage } = asked;
+  const { automation, file, stage, watches } = asked;
   const at = entryKind(entry.path, FOLDER);
   if (at !== "dir" && at !== "missing")
     throw new AutomationFileError(
@@ -235,7 +327,7 @@ export async function planCreate(
   for (const diagnostic of errors)
     if (!diagnostic.before) problems.push({ about: "file", diagnostic });
   if (effective !== undefined && stage !== undefined && errors.length === 0) {
-    const refused = stageRefusal({ entry, effective }, stage);
+    const refused = stageRefusal({ entry, effective }, stage, watches);
     if (refused !== undefined)
       problems.push({ about: "stage", message: refused });
   }

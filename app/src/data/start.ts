@@ -19,6 +19,8 @@ export const StartedBy = z
       /** The key of a poll's item; with `cause`, when it was due or asked for. */
       key: z.string(),
       cause: z.enum(["schedule", "asked"]).optional().catch(undefined),
+      /** The kind of loop the automation says it is; absent for one that is none. */
+      loop: z.string().optional().catch(undefined),
       by: By,
     }),
   ])
@@ -50,15 +52,24 @@ export function startKey(start: Start): string {
 const whoWords = (by: { readonly name: string; readonly via: string }) =>
   `${by.name === "agent" ? "an agent" : by.name} ${viaWords(by.via)}`;
 
+/** The key of what a loop found in the log is made of ids, and says nothing to a reader. */
+const FOUND_IN_LOG = /^p-[0-9a-f]{8}-[0-9a-f]{12}$/;
+
+/** What the automation started it for, in its own word; none for what was found in the log. */
+export const itemWord = (key: string): string | undefined =>
+  FOUND_IN_LOG.test(key) ? undefined : key;
+
 /** Which automation started it, and what for. */
 function triggerWords(
   start: Extract<NonNullable<Start>, { kind: "trigger" }>,
 ): string {
-  const { automation, key, cause, by } = start;
+  const { automation, key, cause, by, loop } = start;
   if (cause === "schedule") return `Started by the schedule of ${automation}`;
   if (cause === "asked")
     return `Started by ${automation}, run now${by === undefined ? "" : ` by ${whoWords(by)}`}`;
-  return `Started by the poll trigger ${automation} for ${key}`;
+  const item = itemWord(key);
+  const from = `Started by the ${loop === undefined ? "poll trigger" : "loop"} ${automation}`;
+  return item === undefined ? from : `${from} for ${item}`;
 }
 
 /** In a word, with who it was and where for its title; nothing where the server does not say. */

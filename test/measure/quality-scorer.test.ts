@@ -137,7 +137,9 @@ it.skipIf(process.platform === "win32")(
   async () => {
     const home = temp("home");
     const dir = newFactory();
-    rmSync(join(dir, "scorers"), { recursive: true });
+    // The loop that counts its grades goes with it: it names a scorer that would not be there.
+    for (const gone of ["scorers", join("automations", "failed-grades")])
+      rmSync(join(dir, gone), { recursive: true });
     expect((await cli(["register", dir], { home })).code).toBe(0);
     const offer = async () => {
       const { out } = await cli(["doctor", "--offline", "--json"], { home });

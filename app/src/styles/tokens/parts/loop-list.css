@@ -1,0 +1,8 @@
+/* Layer 3, for one part: what `kit/loop-list.css` alone uses. */
+:root {
+  --ofs-columns-loops: minmax(0, 1fr) 72px 84px 112px 76px 36px;
+  --ofs-size-loop-run: 28px;
+  --ofs-pad-loop: 11px 16px;
+  --ofs-pad-loop-heads: 0 16px 8px;
+  --ofs-text-loop-run: 500 0.78125rem / 1.2 var(--ofs-font-sans); /* 12.5px */
+}

@@ -45,7 +45,7 @@ export const WATCH_CODES = {
     by: "code",
     severity: "error",
     summary:
-      "`x-ofs.poll.watch.problems` is not a signal of the factory's log (docs/improve.md, \"Signals\"). A plugin's signal cannot be watched.",
+      "`x-ofs.poll.watch.problems` is neither `any` nor a signal of the factory's log (docs/improve.md, \"Signals\"). A plugin's signal cannot be watched.",
   },
   "automations/watch-unknown-scorer": {
     section: "§5.4",

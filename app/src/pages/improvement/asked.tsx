@@ -197,7 +197,7 @@ function factsOf({ proposal, task, versions }: AskedData): PairRow[] {
 }
 
 function Standing(props: { readonly data: AskedData; readonly now: string }) {
-  const { proposal, by, channel } = props.data;
+  const { proposal, by, channel, automation } = props.data;
   const { evidence } = proposal;
   return (
     <>
@@ -211,7 +211,9 @@ function Standing(props: { readonly data: AskedData; readonly now: string }) {
           </>
         }
         facts={[
-          `started by ${by} (${channel})`,
+          automation === undefined
+            ? `started by ${by} (${channel})`
+            : `started by the loop ${automation}`,
           <Ago key="at" at={proposal.createdAt} now={props.now} />,
         ]}
       />

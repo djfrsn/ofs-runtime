@@ -8,18 +8,16 @@ import type {
   ImproveProposalRowView,
   ImproveResponse,
 } from "../../../../src/ui/server/api-types.ts";
-import {
-  madeUpId,
-  madeUpOverview,
-  minutesAgo,
-  madeUpCard,
-} from "../../data/made-up.ts";
+import { madeUpOverview, minutesAgo, madeUpCard } from "../../data/made-up.ts";
 import type { PageState } from "../bench.ts";
+import { automationsPath } from "../automations/reads.ts";
 import { detailRecords } from "./seed-detail.ts";
+import { SHOP } from "../automations/seed.ts";
+import { LOOPS } from "./seed-automations.ts";
 
 /** The first factory of the made-up server, which the page is opened in. */
-const NAME = "storefront";
-export const FACTORY = { id: madeUpId(NAME, 0), name: NAME };
+export const FACTORY = SHOP;
+const NAME = FACTORY.name;
 
 const HOUR = 60;
 const DAY = 24 * HOUR;
@@ -283,6 +281,7 @@ export function state(
       [path, answer],
       ...RECORDS,
       ...detailRecords(FACTORY.id),
+      [automationsPath(FACTORY.id), LOOPS],
     ]),
     ...other,
   };

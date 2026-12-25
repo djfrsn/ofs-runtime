@@ -14,7 +14,6 @@ import {
   DetailPage,
   type FactRow,
   FactRows,
-  type Limit,
   Limits,
   MonoChip,
   type PollItem,
@@ -35,6 +34,7 @@ import { taskAddress } from "../../shell/address.ts";
 import { useClockTime } from "../../shell/clock.ts";
 import { placeOf } from "../../shell/places.ts";
 import { useServices } from "../../shell/services.ts";
+import { limitChip, limitsOf } from "./limits.ts";
 import { History } from "./polls.tsx";
 import { RunNow } from "./run-now.tsx";
 import {
@@ -60,8 +60,8 @@ import {
 } from "./words.ts";
 import { AutomationSwitch } from "./switch.tsx";
 import { stageName } from "../../kit/stage-words.ts";
+import { watchesWords } from "../improvement/loop-words.ts";
 
-const NOT_BUILT = "Not built yet";
 const UNFINISHED = new Set([
   "queued",
   "running",
@@ -172,6 +172,29 @@ function Numbers({ data }: { readonly data: OneData }) {
   );
 }
 
+const counted = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+/** What a loop looks for in the factory's log, and how much of it is enough to start a task. */
+function watchRows(automation: AutomationData): FactRow[] {
+  const { watch, proposes } = automation;
+  if (watch === undefined) return [];
+  const { min, tasks, days } = watch;
+  return [
+    { label: "Watches", text: watchesWords(automation).watches },
+    {
+      label: "Enough",
+      text: `${counted(min, "problem")} of one kind from ${counted(tasks, "task")} in the last ${counted(days, "day")}`,
+    },
+    {
+      label: "Then",
+      text:
+        proposes === true
+          ? "proposes one change, which waits for your answer"
+          : "starts a task that fixes it",
+    },
+  ];
+}
+
 function triggerRows(data: OneData): FactRow[] {
   const { automation, claimant } = data;
   const { kind, schedule, hooks, run, claim, leaseSeconds, stage } = automation;
@@ -194,6 +217,12 @@ function triggerRows(data: OneData): FactRow[] {
     return [
       ...rows,
       { ...at, text: "one task, with the automation's text as its request" },
+    ];
+  if (automation.watch !== undefined)
+    return [
+      ...rows,
+      ...watchRows(automation),
+      { ...at, text: "with what it found in the log as its request" },
     ];
   if (run !== undefined) rows.push({ label: "Command", code: run });
   rows.push(
@@ -281,46 +310,22 @@ function itemsOf(factory: string, poll: PollData | undefined): PollItem[] {
   ];
 }
 
-const NOT_BUILT_LIMIT = { value: undefined, note: NOT_BUILT, notBuilt: true };
-
-/** The limits its file sets, in the design's rows, and the design's two that the runtime lacks. */
-function limitsOf(automation: AutomationData): Limit[] {
-  const { maxItems, timeoutSeconds, leaseSeconds } = automation;
-  const set: Limit[] = [];
-  if (maxItems !== undefined)
-    set.push({
-      label: "Most tasks one poll starts",
-      value: String(maxItems),
-      note: "maxItems in its file",
-    });
-  if (timeoutSeconds !== undefined)
-    set.push({
-      label: "Time one poll may take",
-      value: secondsWords(timeoutSeconds),
-      note: "timeoutSeconds in its file",
-    });
-  if (leaseSeconds !== undefined)
-    set.push({
-      label: "A claim stands",
-      value: secondsWords(leaseSeconds),
-      note: "claim.leaseSeconds in its file",
-    });
-  return [
-    ...set,
-    { label: "Parallel tasks", bar: { of: 2, full: 0 }, ...NOT_BUILT_LIMIT },
-    { label: "Queued", bar: { of: 1, full: 0 }, ...NOT_BUILT_LIMIT },
-  ];
-}
-
-/** The limits of its file as they are written there, for the chip in the card's head. */
-function limitChip({ maxItems, timeoutSeconds }: AutomationData) {
-  const said = [
-    maxItems === undefined ? "" : `maxItems ${maxItems}`,
-    timeoutSeconds === undefined
-      ? ""
-      : `timeout ${secondsWords(timeoutSeconds)}`,
-  ].filter((word) => word !== "");
-  return said.length === 0 ? undefined : said.join(" · ");
+/** What stands over its numbers: that it was asked for, and why it starts nothing by itself. */
+function Notices(props: { readonly data: OneData; readonly now: string }) {
+  const { automation, polling } = props.data;
+  const asked = waitingWords(automation, polling, props.now);
+  const notice = NOTICE[automation.kind];
+  return (
+    <>
+      {asked !== undefined && <Notice text={`Asked for ${asked.value}.`} />}
+      {notice !== undefined && <Notice text={notice} />}
+      {automation.waiting !== undefined && (
+        <Notice
+          text={`Needs a validated scorer, and starts nothing until then: ${automation.waiting}.`}
+        />
+      )}
+    </>
+  );
 }
 
 function Shown(props: {
@@ -333,8 +338,6 @@ function Shown(props: {
   const { lastPoll, kind, name } = automation;
   const said = wordsOf(automation);
   const now = useClockTime(data.now);
-  const waiting = waitingWords(automation, data.polling, now);
-  const notice = NOTICE[kind];
   const items = itemsOf(factory, lastPoll);
   const chip = limitChip(automation);
   const rows = triggerRows(data);
@@ -363,8 +366,7 @@ function Shown(props: {
           </DetailActions>
         }
       />
-      {waiting !== undefined && <Notice text={`Asked for ${waiting.value}.`} />}
-      {notice !== undefined && <Notice text={notice} />}
+      <Notices data={data} now={now} />
       <Numbers data={data} />
       <DetailColumns
         main={

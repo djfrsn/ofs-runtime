@@ -94,6 +94,8 @@ export async function proposalFactory(
     rules: FakeRule[];
     /** Changes the factory's files before they are committed. */
     prepare?: (dir: string) => void;
+    /** Automations of the factory, by name. */
+    automations?: Record<string, string>;
     /** Commits more in the checkout, before anything reads it. */
     commit?: (checkout: string, remote: string) => void;
   },
@@ -112,7 +114,7 @@ export async function proposalFactory(
   const kit = await loopFactory(temp, {
     home,
     made: { dir: join(checkout, "factory"), checkout, env: gh.env },
-    automations: {},
+    automations: options.automations ?? {},
     rules: [...options.rules, ...DELIVERS],
   });
   passFakeGh(home, gh);

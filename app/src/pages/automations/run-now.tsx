@@ -86,22 +86,22 @@ export function RunNow(props: {
   /** What the page calls it. */
   readonly title: string;
   readonly text: "Run now" | "Poll now";
-  /** `ghost` at the end of a card; with an edge in a page's head. */
-  readonly look?: "ghost";
+  /** `ghost` at the end of a card, `row` in a row of a list; in a page's head without it. */
+  readonly look?: "ghost" | "row";
 }) {
   const { factory, name, title, text, look } = props;
   const { may, sending, run } = useRunNow(factory, name, title);
   const locked = may === true ? undefined : (may ?? "");
   const button = (
     <Button
-      look={look ?? "secondary"}
+      look={look === "ghost" ? "ghost" : "secondary"}
       {...(look !== undefined && { size: "small" as const })}
       loading={sending}
       loadingLabel="Asking"
       aria-disabled={locked !== undefined || undefined}
       onClick={locked === undefined ? run : undefined}
     >
-      <Icon name={look === undefined ? "clock" : "play"} />
+      {look !== "row" && <Icon name={look === undefined ? "clock" : "play"} />}
       {text}
       <span className="kit-spoken">
         : {text === "Poll now" ? "polls" : "runs"} {title} once

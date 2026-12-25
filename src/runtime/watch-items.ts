@@ -18,7 +18,7 @@ import {
   type WatchItem,
   watchedItems,
 } from "../improve/watch.js";
-import type { Watch } from "../load/rules/watch.js";
+import { ANY_PROBLEM, type Watch } from "../load/rules/watch.js";
 import { findScorer } from "../measure/scorers.js";
 import { scorersIn } from "../measure/standing.js";
 import { GradeVeil } from "../measure/veil.js";
@@ -35,16 +35,19 @@ interface Watched extends WatchedFactory {
 /**
  * The items of the watch: none of a scorer that is not validated. Signals count from `days` back; those of a group
  * the last poll held (`waiting`) from no later than they did then, so that what waits for a task
- * to end does not grow too old meanwhile.
+ * to end does not grow too old meanwhile. The events of `answered` count no more either: for a loop
+ * that has improvements proposed, those another proposal has dealt with.
  */
 export function watchItems(
   watched: Watched,
   automation: string,
   watch: Watch,
   waiting: PollRecord["waiting"] = {},
+  answered: readonly string[] = [],
 ): WatchItem[] {
   const { effective, paths, store } = watched;
   const used = evidenceUsed(store, automation);
+  for (const id of answered) used.add(id);
   const oldest = store.now() - watch.days * DAY_MS;
   const since = (group: string) =>
     Math.min(oldest, Date.parse(waiting[group] ?? "") || oldest);
@@ -74,6 +77,8 @@ export function watchItems(
     ),
     workspaceOf: (taskId) => taskWorkspaceSpellings(paths, taskId),
     trusts,
-  }).filter(({ kind }) => kind === watch.problems);
+  }).filter(
+    ({ kind }) => watch.problems === ANY_PROBLEM || kind === watch.problems,
+  );
   return watchedItems({ watch, signals, finished, used, since });
 }

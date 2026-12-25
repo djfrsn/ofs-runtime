@@ -70,9 +70,9 @@ function Form(props: {
     AUTOMATION_CREATE_PATH,
     AutomationCreated,
   );
-  const draft = draftOf(form, choices.zone);
+  const draft = draftOf(form, choices);
   const wrong = loopErrors(draft);
-  const { path, text } = previewOf(form, choices.zone);
+  const { path, text } = previewOf(form, choices);
   const off = why ?? choices.problem;
   const create = () => {
     if (off !== undefined || act.isPending) return;
@@ -158,7 +158,7 @@ export function NewLoop(props: {
       <ThingHead
         back={{ text: back, to: placeOf(factory, "improvement") }}
         title="New self-improvement loop"
-        about="Watches the factory for one kind of problem and starts a task that fixes it."
+        about="Watches the factory for problems and starts a task that fixes one, or proposes a change."
       />
       {data !== undefined ? (
         <Form factory={factory} choices={data} />

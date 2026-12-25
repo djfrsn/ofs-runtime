@@ -120,6 +120,11 @@ test.each([
   ["new-loop-delegate", "acts as the delegate foreman-bot"],
   ["new-loop-read-only", "was started with --read-only"],
   ["new-loop-branch", "is read from the branch main"],
+  ["loops", "Needs a validated scorer"],
+  ["loops-delegate", "Needs a validated scorer"],
+  ["loops-no-runner", "No runner"],
+  ["loops-none", "Agents' complaints"],
+  ["loops-not-read", "The loops are not known"],
 ])("the state %s says %j, and React reports nothing", async (state, words) => {
   const reported = vi.spyOn(console, "error").mockReturnValue();
   await open(state);
@@ -130,7 +135,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(49);
+  expect(BENCH.size).toBe(54);
 });
 
 test("the page draws its own title, and the top bar says where it is", async () => {
@@ -144,10 +149,8 @@ test("the page draws its own title, and the top bar says where it is", async () 
   ).getAllByRole("listitem");
   expect(steps.at(-1)?.textContent).toBe("Self-improvement");
   expect(steps.at(-1)?.getAttribute("aria-current")).toBe("page");
-  // What is so of the loop: the schedule is not built, and says so.
-  expect(main()).toContain("a person starts each proposal");
+  expect(main()).toContain("a person switches each loop on");
   expect(main()).toContain("11 signals counted in the log");
-  expect(off(screen.getByText("Schedule: not built yet"))).toBe("true");
 });
 
 test("the proposals that wait for a person come first, each with what stands behind it", async () => {

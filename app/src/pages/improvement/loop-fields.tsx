@@ -20,6 +20,7 @@ import {
   type LoopErrors,
   type LoopForm,
   PROBLEMS,
+  proposalOff,
   scheduleOf,
 } from "./loop-form.ts";
 
@@ -58,7 +59,6 @@ const STARTS = [
     icon: "improvement",
     title: "A proposal",
     line: "Suggests one change to the factory. You approve it first.",
-    notBuilt: true,
   },
   {
     value: "fix",
@@ -277,25 +277,36 @@ function When({ form, errors, choices, change }: FieldsProps) {
 }
 
 function Starts({ form, errors, choices, change }: FieldsProps) {
+  const off = proposalOff(form, choices);
+  const proposes = form.starts === "proposal" && off === undefined;
   return (
     <>
       <FormGroup label="What it starts">
         <PickCards
           label="What it starts"
-          cards={STARTS}
-          value="fix"
-          onPick={() => undefined}
+          cards={STARTS.map((card) =>
+            card.value === "proposal" ? { ...card, off } : card,
+          )}
+          value={proposes ? "proposal" : "fix"}
+          onPick={(value) => {
+            const starts = STARTS.find((one) => one.value === value)?.value;
+            if (starts !== undefined) change({ starts });
+          }}
         />
-        <FormHint text="No loop starts a proposal yet: a person asks for one with ofs improve." />
+        {proposes && errors.stage !== undefined && (
+          <FormHint text={`Error: ${errors.stage}`} />
+        )}
       </FormGroup>
-      <Select
-        label="Start at stage"
-        width="half"
-        options={stageOptions("The blueprint's start", choices.stages)}
-        value={form.stage}
-        error={errors.stage}
-        onChange={(stage) => change({ stage })}
-      />
+      {!proposes && (
+        <Select
+          label="Start at stage"
+          width="half"
+          options={stageOptions("The blueprint's start", choices.stages)}
+          value={form.stage}
+          error={errors.stage}
+          onChange={(stage) => change({ stage })}
+        />
+      )}
       <TextArea
         label="What to tell it"
         optional

@@ -121,6 +121,14 @@ test("a proposal that waits says what it found, what it asks for and which tasks
   ]);
 });
 
+test("a proposal a loop started names the loop (AC9)", async () => {
+  await open("asked-proposing");
+  expect(screen.getByRole("main").textContent).toContain(
+    "started by the loop repeated-problems",
+  );
+  expect(history()).toEqual(["Startedthe loop repeated-problems · 12m ago"]);
+});
+
 test("a task without a title says that it has none yet at the focus, and one with a title says nothing twice", async () => {
   await open("asked-waiting");
   const [titled, standsIn] = within(
