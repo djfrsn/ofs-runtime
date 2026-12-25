@@ -28,6 +28,7 @@ import {
   type PromptOptions,
 } from "./acp-client.js";
 import type { AdapterConfig } from "./adapters.js";
+import { scratchEnv } from "../exec/scratch.js";
 import { buildAgentEnv, stripFor } from "./env.js";
 import { describeError, HarnessError } from "./errors.js";
 import type { HarnessEventListener } from "./events.js";
@@ -177,13 +178,20 @@ export class AcpAgentDriver implements AgentDriver {
   ): Promise<[string, AcpAgentProcess]> {
     const name = request.worker.harness.type;
     const key = JSON.stringify([name, cwd, modelEnv]);
+    const { scratch } = request;
+    const own = scratch === undefined ? {} : scratchEnv(scratch);
     const options: AcpProcessOptions = {
       name,
       command: adapter.command,
       args: adapter.args,
       env: buildAgentEnv(this.parentEnv, {
         strip: stripFor(adapter, this.parentEnv),
-        extra: { ...adapter.env, ...modelEnv },
+        // A temporary folder the machine's config gives the adapter wins over the task's.
+        extra: {
+          ...own,
+          ...adapter.env,
+          ...modelEnv,
+        },
       }),
       cwd,
       declared: adapter.capabilities,

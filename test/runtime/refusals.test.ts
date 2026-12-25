@@ -68,10 +68,16 @@ it("the log records the reason and the rule, and every reader of a refusal shows
     reason: PUSHING,
     rule: expect.stringMatching(/^policy:\d+$/),
   });
-  // Nothing allows a read outside the workspace: there is a reason, and no rule to name.
+  // Nothing allows a read outside the workspace: there is a reason, which names the task's scratch
+  // folder, and no rule to name.
+  const byDefault = "no rule matched; default is deny";
   expect(decided[3]).toMatchObject({
     decision: "denied",
-    reason: "no rule matched; default is deny",
+    reason: expect.stringMatching(
+      new RegExp(
+        `^${byDefault}; the task's scratch folder is .*[\\\\/]${taskId}[\\\\/]\\.scratch$`,
+      ),
+    ),
   });
   expect(decided[3]).not.toHaveProperty("rule");
 
@@ -120,6 +126,10 @@ it("the log records the reason and the rule, and every reader of a refusal shows
     count: 2,
     reasons: { [PUSHING]: 2 },
   });
+  // Counted by the reason alone: the folder differs from task to task.
+  expect(Object.values(denials).flatMap((d) => Object.keys(d.reasons))).toEqual(
+    expect.arrayContaining([byDefault]),
+  );
   const old = Object.values(denials).find((d) =>
     d.examples.includes("WebFetch"),
   );

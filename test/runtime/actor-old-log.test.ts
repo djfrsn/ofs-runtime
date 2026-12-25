@@ -59,9 +59,12 @@ describe("a log without actors", () => {
       '<time> #<n>   task resolved by human via cli: "done by hand"',
     ]);
     const shown = await out(s, "show", id);
-    // Every line but the three that hold a path or a digest of this scratch home.
+    // Every line but the four that hold a path or a digest of this scratch home.
     expect(
-      lines(shown, /^(?!task |  factory digest: |  workspace: )./),
+      lines(
+        shown,
+        /^(?!task |  factory digest: |  workspace: |  scratch folder: )./,
+      ),
     ).toEqual([
       "  request: make a change",
       "  status: cancelled (not needed)",

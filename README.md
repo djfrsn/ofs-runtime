@@ -155,7 +155,7 @@ task t-uesnkw completed
 ofs show t-uesnkw          # state, outputs, branch and commits
 ofs log t-uesnkw           # every event of the task
 git diff HEAD ofs/t-uesnkw # the change, on its own branch
-ofs clean --finished       # remove finished worktrees (branches and logs stay)
+ofs clean --finished       # remove finished worktrees and scratch folders (branches and logs stay)
 ofs ui                     # the control room: the same in your browser, live; answer gates there too
 ```
 

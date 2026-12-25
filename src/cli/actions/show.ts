@@ -26,6 +26,8 @@ import {
   withTaskDecisions,
   type TaskDetail,
 } from "../../runtime/read.js";
+import { locateTask } from "../../runtime/records.js";
+import * as folders from "../../runtime/scratch.js";
 import { agentTimeText } from "../../model/agent-time.js";
 import type { TaskTimes } from "../../exec/times.js";
 import type { CliContext, CliIO } from "../context.js";
@@ -159,7 +161,7 @@ function printTimes(
 }
 
 /** A task and its recorded decisions as text; `decisions.ts` is loaded only for a task that has any. */
-type Shown = TaskDetail & { decisionsText: string };
+type Shown = TaskDetail & folders.WithScratch & { decisionsText: string };
 
 async function shown(
   runtime: Parameters<typeof getTask>[0],
@@ -167,6 +169,7 @@ async function shown(
   home: string,
 ): Promise<Shown> {
   const task = await withTaskDecisions(runtime, getTask(runtime, named));
+  folders.noteScratch(task, locateTask(runtime, task.id).store);
   // A running task may wait for the machine's work pool; read only for one that runs.
   if (task.status === "running" && task.waiting === undefined) {
     const { poolWaits } = await import("../../runtime/work-status.js");
@@ -466,6 +469,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(effortLine(t));
   for (const hold of t.holds ?? []) io.stdout(`  held: ${hold.message}\n`);
   io.stdout(`  workspace: ${t.workspace}\n`);
+  io.stdout(folders.scratchText(t.scratch));
   io.stdout(deliveryLine(t));
   if (t.repositories.length > 0)
     io.stdout(`  repositories:\n${formatRepositories(t.repositories, "    ")}`);

@@ -6,6 +6,8 @@ import {
   FactoryNotRunnableError,
   type Runtime,
 } from "../../runtime/runtime.js";
+import { allStores } from "../../runtime/records.js";
+import { sizeText, taskScratch } from "../../runtime/scratch.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { printCommandEnv } from "../format.js";
@@ -46,6 +48,30 @@ function runtimeHost(runtime: Runtime, offline: boolean): DoctorHost {
   };
 }
 
+/** The scratch folders of this home together. */
+interface ScratchTotal {
+  tasks: number;
+  bytes: number;
+}
+
+/**
+ * How many tasks have a scratch folder on this home, and what they hold together. Not a check: the
+ * checks are the control room's too, and adding up the folders is too slow for a page.
+ */
+function scratchTotal(runtime: Runtime): ScratchTotal {
+  const folders = allStores(runtime).flatMap(({ store }) =>
+    store.listTasks().flatMap((task) => taskScratch(store, task.id) ?? []),
+  );
+  const bytes = folders.reduce((sum, folder) => sum + folder.bytes, 0);
+  return { tasks: folders.length, bytes };
+}
+
+function scratchLine(total: ScratchTotal): string {
+  if (total.tasks === 0) return "scratch folders: none\n";
+  const tasks = `${total.tasks} task${total.tasks === 1 ? "" : "s"}`;
+  return `scratch folders: ${tasks}, ${sizeText(total.bytes)} together (ofs show <task> says what one holds; ofs clean removes a finished task's)\n`;
+}
+
 function printChecks(
   io: CliIO,
   checks: readonly DoctorCheck[],
@@ -72,6 +98,7 @@ export function doctorAction(
       { sessions: opts.sessions, offline },
     );
     const checks = [...machine.checks, ...configured];
+    const scratch = scratchTotal(runtime);
     const commandEnv = commandEnvNames({
       parent: runtime.env,
       pass: config.commands.env.pass,
@@ -88,10 +115,12 @@ export function doctorAction(
           check,
           detail,
         })),
+        scratch,
         commandEnv,
       });
     else {
       printChecks(context.io, checks, failed);
+      context.io.stdout(scratchLine(scratch));
       printCommandEnv(context.io, commandEnv);
     }
     return failed ? EXIT.failed : EXIT.ok;

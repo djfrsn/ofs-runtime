@@ -407,6 +407,10 @@ that makes that agent the one used: `OFS_DEFAULT_HARNESS=<agent>` in `$OFS_HOME/
 `--offline` skips it too, and with it every other check that leaves this machine (the table
 above).
 
+After the checks, the line `scratch folders` says how many tasks have a scratch folder on this home
+and how much they hold together (`3 tasks, 4.2 GB together`), or `none`; with `--json` it is
+`scratch`. It is no check, because there is no limit, and the control room does not show it.
+
 Under a heading of its own it then prints, by name and never by value, the variables a command
 the runtime runs for a factory (a check, a gate's `openIf`) would be given on this machine, so a
 tool that cannot find a variable it needs is one list away from the reason; pass more with
@@ -427,7 +431,7 @@ all checks passed
 ```
 
 With `--json`: `{ ok, home: { path, from }, sessions: [{ adapter, ok, models?, error?, used }],
-checks: [{ status, check, detail }], commandEnv: [name] }`. `sessions` is empty with
+checks: [{ status, check, detail }], scratch: { tasks, bytes }, commandEnv: [name] }`. `sessions` is empty with
 `--no-sessions` and with `--offline`.
 
 A line **`default branch checks`** says whether CI is green on the default branch, one line for
@@ -1386,7 +1390,9 @@ uncommitted changes in the factory's folder`, or `not recorded` for a task from 
 recorded; field `factorySource`, also in the MCP task record and the control room's API —
 [`execution.md`](execution.md#where-the-files-come-from)), what holds the task until a person acts (a line `held: ...` for each, field `holds` with
 `--json`), the reasoning level the task asked for when it asked for one
-(`effort: implementer=high`, field `effort`), workspace, and for each repository the task
+(`effort: implementer=high`, field `effort`), workspace, the task's scratch folder and how much it
+holds while it is there (`scratch folder: <path> (1.4 GB)`, field `scratch` with `--json`: `path` and
+`bytes`; [`execution.md`](execution.md#the-scratch-folder-of-a-task)), and for each repository the task
 branch **as the task's own log records it** (never rebuilt from the id, and never read from the
 workspace manifest, which an agent can write), the worktree path, the
 base and head commits and a `git -C <checkout> log --oneline <base>..<branch>` command to look at
@@ -1936,10 +1942,18 @@ and the task's state and log stay (`ofs show`, `ofs log`). A queued, running or 
 never touched (naming one is exit 2). A worktree with uncommitted changes is kept unless
 `--force`.
 
+The task's scratch folder ([`execution.md`](execution.md#the-scratch-folder-of-a-task)) goes with its
+last worktree, whatever is in it, and stays while a worktree is kept. A task that works in a plain
+folder has no worktree: its scratch folder is removed, and the folder it worked in stays. With `--json` it is the field
+`scratch` of the task (`path`, `bytes`, `result`: `removed` or `failed`, and `reason` when it
+failed). A folder that could not be removed is reported, makes the command exit 1, and is taken by the next
+`ofs clean`.
+
 ```console
 $ ofs clean --finished
 task t-k3m9qa in web-factory (completed)
   example-org/web: removed worktree /path/to/.ofs/factories/web-factory-3f9a1c2e/workspaces/t-k3m9qa/web; branch ofs/t-k3m9qa kept
+  removed scratch folder /path/to/.ofs/factories/web-factory-3f9a1c2e/workspaces/t-k3m9qa/.scratch (1.4 GB)
 the state and the log of each task are kept (ofs show, ofs log)
 ```
 

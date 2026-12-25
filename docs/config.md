@@ -537,8 +537,10 @@ given the runtime's own environment. They get two groups and nothing else:
 
 On top of those the runtime sets `OFS_TASK_ID` and `OFS_STAGE` for the command (a command stage
 also gets `OFS_TASK_BRANCH`, `OFS_OUTPUTS_FILE`, `OFS_VISIT_STARTED_AT`,
-`OFS_STAGE_TIMEOUT_SECONDS` and its own `x-ofs.run.env`, which adds names and
-cannot replace those or the marker below, decision 247; a `finally` step gets
+`OFS_STAGE_TIMEOUT_SECONDS`, `OFS_SCRATCH`, a `TMPDIR`, `TMP` and `TEMP` inside
+[the task's scratch folder](execution.md#the-scratch-folder-of-a-task) in place of the machine's,
+and its own `x-ofs.run.env`, which adds names and
+cannot replace those but the temporary folder, nor the marker below, decision 247; a `finally` step gets
 `OFS_TASK_ID`, `OFS_TASK_BRANCH`, `OFS_TASK_STATUS` and `OFS_TASK_REASON` instead, under the same
 rule, decision 279), and keeps
 `OFS_AGENT_SESSION` exactly as it has it, so a command started by a runtime that itself runs

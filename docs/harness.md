@@ -25,6 +25,7 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `permissions-paths.ts` | The paths a request names, and whether they are inside the workspace. |
 | `permissions-text.ts`, `permissions-line.ts` | Which part of a command line is text and not a command; the reader of the line. |
 | `permissions-saved.ts` | The folder a session's own harness saves long output in. |
+| `permissions-scratch.ts` | The task's scratch folder and the machine's temporary folder: which requests stay in them, and what a refusal says of the first. |
 | `permissions-answer.ts` | The answer the agent is given, and what is recorded of it. |
 | `capabilities.ts` | `checkCapabilities` (before a run) and the `initialize` check (at session start). |
 | `session-table.ts` | `MemorySessionTable`, an in-memory `SessionTable` for tests. |
@@ -505,7 +506,9 @@ rules:
 
 A request is `inside` when every path it names is inside the workspace (after resolving
 symlinks); paths are the tool call's locations and path fields, and for commands the words
-that look like paths (absolute, `~`, `..`). The default policy:
+that look like paths (absolute, `~`, `..`). For a turn of a stage, the task's scratch folder and
+the machine's temporary folder count as inside too ([below](#the-scratch-folder)). The default
+policy:
 
 - allow `read`/`search` inside, and `edit`/`delete`/`move` inside;
 - allow `execute`, `fetch`, `think`, and `other` tools named `mcp__*` (the worker's MCP servers);
@@ -556,7 +559,7 @@ that look like paths (absolute, `~`, `..`). The default policy:
   command; a search for the words is allowed ([below](#text-in-a-command-line));
 - deny a request that names a path inside the runtime's state folder (`$OFS_HOME` as the
   runtime resolved it, and `~/.ofs` too when `OFS_HOME` points elsewhere), unless the path is
-  inside the session's folder (decision 241). The runtime puts the task's workspace inside
+  inside the session's folder (decision 241) or the task's own scratch folder. The runtime puts the task's workspace inside
   the home (`factories/<id>/workspaces/<task>/<repository>`), and a judge's empty folder and the
   factory folder of a proposal's worktree too; the rest of a proposal's worktree is not the
   session's folder and is refused. What counts as naming a path: for a file tool, every path it
@@ -643,6 +646,33 @@ guess, so such a session has no folder to read. Only the `claude-code` preset st
 (`savedOutput`); ACP names no such folder, so for `codex`, `opencode` and any adapter of your own
 such a read is refused as before.
 
+#### The scratch folder
+
+Every task has a scratch folder ([execution.md](execution.md#the-scratch-folder-of-a-task)). In a
+turn of a stage, of any kind of stage, two places outside the workspace are decided as if they were
+inside it (`permissions-scratch.ts`, D-scratch-2):
+
+- the task's scratch folder, although it lies in the runtime's home;
+- the machine's temporary folder: `/tmp`, and the one the runner's own environment names.
+
+So a file tool may read and write there, and a command may name them in a redirect, an `rm` or an
+`mv`. Links are resolved first: a link in the scratch folder that leads elsewhere is judged by where
+it leads. In a command, `$OFS_SCRATCH`, `${OFS_SCRATCH}`, `$TMPDIR` and `${TMPDIR}` are read as the
+folders they name, unless the same line also names the variable without the `$`, because it may set it.
+Any other variable, and `$(mktemp -d)`, still counts as outside for a command that writes or
+deletes. Every other rule holds there as anywhere: a push is refused, and so is what a factory's own
+deny rule matches.
+
+The agent's process gets `OFS_SCRATCH`, and `TMPDIR`, `TMP` and `TEMP` that name the folder `tmp` in
+it, so what a tool writes to the system's temporary folder lies in the scratch folder. A `TMPDIR`
+under `adapters.<type>.env` in the machine config wins.
+
+A refusal of a turn that has the folder ends with `; the task's scratch folder is <path>` when the
+request was refused for the place it reaches or by the rule of the turn's kind. It is in the recorded
+reason. The agent does not always see it: an ACP answer to a permission request carries the chosen option and
+no text, and `claude-agent-acp` tells the model only that permission was refused. That is why the
+stage's prompt names the folder before anything is refused.
+
 #### What the rules do not catch
 
 A command line is checked as text. The policy is a guard against an agent's mistakes, not
@@ -666,10 +696,10 @@ Before the policy, each request is checked against the kind of the turn it belon
 It is decided per request, not per session or per worker: the scope worker's session lasts the
 whole task, and one worker can staff both a scope and a stage.
 
-| Turn | May | Refused, with the reason the agent is shown |
+| Turn | May | Refused, with the reason that is recorded |
 | --- | --- | --- |
 | `stage` | what the policy allows | nothing more |
-| `stage` of a review stage (`review: true`) | read, search, run commands, under the policy | `edit`, `delete`, `move`: "a review stage's turn does not change files: it reports findings and the implementer makes the changes" |
+| `stage` of a review stage (`review: true`) | read, search, run commands, under the policy; change files in [the scratch folder](#the-scratch-folder) and the machine's temporary folder | elsewhere `edit`, `delete`, `move`: "a review stage's turn does not change files: it reports findings and the implementer makes the changes" |
 | `stage` of a read-only stage (`readOnly: true`, [execution.md](execution.md#turns-that-may-not-change-files)) | the same | `edit`, `delete`, `move`: "this stage is declared read-only (x-ofs.readOnly): its turn writes the stage's outputs, and a later stage makes the change" |
 | `edge` | `read` and `search` with every path inside the workspace, if the policy allows them too | everything else: "a turn that picks the next stage only reads: it does not change files, run commands or use other tools" |
 | `gate` | the same | everything else: "a turn that decides whether a gate opens only reads: …" |
