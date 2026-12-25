@@ -300,10 +300,11 @@ describe("a message to a worker, written on the page", () => {
       expect(changing).toEqual([]);
       await shot(page, "say-written");
       await page.keyboard.press("Enter");
-      await expect.poll(() => main(page)).toContain("Queued");
+      const sent = page.locator(".ofs-message[data-stand='waits']");
+      await sent.waitFor();
       await expect.poll(() => box.inputValue()).toBe("");
       expect(changing).toEqual([`POST ${TASK_ACT_PATH}/say`]);
-      expect(await main(page)).toContain("sam to implementer");
+      expect(await sent.innerText()).toMatch(/sam\s*→\s*to\s*implementer/);
       expect(errors).toEqual([]);
       await shot(page, "say-queued");
     });
