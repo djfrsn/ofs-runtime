@@ -61,14 +61,15 @@ done("list");
 `;
 
 /**
- * The claim command. `claim`: the file `claims/<key>` is made only if it is not there (`wx`), so
- * one of two makes it; the holder is answered `claimed` again and its lease runs on from the
- * tracker's time (`now.txt`); a claim whose lease ran out is moved away by one taker, who then
- * holds the item `after` its holder. `end`: a cancelled task's claim is removed, a completed or
- * resolved one's is marked done, and a failed one's is left to run out.
+ * The claim command. `claim`: the file `claims/<key>` is linked to one written before, which works
+ * only if it is not there, so one of two makes it and the other never reads half of it; the holder
+ * is answered `claimed` again and its lease runs on from the tracker's time (`now.txt`); a claim
+ * whose lease ran out is moved away by one taker, who then holds the item `after` its holder.
+ * `end`: a cancelled task's claim is removed, a completed or resolved one's is marked done, and a
+ * failed one's is left to run out.
  */
 const CLAIM = `${COMMON}
-import { appendFileSync, renameSync, rmSync } from "node:fs";
+import { appendFileSync, linkSync, renameSync, rmSync } from "node:fs";
 const env = process.env;
 const key = env.OFS_ITEM_KEY;
 const action = env.OFS_CLAIM_ACTION;
@@ -100,16 +101,20 @@ if (held && held.by !== claimant && held.until !== undefined && held.until <= no
   held = read();
 }
 if (!held) {
+  const whole = join(tracker, "claim-" + process.pid + ".json");
+  writeFileSync(whole, JSON.stringify({ by: claimant, since: new Date(now).toISOString().replace(".000Z", "Z"), until, after }));
   try {
-    writeFileSync(file, JSON.stringify({ by: claimant, since: new Date(now).toISOString().replace(".000Z", "Z"), until, after }), { flag: "wx" });
+    linkSync(whole, file);
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
+  } finally {
+    rmSync(whole);
   }
   held = read();
 }
 let answer;
 if (held.by === claimant) {
-  if (!held.done) writeFileSync(file, JSON.stringify({ ...held, until }));
+  if (!held.done && held.until !== until) writeFileSync(file, JSON.stringify({ ...held, until }));
   answer = { claimed: true, after: held.after };
 } else answer = { claimed: false, by: held.by, since: held.since };
 process.stdout.write(JSON.stringify(answer) + "\\n");
