@@ -25,6 +25,7 @@ import { QuietMark } from "../../kit/record.tsx";
 import { RecordIcon } from "../../kit/record-icon.tsx";
 import { type GateAnswer, useGateAnswer } from "./answer.ts";
 import { answerCommand } from "./commands.ts";
+import { gateDraft } from "./drafts.ts";
 import type { OpenGateData, TaskData } from "./reads.ts";
 import { GateRunUntil, toOf, useTarget, withTarget } from "./run-until.tsx";
 
@@ -154,6 +155,7 @@ export function AnswerForm(props: {
       <TextArea
         label={`Note to ${worker}`}
         rows={2}
+        keep={gateDraft(task.factory.id, gate.id)}
         value={note}
         onChange={(event) => setNote(event.target.value)}
         placeholder="For example: ship it behind a flag."

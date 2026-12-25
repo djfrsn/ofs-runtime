@@ -264,6 +264,8 @@ Rules they share:
 - **A pressed control answers in the same frame**: its look has no transition while it is pressed.
 - **A field answers a pointer with its edge**, `line-strong`, and keeps its fill: a grey fill means
   disabled. A button answers with its fill.
+- **What a person typed outlives a reload**: a text input for words that take a while to write has `keep`,
+  which names its draft ([a field that keeps its draft](../ui/new-task.md#a-field-that-keeps-its-draft)).
 - **A run's word is in ink** and its colour is on the mark beside it: the colour is too light to be
   read as text.
 - **What can be pressed has the pointer of a hand**; a control that is off keeps the arrow.

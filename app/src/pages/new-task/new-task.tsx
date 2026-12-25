@@ -29,6 +29,7 @@ import {
   withFiles,
 } from "./attach.ts";
 import { commandOf, problemsOf } from "./command.ts";
+import { draftOf } from "./drafts.ts";
 import { repositoriesQuery } from "./reads.ts";
 import { Result } from "./result.tsx";
 import { useStart } from "./start.ts";
@@ -102,7 +103,12 @@ function useAttached() {
   };
 }
 
-export function Page({ factory }: PageProps) {
+/** Another factory has a form of its own: nothing that is typed in one is in the other. */
+export const Page = ({ factory }: PageProps) => (
+  <Form key={factory} factory={factory} />
+);
+
+function Form({ factory }: { readonly factory: string }) {
   const { ask } = useServices();
   const { data: repositories } = useQuery(repositoriesQuery(ask, factory));
   const [request, setRequest] = useState("");
@@ -145,6 +151,8 @@ export function Page({ factory }: PageProps) {
       <Composer
         label="Request"
         placeholder="Describe your idea"
+        autoFocus
+        keep={draftOf(factory, "request")}
         value={request}
         onChange={(event) => setRequest(event.target.value)}
         marks={
@@ -196,6 +204,7 @@ export function Page({ factory }: PageProps) {
               label="Ticket"
               hint="Names the task and its branch."
               error={problems.ticket}
+              keep={draftOf(factory, "ticket")}
               value={ticket}
               spellCheck={false}
               autoComplete="off"
@@ -205,6 +214,7 @@ export function Page({ factory }: PageProps) {
               label="Name"
               hint="A label for people."
               error={problems.name}
+              keep={draftOf(factory, "name")}
               value={name}
               autoComplete="off"
               onChange={(event) => setName(event.target.value)}
@@ -213,6 +223,7 @@ export function Page({ factory }: PageProps) {
           <TextArea
             label="Criteria"
             hint="What must hold for the task to be done: a list, or one to a paragraph. Empty for none, or for the factory to propose them where it does."
+            keep={draftOf(factory, "criteria")}
             value={criteria}
             onChange={(event) => setCriteria(event.target.value)}
           />

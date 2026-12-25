@@ -1,4 +1,4 @@
-/** Runs before every test file: each test starts from an empty document. */
+/** Runs before every test file: each test starts from an empty document and an empty storage. */
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 
@@ -7,4 +7,5 @@ configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
 });
