@@ -41,11 +41,9 @@ const Shown = z.looseObject({
 });
 const Logged = z.looseObject({ type: z.string(), payload: z.looseObject({}) });
 
-/** A scratch home whose factory drives one repository and marks each end of a task in a file. */
+/** A scratch home whose factory drives one repository and runs one step at each end of a task. */
 async function scratch(turn?: (request: TurnRequest) => Promise<FakeReply>) {
   const home = temp("stopped-home");
-  const ends = join(temp("stopped-ends"), "ends.txt");
-  writeFileSync(ends, "");
   const dir = writeFactory(temp("stopped"), {
     name: "stopped-factory",
     repositories: [{ owner: "acme-test", name: "stopped" }],
@@ -55,7 +53,7 @@ async function scratch(turn?: (request: TurnRequest) => Promise<FakeReply>) {
     file,
     readFileSync(file, "utf8").replace(
       "blueprint:\n  worker: foreman\n",
-      `blueprint:\n  worker: foreman\n  x-ofs:\n    finally:\n      - name: mark\n        shell: sh\n        command: echo end >> ${ends}\n`,
+      `blueprint:\n  worker: foreman\n  x-ofs:\n    finally:\n      - name: mark\n        shell: sh\n        command: echo end\n`,
     ),
   );
   const repo = makeRepo(
@@ -84,13 +82,21 @@ async function scratch(turn?: (request: TurnRequest) => Promise<FakeReply>) {
     `acme-test/stopped=${repo}`,
   );
   expect(registered.code, registered.err).toBe(0);
+  const log = async (id: string) =>
+    (await run("log", id, "--json")).out
+      .trim()
+      .split("\n")
+      .map((line) => parseJson(Logged, line));
   return {
     home,
     repo,
     run,
     calls,
-    /** How often the steps of `x-ofs.finally` ran. */
-    ends: () => readFileSync(ends, "utf8").split("\n").length - 1,
+    /** The results of the step of `x-ofs.finally`, one for each time it ran. */
+    ends: async (id: string) =>
+      (await log(id))
+        .filter((e) => e.type === "finally.ended")
+        .map((e) => e.payload["result"]),
     show: async (id: string) => {
       const { status, repositories } = parseJson(
         Shown,
@@ -99,11 +105,7 @@ async function scratch(turn?: (request: TurnRequest) => Promise<FakeReply>) {
       const { path, branch } = present(repositories[0], "the worktree");
       return { status, path, branch };
     },
-    log: async (id: string) =>
-      (await run("log", id, "--json")).out
-        .trim()
-        .split("\n")
-        .map((line) => parseJson(Logged, line)),
+    log,
   };
 }
 
@@ -129,7 +131,7 @@ describe("ofs retry of a cancelled task", () => {
     const id = taskIdFrom(first.out);
     const before = await s.show(id);
     expect(before.status).toBe("cancelled");
-    expect(s.ends()).toBe(1);
+    expect(await s.ends(id)).toEqual(["success"]);
     const cut = await s.log(id);
 
     const retried = await s.run("retry", id, "--note", "go on");
@@ -153,7 +155,7 @@ describe("ofs retry of a cancelled task", () => {
     ]);
     expect(new Set(turns.map((c) => c.sessionKey)).size).toBe(1);
     // The steps of x-ofs.finally ran again at the new end.
-    expect(s.ends()).toBe(2);
+    expect(await s.ends(id)).toEqual(["success", "success"]);
     expect((await s.run("verify", id)).code).toBe(0);
   });
 

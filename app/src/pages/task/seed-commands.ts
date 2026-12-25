@@ -130,7 +130,7 @@ const SETTLED: View = {
 };
 
 const NOT_FAILED: Refused = {
-  error: `task ${FAILED.id} is running; only a failed or cancelled task can be retried`,
+  error: `only a failed or cancelled task can be retried (task ${FAILED.id} is running)`,
   command: `ofs retry ${FAILED.id}`,
 };
 const NOT_GIVEN: Refused = {
