@@ -1,7 +1,7 @@
 /**
  * The layout and data components of the new control room (`app/src/kit/`), each in its section of
  * the workbench in a real browser: the sizes, the keyboard, and what a pointer makes. That every
- * state is there, in light and in dark, is in `sections.test.ts`; what moves is in
+ * state is there, in light and in dark, is in `every-state.ts`; what moves is in
  * `data-parts-motion.test.ts`.
  */
 import type { Locator } from "playwright";

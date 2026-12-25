@@ -2,9 +2,10 @@
  * Every section of the workbench (`/workbench?section=<id>`) in one colour scheme: every state of
  * every component of the kit is there on each of its surfaces, axe finds nothing, and nothing is
  * wider than the page. Each section is also written as a picture to `test-output/ui-screenshots`,
- * for a person to look at. One file of tests runs it in light (`sections.test.ts`) and two in
- * dark, each on half of the sections (`sections-dark.test.ts`, `sections-dark-second.test.ts`):
- * a file is what CI gives to one runner.
+ * for a person to look at. Two files of tests run it in light, through `every-state-light.ts`
+ * (`sections.test.ts`, `sections-second.test.ts`), and two in dark (`sections-dark.test.ts`,
+ * `sections-dark-second.test.ts`), each on half of the sections: a file is what CI gives to one
+ * runner.
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";

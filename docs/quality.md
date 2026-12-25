@@ -128,8 +128,9 @@ comments on or closes the issue. To run one runner's share: `npx vitest run --co
 --shard=3/4`. Because a file is what a runner gets, a file that grows long is split by what it
 checks (`sections.test.ts`, `sections-dark.test.ts` and `sections-moves.test.ts` were one file
 of 300 seconds), and one that makes the same check of every section is split by the sections: the
-check in dark is in `sections-dark.test.ts` and `sections-dark-second.test.ts`, half of the list
-each (D-dark-halves-1).
+check in light is in `sections.test.ts` and `sections-second.test.ts`, the one in dark in
+`sections-dark.test.ts` and `sections-dark-second.test.ts`, half of the list each
+(D-light-halves-1, D-dark-halves-1).
 
 #### A red browser suite starts a task
 
