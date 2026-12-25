@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { git, WRITTEN } from "./home.mjs";
+import { agentAt } from "./marks.mjs";
 import { commandProblems, turnProblems } from "./judge.mjs";
 
 const ENDED = ["completed", "failed", "cancelled", "resolved"];
@@ -27,7 +28,10 @@ export async function eventsOf(ofs, task) {
     .map((line) => JSON.parse(line));
 }
 
-/** The prompts the agents of each task were given, as the agents kept them. */
+/**
+ * The prompts the agents of each task were given, as the agents kept them: `agent` those for its
+ * work, `title` those for its title.
+ */
 export function promptsByTask(dir) {
   const folder = join(dir, "agent-state");
   const prompts = new Map();
@@ -38,8 +42,10 @@ export function promptsByTask(dir) {
     } catch {
       continue; // An agent was killed while it wrote its session.
     }
-    const task = /\bt-[a-z0-9]{6,}\b/.exec(session.cwd)?.[0];
-    prompts.set(task, [...(prompts.get(task) ?? []), ...session.prompts]);
+    const { what, task } = agentAt(session.cwd);
+    const given = prompts.get(task) ?? { agent: [], title: [] };
+    given[what].push(...session.prompts);
+    prompts.set(task, given);
   }
   return prompts;
 }

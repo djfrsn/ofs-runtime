@@ -11,7 +11,14 @@ import {
   queue,
   register,
 } from "./lib/home.mjs";
-import { mostAtOnce, runsOf, taskSpans } from "./lib/judge.mjs";
+import {
+  askedProblems,
+  mostAtOnce,
+  runsOf,
+  taskSpans,
+  titleLimitProblems,
+  workSpans,
+} from "./lib/judge.mjs";
 import { readMarks, spansOf } from "./lib/marks.mjs";
 import { leftAfter, processText } from "./lib/processes.mjs";
 import { between, oneOf } from "./lib/random.mjs";
@@ -31,6 +38,8 @@ const SIZES = {
   OFS_STRESS_OWN_RUNS: 12,
   OFS_STRESS_SLOTS: 6,
 };
+/** The turns of a task of `makeFactory`: of `implement` and of `review`. */
+const TURNS = 2;
 /** The share of the third factory, below the machine's limit. */
 const SHARE = 2;
 
@@ -38,7 +47,9 @@ const SHARE = 2;
 function limitProblems(what, tasks, limit) {
   const problems = [];
   const logged = mostAtOnce(tasks.flatMap(({ events }) => runsOf(events)));
-  const seen = mostAtOnce(taskSpans(tasks.flatMap(({ spans }) => spans)));
+  const seen = mostAtOnce(
+    taskSpans(workSpans(tasks.flatMap(({ spans }) => spans))),
+  );
   say(
     `  ${what}: at most ${logged.most} at once by the log and ${seen.most} by the witness, limit ${limit}`,
   );
@@ -104,9 +115,7 @@ await scenario("many-tasks", SIZES, async ({ dir, size, random }) => {
     problems.push(...taskProblems({ home, checkout }, task, events, own));
     const runs = runsOf(events).length;
     if (runs !== 1) problems.push(`${task.id} was run ${runs} times, not once`);
-    const asked = prompts.get(task.id)?.length ?? 0;
-    if (asked !== 2)
-      problems.push(`${task.id}: its agents were asked ${asked} times, not 2`);
+    problems.push(...askedProblems(task.id, prompts.get(task.id), own, TURNS));
   }
   const wanted = size.OFS_STRESS_TASKS + size.OFS_STRESS_OWN_RUNS;
   if (listed.length !== wanted)
@@ -121,6 +130,7 @@ await scenario("many-tasks", SIZES, async ({ dir, size, random }) => {
       tasks.filter(({ task }) => task.factory.name === "shared"),
       Math.min(SHARE, slots),
     ),
+    ...titleLimitProblems(spans),
     ...(await verifyProblems(ofs, factories)),
     ...left.map((found) => `a process is left: ${processText(found)}`),
   );

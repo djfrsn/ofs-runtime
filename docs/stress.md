@@ -46,11 +46,18 @@ started by processes of their own (`ofs run`) while the runner works on the queu
 6 run slots.
 
 Broken when a task does not end as completed, a turn, a check or a command ran twice, more tasks ran
-at once than the slots or the share allow (by the log or by the witness), a task's files are not
-where its work is kept, `ofs verify` finds a row that its events do not explain, or a process is left.
+at once than the slots or the share allow (by the log or by the witness), a task's title was written by
+more than one agent or asked for more than twice, one process had more than two titles written at once,
+a task's files are not where its work is kept, `ofs verify` finds a row that its events do not explain,
+or a process is left.
 
 What it adds: `test/runtime/wait-slots.test.ts` and the tests of the machine's slots hold a few tasks
 to a limit, mostly in one process. Here thirteen processes compete, and the count is taken from outside.
+
+No task here has a name, so a small agent is asked for the title of each beside its work, unless the task's
+process ends first. The scripted agent gives no title, so it is asked twice. It takes no run slot
+([`cli.md`](cli.md#a-title-written-by-a-model)), so it does not count as the task running; the witness
+tells it from the work by the folder it runs in.
 
 ### killed-runner
 
@@ -60,9 +67,9 @@ process group, as when a machine stops, so a `git` command in the middle of its 
 After the last kill the tasks have 160 seconds to end: a dead runner's task is free after 60
 seconds, and a run that stopped with an error is tried again after another 60.
 
-Broken when a task does not end as completed, a turn that was done is asked again, a turn, a check or a
-command began more often than there were crashes, work is lost, `ofs verify` finds a difference,
-or an agent or a command still runs. What the documents allow is allowed: a turn that was cut off is
+Broken when a task does not end as completed, a turn that was done is asked again, a title is asked for
+after it was written or given up, a turn, a check or a command began more often than there were crashes,
+work is lost, `ofs verify` finds a difference, or an agent or a command still runs. What the documents allow is allowed: a turn that was cut off is
 asked again, and a command that was cut off fails its task where the factory does not say
 `rerun: true` ([`execution.md`](execution.md)). The scenario then does what a person does,
 `ofs retry`.

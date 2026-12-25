@@ -4,13 +4,16 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  askedProblems,
   commandProblems,
   mostAtOnce,
   runsOf,
   taskSpans,
+  titleLimitProblems,
   turnProblems,
+  workSpans,
 } from "../../stress/lib/judge.mjs";
-import { spansOf } from "../../stress/lib/marks.mjs";
+import { agentAt, spansOf } from "../../stress/lib/marks.mjs";
 import { between, randomFrom } from "../../stress/lib/random.mjs";
 import { lastWords } from "../../stress/lib/report.mjs";
 import { percentile, readingProblems } from "../../stress/lib/timing.mjs";
@@ -109,6 +112,102 @@ describe("the turns of a task", () => {
   ])("are a problem when one was %s", (problem, log) => {
     expect(turnProblems(TASK, log).join("\n")).toContain(problem);
   });
+});
+
+describe("the title of a task, written beside its work", () => {
+  const home = "/tmp/x/home/factories/title-1a2b3c4d";
+  const span = (what: string, from: number, to?: number, by = 1) => ({
+    task: TASK,
+    what,
+    from,
+    to,
+    runner: by,
+  });
+
+  it("is told from the work by the folder its agent runs in", () => {
+    const task = "t-abc234";
+    expect(agentAt(`${home}/title/${task}`)).toEqual({ what: "title", task });
+    for (const work of [task, `${task}/stress-app`, `${task}/title`])
+      expect(agentAt(`${home}/workspaces/${work}`)).toEqual({
+        what: "agent",
+        task,
+      });
+  });
+
+  it("takes no run slot, and leaves the work's own count as it was", () => {
+    const spans = [span("title", 0, 9), span("agent", 3, 5)];
+    expect(taskSpans(workSpans(spans))).toEqual([
+      { task: TASK, from: 3, to: 5 },
+    ]);
+    const prompts = { agent: ["a", "b"], title: ["c", "d"] };
+    expect(askedProblems(TASK, prompts, spans, 2)).toEqual([]);
+    // An `ofs run` that ends first leaves the title out.
+    expect(askedProblems(TASK, { ...prompts, title: [] }, [], 2)).toEqual([]);
+  });
+
+  it.each([
+    ["asked 0 times, not 2", undefined, []],
+    ["asked 3 times, not 2", { agent: ["a", "b", "c"], title: [] }, []],
+    ["asked 1 times, not 2", { agent: ["a"], title: ["b"] }, []],
+    [
+      "title was asked for 3 times",
+      { agent: ["a", "b"], title: ["c", "d", "e"] },
+      [],
+    ],
+    [
+      "2 agents wrote its title",
+      { agent: ["a", "b"], title: ["c", "d"] },
+      // The first was killed: it left no end.
+      [span("title", 0), span("title", 3, 4)],
+    ],
+  ])("is a problem of the task when: %s", (problem, prompts, spans) => {
+    expect(askedProblems(TASK, prompts, spans, 2).join("\n")).toContain(
+      problem,
+    );
+  });
+
+  it("is one of two at most that a process has written at once", () => {
+    const two = [span("title", 0, 9), span("title", 0, 9)];
+    const agents = [span("agent", 0, 9), span("agent", 0, 9)];
+    const other = span("title", 0, 9, 2);
+    expect(titleLimitProblems([...two, ...agents, other])).toEqual([]);
+    expect(titleLimitProblems([...two, span("title", 8, 9)])).toEqual([
+      "process 1 had 3 titles written at once, over the limit of 2",
+    ]);
+  });
+
+  it("may be asked for anew after a crash, and never twice in one conversation", () => {
+    const done = (sessionKey: string) => ({
+      type: "turn.completed",
+      taskId: TASK,
+      payload: { kind: "title", sessionKey, attempt: 1 },
+    });
+    expect(turnProblems(TASK, [done("one"), done("two")])).toEqual([]);
+    expect(turnProblems(TASK, [done("one"), done("one")])).toEqual([
+      `${TASK}: title in one, attempt 1 was done twice`,
+    ]);
+  });
+
+  it.each([
+    ["written", "task.renamed", { writtenBy: { adapter: "mock" } }],
+    ["given up", "title.failed", { attempts: 2 }],
+  ])(
+    "is not asked for again once it was %s, also after a crash",
+    (_, type, payload) => {
+      const done = (sessionKey: string) => ({
+        type: "turn.completed",
+        taskId: TASK,
+        payload: { kind: "title", sessionKey, attempt: 1 },
+      });
+      const settled = [done("one"), { type, taskId: TASK, payload }];
+      expect(turnProblems(TASK, settled)).toEqual([]);
+      expect(
+        turnProblems(TASK, [...settled, runner("old"), done("two")]),
+      ).toEqual([
+        `${TASK}: title in two, attempt 1 was asked after the title was settled`,
+      ]);
+    },
+  );
 });
 
 describe("the check and the command of a task", () => {

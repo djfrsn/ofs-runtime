@@ -27,6 +27,10 @@ export function mostAtOnce(spans, weightOf = () => 1) {
   return { most, at };
 }
 
+/** The spans of the tasks' own work: a title is written beside it and holds no run slot. */
+export const workSpans = (spans) =>
+  spans.filter(({ what }) => what !== "title");
+
 /** One span for each run of a task, from the first thing it started to the last that ended. */
 export function taskSpans(spans) {
   const tasks = new Map();
@@ -60,16 +64,31 @@ export const takeovers = (events) =>
       type === "runner.started" && payload.takeover !== undefined,
   ).length;
 
-/** Which turn an event is about: the same for its start and its end, and for asking it again. */
+/**
+ * Which turn an event is about: the same for its start and its end, and for asking it again. A
+ * title is of no stage, and one that was cut off is asked for anew in a conversation of its own.
+ */
 const turnOf = ({ stage, payload }) =>
-  `${payload.kind} of ${stage}, visit ${payload.visit}, attempt ${payload.attempt}`;
+  payload.kind === "title"
+    ? `title in ${payload.sessionKey}, attempt ${payload.attempt}`
+    : `${payload.kind} of ${stage}, visit ${payload.visit}, attempt ${payload.attempt}`;
 
-/** A turn is done once, is asked again only after a crash, and never after it was done. */
+/** Whether the event settles the task's title: a model wrote it, or none could. */
+const settlesTitle = ({ type, payload }) =>
+  type === "title.failed" ||
+  (type === "task.renamed" && payload.writtenBy !== undefined);
+
+/**
+ * A turn is done once, is asked again only after a crash, and never after it was done. A title is
+ * not asked for again once it is settled, whatever crashed.
+ */
 export function turnProblems(task, events) {
   const problems = [];
   const started = new Map();
   const done = new Set();
+  let titleSettled = false;
   for (const event of events) {
+    if (settlesTitle(event)) titleSettled = true;
     if (event.type === "turn.started") {
       const turn = turnOf(event);
       started.set(turn, (started.get(turn) ?? 0) + 1);
@@ -79,6 +98,8 @@ export function turnProblems(task, events) {
     if (event.type === "turn.completed") {
       const turn = turnOf(event);
       if (done.has(turn)) problems.push(`${task}: ${turn} was done twice`);
+      if (titleSettled && event.payload.kind === "title")
+        problems.push(`${task}: ${turn} was asked after the title was settled`);
       done.add(turn);
     }
   }
@@ -92,6 +113,49 @@ export function turnProblems(task, events) {
       );
   }
   return problems;
+}
+
+/** How often a title is asked for at most, and how many one process has written at once (docs/cli.md). */
+const TITLE_ASKS = 2;
+const TITLES_AT_ONCE = 2;
+
+/**
+ * The agents a task was worked on by, where nothing crashed: asked once for each of its `turns`,
+ * and for its title by one agent at most, which is asked once more after a bad answer. `prompts`
+ * are what `promptsByTask` holds for the task.
+ */
+export function askedProblems(task, prompts, spans, turns) {
+  const problems = [];
+  const { agent = [], title = [] } = prompts ?? {};
+  if (agent.length !== turns)
+    problems.push(
+      `${task}: its agents were asked ${agent.length} times, not ${turns}`,
+    );
+  if (title.length > TITLE_ASKS)
+    problems.push(
+      `${task}: its title was asked for ${title.length} times, more than ${TITLE_ASKS}`,
+    );
+  const writers = spans.filter(
+    (span) => span.task === task && span.what === "title",
+  ).length;
+  if (writers > 1)
+    problems.push(`${task}: ${writers} agents wrote its title, not one`);
+  return problems;
+}
+
+/** No process has more titles written at once than it may. */
+export function titleLimitProblems(spans) {
+  const titles = spans.filter(({ what }) => what === "title");
+  return [...Map.groupBy(titles, ({ runner }) => runner)].flatMap(
+    ([runner, own]) => {
+      const { most } = mostAtOnce(own);
+      return most > TITLES_AT_ONCE
+        ? [
+            `process ${runner} had ${most} titles written at once, over the limit of ${TITLES_AT_ONCE}`,
+          ]
+        : [];
+    },
+  );
 }
 
 /**

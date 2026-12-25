@@ -15,6 +15,10 @@ export function mostAtOnce<Of extends Span>(
   weightOf?: (span: Of) => number,
 ): { most: number; at: number | undefined };
 
+export function workSpans<Of extends { what: string }>(
+  spans: readonly Of[],
+): Of[];
+
 export function taskSpans(
   spans: readonly (Span & { task: string })[],
 ): { task: string; from: number; to: number }[];
@@ -28,6 +32,17 @@ export function takeovers(events: readonly LoggedEvent[]): number;
 export function turnProblems(
   task: string,
   events: readonly LoggedEvent[],
+): string[];
+
+export function askedProblems(
+  task: string,
+  prompts: { agent: string[]; title: string[] } | undefined,
+  spans: readonly { task: string; what: string }[],
+  turns: number,
+): string[];
+
+export function titleLimitProblems(
+  spans: readonly (Span & { what: string; runner: number })[],
 ): string[];
 
 export function commandProblems(

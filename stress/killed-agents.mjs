@@ -27,8 +27,11 @@ const SIZES = { OFS_STRESS_SLOTS: 4, OFS_STRESS_KILLS: 2 };
 /** How long the agents have to begin. */
 const BEGIN_MS = 60_000;
 
+/** The agents in a turn of a task's work: one that writes a title is not held, and ends by itself. */
 const begun = (dir) =>
-  readMarks(dir).filter(({ edge }) => edge === "begin").length;
+  readMarks(dir).filter(
+    ({ what, edge }) => what === "agent" && edge === "begin",
+  ).length;
 
 await scenario("killed-agents", SIZES, async ({ dir, size, random }) => {
   const seconds = limitOf("seconds");

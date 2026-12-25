@@ -17,6 +17,10 @@ interface MarkedSpan {
 }
 
 export function marksFile(dir: string): string;
+export function agentAt(cwd: string): {
+  what: "agent" | "title";
+  task: string | undefined;
+};
 export function mark(
   file: string,
   fields: Readonly<Record<string, string | number | undefined>>,

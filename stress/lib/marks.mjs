@@ -8,6 +8,18 @@ import { join } from "node:path";
 
 export const marksFile = (dir) => join(dir, "marks.jsonl");
 
+/**
+ * What an agent that runs in `cwd` does, and for which task: `agent` does the task's work, in the
+ * task's workspace. `title` writes the task's title beside that work, in `title/<task>` of the
+ * factory's folder, and takes no run slot (docs/cli.md). Anything not in that folder counts as work.
+ */
+export function agentAt(cwd) {
+  return {
+    what: /\/title\/t-[a-z0-9]{6,}$/.test(cwd) ? "title" : "agent",
+    task: /\bt-[a-z0-9]{6,}\b/.exec(cwd)?.[0],
+  };
+}
+
 /** One write of one short line to a file opened for appending: lines of two processes never mix. */
 export function mark(file, fields) {
   const line = { at: Date.now(), pid: process.pid, ...fields };
