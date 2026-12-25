@@ -81,8 +81,8 @@ queue is checked twice that way; the queue is what a pull request by hand still 
 
 The Chromium suite (`test/browser/`, `npm run test:browser`) is not part of the required `test`
 check and does not run on a pull request or in the merge queue. It runs on every push to main,
-every two hours and on request (the `browser-tests` job of `.github/workflows/browser.yml`), and a red run on main opens one issue,
-or adds a line to the open one. The owner decided this on 2026-12-23: the suite took 20 to 24
+every two hours and on request (the `browser-tests` job of `.github/workflows/browser.yml`), and a red run on main opens one issue
+that starts a task ([below](#a-red-browser-suite-starts-a-task)). The owner decided this on 2026-12-23: the suite took 20 to 24
 minutes against 8 to 11 for everything else, and tests that raced dropped seven changes from the
 queue in a day, each time with every change behind them. What it gives up: a change that breaks a
 page in the browser can reach main and is found after, so whoever changes a page runs that page's
@@ -114,11 +114,35 @@ node quality/time.ts weights reports/<run>/vitest-report.json
 
 `test-browser` runs after the four, whatever became of them: it makes one report of theirs
 (`node quality/time.ts merge`), holds it against the time pins as one suite, keeps it as
-`vitest-report-browser`, fails when a runner failed or was ended at its ceiling, and opens the
-issue once. To run one runner's share: `npx vitest run --config vitest.browser.config.ts
+`vitest-report-browser`, fails when a runner failed or was ended at its ceiling, and opens,
+comments on or closes the issue. To run one runner's share: `npx vitest run --config vitest.browser.config.ts
 --shard=3/4`. Because a file is what a runner gets, a file that grows long is split by what it
 checks (`sections.test.ts`, `sections-dark.test.ts` and `sections-moves.test.ts` were one file
 of 300 seconds).
+
+#### A red browser suite starts a task
+
+The suite stops no landing, so a break has to ask for its own mending. At the end of a run on main
+`test-browser` calls `node quality/browser-red.ts`, which reads the last 100 runs of the workflow and
+does one of these (`quality/browser-issue.ts`):
+
+- **Red, and no issue open:** it opens "The browser suite is red on main" with the label `factory`,
+  so the poll starts a task ([dogfood.md](dogfood.md)). The issue names the commit it was first red
+  at, the last green run before that, the failed tests by file and name with the first lines of each
+  failure (ten at most, then a count), and the run.
+- **Red, and the issue is open:** a comment, and no second issue or task. An open issue without the
+  label gets it, with the text above.
+- **Green, and the issue is open:** it closes the issue with a comment that names the commit.
+- **Contradicted by a newer finished run:** nothing. Runs overlap, so an old one may end last, and
+  it must not ask for a fix of what is green again or close the issue of a later break.
+
+One red run may be chance. The issue tells the task to look first whether main's newest finished
+browser run is green, and to change nothing if so; it says so when the suite was red at two commits
+or more in a row. The issue stays open when the fix lands and closes with the green run that proves
+it, because runs of older commits still end red in between and would open another. The cost: when
+the task's change does not help, the issue stays open with a comment for each red run, and a person
+has to start the next task (D-browser-red-2). CI finds the issue by its exact title, among the ones
+it wrote itself. `test/quality/browser-red.test.ts` holds all of this but the workflow's own run.
 
 ## What it checks
 

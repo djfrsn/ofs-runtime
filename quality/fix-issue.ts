@@ -54,12 +54,12 @@ export type ClosedIssue = z.infer<typeof closedIssueSchema>;
 
 const commentSchema = z.object({ login: z.string(), body: z.string() });
 /** Who the forge says wrote what this repository's workflows write (factory/poll/issues.mjs). */
-const WORKFLOW = "github-actions[bot]";
+export const WORKFLOW = "github-actions[bot]";
 
 /** How long the forge may take for one answer: a job that asks has a ceiling of minutes. */
 const ANSWER_LIMIT = 15_000;
 
-function gh(...args: string[]): string {
+export function gh(...args: string[]): string {
   return execFileSync("gh", args, { encoding: "utf8", timeout: ANSWER_LIMIT });
 }
 
