@@ -2148,7 +2148,7 @@ start tasks, rename them, and read factories, tasks, gates and logs; none answer
 task, registers a factory or changes this config. Stdout carries protocol messages only; logs go
 to stderr. It exits when the client closes its stdin.
 
-### `ofs score [task] [--task <task>] [--scorer <name>] [--factory F] [--ignore-sampling] [--force] [--json]`
+### `ofs score <task> [--scorer <name>] [--factory F] [--force] [--json]`
 
 Runs the factory's scorers (LLM judges) on a finished task and records each result in the event
 log. The grade of a scorer that is not validated is recorded and not printed, with `--json` too: in
