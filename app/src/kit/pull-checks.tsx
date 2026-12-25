@@ -25,7 +25,7 @@ export function PullWords(props: { readonly children?: ReactNode }) {
         onClick={() => setOpen(!open)}
       >
         {shown ? "Hide" : "Show"} PR description
-        <RecordIcon name="unfold" />
+        <RecordIcon name="more" />
       </button>
       {shown && (
         <div id={id} className="ofs-pull-words">
@@ -146,7 +146,7 @@ export const PullFold = (props: {
   <details className="ofs-pull-fold">
     <summary>
       {props.text}
-      <RecordIcon name="unfold" />
+      <RecordIcon name="more" />
     </summary>
     {props.children}
   </details>

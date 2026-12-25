@@ -203,11 +203,11 @@
   width: var(--ofs-size-round-decided-icon);
   height: var(--ofs-size-round-decided-icon);
   stroke-width: var(--ofs-size-icon-line-fine);
-  transition: transform var(--ofs-duration-hover) var(--ofs-ease);
+  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
 }
 
 .ofs-round-criteria[open] > summary > .kit-icon {
-  transform: rotate(180deg);
+  rotate: 90deg;
 }
 
 .ofs-round-criteria > ul {

@@ -6,7 +6,6 @@ const DRAWN = {
   edit: "M4 20h4L20 8l-4-4L4 16zM14.5 5.5l4 4",
   more: "M9.5 6l6 6-6 6",
   unfold: "M6 9.5l6 6 6-6",
-  fold: "M6 14.5l6-6 6 6",
   spread: "M7 9l5-5 5 5M7 15l5 5 5-5",
   gather: "M7 4l5 5 5-5M7 20l5-5 5 5",
   stage: "M12 3.5L20 8v8l-8 4.5L4 16V8zM4 8l8 4.5L20 8M12 12.5v8",

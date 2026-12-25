@@ -11,6 +11,7 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
+import { pointsOf } from "./arrow-support.js";
 import { servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
 
@@ -103,6 +104,8 @@ describe("the criteria of a task", () => {
       const before = await boxOf(page, ".ofs-acceptance-opener > button", 1);
       const stage = await boxOf(page, ".ofs-stage-row");
       expect(await page.locator(".ofs-acceptance").count()).toBe(0);
+      const arrow = line.locator(".kit-icon").last();
+      expect(await pointsOf(arrow)).toBe("right");
       await line.click();
       // It comes with a movement of its own, and is the whole list at its end.
       const card = page.locator(".ofs-acceptance");
@@ -114,6 +117,7 @@ describe("the criteria of a task", () => {
       ).toBe("ofs-acceptance-in");
       await settled(page);
       expect(await line.getAttribute("aria-expanded")).toBe("true");
+      expect(await pointsOf(arrow)).toBe("down");
       expect(await card.locator(".ofs-acceptance-row").count()).toBe(3);
       await expect
         .poll(() => card.innerText())
@@ -129,6 +133,8 @@ describe("the criteria of a task", () => {
       await line.click();
       await expect.poll(() => card.count()).toBe(0);
       expect(await line.getAttribute("aria-expanded")).toBe("false");
+      await settled(page);
+      expect(await pointsOf(arrow)).toBe("right");
     });
   });
 

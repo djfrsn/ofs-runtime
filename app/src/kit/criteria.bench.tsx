@@ -1,4 +1,5 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
+import { useHeld } from "../workbench/bench.tsx";
 import { CriteriaCard, CriteriaOpener, CriterionRow } from "./criteria.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import { StageList, StageRow } from "./stage-list.tsx";
@@ -56,25 +57,23 @@ const reviewed = (
   </CriteriaCard>
 );
 
-const stay = () => {};
-
 /** The line among the rows of what happened; the page holds whether it is open. */
-const Opening = (props: {
-  readonly surface: string;
-  readonly open: boolean;
-}) => (
-  <StageList label={`Criteria, on ${props.surface}`}>
-    <StageRow name="criteria" words="Completed in 4m 2s" end="done" />
-    <CriteriaOpener
-      text="Proposed 2 acceptance criteria"
-      open={props.open}
-      onOpenChange={stay}
-    >
-      {reviewed}
-    </CriteriaOpener>
-    <StageRow name="implement" words="Not started" end="idle" />
-  </StageList>
-);
+function Opening(props: { readonly surface: string; readonly open: boolean }) {
+  const [open, setOpen] = useHeld(props.open);
+  return (
+    <StageList label={`Criteria, on ${props.surface}`}>
+      <StageRow name="criteria" words="Completed in 4m 2s" end="done" />
+      <CriteriaOpener
+        text="Proposed 2 acceptance criteria"
+        open={open}
+        onOpenChange={setOpen}
+      >
+        {reviewed}
+      </CriteriaOpener>
+      <StageRow name="implement" words="Not started" end="idle" />
+    </StageList>
+  );
+}
 
 const STATES: readonly BenchState[] = [
   { name: "card: reviewed", draw: () => reviewed },

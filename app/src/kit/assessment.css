@@ -483,6 +483,11 @@
 .ofs-noperson-when > .kit-icon {
   width: var(--ofs-size-assess-head-icon);
   height: var(--ofs-size-assess-head-icon);
+  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+.ofs-noperson-head[aria-expanded="true"] > .ofs-noperson-when > .kit-icon {
+  rotate: 90deg;
 }
 
 .ofs-noperson-body {

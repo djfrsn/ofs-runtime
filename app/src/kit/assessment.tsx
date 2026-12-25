@@ -281,7 +281,7 @@ export function NoPersonCard(props: {
           </span>
           <span className="ofs-noperson-when">
             kept closed {props.ago}
-            <RecordIcon name={open ? "fold" : "unfold"} />
+            <RecordIcon name="more" />
           </span>
         </button>
         {open && (

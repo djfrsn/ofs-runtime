@@ -29,12 +29,12 @@
 .ofs-pull-fold > summary > .kit-icon {
   width: var(--ofs-size-pull-check-glyph);
   height: var(--ofs-size-pull-check-glyph);
-  transition: transform var(--ofs-duration-hover) var(--ofs-ease);
+  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
 }
 
 .ofs-pull-toggle[aria-expanded="true"] > .kit-icon,
 .ofs-pull-fold[open] > summary > .kit-icon {
-  transform: rotate(180deg);
+  rotate: 90deg;
 }
 
 .ofs-pull-words {

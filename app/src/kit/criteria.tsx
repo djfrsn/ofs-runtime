@@ -172,7 +172,7 @@ export function CriteriaOpener(props: {
       >
         <RecordIcon name="check" />
         {props.text}
-        <RecordIcon name="unfold" />
+        <RecordIcon name="more" />
         <span className="kit-spoken">: the criteria</span>
       </button>
       <div id={id}>

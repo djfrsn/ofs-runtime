@@ -118,7 +118,7 @@ export const StepMore = (props: {
   <details className="ofs-body-more">
     <summary>
       {props.text}
-      <RecordIcon name="unfold" />
+      <RecordIcon name="more" />
     </summary>
     <ul>{props.children}</ul>
   </details>
@@ -152,7 +152,7 @@ export const StepOff = (props: {
     >
       {props.look === "pill" && <RecordIcon name="trigger" />}
       {props.text}
-      {props.look !== "pill" && <RecordIcon name="unfold" />}
+      {props.look !== "pill" && <RecordIcon name="more" />}
       <span className="kit-spoken">: {props.about}</span>
     </button>
   </Tooltip>

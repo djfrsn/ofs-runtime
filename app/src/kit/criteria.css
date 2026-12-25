@@ -235,7 +235,7 @@
 }
 
 .ofs-acceptance-opener > button[aria-expanded="true"] > .kit-icon:last-of-type {
-  rotate: 180deg;
+  rotate: 90deg;
 }
 
 /* The list rises into place under its line, and leaves faster than it came. */

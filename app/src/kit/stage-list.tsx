@@ -162,7 +162,7 @@ export function StageWorkers(props: {
           <button type="button" aria-disabled="true">
             <RecordIcon name="worker" />
             {props.text}
-            <RecordIcon name="unfold" />
+            <RecordIcon name="more" />
             <span className="kit-spoken">: open the stage</span>
           </button>
         </Tooltip>
@@ -176,7 +176,7 @@ export function StageWorkers(props: {
         >
           <RecordIcon name="worker" />
           {props.text}
-          <RecordIcon name="unfold" />
+          <RecordIcon name="more" />
           <span className="kit-spoken">: the stage at a glance</span>
         </button>
       )}
@@ -248,7 +248,7 @@ export const AttemptLine = (props: {
       <Tooltip text="Not built yet">
         <button type="button" aria-disabled="true">
           {props.output}
-          <RecordIcon name="unfold" />
+          <RecordIcon name="more" />
           <span className="kit-spoken"> of attempt {props.attempt}</span>
         </button>
       </Tooltip>

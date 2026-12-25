@@ -98,7 +98,7 @@ export const ReviewCriteria = (props: {
   <details className="ofs-round-criteria">
     <summary>
       {props.text}
-      <RecordIcon name="unfold" />
+      <RecordIcon name="more" />
     </summary>
     <ul>
       {props.rows.map((row) => (

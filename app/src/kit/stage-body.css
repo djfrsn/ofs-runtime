@@ -256,11 +256,11 @@
 .ofs-body-off > .kit-icon {
   width: var(--ofs-size-body-mark-glyph);
   height: var(--ofs-size-body-mark-glyph);
-  transition: transform var(--ofs-duration-hover) var(--ofs-ease);
+  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
 }
 
 .ofs-body-more[open] > summary > .kit-icon {
-  transform: rotate(180deg);
+  rotate: 90deg;
 }
 
 .ofs-body-more > ul {

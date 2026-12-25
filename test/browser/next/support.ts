@@ -281,7 +281,7 @@ export const movesOf = (page: Page, act: string) =>
         if (before.has(a) || seen.has(a)) continue;
         const { duration, iterations } = a.effect.getComputedTiming();
         seen.set(a, {
-          part: a.effect.target.className.split(' ').at(-1) + (a.effect.pseudoElement ?? ''),
+          part: (a.effect.target.getAttribute('class') ?? '').split(' ').at(-1) + (a.effect.pseudoElement ?? ''),
           what: a.transitionProperty ?? a.animationName,
           duration,
           easing: a.transitionProperty ? a.effect.getTiming().easing : a.effect.getKeyframes()[0].easing,

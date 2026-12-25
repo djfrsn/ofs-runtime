@@ -79,7 +79,7 @@
 }
 
 .ofs-stage-opens[aria-expanded="true"] > .kit-icon:last-of-type {
-  rotate: 180deg;
+  rotate: 90deg;
 }
 
 /* What an opened stage says rises into place under its workers, and leaves faster than it came. */

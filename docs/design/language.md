@@ -269,6 +269,8 @@ Rules they share:
   which names its draft ([a field that keeps its draft](../ui/new-task.md#a-field-that-keeps-its-draft)).
 - **A run's word is in ink** and its colour is on the mark beside it: the colour is too light to be
   read as text.
+- **The arrow of what opens in place points right while it is closed and down while it is open**, by
+  a quarter turn; one that opens a menu or a list over the page points down.
 - **What can be pressed has the pointer of a hand**; a control that is off keeps the arrow.
 - **A place that changes its words is as wide as the longest of them**: a button that loads, the
   copy button, the word of a switch.
