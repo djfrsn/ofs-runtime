@@ -7,8 +7,8 @@
  * and has no end in the log (the process died while it ran) is never run again (decision
  * 281).
  */
-import { mkdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { LOCAL_PLACE } from "../model/place.js";
 import { buildCommandEnv, type CommandEnvRule } from "./command-env.js";
 import {
@@ -19,6 +19,7 @@ import {
 import {
   finallyEnv,
   lastEnd,
+  stepFolder,
   stepStates,
   type EndRecord,
   type FinallyContext,
@@ -78,6 +79,21 @@ function branchOf(options: { store: Store; taskId: string }): string {
 }
 
 /**
+ * The folder the step starts in, by what the log says of the task's workspace. The steps of a task
+ * whose repository was never prepared, or is gone, start in its workspace folder.
+ */
+function folderOf(
+  { store, taskId }: { store: Store; taskId: string },
+  step: FinallyStep,
+): string {
+  const workspace = taskWorkspacePath(store.paths, taskId);
+  const log = store.eventsOf(taskId, ["workspace.prepared"]);
+  const repo = workspaceRecord(log)?.stepsIn;
+  const there = repo !== undefined && existsSync(join(workspace, repo));
+  return stepFolder(workspace, there ? repo : undefined, step.cwd);
+}
+
+/**
  * Runs the steps the task's current end still owes. Does nothing when the task is not at an end
  * or when every step of that end is accounted for.
  */
@@ -102,16 +118,15 @@ export async function runFinallySteps(
     reason: end.reason,
     outputs: store.outputs(taskId),
   };
-  // The steps run in the task's workspace folder. A task cancelled before it ever ran has none
-  // yet, and a step that cannot be started is not what that should look like.
-  const dir = taskWorkspacePath(store.paths, taskId);
-  mkdirSync(dir, { recursive: true });
+  // A task cancelled before it ever ran has no workspace folder yet, and a step that cannot be
+  // started is not what that should look like.
+  mkdirSync(taskWorkspacePath(store.paths, taskId), { recursive: true });
   for (const [index, step] of steps.entries()) {
     const state = states[index];
     if (state === undefined || state.ended || state.dangling) continue;
     if (options.stopping?.() === true) break;
     options.onStep?.(step);
-    result.ran.push(await runStep({ options, step, index, end, context, dir }));
+    result.ran.push(await runStep({ options, step, index, end, context }));
   }
   return result;
 }
@@ -147,13 +162,11 @@ interface StepRun {
   index: number;
   end: { end: TaskEnd; seq: number };
   context: FinallyContext;
-  /** The task's workspace folder: where a step runs unless it names a `cwd`. */
-  dir: string;
 }
 
 /** Runs one step, logs its start and its end, and reports how it went. */
 async function runStep(run: StepRun): Promise<FinallyStepReport> {
-  const { options, step, index, end, context, dir } = run;
+  const { options, step, index, end, context } = run;
   const { store, taskId } = options;
   const ctx = { runId: rootRunId(taskId) };
   const started: PayloadMap["finally.started"] = {
@@ -172,7 +185,7 @@ async function runStep(run: StepRun): Promise<FinallyStepReport> {
   const ran = await execStep({
     store,
     step,
-    dir,
+    dir: folderOf(options, step),
     env: buildCommandEnv(options.commands, finallyEnv(step, context)),
   });
   const ended: PayloadMap["finally.ended"] = {
@@ -201,7 +214,7 @@ async function runStep(run: StepRun): Promise<FinallyStepReport> {
 export interface StepExec {
   store: Store;
   step: FinallyStep;
-  /** The task's workspace folder: where a step runs unless it names a `cwd`. */
+  /** The folder the step starts in (`stepFolder`). */
   dir: string;
   env: NodeJS.ProcessEnv;
   /** Aborted: the step and what it started are killed, as at its time limit. */
@@ -229,7 +242,7 @@ export async function execStep(exec: StepExec): Promise<StepRan> {
   const { store, step, dir } = exec;
   const began = store.now();
   const options: CommandOptions = {
-    cwd: step.cwd ? resolve(dir, step.cwd) : dir,
+    cwd: dir,
     timeoutMs: step.timeoutSeconds * 1000,
     env: exec.env,
   };
@@ -355,14 +368,13 @@ export async function runSetupSteps(
     reason: "",
     outputs: store.outputs(taskId),
   };
-  const dir = taskWorkspacePath(store.paths, taskId);
   for (const { step, index } of owed) {
     if (options.stopping?.() === true) return { kind: "stopped" };
     options.onStep?.(step);
     const exec: StepExec = {
       store,
       step,
-      dir,
+      dir: folderOf(options, step),
       env: buildCommandEnv(options.commands, finallyEnv(step, context)),
     };
     if (options.signal !== undefined) exec.signal = options.signal;

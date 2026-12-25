@@ -266,7 +266,7 @@ async function runAndCheck(run: TrialRun): Promise<void> {
   const setup = await runTrialSetup(
     setupAsk(run, created.id),
     "agent",
-    workspace.dir,
+    workspace,
   );
   record.setup = setup.setup;
   if (setup.failed !== undefined) {

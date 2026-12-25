@@ -24,17 +24,18 @@ blueprint:
 
   # Steps the runtime runs once each time the task reaches an end — completed, failed or
   # cancelled — in order, after the event of that end. A step that fails is logged and changes
-  # nothing about the task's status or result, and the next step still runs. They run in the
-  # task's workspace folder, where the task's git worktrees are folders of their own.
+  # nothing about the task's status or result, and the next step still runs. They start
+  # in the repository's folder, as a check does.
   x-ofs:
     finally:
       - name: note-the-end
         shell: sh
         # `OFS_TASK_STATUS` is the end the task reached and `OFS_TASK_REASON` the failure or
         # cancel reason (empty for a completed task). Values of the task never become part of
-        # this text: they arrive as variables, as for a command stage.
+        # this text: they arrive as variables, as for a command stage. The log is in the runtime's
+        # home, one for all tasks, so no file is left in the task's worktree.
         command: >-
-          printf '%s %s %s\n' "$OFS_TASK_ID" "$OFS_TASK_STATUS" "$OFS_TASK_REASON" >> ended.log
+          printf '%s %s %s\n' "$OFS_TASK_ID" "$OFS_TASK_STATUS" "$OFS_TASK_REASON" >> "$OFS_HOME/ended.log"
         timeoutSeconds: 30
         env:
           # Exactly one reference per value. A stage that never ran is the empty string here,

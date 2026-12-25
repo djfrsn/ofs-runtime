@@ -547,6 +547,8 @@ each task x N trials (default 3):
    task does not start from every repository of the factory that is not `deferred`, a step may need one that
    is not there. A step that fails in such a copy is passed over and the next one runs; the record
    and the report name it (`setup.passedOver`), and in the second copy the same step may fail too.
+   The factory's `x-ofs.finally` steps start in a folder of the trial's task and not in the copy,
+   because the change in the copy is read after they ran.
 2. **Configuration.** A copy of the effective factory with the configuration's per-worker
    overrides, by the rules of the worker cascade: `model: <id>` selects `<id>` on the default
    harness type and replaces the harness; `harness` overrides the inherited harness field by

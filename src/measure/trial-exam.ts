@@ -133,7 +133,7 @@ export interface Grade {
 export async function gradeChange(ask: GradeAsk): Promise<Grade> {
   const copy = await TrialWorkspace.create(ask.dir, ask.refs, ask.checkouts);
   await applyChange(copy, ask.patches);
-  const { setup, failed, output } = await runTrialSetup(ask, "exam", copy.dir);
+  const { setup, failed, output } = await runTrialSetup(ask, "exam", copy);
   if (failed !== undefined) return { setup, checks: [], failed, output };
   placeExam(copy.cwd, ask.exam);
   const checks: CheckResult[] = [];

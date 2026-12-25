@@ -147,7 +147,6 @@ export function usePastTask(): PastTask {
             {
               name: "tools",
               shell: "sh",
-              cwd: "ofs-bench-fixture",
               command: "node setup.mjs",
             },
           ],

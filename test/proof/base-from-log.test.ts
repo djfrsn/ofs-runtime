@@ -236,6 +236,7 @@ describe("the base of a red/green proof comes from the log", () => {
             baseCommit: s.main,
           },
         ],
+        stepsIn: "app",
       },
     ]);
     const firstTurn = events.find((e) => e.type === "turn.started");

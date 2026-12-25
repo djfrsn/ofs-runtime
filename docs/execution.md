@@ -1255,7 +1255,7 @@ blueprint:
     finally:
       - name: note-the-end
         shell: sh
-        command: printf '%s %s\n' "$OFS_TASK_ID" "$OFS_TASK_STATUS" >> ended.log
+        command: printf '%s %s\n' "$OFS_TASK_ID" "$OFS_TASK_STATUS" >> "$OFS_HOME/ended.log"
         timeoutSeconds: 30
         env:
           SUMMARY: "{{outputs.implement.summary}}"
@@ -1279,8 +1279,7 @@ refused by name, so a cleanup step that would never run is an error and not a
 silence (`x-ofs/finally-not-on-blueprint`, decision 278).
 
 **When they run.** In order, after the event of that end is in the log and before
-the task's run slot is released. Each step runs in the task's **workspace folder**
-(the task's git worktrees are folders inside it), with the cleaned environment of
+the task's run slot is released, each with the cleaned environment of
 [`config.md`](config.md) plus these four (decision 279):
 
 | Variable | Value |
@@ -1289,6 +1288,21 @@ the task's run slot is released. Each step runs in the task's **workspace folder
 | `OFS_TASK_BRANCH` | The task's branch, or empty when the task has no git worktree |
 | `OFS_TASK_STATUS` | The end reached: `completed`, `failed` or `cancelled` |
 | `OFS_TASK_REASON` | The failure or cancel reason, cut to 1000 characters; empty when completed |
+
+**Where a step starts.** A step of `x-ofs.finally` or `x-ofs.setup` starts in the folder the
+task's checks run in: with one repository its worktree, else the task's workspace folder, which
+with several repositories holds a worktree for each, named after it. `cwd` is relative to that
+folder, or absolute (decision `D-steps-start-1`).
+
+- With one repository, a `cwd` that begins with the name of its folder is read from the workspace
+  folder, as it was when every step started there. So `cwd: web-app` in a factory of `web-app` is
+  the repository's folder, also when the repository holds a folder of that name (that one is
+  `web-app/web-app`). `ofs validate` says that such a line is not needed
+  (`x-ofs/step-cwd-not-needed`).
+- When the worktree is not there, because the workspace could not be prepared or was removed, a
+  finally step starts in the workspace folder.
+- A task whose workspace an earlier version of the runtime prepared ends as it began: its steps
+  start in the workspace folder, and every `cwd` is relative to it.
 
 **A step changes nothing.** One that fails, times out or cannot be started is
 logged (`finally.ended` with its exit code and where its output is) and the
@@ -1342,20 +1356,17 @@ blueprint:
     setup:
       - name: install
         shell: sh
-        cwd: web-app        # the repository's name: its worktree in the workspace folder
         command: npm ci --no-audit --no-fund
         timeoutSeconds: 900
   start: { to: implement }
   stages: ...
 ```
 
-A step starts in the task's workspace folder, which holds a worktree for each repository, named
-after it. Without `cwd` this one would run in the folder above the repository and find no lock file.
-
 **Declared as `x-ofs.finally` is.** The same keys, the same validation (with codes of its own,
 `x-ofs/setup-*`, whose messages name the step), the same place (the blueprint and nowhere
-else), the same command environment, the same default folder (the task's workspace) and the
-same variables; `OFS_TASK_STATUS` is `running` and `OFS_TASK_REASON` is empty. The runtime
+else), the same command environment, the same
+[folder it starts in](#steps-that-run-when-the-task-ends-x-ofsfinally) and the same variables;
+`OFS_TASK_STATUS` is `running` and `OFS_TASK_REASON` is empty. The runtime
 knows nothing about what a step does. An agent is sent nothing about the setup.
 
 **When they run.** In order, once, after `workspace.prepared` and before the first

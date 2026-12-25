@@ -8,6 +8,7 @@
  * A step changes nothing about the task: its result is logged and the task's status, result and
  * failure reason stay what the end made them.
  */
+import { join, normalize, resolve, sep } from "node:path";
 import { z } from "zod";
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
 import type { EffectiveFactory, Json, JsonObject } from "../model/types.js";
@@ -28,7 +29,7 @@ export interface FinallyStep {
   name: string;
   shell: RunShell;
   command: string;
-  /** As written: a path relative to the task's workspace folder, or an absolute one. */
+  /** As written; `stepFolder` says which folder it names. */
   cwd?: string;
   timeoutSeconds: number;
   /** Variable name to a literal string or exactly one reference (docs/execution.md). */
@@ -131,6 +132,22 @@ function readStep(item: Json, where: string): FinallyStep {
   const cwd = z.string().min(1).safeParse(entry.data["cwd"]);
   if (cwd.success) step.cwd = cwd.data;
   return step;
+}
+
+/**
+ * The folder a step starts in: `repo`, the folder in `workspace` the task's checks run in, or
+ * `workspace` itself when none is given. A `cwd` is relative to it. One that begins with the name
+ * of `repo` is relative to `workspace`, as every `cwd` once was, so it names the same folder as
+ * before.
+ */
+export function stepFolder(
+  workspace: string,
+  repo: string | undefined,
+  cwd = ".",
+): string {
+  if (repo === undefined || normalize(`${cwd}/`).startsWith(repo + sep))
+    return resolve(workspace, cwd);
+  return resolve(join(workspace, repo), cwd);
 }
 
 /** What the runtime knows about the task when it builds a step's environment. */

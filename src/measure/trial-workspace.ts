@@ -117,7 +117,7 @@ async function copyRepository(
 }
 
 export class TrialWorkspace implements WorkspaceProvider {
-  /** The folder of the copy: where the factory's setup steps run, as in a task's workspace folder. */
+  /** The folder of the copy, which holds the repositories as a task's workspace folder does. */
   readonly dir: string;
   /** Where the agent and the checks work. */
   readonly cwd: string;

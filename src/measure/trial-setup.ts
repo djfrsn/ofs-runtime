@@ -1,12 +1,14 @@
+import { basename } from "node:path";
 import { buildCommandEnv, type CommandEnvRule } from "../exec/command-env.js";
 import { newEvent, type PayloadMap } from "../exec/events.js";
 import { execStep, setupFailureReason } from "../exec/finally-run.js";
-import { finallyEnv, setupSteps } from "../exec/finally-steps.js";
+import { finallyEnv, setupSteps, stepFolder } from "../exec/finally-steps.js";
 import { rootRunId } from "../exec/ids.js";
 import type { Store } from "../exec/store.js";
 import { isObject } from "../load/json.js";
 import type { EffectiveFactory } from "../model/types.js";
 import type { StartingRef } from "./suite.js";
+import type { TrialWorkspace } from "./trial-workspace.js";
 
 /**
  * The factory's `x-ofs.setup` in a copy of a benchmark trial: before the agent starts, and again in
@@ -72,14 +74,30 @@ export function isPartial(ask: Pick<SetupAsk, "factory" | "refs">): boolean {
 }
 
 /**
- * Runs the steps in the copy whose folder is `dir`, and stops at the first that does not succeed.
- * In a copy without some repository of the factory a step that fails before the agent starts is
+ * The folder in the copy of the factory's one repository, where a real task's steps start. None
+ * with several, and none in a copy without it: the steps then start in the copy's own folder.
+ */
+function stepsIn(
+  factory: EffectiveFactory,
+  { repos }: TrialWorkspace,
+): string | undefined {
+  const [own, ...others] = factory.repositories.filter(
+    ({ deferred }) => deferred !== true,
+  );
+  if (own === undefined || others.length > 0) return undefined;
+  const key = `${own.owner}/${own.name}`.toLowerCase();
+  const held = repos.find(({ ref }) => ref.key.toLowerCase() === key);
+  return held === undefined ? undefined : basename(held.dir);
+}
+
+/**
+ * Runs the steps in the copy `workspace`, and stops at the first that does not succeed. In a copy without some repository of the factory a step that fails before the agent starts is
  * passed over, and so is the same step in the second copy.
  */
 export async function runTrialSetup(
   ask: SetupAsk,
   copy: PayloadMap["bench.setup.ran"]["copy"],
-  dir: string,
+  workspace: TrialWorkspace,
 ): Promise<SetupRun> {
   const steps = setupSteps(ask.factory);
   if (steps.length === 0)
@@ -88,6 +106,7 @@ export async function runTrialSetup(
     copy === "agent" ? isPartial(ask) : ask.excused?.includes(name) === true;
   const passedOver: NonNullable<TrialSetup["passedOver"]> = [];
   const { store, taskId } = ask;
+  const repo = stepsIn(ask.factory, workspace);
   const run: SetupRun = { setup: { durationMs: 0 }, output: [] };
   let durationMs = 0;
   for (const step of steps) {
@@ -99,6 +118,7 @@ export async function runTrialSetup(
       outputs: {},
     });
     const env = buildCommandEnv(ask.commands, { ...ask.env, ...own });
+    const dir = stepFolder(workspace.dir, repo, step.cwd);
     const ran = await execStep({ store, step, dir, env });
     durationMs += ran.durationMs;
     const { exitCode, timedOut, output } = ran.result;

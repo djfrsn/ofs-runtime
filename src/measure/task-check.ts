@@ -173,7 +173,7 @@ async function passedOver({
   const dir = join(folder, "agent");
   try {
     const copy = await TrialWorkspace.create(dir, ask.refs, ctx.checkouts);
-    const { setup } = await runTrialSetup(ask, "agent", copy.dir);
+    const { setup } = await runTrialSetup(ask, "agent", copy);
     return (setup.passedOver ?? []).map(({ step }) => step);
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 });

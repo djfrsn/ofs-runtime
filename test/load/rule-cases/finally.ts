@@ -36,6 +36,33 @@ export const FINALLY_CASES: Case[] = [
     expect: [],
   },
   {
+    name: "steps: a cwd that is the folder of the one repository is not needed",
+    base: "full",
+    mutate: (f) =>
+      f
+        .set(F, ["repositories", 2, "deferred"], true)
+        .set(F, ["blueprint", "x-ofs"], {
+          finally: [{ ...STEP, cwd: "web" }],
+          setup: [
+            { ...STEP, cwd: "./web/" },
+            { ...STEP, name: "inside", cwd: "web/docs" },
+            { ...STEP, name: "other", cwd: "docs" },
+          ],
+        }),
+    expect: [
+      ["x-ofs/step-cwd-not-needed", F],
+      ["x-ofs/step-cwd-not-needed", F],
+    ],
+    warningsOnly: true,
+  },
+  {
+    name: "steps: a cwd that is the folder of one of two repositories is needed",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, ["blueprint", "x-ofs"], { setup: [{ ...STEP, cwd: "web" }] }),
+    expect: [],
+  },
+  {
     name: "finally: an unknown key in a step",
     base: "full",
     mutate: (f) =>

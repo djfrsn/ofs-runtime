@@ -5,11 +5,13 @@
  * step, names unique in the list, nothing of the task spliced into a command, and the one place
  * the list may be declared (docs/execution.md, docs/validation.md).
  */
+import { normalize, sep } from "node:path";
 import { envValue } from "../exec/command-stage.js";
 import {
   FINALLY_RESERVED_ENV_NAMES,
   type StepList,
 } from "../exec/finally-steps.js";
+import { folderNames } from "../exec/scratch.js";
 import type {
   Diagnostic,
   EffectiveFactory,
@@ -257,7 +259,7 @@ export function checkFinally(
  * to the empty string (docs/execution.md) — that case is not an error. Mirrors
  * `checkRunEnvStages` (`src/load/xofs-run.ts`), which checks the same thing for `x-ofs.run.env`.
  */
-export function checkFinallyEnvStages(
+function checkFinallyEnvStages(
   effective: EffectiveFactory,
   file = "factory.yaml",
 ): Diagnostic[] {
@@ -287,6 +289,43 @@ export function checkFinallyEnvStages(
     }
   }
   return out;
+}
+
+/**
+ * A step whose `cwd` is the folder of the factory's one repository: it starts there without it
+ * (docs/execution.md). With several repositories the name is needed.
+ */
+function checkStepFolders(
+  effective: EffectiveFactory,
+  file = "factory.yaml",
+): Diagnostic[] {
+  const [repo, ...others] = folderNames(
+    effective.repositories.filter((r) => r.deferred !== true),
+  );
+  if (repo === undefined || others.length > 0) return [];
+  const out: Diagnostic[] = [];
+  for (const list of LISTS) {
+    const given = listOf(effective.blueprint?.ext, list) ?? [];
+    for (const [i, item] of given.entries()) {
+      const cwd = isObject(item) ? item["cwd"] : undefined;
+      if (!isString(cwd) || normalize(`${cwd}/`) !== repo + sep) continue;
+      const at = pointer("/blueprint", KEY, list, i);
+      const { label } = stepAt(list, item, i, file, at);
+      out.push(
+        diag(
+          "x-ofs/step-cwd-not-needed",
+          `${label} has the repository's folder as its cwd (${JSON.stringify(cwd)}): a step starts there without it, so the line can go`,
+          { file, pointer: pointer(at, "cwd") },
+        ),
+      );
+    }
+  }
+  return out;
+}
+
+/** The checks of both lists that need the expanded graph or the factory's repositories. */
+export function checkExpandedSteps(effective: EffectiveFactory): Diagnostic[] {
+  return [...checkFinallyEnvStages(effective), ...checkStepFolders(effective)];
 }
 
 /**

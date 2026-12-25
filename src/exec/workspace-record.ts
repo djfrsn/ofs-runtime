@@ -89,16 +89,25 @@ async function preparedAsLogged(
   if (started?.type === "stage.started")
     record = fromStageStarted(taskDir, started.payload.baseCommit, prepared);
   else if (agentRan) record = withoutBase(taskDir, prepared);
-  else
-    record = {
-      baseCommit: prepared.baseCommit,
-      repos: prepared.repos ?? [],
-      from: "prepare",
-    };
+  else record = asPrepared(prepared);
   store.append(taskId, [newEvent("workspace.prepared", record)], {
     runId: rootRunId(taskId),
   });
   return { ...prepared, baseCommit: record.baseCommit };
+}
+
+/** The record of a workspace no agent has worked in yet, with where the task's steps start. */
+function asPrepared(prepared: PreparedWorkspace): WorkspacePreparedPayload {
+  const { baseCommit, git, repos = [] } = prepared;
+  const record: WorkspacePreparedPayload = {
+    baseCommit,
+    repos,
+    from: "prepare",
+  };
+  // `git`: the provider made one worktree the folder of the task's agents and checks.
+  const [only] = repos;
+  if (git && only !== undefined) record.stepsIn = only.dir;
+  return record;
 }
 
 /** Throws when what the provider prepared now differs from the log. */

@@ -90,15 +90,11 @@ blueprint:
     finally:
       - name: landings-go-on
         shell: sh
-        cwd: ofs-runtime
         command: node factory/land/mend.mjs release
         timeoutSeconds: 60
     setup:
       - name: install
         shell: sh
-        # A step runs in the task's workspace folder, which holds the worktree as a folder of
-        # the repository's name; the first real task failed here without this line.
-        cwd: ofs-runtime
         command: >-
           npm ci --no-audit --no-fund --prefix app &&
           npm ci --no-audit --no-fund

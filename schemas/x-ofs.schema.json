@@ -301,7 +301,7 @@
         },
         "cwd": {
           "$ref": "#/$defs/nonEmptyString",
-          "description": "Working directory: a path relative to the task's workspace folder, or an absolute one. Default: that folder."
+          "description": "Working directory: a path relative to the folder the task's checks run in, or an absolute one. Default: that folder. With one repository, a path that begins with the name of its folder is relative to the folder above."
         },
         "timeoutSeconds": {
           "$ref": "#/$defs/positiveInteger",

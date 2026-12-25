@@ -2017,7 +2017,7 @@ control room's server runs them. Each one is printed as it runs:
 ```console
 $ ofs cancel t-k3m9qa --reason "superseded"
 task t-k3m9qa in web-factory is cancelled
-  finally note-the-end: printf '%s %s\n' "$OFS_TASK_ID" "$OFS_TASK_STATUS" >> ended.log
+  finally note-the-end: printf '%s %s\n' "$OFS_TASK_ID" "$OFS_TASK_STATUS" >> "$OFS_HOME/ended.log"
 ```
 
 ### `ofs rename <task> "<name>"`

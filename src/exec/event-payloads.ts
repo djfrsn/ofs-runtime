@@ -251,6 +251,13 @@ export interface WorkspacePreparedPayload {
   /** The task's git worktrees (empty for a plain folder or a provider that keeps no manifest). */
   repos: PreparedRepo[];
   /**
+   * The folder of `repos` that the task's checks run in, when the workspace is that one worktree:
+   * its setup and finally steps start there. Absent, they start in the task's workspace folder: with
+   * no repository or several, in a benchmark trial, and in the log of a version whose steps always
+   * did.
+   */
+  stepsIn?: string;
+  /**
    * `prepare`: logged when the workspace was first prepared. `stage.started`: a task started by
    * an older version, whose base is taken from its first `stage.started` (decision 237).
    */

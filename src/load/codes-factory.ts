@@ -398,6 +398,14 @@ export const FACTORY_CODES = {
     summary:
       "`x-ofs.setup` somewhere other than the blueprint: the steps run once for the whole task, before its first stage.",
   },
+  "x-ofs/step-cwd-not-needed": {
+    section: "x-ofs",
+    by: "code",
+    severity: "warning",
+    summary:
+      "The `cwd` of an `x-ofs.setup` or `x-ofs.finally` step is the folder of the factory's one repository, where the step starts without it.",
+    postExpansion: true,
+  },
   // `x-ofs.ui`: the icon and the tint of a stage or a gate in the control room's Blueprint
   // (docs/architecture.md). Here and not in a file of their own: every command loads the registry,
   // and a module more would be one more for each of them to load.

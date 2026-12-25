@@ -17,7 +17,7 @@ import { join } from "node:path";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import type { StartAt } from "../exec/events/task.js";
 import { taskWorkspacePath } from "../exec/home.js";
-import { SCRATCH_FOLDER } from "../exec/scratch.js";
+import { folderNames } from "../exec/scratch.js";
 import type {
   CommitRequest,
   PreparedWorkspace,
@@ -164,36 +164,6 @@ async function mergeConcluded(path: string): Promise<boolean> {
   if ((await git(path, args)).code !== 0) return false;
   await gitOk(path, ["merge", "--quit"]);
   return true;
-}
-
-/** A folder name made of letters, digits, `.`, `_` and `-` only. */
-function clean(s: string): string {
-  return s.replace(/[^A-Za-z0-9._-]+/g, "-");
-}
-
-/** True when the name at `i` occurs more than once in `list`. */
-function dup(list: string[], i: number): boolean {
-  return list.filter((n) => n === list[i]).length > 1;
-}
-
-/**
- * Folder names: the repository name, or `owner-name` (then `forge-owner-name`) when names collide
- * with each other or with the task's scratch folder.
- */
-function folderNames(repos: readonly RepoRef[]): string[] {
-  const names = repos.map((r) => clean(r.name));
-  const second = names.map((n, i) =>
-    n === SCRATCH_FOLDER || dup(names, i)
-      ? clean(`${repos[i]?.owner}-${repos[i]?.name}`)
-      : n,
-  );
-  return second.map((n, i) =>
-    dup(second, i)
-      ? clean(
-          `${repos[i]?.codeForge ?? "repo"}-${repos[i]?.owner}-${repos[i]?.name}`,
-        )
-      : n,
-  );
 }
 
 export interface GitWorktreeOptions {

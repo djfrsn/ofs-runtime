@@ -8,13 +8,45 @@
  */
 import { mkdirSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import type { RepoRef } from "../model/types.js";
 import { taskWorkspacePath, type FactoryPaths } from "./home.js";
 
 /** The variable that names the folder to an agent and to a command stage. */
 export const SCRATCH_ENV = "OFS_SCRATCH";
 
-/** The folder's name beside the task's worktrees. No worktree is given this name (`worktrees.ts`). */
-export const SCRATCH_FOLDER = ".scratch";
+/** The folder's name beside the task's worktrees. No worktree is given this name (`folderNames`). */
+const SCRATCH_FOLDER = ".scratch";
+
+/** A folder name made of letters, digits, `.`, `_` and `-` only. */
+function clean(s: string): string {
+  return s.replace(/[^A-Za-z0-9._-]+/g, "-");
+}
+
+/** True when the name at `i` occurs more than once in `list`. */
+function dup(list: string[], i: number): boolean {
+  return list.filter((n) => n === list[i]).length > 1;
+}
+
+/**
+ * The folder of each repository's worktree in a task's workspace folder: the repository name, or
+ * `owner-name` (then `forge-owner-name`) when names collide with each other or with the scratch
+ * folder. Here, so that the check of a factory's files knows them without loading git.
+ */
+export function folderNames(repos: readonly RepoRef[]): string[] {
+  const names = repos.map((r) => clean(r.name));
+  const second = names.map((n, i) =>
+    n === SCRATCH_FOLDER || dup(names, i)
+      ? clean(`${repos[i]?.owner}-${repos[i]?.name}`)
+      : n,
+  );
+  return second.map((n, i) =>
+    dup(second, i)
+      ? clean(
+          `${repos[i]?.codeForge ?? "repo"}-${repos[i]?.owner}-${repos[i]?.name}`,
+        )
+      : n,
+  );
+}
 
 /**
  * Where a task's scratch folder is. With worktrees it is beside them, in the task's workspace

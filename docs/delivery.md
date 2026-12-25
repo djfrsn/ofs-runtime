@@ -2118,8 +2118,6 @@ blueprint:
     finally:
       - name: leave-the-line
         shell: sh
-        # The task's worktree, a folder of the repository's name in its workspace.
-        cwd: my-repository
         command: node factory/land/direct.mjs release
 ```
 

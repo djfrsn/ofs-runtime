@@ -20,7 +20,7 @@ import { checkCheckpoints } from "../load/xofs-checkpoints.js";
 import { checkDelivery } from "../load/xofs-deliver.js";
 import { checkEdgeConditions } from "../load/xofs-edge.js";
 import { checkGates } from "../load/xofs-edge-gate.js";
-import { checkFinallyEnvStages } from "../load/xofs-finally.js";
+import { checkExpandedSteps } from "../load/xofs-finally.js";
 import { checkRunEnvStages } from "../load/xofs-run.js";
 import { checkProofSettings } from "../proof/validate.js";
 import {
@@ -489,7 +489,7 @@ export function checkEffective(effective: EffectiveFactory): Diagnostic[] {
     ...checkEdgeConditions(effective),
     ...checkDelivery(effective),
     ...checkRunEnvStages(effective),
-    ...checkFinallyEnvStages(effective),
+    ...checkExpandedSteps(effective),
     ...checkProofSettings(effective),
     ...checkProposalSettings(effective),
     ...checkOwnStages(effective),

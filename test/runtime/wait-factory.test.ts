@@ -139,7 +139,7 @@ describe("examples/wait-factory", () => {
       accepted?.type === "output.accepted" ? accepted.payload.outputs : null,
     ).toEqual({ runs: 3 });
 
-    // The step of `x-ofs.finally` ran once, after the end, and wrote its line in the task folder.
+    // The step of `x-ofs.finally` ran once, after the end, and wrote its line in the runtime's home.
     const steps = events.filter((e) => e.type === "finally.ended");
     expect(steps).toHaveLength(1);
     expect(
@@ -148,11 +148,11 @@ describe("examples/wait-factory", () => {
     expect(typesOf(events).indexOf("task.completed")).toBeLessThan(
       typesOf(events).indexOf("finally.started"),
     );
+    expect(readFileSync(join(home, "ended.log"), "utf8")).toBe(
+      `${taskId} completed \n`,
+    );
     const workspace = store(home, factory, (s) =>
       join(s.paths.workspaces, taskId),
-    );
-    expect(readFileSync(join(workspace, "ended.log"), "utf8")).toBe(
-      `${taskId} completed \n`,
     );
     // The counter of the wait is in the task folder, not in the task's worktree.
     expect(existsSync(join(workspace, "build.runs"))).toBe(true);

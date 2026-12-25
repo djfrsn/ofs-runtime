@@ -222,8 +222,9 @@ describe("a task waiting to run its command again", () => {
     expect(last.code, last.out + last.err).toBe(0);
     expect(commandRuns(set.home, set.factory, taskId)).toBe(3);
     expect(taskStatus(set.home, set.factory, taskId)).toBe("completed");
-    const dir = workspace(set.home, set.factory, taskId);
-    expect(readFileSync(join(dir, "ended.log"), "utf8")).toContain("completed");
+    expect(readFileSync(join(set.home, "ended.log"), "utf8")).toContain(
+      "completed",
+    );
   });
 
   it("runs at its due time on the files it started with when the factory was edited meanwhile", async () => {
@@ -318,10 +319,8 @@ describe("cancelling a task that waits, and the steps that follow", () => {
     // Each step is printed as it runs, because the command waits for them.
     expect(cancelled.out).toContain("finally note-the-end:");
     expect(taskStatus(set.home, set.factory, taskId)).toBe("cancelled");
-    const dir = workspace(set.home, set.factory, taskId);
-    expect(readFileSync(join(dir, "ended.log"), "utf8")).toBe(
-      `${taskId} cancelled not needed\n`,
-    );
+    const log = join(set.home, "ended.log");
+    expect(readFileSync(log, "utf8")).toBe(`${taskId} cancelled not needed\n`);
 
     // The due time is gone and no later run happens, however far the clock moves.
     set.clock.now += 300_000;
@@ -329,9 +328,8 @@ describe("cancelling a task that waits, and the steps that follow", () => {
     expect(start.code, start.out + start.err).toBe(0);
     expect(commandRuns(set.home, set.factory, taskId)).toBe(1);
     // And the steps are not run a second time.
-    expect(
-      readFileSync(join(dir, "ended.log"), "utf8").trim().split("\n"),
-    ).toHaveLength(1);
+    expect(readFileSync(log, "utf8").trim().split("\n")).toHaveLength(1);
+    const dir = workspace(set.home, set.factory, taskId);
     expect(existsSync(join(dir, "build.runs"))).toBe(true);
   });
 });
