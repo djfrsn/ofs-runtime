@@ -4,6 +4,7 @@ import { agoText, timeText } from "../../kit/format.ts";
 import type { State } from "../../kit/state-mark.tsx";
 
 type Enabled = NonNullable<PluginData["enabled"]>;
+type Needs = Pick<PluginData, "missing">;
 
 const many = (count: number, one: string, more: string) =>
   `${count.toLocaleString("en-US")} ${count === 1 ? one : more}`;
@@ -24,12 +25,30 @@ interface PillState {
   readonly detail?: string;
 }
 
-export function stateOf({ delivery, asksMore }: Enabled): PillState {
+/**
+ * What it is not started without, by name: `the credential token and the setting site`. Each is not
+ * set, or was set to what cannot be used any more.
+ */
+export const missingWords = ({ missing }: Needs) =>
+  new Intl.ListFormat("en-US").format(
+    missing.map(({ kind, name }) => `the ${kind} ${name}`),
+  );
+
+export function stateOf(
+  { missing }: Needs,
+  { delivery, asksMore }: Enabled,
+): PillState {
   if (asksMore)
     return {
       state: "warn",
       word: "Not started",
       detail: "It asks for more than was granted",
+    };
+  if (missing.length > 0)
+    return {
+      state: "warn",
+      word: "Not started",
+      detail: "Something it needs has no valid value",
     };
   switch (delivery.state) {
     case "working":
@@ -72,8 +91,14 @@ function nextOf(delivery: DeliveryData, now: string) {
 }
 
 /** The four facts of the card, in the board's order. */
-export function factsOf({ delivery }: Enabled, now: string) {
+export function factsOf(
+  { missing }: Needs,
+  { delivery, asksMore }: Enabled,
+  now: string,
+) {
   const failing = delivery.failures > 0;
+  // One that is not started is sent nothing, so nobody knows what it would be behind by.
+  const held = asksMore || missing.length > 0;
   const attempt = failing
     ? ago(delivery.pausedAt, now, "Not recorded")
     : ago(delivery.lastAt, now, "Never");
@@ -84,9 +109,14 @@ export function factsOf({ delivery }: Enabled, now: string) {
       label: "Behind by",
       value: failing
         ? many(delivery.failures, "failed delivery", "failed deliveries")
-        : "Up to date",
+        : held
+          ? "Not known"
+          : "Up to date",
     },
-    { label: "Next try", ...nextOf(delivery, now) },
+    {
+      label: "Next try",
+      ...(held ? { value: "Not started" } : nextOf(delivery, now)),
+    },
   ];
 }
 

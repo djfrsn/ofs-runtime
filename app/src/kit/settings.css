@@ -373,21 +373,25 @@
 }
 
 /*
- * Controls the control room cannot work yet: each shows what is so now, takes the focus for its
- * tooltip, and answers no press.
+ * Controls. One that cannot be worked shows what is so now, takes the focus for its tooltip, and
+ * answers no press.
  */
-.ofs-set-off {
+.ofs-set-control {
   padding: 0;
   border: 0;
   margin: 0;
   background: none;
   color: inherit;
-  cursor: default;
+  cursor: pointer;
   font: inherit;
   text-align: start;
 }
 
-.ofs-set-off:focus-visible {
+.ofs-set-control[aria-disabled="true"] {
+  cursor: default;
+}
+
+.ofs-set-control:focus-visible {
   outline: var(--ofs-focus-ring);
   outline-offset: var(--ofs-focus-offset);
 }
@@ -476,7 +480,18 @@
   height: var(--ofs-size-icon-button);
   align-items: center;
   justify-content: center;
+  color: var(--ofs-ink-800);
+}
+
+.ofs-set-step[aria-disabled="true"] {
   color: var(--ofs-ink-disabled);
+}
+
+:is(.ofs-set-step, .ofs-set-option):not([aria-disabled="true"]):is(
+  :hover,
+  [data-force="hover"] *
+) {
+  background: var(--ofs-surface-hover);
 }
 
 .ofs-set-step:focus-visible {

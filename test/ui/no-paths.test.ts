@@ -226,6 +226,7 @@ describe("no answer names a folder of this machine", () => {
         ),
         `/api/factory/${id}/automations`,
         `/api/factory/${id}/landing`,
+        `/api/factory/${id}/source`,
         `/api/factory/${id}/reviews`,
       );
     });

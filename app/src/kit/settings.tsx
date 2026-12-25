@@ -1,14 +1,22 @@
 /**
  * A page of settings: sections in a column with the way to each beside them, a setting as a row
- * (what it is, a line about it, and at its end what it is set to), facts line under line, and the
- * controls of what the control room cannot change yet: each shows what is so now and is off.
+ * (what it is, a line about it, and at its end what it is set to), facts line under line, and its
+ * controls. Each shows what is so now. One that cannot be worked is drawn with why (`off`): what
+ * the control room cannot change yet, or what this session may not change.
  */
-import { type ReactNode, useId } from "react";
+import {
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+  useId,
+} from "react";
 import { Icon, type IconName } from "./icon.tsx";
+import { Link } from "./link.tsx";
 import "./settings.css";
 import { Tooltip } from "./tooltip.tsx";
 
-const NOT_BUILT = "Not built yet";
+/** Why a control is off whose work the control room does not have yet. */
+export const NOT_BUILT = "Not built yet";
 
 interface NavItem {
   readonly label: string;
@@ -208,19 +216,27 @@ export const SettingFacts = (props: {
   </div>
 );
 
-/** A list under a setting: a name each, and at its end what is so of it. */
+/** A list under a setting: a name each, which may lead to its page, and at its end what is so of it. */
 export const SettingList = (props: {
   /** What the list is of, for who does not see where it stands. */
   readonly label: string;
   readonly items: readonly {
     readonly name: string;
+    /** The address of its page in the control room. */
+    readonly to?: string;
     readonly end: ReactNode;
   }[];
 }) => (
   <ul className="ofs-set-list" aria-label={props.label}>
-    {props.items.map(({ name, end }) => (
-      <li key={name}>
-        <span className="ofs-set-list-name">{name}</span>
+    {props.items.map(({ name, to, end }) => (
+      <li key={to ?? name}>
+        <span className="ofs-set-list-name">
+          {to === undefined ? (
+            name
+          ) : (
+            <Link text={name} to={{ kind: "inside", path: to }} />
+          )}
+        </span>
         {end}
       </li>
     ))}
@@ -258,33 +274,59 @@ export const CanCards = (props: {
   </div>
 );
 
-interface OffProps {
-  /** What it would set, read to who does not see where it stands. */
+interface ControlProps {
+  /** What it sets, read to who does not see where it stands. */
   readonly about: string;
+  /** Why it cannot be worked: it is drawn off, takes the focus, and says this. */
+  readonly off?: string | undefined;
 }
 
-/** A switch that cannot be worked yet. `on` is how it is now; without it, it is not known. */
-export const OffSwitch = (props: OffProps & { readonly on?: boolean }) => (
-  <Tooltip text={NOT_BUILT}>
+/** The words of a control that is off, over it; one that works needs none. */
+const Why = (props: {
+  readonly off: string | undefined;
+  readonly children: ReactElement;
+}) =>
+  props.off === undefined ? (
+    props.children
+  ) : (
+    <Tooltip text={props.off}>{props.children}</Tooltip>
+  );
+
+/** What a press does: nothing for a control that is off. */
+const pressed = (off: string | undefined, act: (() => void) | undefined) => ({
+  "aria-disabled": off === undefined ? undefined : true,
+  onClick: off === undefined ? act : undefined,
+});
+
+/** A switch. `on` is how it is now. */
+export const SettingSwitch = (
+  props: ControlProps & {
+    readonly on: boolean;
+    readonly onChange?: (on: boolean) => void;
+  },
+) => (
+  <Why off={props.off}>
     <button
       type="button"
       role="switch"
-      className="ofs-set-off ofs-set-switch"
-      aria-checked={props.on ?? false}
-      aria-disabled
+      className="ofs-set-control ofs-set-switch"
+      aria-checked={props.on}
       aria-label={props.about}
+      {...pressed(props.off, () => props.onChange?.(!props.on))}
     />
-  </Tooltip>
+  </Why>
 );
 
 /** A list to choose from that cannot be opened yet, with what is chosen now. */
-export const OffSelect = (
-  props: OffProps & { readonly value: string; readonly size?: "small" },
-) => (
+export const OffSelect = (props: {
+  readonly about: string;
+  readonly value: string;
+  readonly size?: "small";
+}) => (
   <Tooltip text={NOT_BUILT}>
     <button
       type="button"
-      className="ofs-set-off ofs-set-select"
+      className="ofs-set-control ofs-set-select"
       data-size={props.size}
       aria-disabled
     >
@@ -295,40 +337,69 @@ export const OffSelect = (
   </Tooltip>
 );
 
-/** A number with a step down and a step up that cannot be taken yet. The number is real. */
-export const OffStepper = (props: OffProps & { readonly value: number }) => (
-  <span className="ofs-set-stepper" role="group" aria-label={props.about}>
-    <Tooltip text={NOT_BUILT}>
+/** A number of at least one, with a step down and a step up. */
+export function SettingStepper(
+  props: ControlProps & {
+    readonly value: number;
+    readonly onChange: (value: number) => void;
+    /** Why there is no step under one. */
+    readonly least: string;
+    /** The last step is not answered yet: a press waits for the number it would be a step from. */
+    readonly busy?: boolean;
+  },
+) {
+  const { about, off, value, onChange, least, busy = false } = props;
+  const step = (label: string, icon: IconName, by: number, why?: string) => (
+    <Why off={why}>
       <button
         type="button"
-        className="ofs-set-off ofs-set-step"
-        aria-disabled
-        aria-label="One fewer"
+        className="ofs-set-control ofs-set-step"
+        aria-label={label}
+        {...pressed(why, busy ? undefined : () => onChange(value + by))}
       >
-        <Icon name="less" size="small" />
+        <Icon name={icon} size="small" />
       </button>
-    </Tooltip>
-    <span className="ofs-set-stepper-value">
-      {props.value.toLocaleString("en-US")}
+    </Why>
+  );
+  return (
+    <span
+      className="ofs-set-stepper"
+      role="group"
+      aria-label={about}
+      aria-busy={busy}
+    >
+      {step("One fewer", "less", -1, off ?? (value <= 1 ? least : undefined))}
+      <span className="ofs-set-stepper-value" role="status">
+        {value.toLocaleString("en-US")}
+      </span>
+      {step("One more", "add", 1, off)}
     </span>
-    <Tooltip text={NOT_BUILT}>
-      <button
-        type="button"
-        className="ofs-set-off ofs-set-step"
-        aria-disabled
-        aria-label="One more"
-      >
-        <Icon name="add" size="small" />
-      </button>
-    </Tooltip>
-  </span>
-);
+  );
+}
 
-/**
- * The ways of one thing as cards. None can be chosen here yet; `chosen` is the way it is now,
- * where the control room knows it.
- */
-export const OffOptions = (props: {
+const STEPS: ReadonlyMap<string, number> = new Map([
+  ["ArrowDown", 1],
+  ["ArrowRight", 1],
+  ["ArrowUp", -1],
+  ["ArrowLeft", -1],
+]);
+
+/** An arrow goes to the next of the cards and chooses it, as it does in any group of radios. */
+function onArrow(event: KeyboardEvent<HTMLElement>): void {
+  const by = STEPS.get(event.key);
+  if (by === undefined) return;
+  const cards = [
+    ...event.currentTarget.querySelectorAll<HTMLElement>("[role=radio]"),
+  ];
+  const at = cards.findIndex((card) => card === document.activeElement);
+  const next = cards.at((at + by) % cards.length);
+  event.preventDefault();
+  next?.focus();
+  next?.click();
+}
+
+/** The ways of one thing as cards; `chosen` is the one it is, where the control room knows it. */
+export const SettingOptions = (props: {
   /** The question the options answer. */
   readonly legend: string;
   readonly options: readonly {
@@ -337,16 +408,23 @@ export const OffOptions = (props: {
     readonly detail: string;
   }[];
   readonly chosen?: string | undefined;
+  readonly off?: string | undefined;
+  readonly onChoose?: (value: string) => void;
 }) => (
-  <div className="ofs-set-options" role="radiogroup" aria-label={props.legend}>
+  <div
+    className="ofs-set-options"
+    role="radiogroup"
+    aria-label={props.legend}
+    onKeyDown={onArrow}
+  >
     {props.options.map(({ value, label, detail }) => (
-      <Tooltip key={value} text={NOT_BUILT}>
+      <Why key={value} off={props.off}>
         <button
           type="button"
           role="radio"
-          className="ofs-set-off ofs-set-option"
+          className="ofs-set-control ofs-set-option"
           aria-checked={value === props.chosen}
-          aria-disabled
+          {...pressed(props.off, () => props.onChoose?.(value))}
         >
           <span className="ofs-set-option-mark" aria-hidden="true" />
           <span className="ofs-set-option-words">
@@ -354,7 +432,7 @@ export const OffOptions = (props: {
             <span className="ofs-set-option-detail">{detail}</span>
           </span>
         </button>
-      </Tooltip>
+      </Why>
     ))}
   </div>
 );

@@ -2,7 +2,8 @@
  * Integrations, Plugins: the plugins that are enabled for this factory, each with how its deliveries
  * stand, then those of the machine that are not, and the records kept of plugins that are gone.
  * It is what `ofs plugin list` says, read from the files the host keeps: no plugin is started or
- * asked for this page. Nothing here changes a plugin; each control is drawn off, with the command.
+ * asked for this page. A plugin is disabled and enabled for this factory here (`plugin-acts.tsx`);
+ * installing and removing one are commands.
  */
 import {
   type ContributionsData,
@@ -13,6 +14,7 @@ import {
   useContributed,
 } from "../../contributions/places.tsx";
 import { Command } from "../../kit/command.tsx";
+import { Row } from "../../kit/layout.tsx";
 import { Off } from "../../kit/off.tsx";
 import {
   PluginCard,
@@ -28,10 +30,12 @@ import {
 } from "../../kit/settings.tsx";
 import { Hint } from "../../kit/text.tsx";
 import type { Shown } from "./parts.ts";
+import { Disable, Enable } from "./plugin-acts.tsx";
 import {
   countsOf,
   elsewhereWords,
   factsOf,
+  missingWords,
   recordsWords,
   skippedWords,
   stateOf,
@@ -48,10 +52,9 @@ function notesOf(
 ): PluginNote[] {
   const notes: PluginNote[] = [];
   const again = (
-    <Command
-      look="quiet"
-      command={`ofs plugin enable ${plugin.id} --factory ${factory}`}
-    />
+    <Row>
+      <Enable factory={factory} plugin={plugin} again />
+    </Row>
   );
   if (enabled.asksMore)
     notes.push({
@@ -59,6 +62,19 @@ function notesOf(
       tone: "warn",
       text: "Its manifest now asks for more than was granted, so it is not started. Enabling it again grants what it asks for now.",
       next: again,
+    });
+  if (plugin.missing.length > 0)
+    notes.push({
+      id: "missing",
+      tone: "warn",
+      text: `It is not started until it has a valid value for ${missingWords(plugin)}. Set it in a terminal, then reload this page.`,
+      next: (
+        <>
+          {plugin.missing.map(({ name, command }) => (
+            <Command key={name} look="quiet" command={command} />
+          ))}
+        </>
+      ),
     });
   if (enabled.delivery.state === "paused")
     notes.push({
@@ -80,9 +96,9 @@ function notesOf(
 
 function Enabled(props: {
   readonly data: ContributionsData;
-  readonly name: string;
+  readonly factory: string;
 }) {
-  const { data, name } = props;
+  const { data, factory } = props;
   const cards = data.plugins.flatMap((plugin) =>
     plugin.enabled === undefined ? [] : [{ plugin, enabled: plugin.enabled }],
   );
@@ -95,16 +111,16 @@ function Enabled(props: {
           key={plugin.id}
           name={plugin.name}
           id={`${plugin.id} ${plugin.version}`}
-          state={stateOf(enabled)}
+          state={stateOf(plugin, enabled)}
           acts={
             <>
               <Off text="Sync now" about={plugin.name} />
-              <Off text="Disable on this factory" about={plugin.name} />
+              <Disable factory={factory} plugin={plugin} />
             </>
           }
-          facts={factsOf(enabled, data.now)}
+          facts={factsOf(plugin, enabled, data.now)}
           line={{ label: "Adds", counts: countsOf(plugin, enabled) }}
-          notes={notesOf(plugin, enabled, data.now, name)}
+          notes={notesOf(plugin, enabled, data.now, factory)}
         />
       ))}
     </PluginCards>
@@ -112,7 +128,11 @@ function Enabled(props: {
 }
 
 /** The plugins of the machine that this factory does not use, and what is kept of those gone. */
-function Others({ data }: { readonly data: ContributionsData }) {
+function Others(props: {
+  readonly data: ContributionsData;
+  readonly factory: string;
+}) {
+  const { data, factory } = props;
   const others = data.plugins.filter(({ enabled }) => enabled === undefined);
   return (
     <>
@@ -122,7 +142,12 @@ function Others({ data }: { readonly data: ContributionsData }) {
             label="Plugins that are not enabled for this factory"
             items={others.map((plugin) => ({
               name: `${plugin.name} (${plugin.id} ${plugin.version})`,
-              end: <SettingValue text={elsewhereWords(plugin)} look="quiet" />,
+              end: (
+                <>
+                  <SettingValue text={elsewhereWords(plugin)} look="quiet" />
+                  <Enable factory={factory} plugin={plugin} />
+                </>
+              ),
             }))}
           />
         </SettingBlock>
@@ -157,7 +182,7 @@ export function Plugins({ factory, name }: Shown) {
     <SettingsSection title="Plugins" lead={LEAD}>
       {data !== undefined && (
         <SettingBlock>
-          <Enabled data={data} name={name} />
+          <Enabled data={data} factory={factory} />
         </SettingBlock>
       )}
       {data?.views.some(({ attach }) => attach === "factory") && (
@@ -178,8 +203,8 @@ export function Plugins({ factory, name }: Shown) {
           <Off text="Plugins" about="opens the plugins of this machine" />
         </span>
       </SettingBlock>
-      {data !== undefined && <Others data={data} />}
-      <SettingBlock label="To add a plugin to this factory, install it, then enable it. Disabling takes it back">
+      {data !== undefined && <Others data={data} factory={factory} />}
+      <SettingBlock label="To add a plugin to this machine, install it. Enabling and disabling it are commands too">
         <Command look="quiet" command="ofs plugin install <path>" />
         <Command
           look="quiet"

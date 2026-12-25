@@ -24,6 +24,11 @@ import {
 } from "../../../plugins/extension-store.js";
 import type { Observation, ViewRecord } from "../../../plugins/protocol.js";
 import {
+  manifestNow,
+  missingOf,
+  suppliedTo,
+} from "../../../plugins/settings-store.js";
+import {
   bindingsOf,
   listPlugins,
   type PluginBinding,
@@ -93,13 +98,23 @@ interface Known {
   readonly here: PluginBinding | undefined;
 }
 
+/** A linked folder is read as it is now, as enabling and starting it do; the record's without it. */
+function manifestOf({ kind, manifest }: PluginRecord, env: NodeJS.ProcessEnv) {
+  if (kind === "installed") return manifest;
+  try {
+    return manifestNow(manifest.id, env);
+  } catch {
+    return manifest;
+  }
+}
+
 function pluginOf(
   { record, bindings, here }: Known,
   factory: string,
   store: ExtensionStore | undefined,
   env: NodeJS.ProcessEnv,
 ): ContributedPlugin {
-  const { manifest } = record;
+  const manifest = manifestOf(record, env);
   const about: ContributedPlugin = {
     id: manifest.id,
     name: manifest.name,
@@ -111,6 +126,10 @@ function pluginOf(
       version,
       experimental: experimental === true,
     })),
+    credentials: (manifest.credentials ?? []).map(({ name }) => name),
+    missing: missingOf(suppliedTo(manifest, factory, env)).map(
+      ({ kind, name, command }) => ({ kind, name, command }),
+    ),
     elsewhere: bindings.length - (here === undefined ? 0 : 1),
   };
   if (here === undefined) return about;

@@ -4,7 +4,7 @@
  * never from a plugin (docs/design/contributions.md). The schema is strict and the handler parses
  * its own answer through it, so nothing reaches the page that is not named here: no folder of this
  * machine, not the text of a plugin's error, and nothing of a plugin that is not enabled but its
- * name and what it asks for.
+ * name, what it asks for and what a person has yet to set for it, or to set again.
  *
  * Every text a plugin supplied (a view's title, the words in its body, an observation's text) is
  * plain text: the page draws it as written, never as markup.
@@ -78,6 +78,17 @@ const plugin = z.strictObject({
       type: z.string(),
       version: z.number(),
       experimental: z.boolean(),
+    }),
+  ),
+  /** The names of the credentials its manifest asks for now, which it is handed when it runs. */
+  credentials: z.array(z.string()),
+  /** What it needs for this factory and has no valid value for: never set, or no longer fitting. */
+  missing: z.array(
+    z.strictObject({
+      kind: z.enum(["setting", "credential"]),
+      name: z.string(),
+      /** The command that sets it. It holds no value. */
+      command: z.string(),
     }),
   ),
   /** How many other factories it is enabled for. */

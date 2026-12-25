@@ -1,33 +1,33 @@
 /** Machine: the runner, where the factory is read from, the limits of a turn, schedules, history. */
+import { useQuery } from "@tanstack/react-query";
+import { ButtonLink } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Off } from "../../kit/off.tsx";
+import { stageName } from "../../kit/stage-words.ts";
+import { placeOf } from "../../shell/places.ts";
 import { RunnerButton } from "../../shell/runner-acts.tsx";
+import { useServices } from "../../shell/services.ts";
 import {
-  OffOptions,
   OffSelect,
-  OffStepper,
-  OffSwitch,
   Setting,
   SettingBadge,
   SettingBlock,
   SettingCode,
   SettingFacts,
   SettingsSection,
+  SettingStepper,
+  SettingSwitch,
   SettingValue,
 } from "../../kit/settings.tsx";
+import { OPEN_CONFIG, parallelTasks, useSettingActs } from "./acts.ts";
 import type { GroupPart, Shown } from "./parts.ts";
-import {
-  folderWords,
-  HOME,
-  sinceWords,
-  sourceOf,
-  sourceWords,
-} from "./words.ts";
-
-const NOT_SAID = <SettingValue text="Not built yet" look="quiet" />;
+import { sourceQuery } from "./reads.ts";
+import { Source } from "./source.tsx";
+import { HOME, secondsWords, sinceWords, turnWords } from "./words.ts";
 
 function LocalMachine({ doctor }: Shown) {
   const { runner, runtime, limits, now } = doctor;
+  const acting = useSettingActs();
   const running =
     runner.startedAt === undefined
       ? "The server does not say since when."
@@ -73,154 +73,132 @@ function LocalMachine({ doctor }: Shown) {
         label="Parallel tasks"
         under={
           <>
-            Tasks beyond this wait in the queue.{" "}
-            <SettingCode text="limits.parallelRuns" /> in the machine config
-            sets it.
+            Tasks beyond this wait in the queue. A change takes effect at once,
+            for the tasks that wait already too, and no running task is stopped.
+            It is <SettingCode text="limits.parallelRuns" /> in the machine
+            config. {acting.off}
           </>
         }
       >
         {limits === undefined ? (
-          NOT_SAID
+          <SettingValue text="The machine config cannot be read" look="quiet" />
         ) : (
-          <OffStepper
+          <SettingStepper
             value={limits.parallelRuns}
             about="How many tasks run at once"
+            least="At least one task runs"
+            off={acting.off}
+            busy={acting.busy}
+            onChange={(parallelRuns) =>
+              acting.give(parallelTasks({ parallelRuns }))
+            }
           />
         )}
       </Setting>
+      {acting.off !== undefined && limits !== undefined && (
+        <SettingBlock label="To change it, open the machine config in a terminal">
+          <Command look="quiet" command={OPEN_CONFIG} />
+        </SettingBlock>
+      )}
       <Setting
         label="Queue tasks while offline"
-        under="New tasks wait and start when the runner comes back."
+        under="A task that is queued while no runner runs waits, and starts when the runner comes back. Nothing needs to be turned on for it."
       >
         <SettingValue text="Always" look="quiet" />
-        <OffSwitch on about="Queue tasks while the runner is not running" />
+        <SettingSwitch
+          on
+          off="Queued tasks always wait: there is no way to turn it off"
+          about="Queue tasks while the runner is not running"
+        />
       </Setting>
     </SettingsSection>
   );
 }
 
-function Source({ here, name, doctor }: Shown) {
-  const folder = here === undefined ? undefined : folderWords(here);
+/** Whose value a limit is: the factory's file sets it, or the runtime's own applies. */
+const setBy = (set: boolean) =>
+  set
+    ? "The factory sets it for all its stages."
+    : "The factory sets none for all its stages, so this is the runtime's.";
+
+function TurnLimits({ factory }: Shown) {
+  const { ask } = useServices();
+  const { data: read } = useQuery(sourceQuery(ask, factory));
+  const turn = read?.turn;
+  const unknown = read === undefined ? "Asking" : "Not known";
   return (
     <SettingsSection
-      title="Read this factory from"
-      lead="Where new tasks read factory.yaml, prompts and scripts. A task keeps the definition it started with."
+      title="Turn limits"
+      lead={
+        <>
+          The factory sets them in factory.yaml, for all its stages under{" "}
+          <SettingCode text="x-ofs.defaults.turn" /> and for one under its{" "}
+          <SettingCode text="x-ofs.turn" />. This machine cannot override them
+          yet.
+        </>
+      }
     >
-      <SettingBlock>
-        <OffOptions
-          legend="Read this factory from"
-          chosen={here === undefined ? undefined : sourceOf(here)}
-          options={[
-            {
-              value: "worktree",
-              label: "Working tree",
-              detail:
-                "The registered folder as it is now, including uncommitted edits. For trying changes to the factory.",
-            },
-            {
-              value: "branch",
-              label: "Branch",
-              detail:
-                "The files as committed on a branch. The checkout isn't touched. For running what's on main.",
-            },
-          ]}
+      <Setting
+        label="Cut a turn after silence"
+        under={
+          <>
+            An agent that writes nothing for this long is stopped and the
+            attempt counts as cut. <SettingCode text="stallSeconds" />.{" "}
+            {turn !== undefined && setBy(turn.stallSet)}
+          </>
+        }
+      >
+        <OffSelect
+          value={turn === undefined ? unknown : secondsWords(turn.stallSeconds)}
+          about="How long an agent may be silent"
         />
-      </SettingBlock>
-      <SettingBlock gap="large">
-        <SettingFacts
-          title="Now"
-          facts={[
-            {
-              label: "Folder",
-              value: folder?.text ?? "The machine config cannot be read",
-              mono: folder?.mono ?? false,
-              ...(folder?.under !== undefined && { under: folder.under }),
-            },
-            {
-              label: "Read from",
-              value: here === undefined ? "Not known" : sourceWords(here),
-            },
-            { label: "Commit", value: NOT_SAID },
-          ]}
+      </Setting>
+      <Setting
+        label="Max turn length"
+        under={
+          <>
+            A hard cap on a single turn, however busy the agent is.{" "}
+            <SettingCode text="maxSeconds" />.{" "}
+            {turn !== undefined && setBy(turn.maxSeconds !== undefined)}
+          </>
+        }
+      >
+        <OffSelect
+          value={
+            turn === undefined
+              ? unknown
+              : turn.maxSeconds === undefined
+                ? "No cap"
+                : secondsWords(turn.maxSeconds)
+          }
+          about="How long a turn may last"
         />
-      </SettingBlock>
-      <SettingBlock label="To change it, register the folder again">
-        <Command look="quiet" command="ofs register <path> --branch <name>" />
-        <Command look="quiet" command="ofs register <path> --worktree" />
-      </SettingBlock>
-      <SettingBlock gap="large">
-        <SettingFacts
-          title="Registered on this machine"
-          facts={doctor.factories.map((factory) => {
-            const where = folderWords(factory);
-            return {
-              label: factory.name,
-              value: where.text,
-              mono: where.mono,
-              under: [
-                sourceWords(factory),
-                ...(factory.limit === undefined
-                  ? []
-                  : [`at most ${factory.limit} of its tasks at once`]),
-                ...(factory.name === name ? ["this factory"] : []),
-              ].join(" · "),
-            };
-          })}
-        />
-      </SettingBlock>
+      </Setting>
+      {turn !== undefined && turn.stages.length > 0 && (
+        <SettingBlock gap="large">
+          <SettingFacts
+            title="Stages with limits of their own"
+            facts={turn.stages.map((one) => ({
+              label: stageName(one.stage),
+              value: turnWords(one),
+            }))}
+          />
+        </SettingBlock>
+      )}
     </SettingsSection>
   );
 }
 
-const TurnLimits = () => (
-  <SettingsSection
-    title="Turn limits"
-    lead={
-      <>
-        The factory sets them under <SettingCode text="x-ofs.turn" />. This
-        machine cannot override them yet.
-      </>
-    }
-  >
-    <Setting
-      label="Cut a turn after silence"
-      under={
-        <>
-          An agent that writes nothing for this long is stopped and the attempt
-          counts as cut. <SettingCode text="stallSeconds" />, 30 min when the
-          factory sets none.
-        </>
-      }
-    >
-      <OffSelect
-        value="Factory default"
-        about="How long an agent may be silent"
-      />
-    </Setting>
-    <Setting
-      label="Max turn length"
-      under={
-        <>
-          A hard cap on a single turn, however busy the agent is.{" "}
-          <SettingCode text="maxSeconds" />, none when the factory sets none.
-        </>
-      }
-    >
-      <OffSelect value="Factory default" about="How long a turn may last" />
-    </Setting>
-  </SettingsSection>
-);
-
-const Schedules = () => (
+const Schedules = ({ factory }: Shown) => (
   <SettingsSection title="Schedules">
     <Setting
       label="Automations of this factory"
       under="The runner polls them while it runs. On another machine they start off."
     >
-      <Off
+      <ButtonLink
         size="setting"
         text="Manage"
-        about="opens the automations of this factory"
+        to={{ kind: "inside", path: placeOf(factory, "automations") }}
       />
     </Setting>
   </SettingsSection>

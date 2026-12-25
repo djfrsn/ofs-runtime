@@ -5,7 +5,9 @@ import type {
   DelegateData,
   DoctorData,
   RegisteredData,
+  SourceData,
   TargetData,
+  TurnData,
 } from "./reads.ts";
 import { stageName } from "../../kit/stage-words.ts";
 
@@ -76,6 +78,65 @@ export const sourceOf = (factory: RegisteredData) =>
 
 export const sourceWords = (factory: RegisteredData) =>
   factory.branch === undefined ? "Working tree" : `Branch ${factory.branch}`;
+
+/** As much of a commit as names it to a person. */
+const SHORT_COMMIT = 12;
+
+interface CommitSaid {
+  readonly text: string;
+  readonly mono: boolean;
+  readonly under?: string;
+}
+
+/** The commit a factory is read at, and what is so of it. */
+export function commitWords(read: SourceData | null | undefined): CommitSaid {
+  if (read === undefined) return { text: "Asking", mono: false };
+  if (read === null) return { text: "The server does not say", mono: false };
+  const { source, branch, commit, uncommitted } = read;
+  if (source === "branch")
+    return commit === undefined
+      ? {
+          text: "Not known",
+          mono: false,
+          under: "The branch cannot be read as it was last fetched.",
+        }
+      : {
+          text: commit.slice(0, SHORT_COMMIT),
+          mono: true,
+          under: "The branch as last fetched.",
+        };
+  if (commit === undefined)
+    return { text: "None: the folder is at no commit of git", mono: false };
+  const on =
+    branch === undefined
+      ? "Checked out, on no branch"
+      : `Checked out on ${branch}`;
+  return {
+    text: commit.slice(0, SHORT_COMMIT),
+    mono: true,
+    under:
+      uncommitted === true
+        ? `${on}, with changes that are not committed. A task reads those too.`
+        : `${on}, with nothing uncommitted.`,
+  };
+}
+
+/** `30 min`, `1 h 30 min`, `90 s` as `1 min 30 s`. */
+export function secondsWords(seconds: number): string {
+  const parts: readonly (readonly [number, string])[] = [
+    [Math.floor(seconds / 3600), "h"],
+    [Math.floor((seconds % 3600) / 60), "min"],
+    [seconds % 60, "s"],
+  ];
+  return parts
+    .filter(([count]) => count > 0)
+    .map(([count, unit]) => `${count} ${unit}`)
+    .join(" ");
+}
+
+/** The two limits of a stage in a line. */
+export const turnWords = ({ stallSeconds, maxSeconds }: TurnData) =>
+  `Silent for ${secondsWords(stallSeconds)}, ${maxSeconds === undefined ? "no cap" : `at most ${secondsWords(maxSeconds)}`}`;
 
 /** Where a factory's folder is, without a folder of this machine. */
 export function folderWords(factory: RegisteredData): FolderSaid {

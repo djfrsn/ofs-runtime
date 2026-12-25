@@ -1,7 +1,6 @@
 /**
  * The card of one plugin that is enabled for a factory: its name and how its deliveries stand, what
- * could be done with it (drawn off, the control room changes nothing of a plugin), a few facts side
- * by side, one line of what it adds, and under that what a person should know of it now.
+ * can be done with it, a few facts side by side, one line of what it adds, and under that what a person should know of it now.
  */
 import type { ReactNode } from "react";
 import { Icon } from "./icon.tsx";

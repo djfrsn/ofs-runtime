@@ -462,6 +462,11 @@ export function seededSetup(id: string): SeededSetup | undefined {
       openStorage: () => storage,
       openSession: () => storage,
       addresses: keptAddresses(state.at),
+      notices: {
+        allowed: () => "none",
+        ask: async () => "none",
+        show: () => {},
+      },
       now: () => new Date("2026-01-15T12:00:00Z"),
       pluginPages: [],
     },

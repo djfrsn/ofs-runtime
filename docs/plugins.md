@@ -818,8 +818,8 @@ with `--purge` those too and its rows of every `extension.db`.
 - Reading more from the host than its own records. A job is not told which tasks there are: it knows
   those a delivery left it a record of. A delivery is not given a job's checkpoint and cannot change it.
 - Rules for which addresses a plugin may reach. A credential is not bound to a site.
-- A page of the plugins of the machine, and enabling, disabling or installing from the control
-  room: Factory settings lists them and shows the commands.
+- A page of the plugins of the machine, and installing one from the control room: Factory settings
+  lists them, enables and disables them for its factory, and shows the command that installs one.
 - `update` and `rollback`, and installing from a registry.
 
 The example [pull request outcomes](#a-third-example-pull-request-outcomes) wanted these too, and does

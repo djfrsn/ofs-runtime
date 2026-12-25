@@ -9,7 +9,11 @@ a local checkout.
 `ofs register`, `ofs unregister` and `ofs checkout` write the file. You can also edit it by
 hand. The runtime validates it on every read and refuses to work with an invalid file
 (exit code 2, every problem listed). Writes are atomic (a temporary file renamed over the
-old one); comments are not kept.
+old one). A change of `limits.parallelRuns` alone (Factory settings in the control room) or of where
+one registered factory is read from (there, or `ofs register` with `--branch` or `--worktree`)
+changes that setting in the text and keeps the rest of the file, comments included; a file in a form
+that does not allow it, such as an alias, is refused and left as it is. Every other change writes
+the file anew, without its comments.
 
 ## Full example
 
@@ -640,6 +644,7 @@ $OFS_HOME/
   factories/<id>/commands/<task>/      # the outputs file of each command stage run (outside the worktrees)
   factories/<id>/workspaces/<task>/    # the task's worktrees (or a plain folder)
   plugins/                             # installed and linked plugins, and what each is enabled for (plugins.md)
+  setting-changes.jsonl                # the settings changed from the control room: who, when, from what to what (ui/settings.md)
 ```
 
 The runtime never signs anyone in and never stores or prints a credential value. Remote URLs

@@ -41,7 +41,8 @@ It has the frame, a sidebar and a top bar, and the pages of [`docs/ui/`](ui): th
 factory, and for each factory its Inbox, Tasks, Blueprint, Workers, Automations, Scorers,
 Self-improvement, Benchmarks, Metrics, definition and settings. A toast names
 the task of a gate that opens, or says how many opened together. [Factory settings](ui/settings.md) says what this machine is
-set up as and holds the one setting that is the page's own, its look. What the page can change is
+set up as, changes a few settings of it, and holds the page's own: its look, and whether the
+browser tells of a gate that opens. What the page can change is
 in [Acting from the page](#acting-from-the-page). For everything else it shows the command.
 
 **For what drives the page from outside** (a test, a script, a person's tooling): the root element
@@ -124,7 +125,8 @@ next one has not been drawn.
 The Factory settings page reads `GET /api/doctor`: what this machine is set up as, from the machine
 config, the names of the environment's variables and the files of the home. Its answer holds no
 value of a variable, no credential and no folder of this machine. Its Landing tab reads
-`GET /api/factory/<id>/landing`: how the factory's own file says its changes land
+`GET /api/factory/<id>/landing`: how the factory's own file says its changes land; its Machine tab
+reads `GET /api/factory/<id>/source`: the commit the factory is read at and its limits on a turn
 ([`ui/settings.md`](ui/settings.md#what-the-server-says)).
 
 The same read gives the checks of [`ofs doctor`](cli.md#ofs-doctor---no-sessions---offline---json),
@@ -581,7 +583,8 @@ The control room (`ofs ui`, `ofs start --serve`) answers a gate, starts a task, 
 (cancel, retry, resolve and accept), dismisses a proposal of the improve loop, labels a sample of a
 scorer, publishes the draft of a scorer, asks for an automation to run now, registers a factory or a checkout, and starts and stops
 the runner of the machine. Those are the
-things it changes, and what follows holds them. `--read-only` turns all of them off.
+things it changes, with three settings of the machine (how many tasks run at once, where a factory
+is read from and which plugins are enabled for it), and what follows holds them. `--read-only` turns all of them off.
 
 **Who the page acts as** is whoever started its server, with exactly the rights the command line
 would give that process, and nothing the reader of the page types changes it:
@@ -610,6 +613,12 @@ folder and `POST /api/act/checkout` maps a repository to its clone, as `ofs regi
 checkout` do; both write `$OFS_HOME/config.yaml` and nothing else. A delegate, an agent's session
 and a worker get 403 with the command, which is stricter than the command line
 ([First run](first-run.md)). A folder is typed, and no answer names one but in the typed words.
+
+**Changing a setting of the machine is a person's alone too**: how many tasks run at once, where a
+factory is read from, and enabling or disabling a plugin for it
+([Factory settings](ui/settings.md#what-is-changed-here)). Each change from the page is recorded in
+`$OFS_HOME/setting-changes.jsonl`, and the rest of `config.yaml` stays as it is written. The
+Dashboard's **Change** beside Parallel tasks still shows how to open the file.
 
 **The session.** `GET /api/session` says which of these the page is (`acts`: `person` or
 `delegate` with the name, or `none` with the reason), whether it may start a task (`start`: `may`,
@@ -784,18 +793,14 @@ runner has exited. The page says so in the question it asks before it stops such
 again in a note that stays when the server is gone; start both again with `ofs start --serve`. A
 start is refused while such a runner is stopping.
 
-**Parallel tasks is not changed from the page.** `limits.parallelRuns` is a line of
-`$OFS_HOME/config.yaml`, a person's file; there is no `ofs config`, and the one function that
-writes that file (`updateConfig`) writes it anew without its comments. **Change** still shows how
-to open the file.
-
 **What the server does with an answer.** It opens the factory's store for writing, writes the
 answer through the function `ofs answer` calls, and closes the store again; between answers it
 holds every store read-only, as before. It does not run the task: a runner that is alive sees the
 answer and goes on, and the route says whether one is (`runnerAlive`). The code that can do this is
 one folder, `src/app/server/act/`, the only place of the server that may import the runtime's
 human-only modules, and it takes from the runtime only the names its acts call (what answers a
-gate, starts a task, gives a person's commands for a task and dismisses a proposal), which
+gate, starts a task, gives a person's commands for a task, dismisses a proposal and changes a
+setting), which
 `test/ui/imports.test.ts` lists one by one. Starting the runner adds one thing to what that
 folder may do: it starts a process, `ofs start` of the same build and nothing else, with no word
 of the request in its arguments or its environment.

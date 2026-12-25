@@ -134,6 +134,6 @@ Where the runner is the one that serves the page (`ofs start --serve`), the ques
 page stops with it and how to start both again, before anything is sent; once it is asked a note
 that stays says the same, and when the server is gone the top bar says that the page is paused.
 
-**Change**, of the parallel tasks, still shows how to open the config file: the page does not write
-it. The states are on the workbench: `/workbench/shell?state=dashboard/runner-start` and the eight
+**Change**, of the parallel tasks, still shows how to open the config file; the number is changed in
+[Factory settings](settings.md#what-is-changed-here). The states are on the workbench: `/workbench/shell?state=dashboard/runner-start` and the eight
 after it, and the question in each wording at `/workbench?section=runner-stop`.

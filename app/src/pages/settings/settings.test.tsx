@@ -69,7 +69,7 @@ test("the page has the boards' six groups, each with its sections in the board's
       "Agents",
       [
         "Agents and sign-in",
-        "Default model config",
+        "Models by role",
         "Messages to agents",
         "Agent sessions",
       ],
@@ -158,8 +158,8 @@ test("a factory that is read from a branch says so, and a runner that is not run
   ).toBeDefined();
 });
 
-test("nothing on the page changes the machine: every such control is off", async () => {
-  for (const state of ["machine", "agents", "gates", "integrations", "app"]) {
+test("for a session that changes nothing, every control of the machine is off", async () => {
+  for (const state of ["machine-delegate", "gates", "app"]) {
     await open(state);
     const controls = [
       ...main().querySelectorAll<HTMLElement>(
@@ -194,7 +194,10 @@ test("Agents says how each stands, its credential by the name of a variable, and
   );
   expect(signIn).not.toContain("Signed in");
   expect(signIn).toContain("ofs doctor");
-  const models = region("Default model config").textContent;
+  const models = region("Models by role").textContent;
+  // The two cards that chose nothing are gone: the list is what there is.
+  expect(words()).not.toMatch(/Higher-quality|cost-efficient/);
+  expect(within(region("Models by role")).queryAllByRole("radio")).toEqual([]);
   expect(models).toContain(
     "implementerclaude-code · model-largeset in the machine config",
   );
@@ -247,7 +250,9 @@ test("a machine config that cannot be used is said, and what is known without it
   expect(region("Read this factory from").textContent).toContain(
     "The machine config cannot be read",
   );
-  expect(region("Local machine").textContent).toContain("Not built yet");
+  expect(region("Local machine").textContent).toContain(
+    "The machine config cannot be read",
+  );
 });
 
 test("one section alone: its way is marked, and the top bar says where the reader is", async () => {

@@ -2,7 +2,8 @@
  * Registers a factory for the page: the body of `POST /api/act/register` is the folder a person
  * typed, and it goes through the function `ofs register` calls (`registerFactory`). A person's act
  * alone: a delegate and an agent get nothing here, though the command line lets an agent register.
- * Where the factory is read from is not changed from the page: that asks a person at a terminal.
+ * Registering changes nothing about where a factory is read from: for one that is registered that
+ * is an act of its own, which the settings page asks about first (`settings.ts`).
  */
 import type { Acts } from "../../act.js";
 import type { RegisterBody, Registered } from "../../setup.js";
@@ -20,7 +21,16 @@ export const PERSON_ONLY = (what: string, acts: Acts) =>
     : `only a person may ${what} from the control room, and this one acts as the delegate ${JSON.stringify(acts.name)}: run the command in your own terminal`;
 
 const SOURCE_CHANGE =
-  "registering this folder would change where its factory is read from, which the control room does not do: run the command in your own terminal";
+  "registering this folder would change where its factory is read from, which registering here does not do: run the command in your own terminal";
+
+/** The errors of a factory's files, as the page may say them. */
+export const problemsOf = ({ diagnostics }: RegistryError, at: Typed) =>
+  diagnostics
+    .filter(({ severity }) => severity === "error")
+    .slice(0, MOST_PROBLEMS)
+    .map(({ message, file }) =>
+      sayTyped(file === undefined ? message : `${file}: ${message}`, at),
+    );
 
 function refusalOf(error: unknown, command: string, at: Typed): ActRefused {
   if (error instanceof ActRefused) return error;
@@ -29,12 +39,7 @@ function refusalOf(error: unknown, command: string, at: Typed): ActRefused {
       422,
       sayTyped(error.message, at),
       command,
-      error.diagnostics
-        .filter(({ severity }) => severity === "error")
-        .slice(0, MOST_PROBLEMS)
-        .map(({ message, file }) =>
-          sayTyped(file === undefined ? message : `${file}: ${message}`, at),
-        ),
+      problemsOf(error, at),
     );
   return new ActRefused(
     500,

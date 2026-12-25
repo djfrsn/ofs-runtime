@@ -36,6 +36,8 @@ function plugin(
       { type: "task.created", version: 1, experimental: false },
       { type: "task.ended", version: 1, experimental: false },
     ],
+    credentials: [],
+    missing: [],
     elsewhere: 0,
     ...(enabled !== undefined && {
       enabled: {
@@ -56,6 +58,12 @@ function plugin(
 
 const CHECKS = "example.checks";
 const SLOW = "example.slow";
+const missingToken = (id: string, name: string) => ({
+  kind: "credential" as const,
+  name,
+  command: `ofs plugin set ${id} ${name} --from-env <variable> --factory storefront-00000001`,
+});
+
 const BROKEN = "example.broken";
 
 export const PLUGINS: readonly ContributedPlugin[] = [
@@ -101,7 +109,17 @@ export const PLUGINS: readonly ContributedPlugin[] = [
       pausedAt: minutesAgo(60 * 2),
     }),
   }),
-  { ...plugin("example.quiet", "Quiet"), elsewhere: 1 },
+  {
+    ...plugin("example.token", "Needs a token", {}),
+    credentials: ["token"],
+    missing: [missingToken("example.token", "token")],
+  },
+  {
+    ...plugin("example.quiet", "Quiet"),
+    credentials: ["qa"],
+    missing: [missingToken("example.quiet", "qa")],
+    elsewhere: 1,
+  },
   { ...plugin("example.linked", "Linked"), source: "linked" },
 ];
 

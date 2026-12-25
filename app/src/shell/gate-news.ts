@@ -1,8 +1,10 @@
-/** The toast of a gate that opens while the page is open. */
+/** What is said of a gate that opens while the page is open: a toast, and where it is on a notice. */
 import { useEffect, useRef } from "react";
 import type { OpenGate } from "../data/reads.ts";
 import { type ToastMessage, useToast } from "../kit/toast.tsx";
 import { pageAddress, taskAddress } from "./address.ts";
+import { type Notice, noticesKept } from "./notices.ts";
+import { useServices } from "./services.ts";
 
 /** What a person calls a task: its name, else its ticket, else the first line of its request. */
 const nameOf = ({ name, ticket, taskTitle, taskId }: OpenGate) =>
@@ -44,22 +46,41 @@ export function gateNews(
   };
 }
 
+/** The same as the system says it: the gates name it, so a second tab of the page says nothing more. */
+function noticeOf(
+  news: ToastMessage,
+  gates: readonly OpenGate[],
+  go: (address: string) => void,
+): Notice {
+  const to = news.link?.to;
+  return {
+    title: news.title,
+    body: news.description || `In ${gates[0]?.factory.name ?? ""}`,
+    tag: `ofs-gates ${gates.map(({ id }) => id).join(" ")}`,
+    open: () => {
+      if (to?.kind === "inside") go(to.path);
+    },
+  };
+}
+
 /** Shows it. The gates that were open when the page was opened are no news. */
 export function useGateNews(
   gates: readonly OpenGate[] | undefined,
   here: string | undefined,
 ): void {
   const show = useToast();
+  const { notices, openStorage, addresses } = useServices();
   const known = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
     if (gates === undefined) return;
     const before = known.current;
     known.current = new Set(gates.map(({ id }) => id));
     if (before === null) return;
-    const news = gateNews(
-      gates.filter(({ id }) => !before.has(id)),
-      here,
-    );
-    if (news !== undefined) show(news);
-  }, [gates, here, show]);
+    const opened = gates.filter(({ id }) => !before.has(id));
+    const news = gateNews(opened, here);
+    if (news === undefined) return;
+    show(news);
+    if (noticesKept(openStorage) && notices.allowed() === "granted")
+      notices.show(noticeOf(news, opened, addresses.go));
+  }, [gates, here, show, notices, openStorage, addresses]);
 }

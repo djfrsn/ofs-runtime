@@ -3,17 +3,10 @@
  * machine (where factories and checkouts are, adapter overrides, limits), so factory files never
  * hold machine paths. See docs/config.md.
  */
-import { randomBytes } from "node:crypto";
 // Types only: reading the machine config loads no component source, and with it no loader and no
 // Ajv (373).
 import type { SourceOptions, SourceSpec } from "../resolve/sources/index.js";
-import {
-  existsSync,
-  mkdirSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { parse, stringify } from "yaml";
@@ -50,6 +43,8 @@ import {
   gateNotesSchema,
 } from "../exec/gate-note-types.js";
 import { delegatesSchema } from "./delegates.js";
+import { editFile, editOf } from "./config-edit.js";
+import { replaceFile } from "./config-file.js";
 
 /** A configuration problem: the file cannot be read, parsed or validated. */
 export class MachineConfigError extends Error {}
@@ -462,28 +457,31 @@ export function writeConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): void {
   const valid = parseConfig(serializable(config));
-  const file = configPath(env);
-  mkdirSync(ofsHome(env), { recursive: true });
-  const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-  try {
-    writeFileSync(tmp, HEADER + stringify(serializable(valid)), {
-      mode: 0o600,
-    });
-    renameSync(tmp, file);
-  } catch (error) {
-    rmSync(tmp, { force: true });
-    throw error;
-  }
+  replaceFile(configPath(env), HEADER + stringify(serializable(valid)));
 }
 
-/** Read, change, write. The file keeps the name it gives a role (`readConfig`). */
+/**
+ * Read, change, write. The file keeps the name it gives a role (`readConfig`). A change of one
+ * setting that `config-edit.ts` knows leaves the rest of the file as it is written, comments and
+ * all, or is refused; a change of nothing writes nothing.
+ */
 export function updateConfig<T>(
   env: NodeJS.ProcessEnv,
   change: (config: FileConfig) => T,
 ): T {
   const config = readWritten(env);
+  const before = structuredClone(config);
   const result = change(config);
-  writeConfig(config, env);
+  if (isDeepStrictEqual(before, config)) return result;
+  const edit = editOf(before, config);
+  if (edit === undefined) {
+    writeConfig(config, env);
+    return result;
+  }
+  if (!editFile(configPath(env), edit, parseConfig))
+    throw new MachineConfigError(
+      "config.yaml is written in a form in which the runtime cannot change this one setting and keep the rest as it is (an alias, for example); change it by hand",
+    );
   return result;
 }
 

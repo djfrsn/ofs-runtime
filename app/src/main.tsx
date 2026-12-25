@@ -42,6 +42,7 @@ async function pageAt(path: string): Promise<ReactNode> {
   }
   const { browserAddresses } = await import("./shell/services.ts");
   const { browserSend } = await import("./data/acts.ts");
+  const { browserNotices } = await import("./shell/notices.ts");
   // The first-run pages are outside the frame: no factory's id is `setup`.
   const { Shell } =
     path === "/setup" || path.startsWith("/setup/")
@@ -56,6 +57,7 @@ async function pageAt(path: string): Promise<ReactNode> {
         openStorage,
         openSession: () => window.sessionStorage,
         addresses: browserAddresses(window),
+        notices: browserNotices(window),
         now: () => new Date(),
         pluginPages: [],
       }}

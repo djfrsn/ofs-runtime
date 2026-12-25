@@ -30,6 +30,16 @@ import {
 import { LABEL_PATH, LabelBody } from "../../act-label.js";
 import { DismissBody, DISMISS_PATH } from "../../act-improve.js";
 import {
+  PARALLEL_TASKS_PATH,
+  ParallelTasksBody,
+  PLUGIN_DISABLE_PATH,
+  PLUGIN_ENABLE_PATH,
+  PluginDisableBody,
+  PluginEnableBody,
+  SOURCE_PATH,
+  SourceBody,
+} from "../../act-settings.js";
+import {
   CHECKOUT_PATH,
   CheckoutBody,
   REGISTER_PATH,
@@ -47,8 +57,10 @@ import { checkDraftFor, publishDraftFor } from "./draft.js";
 import { labelFor } from "./label.js";
 import { dismissFor } from "./improve.js";
 import { ActRefused, refusal } from "./refused.js";
+import { disableFor, enableFor } from "./plugins.js";
 import { registerFor } from "./register.js";
 import { actOnRunner, type RunnerStart } from "./runner.js";
+import { setParallelTasks, setSource } from "./settings.js";
 import { startFor } from "./start.js";
 import { actOnTask, renameFor } from "./task.js";
 
@@ -165,6 +177,19 @@ export function mountAct(
     act(`${RUNNER_ACT_PATH}/${kind}`, RunnerBody, (identity) =>
       actOnRunner(env, actsOf(identity, false), kind, runner),
     );
+  // The settings of the machine (docs/ui/settings.md): a person's acts alone.
+  act(PARALLEL_TASKS_PATH, ParallelTasksBody, (identity, body) =>
+    setParallelTasks(env, actsOf(identity, false), body),
+  );
+  act(SOURCE_PATH, SourceBody, (identity, body) =>
+    setSource(env, actsOf(identity, false), body),
+  );
+  act(PLUGIN_ENABLE_PATH, PluginEnableBody, (identity, body) =>
+    enableFor(env, actsOf(identity, false), body),
+  );
+  act(PLUGIN_DISABLE_PATH, PluginDisableBody, (identity, body) =>
+    disableFor(env, actsOf(identity, false), body),
+  );
   app.all(ACT_ROUTES, () => {
     throw new HttpError(404, "no such act");
   });

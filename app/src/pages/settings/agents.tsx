@@ -1,26 +1,34 @@
 /** Agents: which are set up and with what credential, the roles, messages, and agent sessions. */
+import { useQuery } from "@tanstack/react-query";
+import { startKey, startWord } from "../../data/start.ts";
 import { AgentBox } from "../../kit/agent-mark.tsx";
 import { Command } from "../../kit/command.tsx";
+import { Link } from "../../kit/link.tsx";
 import {
   CanCards,
-  OffOptions,
+  NOT_BUILT,
   Setting,
   SettingBadge,
   SettingBlock,
   SettingCode,
   SettingFacts,
+  SettingList,
   SettingNote,
+  SettingOptions,
   SettingsSection,
   SettingValue,
 } from "../../kit/settings.tsx";
 import { Hint } from "../../kit/text.tsx";
+import { placeOf } from "../../shell/places.ts";
+import { useServices } from "../../shell/services.ts";
 import type { GroupPart, Shown } from "./parts.ts";
-import type { RoleData } from "./reads.ts";
+import { type RoleData, startsQuery } from "./reads.ts";
 import {
   agentState,
   agentWords,
   harnessWords,
   HOME,
+  sinceWords,
   targetWords,
 } from "./words.ts";
 
@@ -107,29 +115,11 @@ function Models({ doctor }: Shown) {
   const { roles, otherRoles } = doctor;
   return (
     <SettingsSection
-      title="Default model config"
-      lead="Used by workers that do not set a model themselves."
+      title="Models by role"
+      lead="The model each role runs on, for workers that do not set one themselves."
     >
       <SettingBlock>
-        <OffOptions
-          legend="Default model config"
-          options={[
-            {
-              value: "quality",
-              label: "Higher-quality outputs",
-              detail: "Less speed and cost-efficiency",
-            },
-            {
-              value: "cost",
-              label: "More cost-efficient",
-              detail: "Lower output quality",
-            },
-          ]}
-        />
-      </SettingBlock>
-      <SettingBlock gap="large">
         <SettingFacts
-          title="Each role runs on"
           facts={[
             ...roles.map(roleFact),
             ...(otherRoles === undefined
@@ -161,7 +151,8 @@ const Messages = () => (
     lead="Applies to every reply you send from a task."
   >
     <SettingBlock label="When you message an agent mid-turn">
-      <OffOptions
+      <SettingOptions
+        off={NOT_BUILT}
         legend="When you message an agent mid-turn"
         options={[
           {
@@ -182,7 +173,54 @@ const Messages = () => (
   </SettingsSection>
 );
 
-const Sessions = () => (
+/** How many of the tasks that agent sessions started are listed, the newest. */
+const MOST_STARTED = 5;
+
+/** The newest tasks an agent session, or an agent that is a delegate, started. */
+function StartedByAgents({ factory }: Pick<Shown, "factory">) {
+  const { ask } = useServices();
+  const { data, isError } = useQuery(startsQuery(ask, factory));
+  if (data === undefined)
+    return (
+      <Hint
+        text={isError ? "The tasks could not be read" : "Reading the tasks"}
+      />
+    );
+  const started = data.tasks
+    .filter(({ startedBy }) => startKey(startedBy) === "agent")
+    .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
+  if (started.length === 0)
+    return <Hint text="No agent session has started a task here yet" />;
+  return (
+    <>
+      <SettingList
+        label="Recent tasks started by agent sessions"
+        items={started.slice(0, MOST_STARTED).map((task) => ({
+          name: task.name ?? (task.title.trim() || task.id),
+          to: placeOf(factory, "tasks", task.id),
+          end: (
+            <SettingValue
+              look="quiet"
+              text={`${startWord(task.startedBy)?.detail ?? ""} · ${sinceWords(task.createdAt, data.now)}`}
+            />
+          ),
+        }))}
+      />
+      {started.length > MOST_STARTED && (
+        <SettingNote>
+          {(started.length - MOST_STARTED).toLocaleString("en-US")} older not
+          listed here.{" "}
+          <Link
+            text="All tasks"
+            to={{ kind: "inside", path: placeOf(factory, "all-tasks") }}
+          />
+        </SettingNote>
+      )}
+    </>
+  );
+}
+
+const Sessions = ({ factory }: Shown) => (
   <SettingsSection
     title="Agent sessions"
     lead="Claude Code, Codex or any MCP client can hand work to this machine's factories and read their state."
@@ -213,10 +251,7 @@ const Sessions = () => (
       by a delegate you declared.
     </SettingNote>
     <SettingBlock label="Recent tasks started by agent sessions" gap="large">
-      <Hint
-        text="Not built yet"
-        detail="The server does not list the tasks by who started them."
-      />
+      <StartedByAgents factory={factory} />
     </SettingBlock>
   </SettingsSection>
 );
@@ -226,7 +261,7 @@ export const AGENTS: GroupPart = {
   label: "Agents",
   sections: [
     { id: "sign-in", title: "Agents and sign-in", Body: SignIn },
-    { id: "models", title: "Default model config", Body: Models },
+    { id: "models", title: "Models by role", Body: Models },
     { id: "messages", title: "Messages to agents", Body: Messages },
     { id: "sessions", title: "Agent sessions", Body: Sessions },
   ],

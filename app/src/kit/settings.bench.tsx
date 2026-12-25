@@ -4,10 +4,8 @@ import { Off } from "./off.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import {
   CanCards,
-  OffOptions,
+  NOT_BUILT,
   OffSelect,
-  OffStepper,
-  OffSwitch,
   Setting,
   SettingBadge,
   SettingBlock,
@@ -15,8 +13,11 @@ import {
   SettingFacts,
   SettingList,
   SettingNote,
+  SettingOptions,
   Settings,
   SettingsSection,
+  SettingStepper,
+  SettingSwitch,
   SettingValue,
 } from "./settings.tsx";
 import { Tabs } from "./tabs.tsx";
@@ -39,6 +40,37 @@ const OPTIONS = [
     detail: "The files as committed on a branch.",
   },
 ];
+
+/** The controls as they are worked. */
+const Controls = ({ surface }: { readonly surface: string }) => (
+  <>
+    <Setting label="Parallel tasks">
+      <SettingStepper
+        value={2}
+        about={`Tasks at once, ${surface}`}
+        least="At least one"
+        onChange={() => {}}
+      />
+    </Setting>
+    <Setting label="At the least">
+      <SettingStepper
+        value={1}
+        about={`At the least, ${surface}`}
+        least="At least one"
+        onChange={() => {}}
+      />
+    </Setting>
+    <Setting label="Desktop notification">
+      <SettingSwitch on about={`Notify, ${surface}`} />
+      <SettingSwitch on={false} about={`Notify, not on, ${surface}`} />
+    </Setting>
+    <SettingOptions
+      legend={`Read this factory from, ${surface}`}
+      chosen="worktree"
+      options={OPTIONS}
+    />
+  </>
+);
 
 const STATES: readonly BenchState[] = [
   {
@@ -110,24 +142,57 @@ const STATES: readonly BenchState[] = [
     ),
   },
   {
+    name: "Controls",
+    draw: (surface) => <Controls surface={surface} />,
+  },
+  {
+    name: "Controls, hover",
+    force: "hover",
+    draw: (surface) => <Controls surface={`hover, ${surface}`} />,
+  },
+  {
+    name: "Controls, focus",
+    force: "focus",
+    draw: (surface) => <Controls surface={`focus, ${surface}`} />,
+  },
+  {
     name: "Controls that are off",
     draw: (surface) => (
       <>
         <Setting label="Parallel tasks">
-          <OffStepper value={2} about={`Tasks at once, ${surface}`} />
+          <SettingStepper
+            value={2}
+            about={`Tasks at once, off, ${surface}`}
+            least="At least one"
+            off="Only a person changes a setting."
+            onChange={() => {}}
+          />
         </Setting>
         <Setting label="Queue tasks while offline">
-          <OffSwitch on about={`Queue while offline, ${surface}`} />
+          <SettingSwitch
+            on
+            off={NOT_BUILT}
+            about={`Queue while offline, ${surface}`}
+          />
         </Setting>
         <Setting label="Desktop notification">
-          <OffSwitch about={`Notify, ${surface}`} />
+          <SettingSwitch
+            on={false}
+            off={NOT_BUILT}
+            about={`Notify, ${surface}`}
+          />
         </Setting>
         <Setting label="Cut a turn after silence">
           <OffSelect
-            value="Factory default"
+            value="30 min"
             about={`How long an agent may be silent, ${surface}`}
           />
         </Setting>
+        <SettingOptions
+          legend={`Messages, off, ${surface}`}
+          off={NOT_BUILT}
+          options={OPTIONS}
+        />
       </>
     ),
   },
@@ -135,33 +200,14 @@ const STATES: readonly BenchState[] = [
     name: "Controls that are off, focus",
     force: "focus",
     draw: (surface) => (
-      <Setting label="Parallel tasks">
-        <OffStepper value={12} about={`Tasks at once, focus, ${surface}`} />
-        <OffSwitch on about={`Queue while offline, focus, ${surface}`} />
-        <OffSelect
-          value="Factory default"
-          about={`Silence, focus, ${surface}`}
+      <Setting label="Queue tasks while offline">
+        <SettingSwitch
+          on
+          off={NOT_BUILT}
+          about={`Queue while offline, focus, ${surface}`}
         />
+        <OffSelect value="30 min" about={`Silence, focus, ${surface}`} />
       </Setting>
-    ),
-  },
-  {
-    name: "Options, one of them as it is now",
-    draw: (surface) => (
-      <OffOptions
-        legend={`Read this factory from, ${surface}`}
-        chosen="worktree"
-        options={OPTIONS}
-      />
-    ),
-  },
-  {
-    name: "Options, none known",
-    draw: (surface) => (
-      <OffOptions
-        legend={`Default model config, ${surface}`}
-        options={OPTIONS}
-      />
     ),
   },
   {
@@ -204,6 +250,11 @@ const STATES: readonly BenchState[] = [
               {
                 name: "release-desk-bot",
                 end: <SettingValue text="answers ship" look="quiet" />,
+              },
+              {
+                name: "A task with a page of its own",
+                to: "/storefront/tasks/t-1",
+                end: <SettingValue text="3h ago" look="quiet" />,
               },
               {
                 name: "night-desk-bot",
@@ -286,7 +337,7 @@ const STATES: readonly BenchState[] = [
             <SettingBadge text="OFS_HOME" />
           </Setting>
           <SettingBlock label={LONG}>
-            <OffOptions
+            <SettingOptions
               legend={`${UNBROKEN}, ${surface}`}
               chosen="one"
               options={[
@@ -303,6 +354,11 @@ const STATES: readonly BenchState[] = [
             <SettingList
               label={`Long, ${surface}`}
               items={[
+                {
+                  name: UNBROKEN,
+                  to: "/storefront/tasks/long",
+                  end: <SettingValue text={LONG} look="quiet" />,
+                },
                 {
                   name: UNBROKEN,
                   end: <SettingValue text={LONG} look="quiet" />,

@@ -3,7 +3,18 @@ import type { DoctorResponse } from "../../../../src/ui/server/api/doctor-types.
 import { madeUpContributions, PLUGINS } from "../../contributions/seed.ts";
 import type { PageBench, PageState } from "../bench.ts";
 import { LANDING_STATES } from "./bench-landing.ts";
-import { DOCTOR_PATH, improvePath } from "./reads.ts";
+import { DOCTOR_PATH, improvePath, sourcePath, tasksPath } from "./reads.ts";
+import {
+  CHANGES_COUNT,
+  CHANGES_SOURCE,
+  CHECKOUT,
+  DELEGATE,
+  ON_BRANCH,
+  PERSON,
+  REFUSES,
+  STARTS,
+  UNREAD,
+} from "./seed-acting.ts";
 import {
   CONFIG_INVALID,
   FROM_BRANCH,
@@ -26,18 +37,47 @@ const state = (
   answers: new Map<string, object>([
     [DOCTOR_PATH, doctor],
     [improvePath(SHOP.id), IMPROVE],
+    ["/api/session", PERSON],
+    [sourcePath(SHOP.id), CHECKOUT],
+    [tasksPath(SHOP.id), { now: doctor.now, tasks: [] }],
     ...more,
   ]),
   ...(place !== "" && { at: `settings/${place}` }),
 });
 
+const FROM_MAIN = [[sourcePath(SHOP.id), ON_BRANCH]] as const;
+const NOTICES = "integrations/notifications";
 const CUSTOM = [["/api/themes", WITH_CUSTOM]] as const;
 
 export const BENCH: PageBench = new Map([
-  ["machine", state("Machine", SET_UP)],
+  ["machine", { ...state("Machine", SET_UP), act: CHANGES_COUNT }],
+  [
+    "machine-source",
+    {
+      ...state("Machine, the source can be changed", SET_UP),
+      act: CHANGES_SOURCE,
+    },
+  ],
+  [
+    "machine-refused",
+    { ...state("Machine, a change is refused", SET_UP), act: REFUSES },
+  ],
+  [
+    "machine-delegate",
+    state("Machine, for a delegate", SET_UP, "", [["/api/session", DELEGATE]]),
+  ],
   ["machine-runner-off", state("Machine, the runner not running", RUNNER_OFF)],
-  ["machine-branch", state("Machine, read from a branch", FROM_BRANCH)],
-  ["agents", state("Agents", SET_UP, "agents")],
+  [
+    "machine-branch",
+    state("Machine, read from a branch", FROM_BRANCH, "", FROM_MAIN),
+  ],
+  [
+    "machine-branch-unread",
+    state("Machine, a branch that cannot be read", FROM_BRANCH, "", [
+      [sourcePath(SHOP.id), UNREAD],
+    ]),
+  ],
+  ["agents", state("Agents", SET_UP, "agents", [[tasksPath(SHOP.id), STARTS]])],
   ["agents-nothing", state("Agents, nothing set up", NOTHING_SET_UP, "agents")],
   ["gates", state("Gates and autonomy", SET_UP, "gates")],
   [
@@ -48,12 +88,15 @@ export const BENCH: PageBench = new Map([
   ["integrations", state("Integrations", SET_UP, "integrations")],
   [
     "integrations-plugins",
-    state(
-      "Integrations, plugins in every state",
-      SET_UP,
-      "integrations",
-      madeUpContributions(SHOP.id),
-    ),
+    {
+      ...state(
+        "Integrations, plugins in every state",
+        SET_UP,
+        "integrations",
+        madeUpContributions(SHOP.id),
+      ),
+      act: { status: 200, says: { changed: true } },
+    },
   ],
   [
     "integrations-no-plugin",
@@ -65,6 +108,28 @@ export const BENCH: PageBench = new Map([
         plugins: PLUGINS.filter(({ enabled }) => enabled === undefined),
       }),
     ),
+  ],
+  [
+    "notices-on",
+    {
+      ...state("Notifications, on", SET_UP, NOTICES),
+      kept: new Map([["ofs-app-notices", "on"]]),
+      notices: { before: "granted" },
+    },
+  ],
+  [
+    "notices-denied",
+    {
+      ...state("Notifications, the browser refuses", SET_UP, NOTICES),
+      notices: { before: "default", answer: "denied" },
+    },
+  ],
+  [
+    "notices-none",
+    {
+      ...state("Notifications, a browser without them", SET_UP, NOTICES),
+      notices: { before: "none" },
+    },
   ],
   ["app", state("App", SET_UP, "app")],
   ["app-custom", state("App, a theme of the person's", SET_UP, "app", CUSTOM)],

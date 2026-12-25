@@ -21,6 +21,7 @@ import { type PageBench, type PageState, PlainText } from "../pages/bench.ts";
 import { BENCHES } from "../pages/benches.ts";
 import type { PluginPage } from "./navigation.ts";
 import { keptAddresses } from "./kept-addresses.ts";
+import type { Allowed, Notice } from "./notices.ts";
 import type { Services } from "./services.ts";
 
 /** A factory of a state: its name, with what differs from one that is ready. */
@@ -313,6 +314,8 @@ export interface SeededServer {
   readonly services: Services;
   /** The acts that were sent to it, oldest first: the path and the body of each. */
   readonly sent: readonly (readonly [path: string, body: unknown])[];
+  /** What the system was asked to say, oldest first. */
+  readonly said: readonly Notice[];
   /** That many gates of the first factory open, and the stream tells of each. */
   readonly openGates: (count: number) => void;
   readonly breakStream: () => void;
@@ -419,10 +422,14 @@ export function seededServer(
     new Map([["ofs-app-rail", String(seed.rail)], ...(seed.page?.kept ?? [])]),
   );
   const session = keeping(new Map());
+  const said: Notice[] = [];
+  // The reader has not been asked yet, and answers as the state says.
+  let allowed: Allowed = seed.page?.notices?.before ?? "default";
 
   return {
     name: state.name,
     sent,
+    said,
     services: {
       ask,
       send,
@@ -430,6 +437,15 @@ export function seededServer(
       openStorage: () => storage,
       openSession: () => session,
       addresses: keptAddresses(first ? `/${first.id}/${seed.at}` : "/"),
+      notices: {
+        allowed: () => allowed,
+        ask: async () => {
+          if (allowed === "default")
+            allowed = seed.page?.notices?.answer ?? "granted";
+          return allowed;
+        },
+        show: (notice) => void said.push(notice),
+      },
       now: () => NOW,
       pluginPages: seed.pluginPages,
     },

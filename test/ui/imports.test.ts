@@ -186,7 +186,10 @@ describe("import graph of the control room", () => {
       "exec/task-name: renameProblem",
       // Dismissing a proposal (`act/improve.ts`): the loop's error, and the one function.
       "improve/record-write: ImproveError",
+      "registry/config: MachineConfigError",
       "registry/config: readConfig",
+      // How many tasks run at once (`act/settings.ts`), which has no command.
+      "registry/config: updateConfig",
       "registry/registry: RegistryError",
       "registry/registry: mapCheckout",
       "registry/registry: registerFactory",

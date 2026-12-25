@@ -6,6 +6,7 @@ import type { OpenStream } from "../data/live.ts";
 import type { Ask } from "../data/reads.ts";
 import type { OpenStorage } from "../theme/mode.ts";
 import type { PluginPage } from "./navigation.ts";
+import type { Notices } from "./notices.ts";
 
 /** Where the reader is, and how they get elsewhere without loading the page again. */
 export interface Addresses {
@@ -34,6 +35,8 @@ export interface Services {
   /** What the browser keeps until its tab is closed: which groups of the sidebar are closed. */
   readonly openSession: OpenStorage;
   readonly addresses: Addresses;
+  /** What the system says for the page while the reader looks elsewhere. */
+  readonly notices: Notices;
   readonly now: () => Date;
   /** The views of plugins that attach to `page`. No plugin host gives any yet. */
   readonly pluginPages: readonly PluginPage[];

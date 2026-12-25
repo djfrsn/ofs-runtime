@@ -1,8 +1,9 @@
 /**
  * Factory settings: what this machine is set up as for the factory, in six groups, each a tab
  * (`/<factory>/settings/<group>`), and one section of a group alone
- * (`/<factory>/settings/<group>/<section>`). It reads and changes nothing of the machine: every
- * control that would is drawn off. The one setting that is the page's own is how it looks (App).
+ * (`/<factory>/settings/<group>/<section>`). A setting of the machine is changed here by a
+ * person (`acts.ts`); a setting of the factory is in its repository, and is shown. How the page
+ * looks (App) and whether the system says it when a gate opens are kept in the browser.
  */
 import { useQuery } from "@tanstack/react-query";
 import { Command } from "../../kit/command.tsx";

@@ -7,12 +7,13 @@ import { join } from "node:path";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import {
-  OffOptions,
+  NOT_BUILT,
   OffSelect,
-  OffStepper,
-  OffSwitch,
+  SettingOptions,
   Settings,
   SettingsSection,
+  SettingStepper,
+  SettingSwitch,
 } from "./settings.tsx";
 import { type ThemeCard, ThemeCards } from "./theme-cards.tsx";
 
@@ -47,21 +48,39 @@ test("the way to each section is a list of links, the one that is shown alone ma
   );
 });
 
-test("a control that is off shows what is so, takes the focus, and says that it is not built", async () => {
+const button = (name: string) => screen.getByRole("button", { name });
+
+const WAYS = [
+  { value: "worktree", label: "Working tree", detail: "As it is." },
+  { value: "branch", label: "Branch", detail: "As committed." },
+];
+
+test("a control that is off shows what is so, takes the focus, says why, and answers no press", async () => {
   vi.useFakeTimers();
+  const changed = vi.fn();
   render(
     <>
-      <OffSwitch on about="Queue while offline" />
-      <OffSwitch about="Notify" />
-      <OffSelect value="Factory default" about="Silence" />
-      <OffStepper value={3} about="Tasks at once" />
-      <OffOptions
+      <SettingSwitch
+        on
+        off={NOT_BUILT}
+        about="Queue while offline"
+        onChange={changed}
+      />
+      <SettingSwitch on={false} off={NOT_BUILT} about="Notify" />
+      <OffSelect value="30 min" about="Silence" />
+      <SettingStepper
+        value={3}
+        about="Tasks at once"
+        least="At least one"
+        off={NOT_BUILT}
+        onChange={changed}
+      />
+      <SettingOptions
         legend="Read from"
         chosen="branch"
-        options={[
-          { value: "worktree", label: "Working tree", detail: "As it is." },
-          { value: "branch", label: "Branch", detail: "As committed." },
-        ]}
+        off={NOT_BUILT}
+        onChoose={changed}
+        options={WAYS}
       />
     </>,
   );
@@ -78,7 +97,7 @@ test("a control that is off shows what is so, takes the focus, and says that it 
   );
   const controls = [
     on,
-    screen.getByRole("button", { name: /Factory default/ }),
+    screen.getByRole("button", { name: /30 min/ }),
     screen.getByRole("button", { name: "One more" }),
     screen.getByRole("radio", { name: /^Working tree/ }),
   ];
@@ -86,13 +105,59 @@ test("a control that is off shows what is so, takes the focus, and says that it 
     // Off for a screen reader, and still reached by the keyboard: a disabled one would not be.
     expect(control.getAttribute("aria-disabled")).toBe("true");
     expect(control).toHaveProperty("disabled", false);
+    fireEvent.click(control);
     act(() => control.focus());
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(screen.getByRole("tooltip").textContent).toBe("Not built yet");
     act(() => control.blur());
     await act(() => vi.advanceTimersByTimeAsync(1000));
   }
+  expect(changed).not.toHaveBeenCalled();
   vi.useRealTimers();
+});
+
+test("a switch, a stepper and cards say what they shall be, and a stepper takes one step at a time", () => {
+  const said: (string | number | boolean)[] = [];
+  const say = (what: string | number | boolean) => void said.push(what);
+  const drawn = (value: number, busy = false) => (
+    <>
+      <SettingSwitch on={false} about="Notify" onChange={say} />
+      <SettingStepper
+        value={value}
+        about="Tasks at once"
+        least="At least one"
+        busy={busy}
+        onChange={say}
+      />
+      <SettingOptions
+        legend="Read from"
+        chosen="worktree"
+        options={WAYS}
+        onChoose={say}
+      />
+    </>
+  );
+  const { rerender } = render(drawn(2));
+  fireEvent.click(screen.getByRole("switch", { name: "Notify" }));
+  fireEvent.click(button("One more"));
+  fireEvent.click(button("One fewer"));
+  expect(said.splice(0)).toEqual([true, 3, 1]);
+  // The last step has no answer yet: the number is not known to step from.
+  rerender(drawn(2, true));
+  fireEvent.click(button("One more"));
+  expect(said).toEqual([]);
+  // There is none under one.
+  rerender(drawn(1));
+  expect(button("One fewer").getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(button("One fewer"));
+  expect(said).toEqual([]);
+  // An arrow goes to the next card and chooses it, round the end too.
+  const first = screen.getByRole("radio", { name: /^Working tree/ });
+  first.focus();
+  fireEvent.keyDown(first, { key: "ArrowUp" });
+  expect(document.activeElement?.textContent).toMatch(/^Branch/);
+  fireEvent.click(first);
+  expect(said).toEqual(["branch", "worktree"]);
 });
 
 const CARDS: readonly ThemeCard[] = [

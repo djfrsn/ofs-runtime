@@ -104,11 +104,13 @@ describe("over the fixture home", () => {
       expect(words).toContain("Stale");
       expect(words).toContain("example.gone");
       expect(words).toContain("4 records kept");
-      // Nothing of a plugin can be changed from the page.
-      for (const button of await cards
-        .getByRole("button", { name: /Sync now|Disable/ })
-        .all())
-        expect(await button.getAttribute("aria-disabled")).toBe("true");
+      // A person may disable each plugin here; a sync by hand is not built.
+      const offOf = (name: RegExp) =>
+        cards
+          .getByRole("button", { name })
+          .evaluateAll((all) => all.map((one) => one.ariaDisabled));
+      expect(await offOf(/^Sync now/)).toEqual(["true", "true", "true"]);
+      expect(await offOf(/^Disable/)).toEqual([null, null, null]);
       expect(await axeFinds(page)).toEqual([]);
     });
   });

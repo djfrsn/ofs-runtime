@@ -45,6 +45,18 @@ const Plugin = z.object({
       experimental: z.boolean(),
     }),
   ),
+  /** None said by an older server, which has no act that would enable a plugin either. */
+  credentials: z.array(z.string()).default([]),
+  /** What it is not started without and has no valid value for, each with the command that sets it. */
+  missing: z
+    .array(
+      z.object({
+        kind: z.enum(["setting", "credential"]),
+        name: z.string(),
+        command: z.string(),
+      }),
+    )
+    .default([]),
   elsewhere: z.number(),
   enabled: z
     .object({

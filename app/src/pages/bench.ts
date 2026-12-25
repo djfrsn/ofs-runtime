@@ -1,4 +1,5 @@
 /** What a page gives the made-up server (`shell/seed.ts`): its states, by the id in the address. */
+import type { Allowed } from "../shell/notices.ts";
 import type { OverviewResponse } from "../../../src/ui/server/api-types.ts";
 
 /** One state of a page: what the server answers in it. */
@@ -24,6 +25,8 @@ export interface PageState {
   readonly act?: MadeUpAct;
   /** What this browser kept from an earlier visit: a draft, by its key in the storage. */
   readonly kept?: ReadonlyMap<string, string>;
+  /** What the browser says of notices before the reader is asked, and what the reader answers. */
+  readonly notices?: { readonly before: Allowed; readonly answer?: Allowed };
 }
 
 /** How the made-up server answers an act. */

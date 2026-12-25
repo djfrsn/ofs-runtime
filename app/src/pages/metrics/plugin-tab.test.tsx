@@ -174,6 +174,8 @@ const plugin = (id: string, name: string, groups?: string[]): PluginData => ({
   source: "installed",
   asks: [],
   subscribes: [],
+  credentials: [],
+  missing: [],
   elsewhere: 0,
   enabled: {
     since: "2026-01-01T00:00:00Z",

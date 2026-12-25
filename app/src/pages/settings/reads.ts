@@ -1,12 +1,15 @@
 /**
  * What the Settings page reads: `/api/doctor`, what this machine is set up as, which names no
  * folder of it and holds no value of a variable; `/api/themes`, the themes the server has; of
- * `/api/improve` the two numbers of `x-ofs.improve`; and `/api/factory/<id>/landing`, how the
- * factory's file says its changes land. It asks for nothing else and sends nothing.
+ * `/api/improve` the two numbers of `x-ofs.improve`; `/api/factory/<id>/landing`, how the
+ * factory's file says its changes land; `/api/factory/<id>/source`, the commit in use and the
+ * limits of a turn; and of `/api/tasks` those an agent session started. What it changes is sent by
+ * `acts.ts`.
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
+import { StartedBy } from "../../data/start.ts";
 import { servedThemes } from "../../theme/theme.ts";
 
 const Target = z.object({
@@ -139,6 +142,76 @@ export const themesQuery = (ask: Ask) =>
   queryOptions({
     queryKey: ["themes"],
     queryFn: () => servedThemes(ask),
+  });
+
+const Turn = z.object({
+  stallSeconds: z.number(),
+  maxSeconds: z.number().optional(),
+});
+
+/** As `src/ui/server/api/factory-source-types.ts` gives it. */
+const Source = z.object({
+  source: z.enum(["checkout", "branch"]),
+  branch: z.string().optional(),
+  commit: z.string().optional(),
+  uncommitted: z.boolean().optional(),
+  problem: z.string().optional(),
+  turn: Turn.extend({
+    stallSet: z.boolean(),
+    stages: z.array(Turn.extend({ stage: z.string() })),
+  }).optional(),
+});
+
+export type SourceData = z.infer<typeof Source>;
+export type TurnData = z.infer<typeof Turn>;
+
+export const sourcePath = (factory: string) =>
+  `/api/factory/${encodeURIComponent(factory)}/source`;
+
+/**
+ * Where the factory is read from; null where the server does not say. A commit is made without an
+ * event: it is read again when the page is opened, and after a change made here.
+ */
+export const sourceQuery = (ask: Ask, factory: string) =>
+  queryOptions({
+    queryKey: ["factory-source", factory],
+    staleTime: 0,
+    queryFn: async (): Promise<SourceData | null> => {
+      const reply = await ask(sourcePath(factory));
+      if (!reply.ok) return null;
+      const found = Source.safeParse(await reply.json());
+      return found.success ? found.data : null;
+    },
+  });
+
+const Tasks = z.object({
+  now: z.string(),
+  tasks: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string().optional(),
+      title: z.string(),
+      createdAt: z.string(),
+      startedBy: StartedBy,
+    }),
+  ),
+});
+
+export type TasksData = z.infer<typeof Tasks>;
+
+export const tasksPath = (factory: string) =>
+  `/api/tasks?factory=${encodeURIComponent(factory)}`;
+
+/** The tasks of the factory with who started each. */
+export const startsQuery = (ask: Ask, factory: string) =>
+  queryOptions({
+    queryKey: ["settings", factory, "starts"],
+    queryFn: async (): Promise<TasksData> => {
+      const reply = await ask(tasksPath(factory));
+      if (!reply.ok) throw new Error(`/api/tasks answered ${reply.status}`);
+      return Tasks.parse(await reply.json());
+    },
+    meta: { follows: [{ factory, kind: "tasks" as const }] },
   });
 
 const Improve = z.object({
