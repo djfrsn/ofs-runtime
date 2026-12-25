@@ -1,0 +1,5 @@
+/* The parts of kit/state-counts.css. */
+:root {
+  /* A count in its line: what a hand presses is higher, and reaches over and under it. */
+  --ofs-size-count-line: 1lh;
+}

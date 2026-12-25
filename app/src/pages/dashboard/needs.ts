@@ -6,6 +6,11 @@ import type { DashboardData } from "./reads.ts";
 
 type Task = DashboardData["failed"][number];
 
+/** A row of the Inbox; that of a failed task says which one its button retries. */
+export interface NeedRow extends LinkRow {
+  readonly failed?: Pick<Task, "id" | "factory">;
+}
+
 interface Named {
   readonly factory: { readonly id: string; readonly name: string };
   readonly name?: string | undefined;
@@ -51,10 +56,10 @@ export function needsOf({
   failed,
   held = [],
   looksFinished,
-}: DashboardData): LinkRow[] {
+}: DashboardData): NeedRow[] {
   // Asked about once: as one that looks finished (`looks-finished.tsx`).
   const asked = new Set(looksFinished.map(whose));
-  const rows: LinkRow[] = [
+  const rows: NeedRow[] = [
     ...gates.map((gate) => ({
       ...taskOf(gate.taskId, { ...gate, title: gate.taskTitle }),
       id: gate.id,
@@ -77,6 +82,7 @@ export function needsOf({
         detail: task.failureReason ?? "no reason is recorded",
         at: task.since ?? null,
         action: "Retry",
+        failed: task,
       })),
     ...held.map((task) => ({
       ...taskOf(task.id, task),

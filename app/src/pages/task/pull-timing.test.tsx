@@ -37,8 +37,7 @@ const look = (state: DocumentVisibilityState) =>
   });
 
 /**
- * Opens the page and gives the count of its reads of the forge since; `down` makes them fail. The
- * live stream has every page read again once when it connects: that is over by then.
+ * Opens the page and gives the count of its reads of the forge since; `down` makes them fail.
  */
 async function open(state: string) {
   const server = seededServer(`task/${state}`);

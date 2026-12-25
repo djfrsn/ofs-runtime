@@ -2,11 +2,9 @@
 import {
   costOf,
   countByStatus,
-  inRange,
   standardRanges,
   TASK_STATUSES,
   type TaskFacts,
-  type TimeRange,
 } from "../../../numbers/index.js";
 import type { TaskLabels } from "../../../deliver/state.js";
 import { noteActor } from "../../../exec/actor.js";
@@ -38,6 +36,12 @@ import type { FactoryIndex } from "../index-cache.js";
 import type { Route } from "../routes.js";
 import type { LooksFinishedView } from "./near-match-types.js";
 import { tasksThatLookFinished } from "./near-matches.js";
+import {
+  completedIn,
+  landedByHand,
+  listedCounts,
+  NONE_LISTED,
+} from "./overview-counts.js";
 
 /** How a task was started, as its `task.created` says; undefined for a task without that event. */
 export function startOf({
@@ -183,18 +187,6 @@ function heldTasks(
   return held;
 }
 
-function completedIn(index: FactoryIndex, range: TimeRange): number {
-  let completed = 0;
-  for (const { status, statusSince } of index.facts.values())
-    if (
-      status === "completed" &&
-      statusSince !== undefined &&
-      inRange(Date.parse(statusSince), range)
-    )
-      completed += 1;
-  return completed;
-}
-
 /** When the task of a factory that was created last was created. */
 function lastTaskAt(index: FactoryIndex): string | undefined {
   let last: string | undefined;
@@ -312,14 +304,20 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
     looksFinished.push(...tasksThatLookFinished(entry, store, index));
     const cost = (range: typeof ranges.today): CostView =>
       costOf(index.turns, range);
+    const byHand = landedByHand(store, index);
     const card: FactoryCardView = {
       id: entry.id,
       name: entry.name,
       repositories: home.repositories(entry),
       counts,
+      listed: listedCounts(store, {
+        atOpenGate: new Set(open.map(({ taskId }) => taskId)),
+        everHeld: readEverHeld(store).keys(),
+        byHand,
+      }),
       openGates: open.length,
       cost: { today: cost(ranges.today), week: cost(ranges.week) },
-      completedWeek: completedIn(index, ranges.week),
+      completedWeek: completedIn(index, ranges.week, byHand),
       ...checks.get(entry.id),
     };
     const last = lastTaskAt(index);
@@ -335,6 +333,7 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
       name: entry.name,
       repositories: home.repositories(entry),
       counts: countByStatus([]),
+      listed: NONE_LISTED,
       openGates: 0,
       cost: { today: costOf([]), week: costOf([]) },
       completedWeek: 0,

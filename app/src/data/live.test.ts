@@ -1,7 +1,7 @@
 /** The live stream: what it says of itself, and which queries each of its messages makes stale. */
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { followLive, type LiveState } from "./live.ts";
+import { firstReads, followLive, type LiveState } from "./live.ts";
 import { followsWork } from "../pages/task/depth-reads.ts";
 import { EVERYTHING, type LiveKey, staleMarks } from "./stale.ts";
 
@@ -26,7 +26,9 @@ class Stream extends EventTarget {
 function followed(onStale: (keys: readonly LiveKey[]) => void = () => {}) {
   const streams: Stream[] = [];
   const states: LiveState[] = [];
+  const reads = firstReads();
   const stop = followLive({
+    reads,
     openStream: () => {
       const stream = new Stream();
       streams.push(stream);
@@ -36,7 +38,7 @@ function followed(onStale: (keys: readonly LiveKey[]) => void = () => {}) {
     onState: (state) => states.push(state),
     onStale,
   });
-  return { streams, states, stop, latest: () => streams.at(-1) };
+  return { streams, states, reads, stop, latest: () => streams.at(-1) };
 }
 
 test("live, then paused since the first failure, then live again", () => {
@@ -199,7 +201,55 @@ test("a read of a task's work follows its log and its running turn, and is asked
   marks.stop();
 });
 
-test("a connection marks everything: what happened before it is told by nobody", async () => {
+/** Something the page asks while its stream connects: what was asked of the server by now. */
+async function askedEarly({ reads }: ReturnType<typeof followed>) {
+  const asked: string[] = [];
+  const ask = reads.held(async (path) => {
+    asked.push(path);
+    return new Response(path);
+  });
+  void ask("/api/overview");
+  await vi.advanceTimersByTimeAsync(0);
+  return { asked, ask };
+}
+
+test("the first reads wait for the stream to begin, and its beginning marks nothing", async () => {
+  const marked: (readonly LiveKey[])[] = [];
+  const at = followed((keys) => marked.push(keys));
+  const { asked, ask } = await askedEarly(at);
+  expect(asked).toEqual([]);
+  at.latest()?.say("hello");
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(asked).toEqual(["/api/overview"]);
+  expect(marked).toEqual([]);
+  expect(await (await ask("/api/frame")).text()).toBe("/api/frame");
+  // The connection is lost and comes back: what happened meanwhile is told by nobody.
+  at.latest()?.say("error");
+  at.latest()?.say("hello");
+  expect(marked).toEqual([[EVERYTHING]]);
+  at.stop();
+});
+
+test.each([
+  ["fails", (stream?: Stream) => stream?.say("error"), 0],
+  ["is late", () => {}, 1000],
+])(
+  "when the stream %s the reads begin without it, and everything is marked once it is there",
+  async (_, happens, after) => {
+    const marked: (readonly LiveKey[])[] = [];
+    const at = followed((keys) => marked.push(keys));
+    const { asked } = await askedEarly(at);
+    happens(at.latest());
+    await vi.advanceTimersByTimeAsync(after);
+    expect(asked).toEqual(["/api/overview"]);
+    expect(marked).toEqual([]);
+    at.latest()?.say("hello");
+    expect(marked).toEqual([[EVERYTHING]]);
+    at.stop();
+  },
+);
+
+test("a connection after the first reads marks everything: what happened before it is told by nobody", async () => {
   const { since, stop } = await reading(KEYS);
   const every = Object.keys(KEYS).toSorted();
   expect(await since("hello")).toEqual(every);

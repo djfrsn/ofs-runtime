@@ -7,7 +7,12 @@
  * that read says.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactElement, type ReactNode, useState } from "react";
+import {
+  type MouseEventHandler,
+  type ReactElement,
+  type ReactNode,
+  useState,
+} from "react";
 import {
   ActRefused,
   sendTaskAct,
@@ -73,7 +78,8 @@ const rightOf = (rights: TaskRights | undefined, kind: Kind) => {
 };
 
 export function useTaskAct(
-  task: TaskData,
+  /** Which task it is: all a list of tasks has of one too. */
+  task: Pick<TaskData, "id"> & { readonly factory: { readonly id: string } },
   /**
    * Where a refusal is said: under the buttons, or in a toast where there is no place under them.
    * Under buttons that go when the task is not as the page showed it, that refusal is a toast too;
@@ -292,49 +298,67 @@ export function ActButton(props: {
   readonly text: string;
   readonly look?: "primary" | "secondary" | "ghost";
   readonly icon?: ReactNode;
+  /** `small` in a row of a list, where `about` says which row's it is to who does not see it. */
+  readonly size?: "small" | undefined;
+  readonly about?: string | undefined;
   /** Over the command, for a session that may not give it. */
   readonly title: string;
   readonly command: string;
   /** What is asked before a command that is not taken back, or that takes words. */
   readonly ask?: Asked | undefined;
 }) {
-  const { acting, act, text, look = "secondary", icon, ask } = props;
+  const { acting, act, text, look = "secondary", icon, ask, size } = props;
   const [written, write] = useState("");
   const may = acting.may(act.act);
+  const label = (
+    <>
+      {icon}
+      {text}
+      {props.about !== undefined && (
+        <span className="kit-spoken">: {props.about}</span>
+      )}
+    </>
+  );
   // Until the server has said what the session may do, it is off and says nothing: a click then
   // would open the command of a session that may not, under a person who may.
   if (may === undefined)
     return (
-      <Button look={look} aria-disabled>
-        {icon}
-        {text}
+      <Button look={look} size={size} aria-disabled>
+        {label}
       </Button>
     );
   if (may !== true)
     return (
       <CommandButton
         look={look}
+        size={size}
         icon={icon}
         text={text}
+        spoken={props.about}
         title={props.title}
         about={`${may.replace(/\.$/, "")}. ${IN_TERMINAL}`}
         command={props.command}
       />
     );
   const busy = acting.sending !== undefined;
-  const button = (onClick?: () => void) => (
+  const button = (onClick?: MouseEventHandler) => (
     <Button
       look={look}
+      size={size}
       loading={acting.sending === act.act}
       loadingLabel="Sending"
       aria-disabled={busy || undefined}
       onClick={busy ? undefined : onClick}
     >
-      {icon}
-      {text}
+      {label}
     </Button>
   );
-  if (ask === undefined || busy) return button(() => acting.give(act));
+  // The second click of a double click is no second command: in a list whose row went with the
+  // first, it would be given for the row that took its place.
+  if (ask === undefined || busy)
+    return button(({ detail }) => {
+      if (detail < 2) acting.give(act);
+    });
   return (
     <AskedFirst
       written={written}

@@ -7,11 +7,17 @@ import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import {
   type RefObject,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import { followLive, type LiveState } from "../data/live.ts";
+import {
+  type FirstReads,
+  firstReads,
+  followLive,
+  type LiveState,
+} from "../data/live.ts";
 import { markReading } from "../data/reading.ts";
 import { queryClient } from "../data/reads.ts";
 import { staleMarks } from "../data/stale.ts";
@@ -44,7 +50,7 @@ const CONNECTS_WITHIN_MS = 3000;
  * Follows the server's stream for as long as the page is open: it says what to read again. The
  * state is undefined while a page that was just opened still connects.
  */
-function useLive(): LiveState | undefined {
+function useLive(reads: FirstReads): LiveState | undefined {
   const { openStream, now } = useServices();
   const client = useQueryClient();
   const [live, setLive] = useState<LiveState>();
@@ -56,6 +62,7 @@ function useLive(): LiveState | undefined {
     const marks = staleMarks(client);
     const stop = followLive({
       openStream,
+      reads,
       now,
       onState: setLive,
       onStale: marks.mark,
@@ -65,7 +72,7 @@ function useLive(): LiveState | undefined {
       stop();
       marks.stop();
     };
-  }, [client, openStream, now]);
+  }, [client, openStream, reads, now]);
   return live;
 }
 
@@ -91,7 +98,11 @@ function useLinks(): void {
   }, [addresses]);
 }
 
-function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
+function Frame(props: {
+  readonly pages: readonly PageEntry[];
+  readonly reads: FirstReads;
+}) {
+  const { pages, reads } = props;
   const { addresses, openStorage, openSession } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
   const place = readAddress(address);
@@ -109,7 +120,7 @@ function Frame({ pages }: { readonly pages: readonly PageEntry[] }) {
   const home = factory?.id ?? all[0]?.id;
   const [opened, turnGroup] = useOpenGroup(openSession, viewed?.id, home);
 
-  const live = useLive();
+  const live = useLive(reads);
   useLinks();
   useNewPage(area, path);
   useGateNews(data?.gates, factory?.id);
@@ -176,13 +187,18 @@ export function Shell(props: {
 }) {
   const { services, pages = BUILT_PAGES } = props;
   const [client] = useState(queryClient);
+  const [reads] = useState(firstReads);
+  const held = useMemo(
+    () => ({ ...services, ask: reads.held(services.ask) }),
+    [services, reads],
+  );
   useEffect(() => markReading(client, document.documentElement), [client]);
   return (
     <CSPProvider disableStyleElements>
       <QueryClientProvider client={client}>
-        <ServicesProvider value={services}>
+        <ServicesProvider value={held}>
           <ToastProvider>
-            <Frame pages={pages} />
+            <Frame pages={pages} reads={reads} />
           </ToastProvider>
         </ServicesProvider>
       </QueryClientProvider>
