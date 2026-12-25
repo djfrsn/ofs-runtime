@@ -44,9 +44,9 @@ const Kept = ({ branch }: { readonly branch: string | undefined }) =>
   );
 
 /** What a delegate is asked before a retry. A person's goes at once. */
-const RETRY_ASK: Asked = {
+const retryAsk = (status: TaskData["status"]): Asked => ({
   title: "Retry this task?",
-  description: "It goes on from the step that failed.",
+  description: `It goes on from the step ${status === "cancelled" ? "it was cancelled in" : "that failed"}.`,
   words: {
     label: "Note (optional)",
     hint: "Kept in the task's log with the retry.",
@@ -55,7 +55,7 @@ const RETRY_ASK: Asked = {
     most: 100_000,
     act: (note) => ({ act: "retry", note }),
   },
-};
+});
 
 /** The board's button that runs the task again from where it stopped. */
 function Retry(props: {
@@ -63,28 +63,16 @@ function Retry(props: {
   readonly acting: TaskActing;
 }) {
   const { stage, id, status } = props.task;
-  const text = stage === undefined ? "Retry" : `Retry from ${stage}`;
-  const icon = <RecordIcon name="play" />;
-  // `ofs retry` takes a failed task only: for a cancelled one the button is drawn, and off.
-  if (status !== "failed")
-    return (
-      <NotBuiltButton
-        look="primary"
-        icon={icon}
-        text={text}
-        about="retry a task that was cancelled"
-      />
-    );
   return (
     <ActButton
       acting={props.acting}
       act={{ act: "retry" }}
       look="primary"
-      icon={icon}
-      text={text}
+      icon={<RecordIcon name="play" />}
+      text={stage === undefined ? "Retry" : `Retry from ${stage}`}
       title="Retry the task"
       command={retryCommand(id)}
-      ask={props.acting.delegate === undefined ? undefined : RETRY_ASK}
+      ask={props.acting.delegate === undefined ? undefined : retryAsk(status)}
     />
   );
 }

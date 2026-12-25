@@ -155,6 +155,24 @@ export const BENCH: PageBench = new Map([
     },
   ],
   ["cancelled", { name: "Cancelled", ...STATES.cancelled }],
+  [
+    "cancelled-person",
+    { name: "Cancelled: a person may retry", ...COMMAND_STATES.cancelled },
+  ],
+  [
+    "cancelled-delegate",
+    {
+      name: "Cancelled: as a delegate",
+      ...COMMAND_STATES.cancelledDelegate,
+    },
+  ],
+  [
+    "cancelled-delegate-given",
+    {
+      name: "Cancelled: a delegate may retry",
+      ...COMMAND_STATES.cancelledGiven,
+    },
+  ],
   ["resolved", { name: "Failed, and marked resolved", ...STATES.resolved }],
   ["complete", { name: "Completed", ...STATES.complete }],
   [

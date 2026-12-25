@@ -1,8 +1,7 @@
 /**
  * A person's commands for a task given by clicks, in a real browser on the real server over a
- * scratch home: continuing and cancelling a held task, retrying and resolving a failed one, a
- * message to a worker, and a
- * server that only reads. What was written is read from the task's log.
+ * scratch home: continuing and cancelling a held task, retrying and resolving a failed one,
+ * retrying a cancelled one, a message to a worker, and a server that only reads. What was written is read from the task's log.
  */
 import { join } from "node:path";
 import type { Page } from "playwright";
@@ -317,6 +316,29 @@ describe("a failed task, and a server that only reads", () => {
       await shot(page, "retried");
     });
     expect(await logged(again, "task.retried")).toEqual([
+      expect.objectContaining({ channel: "control-room", actor: SAM }),
+    ]);
+  });
+
+  it("a cancelled task is retried by one click, and waits at its gate again", async () => {
+    const s = await scratchTask("click-retry-cancelled", "cancelled");
+    await onTask(s, async ({ page, changing, errors }) => {
+      const retry = page.getByRole("button", { name: "Retry from implement" });
+      await retry.waitFor();
+      await shot(page, "cancelled-retry");
+      await retry.click();
+      await retry.waitFor({ state: "detached" });
+      await expect
+        .poll(() => changing)
+        .toEqual([`POST ${TASK_ACT_PATH}/retry`]);
+      await expect
+        .poll(() => main(page))
+        .not.toContain("Cancelled during implement");
+      await page.getByRole("button", { name: "Cancel task" }).waitFor();
+      expect(errors).toEqual([]);
+      await shot(page, "cancelled-retried");
+    });
+    expect(await logged(s, "task.retried")).toEqual([
       expect.objectContaining({ channel: "control-room", actor: SAM }),
     ]);
   });

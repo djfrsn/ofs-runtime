@@ -41,7 +41,8 @@ export const NUMBER_DEFINITIONS = {
   ...DECISION_DEFINITIONS,
   kickbacks:
     "edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back to be done again, to a stage the task entered no later than the gate's own or after an answer its gate declares as a rework. An answer that takes the next step once more is not one.",
-  retries: "task.retried events: a person made a failed task runnable again.",
+  retries:
+    "task.retried events: a person made a failed or cancelled task runnable again.",
   cancels: "task.cancelled events: a person stopped a task.",
   clean:
     "Of every task that ended in the range (completed, failed or cancelled), the share that completed without needing a person: no act that only exists when something went wrong (an answer to a gate opened at a limit, a retry, a resolution by a person, or work done on the task from outside the factory): a failed or cancelled task counts against it.",

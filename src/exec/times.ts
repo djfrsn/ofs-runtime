@@ -150,6 +150,8 @@ interface Fold {
   current: OpenRow;
   /** Ids of the gates that are open. */
   gates: Set<string>;
+  /** The task is at an end: a gate it left open waits for no answer, until a retry. */
+  ended: boolean;
   running: boolean;
   /** Time of the event before, in milliseconds. */
   last: number | undefined;
@@ -180,7 +182,7 @@ function addElapsed(fold: Fold, at: number): void {
   fold.last = at;
   const row = fold.current;
   row.wallMs += ms;
-  if (fold.gates.size > 0) row.gateMs += ms;
+  if (fold.gates.size > 0 && !fold.ended) row.gateMs += ms;
   else if (fold.running) row.runningMs += ms;
   else row.noRunnerMs += ms;
 }
@@ -235,6 +237,19 @@ function visitOf(fold: Fold, event: EventOf<"stage.ended">): OpenRow {
   );
 }
 
+/**
+ * Whether the task waits for an answer after the event. One that ended at an open gate (cancelled
+ * there) waits for none, until a retry makes it wait again.
+ */
+function applyWaiting(fold: Fold, event: OfsEvent): void {
+  const { type, payload } = event;
+  if (type === "gate.opened" || type === "gate.reopened")
+    fold.gates.add(payload.gateId);
+  else if (type === "gate.answered") fold.gates.delete(payload.gateId);
+  else if (type === "task.retried") fold.ended = false;
+  else if (/^task\.(completed|failed|cancelled)$/.test(type)) fold.ended = true;
+}
+
 /** What the event changes for the time after it: the current row, the gates, the runner. */
 function applyState(fold: Fold, event: OfsEvent): void {
   switch (event.type) {
@@ -258,19 +273,8 @@ function applyState(fold: Fold, event: OfsEvent): void {
     case "runner.stopped":
       fold.running = false;
       break;
-    case "gate.opened":
-      fold.gates.add(event.payload.gateId);
-      break;
-    case "gate.answered":
-      fold.gates.delete(event.payload.gateId);
-      break;
-    // A task that ended at an open gate (cancelled there) waits for no answer any more.
-    case "task.completed":
-    case "task.failed":
-    case "task.cancelled":
-      fold.gates.clear();
-      break;
     default:
+      applyWaiting(fold, event);
       break;
   }
 }
@@ -438,6 +442,7 @@ export function taskTimes(
     visits: [],
     current: before,
     gates: new Set(),
+    ended: false,
     running: false,
     last: undefined,
     openTurn: undefined,

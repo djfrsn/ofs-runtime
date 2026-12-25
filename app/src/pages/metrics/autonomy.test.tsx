@@ -181,7 +181,7 @@ test("the four numbers of a range, and the rows behind them", async () => {
     "6.6tasks in between · higher is better",
   );
   expect(rows("What it needed you for")).toEqual([
-    ["Retried a failed task", "", "21", "0.05"],
+    ["Retried a task", "", "21", "0.05"],
     ["Answered a limit", "", "18", "0.04"],
     ["Merged by hand", "", "16", "0.04"],
     ["Took the work over", "", "9", "0.02"],

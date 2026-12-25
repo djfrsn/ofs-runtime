@@ -84,8 +84,7 @@ A task that failed or was cancelled has a notice over both columns: where it sto
 unit-tests after 3 of 3 attempts"), why, and on which branch its commits stay. Its actions stand in
 the design's order, under the words where they do not fit beside them: **Cancel task** and **Send
 back to** the stage before (both switched off), **Mark resolved**, and **Retry from** the stage. A
-cancelled task has **Retry from** alone, as its board has, switched off: `ofs retry` takes a failed
-task only. The pill of a failed task has a round
+cancelled task has **Retry from** alone, as its board has. The pill of a failed task has a round
 dot, as the board has, and not the kit's square; so has the pill of one that runs or starts, in blue. A task whose work is
 done has one notice instead. **Finished by hand**: who landed it and when, the repository, the commit
 and the pull request, each a link where its address is known, that it counts as finished with help,
@@ -171,7 +170,7 @@ function its command calls:
 
 | Button | Where | What it does |
 | --- | --- | --- |
-| **Retry from** a stage | The notice of a failed task | `ofs retry <task>`, at once for a person. A delegate is asked once, and may write a note (`--note`) |
+| **Retry from** a stage | The notice of a failed or cancelled task | `ofs retry <task>`, at once for a person. A delegate is asked once, with words that say which step it goes on from, and may write a note (`--note`) |
 | **Mark resolved** | The notice of a failed task | Opens a form under the notice: a note (required) and a commit (optional, 4 to 40 hexadecimal digits). Its button is off until the note is written; it asks once, then does `ofs resolve <task> --commit <sha> --note '<note>'` |
 | **Yes, it's finished** | The question of a task that looks finished | `ofs resolve <task> --confirm <sha>`, at once, with the whole id of the commit on the page |
 | **No, it isn't** | The same question | `ofs resolve <task> --refuse <sha>`, at once, with the same id |
@@ -208,7 +207,6 @@ the tooltip "Not built yet":
 | The mark before a changed file | The view of the [files a task changed](#the-commits-and-the-changed-files) | Open the lines of that file |
 | **Open full output** | A gate that waits | All of what the stage gave the gate |
 | **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage the person picks. The runtime has no such command: a task goes back only along an answer its gate declares, and those answers are choices of the form already |
-| **Retry from** a stage | The notice of a cancelled task | The design has it; `ofs retry` takes only a task that failed |
 | **Cancel task** | The notice of a failed task | The design has it; `ofs cancel` takes only a task that has not ended |
 | **Show output** | Under an attempt that did not end well | The output of the check or the turn. The task's answer does not carry it |
 | **Open on GitHub** | The notice of a task that was finished by hand or found, and the commit of one that looks finished | Open the commit. It is a link where the task has a pull request |

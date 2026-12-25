@@ -335,13 +335,44 @@ test("a person retries a failed task from its notice, and the notice is gone onc
   expect(screen.queryByRole("button", { name: /^Retry from/ })).toBeNull();
 });
 
+test("a cancelled task is retried from its notice: a person's at once, a delegate's after the question", async () => {
+  const retried = ["/api/act/task/retry", { task: "t-stop1" }];
+  const person = await open("cancelled-person");
+  fireEvent.click(named("Retry from implement"));
+  await pass();
+  expect(person.sent).toEqual([retried]);
+  expect(screen.queryByRole("button", { name: /^Retry from/ })).toBeNull();
+  expect(main().textContent).not.toContain("Cancelled during");
+  cleanup();
+  const delegate = await open("cancelled-delegate-given");
+  fireEvent.click(named("Retry from implement"));
+  await pass();
+  expect(delegate.sent).toEqual([]);
+  expect(screen.getByRole("dialog").textContent).toContain(
+    "It goes on from the step it was cancelled in.",
+  );
+  fireEvent.click(inDialog(/^Retry from/));
+  await pass();
+  expect(delegate.sent).toEqual([retried]);
+});
+
+test("a session that may not retry a cancelled task has the command to copy, with the reason", async () => {
+  const server = await open("cancelled-delegate");
+  fireEvent.click(named("Retry from implement"));
+  await pass();
+  const shown = screen.getByRole("dialog").textContent;
+  expect(shown).toContain('no rule of delegate "foreman-bot" gives it retry');
+  expect(shown).toContain("ofs retry t-stop1");
+  expect(server.sent).toEqual([]);
+});
+
 test("a retry that comes too late is said in a toast, and the page shows the task as it is", async () => {
   await open("failed-too-late");
   fireEvent.click(named(/^Retry from/));
   await pass();
   expect(document.body.textContent).toContain("The task was not retried");
   expect(document.body.textContent).toContain(
-    "only a failed task can be retried",
+    "only a failed or cancelled task can be retried",
   );
   expect(screen.queryByRole("button", { name: /^Retry from/ })).toBeNull();
 });
