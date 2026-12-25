@@ -241,6 +241,14 @@ it("runs a quick check at the delivery, and the whole one before the review and 
     });
 });
 
+// A task shares the machine, so a budget measured on one is no verdict (docs/dogfood.md, "Budgets
+// are not measured on a task"): the daily run on the forge measures them.
+it("measures no guarantee of this repository on a task", () => {
+  expect(readFileSync(join(FACTORY, "factory.yaml"), "utf8")).not.toContain(
+    "guarantees/check.mjs",
+  );
+});
+
 /** A repository whose `mend.mjs` spares every check, and whether the delivery's check asks it. */
 function sparingRepo(dir: string) {
   const repo = copyRepo(dir, { "factory/land/mend.mjs": "process.exit(0);\n" });

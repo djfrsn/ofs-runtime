@@ -118,7 +118,9 @@ node quality/time.ts weights reports/<run>/vitest-report.json
 issue once. To run one runner's share: `npx vitest run --config vitest.browser.config.ts
 --shard=3/4`. Because a file is what a runner gets, a file that grows long is split by what it
 checks (`sections.test.ts`, `sections-dark.test.ts` and `sections-moves.test.ts` were one file
-of 300 seconds).
+of 300 seconds), and one that makes the same check of every section is split by the sections: the
+check in dark is in `sections-dark.test.ts` and `sections-dark-second.test.ts`, half of the list
+each (D-dark-halves-1).
 
 ## What it checks
 
@@ -192,8 +194,9 @@ test reads the checkout's existing `dist/`, which the tests leave untouched.
 
 `npm run startup` (`scripts/startup-time.mjs`) reports wall-clock times for `node -e 0`,
 `ofs --version`, `ofs --help` and `ofs tasks` over several runs, on a scratch home it builds
-itself with three queued tasks. **It fails nothing**, and no check of a pull request may rest on it.
-`guarantees.yaml` holds its medians to a wide limit once a day ([`stress.md`](stress.md)).
+itself with three queued tasks. **No time fails it**, only a command that does not run, and no check
+of a pull request may rest on it. `guarantees.yaml` holds its medians to a wide limit
+once a day ([`stress.md`](stress.md)).
 
 Measured with that script on macOS (Node 24.18.1), 9 runs each, the two builds one after the
 other so that both saw the same machine. It was **not a quiet machine**: the load average was
