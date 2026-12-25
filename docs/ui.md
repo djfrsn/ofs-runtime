@@ -544,12 +544,13 @@ proposed that wait at this gate, else those in force) and the answers that may c
 is asked of the rule the answer itself is held to (`criteriaRefusalAt` in
 `src/exec/rework-criteria.ts`), so the form and the route cannot disagree. `GET
 /api/session/task/<task id>` says what this session may do with one task: for each act
-(`cancel`, `retry`, `resolve`, `confirm`, `refuse`, `accept`, `say`) whether it may, with the reason
+(`cancel`, `retry`, `resolve`, `confirm`, `refuse`, `accept`, `say`, `rename`) whether it may, with the reason
 when not. A person may do all of them. A delegate may accept where `delegates.<name>.accept` in the
 machine config names the task's factory (the check of `ofs accept --as`, made by the same function,
 `acceptEntryOf`), and may cancel, retry, resolve and write where a rule of
 `delegates.<name>.commands` gives it that command there (the check of `ofs <command> --as`, made by
-the same function, `delegateCommandRule`); `confirm` and `refuse` go with `resolve`. Whether
+the same function, `delegateCommandRule`); `confirm` and `refuse` go with `resolve`. `rename` goes by none
+of these: whoever may start a task from this control room may rename one. Whether
 the task is in a state that takes the command is not said here: the runtime says it when the
 command is given. All three only read.
 
@@ -589,20 +590,20 @@ its sentence, an unknown factory 404, each with the `ofs run --detach` command f
 needs one is started from a terminal.
 
 **A person's commands for a task** are `POST /api/act/task/cancel`, `.../retry`, `.../resolve`,
-`.../confirm`, `.../refuse`, `.../accept` and `.../say`, behind the same checks. The address names the command, and a body that names one is
+`.../confirm`, `.../refuse`, `.../accept`, `.../say` and `.../rename`, behind the same checks. The address names the command, and a body that names one is
 refused. The body is `task` (its id or its ticket key) and what the command takes: `reason` for a
 cancel, `note` for a retry, `note` (required) and `commit` (4 to 40 hexadecimal digits) for a
 resolve, `commit` (the whole id of the one the person was shown) for a confirm and a refuse, which
 answer [a near match](cli.md#a-near-match), `text` (the exact words) and `to` (a worker; without it the one `ofs say` would choose) for
-a message. Each goes through the function its command calls (`cancelTask`, `retryTask`,
-`resolveTask`, `answerNearMatch`, `acceptFactoryChange`, `sendMessage`; for a delegate those of the
+a message, `name` for a rename (an empty one takes the name away). Each goes through the function its command calls (`cancelTask`, `retryTask`,
+`resolveTask`, `answerNearMatch`, `acceptFactoryChange`, `sendMessage`, `renameTask`; for a delegate those of the
 same commands with `--as`, in `src/runtime/delegate-commands.ts` and `delegate-accept.ts`), so the
-log holds what `ofs cancel`, `ofs retry`, `ofs resolve`, `ofs accept` and `ofs say` write, with `channel:
+log holds what `ofs cancel`, `ofs retry`, `ofs resolve`, `ofs accept`, `ofs say` and `ofs rename` write, with `channel:
 "control-room"` and the actor's `via: "control-room"`. The answer is the task's id, its factory's
 id, its status and `runnerAlive`. A session that is nobody, and a delegate whose rules do not
 give it the command or accepting for the factory, is answered 403; a task or a worker that is not there 404; a
 task that is not in a state for the command (one that ended, one that did not fail, one with no
-change to accept, one with no near match that waits or with another commit than the one named) and a message without words 409, in the runtime's sentence; factory files that do not validate 422. Every
+change to accept, one with no near match that waits or with another commit than the one named) and a message without words 409, in the runtime's sentence; factory files that do not validate, and a name that is not one, 422. Every
 refusal carries the command for a terminal, and none names a folder of this machine.
 
 The server continues no task after a retry or an accept: a runner does, and without one the task

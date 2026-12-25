@@ -114,6 +114,38 @@
       }
     },
     {
+      "name": "rename_task",
+      "description": "Change the name of a task, the label people see, in any state of the task; an empty name takes it away. It changes nothing the task does, and neither its ticket nor its branch.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Task id, e.g. t-k3m9qa, or a ticket key that exactly one task of the registered factories carries, e.g. 0.2.5-2 (these tools take no factory, so a key two factories use names neither task)"
+          },
+          "name": {
+            "type": "string",
+            "description": "The new name, one line of at most 100 characters. An empty one takes the name away, and the task is known by its ticket or its request again."
+          }
+        },
+        "required": [
+          "task",
+          "name"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
       "name": "get_task",
       "description": "Read one task: status and what it means, position (scope, phase, stage), the open gate if any (question, what was presented, allowed answers, and the command the human runs), accepted outputs so far, the failure reason, and the cost the agents reported. Read only.",
       "inputSchema": {

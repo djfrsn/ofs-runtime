@@ -1,7 +1,7 @@
 /**
- * The MCP tools: start a task and read state. Nothing here answers a gate, cancels or retries a
- * task, registers a factory or changes the machine config; those act for the human and are
- * only in the CLI (`src/runtime/human.ts`), which this module does not import.
+ * The MCP tools but `rename_task` (`rename-tool.ts`): start a task and read state. None answers a
+ * gate, cancels or retries a task, registers a factory or changes the machine config; those act for
+ * the human and are only in the CLI (`src/runtime/human.ts`), which this module does not import.
  */
 import { z } from "zod";
 import { taskTicket } from "../deliver/state.js";
@@ -76,7 +76,7 @@ function repoText(r: RepoRef): string {
 // Schemas
 // ---------------------------------------------------------------------------
 
-const taskId = z
+export const taskId = z
   .string()
   .min(1)
   .describe(

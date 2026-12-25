@@ -69,6 +69,15 @@ export interface TaskPayloadMap {
     actor?: Actor;
   };
   "task.resolved": TaskResolvedPayload;
+  /** `ofs rename`: the newest one says the name; without `name` it was taken away. */
+  "task.renamed": {
+    name?: string;
+    /** `human` for a person, else `agent`. */
+    by: string;
+    channel: string;
+    interactive?: boolean;
+    actor?: Actor;
+  };
   "task.intervened": TaskIntervenedPayload;
   /** Reserved: a human changing the position or outputs by hand. Not written by this version. */
   "task.override": {

@@ -56,6 +56,7 @@ export function isTerminalStatus(
 /** Event types that change a number of `TaskFacts`. Readers may fetch only these. */
 export const FACT_EVENT_TYPES: readonly string[] = [
   "task.created",
+  "task.renamed",
   "step.committed",
   "task.cancelled",
   "task.retried",
@@ -105,7 +106,7 @@ export interface TaskFacts {
    * reader built on the index has it without a second read of the log.
    */
   ticket?: string;
-  /** The friendly name of the task, from `task.created` (`ofs run --name`); folded as the key is. */
+  /** The friendly name of the task (`ofs run --name`, `ofs rename`), the newest; folded as the key is. */
   name?: string;
   /**
    * The poll trigger that started the task, from `task.created`: its automation and the key of the
@@ -180,6 +181,13 @@ function foldTaskCreated(facts: TaskFacts, event: NumbersEvent): void {
   setStatus(facts, "queued", event.time);
 }
 
+/** `task.renamed`: the name from then on, or none. */
+function foldTaskRenamed(facts: TaskFacts, event: NumbersEvent): void {
+  const name = textOf(fieldsOf(event.payload)["name"]);
+  if (name === undefined) delete facts.name;
+  else facts.name = name;
+}
+
 /** `visit.counted`: the highest visit number of the stage. */
 function foldVisitCounted(facts: TaskFacts, event: NumbersEvent): void {
   const visit = numberOf(fieldsOf(event.payload)["visit"]);
@@ -221,6 +229,9 @@ export function foldTaskFacts(
   switch (event.type) {
     case "task.created":
       foldTaskCreated(facts, event);
+      break;
+    case "task.renamed":
+      foldTaskRenamed(facts, event);
       break;
     case "step.committed": {
       const status = fieldsOf(event.payload)["status"];

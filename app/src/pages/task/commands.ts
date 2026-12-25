@@ -8,6 +8,8 @@ export const shellWord = (word: string) =>
 
 export const retryCommand = (task: string) => `ofs retry ${task}`;
 export const cancelCommand = (task: string) => `ofs cancel ${task}`;
+/** `ofs rename`, with the place of the new name. */
+export const renameCommand = (task: string) => `ofs rename ${task} '…'`;
 export const acceptCommand = (task: string) => `ofs accept ${task}`;
 
 /** The answers to a near match: each names the commit it is about. */

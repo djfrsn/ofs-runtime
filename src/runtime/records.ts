@@ -5,6 +5,7 @@
  */
 import {
   DELIVER_LOG_TYPES,
+  LABEL_LOG_TYPES,
   taskArtifacts,
   taskDelivery,
   taskLabels,
@@ -308,9 +309,9 @@ export function storedTicket(store: Store, taskId: string): string | undefined {
   return taskTicket(store.eventsOf(taskId, ["task.created"]));
 }
 
-/** The ticket key and the friendly name of a task, read from its `task.created`. */
+/** The ticket key and the friendly name of a task, read from its log. */
 export function storedLabels(store: Store, taskId: string): TaskLabels {
-  return taskLabels(store.eventsOf(taskId, ["task.created"]));
+  return taskLabels(store.eventsOf(taskId, LABEL_LOG_TYPES));
 }
 
 export function gateSummary(

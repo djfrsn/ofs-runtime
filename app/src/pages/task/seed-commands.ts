@@ -33,7 +33,7 @@ const noRuleFor = (command: string, action: string): Right => ({
   reason: `refusing to ${action} as foreman-bot: no rule of delegate "foreman-bot" gives it ${command} in factory storefront. The rule that would allow it, which a person declares in config.yaml (docs/config.md): delegates.foreman-bot.commands: [{ factory: storefront, commands: [${command}] }].`,
 });
 const NO_RESOLVE = noRuleFor("resolve", "resolve a task");
-/** A delegate the machine config gives nothing for this factory's tasks. */
+/** A delegate the machine config gives nothing for this factory's tasks: it may start and rename. */
 export const NO_RULE: TaskRights = {
   cancel: noRuleFor("cancel", "cancel a task"),
   retry: noRuleFor("retry", "retry a task"),
@@ -41,6 +41,7 @@ export const NO_RULE: TaskRights = {
   confirm: NO_RESOLVE,
   refuse: NO_RESOLVE,
   say: noRuleFor("say", "write to a task"),
+  rename: { may: true },
   accept: {
     may: false,
     reason:
@@ -131,7 +132,20 @@ const RUN_STOPPED: View = {
   finishedAt: minutesAgo(0),
 };
 
+/** The running task once it has another name. */
+const RENAMED: View = { ...RUNNING, name: "Search index, rebuilt" };
+/** What the runtime says of a name that is too long. */
+const NOT_A_NAME: Refused = {
+  error: "a name is at most 100 characters, and this one has 104",
+  command: `ofs rename ${RUNNING.id} 'Search index'`,
+};
+
 export const COMMAND_STATES = {
+  renamed: commanding(STATES.running, RUNNING, PERSON, ALL, taken(RENAMED)),
+  renameRefused: commanding(STATES.running, RUNNING, PERSON, ALL, {
+    status: 422,
+    says: NOT_A_NAME,
+  }),
   running: commanding(STATES.running, RUNNING, PERSON, ALL, taken(RUN_STOPPED)),
   runningDelegate: commanding(STATES.running, RUNNING, DELEGATE, ACCEPT_ONLY),
   runningGiven: commanding(

@@ -4,7 +4,9 @@
  * reviews, `?view=review`, its evidence sheet, `?view=sheet`, its commits,
  * `?view=commits`, or the files it changed, `?view=files`), or one visit of a stage in
  * depth (`?stage=<n>`: its place among the task's visits). An event has an address of its own
- * (`/<factory>/tasks/<task>/events/<event>`), which opens the visit the event is of.
+ * (`/<factory>/tasks/<task>/events/<event>`), which opens the visit the event is of. Beside a view
+ * stands the tab of the card about the task, `?side=artifacts` or `?side=metadata`, said only where
+ * it is not the one the view opens with.
  */
 import { useCallback, useSyncExternalStore } from "react";
 import { taskAddress } from "../../shell/address.ts";
@@ -21,13 +23,34 @@ const VIEWS = [
 ] as const;
 type TaskView = (typeof VIEWS)[number];
 
+const SIDES = ["artifacts", "metadata"] as const;
+export type TaskSide = (typeof SIDES)[number];
+
+/** The views that are opened from the list of artifacts, which opens with them. */
+const IN_ARTIFACTS: ReadonlySet<TaskView> = new Set<TaskView>([
+  "documents",
+  "review",
+  "sheet",
+  "commits",
+  "files",
+]);
+
 export interface TaskPlace {
   readonly view: TaskView;
   /** The document that is open. */
   readonly doc: string | undefined;
   /** The visit that is open in depth. */
   readonly stage: number | undefined;
+  /** The tab beside it that the address names; `sideOf` says which is shown. */
+  readonly side: TaskSide | undefined;
 }
+
+const sideWith = (view: TaskView): TaskSide =>
+  IN_ARTIFACTS.has(view) ? "artifacts" : "metadata";
+
+/** The tab that is shown beside a place: the one its address names, or the one its view opens with. */
+export const sideOf = ({ view, side }: TaskPlace): TaskSide =>
+  side ?? sideWith(view);
 
 const HERE = "http://control-room.invalid";
 
@@ -39,6 +62,7 @@ export function readTaskPlace(address: string): TaskPlace {
   return {
     view: view ?? "timeline",
     doc: searchParams.get("doc") ?? undefined,
+    side: SIDES.find((one) => one === searchParams.get("side")),
     stage: /^[1-9]\d{0,5}$/.test(stage) ? Number(stage) : undefined,
   };
 }
@@ -51,21 +75,33 @@ export function taskPlaceAddress(
 ): string {
   const search = new URLSearchParams();
   if (place.stage !== undefined) search.set("stage", String(place.stage));
-  else if (place.view !== undefined && place.view !== "timeline") {
-    search.set("view", place.view);
-    if (place.doc !== undefined) search.set("doc", place.doc);
+  else {
+    const { view = "timeline", doc, side } = place;
+    if (view !== "timeline") {
+      search.set("view", view);
+      if (doc !== undefined) search.set("doc", doc);
+    }
+    if (side !== undefined && side !== sideWith(view)) search.set("side", side);
   }
   const said = search.toString();
   return taskAddress(factory, task) + (said === "" ? "" : `?${said}`);
 }
 
-/** Where the reader is, read again at every change of the address, and the way to another place. */
+/**
+ * Where the reader is, read again at every change of the address, and the way to another place,
+ * which keeps the tab that is shown beside it unless it names one.
+ */
 export function useTaskPlace(factory: string, task: string) {
   const { addresses } = useServices();
   const address = useSyncExternalStore(addresses.follow, addresses.current);
   const go = useCallback(
     (place: Partial<TaskPlace>) =>
-      addresses.go(taskPlaceAddress(factory, task, place)),
+      addresses.go(
+        taskPlaceAddress(factory, task, {
+          side: sideOf(readTaskPlace(addresses.current())),
+          ...place,
+        }),
+      ),
     [addresses, factory, task],
   );
   return [readTaskPlace(address), go] as const;
