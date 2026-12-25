@@ -18,7 +18,7 @@ export const REPOSITORY_RULES = {
   "app/src/pages/registry.test.tsx": "each folder is a page, listed nowhere",
   "test/app/server.test.ts": "one module of the page's server knows the stores",
   "test/cli/packed.test.ts": "the package imports only what it declares",
-  "test/cli/startup.test.ts": "how many modules each command loads",
+  "test/cli/startup.test.ts": "which areas of src/ each command loads",
   "test/docs.test.ts": "the documents' links, titles and lists",
   "test/guarantees/docs.test.ts": "what guarantees/ imports and its document",
   "test/hermetic-env.test.ts": "no test reads an agent's marker",
