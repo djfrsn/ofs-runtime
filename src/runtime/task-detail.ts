@@ -51,6 +51,7 @@ import {
   type TurnCostTotals,
   type TurnEffort,
 } from "../exec/turn-cost.js";
+import { agentTimeOf, type AgentTime } from "../model/agent-time.js";
 import type { Json } from "../model/types.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import {
@@ -175,6 +176,17 @@ export interface TaskDetail extends TaskSummary {
    */
   reportedEffort?: TurnEffort[];
   /**
+   * How long the task's completed agent turns took together, judge turns included, and how many of
+   * them recorded no time. Absent when the caller asked for no effort of each turn
+   * (`TaskDetailOptions.reportedEffort`): the control room folds it from the events, as the cost.
+   */
+  agentTime?: AgentTime;
+  /**
+   * From the start of the task (`task.created`) to its end, or to now while it has none, waiting
+   * included. There when `agentTime` is.
+   */
+  durationMs?: number;
+  /**
    * The findings of the last run of a check or a command stage that declares `findings: true`
    * (docs/guarantees.md), and how many such runs the task has had. Absent for a task without any.
    */
@@ -246,8 +258,8 @@ export interface TaskDetailOptions {
   /** `false` skips the cost sum, which reads every turn's full transcript. */
   transcriptCost?: boolean;
   /**
-   * `false` skips the effort of each turn and the refused requests, which read every completed
-   * turn's event and every decided request's.
+   * `false` skips the effort and the time of each turn and the refused requests, which read every
+   * completed turn's event and every decided request's.
    */
   reportedEffort?: boolean;
   /** The machine's limit for a gate's note; the default of `gate-note-types.ts` without it. */
@@ -291,11 +303,33 @@ function nothingDelivered(
   return nothing === undefined ? {} : { nothingDelivered: nothing };
 }
 
-/** Adds what the task's turns say: the effort of each, and the requests that were refused. */
-function noteTurns(detail: TaskDetail, store: Store): void {
-  detail.reportedEffort = turnEfforts(
-    store.eventsOf(detail.id, ["turn.completed", "turn.corrected"]),
+/** The event that ends a task, whichever end it reaches. */
+const END_EVENTS = ["task.completed", "task.failed", "task.cancelled"] as const;
+
+/** From the creation of the task to the end it is at, or to `now` while it is at none. */
+function taskDuration(store: Store, task: TaskRecord, now: number): number {
+  const ended = TERMINAL_STATUSES.includes(task.status)
+    ? store.eventsOf(task.id, END_EVENTS).at(-1)?.time
+    : undefined;
+  const end = ended === undefined ? now : Date.parse(ended);
+  return Math.max(0, end - task.createdAt);
+}
+
+/** Adds what the task's turns say: the effort of each, their time, and the requests refused. */
+function noteTurns(
+  detail: TaskDetail,
+  store: Store,
+  task: TaskRecord,
+  now: number,
+): void {
+  const turns = store.eventsOf(detail.id, ["turn.completed", "turn.corrected"]);
+  detail.reportedEffort = turnEfforts(turns);
+  detail.agentTime = agentTimeOf(
+    turns.flatMap((turn) =>
+      turn.type === "turn.completed" ? [turn.payload] : [],
+    ),
   );
+  detail.durationMs = taskDuration(store, task, now);
   const refusals = taskRefusals(store, detail.id);
   if (refusals !== undefined) detail.refusals = refusals;
 }
@@ -376,7 +410,7 @@ export function taskDetail(
   if (proposal !== undefined) detail.criteriaProposal = proposal;
   if (change !== undefined || proposal !== undefined)
     detail.criteriaHistory = criteriaHistory(criteriaEvents);
-  if (options.reportedEffort !== false) noteTurns(detail, store);
+  if (options.reportedEffort !== false) noteTurns(detail, store, task, now);
   if (options.transcriptCost === false) return detail;
   detail.cost = sumTurnCosts(store.turns(task.id).map((turn) => turn.usage));
   return detail;

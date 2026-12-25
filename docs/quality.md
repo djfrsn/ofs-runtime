@@ -529,8 +529,11 @@ set the speed. So:
   (`process.env`, a stubbed global, a spy on a class, a signal); one that does stays outside.
   One that uses `expect.poll` takes `expect` from its context (`async ({ expect }) => …`): the
   imported one fails when a test beside it has just ended.
-  With `describe(name, BESIDE, …)` (`test/helpers/beside.ts`) they run one after another on Windows,
-  where starting the programs is what takes the time. There such a file gets faster with fewer
+  With `describe(name, BESIDE, …)` (`test/helpers/beside.ts`) they run beside each other only on
+  the forge, where a runner has one run of the suite to itself. On a machine that runs the suites
+  of several tasks at once they run one after another: beside each other they ran out of their
+  time there, and the check of a task failed on tests its change had not touched. They also run
+  one after another on Windows, where starting the programs is what takes the time. There such a file gets faster with fewer
   programs, or split in two, so that another worker or runner can take a part.
 - A test that starts the built CLI takes it from `useBuiltCli` (`test/helpers/built-cli.ts`). At
   least one test of each behaviour runs `modules`, the entry as it ships. The others may run

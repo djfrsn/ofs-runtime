@@ -72,6 +72,13 @@ interface Scenario {
 const NumberedEvent = z.looseObject({ n: z.number() });
 
 /**
+ * The digest of a kept text that names a gate's id, which `normalizeEvents` has written as `G1`:
+ * ids are random, so it differs from run to run. The text itself and its size are still compared.
+ */
+const GATE_TEXT_DIGEST =
+  /"sha256":"[0-9a-f]{64}",(?="size":\d+,"text":"(?:[^"\\]|\\.)*`G\d+`)/g;
+
+/**
  * What must survive a crash: everything except runner bookkeeping, error records and
  * `turn.started`. A crash mid-turn leaves a `turn.started` without its `turn.completed`; the turn
  * is asked again and writes a second one, which `startedTurns` counts.
@@ -88,7 +95,9 @@ function comparable(events: OfsEvent[]): unknown[] {
     const { n: _n, ...rest } = NumberedEvent.parse(e);
     // Each scenario's factory has its own name, so `task.created` records another digest.
     return JSON.parse(
-      JSON.stringify(rest).replace(/,?"factoryDigest":"[0-9a-f]{64}"/, ""),
+      JSON.stringify(rest)
+        .replace(/,?"factoryDigest":"[0-9a-f]{64}"/, "")
+        .replaceAll(GATE_TEXT_DIGEST, ""),
     );
   });
 }

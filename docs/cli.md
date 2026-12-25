@@ -1359,8 +1359,19 @@ nothing and could not be estimated says `cost: not reported (3 turns)` — never
 ([`events.md`](events.md#what-a-turn-cost)). With `--json` the same is the `cost` field
 (`reportedUsd?`, `estimatedUsd?`, `turns`, `reported`, `estimated`, `notReported`).
 
+The line after the cost is how long the agents worked: `agent time: 1.4h over 5 turns, 38m of it in
+tool calls; 1 turn recorded no time; 3.2h from start to end`. It is the sum over the task's completed
+turns, judge turns included, and beside it the time from the task's creation to its end, waiting
+included (`from start to now` for a task that has not ended). Under an hour a time is in minutes. A turn
+with no recorded duration (in an older log, or the turn of a scorer) is counted and adds no time; when no turn has one the
+line says `not recorded (3 turns)`, and a task with no turn has no such line. With `--json` these are
+the fields `agentTime` (`ms` and `toolMs`, null when no turn recorded one, `turns`, `notRecorded`) and
+`durationMs`. `--times` (below) also counts turns that never returned, so its agent time can be
+higher. The same figure for a whole factory over a range is on the control room's Metrics page and in
+`GET /api/spend` ([`ui/metrics.md`](ui/metrics.md#agent-hours)); no command prints it.
+
 The **reasoning effort** the agents reported for the task's turns is counted on the line after
-the cost, most turns first: `reported effort: medium (default) on 12 turns, not reported on 2
+that, most turns first: `reported effort: medium (default) on 12 turns, not reported on 2
 turns`, followed by one line per completed turn in log order,
 `    #42 stage implement, visit 1, attempt 1: claude-code/opus, effort high (selected)`, the
 number being the turn's `turn.completed` in `ofs log` (a gate turn names its gate,

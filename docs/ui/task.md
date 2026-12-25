@@ -65,7 +65,7 @@ any other ([Starting and stopping the runner](dashboard.md#starting-and-stopping
 On the right: a card of **facts** (status, who started it, the stage under its scopes, the attempt
 under way or the attempts of the last visit, and the visits, with their limits, the gates that were
 answered while the task runs, how often people stepped in and who ("3 · sam"; notes are counted apart), when it was finished or resolved and the commit, the worker and its model, the branch, the pull request, the digest
-of the factory's files with "changed since" when they changed, the cost, when it started and ended),
+of the factory's files with "changed since" when they changed, the cost, the **agent time**, when it started and ended),
 and **the path through the blueprint**: every stage and gate in the blueprint's order, nested scopes
 indented (a gate that has the name of its stage is no row of its own, and the stage's row is the one
 that waits), with a green dot for what is passed, a yellow square with a ring where the task waits or is
@@ -74,6 +74,11 @@ a person landed the end has a grey dot, and a line under the path says what that
 the person did is not recorded, so no other dot changes. When
 the factory's files cannot be read or do not validate the path says "Not available", and the stages
 that are not started are left out.
+
+**Agent time**, after "Cost so far", is how long the task's agent turns took together, judge turns
+included: `38m`, and from an hour on `1.4h`. How long a task that ended took
+from its start to its end is in the row "Ended". Where a turn recorded no time it says so (`≥ 34m · one turn recorded no time`), and a task
+without a turn has "None recorded".
 
 A task that failed or was cancelled has a notice over both columns: where it stopped ("Failed at
 unit-tests after 3 of 3 attempts"), why, and on which branch its commits stay. Its actions stand in

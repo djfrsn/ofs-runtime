@@ -1,6 +1,13 @@
 /** Made-up answers for a task that has just begun, or goes on after a gate. Every name is made up. */
 import { madeUpCost, minutesAgo } from "../../data/made-up.ts";
-import { DONE_VISITS, made, planGate, task, visit } from "./seed.ts";
+import {
+  DONE_VISITS,
+  made,
+  madeUpTime,
+  planGate,
+  task,
+  visit,
+} from "./seed.ts";
 
 /** A runner has taken it, and no stage has begun. */
 const STARTING = task("t-start1", {
@@ -11,6 +18,7 @@ const STARTING = task("t-start1", {
   visits: {},
   cost: madeUpCost(null),
   durationMs: 0,
+  agentTime: madeUpTime(null),
 });
 
 /** It goes on after a gate was answered. */

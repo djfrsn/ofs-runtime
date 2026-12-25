@@ -51,6 +51,42 @@ const partly = (
 
 const NO_COST = reported(null, 0);
 
+/** The stages of the made-up factory, with the share of the agents' time each took. */
+const STAGES: readonly (readonly [stage: string, share: number])[] = [
+  ["implement", 0.7],
+  ["review", 0.2],
+  ["plan", 0.1],
+];
+
+/** The time of the range's turns, some of which may have recorded none, and that by stage. */
+function agentTime(turns: number, days: number, notRecorded: number) {
+  const byStage = STAGES.map(([stage, share], at) => {
+    const silent = at === 0 ? notRecorded : 0;
+    const of = Math.round(turns * share);
+    const ms = (of - silent) * 540_000;
+    return { stage, ms, toolMs: ms / 4, turns: of, notRecorded: silent };
+  });
+  const sum = (key: "ms" | "toolMs" | "turns" | "notRecorded") =>
+    byStage.reduce((all, stage) => all + stage[key], 0);
+  return {
+    ms: sum("ms"),
+    toolMs: sum("toolMs"),
+    turns: sum("turns"),
+    notRecorded: sum("notRecorded"),
+    days,
+    byStage,
+  };
+}
+
+const NO_TIME = {
+  ms: null,
+  toolMs: null,
+  turns: 0,
+  notRecorded: 0,
+  days: 0,
+  byStage: [],
+};
+
 const ids = (count: number, from = 0) =>
   Array.from(
     { length: count },
@@ -178,6 +214,12 @@ function spend(range: Range, made: Made = {}): SpendResponse {
     },
     factory: FACTORY,
     workers: WORKERS,
+    agentTime: agentTime(
+      weeks.length * 62,
+      // Nobody worked at the weekends of the made-up weeks.
+      Math.ceil((DAYS[range] * 5) / 7),
+      whole ? 0 : 12,
+    ),
     weeks: weeks.map(([weekSpend, count, each], at) => {
       const merged = made.noMerge ? 0 : count;
       return {
@@ -274,6 +316,8 @@ const DEFINITIONS = {
   mergedPerThousand: "1,000 divided by the cost for each merged pull request.",
   agentHours:
     "The time of every agent turn of the merged tasks, divided by the number of merged tasks.",
+  agentTime:
+    "The time of every agent turn that returned in the range, judge turns included. It is the agents' time, not a person's.",
   completedCost:
     "The cost every agent turn of a completed task reported, for each completed task.",
 };
@@ -318,6 +362,7 @@ const nothing = (range: Range): SpendResponse => {
     ...base,
     ...blank,
     ...(base.previous !== undefined && { previous: blank }),
+    agentTime: NO_TIME,
     weeks: base.weeks.map((week) => ({ ...week, spend: NO_COST })),
     byModel: [],
     rework: { rounds: 0, tasks: [], cost: NO_COST },

@@ -15,7 +15,7 @@ import {
   type FigureColumn,
   FigureTable,
 } from "../../kit/metric-table.tsx";
-import { numberText } from "../../kit/format.ts";
+import { hoursText, numberText } from "../../kit/format.ts";
 import { WeekPlot } from "../../kit/week-plot.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import {
@@ -28,23 +28,28 @@ import {
   tasksPlace,
   tasksWords,
   weeksOf,
+  workedText,
 } from "./spend-parts.tsx";
 import type { ExpensiveData, SpendData } from "./spend-reads.ts";
 import {
+  agentTimeText,
   amountText,
   boundedText,
   caveatOf,
   footnote,
-  hoursText,
   isLowerBound,
   tickText,
+  timeCaveatOf,
   tokensText,
 } from "./spend-words.ts";
+
+/** How many of the numbers are the board's; the ones after them have a row of their own. */
+const ON_THE_BOARD = 3;
 
 const NO_MERGE = "No merge is recorded in this range.";
 
 function headlines(data: SpendData): Headline[] {
-  const { merged, completed, previous } = data;
+  const { merged, completed, previous, agentTime } = data;
   const none = merged.tasks.length === 0;
   const done = completed.tasks.length;
   return [
@@ -77,8 +82,16 @@ function headlines(data: SpendData): Headline[] {
       id: "agentHours",
       label: "Agent hours / merged PR",
       about: ["agentHours"],
-      value: hoursText(merged.agentMsEach),
+      value: merged.agentMsEach === null ? null : hoursText(merged.agentMsEach),
       note: "Agent turn time behind each merge",
+    },
+    {
+      id: "agentTime",
+      label: "Agent hours",
+      about: ["agentTime"],
+      value: agentTimeText(agentTime),
+      note: workedText(agentTime.days, done),
+      caveat: timeCaveatOf(agentTime),
     },
     {
       id: "completedCost",
@@ -196,11 +209,13 @@ export function EfficiencyTab({ shown }: { readonly shown: SpendShown }) {
   }));
   return (
     <>
-      <Grid columns={items.length} gap="medium">
-        {items.map((item) => (
-          <HeadlineCard key={item.id} item={item} shown={shown} />
-        ))}
-      </Grid>
+      {[items.slice(0, ON_THE_BOARD), items.slice(ON_THE_BOARD)].map((row) => (
+        <Grid key={row[0]?.id} columns={row.length} gap="medium">
+          {row.map((item) => (
+            <HeadlineCard key={item.id} item={item} shown={shown} />
+          ))}
+        </Grid>
+      ))}
       <Grid columns={24} gap="medium" wraps>
         <Item span={24}>
           <SpendCard

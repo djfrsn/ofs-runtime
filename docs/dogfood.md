@@ -1145,6 +1145,21 @@ here. To turn it off, write `review` for `early_checks` in the `to:` of `impleme
 `factory/factory.yaml`. It has run in tests only, on local repositories with a fake forge; no
 task of this repository has gone through it yet.
 
+## The gate `blocked`: a decision given there reaches the review
+
+On 2026-12-24 a review of task t-t65xtr (ticket I-326) found one criterion without independent proof
+and wrote that a person should run the timing or accept the author's record. The implementer asked at
+the gate `blocked`, and the answer was `go-on` with the text "accept the recorded timings as meeting
+AC2". The next review asked for the same thing again, because nothing it reads told it of the
+decision. That cost another round of implement and review and a message by hand. The request for the
+fix was wrong about what the reviewer reads: it wanted the decision in the implementer's summary,
+which a reviewer never sees. So the runtime now puts the question and the answer into the prompt of
+every later review, from the event log ([review.md](review.md#the-review-stage)), and
+`factory/stages/review.md` says that such an answer settles the question it answers and that one
+which contradicts the request is reported as a high finding. The implementer's summary names the
+decision too, for the people who read it. It has run in tests only: no review of a task has had such
+a section yet.
+
 ## Budgets are not measured on a task
 
 On 2026-12-24 a check of the stage `implement` that measures the four budgets of `guarantees.yaml` on
@@ -1159,5 +1174,7 @@ every task was built, tried by hand on this machine, and taken out before it lan
   reading that decides nothing.
 - **Where the budgets are measured:** in the daily run on the forge, which opens an issue for a
   broken one; the factory polls it and starts a task ([stress.md](stress.md#on-a-schedule)).
+- **A measure that needs the machine to itself** takes the whole work pool with
+  `ofs exec --weight all`; [guarantees.md](guarantees.md#from-a-factory) says what that does not cover.
 - **What came of it:** `scripts/startup-time.mjs` gave the time of a command that failed as if it had
   run. It fails now.

@@ -4,6 +4,7 @@
  * every response is the server's clock, which the page uses for ages (so a test clock works).
  */
 
+import type { AgentTime } from "../../model/agent-time.js";
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
 import type {
   LooksFinishedView,
@@ -610,6 +611,8 @@ export interface TaskDetailView
   repositories: RepositoryView[];
   /** Wall time from `task.created` to the terminal event (to now while it has not finished), waiting included. */
   durationMs: number;
+  /** How long the task's agent turns took together, judge turns included. */
+  agentTime: AgentTime;
   visits: Record<string, number>;
   /** One row per stage visit, in the order the task made them. */
   stageVisits: StageVisitView[];
