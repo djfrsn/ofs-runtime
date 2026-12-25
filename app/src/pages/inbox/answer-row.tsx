@@ -18,6 +18,7 @@ import {
 } from "../../data/acts.ts";
 import { Button, ButtonLink } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
+import { clearDraft } from "../../kit/draft.ts";
 import { TextArea } from "../../kit/field.tsx";
 import {
   AnswerCards,
@@ -32,6 +33,7 @@ import { useToast } from "../../kit/toast.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import { answerCommand, START_COMMAND } from "../task/commands.ts";
+import { gateDraft } from "../task/drafts.ts";
 import type { OpenGateData } from "./reads.ts";
 
 /** Over the button of a form this session may not send; the reason itself stands under the form. */
@@ -70,6 +72,7 @@ function useRowAnswer(
   const answer = useMutation({
     mutationFn: (body: AnswerBody) => sendAnswer({ ask, send, client }, body),
     onSuccess: ({ runnerAlive }) => {
+      clearDraft(gateDraft(gate.factory.id, gate.id));
       onAnswered(gate.id);
       if (!runnerAlive)
         toast({
@@ -237,6 +240,7 @@ export function RowAnswerForm(props: {
       <TextArea
         label="Note"
         rows={2}
+        keep={gateDraft(gate.factory.id, gate.id)}
         value={note}
         onChange={(event) => setNote(event.target.value)}
         placeholder="For example: ship it behind a flag."

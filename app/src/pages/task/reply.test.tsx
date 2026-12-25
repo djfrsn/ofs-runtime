@@ -177,3 +177,30 @@ test("an answer this version cannot read is one that takes no message, and one m
     readMessages({ messages: [{ id: 1 }], reply: { to: "builder" } }),
   ).toEqual({ messages: [], reply: { to: "builder" } });
 });
+
+test("a message half written is there after a reload, for its task and its worker, and gone once it was sent", async () => {
+  await open("message-sent");
+  write(TEXT);
+  cleanup();
+  await open("message-sent");
+  expect(words().value).toBe(TEXT);
+  expect(Object.keys(localStorage)).toEqual([
+    "ofs-app-draft:task:storefront-00000001:t-run1:say:implement-worker",
+  ]);
+  fireEvent.click(send());
+  await pass();
+  expect(words().value).toBe("");
+  cleanup();
+  await open("message-sent");
+  expect(words().value).toBe("");
+});
+
+test("a message the server refused is still there after a reload", async () => {
+  await open("message-refused");
+  write(TEXT);
+  fireEvent.click(send());
+  await pass();
+  cleanup();
+  await open("message-refused");
+  expect(words().value).toBe(TEXT);
+});

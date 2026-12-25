@@ -688,6 +688,12 @@ open gate into view and puts the focus in its form. The box keeps its size, its 
 typed in it, and cannot be reached until the gate is answered. A task that is held has no such layer. `ofs say`
 takes a message at a gate as before; on the page, the note of the question is the place for words.
 
+Words that were not sent are kept in the browser, for this task and this worker, and are there after a
+reload ([a field that keeps its draft](new-task.md#a-field-that-keeps-its-draft)). When the task goes on
+to another worker while they stand in the box they stay in it, for that worker. The same holds, each
+for its task or its gate, for the note of a gate's answer, the reason of a cancel, and the note of a retry
+and of **Mark resolved**; each goes when the server has taken what it was for.
+
 No message interrupts a turn, and the line at the foot of the box says when one reaches the worker:
 with its next prompt, after a turn under way; if the task gives it one, where the task waits at a
 gate or is held; or when a runner is back. The box is off, with the reason, for a task that has

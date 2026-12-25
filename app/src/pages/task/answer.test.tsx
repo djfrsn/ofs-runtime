@@ -256,3 +256,24 @@ test("a change that is taken back is not sent, nor one made under an answer that
     ["/api/act/answer", { gate: "g-ship1", choice: "approve" }],
   ]);
 });
+
+test("a note half written is there after a reload, for its gate alone, and gone once the gate was answered", async () => {
+  const note = () =>
+    within(gate()).getByRole<HTMLTextAreaElement>("textbox", {
+      name: /^Note to/,
+    });
+  await open("answer-taken");
+  fireEvent.change(note(), { target: { value: "not yet" } });
+  cleanup();
+  await open("answer-taken");
+  expect(note().value).toBe("not yet");
+  expect(Object.keys(localStorage)).toEqual([
+    "ofs-app-draft:gate:storefront-00000001:g-ship1:note",
+  ]);
+  fireEvent.click(button());
+  await pass();
+  cleanup();
+  expect(localStorage).toHaveLength(0);
+  await open("answer-taken");
+  expect(note().value).toBe("");
+});

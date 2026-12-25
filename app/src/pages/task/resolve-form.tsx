@@ -12,6 +12,7 @@ import { OverCard, QuietMark } from "../../kit/record.tsx";
 import { Text } from "../../kit/text.tsx";
 import { ActButton, type TaskActing } from "./act.tsx";
 import { resolveCommand } from "./commands.ts";
+import { taskDraft } from "./drafts.ts";
 import type { TaskData } from "./reads.ts";
 
 /** A full or abbreviated commit id, as `ofs resolve --commit` takes one. */
@@ -68,6 +69,7 @@ export function ResolveForm(props: {
       <TextArea
         label="Note (required)"
         rows={2}
+        keep={taskDraft(task, "resolve")}
         value={note}
         onChange={(event) => setNote(event.target.value)}
         hint="What happened to the work, and why this task needs no more."

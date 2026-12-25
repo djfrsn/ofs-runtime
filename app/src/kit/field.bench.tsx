@@ -37,6 +37,16 @@ const statesOf = (
       <Field label={LONG} hint={LONG} defaultValue={`${LONG} ${LONG}`} />
     ),
   },
+  {
+    name: `${of}, keeps its draft`,
+    draw: (surface) => (
+      <Field
+        label="Note"
+        hint="A reload finds what is typed here."
+        keep={`workbench:${of}:${surface}`}
+      />
+    ),
+  },
 ];
 
 const FIELD_STATES: readonly BenchState[] = [
