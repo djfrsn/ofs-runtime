@@ -74,9 +74,8 @@ its rubric to what your team means. A changed rubric needs labels of its own
 ([below](#when-a-scorer-is-validated)).
 
 - It names no model, so the most independent one judges ([below](#which-model-judges)).
-- Its `samplingRate` is 0: it judges only when a person names it, with
-  `ofs score <task> --scorer quality` or `ofs score last 10 quality`. `ofs score <task>` alone says
-  that the task was not sampled, and how to score it.
+- Its `samplingRate` is 0: it judges only when a person asks, with `ofs score <task>` (every scorer
+  of the factory), `ofs score <task> --scorer quality` or `ofs score last 10 quality`.
 - **A factory without it** gets a line in `ofs doctor` with the command that copies the file. The
   doctor writes nothing.
 
@@ -150,9 +149,9 @@ it instead of the argument, for a key this command reads as its own subcommand (
 
 **Sampling.** A task is sampled when a hash of the scorer slug and the task id falls below
 `samplingRate` percent, so a re-run samples the same tasks, and `0` samples none.
-**Choice:** sampling applies to automatic scoring (no scorer named). Naming a scorer
-(`--scorer`) is an explicit request and scores regardless; `--ignore-sampling` scores every
-scorer regardless.
+**Choice:** sampling applies to automatic scoring. A task or a scorer a person names is an explicit
+request and is scored regardless, so `ofs score` never leaves a scorer out. Nothing
+scores a finished task by itself today.
 
 ### Scoring several at once
 

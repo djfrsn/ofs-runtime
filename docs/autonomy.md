@@ -60,7 +60,8 @@ test was removed or made weaker. Documentation and small fixes with a new test n
 ```
 
 Its labels must be exactly `no-person` and `person`, and it must have a model.
-`samplingRate: 0` keeps `ofs score` from scoring finished tasks with it unless it is named.
+`samplingRate: 0` says that it scores no task by itself; `ofs score <task>` asks it like any other
+scorer of the factory.
 
 The gate must say in `x-ofs.rework` which of its answers ask for changes
 ([`execution.md`](execution.md#gates)): that is how a person's answer is compared with the policy.

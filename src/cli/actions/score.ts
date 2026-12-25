@@ -34,7 +34,6 @@ export interface ScoreFlags {
   task?: string;
   scorer?: string;
   factory?: string;
-  ignoreSampling?: boolean;
   force?: boolean;
   json?: boolean;
 }
@@ -219,7 +218,8 @@ export async function scoreAction(
       try {
         const scoring = scoringOf(f, driver, taskId);
         if (opts.scorer !== undefined) scoring.scorer = opts.scorer;
-        if (opts.ignoreSampling) scoring.ignoreSampling = true;
+        // A person asked for this task: `samplingRate` is for scoring nobody asked for.
+        scoring.ignoreSampling = true;
         if (opts.force) scoring.force = true;
         const results = await scoreTask(scoring);
         const veil = veilOf(f.store, f.factory);
