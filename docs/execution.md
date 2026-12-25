@@ -1860,16 +1860,19 @@ triggers:
       cron: "*/15 * * * *"
 x-ofs:
   poll:
-    run: node inbox/list.mjs   # required
+    run: node inbox/list.mjs   # required, or `watch` in its place (improve.md)
     timeoutSeconds: 60         # default 120
     maxItems: 10               # default 20
+    # maxOpen: 1               # optional: most tasks of this automation open at once
     # urgent: true             # optional: its tasks go first, "Tasks that go first" below
     # claim: node inbox/claim.mjs   # optional: "Work sources and the claim" below
 ---
 An issue of the tracker is labelled ready. Make the change it asks for.
 ```
 
-**What is polled.** An automation with `x-ofs.poll` (and not `enabled: false`). One with a schedule
+**What is polled.** An automation with `x-ofs.poll` (and not `enabled: false`; one that says it is a
+loop, `x-ofs.loop`, only with `enabled: true`). With `watch` in place of `run` it looks for a problem that
+repeats in the factory's own log and runs no command: [improve.md](improve.md#loops-that-start-tasks). One with a schedule
 and no poll [starts one task](#schedules-that-start-a-task) instead; event triggers and webhooks are
 validated and never fired. Only `ofs start` polls: `ofs run`, `ofs resume` and the MCP server never
 run a poll command.
@@ -1884,8 +1887,8 @@ range, a date that never comes) is an error of `ofs validate`
 (`automations/poll-without-command`) and one without a schedule trigger
 (`automations/poll-without-schedule`); see [validation.md](validation.md). The cron code is
 reported also for a cron the spec's own pattern refuses (four fields), beside the schema's
-error. Only `poll` of an automation's `x-ofs` is checked: other keys there are accepted as
-before.
+error. Only `poll` and `loop` of an automation's `x-ofs` are checked: other keys there are accepted
+as before.
 
 **When it runs.** On the runtime's clock, the same clock the event times and the waits of
 [a command stage](#running-a-command-again-later) use, which a test replaces. The first time
@@ -1924,7 +1927,8 @@ such line) and how many of them were new.
 **What a poll starts.** The items whose key no task of the automation carries yet are new. Each
 new one is started as `ofs run --detach` starts a task: created `queued` at the blueprint's
 start (or at the automation's `stage`), through the same checks, and picked up by `ofs start`
-within the limit of tasks at once. At most `maxItems` start in one poll; the other new items
+within the limit of tasks at once. At most `maxItems` start in one poll, and with `maxOpen` no more than
+leave that many tasks of the automation open (not completed, failed or cancelled); the other new items
 are logged as **held** and, not being seen, start at a later poll. An item the factory refuses
 (no `criteria` where the factory requires them, a ticket key that is not valid, an entry stage
 it does not have) starts nothing, is logged with its key and the reason, is not marked seen, and

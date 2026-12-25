@@ -1057,7 +1057,11 @@ Without an automation it lists every such trigger of every registered factory (o
 as written), its command and `maxItems`, the time and result of its **last poll** with its counts
 (items listed, new, started, held, refused, and for a trigger with a claim the items skipped
 because another runtime holds them), or `never`, and when it is **next due**. A trigger with a
-claim names its claim command beside its list command (`claim: node source/claim.mjs`). A failed
+claim names its claim command beside its list command (`claim: node source/claim.mjs`). One that watches
+the log says what it looks for in place of a command
+(`watch: check-failed at implement, 3 in 2 tasks within 14 days`), one with `maxOpen` names it, a loop is
+named after them (`self-improvement loop`), and one whose scorer is not validated says
+`starts nothing: ` and why ([improve.md](improve.md#loops-that-start-tasks)). A failed
 poll's reason is on the line, cut to 60 terminal columns with `…` when it is wider; `--json`
 and `ofs triggers <automation>` give it whole. A schedule that starts a task says `starts one task` and
 its stage in place of a command, and its `last start` in place of a last poll. A request to run one now
@@ -1504,7 +1508,7 @@ The **name** of the task on a line of its own when it has one (`name: Fix login`
 control room's API); who created it (`created by: alex (person) via cli`, field `createdBy` with
 `--json`, in the MCP task record and in the control room's API; absent for a task from before it was
 recorded, [`events.md`](events.md#who-caused-an-event)); for a task a poll trigger started, the automation and the item's key it
-came from (`started by: automation issues, item "issue-12"`, field `trigger` with `--json`:
+came from (`started by: automation issues, item "issue-12"`, with `(self-improvement loop)` after the name of one that says it is a loop, field `trigger` with `--json`:
 `{ automation, key }`; [`execution.md`](execution.md#poll-triggers)), followed by
 `, claimed as alex/r-k3m9qa` (`trigger.claimant`) when its item was claimed first, and by
 `, taken over from …, whose claim ran out …` (`trigger.after`) when another runtime held it before; for

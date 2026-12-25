@@ -1131,11 +1131,46 @@
     "poll": {
       "type": "object",
       "additionalProperties": false,
-      "description": "x-ofs.poll in an automation's frontmatter: a poll trigger. `ofs start` runs `run` when the automation's schedule trigger is due, and each new item it prints starts one task (docs/execution.md). An automation without it is never fired. The other keys of an automation's x-ofs are not checked.",
+      "description": "x-ofs.poll in an automation's frontmatter: a poll trigger. when the automation's schedule trigger is due, `ofs start` runs `run`, or looks for what `watch` names in the factory's own log, and each new item starts one task (docs/execution.md). It has exactly one of the two. Of the other keys of an automation's x-ofs only `loop` is checked (docs/improve.md).",
       "properties": {
         "run": {
           "type": "string",
           "description": "The command, run by the machine's shell in the folder the factory's files are read from, with the cleaned command environment. It prints one JSON object per line: `key` and `request` (strings), and optionally `ticket` (a string) and `criteria` (a list of strings)."
+        },
+        "watch": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "In place of `run`: the problem in this factory's finished tasks to look for (docs/improve.md, \"Loops that start tasks\"). A group of like signals that reaches `min` and `tasks` is one item. It runs no command and no model. Exactly one of `problems` and `grades`.",
+          "properties": {
+            "problems": {
+              "$ref": "#/$defs/nonEmptyString",
+              "description": "A signal of docs/improve.md, \"Signals\", such as check-failed."
+            },
+            "grades": {
+              "$ref": "#/$defs/nonEmptyString",
+              "description": "A scorer's directory under scorers/: each task its judge failed is one signal, and only while the scorer is validated (docs/measure.md)."
+            },
+            "at": {
+              "$ref": "#/$defs/nonEmptyString",
+              "description": "Count only what happened in this stage."
+            },
+            "min": {
+              "$ref": "#/$defs/positiveInteger",
+              "description": "Signals of one kind that make an item. Default 3."
+            },
+            "tasks": {
+              "$ref": "#/$defs/positiveInteger",
+              "description": "Different tasks among them. Default 2."
+            },
+            "days": {
+              "$ref": "#/$defs/positiveInteger",
+              "description": "How many days back it looks. Default 14."
+            }
+          }
+        },
+        "maxOpen": {
+          "$ref": "#/$defs/positiveInteger",
+          "description": "Most tasks of this automation open at once; a further item waits, held for a later poll. Default: no limit."
         },
         "timeoutSeconds": {
           "$ref": "#/$defs/positiveInteger",

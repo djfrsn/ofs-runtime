@@ -14,6 +14,7 @@ triggers:
 # Where the task of an item starts, instead of at the blueprint's start.
 stage: broken
 x-ofs:
+  loop: self-improvement
   poll:
     run: node landed/list.mjs
     # Mostly for waiting: the measure starts only when everything that holds units of the work pool

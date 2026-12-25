@@ -14,6 +14,7 @@ triggers:
 # Where the task of an item starts, instead of at the blueprint's start.
 stage: mend
 x-ofs:
+  loop: self-improvement
   poll:
     # Names the commit that made main red as soon as one required check has failed on it, going
     # back past commits that nothing can be said of yet (poll/main.mjs). Needs `gh` signed in on this machine; without it nothing is listed.

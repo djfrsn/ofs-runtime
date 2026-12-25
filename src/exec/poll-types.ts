@@ -55,15 +55,21 @@ export interface PollRecord {
   result: "ok" | "failed";
   /** Why a failed poll failed. */
   reason?: string;
-  /** The command's exit code; null when it was stopped (a timeout) or did not start. */
+  /** The command's exit code; null when it was stopped (a timeout) or did not start, or there is none. */
   exitCode: number | null;
   /** How many valid items the command listed; for a failed poll, those before the first bad line. */
   items: number;
   /** How many of them no task of this automation had started before. */
   new: number;
   started: PollStarted[];
-  /** New items over `maxItems`: not started, not seen, started by a later poll. */
+  /** New items over `maxItems` or `maxOpen`: not started, not seen, started by a later poll. */
   held: string[];
+  /**
+   * Of a poll that watches the log and held an item: from when the signals of each held group
+   * were counted, ISO 8601, by the group's id. The next poll counts those from no later, so what
+   * waits does not grow too old. A poll that failed keeps what the one before it said.
+   */
+  waiting?: Record<string, string>;
   /** Items the factory refused, each logged again only when its reason changes. */
   refused: PollRefused[];
   /**

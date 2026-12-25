@@ -164,6 +164,109 @@ export const RESOURCE_CASES: Case[] = [
     expect: [["schema/type", NIGHTLY]],
   },
   {
+    name: "a loop that watches a problem at a stage",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["x-ofs"], {
+        loop: "self-improvement",
+        poll: {
+          watch: {
+            problems: "check-failed",
+            at: "code",
+            min: 3,
+            tasks: 2,
+            days: 14,
+          },
+          maxOpen: 1,
+        },
+      }),
+    expect: [],
+  },
+  {
+    name: "a loop that watches the tasks a scorer failed",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["x-ofs"], {
+        loop: "qa",
+        poll: { watch: { grades: "code-quality" } },
+      }),
+    expect: [],
+  },
+  {
+    name: "a loop with a name there is not",
+    base: "full",
+    mutate: (f) => f.set(NIGHTLY, ["x-ofs"], { loop: "self-healing" }),
+    expect: [["automations/unknown-loop", NIGHTLY]],
+  },
+  {
+    name: "a poll trigger with both a command and a watch",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["x-ofs"], {
+        poll: { run: "./list.sh", watch: { problems: "check-failed" } },
+      }),
+    expect: [["automations/poll-run-and-watch", NIGHTLY]],
+  },
+  {
+    name: "a watch with a claim",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["x-ofs"], {
+        poll: { claim: "./claim.sh", watch: { problems: "check-failed" } },
+      }),
+    expect: [["automations/watch-with-claim", NIGHTLY]],
+  },
+  {
+    name: "a watch of both a problem and a scorer",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["x-ofs"], {
+        poll: { watch: { problems: "check-failed", grades: "code-quality" } },
+      }),
+    expect: [["automations/watch-not-one", NIGHTLY]],
+  },
+  {
+    name: "a watch of nothing",
+    base: "full",
+    mutate: (f) => f.set(NIGHTLY, ["x-ofs"], { poll: { watch: { min: 3 } } }),
+    expect: [["automations/watch-not-one", NIGHTLY]],
+  },
+  {
+    name: "a watch of a problem there is not",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["x-ofs"], { poll: { watch: { problems: "slow" } } }),
+    expect: [["automations/watch-unknown-problem", NIGHTLY]],
+  },
+  {
+    name: "a watch at a stage there is not",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["x-ofs"], {
+        poll: { watch: { problems: "check-failed", at: "ghost" } },
+      }),
+    expect: [["automations/watch-unknown-stage", NIGHTLY]],
+  },
+  {
+    name: "a watch of a scorer there is not",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["x-ofs"], { poll: { watch: { grades: "ghost" } } }),
+    expect: [["automations/watch-unknown-scorer", NIGHTLY]],
+  },
+  {
+    name: "a watch whose number is not a whole one",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["x-ofs"], {
+        poll: { watch: { problems: "check-failed", min: 0 }, maxOpen: 0 },
+      }),
+    expect: [
+      ["schema/minimum", NIGHTLY],
+      ["schema/minimum", NIGHTLY],
+    ],
+  },
+  {
     name: "an automation's other x-ofs keys are accepted as before",
     base: "full",
     mutate: (f) => f.set(NIGHTLY, ["x-ofs"], { owner: "team" }),

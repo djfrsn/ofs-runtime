@@ -16,6 +16,7 @@ import {
   type OfsEvent,
 } from "../exec/events.js";
 import { slugify, taskWorkspacePath, type FactoryPaths } from "../exec/home.js";
+import { logTextOf, withoutLogText } from "../exec/log-evidence.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import { ownChangeBase } from "../exec/task-base.js";
 import { publishedTarget } from "../deliver/state.js";
@@ -243,6 +244,23 @@ function failure(
 }
 
 /**
+ * The review as it may leave this machine: what a reviewer quotes of another task's log, which the
+ * request of a task a loop started holds, is replaced (docs/improve.md, "Loops that start tasks").
+ */
+function publicReview({ outputs, events }: PostReviewAsk) {
+  const review = postedReview(outputs);
+  const log = logTextOf(events);
+  if (review === undefined || log === undefined) return review;
+  return {
+    ...review,
+    findings: review.findings.map((finding) => ({
+      ...finding,
+      description: withoutLogText(log, finding.description),
+    })),
+  };
+}
+
+/**
  * Posts the review the stage's outputs hold on the task's pull request. A stage that declares no
  * posting is never asked. Everything that goes wrong is recorded and nothing fails the task.
  */
@@ -250,7 +268,7 @@ export async function postStageReview(
   ask: PostReviewAsk,
   context: Partial<EventContext>,
 ): Promise<PostReviewOutcome> {
-  const review = postedReview(ask.outputs);
+  const review = publicReview(ask);
   if (review === undefined) {
     return failure(
       ask,

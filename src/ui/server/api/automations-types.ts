@@ -58,6 +58,18 @@ export interface AutomationPollView {
   output?: string;
 }
 
+/** What a poll looks for in the factory's own log. */
+interface WatchView {
+  /** A signal of docs/improve.md; absent when `grades` is set. */
+  problems?: string | undefined;
+  /** The scorer whose failed tasks count. */
+  grades?: string | undefined;
+  at?: string;
+  min: number;
+  tasks: number;
+  days: number;
+}
+
 export interface AutomationView {
   /** Its folder under `automations/`. */
   name: string;
@@ -68,7 +80,7 @@ export interface AutomationView {
   /** Its file, by its name in the factory. */
   file: string;
   kind: AutomationKind;
-  /** `enabled: false` in its file switches it off. */
+  /** `enabled: false` in its file switches it off; a loop is on only with `enabled: true`. */
   enabled: boolean;
   /** `ofs start` fires it by itself: it is on, and has a schedule the runtime reads. */
   fires: boolean;
@@ -80,6 +92,14 @@ export interface AutomationView {
   hooks: string[];
   /** When `ofs start` first saw its poll trigger; absent when it never did. */
   armedAt?: string;
+  /** The loop its file says it is (`x-ofs.loop`): `self-improvement` or `qa`; absent for none. */
+  loop?: string;
+  /** In place of `run`: the problem in finished tasks the poll looks for (docs/improve.md). */
+  watch?: WatchView;
+  /** Why the watch starts nothing now: its scorer is not validated. */
+  waiting?: string;
+  /** Most of its tasks open at once; absent: no such limit. */
+  maxOpen?: number;
   /** The command that lists the items. */
   run?: string;
   /** The command that claims an item before its task starts. */

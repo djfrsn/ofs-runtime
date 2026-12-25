@@ -112,6 +112,14 @@ export interface TaskTrigger {
    * (`x-ofs.poll.urgent`) when the task was created. Absent for a task that waits its turn.
    */
   urgent?: true;
+  /** The loop the automation said it was (`x-ofs.loop`); absent for an automation that is none. */
+  loop?: string;
+  /**
+   * The events of other tasks a `watch` started the task for (docs/improve.md, "Loops that start tasks"). They
+   * start no second task of the automation. The request then holds text of those tasks' logs,
+   * each line marked, and none of it may go into the pull request (`log-evidence.ts`).
+   */
+  evidence?: string[];
 }
 
 export interface EdgeOption {

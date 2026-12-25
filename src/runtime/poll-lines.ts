@@ -27,6 +27,15 @@ export function commandFailure(
 export const describePoll = (entry: RegisteredFactory, trigger: PollTrigger) =>
   `poll ${entry.name}/${trigger.automation}`;
 
+/** The limit that kept an item back: `maxItems` when so many started, else `maxOpen`. */
+const overLimit = (
+  { maxItems, maxOpen }: PollTrigger,
+  { started }: PollRecord,
+): string =>
+  maxOpen === undefined || started.length >= maxItems
+    ? `over maxItems ${maxItems}`
+    : `over maxOpen ${maxOpen}`;
+
 /** One line for a poll that ran. */
 export function pollLine(
   entry: RegisteredFactory,
@@ -48,7 +57,7 @@ export function pollLine(
   ];
   if (poll.held.length > 0)
     parts.push(
-      `held for a later poll (over maxItems ${trigger.maxItems}): ${poll.held.join(", ")}`,
+      `held for a later poll (${overLimit(trigger, poll)}): ${poll.held.join(", ")}`,
     );
   for (const r of poll.refused) parts.push(`refused ${r.key}: ${r.reason}`);
   if (poll.skipped !== undefined && poll.skipped.length > 0)

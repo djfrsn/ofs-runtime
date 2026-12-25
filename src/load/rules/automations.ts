@@ -14,6 +14,7 @@ import type { Diagnostic, JsonObject } from "../../model/types.js";
 import { diag } from "../codes.js";
 import { indexedObjects, isObject, isString, pointer } from "../json.js";
 import type { RuleContext } from "./context.js";
+import { loopProblems, sourceProblems } from "./watch.js";
 
 export function checkAutomation(
   automation: JsonObject,
@@ -77,6 +78,7 @@ export function checkAutomation(
       names.set(name, i);
     }
   }
+  out.push(...loopProblems(automation, file, ctx));
   if (pollOf(automation) === undefined)
     out.push(...cronProblems(automation, file, "schedule-cron-unreadable"));
   return out;
@@ -129,16 +131,7 @@ export function claimOf(
 export function pollProblems(data: JsonObject, file: string): Diagnostic[] {
   const poll = pollOf(data);
   if (poll === undefined) return [];
-  const out: Diagnostic[] = [];
-  const run = poll["run"];
-  if (!isString(run) || run.trim() === "")
-    out.push(
-      diag(
-        "automations/poll-without-command",
-        "x-ofs.poll needs `run`: the command that lists the items",
-        { file, pointer: "/x-ofs/poll" },
-      ),
-    );
+  const out = sourceProblems(poll, file);
   if (poll["claim"] !== undefined && claimOf(poll) === undefined)
     out.push(
       diag(

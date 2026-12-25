@@ -125,6 +125,7 @@ files; later milestones implement them.
 | §5.4 | Scheduled triggers MUST declare `schedule.cron`; non-schedule triggers MUST NOT declare `schedule` | schema | `schema/required`, `schema/not`, `schema/pattern` |
 | §5.4 | At most one inline schedule may omit `name` (schedule names are unique: runtime choice) | code | `automations/multiple-unnamed-schedules`, `automations/duplicate-schedule-name` |
 | x-ofs | A poll trigger (`x-ofs.poll`) has a command, a schedule trigger, and only crons this runtime can read ([execution.md](execution.md#poll-triggers)) | code | `automations/poll-without-command`, `automations/poll-without-schedule`, `automations/poll-cron-unreadable`, `automations/poll-claim-not-command` |
+| x-ofs | A loop ([improve.md](improve.md#loops-that-start-tasks)): `x-ofs.loop` is one there is; a poll has exactly one of `run` and `watch`; a `watch` has exactly one of `problems` and `grades`, no `claim` beside it, and names a signal, a scorer and a stage that exist | code | `automations/unknown-loop`, `automations/poll-run-and-watch`, `automations/watch-not-one`, `automations/watch-with-claim`, `automations/watch-unknown-problem`, `automations/watch-unknown-scorer`, `automations/watch-unknown-stage` (post-expansion) |
 | x-ofs | The crons of an automation without a poll are ones this runtime can read; else none of its schedules fires ([execution.md](execution.md#schedules-that-start-a-task)) | code | `automations/schedule-cron-unreadable` |
 | §5.5 | Linux runners declare `platform.linux.dockerImage` and no `platform.mac`; macOS runners no `platform.linux`; Windows runners neither | schema | `schema/required`, `schema/not` |
 | §5.6 | `secretName` is required; `signatureScheme` is required with `authMode: signature` and forbidden otherwise | schema | `schema/required`, `schema/not` |
@@ -342,8 +343,15 @@ expanded graph.
 | `automations/poll-cron-unreadable` | error | §5.4 | code | An automation with `x-ofs.poll` has a schedule `cron` this runtime cannot read: not five fields of numbers, `*`, lists, ranges and steps, and not `@hourly`, `@daily` or `@weekly`; or one no date matches. |
 | `automations/schedule-cron-unreadable` | warning | §5.4 | code | An automation without `x-ofs.poll` has a schedule `cron` this runtime cannot read (as for `automations/poll-cron-unreadable`). None of its schedules start a task; a person can still run it. |
 | `automations/poll-claim-not-command` | error | §5.4 | code | `x-ofs.poll.claim` is not a command or `{ run, leaseSeconds }`: the command is blank or missing, or `leaseSeconds` is not a whole number of at least 60. |
-| `automations/poll-without-command` | error | §5.4 | code | `x-ofs.poll` has no command: `run` is missing or blank. |
+| `automations/poll-without-command` | error | §5.4 | code | `x-ofs.poll` has nothing to list items from: `run` is missing or blank, and there is no `watch`. |
 | `automations/poll-without-schedule` | error | §5.4 | code | An automation with `x-ofs.poll` has no trigger with `provider: schedule`, so it would never be polled. |
+| `automations/unknown-loop` | error | §5.4 | code | `x-ofs.loop` is not `self-improvement` or `qa`. |
+| `automations/poll-run-and-watch` | error | §5.4 | code | `x-ofs.poll` has both `run` and `watch`; its items come from exactly one of them. |
+| `automations/watch-not-one` | error | §5.4 | code | `x-ofs.poll.watch` has both `problems` and `grades`, or neither; it counts exactly one of them. |
+| `automations/watch-with-claim` | error | §5.4 | code | `x-ofs.poll` has `claim` beside `watch`: what a watch finds is in the factory's own log, so there is no source to claim it in. |
+| `automations/watch-unknown-problem` | error | §5.4 | code | `x-ofs.poll.watch.problems` is not a signal of the factory's log (docs/improve.md, "Signals"). A plugin's signal cannot be watched. |
+| `automations/watch-unknown-scorer` | error | §5.4 | code | `x-ofs.poll.watch.grades` is not a directory under `scorers/`. |
+| `automations/watch-unknown-stage` | error | §5.4 | code (post-expansion) | `x-ofs.poll.watch.at` is not a stage of the expanded blueprint, or, with `grades`, not a stage the scorer grades. |
 | `webhooks/invalid-header-name` | error | §5.6 | code | `deliveryIdHeader` is not a valid HTTP header name. |
 | `webhooks/credential-header` | error | §5.6 | code | `deliveryIdHeader` names a credential-bearing header (`Authorization`, `Cookie`, `X-Api-Key`, ...). A warning when the name only looks like one (contains `token`, `secret`, `auth`, ...). |
 | `scorers/empty-rubric` | error | §5.7 | code | The scorer body (rubric) is empty. |

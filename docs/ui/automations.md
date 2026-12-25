@@ -13,7 +13,8 @@ owner's boards `Automations`, `AutomationPoll` and `AutomationNew`.
 
 - `GET /api/factory/<id>/automations`: each automation of `automations/<name>/automation.md` with
   its kind (`poll`, `schedule`, `hook` or `none`), its schedule, whether its file switches it off,
-  whether `ofs start` fires it by itself, a request to run it that waits, since when a poll is armed,
+  which loop it says it is, what it watches in the log, why that starts nothing now and its `maxOpen`
+  (the page draws none of these four yet), whether `ofs start` fires it by itself, a request to run it that waits, since when a poll is armed,
   its last run, the last one that started a task, when it is next due and how many failed in a row;
   whether a runner is on; and the name this machine claims under where
   an automation claims.

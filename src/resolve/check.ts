@@ -13,6 +13,8 @@ import { checkAutonomySettings } from "../autonomy/check.js";
 import { diag } from "../load/codes.js";
 import { isString, pointer } from "../load/json.js";
 import { checkTurnSettings } from "../load/turn-settings.js";
+import { pollOf } from "../load/rules/automations.js";
+import { allowed, watchOf } from "../load/rules/watch.js";
 import { checkStageChecks, checkVisitLimits } from "../load/xofs.js";
 import { checkCheckpoints } from "../load/xofs-checkpoints.js";
 import { checkDelivery } from "../load/xofs-deliver.js";
@@ -430,6 +432,15 @@ function checkStageReferences(effective: EffectiveFactory): Diagnostic[] {
         ),
       );
     }
+    const at = watchOf(pollOf(automation.data) ?? {})?.at;
+    if (at !== undefined && !names.has(at))
+      out.push(
+        diag(
+          "automations/watch-unknown-stage",
+          `no blueprint stage named ${JSON.stringify(at)}; ${allowed([...names], "the blueprint has none")}`,
+          { file: automation.file, pointer: "/x-ofs/poll/watch/at" },
+        ),
+      );
   }
   for (const scorer of Object.values(loaded.scorers)) {
     const list = scorer.data["stages"];

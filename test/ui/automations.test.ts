@@ -10,6 +10,8 @@ import type { PollRecord } from "../../src/exec/poll-types.js";
 import { Store } from "../../src/exec/store.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { ReadHome } from "../../src/runtime/read.js";
+import { openRuntime } from "../../src/runtime/runtime.js";
+import type { TaskResponse } from "../../src/ui/server/api-types.js";
 import type {
   AutomationPollsResponse,
   AutomationsResponse,
@@ -86,7 +88,7 @@ async function open(files = FILES) {
   });
   cleanups.push(() => server.close());
   const base = `/api/factory/${factory.id}/automations`;
-  return { base, dir, factory, port: server.port, writer };
+  return { base, dir, env, factory, port: server.port, writer };
 }
 
 describe("GET /api/factory/<id>/automations", () => {
@@ -172,6 +174,54 @@ describe("GET /api/factory/<id>/automations", () => {
     expect((await http(port, "/api/factory/nope/automations")).status).toBe(
       404,
     );
+  });
+});
+
+describe("a loop on the Automations routes", () => {
+  it("is named with what it watches, on where its file says so, and on the tasks it started", async () => {
+    const loop = (head: string, extra = "") =>
+      `---\n${head}${SCHEDULE}x-ofs:\n  loop: self-improvement\n  poll:\n    watch: { problems: check-failed }\n${extra}---\nFix it.\n`;
+    const { base, port, factory, env } = await open({
+      ...FILES,
+      inbox: loop("enabled: true\n", "    maxOpen: 2\n"),
+      asleep: loop(""),
+    });
+    const { automations } = await json<AutomationsResponse>(port, base);
+    const [asleep, inbox, nightly] = automations;
+    expect(inbox).toMatchObject({
+      kind: "poll",
+      loop: "self-improvement",
+      watch: { problems: "check-failed", min: 3, tasks: 2, days: 14 },
+      maxOpen: 2,
+      enabled: true,
+      fires: true,
+    });
+    expect(inbox).not.toHaveProperty("run");
+    expect(asleep).toMatchObject({ enabled: false, fires: false });
+    expect(nightly).not.toHaveProperty("loop");
+
+    const runtime = openRuntime({ env, now: () => NOW });
+    const started: string[] = [];
+    try {
+      const { executor } = await runtime.prepare(factory);
+      const trigger = { automation: "inbox", key: "p-1" };
+      const looped = { ...trigger, loop: "self-improvement" };
+      for (const by of [looped, trigger])
+        started.push(executor.createTask("Fix it.", { trigger: by }).id);
+    } finally {
+      await runtime.close();
+    }
+    const startedBy = await Promise.all(
+      started.map(
+        async (id) =>
+          (await json<TaskResponse>(port, `/api/task/${id}`)).task.startedBy,
+      ),
+    );
+    expect(startedBy[0]).toMatchObject({
+      automation: "inbox",
+      loop: "self-improvement",
+    });
+    expect(startedBy[1]).not.toHaveProperty("loop");
   });
 });
 

@@ -13,6 +13,7 @@ import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { withRuntime } from "../shared.js";
 import { taskIdOf } from "../task-ref.js";
+import { loopText } from "./started-by.js";
 
 export interface LogFlags {
   json?: boolean;
@@ -42,7 +43,7 @@ export function logAction(
     const trigger =
       created?.type === "task.created" ? created.payload.trigger : undefined;
     context.io.stdout(
-      `task ${log.taskId}${name === undefined ? "" : ` "${name}"`} in ${log.factory.name}${ticket === undefined ? "" : ` (ticket ${ticket})`}${trigger === undefined ? "" : ` (started by automation ${trigger.automation}, ${startedFor(trigger)})`}\n`,
+      `task ${log.taskId}${name === undefined ? "" : ` "${name}"`} in ${log.factory.name}${ticket === undefined ? "" : ` (ticket ${ticket})`}${trigger === undefined ? "" : ` (started by automation ${trigger.automation}${loopText(trigger)}, ${startedFor(trigger)})`}\n`,
     );
     context.io.stdout(renderLogText(events));
     return EXIT.ok;

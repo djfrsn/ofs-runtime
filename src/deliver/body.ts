@@ -10,8 +10,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { NewEvent, OfsEvent } from "../exec/events.js";
 import { slugify, type FactoryPaths } from "../exec/home.js";
+import { logTextOf, withoutLogText } from "../exec/log-evidence.js";
 import type { Stage } from "../model/types.js";
 import { composeDescription, type DeliverOutputs } from "./compose.js";
+import { logTextProblem } from "./held-text.js";
 import type { DeliverSpec } from "./settings.js";
 import type { StackPullRequest } from "./stack.js";
 import { taskTicket } from "./state.js";
@@ -128,10 +130,25 @@ export async function describe(
     run: input.run,
   });
   if (stopped(composed)) return composed;
+  const held = await logTextProblem({
+    events: ask.events,
+    pending: ask.pending,
+    outputs,
+    dir: target.dir,
+    commit: input.commit,
+    git: input.git,
+    run: input.run,
+  });
+  if (held !== undefined) return { problem: held };
+  // The review section repeats a reviewer, who may quote the request: such a line is replaced.
+  const log = logTextOf(ask.events);
   return {
     render: (more) =>
-      composed.render(
-        logEvents({ ...ask, pending: [...ask.pending, ...more] }),
+      withoutLogText(
+        log,
+        composed.render(
+          logEvents({ ...ask, pending: [...ask.pending, ...more] }),
+        ),
       ),
   };
 }

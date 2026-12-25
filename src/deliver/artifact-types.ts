@@ -27,7 +27,9 @@ export type ArtifactCause =
   /** `gh api` refused or failed: the preview is off, a permission is missing, no such route. */
   | "publish-failed"
   /** The text of an attached document is not in the factory's blobs any more. */
-  | "content-missing";
+  | "content-missing"
+  /** It holds text of another task's log, which stays on this machine (docs/improve.md, "Loops that start tasks"). */
+  | "log-text";
 
 /** The stage visit and attempt an artifact event belongs to. */
 interface ArtifactAt {

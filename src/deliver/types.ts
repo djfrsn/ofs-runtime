@@ -38,7 +38,9 @@ export type DeliverCause =
   /** The identity is declared and its source did not give a token. */
   | "identity-failed"
   /** The last look before the push found the target moved, or not mergeable: nothing is pushed. */
-  | "target-moved";
+  | "target-moved"
+  /** What would be published holds text of another task's log (docs/improve.md, "Loops that start tasks"). */
+  | "log-text";
 
 /** The stage visit and attempt a delivery belongs to. */
 interface DeliverAt {

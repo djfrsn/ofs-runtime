@@ -1,0 +1,177 @@
+/**
+ * The rules of a loop: `x-ofs.loop`, which names an automation as one, and `x-ofs.poll.watch`,
+ * which makes a poll read the factory's own log in place of a command (docs/improve.md, "Loops that start tasks").
+ * That the stage of `at` exists is checked on the expanded blueprint, in `src/resolve/check.ts`.
+ */
+import { isLogKind, KIND_WORDS } from "../../improve/kinds.js";
+import type { LogSignalKind } from "../../improve/signals.js";
+import type { Diagnostic, Json, JsonObject } from "../../model/types.js";
+import { diag } from "../codes.js";
+import { isObject, isString, stringList } from "../json.js";
+import type { RuleContext } from "./context.js";
+
+/** The kinds of loop an automation can say it is. */
+const LOOPS = ["self-improvement", "qa"] as const;
+export type Loop = (typeof LOOPS)[number];
+
+/** `ofs improve`'s own thresholds, and two weeks back. */
+const DEFAULTS = { min: 3, tasks: 2, days: 14 };
+
+/** What a `watch` counts: signals of one kind, or the tasks a scorer failed. */
+export type Watch = (
+  | { problems: LogSignalKind; grades?: undefined }
+  | { grades: string; problems?: undefined }
+) & {
+  /** Only what happened in this stage. */
+  at?: string;
+  /** A group starts a task with at least this many signals, ... */
+  min: number;
+  /** ... from at least this many different tasks, ... */
+  tasks: number;
+  /** ... all of them of the last so many days. */
+  days: number;
+};
+
+/** The loop the automation says it is; undefined for none, or one there is not. */
+export function loopOf(data: JsonObject): Loop | undefined {
+  const x = data["x-ofs"];
+  const said = isObject(x) ? x["loop"] : undefined;
+  return LOOPS.find((loop) => loop === said);
+}
+
+const count = (value: Json | undefined, fallback: number): number =>
+  Number.isInteger(value) && Number(value) > 0 ? Number(value) : fallback;
+
+/** The `watch` of a poll, or undefined when it has none or not one that can be read. */
+export function watchOf(poll: JsonObject): Watch | undefined {
+  const watch = poll["watch"];
+  if (!isObject(watch)) return undefined;
+  const { problems, grades, at } = watch;
+  const limits: Pick<Watch, "at" | "min" | "tasks" | "days"> = {
+    min: count(watch["min"], DEFAULTS.min),
+    tasks: count(watch["tasks"], DEFAULTS.tasks),
+    days: count(watch["days"], DEFAULTS.days),
+  };
+  if (isString(at)) limits.at = at;
+  if (isString(problems) && grades === undefined && isLogKind(problems))
+    return { problems, ...limits };
+  if (isString(grades) && problems === undefined) return { grades, ...limits };
+  return undefined;
+}
+
+const AT = "/x-ofs/poll/watch";
+
+/** What is wrong with where a poll's items come from: exactly one of `run` and `watch`. */
+export function sourceProblems(poll: JsonObject, file: string): Diagnostic[] {
+  const { run, watch, claim } = poll;
+  if (watch === undefined)
+    return isString(run) && run.trim() !== ""
+      ? []
+      : [
+          diag(
+            "automations/poll-without-command",
+            "x-ofs.poll needs `run`, the command that lists the items, or `watch`, the problem in finished tasks to look for",
+            { file, pointer: "/x-ofs/poll" },
+          ),
+        ];
+  const out: Diagnostic[] = [];
+  if (run !== undefined)
+    out.push(
+      diag(
+        "automations/poll-run-and-watch",
+        `x-ofs.poll has both \`run\` (${JSON.stringify(run)}) and \`watch\` (${JSON.stringify(watch)}); exactly one of them is allowed`,
+        { file, pointer: "/x-ofs/poll" },
+      ),
+    );
+  if (claim !== undefined)
+    out.push(
+      diag(
+        "automations/watch-with-claim",
+        "x-ofs.poll.claim belongs to a poll with `run`: what `watch` finds is in this factory's own log, and no other runtime takes it",
+        { file, pointer: "/x-ofs/poll/claim" },
+      ),
+    );
+  return [...out, ...watchProblems(watch, file)];
+}
+
+function watchProblems(watch: Json, file: string): Diagnostic[] {
+  // The schema says what is wrong with one that is no object.
+  const { problems, grades } = isObject(watch) ? watch : {};
+  if ((problems === undefined) === (grades === undefined))
+    return [
+      diag(
+        "automations/watch-not-one",
+        `x-ofs.poll.watch has ${problems === undefined ? "neither `problems` nor `grades`" : "both `problems` and `grades`"}; exactly one of them is allowed`,
+        { file, pointer: AT },
+      ),
+    ];
+  if (isString(problems) && !isLogKind(problems))
+    return [
+      diag(
+        "automations/watch-unknown-problem",
+        `no problem is named ${JSON.stringify(problems)}; allowed: ${Object.keys(KIND_WORDS).join(", ")}`,
+        { file, pointer: `${AT}/problems` },
+      ),
+    ];
+  return [];
+}
+
+/** The names a loop refers to that are not there: the loop itself, and the scorer of `grades`. */
+export function loopProblems(
+  data: JsonObject,
+  file: string,
+  { tree, hasBlueprint }: Pick<RuleContext, "tree" | "hasBlueprint">,
+): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  const x = data["x-ofs"];
+  if (!isObject(x)) return out;
+  if (x["loop"] !== undefined && loopOf(data) === undefined)
+    out.push(
+      diag(
+        "automations/unknown-loop",
+        `no loop is named ${JSON.stringify(x["loop"])}; allowed: ${LOOPS.join(", ")}`,
+        { file, pointer: "/x-ofs/loop" },
+      ),
+    );
+  const watch = isObject(x["poll"]) ? watchOf(x["poll"]) : undefined;
+  if (watch?.at !== undefined && !hasBlueprint)
+    out.push(
+      diag(
+        "automations/watch-unknown-stage",
+        `no blueprint stage named ${JSON.stringify(watch.at)}: factory.yaml has no blueprint, so leave \`at\` out`,
+        { file, pointer: `${AT}/at` },
+      ),
+    );
+  if (watch?.grades === undefined) return out;
+  const { scorers } = tree.present;
+  if (!scorers.has(watch.grades)) {
+    out.push(
+      diag(
+        "automations/watch-unknown-scorer",
+        `no scorer directory scorers/${watch.grades}/; ${allowed([...scorers], "the factory has no scorer")}`,
+        { file, pointer: `${AT}/grades` },
+      ),
+    );
+    return out;
+  }
+  // A scorer whose own file is broken has its own diagnostic, and no stages to compare with.
+  const scorer = tree.scorers[watch.grades];
+  const graded = stringList(scorer?.data["stages"]);
+  if (
+    scorer !== undefined &&
+    watch.at !== undefined &&
+    !graded.includes(watch.at)
+  )
+    out.push(
+      diag(
+        "automations/watch-unknown-stage",
+        `the scorer ${watch.grades} grades no stage named ${JSON.stringify(watch.at)}; ${allowed(graded, "it grades no stage by name, so leave `at` out")}`,
+        { file, pointer: `${AT}/at` },
+      ),
+    );
+  return out;
+}
+
+/** The names there are, for the message about one there is not. */
+export const allowed = (names: readonly string[], none: string): string =>
+  names.length === 0 ? none : `allowed: ${names.join(", ")}`;

@@ -3,13 +3,9 @@
  * them are candidates for a proposal. Pure functions; see docs/improve.md, "The report".
  */
 import { createHash } from "node:crypto";
+import { isLogKind, KIND_WORDS } from "./kinds.js";
 import type { ImproveSettings } from "./settings.js";
-import {
-  scrubPaths,
-  type LogSignalKind,
-  type Signal,
-  type SignalKind,
-} from "./signals.js";
+import { scrubPaths, type Signal, type SignalKind } from "./signals.js";
 
 export interface PatternKey {
   kind: SignalKind;
@@ -93,28 +89,9 @@ export function patternId(key: PatternKey): string {
   return `p-${createHash("sha256").update(canonicalKey(key)).digest("hex").slice(0, 8)}`;
 }
 
-const KIND_WORDS = {
-  kickback: "a person or a delegate sent the work back",
-  retried: "a person or a delegate retried the task",
-  cancelled: "a person or a delegate cancelled the task",
-  "check-failed": "check failed",
-  "output-rejected": "output refused",
-  "edge-rejected": "edge answer refused",
-  "gate-rejected": "gate decision refused",
-  rework: "work sent back",
-  "visit-limit": "visit limit reached",
-  "permission-denied": "permission denied",
-  "task-failed": "task failed",
-  error: "error",
-  "judge-failed": "judge failed the run",
-} satisfies Record<LogSignalKind, string>;
-
-const ofLog = (kind: SignalKind): kind is LogSignalKind =>
-  Object.hasOwn(KIND_WORDS, kind);
-
 /** A kind in words; one of a plugin's names the plugin, so it does not read as the runtime's. */
 function kindWords(kind: SignalKind): string {
-  if (ofLog(kind)) return KIND_WORDS[kind];
+  if (isLogKind(kind)) return KIND_WORDS[kind];
   const slash = kind.indexOf("/");
   return `plugin ${kind.slice(0, slash)} reports ${kind.slice(slash + 1)}`;
 }
@@ -147,7 +124,10 @@ function keyOf(signal: Signal, task?: string): PatternKey {
 }
 
 /** Groups signals into patterns (in first-seen order; not yet sorted or marked). */
-function groupSignals(signals: readonly Signal[], task?: string): Pattern[] {
+export function groupSignals(
+  signals: readonly Signal[],
+  task?: string,
+): Pattern[] {
   const groups = new Map<string, Pattern>();
   for (const s of signals) {
     const key = keyOf(s, task);
@@ -180,7 +160,7 @@ function groupSignals(signals: readonly Signal[], task?: string): Pattern[] {
   return [...groups.values()];
 }
 
-function isCandidate(
+export function isCandidate(
   p: Pick<Pattern, "count" | "taskCount">,
   settings: Pick<ImproveSettings, "minSignals" | "minTasks">,
 ): boolean {

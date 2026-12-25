@@ -17,6 +17,7 @@ import { homedir } from "node:os";
 import { z } from "zod";
 import type { PollRecord } from "../../../exec/poll-types.js";
 import type { Store } from "../../../exec/store.js";
+import { isEnabled } from "../../../load/poll.js";
 import type { LoadedMarkdownFile } from "../../../model/types.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { readerName } from "../../../runtime/actor.js";
@@ -60,7 +61,6 @@ const TRIGGER = z.looseObject({
 /** What this route reads of an automation's file. The runtime's own loader says whether it is valid. */
 const FILE = z.looseObject({
   displayName: z.string().optional().catch(undefined),
-  enabled: z.boolean().optional().catch(undefined),
   triggers: z.array(TRIGGER.optional().catch(undefined)).catch([]),
   "x-ofs": z
     .looseObject({ poll: z.looseObject({}) })
@@ -182,13 +182,31 @@ function kindOf(
   return hooks.length > 0 ? "hook" : "none";
 }
 
+/** Which loop it is, what it watches and why that starts nothing now. */
+function loopView({
+  loop,
+  watch,
+  waiting,
+  maxOpen,
+}: TriggerView): Partial<AutomationView> {
+  const view: Partial<AutomationView> = {};
+  if (loop !== undefined) view.loop = loop;
+  if (watch !== undefined) view.watch = watch;
+  if (waiting !== undefined) view.waiting = waiting;
+  if (maxOpen !== undefined) view.maxOpen = maxOpen;
+  return view;
+}
+
 /** What the runtime reads of it: a poll's command and limits, its last run and when it is next. */
 function firedView(
   trigger: TriggerView,
   store: Store | undefined,
   scrub: (text: string) => string,
 ): Partial<AutomationView> {
-  const view: Partial<AutomationView> = { fires: trigger.fires };
+  const view: Partial<AutomationView> = {
+    ...loopView(trigger),
+    fires: trigger.fires,
+  };
   if (trigger.run !== undefined) view.run = cut(trigger.run, MOST_REASON);
   if (trigger.maxItems !== undefined) view.maxItems = trigger.maxItems;
   if (trigger.timeoutSeconds !== undefined)
@@ -222,7 +240,7 @@ function automationView(
     about: cut(doc.body.trim().split("\n")[0] ?? "", MOST_ABOUT),
     file: `automations/${name}/automation.md`,
     kind: kindOf(file, schedule, hooks),
-    enabled: file.enabled !== false,
+    enabled: isEnabled(doc.data),
     fires: false,
     schedule,
     hooks,

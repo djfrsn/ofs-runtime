@@ -117,6 +117,8 @@ export interface TaskFacts {
     key: string;
     /** Of an automation without a poll: its schedule started the task, or somebody asked. */
     cause?: "schedule" | "asked";
+    /** The loop the automation said it was; absent for one that is none. */
+    loop?: string;
   };
   /** Who started it, from `task.created`; absent in a log written before that was recorded. */
   startedBy?: { kind: string; name: string; via: string };
@@ -174,8 +176,11 @@ function foldTaskCreated(facts: TaskFacts, event: NumbersEvent): void {
   takeName(facts, payload);
   const trigger = fieldsOf(payload["trigger"]);
   const automation = textOf(trigger["automation"]);
-  if (automation !== undefined)
+  const loop = textOf(trigger["loop"]);
+  if (automation !== undefined) {
     facts.trigger = { automation, key: textOf(trigger["key"]) ?? "" };
+    if (loop !== undefined) facts.trigger.loop = loop;
+  }
   const cause = textOf(trigger["by"]);
   if (
     facts.trigger !== undefined &&

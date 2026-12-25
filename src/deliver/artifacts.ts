@@ -20,6 +20,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { slugify } from "../exec/home.js";
+import { heldIn, logTextOf, publicEvents } from "../exec/log-evidence.js";
 import { parseCheckoutKey } from "../registry/remote.js";
 import { planArtifacts, type PlannedArtifact } from "./artifact-plan.js";
 import type {
@@ -177,6 +178,15 @@ async function publishOne(
       `the text of ${planned.name} is not in this factory's blobs any more, so there was nothing to publish`,
     );
   }
+  const log = logTextOf(ask.events);
+  if (log !== undefined && heldIn(log, body) !== undefined) {
+    return skip(
+      ask,
+      planned,
+      "log-text",
+      `${planned.name} holds text of another task's log, which stays on this machine, so it was not sent; it can be read with ofs show and in the control room`,
+    );
+  }
   if (planned.bytes > MAX_ARTIFACT_BYTES) {
     return skip(
       ask,
@@ -216,7 +226,8 @@ export async function publishArtifacts(
   const plan = planArtifacts({
     spec,
     taskId: ask.taskId,
-    events: ask.events,
+    // Without the lines of other tasks' logs in the request a loop wrote (docs/improve.md).
+    events: publicEvents(ask.events),
     factoryDir: ask.factoryDir,
   });
   if (plan.length === 0) return nothing();

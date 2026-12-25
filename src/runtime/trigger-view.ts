@@ -12,12 +12,15 @@
 import { existsSync } from "node:fs";
 import type { Actor } from "../exec/actor.js";
 import type { PollRecord } from "../exec/poll-types.js";
-import type { LoadedMarkdownFile } from "../model/types.js";
+import type { Watch } from "../load/rules/watch.js";
+import type { EffectiveFactory, LoadedMarkdownFile } from "../model/types.js";
 import type { Store } from "../exec/store.js";
+import { factoryPaths } from "../exec/home.js";
 import { validateFactory } from "../load/index.js";
 import {
   dueAfter,
   firesItself,
+  isPoll,
   type PollTrigger,
   readAutomations,
   type TaskAutomation,
@@ -27,6 +30,7 @@ import {
   type RegisteredFactory,
 } from "../registry/config.js";
 import type { ReadHome } from "./read.js";
+import { watchWaits } from "./watch-waits.js";
 
 /** How many polls the history of one trigger shows when no limit is given. */
 const DEFAULT_POLL_LIMIT = 20;
@@ -40,14 +44,22 @@ export interface TriggerView {
   fires: boolean;
   /** The cron of each schedule trigger, as written. */
   schedule: string[];
+  /** The loop its file says it is (`x-ofs.loop`); absent for an automation that is none. */
+  loop?: string;
   /** The command that lists the items; a poll's only. */
   run?: string;
+  /** In place of `run`: the problem in finished tasks the poll looks for. */
+  watch?: Watch;
+  /** Why the watch counts nothing now, whatever the log holds: its scorer is not validated. */
+  waiting?: string;
   /** The command that claims an item before its task starts; absent: nothing is claimed. */
   claim?: string;
   /** How long a claim stands after it was last made or renewed; set when `claim` is. */
   leaseSeconds?: number;
   /** A poll's only. */
   maxItems?: number;
+  /** Most of its tasks open at once; absent: no such limit. A poll's only. */
+  maxOpen?: number;
   timeoutSeconds?: number;
   /** The stage its tasks start at; absent: the blueprint's start. */
   stage?: string;
@@ -131,10 +143,7 @@ async function sourceRoot(
 async function automationFiles(
   home: ReadHome,
   entry: RegisteredFactory,
-): Promise<
-  | { automations: Readonly<Record<string, LoadedMarkdownFile>> }
-  | { problem: string }
-> {
+): Promise<{ effective: EffectiveFactory } | { problem: string }> {
   const source = await sourceRoot(entry, home.env);
   if ("problem" in source) return source;
   const config = home.config();
@@ -149,7 +158,7 @@ async function automationFiles(
       problem: `the factory does not validate (${errors} error${errors === 1 ? "" : "s"}), so ofs start runs none of its automations; see: ofs validate ${entry.path}`,
     };
   }
-  return { automations: effective.loaded.automations };
+  return { effective };
 }
 
 /**
@@ -164,7 +173,7 @@ function nextDueOf(
   now: number,
 ): number | undefined {
   const { automation, schedule } = trigger;
-  if (!("run" in trigger))
+  if (!isPoll(trigger))
     return dueAfter(
       trigger,
       store?.automations.countedFrom(automation, schedule) ?? now,
@@ -174,13 +183,15 @@ function nextDueOf(
   return dueAfter(trigger, Math.max(armed, last));
 }
 
-/** What only a poll has: its command, its claim and its limits. */
+/** What only a poll has: its command or its watch, its claim and its limits. */
 function pollFields(trigger: PollTrigger): Partial<TriggerView> {
   const view: Partial<TriggerView> = {
-    run: trigger.run,
     maxItems: trigger.maxItems,
     timeoutSeconds: trigger.timeoutMs / 1000,
   };
+  if (trigger.run !== undefined) view.run = trigger.run;
+  if (trigger.watch !== undefined) view.watch = trigger.watch;
+  if (trigger.maxOpen !== undefined) view.maxOpen = trigger.maxOpen;
   if (trigger.claim !== undefined) view.claim = trigger.claim;
   if (trigger.leaseSeconds !== undefined)
     view.leaseSeconds = trigger.leaseSeconds;
@@ -222,10 +233,10 @@ function triggerView(
   const fires = firesItself(trigger);
   const view: TriggerView = {
     automation: trigger.automation,
-    does: "run" in trigger ? "poll" : "task",
+    does: isPoll(trigger) ? "poll" : "task",
     fires,
     schedule: [...trigger.schedule],
-    ...("run" in trigger ? pollFields(trigger) : undefined),
+    ...(isPoll(trigger) ? pollFields(trigger) : undefined),
     failedInRow: 0,
     failedInRowAtLeast: false,
     ...(store === undefined
@@ -233,6 +244,7 @@ function triggerView(
       : stateFields(trigger.automation, store)),
   };
   if (trigger.stage !== undefined) view.stage = trigger.stage;
+  if (trigger.loop !== undefined) view.loop = trigger.loop;
   if (polling && fires) {
     const due = nextDueOf(trigger, store, now);
     if (due !== undefined) view.nextDue = new Date(due).toISOString();
@@ -278,8 +290,9 @@ export async function factoryAutomations(
     out.problem = read.problem;
     return out;
   }
-  out.automations = read.automations;
-  const { polls, tasks } = readAutomations(read.automations);
+  const { effective } = read;
+  out.automations = effective.loaded.automations;
+  const { polls, tasks } = readAutomations(out.automations);
   const triggers = [...polls, ...tasks].toSorted((a, b) =>
     a.automation.localeCompare(b.automation),
   );
@@ -292,6 +305,11 @@ export async function factoryAutomations(
     return out;
   }
   out.triggers = triggers.map((t) => triggerView(t, store, polling, now));
+  const paths = factoryPaths({ name: entry.name, root: entry.path }, home.env);
+  for (const view of out.triggers) {
+    const waits = view.watch && watchWaits({ effective, paths }, view.watch);
+    if (waits !== undefined) view.waiting = waits;
+  }
   for (const { automation } of polls) {
     const at = store?.armedAt(automation);
     if (at !== undefined) out.armed[automation] = new Date(at).toISOString();

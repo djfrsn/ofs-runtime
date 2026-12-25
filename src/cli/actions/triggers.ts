@@ -110,12 +110,29 @@ function dueText(trigger: TriggerView, polling: boolean, now: string): string {
   return `${trigger.nextDue}${trigger.nextDue <= now ? " (due now)" : ""}`;
 }
 
-/** The command and limits of a poll, or that one task starts, and at which stage. */
+/** Where a poll's items come from: its command, or what it looks for in the factory's log. */
+function sourceText({ run, watch }: TriggerView): string {
+  if (watch === undefined) return `run: ${run ?? ""}`;
+  const { problems, grades, at, min, tasks, days } = watch;
+  const what = problems ?? `tasks ${grades} failed`;
+  return `watch: ${what}${at === undefined ? "" : ` at ${at}`}, ${min} in ${tasks} task${tasks === 1 ? "" : "s"} within ${days} day${days === 1 ? "" : "s"}`;
+}
+
+/** The source and limits of a poll, or that one task starts, and at which stage. */
 function whatItDoes(trigger: TriggerView): string {
-  const { does, run, claim, maxItems, stage } = trigger;
+  const { does, claim, maxItems, maxOpen, stage } = trigger;
   const at = stage === undefined ? "" : `, stage ${stage}`;
   if (does === "task") return `starts one task${at}`;
-  return `run: ${run ?? ""}; ${claim === undefined ? "" : `claim: ${claim}; `}maxItems ${maxItems ?? ""}${at}`;
+  const open = maxOpen === undefined ? "" : `, maxOpen ${maxOpen}`;
+  return `${sourceText(trigger)}; ${claim === undefined ? "" : `claim: ${claim}; `}maxItems ${maxItems ?? ""}${open}${at}`;
+}
+
+/** Which loop the automation is, and why it starts nothing now. */
+function loopParts({ loop, waiting }: TriggerView): string[] {
+  const parts = loop === undefined ? [] : [`${loop} loop`];
+  return waiting === undefined
+    ? parts
+    : [...parts, `starts nothing: ${waiting}`];
 }
 
 /** A request to run it now that waits for a runner. */
@@ -134,6 +151,7 @@ function triggerLine(
     `${factory}/${trigger.automation}`,
     `schedule ${trigger.schedule.join(", ")}`,
     `(${whatItDoes(trigger)})`,
+    ...loopParts(trigger),
     `last ${poll ? "poll" : "start"}: ${lastPollText(trigger.lastPoll)}`,
   ];
   if (trigger.asked !== undefined) parts.push(waitingText(trigger.asked));
@@ -202,7 +220,8 @@ function printPolls(io: CliIO, view: TriggerPollsView): void {
   if (!view.polling) out.push(NOT_POLLED);
   const t = view.trigger;
   out.push(
-    `${view.factory.name}/${t.automation}  schedule ${t.schedule.join(", ") || "none"}  (${t.does === "poll" ? `run: ${t.run ?? ""}` : whatItDoes(t)})`,
+    `${view.factory.name}/${t.automation}  schedule ${t.schedule.join(", ") || "none"}  (${t.does === "poll" ? sourceText(t) : whatItDoes(t)})`,
+    ...loopParts(t),
     dueLine(t, view.polling, view.now),
   );
   if (t.asked !== undefined) out.push(waitingText(t.asked));

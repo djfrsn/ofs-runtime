@@ -52,12 +52,19 @@ export function keepOf(runtime: Runtime): PollKeep {
  * switches off runs for a person alone.
  */
 export function askRefusal(
-  { automation, enabled }: { automation: string; enabled: boolean },
+  {
+    automation,
+    enabled,
+    loop,
+  }: Pick<TaskAutomation, "automation" | "enabled" | "loop">,
   actor: Actor | undefined,
 ): string | undefined {
-  return enabled || actor?.kind === "person"
-    ? undefined
-    : `${automation} is switched off in its file (enabled: false), and only a person runs such an automation`;
+  if (enabled || actor?.kind === "person") return undefined;
+  const why =
+    loop === undefined
+      ? "enabled: false"
+      : "a loop is on only with enabled: true";
+  return `${automation} is switched off in its file (${why}), and only a person runs such an automation`;
 }
 
 /**
@@ -177,6 +184,8 @@ function startOf(
     actor: (asked ? why.ask.actor : undefined) ?? RUNTIME_ACTOR,
   };
   if (automation.stage !== undefined) start.entryStage = automation.stage;
+  if (automation.loop !== undefined && start.trigger !== undefined)
+    start.trigger.loop = automation.loop;
   return start;
 }
 

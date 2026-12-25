@@ -226,7 +226,8 @@ export const FACTORY_CODES = {
     section: "§5.4",
     by: "code",
     severity: "error",
-    summary: "`x-ofs.poll` has no command: `run` is missing or blank.",
+    summary:
+      "`x-ofs.poll` has nothing to list items from: `run` is missing or blank, and there is no `watch`.",
   },
   "automations/poll-without-schedule": {
     section: "§5.4",

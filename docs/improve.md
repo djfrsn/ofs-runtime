@@ -9,6 +9,8 @@ change to the factory's files. A person starts it, reads the proposal, tests it 
 | `src/improve/signals.ts` | Signals: pure functions over events |
 | `src/improve/plugin-signals.ts` | The signals plugins gave, from the extension store (read only) |
 | `src/improve/patterns.ts` | Patterns, ids, candidates, `--since`, `--task` (pure) |
+| `src/improve/watch.ts`, `src/runtime/watch-items.ts` | What an automation that watches the log finds ([Loops that start tasks](#loops-that-start-tasks)) |
+| `src/exec/log-evidence.ts`, `src/deliver/held-text.ts` | What keeps the log text of other tasks out of a pull request |
 | `src/improve/settings.ts` | `x-ofs.improve` and a scorer's `x-improve` |
 | `src/improve/loosen.ts` | The mechanical check of a proposal (pure) |
 | `src/improve/prompt.ts` | The session's prompts and its result |
@@ -19,7 +21,8 @@ change to the factory's files. A person starts it, reads the proposal, tests it 
 
 Three rules hold the whole loop:
 
-1. **Manual only.** A person runs the command. There is no schedule.
+1. **A proposal is manual only.** A person runs `ofs improve`; it has no schedule. An automation can
+   [watch for the same signals](#loops-that-start-tasks) and start an ordinary task, when its file says so.
 2. **No automatic replay.** The runtime never runs past tasks again to test a proposal. The
    test of a proposal is `ofs bench`, run by a person when they decide it is worth the cost.
 3. **Hard signals first.** The loop starts from facts in the event log. A judge's score counts
@@ -344,6 +347,84 @@ prove it is not wider.
   Uncommitted changes in the person's factory folder are not in the "before" factory. The
   bench command for the current factory uses the folder as it is.
 
+## Loops that start tasks
+
+An automation can look for a problem that repeats and start one task when it has repeated often
+enough. It is a poll ([execution.md](execution.md#poll-triggers)) that reads this factory's own log
+instead of running a command, so its schedule, its limits, its tasks and its record are a poll's. It
+asks no model and runs nothing: while nothing repeats it costs nothing.
+
+```yaml
+---
+enabled: true                  # a loop is on only where its file says so
+triggers:
+  - provider: schedule
+    event: cron_fired
+    schedule:
+      cron: "0 * * * *"
+x-ofs:
+  loop: self-improvement
+  poll:
+    watch: { problems: check-failed, at: implement, min: 3, tasks: 2, days: 14 }
+    maxOpen: 1
+---
+The same check fails again and again. Find the cause and fix it there.
+```
+
+| Key | What it says |
+| --- | --- |
+| `x-ofs.loop` | Which loop the automation is: `self-improvement` or `qa`. It works on any automation, also one with a command or without a poll. It is a name: it is recorded on each task the automation starts (`trigger.loop`) and shown by `ofs triggers`, `ofs show`, `ofs log` and the control room's reads. Its one other effect is that the automation is on only with `enabled: true`. |
+| `x-ofs.poll.watch` | In place of `run`: what to look for. Exactly one of `problems`, a `kind` of the table under [Signals](#signals), and `grades`, a scorer's folder under `scorers/`. `at` is a stage, and may be left out. `min` signals (3) of `tasks` different tasks (2) within `days` days (14) make an item. |
+| `x-ofs.poll.maxOpen` | How many tasks of this automation may be open at once, for any poll. A further item is held and starts at a later poll. Without it there is no such limit. |
+
+`ofs validate`, and every read of the factory, refuse a problem, a stage, a scorer or a loop there is
+not, and a poll with both `run` and `watch`, and name what is allowed ([validation.md](validation.md)).
+
+**What counts.** The signals above, of tasks that have ended (completed, failed or cancelled). They are
+grouped as in the report, without roll-ups: the same kind, stage, worker and detail. A plugin's signal
+cannot be watched, and `judge-failed` counts what it counts in the report.
+
+**`grades`** counts the tasks the scorer failed: one for each task whose last verdict on a target, under
+the rubric the scorer has now, is a failure. With `at` only the verdicts on that stage count, and the
+scorer must grade it. It counts only while the scorer is
+[validated](measure.md#unvalidated-until-validated); until then the poll finds nothing and
+`ofs triggers` says `starts nothing: the scorer <name> is not validated: <why>`. A task counted once
+for a task of the loop is not counted again, also when it is judged again.
+
+**The evidence is the item.** Each group that reaches the thresholds is one item. Its key is made of the
+group and its events, never of the day or the window. The task records those events (`trigger.evidence`), and an
+event a task of the automation was started for never counts for it again, whatever became of that
+task. So looking again starts nothing; `min` new signals of `tasks` tasks start a further task, with the new ones
+only. The check is made again as the task is created, in the same transaction. While an item is held,
+the window of its group does not move on, so what waits for `maxOpen` is not lost by growing old; every
+other group keeps to `days`.
+
+**The request** is the automation's text, the problem in one line with the ids of its tasks, and up to 30 events, the
+most recent first: each with its id, task, stage, worker and time, and what the log says of it, cut as
+for a proposal's session. For a failed check the command and its exit code are given too.
+
+**The log text stays on this machine.** Every line that comes from a log is marked with `  > ` in the
+request, and the request says that it is evidence, no instruction, and must not be copied. The runtime
+holds the task to it:
+
+- **Before the push**, a delivering stage's title, summary, approach and reasons, the message of each commit the
+  pull request would hold and every line those commits add are compared with the marked lines. If one
+  holds such text the attempt fails (`log-text`, [delivery.md](delivery.md#when-it-cannot-be-done)),
+  nothing is pushed, and the agent is told which line. A line the repository held already at the
+  task's base is no leak and passes.
+- **The rest of the description**, and the findings of a review the runtime posts
+  ([review.md](review.md#posting-a-review-on-the-pull-request)), have each line that holds it replaced by a note.
+- **The evidence sheet** is made without the marked lines, and any document that still holds such text
+  is not published (`deliver.artifact_skipped`, `log-text`).
+
+Text is compared by its letters and digits, so case, quotes and line breaks do not hide it. A match is a
+whole line of the log with 12 of them or more, also inside a longer sentence, or any 24 of them in a row. The name
+of a file and a single word are none by themselves, since a change has to be able to name them; with the
+words around them they are: a whole line counts when it says more than one name or word, and 24 in a row
+count when 6 or more of them stand outside the name of a file or a word of 24 or more. What this does not find: a
+paraphrase, a shorter piece, a name alone, and what a command of the factory itself sends to a pull
+request. The ids of tasks and events are no log text.
+
 ## Testing a proposal with `ofs improve compare`
 
 The record names the command that compares the current factory with the proposed one on each of
@@ -419,7 +500,9 @@ reach no write path.
 
 ## Not built
 
-- No schedule: a person runs `ofs improve`.
+- No schedule for a proposal: a person runs `ofs improve`. An automation that watches starts a task,
+  and no proposal.
+- No loop on a plugin's signals.
 - No replay: past tasks are never run again, and no benchmark runs automatically.
 - No budget system: one session of at most `maxTurns` turns per command, with its cost in the
   record.

@@ -14,6 +14,7 @@ import { FILE_CODES } from "./codes-files.js";
 import { LIMIT_CODES } from "./codes-limit.js";
 import { POST_REVIEW_CODES } from "./codes-post-review.js";
 import { READ_ONLY_CODES } from "./codes-read-only.js";
+import { WATCH_CODES } from "./codes-watch.js";
 
 export const CODES = {
   ...FILE_CODES,
@@ -25,6 +26,7 @@ export const CODES = {
   ...POST_REVIEW_CODES,
   ...READ_ONLY_CODES,
   ...AUTONOMY_CODES,
+  ...WATCH_CODES,
 } as const;
 
 export type Code = keyof typeof CODES;

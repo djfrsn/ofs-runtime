@@ -87,6 +87,8 @@ export type TaskStartView =
       key: string;
       /** Absent for a poll's item. `asked`: `by` asked for it now. */
       cause?: "schedule" | "asked";
+      /** The loop the automation said it was (`self-improvement`, `qa`); absent for none. */
+      loop?: string;
       by?: { kind: string; name: string; via: string };
     };
 
@@ -1154,6 +1156,10 @@ export interface TriggerView {
   /** `ofs start` fires it by itself: it is on and has a schedule. */
   fires: boolean;
   schedule: string[];
+  /** The loop its file says it is; absent for an automation that is none. */
+  loop?: string;
+  /** Why a loop starts nothing now: its scorer is not validated. */
+  waiting?: string;
   /** The command, its limits: a poll's only. */
   run?: string;
   maxItems?: number;
