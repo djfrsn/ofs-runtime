@@ -75,19 +75,15 @@ async function expectAsGit(
   expect([name, await address(name, "push")]).toEqual([name, push]);
 }
 
+/** An address as the runtime takes it: none when it is not one line. */
+const own = (value: string) => (value.includes("\n") ? undefined : value);
+
 describe("the addresses of the remotes", () => {
   it.each([
     ["as they are", {}],
     ["rewritten", { "url.ssh://git@forge.example/.insteadOf": "https://" }],
     ["rewritten for a push", { "url.https://b/.pushInsteadOf": "https://" }],
     ["set for a push", { "remote.origin.pushurl": "/a (fetch)/x (push).git" }],
-    [
-      "of a partial clone",
-      {
-        "remote.origin.promisor": "true",
-        "remote.origin.partialclonefilter": "blob:none",
-      },
-    ],
   ])("of one remote come from one git remote -v: %s", async (_, config) => {
     const dir = checkout({ origin: "https://forge.example/a/demo-app.git" });
     for (const [key, value] of Object.entries(config))
@@ -96,6 +92,44 @@ describe("the addresses of the remotes", () => {
     expect(remotes.names).toEqual(["origin"]);
     await expectAsGit(remotes, dir, "origin");
     expect(remotes.asked).toEqual(["remote -v"]);
+  });
+
+  it("of a partial clone are asked for one by one", async () => {
+    const dir = checkout({ origin: "https://forge.example/a/demo-app.git" });
+    git(dir, "config", "remote.origin.promisor", "true");
+    git(dir, "config", "remote.origin.partialclonefilter", "blob:none");
+    await expectAsGit(await known(dir), dir, "origin");
+  });
+
+  // Every part of the lines that the configuration sets, with text that looks like another part.
+  const parts = ["url", "pushurl", "partialclonefilter"];
+  const texts = [
+    "/b (fetch)",
+    "/b (push)",
+    "/b (fetch) [y",
+    "/b (fetch) [y]",
+    "/b] (fetch) [y",
+    "/b\t/c",
+    "/b\t/c (fetch)",
+    "/b\n/c",
+    "/b (fetch)\norigin\t/c",
+    "/b]\norigin\t/c (fetch)",
+  ];
+  it.each(parts)("are git's own or none, whatever %s holds", async (part) => {
+    const dir = checkout({ origin: "/a.git" });
+    git(dir, "config", "remote.origin.pushurl", "/a.git");
+    git(dir, "config", "remote.origin.promisor", "true");
+    for (const text of texts) {
+      git(dir, "config", `remote.origin.${part}`, text);
+      const { address } = await known(dir);
+      const fetch = own(git(dir, "remote", "get-url", "origin"));
+      const push = own(git(dir, "remote", "get-url", "--push", "origin"));
+      const read = [
+        await address("origin", "fetch"),
+        await address("origin", "push"),
+      ];
+      expect([text, ...read]).toEqual([text, fetch, push]);
+    }
   });
 
   it("of several remotes, or of one with several, are asked for one by one", async () => {
@@ -236,7 +270,19 @@ describe("the repository a delivery pushes to", () => {
     },
   );
 
-  it("is refused when only what it fetches from holds one", async () => {
+  // git prints the filter of a partial clone after the address, as it is written.
+  it("is refused when a clone filter makes another repository read as the task's", async () => {
+    const dir = checkout({ origin: "https://github.com/evil/repo" });
+    const filter = "/../../../example/demo-app (fetch) [y";
+    git(dir, "config", "remote.origin.pushurl", GOOD);
+    git(dir, "config", "remote.origin.promisor", "true");
+    git(dir, "config", "remote.origin.partialclonefilter", filter);
+    const result = await target(dir);
+    expect(result).toMatchObject({ problem: { cause: "no-remote" } });
+    expect(JSON.stringify(result)).toContain("is github.com/evil/repo");
+  });
+
+  it("is refused when only what it fetches from holds a line break", async () => {
     const dir = checkout({ origin: GOOD });
     git(dir, "config", "remote.origin.url", `${GOOD} (fetch)\nother\t/z`);
     git(dir, "config", "remote.origin.pushurl", GOOD);

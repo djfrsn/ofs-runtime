@@ -203,10 +203,12 @@ type AskGit = (
 ) => Promise<Pick<ProgramResult, "code" | "stdout">>;
 
 /**
- * A line of `git remote -v`: a name, an address and which of the two it is. It has one tab: with
- * another, in the name or in the address, it does not say where the name ends.
+ * A line of `git remote -v` that can be read in one way only: a name, an address and which of the
+ * two it is. With a second tab, in the name or in the address, it does not say where the name ends.
+ * With anything after the kind (git adds the filter of a partial clone, as it is written, in
+ * brackets) it does not say where the address ends.
  */
-const ADDRESS = /^([^\t]*)\t([^\t]*) \((fetch|push)\)(?: \[[^\]]*\])?$/;
+const ADDRESS = /^([^\t]*)\t([^\t]*) \((fetch|push)\)$/;
 
 /** The remotes of a checkout, as one look at them found them. */
 export interface KnownRemotes {
@@ -227,9 +229,9 @@ export interface KnownRemotes {
 
 /**
  * The remotes of a checkout, from one `git remote -v`. Of a checkout with one remote that has one
- * address of each kind, its two lines are the whole answer. More lines can be a second remote
- * or address, or one address with a line break in it, which an agent can write: the lines do not
- * tell, so git is then asked for each address by itself.
+ * address of each kind, its two lines are the whole answer. An agent can write the configuration
+ * they are printed from, so any other answer (more lines can be a second remote or address, or one
+ * address with a line break in it) is not read: git is then asked for each address by itself.
  */
 export async function knownRemotes(ask: AskGit): Promise<KnownRemotes> {
   const list = await ask(["remote", "-v"]);
@@ -299,7 +301,7 @@ async function remoteHost(
   if (fetchedFrom === undefined || pushedTo === undefined) {
     return stop(
       "no-remote",
-      `the remote ${remote} of the task's checkout has no URL that git can say in one line`,
+      `git gives no URL in one line for the remote ${remote} of the task's checkout`,
     );
   }
   const fetched = parseRemoteUrl(fetchedFrom);
