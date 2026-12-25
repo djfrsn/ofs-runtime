@@ -1,0 +1,22 @@
+/**
+ * How many tasks of a factory the Tasks page lists in each state, for the factory's card in
+ * `GET /api/overview`. Types only, as `api-types.ts`.
+ */
+
+/**
+ * A task is in one of these at most, by the rule of the page's tabs: one that something holds is
+ * held whatever else it is, and one a person landed is not among the failed. Two states share a tab
+ * with another one: their tasks are named, so that a link can lead to exactly those.
+ */
+export interface ListedCounts {
+  /** At a gate that is open: they wait on a person. */
+  waiting: string[];
+  /** At a gate that is answered, until a runner takes them; under the same tab as `waiting`. */
+  answered: string[];
+  running: string[];
+  /** Between two runs of a command; under the same tab as `running`. */
+  retrying: string[];
+  queued: number;
+  held: number;
+  failed: number;
+}

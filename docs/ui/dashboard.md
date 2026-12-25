@@ -35,8 +35,14 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   which leads to the question on its page. Two or more are one item, "6 failed tasks look finished",
   which opens to a list of them, the most alike first; **Check one by one** begins with the first. Each
   counts as one in the number beside the title.
+  **Retry**, at the end of a failed task's row, is the button of the
+  [task's own page](task.md): at once for a person, after the question "Retry
+  this task?" with an optional note for a delegate, and where this control room may not retry the
+  task the same button shows the reason and `ofs retry <task>`. The row goes when the server no longer
+  lists the task as failed, also under the pointer. A refusal is said in a toast.
   While the pointer or the keyboard is in the list, or at a link or a button of the factories under
-  it, rows that come or go wait until it leaves. With no row it says "Nothing waiting on you".
+  it, rows that come or go wait until it leaves; a row that was retried from here
+  does not wait. With no row it says "Nothing waiting on you".
 - **All tasks**, a link beside the heading of the factories: the tasks of every factory as one list
   ([All tasks](all-tasks.md)). The design does not have it.
 - **Factories**: a card over the full width for each, one under the other, in the order the server
@@ -47,11 +53,19 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   tasks and its metrics, and how many of its tasks are in each state, zeros too, each after a small
   square in the state's colour: **Waiting on you**, **Running**, **Queued** (a hollow square),
   **Blocked**, **Held**, **Failed** and **Completed · 7 days**. The runtime has no blocked state yet,
-  so **Blocked** is drawn switched off, with a dash for its count and the tooltip "Not built yet".
+  so **Blocked** is drawn switched off, with a dash for its count and the tooltip "Not built yet", which
+  the pointer and the keyboard both reach.
   **Retrying** (tasks between two tries) and **At an answered gate** (tasks whose gate is answered and
   that no runner has taken yet) are not in the design: each is left out while its count is zero and
-  stands after the others when it is not. Cancelled tasks, and those completed longer ago, are not
-  counted there. Under a faint line are its cost today and in 7 days. "≥" before a cost says that some
+  stands after the others when it is not. Cancelled tasks that nobody landed, and those completed
+  longer ago, are not counted there. Every other count leads to the factory's [Tasks page](tasks.md) with that state
+  chosen, and is counted by that page's rule (`listed` of the card in `/api/overview`): a held task is
+  under **Held** alone, and a failed task that a person landed is no longer **Failed** but complete.
+  **Retrying** shares a tab with **Running**, and **At an answered gate** with **Waiting on you**: while
+  both of a pair have tasks each link also names the tasks it counts (`ids`), and a zero beside the
+  other is text, since no address lists none of them. **Completed · 7 days** leads to every complete
+  task, the last that ended first, so those it counts are the first rows: the page has no list of 7 days. The tile is a picture;
+  the factory's name and **Open factory** lead to its tasks. Under a faint line are its cost today and in 7 days. "≥" before a cost says that some
   turns reported none, and then a small note with an info icon says so in words.
 - **A factory that something stops** has the same tile, its name, its repositories and **Open
   factory**, and under them a banner as wide as the card: one that cannot run on
@@ -79,7 +93,6 @@ tooltip "Not built yet":
 | --- | --- | --- |
 | **Review gate** | A row of the Inbox with an open gate | Answer the gate |
 | **Review change** | A row with a held task | Accept what the task waits for |
-| **Retry** | A row with a failed task | Try the task again |
 | **Blocked** | The counts of a factory's card | How many of its tasks something outside the factory blocks |
 
 For the row and the card of a factory that something stops the overview says four things more, each optional, so that an older
@@ -87,7 +100,7 @@ server's answer is still read: `stage` of a failed and of a held task (the stage
 `startedBy` of every task that waits (`{ kind: "manual", by }` or `{ kind: "trigger", automation, key }`),
 and `lastTaskAt` of a factory. Where one is absent its chip, or that part of the line, is left out.
 
-Four things of the design are not there, or not as the design has them:
+Three things of the design are not there, or not as the design has them:
 
 - The chip of a task that an issue started. The runtime records the poll trigger that started a task
   and the key of its item, not what kind of thing the item is, so such a task has the automation's
@@ -96,7 +109,6 @@ Four things of the design are not there, or not as the design has them:
 - The words of the line under the runner. The design says that tasks wait on CI or on a review; the
   overview says how many tasks of each factory wait to be run again (`waiting_retry`), which is what
   holds no slot, and not what each waits for. The line says that, and is absent when there are none.
-- A link from each count of a factory's card to its tasks in that state.
 
 ## Starting and stopping the runner
 

@@ -1,7 +1,8 @@
 /**
  * A person's commands for a task given by clicks, in a real browser on the real server over a
- * scratch home: continuing and cancelling a held task, retrying and resolving a failed one,
- * retrying a cancelled one, a message to a worker, and a server that only reads. What was written is read from the task's log.
+ * scratch home: continuing and cancelling a held task, retrying and resolving a failed one, retrying
+ * a cancelled one, a message to a worker, a server that only reads, and a failed task retried from
+ * the Dashboard. What was written is read from the task's log.
  */
 import { join } from "node:path";
 import type { Page } from "playwright";
@@ -269,6 +270,13 @@ describe("a message to a worker, written on the page", () => {
   });
 });
 
+/** From the page of the task to the Dashboard of its factory. */
+async function toDashboard(page: Page) {
+  const { origin, pathname } = new URL(page.url());
+  await page.goto(`${origin}/${pathname.split("/")[1]}/dashboard`);
+  await page.getByRole("region", { name: "Factory cards" }).waitFor();
+}
+
 describe("a failed task, and a server that only reads", () => {
   it("a failed task is marked resolved with a note after being asked, and another is retried with one click", async () => {
     const s = await scratchTask("click-resolve", "failed");
@@ -341,6 +349,46 @@ describe("a failed task, and a server that only reads", () => {
     expect(await logged(s, "task.retried")).toEqual([
       expect.objectContaining({ channel: "control-room", actor: SAM }),
     ]);
+  });
+
+  it("a failed task is retried from its row of the Dashboard, and the row goes under the pointer", async () => {
+    const s = await scratchTask("click-retry-row", "failed");
+    await onTask(s, async ({ page, changing, errors }) => {
+      await toDashboard(page);
+      const retry = page.getByRole("button", { name: /^Retry/ });
+      await retry.waitFor();
+      await shot(page, "row-retry");
+      // The second click of a double click gives no second command.
+      await retry.dblclick();
+      await page.getByText("Nothing waiting on you").waitFor();
+      expect(changing).toEqual([`POST ${TASK_ACT_PATH}/retry`]);
+      expect(errors).toEqual([]);
+      await shot(page, "row-retried");
+    });
+    expect(await logged(s, "task.retried")).toEqual([
+      expect.objectContaining({ channel: "control-room", actor: SAM }),
+    ]);
+  });
+
+  it("a card whose only failed task was marked resolved counts none, as the list its count leads to", async () => {
+    const s = await scratchTask("click-counts", "failed");
+    await onTask(s, async ({ page, errors }) => {
+      await toDashboard(page);
+      const count = (of: string) => page.getByRole("link", { name: of });
+      await count("Failed 1").waitFor();
+      const done = await cli(["resolve", s.taskId, "--note", "by hand"], {
+        home: s.home,
+        env: PERSON,
+      });
+      expect(done.code, done.err).toBe(0);
+      await count("Failed 0").click();
+      await page.getByText("No task has failed").waitFor();
+      expect(new URL(page.url()).search).toBe("?status=failed");
+      await page.goBack();
+      await count("Completed · 7 days 1").click();
+      await page.getByText("Finished by hand").first().waitFor();
+      expect(errors).toEqual([]);
+    });
   });
 
   it("a server that only reads shows the command, and sends nothing", async () => {

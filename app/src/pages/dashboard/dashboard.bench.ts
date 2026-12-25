@@ -1,5 +1,6 @@
 /** The Dashboard's states, each at `/workbench/shell?state=dashboard/<id>`. */
 import type { PageBench } from "../bench.ts";
+import { ACTING_STATES } from "./seed-acting.ts";
 import { MATCH_STATES } from "./seed-match.ts";
 import { RUNNER_STATES } from "./seed-runner.ts";
 import {
@@ -66,6 +67,7 @@ export const BENCH: PageBench = new Map([
     { name: "A server that does not say everything", overview: FIELDS_ABSENT },
   ],
   ...MATCH_STATES,
+  ...ACTING_STATES,
   ...RUNNER_STATES,
   ["loading", { name: "Loading", server: "not yet" }],
   ["unavailable", { name: "Unavailable", server: "no" }],

@@ -12,6 +12,7 @@ import type { Filters, Finisher, Sort, TabId } from "./filters.ts";
 import { guaranteesOf } from "./guarantees.ts";
 import { looksFinishedOf } from "./looks-finished.ts";
 import type { CostData, TaskData, TasksData } from "./reads.ts";
+import { searchFor } from "./search.ts";
 import { type Told, tipOf } from "./tip.ts";
 
 /** A tab of one state. Every task is under one of them at most, so the counts add up. */
@@ -232,7 +233,7 @@ export interface Listed {
   readonly task: TaskData;
   readonly tab: StateTabId | undefined;
   readonly row: LongRow;
-  /** All a search looks through, in lower case. */
+  /** All a search looks through, in lower case, one thing on a line. */
   readonly words: string;
 }
 
@@ -328,8 +329,8 @@ export const automationsOf = (list: readonly Listed[]): string[] =>
     ),
   ].toSorted();
 
-function matches({ task, tab, words }: Listed, filters: Filters): boolean {
-  const { ids, factory, stage, trigger, q } = filters;
+function passes({ task, tab }: Listed, filters: Filters): boolean {
+  const { ids, factory, stage, trigger } = filters;
   if (filters.tab !== "all" && tab !== filters.tab) return false;
   if (filters.by !== "all") {
     const byHand = task.finishedByHand !== undefined;
@@ -338,8 +339,7 @@ function matches({ task, tab, words }: Listed, filters: Filters): boolean {
   if (ids.length > 0 && !ids.includes(task.id)) return false;
   if (factory !== "" && task.factory.id !== factory) return false;
   if (stage !== "" && task.stage !== stage) return false;
-  if (trigger !== "" && startKey(task.startedBy) !== trigger) return false;
-  return words.includes(q.trim().toLowerCase());
+  return trigger === "" || startKey(task.startedBy) === trigger;
 }
 
 const newest = (a: Listed, b: Listed) =>
@@ -363,8 +363,10 @@ const ORDERS = {
 } satisfies Record<Sort, (a: Listed, b: Listed) => number>;
 
 /** The rows the filters leave, in their order. */
-export const rowsFor = (list: readonly Listed[], filters: Filters): LongRow[] =>
-  list
-    .filter((one) => matches(one, filters))
+export function rowsFor(list: readonly Listed[], filters: Filters): LongRow[] {
+  const found = searchFor(filters.q);
+  return list
+    .filter((one) => passes(one, filters) && found(one.words))
     .toSorted(ORDERS[filters.sort])
     .map(({ row }) => row);
+}

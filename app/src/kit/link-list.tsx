@@ -1,7 +1,8 @@
 /**
  * Things that wait, a row each: the mark of its state, its name, its state in words, where it
- * stands and how it began, and the button that will act on it.
+ * stands and how it began, and the button that acts on it.
  */
+import type { ReactElement } from "react";
 import { NotBuiltYet } from "./button.tsx";
 import { agoText, timeText } from "./format.ts";
 import "./link-list.css";
@@ -31,7 +32,7 @@ export interface LinkRow {
   readonly of: string;
   /** Since when; null where nobody recorded it. */
   readonly at: string | null;
-  /** The label of its button, which is not built yet. */
+  /** The label of its button, which is off, not built yet, unless the list is given one that works. */
   readonly action: string;
 }
 
@@ -78,10 +79,12 @@ const RowLink = (props: { readonly row: LinkRow; readonly now: string }) => {
  * The rows in the order given. The name gives way to what stands beside it, and is whole in its
  * title. It is as high as its rows up to seven and a half of the wide ones, and scrolls from there.
  */
-export function LinkList(props: {
+export function LinkList<Row extends LinkRow>(props: {
   /** What the rows are; the list's accessible name. */
   readonly label: string;
-  readonly rows: readonly LinkRow[];
+  readonly rows: readonly Row[];
+  /** The button of a row that works; undefined for a row whose button is not built yet. */
+  readonly act?: (row: Row) => ReactElement | undefined;
   /** The moment the rows are of: how long ago is counted from it. */
   readonly now: string;
   /** What stands there without a row. */
@@ -96,7 +99,9 @@ export function LinkList(props: {
       {rows.map((row) => (
         <li key={row.id} className="ofs-rows-one">
           <RowLink row={row} now={now} />
-          <NotBuiltYet text={row.action} about={row.text} />
+          {props.act?.(row) ?? (
+            <NotBuiltYet text={row.action} about={row.text} />
+          )}
         </li>
       ))}
     </ul>
