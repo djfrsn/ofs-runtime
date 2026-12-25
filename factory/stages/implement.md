@@ -53,6 +53,10 @@ runtime or `ofs exec -- npm --prefix app test -- <path>` for the page. Check adj
 shared code. For a review correction test the fix and its callers. For broad changes exercise every
 affected area. Use `npm run pins` for changes to the controls. Report the commands and results.
 
+When you change a page of the control room or a `*.bench.tsx` or `*.bench.ts` file, run
+`app/src/workbench/browser-lists.test.ts`: this test of the required gate holds the browser suite's
+lists of states (`test/browser/next/sections-*.ts`) to the workbench, and says where to add a state.
+
 Leave the implementation checkpoint and the full gate to the runtime. This overrides any
 end-of-turn gate in CLAUDE.md. Never run the whole suite or `npm run check` during this stage.
 That includes the suite in parts: do not run a list of test folders that together make most of
