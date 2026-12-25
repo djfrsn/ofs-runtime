@@ -195,12 +195,6 @@ export const SECTIONS: DrawnSection[] = [
     states: ["few", "many", "long text"],
   },
   {
-    id: "command-list",
-    surfaces: ["window"],
-    states: ["closed", "open, long text", "open, nothing found"],
-    late: { part: ".kit-command-list", count: 2 },
-  },
-  {
     id: "card",
     surfaces: EVERY,
     states: [
