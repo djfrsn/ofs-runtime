@@ -3,6 +3,7 @@
  * changes, and which data each message makes stale, as keys (`stale.ts`).
  */
 import { z } from "zod";
+import type { Ask } from "./reads.ts";
 import { EVERYTHING, type LiveKey } from "./stale.ts";
 
 /** What this page needs of an `EventSource`; a test and the workbench give one of their own. */
@@ -22,6 +23,8 @@ export type LiveState =
 const CLOSED = 2;
 /** Until a stream that gave up is opened anew. */
 const RETRY_MS = 3000;
+/** How long the page's first reads wait for a stream that neither begins nor fails. */
+const READS_WAIT_MS = 1000;
 
 /** The messages of the stream (`LiveAppend`, `LiveTurnChange` and `LivePolls` in src/ui/server/api-types.ts). */
 const Append = z.object({
@@ -59,19 +62,54 @@ function keysOfEvent(event: z.infer<typeof Append>): LiveKey[] {
   return keys;
 }
 
-/** Follows the stream until the function it returns is called. */
+/**
+ * Holds the page's reads until its stream has begun. The server tells of every event from the
+ * stream's `hello` on, so an answer that is asked for after it misses nothing and is asked for
+ * once.
+ */
+export interface FirstReads {
+  /** Whether reads are let through. */
+  readonly begun: () => boolean;
+  readonly begin: () => void;
+  /** Asks now when reads have begun, else as soon as they do. */
+  readonly held: (ask: Ask) => Ask;
+}
+
+export function firstReads(): FirstReads {
+  let begun = false;
+  const waiting: (() => void)[] = [];
+  return {
+    begun: () => begun,
+    begin: () => {
+      begun = true;
+      for (const go of waiting.splice(0)) go();
+    },
+    held: (ask) => async (path) => {
+      if (!begun) await new Promise<void>((go) => waiting.push(go));
+      return ask(path);
+    },
+  };
+}
+
+/**
+ * Follows the stream until the function it returns is called. The page's reads begin with the
+ * stream; when it fails or is late they begin without it, and are made again once it is there.
+ */
 export function followLive(options: {
   readonly openStream: OpenStream;
+  readonly reads: FirstReads;
   readonly now: () => Date;
   readonly onState: (state: LiveState) => void;
   readonly onStale: (keys: readonly LiveKey[]) => void;
 }): () => void {
-  const { openStream, now, onState, onStale } = options;
+  const { openStream, reads, now, onState, onStale } = options;
   let live = false;
   let stream: ReturnType<OpenStream> | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
+  const late = setTimeout(reads.begin, READS_WAIT_MS);
 
   const failed = () => {
+    reads.begin();
     // Never connected stays that; what was paused stays paused since then.
     if (live) onState({ kind: "paused", since: now() });
     live = false;
@@ -84,8 +122,9 @@ export function followLive(options: {
     stream.addEventListener("hello", () => {
       live = true;
       onState({ kind: "live" });
-      // What happened before the connection is told by nobody.
-      onStale([EVERYTHING]);
+      // What happened between a read and this connection is told by nobody.
+      if (reads.begun()) onStale([EVERYTHING]);
+      else reads.begin();
     });
     stream.addEventListener("append", (event) => {
       const append = dataOf(event, Append);
@@ -112,6 +151,7 @@ export function followLive(options: {
   }
   open();
   return () => {
+    clearTimeout(late);
     clearTimeout(retry);
     stream?.close();
   };
