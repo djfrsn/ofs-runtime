@@ -51,6 +51,7 @@ export const NOT_A_RULE = {
   "test/plugins/doctor.test.ts": "lists the folders it made itself",
   "test/quality/clock.test.ts": "of test/numbers alone, and takes 20 seconds",
   "test/quality/delivery-check.test.ts": "of the quick check itself",
+  "test/runtime/meets.test.ts": "lists the folders it made itself",
   "test/ui/doctor.test.ts": "lists the folders it made itself",
 } satisfies Record<string, string>;
 
