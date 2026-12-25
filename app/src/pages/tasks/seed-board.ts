@@ -11,7 +11,14 @@ import {
   madeUpStage,
 } from "../blueprint/layout/blueprints.ts";
 import { tasksPath } from "./reads.ts";
-import { answerOf, EACH, FACTORY, manyTasks, task } from "./seed.ts";
+import {
+  answerOf,
+  EACH,
+  FACTORY,
+  manyTasks,
+  task,
+  WITH_BLOCKED,
+} from "./seed.ts";
 
 const inWork = { scope: "work" } as const;
 
@@ -60,6 +67,9 @@ const answers = (tasks: TaskRowView[], blueprint = BLUEPRINT) =>
 const ended = (one: TaskRowView) => one.finishedAt !== undefined;
 
 export const STANDING = answers(EACH);
+
+/** One of them needs a decision. */
+export const STANDING_BLOCKED = answers(WITH_BLOCKED);
 
 /** More tasks have finished than the board has cards for. */
 export const MANY_FINISHED = answers([

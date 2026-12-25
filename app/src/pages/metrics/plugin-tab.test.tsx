@@ -47,6 +47,17 @@ const cells = (name: string) =>
     .map((row) => [...row.children].map((cell) => cell.textContent));
 const tabs = () => screen.getAllByRole("tab").map((tab) => tab.textContent);
 
+test("the filter Automation narrows the measures of the plugin as it does every other tab", async () => {
+  const { server, asked } = await open("plugin");
+  const { addresses } = server.services;
+  asked.length = 0;
+  act(() => addresses.go(`${addresses.current()}&automation=nightly`));
+  await pass();
+  const reads = asked.filter((path) => path.startsWith("/api/plugin-measures"));
+  expect(reads.length).toBeGreaterThan(0);
+  expect(reads.every((path) => path.includes("automation=nightly"))).toBe(true);
+});
+
 const STATES = [
   [
     "plugin",

@@ -269,6 +269,7 @@ describe("no answer names a folder of this machine", () => {
         `${at}/events`,
         `${at}/closed-gates`,
         `${at}/messages`,
+        `${at}/blocked`,
         `${at}/commits`,
         `${at}/evidence`,
         `${at}/verify`,

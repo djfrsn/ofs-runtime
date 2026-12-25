@@ -5,6 +5,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
+import { narrow } from "./reads.ts";
 
 /**
  * A sum of what turns cost. What adapters reported and what the runtime estimated are two numbers
@@ -76,6 +77,8 @@ const Spend = Period.extend({
     allTime: z.boolean().optional(),
   }),
   workers: z.array(z.string()),
+  /** Absent from a server that cannot narrow the spend to one automation's tasks. */
+  automations: z.array(z.string()).optional(),
   /** Set when the factory's state cannot be read: why. */
   unreadable: z.object({ message: z.string() }).optional(),
   /** The period before the range. Absent for all time. */
@@ -120,6 +123,8 @@ export type ExpensiveData = z.infer<typeof Expensive>;
 /** What the reader chose that the server is asked for. */
 export interface SpendAsked {
   readonly range: string;
+  /** Empty for the tasks of every automation and those of none. */
+  readonly automation: string;
   /** Empty for the tasks of every worker; it is then left out of the address. */
   readonly worker: string;
 }
@@ -127,15 +132,15 @@ export interface SpendAsked {
 /** Where the spend of a factory is asked for. */
 export function spendPath(factory: string, asked: SpendAsked) {
   const query = new URLSearchParams({ factory, range: asked.range });
-  if (asked.worker !== "") query.set("worker", asked.worker);
+  narrow(query, asked);
   return `/api/spend?${query.toString()}`;
 }
 
-export const spendQuery = (ask: Ask, factory: string, asked: SpendAsked) =>
-  queryOptions({
-    queryKey: ["metrics-spend", factory, asked.range, asked.worker],
+export const spendQuery = (ask: Ask, factory: string, asked: SpendAsked) => {
+  const path = spendPath(factory, asked);
+  return queryOptions({
+    queryKey: ["metrics-spend", path],
     queryFn: async () => {
-      const path = spendPath(factory, asked);
       const reply = await ask(path);
       if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
       return Spend.parse(await reply.json());
@@ -143,3 +148,4 @@ export const spendQuery = (ask: Ask, factory: string, asked: SpendAsked) =>
     // A turn that returned and a task that finished both come with a change of the tasks.
     meta: { follows: [{ factory, kind: "tasks" as const }] },
   });
+};

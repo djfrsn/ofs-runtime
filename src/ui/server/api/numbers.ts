@@ -10,6 +10,7 @@
  *   ?factory=<id>             (default: every registered factory together)
  *   ?split=none|worker|model|adapter   (default none)
  *   ?worker=<name>            (default: the tasks of every worker)
+ *   ?automation=<name>        (default: every task, however it was started)
  */
 import {
   finishedCount,
@@ -100,11 +101,45 @@ export function factoryParam(ctx: UiContext, url: URL): string | null {
   return factoryId;
 }
 
-/** The workers the tasks of the scope ran on, by name, whatever the range and the filter. */
-export function workersOf(tasks: readonly TaskNumbers[]): string[] {
-  const names = new Set<string>();
-  for (const { worker } of tasks) if (worker !== undefined) names.add(worker);
-  return [...names].toSorted();
+/** What the tasks of the scope can be narrowed by. */
+const NARROWED_BY = ["worker", "automation"] as const;
+type NarrowedBy = (typeof NARROWED_BY)[number];
+
+/** Which of the tasks were asked for, and what the scope could be narrowed to. */
+interface Narrowed {
+  readonly keeps: (task: TaskNumbers | undefined) => boolean;
+  /** The part of the answer that says so: the choices, and those that were made. */
+  readonly said: {
+    readonly workers: string[];
+    readonly automations: string[];
+    readonly worker?: string;
+    readonly automation?: string;
+  };
+}
+
+/**
+ * One rule for every route the Metrics page reads: `?worker=` keeps the tasks whose last stage
+ * turn that worker ran, `?automation=` those that automation started, and both keep those that are
+ * both. The names are of the whole scope, whatever the range and the filters.
+ */
+export function narrowedBy(url: URL, scope: readonly TaskNumbers[]): Narrowed {
+  const asked = NARROWED_BY.flatMap((by): [NarrowedBy, string][] => {
+    const name = url.searchParams.get(by) ?? "";
+    return name === "" ? [] : [[by, name]];
+  });
+  const namesOf = (by: NarrowedBy): string[] => [
+    ...new Set(
+      scope.flatMap(({ [by]: name }) => (name === undefined ? [] : [name])),
+    ),
+  ];
+  return {
+    keeps: (task) => asked.every(([by, name]) => task?.[by] === name),
+    said: {
+      workers: namesOf("worker").toSorted(),
+      automations: namesOf("automation").toSorted(),
+      ...Object.fromEntries(asked),
+    },
+  };
 }
 
 export function rangeViewOf(
@@ -160,10 +195,9 @@ function numbers(ctx: UiContext, url: URL): NumbersResponse {
   const range = rangeOf(kind, now, ctx.offsetMinutes());
 
   const scope = scopeOf(ctx, factoryId);
-  // Narrowed to one worker's tasks, everything below is of those: the period before as well.
-  const worker = url.searchParams.get("worker") ?? "";
-  const tasks =
-    worker === "" ? scope : scope.filter((task) => task.worker === worker);
+  // Narrowed, everything below is of the tasks that are left: the period before as well.
+  const { keeps, said } = narrowedBy(url, scope);
+  const tasks = scope.filter(keeps);
   const report = numbersReport(tasks, { range, split });
 
   const response: NumbersResponse = {
@@ -179,9 +213,8 @@ function numbers(ctx: UiContext, url: URL): NumbersResponse {
     denials: report.denials,
     days: report.days,
     definitions: { ...NUMBER_DEFINITIONS },
-    workers: workersOf(scope),
+    ...said,
   };
-  if (worker !== "") response.worker = worker;
   const previous = previousOf(tasks, kind, now, ctx.offsetMinutes());
   if (previous !== undefined) response.previous = previous;
   const span = finishedSpan(tasks);

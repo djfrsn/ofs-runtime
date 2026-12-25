@@ -29,6 +29,14 @@ interface Period {
   readonly denials: readonly NamedData[];
 }
 
+/** A link at the foot of a card: the tasks behind it, listed in an order of their own. */
+export interface CardLink {
+  readonly text: string;
+  /** The order of the Tasks page they are opened in. */
+  readonly sort: "slowest" | "stage";
+  readonly read: (group: GroupData) => readonly string[];
+}
+
 interface Titled {
   readonly id: string;
   readonly title: string;
@@ -52,8 +60,7 @@ export type Card =
       readonly under: (group: GroupData) => string;
       readonly items: readonly Measure[];
       readonly foot: string;
-      /** A link of the design that the numbers read cannot fill yet. */
-      readonly notBuilt?: string;
+      readonly link?: CardLink;
     })
   /** A count for each of several named things, as bars: the stages, the checks. */
   | (Titled & {
@@ -67,7 +74,7 @@ export type Card =
       readonly tone?: "fail";
       readonly names?: "wide";
       readonly foot?: string;
-      readonly notBuilt?: string;
+      readonly link?: CardLink;
       readonly empty: string;
     })
   /** Refused requests by their kind, each row opening to some of them. */
@@ -202,7 +209,11 @@ const RELIABILITY: readonly (readonly Card[])[] = [
       },
       items: [TIME_MEDIAN, TIME_P90],
       foot: "Wall time from start to finish of completed tasks, waiting at gates included.",
-      notBuilt: "Show the slowest",
+      link: {
+        text: "Show the slowest",
+        sort: "slowest",
+        read: (g) => TIME_MEDIAN.read(g).tasks,
+      },
     },
   ],
   [
@@ -229,7 +240,11 @@ const RELIABILITY: readonly (readonly Card[])[] = [
       tone: "fail",
       names: "wide",
       foot: "Tasks where the check failed at least once.",
-      notBuilt: "Tasks by stage",
+      link: {
+        text: "Tasks by stage",
+        sort: "stage",
+        read: (g) => together(g.rework.failedChecks),
+      },
       empty: "No check failed.",
     },
   ],

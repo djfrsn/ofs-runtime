@@ -281,7 +281,7 @@ function answerOf(
     pluginMeasuresPath(
       FACTORY,
       { plugin: plugin.id, name: group },
-      { range, split, worker, measure: measure?.id ?? "", row },
+      { range, split, automation: "", worker, measure: measure?.id ?? "", row },
     ),
     {
       version: 0,
@@ -299,6 +299,7 @@ function answerOf(
       split,
       ...(worker !== "" && { worker }),
       workers: [...WORKERS],
+      automations: ["Dependency updates"],
       step: range === "all" ? "week" : "day",
       state: "fresh",
       at: minutesAgo(4),

@@ -139,6 +139,7 @@ it("says of a message that arrived during a turn that it did, and when, once", a
   const g = await atShipGate("say-during");
   const r = await room(g.home);
   const inner = fakeDrivers();
+  const during: unknown[] = [];
   const on = await cli(["answer", g.gateId, "approve"], {
     home: g.home,
     env: PERSON,
@@ -154,6 +155,14 @@ it("says of a message that arrived during a turn that it did, and when, once", a
             });
             void r.act(SAY, { task: g.taskId, to: "foreman", text: WORDS });
           });
+          // The agent has it: another process reads that while the turn runs, and not before.
+          await expect
+            .poll(async () => {
+              const [message] = (await messagesOf(r, g.taskId)).messages;
+              return message?.["inTurn"];
+            })
+            .toBe(true);
+          during.push(...(await messagesOf(r, g.taskId)).messages);
           return agent.runTurn(request);
         },
         close: () => agent.close(),
@@ -162,6 +171,16 @@ it("says of a message that arrived during a turn that it did, and when, once", a
   });
   expect(on.code, on.err).toBe(0);
   expect(inner.calls().filter((c) => c.kind === "stage")).toHaveLength(1);
+  expect(during).toEqual([
+    {
+      id: expect.any(String),
+      to: "foreman",
+      text: WORDS,
+      sentAt: expect.any(String),
+      from: "sam",
+      inTurn: true,
+    },
+  ]);
   const { messages } = await messagesOf(r, g.taskId);
   expect(messages).toEqual([
     expect.objectContaining({
@@ -170,6 +189,7 @@ it("says of a message that arrived during a turn that it did, and when, once", a
       duringTurn: true,
     }),
   ]);
+  expect(messages[0]).not.toHaveProperty("inTurn");
   const shown = await cli(["show", g.taskId], { home: g.home });
   const line = `(delivered during the turn, at ${messages[0]?.deliveredAt})`;
   expect(shown.out.split(line)).toHaveLength(2);

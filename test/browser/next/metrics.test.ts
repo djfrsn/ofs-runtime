@@ -32,6 +32,8 @@ const STATES: [state: string, words: RegExp][] = [
   ],
   ["by-model", /Tasks by model/],
   ["one-worker", /Worker\s*·\s*reviewer/],
+  ["one-automation", /Automation\s*·\s*Dependency updates/],
+  ["none-of-automation", /No task that matches the filters has finished yet\./],
   ["all-time", /268 of 420 tasks that ended/],
   ["too-few", /7 tasks ended in the last 7 days\./],
   ["days-without", /2 of these 7 days had none\./],

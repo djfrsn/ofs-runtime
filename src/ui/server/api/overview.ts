@@ -36,6 +36,7 @@ import type { FactoryIndex } from "../index-cache.js";
 import type { Route } from "../routes.js";
 import type { LooksFinishedView } from "./near-match-types.js";
 import { tasksThatLookFinished } from "./near-matches.js";
+import { needsDecision } from "./blocked-gates.js";
 import {
   completedIn,
   landedByHand,
@@ -315,6 +316,7 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
       counts,
       listed: listedCounts(store, {
         atOpenGate: new Set(open.map(({ taskId }) => taskId)),
+        blocked: new Set(open.filter(needsDecision).map((g) => g.taskId)),
         everHeld: readEverHeld(store).keys(),
         byHand,
       }),

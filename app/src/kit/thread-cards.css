@@ -1,7 +1,7 @@
 @import "./kit.css";
 @import "../styles/tokens/parts/thread-cards.css";
 
-/* A worker that cannot go on: who and where over what it asks, what it assumed and what it changed. */
+/* A worker that needs a decision: who, over what it asks, what it assumed and what it changed. */
 .ofs-blocked {
   overflow: hidden;
   margin: var(--ofs-size-blocked-row);
@@ -58,11 +58,6 @@
   font-size: var(--ofs-text-note-size);
 }
 
-.ofs-blocked-rule {
-  margin-inline-start: auto;
-  font-size: var(--ofs-text-micro-size);
-}
-
 .ofs-blocked-body {
   display: flex;
   flex-direction: column;
@@ -85,6 +80,8 @@
   font: var(--ofs-text-body);
   line-height: var(--ofs-line-blocked-reason);
   overflow-wrap: anywhere;
+  /* A worker writes its question in lines. */
+  white-space: pre-wrap;
 }
 
 .ofs-blocked-assumed {

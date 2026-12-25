@@ -9,6 +9,10 @@
   stroke-width: var(--ofs-size-icon-line-fine);
 }
 
+.ofs-long-mark[data-mark="blocked"] {
+  color: var(--ofs-mark-blocked);
+}
+
 .ofs-long-mark[data-mark="done"] {
   color: var(--ofs-status-ok);
 }
@@ -33,6 +37,7 @@
   fill: var(--ofs-status-held-ink);
 }
 
-.ofs-long-mark:is([data-mark="done"], [data-mark="hand"]) > .kit-icon {
+.ofs-long-mark:is([data-mark="done"], [data-mark="hand"], [data-mark="blocked"])
+  > .kit-icon {
   stroke-width: var(--ofs-size-icon-line-drawn);
 }

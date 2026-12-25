@@ -185,6 +185,21 @@ export const LOOK_FINISHED = answers(
   ),
 );
 
+/** One of each kind, and one whose worker asked for a decision. */
+export const WITH_BLOCKED: TaskRowView[] = [
+  ...EACH,
+  task("blocked", 26, {
+    name: "nightly-index",
+    title: "Build the index from the right table",
+    status: "waiting_gate",
+    stage: "implement",
+    blocked: true,
+    startedBy: byIssues,
+  }),
+];
+
+export const BLOCKED = answers(answerOf(WITH_BLOCKED));
+
 /** Tasks that ended in each way a task can be finished or found. */
 export const FINISHED = answers(
   answerOf([

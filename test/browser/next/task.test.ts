@@ -30,6 +30,8 @@ const STATES: [state: string, words: RegExp][] = [
   ["waiting-delegate", /As foreman-bot, a delegate/],
   ["waiting-two", /Human gate\s+docs\s+after\s+Review/],
   ["waiting-looked-at", /foreman-bot is looking at it/],
+  ["waiting-decision", /implement-worker needs a decision/],
+  ["message-taken", /Received · foreman-bot/],
   ["waiting-criteria", /Your answer/],
   ["answering", /Your answer/],
   ["answer-refused", /Your answer/],

@@ -100,26 +100,20 @@ test("the card of a blocked worker has its reason with the code in it, what it a
   const blocked = read(BLOCKED).blocked;
   if (blocked === undefined) throw new Error("not blocked");
   const card = blockedOf(blocked);
-  expect(card.visit).toBe("visit 1");
   expect(
     card.reason.filter(({ code }) => code).map(({ text }) => text),
   ).toEqual(["markdown-core", "markdown-core", "markdown-app"]);
   expect(card.assumptions).toHaveLength(3);
   expect(
     card.changed.map((one) => one.map(({ text }) => text).join("")),
-  ).toEqual([
-    "3 files changed so far",
-    "src/preview/HoverCard.tsx",
-    "checks not run yet",
-  ]);
+  ).toEqual(["3 files changed so far", "src/preview/HoverCard.tsx"]);
   expect(
     blockedOf({
       ...blocked,
       filesChanged: 1,
       files: [],
-      checks: "failed",
     }).changed.map((one) => one[0]?.text),
-  ).toEqual(["1 file changed so far", "checks failed"]);
+  ).toEqual(["1 file changed so far"]);
 });
 
 test("the card of a reopening names what runs again from the stage on, and what is kept, with no path of a machine", () => {

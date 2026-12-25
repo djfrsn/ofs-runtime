@@ -83,6 +83,8 @@ test.each([
     "Runner not running · a task waits until it is started",
   ],
   ["failed", "Failed at Security check"],
+  ["blocked", "Needs a decision"],
+  ["slowest", "Slowest"],
   ["guarantees", "Guarantee broke"],
   ["looks-finished", "Looks finished"],
   ["none-in-tab", "No task has failed."],
@@ -95,6 +97,7 @@ test.each([
   ["complete", "By the factory2"],
   ["by-hand", "Finished by hand2"],
   ["board", "gate"],
+  ["board-blocked", "Needs a decision"],
   ["board-none", "Empty stages fold to a strip."],
   ["board-finished", "More in the list"],
   ["board-lost-stage", "Translate"],
@@ -113,7 +116,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(24);
+  expect(BENCH.size).toBe(27);
 });
 
 test("the page is named Tasks, says whose tasks it lists, and has what a person can do beside its title", async () => {
@@ -179,7 +182,7 @@ test("the tabs are those of the design: each state with its count, and those not
     ["Held1", "false", null],
     ["Complete", "false", null],
     ["Failed1", "false", null],
-    ["Blocked", "false", "true"],
+    ["Blocked", "false", null],
     ["Cancelled", "false", null],
     ["Archived", "false", "true"],
     ["Background tasks", "false", "true"],
@@ -193,11 +196,39 @@ test("a tab shows the tasks of its state and is kept in the address; one that is
   expect(names()).toEqual(["image-resize"]);
   expect(services.addresses.current()).toBe(`/${FACTORY}/tasks?status=failed`);
   expect(tab(/^Failed/).getAttribute("aria-selected")).toBe("true");
-  fireEvent.click(tab("Blocked"));
+  fireEvent.click(tab("Archived"));
   expect(names()).toEqual(["image-resize"]);
   fireEvent.click(tab("All tasks"));
   expect(services.addresses.current()).toBe(`/${FACTORY}/tasks`);
   expect(names()).toHaveLength(11);
+});
+
+test("a task whose worker asked for a decision is under Blocked, and not among those that wait at another gate", async () => {
+  await open("blocked");
+  expect(tab(/^Blocked/).textContent).toBe("Blocked1");
+  expect(tab(/^Blocked/).getAttribute("aria-selected")).toBe("true");
+  expect(names()).toEqual(["nightly-index"]);
+  expect(screen.getByRole("link", { name: /nightly-index/ }).textContent).toBe(
+    "nightly-index, Blocked  Needs a decision: Its worker asked for one before it goes on Implement issues $0.71 26m",
+  );
+  expect(tab(/^Waiting on you/).textContent).toBe("Waiting on you1");
+  fireEvent.click(tab(/^Waiting on you/));
+  expect(names()).toEqual(["checkout-limits"]);
+});
+
+test("the board has the same blocked task: every card without the tab, that one alone with it", async () => {
+  const { services } = await open("board-blocked");
+  const cards = () =>
+    [...main().querySelectorAll("a[href*='/tasks/']")].map((card) =>
+      card.getAttribute("href"),
+    );
+  expect(cards()).toContain(`/${FACTORY}/tasks/t-blocked`);
+  expect(cards().length).toBeGreaterThan(1);
+  act(() =>
+    services.addresses.go(`/${FACTORY}/tasks?status=blocked&view=board`),
+  );
+  await pass();
+  expect(cards()).toEqual([`/${FACTORY}/tasks/t-blocked`]);
 });
 
 const parts = () => within(screen.getByRole("group", { name: "Finished by" }));
@@ -236,10 +267,16 @@ test("the arrow keys go from tab to tab and show each, and stop at one that is o
   tab(/^Failed/).focus();
   fireEvent.keyDown(tab(/^Failed/), { key: "ArrowRight" });
   expect(document.activeElement).toBe(tab("Blocked"));
-  expect(services.addresses.current()).toBe(`/${FACTORY}/tasks?status=failed`);
+  expect(main().textContent).toContain("No task is blocked.");
   fireEvent.keyDown(tab("Blocked"), { key: "ArrowRight" });
   expect(document.activeElement).toBe(tab("Cancelled"));
   expect(names()).toEqual(["wishlist"]);
+  fireEvent.keyDown(tab("Cancelled"), { key: "ArrowRight" });
+  expect(document.activeElement).toBe(tab("Archived"));
+  expect(services.addresses.current()).toBe(
+    `/${FACTORY}/tasks?status=cancelled`,
+  );
+  fireEvent.keyDown(tab("Archived"), { key: "ArrowLeft" });
   fireEvent.keyDown(tab("Cancelled"), { key: "Home" });
   expect(document.activeElement).toBe(tab("All tasks"));
   fireEvent.keyDown(tab("All tasks"), { key: "ArrowLeft" });

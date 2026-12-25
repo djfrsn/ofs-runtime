@@ -86,33 +86,19 @@ describe("every state of the Dashboard", () => {
 describe("the parts of a factory's card", () => {
   const oneOfEach = "/workbench/shell?state=dashboard/one-of-each";
 
-  it("Blocked says that it is not built to the pointer and to the keyboard, whole and in the kit's tooltip", async () => {
-    await on(oneOfEach, async (page) => {
+  it("Blocked leads to the tasks that are blocked, by the pointer and by the keyboard", async () => {
+    await on("/workbench/shell?state=dashboard/as-listed", async (page) => {
       const card = page.getByRole("region", { name: "storefront" });
-      const blocked = card.getByRole("button", { name: /^Blocked/ });
-      const said = page.getByRole("tooltip", { name: "Not built yet" });
-      await blocked.hover();
-      await said.waitFor();
-      // Drawn over all else: what is at its middle is the tooltip itself.
-      const onTop = await said.evaluate((tip) => {
-        const { x, y, width, height } = tip.getBoundingClientRect();
-        return tip.contains(
-          tip.ownerDocument.elementFromPoint(x + width / 2, y + height / 2),
-        );
-      });
-      expect(onTop).toBe(true);
-      await page.screenshot({
-        path: join(SHOTS, "next-dashboard-blocked.png"),
-      });
-      await page.mouse.move(0, 0);
-      await said.waitFor({ state: "detached" });
+      const blocked = card.getByRole("link", { name: /^Blocked/ });
+      expect(await blocked.innerText()).toMatch(/1/);
+      expect(await blocked.getAttribute("href")).toMatch(
+        /\/tasks\?status=blocked$/,
+      );
       await card.getByRole("link", { name: /^Queued/ }).focus();
       await page.keyboard.press("Tab");
-      await said.waitFor();
       expect(await blocked.evaluate((e) => e.matches(":focus-visible"))).toBe(
         true,
       );
-      expect(await card.locator(".ofs-counts [title]").count()).toBe(0);
       expect(await axeFinds(page)).toEqual([]);
     });
   });

@@ -3,7 +3,7 @@
  * narrowed by with the range at the end of their row.
  */
 import type { ReactNode } from "react";
-import { Button, IconButton } from "../../kit/button.tsx";
+import { IconButton } from "../../kit/button.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { FilterPill, FilterRow } from "../../kit/metric-filter.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
@@ -14,18 +14,38 @@ import { FIRST_TAB, isBuilt, type Tab, tabsWith } from "./measures.ts";
 
 const noChoice = () => undefined;
 
+const ALL = [{ value: "", label: "All" }];
+
+/** One of the filters whose choices the server names; it is off with a server that names none. */
+function Narrowing(props: {
+  readonly label: string;
+  readonly by: "automation" | "worker";
+  readonly names: readonly string[] | undefined;
+}) {
+  const { label, by, names } = props;
+  const { [by]: chosen, set } = useChoices();
+  return (
+    <FilterPill
+      label={label}
+      choices={[
+        ...ALL,
+        ...(names ?? []).map((name) => ({ value: name, label: name })),
+      ]}
+      value={chosen}
+      onChoose={(next) => set({ [by]: next })}
+      notBuilt={names === undefined}
+    />
+  );
+}
+
 /** What the numbers are narrowed by, and at the end of the row the range they are of. */
 export function Filters(props: {
+  readonly automations: readonly string[] | undefined;
   readonly workers: readonly string[] | undefined;
   /** Before the range: what else is chosen of the period. */
   readonly beside?: ReactNode;
 }) {
-  const { range, worker, set } = useChoices();
-  const all = [{ value: "", label: "All" }];
-  const workers = [
-    ...all,
-    ...(props.workers ?? []).map((name) => ({ value: name, label: name })),
-  ];
+  const { range, set } = useChoices();
   return (
     <FilterRow
       end={
@@ -46,49 +66,29 @@ export function Filters(props: {
     >
       <FilterPill
         label="Repo"
-        choices={all}
+        choices={ALL}
         value=""
         onChoose={noChoice}
         notBuilt
       />
-      <FilterPill
-        label="Automation"
-        choices={all}
-        value=""
-        onChoose={noChoice}
-        notBuilt
-      />
-      <FilterPill
-        label="Worker"
-        choices={workers}
-        value={worker}
-        onChoose={(next) => set({ worker: next })}
-        notBuilt={props.workers === undefined}
-      />
+      <Narrowing label="Automation" by="automation" names={props.automations} />
+      <Narrowing label="Worker" by="worker" names={props.workers} />
     </FilterRow>
   );
 }
 
-/** After the tabs: what the numbers are, and the design's control that arranges the cards. */
+/** After the tabs: what the numbers are. */
 const HeadEnd = () => (
-  <>
-    <Tooltip
-      stays
-      text="How the tasks of this factory ended and what they needed. Counts come from each task's log on this machine."
-    >
-      <IconButton
-        framed
-        label="About these metrics"
-        icon={<Icon name="info" />}
-      />
-    </Tooltip>
-    <Tooltip text="Not built yet">
-      <Button size="setting" aria-disabled>
-        <Icon name="dashboard" />
-        Arrange
-      </Button>
-    </Tooltip>
-  </>
+  <Tooltip
+    stays
+    text="How the tasks of this factory ended and what they needed. Counts come from each task's log on this machine."
+  >
+    <IconButton
+      framed
+      label="About these metrics"
+      icon={<Icon name="info" />}
+    />
+  </Tooltip>
 );
 
 /**

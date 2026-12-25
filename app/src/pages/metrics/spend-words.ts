@@ -112,7 +112,7 @@ export function tokensText(cost: CostData): string | undefined {
   if (inputTokens === null && outputTokens === null) return undefined;
   const said = (count: number | null) =>
     count === null ? "–" : COMPACT.format(count);
-  return `${said(inputTokens)} in · ${said(outputTokens)} out tokens`;
+  return `${said(inputTokens)} in · ${said(outputTokens)} out`;
 }
 
 /** The time as it is written, with `≥` before it where a turn recorded no time and is left out of the sum. */

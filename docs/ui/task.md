@@ -727,9 +727,17 @@ would go to or why the task takes none, by the rule the command is held to (`rec
 
 | The message | Where it stands |
 | --- | --- |
-| Waits for the worker | Over the box, with an edge of dashes: "Queued". It counts as delivered when the turn that carries it ends, as in `ofs show`, also when the agent got it during that turn |
+| Waits for the worker | Over the box, with an edge of dashes: "Queued", and whether it can go into the turn under way or goes with the next prompt |
+| The agent has it, in the turn under way | The same place: "Received". The turn's prompt carried it, or the agent took it since. It counts as delivered when that turn ends, as in `ofs show`; a turn that fails before that leaves it waiting again |
 | Was delivered | Among what happened, at the time it was sent, with when it was delivered, and "during the turn" when it arrived in one |
 | Was not delivered before the task ended | The same place, and it says so |
+
+A worker that stopped in the middle of its work to ask for a decision has a card over the gate it
+asked for: "implement-worker needs a decision", and what it asks. The gate's own card, with the form
+that answers it, then does not say the question again. Which open gates are such is
+`/api/task/<id>/blocked` (`gates`, their ids); a server without the read has the gate's card alone.
+What the worker assumed and changed so far, and answers it suggests, are in no record, so those parts
+of the card are on the workbench only.
 
 While a gate of the task is open a layer in the colour of a gate that waits lies over the whole box:
 "This task is waiting for your answer", or "for an answer" where it is not this person's to give

@@ -36,7 +36,7 @@ export const TAKEN_BACK: ThreadResponse = {
   messages: QUEUED.messages.map((one) => ({ ...one, state: "cancelled" })),
 };
 
-/** The worker ended its turn saying it cannot go on. */
+/** The worker ended its turn because it needs a decision. */
 export const BLOCKED: ThreadResponse = {
   reply: {
     worker: WORKER,

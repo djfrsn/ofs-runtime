@@ -161,6 +161,11 @@ export interface LiveTurnRecord {
   startedAt: number;
   updatedAt: number;
   toolCalls: ToolCallRecord[];
+  /**
+   * The ids of the `message.sent` the agent has in this turn: those its prompt carried and those it
+   * took since. `message.delivered` says so only once the turn is committed. Absent for none.
+   */
+  messages?: string[];
 }
 
 export interface StoreOptions {
@@ -332,6 +337,7 @@ const LIVE_TURNS_TABLE = `
     started_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     tool_calls TEXT NOT NULL,
+    messages TEXT,
     PRIMARY KEY (task_id, session_key)
   );
 `;
@@ -459,6 +465,7 @@ export class Store {
       store.migrate();
       // Outside the migrations on purpose: see `LIVE_TURNS_TABLE`.
       db.exec(LIVE_TURNS_TABLE);
+      store.addLiveMessages();
       const seedRefusals = !store.hasPollTable("trigger_refusals");
       db.exec(POLL_TABLES);
       db.exec(AUTOMATION_TABLES);
@@ -557,6 +564,23 @@ export class Store {
         version += 1;
         this.db.prepare("UPDATE schema_version SET version = ?").run(version);
       }
+    });
+  }
+
+  /**
+   * The table of an earlier runtime has no column for the messages of a turn. An earlier runtime
+   * names the columns it writes, so it goes on writing to the table with this one more.
+   */
+  private addLiveMessages(): void {
+    const has = () =>
+      this.db
+        .prepare("SELECT 1 FROM pragma_table_info('live_turns') WHERE name = ?")
+        .get("messages") !== undefined;
+    if (has()) return;
+    // Looked at again inside: another process may be opening the store at this moment.
+    this.transaction(() => {
+      if (!has())
+        this.db.exec("ALTER TABLE live_turns ADD COLUMN messages TEXT");
     });
   }
 
@@ -1092,11 +1116,12 @@ export class Store {
         if (this.leaseOwner(turn.taskId)?.owner !== turn.runner) return false;
         this.db
           .prepare(
-            `INSERT INTO live_turns (task_id, session_key, started_event, runner, started_at, updated_at, tool_calls)
-             VALUES (?, ?, ?, ?, ?, ?, ?)
+            `INSERT INTO live_turns (task_id, session_key, started_event, runner, started_at, updated_at, tool_calls, messages)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (task_id, session_key) DO UPDATE SET started_event = excluded.started_event,
                runner = excluded.runner, started_at = excluded.started_at,
-               updated_at = excluded.updated_at, tool_calls = excluded.tool_calls`,
+               updated_at = excluded.updated_at, tool_calls = excluded.tool_calls,
+               messages = excluded.messages`,
           )
           .run(
             turn.taskId,
@@ -1106,6 +1131,7 @@ export class Store {
             turn.startedAt,
             turn.updatedAt,
             JSON.stringify(turn.toolCalls),
+            turn.messages === undefined ? null : JSON.stringify(turn.messages),
           );
         return true;
       });
@@ -1143,15 +1169,21 @@ export class Store {
         "SELECT * FROM live_turns WHERE task_id = ? ORDER BY started_at, session_key",
       )
       .all(taskId);
-    return rows.map((r) => ({
-      taskId: str(r["task_id"]),
-      sessionKey: str(r["session_key"]),
-      startedEvent: str(r["started_event"]),
-      runner: str(r["runner"]),
-      startedAt: num(r["started_at"]),
-      updatedAt: num(r["updated_at"]),
-      toolCalls: parse<ToolCallRecord[]>(r["tool_calls"]),
-    }));
+    return rows.map((r) => {
+      const turn: LiveTurnRecord = {
+        taskId: str(r["task_id"]),
+        sessionKey: str(r["session_key"]),
+        startedEvent: str(r["started_event"]),
+        runner: str(r["runner"]),
+        startedAt: num(r["started_at"]),
+        updatedAt: num(r["updated_at"]),
+        toolCalls: parse<ToolCallRecord[]>(r["tool_calls"]),
+      };
+      // A store an earlier runtime wrote, opened read-only, has no such column.
+      const messages = r["messages"] ?? null;
+      if (messages !== null) turn.messages = parse<string[]>(messages);
+      return turn;
+    });
   }
 
   /** When the record of each task's running turn was last written, in clock ms, by task. */

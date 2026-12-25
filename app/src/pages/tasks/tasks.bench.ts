@@ -1,6 +1,7 @@
 /** The Tasks page's states, each at `/workbench/shell?state=tasks/<id>`. */
 import type { PageBench } from "../bench.ts";
 import {
+  BLOCKED,
   CHOSEN_IDS,
   FIELDS_ABSENT,
   FINISHED,
@@ -19,6 +20,7 @@ import {
   MANY_FINISHED,
   NONE_STANDING,
   STANDING,
+  STANDING_BLOCKED,
 } from "./seed-board.ts";
 import { WITH_GUARANTEES } from "./seed-guarantees.ts";
 
@@ -34,6 +36,22 @@ export const BENCH: PageBench = new Map([
     {
       name: "The tab of failed tasks",
       at: "tasks?status=failed",
+      answers: ONE_OF_EACH,
+    },
+  ],
+  [
+    "blocked",
+    {
+      name: "The tab of blocked tasks",
+      at: "tasks?status=blocked",
+      answers: BLOCKED,
+    },
+  ],
+  [
+    "slowest",
+    {
+      name: "The slowest first",
+      at: "tasks?sort=slowest&view=list",
       answers: ONE_OF_EACH,
     },
   ],
@@ -101,6 +119,14 @@ export const BENCH: PageBench = new Map([
       name: "The board",
       at: "tasks?view=board",
       answers: STANDING,
+    },
+  ],
+  [
+    "board-blocked",
+    {
+      name: "The board, a task that is blocked",
+      at: "tasks?view=board",
+      answers: STANDING_BLOCKED,
     },
   ],
   [

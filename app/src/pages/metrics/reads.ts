@@ -108,6 +108,8 @@ const Numbers = z.object({
   definitions: z.record(z.string(), z.string()),
   /** The workers the numbers can be narrowed to. Absent from a server that cannot narrow them. */
   workers: z.array(z.string()).optional(),
+  /** The automations they can be narrowed to, in the same way. */
+  automations: z.array(z.string()).optional(),
   /** The period before the range. Absent for all time, and from a server that does not say it. */
   previous: z
     .object({
@@ -130,27 +132,38 @@ export type NamedData = z.infer<typeof Named>;
 /** The server's answer as the page reads it; it throws on one that is of another form. */
 const readNumbers = (answer: unknown): NumbersData => Numbers.parse(answer);
 
+/** What the numbers are narrowed by, in the address they are asked for at; what is empty is not. */
+export function narrow(
+  query: URLSearchParams,
+  asked: { readonly automation: string; readonly worker: string },
+) {
+  if (asked.automation !== "") query.set("automation", asked.automation);
+  if (asked.worker !== "") query.set("worker", asked.worker);
+}
+
 /** What the reader chose that the server is asked for. */
 export interface Asked {
   readonly range: string;
   readonly split: string;
+  /** Empty for the tasks of every automation and those of none. */
+  readonly automation: string;
   /** Empty for the tasks of every worker; it is then left out of the address. */
   readonly worker: string;
 }
 
 /** Where the numbers of a factory are asked for. */
 export function numbersPath(factory: string, asked: Asked) {
-  const { range, split, worker } = asked;
+  const { range, split } = asked;
   const query = new URLSearchParams({ factory, range, split });
-  if (worker !== "") query.set("worker", worker);
+  narrow(query, asked);
   return `/api/numbers?${query.toString()}`;
 }
 
-export const metricsQuery = (ask: Ask, factory: string, asked: Asked) =>
-  queryOptions({
-    queryKey: ["metrics", factory, asked.range, asked.split, asked.worker],
+export const metricsQuery = (ask: Ask, factory: string, asked: Asked) => {
+  const path = numbersPath(factory, asked);
+  return queryOptions({
+    queryKey: ["metrics", path],
     queryFn: async () => {
-      const path = numbersPath(factory, asked);
       const reply = await ask(path);
       if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
       return readNumbers(await reply.json());
@@ -158,3 +171,4 @@ export const metricsQuery = (ask: Ask, factory: string, asked: Asked) =>
     // A task counts when it has finished, which a change of its factory's tasks says.
     meta: { follows: [{ factory, kind: "tasks" as const }] },
   });
+};

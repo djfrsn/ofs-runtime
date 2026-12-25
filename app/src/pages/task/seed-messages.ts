@@ -38,6 +38,8 @@ const BY_DELEGATE: TaskMessageView = {
   sentAt: minutesAgo(3),
   from: "foreman-bot (delegate) for sam",
 };
+/** The agent has this one: it took it into the turn that runs. */
+const TAKEN: TaskMessageView = { ...BY_DELEGATE, inTurn: true };
 const SENT: TaskMessageView = {
   id: "m-3",
   to: WORKER,
@@ -148,6 +150,13 @@ export const MESSAGE_STATES: readonly (readonly [string, PageState])[] = [
     {
       name: "A message that waits for the next prompt",
       ...writing(RUNNING, [DELIVERED, BY_DELEGATE]),
+    },
+  ],
+  [
+    "message-taken",
+    {
+      name: "A message the agent has, and one it has not",
+      ...writing(RUNNING, [DELIVERED, TAKEN, SENT]),
     },
   ],
   [

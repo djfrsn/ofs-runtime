@@ -66,6 +66,8 @@ export class LiveTurnWriter {
   private readonly schedule: LiveTurnSchedule;
   private readonly startedAt: number;
   private calls: readonly ToolCallRecord[] = [];
+  /** The ids of the messages the agent has in this turn. */
+  private readonly messages: string[] = [];
   private writtenAt = 0;
   /** True when the last write did not happen: the record in the store is behind what is known. */
   private unwritten = false;
@@ -86,8 +88,17 @@ export class LiveTurnWriter {
     this.startedAt = this.now();
   }
 
-  /** Records the turn with no tool call yet: a report made at once says it is running. */
-  start(): void {
+  /**
+   * Records the turn with no tool call yet: a report made at once says it is running. `carried`
+   * are the messages its prompt holds.
+   */
+  start(carried: readonly string[] = []): void {
+    this.took(carried);
+  }
+
+  /** The agent has these messages now. Written at once: they are few, and a person waits for it. */
+  took(ids: readonly string[]): void {
+    this.messages.push(...ids);
     this.write();
   }
 
@@ -161,6 +172,7 @@ export class LiveTurnWriter {
         startedAt: this.startedAt,
         updatedAt: this.writtenAt,
         toolCalls: [...this.calls],
+        ...(this.messages.length > 0 && { messages: [...this.messages] }),
       });
     } catch {
       // Nothing: the report falls back to what the log says.

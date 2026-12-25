@@ -61,6 +61,8 @@ export interface TaskNumbers {
   taskId: string;
   /** Time of `task.created`. */
   createdAt?: string;
+  /** The automation that started the task; absent when a person or a command did. */
+  automation?: string;
   /** Latest status in the log. */
   status?: TaskStatusName;
   /** Time of the event that set the current status; for a finished task, its last terminal event. */
@@ -343,6 +345,8 @@ const FOLDS = new Map<string, Fold>([
       const given = listOf(payload["criteria"])?.length ?? 0;
       t.criteria.given = given;
       t.criteria.inForce = given;
+      const automation = text(fieldsOf(payload["trigger"])["automation"]);
+      if (automation !== undefined) t.automation = automation;
       setStatus(t, "queued", event.time);
     },
   ],

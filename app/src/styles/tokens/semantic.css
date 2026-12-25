@@ -160,7 +160,7 @@
     var(--ofs-orange-900),
     var(--ofs-orange-400)
   );
-  /* The card of a worker that cannot go on: its edge and its quieter words; a queued message's edge. */
+  /* The card of a worker that needs a decision: its edge and its quieter words; a queued message's edge. */
   --ofs-banner-fix-line: light-dark(
     var(--ofs-orange-150),
     var(--ofs-orange-900)

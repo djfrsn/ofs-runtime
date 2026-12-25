@@ -3,7 +3,8 @@
  * of its own, the parts of a whole and counts by name as bars, a table of a few numbers, rows that
  * open, the row of filters, and a tab of the design that is not built.
  */
-import { Button } from "./button.tsx";
+import { IconButton } from "./button.tsx";
+import { Icon } from "./icon.tsx";
 import {
   type BenchSection,
   type BenchState,
@@ -40,7 +41,16 @@ function Chosen(props: { readonly look?: "underline" | "pill" | "head" }) {
       onChange={setValue}
       {...(props.look !== undefined && { look: props.look })}
       {...(props.look === "head" && {
-        head: { title: "A page", end: <Button size="setting">Arrange</Button> },
+        head: {
+          title: "A page",
+          end: (
+            <IconButton
+              framed
+              label="About this page"
+              icon={<Icon name="info" />}
+            />
+          ),
+        },
       })}
       items={[
         {

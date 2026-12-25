@@ -5,11 +5,7 @@
  */
 import { Grid, Item } from "../../kit/layout.tsx";
 import { MetricNote } from "../../kit/metric.tsx";
-import {
-  type AmountRow,
-  AmountRows,
-  PartsLegendOff,
-} from "../../kit/metric-money.tsx";
+import { type AmountRow, AmountRows } from "../../kit/metric-money.tsx";
 import {
   type FigureCell,
   type FigureColumn,
@@ -150,7 +146,7 @@ const COLUMNS: readonly FigureColumn[] = [
   { id: "pr", label: "PR", share: 30 },
   { id: "task", label: "Task", share: 24 },
   { id: "model", label: "Model", share: 16 },
-  { id: "parts", label: "Tokens / tools / compute", share: 18 },
+  { id: "tokens", label: "Tokens", share: 18 },
   { id: "cost", label: "Cost", end: true, share: 12 },
 ];
 
@@ -190,11 +186,7 @@ const expensiveRow = (factory: string, row: ExpensiveData) => ({
       to: { kind: "inside", path: taskAddress(factory, row.taskId) },
     },
     model: modelCell(row),
-    parts: {
-      kind: "partsOff",
-      label: "The shares of tokens, tools and compute in the cost",
-      recorded: tokensText(row.cost),
-    },
+    tokens: { kind: "quiet", text: tokensText(row.cost) ?? "not recorded" },
     cost: { kind: "amount", text: amountText(row.cost) },
   } satisfies Record<string, FigureCell>,
 });
@@ -276,7 +268,6 @@ export function EfficiencyTab({ shown }: { readonly shown: SpendShown }) {
             title="Most expensive tasks"
             under="Finished tasks by reported cost, with the model that reported the most of it"
             shown={shown}
-            action={<PartsLegendOff parts={["Tokens", "Tools", "Compute"]} />}
           >
             <FigureTable
               label="Most expensive tasks"

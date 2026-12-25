@@ -6,7 +6,7 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import { Grid, Stack } from "./layout.tsx";
 import { Kpi, MetricCard } from "./metric.tsx";
-import { AmountRows, PartsLegendOff } from "./metric-money.tsx";
+import { AmountRows } from "./metric-money.tsx";
 import { FigureTable } from "./metric-table.tsx";
 import { LONG, TASKS, UNBROKEN } from "./samples.ts";
 import { type PlotWeek, WeekPlot } from "./week-plot.tsx";
@@ -51,8 +51,6 @@ const plot = (
     />
   </MetricCard>
 );
-
-const PARTS_LABEL = "The shares of tokens, tools and compute in the cost";
 
 const STATES: readonly BenchState[] = [
   {
@@ -182,12 +180,11 @@ const STATES: readonly BenchState[] = [
     ),
   },
   {
-    name: "Table of costs, the parts of a cost not built",
+    name: "Table of costs",
     draw: () => (
       <MetricCard
         title="Most expensive tasks"
         under="Finished tasks by reported cost"
-        action={<PartsLegendOff parts={["Tokens", "Tools", "Compute"]} />}
       >
         <FigureTable
           label="Most expensive tasks"
@@ -195,7 +192,7 @@ const STATES: readonly BenchState[] = [
             { id: "pr", label: "PR", share: 30 },
             { id: "task", label: "Task", share: 24 },
             { id: "model", label: "Model", share: 16 },
-            { id: "parts", label: "Tokens / tools / compute", share: 18 },
+            { id: "tokens", label: "Tokens", share: 18 },
             { id: "cost", label: "Cost", end: true, share: 12 },
           ]}
           rows={[
@@ -223,11 +220,7 @@ const STATES: readonly BenchState[] = [
                   text: "claude-opus-5-5",
                   aside: "+2",
                 },
-                parts: {
-                  kind: "partsOff",
-                  label: PARTS_LABEL,
-                  recorded: "21.9M in · 423.2K out tokens",
-                },
+                tokens: { kind: "quiet", text: "21.9M in · 423.2K out" },
                 cost: { kind: "amount", text: "≥ $18.40" },
               },
             },
@@ -242,11 +235,7 @@ const STATES: readonly BenchState[] = [
                   text: UNBROKEN,
                   aside: "+12",
                 },
-                parts: {
-                  kind: "partsOff",
-                  label: PARTS_LABEL,
-                  recorded: undefined,
-                },
+                tokens: { kind: "quiet", text: "not recorded" },
                 cost: { kind: "amount", text: "not reported" },
               },
             },

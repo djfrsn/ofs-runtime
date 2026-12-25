@@ -61,6 +61,8 @@ const Task = z.object({
   // Absent where the server is of a version that does not say.
   startedBy: StartedBy,
   failureReason: z.string().optional(),
+  /** Its worker stopped to ask for a decision that nobody has given yet. */
+  blocked: z.literal(true).optional().catch(undefined),
   /** What the last run of its application's guarantees found. */
   guarantees: z
     .object({ kept: z.number(), broken: z.number(), error: z.number() })

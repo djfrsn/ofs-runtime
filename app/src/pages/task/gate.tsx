@@ -13,6 +13,7 @@ import {
 } from "../../kit/gate-card.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { AnswerForm } from "./answer-form.tsx";
+import { NeedsDecision, useAsked } from "./blocked.tsx";
 import { acceptCommand } from "./commands.ts";
 import { questionId } from "./question.ts";
 import type { HoldData, OpenGateData, TaskData } from "./reads.ts";
@@ -21,7 +22,10 @@ import { short } from "./state.tsx";
 import { ago, between, durationText } from "./words.ts";
 import { StageName } from "../../kit/stage-name.tsx";
 
-/** A gate that waits: what it asks, what its stage gave, and the form that answers it. */
+/**
+ * A gate that waits: what it asks, what its stage gave, and the form that answers it. What a worker
+ * asked in the middle of its work stands on a card of its own over it, and is not said twice.
+ */
 export function OpenGate(props: {
   readonly gate: OpenGateData;
   readonly task: TaskData;
@@ -32,28 +36,31 @@ export function OpenGate(props: {
   const worker = task.stageVisits.findLast(
     ({ stage }) => stage === gate.stage,
   )?.worker;
+  const asked = useAsked(task, gate);
   return (
-    <GateCard
-      id={questionId(gate)}
-      name={gate.gate}
-      after={gate.stage}
-      waiting={durationText(between(gate.openedAt, now))}
-      since={timeText(gate.openedAt)}
-    >
-      <GateText label="The gate asks" text={gate.question} />
-      {gate.presented.trim() !== "" && (
-        <GateOutput from={gate.stage} more="Open full output">
-          <Markdown text={gate.presented} />
-        </GateOutput>
-      )}
-      {gate.note !== undefined && (
-        <GateText
-          label={`${gate.note.delegate ?? gate.note.by} is looking at it · ${ago(gate.note.at, now)}${gate.note.stale ? " · stale" : ""}`}
-          text={gate.note.text}
-        />
-      )}
-      <AnswerForm gate={gate} task={task} worker={worker} />
-    </GateCard>
+    <div id={questionId(gate)}>
+      {asked && <NeedsDecision worker={worker} gate={gate} />}
+      <GateCard
+        name={gate.gate}
+        after={gate.stage}
+        waiting={durationText(between(gate.openedAt, now))}
+        since={timeText(gate.openedAt)}
+      >
+        {!asked && <GateText label="The gate asks" text={gate.question} />}
+        {gate.presented.trim() !== "" && (
+          <GateOutput from={gate.stage} more="Open full output">
+            <Markdown text={gate.presented} />
+          </GateOutput>
+        )}
+        {gate.note !== undefined && (
+          <GateText
+            label={`${gate.note.delegate ?? gate.note.by} is looking at it · ${ago(gate.note.at, now)}${gate.note.stale ? " · stale" : ""}`}
+            text={gate.note.text}
+          />
+        )}
+        <AnswerForm gate={gate} task={task} worker={worker} />
+      </GateCard>
+    </div>
   );
 }
 

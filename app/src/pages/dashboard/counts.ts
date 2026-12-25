@@ -33,6 +33,7 @@ interface Counted {
   readonly running: Tasks;
   readonly retrying: Tasks;
   readonly queued: Tasks;
+  readonly blocked: Tasks;
   readonly held: Tasks;
   readonly failed: Tasks;
 }
@@ -49,6 +50,7 @@ function countedOf(
       running: named(listed.running),
       retrying: named(listed.retrying),
       queued: { count: listed.queued },
+      blocked: { count: listed.blocked },
       held: { count: listed.held },
       failed: { count: listed.failed },
     };
@@ -58,6 +60,7 @@ function countedOf(
     running: { count: counts.running },
     retrying: { count: counts.waiting_retry },
     queued: { count: counts.queued },
+    blocked: { count: undefined },
     held: { count: held },
     failed: { count: counts.failed },
   };
@@ -118,8 +121,12 @@ export function stateCounts(card: CardData, waiting: Waiting): StateCount[] {
       count: of.queued.count,
       to: list("queued"),
     },
-    // The runtime has no such state yet: the design's place for it is kept.
-    { state: "blocked", label: "Blocked", count: undefined, notBuilt: true },
+    {
+      state: "blocked",
+      label: "Blocked",
+      count: of.blocked.count,
+      to: list("blocked"),
+    },
     { state: "held", label: "Held", count: of.held.count, to: list("held") },
     {
       state: "fail",

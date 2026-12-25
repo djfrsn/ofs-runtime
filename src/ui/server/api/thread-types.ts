@@ -6,7 +6,8 @@
  * workbench only, from made-up answers of this shape (`app/src/pages/task/seed-thread.ts`).
  *
  * What the runtime does keep, the messages of `ofs say` and whether each was delivered, is served
- * by `messages.ts` and is on the Task page.
+ * by `messages.ts` and is on the Task page. That a worker asked for a decision, and what it asks, is
+ * the gate it asked for: `blocked.ts` says which one that is.
  *
  * What the runtime must record for it is in `docs/decisions/gates-and-autonomy.md`.
  */
@@ -47,7 +48,7 @@ export interface ThreadReplyView {
   whileRunning: "wait" | "interrupt";
 }
 
-/** A worker that ended its turn saying it cannot go on without a person (`result: blocked`). */
+/** A worker that ended its turn because it needs a decision of a person. */
 export interface BlockedView {
   worker: string;
   stage: string;

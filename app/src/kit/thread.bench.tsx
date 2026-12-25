@@ -48,6 +48,16 @@ const Queued = (props: { readonly live?: boolean | undefined }) =>
 
 const THREAD_STATES: readonly BenchState[] = [
   {
+    name: "A message the worker has",
+    draw: () => (
+      <QueuedMessage
+        text="Keep the fix inside packages/preview."
+        when="release-desk to lifecycle-worker · it has it, in the turn under way"
+        taken
+      />
+    ),
+  },
+  {
     name: "A message queued behind a turn",
     draw: () => (
       <>
@@ -147,7 +157,7 @@ const Blocked = (props: {
   );
 
 const BLOCKED_STATES: readonly BenchState[] = [
-  { name: "A worker that cannot go on", draw: () => <Blocked live /> },
+  { name: "A worker that needs a decision", draw: () => <Blocked live /> },
   {
     name: "An offered answer chosen",
     draw: () => <Blocked chosen={BLOCKED.blocked?.suggestions[1]} live />,
@@ -157,8 +167,6 @@ const BLOCKED_STATES: readonly BenchState[] = [
     draw: () => (
       <BlockedCard
         worker={UNBROKEN}
-        stage={UNBROKEN}
-        visit="visit 3"
         reason={saidOf(`${LONG} \`${UNBROKEN}\``)}
         assumptions={[LONG, UNBROKEN]}
         changed={[saidOf(LONG), saidOf(`\`${UNBROKEN}\``), saidOf(LONG)]}

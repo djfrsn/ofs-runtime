@@ -17,6 +17,8 @@ const SORT_LABELS = {
   oldest: "Oldest",
   finished: "Last finished",
   cost: "Highest cost",
+  slowest: "Slowest",
+  stage: "Stage",
 } satisfies Record<Sort, string>;
 
 const SORT_CHOICES = SORTS.map((value) => ({

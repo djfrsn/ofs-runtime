@@ -7,6 +7,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
+import { followsWork } from "./depth-reads.ts";
 import type { TaskData } from "./reads.ts";
 import type { Source } from "./rows.ts";
 import { ago } from "./words.ts";
@@ -19,6 +20,8 @@ const Message = z.object({
   from: z.string(),
   deliveredAt: z.string().optional(),
   duringTurn: z.literal(true).optional().catch(undefined),
+  /** The agent has it, in the turn that runs now. */
+  inTurn: z.literal(true).optional().catch(undefined),
 });
 
 const Messages = z.object({
@@ -55,7 +58,7 @@ export function readMessages(answer: unknown): MessagesData {
 export const messagesPath = (id: string) =>
   `/api/task/${encodeURIComponent(id)}/messages`;
 
-/** The messages of a task. Every event of the task makes this stale. */
+/** The messages of a task. Every event of the task makes this stale, and so does its running turn. */
 export const messagesQuery = (ask: Ask, factory: string, id: string) =>
   queryOptions({
     queryKey: ["task", id, "messages"],
@@ -67,7 +70,7 @@ export const messagesQuery = (ask: Ask, factory: string, id: string) =>
       return readMessages(await reply.json());
     },
     retry: false,
-    meta: { follows: [{ factory, kind: `task:${id}` }] },
+    meta: followsWork(factory, id),
   });
 
 const ENDED = new Set(["completed", "failed", "cancelled"]);
@@ -87,17 +90,20 @@ function inTurn(task: TaskData, to: string): boolean {
   );
 }
 
-/** The messages no completed turn has carried yet, while the task goes on. */
+/** The messages no completed turn has carried yet, while the task goes on, and who has them. */
 export const waitingOf = (task: TaskData, { messages }: MessagesData) =>
   messages
     .filter((message) => waits(task, message))
-    .map(({ id, text, from, to }) => ({
+    .map(({ id, text, from, to, inTurn: taken = false }) => ({
       id,
       text,
+      taken,
       when: `${from} to ${to} · ${
-        inTurn(task, to)
-          ? "goes into its turn where it can take it, else with its next prompt"
-          : "goes with its next prompt"
+        taken
+          ? "it has it, in the turn under way"
+          : inTurn(task, to)
+            ? "goes into its turn where it can take it, else with its next prompt"
+            : "goes with its next prompt"
       }`,
     }));
 

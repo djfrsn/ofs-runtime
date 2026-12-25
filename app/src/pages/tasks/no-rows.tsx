@@ -18,6 +18,7 @@ const NONE = {
   held: "No task is held.",
   completed: "No task has completed.",
   failed: "No task has failed.",
+  blocked: "No task is blocked.",
   cancelled: "No task was cancelled.",
 } satisfies Record<TabId, string>;
 

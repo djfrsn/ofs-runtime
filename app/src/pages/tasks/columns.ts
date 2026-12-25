@@ -53,7 +53,8 @@ export const showsFinished = (
  */
 function placed({ task, tab, row }: Listed): Placed {
   if (ENDED.has(tab)) return { ...row, column: FINISHED };
-  const waits = tab === "waiting_gate" ? "gate" : undefined;
+  const waits =
+    tab === "waiting_gate" || tab === "blocked" ? "gate" : undefined;
   if (task.stage !== undefined)
     return { ...row, column: ofStage(task.stage), note: waits };
   return {

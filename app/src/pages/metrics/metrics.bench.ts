@@ -67,6 +67,22 @@ export const BENCH: PageBench = new Map<string, PageState>([
       answers: READY,
     },
   ],
+  [
+    "one-automation",
+    {
+      name: "The tasks of one automation",
+      at: "metrics?automation=Dependency+updates&split=none",
+      answers: READY,
+    },
+  ],
+  [
+    "none-of-automation",
+    {
+      name: "No task of the automation has finished",
+      at: "metrics?automation=Nightly+stock+check",
+      answers: READY,
+    },
+  ],
   ["all-time", { name: "All time", at: "metrics?range=all", answers: READY }],
   [
     "too-few",

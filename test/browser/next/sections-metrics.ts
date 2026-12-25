@@ -54,6 +54,8 @@ const PAGE = {
     "The last 90 days",
     "Split by model",
     "The tasks of one worker",
+    "The tasks of one automation",
+    "No task of the automation has finished",
     "All time",
     "Too few tasks",
     "Days on which no task ended",
@@ -107,7 +109,7 @@ const MONEY = {
     "Weeks, one alone and none",
     "Amounts by name as bars: estimated, not reported, and a line under them",
     "Amounts by name, none",
-    "Table of costs, the parts of a cost not built",
+    "Table of costs",
   ],
 };
 

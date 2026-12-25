@@ -1,12 +1,10 @@
 /**
  * Amounts of money by name, as the design's Spend and Efficiency boards have them: a row for each
  * with a bar in its own colour as long as its amount is of the largest; an amount that was
- * estimated and one that was not reported are drawn as such. With them, the marks of a legend and
- * the parts of a cost that are not recorded.
+ * estimated and one that was not reported are drawn as such.
  */
 import { Figure, MetricEmpty } from "./metric.tsx";
 import type { Place } from "./place.ts";
-import { Tooltip } from "./tooltip.tsx";
 import "./metric-money.css";
 
 export interface AmountRow {
@@ -102,42 +100,3 @@ export function AmountRows(props: {
     </div>
   );
 }
-
-/**
- * The parts a board divides a cost into, which the runtime does not record: their legend, there
- * and off.
- */
-export const PartsLegendOff = (props: {
-  readonly parts: readonly string[];
-}) => (
-  <Tooltip text="Not built yet">
-    <button type="button" className="ofs-parts-legend" aria-disabled="true">
-      {props.parts.map((part, index) => (
-        <span key={part}>
-          <span className="ofs-parts-mark" data-series={index + 1} />
-          {part}
-        </span>
-      ))}
-    </button>
-  </Tooltip>
-);
-
-/** The bar of those parts in a row, there and off, and under it what is recorded in its place. */
-export const PartsOff = (props: {
-  /** What the bar would say: `the share of tokens, tools and compute`. */
-  readonly label: string;
-  /** What is recorded: `16.4M in · 318K out`; nothing without it. */
-  readonly recorded?: string | undefined;
-}) => (
-  <div className="ofs-parts-off">
-    <Tooltip text="Not built yet">
-      <button type="button" className="ofs-parts-bar" aria-disabled="true">
-        <span className="ofs-parts-track" />
-        <span className="kit-spoken">{props.label}</span>
-      </button>
-    </Tooltip>
-    {props.recorded !== undefined && (
-      <span className="ofs-parts-recorded">{props.recorded}</span>
-    )}
-  </div>
-);

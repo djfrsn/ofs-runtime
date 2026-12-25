@@ -63,6 +63,7 @@ const TAB_LABELS = {
   held: "Held",
   completed: "Complete",
   failed: "Failed",
+  blocked: "Blocked",
   cancelled: "Cancelled",
 } satisfies Record<TabId, string>;
 
@@ -73,6 +74,7 @@ const COUNTED: ReadonlySet<TabId> = new Set([
   "queued",
   "held",
   "failed",
+  "blocked",
 ]);
 
 const notBuilt = (value: string, label: string): StateTab => ({
@@ -83,18 +85,13 @@ const notBuilt = (value: string, label: string): StateTab => ({
 
 /** In the order of the design. Those the runtime has nothing for yet are off, at their place. */
 function tabsOf(counts: Partial<Record<StateTabId, number>>): StateTab[] {
-  const [all, ...states] = TAB_IDS.map((value) => ({
-    value,
-    label: TAB_LABELS[value],
-    count: value !== "all" && COUNTED.has(value) ? counts[value] : undefined,
-    waiting: value === "waiting_gate",
-  }));
-  const upTo = (id: TabId) => states.findIndex(({ value }) => value === id) + 1;
   return [
-    ...(all === undefined ? [] : [all]),
-    ...states.slice(0, upTo("failed")),
-    notBuilt("blocked", "Blocked"),
-    ...states.slice(upTo("failed")),
+    ...TAB_IDS.map((value) => ({
+      value,
+      label: TAB_LABELS[value],
+      count: value !== "all" && COUNTED.has(value) ? counts[value] : undefined,
+      waiting: value === "waiting_gate",
+    })),
     notBuilt("archived", "Archived"),
     notBuilt("background", "Background tasks"),
     notBuilt("tests", "Tests"),

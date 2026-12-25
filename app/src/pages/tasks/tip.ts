@@ -19,6 +19,7 @@ export interface Told {
 
 const OPEN: ReadonlySet<LongRow["mark"]> = new Set([
   "waiting",
+  "blocked",
   "held",
   "running",
   "queued",
@@ -56,6 +57,8 @@ function openWords(task: TaskData, told: Told): Said {
     case "waiting":
       // Which gate, and its question, are not in the answer.
       return { when: since, why: "For an answer to its open gate" };
+    case "blocked":
+      return { when: since, why: "For a decision its worker asked for" };
     case "running":
       if (status === "waiting_retry")
         return {

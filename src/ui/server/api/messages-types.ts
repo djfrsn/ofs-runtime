@@ -17,6 +17,11 @@ export interface TaskMessageView {
   deliveredAt?: string;
   /** It reached the agent while a turn was running. */
   duringTurn?: true;
+  /**
+   * The agent has it in the turn that runs now, from its prompt or taken since. The turn has not
+   * ended, so it is not delivered yet: when the turn is lost, it goes with the next prompt.
+   */
+  inTurn?: true;
 }
 
 export interface TaskMessagesResponse {

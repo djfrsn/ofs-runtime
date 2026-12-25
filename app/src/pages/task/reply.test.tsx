@@ -161,6 +161,23 @@ test("the box says when a message reaches the worker, by where the task stands",
   }
 });
 
+test("a message the agent has says so and cannot be taken back; one it has not is queued", async () => {
+  await open("message-taken");
+  const said = main();
+  expect(said).toContain(
+    "Received · foreman-bot (delegate) for sam to implement-worker · it has it, in the turn under way",
+  );
+  expect(said).toContain(
+    "Queued · sam to implement-worker · goes into its turn where it can take it, else with its next prompt",
+  );
+  // The way back is drawn, off, only beside the one that still waits.
+  expect(said.split("Cancel")).toHaveLength(
+    1 + screen.getAllByRole("button", { name: /^Cancel/ }).length,
+  );
+  const taken = document.querySelector(".ofs-queued[data-taken]");
+  expect(taken?.querySelector("button")).toBeNull();
+});
+
 test("a delivered message stands among what happened, and one the task ended before says so", async () => {
   await open("message-ended");
   const list = screen.getByRole("list", {

@@ -204,6 +204,37 @@ describe("the record as another process reads it", () => {
     expect(reader.readOnly).toBe(true);
   });
 
+  it("names the messages the agent has, in a store whose table an earlier runtime made too", () => {
+    const factory = timesFactory(ctx.home, "earlier");
+    const paths = factoryPaths(factory);
+    const taskId = "t-earlier";
+    const first = Store.open(factory);
+    first.acquireLease(taskId, "runner-a.1", 60_000);
+    const turn = { ...record("runner-a.1"), taskId };
+    expect(first.putLiveTurn(turn)).toBe(true);
+    first.close();
+    const earlier = new DatabaseSync(paths.stateDb);
+    earlier.exec("ALTER TABLE live_turns DROP COLUMN messages");
+    earlier.close();
+    const reader = Store.openReadOnly(paths);
+    expect(reader.liveTurns(taskId)).toEqual([turn]);
+    reader.close();
+    // The next runner that opens it adds the column, once, and what stood there stays.
+    Store.open(factory).close();
+    const store = Store.open(factory);
+    expect(store.liveTurns(taskId)).toEqual([turn]);
+    const has = { ...turn, messages: ["e-one", "e-two"] };
+    expect(store.putLiveTurn(has)).toBe(true);
+    expect(store.liveTurns(taskId)).toEqual([has]);
+    expect(
+      runningTurnOf(
+        store.leaseOwner(taskId),
+        store.liveTurns(taskId),
+        store.now(),
+      )?.messages,
+    ).toEqual(["e-one", "e-two"]);
+  });
+
   it("is read with the lease and the log in one snapshot, which a write of another process does not change", () => {
     const factory = timesFactory(ctx.home, "snapshot");
     const session = "t-snapshot:builder";

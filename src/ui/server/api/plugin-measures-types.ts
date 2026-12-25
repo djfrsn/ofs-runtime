@@ -103,6 +103,10 @@ export const pluginMeasuresAnswer = z.strictObject({
   worker: z.string().exactOptional(),
   /** The workers the factory's tasks ran on, whatever the range and the filter. */
   workers: z.array(z.string()),
+  /** The automation whose tasks alone were asked for. */
+  automation: z.string().exactOptional(),
+  /** The automations that started tasks of the factory, whatever the range and the filter. */
+  automations: z.array(z.string()),
   /** What a point of a chart is: a day, or a week when the range is long. */
   step: z.enum(["day", "week"]),
   /** `stale`: what the host asks of the plugin fails, so the numbers may be older than the tasks. */

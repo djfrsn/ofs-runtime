@@ -7,6 +7,8 @@
 import { doneByText } from "../../../exec/answerer.js";
 import { type ThreadEntry, taskThread } from "../../../exec/message-log.js";
 import { recipientOf } from "../../../exec/message-rule.js";
+import type { Store } from "../../../exec/store.js";
+import { runningTurnOf } from "../../../exec/times-running.js";
 import type { Route } from "../routes.js";
 import type {
   TaskMessagesResponse,
@@ -14,8 +16,21 @@ import type {
 } from "./messages-types.js";
 import { findTask } from "./task.js";
 
+/** The messages the agent of the turn that runs now has, as its runner recorded them. */
+const heldNow = (store: Store, taskId: string): ReadonlySet<string> =>
+  new Set(
+    runningTurnOf(
+      store.leaseOwner(taskId),
+      store.liveTurns(taskId),
+      store.now(),
+    )?.messages,
+  );
+
 /** A message of the thread as the page is given it; a turn is none. */
-function messageOf(entry: ThreadEntry): TaskMessageView[] {
+function messageOf(
+  entry: ThreadEntry,
+  held: ReadonlySet<string>,
+): TaskMessageView[] {
   if (entry.kind !== "message") return [];
   const { id, to, text, at, by, actor, delegate } = entry;
   const { deliveredAt, duringTurn } = entry;
@@ -29,6 +44,7 @@ function messageOf(entry: ThreadEntry): TaskMessageView[] {
       from: delegate === undefined ? (actor?.name ?? by) : doneByText(entry),
       ...(deliveredAt !== undefined && { deliveredAt }),
       ...(duringTurn && { duringTurn }),
+      ...(deliveredAt === undefined && held.has(id) && { inTurn: true }),
     },
   ];
 }
@@ -39,8 +55,12 @@ export const routes: Route[] = [
     handle: ({ ctx, params }): TaskMessagesResponse => {
       const { store, task } = findTask(ctx, params["task"] ?? "");
       const to = recipientOf(store, task);
+      // Read before the log: a turn that ends in between is then in the log, and not in neither.
+      const held = heldNow(store, task.id);
       return {
-        messages: (taskThread(store, task.id) ?? []).flatMap(messageOf),
+        messages: (taskThread(store, task.id) ?? []).flatMap((entry) =>
+          messageOf(entry, held),
+        ),
         reply: "refused" in to ? to : { to: to.worker },
       };
     },

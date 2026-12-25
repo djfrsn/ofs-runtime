@@ -88,6 +88,7 @@ test("the address keeps the choices, and leaves out the first of each", () => {
   expect(readChoices("")).toEqual({
     tab: "",
     range: "90d",
+    automation: "",
     split: "adapter",
     worker: "",
     measure: "",
@@ -97,12 +98,19 @@ test("the address keeps the choices, and leaves out the first of each", () => {
   expect(readChoices("?range=7d&split=model&worker=reviewer&tab=x")).toEqual({
     tab: "x",
     range: "7d",
+    automation: "",
     split: "model",
     worker: "reviewer",
     measure: "",
     row: "",
     compare: false,
   });
+  expect(readChoices("?automation=nightly+check").automation).toBe(
+    "nightly check",
+  );
+  expect(withChoice("/f/metrics", { automation: "nightly check" })).toBe(
+    "/f/metrics?automation=nightly+check",
+  );
   expect(readChoices("?compare=previous").compare).toBe(true);
   expect(withChoice("/f/metrics", { compare: true })).toBe(
     "/f/metrics?compare=previous",

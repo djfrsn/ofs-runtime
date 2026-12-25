@@ -115,6 +115,33 @@ test("a gate that takes any words has no answers to choose: the button leads to 
   expect(document.activeElement?.tagName).toBe("TEXTAREA");
 });
 
+test("a worker that asked for a decision: the card says so and what it asks, once, and nothing of attempts, visits or checks", async () => {
+  await open("waiting-decision");
+  const card = screen.getByRole("group", {
+    name: "implement-worker needs a decision",
+  });
+  expect(
+    within(card).getByRole("heading", {
+      name: "implement-worker needs a decision",
+    }),
+  ).toBeDefined();
+  expect(card.textContent).toContain("Which index should the nightly job");
+  expect(card.textContent).not.toMatch(/attempt|visit|checks|can't go on/i);
+  const said = screen.getByRole("main").textContent;
+  expect(said.split("Which index should the nightly job")).toHaveLength(2);
+  // The form that answers it is under the card, and the message box leads to it.
+  expect(within(box()).getByText(YOURS)).toBeDefined();
+  go();
+  expect(document.activeElement?.tagName).toBe("TEXTAREA");
+  expect(focusedGate()).toBe("Human gate: blocked, after Implement");
+});
+
+test("a gate of the blueprint has no such card, and its question stands on the gate's own", async () => {
+  await open("waiting");
+  expect(screen.queryByRole("group", { name: /needs a decision$/ })).toBeNull();
+  expect(screen.getByRole("main").textContent).toContain("The gate asks");
+});
+
 test("from an open document the button leads back to the timeline, where the question is", async () => {
   await open("waiting", "?view=documents&doc=spec.html");
   expect(screen.queryByRole("region", { name: /^Human gate/ })).toBeNull();

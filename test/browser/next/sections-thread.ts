@@ -1,6 +1,6 @@
 /**
  * What the workbench must draw of the kit parts for a task's thread with its worker: a queued
- * message, the box of a reply, a worker that cannot go on, and a task that is reopened.
+ * message, the box of a reply, a worker that needs a decision, and a task that is reopened.
  * `sections.ts` finds this file, and says why these are written out.
  */
 import type { DrawnSection } from "./sections.js";
@@ -12,6 +12,7 @@ export const SECTIONS: DrawnSection[] = [
     id: "thread",
     surfaces: PAPER,
     states: [
+      "A message the worker has",
       "A message queued behind a turn",
       "The ways to send, open",
       "Asked before a turn is cancelled",
@@ -24,7 +25,7 @@ export const SECTIONS: DrawnSection[] = [
     id: "thread-blocked",
     surfaces: PAPER,
     states: [
-      "A worker that cannot go on",
+      "A worker that needs a decision",
       "An offered answer chosen",
       "Long text",
       "Not built yet: every control off",

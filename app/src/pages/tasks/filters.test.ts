@@ -54,3 +54,12 @@ test("the tab and the order alone do not narrow the list", () => {
   expect(narrowed({ ...NO_FILTERS, trigger: "manual" })).toBe(true);
   expect(narrowed({ ...NO_FILTERS, ids: ["t-1"] })).toBe(true);
 });
+
+test("the tab of blocked tasks and the orders the metrics link to are kept in the address", () => {
+  for (const search of [
+    "?status=blocked",
+    "?ids=t-1%2Ct-2&sort=slowest",
+    "?ids=t-1%2Ct-2&sort=stage",
+  ])
+    expect(filtersSearch(readFilters(search))).toBe(search);
+});

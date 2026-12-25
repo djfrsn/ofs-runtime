@@ -13,12 +13,20 @@ export const TAB_IDS = [
   "held",
   "completed",
   "failed",
+  "blocked",
   "cancelled",
 ] as const;
 
 export type TabId = (typeof TAB_IDS)[number];
 
-export const SORTS = ["newest", "oldest", "finished", "cost"] as const;
+export const SORTS = [
+  "newest",
+  "oldest",
+  "finished",
+  "cost",
+  "slowest",
+  "stage",
+] as const;
 
 export type Sort = (typeof SORTS)[number];
 

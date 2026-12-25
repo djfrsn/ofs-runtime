@@ -9,7 +9,7 @@
  * with another one: their tasks are named, so that a link can lead to exactly those.
  */
 export interface ListedCounts {
-  /** At a gate that is open: they wait on a person. */
+  /** At a gate that is open: they wait on a person. Those of `blocked` are not among them. */
   waiting: string[];
   /** At a gate that is answered, until a runner takes them; under the same tab as `waiting`. */
   answered: string[];
@@ -17,6 +17,8 @@ export interface ListedCounts {
   /** Between two runs of a command; under the same tab as `running`. */
   retrying: string[];
   queued: number;
+  /** At an open gate their worker asked for, because it needs a decision. */
+  blocked: number;
   held: number;
   failed: number;
 }

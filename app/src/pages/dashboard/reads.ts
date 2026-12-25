@@ -49,6 +49,8 @@ const Card = Factory.extend({
       running: z.array(z.string()),
       retrying: z.array(z.string()),
       queued: z.number(),
+      // Absent from a server that counts them among those that wait.
+      blocked: z.number().optional(),
       held: z.number(),
       failed: z.number(),
     })

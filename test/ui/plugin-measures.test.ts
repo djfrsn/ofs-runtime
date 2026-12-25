@@ -260,6 +260,21 @@ describe("the numbers of a group", () => {
     ]);
   });
 
+  it("is narrowed to the tasks one automation started, and names those there are", async () => {
+    const answer = await read("&automation=nightly&range=all");
+    expect(answer).toMatchObject({
+      automation: "nightly",
+      automations: ["nightly"],
+      workers: ["implementer", "reporter", "reviewer"],
+    });
+    // b alone: its 4 lines.
+    expect(answer.measures[0]).toMatchObject({
+      value: 4,
+      counted: 1,
+      without: 0,
+    });
+  });
+
   it("is narrowed to a worker's tasks, and has nothing before all time", async () => {
     const answer = await read("&worker=implementer&range=all");
     expect(answer.measures[0]).toMatchObject({

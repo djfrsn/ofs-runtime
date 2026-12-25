@@ -11,19 +11,26 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   ([Inbox](inbox.md)), and **New task**, which shows the command that starts one
   (`ofs run "what to do" --factory <name>`).
 - **Tabs by state**: **All tasks**, then **Waiting on you**, **Running**, **Queued**, **Held**,
-  **Complete**, **Failed** and **Cancelled**. Those of what is under way or waits, and **Failed**, say
+  **Complete**, **Failed**, **Blocked** and **Cancelled**. Those of what is under way or waits,
+  **Failed** and **Blocked** say
   how many they hold, whatever else narrows the list. Every task is under one of them: a held task is
   under **Held** whatever its status, until it has ended, and one that waits to be run again
-  (`waiting_retry`) is under **Running**. The arrow keys go from tab to tab.
+  (`waiting_retry`) is under **Running**. **Blocked** has the tasks whose worker stopped in the middle
+  of its work to ask for a decision (`blocked` of a row of `/api/tasks`: an open gate whose `mode` is
+  `requested`); such a task is not under **Waiting on you** as well, and it leaves the tab when the
+  question is answered. The arrow keys go from tab to tab.
 - **The bar**: a search that narrows the list as it is typed (it looks through the name, the ticket
   key, the first line of the request, the id, the stage by its name and its identifier, and the state), **Stage**, **Trigger**
   (**Manual** for a person, **Agent** for an agent, or the automation whose poll trigger started the
   task), and at the far end **Sort**:
-  **Newest** (when the task was created), **Oldest**, **Last finished**, **Highest cost**. After it
+  **Newest** (when the task was created), **Oldest**, **Last finished**, **Highest cost**, **Slowest**
+  (from when it was created to when it finished; those that have not finished come last) and **Stage**
+  (by the name of the stage each stands at or stood at last, the newest first in each; those that were
+  at none come last). [Metrics](metrics.md) links to the list in the last two orders. After it
   **List** and **Board**, how the tasks are shown.
 - **The list**: a row for each task, a link to the task. It begins with the mark of its state, then the
   task's name (its ticket key when it has no name, the first line of its request when it has neither). At the end of the row stand, where they
-  apply: how often it was sent back, its state in words (**Waiting on you**, **Held**, **Waiting to run
+  apply: how often it was sent back, its state in words (**Waiting on you**, **Needs a decision** for a blocked task, **Held**, **Waiting to run
   again**, **Queued**, **Failed at** with the stage, **Cancelled**, and **No runner** for a task that
   was running when the runner stopped), its stage, the chip that says how it was started, its cost and
   how long ago it was created. A task that is running or complete has no words: its mark says it. "≥"
@@ -97,7 +104,7 @@ browser blocks storage, the choice is kept in the address instead.
   free slot** under **Not started**. One with no task folds to a narrow strip.
 - **A card** is a link to its task and says what the row says: the mark, the name, the state in words
   (**Running** and **Complete** too), how it was started, how often it was sent back and how long ago
-  it was created. One that waits on a person is yellow. A name has four lines at most. What the row
+  it was created. One under **Waiting on you** is yellow. A name has four lines at most. What the row
   says while it is pointed at, the card says too; there are the cost and the whole name.
 - **Show finished tasks**, a switch in the bar that the list does not have, adds a last column,
   **Finished**: twenty cards at most, then a link to the list with the same filters: **All** with
@@ -144,7 +151,6 @@ with the tooltip "Not built yet":
 
 | Control | Where | What it will do |
 | --- | --- | --- |
-| **Blocked** | The tabs | Tasks something outside the factory blocks. The runtime has no such state |
 | **Archived** | The tabs | Tasks put away. A task cannot be archived |
 | **Background tasks** | The tabs | Tasks the runtime starts for itself. It starts none |
 | **Tests** | The tabs | Tasks that only test. The runtime does not tell them apart |
@@ -168,7 +174,6 @@ These things of the design are not there, or not as the design has them:
   whether a poll trigger started a task and which, and else who did and from where, not which agent's
   session: an agent's (or a delegate's) `ofs run` or `start_task` is **Agent**, a person's is
   **Manual** whether typed or clicked, and the chip's title says which.
-- A row for a blocked task, with its red triangle: there is no such state.
 - The order of the design's rows, which follows no one rule. The list is ordered by what **Sort** says.
 - The card over the list that says "1 requires human review". It belongs to the frame, which names a
   gate that opens in a toast.
@@ -185,7 +190,7 @@ These things of the design are not there, or not as the design has them:
 
 Of the board:
 
-- A **Blocked** card, as in the list; the words **Merge conflict** and the like, for the same reason.
+- The words **Merge conflict** and the like, as in the list.
 - "holds no slot" under a stage that only waits. Neither answer says that of a stage, only that a task
   waits to be run again now.
 - The line over it is shorter, in the owner's words.

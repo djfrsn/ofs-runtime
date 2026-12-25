@@ -223,27 +223,6 @@ describe.each(["light", "dark"] as const)("by hand (%s)", (colorScheme) => {
           path: join(SHOTS, `next-metrics-efficiency-week-${colorScheme}.png`),
         });
         expect(await axeFinds(page)).toEqual([]);
-        await page.mouse.move(0, 0);
-        await page
-          .getByRole("button", { name: /Tokens\s*Tools\s*Compute/ })
-          .focus();
-        await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
-        // The bar of a row's parts, off as its legend is.
-        const bar = page
-          .getByRole("button", {
-            name: "The shares of tokens, tools and compute in the cost",
-          })
-          .first();
-        await bar.focus();
-        expect(await bar.getAttribute("aria-disabled")).toBe("true");
-        await page
-          .getByRole("tooltip", { name: "Not built yet" })
-          .last()
-          .waitFor();
-        await settled(page);
-        await page.screenshot({
-          path: join(SHOTS, `next-metrics-efficiency-off-${colorScheme}.png`),
-        });
       },
       { colorScheme },
     );

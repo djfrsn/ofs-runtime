@@ -106,10 +106,10 @@ describe("over a home with real-shaped records", () => {
           .slice(1)
           .map((row) => row.replace(/\s+/g, " ").trim()),
       ).toEqual([
-        "#8 (opens in a new tab) merged Bump the tax tables claude-opus-5-5 +1 The shares of tokens, tools and compute in the cost 2.5K in · 250 out tokens ≥ $3.00",
-        "#7 (opens in a new tab) merged X-gift Add a gift message field to checkout claude-opus-5-5 +2 The shares of tokens, tools and compute in the cost 2.1K in · 205 out tokens $2.45",
-        "No pull request Migrate the order table claude-opus-5-5 The shares of tokens, tools and compute in the cost 1.5K in · 150 out tokens $2.00",
-        "#9 (opens in a new tab) no merge recorded Round totals to the cent claude-haiku-5-5 +1 The shares of tokens, tools and compute in the cost 400 in · 40 out tokens ≥ $0.10",
+        "#8 (opens in a new tab) merged Bump the tax tables claude-opus-5-5 +1 2.5K in · 250 out ≥ $3.00",
+        "#7 (opens in a new tab) merged X-gift Add a gift message field to checkout claude-opus-5-5 +2 2.1K in · 205 out $2.45",
+        "No pull request Migrate the order table claude-opus-5-5 1.5K in · 150 out $2.00",
+        "#9 (opens in a new tab) no merge recorded Round totals to the cent claude-haiku-5-5 +1 400 in · 40 out ≥ $0.10",
       ]);
       mkdirSync(SHOTS, { recursive: true });
       await settled(page);

@@ -11,6 +11,7 @@
  *   ?range=today|7d|30d|90d|all              (default 7d)
  *   ?split=none|worker|model|adapter         (default none)
  *   ?worker=<name>                           (default: the tasks of every worker)
+ *   ?automation=<name>                       (default: every task, however it was started)
  *   ?measure=<id>[&row=<key>]                the tasks behind one number, those of a row of the split
  *
  * The answer is parsed through its own strict schema (`plugin-measures-types.ts`).
@@ -48,10 +49,10 @@ import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
 import {
   factoryParam,
+  narrowedBy,
   rangeParam,
   rangeViewOf,
   splitParam,
-  workersOf,
 } from "./numbers.js";
 import {
   PLUGIN_MEASURES_VERSION,
@@ -242,15 +243,15 @@ function pluginMeasures(ctx: UiContext, url: URL): PluginMeasuresResponse {
       storedOf(store, plugin.id, measures),
     ) ?? NOTHING;
 
-  // Narrowed to one worker's tasks, everything below is of those: the period before as well.
-  const worker = url.searchParams.get("worker") ?? "";
+  // Narrowed, everything below is of the tasks that are left: the period before as well.
+  const { keeps, said } = narrowedBy(url, [...numbers.values()]);
   const known = new Map(
     unreadable !== undefined
       ? []
       : measures.map(({ id }) => [
           id,
           withEnded(stored.values.get(id) ?? [], numbers.values()).filter(
-            ({ task }) => worker === "" || numbers.get(task)?.worker === worker,
+            ({ task }) => keeps(numbers.get(task)),
           ),
         ]),
   );
@@ -275,8 +276,7 @@ function pluginMeasures(ctx: UiContext, url: URL): PluginMeasuresResponse {
     group,
     range: rangeViewOf(kind, range),
     split,
-    ...(worker !== "" && { worker }),
-    workers: workersOf([...numbers.values()]),
+    ...said,
     step: over.step,
     state: stored.state,
     ...(stored.at !== undefined && { at: stored.at }),

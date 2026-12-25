@@ -52,9 +52,9 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   factory has one hue in both places. No picture can be given to a factory. Then come its repositories, links to its Blueprint, its
   tasks and its metrics, and how many of its tasks are in each state, zeros too, each after a small
   square in the state's colour: **Waiting on you**, **Running**, **Queued** (a hollow square),
-  **Blocked**, **Held**, **Failed** and **Completed · 7 days**. The runtime has no blocked state yet,
-  so **Blocked** is drawn switched off, with a dash for its count and the tooltip "Not built yet", which
-  the pointer and the keyboard both reach.
+  **Blocked**, **Held**, **Failed** and **Completed · 7 days**. **Blocked** are the tasks whose
+  worker asked for a decision before it goes on; they are not in **Waiting on you** as well. A server
+  that does not count them apart has "not available" there.
   **Retrying** (tasks between two tries) and **At an answered gate** (tasks whose gate is answered and
   that no runner has taken yet) are not in the design: each is left out while its count is zero and
   stands after the others when it is not. Cancelled tasks that nobody landed, and those completed
@@ -93,7 +93,6 @@ tooltip "Not built yet":
 | --- | --- | --- |
 | **Review gate** | A row of the Inbox with an open gate | Answer the gate |
 | **Review change** | A row with a held task | Accept what the task waits for |
-| **Blocked** | The counts of a factory's card | How many of its tasks something outside the factory blocks |
 
 For the row and the card of a factory that something stops the overview says four things more, each optional, so that an older
 server's answer is still read: `stage` of a failed and of a held task (the stage it last started),

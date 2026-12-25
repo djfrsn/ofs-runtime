@@ -17,6 +17,7 @@ import type { TaskRowView, TasksResponse } from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
+import { blockedInRow } from "./blocked-gates.js";
 import { startOf } from "./overview.js";
 import { stepInRow } from "./step-ins.js";
 
@@ -27,6 +28,7 @@ export function taskRow(
   index = ctx.index(entry),
 ): TaskRowView {
   const facts = index.task(task.id);
+  const store = ctx.home.store(entry);
   const row: TaskRowView = {
     factory: { id: entry.id, name: entry.name },
     id: task.id,
@@ -41,6 +43,7 @@ export function taskRow(
       index.nearMatches.get(task.id),
     ),
     ...index.guarantees.get(task.id),
+    ...blockedInRow(store, task),
   };
   if (facts.ticket !== undefined) row.ticket = facts.ticket;
   if (facts.name !== undefined) row.name = facts.name;
@@ -48,7 +51,7 @@ export function taskRow(
   if (facts.statusSince !== undefined) row.statusSince = facts.statusSince;
   if (task.retryDueAt !== undefined)
     row.retryDueAt = new Date(task.retryDueAt).toISOString();
-  const waiting = taskWaiting(ctx.home.store(entry), task);
+  const waiting = taskWaiting(store, task);
   if (waiting !== undefined) row.waiting = waiting;
   // A finished task's terminal event is the one that set its current status.
   if (isTerminalStatus(task.status) && facts.statusSince !== undefined)
@@ -58,7 +61,6 @@ export function taskRow(
   const startedBy = startOf(facts);
   if (startedBy !== undefined) row.startedBy = startedBy;
   if (task.failureReason !== undefined) row.failureReason = task.failureReason;
-  const store = ctx.home.store(entry);
   const state = factoryState(store, task.id);
   const holds = taskHolds(store, task, state);
   if (holds.length > 0) row.holds = holds;

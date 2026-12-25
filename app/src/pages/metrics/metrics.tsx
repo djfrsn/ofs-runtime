@@ -14,7 +14,7 @@ import { MetricNote } from "../../kit/metric.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
 import { Autonomy, AutonomyKinds } from "./autonomy.tsx";
-import { RANGES, useChoices, withChoice } from "./choices.ts";
+import { RANGES, UNNARROWED, useChoices, withChoice } from "./choices.ts";
 import { Filters, TabRow, useTabs } from "./head.tsx";
 import { FIRST_TAB, isBuilt, type Tab } from "./measures.ts";
 import { Cards, type Shown } from "./parts.tsx";
@@ -33,12 +33,28 @@ function NoNumbers(props: {
   readonly address: string;
 }) {
   const { data, address } = props;
+  const { automation, worker } = useChoices();
+  const narrowed = automation !== "" || worker !== "";
   const { wider, finishedEver, unreadable, range } = data;
   if (unreadable !== undefined)
     return (
       <Unavailable
         what="The state of this factory cannot be read, so it has no numbers."
         next={unreadable.message}
+      />
+    );
+  // The server counts what the filters leave: of a factory's other tasks this says nothing.
+  if (finishedEver === 0 && narrowed)
+    return (
+      <Empty
+        what="No task that matches the filters has finished yet."
+        next="The numbers count only the tasks of the automation and the worker chosen above."
+        action={
+          <ButtonLink
+            text="Show every task"
+            to={{ kind: "inside", path: withChoice(address, UNNARROWED) }}
+          />
+        }
       />
     );
   if (finishedEver === 0)
@@ -50,7 +66,8 @@ function NoNumbers(props: {
       />
     );
   const all = finishedEver.toLocaleString("en-US");
-  const ever = `${all} ${finishedEver === 1 ? "task has" : "tasks have"} finished in this factory in all.`;
+  const which = narrowed ? "that match the filters" : "in this factory";
+  const ever = `Tasks ${which} that have finished in all: ${all}.`;
   const chosen = RANGES.find(({ value }) => value === range.kind);
   const where = (chosen?.label ?? range.label).toLowerCase();
   const next = RANGES.find(({ value }) => value === wider?.kind);
@@ -62,7 +79,7 @@ function NoNumbers(props: {
   return (
     <Empty
       what={`No task finished in this range: ${where}.`}
-      next={`${ever} ${found} of them finished in the range “${next.label.toLowerCase()}”.`}
+      next={`${ever} Of them ${found} finished in the range “${next.label.toLowerCase()}”.`}
       action={
         <ButtonLink
           text={`Show ${next.label.toLowerCase()}`}
@@ -89,6 +106,7 @@ function TabBody(props: {
   return (
     <Stack gap={tab.autonomy === undefined ? "medium" : "large"}>
       <Filters
+        automations={loading ? [] : data.automations}
         workers={loading ? [] : data.workers}
         beside={
           tab.autonomy !== undefined && (
@@ -124,9 +142,9 @@ function TabBody(props: {
 function NumbersTabs(props: { readonly factory: string; readonly open: Tab }) {
   const { factory, open } = props;
   const { ask } = useServices();
-  const { range, split, worker, address, set } = useChoices();
+  const { range, split, automation, worker, address, set } = useChoices();
   const answer = useQuery({
-    ...metricsQuery(ask, factory, { range, split, worker }),
+    ...metricsQuery(ask, factory, { range, split, automation, worker }),
     // The numbers of the range before stay in place until those of the new one are here.
     placeholderData: keepPreviousData,
   });

@@ -186,6 +186,9 @@ const GROUPS = {
 /** The workers the numbers can be narrowed to. */
 const WORKERS = ["implementer", "reviewer"];
 
+/** The automations they can be narrowed to; the second has finished no task. */
+const AUTOMATIONS = ["Dependency updates", "Nightly stock check"] as const;
+
 /** What the days of a range add up to. */
 export const inDays = (total: NumbersGroupView) => ({
   tasks: total.tasks,
@@ -224,6 +227,7 @@ export function numbers(
     days: daysOf(NOW, length, inDays(other.total ?? total)),
     definitions: DEFINITIONS,
     workers: WORKERS,
+    automations: [...AUTOMATIONS],
     ...(days > 0 && {
       previous: {
         from: day(2 * days - 1),
@@ -252,7 +256,7 @@ export function answersOf(
   for (const { value: range } of RANGES)
     for (const { value: split } of SPLITS)
       all.set(
-        numbersPath(FACTORY.id, { range, split, worker: "" }),
+        numbersPath(FACTORY.id, { range, split, automation: "", worker: "" }),
         make(range, split),
       );
   return all;
@@ -274,19 +278,51 @@ function ofWorker(range: RangeKindView, split: SplitKindView, worker: string) {
   });
 }
 
-/** Every range and split, of every worker's tasks and of each worker's alone. */
+/** The numbers of one automation's tasks, all of them made by one worker; of the second none. */
+function ofAutomation(
+  range: RangeKindView,
+  split: SplitKindView,
+  automation: (typeof AUTOMATIONS)[number],
+) {
+  const some = automation === AUTOMATIONS[0];
+  const total = group("", {
+    completed: some ? 40 : 0,
+    failed: 0,
+    cancelled: 0,
+  });
+  const answer = numbers(range, split, {
+    automation,
+    tasks: total.tasks,
+    finishedEver: total.tasks,
+    total,
+    groups: split === "none" || !some ? [] : [{ ...total, key: "implementer" }],
+    denials: [],
+  });
+  if (some) return answer;
+  const { finished: _, previous: __, ...none } = answer;
+  return none;
+}
+
+/** Every range and split, of every task and of each worker's and each automation's alone. */
 export const READY: ReadonlyMap<string, object> = new Map([
   ...answersOf((range, split) => numbers(range, split)),
   ...RANGES.flatMap(({ value: range }) =>
-    SPLITS.flatMap(({ value: split }) =>
-      WORKERS.map(
+    SPLITS.flatMap(({ value: split }) => [
+      ...WORKERS.map(
         (worker) =>
           [
-            numbersPath(FACTORY.id, { range, split, worker }),
+            numbersPath(FACTORY.id, { range, split, automation: "", worker }),
             ofWorker(range, split, worker),
           ] as const,
       ),
-    ),
+      ...AUTOMATIONS.map(
+        (automation) =>
+          [
+            numbersPath(FACTORY.id, { range, split, automation, worker: "" }),
+            ofAutomation(range, split, automation),
+          ] as const,
+      ),
+    ]),
   ),
 ]);
 
@@ -381,12 +417,13 @@ export const LONG_NAMES = answersOf((range, split) => {
   };
 });
 
-/** An older server: no period before, no worker to narrow to, no days, and nothing a person did. */
+/** An older server: no period before, no worker or automation to narrow to, no days, and nothing a person did. */
 export const FIELDS_ABSENT = answersOf((range, split) => {
   const {
     previous: _,
     finished: __,
     workers: ___,
+    automations: _automations,
     days: ____,
     total,
     ...rest

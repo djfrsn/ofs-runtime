@@ -1,7 +1,7 @@
 /**
- * The cards of a task's thread: a worker that ended its turn saying it cannot go on, and what
- * reopening a task that ended would run again. The runtime records neither yet; what `thread.tsx`
- * says of `live` holds here.
+ * The cards of a task's thread: a worker that stopped because it needs a decision, and what
+ * reopening a task that ended would run again, which the runtime cannot do yet; what `thread.tsx`
+ * says of `live` holds for that one.
  */
 import { Fragment } from "react";
 import { Button } from "./button.tsx";
@@ -24,33 +24,24 @@ function placed(pieces: readonly Said[]) {
   });
 }
 
-/** A worker that cannot go on: what it asks, what it assumed up to here, and what it changed. */
+/** A worker that needs a decision: what it asks, what it assumed up to here, and what it changed. */
 export const BlockedCard = (props: {
   readonly worker: string;
-  readonly stage: string;
-  /** Which visit of the stage: "visit 1". */
-  readonly visit: string;
   readonly reason: Said;
   readonly assumptions: readonly string[];
-  /** What it changed so far, each a few words: "3 files changed so far", a file, "checks not run yet". */
+  /** What it changed so far, each a few words: "3 files changed so far", a file. */
   readonly changed: readonly Said[];
 }) => (
   <div
     role="group"
     className="ofs-blocked"
-    aria-label={`${props.worker} cannot go on, at ${stageName(props.stage)}`}
+    aria-label={`${props.worker} needs a decision`}
   >
     <div className="ofs-blocked-head">
       <span className="ofs-blocked-tile">
         <RecordIcon name="warning" />
       </span>
-      <h3 className="ofs-blocked-title">{props.worker} can't go on</h3>
-      <span>
-        at <StageName id={props.stage} /> · {props.visit}
-      </span>
-      <span className="ofs-blocked-rule">
-        Doesn't use an attempt · once per visit
-      </span>
+      <h2 className="ofs-blocked-title">{props.worker} needs a decision</h2>
     </div>
     <div className="ofs-blocked-body">
       <div>

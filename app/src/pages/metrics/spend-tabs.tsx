@@ -21,7 +21,10 @@ function Body(props: { readonly tab: Tab; readonly shown: SpendShown }) {
   const { data, loading } = shown;
   return (
     <Stack>
-      <Filters workers={loading ? [] : data.workers} />
+      <Filters
+        automations={loading ? [] : data.automations}
+        workers={loading ? [] : data.workers}
+      />
       {data.unreadable !== undefined ? (
         <Unavailable
           what="The state of this factory cannot be read, so it has no numbers."
@@ -42,9 +45,9 @@ export function SpendTabs(props: {
 }) {
   const { factory, open } = props;
   const { ask } = useServices();
-  const { range, worker } = useChoices();
+  const { range, automation, worker } = useChoices();
   const answer = useQuery({
-    ...spendQuery(ask, factory, { range, worker }),
+    ...spendQuery(ask, factory, { range, automation, worker }),
     // The numbers of the range before stay in place until those of the new one are here.
     placeholderData: keepPreviousData,
   });

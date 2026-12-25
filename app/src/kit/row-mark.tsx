@@ -7,6 +7,8 @@ import { StateMark } from "./state-mark.tsx";
 /** What the mark at the start of a row says of it. */
 export type RowMark =
   | "waiting"
+  /** Its worker needs a decision before it can go on. */
+  | "blocked"
   | "held"
   | "running"
   | "queued"
@@ -35,6 +37,7 @@ export function RowStateMark({ mark }: { readonly mark: RowMark }) {
   if (mark === "failed") return <StateMark state="fail" row />;
   return (
     <span className="kit-mark-place ofs-long-mark" data-mark={mark}>
+      {mark === "blocked" && <RecordIcon name="warning" />}
       {mark === "held" && <Bars />}
       {mark === "running" && <Play />}
       {mark === "queued" && <Icon name="clock" />}

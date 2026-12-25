@@ -7,6 +7,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
 import type { GroupPlace } from "./measures.ts";
+import { narrow } from "./reads.ts";
 
 const Value = z.number().nullable();
 
@@ -53,6 +54,7 @@ const PluginMeasures = z.object({
   now: z.string(),
   plugin: z.object({ id: z.string(), name: z.string() }),
   workers: z.array(z.string()),
+  automations: z.array(z.string()).optional(),
   step: z.enum(["day", "week"]),
   state: z.enum(["fresh", "stale"]),
   /** When the plugin last answered; absent when it never has. */
@@ -70,6 +72,8 @@ export type BehindData = z.infer<typeof Behind>;
 interface Asked {
   readonly range: string;
   readonly split: string;
+  /** Empty for the tasks of every automation and those of none. */
+  readonly automation: string;
   /** Empty for the tasks of every worker; it is then left out of the address. */
   readonly worker: string;
   /** The measure whose tasks are asked for, and the row of the split they are of. */
@@ -83,7 +87,7 @@ export function pluginMeasuresPath(
   { plugin, name }: GroupPlace,
   asked: Asked,
 ) {
-  const { range, split, worker, measure = "", row = "" } = asked;
+  const { range, split, measure = "", row = "" } = asked;
   const query = new URLSearchParams({
     factory,
     plugin,
@@ -91,7 +95,7 @@ export function pluginMeasuresPath(
     range,
     split,
   });
-  if (worker !== "") query.set("worker", worker);
+  narrow(query, asked);
   if (measure !== "") query.set("measure", measure);
   if (row !== "") query.set("row", row);
   return `/api/plugin-measures?${query.toString()}`;

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { madeUpId } from "../../data/made-up.ts";
 import { listOf } from "./model.ts";
 import { readTasks, tasksPath, type TaskData } from "./reads.ts";
-import { FINISHED, ONE_OF_EACH, RUNNER_STOPPED } from "./seed.ts";
+import { BLOCKED, FINISHED, ONE_OF_EACH, RUNNER_STOPPED } from "./seed.ts";
 
 const FACTORY = madeUpId("storefront", 0);
 
@@ -67,6 +67,10 @@ test("a task that waits says what for", () => {
     name: "Cost so far",
     text: "≥ $0.38",
     detail: "A lower bound: 2 turns reported no cost",
+  });
+  expect(saidIn(BLOCKED, "t-blocked")).toMatchObject({
+    state: "Blocked",
+    why: "For a decision its worker asked for",
   });
   expect(saidIn(ONE_OF_EACH, "t-retry")).toMatchObject({
     when: "waiting to run again for 20m",

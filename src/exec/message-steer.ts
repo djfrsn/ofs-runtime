@@ -24,6 +24,8 @@ interface TurnMessagesAsk {
   signal: AbortSignal;
   /** How often the log is read. Default 500 ms. */
   pollMs: number | undefined;
+  /** Told as the agent takes some: the log says so only when the turn is committed. */
+  onTaken: (ids: readonly string[]) => void;
 }
 
 /** Messages the agent took into the turn together. */
@@ -89,6 +91,7 @@ export class TurnMessages {
     for (const id of ids) this.has.add(id);
     const at = new Date(this.ask.store.now()).toISOString();
     this.heard.push({ ids, at, text });
+    this.ask.onTaken(ids);
   }
 
   /** The turn has returned, however it ended: nothing more is handed over. */

@@ -380,6 +380,8 @@ export interface TaskRowView extends StepInRow {
   failureReason?: string;
   /** What the last run of its application's guarantees found; absent for a task without any. */
   guarantees?: GuaranteeCountsView;
+  /** Its worker stopped to ask for a decision, and nobody has answered yet; absent for any other. */
+  blocked?: true;
 }
 
 /** How many guarantees one run found kept and broken, and how many it could not judge. */
@@ -1337,6 +1339,13 @@ export interface NumbersResponse {
   workers?: string[];
   /** The worker the numbers are narrowed to (`?worker=`); absent when they are of every worker. */
   worker?: string;
+  /**
+   * The automations that started tasks of the scope, by name, whatever the range and the filters:
+   * what `?automation=` can be. Absent from an older server.
+   */
+  automations?: string[];
+  /** The automation whose tasks alone the numbers are of (`?automation=`), when one was asked for. */
+  automation?: string;
 }
 
 // ---------------------------------------------------------------------------

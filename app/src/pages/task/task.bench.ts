@@ -36,6 +36,10 @@ export const BENCH: PageBench = new Map([
     },
   ],
   [
+    "waiting-decision",
+    { name: "A worker needs a decision", ...ACTING_STATES.needsDecision },
+  ],
+  [
     "waiting-criteria",
     {
       name: "Waiting at a gate: an answer may change the criteria",

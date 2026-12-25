@@ -41,12 +41,17 @@ const isHeld = ({ status, holds = [] }: TaskData) =>
 
 /**
  * The tab a task is under. One that is held is under Held whatever else it is: until a person
- * accepts what holds it, nothing else moves it, not even the answer to its gate. A status this page
- * does not know is under no tab but the first. One a person landed is finished, whatever its status.
+ * accepts what holds it, nothing else moves it, not even the answer to its gate. One whose worker
+ * asked for the gate it waits at is blocked, and not among those that wait at any other gate. A
+ * status this page does not know is under no tab but the first. One a person landed is finished,
+ * whatever its status.
  */
 export function tabOf(task: TaskData): StateTabId | undefined {
   if (task.finishedByHand !== undefined) return "completed";
-  return isHeld(task) ? "held" : OWN_TAB.get(task.status);
+  if (isHeld(task)) return "held";
+  return task.blocked && task.status === "waiting_gate"
+    ? "blocked"
+    : OWN_TAB.get(task.status);
 }
 
 /**
@@ -206,6 +211,17 @@ function saidOf(task: TaskData, runtimeAlive: boolean): Said {
         },
         place,
       };
+    case "blocked":
+      return {
+        mark: "blocked",
+        state: "Blocked",
+        pill: {
+          state: "warn",
+          word: "Needs a decision",
+          detail: "Its worker asked for one before it goes on",
+        },
+        place,
+      };
     case "waiting_gate":
       return {
         mark: "waiting",
@@ -317,6 +333,7 @@ export function countsOf(list: readonly Listed[]) {
     held: 0,
     completed: 0,
     failed: 0,
+    blocked: 0,
     cancelled: 0,
   } satisfies Record<StateTabId, number>;
   for (const { tab } of list) if (tab !== undefined) counts[tab] += 1;
@@ -370,11 +387,29 @@ function lastFinished(a: Listed, b: Listed): number {
 const spent = ({ task: { cost } }: Listed) =>
   cost.usd ?? cost.estimatedUsd ?? -1;
 
+/** From when it was created to when it finished; a task that has not finished has no such time. */
+function tookMs({ task: { createdAt, finishedAt } }: Listed): number {
+  const took = Date.parse(finishedAt ?? "") - Date.parse(createdAt);
+  return Number.isNaN(took) ? -1 : took;
+}
+
+/** By the name of the stage each stands at or stood at last; those that were at none come after. */
+function byStage(a: Listed, b: Listed): number {
+  const [one, other] = [a.task.stage, b.task.stage];
+  if (one === undefined || other === undefined)
+    return (
+      Number(one === undefined) - Number(other === undefined) || newest(a, b)
+    );
+  return one.localeCompare(other) || newest(a, b);
+}
+
 const ORDERS = {
   newest,
   oldest: (a, b) => newest(b, a),
   finished: lastFinished,
   cost: (a, b) => spent(b) - spent(a) || newest(a, b),
+  slowest: (a, b) => tookMs(b) - tookMs(a) || newest(a, b),
+  stage: byStage,
 } satisfies Record<Sort, (a: Listed, b: Listed) => number>;
 
 /** The tasks the filters leave, in their order. */

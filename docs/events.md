@@ -299,8 +299,9 @@ While a turn runs, none of that is in the log yet: the only event of it is its `
 The runner records the turn and the tool calls it has reported so far in a row of the state
 store's `live_turns` table — the task, the conversation, the **id of that `turn.started`**, the
 runner (the owner of the task's lease), when the turn started and when the row was last written
-(both from the machine's clock, as a turn's `durationMs` is), and the calls with their times
-(394). The row is written when the turn starts and then at most once every two seconds
+(both from the machine's clock, as a turn's `durationMs` is), the calls with their times
+(394), and the ids of the messages of people the agent has in this turn. The row is written when the
+turn starts, when the agent takes a message, and at most once every two seconds
 while the calls change (`LIVE_TURN_WRITE_MS`): the runner's process writes it synchronously, so
 the agent's messages must not wait for the store's writer on every tool call. The write never
 waits for another process at all (its busy timeout is zero), and one that did not happen is tried
@@ -321,7 +322,7 @@ turn is the task's lease, which a dead runner stops renewing, and the row is rea
 **It is not an event.** A single tool call never becomes an event of the task's log: the log
 holds each turn's total, and putting every call into one would double what the transcript already
 keeps (384). Nothing reads `live_turns` to decide what a task owes or to rebuild its state; it
-only lets a report made in another process, and the page of a visit in the control room, say what a
+only lets a report made in another process, and a task's pages in the control room, say what a
 turn that has not ended is doing ([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times),
 [ui/task.md](ui/task.md)). A task whose log an older
 runtime wrote has no such row, and its report is the one the log alone gives.

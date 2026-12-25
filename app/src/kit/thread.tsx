@@ -45,26 +45,35 @@ export function Act(props: {
   );
 }
 
-/** A message that no turn has carried yet: what it says, when it is delivered, and the way back. */
+/**
+ * A message no completed turn has carried yet: what it says, when it is delivered, and the way back.
+ * One the worker has already, in the turn that runs, is not queued and cannot be taken back.
+ */
 export const QueuedMessage = (props: {
   readonly text: string;
   /** Who it is from and when it is delivered: "delivers when turn 4 ends". */
   readonly when: string;
+  /** The worker has it: `when` says since what. */
+  readonly taken?: boolean | undefined;
   readonly live?: boolean | undefined;
 }) => (
-  <div className="ofs-queued">
+  <div className="ofs-queued" data-taken={props.taken}>
     <p className="ofs-queued-text">{props.text}</p>
     <p className="ofs-queued-line">
       <span className="ofs-queued-when">
-        <RecordIcon name="clock" />
-        Queued · {props.when}
+        <RecordIcon name={props.taken === true ? "check" : "clock"} />
+        {props.taken === true ? "Received" : "Queued"} · {props.when}
       </span>
-      <span aria-hidden="true">·</span>
-      <Act live={props.live === true}>
-        <button type="button" className="ofs-queued-cancel">
-          Cancel
-        </button>
-      </Act>
+      {props.taken !== true && (
+        <>
+          <span aria-hidden="true">·</span>
+          <Act live={props.live === true}>
+            <button type="button" className="ofs-queued-cancel">
+              Cancel
+            </button>
+          </Act>
+        </>
+      )}
     </p>
   </div>
 );

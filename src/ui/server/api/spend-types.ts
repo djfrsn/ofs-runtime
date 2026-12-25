@@ -27,6 +27,10 @@ export interface SpendResponse extends Omit<SpendReport, "weeks"> {
   worker?: string;
   /** The workers the factory's tasks ran on, whatever the range and the filter. */
   workers: string[];
+  /** The automation whose tasks alone were asked for. */
+  automation?: string;
+  /** The automations that started tasks of the factory, whatever the range and the filter. */
+  automations: string[];
   /** Set when the factory's state cannot be read: why. Every number is then of no task. */
   unreadable?: { kind: string; message: string };
   weeks: SpendWeekView[];

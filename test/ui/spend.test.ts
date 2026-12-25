@@ -10,7 +10,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { renameTask } from "../../src/runtime/rename.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
-import type { TasksResponse } from "../../src/ui/server/api-types.js";
+import type {
+  NumbersResponse,
+  TasksResponse,
+} from "../../src/ui/server/api-types.js";
 import type { SpendResponse } from "../../src/ui/server/api/spend-types.js";
 import {
   FIXTURE_HOOK_MS,
@@ -278,6 +281,46 @@ describe("GET /api/spend over real-shaped records: what the sums are divided by"
     expect(s.merged.each).toBeNull();
     expect(s.merged.perThousand).toBeNull();
     expect(s.expensive).toEqual([]);
+  });
+});
+
+describe("the tasks one automation started", () => {
+  it("one automation: the tasks it started, on their own and with a worker's", async () => {
+    const s = await spend("&range=all&automation=nightly");
+    expect(s.automation).toBe("nightly");
+    expect(s.automations).toEqual(["nightly"]);
+    // b alone was started by it: 3.00 of its first turn, and one turn that reported nothing.
+    expect(s.spend).toEqual(sum(3, 1, [2500, 250], { notReported: 1 }));
+    expect(s.completed.tasks).toEqual([ids.b]);
+    expect(s.merged.tasks).toEqual([ids.b]);
+    expect(s.byAutomation.map(({ automation }) => automation)).toEqual([
+      "nightly",
+    ]);
+    // What can be chosen does not shrink with the choice.
+    expect(s.workers).toEqual((await spend("&range=all")).workers);
+    const both = await spend("&range=all&automation=nightly&worker=reporter");
+    expect(both).toMatchObject({ automation: "nightly", worker: "reporter" });
+    expect(both.spend).toEqual(sum(null, 0, null));
+    expect((await spend("&automation=nobody")).completed.tasks).toEqual([]);
+  });
+
+  it("the numbers beside it are narrowed to one automation by the same rule", async () => {
+    const numbers = (query: string) =>
+      json<NumbersResponse>(
+        port,
+        `/api/numbers?factory=${factory}&range=all${query}`,
+      );
+    const all = await numbers("");
+    expect(all.automation).toBeUndefined();
+    expect(all.automations).toEqual(["nightly"]);
+    const one = await numbers("&automation=nightly");
+    expect(one).toMatchObject({ automation: "nightly", tasks: 1 });
+    expect(one.total.completed.tasks).toEqual([ids.b]);
+    expect([one.automations, one.workers]).toEqual([
+      all.automations,
+      all.workers,
+    ]);
+    expect((await numbers("&automation=nobody")).tasks).toBe(0);
   });
 });
 

@@ -110,11 +110,20 @@ export function TasksBehind(props: {
 }) {
   const { shown, group } = props;
   const { ask } = useServices();
-  const { measure: id, row, range, split, worker, address } = useChoices();
+  const {
+    measure: id,
+    row,
+    range,
+    split,
+    automation,
+    worker,
+    address,
+  } = useChoices();
   const { data, isError } = useQuery(
     pluginMeasuresQuery(ask, shown.factory, group, {
       range,
       split,
+      automation,
       worker,
       measure: id,
       row,

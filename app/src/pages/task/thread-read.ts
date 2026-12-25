@@ -178,28 +178,19 @@ export function interruptOf(reply: ReplyData) {
   };
 }
 
-const CHECKS = {
-  "not-run": "checks not run yet",
-  passed: "checks passed",
-  failed: "checks failed",
-} as const;
-
 const plural = (count: number, word: string) =>
   `${count} ${word}${count === 1 ? "" : "s"}`;
 
-/** The card of a worker that cannot go on. */
+/** The card of a worker that needs a decision. */
 export function blockedOf(blocked: BlockedData) {
   const first = blocked.files[0];
   return {
     worker: blocked.worker,
-    stage: blocked.stage,
-    visit: `visit ${blocked.visit}`,
     reason: saidOf(blocked.reason),
     assumptions: blocked.assumptions,
     changed: [
       [{ text: `${plural(blocked.filesChanged, "file")} changed so far` }],
       ...(first === undefined ? [] : [[{ text: first, code: true }]]),
-      [{ text: CHECKS[blocked.checks] }],
     ] satisfies Said[],
   };
 }

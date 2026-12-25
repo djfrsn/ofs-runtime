@@ -1,11 +1,21 @@
 /** What the Metrics page says, in the frame over its made-up server; its look: `test/browser/next/`. */
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { NUMBER_DEFINITIONS } from "../../../../src/numbers/report.ts";
+import type { Ask } from "../../data/reads.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { definitionsOf, TABS } from "./measures.ts";
 import { BENCH } from "./metrics.bench.ts";
+import { READY } from "./seed.ts";
+import { SPEND_READY } from "./spend-seed.ts";
 import { tasksPlace } from "./parts.tsx";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -16,14 +26,19 @@ afterEach(() => {
 
 const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-async function open(state: string) {
-  const server = seededServer(`metrics/${state}`);
+async function open(state: string, pages?: Parameters<typeof seededServer>[1]) {
+  const server = seededServer(`metrics/${state}`, pages);
   if (server === undefined) throw new Error(`no state ${state}`);
-  render(<Shell services={server.services} />);
+  const asked: string[] = [];
+  const ask: Ask = (path, ...rest) => {
+    asked.push(path);
+    return server.services.ask(path, ...rest);
+  };
+  render(<Shell services={{ ...server.services, ask }} />);
   // The page's own code is loaded in real time, which no fake timer passes.
   await act(() => import("./metrics.tsx"));
   await pass();
-  return server;
+  return { ...server, asked };
 }
 
 const main = () => screen.getByRole("main").textContent;
@@ -44,6 +59,8 @@ const STATES = [
     "one-worker",
     "Done autonomouslyAbout Done autonomously64%77 of 121 tasks that ended",
   ],
+  ["one-automation", "Automation·Dependency updates"],
+  ["none-of-automation", "No task that matches the filters has finished yet."],
   [
     "all-time",
     "Done autonomouslyAbout Done autonomously64%268 of 420 tasks that ended",
@@ -139,7 +156,7 @@ test("the cards are the board's, in its order", async () => {
   ]);
 });
 
-test("a count leads to its tasks, and a time is no list of tasks, so it is no link", async () => {
+test("a count leads to its tasks, and a time to its slowest", async () => {
   await open("ninety-days");
   const link = within(card("Finished tasks")).getByRole("link", {
     name: "386",
@@ -148,7 +165,11 @@ test("a count leads to its tasks, and a time is no list of tasks, so it is no li
     "/storefront-00000001/tasks?ids=t-001",
   );
   expect(card("Time to completion").textContent).toContain("14m 20s");
-  expect(within(card("Time to completion")).queryByRole("link")).toBeNull();
+  expect(
+    within(card("Time to completion"))
+      .getAllByRole("link")
+      .map((one) => one.textContent),
+  ).toEqual(["Show the slowest"]);
 });
 
 test("the bars and the rows that open have the server's counts, each a link to the tasks behind it", async () => {
@@ -180,21 +201,13 @@ test("the bars and the rows that open have the server's counts, each a link to t
 
 test("what the numbers read cannot fill is there, off, and says so", async () => {
   await open("ninety-days");
-  for (const name of [
-    /^Repo/,
-    /^Automation/,
-    /Arrange/,
-    "Show the slowest",
-    "Tasks by stage",
-  ])
+  expect(
+    screen.getByRole("button", { name: /^Repo/ }).getAttribute("aria-disabled"),
+  ).toBe("true");
+  for (const name of [/^Worker ./, /^Automation ./])
     expect(
       screen.getByRole("button", { name }).getAttribute("aria-disabled"),
-    ).toBe("true");
-  expect(
-    screen
-      .getByRole("button", { name: /^Worker ./ })
-      .getAttribute("aria-disabled"),
-  ).toBeNull();
+    ).toBeNull();
 });
 
 test("an adapter has its mark before its name, and tasks that name none have none", async () => {
@@ -211,13 +224,12 @@ test("an adapter has its mark before its name, and tasks that name none have non
   ]);
 });
 
-test("a server that names no worker has the filter off", async () => {
+test("a server that names no worker and no automation has those filters off", async () => {
   await open("fields-absent");
-  expect(
-    screen
-      .getByRole("button", { name: /^Worker ./ })
-      .getAttribute("aria-disabled"),
-  ).toBe("true");
+  for (const name of [/^Worker ./, /^Automation ./])
+    expect(
+      screen.getByRole("button", { name }).getAttribute("aria-disabled"),
+    ).toBe("true");
 });
 
 test("the split is chosen beside its card, and the tasks of one worker are those of the filter", async () => {
@@ -251,6 +263,89 @@ test("the tasks of one worker: the address says which, and the numbers are those
   );
   expect(cells("Tasks")[1]?.slice(0, 2)).toEqual(["All tasks", "121"]);
 });
+
+test("the filter Automation: the numbers are those of its tasks, on every tab, and the address keeps it", async () => {
+  // One server that answers the reads of every tab.
+  const answers = new Map([...READY, ...SPEND_READY]);
+  const server = await open("whole", {
+    metrics: new Map([["whole", { name: "Whole", answers }]]),
+  });
+  server.asked.length = 0;
+  const { addresses } = server.services;
+  fireEvent.click(screen.getByRole("button", { name: /^Automation ./ }));
+  await pass();
+  fireEvent.click(
+    screen.getByRole("menuitemradio", { name: "Dependency updates" }),
+  );
+  await pass();
+  expect(
+    new URLSearchParams(addresses.current().split("?")[1]).get("automation"),
+  ).toBe("Dependency updates");
+  expect(
+    cells("Tasks by adapter").map(([name, count]) => [name, count]),
+  ).toEqual([
+    ["Adapter", "Tasks"],
+    ["implementer", "40"],
+  ]);
+  for (const name of ["Spend", "Efficiency", "Reliability"]) {
+    fireEvent.click(screen.getByRole("tab", { name }));
+    await pass();
+    expect(addresses.current()).toContain("automation=Dependency");
+    expect(
+      screen.getByRole("button", { name: /^Automation ./ }).textContent,
+    ).toBe("Automation·Dependency updates");
+  }
+  // The address opened again shows the same.
+  const at = addresses.current().split("/").slice(2).join("/");
+  cleanup();
+  await open("again", {
+    metrics: new Map([["again", { name: "Again", at, answers }]]),
+  });
+  expect(cells("Tasks by adapter")[1]?.slice(0, 2)).toEqual([
+    "implementer",
+    "40",
+  ]);
+  // Every read of numbers since the choice was of that automation's tasks.
+  const reads = server.asked.filter((path) =>
+    /^\/api\/(?:numbers|spend)/.test(path),
+  );
+  expect(reads.length).toBeGreaterThan(0);
+  expect(reads.filter((path) => !path.includes("automation="))).toEqual([]);
+});
+
+test("an automation that finished no task says so, with the way back to every task", async () => {
+  const { services } = await open("none-of-automation");
+  fireEvent.click(screen.getByRole("link", { name: "Show every task" }));
+  await pass();
+  expect(services.addresses.current()).not.toContain("automation");
+  expect(main()).toContain("268 of 420 tasks that ended");
+});
+
+/** What else than its tasks the link of that name chooses on the Tasks page. */
+const query = (name: string) => {
+  const to = screen.getByRole("link", { name }).getAttribute("href") ?? "";
+  expect(to).toMatch(/^\/storefront-00000001\/tasks\?/);
+  const { ids = "", ...rest } = Object.fromEntries(
+    new URLSearchParams(to.split("?")[1]),
+  );
+  expect(ids).toMatch(/^t-/);
+  return rest;
+};
+
+test("the links at the foot of a card open the list of its tasks, in the order they name", async () => {
+  await open("ninety-days");
+  expect(query("Show the slowest")).toEqual({ sort: "slowest", view: "list" });
+  expect(query("Tasks by stage")).toEqual({ sort: "stage", view: "list" });
+});
+
+test.each(["ninety-days", "spend", "efficiency", "plugin"])(
+  "the tab of %s has no button to arrange the page",
+  async (state) => {
+    await open(state);
+    expect(main()).not.toBe("");
+    expect(screen.queryByRole("button", { name: /Arrange/ })).toBeNull();
+  },
+);
 
 test("a number with no task behind it is no link", () => {
   expect(tasksPlace("docs", [])).toBeUndefined();

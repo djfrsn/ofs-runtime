@@ -210,19 +210,11 @@ test("a task of the table leads to its page, and its pull request to the forge",
   expect(card("Most expensive tasks").textContent).toContain("No pull request");
 });
 
-test("what the runtime does not record is drawn in place, off, and says it is not built", async () => {
+test("nothing splits a cost into parts nobody records; a tab that is not built is off", async () => {
   await open("efficiency");
-  const table = within(card("Most expensive tasks"));
-  const off = table.getAllByRole("button", {
-    name: /The shares of tokens, tools and compute in the cost/,
-  });
-  for (const bar of off) expect(bar.getAttribute("aria-disabled")).toBe("true");
-  expect(off).toHaveLength(5);
-  // The legend of those parts is one control, off.
-  const legend = table.getByRole("button", {
-    name: /Tokens\s*Tools\s*Compute/,
-  });
-  expect(legend.getAttribute("aria-disabled")).toBe("true");
+  const table = card("Most expensive tasks");
+  expect(table.textContent).not.toMatch(/Tools|Compute/);
+  expect(table.querySelectorAll("[aria-disabled]")).toHaveLength(0);
   for (const name of ["Scorers", "Autonomy"])
     expect(
       screen
@@ -302,7 +294,7 @@ test("money as it is written", () => {
   expect(boundedText("7", cost, "≤")).toBe("7");
   expect(caveatOf(cost)).toBeUndefined();
   expect(footnote(cost)).toContain("What your providers bill can differ.");
-  expect(tokensText(cost)).toBe("1.3M in · – out tokens");
+  expect(tokensText(cost)).toBe("1.3M in · – out");
   const partly = { ...cost, estimatedUsd: 0.5, estimated: 1, notReported: 2 };
   expect(amountText(partly)).toBe("≥ $2.00");
   expect(boundedText("7", partly, "≤")).toBe("≤ 7");

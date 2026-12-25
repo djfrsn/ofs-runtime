@@ -3,7 +3,6 @@ import { type ReactNode, useId, useState } from "react";
 import { Icon } from "./icon.tsx";
 import { Figure, MetricEmpty } from "./metric.tsx";
 import { type Share, ShareBar } from "./metric-bars.tsx";
-import { PartsOff } from "./metric-money.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { Sparkline } from "./sparkline.tsx";
 import { ShellText } from "./syntax-text.tsx";
@@ -46,13 +45,7 @@ export type FigureCell =
       readonly values: readonly (number | null)[];
     }
   /** An amount, set strong at the end of its row. */
-  | { readonly kind: "amount"; readonly text: string }
-  /** The parts of a cost that are not recorded, and what is in their place. */
-  | {
-      readonly kind: "partsOff";
-      readonly label: string;
-      readonly recorded?: string | undefined;
-    };
+  | { readonly kind: "amount"; readonly text: string };
 
 export interface FigureColumn {
   readonly id: string;
@@ -106,8 +99,6 @@ function CellView({ cell }: { readonly cell: FigureCell }) {
     return <ShareBar label={cell.label} parts={cell.parts} size="small" />;
   if (cell.kind === "trend") return <Sparkline values={cell.values} />;
   if (cell.kind === "line") return <LineView {...cell} />;
-  if (cell.kind === "partsOff")
-    return <PartsOff label={cell.label} recorded={cell.recorded} />;
   if (cell.kind === "mono")
     return (
       <>

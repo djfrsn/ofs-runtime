@@ -4,7 +4,7 @@ import { commandClass } from "../../../../src/model/commands.ts";
 import { AgentMark } from "../../kit/agent-mark.tsx";
 import { InPlace } from "../../kit/data-state.tsx";
 import { Grid, Item } from "../../kit/layout.tsx";
-import { Figures, MetricCard, NotBuiltWords } from "../../kit/metric.tsx";
+import { Figures, MetricCard } from "../../kit/metric.tsx";
 import { BarRows, type Share, Shares } from "../../kit/metric-bars.tsx";
 import { Segments } from "../../kit/metric-filter.tsx";
 import {
@@ -14,10 +14,11 @@ import {
   FigureTable,
   OpeningRows,
 } from "../../kit/metric-table.tsx";
+import { Link } from "../../kit/link.tsx";
 import type { Place } from "../../kit/place.ts";
 import { pageAddress } from "../../shell/address.ts";
 import { SPLITS, type SplitId } from "./choices.ts";
-import type { Card } from "./measures.ts";
+import type { Card, CardLink } from "./measures.ts";
 import { CANCELLED, COMPLETED, FAILED } from "./measures.ts";
 import type { GroupData, MeasureData, NumbersData } from "./reads.ts";
 import { written } from "./words.ts";
@@ -43,13 +44,20 @@ export interface Shown {
  */
 const LONGEST_ADDRESS = 6000;
 
-/** The Tasks page of the factory, narrowed to these tasks; nowhere for none, or for too many. */
+/**
+ * The Tasks page of the factory, narrowed to these tasks; nowhere for none, or for too many. With
+ * an order it is the list in that order, whatever the reader's own choice of list or board.
+ */
 export function tasksPlace(
   factory: string,
   ids: readonly string[],
+  sort?: CardLink["sort"],
 ): Place | undefined {
   if (ids.length === 0) return undefined;
-  const query = new URLSearchParams({ ids: ids.join(",") });
+  const query = new URLSearchParams({
+    ids: ids.join(","),
+    ...(sort !== undefined && { sort, view: "list" }),
+  });
   const path = `${pageAddress(factory, "tasks")}?${query.toString()}`;
   return path.length > LONGEST_ADDRESS ? undefined : { kind: "inside", path };
 }
@@ -169,19 +177,24 @@ function SplitView(props: { readonly card: SplitCard; readonly shown: Shown }) {
   );
 }
 
-/** The sentence at a card's foot, and after it the design's link that is not built. */
-const footOf = (foot: string | undefined, notBuilt: string | undefined) =>
-  foot === undefined ? undefined : (
+/** The sentence at a card's foot, and after it the link to its tasks, where there are any. */
+function footOf(card: Exclude<Card, SplitCard>, shown: Shown): ReactNode {
+  if (card.kind === "shares") return undefined;
+  if (card.kind === "denials" || card.link === undefined) return card.foot;
+  const { text, sort, read } = card.link;
+  const to = tasksPlace(shown.factory, read(shown.data.total), sort);
+  return (
     <>
-      {foot}
-      {notBuilt !== undefined && (
+      {card.foot}
+      {!shown.loading && to !== undefined && (
         <>
           {" "}
-          <NotBuiltWords text={notBuilt} />
+          <Link text={text} to={to} small />
         </>
       )}
     </>
   );
+}
 
 function body(card: Exclude<Card, SplitCard>, shown: Shown): ReactNode {
   const { data, factory } = shown;
@@ -269,15 +282,11 @@ function underOf(card: Exclude<Card, SplitCard>, shown: Shown) {
 function CardView(props: { readonly card: Card; readonly shown: Shown }) {
   const { card, shown } = props;
   if (card.kind === "split") return <SplitView card={card} shown={shown} />;
-  const foot =
-    card.kind === "shares"
-      ? undefined
-      : footOf(card.foot, card.kind === "denials" ? undefined : card.notBuilt);
   return (
     <MetricCard
       title={card.title}
       under={shown.loading ? undefined : underOf(card, shown)}
-      foot={foot}
+      foot={footOf(card, shown)}
     >
       {shown.loading ? (
         <InPlace state={{ kind: "loading" }} empty="" />

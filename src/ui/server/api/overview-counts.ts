@@ -16,6 +16,7 @@ export const NONE_LISTED: ListedCounts = {
   running: [],
   retrying: [],
   queued: 0,
+  blocked: 0,
   held: 0,
   failed: 0,
 };
@@ -41,6 +42,8 @@ export function listedCounts(
   tasks: {
     /** Those with a gate that is open. */
     readonly atOpenGate: ReadonlySet<string>;
+    /** Those of them whose worker asked for that gate. */
+    readonly blocked: ReadonlySet<string>;
     /** Those something held at some time: no other is asked whether it is held now. */
     readonly everHeld: Iterable<string>;
     readonly byHand: ReadonlySet<string>;
@@ -59,11 +62,14 @@ export function listedCounts(
       .filter((id) => !held.has(id));
   const atGate = idsOf("waiting_gate");
   return {
-    waiting: atGate.filter((id) => tasks.atOpenGate.has(id)),
+    waiting: atGate.filter(
+      (id) => tasks.atOpenGate.has(id) && !tasks.blocked.has(id),
+    ),
     answered: atGate.filter((id) => !tasks.atOpenGate.has(id)),
     running: idsOf("running"),
     retrying: idsOf("waiting_retry"),
     queued: idsOf("queued").length,
+    blocked: atGate.filter((id) => tasks.blocked.has(id)).length,
     held: held.size,
     failed: store
       .listTasks({ status: "failed" })

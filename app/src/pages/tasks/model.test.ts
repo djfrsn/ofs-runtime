@@ -59,6 +59,16 @@ test("a held task is under Held whatever else it is, until it has ended", () => 
   expect(tabOf(task({ holds: [] }))).toBe("running");
 });
 
+test("a task whose worker asked for its gate is blocked while the gate is open, unless it is held", () => {
+  const blocked = { blocked: true } as const;
+  expect(tabOf(task({ status: "waiting_gate", ...blocked }))).toBe("blocked");
+  expect(
+    tabOf(task({ status: "waiting_gate", ...blocked, holds: [HOLD] })),
+  ).toBe("held");
+  expect(tabOf(task({ status: "running", ...blocked }))).toBe("running");
+  expect(tabOf(task({ status: "cancelled", ...blocked }))).toBe("cancelled");
+});
+
 test("a status the page does not know is under no tab, and its row says the status", () => {
   const data = { ...EACH, tasks: [task({ status: "paused", stage: "spec" })] };
   const [one] = listOf(data);
@@ -83,6 +93,7 @@ test("every task is counted under one tab, so the counts add up to the list", ()
     held: 1,
     completed: 2,
     failed: 1,
+    blocked: 0,
     cancelled: 1,
   });
   expect(Object.values(counts).reduce((sum, one) => sum + one, 0)).toBe(
@@ -395,5 +406,48 @@ test("the list is ordered by when a task started, when it finished, or what it c
     "checkout-limits",
     "gift-message",
     "stock-alerts",
+  ]);
+});
+
+test("the slowest are first by the time from their creation to their end, and those that have not ended last", () => {
+  const took = (id: string, from: string, to: string) =>
+    task({
+      id,
+      name: id,
+      status: "completed",
+      createdAt: `2026-01-15T${from}:00.000Z`,
+      finishedAt: `2026-01-15T${to}:00.000Z`,
+    });
+  const open = task({
+    id: "open",
+    name: "open",
+    createdAt: "2026-01-14T00:00:00.000Z",
+  });
+  const all = listOf({
+    ...EACH,
+    tasks: [
+      took("quick", "09:00", "10:00"),
+      open,
+      took("slow", "01:00", "08:00"),
+    ],
+  });
+  expect(
+    rowsFor(all, { ...NO_FILTERS, sort: "slowest" }).map(({ text }) => text),
+  ).toEqual(["slow", "quick", "open"]);
+});
+
+test("by stage, the tasks of one stage stand together, newest first, and those at none come last", () => {
+  const sorted = rowsFor(list, { ...NO_FILTERS, sort: "stage" }).map(
+    ({ id }) => EACH.tasks.find((one) => one.id === id)?.stage,
+  );
+  const named = sorted.filter((stage) => stage !== undefined);
+  expect(named).toEqual(named.toSorted((a, b) => a.localeCompare(b)));
+  expect(sorted.slice(named.length).every((one) => one === undefined)).toBe(
+    true,
+  );
+  expect(shown({ sort: "stage", stage: "implement" })).toEqual([
+    "search-index",
+    "order-export",
+    "coupon-codes",
   ]);
 });

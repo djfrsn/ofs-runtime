@@ -27,6 +27,8 @@ export interface RunningTurn {
   startedEvent: string;
   /** The tool calls the runner has recorded so far; empty when it has recorded none. */
   toolCalls: readonly ToolCallRecord[];
+  /** The ids of the messages of people its agent has: from its prompt, or taken since. */
+  messages?: readonly string[];
 }
 
 /** A record of a turn in flight, as the store keeps it (`LiveTurnRecord`). */
@@ -35,6 +37,7 @@ interface LiveTurn {
   startedEvent: string;
   runner: string;
   toolCalls: ToolCallRecord[];
+  messages?: string[];
 }
 
 /** The task's lease: who holds it and until when, in milliseconds (`Store.leaseOwner`). */
@@ -60,6 +63,7 @@ export function runningTurnOf(
     sessionKey: record.sessionKey,
     startedEvent: record.startedEvent,
     toolCalls: record.toolCalls,
+    ...(record.messages !== undefined && { messages: record.messages }),
   };
 }
 

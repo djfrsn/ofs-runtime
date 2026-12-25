@@ -85,6 +85,7 @@ const AS_LISTED = {
         running: ["t-run1"],
         retrying: ["t-again1"],
         queued: 1,
+        blocked: 1,
         held: 1,
         failed: 0,
       },

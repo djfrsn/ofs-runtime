@@ -12,6 +12,7 @@ import { spendPath } from "./spend-reads.ts";
 
 const FACTORY = madeUpId("storefront", 0);
 const WORKERS = ["implementer", "reviewer", "reporter"];
+const AUTOMATIONS = ["Dependency updates", "Nightly stock check"];
 
 /** The clock of the made-up server (`shell/seed.ts`), and the Monday of that week. */
 const NOW = new Date(2026, 0, 15, 10, 42);
@@ -154,6 +155,7 @@ interface Made {
   /** The factory records no merge: it has no landing stage. */
   readonly noMerge?: boolean;
   readonly worker?: string;
+  readonly automation?: string;
 }
 
 function period(range: Range, made: Made, scale = 1) {
@@ -214,6 +216,7 @@ function spend(range: Range, made: Made = {}): SpendResponse {
     },
     factory: FACTORY,
     workers: WORKERS,
+    automations: AUTOMATIONS,
     agentTime: agentTime(
       weeks.length * 62,
       // Nobody worked at the weekends of the made-up weeks.
@@ -300,6 +303,12 @@ function spend(range: Range, made: Made = {}): SpendResponse {
   };
   if (range !== "all") response.previous = period(range, made, 1.12);
   if (made.worker !== undefined) response.worker = made.worker;
+  if (made.automation !== undefined) {
+    response.automation = made.automation;
+    response.byAutomation = response.byAutomation.filter(
+      ({ automation }) => automation === made.automation,
+    );
+  }
   return response;
 }
 
@@ -322,22 +331,25 @@ const DEFINITIONS = {
     "The cost every agent turn of a completed task reported, for each completed task.",
 };
 
-/** The answers to every range a reader can choose in a state, of every worker and of each. */
+/** The answers to every range in a state: of every task, each worker's and each automation's. */
 function answersOf(
-  make: (range: Range, worker: string) => SpendResponse,
+  make: (range: Range, narrowed: Made) => SpendResponse,
 ): ReadonlyMap<string, object> {
   const all = new Map<string, object>();
   for (const { value: range } of RANGES)
-    for (const worker of ["", ...WORKERS])
-      all.set(spendPath(FACTORY, { range, worker }), make(range, worker));
+    for (const narrowed of [
+      {},
+      ...WORKERS.map((worker) => ({ worker })),
+      ...AUTOMATIONS.map((automation) => ({ automation })),
+    ])
+      all.set(
+        spendPath(FACTORY, { range, automation: "", worker: "", ...narrowed }),
+        make(range, narrowed),
+      );
   return all;
 }
 
-const ofWorker = (worker: string): Made => (worker === "" ? {} : { worker });
-
-export const SPEND_READY = answersOf((range, worker) =>
-  spend(range, ofWorker(worker)),
-);
+export const SPEND_READY = answersOf(spend);
 
 /** Every turn reported its cost: no number is a lower bound, and nothing is left out. */
 export const SPEND_WHOLE = answersOf((range) => spend(range, { whole: true }));

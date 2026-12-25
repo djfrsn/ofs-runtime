@@ -66,7 +66,8 @@ test("a count of a card leads to the factory's tasks in that state", async () =>
     ["Waiting on you 0", `${tasks}waiting_gate`],
     ["Running 2", `${tasks}running`],
     ["Queued 1", `${tasks}queued`],
-    ["Blocked – not built yet", undefined],
+    // The answer of this state is one of a server that does not say how many are blocked.
+    ["Blocked not available", `${tasks}blocked`],
     ["Held 0", `${tasks}held`],
     ["Failed 0", `${tasks}failed`],
     ["Completed · 7 days 9", `${tasks}completed&sort=finished`],
@@ -81,7 +82,7 @@ test("a card counts what the Tasks page lists, and names the tasks of a state th
     ["Waiting on you 1", `${tasks}waiting_gate&ids=t-wait1`],
     ["Running 1", `${tasks}running&ids=t-run1`],
     ["Queued 1", `${tasks}queued`],
-    ["Blocked – not built yet", undefined],
+    ["Blocked 1", `${tasks}blocked`],
     ["Held 1", `${tasks}held`],
     ["Failed 0", `${tasks}failed`],
     ["Completed · 7 days 24", `${tasks}completed&sort=finished`],
@@ -101,6 +102,7 @@ test("the list each count leads to has as many tasks as the count says", async (
         task("t-run1", "running"),
         task("t-again1", "waiting_retry"),
         task("t-queued1", "queued"),
+        task("t-blocked1", "waiting_gate", { blocked: true }),
         task("t-held1", "running", {
           holds: [{ kind: "factory-changed", message: "it changed" }],
         }),
@@ -121,7 +123,7 @@ test("the list each count leads to has as many tasks as the count says", async (
     const inList = rowsFor(listed, readFilters(search)).length;
     return [[words, `${words?.replace(/\d+$/, "")}${inList}`]];
   });
-  expect(found).toHaveLength(7);
+  expect(found).toHaveLength(8);
   for (const [counted, inList] of found) expect(inList).toBe(counted);
 });
 
@@ -133,6 +135,7 @@ test("a zero beside others of its tab leads nowhere: no address lists none of th
       running: [],
       retrying: [],
       queued: 0,
+      blocked: 0,
       held: 0,
       failed: 0,
     },

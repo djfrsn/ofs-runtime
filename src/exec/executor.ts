@@ -4063,7 +4063,7 @@ export class Executor {
     // one. Its times are the machine's clock, as the turn's own duration is: the store's may be a
     // test's, and recording a turn must move nothing in the task's log.
     const live = this.liveTurn(rs, sessionKey, appended);
-    live.start();
+    live.start(messages.map((m) => m.id));
     request.onToolCalls = (calls) => live.update(calls);
     // A session the turn opens is recorded as it opens, with what its agent reported for it, so a
     // turn that fails after that still leaves the level (405).
@@ -4079,6 +4079,7 @@ export class Executor {
       carried: messages,
       signal: rs.signal,
       pollMs: this.cancelPollMs,
+      onTaken: (ids) => live.took(ids),
     });
     request.onSteerable = during.begin;
     // Like a check's duration, read from the machine's clock: the store's may be a test's.

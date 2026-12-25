@@ -228,6 +228,29 @@ describe("a message during a turn whose agent takes it", () => {
   });
 });
 
+it("while the turn runs its record names the messages the agent has: of its prompt, and those it took", async () => {
+  const seen: Array<readonly string[] | undefined> = [];
+  const live = () => bench.store.liveTurns(bench.taskId)[0]?.messages;
+  const bench: Bench = new Bench(async (turn, took) => {
+    if (!first(turn)) return DONE;
+    seen.push(live());
+    bench.say("The second.");
+    await took(1);
+    await expect.poll(() => live()?.length, { interval: 5 }).toBe(2);
+    seen.push(live());
+    return DONE;
+  });
+  const before = bench.say("The first.");
+  await bench.completes();
+  const [carried, taken] = bench.delivered();
+  expect(carried?.messages).toEqual([before.id]);
+  expect(seen).toEqual([
+    [before.id],
+    [before.id, ...(taken?.messages ?? ["none"])],
+  ]);
+  expect(live()).toBeUndefined();
+});
+
 describe("a message during a turn that does not take it", () => {
   it("is offered again while the turn runs, and once taken not sent after it", async () => {
     // The first time the agent does not have its prompt yet.

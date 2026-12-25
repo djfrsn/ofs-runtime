@@ -100,8 +100,8 @@ export function Reply(props: ReplyProps) {
     );
   return (
     <>
-      {waitingOf(task, messages).map(({ id, text, when }) => (
-        <QueuedMessage key={id} text={text} when={when} />
+      {waitingOf(task, messages).map(({ id, ...message }) => (
+        <QueuedMessage key={id} {...message} />
       ))}
       {/* What is written is for this task: the page of another one has a box of its own. */}
       <Box key={task.id} {...props} />

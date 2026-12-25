@@ -311,7 +311,7 @@ function Body(props: { readonly shown: Shown; readonly group: GroupPlace }) {
   const { data, loading } = shown;
   return (
     <Stack>
-      <Filters workers={data.workers} />
+      <Filters automations={data.automations} workers={data.workers} />
       {data.unreadable !== undefined ? (
         <Unavailable
           what="The state of this factory cannot be read, so it has no numbers."
@@ -337,9 +337,14 @@ export function PluginTab(props: {
 }) {
   const { factory, group } = props;
   const { ask } = useServices();
-  const { range, split, worker } = useChoices();
+  const { range, split, automation, worker } = useChoices();
   const answer = useQuery({
-    ...pluginMeasuresQuery(ask, factory, group, { range, split, worker }),
+    ...pluginMeasuresQuery(ask, factory, group, {
+      range,
+      split,
+      automation,
+      worker,
+    }),
     // The numbers of the range before stay in place until those of the new one are here.
     placeholderData: keepPreviousData,
   });

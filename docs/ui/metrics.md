@@ -10,17 +10,22 @@ of it: **Reliability**, how the factory's tasks ended and what they needed, whic
 stands a tab for each group of measures of a plugin that is enabled for the factory
 ([below](#the-tab-of-a-plugin)).
 
-- **The head** is one line: the title, the tabs, a button that says what the page is, and
-  **Arrange**, which is not built. In a narrow window it wraps.
+- **The head** is one line: the title, the tabs, and a button that says what the page is. In a narrow
+  window it wraps.
 - **The tabs** are Spend, Efficiency, Productivity, Scorers, Autonomy and Reliability, in the board's
   order: buttons with an edge, the open one filled. Productivity, which the design gives to a plugin
   and marks as one, Scorers and Autonomy are drawn switched off, with the tooltip "Not built yet". The
   tabs of plugins come after them, each marked as a plugin's.
 - **The filters**, in one row: Repo, Automation and Worker, and at the end of the row the range
-  (Today, Last 7 days, Last 30 days, Last 90 days where the page opens, All time). Worker narrows
-  every number to the tasks whose last stage turn ran on that worker; Repo and Automation are drawn
-  switched off. The range, the worker, the split and the tab are kept in the address
-  (`?range=30d&worker=reviewer&split=model`), so a reload, a link and Back keep them.
+  (Today, Last 7 days, Last 30 days, Last 90 days where the page opens, All time). **Automation**
+  narrows every number of every tab to the tasks that automation started, and **Worker** to those whose
+  last stage turn ran on that worker; with both, to the tasks that are both. Each offers All and the names of
+  the whole factory, whatever is chosen: All alone where there is none. It is off only with an older
+  server, which sends no names. Repo is drawn switched off.
+  The range, the automation, the worker, the split and the tab are kept in the address
+  (`?range=30d&automation=dependencies&worker=reviewer&split=model`), so a reload, a link and Back
+  keep them. Where no task that matches the filters has ever finished, Reliability says so and offers
+  **Show every task**.
 - **Compare**, before the range on this tab alone, puts the period before beside the numbers
   (`?compare=previous`); its menu turns it off. All time has no period before it, so there it is off.
 - **Done autonomously**, with "268 of 420 tasks that ended", is the first of four numbers. **Needed
@@ -46,10 +51,12 @@ stands a tab for each group of measures of a plugin that is enabled for the fact
   factory's Tasks page narrowed to exactly those tasks (`/<factory>/tasks?ids=…`), here and below.
 - **Returned by QA** is drawn with no number and its link switched off: nothing records it yet.
 - **Finished tasks**: one bar of the completed, failed and cancelled, and each count with its
-  share. **Time to completion**: the median and the 90th percentile of the completed tasks.
+  share. **Time to completion**: the median and the 90th percentile of the completed tasks, and
+  **Show the slowest**, a link to the Tasks page with those tasks as a list, the slowest first.
 - **Rework by stage**: a bar for each stage
   that was visited more than once.
-- **Failed checks by name**: a bar for each check, counted once for each task.
+- **Failed checks by name**: a bar for each check, counted once for each task, and **Tasks by stage**, a
+  link to the Tasks page with the tasks that failed a check, those of one stage together.
   **Permission denials**: each kind of refused request with its count and its tasks, and behind a row
   that opens the reasons of the refusals, each with how many it refused, and up to three of the
   requests as they were asked, a shell command in the colours of its words. No row is open at
@@ -70,12 +77,14 @@ older server:
 | `range=90d` | The last 90 days |
 | `previous` (`from`, `to`, `tasks`, `total`, `denials`) | The same report over the period before: as many whole calendar days as the range, ending where the range starts. Absent for all time |
 | `worker=<name>` in the request, `worker` in the answer | Only the tasks whose last stage turn ran on that worker, in the range and in the period before |
+| `automation=<name>` in the request, `automation` in the answer | The same for the tasks that automation started. With `worker` as well, the tasks that are both |
+| `automations` | The names of the automations that started a task of the factory, as `workers` |
 | `workers` | The names of the workers the factory's tasks ran on, whatever the range and before `worker` narrows them: what the filter offers. Without it the filter is off |
 | `hands`, `changesOfMind`, `notes` (of `total`, of each group and of `previous.total`) | How often the factory needed a person, how often a person steered, and the notes: each a count with its tasks, and its mean for each task that ended |
 | `workBetweenInterrupts` (`mean`, `failed`, `assisted`; in the same places) | The tasks that ended for each interrupt, and the two kinds of interrupt it divides by. `mean` is null when there was none |
 | `handKinds`, `mindKinds` (in the same places) | The same acts by kind, most first, each a count with its tasks: `limit`, `retried`, `resolved`, `take`, `push`, `merge`, `rerun`, `config`, `worktree`; and `rework`, `cancelled`, `message` |
 | `previous.days` | The points of the period before, as `days` |
-| `days` | One point for each UTC day the range touches: `day`, `tasks`, `completed`, `failed`, `cancelled`, `withHand`, `hands`, `changesOfMind`, `clean`, `cleanWeek` and `workBetweenInterrupts`; `clean` and the last are null on a day no task ended. `cleanWeek` is the share over that day and the six before it, those before the range included, and null when no task ended in them. Of the whole range, whatever the split, and narrowed by `worker` |
+| `days` | One point for each UTC day the range touches: `day`, `tasks`, `completed`, `failed`, `cancelled`, `withHand`, `hands`, `changesOfMind`, `clean`, `cleanWeek` and `workBetweenInterrupts`; `clean` and the last are null on a day no task ended. `cleanWeek` is the share over that day and the six before it, those before the range included, and null when no task ended in them. Of the whole range, whatever the split, and narrowed by `worker` and `automation` |
 
 The notes are not drawn. What each number means is in the answer's `definitions` and in
 [`ui.md`](../ui.md). **Done autonomously** (`clean`) is the share of the tasks that ended that
@@ -93,10 +102,10 @@ Drawn and not built yet, or not as the board has them:
 | --- | --- |
 | **Scorers** and **Autonomy** tabs | Each is drawn switched off: they need series and records the reads do not have |
 | **Productivity** tab | It comes from a plugin, such as the example [pull request outcomes](../plugins.md#a-third-example-pull-request-outcomes). While no enabled plugin has a group of that name it is drawn switched off, with the mark of a plugin; one that has takes its place. The example has no "merged without human edits" |
-| **Arrange** | The cards cannot be moved or hidden. Drawn switched off |
-| **Repo** and **Automation** filters | A task's record has no repository apart from its factory's, and there are no automations. Drawn switched off, saying "All" |
-| "Show the 19 slowest" | The numbers read names no tasks by their time. Drawn as "Show the slowest", switched off |
-| The stage after a failed check's name ("npm test · implement"), and "7 tasks at security-check" | A failed check is counted by its name only. The row has the name; the link is drawn as "Tasks by stage", switched off |
+| **Arrange** | Not there: the owner dropped it |
+| **Repo** filter | A task's record has no repository apart from its factory's. Drawn switched off, saying "All" |
+| "Show the 19 slowest" | "Show the slowest": the list has every completed task of the range, the slowest first. With more tasks than an address holds there is no link (below) |
+| The stage after a failed check's name ("npm test · implement"), and "7 tasks at security-check" | A failed check is counted by its name only. The row has the name; the link says "Tasks by stage", and the stage is the one each task stands at or stood at last, not the one whose check failed |
 | The card "Tasks that finished" | It is named "Finished tasks": the owner's departure from the board's words |
 | "Counted once per task, whether or not a retry passed", under Failed checks by name | It says "Counted once per task": the owner's departure from the board's words |
 | The first kind of Permission denials, open | Every row is shut at first: the owner's departure from the board |
@@ -105,7 +114,7 @@ Drawn and not built yet, or not as the board has them:
 | Where the Tasks page came from ("7 tasks behind: failed checks", "Back to Reliability") | A count leads to the Tasks page narrowed by `?ids=`; that page does not yet say which number it came from or lead back |
 | The words under the split's card | The board says the adapter of the implement stage; the runtime counts a task by its last stage turn, and the card says that |
 | The tasks behind a time, a share or a rate | Only a count is a link; a median has no list of tasks |
-| A link from a number with a great many tasks | An address longer than 6,000 characters is not written, since a reload of it would be refused; the count then stands without a link |
+| A link from a number with a great many tasks, and "Show the slowest" and "Tasks by stage" of as many | An address longer than 6,000 characters is not written, since a reload of it would be refused; the count then stands without a link, and the two links under the cards are left out |
 | Failed tasks resolved by hand, rejected outputs, the cost of the completed tasks, what each table's number means, the days a range covers | The runtime has them and the board has no place for them, so they are off this page; `GET /api/numbers` answers them |
 | Markers on the chart for a change to the factory's files or the runtime, the card of the weeks around one, and "See the change" | Nothing serves the days on which either changed. The legend has the marker, switched off, and the line under the chart's title says what the line is |
 | **Returned by QA**: its number, its tasks with their findings, and "All in QA cycles" | Nothing records a task that QA sent back, and there is no page of QA cycles. The card is drawn with a dash and the link switched off |
@@ -126,7 +135,7 @@ without one the page asks for nothing more. The tab is named by the group, or by
 plugin where another tab has that name, and its address is `?tab=<plugin>/<group>`.
 
 It reads `GET /api/plugin-measures?factory=<id>&plugin=<id>&group=<name>`, with the page's `range`,
-`split` and `worker` ([`plugin-measures.ts`](../../src/ui/server/api/plugin-measures.ts)). The numbers
+`split`, `automation` and `worker` ([`plugin-measures.ts`](../../src/ui/server/api/plugin-measures.ts)). The numbers
 are made in [`src/numbers/plugin-measures.ts`](../../src/numbers/plugin-measures.ts) of the values the
 host stored: no request starts or waits for a plugin.
 
@@ -153,13 +162,13 @@ repository apart from its factory's, so a measure is not split by it.
 
 ## Spend and Efficiency
 
-Both tabs read `GET /api/spend?factory=<id>&range=…&worker=…` ([`spend.ts`](../../src/ui/server/api/spend.ts),
+Both tabs read `GET /api/spend?factory=<id>&range=…&automation=…&worker=…` ([`spend.ts`](../../src/ui/server/api/spend.ts),
 types in `spend-types.ts`), whose every number is summed in
 [`src/numbers/spend-report.ts`](../../src/numbers/spend-report.ts) from what
 [`spend.ts`](../../src/numbers/spend.ts) folds of each task: its `turn.completed` events (cost,
 tokens, model, worker, kind, time taken), its `deliver.pull_request` and its merge. The answer carries
 the definition of each number, which the icon after a label shows; the page words none of its own.
-The range, the worker and the tab are kept in the address (`?tab=efficiency&range=30d&worker=reviewer`).
+The range, the automation, the worker and the tab are kept in the address (`?tab=efficiency&range=30d&worker=reviewer`).
 
 **Cost is what was reported, and a lower bound where something was not.** As everywhere in the
 runtime (decision 362), a cost an adapter reported (`usage.costUsd`) and one the runtime estimated
@@ -238,7 +247,7 @@ Drawn and not built yet in the two tabs, or not as the boards have them:
 
 | What | Why, and what record it would need |
 | --- | --- |
-| The bar "Tokens / tools / compute" of a task and its legend | Drawn switched off, "Not built yet", with the tokens that are recorded under it. A turn records one cost and its tokens; splitting a cost needs the cost of tool calls and of compute on `turn.completed` |
+| The bar "Tokens / tools / compute" of a task and its legend | Not there: the owner dropped it, since nothing records how a cost is split. The column says the tokens that are recorded |
 | A pull request's title | The row has its number, and whether it merged. `deliver.pull_request` records the number and the address, not the title |
 | "Most expensive PRs" | Named "Most expensive tasks": it lists finished tasks, merged or not, since most factories record no merge |
 | "excludes 6 cut turns" on the chip | A turn has no record of having been cut at a limit. The chip says what the log does hold: the estimated cost and the turns with none |
@@ -248,7 +257,7 @@ Drawn and not built yet in the two tabs, or not as the boards have them:
 | "Review rounds" under Spend by model | Named "Rework": how often the finished tasks were sent back, and the cost of their later visits |
 | "Observers grading 84 sampled tasks" | "Judges scoring N tasks": the tasks whose log holds a judge's turn in the range |
 | The lighter column of the running week | The series colour at half strength, where the board has a lighter violet of its own |
-| **Repo** and **Automation** filters, **Arrange** | As on the Reliability tab: drawn switched off |
+| **Repo** filter, **Arrange** | As on the Reliability tab: the first drawn switched off, the second not there |
 | The numbers' typeface weight, and 2 pixels under each card's heading | The cards are the kit's, as the Reliability tab has them |
 
 At 1440 pixels wide Spend has three numbers 357 wide and its two cards 624 and 464 wide (520 and 360

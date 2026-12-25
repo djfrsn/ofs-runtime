@@ -53,7 +53,7 @@ choice the spec does not make is marked **Choice**.
   transaction. `turns` holds the full transcript (prompt and reply per turn) for
   replay. `sessions` implements `SessionTable`. `leases` guards runners.
   `live_turns` holds the turn each runner is running right now, which only the
-  times report and the page of a running visit read ([events.md](events.md#the-turn-a-runner-is-running-now));
+  times report, the page of a running visit and the messages of a task's page read ([events.md](events.md#the-turn-a-runner-is-running-now));
   nothing of a task's state is built from it, and it is created outside the
   migrations, so it leaves the schema version — and what a read-only open
   accepts — where it was.
@@ -1831,6 +1831,9 @@ A message is for the worker, not for one session: when a stage with `x-ofs.sessi
 ended, a message sent to its conversation goes to that worker's next one.
 
 `message.delivered` is committed with the turn that carried the words, in its prompt or while it ran.
+Until then only the runner's record of the turn that runs says that the agent has them (`messages` of
+its row in `live_turns`, their ids; [events.md](events.md#the-turn-a-runner-is-running-now)): the
+task's page reads it to say "Received".
 After a crash before that commit the same turn is asked again with the words in its prompt; after it
 they are not sent again. So the
 log counts each message as delivered once, although an agent whose turn died may have read it before.

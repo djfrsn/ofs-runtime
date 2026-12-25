@@ -1,7 +1,7 @@
 /**
- * What the reader chose on the Metrics page: the tab, the range, the worker the numbers are
- * narrowed to, whether they are compared, the split, and on a plugin's tab the number whose tasks
- * are listed. The address is where they are kept (`?range=30d&split=model`), so a reload and a link
+ * What the reader chose on the Metrics page: the tab, the range, the automation and the worker the
+ * numbers are narrowed to, whether they are compared, the split, and on a plugin's tab the number
+ * whose tasks are listed. The address is where they are kept (`?range=30d&split=model`), so a reload and a link
  * keep them.
  */
 import { useSyncExternalStore } from "react";
@@ -38,6 +38,8 @@ export interface Choices {
   readonly tab: string;
   readonly range: RangeId;
   readonly split: SplitId;
+  /** The name of an automation; empty for every task, however it was started. */
+  readonly automation: string;
   /** The name of a worker; empty for the tasks of every worker. */
   readonly worker: string;
   /** Whether the numbers are compared with the period before. */
@@ -47,6 +49,9 @@ export interface Choices {
   /** The worker, model or adapter they are of; empty for the tasks of every one. */
   readonly row: string;
 }
+
+/** Every task: what the numbers are narrowed by, taken away. */
+export const UNNARROWED = { automation: "", worker: "" } as const;
 
 /** What closes the list of the tasks behind a number. */
 export const CLOSED = { measure: "", row: "" } as const;
@@ -63,6 +68,7 @@ export function readChoices(search: string): Choices {
     tab: query.get("tab") ?? "",
     range: range?.value ?? FIRST_RANGE,
     split: split?.value ?? FIRST_SPLIT,
+    automation: query.get("automation") ?? "",
     worker: query.get("worker") ?? "",
     compare: query.get("compare") === COMPARED,
     measure: query.get("measure") ?? "",
@@ -82,6 +88,7 @@ export function withChoice(address: string, change: Partial<Choices>): string {
   put("tab", next.tab, "");
   put("range", next.range, FIRST_RANGE);
   put("split", next.split, FIRST_SPLIT);
+  put("automation", next.automation, "");
   put("worker", next.worker, "");
   put("compare", next.compare ? COMPARED : "", "");
   put("measure", next.measure, "");
