@@ -7,6 +7,9 @@
 //                         another landing needs to make the same commit of it
 //   landed/<head>.json    the commit a batch made of the branch at <head>, and what was checked;
 //                         written before the push, so it counts only once the base holds the commit
+//   moved/<head>.json     the pull request's branch that the landing of the branch at <head> moved to
+//                         the commit it was about to land, and the commit it held; there until the
+//                         commit has landed or the branch is back
 //   failed.json           the combinations of several changes that failed a check
 import { createHash } from "node:crypto";
 import {
@@ -43,6 +46,15 @@ function write(file, value) {
   renameSync(beside, file);
 }
 
+/** The names of the files in a folder; none when nothing has made it yet. */
+function namesIn(folder) {
+  try {
+    return readdirSync(folder);
+  } catch {
+    return [];
+  }
+}
+
 const waitingFile = (dir, task) => join(dir, "waiting", `${digest(task)}.json`);
 
 /**
@@ -65,13 +77,7 @@ export function forgetWaiting(dir, task) {
 
 /** The landings that wait and said so within `staleMs`, the one that came first in front. */
 export function waitingLandings(dir, staleMs) {
-  let names = [];
-  try {
-    names = readdirSync(join(dir, "waiting"));
-  } catch {
-    // Nobody has waited yet.
-  }
-  return names
+  return namesIn(join(dir, "waiting"))
     .filter((name) => name.endsWith(".json"))
     .map((name) => read(join(dir, "waiting", name)))
     .filter(
@@ -99,22 +105,36 @@ export const writeReceipt = (dir, head, receipt) => write(receiptFile(dir, head)
 
 export const dropReceipt = (dir, head) => rmSync(receiptFile(dir, head), { force: true });
 
-/** Removes the receipts older than `ms`: the tasks they are for have looked long ago. */
-export function forgetReceipts(dir, ms) {
-  let names = [];
-  try {
-    names = readdirSync(join(dir, "landed"));
-  } catch {
-    // No batch has landed yet.
-  }
-  for (const name of names) {
-    const file = join(dir, "landed", name);
-    try {
-      if (Date.now() - statSync(file).mtimeMs > ms) rmSync(file, { force: true });
-    } catch {
-      // Gone already.
+const movedFile = (dir, head) => join(dir, "moved", `${head}.json`);
+
+/** Notes a move before it is made: `{ task, head, remote, base, branch, was, commit }`. */
+export const noteMoved = (dir, move) => write(movedFile(dir, move.head), move);
+
+export const forgetMoved = (dir, head) => rmSync(movedFile(dir, head), { force: true });
+
+/** The moves that landings which were stopped have left. */
+export function movedBranches(dir) {
+  return namesIn(join(dir, "moved"))
+    .filter((name) => name.endsWith(".json"))
+    .map((name) => read(join(dir, "moved", name)))
+    .filter(
+      (move) =>
+        ["task", "remote", "base", "branch"].every((name) => typeof move?.[name] === "string") &&
+        [move.head, move.was, move.commit].every((commit) => HEAD.test(commit)),
+    );
+}
+
+/** Removes the receipts and the noted moves older than `ms`: their tasks have looked long ago. */
+export function forgetOlder(dir, ms) {
+  for (const folder of ["landed", "moved"])
+    for (const name of namesIn(join(dir, folder))) {
+      const file = join(dir, folder, name);
+      try {
+        if (Date.now() - statSync(file).mtimeMs > ms) rmSync(file, { force: true });
+      } catch {
+        // Gone already.
+      }
     }
-  }
 }
 
 const failedFile = (dir) => join(dir, "failed.json");

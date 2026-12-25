@@ -69,7 +69,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   HOST,
-  readCommit,
+  readLanded,
   redChecks,
   REPOSITORY,
   requiredChecks,
@@ -237,7 +237,7 @@ function provenBy(base, tree, tip) {
     const required = requiredChecks(base);
     return same
       .map((one) => one.split(" ")[0])
-      .find((sha) => standing(readCommit(sha), required).state === "green");
+      .find((sha) => standing(readLanded(sha), required).state === "green");
   });
 }
 
@@ -523,7 +523,7 @@ function failedAlready({ red, name }, commit, required) {
 function onceMore({ red, name }, required) {
   const { decision } = readState();
   if (decision !== undefined) return decision;
-  const commit = readCommit(red);
+  const commit = readLanded(red);
   const stands = standing(commit, required);
   const [first] = redChecks(commit, required);
   if (first?.completed && readState().failed === undefined) writeState({ failed: first.completed });
@@ -657,7 +657,7 @@ function suspectsOf(at, red, required) {
   ).split("\n");
   const suspects = [red];
   for (const sha of line.slice(1)) {
-    if (standing(asked(() => readCommit(sha)), required).state === "green")
+    if (standing(asked(() => readLanded(sha)), required).state === "green")
       return { suspects: suspects.toReversed(), whole: true };
     if (suspects.length === at.suspects) break;
     suspects.push(sha);
@@ -966,7 +966,7 @@ function ofTheForge(env, about) {
  * it stands still and they end in minutes, where a queue would put a newer one on top each time.
  */
 function ofTheTip(at, tip, required, landings) {
-  const commit = asked(() => readCommit(tip));
+  const commit = asked(() => readLanded(tip));
   if (standing(commit, required).state === "green")
     return {
       result: "green",
@@ -1011,7 +1011,7 @@ async function gather(at, about, required, again, tip) {
 async function gatherAhead(at, about, required, tip) {
   try {
     if (tip !== about.red) {
-      const newest = asked(() => readCommit(tip));
+      const newest = asked(() => readLanded(tip));
       if (standing(newest, required).state === "green") return;
     }
     await gather(at, about, required, { check: about.name }, tip);

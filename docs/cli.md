@@ -451,7 +451,9 @@ warn  default branch checks: github.com/example/demo-app main at abc1234: 1 chec
 | `gh` is not on the PATH of the commands the runtime runs, `gh auth status` fails for the host (not signed in, or the host did not answer it), no checkout has a remote on a forge, the repository has no default branch yet, or `--offline` | `ok`, `not checked` and why |
 | `gh auth status` succeeds and then the checks cannot be read | `warn`, `could not be read` and the error |
 
-A check that is running again counts by its last completed run. The line never makes `ofs doctor`
+A check that is running again counts by its last completed run. A workflow run of a pull request on
+the same commit is not counted: a [direct landing](delivery.md#landing-on-the-factorys-own-check)
+starts one there. The line never makes `ofs doctor`
 exit 1, and nothing but `ofs doctor` asks for it: starting or running a task does not. It reads
 the first 100 checks of the head. When there are more, no latest run among those failed and the
 forge calls the head failed, the line is a `warn` that says so, without a name.

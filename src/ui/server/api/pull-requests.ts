@@ -82,10 +82,15 @@ function foldPulls(log: LoggedPulls, event: VisitEvent): void {
   log.pulls.set(url, number);
 }
 
-/** The forge's reading held against the commits the task pushed. */
+/**
+ * The forge's reading held against the commits the task pushed, and the one it `landed` as: a
+ * direct landing moves the pull request's branch to that one, so it has a run of the pull
+ * request's checks too, skipped as a rule. Where the commit has others, those say how it stands.
+ */
 function heldAgainst(
-  { head, unreadGoing: _, ...reading }: ForgeReading,
+  { head, unreadGoing: _, landedChecks, ...reading }: ForgeReading,
   commits: readonly string[],
+  landed: string | undefined,
 ): PullReadingView {
   const pushed = commits.at(-1);
   // The forge itself knows a newer commit than the one its checks are of.
@@ -96,6 +101,12 @@ function heldAgainst(
       pushed: head,
       checks: [],
       unread: 0,
+    };
+  if (reading.commit === landed)
+    return {
+      ...reading,
+      standing: "current",
+      checks: landedChecks.length > 0 ? landedChecks : reading.checks,
     };
   if (pushed === undefined || pushed === reading.commit)
     return { ...reading, standing: "current" };
@@ -119,13 +130,12 @@ const FAILURE_MS = {
 /** When to read it again, in ms; undefined when nothing of it can change by itself. */
 function againMs(
   { reading, failed }: TaskPullRequestView,
-  unreadGoing: boolean,
+  going: boolean,
   sincePush: number,
 ): number | undefined {
   if (failed !== undefined) return FAILURE_MS[failed.reason];
   if (reading === undefined) return SOON_MS;
   const over = reading.state === "merged" || reading.state === "closed";
-  const going = !reading.checks.every(hasEnded) || unreadGoing;
   if (over) return going ? SOON_MS : undefined;
   const toCome =
     reading.standing === "behind" ||
@@ -142,7 +152,11 @@ function viewOf(
   const view: TaskPullRequestView = { url, number };
   // What the task pushed last, and what landed, is of the pull request it delivered to last.
   if (read.reading !== undefined)
-    view.reading = heldAgainst(read.reading, newest ? log.commits : []);
+    view.reading = heldAgainst(
+      read.reading,
+      newest ? log.commits : [],
+      log.landed?.commit,
+    );
   if (read.failed !== undefined) view.failed = read.failed;
   if (newest && log.landed !== undefined) view.landed = log.landed;
   return view;
@@ -155,7 +169,9 @@ function answerFor(ctx: UiContext, log: LoggedPulls): TaskPullRequestsResponse {
     const newest = at === last;
     const read = pullRead(ctx, pull[0], newest ? pushedAt : 0);
     const view = viewOf(pull, read, log, newest);
-    const going = read.reading?.unreadGoing === true;
+    const { checks = [], unreadGoing = false } = read.reading ?? {};
+    // Also one that the view leaves out: while it goes, the others may still be to come.
+    const going = unreadGoing || !checks.every(hasEnded);
     const wait = againMs(view, going, ctx.now() - pushedAt);
     return { view, wait: read.asking ? ASKING_MS : wait };
   });

@@ -14,7 +14,11 @@
 // One run is one landing attempt: it takes the repository's landing slot, makes the commit that
 // would be on the base (the base's tip from the remote plus this branch, squashed), checks it,
 // and pushes it with a plain push, which the remote takes only while the base is still the tip
-// that was checked. It never forces and never works around a rule of the remote.
+// that was checked. It never forces the base and never works around a rule of the remote.
+//
+// A forge shows a pull request as merged when the base holds the commit its branch is at. So just
+// before that push the landing moves the pull request's branch to the commit that lands, with a
+// lease on the commit it read there, and puts it back when the commit does not land.
 //
 // When the base moved meanwhile the landing keeps its slot and goes round again on the new tip,
 // while the stage's limit leaves room for it. With LAND_MOVED_CHECK, a short check of what is new,
@@ -47,10 +51,10 @@
 // LAND_SLOT_STALE_SECONDS (when a held slot is taken over, counted from the start of its
 // landing's newest check; default the longest of the bounds plus 600),
 // LAND_TITLE and LAND_BODY (the commit's message when there is no pull request to read),
-// PULL_REQUEST (optional: its title and body name the commit, and it is closed with a comment
-// after the push), and what the runtime sets: OFS_OUTPUTS_FILE, OFS_TASK_ID (whose slot it is)
-// and OFS_STAGE_TIMEOUT_SECONDS (the stage's own limit, inside which the check's bound must fit,
-// with both runs of LAND_RECHECK when that is set).
+// PULL_REQUEST (optional: its title and body name the commit, and after the push it gets a comment,
+// and is closed when the forge does not show it as merged), and what the runtime sets:
+// OFS_OUTPUTS_FILE, OFS_TASK_ID (whose slot it is) and OFS_STAGE_TIMEOUT_SECONDS (the stage's own
+// limit, inside which the check's bound must fit, with both runs of LAND_RECHECK when that is set).
 //
 // The commands get this environment without the landing's own settings (NOT_THE_CHECKS): a
 // check can be the suite that tests this script. LAND_RECHECK gets LAND_RECHECK_OUTPUT, the file with the
@@ -80,12 +84,16 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { setTimeout as pause } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import {
   dropReceipt,
   failedTogether,
-  forgetReceipts,
+  forgetMoved,
+  forgetOlder,
   forgetWaiting,
+  movedBranches,
+  noteMoved,
   noteWaiting,
   readReceipt,
   rememberFailed,
@@ -124,6 +132,8 @@ const PULL_URL = /^https:\/\/[^/\s]+\/[^/\s]+\/[^/\s]+\/pull\/\d+$/;
 const BASE_AGAIN_MS = 15 * 60_000;
 /** What a further round leaves of the stage's limit, beside its checks: the fetch and the push. */
 const ROOM_MS = 300_000;
+/** The pauses between the looks at whether the forge shows a pull request as merged. */
+const MERGED_PAUSES_MS = [1000, 2000, 4000];
 /** How a shell says that it did not find a command or may not run it (`sh`, then `cmd.exe`). */
 const NOT_RUN = [126, 127, 9009];
 /** The settings of a merge driver or a filter: each names a program git would start. */
@@ -528,7 +538,13 @@ function readPull(url) {
   if (url === "") return { why: "" };
   const run = spawnSync(
     "gh",
-    ["pr", "view", url, "--json", "number,title,body,state,baseRefName,mergeCommit"],
+    [
+      "pr",
+      "view",
+      url,
+      "--json",
+      "number,title,body,state,baseRefName,mergeCommit,headRefName,isCrossRepository",
+    ],
     { encoding: "utf8", timeout: 60_000 },
   );
   if (run.error?.code === "ENOENT") return { why: "gh is not on the PATH" };
@@ -617,27 +633,206 @@ function checksInWords(at, checked, vouched) {
 }
 
 /**
- * Closes the pull request with a comment that names the commit and, in `checks`, what was
- * checked. A failure is only said.
+ * The pull request's state and comments once the forge does not call it open any more, else as the
+ * last look found it; nothing when `gh` never answered. The forge takes a moment to see the push:
+ * `pauses` are those before each look after the first.
  */
-function closePull(url, read, commit, base, checks) {
+async function settledPull(url, pauses) {
+  let seen;
+  for (const ms of [0, ...pauses]) {
+    if (ms > 0) await pause(ms);
+    const run = spawnSync("gh", ["pr", "view", url, "--json", "state,comments"], {
+      encoding: "utf8",
+      timeout: 10_000,
+    });
+    try {
+      if (run.status === 0) seen = JSON.parse(run.stdout);
+    } catch {
+      // Not an answer.
+    }
+    if (seen !== undefined && seen.state !== "OPEN") break;
+  }
+  return seen;
+}
+
+/**
+ * Tells the pull request what landed: a comment that names the commit and, in `checks`, what was
+ * checked. With its branch `moved` to that commit the forge shows it as merged by itself; one that
+ * is still open after a few looks, or after one when its branch was not moved, is closed with the
+ * comment. One that is merged is only commented on, also when it became so just before the close. A
+ * failure is only said.
+ */
+async function tellPull({ url, read, commit, base, checks, moved }) {
   if (url === "") return undefined;
   if (!read.pull) return `the pull request was left open: ${read.why}`;
-  if (read.pull.state !== "OPEN") return undefined;
-  const run = spawnSync(
-    "gh",
-    [
-      "pr",
-      "close",
-      url,
-      "--comment",
-      `Landed on ${base} as ${commit}, a squash of this branch. ${checks} It was pushed directly, so the forge shows this pull request as closed and not as merged.`,
-    ],
-    { encoding: "utf8", timeout: 60_000 },
-  );
-  return run.status === 0
-    ? undefined
+  const { state } = read.pull;
+  const waits = moved || state === "MERGED";
+  // What was read before the check can be many minutes old.
+  const seen =
+    (await settledPull(url, waits ? MERGED_PAUSES_MS : [])) ?? (waits ? undefined : { state });
+  if (seen === undefined)
+    return "the pull request got no comment and was not closed: gh could not read it after the push";
+  const landed = `Landed on ${base} as ${commit}`;
+  const words = `${landed}, a squash of this branch. ${checks}`;
+  const gh = (...args) =>
+    spawnSync("gh", ["pr", ...args], { encoding: "utf8", timeout: 60_000 }).status === 0;
+  const comment = (comments = []) => {
+    // A run that was stopped after its comment is done again.
+    if (comments.some((one) => String(one.body).startsWith(landed))) return undefined;
+    return gh("comment", url, "--body", words)
+      ? undefined
+      : "the pull request got no comment: gh could not write it";
+  };
+  if (seen.state === "MERGED") return comment(seen.comments);
+  if (seen.state !== "OPEN") return undefined;
+  const why =
+    "It was pushed directly, so the forge shows this pull request as closed and not as merged.";
+  if (gh("close", url, "--comment", `${words} ${why}`)) return undefined;
+  // `gh` refuses to close one that is merged, and writes no comment then.
+  const now = await settledPull(url, []);
+  return now?.state === "MERGED"
+    ? comment(now.comments)
     : "the pull request was left open: gh could not close it";
+}
+
+/**
+ * The commit each of `branches` is at on the remote and, under `HEAD`, the name of the remote's
+ * default branch; nothing when the remote did not say.
+ */
+function remoteTips(remote, branches) {
+  const refs = branches.map((name) => `refs/heads/${name}`);
+  const run = git(["ls-remote", "--symref", remote, "HEAD", ...refs]);
+  if (!run.ok) return undefined;
+  const short = (ref) => ref.replace(/^refs\/heads\//, "");
+  const tips = new Map();
+  for (const [what, ref = ""] of run.out.split("\n").map((line) => line.split("\t")))
+    if (ref !== "HEAD") tips.set(short(ref), what);
+    else if (what.startsWith("ref: ")) tips.set("HEAD", short(what.slice(5)));
+  return tips;
+}
+
+/**
+ * The pull request's branch on the remote as `{ branch, was }`, with the commit it is at. Nothing of
+ * it when the remote does not have it (a fork's, or no pull request was read) and when it is `base`
+ * or the remote's default branch, which no landing moves this way. `{ unread }` when the remote did
+ * not say, and `{ theirs }` when it is at a commit that the task's branch at `head` does not hold:
+ * somebody pushed there, and moving it would throw that away.
+ */
+function pullBranch({ remote, base }, pull, head) {
+  const branch = pull?.headRefName;
+  if (!branch || pull.isCrossRepository) return {};
+  const tips = remoteTips(remote, [branch]);
+  if (tips === undefined) return { unread: true };
+  const was = tips.get(branch);
+  if (was === undefined || [base, tips.get("HEAD")].includes(branch)) return {};
+  return within(was, head) ? { branch, was } : { theirs: `${branch} is at ${was}` };
+}
+
+/**
+ * Puts a pull request's branch that a landing moved back to the commit it held. Whether it is off
+ * the commit that did not land: a branch that somebody has moved on since is left as it is.
+ */
+function putBack(dir, { head, remote, branch, was, commit }) {
+  const ref = `refs/heads/${branch}`;
+  const lease = `--force-with-lease=${ref}:${commit}`;
+  if (!git(["push", "--quiet", lease, remote, `${was}:${ref}`]).ok) {
+    const tips = remoteTips(remote, [branch]);
+    if (tips === undefined || tips.get(branch) === commit) return false;
+  }
+  forgetMoved(dir, head);
+  return true;
+}
+
+/** What a landing says while a branch it moved could not be put back. */
+const notBack = (remote) => ({
+  waiting: `landing: ${remote} did not take the pull request's branch back to the commit it held, asking again`,
+});
+
+/**
+ * Settles what landings that were stopped left: a pull request's branch at a commit that is not on
+ * the base goes back. Answers whether this task's own could not be; another's is tried again by the
+ * next landing. The caller holds the slot, so no landing is between its two pushes.
+ *
+ * A note is a file that anything on this machine can write, and following it is a forced push. So
+ * one that names `base`, its own base or the remote's default branch as the branch to put back is
+ * removed and never followed, and one of another remote is left to the landings on that remote.
+ */
+function settleMoved({ paths, task, remote, rounds }, base) {
+  const moves = movedBranches(paths.dir).filter((move) => move.remote === remote);
+  if (moves.length === 0) return false;
+  const own = (move) => move.task === task;
+  const tips = remoteTips(remote, moves.flatMap((move) => [move.branch, move.base]));
+  if (tips === undefined) return moves.some(own);
+  let stuck = false;
+  for (const move of moves) {
+    if ([base, move.base, tips.get("HEAD")].includes(move.branch)) {
+      forgetMoved(paths.dir, move.head);
+      rounds.kept.push(
+        `a note to put ${plain(move.branch, 80)} back was removed and not followed: it is a base, not a pull request's branch`,
+      );
+      continue;
+    }
+    // A base that is gone from the remote holds nothing.
+    const there = tips.has(move.base);
+    const tip = there ? fetchTip(remote, `refs/heads/${move.base}`) : undefined;
+    if (tip !== undefined && within(move.commit, tip)) forgetMoved(paths.dir, move.head);
+    else if (((there && tip === undefined) || !putBack(paths.dir, move)) && own(move)) stuck = true;
+  }
+  return stuck;
+}
+
+/** What a landing says when a push got no answer: it may have arrived. */
+const noAnswer = (remote) => ({
+  waiting: `landing: ${remote} did not take the push or answer, asking again`,
+});
+
+/**
+ * Moves the pull request's branch of each change of `group` to the commit that lands for it, all or
+ * none, each only while it is still at the commit the landing read there: `{ moves }`, else
+ * `{ refused }`, what the landing answers. Each move is noted first, so that one a stop leaves
+ * behind is put back by the next landing. A remote that does not allow it takes nothing from the
+ * landing: `moves` is empty then. The push to the base has to follow at once: the pull request's
+ * checks begin with asking whether the base holds the commit (the job `landed` of `ci.yml`).
+ */
+function moveBranches({ remote, base, paths, rounds }, group) {
+  const { dir } = paths;
+  const moves = group
+    .filter((one) => one.branch !== undefined)
+    .map(({ task, head, branch, was, commit }) => ({
+      task,
+      head,
+      remote,
+      base,
+      branch,
+      was,
+      commit,
+    }));
+  if (moves.length === 0) return { moves };
+  for (const move of moves) noteMoved(dir, move);
+  const pushed = git(
+    [
+      "push",
+      "--quiet",
+      ...(moves.length > 1 ? ["--atomic"] : []),
+      ...moves.map(({ branch, was }) => `--force-with-lease=refs/heads/${branch}:${was}`),
+      remote,
+      ...moves.map(({ branch, commit }) => `${commit}:refs/heads/${branch}`),
+    ],
+    { timeout: 300_000 },
+  );
+  if (pushed.ok) return { moves };
+  const names = moves.map((move) => move.branch);
+  const tips = remoteTips(remote, names);
+  if (tips === undefined) return { refused: noAnswer(remote) };
+  // It may have arrived all the same.
+  if (moves.every(({ branch, commit }) => tips.get(branch) === commit)) return { moves };
+  if (moves.map((move) => putBack(dir, move)).includes(false)) return { refused: notBack(remote) };
+  // Somebody pushed to one of them: the next round reads them all anew and says whose.
+  if (moves.some(({ branch, was }) => tips.get(branch) !== was)) return { refused: LEFT };
+  rounds.notes.push(
+    `${remote} did not let the landing move the pull request's branch (${plain(names.join(", "), 200)}), so the forge may not show it as merged`,
+  );
+  return { moves: [] };
 }
 
 /** The number a variable holds, in seconds, as milliseconds. */
@@ -1056,31 +1251,46 @@ const MOVED = Symbol("the base moved");
 const LEFT = Symbol("a change of the batch went away");
 
 /**
- * Pushes the commits of `group`, a chain on `at.tip`, all or none: nothing when the remote took
- * them, else what to answer. What each branch became is kept first, and for a batch with `receipt`,
- * what its tasks are told: a stop right after the push loses neither.
+ * Pushes the commits of `group`, a chain on `at.tip`, all or none: `{ moved }` when the remote took
+ * them, whether the pull request's branch of this landing's own change is at its commit, else
+ * `{ refused }`, what to answer. What each branch became is kept first, and in `receipt` what its
+ * task is told: a stop right after the push loses neither.
  */
 function push(at, group, receipt) {
   const { remote, base, tip } = at;
+  const { dir } = at.paths;
   const { commit } = group.at(-1);
   for (const one of group) {
     must(["update-ref", `${LANDED}/${one.head}`, one.commit], "keep the commit");
-    if (receipt) writeReceipt(at.paths.dir, one.head, { ...receipt, commit: one.commit });
+    writeReceipt(dir, one.head, { ...receipt, commit: one.commit });
   }
+  const dropKept = () => {
+    for (const one of group) {
+      git(["update-ref", "-d", `${LANDED}/${one.head}`]);
+      dropReceipt(dir, one.head);
+    }
+  };
+  const { moves, refused } = moveBranches(at, group);
+  if (refused !== undefined) {
+    dropKept();
+    return { refused };
+  }
+  const landed = () => {
+    for (const { head } of moves) forgetMoved(dir, head);
+    return { moved: moves.some(({ head }) => head === group[0].head) };
+  };
   const pushed = git(["push", "--quiet", remote, `${commit}:refs/heads/${base}`], {
     timeout: 300_000,
   });
-  if (pushed.ok) return undefined;
+  if (pushed.ok) return landed();
   const now = fetchTip(remote, base);
-  // It may have landed: what was kept tells the next look, and counts for nothing if it did not.
-  if (now === undefined)
-    return { waiting: `landing: ${remote} did not take the push or answer, asking again` };
-  if (within(commit, now)) return undefined;
-  for (const one of group) {
-    git(["update-ref", "-d", `${LANDED}/${one.head}`]);
-    if (receipt) dropReceipt(at.paths.dir, one.head);
-  }
-  if (now !== tip) return MOVED;
+  // It may have landed: what was kept tells the next look, and counts for nothing if it did not. So
+  // do the notes of the moved branches: the next landing puts those back then.
+  if (now === undefined) return { refused: noAnswer(remote) };
+  if (within(commit, now)) return landed();
+  dropKept();
+  if (moves.map((move) => putBack(dir, move)).includes(false)) return { refused: notBack(remote) };
+  if (now !== tip) return { refused: MOVED };
   // The remote's own words, when it sent any: they name the rule. Never git's, which can
   // quote the remote's address.
   const said = pushed.err
@@ -1088,13 +1298,11 @@ function push(at, group, receipt) {
     .filter((line) => line.startsWith("remote:"))
     .map((line) => line.slice(7))
     .join(" ");
-  return {
-    result: "failed",
-    reason: plain(
-      `${remote} refused the push to ${base}, which had not moved: ${RULES}. Allow the factory's sign-in to push to ${base}, or set LAND_BY to queue, merge or person.${said ? ` The remote said: ${plain(said, 400)}` : ""}`,
-      REASON_LIMIT,
-    ),
-  };
+  const reason = plain(
+    `${remote} refused the push to ${base}, which had not moved: ${RULES}. Allow the factory's sign-in to push to ${base}, or set LAND_BY to queue, merge or person.${said ? ` The remote said: ${plain(said, 400)}` : ""}`,
+    REASON_LIMIT,
+  );
+  return { refused: { result: "failed", reason } };
 }
 
 /** The squash of the branch at `head` as a commit with the files of `tree` on `parent`. */
@@ -1159,7 +1367,8 @@ const stillWaits = (change, waiting) =>
 /**
  * This landing's change and, on top of it, those that wait, in the order they came, up to
  * LAND_BATCH: each with its commit, whose parent is the one before. One that conflicts, adds
- * nothing, has another base or check, or may not land now is left out and waits as before.
+ * nothing, has another base or check, may not land now, or has somebody else's commits on its pull
+ * request's branch is left out and waits as before.
  */
 function chainOf(landing, { base, tip }, own) {
   const chain = [own];
@@ -1183,8 +1392,10 @@ function chainOf(landing, { base, tip }, own) {
     const tree = merged.out.split("\n")[0];
     if (!merged.ok || tree === parent.tree) continue;
     const { head, cwd } = one;
+    const { unread: unsaid, theirs, ...held } = pullBranch({ remote, base }, pull, head);
+    if (unsaid || theirs) continue;
     const commit = squash({ env, pull, tip, head, tree, parent: parent.commit });
-    chain.push({ task: one.task, head, cwd, tree, commit });
+    chain.push({ task: one.task, head, cwd, tree, commit, ...held });
   }
   return chain;
 }
@@ -1197,12 +1408,17 @@ function checkedTogether(checked, group) {
 }
 
 /** The outcome of a landing whose commit an earlier one, or a batch, put on the base. */
-function landedBefore({ url, read, base, commit, receipt }) {
+async function landedBefore({ url, remote, read, base, commit, receipt }) {
   const told = receipt?.commit === commit ? receipt : undefined;
   const checks =
     told?.words ??
     "The run of the landing that checked and pushed it was stopped before it said which checks it ran.";
-  const note = closePull(url, read, commit, base, checks);
+  const { state, headRefName: branch, isCrossRepository: fork } = read.pull ?? {};
+  // Whether the landing that pushed it had moved the branch: the forge may not have seen it yet. It
+  // counts as moved when the remote does not say, so that the forge is given time to show it.
+  const tips = state === "OPEN" && branch && !fork ? remoteTips(remote, [branch]) : new Map();
+  const moved = tips === undefined || tips.get(branch) === commit;
+  const note = await tellPull({ url, read, commit, base, checks, moved });
   const outcome = { result: "merged", commit, ...(note ? { note } : {}) };
   return told
     ? { ...outcome, checked: told.checked, ran: told.ran, moved: told.moved }
@@ -1212,19 +1428,21 @@ function landedBefore({ url, read, base, commit, receipt }) {
 const GH_UNREAD = { waiting: "landing: gh could not read the pull request, asking again" };
 
 /**
- * The outcome of a landing whose change a batch of another task landed meanwhile, or nothing. Asked
- * before the slot, so the task ends at its next look also while others land. The base is fetched
- * only when there is a receipt.
+ * The outcome of a landing whose change a batch of another task landed meanwhile, or an earlier run
+ * of its own that was stopped before it said so; else nothing. Asked before the slot, so the task
+ * ends at its next look also while others land. The base is fetched only when there is a receipt.
  */
-function landedInBatch({ url, remote, paths }) {
+async function landedInBatch({ url, remote, paths }) {
   const head = must(["rev-parse", "--verify", "HEAD^{commit}"], "read the task's branch");
   const receipt = readReceipt(paths.dir, head);
   if (receipt === undefined || receipt.base.startsWith("-")) return undefined;
   const { base, commit } = receipt;
   const tip = fetchTip(remote, base);
   if (tip === undefined || !within(commit, tip)) return undefined;
+  // The base holds the commit its branch was moved to, so there is nothing to put back.
+  forgetMoved(paths.dir, head);
   const read = readPull(url);
-  return read.unread ? GH_UNREAD : landedBefore({ url, read, base, commit, receipt });
+  return read.unread ? GH_UNREAD : landedBefore({ url, remote, read, base, commit, receipt });
 }
 
 /**
@@ -1237,13 +1455,20 @@ async function round(env, landing, vouch) {
   const read = readPull(url);
   if (read.unread) return GH_UNREAD;
   const pull = read.pull;
-  if (pull?.state === "MERGED") return { result: "merged", commit: pull.mergeCommit?.oid ?? "" };
+  const head = must(["rev-parse", "--verify", "HEAD^{commit}"], "read the task's branch");
+  const byOther = { result: "merged", commit: pull?.mergeCommit?.oid ?? "" };
+  // The forge also calls it merged for this landing's own push, or a batch's: a commit is kept then.
+  if (
+    pull?.state === "MERGED" &&
+    !git(["rev-parse", "--verify", "--quiet", `${LANDED}/${head}`]).ok
+  )
+    return byOther;
   const base = env.LAND_BASE || pull?.baseRefName || "main";
   if (!git(["check-ref-format", "--branch", base]).ok || base.startsWith("-"))
     throw new Error(`LAND_BASE is ${plain(base, 60)}; it is the name of a branch`);
   rounds.base = base;
+  if (settleMoved(landing, base)) return notBack(remote);
 
-  const head = must(["rev-parse", "--verify", "HEAD^{commit}"], "read the task's branch");
   const tip = fetchTip(remote, base);
   if (tip === undefined)
     return { waiting: `landing: ${base} could not be fetched from ${remote}, asking again` };
@@ -1251,8 +1476,11 @@ async function round(env, landing, vouch) {
   // A run after this landing's own push (a stop before the outcome was written): the commit
   // it pushed is kept under the branch's head, and the base holds it.
   const kept = landedAs(head, tip);
-  if (kept !== undefined)
-    return landedBefore({ url, read, base, commit: kept, receipt: readReceipt(paths.dir, head) });
+  if (kept !== undefined) {
+    const receipt = readReceipt(paths.dir, head);
+    return landedBefore({ url, remote, read, base, commit: kept, receipt });
+  }
+  if (pull?.state === "MERGED") return byOther;
   if (pull && pull.state !== "OPEN")
     throw new Error(
       `${url} was closed without being landed; reopen it and run ofs retry, or cancel the task`,
@@ -1284,8 +1512,19 @@ async function round(env, landing, vouch) {
       result: "behind",
       reason: `${base} moved to ${tip} since the delivery's check and no LAND_CHECK is set, so the delivery takes it in and checks again`,
     };
+  // Read before the check: a push that comes while it runs is one the lease refuses.
+  const { unread, theirs, ...held } = pullBranch({ remote, base }, pull, head);
+  if (unread)
+    return {
+      waiting: `landing: ${remote} did not say where the pull request's branch is, asking again`,
+    };
+  if (theirs)
+    return {
+      result: "behind",
+      reason: `somebody pushed to the pull request's branch: on ${remote} ${theirs}, which the task's branch does not hold. Nothing was landed and that push is untouched; take it into the task's branch`,
+    };
   const commit = squash({ env, pull, tip, head, tree, parent: tip });
-  const own = { task, head, cwd: ".", tree, commit };
+  const own = { task, head, cwd: ".", tree, commit, ...held };
 
   const started = (pid) => noteCheck(paths, slot, pid);
   const at = { ...landing, base, tip, head, started };
@@ -1311,13 +1550,12 @@ async function round(env, landing, vouch) {
   }
 
   const words = checksInWords(at, checked, vouched !== undefined);
-  const receipt =
-    group.length === 1
-      ? undefined
-      : { base, checked, words, ran: listed(rounds.ran), moved: String(rounds.moved) };
-  const refused = push(at, group, receipt);
+  // Also for a change that lands alone: a stop right after the push must not lose what was checked.
+  const ran = listed(rounds.ran);
+  const receipt = { base, checked, words, ran, moved: String(rounds.moved) };
+  const { refused, moved } = push(at, group, receipt);
   if (refused !== undefined) return refused;
-  const note = closePull(url, read, commit, base, words);
+  const note = await tellPull({ url, read, commit, base, checks: words, moved });
   return { result: "merged", commit, checked, ...(note ? { note } : {}) };
 }
 
@@ -1330,7 +1568,7 @@ async function goRound(env, landing, vouch, said) {
   // Whatever a killed landing left: this process holds the slot, so nothing else uses them.
   removeTree(paths);
   forgetOld();
-  forgetReceipts(paths.dir, WEEK_SECONDS * 1000);
+  forgetOlder(paths.dir, WEEK_SECONDS * 1000);
   let outcome = await round(env, landing, vouch);
   while (outcome === MOVED || outcome === LEFT) {
     if (outcome === MOVED) rounds.moved += 1;
@@ -1381,7 +1619,7 @@ async function attempt(env, said, vouch, mend) {
     return outcome;
   };
 
-  const landed = landedInBatch(landing);
+  const landed = await landedInBatch(landing);
   if (landed !== undefined) {
     if (landed.waiting === undefined) forgetWaiting(paths.dir, task);
     return landed;

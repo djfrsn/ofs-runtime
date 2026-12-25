@@ -18,6 +18,9 @@
 // - a forge that was asked and did not answer: exit code 1, so the poll is logged as failed and
 //   tried again at its next due time.
 //
+// Of the workflow runs on a commit it counts those that a push started: a pull request's run on the
+// same commit, which a direct landing starts, says nothing about the target.
+//
 // "Required" is what the rules of the branch on the forge name (its rulesets). It reads the forge
 // and changes nothing there.
 import { realpathSync } from "node:fs";
@@ -41,7 +44,7 @@ const ofCommit = (what) =>
 const WITH_CHECKS =
   "oid messageHeadline statusCheckRollup { " +
   "contexts(first: 100) { nodes { __typename ... on CheckRun { name status conclusion startedAt " +
-  "completedAt detailsUrl checkSuite { status workflowRun { databaseId } } } " +
+  "completedAt detailsUrl checkSuite { status workflowRun { databaseId event } } } " +
   "... on StatusContext { context state targetUrl createdAt } } } }";
 
 /** Reads one commit and every check that reported on it. */
@@ -72,6 +75,23 @@ export function readCommit(at) {
   return commit;
 }
 
+/**
+ * A commit with the checks that a push started, and those of outside systems. The same commit can
+ * have a pull request's runs as well: a direct landing puts the pull request's branch at it, and
+ * one of them that fails or is cancelled would read as a red target.
+ */
+function ofPush(commit) {
+  const { statusCheckRollup: rollup } = commit;
+  if (!rollup) return commit;
+  const nodes = (rollup.contexts?.nodes ?? []).filter(
+    (node) => (node.checkSuite?.workflowRun?.event ?? "push") === "push",
+  );
+  return { ...commit, statusCheckRollup: { ...rollup, contexts: { ...rollup.contexts, nodes } } };
+}
+
+/** A commit of the target branch, with the checks that say how the target stands. */
+export const readLanded = (at) => ofPush(readCommit(at));
+
 /** The commit at `at` and its first parents, newest first, as far as one answer holds them. */
 function readLine(at) {
   const [owner, name] = REPOSITORY.split("/");
@@ -81,7 +101,7 @@ function readLine(at) {
   let [next] = known.values();
   if (next === undefined) throw new Error(`the forge has no commit at ${at} in ${REPOSITORY}`);
   while (next !== undefined) {
-    line.push(next);
+    line.push(ofPush(next));
     next = known.get(next.parents?.nodes?.[0]?.oid);
   }
   return line;

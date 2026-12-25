@@ -49,6 +49,9 @@ const DID_NOTHING = new RegExp(
     "\\S+ could not be fetched from ",
     "\\S+ moved while the change was checked",
     "\\S+ at [0-9a-f]+ fails the check too",
+    // And these with the name of the remote.
+    "\\S+ did not say where the pull request's branch is",
+    "\\S+ did not take the pull request's branch back ",
   ].join("|")}))`,
 );
 

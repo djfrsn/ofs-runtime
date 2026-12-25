@@ -358,6 +358,20 @@ describe("factory/land/early.mjs, when a result does not count", () => {
     },
   );
 
+  it("reads the pull request's runs of the reviewed commit, and of main only those of a push", () => {
+    const event = "pull_request";
+    const passed = commitAt(head(), [{ event }]);
+    expect(look("approved", [passed]).outputs).toMatchObject({
+      checks: "green",
+    });
+    // The run of a landed pull request, cancelled, is no failure of main.
+    const main = commitAt("main", [{}, { how: "CANCELLED", event, run: 42 }]);
+    expect(look("approved", red(head(), main)).outputs).toMatchObject({
+      result: "implement",
+      checks: "red",
+    });
+  });
+
   it("sends a change back when it fails more than main does", () => {
     const both = ["test", "test-windows"];
     const main = commitAt("main", [

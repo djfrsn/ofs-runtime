@@ -75,7 +75,10 @@ The whole gate, on Linux and on Windows, and the browser suite
 its own check, on one machine, and pushes it past the queue with the ruleset's bypass
 ([dogfood.md](dogfood.md#landing-on-its-own-check)): the run on main is where another system sees
 the change first, and what the factory's watch on main reads. A change that came through the merge
-queue is checked twice that way; the queue is what a pull request by hand still takes.
+queue is checked twice that way; the queue is what a pull request by hand still takes. On a pull
+request the first job, `landed`, asks the forge whether the base already holds the commit, and the
+other jobs skip when it does: a landing has just put it there
+([delivery.md](delivery.md#landing-on-the-factorys-own-check)).
 
 ### The browser suite runs after the merge
 

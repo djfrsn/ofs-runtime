@@ -227,6 +227,11 @@ describe("the commit the checks are of", () => {
   });
 });
 
+/** A job of the run that the push to the target started. */
+const OF_PUSH = {
+  checkSuite: { workflowRun: { event: "push", workflow: { name: "CI" } } },
+};
+
 describe("a change that the runtime landed itself", () => {
   it("is said to have landed though the forge closed its pull request", async () => {
     const home = await pullHome(
@@ -237,6 +242,50 @@ describe("a change that the runtime landed itself", () => {
     expect(pulls[0]?.landed).toEqual({ commit: SECOND });
     expect(pulls[0]?.reading?.state).toBe("closed");
     expect(againMs).toBeUndefined();
+  });
+
+  it("is not somebody else's commit where the landing moved the branch to it", async () => {
+    const home = await pullHome(
+      [forge({ state: "MERGED", commit: SECOND, checks: [job("test")] })],
+      [...OPENED, landed(SECOND)],
+    );
+    const { reading } = await home.one();
+    expect(reading).toMatchObject({ standing: "current", state: "merged" });
+    expect(reading).not.toHaveProperty("pushed");
+  });
+
+  it("leaves the pull request's own checks out on a landed commit that has others", async () => {
+    const checks = [
+      job("test", { conclusion: "FAILURE" }),
+      job("linux", { conclusion: "CANCELLED" }),
+      job("test", OF_PUSH),
+    ];
+    const said = { state: "MERGED", commit: SECOND, checks } as const;
+    const home = await pullHome([forge(said)], [...OPENED, landed(SECOND)]);
+    expect(rows((await home.one()).reading)).toEqual(["test passed"]);
+
+    // The commits below the last of a batch have no run of a push.
+    const below = await pullHome(
+      [forge({ ...said, checks: [job("test")] })],
+      [...OPENED, landed(SECOND)],
+    );
+    expect(rows((await below.one()).reading)).toEqual(["test passed"]);
+
+    // Before it landed they are the change's own.
+    const open = await pullHome([forge({ checks: checks.slice(0, 2) })]);
+    expect(rows((await open.one()).reading)).toEqual([
+      "test failed",
+      "linux stopped",
+    ]);
+  });
+
+  it("is read again while a check that is left out has not ended", async () => {
+    const checks = [job("test", RUNNING), job("test", OF_PUSH)];
+    const said = { state: "MERGED", commit: SECOND, checks } as const;
+    const home = await pullHome([forge(said)], [...OPENED, landed(SECOND)]);
+    const { pulls, againMs } = await home.ask();
+    expect(rows(pulls[0]?.reading)).toEqual(["test passed"]);
+    expect(againMs).toBe(12_000);
   });
 
   it("is not said of what was pushed after it", async () => {

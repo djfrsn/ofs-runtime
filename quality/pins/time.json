@@ -1,5 +1,8 @@
 {
   "jobs": {
+    "landed": {
+      "minutes": 1
+    },
     "linux-checks": {
       "minutes": 5
     },

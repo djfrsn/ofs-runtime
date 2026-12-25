@@ -225,6 +225,11 @@ function identityOf(node: CheckNode): string {
   return JSON.stringify([node.name, run?.workflow.name, run?.event]);
 }
 
+/** Whether a run of a pull request reported it, and not one of a push or an outside service. */
+export const isOfPull = (node: CheckNode): boolean =>
+  node.kind === "CheckRun" &&
+  node.checkSuite?.workflowRun?.event === "pull_request";
+
 /** When this attempt began. One that has not begun is newer than every one that has. */
 function beganAt(node: CheckNode): number {
   const at = node.kind === "StatusContext" ? node.createdAt : node.startedAt;

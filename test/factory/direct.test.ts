@@ -273,7 +273,15 @@ describe(
 
       const second = await at.run(a, { LAND_CHECK: "node -e process.exit(1)" });
 
-      expect(second.outputs).toEqual({ result: "merged", commit: landed });
+      // With what the first one checked, which a stop right after its push would have left unsaid.
+      expect(second.outputs).toEqual({
+        result: "merged",
+        commit: landed,
+        checked: first.outputs?.checked,
+        ran: "",
+        moved: "0",
+      });
+      expect(first.outputs?.checked).toContain("the delivery's check");
       expect(at.tip()).toBe(tip);
     });
 
@@ -341,7 +349,12 @@ describe("a direct landing with a pull request", BESIDE, () => {
       "--comment",
     ]);
     expect(close?.args[4]).toContain(`Landed on main as ${at.tip()}`);
-    expect(gh.calls().map((call) => call.args[1])).toEqual(["view", "close"]);
+    // Read again before the close: what was read before the check can be old.
+    expect(gh.calls().map((call) => call.args[1])).toEqual([
+      "view",
+      "view",
+      "close",
+    ]);
   });
 
   it("lands with git alone and says the pull request was left open when gh is not there", async ({

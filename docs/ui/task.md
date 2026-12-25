@@ -590,8 +590,12 @@ keeps what the log says of it.
 - **A read that failed.** What was read last stays, with its age and the reason, and no time counts
   on. With nothing read before, the card says why there is none. Nothing that was not read is called
   passed.
-- **Landed.** A change the runtime landed with its own push leaves a pull request the forge calls
-  closed. The log knows that it landed, and the card says "Landed" with the commit.
+- **Landed.** The forge calls a pull request merged that a direct landing landed, and the card says
+  so. Where the forge calls it closed all the same
+  ([delivery.md](../delivery.md#landing-on-the-factorys-own-check)), the log knows that it landed,
+  and the card says "Landed" with the commit. The commit it landed as is the task's own, also when
+  the pull request's branch was moved to it. The pull request's own checks of
+  that commit, which are skipped as a rule, are left out where it has others.
 
 What differs from the board `RunDelivery`: the order (the board has the checks as they are declared),
 the commit and the age at the end of the heading, and the words after a check's name, which are the

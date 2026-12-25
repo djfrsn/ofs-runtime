@@ -15,6 +15,7 @@ import { buildCommandEnv } from "../../exec/command-env.js";
 import { withEnvFile } from "../../exec/home.js";
 import type {
   PullChangesView,
+  PullCheckView,
   PullReadFailure,
   PullReadingView,
   PullState,
@@ -25,6 +26,7 @@ import {
   CHECK_FIELDS,
   checkNode,
   checkViews,
+  isOfPull,
   STEP_FIELDS,
   stepsById,
   stepSuites,
@@ -143,6 +145,8 @@ const answer = z.object({
 export type ForgeReading = Omit<PullReadingView, "standing" | "pushed"> & {
   /** What the forge has as the head of the branch; it may be newer than `commit`. */
   head: string;
+  /** `checks` without those of the pull request's own runs. */
+  landedChecks: PullCheckView[];
   /** Whether a check among those that were not read may still be under way. */
   unreadGoing: boolean;
 };
@@ -253,13 +257,14 @@ function readingOf(
   const missing = unread === 0 && pull.state === "OPEN";
   const required = requiredOf(pull);
   const steps = stepsById(last?.commit.checkSuites);
-  const checks = checkViews(nodes, required, steps)
-    .filter(({ state }) => missing || state !== "expected")
-    .map((check) => {
-      check.name = clean(check.name);
-      if (check.detail !== undefined) check.detail = clean(check.detail);
-      return check;
-    });
+  const viewsOf = (some: typeof nodes) =>
+    checkViews(some, required, steps)
+      .filter(({ state }) => missing || state !== "expected")
+      .map((check) => {
+        check.name = clean(check.name);
+        if (check.detail !== undefined) check.detail = clean(check.detail);
+        return check;
+      });
   return {
     ...changedOf(pull, clean),
     readAt,
@@ -268,7 +273,8 @@ function readingOf(
     state: stateOf(pull),
     commit: last?.commit.oid ?? pull.headRefOid,
     head: pull.headRefOid,
-    checks,
+    checks: viewsOf(nodes),
+    landedChecks: viewsOf(nodes.filter((node) => !isOfPull(node))),
     unread,
     // The forge's own word for the whole list: it says no more of the ones that were read.
     unreadGoing: unread > 0 && GOING.has(rollup?.state ?? ""),

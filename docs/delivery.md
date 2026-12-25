@@ -1103,6 +1103,12 @@ work, and its merges of the target. A commit that a worker pushed by itself is k
 of the worktree, which lists every commit made there. What a worker takes in from the remote
 stays what it was, a person's, also when the stage did nothing but move its branch to it.
 
+A [direct landing](#landing-on-the-factorys-own-check) moves the pull request's branch on the
+remote to the commit it lands. That is no push of a person, and no look takes it for one: when the
+commit landed the target holds it, and when it did not the branch is back at its own commit before
+the landing ends with a result. Only a look between a landing that was killed at that moment and
+the next landing, which puts the branch back, would record it (D-land-merged-3).
+
 **What tells the runtime that a landing merged.** A landing is a command stage with `PULL_REQUEST`
 and `LAND_BY` or `LAND_COMPLETE` in its environment. It ends with `result: merged`, and with
 `checked` or `note` beside it when it merged the pull request itself or has more to say of the
@@ -1632,8 +1638,47 @@ changes, and it is their combination that passed ([below](#when-several-changes-
   queue) are not met by a push. The script never works around one: where a rule refuses the
   push the landing ends as `failed` and says so. A factory that wants this way of landing
   changes its rules, or gives its sign-in the right to push to the base, by a person's hand.
-- The forge shows the pull request as closed, with a comment that names the commit, and not as
-  merged: a squash that was pushed is not a merge to it.
+
+**The pull request reads as merged** (D-land-merged-1). A forge such as GitHub calls a pull request
+merged when the base holds the commit its branch is at, and a squash is a new commit. So just before
+the push to the base the landing pushes that same commit to the pull request's branch, and the
+forge marks it as merged by itself. The landing then adds a comment that names the commit and the
+checks.
+
+- **Nothing of anybody's is thrown away.** The push to the branch is forced with a lease on the
+  commit the landing read there before its check, and is made only when the task's branch holds that
+  commit. Where somebody else pushed, before the check or during it, nothing lands and the outcome
+  is `behind`: the delivery then says that the remote moved, as for any push to a task's branch
+  (D-land-merged-2). In a batch such a change is left out, and the others land.
+- **It goes back when the commit does not land.** When the push to the base is refused, or the base
+  moved, the branch is put back to the commit it held, before the landing goes round again or gives
+  up. A landing that was killed in between leaves a note beside the slot (`ofs-land/moved/`), and the
+  next landing that takes the slot, of any task on this machine, puts the branch back first. A note
+  older than a week is dropped.
+- **A note never moves a base** (D-land-merged-5). One whose branch is the landing's base, the base
+  the note itself names or the remote's default branch is removed and not followed, and the `note`
+  says so when the landing ends in that run. One of another remote than the landing's own is left for
+  the landings on that remote. Nor does a landing move such a branch when it is the pull request's own.
+- **Where it does not work the pull request is closed**, with the same comment and the reason: when
+  the forge still says open after four looks with 7 seconds of pauses in all, or the remote does not
+  let the branch be moved (the `note` says so then). The change has landed all the same. A pull
+  request from a fork, whose branch is not on this remote, is closed too.
+- **A job of the workflow keeps the checks from running twice** (D-land-merged-6). A forge that
+  checks each push to a pull request starts its checks when the branch is moved, beside those of the
+  push to the base. In this repository's `ci.yml` the first job, `landed`, asks the forge on a pull
+  request whether the base already holds the commit, and every other job skips when it does. The
+  landing pushes the base at once after the branch, so as a rule it does by then. When the job asks
+  too early, or gets no answer, the tests run twice and nothing else changes. The push to the base
+  is checked as always. Another repository needs the same job in its own workflow. One atomic push
+  of the branch and the base is no way around it: GitHub then shows the pull request as closed.
+- **What it costs.** One read of the branch before the check and one push more for each landing, of
+  a batch one push for all its branches, and the looks at the forge afterwards while the slot is
+  held. The job `landed` took 4 to 5 seconds on each run of a pull request where it was tried. The
+  Commits tab of the pull request shows the one commit that landed; those it replaced are behind the
+  forge's line about the force push.
+- **Who reads the checks of a landed commit** has the pull request's run beside the base's own.
+  `ofs doctor`, the task's page and [this repository's watch](#when-the-target-branch-is-red) go by
+  the others where there are any (D-land-merged-4).
 
 **How to choose.** `queue`, `merge` and `person` keep the forge's checks before the base; use
 them where a check on another system has to pass first, or where the base's rules ask for a
@@ -1676,7 +1721,7 @@ land:
 | `LAND_BASE`, `LAND_REMOTE` | The base branch (the pull request's, else `main`) and the remote (`origin`) |
 | `LAND_TITLE`, `LAND_BODY` | The commit's message where there is no pull request to read; a factory may set them from its delivering stage's outputs |
 | `LAND_SLOT_STALE_SECONDS` | The age at which a held slot is taken over, default the longest bound of the checks that are set plus 600. The age counts from the start of the holder's newest check of any kind, and anew when the base moved |
-| `PULL_REQUEST` | Optional. With `gh`, its title and body name the commit and it is closed after the push |
+| `PULL_REQUEST` | Optional. With `gh`, its title and body name the commit, and after the push it reads as merged, with a comment, or is closed with one |
 
 **The stage's settings for a check.** The check runs inside the stage's command, so the
 stage's `timeoutSeconds` has to be longer than `LAND_CHECK_TIMEOUT_SECONDS` (plus the fetch and
@@ -1708,14 +1753,17 @@ the commit is on the base, and there is no check of the forge to run again.
 | the checkout's own git configuration (`--local`, `--worktree`) sets a merge driver or a filter | exit 1 with a sentence: each is a program git would start, and an agent can write that configuration (as the delivery's sync, decision 410) | |
 | `LAND_CHECK` is set and `LAND_CHECK_TIMEOUT_SECONDS` is not smaller than the stage's `timeoutSeconds` | `{ "result": "failed", "reason" }` that names both numbers, before the slot, the forge or the check | |
 | another landing holds the slot | exit 75; it never waits inside the run. The slot is read before the forge is asked anything, so a pull request a person merged meanwhile is seen when the slot is free | `landing: another change is landing (task <id>)` |
-| a batch of another task's landing put this change on the base | before the slot is read: closes the pull request with a comment as below and answers `{ "result": "merged", "commit", "checked" }`. Only a change with a receipt of a batch costs a fetch here | |
+| a batch of another task's landing put this change on the base, or a run of this task's own landing that was stopped right after its push | before the slot is read: tells the pull request as below, if its comment is not there yet, and answers `{ "result": "merged", "commit", "checked" }` with what that landing checked (D-land-merged-7). Only a change with a receipt, which a landing writes before its push, costs a fetch here | |
 | a [mend task](#when-the-target-branch-is-red) waits for the slot, and this is no mend task | exit 75, also when the slot is free | `landing: a task that mends the base goes first (task <id>)` |
 | the slot is this task's own, from before a restart, and its process is gone (or, on macOS and Linux, the process with that id started after the slot was taken) | takes it over as below and goes on | |
 | the slot is this task's own and its process is still there: a killed runner's landing in the seconds it is given to end, or on Windows one that goes on | exit 75 | `landing: this change's landing from before a restart is still ending, asking again` |
 | the slot's holder is not running any more, or the slot is older than its bound | takes it over, removes its worktree, and ends the check that landing left running when the process is shown to be that check; otherwise leaves the process alone and says so in `note` | |
 | the base cannot be fetched | exit 75 | `landing: <base> could not be fetched from <remote>, asking again` |
-| the commit this branch's landing pushed is on the base already (a run after a stop between the push and the outcome) | `{ "result": "merged", "commit" }` with that commit; nothing is pushed | |
+| the commit this branch's landing pushed is on the base already, and that was not seen before the slot (no receipt, or the base could not be fetched then) | `{ "result": "merged", "commit" }` with that commit; nothing is pushed. The pull request gets its comment if that is not there yet | |
 | the pull request was closed, and not by this landing | exit 1 with a sentence | |
+| a landing of this task that was stopped left the pull request's branch at a commit that did not land, and the branch cannot be put back; or the same after a push to the base that was refused | exit 75 | `landing: <remote> did not take the pull request's branch back to the commit it held, asking again` |
+| the pull request's branch on the remote is at a commit that the task's branch does not hold | `{ "result": "behind", "reason" }`: somebody pushed there. Nothing is pushed over it | |
+| the remote does not say where that branch is | exit 75 | `landing: <remote> did not say where the pull request's branch is, asking again` |
 | the branch and the base's tip do not merge | `{ "result": "behind", "reason" }`: the delivery takes the base in, as for the queue | |
 | the base holds everything of the branch already | `{ "result": "merged", "commit": "<the base's tip>", "note" }`; nothing is pushed | |
 | `LAND_CHECK` is empty and the branch holds the base's tip | no check runs: the commit's tree is the branch's own, which the delivery's check ran on. `checked` in the outputs says so | |
@@ -1723,10 +1771,10 @@ the commit is on the base, and there is no check of the forge to run again.
 | `LAND_CHECK` is set | runs it on the combination, whether the base moved since the delivery or not. When the base moves during the landing itself, see [below](#when-the-base-moves-during-a-landing) | |
 | the check fails, cannot be started, or passes its bound | `{ "result": "failed", "reason" }` with the end of its output (standard output and standard error in the order they were written, through one file beside the worktree; on Windows read from two pipes, so the end can be the end of either), at most 1,000 characters; the base is untouched. The factory's edge takes it to the gate, as a failed landing of the queue. With `LAND_RECHECK` a check that ran is looked into first ([below](#when-the-landing-check-fails)) | |
 | `LAND_RECHECK` is set, and less than 15 minutes ago this same commit of the branch met this same tip of the base and the tip failed the check too | exit 75; nothing is run | `landing: <base> at <commit> fails the check too, without this change; trying again later` |
-| the remote refuses the push and the base has moved | keeps the slot and goes round again from the read of the pull request, on the new tip ([below](#when-the-base-moves-during-a-landing)). Nothing is forced | |
+| the remote refuses the push and the base has moved | keeps the slot and goes round again from the read of the pull request, on the new tip ([below](#when-the-base-moves-during-a-landing)). The base is never forced; the pull request's branch is put back first | |
 | the same, and the stage's limit has no room for the next check at its bound and 300 seconds more | exit 75; the next run starts with the full check | `landing: <base> moved while the change was checked, landing again` |
 | the remote refuses the push and the base has not moved | `{ "result": "failed", "reason" }`: the remote's rules do not allow a direct landing, what to change, and the remote's own words when it sent any (never git's, which can quote the remote's address) | |
-| the remote takes the push | closes the pull request with a comment naming the commit, the checks that ran, the tip each ran on and how often the base moved, when there is a pull request and `gh` reads it; `{ "result": "merged", "commit", "checked" }`. A pull request that could not be closed is a `note` in the outputs, never a failed landing. After a `LAND_CHECK` the `note` also holds the end of what the check printed, cut as for a failed one | |
+| the remote takes the push | when there is a pull request and `gh` reads it: waits a few seconds for the forge to show it as merged and adds a comment naming the commit, the checks that ran, the tip each ran on and how often the base moved; one that is still open is closed with that comment, and one that `gh` does not close because it has merged by then gets the comment only. `{ "result": "merged", "commit", "checked" }`. A pull request that could not be told or closed is a `note` in the outputs, never a failed landing. After a `LAND_CHECK` the `note` also holds the end of what the check printed, cut as for a failed one | |
 
 When a check ran or the base moved, every outcome but a wait also carries `ran`, each check of this run
 with the tip it ran on and how it ended (`LAND_CHECK on main at <commit> passed; ...`, the end of
@@ -1738,7 +1786,8 @@ with the pull request's title and number as its subject and the pull request's b
 text. Without a pull request the subject is `LAND_TITLE` or the subject of the branch's first
 commit. Authors of the branch's commits other than the committer are named as co-authors. It
 is made as objects only (`git merge-tree`, `git commit-tree`): the task's worktree and its
-branch are not touched, and no branch is deleted.
+branch there are not touched, and no branch is deleted. On the remote only the pull request's
+branch is moved to it, as above.
 
 **An empty `LAND_CHECK` is a statement of the factory's**: that the delivering stage's check
 is the landing check. The script can tell that the tree is the same (the branch holds the
@@ -1752,7 +1801,7 @@ outlive its runner**: when the runner is gone, killed or not, the command is ask
 script then ends its check, and what is left of the command is killed two seconds later
 ([execution.md](execution.md#a-command-stage)). With `rerun: true` the next runner starts it
 again. On Windows a command may outlive a killed runner: a landing there can still push and
-close the pull request, and the next run finds its commit. A landing that is itself killed (at
+tell the pull request, and the next run finds its commit. A landing that is itself killed (at
 the stage's `timeoutSeconds`, by a cancel) can leave its check
 running: the check has a process group of its own, so that this script can stop it at its
 bound, and the runtime's kill of the command at `timeoutSeconds` does not reach it. The slot
@@ -1921,7 +1970,7 @@ has a new commit, nothing is pushed: the combination is made again without it, o
 of the change that has the slot, and gets a full check of its own. Otherwise the commits go to the base in one push,
 so it has all of them or none. Before the push a receipt for each change is written beside the slot;
 it counts once the base holds the commit it names. The next look of each task finds its receipt before
-it reads the slot, closes its own pull request and ends as `merged`. `checked` says which command ran,
+it reads the slot, comments on its own pull request (or closes it) and ends as `merged`. `checked` says which command ran,
 on which commit, and for which tasks.
 
 **It fails.** Nobody is blamed for a check that several changes failed together, and nothing is run
@@ -2072,7 +2121,9 @@ forge's rules require on the target and goes back from its newest commit along t
 at most 30 commits in one query, past those nothing can be said of yet. The first commit with a
 failed required check, or with all of them passed, decides: a failure is one item, a pass nothing.
 A failed check counts as soon as it has ended itself, whatever else of its run still goes
-(D-main-red-11). So changes that land faster than checks end do not hide a red
+(D-main-red-11). Of the workflow runs on a commit only those that a push started count: the run of a
+landed pull request on the same commit, cancelled or failed, says nothing about the target
+(D-land-merged-4). So changes that land faster than checks end do not hide a red
 commit. When nothing can be said of any within the bound it lists nothing and says so on standard
 error. The item's key is a commit and a check, the one that ended first when several failed, and
 one key starts one task, ever. Without `gh`, or

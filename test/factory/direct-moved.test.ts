@@ -165,8 +165,10 @@ describe(
       );
       expect(at.leftovers()).toEqual([]);
 
-      // Read once more for the second round: a person may have merged or closed it meanwhile.
+      // Read once more for the second round and before the close: a person may have merged or closed
+      // it meanwhile.
       expect(gh.calls().map((call) => call.args[1])).toEqual([
+        "view",
         "view",
         "view",
         "close",

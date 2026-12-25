@@ -42,7 +42,15 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import { failing, HOST, readCommit, REPOSITORY, requiredChecks, standing } from "../poll/main.mjs";
+import {
+  failing,
+  HOST,
+  readCommit,
+  readLanded,
+  REPOSITORY,
+  requiredChecks,
+  standing,
+} from "../poll/main.mjs";
 import {
   answer,
   ask,
@@ -345,7 +353,7 @@ function look(at, commit, again) {
   if (now.state === "failed") {
     const names = now.failed.map((check) => check.name).join(", ");
     // The forge checks the change on top of the base: a red base is not this change's to mend.
-    const there = failing(readCommit(at.base), required);
+    const there = failing(readLanded(at.base), required);
     if (now.failed.every((check) => there.has(check.name)))
       return {
         checks: "unused",

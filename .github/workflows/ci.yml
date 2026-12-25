@@ -15,12 +15,43 @@ on:
 #
 # The browser suite is a workflow of its own (browser.yml): the forge runs a run's failed jobs
 # again only when the whole run has ended, and a red required check is not to wait for it.
+#
+# Every job but the first needs `landed`, and skips when that says that the base already holds the
+# commit. On a push to main and in the merge queue `landed` is skipped and says nothing, so the
+# others run; so they do when it failed.
 jobs:
+  # Asks the forge whether the base holds the pull request's commit. The factory's landing moves the
+  # pull request's branch to the commit it lands and pushes main at once after it: that push checks
+  # the commit, and this run need not (docs/delivery.md, "Landing on the factory's own check").
+  landed:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    permissions:
+      contents: read
+    outputs:
+      landed: ${{ steps.ask.outputs.landed }}
+    steps:
+      # `behind_by` counts the commits of the pull request that the base does not hold. No answer
+      # sets nothing: the tests run.
+      - name: Whether the base holds the commit
+        id: ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          behind="$(gh api "repos/$GITHUB_REPOSITORY/compare/$HEAD_SHA...$BASE_REF" --jq .behind_by)" || behind=unknown
+          echo "Commits of the pull request that the base does not hold: $behind"
+          if [ "$behind" = 0 ]; then echo "landed=true" >> "$GITHUB_OUTPUT"; fi
+
   # The gate on Linux (docs/quality.md) in parts that run side by side: everything of
   # `npm run check` but the root tests here, the root tests on three runners in `linux-tests`,
   # their time and coverage as one suite in `linux-report`. `test` gathers the three. They
   # run on a push to main as well: the watch on main reads their result there.
   linux-checks:
+    needs: landed
+    if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -57,6 +88,8 @@ jobs:
   # CI (test/helpers/shards-by-time.ts, test/weights/linux.json). A runner alone covers part of
   # the source, so it is held to no floor here; `linux-report` holds the three together to it.
   linux-tests:
+    needs: landed
+    if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -103,8 +136,8 @@ jobs:
   # The root suite on Linux as one: the time of its files against the pins, the coverage floor, and the report
   # of the whole run. It runs whatever became of the shards.
   linux-report:
-    needs: linux-tests
-    if: always()
+    needs: [landed, linux-tests]
+    if: always() && needs.landed.outputs.landed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -168,8 +201,8 @@ jobs:
   # The required check `test`: the gate on Linux. It fails when a part failed, was cancelled, was ended
   # at its ceiling or did not run.
   test:
-    needs: [linux-checks, linux-tests, linux-report]
-    if: always()
+    needs: [landed, linux-checks, linux-tests, linux-report]
+    if: always() && needs.landed.outputs.landed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 11
     steps:
@@ -184,6 +217,8 @@ jobs:
   # tests. Here everything but the root tests, each part as its own step so that one failure
   # does not hide the next.
   windows-checks:
+    needs: landed
+    if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
     runs-on: windows-latest
     timeout-minutes: 7
     steps:
@@ -224,6 +259,8 @@ jobs:
   # (test/helpers/shards-by-time.ts, test/weights/windows.json). `windows-report` holds the six
   # against the time pins as one suite.
   windows-tests:
+    needs: landed
+    if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -283,8 +320,8 @@ jobs:
   # The root suite on Windows as one: the time of its files against the pins and the report
   # of the whole run. It runs whatever became of the shards.
   windows-report:
-    needs: windows-tests
-    if: always()
+    needs: [landed, windows-tests]
+    if: always() && needs.landed.outputs.landed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -337,8 +374,8 @@ jobs:
   # The required check `test-windows`: the gate on Windows. It fails when a part failed, was cancelled, was ended
   # at its ceiling or did not run.
   test-windows:
-    needs: [windows-checks, windows-tests, windows-report]
-    if: always()
+    needs: [landed, windows-checks, windows-tests, windows-report]
+    if: always() && needs.landed.outputs.landed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:

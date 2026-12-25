@@ -49,6 +49,9 @@ const head = (checks: Reported[]) =>
     { oid: "9".repeat(40), checks: [{}] },
   ]);
 
+/** A run of the same commit that a pull request started. */
+const OF_PULL = { event: "pull_request", run: 42 };
+
 describe("factory/poll/main.mjs", BESIDE, () => {
   it("lists one item for a red commit, with its key, ticket, facts and criteria", async () => {
     const r = await poll([
@@ -94,6 +97,18 @@ describe("factory/poll/main.mjs", BESIDE, () => {
       "a job the required check waits for is running",
       [{ name: "linux-tests", running: true }],
     ],
+    [
+      "a pull request's run of the same commit was cancelled",
+      [{}, { how: "CANCELLED", ...OF_PULL }],
+    ],
+    [
+      "a pull request's run of the same commit failed",
+      [{}, { how: "FAILURE", ...OF_PULL }],
+    ],
+    [
+      "a pull request's run failed and the push's own still goes",
+      [{ running: true }, { how: "FAILURE", ...OF_PULL }],
+    ],
     ["only another check failed", [{}, { name: "browser", how: "FAILURE" }]],
   ])("lists nothing when %s", async (_, checks) => {
     const r = await poll([requires(), head(checks)]);
@@ -128,6 +143,12 @@ describe("factory/poll/main.mjs", BESIDE, () => {
       ],
       "test-windows",
       "(failed as well: test)",
+    ],
+    [
+      "a pull request's run of the same commit passed",
+      [{ how: "FAILURE" }, { ...OF_PULL }, { name: "test-windows" }],
+      "test",
+      "failed on main.",
     ],
   ])(
     "lists a commit whose required check failed while %s",

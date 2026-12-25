@@ -112,6 +112,23 @@ describe("mend.mjs and the forge", BESIDE, () => {
     expect(m.head()).toBe(before);
   });
 
+  it("does not count a pull request's cancelled run on that later commit", async ({
+    m,
+  }) => {
+    const red = m.breaks();
+    const tip = m.land("Repair it", { "broken.txt": null });
+    const cancelled = {
+      how: "CANCELLED",
+      event: "pull_request",
+      run: 42,
+    } as const;
+    m.gh.script([...redAgain(red), commitAt(tip, [{}, cancelled])]);
+    const r = await m.run(red, REVERT);
+    expect(r.result, r.err).toBe("green");
+    expect(m.checksRun()).toBe(0);
+    expect(m.at.tip()).toBe(tip);
+  });
+
   it("holding the landings, waits for the checks of a newer commit, which may have mended it", async ({
     m,
   }) => {

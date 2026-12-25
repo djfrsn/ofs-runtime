@@ -43,7 +43,9 @@ export function requires(names: string[] = [CHECK_NAME]): GhReply {
 /** One report of a check on a commit; left out: `test`, passed, its run ended. */
 export interface Reported {
   name?: string;
-  how?: "SUCCESS" | "FAILURE" | "SKIPPED";
+  how?: "SUCCESS" | "FAILURE" | "SKIPPED" | "CANCELLED";
+  /** What started its workflow run; left out: a push. */
+  event?: string;
   /** The check itself has not ended. */
   running?: boolean;
   /** The check has ended and its workflow run has not. */
@@ -73,7 +75,10 @@ const commitOf = (oid: string, checks: Reported[]) => ({
         detailsUrl: `https://${HOST}/${REPOSITORY}/actions/runs/${RUN}`,
         checkSuite: {
           status: check.runGoesOn === true ? "IN_PROGRESS" : "COMPLETED",
-          workflowRun: { databaseId: check.run ?? RUN },
+          workflowRun: {
+            databaseId: check.run ?? RUN,
+            event: check.event ?? "push",
+          },
         },
       })),
     },

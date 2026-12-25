@@ -46,6 +46,7 @@ function run(
   conclusion: string | null,
   completedAt: string | null = conclusion === null ? null : ago(5),
   workflow = "CI",
+  event = "push",
 ): JsonObject {
   return {
     __typename: "CheckRun",
@@ -53,7 +54,7 @@ function run(
     conclusion,
     completedAt,
     checkSuite: {
-      workflowRun: { event: "push", workflow: { name: workflow } },
+      workflowRun: { event, workflow: { name: workflow } },
     },
   };
 }
@@ -292,5 +293,22 @@ describe("ofs doctor: the default branch's checks", BESIDE, () => {
     expect(started.out + started.err).toMatch(/ofs answer g-/);
     // Starting it asked the forge nothing.
     expect(s.gh.calls()).toHaveLength(before);
+  });
+});
+
+describe("ofs doctor: a commit that landed directly", BESIDE, () => {
+  it("does not count the runs of a pull request, which a direct landing starts on the commit it lands", async () => {
+    const s = await setup([
+      SIGNED_IN,
+      head("FAILURE", [
+        run("linux", "CANCELLED", ago(4), "CI", "pull_request"),
+        run("test", "FAILURE", ago(4), "CI", "pull_request"),
+        run("test", "SUCCESS", ago(1)),
+        run("nightly", "SUCCESS", ago(1), "Nightly", "schedule"),
+      ]),
+    ]);
+    const found = await doctorLine(s);
+    expect(found.status).toBe("ok");
+    expect(found.detail).toBe(`${HEAD}: 2 checks completed, none failed`);
   });
 });
