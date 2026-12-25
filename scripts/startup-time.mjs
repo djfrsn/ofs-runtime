@@ -8,7 +8,7 @@
  * `{ medianMs, modules }`: what `guarantees.yaml` reads.
  *
  * No time fails it: a wall-clock time depends on the machine's load (docs/quality.md), and the
- * module counts are what `test/cli/startup.test.ts` pins. Run this on a quiet machine and report
+ * modules are what `test/cli/startup.test.ts` holds. Run this on a quiet machine and report
  * the numbers with the load average it prints. It exits with 1, without the JSON, when a command
  * it timed failed: how long a failure took says nothing of the command.
  *

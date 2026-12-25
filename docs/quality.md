@@ -152,10 +152,23 @@ The stricter compiler flags are in `tsconfig.strict.json`: `exactOptionalPropert
 imported its implementation. It is now one file: each command's work loads when that command runs
 (decision 371), and the entry `bin` points at is a single bundle (372).
 
-What the gate checks is a **count of modules**, not a time: `test/cli/startup.test.ts` runs a
-command under a loader hook (`scripts/count-modules.mjs`) and fails when the count is over its
-ceiling. A count is the same on an idle machine and on a loaded CI runner, which a wall-clock
-limit is not (374). It runs inside `npm run test:coverage`, so inside `npm run check`, on
+What the gate checks is the **modules** a command loads, not a time: `test/cli/startup.test.ts` runs
+a command under a loader hook (`scripts/count-modules.mjs`). The modules are the same on an idle
+machine and on a loaded CI runner, which a wall-clock limit is not (374).
+
+- Before any command runs, a ceiling holds the **count**: one module for each file that declares a
+  command, and 20 besides.
+- For ten commands that do their work, a list says which **areas** each may load: the folders of
+  `src/`, the packages, and by name some files that only some commands need, such as the executor
+  and the client that talks to an agent. An area that is not on a command's line fails the test,
+  which names the command and the area (`ofs tasks loads harness/acp-client, which it did not
+  before`). A new file of an area the command loads already changes nothing, so two changes that
+  each add a file do not meet in this test (D-shared-lists-1).
+- The total of each is held loosely besides, as a share of the number of files `src/` has: half as
+  many for a command that reads the machine's state, three quarters for `validate` and `resolve`,
+  as many for `doctor`.
+
+It runs inside `npm run test:coverage`, so inside `npm run check`, on
 Windows as everywhere else. Both builds of the same source are counted, because each hides what
 the other shows: the built modules (`tsc`, what the ceiling on registration is about) and the
 bundle (what a person runs). To see what a count is made of:
