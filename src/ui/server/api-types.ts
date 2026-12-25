@@ -1654,6 +1654,8 @@ export interface ImproveResponse {
   proposals: ImproveProposalRowView[];
   /** Why the factory's own files could not be read (the default thresholds then apply). */
   problem?: string;
+  /** Why the signals of plugins were left out of the count, as a sentence without its stop. */
+  pluginProblem?: string;
   /** Set when the factory's state cannot be read: there are no signals, and this says why. */
   unreadable?: { kind: FactoryProblemView["kind"]; message: string };
 }

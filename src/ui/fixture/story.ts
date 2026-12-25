@@ -79,8 +79,20 @@ export class FixtureRun {
   }
 }
 
+/** Every task of storefront, in the order of its log. */
+export async function storefrontStory(run: FixtureRun): Promise<void> {
+  await storefrontHistory(run);
+  await storefrontToday(run);
+}
+
+/** Every task of docs-site, in the order of its log. */
+export async function docsStory(run: FixtureRun): Promise<void> {
+  await docsProofs(run);
+  await docsToday(run);
+}
+
 /** Days -6 to -2 in storefront: completed, kicked back, failed, retried and cancelled tasks. */
-export async function storefrontHistory(run: FixtureRun): Promise<void> {
+async function storefrontHistory(run: FixtureRun): Promise<void> {
   // Day -6: a completed task (plan, implement, ship approved, report with no reported cost).
   // Its first implement result leaves out the summary the stage's output schema requires, so
   // the runtime sends it back (`output.rejected`) and takes the second attempt.
@@ -211,7 +223,7 @@ export async function storefrontHistory(run: FixtureRun): Promise<void> {
 }
 
 /** Day -1 in docs-site: two tasks with an approved proof plan, evidence and a reviewer. */
-export async function docsProofs(run: FixtureRun): Promise<void> {
+async function docsProofs(run: FixtureRun): Promise<void> {
   // Day -1, docs-site: a proof plan approved at a gate, evidence collected, a reviewer assigned.
   run.clock.at(-1, 9);
   run.tasks["proof"] = await run.start(
@@ -235,9 +247,9 @@ export async function docsProofs(run: FixtureRun): Promise<void> {
   );
 }
 
-/** Today: open gates, a task whose runner died mid-turn, and a queued one. */
-export async function today(run: FixtureRun): Promise<void> {
-  // Today: a gate left open whose reply holds markup, and a second open gate in docs-site.
+/** Today in storefront: an open gate, a task whose runner died mid-turn, and a queued one. */
+async function storefrontToday(run: FixtureRun): Promise<void> {
+  // Today: a gate left open whose reply holds markup.
   run.clock.at(0, 8, 15);
   run.tasks["waiting"] = await run.start(
     "storefront",
@@ -262,26 +274,6 @@ export async function today(run: FixtureRun): Promise<void> {
   );
   await continueTask(run.runtime, run.tasks["waiting"]);
   run.gates["waitingShip"] = run.openGateOf(run.tasks["waiting"]);
-
-  // Today: a docs task whose proof plan a person approved, left at the publish gate. Its
-  // evidence sheet is what the inbox shows in a frame.
-  run.clock.at(0, 9);
-  run.tasks["proofWaiting"] = await run.start(
-    "docs-site",
-    "Document the webhook retry limits",
-  );
-  run.gates["proofWaitingPlan"] = await run.answer(
-    run.tasks["proofWaiting"],
-    "approve",
-  );
-  run.gates["proofWaitingPublish"] = run.openGateOf(run.tasks["proofWaiting"]);
-
-  run.clock.at(0, 10);
-  run.tasks["docsWaiting"] = await run.start(
-    "docs-site",
-    "Fix the broken links in the API guide",
-  );
-  run.gates["docsWaitingPlan"] = run.openGateOf(run.tasks["docsWaiting"]);
 
   // Today: a task left running (its runner died mid-turn, so its implement turn is still in
   // flight: a `turn.started` with no `turn.completed`), and a queued one.
@@ -309,4 +301,27 @@ export async function today(run: FixtureRun): Promise<void> {
     "Translate the footer into German",
     true,
   );
+}
+
+/** Today in docs-site: a gate with an evidence sheet, and one with a plan. */
+async function docsToday(run: FixtureRun): Promise<void> {
+  // Today: a docs task whose proof plan a person approved, left at the publish gate. Its
+  // evidence sheet is what the inbox shows in a frame.
+  run.clock.at(0, 9);
+  run.tasks["proofWaiting"] = await run.start(
+    "docs-site",
+    "Document the webhook retry limits",
+  );
+  run.gates["proofWaitingPlan"] = await run.answer(
+    run.tasks["proofWaiting"],
+    "approve",
+  );
+  run.gates["proofWaitingPublish"] = run.openGateOf(run.tasks["proofWaiting"]);
+
+  run.clock.at(0, 10);
+  run.tasks["docsWaiting"] = await run.start(
+    "docs-site",
+    "Fix the broken links in the API guide",
+  );
+  run.gates["docsWaitingPlan"] = run.openGateOf(run.tasks["docsWaiting"]);
 }

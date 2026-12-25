@@ -26,6 +26,7 @@ import {
 } from "../../../improve/read.js";
 import type { Pattern } from "../../../improve/patterns.js";
 import { PROPOSAL_ID, type ProposalView } from "../../../improve/records.js";
+import { scrubPaths } from "../../../model/commands.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import type {
   ImproveEventRefView,
@@ -199,6 +200,9 @@ async function improve(ctx: UiContext, url: URL): Promise<ImproveResponse> {
     proposals: listProposals(entry, ctx.home.env).map(rowOf).toReversed(),
   };
   if (report.problem !== undefined) response.problem = report.problem;
+  // An error of the file system names the file.
+  if (report.pluginProblem !== undefined)
+    response.pluginProblem = scrubPaths(report.pluginProblem);
   // A factory with no store *yet* is simply one nothing has run in; the empty report says that in
   // the right words. A store that cannot be read at all is a different thing, and says why.
   const problem = ctx.home

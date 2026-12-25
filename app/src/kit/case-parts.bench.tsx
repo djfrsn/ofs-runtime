@@ -322,7 +322,13 @@ const ENTRIES: readonly Entry[] = [
     to: "/workbench?section=side-lists",
     end: "e-000041",
     facts: ["check failed", "implement"],
-    lines: [],
+    lines: [
+      {
+        label: "Evidence",
+        text: "https://example.com/storefront/pull/41",
+        to: { kind: "outside", url: "https://example.com/storefront/pull/41" },
+      },
+    ],
   },
 ];
 

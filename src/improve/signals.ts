@@ -27,7 +27,8 @@ export interface SignalEvent {
   payload?: unknown;
 }
 
-export type SignalKind =
+/** The kinds of the runtime's own signals. None has a slash. */
+export type LogSignalKind =
   /** `edge.chosen` with `kickback: true`: a person or a delegate sent the work back. */
   | "kickback"
   /** `task.retried`: a person or a delegate retried a failed task. */
@@ -60,6 +61,12 @@ export type SignalKind =
   /** `score.recorded` with `passed: false` from a scorer with `x-improve: true`. */
   | "judge-failed";
 
+/**
+ * A signal of the log, or one a plugin gave (`plugin-signals.ts`): `<plugin id>/<its kind>`, which
+ * no kind of the log can equal.
+ */
+export type SignalKind = LogSignalKind | `${string}/${string}`;
+
 /** Event types the signals read (a reader may fetch only these). */
 export const SIGNAL_EVENT_TYPES: readonly string[] = [
   "stage.started",
@@ -83,8 +90,9 @@ export const SIGNAL_EVENT_TYPES: readonly string[] = [
 export interface Signal {
   kind: SignalKind;
   taskId: string;
-  /** The event the signal is. */
+  /** The event the signal is. For a plugin's, an id that stands for the plugin and its own id. */
   eventId: string;
+  /** Its place in the log. For a plugin's, its place in time among the plugins' signals. */
   seq: number;
   time: string;
   stage?: string;
@@ -102,9 +110,11 @@ export interface Signal {
   /**
    * What a denied tool call or command was aimed at, as the log has it (the tool call's title, or
    * the command line). May hold paths of this machine: it is never part of a pattern's key, id or
-   * label; the proposal session sees it.
+   * label; the proposal session sees it. For a plugin's signal, where its evidence is.
    */
   target?: string;
+  /** The id of the plugin that gave the signal: `excerpt` and `target` are its words. */
+  plugin?: string;
   /**
    * Other events behind the signal: the `gate.answered` before a kickback; for a kickback or a
    * loop, the `edge.chosen` and the sending stage's `output.accepted`.

@@ -33,6 +33,23 @@ describe("the lines of GET /api/doctor", () => {
     );
   });
 
+  it("are cleared of every folder of the config, each time one is named", () => {
+    const config = defaultConfig();
+    config.checkouts = {
+      "acme-test/web": "/srv/a checkout",
+      "acme-test/api": "/srv/a checkout two",
+    };
+    const clean = cleaner("/srv/state home", config, {});
+    expect(clean("/srv/a checkout two/x is, /srv/a checkout is")).toBe(
+      "<path> is, <path> is",
+    );
+    // The same cleaner again: nothing of the line before is kept.
+    expect(clean("no /srv/a checkout, no /srv/a checkout two")).toBe(
+      "no <path>, no <path>",
+    );
+    expect(clean("/srv/a checkout two is gone")).toBe("<path> is gone");
+  });
+
   it.each([
     // Under a folder this machine is known to have.
     [`${HOME}/.local/bin/gh, signed in`, "<path>, signed in"],

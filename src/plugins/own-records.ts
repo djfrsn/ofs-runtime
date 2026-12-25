@@ -75,7 +75,7 @@ export class OwnRecords {
     if (id !== undefined) {
       // A view of a task and a measure are kept under their id and the task's.
       where.push(
-        "((record = 'observation' AND id = ?) OR (record = 'view' AND body ->> '$.view.id' = ?) OR (record = 'measure' AND body ->> '$.measure' = ?))",
+        "((record IN ('observation', 'signal') AND id = ?) OR (record = 'view' AND body ->> '$.view.id' = ?) OR (record = 'measure' AND body ->> '$.measure' = ?))",
       );
       values.push(id, id, id);
     }
@@ -84,7 +84,9 @@ export class OwnRecords {
       values.push(task);
     }
     if (kind !== undefined) {
-      where.push("record = 'observation' AND body ->> '$.kind' = ?");
+      where.push(
+        "record IN ('observation', 'signal') AND body ->> '$.kind' = ?",
+      );
       values.push(kind);
     }
     const rows = this.db

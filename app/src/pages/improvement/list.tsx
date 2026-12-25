@@ -23,6 +23,7 @@ import {
   countedText,
   leftOut,
   meterOf,
+  pluginsLeftOut,
   sessionsCost,
   toReview,
 } from "./words.ts";
@@ -216,6 +217,7 @@ function Next({ loading, data, hold }: Part & { readonly hold: Hold }) {
   const { shown, more } = useFirst(meters, FIRST_PATTERNS, "patterns");
   const foot = [
     leftOut(data),
+    pluginsLeftOut(data),
     data.problem === undefined
       ? ""
       : `The factory's files cannot be read, so the runtime's defaults are shown: ${data.problem}`,
@@ -305,7 +307,7 @@ export function ListPage(props: {
         </>
       }
     >
-      <Standing {...part} />
+      <Standing loading={loading} data={all} />
     </PageHead>
   );
   if (loading && isError)
