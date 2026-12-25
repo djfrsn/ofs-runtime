@@ -80,7 +80,8 @@
   width: fit-content;
   min-width: 100%;
   grid-template-columns:
-    var(--ofs-size-change-number) var(--ofs-size-change-number)
+    minmax(var(--ofs-size-change-number), max-content)
+    minmax(var(--ofs-size-change-number), max-content)
     var(--ofs-size-change-sign) minmax(max-content, 1fr);
 }
 
@@ -116,6 +117,12 @@
   padding: var(--ofs-pad-change-text);
   background: none;
   white-space: pre;
+}
+
+/* What of a very long line is not here. */
+.kit-change-more {
+  color: var(--ofs-ink-800);
+  font-family: var(--ofs-font-sans);
 }
 
 .kit-change-line[data-kind="hunk"] {

@@ -1,0 +1,184 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/commit-menu.css";
+
+.ofs-commit-way {
+  display: flex;
+  min-width: 0;
+  min-height: var(--ofs-size-commit-way);
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-3);
+}
+
+.ofs-commit-way > span {
+  width: var(--ofs-size-commit-way-name);
+  flex: none;
+}
+
+.ofs-commit-chip {
+  display: inline-flex;
+  height: var(--ofs-size-icon-button);
+  align-items: center;
+  padding: var(--ofs-pad-commit-chip);
+  border: var(--ofs-border-width) solid var(--ofs-line-node);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-node);
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  font: var(--ofs-text-label);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-2);
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-commit-chip:is(:hover, [data-popup-open], [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-commit-chip > .kit-icon,
+.ofs-commit > .kit-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+  flex: none;
+}
+
+/* Wider than the column it opens from, never than the window, and it scrolls by itself. */
+.kit-popup.ofs-commit-menu {
+  overflow-y: auto;
+  box-sizing: border-box;
+  width: min(var(--ofs-size-commit-menu), var(--available-width));
+  max-width: none;
+  max-height: var(--available-height);
+  padding: var(--ofs-pad-commit-menu);
+  box-shadow: var(--ofs-shadow-commit-menu);
+}
+
+.ofs-commit-rows,
+.ofs-commit-paths {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ofs-commit-menu > p {
+  margin: 0;
+  padding: var(--ofs-pad-commit);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+.ofs-commit {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ofs-size-commit);
+  align-items: center;
+  padding: var(--ofs-pad-commit);
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: none;
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  gap: var(--ofs-space-2);
+  text-align: start;
+  text-decoration: none;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-commit:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-commit:focus-visible {
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-commit > [data-icon="more"] {
+  color: var(--ofs-ink-500);
+  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+.ofs-commit[aria-expanded="true"] > [data-icon="more"] {
+  rotate: 90deg;
+}
+
+.ofs-commit > [data-icon="outside"] {
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-commit > .kit-pill {
+  flex: none;
+}
+
+.ofs-commit-words {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: var(--ofs-size-nudge);
+}
+
+.ofs-commit-words > :first-child {
+  overflow: hidden;
+  font: var(--ofs-text-nav);
+  font-weight: var(--ofs-text-card-title-weight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-commit-words > :last-child {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  overflow-wrap: anywhere;
+}
+
+.ofs-commit-menu code {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+}
+
+/* Under the title of its commit. */
+.ofs-commit-details {
+  padding: var(--ofs-pad-commit-details);
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-secondary);
+}
+
+.ofs-commit-details > dl {
+  display: grid;
+  align-items: baseline;
+  margin: 0 0 var(--ofs-space-2);
+  gap: var(--ofs-space-1) var(--ofs-space-3);
+  grid-template-columns: var(--ofs-size-commit-label) minmax(0, 1fr);
+}
+
+.ofs-commit-details dt {
+  color: var(--ofs-ink-quiet);
+}
+
+.ofs-commit-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ofs-commit-paths {
+  display: grid;
+  padding: var(--ofs-space-2) 0 0;
+  color: var(--ofs-ink-800);
+  font: var(--ofs-text-mono-note);
+  gap: var(--ofs-space-1);
+  overflow-wrap: anywhere;
+}
+
+.ofs-commit-paths > [data-rest] {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+/* On a phone a title is there whole, over the lines it needs. */
+@container style(--ofs-phone: 1) {
+  .ofs-commit-words > :first-child {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

@@ -157,7 +157,11 @@ test("without a workspace and without a forge no changed file is a link", async 
   unfold("Files changed");
   await pass();
   expect(files().queryAllByRole("link")).toEqual([]);
-  expect(files().getByText("src/search/index.ts").tabIndex).toBe(0);
+  const [name] = files().getAllByText(
+    (_, part) => part?.textContent === "src/search/index.ts",
+    { selector: "[tabindex]" },
+  );
+  expect(name?.tabIndex).toBe(0);
 });
 
 test("a server that opens no file leaves the names as text", async () => {

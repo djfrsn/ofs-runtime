@@ -11,6 +11,15 @@
   transition: text-decoration-color var(--ofs-duration-hover) var(--ofs-ease);
 }
 
+.ofs-file-folders {
+  color: var(--ofs-ink-quiet);
+}
+
+/* In a list of files the names are in ink: a row of links in the accent would shout. */
+.ofs-file-way:has(> .ofs-file-folders) {
+  color: inherit;
+}
+
 /* What a press does, said after an identifier: words, so in the type of words. */
 .ofs-file-way-says {
   font-family: var(--ofs-font-sans);

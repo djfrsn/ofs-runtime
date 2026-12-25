@@ -1,0 +1,9 @@
+/* Layer 3, for one part: what `kit/file-change.css` alone uses. */
+:root {
+  /* What a changed file opens to: its lines, the button that loads more, and the way to close them. */
+  --ofs-pad-file-change-lines: 6px 0;
+  --ofs-pad-file-change-load: 9px 14px;
+  --ofs-size-file-change-end: 28px;
+  /* A sentence in the place of the lines, level with the name over it. */
+  --ofs-pad-file-change-said: 14px 16px;
+}

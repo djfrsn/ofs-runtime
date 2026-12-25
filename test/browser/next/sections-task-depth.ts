@@ -38,9 +38,10 @@ export const SECTIONS: DrawnSection[] = [
     surfaces: ["window", "card"],
     states: [
       "files, closed",
-      "files, with their lines",
+      "files, with their lines, one of them open",
+      "files, hover",
+      "files, focus",
       "files, without lines",
-      "commits, one of them open",
       "nothing in it",
       "long text",
     ],

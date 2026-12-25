@@ -57,7 +57,6 @@ test("on a page that opens every list is one closed line that says what is in it
 });
 
 test.each([
-  ["changes-commits", "Commits", "Commits2 commits"],
   [
     "changes-files",
     "Files changed",

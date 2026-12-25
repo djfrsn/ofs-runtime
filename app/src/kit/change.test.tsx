@@ -4,7 +4,12 @@
  */
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import { type ChangeFile, ChangeFiles, MOST_LINES } from "./change.tsx";
+import {
+  type ChangeFile,
+  ChangeFiles,
+  ChangeLines,
+  MOST_LINES,
+} from "./change.tsx";
 import { highlight, load, LONGEST_LINE } from "./highlighter.ts";
 import { languageOf } from "./syntax.ts";
 
@@ -257,4 +262,27 @@ test("a change with very many lines is plain, all of it, and one line fewer is n
     />,
   );
   expect(coloured()).toBe(0);
+});
+
+test("the lines of one file: plain where its language is not known, and past the most lines of a place", async () => {
+  const text = "const at = 'here';";
+  const { hunks } = fileOf(
+    "long.ts",
+    ...Array.from({ length: MOST_LINES + 1 }, () => `+${text}`),
+  );
+  render(
+    <>
+      <ChangeLines name="notes.unknown" hunks={fileOf("", `+${text}`).hunks} />
+      <ChangeLines name="long.ts" hunks={hunks} />
+    </>,
+  );
+  await colours();
+  const [unknown, long] = screen.getAllByRole("table");
+  expect(unknown?.textContent).toContain(text);
+  expect(unknown?.querySelector("[data-token]")).toBeNull();
+  const lines = long?.querySelectorAll(".kit-change-text") ?? [];
+  // The first is the row over them.
+  expect(lines[MOST_LINES]?.querySelector("[data-token]")).not.toBeNull();
+  expect(lines[MOST_LINES + 1]?.textContent).toContain(text);
+  expect(lines[MOST_LINES + 1]?.querySelector("[data-token]")).toBeNull();
 });

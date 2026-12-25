@@ -1,0 +1,87 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/file-change.css";
+
+.ofs-file-lines > .kit-change-lines {
+  padding: var(--ofs-pad-file-change-lines);
+}
+
+/* The ring of what scrolls is drawn inside: the card would cut it. */
+.ofs-file-lines > .kit-change-lines:focus-visible {
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-file-load,
+.ofs-file-end {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  cursor: pointer;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-file-load:focus-visible,
+.ofs-file-end:focus-visible {
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-file-load {
+  flex-wrap: wrap;
+  padding: var(--ofs-pad-file-change-load);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-label);
+  gap: var(--ofs-space-2) var(--ofs-space-3);
+}
+
+.ofs-file-load-note {
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+}
+
+.ofs-file-load:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-file-load[aria-disabled="true"] {
+  cursor: default;
+}
+
+.ofs-file-end {
+  min-height: var(--ofs-size-file-change-end);
+  padding: 0;
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-700);
+}
+
+.ofs-file-end:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-active);
+}
+
+.ofs-file-end > .kit-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+}
+
+.ofs-file-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-file-change-said);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2) var(--ofs-space-3);
+  overflow-wrap: anywhere;
+}
+
+.ofs-file-said > span {
+  min-width: 0;
+}
+
+.ofs-file-said + .ofs-file-lines {
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
+}

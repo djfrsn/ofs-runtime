@@ -133,8 +133,8 @@ interface Said {
   total?: number;
   rollup?: string;
   required?: readonly string[];
-  /** The files it changes, each with its lines added and removed; none said where it is left out. */
-  files?: readonly (readonly [string, number, number])[];
+  /** The files it changes, each with its lines added and removed and the forge's word for it; none said where it is left out. */
+  files?: readonly (readonly [string, number, number, string?])[];
   /** How many files it changes, when the answer does not hold all of them. */
   fileCount?: number;
 }
@@ -149,10 +149,11 @@ function changeOf({ files, fileCount }: Said) {
     deletions: sum(2),
     changedFiles: fileCount ?? files.length,
     files: {
-      nodes: files.map(([path, additions, deletions]) => ({
+      nodes: files.map(([path, additions, deletions, changeType]) => ({
         path,
         additions,
         deletions,
+        changeType,
       })),
     },
   };

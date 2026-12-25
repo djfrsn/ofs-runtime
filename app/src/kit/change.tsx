@@ -14,6 +14,16 @@ interface ChangeLine {
   readonly before?: number | undefined;
   readonly after?: number | undefined;
   readonly text: string;
+  /** How many more characters it has than are given. */
+  readonly more?: number | undefined;
+}
+
+export interface ChangeHunk {
+  /** What is said over its lines; nothing for one that has no name. */
+  readonly header: string;
+  /** What tells it from the others, where two may have one header. */
+  readonly id?: string;
+  readonly lines: readonly ChangeLine[];
 }
 
 export interface ChangeFile {
@@ -25,10 +35,7 @@ export interface ChangeFile {
   readonly removed: number;
   /** Not text: it has no lines to show. */
   readonly binary?: boolean;
-  readonly hunks: readonly {
-    readonly header: string;
-    readonly lines: readonly ChangeLine[];
-  }[];
+  readonly hunks: readonly ChangeHunk[];
 }
 
 const SIGN = { same: "", removed: "−", added: "+" } as const;
@@ -46,7 +53,6 @@ const WHAT = {
   renamed: "renamed",
 } as const;
 
-type Hunk = ChangeFile["hunks"][number];
 /** Reads lines as one text of the file's language; undefined where the lines stay plain. */
 type Read = (
   lines: readonly string[],
@@ -70,7 +76,7 @@ const linesOf = (files: readonly ChangeFile[]) =>
  * taken away does not reach into what was put in its place. A line that is in both is drawn as it
  * reads after the change.
  */
-function piecesOf({ lines }: Hunk, read: Read) {
+function piecesOf(lines: readonly ChangeLine[], read: Read) {
   const pieces = new Map<ChangeLine, readonly SyntaxPiece[]>();
   for (const side of ["removed", "added"] as const) {
     if (!lines.some(({ kind }) => kind === side)) continue;
@@ -103,9 +109,65 @@ function Line(props: {
       <span className="kit-change-text kit-syntax" role="cell">
         <span className="kit-spoken">{SPOKEN[line.kind]}</span>
         <Pieces text={line.text} pieces={pieces} />
+        {line.more !== undefined && (
+          <span className="kit-change-more">
+            … {line.more.toLocaleString("en-US")} more characters
+          </span>
+        )}
       </span>
     </div>
   );
+}
+
+/** Reads the lines of a file with that name, once the highlighter is here. */
+function useRead(
+  name: string,
+  highlight: ReturnType<typeof useHighlight>,
+): Read | undefined {
+  const language = languageOf(name);
+  return useMemo(
+    () =>
+      highlight === undefined || language === undefined
+        ? undefined
+        : (lines) => highlight(lines, language),
+    [highlight, language],
+  );
+}
+
+/** Its lines can be scrolled with the keyboard, as any region that scrolls. */
+const Lines = (props: {
+  readonly name: string;
+  readonly hunks: readonly ChangeHunk[];
+  readonly read: Read | undefined;
+}) => (
+  <div
+    className="kit-change-lines"
+    role="table"
+    aria-label={`The lines of ${props.name}`}
+    tabIndex={0}
+  >
+    <div className="kit-change-table" role="rowgroup">
+      {props.hunks.map((hunk, at) => (
+        <HunkLines
+          key={hunk.id ?? hunk.header}
+          hunk={hunk}
+          first={at === 0}
+          read={props.read}
+        />
+      ))}
+    </div>
+  </div>
+);
+
+/** The lines of one file, whose name and counts stand elsewhere. */
+export function ChangeLines(props: {
+  readonly name: string;
+  readonly hunks: readonly ChangeHunk[];
+}) {
+  const { name, hunks } = props;
+  const language = languageOf(name);
+  const highlight = useHighlight(language === undefined ? [] : [language]);
+  return <Lines name={name} hunks={hunks} read={useRead(name, highlight)} />;
 }
 
 function File(props: {
@@ -113,14 +175,7 @@ function File(props: {
   readonly highlight: ReturnType<typeof useHighlight>;
 }) {
   const { file, highlight } = props;
-  const language = languageOf(file.name);
-  const read = useMemo<Read | undefined>(
-    () =>
-      highlight === undefined || language === undefined
-        ? undefined
-        : (lines) => highlight(lines, language),
-    [highlight, language],
-  );
+  const read = useRead(file.name, highlight);
   const what = WHAT[file.change];
   const shown = file.hunks.some((hunk) => hunk.lines.length > 0);
   return (
@@ -145,19 +200,7 @@ function File(props: {
         </span>
       </div>
       {shown ? (
-        // Its lines can be scrolled with the keyboard, as any region that scrolls.
-        <div
-          className="kit-change-lines"
-          role="table"
-          aria-label={`The lines of ${file.name}`}
-          tabIndex={0}
-        >
-          <div className="kit-change-table" role="rowgroup">
-            {file.hunks.map((hunk) => (
-              <HunkLines key={hunk.header} hunk={hunk} read={read} />
-            ))}
-          </div>
-        </div>
+        <Lines name={file.name} hunks={file.hunks} read={read} />
       ) : (
         <p className="kit-change-none">
           {file.binary
@@ -170,25 +213,34 @@ function File(props: {
 }
 
 function HunkLines(props: {
-  readonly hunk: Hunk;
+  readonly hunk: ChangeHunk;
+  /** Over the first one no line parts it from another. */
+  readonly first: boolean;
   readonly read: Read | undefined;
 }) {
-  const { hunk, read } = props;
+  const { hunk, first, read } = props;
+  const { header, lines } = hunk;
+  // One that grows by parts is read again as a whole, so only its beginning has colours.
   const pieces = useMemo(
-    () => (read === undefined ? undefined : piecesOf(hunk, read)),
-    [hunk, read],
+    () =>
+      read === undefined
+        ? undefined
+        : piecesOf(lines.slice(0, MOST_LINES), read),
+    [lines, read],
   );
   return (
     <>
-      <div className="kit-change-line" data-kind="hunk" role="row">
-        <span className="kit-change-number" role="cell" />
-        <span className="kit-change-number" role="cell" />
-        <span className="kit-change-sign" role="cell" />
-        <span className="kit-change-text" role="cell">
-          {hunk.header}
-        </span>
-      </div>
-      {hunk.lines.map((line) => (
+      {(header !== "" || !first) && (
+        <div className="kit-change-line" data-kind="hunk" role="row">
+          <span className="kit-change-number" role="cell" />
+          <span className="kit-change-number" role="cell" />
+          <span className="kit-change-sign" role="cell" />
+          <span className="kit-change-text" role="cell">
+            {header}
+          </span>
+        </div>
+      )}
+      {lines.map((line) => (
         <Line
           key={`${line.kind} ${line.before ?? ""} ${line.after ?? ""}`}
           line={line}

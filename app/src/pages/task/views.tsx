@@ -26,7 +26,7 @@ const LABELS = {
 
 /**
  * What is open in the place of the tabs: a document, the page of the task's reviews, its evidence
- * sheet, its commits, or the files it changed.
+ * sheet, or the files it changed. Its commits open over the page (`commit-list.tsx`).
  */
 function inPlace(
   task: TaskData,
@@ -34,8 +34,7 @@ function inPlace(
   now: string,
 ): ReactNode | undefined {
   const { view, doc } = place;
-  if (view === "commits" || view === "files")
-    return <ChangeView task={task} view={view} now={now} />;
+  if (view === "files") return <ChangeView task={task} />;
   if (view === "review" || view === "sheet")
     return <MadeView task={task} view={view} />;
   if (view !== "documents" || doc === undefined) return undefined;

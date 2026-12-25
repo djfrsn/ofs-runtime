@@ -34,14 +34,8 @@ const SPOKEN = {
   refused: "Not copied. Select the command and copy it by hand.",
 } satisfies Record<Said, string>;
 
-export function Command(props: {
-  readonly command: string;
-  /** `quiet` is the lower block of a form that the page cannot send itself. */
-  readonly look?: "quiet";
-  /** Holds what the button says, for the workbench. */
-  readonly said?: Said;
-}) {
-  const { command } = props;
+/** Copies the text at a call, and what came of the last call, for as long as it is said. */
+export function useCopy(text: string): readonly [Said, () => void] {
   // A new object for each click, so a second one starts the time again.
   const [last, setLast] = useState<LastClick | null>(null);
   useEffect(() => {
@@ -53,18 +47,32 @@ export function Command(props: {
   const copy = async () => {
     try {
       // Refused where the browser or the reader does not allow it.
-      await navigator.clipboard.writeText(command);
-      setLast({ command, said: "copied" });
+      await navigator.clipboard.writeText(text);
+      setLast({ command: text, said: "copied" });
     } catch {
-      setLast({ command, said: "refused" });
+      setLast({ command: text, said: "refused" });
     }
   };
-  const came = last?.command === command ? last.said : "rest";
+  return [
+    last?.command === text ? last.said : "rest",
+    () => void copy(),
+  ] as const;
+}
+
+export function Command(props: {
+  readonly command: string;
+  /** `quiet` is the lower block of a form that the page cannot send itself. */
+  readonly look?: "quiet";
+  /** Holds what the button says, for the workbench. */
+  readonly said?: Said;
+}) {
+  const { command } = props;
+  const [came, copy] = useCopy(command);
   const said = props.said ?? came;
   return (
     <div className="kit-command" data-look={props.look}>
       <div className="kit-command-copy">
-        <Button dense onClick={() => void copy()}>
+        <Button dense onClick={copy}>
           <Swap shown={said} choices={SAYS} />
         </Button>
       </div>

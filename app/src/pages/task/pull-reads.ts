@@ -40,7 +40,15 @@ const Changes = z
     added: z.number(),
     removed: z.number(),
     list: z.array(
-      z.object({ path: z.string(), added: z.number(), removed: z.number() }),
+      z.object({
+        path: z.string(),
+        added: z.number(),
+        removed: z.number(),
+        change: z
+          .enum(["changed", "added", "removed", "renamed"])
+          .optional()
+          .catch(undefined),
+      }),
     ),
   })
   .optional()

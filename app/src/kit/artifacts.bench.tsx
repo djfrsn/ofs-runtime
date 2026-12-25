@@ -10,6 +10,7 @@ import {
   PullEntry,
   ShotEntry,
 } from "./artifacts.tsx";
+import { CommitMenu } from "./commit-menu.tsx";
 import type { CheckLook, ShownPull } from "./pull-mark.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
@@ -33,9 +34,13 @@ const PULL: ShownPull = {
 const TASK = "/storefront/tasks/t-made01?view=documents&doc=";
 const CHANGED = "/storefront/tasks/t-made01?view=";
 
+const commits = (count: number) => (
+  <CommitMenu count={count} open={false} onOpen={() => undefined} foot="" />
+);
+
 const WAYS = (
   <ArtifactWays>
-    <ArtifactWay text="Commits" count="6" to={`${CHANGED}commits`} />
+    {commits(6)}
     <ArtifactWay
       text="Files changed"
       count="5"
@@ -80,7 +85,7 @@ const STATES: readonly BenchState[] = [
       <ArtifactList
         foot={
           <ArtifactWays>
-            <ArtifactWay text="Commits" count="2" to={`${CHANGED}commits`} />
+            {commits(2)}
             <ArtifactWay
               text="Files changed"
               count="5"

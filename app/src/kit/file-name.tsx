@@ -22,17 +22,33 @@ export type FileWay =
       readonly forge?: string | undefined;
     };
 
+/** The name with its folders quieter than the file itself. */
+function Parted({ text }: { readonly text: string }) {
+  const at = text.lastIndexOf("/") + 1;
+  if (at === 0) return text;
+  return (
+    <>
+      <span className="ofs-file-folders">{text.slice(0, at)}</span>
+      {text.slice(at)}
+    </>
+  );
+}
+
 export function FileName(props: {
   /** The name, with its line where one is given. */
   readonly text: string;
   /** What is shown of the name, where its place has no room for all of it; the whole is its title. */
   readonly short?: string | undefined;
+  /** Its folders are drawn quieter, in a list of files. */
+  readonly parted?: boolean | undefined;
   /** Absent while it is not known: the text alone. */
   readonly way?: FileWay | undefined;
   /** Says in words that it opens in the editor, where it stands alone. */
   readonly says?: boolean | undefined;
 }) {
-  const { text, short = text, way } = props;
+  const { text, way } = props;
+  const name = props.short ?? text;
+  const short = props.parted === true ? <Parted text={name} /> : name;
   if (way === undefined) return <span title={text}>{short}</span>;
   if (way.kind === "editor")
     return (

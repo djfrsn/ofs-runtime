@@ -105,6 +105,8 @@ export function TaskFile(props: {
   readonly says?: boolean;
   /** Without its folders, which its title then has. */
   readonly short?: boolean;
+  /** With its folders quieter than the file. */
+  readonly parted?: boolean;
 }) {
   const { task, file, line, listed = "" } = props;
   // A finding about a whole file has the line 0.
@@ -115,6 +117,7 @@ export function TaskFile(props: {
     <FileName
       text={name}
       short={props.short ? name.slice(name.lastIndexOf("/") + 1) : undefined}
+      parted={props.parted}
       way={way}
       says={props.says}
     />

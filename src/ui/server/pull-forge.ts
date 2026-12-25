@@ -16,6 +16,7 @@ import { withEnvFile } from "../../exec/home.js";
 import type {
   PullChangesView,
   PullCheckView,
+  PullFileView,
   PullReadFailure,
   PullReadingView,
   PullState,
@@ -45,7 +46,7 @@ const QUERY =
   "query($owner: String!, $name: String!, $number: Int!) { " +
   "repository(owner: $owner, name: $name) { pullRequest(number: $number) { " +
   "title body state isDraft headRefOid additions deletions changedFiles " +
-  `files(first: ${MOST_FILES}) { nodes { path additions deletions } } ` +
+  `files(first: ${MOST_FILES}) { nodes { path additions deletions changeType } } ` +
   "baseRef { refUpdateRule { requiredStatusCheckContexts } rules(first: 50) { nodes { " +
   "parameters { ... on RequiredStatusChecksParameters { requiredStatusChecks { context } } } } } } " +
   `commits(last: 1) { nodes { commit { oid ${STEP_FIELDS} ` +
@@ -95,6 +96,7 @@ const pullRequest = z.object({
             path: z.string(),
             additions: z.number(),
             deletions: z.number(),
+            changeType: z.string().optional(),
           })
           .nullable(),
       ),
@@ -210,6 +212,32 @@ interface Changed {
   changes?: PullChangesView;
 }
 
+/** What became of a file, by the forge's word for it; any other word says nothing. */
+const CHANGE_TYPES = new Map<string, NonNullable<PullFileView["change"]>>([
+  ["ADDED", "added"],
+  ["DELETED", "removed"],
+  ["RENAMED", "renamed"],
+  ["COPIED", "added"],
+  ["MODIFIED", "changed"],
+  ["CHANGED", "changed"],
+]);
+
+function fileOf(
+  file: { path: string; additions: number; deletions: number } & {
+    changeType?: string | undefined;
+  },
+  clean: (text: string) => string,
+): PullFileView {
+  const view: PullFileView = {
+    path: clean(file.path),
+    added: file.additions,
+    removed: file.deletions,
+  };
+  const change = CHANGE_TYPES.get(file.changeType ?? "");
+  if (change !== undefined) view.change = change;
+  return view;
+}
+
 function changedOf(
   pull: PullRequest,
   clean: (text: string) => string,
@@ -222,15 +250,7 @@ function changedOf(
   )
     return {};
   const list = (pull.files?.nodes ?? []).flatMap((file) =>
-    file === null
-      ? []
-      : [
-          {
-            path: clean(file.path),
-            added: file.additions,
-            removed: file.deletions,
-          },
-        ],
+    file === null ? [] : [fileOf(file, clean)],
   );
   return {
     changes: {

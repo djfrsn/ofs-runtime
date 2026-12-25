@@ -319,7 +319,7 @@ export function Side(props: {
             {
               id: "artifacts",
               label: "Artifacts",
-              content: <Artifacts task={task} />,
+              content: <Artifacts task={task} now={now} />,
             },
             {
               id: "metadata",

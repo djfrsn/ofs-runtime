@@ -56,12 +56,13 @@
   line-height: var(--ofs-line-single);
 }
 
-.ofs-commits-head + .ofs-commits-body {
-  padding: var(--ofs-pad-commits-body);
+/* The rows go from edge to edge of the card, and each has its own room. */
+.ofs-commits > .ofs-line-fold[data-look="card"]
+  > .ofs-line-fold-body:has(> .ofs-commits-body) {
+  padding: 0;
 }
 
-.ofs-commits-body > ul,
-.ofs-commits-paths {
+.ofs-commits-body > ul {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -75,9 +76,20 @@
   font: var(--ofs-text-note);
 }
 
+.ofs-commits-body > ul:not(:empty) + p {
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
+}
+
+.ofs-commits-body > p:last-child {
+  padding-block-end: var(--ofs-space-3);
+}
+
 .ofs-commits-row {
+  position: relative;
   display: flex;
+  box-sizing: border-box;
   min-width: 0;
+  min-height: var(--ofs-size-commits-row);
   align-items: center;
   padding: var(--ofs-pad-commits-row);
   color: var(--ofs-ink-700);
@@ -85,6 +97,11 @@
   font-variant-numeric: var(--ofs-numeric-in-place);
   gap: var(--ofs-space-2);
   line-height: var(--ofs-line-single);
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-commits-row:has(> .ofs-commits-turn):is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-row);
 }
 
 /* A line between two rows, none over the first. */
@@ -92,62 +109,72 @@
   border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
 }
 
-.ofs-commits-row[data-rest],
-.ofs-commits-paths > [data-rest] {
+.ofs-commits-row[data-rest] {
   color: var(--ofs-ink-quiet);
 }
 
-/* The mark that will open a row. */
+/* The arrow that opens a row: as large as a hand needs, and drawn where the design has it. */
 .ofs-commits-turn {
   display: inline-flex;
   flex: none;
   align-items: center;
+  justify-content: center;
   margin: 0;
+  margin-inline: calc((var(--ofs-size-icon-small) - var(--ofs-size-hit)) / 2);
   padding: 0;
   border: 0;
   border-radius: var(--ofs-radius-xs);
   background: none;
-  color: var(--ofs-ink-800);
   cursor: pointer;
-  font: var(--ofs-text-mono-note);
-  gap: var(--ofs-space-2);
-  line-height: var(--ofs-line-single);
-  /* As large as a hand needs, and for the row it stands in no higher than its line. */
   min-width: var(--ofs-size-hit);
   min-height: var(--ofs-size-hit);
-  margin-block: calc(-1 * var(--ofs-space-2));
+  /* Inside its place, or the letter beside it would cut the ring. */
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
 }
 
-/* The mark alone: as wide as a hand needs around it, and drawn where the design has it. */
-.ofs-commits-mark {
-  justify-content: center;
-  margin-inline: calc((var(--ofs-size-icon-small) - var(--ofs-size-hit)) / 2);
+/* A click anywhere in the row opens it, but for one on the name, which leads to the file. */
+.ofs-commits-turn::after {
+  position: absolute;
+  content: "";
+  inset: 0;
 }
 
 .ofs-commits-turn > .kit-icon {
   width: var(--ofs-size-icon-small);
   height: var(--ofs-size-icon-small);
   flex: none;
-  color: var(--ofs-ink-chevron);
+  color: var(--ofs-ink-500);
+  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
 }
 
-.ofs-commits-turn:is(:hover, [data-force="hover"] *) > .kit-icon {
-  color: var(--ofs-ink-900);
+.ofs-commits-turn[aria-expanded="true"] > .kit-icon {
+  rotate: 90deg;
 }
 
 .ofs-commits-turn:focus-visible {
   outline: var(--ofs-focus-ring);
-  outline-offset: var(--ofs-focus-offset);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
 }
 
-/* It cannot be worked yet. */
-.ofs-commits-turn[aria-disabled="true"] {
-  cursor: default;
+/* What became of the file, as git's letter on a tile. */
+.ofs-commits-kind {
+  width: var(--ofs-size-commits-kind);
+  flex: none;
+  border-radius: var(--ofs-radius-sm);
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-commits-kind);
+  text-align: center;
 }
 
-.ofs-commits-turn[aria-disabled="true"]:is(:hover, [data-force="hover"] *)
-  > .kit-icon {
-  color: var(--ofs-ink-chevron);
+.ofs-commits-kind[data-kind="added"] {
+  background: var(--ofs-status-ok-bg);
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-commits-kind[data-kind="removed"] {
+  background: var(--ofs-status-fail-bg);
+  color: var(--ofs-status-fail-ink);
 }
 
 /* It cuts what is drawn out of the line too: with room around it for the focus ring of a link. */
@@ -158,27 +185,29 @@
   flex: 1;
   margin: calc(-1 * var(--ofs-space-1));
   padding: var(--ofs-space-1);
-  color: var(--ofs-ink-800);
+  color: var(--ofs-ink-900);
   font: var(--ofs-text-mono-note);
   line-height: var(--ofs-line-single);
+  pointer-events: none;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* The files of a commit that is open, each on its line. */
-.ofs-commits-paths {
-  display: grid;
-  color: var(--ofs-ink-800);
-  font: var(--ofs-text-mono-note);
-  gap: var(--ofs-size-commits-path-gap);
-  overflow-wrap: anywhere;
+.ofs-commits-path > * {
+  pointer-events: auto;
 }
 
-.ofs-commits-paths > [data-rest] {
-  font: var(--ofs-text-note);
+.ofs-commits-binary {
+  flex: none;
+  color: var(--ofs-ink-quiet);
 }
 
-/* On a phone the path of a file is whole. */
+/* What a row opened to, under a line. */
+.ofs-commits-under {
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
+}
+
+/* On a phone the name is there whole, over the lines it needs. */
 @container style(--ofs-phone: 1) {
   .ofs-commits-path {
     overflow-wrap: anywhere;

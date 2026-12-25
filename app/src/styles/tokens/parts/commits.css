@@ -1,12 +1,14 @@
 /* Layer 3, for one part: what `kit/commits.css` alone uses. */
 :root {
   /*
-   * What a task changed, in the place of its timeline: a card with its head and, in it, a row for
-   * each commit or each file.
+   * The files a task changed, in the place of its timeline: a card with its head and a row for
+   * each file, from edge to edge.
    */
   --ofs-pad-commits-head: 12px 16px;
-  --ofs-pad-commits-body: 8px 16px 12px;
-  --ofs-pad-commits-row: 8px 12px;
-  --ofs-pad-commits-said: 8px 12px 0;
-  --ofs-size-commits-path-gap: 4px;
+  --ofs-pad-commits-row: 6px 14px;
+  --ofs-size-commits-row: 50px;
+  --ofs-pad-commits-said: 12px 14px 0;
+  /* What became of a file, a letter on a tile. */
+  --ofs-size-commits-kind: 18px;
+  --ofs-text-commits-kind: 600 11px / 18px var(--ofs-font-mono);
 }

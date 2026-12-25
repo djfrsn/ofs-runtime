@@ -163,6 +163,7 @@ const TASK_SECTION: DrawnSection = {
     "Documents: long names",
     "Changes: the task's commits",
     "Changes: the files, as the pull request has them",
+    "Changes: a short change, a long one, a removed file, a binary one and others with no lines",
     "Changes: more files than the forge lists, and long names",
     "Changes: the files of a task without a pull request",
     "Changes: commits that are not on a forge",

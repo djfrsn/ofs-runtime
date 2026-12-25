@@ -35,6 +35,11 @@ const IN_PLACE = [
   ["stage-open", "closed", ".ofs-stage-workers button"],
   ["stage-body", "a command, and one that waits", ".ofs-body-more button"],
   ["no-person", "Kept closed: folded", ".ofs-noperson-head"],
+  [
+    "commit-menu",
+    "rows: a local one, its details, one of no known size, one pushed",
+    ".ofs-commit",
+  ],
 ] as const;
 
 /** A list in one line has its arrow first, and the head of the no-person window last. */

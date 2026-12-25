@@ -513,38 +513,65 @@ version; the task's answer has the stage or the person, and only for the newest.
 
 ## The commits and the changed files
 
-At the foot of the tab **Artifacts**, under a line, two ways lead to what the task changed:
-**Commits** with how many there are, and **Files changed** with how many and, where the pull
-request was read, the lines put in and taken away. They are there once the task has a commit. Each
-opens in the place of the timeline, as a document does, with **Back to task** over it
-(`?view=commits`, `?view=files`).
+At the foot of the tab **Artifacts**, under a line, stands what the task changed: **Commits**, a
+button with how many there are, and **Files changed**, a way with how many and, where the pull
+request was read, the lines put in and taken away. They are there once the task has a commit.
 
-**Commits** is a card with a row for each commit the runtime made, oldest first: its short id, the
-stage it was made in as a link to that visit (`?stage=<n>`; "visit 2" from the second visit on), how
-many files it changed and how long ago, and **On the forge** where the commit has an address there.
-The card comes closed, as every list of the page does: its line says how many there are. A row opens to the files of the commit: at most 50 of them, which is what the event holds, then "and
-N more". `GET /api/task/<id>/commits` answers them from the task's own log (`workspace.committed`),
+**Commits** opens a list over the page, and the page under it stays as it is, also when the changed
+files are open there. Escape and a click outside close it, and Escape puts the focus back on the button. The address
+`?view=commits` is the timeline with the list open; closing it leaves the address of the timeline.
+The newest commit is first. A row is its title, its short id, the stage and how long ago:
+
+- **A pushed commit** whose address is known is a link to it on its forge, in a new tab.
+- **A commit marked "Local"** has no known address: it was not pushed yet, or went to a forge other
+  than github.com. It opens in place: its id with **Copy**, which copies the whole id, the
+  stage and the visit it was made in, how many files it changed, and its lines where its size is
+  known. **See its files** lists their paths under it: at most 50, which is what the event holds,
+  then "and N more".
+
+`GET /api/task/<id>/commits` answers them from the task's own log (`workspace.committed`),
 and asks nothing outside this machine. A commit has an address once the log holds a later push of
 its repository to github.com (`deliver.pushed`): a commit made since the last push is not on the
-forge yet, and of another forge the server knows no address.
+forge yet, and of another forge the server knows no address, so its commits are drawn as local ones.
 
-**Files changed** is a card with a row for each file: its path and the lines put in and taken away.
-What it shows comes from one of two places, and it says which under the rows:
+**Files changed** opens in the place of the timeline, as a document does, with **Back to task** over
+it (`?view=files`): a card that comes closed, as [every list of the page](#one-line-for-each-list)
+does, and says how many files there are. Opened, it has a row for each file, with its path and the
+lines put in and taken away. What it shows comes from one of two places, and it says which under the rows:
 
 - **The pull request**, where the task has one and [the one read of the forge](../ui.md#the-one-read-of-the-forge)
   answered: the files, their count and their lines as the forge counts them against the target
-  branch. One answer lists at most 100 files; the count and the sums are of all of them, and the row
+  branch. A letter before a name says what became of the file: M changed, A added, D removed, R renamed. One
+  answer lists at most 100 files; the count and the sums are of all of them, and the row
   "and N more" says how many are not listed.
 - **The task's commits**, without a pull request or where the forge was not read: the paths the
   commits name, each once. This is not a list of what the task itself changed in every case: a
   commit that took in the target branch lists that branch's files with its own, a commit of more
-  than 50 files lists 50 ("53+ files"), and no lines are said.
+  than 50 files lists 50 ("53+ files"), and no lines and no letters are said.
 
-What the log does not hold is never made up: where a row has no lines, that is said under the rows.
-Drawn switched off with "Not built yet": the mark before a file, which will open its lines.
+**A row opens its change under it**, by its arrow or a click anywhere beside the name; the name
+itself opens the file ([A file in the editor](#a-file-in-the-editor)). Any number of rows can be
+open. The change is read when its row is first opened
+([The lines of a changed file](#the-lines-of-a-changed-file)):
 
-The answers of the server have more than the page draws yet: a title and a size for each commit,
-the lines of a file, and [the steps ahead](#the-steps-ahead).
+- **Its lines**, with their numbers before and after, in the colours of its language. They are drawn
+  plain first; a file whose language is not known, and what of one place comes after 2,000 lines,
+  stays plain. Long lines scroll in their own box.
+- **A long change** comes a part at a time. **Load 192 more** adds the next part below, and says how many lines
+  are left when that is more than one part, and in how many places. A strip under the lines closes the file from their end.
+  When the task commits meanwhile, or the forge is read for another commit, the lines are read again,
+  and parts after the first may have to be loaded again. Which two commits they are between is said
+  [below](#the-lines-of-a-changed-file): a commit that is not pushed yet may not be in them.
+- **A removed file** says how many lines went, and shows them on **Show them**.
+- **A binary file** says its two sizes. Nothing serves the file as it was, so nothing offers to open it.
+- **A change that cannot be read**, or is too large, is the sentence the server sends. A file the
+  task's change as a whole does not hold says that.
+
+The answers of the server have more than the page draws yet: [the steps ahead](#the-steps-ahead).
+
+The parts are `FileRow` (`kit/commits.tsx`), `FileLines` and `FileSaid` (`kit/file-change.tsx`: what a row
+opens to), `ChangeLines` (`kit/change.tsx`: the lines of one file, as an improvement's change
+draws them too) and `CommitMenu` (`kit/commit-menu.tsx`).
 
 ### A commit's title and size
 
@@ -762,14 +789,15 @@ count of its tests, which the forge does not give.
 
 The checks, the description, a review, its findings and criteria, a stage's workers, the runs of a
 step, the criteria in what happened, a note or another step-in, the sections of a visit, the
-commits and a path of more than four stages fold in one way (`LineFold`). The closed line says what is inside. The whole line opens and
+changed files and a path of more than four stages fold in one way (`LineFold`). The closed line says what is inside. The whole line opens and
 closes it, so do Enter and Space, and a link on it leads where it says. Its arrow points right while
 it is closed and down while it is open. All are closed when the page opens, but the stage an address
 names; an opened review has the findings that block open. What is open and higher than 360 px has a
 strip at its end that closes it: what stands under it stays where it is on the screen, and the focus
 goes back to the line. Not folded so: the card of the [guarantees](#the-guarantees), which opens
 itself when one is broken, a criterion in [their card](#the-acceptance-criteria), the output of a
-proof in the Evidence view, the rows of the activity, and a [message](#a-message-to-a-worker) and
+proof in the Evidence view, the rows of the activity, a row of the changed files and a local commit
+in [the drop-down of the commits](#the-commits-and-the-changed-files), and a [message](#a-message-to-a-worker) and
 the note of an answer, which are open while they are the newest entry and close when something newer
 comes.
 

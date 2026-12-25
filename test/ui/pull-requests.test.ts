@@ -143,23 +143,32 @@ describe("what a pull request changes", () => {
       forge({
         files: [
           ["src/search/index.ts", 41, 6],
-          ["test/search.test.ts", 28, 0],
+          ["test/search.test.ts", 28, 0, "ADDED"],
+          ["src/old.ts", 0, 3, "DELETED"],
+          ["src/moved.ts", 0, 0, "RENAMED"],
+          ["src/run.sh", 0, 0, "CHANGED"],
+          ["src/new.ts", 1, 0, "A_NEW_WORD"],
         ],
         fileCount: 130,
       }),
     ]);
     expect((await home.one()).reading?.changes).toEqual({
       files: 130,
-      added: 69,
-      removed: 6,
+      added: 70,
+      removed: 9,
+      // A forge that does not say what became of a file, or says it in a word nobody knows, says nothing.
       list: [
         { path: "src/search/index.ts", added: 41, removed: 6 },
-        { path: "test/search.test.ts", added: 28, removed: 0 },
+        { path: "test/search.test.ts", added: 28, removed: 0, change: "added" },
+        { path: "src/old.ts", added: 0, removed: 3, change: "removed" },
+        { path: "src/moved.ts", added: 0, removed: 0, change: "renamed" },
+        { path: "src/run.sh", added: 0, removed: 0, change: "changed" },
+        { path: "src/new.ts", added: 1, removed: 0 },
       ],
     });
     const [{ args = [] } = {}] = home.gh.calls();
     expect(args.find((arg) => arg.startsWith("query="))).toContain(
-      "additions deletions changedFiles files(first: 100) { nodes { path additions deletions } }",
+      "additions deletions changedFiles files(first: 100) { nodes { path additions deletions changeType } }",
     );
     expect(home.gh.calls()).toHaveLength(1);
   });

@@ -350,23 +350,27 @@ const shotsNote = ({ shots, sheet }: ReturnType<typeof useMade>) =>
       : "Not built yet: a picture by itself. The evidence sheet holds each one.";
 
 /** What the task was given and what it left, in the column beside it: one list, by kind. */
-export function Artifacts(props: { readonly task: TaskData }) {
-  const { task } = props;
+export function Artifacts(props: {
+  readonly task: TaskData;
+  readonly now: string;
+}) {
+  const { task, now } = props;
   const [place] = useTaskPlace(task.factory.id, task.id);
   const documents = task.documents ?? [];
   const leftOut = task.documentsLeftOut ?? [];
-  const commits = useCommits(task) ?? [];
+  const commits = useCommits(task);
   const made = useMade(task);
   const pages = documents.length + madeCount(made);
-  const listed = pages + leftOut.length + commits.length + made.shots.length;
-  if (task.delivery === undefined && listed === 0)
+  const listed =
+    pages + leftOut.length + (commits?.length ?? 0) + made.shots.length;
+  if (task.delivery === undefined && listed === 0 && place.view !== "commits")
     return (
       <ArtifactList note="Nothing yet. The pull request and any documents a stage saves show up here." />
     );
   return (
     <ArtifactList
       note={shotsNote(made)}
-      foot={commits.length > 0 && <ChangeWays task={task} commits={commits} />}
+      foot={<ChangeWays task={task} commits={commits} now={now} />}
     >
       {task.delivery !== undefined && (
         <>

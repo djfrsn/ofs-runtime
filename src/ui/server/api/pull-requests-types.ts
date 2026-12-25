@@ -36,10 +36,12 @@ export interface PullCheckView {
 export type PullState = "draft" | "open" | "merged" | "closed";
 
 /** One file a pull request changes, with the lines the forge counts as added and removed. */
-interface PullFileView {
+export interface PullFileView {
   path: string;
   added: number;
   removed: number;
+  /** What became of it; absent where the forge did not say. */
+  change?: "changed" | "added" | "removed" | "renamed";
 }
 
 /** What a pull request changes against its target, as the forge counts it. */

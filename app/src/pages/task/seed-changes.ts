@@ -1,6 +1,7 @@
 /** Made-up answers for the commits of a task and the files it changed. Every name is made up. */
 import type { TaskCommitView } from "../../../../src/ui/server/api-types.ts";
 import type { EditorFileView } from "../../../../src/ui/server/api/editor-types.ts";
+import type { TaskFileChangeResponse } from "../../../../src/ui/server/api/file-change-types.ts";
 import type { TaskPullRequestsResponse } from "../../../../src/ui/server/api/pull-requests-types.ts";
 import { minutesAgo } from "../../data/made-up.ts";
 import { UNBROKEN } from "../../kit/samples.ts";
@@ -15,6 +16,7 @@ import {
   TESTED,
 } from "./seed-course-parts.ts";
 import { REMOVED, withEditor } from "./seed-editor.ts";
+import { FILE_CHANGES, KINDS } from "./seed-file-changes.ts";
 import { changing } from "./seed-pulls.ts";
 import type { TaskDetailView } from "./seed-types.ts";
 
@@ -56,13 +58,34 @@ const WIDE = commit(
   { visit: 2, pathCount: 63 },
 );
 
+/** Two that were pushed, and one that was made since. */
 const COMMITS = [
-  pushed(FIRST),
+  pushed({
+    ...FIRST,
+    title: "Build the search index at night",
+    size: { added: 107, removed: 1 },
+  }),
   pushed(
-    commit("7c2e9a1f00aa12b3c4d5e6f708192a3b4c5d6e7f", 12, [
-      "src/search/swap.ts",
-      "docs/search.md",
-    ]),
+    commit(
+      "7c2e9a1f00aa12b3c4d5e6f708192a3b4c5d6e7f",
+      12,
+      ["src/search/swap.ts", "docs/search.md"],
+      {
+        title: "Swap the index when it is whole",
+        size: { added: 14, removed: 2 },
+      },
+    ),
+  ),
+  commit(
+    "e81f3b60c7d2a94518e6f7a0b3c2d1e4f5968778",
+    6,
+    ["src/search/night.ts", "src/search/index.ts"],
+    {
+      visit: 2,
+      title:
+        "Keep the old index until the new one answers, and say which one is read",
+      size: { added: 31, removed: 17 },
+    },
   ),
 ];
 
@@ -93,6 +116,8 @@ function one(
     readonly view: "commits" | "files";
     readonly commits: readonly TaskCommitView[];
     readonly pulls?: TaskPullRequestsResponse;
+    /** The lines of its files, by the path and the search they are asked with. */
+    readonly lines?: ReadonlyMap<string, TaskFileChangeResponse>;
     /** What the server says of the files, for an editor. */
     readonly editor?: readonly EditorFileView[];
   },
@@ -118,6 +143,10 @@ function one(
       answers: new Map<string, object>([
         ...(drawn.answers ?? []),
         [`${taskPath(view.id)}/commits`, { commits: has.commits }],
+        ...[...(has.lines ?? [])].map(
+          ([asked, answer]) =>
+            [`${taskPath(view.id)}/file-change?${asked}`, answer] as const,
+        ),
       ]),
     },
   ];
@@ -134,6 +163,7 @@ export const CHANGE_STATES: readonly (readonly [string, PageState])[] = [
     view: "files",
     commits: COMMITS,
     pulls: changing(CHANGES),
+    lines: FILE_CHANGES,
     editor: CHANGES.list.map(({ path }) =>
       path === "src/search/night.ts"
         ? {
@@ -144,6 +174,17 @@ export const CHANGE_STATES: readonly (readonly [string, PageState])[] = [
         : { file: path },
     ),
   }),
+  one(
+    "changes-files-kinds",
+    "Changes: a short change, a long one, a removed file, a binary one and others with no lines",
+    {
+      view: "files",
+      commits: COMMITS,
+      pulls: changing(KINDS),
+      lines: FILE_CHANGES,
+      editor: KINDS.list.map(({ path }) => ({ file: path })),
+    },
+  ),
   one(
     "changes-files-more",
     "Changes: more files than the forge lists, and long names",

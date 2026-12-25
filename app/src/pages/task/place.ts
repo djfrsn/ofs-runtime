@@ -1,8 +1,8 @@
 /**
  * Where on the page of a task the reader is, beyond the task: one of its views (`?view=evidence`,
  * or in the place of its timeline a document, `?view=documents&doc=<name>`, the page of its
- * reviews, `?view=review`, its evidence sheet, `?view=sheet`, its commits,
- * `?view=commits`, or the files it changed, `?view=files`), or one visit of a stage in
+ * reviews, `?view=review`, its evidence sheet, `?view=sheet`, or the files it changed,
+ * `?view=files`; `?view=commits` is its timeline with the list of its commits open over it), or one visit of a stage in
  * depth (`?stage=<n>`: its place among the task's visits). An event has an address of its own
  * (`/<factory>/tasks/<task>/events/<event>`), which opens the visit the event is of. Beside a view
  * stands the tab of the card about the task, `?side=artifacts` or `?side=metadata`, said only where

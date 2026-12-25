@@ -1,0 +1,16 @@
+/* Layer 3, for one part: what `kit/commit-menu.css` alone uses. */
+:root {
+  /* The line in the column beside a task: a name, and the button with how many. */
+  --ofs-size-commit-way: 40px;
+  --ofs-size-commit-way-name: 98px;
+  --ofs-pad-commit-chip: 0 10px;
+  /* The list that opens over the page, and a row of it. */
+  --ofs-size-commit-menu: 340px;
+  --ofs-pad-commit-menu: 5px;
+  --ofs-shadow-commit-menu: 0 8px 28px rgba(0, 0, 0, 0.14);
+  --ofs-size-commit: 44px;
+  --ofs-pad-commit: 6px 9px;
+  /* What a local commit opens to, in by its arrow and the gap after it. */
+  --ofs-pad-commit-details: 10px 10px 12px 31px;
+  --ofs-size-commit-label: 76px;
+}

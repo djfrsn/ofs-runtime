@@ -215,14 +215,14 @@ function one(
 export const MADE_STATES: readonly (readonly [string, PageState])[] = [
   one("made", "Artifacts: a review, an evidence sheet and screenshots", {
     task: { ...DELIVERED, id: "t-made1", documents: [DESIGN] },
-    view: "commits",
+    view: "files",
     reviews: [reviewed(1, { findings: NOTES })],
     evidence: PROVEN,
     commits: COMMITS,
   }),
   one("made-rounds", "Artifacts: a review of two rounds and a skipped one", {
     task: { ...DELIVERED, id: "t-made2" },
-    view: "commits",
+    view: "files",
     reviews: [
       reviewed(1, {
         verdict: "changes_requested",
