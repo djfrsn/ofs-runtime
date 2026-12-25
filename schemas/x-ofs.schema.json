@@ -720,7 +720,7 @@
           "enum": [
             "shadow"
           ],
-          "description": "shadow (the default, and the only mode): record what the policy would have done."
+          "description": "No longer used (docs/removed.md): a policy records what it would have done. Accepted for one version and ignored."
         },
         "require": {
           "type": "array",

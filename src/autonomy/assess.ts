@@ -83,7 +83,7 @@ export async function assessGate(
     gateId: ask.gateId,
     gate: gate.name,
     visit,
-    mode: policy.mode,
+    mode: "shadow",
     result: outcome.result,
     decided: outcome.decided,
     facts: look.facts,

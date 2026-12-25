@@ -30,7 +30,9 @@ const OF_REVIEW = {
 } satisfies Removed;
 
 /** Keys of a gate's `x-ofs.autonomy`. */
-const OF_AUTONOMY: Removed = {};
+const OF_AUTONOMY = {
+  mode: "a policy records what it would have done, and the gate opens all the same",
+} satisfies Removed;
 
 /** A mapping of the factory that may still have a removed key, and where it is. */
 interface Place {

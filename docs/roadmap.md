@@ -257,7 +257,7 @@ proposal for messages between agents ([the history](history/agent-messaging.md))
 
 ## Proposed 0.2.12 and 0.2.13: a policy that says when no person is needed
 
-The policy that records what it would have done (`mode: shadow`) is built
+The policy that records what it would have done is built
 ([`autonomy.md`](autonomy.md)). None of the figures is measured.
 
 ### 0.2.12: what is left of the policy in shadow mode
@@ -270,7 +270,8 @@ The policy that records what it would have done (`mode: shadow`) is built
 
 ### 0.2.13: the policy may keep a gate closed
 
-- **Changes.** `mode: enforce`. It takes effect only while the policy's record is valid: enough
+- **Changes.** A key `mode` with the value `enforce` (`mode` was removed while it had one value,
+  [`removed.md`](removed.md)). It takes effect only while the policy's record is valid: enough
   labelled samples under the current digest, and misses at or below the threshold. Otherwise the
   gate behaves as in shadow mode and `autonomy.assessed` says why. When the gate stays closed and
   a delivery step has opened a pull request, the pull request's description says that no person

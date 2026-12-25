@@ -4,9 +4,9 @@ A factory can say in plain language which changes need no person. `x-ofs.autonom
 that policy. When the gate is about to open because its stage is done, the runtime works out what
 the policy would have done and records it.
 
-**It changes nothing yet.** The only mode is `shadow`: the gate opens as it would without a
-policy, a person answers it, and the task goes where that answer sends it. The assessment is there
-to be compared with the answer. A mode that keeps a gate closed is not built
+**It changes nothing yet.** The gate opens as it would without a policy, a person answers
+it, and the task goes where that answer sends it. The assessment is there to be compared with the
+answer. A mode that keeps a gate closed is not built
 ([`roadmap.md`](roadmap.md)).
 
 The code is in `src/autonomy`. The executor calls it at one place, where a completion gate opens.
@@ -23,7 +23,6 @@ gates:
       answers: [ship, rework]
       rework: [rework]               # the answers that ask for changes
       autonomy:
-        mode: shadow                 # the default, and the only mode
         require:                     # step 1
           - checks-passed-first-run
           - criteria-proven
@@ -119,7 +118,7 @@ no valid vote; the judge is not asked to correct one. Where the adapter may not 
 
 - `autonomy.voted`, one per vote, written with the vote's turn. A run that stops between two votes
   goes on after those the log holds.
-- `autonomy.assessed`, in the step that opens the gate: the gate, the mode, the result, the step
+- `autonomy.assessed`, in the step that opens the gate: the gate, the mode (always `shadow`), the result, the step
   and the rule that decided, the facts, each vote with its reason, and the policy's digest.
 - `gate.evaluated` has `how: autonomy` for such a gate.
 
