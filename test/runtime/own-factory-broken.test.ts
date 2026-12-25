@@ -10,13 +10,11 @@ import { expect, it } from "vitest";
 import { stringify } from "yaml";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
-import {
-  git,
-  makeDeliveryRepos,
-  mapRoles,
-  setupGh,
-} from "../helpers/delivery.js";
+import { git, makeDeliveryRepos, mapRoles } from "../helpers/delivery.js";
 import { createsPr, editsPr, noPrThen } from "../helpers/fake-gh.js";
+import { commitAgain } from "../helpers/repo-again.js";
+import { otherClone, pushAgain } from "../helpers/other-clone.js";
+import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import {
   factoryCopy,
   LANDING_SEED,
@@ -68,10 +66,14 @@ function landingCopy(): string {
 it("starts an implement visit with the reason when a landing is broken, and lands the repair without asking again", async () => {
   const home = temp("home");
   const factory = landingCopy();
+  const seed = {
+    ...LANDING_SEED,
+    "src/exec/keep.ts": "export const keep = 1;\n",
+  };
   const { remote, checkout } = makeDeliveryRepos(
     temp("remote"),
     temp("checkout"),
-    { ...LANDING_SEED, "src/exec/keep.ts": "export const keep = 1;\n" },
+    seed,
     "ofs-runtime",
   );
   // The landing writes the commit as whoever the checkout names.
@@ -83,7 +85,7 @@ it("starts an implement visit with the reason when a landing is broken, and land
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupGh(temp("gh"), home, [
+  const gh = setupShellGh(temp("gh"), home, [
     ...noPrThen(42, PR_URL),
     createsPr(PR_URL),
     editsPr(PR_URL),
@@ -118,13 +120,9 @@ it("starts an implement visit with the reason when a landing is broken, and land
   const taskId = taskIdFrom(run.out);
 
   // Somebody else's change lands while the task waits for its answer.
-  const other = join(temp("other"), "work");
-  git(temp("clone"), "clone", "-q", remote, other);
-  writeFileSync(join(other, "other.txt"), "somebody else's\n");
-  git(other, "add", ".");
-  git(other, "commit", "-q", "-m", "Another change");
-  git(other, "push", "-q", "origin", "main");
-  const moved = git(remote, "rev-parse", "main");
+  const other = otherClone(() => temp("other"), remote, seed);
+  commitAgain(other, { "other.txt": "somebody else's\n" }, "Another change");
+  const moved = pushAgain(remote, other);
 
   const answered = await cli(["answer", gateIdFrom(run.out), "ship"], opts);
   expect(answered.out + answered.err).toContain(`task ${taskId} completed`);

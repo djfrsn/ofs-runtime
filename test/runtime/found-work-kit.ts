@@ -5,6 +5,7 @@
  * merge moves it: by changing the ref of the checkout.
  */
 import {
+  cpSync,
   existsSync,
   mkdtempSync,
   readFileSync,
@@ -13,7 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, expect } from "vitest";
+import { afterAll, afterEach, expect } from "vitest";
 import { z } from "zod";
 import { reply } from "../../src/exec/fake-agent.js";
 import { updateConfig } from "../../src/registry/config.js";
@@ -38,6 +39,15 @@ import {
 
 /** The bound of a poll, past every test's own limit (vitest.config.ts), which is what ends one. */
 export const PATIENT = 200_000;
+
+/** The folders of `failedTask` that a test has now. Registered first, so it runs last. */
+let inUse: readonly string[] = [];
+const removeInUse = () => {
+  for (const dir of inUse)
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  inUse = [];
+};
+afterEach(removeInUse);
 
 export const temp = useTemp();
 /** Where the launches are counted: it outlives the tests, as the counter does. */
@@ -99,15 +109,55 @@ interface Before {
   checkout?: (dir: string) => void;
 }
 
+/** A failed task as it is on disk: its folders hold each other's paths. */
+interface Made {
+  home: string;
+  checkout: string;
+  factoryId: string;
+  taskId: string;
+  folders: string[];
+}
+
+/** The first failed task of this file that no test had changed anything for, and its copy. */
+let kept: { made: Made; copies: string } | undefined;
+
 /**
  * A failed task of a factory with one repository; its branch has no commit of its own yet. The
- * runner fetches nothing until the test sets an interval.
+ * runner fetches nothing until the test sets an interval. The task is run once for a file; each later
+ * test gets its folders back, at the same paths, as they were when the task had failed.
  */
-export async function failedTask(before: Before = {}): Promise<Failed> {
+export async function failedTask(before?: Before): Promise<Failed> {
+  if (before !== undefined) return failedOf(await makeFailed(before));
+  if (kept === undefined) {
+    const made = await makeFailed({});
+    const copies = join(logs, "failed-task");
+    made.folders.forEach((dir, at) => copy(dir, join(copies, String(at))));
+    kept = { made, copies };
+    return failedOf(made);
+  }
+  const { made, copies } = kept;
+  // A second one in the same test is another task.
+  if (made.folders.some((dir) => existsSync(dir)))
+    return failedOf(await makeFailed({}));
+  inUse = made.folders;
+  made.folders.forEach((dir, at) => copy(join(copies, String(at)), dir));
+  return failedOf(made);
+}
+
+/** A whole folder, with the times of its files, which git keeps too. */
+const copy = (from: string, to: string): void =>
+  cpSync(from, to, {
+    recursive: true,
+    preserveTimestamps: true,
+    verbatimSymlinks: true,
+  });
+
+async function makeFailed(before: Before): Promise<Made> {
   const home = temp("home");
   const env = personEnv({ OFS_HOME: home });
+  const repo = temp("repo");
   const checkout = makeRepo(
-    join(temp("repo"), "app"),
+    join(repo, "app"),
     "git@github.com:acme-test/app.git",
   );
   before.checkout?.(checkout);
@@ -124,18 +174,31 @@ export async function failedTask(before: Before = {}): Promise<Failed> {
   updateConfig(env, (config) => {
     config.resolve.fetchMinutes = 0;
   });
+  const ran = await cli(["run", "make a change"], {
+    home,
+    cwd: checkout,
+    driverFactory: failing(),
+  });
+  expect(ran.code, ran.err).toBe(1);
+  return {
+    home,
+    checkout,
+    factoryId: registered.factory.id,
+    taskId: taskIdFrom(ran.out),
+    folders: [home, repo, factory],
+  };
+}
+
+/** What a test does with a failed task. */
+function failedOf({ home, checkout, factoryId, taskId }: Made): Failed {
   const driverFactory = failing();
   const ofs = (args: string[], now = Date.now) =>
     cli(args, { home, cwd: checkout, driverFactory, runtime: { now } });
-  const ran = await ofs(["run", "make a change"]);
-  expect(ran.code, ran.err).toBe(1);
-  const taskId = taskIdFrom(ran.out);
-  const id = registered.factory.id;
   return {
-    env,
+    env: personEnv({ OFS_HOME: home }),
     taskId,
     branch: `ofs/${taskId}`,
-    worktree: join(home, "factories", id, "workspaces", taskId, "app"),
+    worktree: join(home, "factories", factoryId, "workspaces", taskId, "app"),
     checkout,
     ofs,
     start: async (now) => {

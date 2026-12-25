@@ -2,6 +2,7 @@
  * What the tests of the near match share (`near-match.test.ts`, `near-match-answer.test.ts`): a
  * failed task with 42 lines of work, and a commit on `main` that holds 41 of them.
  */
+import { execFileSync } from "node:child_process";
 import { expect } from "vitest";
 import { z } from "zod";
 import { commit, type Failed, failedTask } from "./found-work-kit.js";
@@ -16,6 +17,36 @@ export const text = (count: number, changed: readonly number[] = []) =>
   ).join("");
 export const firstLines = (count: number) =>
   Array.from({ length: count }, (_, i) => i);
+
+/**
+ * `count` times two commits on `main` of a checkout without the file: one adds it with 11 of 12 lines
+ * as the task has them, the other takes it away again. One `git fast-import` makes them all. The
+ * files of the checkout stay as they are, which is how the last commit has them.
+ */
+export function addedAndRemoved(checkout: string, count: number): void {
+  const at = `${Math.floor(Date.now() / 1000)} +0000`;
+  const commitOf = (message: string, change: string) =>
+    `commit refs/heads/main
+committer ofs-test <ofs-test@example.invalid> ${at}
+data ${message.length}
+${message}
+${change}
+`;
+  const input = Array.from({ length: count }, (_, i) => text(12, [i % 12]))
+    .flatMap((one) => [
+      `M 100644 inline ${FILE}\ndata ${Buffer.byteLength(one)}\n${one}`,
+      `D ${FILE}\n`,
+    ])
+    .map((change, i) =>
+      commitOf(
+        i % 2 === 0 ? "work" : "away",
+        // The first follows what the branch has; each other follows the one before it.
+        i === 0 ? `from refs/heads/main^0\n${change}` : change,
+      ),
+    )
+    .join("");
+  execFileSync("git", ["fast-import", "--quiet"], { cwd: checkout, input });
+}
 
 const Logged = z.looseObject({
   type: z.string(),

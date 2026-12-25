@@ -13,10 +13,10 @@ import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import {
   git,
   makeDeliveryRepos,
-  setupGh,
   writeDeliverFactory,
 } from "../helpers/delivery.js";
 import { createsPr, noPrThen } from "../helpers/fake-gh.js";
+import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import { logOf } from "../review/helpers.js";
 import * as sync from "./deliver-sync-setup.js";
 import { cli, fakeDrivers, parseJson, taskIdFrom, useTemp } from "./helpers.js";
@@ -69,7 +69,7 @@ async function run(input: {
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupGh(temp("gh"), home, [
+  const gh = setupShellGh(temp("gh"), home, [
     ...noPrThen(11, PR_URL),
     createsPr(PR_URL),
   ]);

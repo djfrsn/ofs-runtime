@@ -13,12 +13,9 @@ import { registerFactory } from "../../src/registry/registry.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import type { InboxResponse } from "../../src/ui/server/api-types.js";
 import { startAppServer } from "../../src/app/server/server.js";
-import {
-  makeDeliveryRepos,
-  setupGh,
-  writeDeliverFactory,
-} from "../helpers/delivery.js";
+import { makeDeliveryRepos, writeDeliverFactory } from "../helpers/delivery.js";
 import { createsPr, NO_OPEN_PR } from "../helpers/fake-gh.js";
+import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import { connect } from "../mcp/helpers.js";
 import { json as httpJson, PAGE_ROOT } from "../ui/helpers.js";
 import {
@@ -242,7 +239,7 @@ describe("the target pull-request", () => {
     );
     expect(registered.code, registered.err).toBe(0);
     const url = "https://github.com/example/demo-app/pull/5";
-    const gh = setupGh(temp("gh"), home, [NO_OPEN_PR, createsPr(url)]);
+    const gh = setupShellGh(temp("gh"), home, [NO_OPEN_PR, createsPr(url)]);
     const drivers = fakeDrivers([
       {
         kind: "stage",

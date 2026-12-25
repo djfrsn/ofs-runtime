@@ -60,7 +60,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import {
   readFileSync,
-  readdirSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -143,8 +142,15 @@ function must(args, what, options) {
 
 // ---- The file this script keeps ----
 
-const statePath = () =>
-  join(must(["rev-parse", "--absolute-git-dir"], "find the task's worktree"), "ofs-mend.json");
+/** Asked of git once: a run reads and writes the file some ten times and never leaves its worktree. */
+let stateFile;
+function statePath() {
+  stateFile ??= join(
+    must(["rev-parse", "--absolute-git-dir"], "find the task's worktree"),
+    "ofs-mend.json",
+  );
+  return stateFile;
+}
 
 function readState() {
   try {
@@ -579,9 +585,9 @@ function scratch(env) {
 /** Removes what an earlier run of this task left at `tree`. */
 function clear(tree) {
   git(["worktree", "remove", "--force", tree]);
-  for (const name of readdirSync(dirname(tree)))
-    if (name === basename(tree) || name === `${basename(tree)}.log`)
-      rmSync(join(dirname(tree), name), { recursive: true, force: true, maxRetries: 3 });
+  // By name: a machine's temporary folder can hold a hundred thousand others.
+  for (const left of [tree, `${tree}.log`])
+    rmSync(left, { recursive: true, force: true, maxRetries: 3 });
   git(["worktree", "prune"]);
 }
 

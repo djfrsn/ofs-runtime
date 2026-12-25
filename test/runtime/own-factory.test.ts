@@ -24,7 +24,6 @@ import {
   makeDeliveryRepos,
   mapRoles,
   refsOf,
-  setupGh,
 } from "../helpers/delivery.js";
 import {
   createsPr,
@@ -33,6 +32,7 @@ import {
   NO_OPEN_PR,
   type GhCall,
 } from "../helpers/fake-gh.js";
+import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import { readConfig } from "../../src/registry/config.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import {
@@ -94,7 +94,7 @@ const DOCS_ONLY = (visit: number) => ({
 
 async function setup(options: {
   files: (visit: number) => Record<string, string>;
-  gh: Parameters<typeof setupGh>[2];
+  gh: Parameters<typeof setupShellGh>[2];
   kickbacks?: number;
 }) {
   const home = temp("home");
@@ -114,7 +114,7 @@ async function setup(options: {
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupGh(temp("gh"), home, landingGh(options.gh));
+  const gh = setupShellGh(temp("gh"), home, landingGh(options.gh));
   const script = ownFactoryRules(PR_URL, options.files);
   for (let visit = 1; visit <= (options.kickbacks ?? 0); visit++) {
     script.unshift({
