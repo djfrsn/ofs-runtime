@@ -32,7 +32,7 @@ Task and gate ids (`t-k3m9qa`, `g-x7cw2p`) are looked up across every registered
 
 ## Older names
 
-These names were changed (859). The older one stays as an alias and does the same:
+These names were changed (915). The older one stays as an alias and does the same:
 
 | Name | Alias |
 | --- | --- |
@@ -120,7 +120,7 @@ gives it a step to run again, so that end is no longer its end. In the log that 
 `resolved:` line with the commit, the note, who and when. `--json` of both, the MCP task record
 and the control room's API for a task and for the task list carry a `resolved` object
 (`commit?`, `repo?`, `note`, `by`, `at`, and for a delegate's `delegate` and `for`).
-The control room's API also has what people did from outside the factory (1012 to 4): `stepIns`
+The control room's API also has what people did from outside the factory (1097 to 4): `stepIns`
 (how often) and `finishedByHand` (`at`, `commit?`, `repo?`, also in the recent tasks of the frame) for both, and for one task `steppedIn` (each
 act: `kind`, `at`, who, `text?`, and of a take the `commit`, `repo` and `branch`) and `found` (the
 `branch` and the `signal`, `named` or `no-change`, of a task the runtime resolved).
@@ -211,7 +211,7 @@ signal above finds a task's work, the same look asks which of the target's new c
 of it. It records the best one on the task and **resolves nothing**: a person says whether it is the
 task's work.
 
-The rule (decisions 860 to 865, and 811 to -6 for the control room):
+The rule (decisions 916 to 921, and 860 to -6 for the control room):
 
 - Of the lines the task added or removed, it counts how many the commit adds or removes too, **in the
   same file**. A line has to be the same to the last character, and one that is there twice needs two.
@@ -407,6 +407,10 @@ that makes that agent the one used: `OFS_DEFAULT_HARNESS=<agent>` in `$OFS_HOME/
 `--offline` skips it too, and with it every other check that leaves this machine (the table
 above).
 
+After the checks, the line `scratch folders` says how many tasks have a scratch folder on this home
+and how much they hold together (`3 tasks, 4.2 GB together`), or `none`; with `--json` it is
+`scratch`. A factory whose state cannot be read is left out, and the line says how many are (`unread`). It is no check, because there is no limit, and the control room does not show it.
+
 Under a heading of its own it then prints, by name and never by value, the variables a command
 the runtime runs for a factory (a check, a gate's `openIf`) would be given on this machine, so a
 tool that cannot find a variable it needs is one list away from the reason; pass more with
@@ -427,7 +431,7 @@ all checks passed
 ```
 
 With `--json`: `{ ok, home: { path, from }, sessions: [{ adapter, ok, models?, error?, used }],
-checks: [{ status, check, detail }], commandEnv: [name] }`. `sessions` is empty with
+checks: [{ status, check, detail }], scratch: { tasks, bytes, unread }, commandEnv: [name] }`. `sessions` is empty with
 `--no-sessions` and with `--offline`.
 
 A line **`default branch checks`** says whether CI is green on the default branch, one line for
@@ -447,7 +451,9 @@ warn  default branch checks: github.com/example/demo-app main at abc1234: 1 chec
 | `gh` is not on the PATH of the commands the runtime runs, `gh auth status` fails for the host (not signed in, or the host did not answer it), no checkout has a remote on a forge, the repository has no default branch yet, or `--offline` | `ok`, `not checked` and why |
 | `gh auth status` succeeds and then the checks cannot be read | `warn`, `could not be read` and the error |
 
-A check that is running again counts by its last completed run. The line never makes `ofs doctor`
+A check that is running again counts by its last completed run. A workflow run of a pull request on
+the same commit is not counted: a [direct landing](delivery.md#landing-on-the-factorys-own-check)
+starts one there. The line never makes `ofs doctor`
 exit 1, and nothing but `ofs doctor` asks for it: starting or running a task does not. It reads
 the first 100 checks of the head. When there are more, no latest run among those failed and the
 forge calls the head failed, the line is a `warn` that says so, without a name.
@@ -465,7 +471,7 @@ reports for that session, and closes the session and the process again. It sends
 so it spends nothing, and the temporary directory is removed. A directory that something still
 holds two seconds after the agent was closed (on Windows, a process the agent started) is left
 in the system's temporary directory, and the command's answer is the agent's all the same
-(857).
+(913).
 
 The shape of the output (which ids an agent offers depends on the agent and the account, so
 this is an example, not a list of ids to copy):
@@ -568,7 +574,9 @@ delivering stage without passing a review stage or a gate
 ([`delivery.md`](delivery.md#where-a-task-may-start)); the message names the stage.
 
 **`--criteria <file>`** gives the request its **acceptance criteria**: what must be true when the
-work is done, best written as given/when/then. The file is plain text in one of three forms:
+work is done, best written as outcomes someone can observe (given/when/then), not as instructions,
+which go in the request ([`review.md`](review.md#how-a-criterion-is-written)). Any wording is taken.
+The file is plain text in one of three forms:
 
 - **a list with marks**, when its first line starts with `-`, `*` or `+`: each such line starts a
   criterion, and a line further in than the first is a part of the criterion it stands under;
@@ -656,10 +664,32 @@ really runs at is in its `review.assigned` event, resolved when the visit starte
 `ofs show` and `ofs gates`, and is the field `name` of their `--json`, of the MCP records and of
 the control room's API. The header of `ofs log` and the line a run ends with show it too
 (`task t-k3m9qa "Fix login" completed`), and it is the field `name` of the `outcome` that
-`ofs run --json` prints. A task without one has no such field, and its ticket stands where a name
-would. A name is one line of plain text, at most 100 characters and not empty; anything else is a
+`ofs run --json` prints. A name is one line of plain text, at most 100 characters and not empty; anything else is a
 usage error (exit 2) before the task is created. It is only a label: it is in no branch, two tasks
 may have the same one, and a command finds a task by its id or its ticket key.
+
+**A task started without `--name`** gets its name from the request, by a rule and with no model:
+the request's first statement as plain text.
+
+- Lines that say nothing in words are passed over: blank ones, blocks of code between fences, HTML
+  tags and comments, rules, and lines that hold only addresses, code or pictures. The marks of a
+  heading, a list or a quotation at the start of a line are taken off, and so are those of bold,
+  italic, links and code.
+- The statement ends with its first sentence, or with its line; a line that goes on in words and
+  in lower case on the next one is one line, unless it is a heading. The full stop or colon at its end is left out.
+- A sentence that says who asked (it begins with "asked for by", "asked by", "requested by",
+  "reported by" or "suggested by") is passed over; when it has a colon, what follows the colon is
+  taken.
+- A line or a sentence of one word, such as "Summary", "Context:" or "Hi!", is passed over when
+  something after it can be the name.
+- It is at most 80 characters: a longer one is cut after a word and ends in `…`.
+
+So "`## The **login** fails`" gives `The login fails`. A request with nothing to take, such as an
+address alone or only code, leaves the task without a name: it has no field `name`, and its ticket
+stands where a name would. A task that a [poll trigger](execution.md#poll-triggers) starts is named
+after the title of its item when the listing gives one. `ofs log` says of a new task whether its
+name was given or derived, and has a line for each later `ofs rename`. A task started before names
+were derived keeps what it has.
 
 ```console
 $ ofs run "The login form refuses valid passwords" --name "Fix login" --ticket OFS-13
@@ -1251,7 +1281,8 @@ withdrew the note on gate ship (g-x7cw2p) of task t-k3m9qa in web-factory
 
 Tasks of the chosen factory; of every factory when neither `--factory` nor the current
 directory chooses one. The columns are the task id, its **name** with its **ticket key** in
-parentheses (the key alone when it has no name, empty when it has neither), the status, the factory,
+parentheses (the key alone when it has no name, empty when it has neither); a name is never cut, so a long one
+widens its row. Then come the status, the factory,
 the time it was created and the first line of the request; with `--json` they are the fields `name`
 and `ticket`. A held task has a `held: ...` line under it (see `ofs show`), a task with
 [a near match](#a-near-match) that waits for an answer a `near match: ...` line (field `nearMatch`),
@@ -1268,6 +1299,59 @@ $ ofs tasks --ticket 0.2.5-2
 t-k3m9qa  0.2.5-2       completed     web-factory  2026-03-08T10:00:00.000Z  Show a task's ticket…
 t-p7w2dn  0.2.5-2       waiting_gate  web-factory  2026-03-09T09:12:00.000Z  Rework of 0.2.5-2: …
 ```
+
+### `ofs meets [<commit>] [--factory F] [--json]`
+
+Which open tasks would conflict, found by merging them and not by comparing lists of files. It
+takes every task of the factory that has not ended and has a git worktree, and says for each:
+
+- whether it merges with its target branch, with the files when it does not. Nothing is fetched: the
+  target is the newest commit of the branch that the checkout has, from its own ref or from the last
+  target sync of one of these tasks. Run `git fetch` in the checkout first when the remote has moved;
+- which other open tasks it would conflict with once one of the two has landed, with the files. A
+  file in which a task conflicts with the target already is named there, and not again for a task.
+
+```console
+$ ofs meets --factory web-factory
+t-k3m9qa  0.2.5-2 Fix the cart  running
+  merges with main (1f2e3d4c5b6a); uncommitted work counted
+  conflicts with t-p7w2dn (0.2.5-3 Count the items) once one of them has landed: src/cart.ts
+t-p7w2dn  0.2.5-3 Count the items  waiting_gate
+  merges with main (1f2e3d4c5b6a)
+  conflicts with t-k3m9qa (0.2.5-2 Fix the cart) once one of them has landed: src/cart.ts
+t-a1b2c3  0.2.5-4 Show the total  running
+  has changed nothing yet
+```
+
+**`ofs meets <commit>`**, with a branch or a commit, says instead which open tasks would conflict
+once that has landed: what to ask before landing something by hand. The tasks that conflict with the
+target already are named as such. A commit that itself conflicts with the target is compared with no
+task. `HEAD` is that of the current directory when it is in the tasks' repository, else of the main
+checkout. A name that is no commit there is a usage error (exit 2).
+
+- **Landing** is played as one new commit on the target with the tree of the merge, as a squash
+  merge and the runtime's own landing make it. So a task started on top of another one can conflict
+  with its parent.
+- **Work that is not committed counts**, new files included and ignored ones not, and the line says so.
+- **Two tasks that both conflict with the target** are not compared with each other, and the lines
+  say so: neither can land as it is.
+- **A task that cannot be read** has a line `not compared: ...` with the reason, and the others are
+  answered: its workspace is gone or broken, or git is at work in it (a lock, or a merge, a rebase,
+  a cherry-pick or a revert that is not finished). A busy one is looked at for about a second first.
+- **Tasks with different target branches**, or in different clones of a repository, are not compared
+  with each other. A task with several repositories is compared in each.
+
+It only reads. It writes nothing into a workspace, its index or its branches, nor an object into the
+repository, starts no task and holds nothing up, so it can run while agents work (886). An agent
+may run it. The exit code is 0 whatever is found; a script reads `--json`, where each of a task's
+`repositories` has `state` (`merges`, `conflicts`, `nothing` or `unavailable`), `reason`,
+`uncommitted`, `conflicts` (files, with the target), `meets` (`task` and `files`), `notCompared` and
+`onceLanded` (files, once the commit has landed), and `landing` says what became of the commit.
+
+Ten open tasks of this repository (3,030 files, half of the tasks with uncommitted work) took 1.1 to
+1.4 seconds in five runs on a machine with 30 processors that was busy with other tasks, and 1.2 to
+1.4 seconds with a commit (2026-12-24, without the start of `ofs` itself). It starts about ten git
+processes for each task; each pair is merged twice, in both orders, inside one of them.
 
 ### Naming a task by its ticket key
 
@@ -1333,7 +1417,9 @@ uncommitted changes in the factory's folder`, or `not recorded` for a task from 
 recorded; field `factorySource`, also in the MCP task record and the control room's API —
 [`execution.md`](execution.md#where-the-files-come-from)), what holds the task until a person acts (a line `held: ...` for each, field `holds` with
 `--json`), the reasoning level the task asked for when it asked for one
-(`effort: implementer=high`, field `effort`), workspace, and for each repository the task
+(`effort: implementer=high`, field `effort`), workspace, the task's scratch folder and how much it
+holds while it is there (`scratch folder: <path> (1.4 GB)`, field `scratch` with `--json`: `path` and
+`bytes`; [`execution.md`](execution.md#the-scratch-folder-of-a-task)), and for each repository the task
 branch **as the task's own log records it** (never rebuilt from the id, and never read from the
 workspace manifest, which an agent can write), the worktree path, the
 base and head commits and a `git -C <checkout> log --oneline <base>..<branch>` command to look at
@@ -1359,8 +1445,19 @@ nothing and could not be estimated says `cost: not reported (3 turns)` — never
 ([`events.md`](events.md#what-a-turn-cost)). With `--json` the same is the `cost` field
 (`reportedUsd?`, `estimatedUsd?`, `turns`, `reported`, `estimated`, `notReported`).
 
+The line after the cost is how long the agents worked: `agent time: 1.4h over 5 turns, 38m of it in
+tool calls; 1 turn recorded no time; 3.2h from start to end`. It is the sum over the task's completed
+turns, judge turns included, and beside it the time from the task's creation to its end, waiting
+included (`from start to now` for a task that has not ended). Under an hour a time is in minutes. A turn
+with no recorded duration (in an older log, or the turn of a scorer) is counted and adds no time; when no turn has one the
+line says `not recorded (3 turns)`, and a task with no turn has no such line. With `--json` these are
+the fields `agentTime` (`ms` and `toolMs`, null when no turn recorded one, `turns`, `notRecorded`) and
+`durationMs`. `--times` (below) also counts turns that never returned, so its agent time can be
+higher. The same figure for a whole factory over a range is on the control room's Metrics page and in
+`GET /api/spend` ([`ui/metrics.md`](ui/metrics.md#agent-hours)); no command prints it.
+
 The **reasoning effort** the agents reported for the task's turns is counted on the line after
-the cost, most turns first: `reported effort: medium (default) on 12 turns, not reported on 2
+that, most turns first: `reported effort: medium (default) on 12 turns, not reported on 2
 turns`, followed by one line per completed turn in log order,
 `    #42 stage implement, visit 1, attempt 1: claude-code/opus, effort high (selected)`, the
 number being the turn's `turn.completed` in `ofs log` (a gate turn names its gate,
@@ -1765,9 +1862,34 @@ task t-k3m9qa in web-factory is cancelled
   finally note-the-end: printf '%s %s\n' "$OFS_TASK_ID" "$OFS_TASK_STATUS" >> ended.log
 ```
 
+### `ofs rename <task> "<name>"`
+
+Changes a task's friendly name, whether `ofs run --name` gave it or it was derived from the request. It works for a task in any
+state, one that ended included. An empty name takes the name away, and the task is shown by its
+ticket or its request again.
+
+```console
+$ ofs rename t-k3m9qa "Fix the sign-in"
+task t-k3m9qa "Fix the sign-in" in web-factory has its new name
+$ ofs rename t-k3m9qa ""
+task t-k3m9qa in web-factory has no name any more
+```
+
+- `<task>` is a task id, or a ticket key of the factory the current directory chooses.
+- The name is held to what `--name` is held to at the start: one line of at most 100 characters.
+  Any other is refused with exit code 2, and nothing is recorded. Put `--` before a name that
+  begins with a dash.
+- **Anyone who may start a task may rename one**, a person or an agent. There is no `--as` and no
+  setting for it. The log says who did it (`task.renamed`, [`events.md`](events.md)).
+- The task's ticket, its branch and its work do not change.
+- Given the name the task already has, it says so and records nothing.
+
+The page of a task has the same command behind the pencil beside its name, and the MCP server as
+`rename_task` ([`mcp.md`](mcp.md)).
+
 ### `ofs retry <task> [--note "..."] [--as <delegate>] [--no-run] [--json]`
 
-Makes a failed task runnable again from the step that failed, then continues it here unless
+Makes a failed or cancelled task runnable again from the step it ended at, then continues it here unless
 `--no-run` or a runner is alive. A person's command, or with `--as` that of a delegate they gave
 it to
 ([below](#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)).
@@ -1777,8 +1899,21 @@ A task that failed because its command stage reached the limit of
 and with **fresh** limits: the runs made and the due time of that visit are dropped. A task that
 failed at the visit limit of a stage gets one more round of the whole loop: each stage of it may be
 entered once past its limit, until the task is back at the stage that ended it
-([`execution.md`](execution.md#visits)). A task that
-had already reached an end and is retried runs the `x-ofs.finally` steps again when it ends
+([`execution.md`](execution.md#visits)).
+
+A cancelled task goes on in the stage it was cancelled in, on its branch and in its workspace, and one
+that was cancelled before its first stage starts from its start. The cancel and the retry use up none of the
+task's own tries: the attempt that was cut is asked again under its number, in the same visit. A gate
+that was open waits for its answer again, an answer given before the cancel stands, and a gate whose
+answer cancelled the task (`x-ofs.cancel`) opens again for a new one. Both acts stay in the log.
+
+Refused, with exit 2 and the reason: a task that neither failed nor was cancelled, and a cancelled
+task whose change already landed. The log says that it landed when the task is resolved with a commit,
+when a merge of its pull request is recorded since its last retry, or when a stage's latest outputs
+say `result: merged`. A worktree that `ofs clean` removed is no reason to refuse: it is made again from the
+task's branch, for a failed task and a cancelled one.
+
+A task that had already reached an end and is retried runs the `x-ofs.finally` steps again when it ends
 again; each run is logged with the end it belongs to.
 
 ### `ofs accept <task> [--as D] [--no-run] [--json]`, `ofs accept --all [--factory F] [--json]`
@@ -1847,17 +1982,25 @@ and the task's state and log stay (`ofs show`, `ofs log`). A queued, running or 
 never touched (naming one is exit 2). A worktree with uncommitted changes is kept unless
 `--force`.
 
+The task's scratch folder ([`execution.md`](execution.md#the-scratch-folder-of-a-task)) goes with its
+last worktree, whatever is in it, and stays while a worktree is kept. A task that works in a plain
+folder has no worktree: its scratch folder is removed, and the folder it worked in stays. With `--json` it is the field
+`scratch` of the task (`path`, `bytes`, `result`: `removed` or `failed`, and `reason` when it
+failed). A folder that could not be removed is reported, makes the command exit 1, and is taken by the next
+`ofs clean`.
+
 ```console
 $ ofs clean --finished
 task t-k3m9qa in web-factory (completed)
   example-org/web: removed worktree /path/to/.ofs/factories/web-factory-3f9a1c2e/workspaces/t-k3m9qa/web; branch ofs/t-k3m9qa kept
+  removed scratch folder /path/to/.ofs/factories/web-factory-3f9a1c2e/workspaces/t-k3m9qa/.scratch (1.4 GB)
 the state and the log of each task are kept (ofs show, ofs log)
 ```
 
 ### `ofs mcp`
 
 The MCP server over stdio, for the user's own coding agent (see [`mcp.md`](mcp.md)). Its tools
-start tasks and read factories, tasks, gates and logs; none answers a gate, cancels or retries a
+start tasks, rename them, and read factories, tasks, gates and logs; none answers a gate, cancels or retries a
 task, registers a factory or changes this config. Stdout carries protocol messages only; logs go
 to stderr. It exits when the client closes its stdin.
 
@@ -2106,7 +2249,8 @@ Each record is one line: its time, the plugin's id, the task's id, the kind, the
 and, when it has one, the link. A [view](plugins.md#what-a-plugin-may-answer) a plugin supplied is a
 line too: its time, the plugin's id, the task's id or `-`, then `view <id> on a <attach>` and its
 title. So is the value of a [measure](plugins.md#measures): `measure <id>` and the value, or
-`not known yet:` and why. In a terminal the text is cut to what the width leaves it, but never
+`not known yet:` and why. A [signal](plugins.md#signals) is `signal <kind>`, its reason, its text and
+its link. In a terminal the text is cut to what the width leaves it, but never
 to less than 20 cells (a wide character takes two); the link is not cut. When the output is not a terminal nothing is cut.
 Text, kind and link are the plugin's words: white space in the text becomes single spaces, and every
 other control or format character is shown as `�`, so none reaches the terminal.
@@ -2132,7 +2276,8 @@ $ ofs plugin records --factory work --limit 1
 The improve report of a factory ([`improve.md`](improve.md)): the signals in its event log
 (people sending work back, retries and cancels, failed checks, refused outputs, rework,
 denied permissions, failures, and failing scores of validated scorers that declare
-`x-improve: true`), grouped into patterns with a stable id, a count, the number of tasks and
+`x-improve: true`) and those the enabled plugins gave
+([`plugins.md`](plugins.md#signals)), grouped into patterns with a stable id, a count, the number of tasks and
 the task ids, and which patterns are candidates for a proposal (`x-ofs.improve.minSignals`
 signals from `minTasks` tasks, default 3 from 2). `--task` makes every pattern of one task a
 candidate; `--since` takes an ISO date or time or `90m`, `12h`, `7d`, `2w`;
@@ -2472,9 +2617,10 @@ ofs say X-search --to reviewer "The slow query is known; look at the rest."
 - `--to <worker>` names the worker. Without it the message goes to the worker of the agent stage
   the task entered last. Before any agent stage was entered, `--to` is needed.
 - The command logs the message (`message.sent`) and returns. It does not run the task and stops
-  nothing. The words go out with that worker's next prompt. When that worker is in a turn of its
-  stage, the turn ends first, and the runtime then asks one more turn in the same visit before it
-  accepts the stage's result ([`execution.md`](execution.md#a-persons-message-to-a-running-task)).
+  nothing. When that worker is in a turn and its agent can take a message there (Claude Code, Codex
+  and OpenCode can), the words reach it during that turn, after the step it is at. Otherwise they go
+  out with that worker's next prompt: a turn of its stage that runs ends first, and the runtime then
+  asks one more turn in the same visit before it accepts the stage's result ([`execution.md`](execution.md#a-persons-message-to-a-running-task)).
 - A message to a worker that gets no further turn before the task ends is never delivered.
   `ofs show` says so.
 - `--json` prints `id` (of the `message.sent` event), `at`, `task`, `to` and `sessionKey`.
@@ -2488,7 +2634,7 @@ It is also refused for a task that has ended, for blank words and for a worker t
 have. Every refusal exits with 2 and logs nothing.
 
 `ofs show <task>` prints the thread of each conversation a person or a delegate wrote into: the
-messages word for word, each with whether it was delivered, and one line per turn with the start of the agent's
+messages word for word, each with whether it was delivered, when, and whether that was during a turn, and one line per turn with the start of the agent's
 reply. `ofs show --json` has the same as `thread`, which a task without messages does not have.
 
 ## How far a task runs: `ofs answer --to`

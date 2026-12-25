@@ -56,6 +56,9 @@ export function starterOf(
   return identity.starts ?? { reason: NO_SIGN_IN };
 }
 
+const startRight = (starter: Starter | { reason: string }): Right =>
+  "reason" in starter ? { may: false, reason: starter.reason } : { may: true };
+
 /** The answer of `GET /api/session`: the token goes only to a session that can do something. */
 export function sessionOf(
   identity: Identity,
@@ -64,10 +67,7 @@ export function sessionOf(
 ): Session {
   const acts = actsOf(identity, readOnly);
   const starter = starterOf(identity, readOnly);
-  const start: Right =
-    "reason" in starter
-      ? { may: false, reason: starter.reason }
-      : { may: true };
+  const start = startRight(starter);
   return (acts.kind === "none" && !start.may) || token === undefined
     ? { acts, start }
     : { acts, start, token };
@@ -95,13 +95,13 @@ const COMMANDS = {
   confirm: "resolve",
   refuse: "resolve",
   say: "say",
-} satisfies Record<Exclude<Act, "accept">, DelegableCommand>;
+} satisfies Record<Exclude<Act, "accept" | "rename">, DelegableCommand>;
 
 /** Whether the delegate may do one act with a task of the factory, by the rule of its command. */
 function delegateRight(
   machine: Machine,
   factory: Factory,
-  act: Act,
+  act: Exclude<Act, "rename">,
   delegate: string,
 ): Right {
   if (act === "accept") {
@@ -123,11 +123,14 @@ function delegateRight(
   }
 }
 
-/** What a session that acts as `acts` may do with task `taskId`; 404 for a task that is not there. */
+/**
+ * What a session that acts as `acts` may do with task `taskId`, and rename it as `starter`, who
+ * may start one; 404 for a task that is not there.
+ */
 export function taskRights(
   stores: FactoryStores,
   machine: Machine,
-  acts: Acts,
+  { acts, starter }: { acts: Acts; starter: Starter | { reason: string } },
   taskId: string,
 ): TaskRights {
   let entry: Factory;
@@ -137,13 +140,12 @@ export function taskRights(
     if (error instanceof LookupError) throw new HttpError(404, error.message);
     throw error;
   }
-  if (acts.kind === "none") {
-    const { reason } = acts;
-    return rightsWith(() => ({ may: false, reason }));
-  }
-  if (acts.kind === "person") return rightsWith(() => ({ may: true }));
-  const { name } = acts;
-  return rightsWith((act) => delegateRight(machine, entry, act, name));
+  return rightsWith((act) => {
+    if (act === "rename") return startRight(starter);
+    if (acts.kind === "none") return { may: false, reason: acts.reason };
+    if (acts.kind === "person") return { may: true };
+    return delegateRight(machine, entry, act, acts.name);
+  });
 }
 
 type At = ReturnType<FactoryStores["gate"]>;

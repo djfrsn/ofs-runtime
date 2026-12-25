@@ -27,7 +27,8 @@
 //   0   the outputs file holds { "result", "reason", "landings", "facts", "times" }, and as
 //       `start` what an implementer does first when the branch was cut before the breakage.
 //       `times` says when the check failed, when it was run again, when this script checked and
-//       when it decided, and how many seconds each part took. The result is
+//       when it decided, and how many seconds each part took. `facts.decidedBy` is the job whose
+//       second failure settled that the check failed again. The result is
 //       revert   the task's branch holds the revert, as `commit`: deliver and land it
 //       fix      an implementer fixes forward
 //       ask      a person decides
@@ -43,7 +44,8 @@
 //
 // A run may be repeated after a stop: it decides from the forge and from git. What it keeps is
 // one small file in the git folder of the task's worktree: when the forge was asked to run the
-// check again, the trees that were checked, and the last result, which the gates' conditions read.
+// check again, how the second failure was decided, the trees that were checked, and the last result,
+// which the gates' conditions read.
 //
 // Environment: MEND_KEY (`<commit>:<check>`; without it the key of the item that started the
 // task, read with `ofs show`), MEND_STRATEGY (the strategy's file, beside this one; default
@@ -58,7 +60,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import {
   readFileSync,
-  readdirSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -68,7 +69,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   HOST,
-  readCommit,
+  readLanded,
   redChecks,
   REPOSITORY,
   requiredChecks,
@@ -141,8 +142,15 @@ function must(args, what, options) {
 
 // ---- The file this script keeps ----
 
-const statePath = () =>
-  join(must(["rev-parse", "--absolute-git-dir"], "find the task's worktree"), "ofs-mend.json");
+/** Asked of git once: a run reads and writes the file some ten times and never leaves its worktree. */
+let stateFile;
+function statePath() {
+  stateFile ??= join(
+    must(["rev-parse", "--absolute-git-dir"], "find the task's worktree"),
+    "ofs-mend.json",
+  );
+  return stateFile;
+}
 
 function readState() {
   try {
@@ -229,7 +237,7 @@ function provenBy(base, tree, tip) {
     const required = requiredChecks(base);
     return same
       .map((one) => one.split(" ")[0])
-      .find((sha) => standing(readCommit(sha), required).state === "green");
+      .find((sha) => standing(readLanded(sha), required).state === "green");
   });
 }
 
@@ -413,16 +421,19 @@ function subject(env) {
   return { red, name };
 }
 
-/** The failed jobs of one attempt of a workflow run, each with the step that failed. */
-function failedJobs(run, attempt) {
-  const jobs = answer(HOST, [jobsPath(REPOSITORY, run, attempt)], "").jobs ?? [];
-  return jobs
-    .filter((job) => isFailed(job.conclusion))
-    .map((job) => {
-      const step = (job.steps ?? []).find((s) => isFailed(s.conclusion))?.name;
-      return step ? `${job.name}: ${step}` : job.name;
-    });
+/** The jobs of one attempt of a workflow run that have ended as failed, as the forge has them. */
+const failuresOf = (run, attempt) =>
+  (answer(HOST, [jobsPath(REPOSITORY, run, attempt)], "").jobs ?? []).filter((job) =>
+    isFailed(job.conclusion),
+  );
+
+/** A failed job in words: its name, with the step that failed. */
+function inWords(job) {
+  const step = (job.steps ?? []).find((s) => isFailed(s.conclusion))?.name;
+  return step ? `${job.name}: ${step}` : job.name;
 }
+
+const failedJobs = (run, attempt) => failuresOf(run, attempt).map(inWords);
 
 /**
  * Asks the forge once to run the failed jobs of `runs` again: `{ waiting }`, always. A run that
@@ -432,6 +443,8 @@ function askAgain(runs, name) {
   let refused;
   let early = false;
   const { rerun } = readState();
+  // Before the request: after a stop just behind it the next look still knows which runs to read.
+  writeState({ rerunOf: runs.map((run) => run.id) });
   for (const run of runs) {
     try {
       gh(HOST, rerunCall(HOST, REPOSITORY, run.id), "");
@@ -453,9 +466,54 @@ function askAgain(runs, name) {
   );
 }
 
-/** Notes when the rerun ended, by the forge's own time. */
+/** Notes when the rerun ended, by the forge's own time, where no one job decided. */
 function rerunEnded(ended) {
   writeState({ rerun: { ...readState().rerun, ended: ended ?? now() } });
+}
+
+/**
+ * Whether what failed has failed again, from the second attempt of `runs` as far as it has come:
+ * the facts, or undefined when no job says so yet. The first job that failed in both attempts
+ * decides, whatever else still runs. Every job of a run behind a required check is taken to belong
+ * to one, which `test/quality/time-ci.test.ts` holds for this repository's workflow. The decision
+ * is kept: nothing the forge says later changes it.
+ */
+function failedTwice(runs, { name, url }) {
+  const jobs = [];
+  const twice = [];
+  for (const run of runs.filter((one) => one.run_attempt > 1)) {
+    const before = new Map(failuresOf(run.id, 1).map((job) => [job.name, job]));
+    const second = failuresOf(run.id, 2);
+    jobs.push(...second.map(inWords));
+    // The forge lists a job it did not run again in the later attempt too, with its old times.
+    const ranAgain = (job) =>
+      Date.parse(job.started_at) >= Date.parse(before.get(job.name)?.completed_at);
+    twice.push(...second.filter(ranAgain));
+  }
+  const [first] = twice.toSorted((a, b) => Date.parse(a.completed_at) - Date.parse(b.completed_at));
+  if (first === undefined) return undefined;
+  const decision = { check: name, url, jobs, rerun: FAILED_AGAIN, decidedBy: inWords(first) };
+  writeState({ rerun: { ...readState().rerun, ended: first.completed_at }, decision });
+  return decision;
+}
+
+/** `failedTwice` while the required checks have not ended, of the runs the forge was asked for. */
+function failedAlready({ red, name }, commit, required) {
+  const { rerunOf } = readState();
+  if (rerunOf === undefined) return undefined;
+  try {
+    const listed = answer(HOST, [runsPath(REPOSITORY, red)], "").workflow_runs ?? [];
+    const shown = redChecks(commit, required);
+    const { url } = shown.find((one) => one.name === name) ?? shown[0] ?? {};
+    return failedTwice(
+      listed.filter((run) => rerunOf.includes(run.id)),
+      { name, url },
+    );
+  } catch (error) {
+    if (error.fatal) throw error;
+    // Not answered: the checks have not ended either way, and the next look asks again.
+    return undefined;
+  }
 }
 
 /**
@@ -463,12 +521,17 @@ function rerunEnded(ended) {
  * `{ flaky }` with the jobs that had failed, or how it failed again.
  */
 function onceMore({ red, name }, required) {
-  const commit = readCommit(red);
+  const { decision } = readState();
+  if (decision !== undefined) return decision;
+  const commit = readLanded(red);
   const stands = standing(commit, required);
   const [first] = redChecks(commit, required);
   if (first?.completed && readState().failed === undefined) writeState({ failed: first.completed });
   if (stands.state === "pending" || stands.state === "none")
-    return wait(`the checks of ${red.slice(0, 12)} have not ended`);
+    return (
+      failedAlready({ red, name }, commit, required) ??
+      wait(`the checks of ${red.slice(0, 12)} have not ended`)
+    );
   const listed = answer(HOST, [runsPath(REPOSITORY, red)], "").workflow_runs ?? [];
   if (stands.state === "green") {
     const again = listed.filter((run) => stands.runs.includes(run.id) && run.run_attempt > 1);
@@ -486,6 +549,8 @@ function onceMore({ red, name }, required) {
   });
   if (runs.length === 0)
     return facts("not run again: no workflow run of the forge reported the check");
+  const twice = failedTwice(runs, failed);
+  if (twice !== undefined) return twice;
   if (runs.some((run) => run.status !== "completed")) {
     // A refusal from while it ran says nothing about later: it is asked again when it has ended.
     if (readState().refused !== undefined) writeState({ rerunAsked: undefined, refused: undefined });
@@ -520,9 +585,9 @@ function scratch(env) {
 /** Removes what an earlier run of this task left at `tree`. */
 function clear(tree) {
   git(["worktree", "remove", "--force", tree]);
-  for (const name of readdirSync(dirname(tree)))
-    if (name === basename(tree) || name === `${basename(tree)}.log`)
-      rmSync(join(dirname(tree), name), { recursive: true, force: true, maxRetries: 3 });
+  // By name: a machine's temporary folder can hold a hundred thousand others.
+  for (const left of [tree, `${tree}.log`])
+    rmSync(left, { recursive: true, force: true, maxRetries: 3 });
   git(["worktree", "prune"]);
 }
 
@@ -592,7 +657,7 @@ function suspectsOf(at, red, required) {
   ).split("\n");
   const suspects = [red];
   for (const sha of line.slice(1)) {
-    if (standing(asked(() => readCommit(sha)), required).state === "green")
+    if (standing(asked(() => readLanded(sha)), required).state === "green")
       return { suspects: suspects.toReversed(), whole: true };
     if (suspects.length === at.suspects) break;
     suspects.push(sha);
@@ -901,7 +966,7 @@ function ofTheForge(env, about) {
  * it stands still and they end in minutes, where a queue would put a newer one on top each time.
  */
 function ofTheTip(at, tip, required, landings) {
-  const commit = asked(() => readCommit(tip));
+  const commit = asked(() => readLanded(tip));
   if (standing(commit, required).state === "green")
     return {
       result: "green",
@@ -946,7 +1011,7 @@ async function gather(at, about, required, again, tip) {
 async function gatherAhead(at, about, required, tip) {
   try {
     if (tip !== about.red) {
-      const newest = asked(() => readCommit(tip));
+      const newest = asked(() => readLanded(tip));
       if (standing(newest, required).state === "green") return;
     }
     await gather(at, about, required, { check: about.name }, tip);

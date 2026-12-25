@@ -471,7 +471,7 @@ async function selectReasoning(
  * selects a version a picker's name can stand for several of (`claude-haiku-4-5`, which the
  * built-in prices have an entry for, against the `haiku` the option reports); else the value the
  * agent reports for its model option, when it reports one. With it, the level that went by the
- * environment alone, as `selected`: the agent has no option to read it back from (799).
+ * environment alone, as `selected`: the agent has no option to read it back from (847).
  */
 export async function configureSession(
   ctx: ConfigureContext,

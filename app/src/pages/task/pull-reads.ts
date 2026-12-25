@@ -110,7 +110,10 @@ const useSeen = () =>
 
 /** One pull request of the task, and what the page can say of the read itself. */
 export interface LivePull {
-  /** Absent while nothing was answered, and where the server names no such pull request. */
+  /**
+   * Absent while nothing was answered, and where the server names no such pull request. Without a
+   * reading and without a problem, it is what the task's log knows, and the forge is being asked.
+   */
   readonly pull?: PullData | undefined;
   /** When it was answered: the server's time, and this machine's. */
   readonly answered?: { readonly now: number; readonly here: number };

@@ -5,9 +5,9 @@ limits and what draws it ([The schema](#the-schema)); a plugin host that checks 
 a plugin declares, and takes and stores observations and the bodies of views
 ([`../plugins.md`](../plugins.md#what-a-plugin-may-answer); there an observation also has an `id`,
 which the table below lacks, so that a repeated delivery replaces a row and adds none); the
-places of the control room's pages that show them ([What is built](#what-is-built)); and measures,
-each group of them a tab on Metrics ([`../plugins.md`](../plugins.md#measures)). Not built: signals.
-It says how
+places of the control room's pages that show them ([What is built](#what-is-built)); measures,
+each group of them a tab on Metrics ([`../plugins.md`](../plugins.md#measures)); and signals, evidence
+in the improvement report ([`../plugins.md`](../plugins.md#signals)). It says how
 a plugin adds to the control room. It replaces the slot lists of
 [`plugins.md`](plugins.md) (section 7) and [`ui-transition.md`](ui-transition.md)
 (section 14). While the version is 0 it is changed whenever a real plugin shows it is not
@@ -37,7 +37,7 @@ before it stores them.
 | --- | --- | --- |
 | observation | a task, a time from the source, a kind, a status, short text, a link | a row on the task's timeline, placed by its own time and marked as external |
 | measure | an id, a label, what it means, a unit, how to aggregate, which way is better, the splits it supports, a group, the stacked chart it is part of, a value per task | the card or chart on Metrics, the tasks behind a number, the range filter, the comparison with the previous period, and a table with a trend when the measure is split |
-| signal | a task, a time, a kind, a reason code, a reference to its evidence | evidence in a pattern of the improvement report, under the thresholds that exist |
+| signal | an id, a task, a time, a kind, a reason code, short text, a reference to its evidence | evidence in a pattern of the improvement report, under the thresholds that exist |
 
 Each group of measures is a tab on Metrics, after the runtime's own.
 
@@ -199,8 +199,7 @@ changes), so an open page shows a plugin's answer without a reload.
 list, under 1 KiB) and loads none of the renderer's code. The figures measured on the fixture home
 are in [`../ui.md`](../ui.md#what-a-plugin-adds-to-a-pages-load).
 
-**What a plugin cannot do yet**, and why: give evidence to `ofs improve` (`signal` records are not
-built); act (no action in version 0); draw with anything but the registered
+**What a plugin cannot do yet**, and why: act (no action in version 0); draw with anything but the registered
 components, or bring a style (the page runs no code of a plugin); supply a view but in the answer to a
 delivery or a job; write to a task, or see an event that is not published.
 

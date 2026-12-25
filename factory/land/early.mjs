@@ -16,14 +16,25 @@
 //       unused  there is no result to use (the limit passed, none can come, or the base's newest
 //               commit fails the same checks, so they say nothing of this change): the verdict
 //               decides, and `reason` says why
-//       `rerun` is there when failed jobs ran again: each with how it ended before that
-//   75  the checks have not ended, or their failed jobs run again:
+//       `rerun` is there when failed jobs ran again: each with how it ended before that.
+//       `browser` is there when the change touches what the page is built from: what the browser
+//       suite said of the commit, { "state", "reason", ... }. Its `state` is
+//       green    it passed
+//       red      it failed: `implement`, whatever the verdict, with the failed `tests` and their
+//                errors. This counts as the one time a commit is sent back, as above
+//       main     what failed is red on main where the branch stands, too: the verdict decides
+//       missing  there is no result to use: the verdict decides, and its `reason` says why
+//   75  the checks or the browser run have not ended, or their failed jobs run again:
 //       { "waiting": "early checks: ..." }; run again later
 //   1   a setting is missing or wrong, with one sentence on standard error.
 //
 // When the review approved and the checks are red, the forge is asked once to run the failed jobs
 // again, and the second result decides. That they ran again is read from the forge and kept
 // nowhere else: a workflow run whose `run_attempt` is above one, by this script or by a person.
+//
+// The browser run was started by `early_started` and is read by `browser.mjs`. It has the same
+// limits and the same one rerun, but only a commit that would go on waits for it: when the review
+// or the required checks send the task back, the next commit has a run of its own.
 //
 // The reviewed commit is the HEAD of the task's worktree: a review changes no file. The checks are
 // read of that commit by its id, so a result of any other commit is never taken for it. A second
@@ -36,46 +47,41 @@
 // after the start of the visit the checks are waited for, default 1800, and twice that when failed
 // jobs run again; the stage's own `retry.timeoutSeconds` has to be longer than twice this),
 // LAND_BASE (the branch whose rules name the required checks, default main), and
-// OFS_VISIT_STARTED_AT and OFS_OUTPUTS_FILE, which the runtime sets. The forge and the repository
+// OFS_VISIT_STARTED_AT, OFS_TASK_BASE and OFS_OUTPUTS_FILE, which the runtime sets. The forge and the repository
 // are those of `../poll/main.mjs`.
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { stripVTControlCharacters } from "node:util";
-import { failing, HOST, readCommit, REPOSITORY, requiredChecks, standing } from "../poll/main.mjs";
 import {
-  answer,
-  ask,
-  BROKEN,
-  gh,
-  isFailed,
-  jobsPath,
-  LIMITED,
-  logCall,
-  plain,
-  READ,
-  REASON_LIMIT,
-  rerunCall,
-  runsPath,
-} from "./queue.mjs";
+  failing,
+  HOST,
+  readCommit,
+  readLanded,
+  requiredChecks,
+  standing,
+} from "../poll/main.mjs";
+import { browserOf, changesPage } from "./browser.mjs";
+import {
+  behind,
+  ending,
+  endings,
+  failedIn,
+  isCut,
+  LOGS,
+  logOf,
+  namesIn,
+  onceMore,
+  ranAgain,
+  rerunOf,
+  runsOf,
+  UNNAMED,
+  waitFor,
+} from "./jobs.mjs";
+import { ask, plain, READ, REASON_LIMIT } from "./queue.mjs";
 
 const RETRY = 75;
-/** Most failed jobs whose output is read, and most lines and characters of one: a prompt gets it. */
-const LOGS = 6;
-const LOG_LINES = 60;
-const LOG_CHARS = 3000;
-/** Most characters of one list of jobs in a reason, so that a long one leaves room for the other. */
-const LIST_CHARS = 350;
-/** What is said of jobs the forge did not name. */
-const UNNAMED = "the forge did not say which";
-/** A call that ended without the forge's answer: unlike a refusal, it is asked again. */
-const NO_ANSWER = /could not be run to its end|connecting|connection|time(?:d )?out|\bEOF\b/i;
-/** Refused because a rerun is under way: the forge's list of runs can be behind. */
-const UNDER_WAY = /already running|still running|in progress/i;
 /** The name of an outputs file: the stage and the visit. */
 const OUTPUTS_NAME = /^(.+)-(\d+)\.json$/;
-/** What `gh` writes before each line of a log: the job, the step and the time. */
-const LINE_PREFIX = /^[^\t]*\t[^\t]*\t﻿?(?:\d{4}-\d\d-\d\dT[\d:.]+Z ?)?/;
 
 /** The review's findings, as the runtime gives an output that is a list: its JSON text. */
 function findingsOf(text) {
@@ -115,6 +121,7 @@ function settings(env) {
     limit,
     url: env.PULL_REQUEST,
     base: env.LAND_BASE || "main",
+    from: env.OFS_TASK_BASE,
     file: env.OFS_OUTPUTS_FILE,
   };
 }
@@ -129,7 +136,7 @@ function reviewed() {
   return run.stdout.trim();
 }
 
-/** Whether an earlier visit of this stage sent `commit` back for its checks. */
+/** Whether an earlier visit of this stage sent `commit` back for its checks or its browser run. */
 function sentBack(file, commit) {
   const [, stage, visit] = OUTPUTS_NAME.exec(basename(file)) ?? [];
   if (stage === undefined) return false;
@@ -138,138 +145,12 @@ function sentBack(file, commit) {
     if (of !== stage || Number(number) >= Number(visit)) return false;
     try {
       const said = JSON.parse(readFileSync(join(dirname(file), name), "utf8"));
-      return said.checks === "red" && said.commit === commit;
+      const red = said.checks === "red" || said.browser?.state === "red";
+      return red && said.commit === commit;
     } catch {
       return false;
     }
   });
-}
-
-/** The end of a failed job's output: its failed steps, without what `gh` writes before a line. */
-function logOf(job) {
-  try {
-    const lines = stripVTControlCharacters(gh(HOST, logCall(HOST, REPOSITORY, job.id), ""))
-      .split("\n")
-      .map((line) => line.replace(LINE_PREFIX, "").trimEnd())
-      .filter((line) => line !== "");
-    const kept = lines.slice(-LOG_LINES).join("\n").slice(-LOG_CHARS);
-    return { job: job.name, tail: kept.split("\n") };
-  } catch (error) {
-    return { job: job.name, tail: [plain(`its output could not be read: ${error.message}`, 300)] };
-  }
-}
-
-/** Whether the forge ended the job before it was through. */
-const isCut = (job) => job.conclusion === "cancelled" || job.conclusion === "timed_out";
-
-/** How a failed job ended, in a word or two. */
-const word = (job) => (isCut(job) ? job.conclusion.replace("_", " ") : "failed");
-
-/** A failed job with how it ended: one that was cut off has no failed test to look for. */
-function ending(job) {
-  if (!isCut(job)) return `${job.name}: failed`;
-  const minutes = Math.round((Date.parse(job.completed_at) - Date.parse(job.started_at)) / 60_000);
-  const after = minutes >= 0 ? ` after ${minutes} min` : "";
-  return `${job.name}: cut off by the forge${after} (${word(job)})`;
-}
-
-/** Each of `jobs` with how it ended, as one line of a reason. */
-const endings = (jobs) => plain(jobs.map(ending).join(", ") || UNNAMED, LIST_CHARS);
-
-/** The workflow runs of the commit that have one of these ids, as the forge lists them. */
-const runsOf = (commit, ids) =>
-  (answer(HOST, [runsPath(REPOSITORY, commit)], "").workflow_runs ?? []).filter((run) =>
-    ids.includes(run.id),
-  );
-
-/** Those of `runs` that reported one of the failed checks. */
-const behind = (runs, failed) => runs.filter((run) => failed.some((check) => check.run === run.id));
-
-/** The jobs that failed in the newest attempt of each run, or in the one `back` before it. */
-const failedIn = (runs, back = 0) =>
-  runs
-    .flatMap(
-      (run) => answer(HOST, [jobsPath(REPOSITORY, run.id, run.run_attempt - back)], "").jobs ?? [],
-    )
-    .filter((job) => isFailed(job.conclusion));
-
-/** The same, and none when the forge does not say: their names decide nothing. */
-function namesIn(runs, back) {
-  try {
-    return failedIn(runs, back);
-  } catch {
-    return [];
-  }
-}
-
-/** The jobs that ran again, as they ended before that; undefined when no run was run again. */
-function ranAgain(runs) {
-  const again = runs.filter((run) => run.run_attempt > 1);
-  return again.length > 0 ? namesIn(again, 1) : undefined;
-}
-
-/** The same of a commit that is not red. A forge that does not say counts as no rerun. */
-function rerunOf(commit, ids) {
-  try {
-    return ids.length > 0 ? ranAgain(runsOf(commit, ids)) : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** The wait for the checks, or for the jobs that run again when there are any. */
-function waitFor(short, rerun) {
-  if (rerun === undefined)
-    return { waiting: `early checks: the required checks of ${short} have not ended` };
-  const jobs = rerun.map((job) => `${job.name}, ${word(job)}`).join("; ") || UNNAMED;
-  return { waiting: plain(`early checks: a failed job runs again: ${jobs}`, 200), rerun };
-}
-
-/** Why the forge refused a call. A call it did not answer is thrown on: it is asked again. */
-function refusal(error) {
-  if (error.fatal || [LIMITED, BROKEN, NO_ANSWER].some((words) => words.test(error.message)))
-    throw error;
-  return plain(error.message, 300);
-}
-
-/** Asks the forge to run the failed jobs of each run again: whether it does, or why not. */
-function askAgain(runs) {
-  let runsAgain = false;
-  let refused;
-  for (const run of runs) {
-    try {
-      gh(HOST, rerunCall(HOST, REPOSITORY, run.id), "");
-      runsAgain = true;
-    } catch (error) {
-      if (UNDER_WAY.test(error.message)) runsAgain = true;
-      else refused = refusal(error);
-    }
-  }
-  return { runsAgain, refused };
-}
-
-/**
- * The one rerun of a red commit: the wait for it, or `{ refused }` with why there is none, or
- * nothing when the failed jobs ran again already and this is the second result.
- */
-function onceMore(at, commit, now) {
-  const short = commit.slice(0, 12);
-  let runs;
-  try {
-    runs = runsOf(commit, now.runs);
-  } catch (error) {
-    return { refused: `the workflow runs could not be read: ${refusal(error)}` };
-  }
-  if (runs.some((run) => run.status !== "completed")) return waitFor(short, ranAgain(runs));
-  if (runs.some((run) => run.run_attempt > 1)) return {};
-  const red = behind(runs, now.failed);
-  if (red.length === 0) return { refused: "no workflow run of the forge reported the check" };
-  // A wait that began this late could pass the stage's own limit, which fails the task.
-  if (Date.now() >= at.started + 2 * at.limit * 1000)
-    return { refused: `more than ${2 * at.limit} seconds have passed since the review` };
-  const jobs = namesIn(red);
-  const { runsAgain, refused } = askAgain(red);
-  return runsAgain ? waitFor(short, jobs) : { refused };
 }
 
 /** What the reason says of the failed jobs beyond the names of the checks. */
@@ -345,7 +226,7 @@ function look(at, commit, again) {
   if (now.state === "failed") {
     const names = now.failed.map((check) => check.name).join(", ");
     // The forge checks the change on top of the base: a red base is not this change's to mend.
-    const there = failing(readCommit(at.base), required);
+    const there = failing(readLanded(at.base), required);
     if (now.failed.every((check) => there.has(check.name)))
       return {
         checks: "unused",
@@ -364,45 +245,76 @@ function look(at, commit, again) {
   return waitFor(short, rerunOf(commit, now.runs));
 }
 
+/**
+ * What `looks` says, within the limit of the wait: when it still waits after that, `late` makes the
+ * result of the sentence that says so. `what` is what was waited for.
+ */
+function within(at, looks, what, late) {
+  let seen;
+  try {
+    seen = looks();
+  } catch (error) {
+    // Nothing the forge does here is worth failing the task for: the limit ends the wait.
+    seen = { waiting: plain(`early checks: the forge did not answer (${error.message})`, 200) };
+  }
+  if (seen.waiting === undefined) return seen;
+  // The second result is to decide, so there is more time for it, counted from the review too.
+  const limit = seen.rerun === undefined ? at.limit : 2 * at.limit;
+  if (Date.now() < at.started + limit * 1000) return seen;
+  const why = seen.waiting.replace(/^early checks: /, "");
+  return late(`${what} not waited for after ${limit} seconds: ${why}`, seen.rerun);
+}
+
+/** Said of a red commit that is back unchanged. */
+const UNCHANGED =
+  "this commit was sent back for its checks before and is unchanged, so the review's verdict decides";
+
+/** What the browser suite says of the commit; nothing when the change touches no page. */
+function browserLook(at, commit, { again, goesBack }) {
+  try {
+    if (!changesPage(at.from)) return undefined;
+  } catch (error) {
+    return { state: "missing", reason: plain(error.message, 300) };
+  }
+  const missing = (reason) => ({ state: "missing", reason });
+  const looks = () => browserOf(at, commit, at.from, again);
+  const seen = within(at, looks, "the browser run was", missing);
+  if (seen.waiting !== undefined && goesBack)
+    return missing("the task goes back anyway, so the browser run was not waited for");
+  return seen;
+}
+
 /** The outcome of this run, or `{ waiting }` to look again later. */
 function step(env) {
   const at = settings(env);
   const commit = reviewed();
   const approved = at.review.verdict === "approved";
   const before = sentBack(at.file, commit);
-  let seen;
-  try {
-    seen = look(at, commit, approved && !before);
-  } catch (error) {
-    // Nothing the forge does here is worth failing the task for: the limit ends the wait.
-    seen = { waiting: plain(`early checks: the forge did not answer (${error.message})`, 200) };
-  }
-  if (seen.waiting !== undefined) {
-    // The second result is to decide, so there is more time for it, counted from the review too.
-    const limit = seen.rerun === undefined ? at.limit : 2 * at.limit;
-    if (Date.now() < at.started + limit * 1000) return { waiting: seen.waiting };
-    const why = seen.waiting.replace(/^early checks: /, "");
-    seen = {
-      checks: "unused",
-      reason: `the checks were not waited for after ${limit} seconds: ${why}`,
-      rerun: seen.rerun,
-    };
-  }
-  const outcome = {
-    result: approved ? "deliver" : "implement",
+  const again = approved && !before;
+  const seen = within(at, () => look(at, commit, again), "the checks were", (reason, rerun) => ({
+    checks: "unused",
+    reason,
+    rerun,
+  }));
+  if (seen.waiting !== undefined && !approved) return { waiting: seen.waiting };
+  const red = seen.checks === "red" && !before;
+  const goesBack = !approved || red;
+  const browser = browserLook(at, commit, { again: again && !goesBack, goesBack });
+  // Both are looked at before either is waited for, so that their failed jobs run again together.
+  const waiting = seen.waiting ?? browser?.waiting;
+  if (waiting !== undefined) return { waiting };
+  const failed = browser?.state === "red" && !before;
+  if (browser?.state === "red" && before) browser.reason = `${browser.reason}; ${UNCHANGED}`;
+  return {
+    result: goesBack || failed ? "implement" : "deliver",
     review: at.review,
     commit,
     checks: seen.checks,
-    reason: seen.reason,
+    reason: seen.checks === "red" && before ? `${seen.reason}; ${UNCHANGED}` : seen.reason,
     ...ranBefore(seen.rerun),
+    ...(red ? failures(commit, seen) : {}),
+    ...(browser === undefined ? {} : { browser }),
   };
-  if (seen.checks !== "red") return outcome;
-  if (before)
-    return {
-      ...outcome,
-      reason: `${seen.reason}; this commit was sent back for its checks before and is unchanged, so the review's verdict decides`,
-    };
-  return { ...outcome, result: "implement", ...failures(commit, seen) };
 }
 
 try {

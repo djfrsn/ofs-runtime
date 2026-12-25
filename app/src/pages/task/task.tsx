@@ -16,7 +16,6 @@ import {
   NothingYet,
   Record,
   RecordBody,
-  RecordHead,
   RequestBubble,
   RequestCard,
   SideCard,
@@ -63,6 +62,7 @@ import {
   type TaskData,
   taskQuery,
 } from "./reads.ts";
+import { TaskHead } from "./rename.tsx";
 import { Reply } from "./reply.tsx";
 import {
   type Entry,
@@ -85,7 +85,7 @@ import { LooksFinishedFirst, NearMatchRow } from "./looks-finished.tsx";
 import { SettledRow, StepIn } from "./stepped-in.tsx";
 import { useViews } from "./views.tsx";
 import { VisitPage, useVisitCrumb } from "./visit.tsx";
-import { durationText, knownAs, nameOf } from "./words.ts";
+import { durationText, nameOf } from "./words.ts";
 
 /** An entry that is one line, or a message: all of it is in the entry. */
 function Line(props: {
@@ -314,14 +314,14 @@ function Whole(props: {
         }
         side={<Side task={task} blueprint={blueprint} now={now} />}
       >
-        <RecordHead
+        <TaskHead
+          // What is written in its name is of its task: the page of another one starts without it.
+          key={task.id}
+          task={task}
           back={{
             text: "Tasks",
             to: { kind: "inside", path: pageAddress(task.factory.id, "tasks") },
           }}
-          title={nameOf(task)}
-          known={knownAs(task)}
-          rename="Rename the task"
           marks={
             <>
               <EndPills task={task} commit />

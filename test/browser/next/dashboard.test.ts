@@ -38,6 +38,10 @@ const STATES: [state: string, words: RegExp][] = [
   ["runner-not-running", /Runner not running/],
   ["long-names", /with-a-name-that-does-not-fit/],
   ["fields-absent", /Held tasks: not available/],
+  ["retry", /search-index/],
+  ["retry-delegate", /search-index/],
+  ["retry-read-only", /search-index/],
+  ["as-listed", /At an answered gate/],
   ["loading", /Loading the runner/],
   ["unavailable", /The control room's server does not answer/],
 ];
@@ -77,6 +81,52 @@ describe("every state of the Dashboard", () => {
       );
     },
   );
+});
+
+describe("the parts of a factory's card", () => {
+  const oneOfEach = "/workbench/shell?state=dashboard/one-of-each";
+
+  it("Blocked says that it is not built to the pointer and to the keyboard, whole and in the kit's tooltip", async () => {
+    await on(oneOfEach, async (page) => {
+      const card = page.getByRole("region", { name: "storefront" });
+      const blocked = card.getByRole("button", { name: /^Blocked/ });
+      const said = page.getByRole("tooltip", { name: "Not built yet" });
+      await blocked.hover();
+      await said.waitFor();
+      // Drawn over all else: what is at its middle is the tooltip itself.
+      const onTop = await said.evaluate((tip) => {
+        const { x, y, width, height } = tip.getBoundingClientRect();
+        return tip.contains(
+          tip.ownerDocument.elementFromPoint(x + width / 2, y + height / 2),
+        );
+      });
+      expect(onTop).toBe(true);
+      await page.screenshot({
+        path: join(SHOTS, "next-dashboard-blocked.png"),
+      });
+      await page.mouse.move(0, 0);
+      await said.waitFor({ state: "detached" });
+      await card.getByRole("link", { name: /^Queued/ }).focus();
+      await page.keyboard.press("Tab");
+      await said.waitFor();
+      expect(await blocked.evaluate((e) => e.matches(":focus-visible"))).toBe(
+        true,
+      );
+      expect(await card.locator(".ofs-counts [title]").count()).toBe(0);
+      expect(await axeFinds(page)).toEqual([]);
+    });
+  });
+
+  it("the tile is a picture, and every link of the page has a name and is in the reader's tree", async () => {
+    await on(oneOfEach, async (page) => {
+      await page.getByRole("region", { name: "storefront" }).waitFor();
+      const found = await page.locator("main a[href]").count();
+      // By role a link that is hidden is not found, nor by a name one that has none.
+      const named = page.locator("main").getByRole("link", { name: /\S/ });
+      expect(await named.count()).toBe(found);
+      expect(await page.locator("main a .kit-tile").count()).toBe(0);
+    });
+  });
 });
 
 /** What is behind a button of the Dashboard: a popover, by its title. */
@@ -338,6 +388,10 @@ describe("over the fixture home", () => {
           card.openGates += 100;
           card.counts.completed += 1_000;
           card.counts.failed += 100;
+          if (card.listed !== undefined) {
+            card.listed.failed += 100;
+            card.listed.queued += 100;
+          }
           card.completedWeek = 1_000;
           // A factory with a new problem has another card; a problem that is there changes its count.
           if ((card.thingsToFix ?? 0) > 0) card.thingsToFix = 12;

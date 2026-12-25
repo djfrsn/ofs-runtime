@@ -94,6 +94,32 @@ test.each([...BENCH.keys()])("%s says task and never run", async (state) => {
   expect(page.textContent).not.toMatch(/\b(?<!has )runs?\b(?! again)/);
 });
 
+/** What the Metadata says under a label; nothing where it has no such row. */
+const fact = (label: string) =>
+  screen.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+
+test("Metadata: the agent time stands after the cost, in minutes under an hour and in hours above", async () => {
+  await open("running");
+  const labels = [...document.querySelectorAll("dt")].map(
+    (label) => label.textContent,
+  );
+  expect(labels[labels.indexOf("Cost so far") + 1]).toBe("Agent time");
+  expect(fact("Agent time")).toBe("38m");
+  cleanup();
+  await open("complete");
+  expect(fact("Agent time")).toBe("1.4h");
+});
+
+test("Metadata: a turn that recorded no time is said, and a task without a turn has no time, not a zero", async () => {
+  await open("failed");
+  expect(fact("Agent time")).toBe("≥ 34m · one turn recorded no time");
+  for (const state of ["queued", "starting"]) {
+    cleanup();
+    await open(state);
+    expect(fact("Agent time")).toBe("None recorded");
+  }
+});
+
 test("the name of the task is the page's heading, under the way back to the tasks", async () => {
   await open("waiting");
   const name = screen.getByRole("heading", { level: 1, name: "search-index" });
@@ -123,7 +149,7 @@ test("a gate this session may not answer shows the command of the first answer, 
 
 test("what is not built is drawn, switched off: no link, and it says so", async () => {
   await open("waiting");
-  for (const name of ["Rename the task", "When you send", "Add a file"]) {
+  for (const name of ["When you send", "Add a file"]) {
     const [control] = screen.getAllByRole("button", {
       name: new RegExp(`^${name}`),
     });
@@ -136,9 +162,10 @@ test("what is not built is drawn, switched off: no link, and it says so", async 
   expect(main()).toContain("SummaryNot built yet");
 });
 
-test("a cancelled task has its board's retry, switched off, and is not marked resolved from its notice", async () => {
+test("a cancelled task has its board's retry, and is not marked resolved from its notice", async () => {
   await open("cancelled");
-  expect(screen.getByRole("button", { name: /^Retry from/ })).toBeTruthy();
+  const retry = screen.getByRole("button", { name: "Retry from implement" });
+  expect(retry.getAttribute("aria-disabled")).toBeNull();
   expect(screen.queryByRole("button", { name: "Mark resolved" })).toBeNull();
 });
 

@@ -36,6 +36,7 @@ import {
   present,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -125,7 +126,7 @@ describe("a resumed task whose copy was edited", () => {
 
     const done = await m.run(["answer", task.gateId, "approve"]);
     expect(done.code, done.err).toBe(0);
-    expect(done.out).toContain(`task ${task.taskId} completed`);
+    expect(done.out).toMatch(saysOf(task.taskId, "completed"));
     expect(m.reportPrompts()[0]).toContain(REPORT);
     expect(m.reportPrompts()[0]).not.toContain(SAME_LENGTH);
     expect(rebuilds(m)).toHaveLength(1);

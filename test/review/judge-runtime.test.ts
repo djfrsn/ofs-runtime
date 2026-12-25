@@ -9,7 +9,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import type { TurnRequest } from "../../src/model/types.js";
-import { cli, fakeDrivers, taskIdFrom, useTemp } from "../runtime/helpers.js";
+import {
+  cli,
+  fakeDrivers,
+  taskIdFrom,
+  useTemp,
+  saysOf,
+} from "../runtime/helpers.js";
 import { logOf, registered, reviewResult, reviewRules } from "./helpers.js";
 import { ANTHROPIC_ONLY } from "./machines.js";
 
@@ -92,7 +98,7 @@ describe("a review of a task with acceptance criteria", () => {
     ]);
     expect(run.code, run.err).toBe(0);
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
 
     // The task went on with the derived verdict, and the log says the reviewer's was another.
     const accepted = (await logOf(home, taskId)).filter(

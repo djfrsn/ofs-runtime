@@ -39,7 +39,7 @@ export function Section(props: {
   readonly under?: ReactNode;
   /** What stands before the name and its line: the tile of a thing. */
   readonly before?: ReactNode;
-  /** Where the thing is opened: its title, and the tile before it, lead there. */
+  /** Where the thing is opened: its title leads there. The tile before it is a picture, no link. */
   readonly to?: Place;
   /** One quiet line under all of it; as a `sentence` it may wrap, and stands closer. */
   readonly foot?: ReactNode;
@@ -81,19 +81,7 @@ export function Section(props: {
           named
         ) : (
           <div className="kit-section-lead">
-            {address === undefined ? (
-              before
-            ) : (
-              // The title beside it is the link a keyboard and a screen reader meet.
-              <a
-                className="kit-section-to"
-                href={address}
-                tabIndex={-1}
-                aria-hidden="true"
-              >
-                {before}
-              </a>
-            )}
+            {before}
             {named}
           </div>
         )}

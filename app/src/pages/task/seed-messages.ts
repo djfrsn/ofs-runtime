@@ -30,6 +30,7 @@ const DELIVERED: TaskMessageView = {
   from: "sam",
   deliveredAt: minutesAgo(41),
 };
+const DURING: TaskMessageView = { ...DELIVERED, duringTurn: true };
 const BY_DELEGATE: TaskMessageView = {
   id: "m-2",
   to: WORKER,
@@ -147,6 +148,13 @@ export const MESSAGE_STATES: readonly (readonly [string, PageState])[] = [
     {
       name: "A message that waits for the next prompt",
       ...writing(RUNNING, [DELIVERED, BY_DELEGATE]),
+    },
+  ],
+  [
+    "message-during",
+    {
+      name: "A message that arrived during a turn",
+      ...writing(RUNNING, [DURING]),
     },
   ],
   [

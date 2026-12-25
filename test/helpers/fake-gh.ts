@@ -11,6 +11,7 @@
  * The test passes `NODE_OPTIONS` and the two `OFS_FAKE_GH_*` names through
  * `commands.env.pass`, so they reach the environment of the commands the runtime runs.
  */
+import { createHash } from "node:crypto";
 import {
   appendFileSync,
   chmodSync,
@@ -18,16 +19,16 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
 /** One recorded call of the fake `gh`: its arguments, in order. */
@@ -102,6 +103,8 @@ export interface GhReply {
   exitCode?: number;
   /** Writes this file into the folder the call names with `--dir`, as `gh run download` does. */
   download?: { name: string; text: string };
+  /** Answers only once there is a file of this path: the call lasts until a test writes it. */
+  until?: string;
   /** Never answers: the call lasts until it is ended. */
   hangs?: boolean;
   /**
@@ -160,6 +163,8 @@ if (reply === undefined) {
   process.exit(9);
 }
 if (reply.hangs) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
+while (reply.until && !existsSync(reply.until))
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
 if (reply.download) {
   const { mkdirSync, writeFileSync } = require("node:fs");
   const dir = args[args.indexOf("--dir") + 1];
@@ -193,25 +198,28 @@ function copyNode(target: string): void {
   }
 }
 
+/** Where this checkout's fake `gh` stays between runs; `npm ci` removes it with the packages. */
+const KEPT = fileURLToPath(
+  new URL("../../node_modules/.cache/ofs-fake-gh", import.meta.url),
+);
+
 /**
- * The folder holding the one fake `gh` of the whole test run (the run folder `global-setup.ts`
- * makes; a folder of this process without one), so every test starts the same file.
+ * The folder holding the one fake `gh` of this checkout for this `node`, so every test of every
+ * run starts the same file. Another `node` (its path, size or time) gets a folder of its own.
  *
- * It is not one per test: a macOS machine assesses a program the first time it starts at a path
- * it has not seen, and for a copy of `node` that took 10 to 20 CPU seconds of `syspolicyd` per
- * test file, which every test file running beside it paid for in start-up time (decision 380).
+ * It is not one per test or per run: a macOS machine assesses a program the first time it starts
+ * at a path it has not seen, and for a copy of `node` that took 10 to 20 CPU seconds of
+ * `syspolicyd` per test file, which every test file running beside it paid for in start-up time
+ * (decision 380), and 0.7 s of the first test of each run (639).
  */
 let sharedBin: string | undefined;
 function sharedGhBin(): string {
   if (sharedBin !== undefined) return sharedBin;
-  const run = process.env["OFS_FIXTURE_RUN"];
-  let bin: string;
-  if (run !== undefined && run !== "") bin = join(run, "gh-bin");
-  else {
-    const own = mkdtempSync(join(tmpdir(), "ofs-gh-bin-"));
-    process.once("exit", () => rmSync(own, { recursive: true, force: true }));
-    bin = own;
-  }
+  const { size, mtimeMs } = statSync(process.execPath);
+  const node = createHash("sha256")
+    .update(JSON.stringify([process.execPath, size, mtimeMs]))
+    .digest("hex");
+  const bin = join(KEPT, node.slice(0, 16));
   mkdirSync(bin, { recursive: true });
   try {
     copyNode(join(bin, process.platform === "win32" ? "gh.exe" : "gh"));

@@ -286,7 +286,7 @@ async function runTask(m, dir) {
   };
   await ofs(["register", factory, "--checkout", `${REPOSITORY}=${checkout}`]);
   const out = await ofs(["run", "Write a note."]);
-  const taskId = /task (t-[a-z0-9]+) completed/.exec(out)?.[1];
+  const taskId = /task (t-[a-z0-9]+)(?: ".*")? completed/.exec(out)?.[1];
   if (taskId === undefined) stop(`the task did not complete:\n${out}`);
   const store = m.Store.open(
     { name: "ofs-runtime", root: factory },

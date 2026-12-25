@@ -155,7 +155,7 @@ task t-uesnkw completed
 ofs show t-uesnkw          # state, outputs, branch and commits
 ofs log t-uesnkw           # every event of the task
 git diff HEAD ofs/t-uesnkw # the change, on its own branch
-ofs clean --finished       # remove finished worktrees (branches and logs stay)
+ofs clean --finished       # remove finished worktrees and scratch folders (branches and logs stay)
 ofs ui                     # the control room: the same in your browser, live; answer gates there too
 ```
 
@@ -222,10 +222,12 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs gates` | The open gates of every factory (`ofs inbox` is its older name). |
 | `ofs answer <gate> [choice]` | Answers a gate. For a person, or a delegate they gave it to (`--as`). |
 | `ofs gate note <gate> --text "..."` | Says on an open gate who is looking at it and what they are doing. It answers nothing and stops nobody from answering. |
-| `ofs say <task> "..."` | Writes to an agent of a running task. It gets your words with its next prompt; a turn that runs now ends first. For a person, or a delegate they gave it to (`--as`). |
+| `ofs say <task> "..."` | Writes to an agent of a running task. It gets your words in the turn it is in, or with its next prompt. For a person, or a delegate they gave it to (`--as`). |
 | `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
+| `ofs meets [<commit>]` | Which open tasks would conflict with each other, or once a commit has landed, found by merging them. Reads only. |
 | `ofs verify <task>`, `verify --all` | Rebuilds a task from its events and reports where the state rows the runtime reads no longer agree with them. Reads only. |
-| `ofs cancel`, `retry`, `resume`, `clean` | Stop a task, retry a failed one (each for a person, or a delegate they gave it to with `--as`), continue one, remove finished worktrees. |
+| `ofs cancel`, `retry`, `resume`, `clean` | Stop a task, retry a failed or cancelled one (each for a person, or a delegate they gave it to with `--as`), continue one, remove finished worktrees. |
+| `ofs rename <task> "<name>"` | Changes a task's friendly name, in any state; an empty name takes it away. |
 | `ofs resolve <task> --note "..."` | Records that a person finished a failed or cancelled task's work by hand. The status does not change. For a person, or a delegate they gave it to (`--as`). |
 | `ofs accept <task>`, `accept --all` | Let a task run under factory files that changed since it started. For a person; for one task also a delegate they gave it to (`--as`). |
 | `ofs evidence <task>` | Writes the task's evidence sheet: one HTML file with every criterion, its status and its proof. |
@@ -241,7 +243,7 @@ find the factory that drives that repository. Full reference: [`docs/cli.md`](do
 ## Use it from Claude Code (the integration)
 
 The Claude Code integration lets the Claude Code session you are working in hand work to your factory and check
-on it. It can start tasks and read tasks, gates and logs. It has no tool to answer a gate, cancel, retry,
+on it. It can start tasks, rename them, and read tasks, gates and logs. It has no tool to answer a gate, cancel, retry,
 resolve or write to a running task: you do those on the command line, or a delegate you gave them to.
 
 ```sh
@@ -410,7 +412,8 @@ Try it with [`examples/proof-factory`](examples/proof-factory). Details:
 - **The reviewer sees only the criteria, the diff and the runtime's evidence**, always in a new
   session. It answers each acceptance criterion as met or not met; beyond the criteria only a
   security hole, lost data or a regression sends a change back, and the runtime derives the
-  verdict. It never sees the author's conversation or summary.
+  verdict. It never sees the author's conversation or summary; a question an agent asked at a gate
+  in the middle of its work is shown with its answer.
 - **Risk tiers** are computed from factory rules (paths touched, diff size, whether tests
   changed) and a tier you declare with `ofs run --risk`. Low: machine checks only. Medium: the
   reviewer. High: an escalation model, chosen for independence among the entries that have one

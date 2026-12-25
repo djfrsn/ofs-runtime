@@ -1,6 +1,6 @@
 /**
  * The folder in which a session's own harness saves tool output that is too long for the
- * conversation, and whether a request only names files in it (decision 944).
+ * conversation, and whether a request only names files in it (decision 1015).
  *
  * Claude Code writes it to `<config>/projects/<folder>/<session id>/tool-results`: `<config>` is
  * `CLAUDE_CONFIG_DIR` of the agent's environment, else `~/.claude`; `<folder>` is the session's

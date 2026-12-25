@@ -100,9 +100,8 @@ const RULES: FakeRule[] = [
 
 /**
  * The same, with the first visit of `verify` sending the task back to `deliver` and writing a
- * change of its own, so the second delivery has a commit of its own to tie its artifacts to. Only
- * the test of a second delivery runs this: every other one delivers once, which keeps the suite
- * to the flows it needs.
+ * change of its own, so the second delivery has a commit of its own to tie its artifacts to. One
+ * run of this serves the test of the first delivery and the test of the second.
  */
 const RULES_AGAIN: FakeRule[] = [
   ...RULES.filter((r) => r.kind !== "stage" || r.stage !== "verify"),
@@ -156,6 +155,7 @@ async function setup(options: SetupOptions) {
   return {
     home,
     factory,
+    registered,
     checkout,
     gh,
     attach: ["--attach", spec_html, "--attach", notes],
@@ -203,13 +203,38 @@ function artifactEvents(events: readonly OfsEvent[]): OfsEvent[] {
   );
 }
 
+/** A task that delivers twice and publishes each time, run once for the tests that read it. */
+async function deliverTwice() {
+  const s = await setup({
+    artifacts: { review: true, documents: true },
+    again: true,
+    replies: [
+      ...noPrThen(23, PR_URL),
+      createsPr(PR_URL),
+      editsPr(PR_URL),
+      publishes(CREATED, true),
+      publishes(CREATED, true),
+      publishes(CREATED, true),
+      publishes(REPLACED),
+    ],
+  });
+  return { s, run: await cli(["run", "Add a greeting.", ...s.attach], s.opts) };
+}
+let twice: ReturnType<typeof deliverTwice> | undefined;
+async function deliveredTwice() {
+  const made = await (twice ??= deliverTwice());
+  const { registered } = made.s;
+  expect(registered.code, registered.out + registered.err).toBe(0);
+  return made;
+}
+
 describe("pull request artifacts", BESIDE, () => {
   it("publishes nothing and makes no extra call when the stage turns them off", async () => {
     const s = await setup({ replies: [NO_OPEN_PR, createsPr(PR_URL)] });
     const run = await cli(["run", "Add a greeting.", ...s.attach], s.opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toContain(`task ${taskId} "Add a greeting" completed`);
     // The task has documents and a review, and the stage asked for no artifact: no `gh api` ran.
     expect(s.gh.calls().map((c) => c.args.slice(0, 2).join(" "))).toEqual([
       "pr list",
@@ -221,16 +246,13 @@ describe("pull request artifacts", BESIDE, () => {
   });
 
   it("publishes the reviews and every attached document, each under one fixed name", async () => {
-    const s = await setup({
-      artifacts: { review: true, documents: true },
-      replies: [NO_OPEN_PR, createsPr(PR_URL), publishes(CREATED)],
-    });
-    const run = await cli(["run", "Add a greeting.", ...s.attach], s.opts);
+    const { s, run } = await deliveredTwice();
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toContain(`task ${taskId} "Add a greeting" completed`);
     // Three documents, in this order, each on the pull request the delivery opened.
-    const calls = apiCalls(s.gh.calls());
+    // The second delivery and what it published are the last three calls, in a test below.
+    const calls = apiCalls(s.gh.calls()).slice(0, -3);
     const names = [
       `ofs-review-${taskId}.html`,
       `ofs-document-${taskId}-spec.html`,
@@ -272,7 +294,7 @@ describe("pull request artifacts", BESIDE, () => {
     expect(sent.map((r) => r.commit_oid)).toEqual([commit, commit, commit]);
 
     // One event per document published, with the name, the type, the bytes and the commit.
-    const published = artifactEvents(events);
+    const published = artifactEvents(events).slice(0, -3);
     expect(
       published.map((e) =>
         e.type === "deliver.artifact_published"
@@ -319,23 +341,10 @@ describe(
   BESIDE,
   () => {
     it("replaces them under the same names and sends the new commit at the second delivery", async () => {
-      const s = await setup({
-        artifacts: { review: true, documents: true },
-        again: true,
-        replies: [
-          ...noPrThen(23, PR_URL),
-          createsPr(PR_URL),
-          editsPr(PR_URL),
-          publishes(CREATED, true),
-          publishes(CREATED, true),
-          publishes(CREATED, true),
-          publishes(REPLACED),
-        ],
-      });
-      const run = await cli(["run", "Add a greeting.", ...s.attach], s.opts);
+      const { s, run } = await deliveredTwice();
       expect(run.err).toBe("");
       const taskId = taskIdFrom(run.out);
-      expect(run.out).toContain(`task ${taskId} completed`);
+      expect(run.out).toContain(`task ${taskId} "Add a greeting" completed`);
 
       // Two deliveries, the same three names each time, and nothing else was published.
       const calls = apiCalls(s.gh.calls());
@@ -405,7 +414,7 @@ describe(
       expect(run.err).toBe("");
       const taskId = taskIdFrom(run.out);
       // The pull request is the delivery: the task completed and the stage never failed.
-      expect(run.out).toContain(`task ${taskId} completed`);
+      expect(run.out).toContain(`task ${taskId} "Add a greeting" completed`);
       expect(run.code).toBe(0);
       const events = logOf(s.home, s.factory, taskId);
       expect(events.some((e) => e.type === "deliver.failed")).toBe(false);
@@ -450,7 +459,7 @@ describe("what publishing artifacts asks of the machine", BESIDE, () => {
     const run = await cli(["run", "Add a greeting.", "--attach", doc], s.opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toContain(`task ${taskId} "Add a greeting" completed`);
 
     const calls = ghCalls(s.gh.calls());
     expect(calls.map((c) => c.args.slice(0, 2).join(" "))).toEqual([

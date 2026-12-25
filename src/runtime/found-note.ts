@@ -1,5 +1,5 @@
 /**
- * The note of a `task.resolved` the runner wrote itself (664): where it found the work,
+ * The note of a `task.resolved` the runner wrote itself (699): where it found the work,
  * and by which of its two signals. Written and read back here, so the two cannot drift apart.
  */
 

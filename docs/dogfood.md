@@ -488,6 +488,7 @@ The number the foreman's procedure (`CLAUDE.md`) points to. `limits.parallelRuns
 | 5 and 6 | held on 2026-12-24 | Batch 9 below |
 | 6 to 8 | broke on 2026-12-20, when agents ran the whole suite themselves and a run took 70 to 150 s | "0.2.5 and the tasks beside it" above |
 | 8 | did not hold on 2026-12-23: the machine carried it, the landing did not | Batch 8 below, and "Eight tasks at once" |
+| 7 to 12 | held on 2026-12-24 from 14:00 to 22:20 UTC; then a change to how tests run broke the check, with five tasks open | Batch 10 below |
 
 Since then the suite takes about 30 s, the implementer may not run the whole gate, and the
 runtime runs it after each implementation turn and again at delivery. One task alone on
@@ -511,6 +512,7 @@ answer and is not built.
 | 7 | 2026-12-22 | 1, then 1 (`X-renderer`, `X-shell`) | 9.8 | The checkpoint after implementing took 67 to 69 s on `X-shell`. No step was killed. | yes |
 | 8 | 2026-12-23 | 8 (`X-zone-tests`, `X-say`, `X-ci-seen`, `X-delivery-revision`, `X-doctor-read`, `X-autonomy-shadow`, `X-notifier-plugin`, `X-checkpoints`) | not recorded for the batch; about 10 hand-built branches were checked and landed beside it | The check steps were not the fault: no step was killed and no task failed in a check. All eight were delivered and shipped. Four landed by the factory; four failed in `land` at its two-hour limit. | no |
 | 9 | 2026-12-24 | 6, refilled as tasks ended (13 tasks from 05:55 to 08:45 UTC) | not recorded | After implementing: 29 runs, 93 to 175 s, mean 134 s; 25 passed. Three of the 4 that failed were the change's own (one to two modules over a command's ceiling); the fourth failed on a test its change had not touched, two worktrees made at the same moment (`X-worktree-race`). At delivery: 27 runs, 122 to 236 s, mean 168 s, all passed. No step was killed. | yes, with that one race |
+| 10 | 2026-12-24 | up to 12, refilled as tasks ended (14:00 to 24:00 UTC) | 78 | The whole check after implementing: 88 runs, 3 to 454 s, mean 293 s; 73 passed. To 22:20 UTC the 5 that failed were the change's own (a type error, a lint error, three times a module ceiling). From 22:23 to 23:18 nine failed on 60 s timeouts in tests the change had not touched, after pull request 336 let 40 test files run their tests beside each other. Since pull request 349 (23:24): 9 runs, all passed. No step was killed. | yes to 22:20; no from 22:23 to 23:24, and the number was not the cause |
 
 ### Batch 1: four tasks, 2026-12-21
 
@@ -884,12 +886,12 @@ foreman did all of it, for every task; a person with only the factory, on a phon
 
 | Defect | Cause | Fix | Where it acts | Seen again after the fix |
 | --- | --- | --- | --- | --- |
-| A task said `completed` while its change was not on `main`, and a drop from the queue was told to nobody. | The factory's graph ended at the gate's answer. Merging was a separate act of the foreman's, and no step of the task watched the pull request after it. | The task lands its own pull request: a command stage `land` after the `ship` answer waits for the checks, adds the pull request to the queue and ends the task when it has merged; a conflict goes through the delivery's sync and, when git cannot merge it, to the implementer; a failed run of the queue is added once more, and a second one asks a person. While it lands the task says where it stands (`ofs show`: `waiting: landing: in the merge queue`). Decisions 786 to 791. | `factory/factory.yaml` (the stages `land` and `merge`, the edges of `deliver` and `ship`), `factory/land/queue.mjs`; in the runtime, the waiting line of a command stage, `x-ofs.run.rerun` and `x-ofs.deliver.reuse`. | Not run yet: no task has landed through the real queue under it. |
+| A task said `completed` while its change was not on `main`, and a drop from the queue was told to nobody. | The factory's graph ended at the gate's answer. Merging was a separate act of the foreman's, and no step of the task watched the pull request after it. | The task lands its own pull request: a command stage `land` after the `ship` answer waits for the checks, adds the pull request to the queue and ends the task when it has merged; a conflict goes through the delivery's sync and, when git cannot merge it, to the implementer; a failed run of the queue is added once more, and a second one asks a person. While it lands the task says where it stands (`ofs show`: `waiting: landing: in the merge queue`). Decisions 830 to 835. | `factory/factory.yaml` (the stages `land` and `merge`, the edges of `deliver` and `ship`), `factory/land/queue.mjs`; in the runtime, the waiting line of a command stage, `x-ofs.run.rerun` and `x-ofs.deliver.reuse`. | Not run yet: no task has landed through the real queue under it. |
 
 **Not run.** The landing has run against a fake forge in the tests and against no real queue.
 The first tasks under it are to be watched to the merge, and what the forge writes when it
 drops a pull request recorded here. A change of the control room or the documents alone still
-skips the gate, and is landed by the queue like an accepted one (791): the factory's own
+skips the gate, and is landed by the queue like an accepted one (835): the factory's own
 rule let it through, so nobody merges it by hand.
 
 **A landing went back to its gate for a flaky test, twice, 2026-12-23.** The checks of two pull
@@ -898,7 +900,7 @@ of time on Windows; the sign-in check of `ofs doctor`, `EPERM` on a temporary fo
 the landing ended as `failed`, the `ship` gate opened again, and a person ran the failed jobs
 again on the forge and answered `ship`. The two tests were repaired at their cause. The landing
 now runs the failed jobs of a commit again itself, once (`LAND_RERUN: once`,
-[delivery.md](delivery.md#landing), 785): a gate that
+[delivery.md](delivery.md#landing), 829): a gate that
 opens again with `checks failed twice` in its note has had that rerun, and its reason names both
 failures. Not run against the real forge yet: the first landing that meets a failed check is to
 be watched, and what it did recorded here.
@@ -1029,6 +1031,28 @@ about $7 a task (2.05 to 12.81). A task took 20 to 100 minutes from start to mai
   to landing on its own check.
 - **What comes next:** 8 at once, which the owner allowed on the condition that 6 held.
 
+### Up to twelve at once, and a change to the tests that broke the check, 2026-12-24
+
+The owner raised the number to 12 in the afternoon. From 14:00 to 22:20 UTC the machine carried what
+was started: 73 whole checks, and the five that failed were the change's own. The load (1 min) was
+30 to 78.
+
+- **What broke it was a change, not the number.** Pull request 336 made 40 test files run their
+  tests beside each other, to bring the Linux suite under its time on the forge. On the forge's
+  runners that holds. On this machine, with three whole checks at once, tests in `test/factory`
+  that each start several processes passed the 60 s limit: 9 of the next 14 whole checks failed on
+  tests their change had not touched, one task ended as failed (`t-cc9pep`), and two landings were
+  sent back. The foreman had answered `ship` on the forge's result alone.
+- **The fix** (pull request 349): tests marked to run beside each other do so only where `CI` is
+  set. The nine whole checks since passed.
+- **The rule that comes of it,** for the foreman: a change to how tests run is tried under this
+  factory's own load before it is shipped, by running the changed files while tasks run.
+- **Not seen by the foreman for three hours:** the browser suite was red on main from 21:04 UTC
+  (pull request 334 added a state to the task page that the list the browser test compares with
+  did not have; pull request 354 adds it). The browser suite is not a required check; looking at
+  it after each landing is the foreman's, and was missed while main moved 13 times. Since pull
+  request 357 a red browser suite on main starts a task by itself.
+
 ## Failed tasks: cause and fix
 
 Every task that ended as failed gets a row here, with the cause found by reading the task and
@@ -1043,10 +1067,11 @@ goes down, and that no cause appears twice after its fix.
 | 2026-12-21 | 15 | 2 | 13% |
 | 2026-12-22 | 17 | 0 | 0% |
 | 2026-12-23 | 16 | 5 | 31% |
-| 2026-12-24, to 08:45 | 18 | 1 | 6% |
+| 2026-12-24 | 84 | 15 | 18% |
 
 The count is of `task.failed` events (one task failed again after a gate and is counted on both
-days). A task that was cancelled by a person is not in it: of the 8 cancelled, 7 were cancelled on
+days). On 2026-12-24 ten of the 15 are one task, `t-qtke6c`, which was retried ten times
+while main moved under it (a row below); by tasks it is 6 of 84, 7%. A task that was cancelled by a person is not in it: of the 8 cancelled, 7 were cancelled on
 2026-12-20 while their agents ran the whole suite against each other, which is the second cause
 below.
 
@@ -1059,6 +1084,10 @@ below.
 | A healthy pull request waited in a merge queue that other changes kept resetting, and the land stage's two-hour limit ended the task while it still waited. | `t-bnhu43`, `t-drkepp` | Not fixed yet: the landing is to end a wait when nothing moves, not at a time (owed). The causes of the resets are fixed: see "Eight tasks at once" below. The work merged from the queue as pull request 169 and inside pull request 181. | `factory/land/queue.mjs`, `factory/factory.yaml`. | The cause can still appear. |
 | The review of a page against a design board had no end the implementer could reach in six visits. | `t-rpnryw` | The page was finished by hand outside the factory; pages built to a board are done by hand until 0.3 (the owner, 2026-12-22). Criteria written from the board before the task starts are the fix inside the factory. | The request. | Not run again. |
 | A criterion could not be proved inside the stage: it asked for a number over the whole suite, and the implementer's prompt forbade that run with no exception. The attempt to make it was denied by the permission policy, because the command wrote its output under `/tmp`. The review asked for the number until the visits ran out; the work was correct. | `t-69abk9` | The prompt allows a run of the whole suite, through the machine's work pool, when the work needs a result from it, names `test-output/` for a command's output, and says what to do when a criterion cannot be proved in the stage. The work was merged by hand as pull request 203. | `factory/stages/implement.md`. | Not yet run again. |
+| The request put a folder out of bounds that a test new on main then asked a change in: every new event type needs its words on the task page, under `app/`. The implementer said it was blocked, in a result only the review read, and the checks were red until the attempts ran out. | `t-8p6j2n` | The foreman lifted the ban with `ofs say` and retried; it landed as pull request 245. Requests no longer forbid a folder without naming that exception. An implementer that is truly blocked is to get a question to a person (`X-ask-from-stage`, being built). | The request; the stage `implement`. | Not run again. |
+| Main moved while a finished change waited to land, and each time it moved the change passed every stage once more. The visits of the stages count those rounds as they count a change that does not converge, so an approved change ran out of visits, stage by stage: ten failures, each with its own retry, and one of `t-tccfh2` an hour later. | `t-qtke6c`, `t-tccfh2` | The foreman retried both; the first landed as pull request 241. A round that only takes in main is to stop counting, and the limit is to ask a person once (`X-limit-asks`, not built yet). Checking less again when main moves takes most such rounds away (`X-land-moved`, being built). | `src/exec/executor.ts`, `factory/land/direct.mjs`. | The cause can still appear. |
+| The work was on main already. The foreman started a request from a list that was out of date: the same ticket had landed the day before. The implementer found that in seven minutes and changed nothing; the stage that opens the draft pull request then asked the forge four times, was told each time that the branch held no commit, and the task ended as failed with the forge's sentence as its reason. | `t-wj6q46` | Two, at the two earliest points. The foreman looks for an ended task or a commit on main with the same ticket before starting one (a start script that refuses without `--again`). In the runtime (task X-nothing-to-deliver, not landed yet): `ofs run` says when a ticket was completed before, a delivery with nothing to deliver is recorded as that and never retried, and this factory routes it through the review to an end as completed. | The foreman's procedure; the delivery (core, a fact) and this factory's definition (the route). | |
+| The whole check failed on tests the change had not touched: 60 s timeouts in `test/factory/direct-*` and `mend-check`. Pull request 336, which the foreman had shipped an hour before, let 40 test files run their tests beside each other; under three whole checks at once on this machine those tests no longer fit their limit. Three of the task's four checks failed on that, the fourth on two lint errors of its own, and the attempts ran out. | `t-cc9pep` | Tests marked to run beside each other do so only on the forge (pull request 349). The foreman retried the task with its work kept. A change to how tests run is tried under the factory's own load before `ship`. | `test/helpers/beside.ts`; the foreman's procedure. | Nine whole checks since, none failed. |
 
 **What the runtime records, and what it does not.** A failure is a `task.failed` event with the
 step and the reason, and `ofs improve --report` counts failures with the other signals. Nothing
@@ -1111,6 +1140,13 @@ several tasks open each waited for the ones before it.
   The first is changed since, and so is the wait for the watch, which polled every ten minutes then
   ([delivery.md](delivery.md#a-tree-is-checked-once)). It has run in tests only: no red main has been
   mended this way yet.
+- **Tried a second time** on 2026-12-24 (UTC), with a test that fails on purpose pushed to main at
+  21:59:46 (task `t-g69u58`, pull request 342). The required check `test` failed at 22:03:46, the mend
+  task began at 22:04:11, and the revert was on main at 22:12:28: 12 min 42 s after the push, where
+  the first trial took 50 minutes. The revert was proven by an earlier commit, so no check ran for it
+  on this machine. The longest part was the forge's rerun, 5 min 23 s; its first job had failed again
+  after 2 min 49 s, and the rest of the wait could not change the answer
+  ([delivery.md](delivery.md#when-the-target-branch-is-red) has each part).
 - **What it cannot do:** when several commits could be the cause and the failure shows on Windows
   only, a check on this machine cannot tell them apart, and the gate `mend` asks.
 - **What a red browser suite does:** it is not a required check. It opens an issue and starts no
@@ -1137,3 +1173,65 @@ the review's findings. It costs one more run of the checks for each implement ro
 here. To turn it off, write `review` for `early_checks` in the `to:` of `implement` in
 `factory/factory.yaml`. It has run in tests only, on local repositories with a fake forge; no
 task of this repository has gone through it yet.
+
+## The gate `blocked`: a decision given there reaches the review
+
+On 2026-12-24 a review of task t-t65xtr (ticket I-326) found one criterion without independent proof
+and wrote that a person should run the timing or accept the author's record. The implementer asked at
+the gate `blocked`, and the answer was `go-on` with the text "accept the recorded timings as meeting
+AC2". The next review asked for the same thing again, because nothing it reads told it of the
+decision. That cost another round of implement and review and a message by hand. The request for the
+fix was wrong about what the reviewer reads: it wanted the decision in the implementer's summary,
+which a reviewer never sees. So the runtime now puts the question and the answer into the prompt of
+every later review, from the event log ([review.md](review.md#the-review-stage)), and
+`factory/stages/review.md` says that such an answer settles the question it answers and that one
+which contradicts the request is reported as a high finding. The implementer's summary names the
+decision too, for the people who read it. It has run in tests only: no review of a task has had such
+a section yet.
+
+## Budgets are not measured on a task
+
+On 2026-12-24 a check of the stage `implement` that measures the four budgets of `guarantees.yaml` on
+every task was built, tried by hand on this machine, and taken out before it landed. No task ran it.
+
+- **Beside other work the reading is no verdict.** With nothing changed under `src/`, `task-time` was
+  5,974 ms of 5,000 in one run and 1,624 ms a moment later. In seven rounds of all four budgets, at
+  load averages of 30 to 73, each was kept; a round took 43 to 66 seconds with the build.
+- **Alone it costs too much.** With the whole work pool (`ofs exec --weight all`) `task-time` was
+  523 ms, in one round. That round waited 301 seconds for the pool to empty, and a stage of another
+  task had waited 190 seconds when it ended. Every round of every task would have paid that, for a
+  reading that decides nothing.
+- **Where the budgets are measured:** in the daily run on the forge, which opens an issue for a
+  broken one; the factory polls it and starts a task ([stress.md](stress.md#on-a-schedule)).
+- **A measure that needs the machine to itself** takes the whole work pool with
+  `ofs exec --weight all`; [guarantees.md](guarantees.md#from-a-factory) says what that does not cover.
+- **What came of it:** `scripts/startup-time.mjs` gave the time of a command that failed as if it had
+  run. It fails now.
+
+## A red browser suite starts a task: built, not run on the forge
+
+On 2026-12-24 pull request 334 added a state to the task page that the list the browser test compares
+with did not have. The browser suite is not a required check, so nothing stopped it: the suite was
+red on main from e594707d (21:04 UTC) to 0a3f6f80 (23:50 UTC), over 14 finished runs, until a person
+looked, and pull request 354 mended it. The workflow had said so, in issue 321. But that issue had no
+label, so the poll never saw it; it held a line and a link for each red run; and nothing closed it, so
+it had stayed open through the green runs before.
+
+The workflow now writes the issue as a request with the label `factory`, comments on it while the
+suite stays red, and closes it when the suite is green
+([quality.md](quality.md#a-red-browser-suite-starts-a-task)). So "opens an issue and starts no task",
+further up, no longer holds. It has run in tests only, against a fake forge: no red run on main has
+opened such an issue yet. The nightly exploration (`.github/workflows/bombadil.yml`) is left as it
+was: it opens no issue, and its findings are in another form than a test report.
+
+## Budgets are measured after a landing
+
+Since 2026-12-24 this factory has the automation `after-landing`
+([guarantees.md](guarantees.md#this-repositorys-own-factory)): it measures the four budgets on each
+commit that landed and starts a task for a broken one, beside the daily run on the forge. Its command
+was run by hand against this repository's commits in a scratch home, at load averages of 47 to 60. The
+look at `8b09449d`, just landed on `d5d6dff1`, took 55 seconds: 16 for the install and the build, 38
+for the measure. All four budgets were kept, so it listed nothing. The look after it, with nothing new,
+measured nothing and took under a second. A scratch home has a work pool of its own, so the measure
+was not alone on the machine there. The automation has not yet run on the home of this factory, and
+no task has come from it.

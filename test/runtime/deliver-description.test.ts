@@ -22,7 +22,15 @@ import {
   writeDeliverFactory,
 } from "../helpers/delivery.js";
 import { createsPr, NO_OPEN_PR } from "../helpers/fake-gh.js";
-import { cli, fakeDrivers, present, taskIdFrom, useTemp } from "./helpers.js";
+import {
+  cli,
+  fakeDrivers,
+  present,
+  taskIdFrom,
+  useTemp,
+  type CliRun,
+  saysOf,
+} from "./helpers.js";
 
 // The tests run beside each other: most of their time is spent waiting for programs.
 const temp = useTemp("file");
@@ -121,6 +129,7 @@ async function setup(options: SetupOptions) {
   const gh = setupGh(temp("gh"), home, [NO_OPEN_PR, createsPr(PR_URL)]);
   const drivers = fakeDrivers(rules(options.deliver));
   return {
+    registered,
     home,
     factory,
     remote,
@@ -187,6 +196,64 @@ const DELIVERS: FakeRule[] = [
   { kind: "stage", stage: "deliver", reply: reply.done(deliverOutputs()) },
 ];
 
+/** A task that ran to its end, and what `ofs run` said of it. */
+interface Ran {
+  s: Awaited<ReturnType<typeof setup>>;
+  run: CliRun;
+}
+
+/** One such task, run when the first test asks for it, for tests that only read what it left. */
+function ranOnce(options: SetupOptions): () => Promise<Ran> {
+  let made: Promise<Ran> | undefined;
+  const make = async () => {
+    const s = await setup(options);
+    return { s, run: await cli(["run", "Add a greeting."], s.opts) };
+  };
+  return async () => {
+    made ??= make();
+    const { s, run } = await made;
+    expect(s.registered.code, s.registered.out + s.registered.err).toBe(0);
+    return { s, run };
+  };
+}
+
+/** A task without a ticket, in a factory that names a tracker and a tag of its own. */
+const withoutTicket = ranOnce({ deliver: DELIVERS, taskTag: "acme-task" });
+
+/**
+ * Two answers the runtime does not take, each for a reason of its own, and then a good one: the
+ * turn of the first changed files, and the second names a function that is not there.
+ */
+const refusedTwice = ranOnce({
+  deliver: [
+    {
+      kind: "stage",
+      stage: "deliver",
+      attempt: 1,
+      // An agent that "just fixes one thing" while writing the description, and commits it.
+      reply: (turn) => {
+        writeFileSync(join(turn.cwd, "sneak.js"), "export const x = 1;\n");
+        git(turn.cwd, "add", ".");
+        git(turn.cwd, "commit", "-q", "-m", "sneaked in");
+        return reply.done(deliverOutputs());
+      },
+    },
+    {
+      kind: "stage",
+      stage: "deliver",
+      attempt: 2,
+      reply: reply.done(
+        deliverOutputs({
+          keyFunctions: [
+            { path: "greet.js", name: "farewell", why: "not in the file" },
+          ],
+        }),
+      ),
+    },
+    ...DELIVERS,
+  ],
+});
+
 describe("the description of a delivered pull request", BESIDE, () => {
   it("holds every section in order, with the ticket and the review", async () => {
     const s = await setup({ deliver: DELIVERS });
@@ -196,7 +263,7 @@ describe("the description of a delivered pull request", BESIDE, () => {
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
     // The confirmation names the task's ticket key beside its id (decision 403).
-    expect(run.out).toContain(`task ${taskId} (ticket OFS-13) completed`);
+    expect(run.out).toMatch(saysOf(taskId, "(ticket OFS-13) completed"));
     const body = bodyOf(s.gh);
     expect(headings(body)).toEqual([
       "## Summary",
@@ -230,8 +297,7 @@ describe("the description of a delivered pull request", BESIDE, () => {
   });
 
   it("ends with the tag the factory names, and the task's id", async () => {
-    const s = await setup({ deliver: DELIVERS, taskTag: "acme-task" });
-    const run = await cli(["run", "Add a greeting."], s.opts);
+    const { s, run } = await withoutTicket();
     expect(run.err).toBe("");
     const body = bodyOf(s.gh);
     expect(body.endsWith(`\n\nacme-task: ${taskIdFrom(run.out)}\n`)).toBe(true);
@@ -255,16 +321,14 @@ describe("the description of a delivered pull request", BESIDE, () => {
   });
 
   it("has no ticket line for a task without a key", async () => {
-    const s = await setup({ deliver: DELIVERS });
-    const run = await cli(["run", "Add a greeting."], s.opts);
+    const { s, run } = await withoutTicket();
     expect(run.err).toBe("");
     expect(bodyOf(s.gh)).not.toContain("Jira:");
   });
 
   // The factory writes no instructions for the outputs: the runtime says what each one is for.
   it("is asked for by the runtime's own section of the stage's prompt", async () => {
-    const s = await setup({ deliver: DELIVERS });
-    const run = await cli(["run", "Add a greeting."], s.opts);
+    const { s, run } = await withoutTicket();
     const taskId = taskIdFrom(run.out);
     const prompt = promptOf(s.home, s.factory, taskId, "deliver");
     for (const part of [
@@ -301,31 +365,10 @@ describe("a ticket key the pattern refuses", BESIDE, () => {
 
 describe("an output the runtime does not accept", BESIDE, () => {
   it("names a key function the delivered commit does not hold and asks again", async () => {
-    const s = await setup({
-      deliver: [
-        {
-          kind: "stage",
-          stage: "deliver",
-          attempt: 1,
-          reply: reply.done(
-            deliverOutputs({
-              keyFunctions: [
-                { path: "greet.js", name: "farewell", why: "not in the file" },
-              ],
-            }),
-          ),
-        },
-        {
-          kind: "stage",
-          stage: "deliver",
-          reply: reply.done(deliverOutputs()),
-        },
-      ],
-    });
-    const run = await cli(["run", "Add a greeting."], s.opts);
+    const { s, run } = await refusedTwice();
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     const events = logOf(s.home, s.factory, taskId);
     const failed = present(
       events.find((e) => e.type === "deliver.failed"),
@@ -338,7 +381,7 @@ describe("an output the runtime does not accept", BESIDE, () => {
       failed.type === "deliver.failed" ? failed.payload.reason : "";
     expect(reason).toContain('"farewell" in "greet.js"');
     expect(reason).toContain("whole word");
-    // The second attempt was accepted, and only then was anything pushed.
+    // A later attempt was accepted, and only then was anything pushed.
     expect(events.filter((e) => e.type === "deliver.pushed")).toHaveLength(1);
     expect(bodyOf(s.gh)).toContain("- greet.js:1 — greet: returns");
   });
@@ -352,17 +395,13 @@ describe("an output the runtime does not accept", BESIDE, () => {
           attempt: 1,
           reply: reply.done(deliverOutputs({ approach: "x".repeat(1501) })),
         },
-        {
-          kind: "stage",
-          stage: "deliver",
-          reply: reply.done(deliverOutputs()),
-        },
+        ...DELIVERS,
       ],
     });
     const run = await cli(["run", "Add a greeting."], s.opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     const rejected = logOf(s.home, s.factory, taskId).filter(
       (e) => e.type === "output.rejected",
     );
@@ -375,30 +414,8 @@ describe("an output the runtime does not accept", BESIDE, () => {
 
 describe("a delivering stage's turn that changes files", BESIDE, () => {
   it("is undone and rejected, and the commit pushed is the one the review saw", async () => {
-    const s = await setup({
-      deliver: [
-        {
-          kind: "stage",
-          stage: "deliver",
-          attempt: 1,
-          // An agent that "just fixes one thing" while writing the description, and commits it.
-          reply: (turn) => {
-            writeFileSync(join(turn.cwd, "sneak.js"), "export const x = 1;\n");
-            git(turn.cwd, "add", ".");
-            git(turn.cwd, "commit", "-q", "-m", "sneaked in");
-            return reply.done(deliverOutputs());
-          },
-        },
-        {
-          kind: "stage",
-          stage: "deliver",
-          reply: reply.done(deliverOutputs()),
-        },
-      ],
-    });
-    const reviewed = await cli(["run", "Add a greeting.", "--detach"], s.opts);
-    const taskId = taskIdFrom(reviewed.out);
-    const run = await cli(["resume", taskId], s.opts);
+    const { s, run } = await refusedTwice();
+    const taskId = taskIdFrom(run.out);
     expect(run.err).toBe("");
     expect(run.out).toContain("completed");
     const events = logOf(s.home, s.factory, taskId);

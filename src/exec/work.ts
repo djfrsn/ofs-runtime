@@ -13,7 +13,7 @@ import { newEvent, type EventContext, type NewEvent } from "./events.js";
 /** How many units a command asks for: a count, or the whole pool. `0`: not through the pool. */
 export type Weight = number | "all";
 
-/** The variable a command under the pool is given: the units it was granted (1104). */
+/** The variable a command under the pool is given: the units it was granted (1195). */
 export const UNITS_ENV = "OFS_UNITS";
 
 /** One command that holds units, as a waiter is told about it. */
@@ -74,7 +74,7 @@ export function readWeight(value: unknown): Weight | undefined {
 }
 
 /**
- * The weight a stage declares (1101): of its check number `check`, or without one of
+ * The weight a stage declares (1192): of its check number `check`, or without one of
  * its command (`x-ofs.run`). Left out, and for anything `ofs validate` would refuse, 1.
  */
 export function declaredWeight(ext: unknown, check?: number): Weight {
@@ -97,7 +97,7 @@ export function declaredWeight(ext: unknown, check?: number): Weight {
 export interface PausableLimits extends TurnLimits {
   /**
    * Milliseconds since `since` that the turn must not be charged for: the time its task's
-   * commands waited for the machine's work pool (1102). Absent: none.
+   * commands waited for the machine's work pool (1193). Absent: none.
    */
   paused?: (since: number) => number;
 }

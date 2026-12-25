@@ -33,7 +33,14 @@ import {
   register,
   started,
 } from "./factory-source-helpers.js";
-import { gitIn, personEnv, present, useTemp, writeFactory } from "./helpers.js";
+import {
+  gitIn,
+  personEnv,
+  present,
+  useTemp,
+  writeFactory,
+  saysOf,
+} from "./helpers.js";
 
 const temp = useTemp();
 
@@ -87,7 +94,7 @@ describe("the checkout around a factory read from a branch", () => {
 
     const done = await m.run(["answer", task.gateId, "approve"]);
     expect(done.code, done.err).toBe(0);
-    expect(done.out).toContain(`task ${task.taskId} completed`);
+    expect(done.out).toMatch(saysOf(task.taskId, "completed"));
     expect(existsSync(worker)).toBe(true);
   });
 

@@ -18,6 +18,7 @@ const Message = z.object({
   sentAt: z.string(),
   from: z.string(),
   deliveredAt: z.string().optional(),
+  duringTurn: z.literal(true).optional().catch(undefined),
 });
 
 const Messages = z.object({
@@ -74,6 +75,18 @@ const ENDED = new Set(["completed", "failed", "cancelled"]);
 const waits = (task: TaskData, message: MessageData) =>
   message.deliveredAt === undefined && !ENDED.has(task.status);
 
+/** Whether that worker is at work on a stage of the task. */
+function inTurn(task: TaskData, to: string): boolean {
+  const last = task.stageVisits.at(-1);
+  return (
+    task.runtimeAlive &&
+    task.status === "running" &&
+    (task.holds?.length ?? 0) === 0 &&
+    last?.worker === to &&
+    last.endedAt === undefined
+  );
+}
+
 /** The messages no completed turn has carried yet, while the task goes on. */
 export const waitingOf = (task: TaskData, { messages }: MessagesData) =>
   messages
@@ -81,7 +94,11 @@ export const waitingOf = (task: TaskData, { messages }: MessagesData) =>
     .map(({ id, text, from, to }) => ({
       id,
       text,
-      when: `${from} to ${to} · goes with its next prompt`,
+      when: `${from} to ${to} · ${
+        inTurn(task, to)
+          ? "goes into its turn where it can take it, else with its next prompt"
+          : "goes with its next prompt"
+      }`,
     }));
 
 /** The rows of the messages that are settled, each at the time it was sent. */
@@ -90,7 +107,7 @@ export const messageRows =
   (task, now) =>
     messages
       .filter((message) => !waits(task, message))
-      .map(({ id, text, from, to, sentAt, deliveredAt }) => ({
+      .map(({ id, text, from, to, sentAt, deliveredAt, duringTurn }) => ({
         at: sentAt,
         entries: [
           {
@@ -101,7 +118,7 @@ export const messageRows =
             note: `${from} to ${to} · ${
               deliveredAt === undefined
                 ? "not delivered: the task ended first"
-                : `delivered ${ago(deliveredAt, now)}`
+                : `delivered ${ago(deliveredAt, now)}${duringTurn ? ", during the turn" : ""}`
             }`,
           } as const,
         ],
@@ -111,13 +128,7 @@ export const messageRows =
 export function deliveryWords(task: TaskData, to: string): string {
   if (!task.runtimeAlive)
     return "No runner is alive: it waits for one, and goes with the worker's next prompt.";
-  const last = task.stageVisits.at(-1);
-  const working =
-    task.status === "running" &&
-    (task.holds?.length ?? 0) === 0 &&
-    last?.worker === to &&
-    last.endedAt === undefined;
-  return working
-    ? "Goes with the worker's next prompt. A turn under way ends first."
+  return inTurn(task, to)
+    ? "Goes into the turn under way where the agent can take it, else with the worker's next prompt."
     : "Goes with the worker's next prompt, if the task gives it one.";
 }

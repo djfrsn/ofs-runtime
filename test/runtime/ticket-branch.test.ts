@@ -170,9 +170,9 @@ describe("the branch of a task with a ticket key", () => {
     // No branch named after the task id alone was made.
     expect(gitIn(s.checkout, "branch", "--list", `ofs/${taskId}`)).toBe("");
 
-    // The gate the run stopped at names the key beside the task id, as the inbox does.
+    // The gate the run stopped at names the task with its key, as the inbox does.
     expect(run.out).toContain(
-      `task ${taskId} (ticket ${KEY}) / stage implement`,
+      `task ${taskId} "the slice" (ticket ${KEY}) / stage implement`,
     );
 
     // The run that finishes the task says where the result is, by the recorded branch.

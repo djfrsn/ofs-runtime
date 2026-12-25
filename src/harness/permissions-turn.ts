@@ -18,10 +18,16 @@ import {
 } from "./permissions.js";
 import { evaluatePermission } from "./permissions-decide.js";
 import { readsSavedOutput } from "./permissions-saved.js";
+import {
+  namingScratch,
+  onlyBeside,
+  withScratch,
+} from "./permissions-scratch.js";
 
 /**
- * `full`: the policy alone decides (a stage's work). `no-changes`: no edit, delete or move (the
- * turn of a review stage or of a delivering stage). `read-only`: read and search inside the
+ * `full`: the policy alone decides (a stage's work). `no-changes`: no edit, delete or move but in
+ * the task's scratch folder and the machine's temporary folder (the turn of a review stage, of a
+ * delivering stage or of a read-only one). `read-only`: read and search inside the
  * workspace, nothing else (a turn that picks an edge, decides a gate or judges).
  */
 type TurnAccess = "full" | "no-changes" | "read-only";
@@ -35,6 +41,10 @@ interface TurnOfRequest {
   review?: boolean | undefined;
   deliver?: boolean | undefined;
   readOnly?: boolean | undefined;
+  /** The task's scratch folder, when the turn has one. */
+  scratch?: string | undefined;
+  /** The `TMPDIR` the machine's config gives the agent, which wins over the scratch folder. */
+  tmpdir?: string | undefined;
 }
 
 const READ_ONLY_KINDS: ReadonlySet<TurnKind> = new Set([
@@ -87,7 +97,9 @@ function turnDenial(
   const access = turnAccess(turn);
   if (access === "full") return undefined;
   if (access === "no-changes")
-    return CHANGE_KINDS.has(query.kind) ? noChangesWhy(turn) : undefined;
+    return CHANGE_KINDS.has(query.kind) && !onlyBeside(query)
+      ? noChangesWhy(turn)
+      : undefined;
   if (turn.kind === "stage") return undefined;
   return READ_KINDS.has(query.kind) && inside() ? undefined : WHY[turn.kind];
 }
@@ -101,12 +113,29 @@ function turnDenial(
  * A read of a file in it is allowed where the policy would allow the same read inside the
  * workspace, in every kind of turn: the output is what the agent's own tool gave it. A deny rule
  * that matches the read still wins.
+ *
+ * A stage's turn may also work in the task's scratch folder and the machine's temporary folder
+ * (`permissions-scratch.ts`), and a refusal for where a request reaches names the first.
  */
 export function decideTurnPermission(
   policy: PermissionPolicy,
-  query: PermissionQuery,
+  asked: PermissionQuery,
   turn: TurnOfRequest,
   savedOutput?: string,
+): PermissionDecision {
+  const query = withScratch(
+    asked,
+    turnAccess(turn) === "read-only" ? undefined : turn.scratch,
+    turn.tmpdir,
+  );
+  return namingScratch(decide(policy, query, turn, savedOutput), policy, query);
+}
+
+function decide(
+  policy: PermissionPolicy,
+  query: PermissionQuery,
+  turn: TurnOfRequest,
+  savedOutput: string | undefined,
 ): PermissionDecision {
   const saved = readsSavedOutput(query, savedOutput);
   const denied = turnDenial(

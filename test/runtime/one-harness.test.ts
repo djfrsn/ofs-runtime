@@ -1,7 +1,7 @@
 /**
  * The invariant: a person who has ONE supported agent set up (Claude Code, Codex or OpenCode)
  * and nothing else can run a factory with every default, and writes nothing but the home's env
- * file to say which (decisions 884, 735 and -2).
+ * file to say which (decisions 940, 772 and -2).
  *
  * The static part is `one-harness-defaults.test.ts`. This is the smoke test: once per built-in
  * harness, the sample factory of the README's quickstart from the request to its end, through
@@ -32,7 +32,7 @@ import {
   oneAgentEnv,
   ranOn,
   runSample,
-  SAMPLE,
+  sampleFactory,
   temp,
   variableOf,
   type Agent,
@@ -117,7 +117,7 @@ describe.concurrent("a machine with one agent only", () => {
     // No program of another agent on PATH, whatever the machine that runs the test has.
     const opts = { home, env: { PATH: temp("empty") } };
     const registered = await cli(
-      ["register", SAMPLE, "--checkout", `example/demo-app=${repo}`],
+      ["register", sampleFactory(), "--checkout", `example/demo-app=${repo}`],
       opts,
     );
     expect(registered.code, registered.out + registered.err).toBe(0);
@@ -147,7 +147,7 @@ describe.concurrent("a machine with one agent only", () => {
       "defaultHarness: claude-code\n",
     );
     await cli(
-      ["register", SAMPLE, "--checkout", `example/demo-app=${repo}`],
+      ["register", sampleFactory(), "--checkout", `example/demo-app=${repo}`],
       older,
     );
     expect((await cli(["doctor"], older)).out).toContain(

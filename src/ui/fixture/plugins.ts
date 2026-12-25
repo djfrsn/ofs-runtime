@@ -314,8 +314,9 @@ export async function makePlugins(
     signal: new AbortController().signal,
     log: () => undefined,
   };
-  await deliverPending(shop, options);
-  await deliverPending(docs, options);
+  await Promise.all(
+    [shop, docs].map((factory) => deliverPending(factory, options)),
+  );
   await uninstallPlugin(GONE.id, env);
 
   const store = ExtensionStore.open(shop.id, env);

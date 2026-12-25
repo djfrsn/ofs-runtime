@@ -7,7 +7,12 @@ import { FakeAgent, reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { normalizeEvents } from "../../src/exec/log.js";
 import { rebuildTaskState } from "../../src/exec/rebuild.js";
 import { Store } from "../../src/exec/store.js";
-import { drive, useTempHome, type ScriptedAnswer } from "./helpers.js";
+import {
+  drive,
+  promptsWithoutScratch,
+  useTempHome,
+  type ScriptedAnswer,
+} from "./helpers.js";
 import { sampleFactory, sampleScript } from "./sample.js";
 
 const ctx = useTempHome();
@@ -69,26 +74,42 @@ interface Scenario {
 }
 
 /** An event as `normalizeEvents` gives it: numbered, its other fields kept as they are. */
-const NumberedEvent = z.looseObject({ n: z.number() });
+const NumberedEvent = z.looseObject({
+  n: z.number(),
+  payload: z.looseObject({}),
+});
+
+/**
+ * The digest of a kept text that names a gate's id, which `normalizeEvents` has written as `G1`:
+ * ids are random, so it differs from run to run. The text itself and its size are still compared.
+ */
+const GATE_TEXT_DIGEST =
+  /"sha256":"[0-9a-f]{64}",(?="size":\d+,"text":"(?:[^"\\]|\\.)*`G\d+`)/g;
 
 /**
  * What must survive a crash: everything except runner bookkeeping, error records and
  * `turn.started`. A crash mid-turn leaves a `turn.started` without its `turn.completed`; the turn
  * is asked again and writes a second one, which `startedTurns` counts.
  */
-function comparable(events: OfsEvent[]): unknown[] {
-  return normalizeEvents(
-    events.filter(
-      (e) =>
-        !e.type.startsWith("runner.") &&
-        e.type !== "error" &&
-        e.type !== "turn.started",
-    ),
-  ).map((e) => {
+function comparable(events: OfsEvent[], store: Store): unknown[] {
+  const kept = events.filter(
+    (e) =>
+      !e.type.startsWith("runner.") &&
+      e.type !== "error" &&
+      e.type !== "turn.started",
+  );
+  // A prompt is compared as its text, not by digest and size.
+  const texts = promptsWithoutScratch(kept, store).map((text) =>
+    text?.replaceAll(/gate's id is `[^`]+`/g, "<gate>"),
+  );
+  return normalizeEvents(kept).map((e, at) => {
     const { n: _n, ...rest } = NumberedEvent.parse(e);
+    if (texts[at] !== undefined) rest.payload["prompt"] = texts[at];
     // Each scenario's factory has its own name, so `task.created` records another digest.
     return JSON.parse(
-      JSON.stringify(rest).replace(/,?"factoryDigest":"[0-9a-f]{64}"/, ""),
+      JSON.stringify(rest)
+        .replace(/,?"factoryDigest":"[0-9a-f]{64}"/, "")
+        .replaceAll(GATE_TEXT_DIGEST, ""),
     );
   });
 }
@@ -150,6 +171,7 @@ async function runScenario(name: string, crash: Scenario) {
     steps,
     calls,
     events,
+    comparable: comparable(events, store),
     rebuilt: rebuildTaskState(events),
     stored: store.taskState(task.id),
   };
@@ -181,7 +203,7 @@ describe("crash at every step", () => {
     const baseline = await runScenario("baseline", {});
     expect(baseline.outcome.status).toBe("completed");
     expect(baseline.rebuilt).toEqual(baseline.stored);
-    const expected = comparable(baseline.events);
+    const expected = baseline.comparable;
     const totalSteps = baseline.steps;
     const totalCalls = baseline.calls;
     expect(totalSteps).toBeGreaterThan(30);
@@ -192,7 +214,7 @@ describe("crash at every step", () => {
       const run = await runScenario(`after-step-${n}`, { afterStep: n });
       expect(run.crashed, `crash after step ${n}`).toBe(true);
       expect(run.outcome.status, `crash after step ${n}`).toBe("completed");
-      expect(comparable(run.events), `crash after step ${n}`).toEqual(expected);
+      expect(run.comparable, `crash after step ${n}`).toEqual(expected);
       expect(run.rebuilt, `crash after step ${n}`).toEqual(run.stored);
       // The resumed runner took over the dead runner's lease, and said so in the log (after the
       // last step the task is already complete and nothing is resumed).
@@ -208,7 +230,7 @@ describe("crash at every step", () => {
       expect(run.outcome.status, `crash in turn ${k}`).toBe("completed");
       // The turn in flight was issued again: one more call than the baseline.
       expect(run.calls, `crash in turn ${k}`).toBe(totalCalls + 1);
-      expect(comparable(run.events), `crash in turn ${k}`).toEqual(expected);
+      expect(run.comparable, `crash in turn ${k}`).toEqual(expected);
       expect(run.rebuilt, `crash in turn ${k}`).toEqual(run.stored);
       // The turn that died was announced, and announced again when it was asked again.
       expect(startedTurns(run.events), `crash in turn ${k}`).toBe(
@@ -221,7 +243,7 @@ describe("crash at every step", () => {
       expect(run.crashed, `crash after turn ${k}`).toBe(true);
       expect(run.outcome.status, `crash after turn ${k}`).toBe("completed");
       expect(run.calls, `crash after turn ${k}`).toBe(totalCalls + 1);
-      expect(comparable(run.events), `crash after turn ${k}`).toEqual(expected);
+      expect(run.comparable, `crash after turn ${k}`).toEqual(expected);
       expect(run.rebuilt, `crash after turn ${k}`).toEqual(run.stored);
       expect(startedTurns(run.events), `crash after turn ${k}`).toBe(
         totalCalls + 1,

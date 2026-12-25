@@ -25,6 +25,7 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `permissions-paths.ts` | The paths a request names, and whether they are inside the workspace. |
 | `permissions-text.ts`, `permissions-line.ts` | Which part of a command line is text and not a command; the reader of the line. |
 | `permissions-saved.ts` | The folder a session's own harness saves long output in. |
+| `permissions-scratch.ts` | The task's scratch folder and the machine's temporary folder: which requests stay in them, and what a refusal says of the first. |
 | `permissions-answer.ts` | The answer the agent is given, and what is recorded of it. |
 | `capabilities.ts` | `checkCapabilities` (before a run) and the `initialize` check (at session start). |
 | `session-table.ts` | `MemorySessionTable`, an in-memory `SessionTable` for tests. |
@@ -104,7 +105,7 @@ An adapter is data, keyed by `harness.type`:
 | `command`, `args` | How to start the agent. `command` is looked up on `PATH` unless absolute. |
 | `env` | Extra variables for the agent process. |
 | `stripEnv` | Variable names removed from the agent's environment. In the machine config also `true` (the default billing keys) or `false` (strip nothing). |
-| `capabilities` | `loadSession`, `mcp: { stdio, http, sse }`, `modelSelection`, `reasoningLevel`, `permissionRequests`, `hooks` (formats; none in this version). |
+| `capabilities` | `loadSession`, `mcp: { stdio, http, sse }`, `modelSelection`, `reasoningLevel`, `permissionRequests`, `hooks` (formats; none in this version). A preset also declares `steering` ([below](#a-message-during-a-turn)), which is no setting. |
 | `modelVia`, `reasoningVia` | `{ configOptions: [ids], category?, env? }`: the ACP config option ids (then category) to set, or an environment variable for the process. |
 | `systemPrompt` | `meta`: the worker prompt goes in `_meta.systemPrompt.append` on `session/new` and `session/load`. `prompt`: it is prepended to the first prompt of a new session. |
 | `sessionMeta` | Merged into `_meta` of `session/new` and `session/load`. |
@@ -130,6 +131,33 @@ adapters:
     args: [--experimental-acp]
     capabilities: { loadSession: true, permissionRequests: true, mcp: { stdio: true } }
 ```
+
+## A message during a turn
+
+A turn can be handed a message while it runs (`TurnRequest.onSteerable`, `src/harness/steering.ts`).
+The driver sends it as `_session/steering`, a request outside the protocol's pages that the three
+agents share, and asks the agent to leave the message to the runtime when no turn is running
+(`idleBehavior: promptRequired`). The answer says whether the message went into the turn
+(`injected`). The turn's one `session/prompt` is then answered after it, so the turn's text, usage,
+cost, limits, cut and permission rules are those of the whole turn, and nothing is added up.
+
+It is used when the adapter declares `steering` and the agent reports `_meta.steering.supported` at
+`initialize`: an older version of an agent is asked nothing. The three presets declare it. An adapter
+added by configuration does not, and there is no key for it. A message counts as not taken when the
+agent says it has no turn for it, fails the request (with an error, or with `failed` as its answer),
+or gives no answer within the grace of a cancel (10 s) after the turn ended. An agent that fails the
+request is not asked again in that turn; one with no turn for it is, while the turn runs. A message
+that was not taken when the turn ends goes by the rule for an agent that cannot
+([`execution.md`](execution.md#a-persons-message-to-a-running-task)). One that starts a turn of its own with the message has that turn cancelled.
+
+What each agent did on 2026-12-24, in real sessions (a turn that ran `sleep 15` and then another
+command, and one that wrote a long reply with no tool):
+
+| Agent | `_session/steering` during the command | The same during the last reply | A second `session/prompt` during the command |
+| --- | --- | --- | --- |
+| Claude Code (`claude-agent-acp` 0.118.1) | Used in the turn's reply, after the command; one answer, with the whole usage | A second cycle; the prompt was answered after it | Taken in after the command; the first prompt was answered there with a usage of zeros, the second at the end |
+| Codex (`codex-acp` 2.16.1) | The same | The prompt was answered with the usage of two model calls; the model wrote nothing about the message | Waited for the turn to end, then ran as a turn of its own |
+| OpenCode 2.5.1 | The same | A second cycle; the prompt was answered after it | Refused: "Session already has an active ACP prompt" |
 
 ## Environment
 
@@ -263,7 +291,7 @@ decision 440). When the agent offers the option, nothing changes: the level is s
 checked as above, and a word the option does not list is still refused. When it offers none, or refuses a level its own list still showed (it takes the option away a
 moment after the model changes), the
 turn runs with the level from the environment, the `config` event says `via: "env"`, and the
-turn reports the worker's level as `selected` (decision 799): it is the level the
+turn reports the worker's level as `selected` (decision 847): it is the level the
 runtime passed, which the agent does not confirm, so a mistyped level is not caught for such
 a model. An adapter without `reasoningVia.env` refuses the turn as before.
 
@@ -361,8 +389,9 @@ that had already ended.
 Where `ps` is missing or does not take `-A -o` (a slim Linux image), only the agent's process group
 is ended.
 
-When an agent exits while its runner lives, by itself or because the runner closed it, the watch ends
-what is left of its process group and nothing outside it, and kills what has not ended after about
+When an agent exits while its runner lives, by itself or because the runner closed it, the watch asks
+whether anything is left in its process group, without `ps`, and is done when nothing is. Else it ends
+what is left of that group and nothing outside it, and kills what has not ended after about
 half a second.
 
 **On Windows** the watch is a small program that holds the agent in a job object
@@ -504,7 +533,9 @@ rules:
 
 A request is `inside` when every path it names is inside the workspace (after resolving
 symlinks); paths are the tool call's locations and path fields, and for commands the words
-that look like paths (absolute, `~`, `..`). The default policy:
+that look like paths (absolute, `~`, `..`). For a turn of a stage, the task's scratch folder and
+the machine's temporary folder count as inside too ([below](#the-scratch-folder)). The default
+policy:
 
 - allow `read`/`search` inside, and `edit`/`delete`/`move` inside;
 - allow `execute`, `fetch`, `think`, and `other` tools named `mcp__*` (the worker's MCP servers);
@@ -522,12 +553,12 @@ that look like paths (absolute, `~`, `..`). The default policy:
 - deny `gh pr merge`, `glab mr merge`, any `ofs ... answer` (an agent must not
   answer its own gate, `--as` included; also tools named like `ofs*answer`), `sudo`/`su`. The
   word `answer` counts when it stands alone, not inside a file's name or path, so a test run
-  that names `near-match-answer.test.ts` is allowed (490);
+  that names `near-match-answer.test.ts` is allowed (495);
 - deny destructive commands (`rm`, `mv`, `dd`, `chmod`, `git clean`, `>` and similar) that
   name a path outside the workspace. A word with a shell expansion (`$HOME/x`, `"$(git rev-parse
   --show-toplevel)"`) counts as such a path, because the policy cannot know what it becomes.
   A word does not count merely for one of these expansions, whose value is a number or a set of
-  option letters (decision 983): the special parameters `$?`, `$!`, `$$`, `$#` and
+  option letters (decision 1057): the special parameters `$?`, `$!`, `$$`, `$#` and
   `$-`, and arithmetic `$(( … ))` whose inside holds only digits, blanks, operators, parentheses
   and these parameters. No other expansion is on the list.
   So `npm test > out.txt; echo exit $?` is decided like `npm test > out.txt`. This holds only when
@@ -555,7 +586,7 @@ that look like paths (absolute, `~`, `..`). The default policy:
   command; a search for the words is allowed ([below](#text-in-a-command-line));
 - deny a request that names a path inside the runtime's state folder (`$OFS_HOME` as the
   runtime resolved it, and `~/.ofs` too when `OFS_HOME` points elsewhere), unless the path is
-  inside the session's folder (decision 241). The runtime puts the task's workspace inside
+  inside the session's folder (decision 241) or the task's own scratch folder. The runtime puts the task's workspace inside
   the home (`factories/<id>/workspaces/<task>/<repository>`), and a judge's empty folder and the
   factory folder of a proposal's worktree too; the rest of a proposal's worktree is not the
   session's folder and is refused. What counts as naming a path: for a file tool, every path it
@@ -595,12 +626,12 @@ policy's rules come first unless an override replaced them); `turn`, a rule of
 rule allowed the request and the agent offered no one-time option to allow it with, which refuses
 it. The executor writes both into
 `permission.decided` ([events.md](events.md)), and `ofs show`, `ofs log`, the page of the task and
-Metrics show the reason of a refusal (decision 941).
+Metrics show the reason of a refusal (decision 1012).
 
 #### Text in a command line
 
 The rules about commands look at commands. Two things in a line are text, and no redirect, path or
-subcommand is read out of them (`permissions-text.ts`, decision 942):
+subcommand is read out of them (`permissions-text.ts`, decision 1013):
 
 - the body of a here-document whose reader is not a shell, so that
   `cat > a.mjs <<'EOF'` may write a script that holds `=>`, `$x`, `//` or `"push"`;
@@ -611,7 +642,7 @@ subcommand is read out of them (`permissions-text.ts`, decision 942):
 What a shell would run inside them is no text: a quoted string or an open here-document with a
 substitution (`$(…)` or backticks) is read as before. So is everything outside quotes.
 
-When it is in doubt, the whole line is read as before (decision 943). That is so
+When it is in doubt, the whole line is read as before (decision 1014). That is so
 when the line holds: a shell, `eval`, `xargs`, `parallel` or `ssh` anywhere outside the text; a
 program that runs its input or a file, or writes where its input says (`source`, `make`, `sudo`,
 `crontab`, `patch`, …); a file it both names and starts, by itself or through a program known
@@ -629,7 +660,7 @@ language, and so is a quoted search for them.
 
 Claude Code writes output that is too long for the conversation to a file and tells the agent its
 path. The agent may read that file with its file tool: only that folder, only of the session that
-asks, only reading, links resolved (`permissions-saved.ts`, decision 944). A deny
+asks, only reading, links resolved (`permissions-saved.ts`, decision 1015). A deny
 rule that matches the read still wins, and the read must be one the policy would allow inside the
 workspace.
 
@@ -641,6 +672,35 @@ A folder name over 200 characters is shortened by Claude Code with a hash the ru
 guess, so such a session has no folder to read. Only the `claude-code` preset states this layout
 (`savedOutput`); ACP names no such folder, so for `codex`, `opencode` and any adapter of your own
 such a read is refused as before.
+
+#### The scratch folder
+
+Every task has a scratch folder ([execution.md](execution.md#the-scratch-folder-of-a-task)). In a
+turn of a stage, of any kind of stage, two places outside the workspace are decided as if they were
+inside it (`permissions-scratch.ts`, 1066):
+
+- the task's scratch folder, although it lies in the runtime's home;
+- the machine's temporary folder: `/tmp`, and the one the runner's own environment names.
+
+So a file tool may read and write there, and a command may name them in a redirect, an `rm` or an
+`mv`. Links are resolved first: a link in the scratch folder that leads elsewhere is judged by where
+it leads. In a command, `$OFS_SCRATCH`, `${OFS_SCRATCH}`, `$TMPDIR` and `${TMPDIR}` are read as the
+folders they name in the agent's process, unless the same line also names the variable without the `$`, because it may set it.
+Any other variable, and `$(mktemp -d)`, still counts as outside for a command that writes or
+deletes. Every other rule holds there as anywhere: a push is refused, and so is what a factory's own
+deny rule matches.
+
+The agent's process gets `OFS_SCRATCH`, and `TMPDIR`, `TMP` and `TEMP` that name the
+same folder, so what a tool writes to the system's temporary folder lies in the scratch folder. A
+`TMPDIR` under `adapters.<type>.env` in the machine config wins, and the folder it names is then a
+temporary folder to the rules too. On macOS, `mktemp` without a template, or with `-t`, uses the user's own temporary folder of the
+system before `TMPDIR`: that is allowed, and lies outside the scratch folder.
+
+A refusal of a turn that has the folder ends with `; the task's scratch folder is <path>` when the
+request was refused for the place it reaches or by the rule of the turn's kind. It is in the recorded
+reason. The agent does not always see it: an ACP answer to a permission request carries the chosen option and
+no text, and `claude-agent-acp` tells the model only that permission was refused. That is why the
+stage's prompt names the folder before anything is refused.
 
 #### What the rules do not catch
 
@@ -656,7 +716,7 @@ variable (`c=cancel; ofs $c`), an `eval`, a word split by quotes (`ofs can""cel`
 and an `ofs improve` whose other text holds ` --report`, which reads as the read-only form. The
 older `ofs … answer` rule matches the word `answer` anywhere after the word `ofs`, and `.ofs/`
 holds that word, so it also refuses a command that names an absolute path under `~/.ofs` and then has the word
-alone (`ls ~/.ofs/… answer`). A file named `answer.ts` is no longer refused (490).
+alone (`ls ~/.ofs/… answer`). A file named `answer.ts` is no longer refused (495).
 
 ### The kind of the turn
 
@@ -665,10 +725,10 @@ Before the policy, each request is checked against the kind of the turn it belon
 It is decided per request, not per session or per worker: the scope worker's session lasts the
 whole task, and one worker can staff both a scope and a stage.
 
-| Turn | May | Refused, with the reason the agent is shown |
+| Turn | May | Refused, with the reason that is recorded |
 | --- | --- | --- |
 | `stage` | what the policy allows | nothing more |
-| `stage` of a review stage (`review: true`) | read, search, run commands, under the policy | `edit`, `delete`, `move`: "a review stage's turn does not change files: it reports findings and the implementer makes the changes" |
+| `stage` of a review stage (`review: true`) | read, search, run commands, under the policy; change files in [the scratch folder](#the-scratch-folder) and the machine's temporary folder | elsewhere `edit`, `delete`, `move`: "a review stage's turn does not change files: it reports findings and the implementer makes the changes" |
 | `stage` of a read-only stage (`readOnly: true`, [execution.md](execution.md#turns-that-may-not-change-files)) | the same | `edit`, `delete`, `move`: "this stage is declared read-only (x-ofs.readOnly): its turn writes the stage's outputs, and a later stage makes the change" |
 | `edge` | `read` and `search` with every path inside the workspace, if the policy allows them too | everything else: "a turn that picks the next stage only reads: it does not change files, run commands or use other tools" |
 | `gate` | the same | everything else: "a turn that decides whether a gate opens only reads: …" |
@@ -818,7 +878,8 @@ and none of the errors, which say what this machine refuses to run rather than w
 the files (step 6 of [validation.md](validation.md), 289).
 
 At session start the declared `loadSession` and HTTP/SSE MCP support are compared with
-what `initialize` reports; a mismatch fails the turn with `capability-mismatch`.
+what `initialize` reports; a mismatch fails the turn with `capability-mismatch`. `steering` is not:
+an agent that does not report it only gets its messages between turns.
 
 ## Tests
 

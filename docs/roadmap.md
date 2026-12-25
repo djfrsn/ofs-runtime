@@ -454,7 +454,7 @@ pulled into the first patch (item F9), before anything else of the issue is buil
   device (item U1 stays open). Needed before 0.3-b.
 - **O5. Pre-approved gates:** how an answer given by a run-to target is recorded, so the log and
   the control room never show it as a person's answer to that gate. Needed before 0.3-a.
-  Built as 955.
+  Built as 1029.
 - **O15. The GitHub identities a factory acts as** (see 0.2.5). Decided for this repository:
   the owner's account opens the pull requests and a GitHub App on the owner's account posts the
   reviews. **Decided (2026-12-19):** the shape of the setting as 0.2.5 proposed it, built as
@@ -820,8 +820,8 @@ without touching the worktree; a clean merge is checked and pushed; a conflict g
 implementer with the files named and is reviewed again; nothing is force-pushed. A later review
 is shown the repair without the target's files (decision 423). O13 and O14 are decided
 (decisions 424 and 425). The part that lands a task's pull request through the forge's merge queue is a
-script a factory runs in a command stage ([`delivery.md`](delivery.md#landing), 836,
-786 to 791), **switched on** for this repository's factory on 2026-12-23; it has not
+script a factory runs in a command stage ([`delivery.md`](delivery.md#landing), 892,
+830 to 835), **switched on** for this repository's factory on 2026-12-23; it has not
 run against the real queue yet. The real run with two tasks that met is in [`dogfood.md`](dogfood.md), batches 3 to 5: a clean
 merge by the runtime and a conflict resolved after a `rework`; the runtime's own conflict path
 has had no real run.
@@ -904,7 +904,7 @@ on the page the rebuild replaces. They are named 0.3-a and 0.3-b here; the tag `
 work ([`status.md`](status.md)).
 
 - **Built**, except the rest of E4 named below: [`execution.md`](execution.md#running-to-a-checkpoint),
-  decisions 955 to 962.
+  decisions 1029 to 1036.
 - **Changes.** The factory names checkpoints; each approval says how far the task runs (next
   stage, a checkpoint, the pull request); pre-approvable gates on the way are answered by that
   approval and recorded as such; `iterate` at a checkpoint goes back to its stage with a note.
@@ -1000,7 +1000,8 @@ Not built: `--interrupt`, the `blocked` result, taking a message back, and all o
     stage's result. With `--interrupt`, or the button, the runtime cancels the running turn
     (`session/cancel`, as a cut turn does) and sends the message as the next prompt. An
     interrupted turn is not a cut and uses up no attempt. The steering extension is not used: it
-    is not part of the protocol and the adapters differ.
+    is not part of the protocol and the adapters differ. (Since 2026-12-24 it is, and the message
+    reaches a running turn: `1058`.)
   - **A worker that cannot go on.** A new result, `{ "status": "blocked", "reason": "..." }`. The
     task waits (a new status beside `waiting_gate`), the inbox shows the reason, and the next
     message in the thread continues the same conversation. It uses up no attempt. The standard

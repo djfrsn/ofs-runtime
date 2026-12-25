@@ -57,6 +57,21 @@ function created(payload: Partial<PayloadMap["task.created"]> = {}): OfsEvent {
   });
 }
 
+describe("the name of a task", () => {
+  const named = (payload: Partial<PayloadMap["task.created"]>) =>
+    publishedOf(created(payload))[0]?.task;
+
+  it("is published when it was given, and not when it is text of the request", () => {
+    const given = { ...TASK, name: "Fix login" };
+    expect(named({ name: "Fix login", nameFrom: "given" })).toEqual(given);
+    // A log from before names were derived: every name in it was given.
+    expect(named({ name: "Fix login" })).toEqual(given);
+    expect(named({ name: "A private request", nameFrom: "derived" })).toEqual(
+      TASK,
+    );
+  });
+});
+
 /** The published events without what every one of them carries. */
 function publishedOf(...events: OfsEvent[]) {
   return projectTask(FACTORY, events).map(

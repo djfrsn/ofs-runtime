@@ -77,6 +77,7 @@ export function itemsOf(issues, label) {
     const item = {
       key: `issue-${issue.number}`,
       ticket: `I-${issue.number}`,
+      title: issue.title,
       request: `${issue.title}\n\n${text}\n\nFrom issue ${issue.number}: ${issue.html_url}`,
     };
     if (criteria.length > 0) item.criteria = criteria;

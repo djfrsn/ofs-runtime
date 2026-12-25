@@ -29,6 +29,7 @@ const EXPECTED_TOOLS = [
   "list_factories",
   "list_gates",
   "list_tasks",
+  "rename_task",
   "start_task",
 ];
 
@@ -85,7 +86,7 @@ async function expectStartErrors(mcp: Connected): Promise<void> {
 }
 
 describe("ofs MCP server: tool list", () => {
-  it("offers exactly the start and read tools, none that answers, cancels, retries, registers or configures", async () => {
+  it("offers exactly the start, rename and read tools, none that answers, cancels, retries, registers or configures", async () => {
     const mcp = await connect({ home: temp("home") });
     try {
       const { tools } = await mcp.client.listTools();
@@ -136,7 +137,7 @@ describe("ofs MCP server: tool list", () => {
         const props = Object.keys(tool.inputSchema.properties ?? {});
         for (const p of props)
           expect(p).not.toMatch(/answer|choice|gate|approve|config|autoStart/i);
-        if (tool.name !== "start_task")
+        if (!["start_task", "rename_task"].includes(tool.name))
           expect(tool.annotations?.readOnlyHint, tool.name).toBe(true);
       }
       const startTool = tools.find((t) => t.name === "start_task");

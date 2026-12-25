@@ -156,7 +156,7 @@ describe("what an update changes on a live session", () => {
     expect(session.reasoning).toEqual({ level: "low", source: "selected" });
   });
 
-  // The agent lists no reasoning option for a model its list does not know (799).
+  // The agent lists no reasoning option for a model its list does not know (847).
   it("keeps the worker's level over an update without the option when it is in the environment", () => {
     const viaEnv = mockAdapter("unused", {
       reasoningVia: { configOptions: ["effort"], env: "MOCK_LEVEL_FROM_ENV" },

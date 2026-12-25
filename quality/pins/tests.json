@@ -1,7 +1,7 @@
 {
   "assertions": {
     "test/harness/fixtures/mock-agent.ts": {
-      "type assertion": 4
+      "type assertion": 2
     },
     "test/improve/loop.test.ts": {
       "type assertion": 4
@@ -13,7 +13,7 @@
       "type assertion": 3
     },
     "test/proof/crash.test.ts": {
-      "type assertion": 2
+      "type assertion": 1
     },
     "test/proof/plan.test.ts": {
       "type assertion": 2
@@ -42,7 +42,7 @@
       "anti-slop(no-runtime-typeof)": 1
     },
     "test/harness/fixtures/mock-agent.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
+      "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "eslint(complexity)": 1,
       "eslint(no-underscore-dangle)": 2
     },
@@ -73,7 +73,7 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 3
     },
     "test/proof/crash.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "test/proof/plan.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2

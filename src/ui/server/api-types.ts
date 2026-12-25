@@ -4,12 +4,14 @@
  * every response is the server's clock, which the page uses for ages (so a test clock works).
  */
 
+import type { AgentTime } from "../../model/agent-time.js";
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
 import type {
   LooksFinishedView,
   NearMatchDetail,
   NearMatchView,
 } from "./api/near-match-types.js";
+import type { ListedCounts } from "./api/overview-counts-types.js";
 import type { StepInDetail, StepInRow } from "./api/step-ins-types.js";
 
 export type TaskStatus =
@@ -151,10 +153,16 @@ export interface FactoryCardView {
   id: string;
   name: string;
   repositories: string[];
+  /** By status alone: a held task is under its status, a failed one that a person landed too. */
   counts: Record<TaskStatus, number>;
+  /** The same tasks as the Tasks page lists them; absent from an older server. */
+  listed?: ListedCounts;
   openGates: number;
   cost: { today: CostView; week: CostView };
-  /** Tasks that completed in the last 7 calendar days, today included, and are still completed. */
+  /**
+   * Tasks that ended in the last 7 calendar days, today included, and that the Tasks page lists as
+   * complete: completed, or failed or cancelled and then landed by a person.
+   */
   completedWeek?: number;
   /**
    * What stops this machine from running the factory: 0 when nothing does. Absent when that is not
@@ -309,7 +317,8 @@ export interface InboxCountResponse {
  */
 export interface TaskHoldView {
   /**
-   * `gate-reopened`: a gate's row held an answer the log does not (decision 254).
+   * `gate-reopened`: a gate's row held an answer the log does not (decision 254), or its answer
+   * cancelled the task, which was then retried (1020).
    * `factory-changed`: the factory's files changed since the task started (decision 257).
    */
   kind: string;
@@ -591,47 +600,48 @@ export interface CriteriaProposalView {
   waiting: boolean;
 }
 
+/** A task on its page. Its fields stand by name: a new one goes in its place, not at the end. */
 export interface TaskDetailView
   extends TaskRowView,
     StepInDetail,
     NearMatchDetail {
-  /** The latest criteria the factory proposed for the task; absent when it proposed none. */
-  criteriaProposal?: CriteriaProposalView;
-  /** Where the task's factory was read from; absent for a task created before it was recorded. */
-  factorySource?: FactorySourceView;
-  /** Who created the task. */
-  createdBy?: ActorView;
-  /** How the task was started; absent when its log does not say that it was created. */
-  startedBy?: TaskStartView;
-  request: string;
-  failureReason?: string;
-  position: { scopes: string[]; phase: string; stage?: string };
-  workspace: string;
-  repositories: RepositoryView[];
-  /** Wall time from `task.created` to the terminal event (to now while it has not finished), waiting included. */
-  durationMs: number;
-  visits: Record<string, number>;
-  /** One row per stage visit, in the order the task made them. */
-  stageVisits: StageVisitView[];
-  openGates: GateView[];
+  /** How long the task's agent turns took together, judge turns included. */
+  agentTime: AgentTime;
   /**
    * The gates of the task that were answered, in the order they were opened, each with its
    * answer and who gave it. Absent from a server of a version that does not say.
    */
   answeredGates?: AnsweredGateView[];
-  /** Steps of `x-ofs.finally` that did not succeed (empty when every one did, or there are none). */
-  finallyProblems: FinallyProblemView[];
+  /** Who created the task. */
+  createdBy?: ActorView;
+  /** The latest criteria the factory proposed for the task; absent when it proposed none. */
+  criteriaProposal?: CriteriaProposalView;
   /** The task's recorded decisions, oldest first; absent while it has recorded none. */
   decisions?: DecisionView[] | undefined;
-  eventCount: number;
+  /** The pull request the task delivered; absent until it has one. */
+  delivery?: TaskDeliveryView;
   /** The newest version of each document attached to the task, oldest name first. */
   documents: TaskDocumentView[];
   /** What a command stage listed and could not attach, and why; absent when there is nothing. */
   documentsLeftOut?: DocumentLeftOutView[] | undefined;
-  /** Absent unless a turn is in flight (the task runs and its latest turn has no answer yet). */
-  turnInProgress?: TurnInProgressView;
-  /** The pull request the task delivered; absent until it has one. */
-  delivery?: TaskDeliveryView;
+  /** Wall time from `task.created` to the terminal event (to now while it has not finished), waiting included. */
+  durationMs: number;
+  /**
+   * The reasoning level the task asked for, per role (`ofs run --effort`): the level its
+   * workers of that role run at in place of the configured one. Absent for a task that asked
+   * for none (docs/cli.md).
+   */
+  effort?: Record<string, string>;
+  eventCount: number;
+  /** Where the task's factory was read from; absent for a task created before it was recorded. */
+  factorySource?: FactorySourceView;
+  failureReason?: string;
+  /** Steps of `x-ofs.finally` that did not succeed (empty when every one did, or there are none). */
+  finallyProblems: FinallyProblemView[];
+  /** The last run's findings and how many runs there were; absent for a task without any. */
+  findings?: TaskFindingsView;
+  /** The commit that may hold this failed task's work; absent when none waits for an answer. */
+  nearMatch?: NearMatchView | undefined;
   /**
    * That the last delivery had nothing to deliver: the base, its commit that holds the work, and
    * when. Absent for a task that delivered a pull request.
@@ -642,18 +652,20 @@ export interface TaskDetailView
    * for a task that stands on its own.
    */
   onto?: { task: string; branch: string };
-  /**
-   * The reasoning level the task asked for, per role (`ofs run --effort`): the level its
-   * workers of that role run at in place of the configured one. Absent for a task that asked
-   * for none (docs/cli.md).
-   */
-  effort?: Record<string, string>;
+  openGates: GateView[];
+  position: { scopes: string[]; phase: string; stage?: string };
+  repositories: RepositoryView[];
+  request: string;
   /** An `ofs start` process holds the lock: a task shown as `running` really has one running it. */
   runtimeAlive: boolean;
-  /** The last run's findings and how many runs there were; absent for a task without any. */
-  findings?: TaskFindingsView;
-  /** The commit that may hold this failed task's work; absent when none waits for an answer. */
-  nearMatch?: NearMatchView | undefined;
+  /** One row per stage visit, in the order the task made them. */
+  stageVisits: StageVisitView[];
+  /** How the task was started; absent when its log does not say that it was created. */
+  startedBy?: TaskStartView;
+  /** Absent unless a turn is in flight (the task runs and its latest turn has no answer yet). */
+  turnInProgress?: TurnInProgressView;
+  visits: Record<string, number>;
+  workspace: string;
 }
 
 /** What the last command that declares `findings: true` printed (docs/guarantees.md). */
@@ -1650,6 +1662,8 @@ export interface ImproveResponse {
   proposals: ImproveProposalRowView[];
   /** Why the factory's own files could not be read (the default thresholds then apply). */
   problem?: string;
+  /** Why the signals of plugins were left out of the count, as a sentence without its stop. */
+  pluginProblem?: string;
   /** Set when the factory's state cannot be read: there are no signals, and this says why. */
   unreadable?: { kind: FactoryProblemView["kind"]; message: string };
 }
@@ -1791,4 +1805,10 @@ export interface FrameFactoryView {
 export interface FrameFactoriesResponse {
   now: string;
   factories: FrameFactoryView[];
+}
+
+/** `GET /api/frame/proposals?factory=<id>`: how many proposals of a factory await an answer. */
+export interface FrameProposalsResponse {
+  now: string;
+  open: number;
 }

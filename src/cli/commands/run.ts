@@ -29,11 +29,11 @@ export const runCommand: CliCommand = {
       )
       .option(
         "--criteria <file>",
-        "a text file with the acceptance criteria of the request: a list, numbered or with `-`, or paragraphs separated by a blank line (docs/cli.md). They are recorded with the task as AC1, AC2, ..., given to the implementing stages and validated by a review",
+        "a text file with the acceptance criteria of the request: a list, numbered or with `-`, or paragraphs separated by a blank line (docs/cli.md). Best written as outcomes someone can observe (given/when/then), not as instructions, which go in the request. They are recorded with the task as AC1, AC2, ..., given to the implementing stages and validated by a review",
       )
       .option(
         "--name <text>",
-        "a friendly label for the task, one line of at most 100 characters; it is shown wherever the task is (without one, its ticket is shown there)",
+        "a friendly label for the task, one line of at most 100 characters; it is shown wherever the task is (without one, the runtime takes one from the first sentence of the request)",
       )
       .option(
         "--ticket <key>",

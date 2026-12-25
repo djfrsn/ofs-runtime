@@ -21,6 +21,8 @@ function forgetActors(s: Scratch): void {
   tamper(stateDbOf(s), [
     "DROP TRIGGER events_no_update",
     "UPDATE events SET body = json_remove(body, '$.payload.actor')",
+    // That version derived no name from the request either (1130).
+    "UPDATE events SET body = json_remove(body, '$.payload.name', '$.payload.nameFrom') WHERE type = 'task.created'",
     "UPDATE tasks SET resolved = json_remove(resolved, '$.actor') WHERE resolved IS NOT NULL",
   ]);
 }
@@ -59,9 +61,12 @@ describe("a log without actors", () => {
       '<time> #<n>   task resolved by human via cli: "done by hand"',
     ]);
     const shown = await out(s, "show", id);
-    // Every line but the three that hold a path or a digest of this scratch home.
+    // Every line but the four that hold a path or a digest of this scratch home.
     expect(
-      lines(shown, /^(?!task |  factory digest: |  workspace: )./),
+      lines(
+        shown,
+        /^(?!task |  factory digest: |  workspace: |  scratch folder: )./,
+      ),
     ).toEqual([
       "  request: make a change",
       "  status: cancelled (not needed)",
@@ -69,6 +74,7 @@ describe("a log without actors", () => {
       "  position: root: wait implement",
       "  factory read from: the working tree (not in a git repository)",
       "  cost: not reported (1 turn)",
+      "  agent time: 1m over 1 turn, none of it in tool calls; 1m from start to end",
       "  reported effort: not reported on 1 turn",
       "    #<n> stage implement, visit 1, attempt 1: claude-code/test-model, effort not reported",
       "  outputs:",

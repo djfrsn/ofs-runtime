@@ -1,7 +1,8 @@
 /**
  * What the workbench must draw: each section with every state of its component, by the state's label.
  * Written out in the files beside this one and not read from the app, so a state that is lost there
- * is missed here. Each `sections-<name>.ts` of this folder exports its sections as `SECTIONS`, and
+ * is missed here; `app/src/workbench/browser-lists.test.ts`, in the required gate, holds the names
+ * of both together. Each `sections-<name>.ts` of this folder exports its sections as `SECTIONS`, and
  * every such file is found here: a page adds a file of its own (`sections-<page id>.ts`) and edits
  * no list.
  */
@@ -45,6 +46,15 @@ const FILES = readdirSync(HERE)
 export const SECTIONS: DrawnSection[] = (
   await Promise.all(FILES.map(sectionsOf))
 ).flat();
+
+const MIDDLE = Math.ceil(SECTIONS.length / 2);
+
+/**
+ * The same sections in two halves, for a check of every section that is too long for one file of
+ * tests: each section is in exactly one of them, also one that is added.
+ */
+export const FIRST_HALF = SECTIONS.slice(0, MIDDLE);
+export const SECOND_HALF = SECTIONS.slice(MIDDLE);
 
 const twice = SECTIONS.map(({ id }) => id).filter(
   (id, at, ids) => ids.indexOf(id) !== at,

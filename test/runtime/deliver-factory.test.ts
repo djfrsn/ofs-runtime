@@ -17,9 +17,9 @@ import {
   makeDeliveryRepos,
   mapRoles,
   refsOf,
-  setupGh,
 } from "../helpers/delivery.js";
 import { createsPr, NO_OPEN_PR } from "../helpers/fake-gh.js";
+import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import {
   cli,
   fakeDrivers,
@@ -27,6 +27,7 @@ import {
   present,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -101,7 +102,7 @@ async function setup() {
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupGh(temp("gh"), home, [
+  const gh = setupShellGh(temp("gh"), home, [
     NO_OPEN_PR,
     createsPr(PR_URL),
     // The example publishes its reviews on the pull request (docs/delivery.md).
@@ -290,7 +291,7 @@ describe("examples/deliver-factory", () => {
     const run = await cli(["run", "Add a greeting."], s.opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     const branch = `ofs/${taskId}`;
     const head = expectOnlyBranchPushed(s, branch, before);
     expectGhOpenedOnce(s, branch, taskId);

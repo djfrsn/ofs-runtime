@@ -3,7 +3,7 @@
  * latest completed checks of the branch's head as the forge has them now, read with one `gh api`
  * call per repository. It looks and nothing more: a red branch or a forge that does not answer is
  * a warning, a machine without a signed-in `gh` is "not checked", and no task ever waits for it
- * (decision 603).
+ * (decision 624).
  */
 import { z } from "zod";
 import { checkGhSignIn, deliveryRemote } from "../../deliver/doctor.js";
@@ -110,6 +110,13 @@ function notChecked(why: string): Check {
 }
 
 /**
+ * Whether a run of a pull request reported it, which says nothing of the branch: a direct landing
+ * starts one on the commit it lands (docs/delivery.md, "Landing on the factory's own check").
+ */
+const isOfPull = (node: z.output<typeof nodeSchema>): boolean =>
+  node.checkSuite?.workflowRun?.event === "pull_request";
+
+/**
  * The latest result of each check. A check that ran again may be listed once per run, and two
  * workflows may each have a job of one name, so the workflow and its event tell those apart.
  */
@@ -146,7 +153,9 @@ function count(checks: number): string {
 function judge(repository: string, branch: Branch): Check {
   const { oid, statusCheckRollup: rollup } = branch.target;
   const where = `${repository} ${plain(branch.name)} at ${plain(oid.slice(0, 7))}`;
-  const completed = latestCompleted(rollup?.contexts.nodes ?? []);
+  const completed = latestCompleted(
+    (rollup?.contexts.nodes ?? []).filter((node) => !isOfPull(node)),
+  );
   const failed = completed.filter((c) => FAILED.has(c.result));
   if (failed.length > 0)
     return line(

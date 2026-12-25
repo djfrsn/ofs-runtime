@@ -8,6 +8,8 @@
  * `src/numbers` is read: the test would otherwise check the sums against themselves.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { renameTask } from "../../src/runtime/rename.js";
+import { openRuntime } from "../../src/runtime/runtime.js";
 import type { TasksResponse } from "../../src/ui/server/api-types.js";
 import type { SpendResponse } from "../../src/ui/server/api/spend-types.js";
 import {
@@ -82,6 +84,19 @@ describe("GET /api/spend over real-shaped records", () => {
       cost: sum(0.05, 1, [50, 5]),
       tasks: [ids.a],
     });
+  });
+
+  it("the last 7 days: how long the agents worked, on how many days and at which stage", async () => {
+    const s = await spend("&range=7d");
+    // a: 600 + 300 + 120 seconds. Its judge's turn and the four of c, d and e recorded no time.
+    const time = { ms: 1_020_000, toolMs: null, turns: 8, notRecorded: 5 };
+    expect(s.agentTime).toEqual({
+      ...time,
+      // The 3rd to the 6th of March.
+      days: 4,
+      byStage: [{ stage: "import", ...time }],
+    });
+    expect(Object.keys(s.definitions)).toContain("agentTime");
   });
 
   it("the last 7 days: what a completed task and a merged pull request cost", async () => {
@@ -221,6 +236,27 @@ describe("GET /api/spend over real-shaped records: what the sums are divided by"
     expect(s.expensive[0]?.pullRequest?.url).toBe(
       "https://github.com/example-org/storefront/pull/8",
     );
+  });
+
+  it("a renamed task has its newest name among the most expensive, and none once it was taken away", async () => {
+    const nameOfA = async () =>
+      (await spend("&range=all")).expensive.find(
+        ({ taskId }) => taskId === ids.a,
+      )?.name;
+    const runtime = openRuntime({ env: fixture.env });
+    try {
+      const rename = (name: string) =>
+        renameTask(runtime, ids.a, name, {
+          actor: { kind: "person", name: "sam", via: "cli" },
+        });
+      expect(await nameOfA()).toBeUndefined();
+      rename("Gift messages");
+      expect(await nameOfA()).toBe("Gift messages");
+      rename("");
+      expect(await nameOfA()).toBeUndefined();
+    } finally {
+      await runtime.close();
+    }
   });
 
   it("one worker: the tasks whose last stage turn was its own", async () => {

@@ -1,5 +1,5 @@
 /**
- * What a kickback is (docs/execution.md, "Edges"; 932): an edge after a gate's
+ * What a kickback is (docs/execution.md, "Edges"; 1003): an edge after a gate's
  * answer that sends the work back to be done again. An answer that takes the next step once more,
  * after that step failed and returned the task to the gate, is no kickback, although the task has
  * been in that step: the numbers, the Inbox and `ofs answer --criteria` all read the one mark.

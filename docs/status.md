@@ -479,6 +479,9 @@ Work of 2026-12-22 to 24, after `v0.2.8`. The record of the runs is in [`dogfood
 - **What a task made** is on its page: documents in a viewer, reviews, evidence, screenshots, commits
   and changed files. A delivery can publish named documents on the pull request.
 - **A delivery with nothing to deliver** ends as completed, without a pull request.
+- **Every task has a name,** taken from its request or its issue; `ofs rename` changes it. A cancelled
+  task can be retried from the stage it was cancelled in, and `ofs meets` lists open tasks that
+  would conflict.
 - **Refused commands** say why, in the log, `ofs show`, the task page and Metrics.
 - **`ofs correct-models`** records the exact model version of past turns as corrections.
 - **Application guarantees:** a YAML format and a checker that runs without the factory.

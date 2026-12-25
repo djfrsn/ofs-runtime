@@ -55,6 +55,16 @@ started them read only their stage times.
    does: name the shared pieces in both requests and which task owns each, or run them one after
    another. Move the main checkout only when no task is open; one at a gate, and one that is
    landing (in `land` or `merge`), count as open.
+   Write the acceptance criteria as outcomes seen from outside the code
+   (`docs/review.md`, "How a criterion is written"). Instructions (tests, files, commands, how to
+   measure) go in the request.
+   Before starting a task, look whether its ticket has ended before or is named by a commit on
+   main: a list of what is left goes out of date, and a task for work that has landed fails
+   (`t-wj6q46`, 2026-12-24).
+   A change to how tests run (what runs beside what, a limit, a shard) is tried under this
+   factory's own load before it is shipped: run the changed files while tasks run. The forge's
+   runners are not this machine (pull request 336, 2026-12-24). And no `ship` while the forge's
+   result on the pull request's head is not visible.
    Work that lands beside a batch counts too: a branch is cut from main, never from a branch that
    has not landed (its squash conflicts with every branch that carried it), and branches that
    will be queued together are first merged in queue order on a scratch head and typechecked.
@@ -67,6 +77,9 @@ started them read only their stage times.
    suite in that turn, and when it last changed a file. Read the machine's load with them.
    A load the running work does not explain is a finding, not a number: list the busiest
    processes and who started them before anything else is started.
+   With them, read the newest runs of both workflows on main, `ci` and `browser`. The browser
+   suite is not a required check, so nothing stops on it: on 2026-12-24 it was red for 13
+   landings before the foreman looked.
 4. **Limits that mean "act now", not "keep waiting".**
    - A turn longer than 45 minutes: read what the agent is doing.
    - More than two whole-suite runs in one turn, or 20 minutes with test runs and no file

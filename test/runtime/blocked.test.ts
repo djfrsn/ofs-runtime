@@ -9,16 +9,13 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
+import { askedAnswers } from "../../src/exec/edge-gate.js";
 import type { EventOf, EventType, OfsEvent } from "../../src/exec/events.js";
 import { Store } from "../../src/exec/store.js";
 import { updateConfig } from "../../src/registry/config.js";
-import {
-  git,
-  makeDeliveryRepos,
-  mapRoles,
-  setupGh,
-} from "../helpers/delivery.js";
+import { git, makeDeliveryRepos, mapRoles } from "../helpers/delivery.js";
 import { createsPr, noPrThen } from "../helpers/fake-gh.js";
+import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import {
   factoryCopy,
   LANDING_SEED,
@@ -88,11 +85,35 @@ const ASKS: FakeRule = {
     turn.meta.gate === "blocked"
       ? reply.done(
           { summary: `first.js is there: ${firstIsIn(turn.cwd)}` },
-          { files: { "src/second.js": "export const second = 2;\n" } },
+          {
+            files: {
+              "src/second.js": `export const second = ${(turn.meta.visit ?? 1) + 1};\n`,
+            },
+          },
         )
       : reply.needsGate("blocked", QUESTION, {
           files: { "src/first.js": "export const first = 1;\n" },
         }),
+};
+
+/** The first review sends the change back; what follows is left to the other rules. */
+const SENDS_BACK: FakeRule = {
+  kind: "stage",
+  stage: "review",
+  visit: 1,
+  reply: reply.done({
+    verdict: "changes_requested",
+    criteria: [{ id: "AC1", met: false, evidence: "scripted" }],
+    findings: [
+      {
+        severity: "high",
+        file: "src/first.js",
+        line: 1,
+        description: "a person should accept the record",
+        blocks: "criterion",
+      },
+    ],
+  }),
 };
 
 /** Whether the turn's folder, or the worktree in it, holds the work done before the question. */
@@ -108,7 +129,7 @@ const blocked = (event: { payload: { gate: string } }): boolean =>
 /** Runs a task of the factory up to its first stop. */
 async function start(
   kind: Kind,
-  options: { asks: boolean; early?: "off" | "wait" },
+  options: { asks: boolean; early?: "off" | "wait"; sendsBack?: boolean },
 ) {
   const home = temp("home");
   const factory = kind.copy(options.early ?? "off");
@@ -141,12 +162,13 @@ async function start(
     createsPr(url),
     { match: ["api"], stdout: "HTTP/2.0 201 Created\r\n\r\n{}\n" },
   ];
-  const gh = setupGh(
+  const gh = setupShellGh(
     temp("gh"),
     home,
     kind === OWN ? landingGh(answers) : answers,
   );
   const rules = ownFactoryRules(url, () => ({ "src/only.js": "// done\n" }));
+  if (options.sendsBack) rules.unshift(SENDS_BACK);
   const drivers = fakeDrivers(options.asks ? [ASKS, ...rules] : rules);
   const opts = {
     home,
@@ -205,6 +227,51 @@ const Shown = z.looseObject({
   ),
 });
 
+describe.concurrent.each(KINDS)("the reviews after it in $name", (kind) => {
+  it("are told each question and its answer, also one without a text, and not the summary", async () => {
+    const s = await start(kind, { asks: true, sendsBack: true });
+    const first = gateIdFrom(s.first.out);
+    const again = await s.run(["answer", first, "go-on"]);
+    const second = gateIdFrom(again.out);
+    expect(second).not.toBe(first);
+    await s.run(["answer", second, "go-on", "--text", DECISION]);
+    const [one, two] = s
+      .turns()
+      .flatMap((t) => (t.what === "stage review" ? [t.prompt] : []));
+    const asked = (gate: string) =>
+      [
+        `Gate \`blocked\` of stage \`implement\`, gate id \`${gate}\`. The question:`,
+        ...QUESTION.split("\n").map((line) => `> ${line}`),
+      ].join("\n");
+    const silent =
+      /^Answered `go-on` by .+, without a text: .*the recommendation holds\.$/m;
+    expect(one).toContain(asked(first));
+    expect(one).toMatch(silent);
+    expect(one).not.toContain(DECISION);
+    expect(one).not.toContain("first.js is there: true");
+    expect(two).toContain(asked(first));
+    expect(two).toMatch(silent);
+    expect(two).toContain(asked(second));
+    expect(two).toMatch(/^Answered `go-on` by .+:$/m);
+    expect(two).toContain(`\n> ${DECISION}\n`);
+
+    // An answer the log does not stand behind is withdrawn (`gate.reopened`), and is no decision.
+    const reopened: EventOf<"gate.reopened"> = {
+      ...present(s.logged("gate.answered")[0], "the first answer"),
+      type: "gate.reopened",
+      payload: {
+        gateId: first,
+        gate: "blocked",
+        differences: [],
+        found: [],
+        reason: "scripted",
+      },
+    };
+    const left = askedAnswers([...s.events(), reopened]);
+    expect(left.map((a) => a.gateId)).toEqual([second]);
+  });
+});
+
 describe.concurrent.each(KINDS)("a blocked implementer in $name", (kind) => {
   it("opens a gate that asks its question, before any check, review or pull request", async () => {
     const s = await start(kind, { asks: true, early: "wait" });
@@ -236,6 +303,7 @@ describe.concurrent.each(KINDS)("a blocked implementer in $name", (kind) => {
     expect(next?.what).toBe("stage implement");
     expect(next?.session).toBe(asked?.session);
     expect(next?.prompt).toContain(DECISION);
+    expect(next?.prompt).toContain(`The gate's id is \`${gate}\`.`);
     expect(after?.what).toBe("stage review");
     expect(
       s.events().find((e) => e.type === "output.accepted")?.payload,
@@ -290,6 +358,9 @@ describe.concurrent.each(KINDS)("a blocked implementer in $name", (kind) => {
       stages.map((stage) => `stage ${stage}`),
     );
     expect(s.logged("gate.opened").filter(blocked)).toEqual([]);
+    const review = s.turns().find((t) => t.what === "stage review");
+    // The heading: this factory's own review prompt names the section in a sentence.
+    expect(review?.prompt).not.toContain("## Decisions given at a gate");
     // Not even a command decided that it stays closed.
     expect(s.logged("gate.evaluated").filter(blocked)).toEqual([]);
   });

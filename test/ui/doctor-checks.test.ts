@@ -5,7 +5,7 @@
  */
 import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { defaultConfig, writeConfig } from "../../src/registry/config.js";
 import { messageAndFix } from "../../src/ui/server/doctor-text.js";
@@ -18,9 +18,16 @@ import {
   useTemp,
   writeFactory,
 } from "../runtime/helpers.js";
-import { edit, machine, serveHome } from "./doctor-home.js";
+import { edit, homeLike, machine, serveHome } from "./doctor-home.js";
 
 const temp = useTemp();
+const forFile = useTemp("file");
+
+/** One machine for the file: a test that changes its config does so in a copy of the home. */
+let shared: Awaited<ReturnType<typeof machine>>;
+beforeAll(async () => {
+  shared = await machine(forFile);
+});
 
 /** What `ofs doctor --json` prints of its checks. */
 const Printed = z.object({
@@ -31,7 +38,7 @@ const Printed = z.object({
 
 describe("the checks of GET /api/doctor", () => {
   it("are those of ofs doctor --offline, each with its state, one line and the fix", async () => {
-    const { home, dir } = await machine(temp);
+    const { home, dir } = shared;
     const { ask } = await serveHome(home);
     const { answer, check, body } = await ask();
     const printed = parseJson(
@@ -81,7 +88,8 @@ describe("the checks of GET /api/doctor", () => {
   });
 
   it("says that a config cannot be used, and how to learn why", async () => {
-    const { home, dir } = await machine(temp);
+    const { dir } = shared;
+    const home = homeLike(shared, temp);
     writeFileSync(join(home, "config.yaml"), `factories: [\n  at: ${dir}\n`);
     const { ask } = await serveHome(home);
     const { answer, check, body } = await ask();
@@ -125,7 +133,7 @@ describe("the checks of GET /api/doctor", () => {
 
 describe("how long the checks of GET /api/doctor are kept", () => {
   it("makes them again when the machine config changed", async () => {
-    const { home } = await machine(temp);
+    const home = homeLike(shared, temp);
     const { ask } = await serveHome(home);
     expect((await ask()).check("config").message).toContain("factories: 3");
     edit(home, (config) => void config.factories.pop());

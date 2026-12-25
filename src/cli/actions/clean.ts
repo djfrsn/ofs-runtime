@@ -1,5 +1,6 @@
 /** The work of `ofs clean`; `src/cli/commands/clean.ts` declares the command. */
-import { cleanTasks } from "../../runtime/clean.js";
+import { cleanTasks, type CleanedTask } from "../../runtime/clean.js";
+import { sizeText } from "../../runtime/scratch.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { json, taskName, withRuntime } from "../shared.js";
@@ -12,6 +13,14 @@ export interface CleanFlags {
   finished?: boolean;
   force?: boolean;
   json?: boolean;
+}
+
+/** What became of the task's scratch folder; nothing for a task that had none. */
+function scratchLine({ scratch }: CleanedTask): string {
+  if (scratch === undefined) return "";
+  return scratch.result === "removed"
+    ? `  removed scratch folder ${scratch.path} (${sizeText(scratch.bytes)})\n`
+    : `  kept scratch folder ${scratch.path}: ${scratch.reason ?? ""}\n`;
 }
 
 export function cleanAction(
@@ -29,14 +38,15 @@ export function cleanAction(
     if (opts.force) selection.force = true;
     const cleaned = await cleanTasks(runtime, selection);
     const failed = cleaned.some((c) =>
-      c.worktrees.some((w) => w.result === "failed"),
+      [...c.worktrees, c.scratch].some((w) => w?.result === "failed"),
     );
     if (opts.json) {
       json(io, cleaned);
       return failed ? EXIT.failed : EXIT.ok;
     }
     if (cleaned.length === 0) io.stdout("nothing to clean\n");
-    for (const { task, worktrees } of cleaned) {
+    for (const one of cleaned) {
+      const { task, worktrees } = one;
       io.stdout(
         `${taskName(task.id, task.ticket)} in ${task.factory.name} (${task.status})\n`,
       );
@@ -50,6 +60,7 @@ export function cleanAction(
               : `kept worktree ${w.path}: ${w.reason ?? ""}`;
         io.stdout(`  ${w.repository}: ${what}\n`);
       }
+      io.stdout(scratchLine(one));
     }
     if (cleaned.length > 0)
       io.stdout(

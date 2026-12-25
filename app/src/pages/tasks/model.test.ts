@@ -340,6 +340,31 @@ test("the search looks through the name, the key, the request, the id, the stage
   expect(shown({ q: "no-such-task" })).toEqual([]);
 });
 
+test("the search finds a task by words of its name in any order, and by its state with its stage", () => {
+  const named = listOf({
+    ...EACH,
+    tasks: [
+      task({ id: "t-wj6k2p", name: "X-stuck-review" }),
+      task({ id: "t-5hq8rd", name: "X-fast-pages" }),
+      task({ id: "t-f1", name: "one", status: "failed", stage: "deliver" }),
+      task({ id: "t-f2", name: "two", status: "failed", stage: "review" }),
+      task({
+        id: "t-f3",
+        name: "three",
+        status: "completed",
+        stage: "deliver",
+      }),
+      task({ id: "t-g1", name: "four", status: "waiting_gate" }),
+    ],
+  });
+  const names = (q: string) =>
+    rowsFor(named, { ...NO_FILTERS, q }).map(({ text }) => text);
+  for (const q of ["stuck review", "review stuck", "stuck-review", "t-wj6"])
+    expect(names(q), q).toEqual(["X-stuck-review"]);
+  expect(names("failed deliver")).toEqual(["one"]);
+  expect(names("waiting on you")).toEqual(["four"]);
+});
+
 test("the list is ordered by when a task started, when it finished, or what it cost", () => {
   expect(shown({ sort: "newest" }).slice(0, 2)).toEqual([
     "stock-alerts",

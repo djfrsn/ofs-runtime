@@ -39,6 +39,27 @@ function resolveIn(file: string, workspace: string): string {
   );
 }
 
+/** Whether a canonical path is in the task's scratch folder. A link in the folder's place is none. */
+function inScratch(target: string, scratch: string | undefined): boolean {
+  if (scratch === undefined) return false;
+  const above = canonicalPath(path.dirname(scratch));
+  return within(target, path.join(above, path.basename(scratch)));
+}
+
+/**
+ * Whether a path is in the task's scratch folder, or in the machine's temporary folder and not in
+ * the workspace (a home under `/tmp` has its workspaces there).
+ */
+export function isBeside(file: string, query: PermissionQuery): boolean {
+  if (file.includes("$")) return false;
+  const target = resolveIn(file, query.workspace);
+  if (inScratch(target, query.scratch)) return true;
+  return (
+    !within(target, canonicalPath(query.workspace)) &&
+    (query.temporary ?? []).some((t) => within(target, canonicalPath(t)))
+  );
+}
+
 function isInside(file: string, workspace: string): boolean {
   if (file === "/dev/null") return true;
   // A path with a `$` cannot be resolved here; treat it as outside. The words of a command whose
@@ -64,8 +85,8 @@ function embeddedPaths(command: string, roots: string[]): string[] {
 }
 
 /**
- * Whether a path of the query is inside one of `folders` and not inside the workspace. For a
- * command only absolute paths count, and every spelling of a folder written anywhere in the
+ * Whether a path of the query is inside one of `folders` and not inside the workspace or the
+ * task's scratch folder. For a command only absolute paths count, and every spelling of a folder written anywhere in the
  * command: the shell's current folder is not known here, so a relative `..` is not resolved.
  */
 export function namesUnder(query: PermissionQuery, folders: string[]): boolean {
@@ -85,7 +106,9 @@ export function namesUnder(query: PermissionQuery, folders: string[]): boolean {
     if (file.includes("$")) return false;
     const target = resolveIn(file, query.workspace);
     return (
-      !within(target, workspace) && roots.some((root) => within(target, root))
+      !within(target, workspace) &&
+      !inScratch(target, query.scratch) &&
+      roots.some((root) => within(target, root))
     );
   });
 }
@@ -115,7 +138,9 @@ export function commandPaths(command: string): string[] {
 }
 
 export function locate(query: PermissionQuery): PathLocation {
-  return query.paths.every((p) => isInside(p, query.workspace))
+  return query.paths.every(
+    (p) => isInside(p, query.workspace) || isBeside(p, query),
+  )
     ? "inside"
     : "outside";
 }

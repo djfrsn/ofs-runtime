@@ -43,7 +43,7 @@ function usePullChanges(task: TaskData, url: string): Forge {
   const changes = live.pull?.reading?.changes;
   if (changes !== undefined) return changes;
   // Nothing was answered yet, and nothing says that nothing will be.
-  return live.pull === undefined && live.problem === undefined
+  return live.pull?.reading === undefined && live.problem === undefined
     ? "reading"
     : undefined;
 }

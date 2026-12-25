@@ -1,6 +1,6 @@
 /**
  * The role that writes code is `implementer` in the machine config, and `worker` is its older
- * name (docs/config.md, 859): either key maps it, whichever name a factory's worker
+ * name (docs/config.md, 915): either key maps it, whichever name a factory's worker
  * declares, and two different values are refused. The fake agent plays the agents.
  */
 import { readFileSync, writeFileSync } from "node:fs";

@@ -16,7 +16,14 @@ import {
   Wait,
 } from "./github.js";
 import { valuesOf } from "./measures.js";
-import { factsOf, FOLLOWED_MS, iso, KIND, pullOf } from "./observations.js";
+import {
+  factsOf,
+  FOLLOWED_MS,
+  iso,
+  KIND,
+  pullOf,
+  signalOf,
+} from "./observations.js";
 import { readPull } from "./read-pull.js";
 
 /** Of the 60 seconds a job has: no request begins after 40, and one may take 10. */
@@ -193,13 +200,19 @@ class Look {
     }
   }
 
-  /** Once a day: those that were settled four weeks ago are followed no more. */
-  async retire() {
+  /**
+   * Once a day, from what is known already: one that was abandoned a day ago and has not landed
+   * since is a signal, and those that were settled four weeks ago are followed no more. A landing
+   * may close a pull request before its commit is there, so a signal is not given sooner.
+   */
+  async daily() {
     const day = iso(this.now()).slice(0, 10);
     if (this.state.retired === day) return;
     for (const pull of this.pulls.filter(isOf([KIND.settled]))) {
       if (this.now() >= this.sayUntil) return;
       const facts = factsOf(await this.book.of(pull.task), pull);
+      if (facts.abandonedAt + DAY_MS < this.now())
+        this.book.put(signalOf(pull, facts.abandonedAt));
       const at = facts.shippedAt ?? facts.abandonedAt;
       if (at + FOLLOWED_MS < this.now()) this.mark(pull, KIND.done);
     }
@@ -304,7 +317,7 @@ export async function look(ctx, world, checkpoint) {
         ? "the setting address is no https address"
         : `it is not at ${server.host}, which is what the plugin reads`,
     );
-    await run.retire();
+    await run.daily();
   } catch (error) {
     if (!(error instanceof NoRoom)) throw error;
   }

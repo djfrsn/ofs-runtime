@@ -100,8 +100,25 @@ interface Ran {
 }
 
 let runs = 0;
+let ownTemp: string | undefined;
+
+/**
+ * Gives this process, which runs one test file, and the scripts it starts a temporary folder of
+ * their own. A landing looks through the whole folder for what an earlier one left, three times and
+ * more in a run, and a machine's own can hold a hundred thousand entries.
+ */
+function useOwnTemp(): void {
+  if (ownTemp !== undefined) return;
+  const made = mkdtempSync(join(tmpdir(), "ofs-landings-"));
+  ownTemp = made;
+  for (const name of ["TMPDIR", "TMP", "TEMP"]) process.env[name] = made;
+  process.once("exit", () => {
+    rmSync(made, { recursive: true, force: true });
+  });
+}
 
 export function makeLanding(dir: string): Landing {
+  useOwnTemp();
   const origin = copyRemote(join(dir, "origin.git"), SEED);
   const work = copyCheckout(join(dir, "work"), SEED, origin);
   // What `git config user.name` and `user.email` write, without starting git twice for each test.

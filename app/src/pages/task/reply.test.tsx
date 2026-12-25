@@ -148,7 +148,10 @@ test("a delegate the machine config gives say writes in the box as a person does
 
 test("the box says when a message reaches the worker, by where the task stands", async () => {
   for (const [state, when] of [
-    ["message-sent", "A turn under way ends first."],
+    [
+      "message-sent",
+      "Goes into the turn under way where the agent can take it",
+    ],
     ["waiting", "if the task gives it one."],
     ["message-no-runner", "No runner is alive"],
   ] as const) {
@@ -171,9 +174,45 @@ test("a delivered message stands among what happened, and one the task ended bef
   );
 });
 
+test("a message that arrived during a turn says so, with when", async () => {
+  await open("message-during");
+  expect(
+    screen.getByRole("list", { name: "What happened, stage by stage" })
+      .textContent,
+  ).toContain("sam to implement-worker · delivered 41m ago, during the turn");
+  expect(main()).not.toContain("Queued ·");
+});
+
 test("an answer this version cannot read is one that takes no message, and one message it cannot is left out", () => {
   expect(readMessages({ messages: "no" })).toBe(NO_MESSAGES);
   expect(
     readMessages({ messages: [{ id: 1 }], reply: { to: "builder" } }),
   ).toEqual({ messages: [], reply: { to: "builder" } });
+});
+
+test("a message half written is there after a reload, for its task and its worker, and gone once it was sent", async () => {
+  await open("message-sent");
+  write(TEXT);
+  cleanup();
+  await open("message-sent");
+  expect(words().value).toBe(TEXT);
+  expect(Object.keys(localStorage)).toEqual([
+    "ofs-app-draft:task:storefront-00000001:t-run1:say:implement-worker",
+  ]);
+  fireEvent.click(send());
+  await pass();
+  expect(words().value).toBe("");
+  cleanup();
+  await open("message-sent");
+  expect(words().value).toBe("");
+});
+
+test("a message the server refused is still there after a reload", async () => {
+  await open("message-refused");
+  write(TEXT);
+  fireEvent.click(send());
+  await pass();
+  cleanup();
+  await open("message-refused");
+  expect(words().value).toBe(TEXT);
 });

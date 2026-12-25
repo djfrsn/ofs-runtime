@@ -5,8 +5,9 @@ description: Hand work to the user's software factory (Open Factory Spec, run by
 
 # Working with the user's software factory
 
-The `ofs` MCP server gives you six tools: `start_task`, `get_task`, `list_tasks`, `list_gates`,
-`get_task_log`, `list_factories`. They start work and read state. Nothing else.
+The `ofs` MCP server gives you seven tools: `start_task`, `rename_task`, `get_task`, `list_tasks`,
+`list_gates`, `get_task_log`, `list_factories`. They start work, change a task's name and read
+state. Nothing else.
 
 ## Terms
 
@@ -31,6 +32,9 @@ When the user has a spec, a design or a mock-up for the work, pass it as a **doc
 `documents: [{ name, content }]`, with `name` ending in `.html`, `.htm`, `.md` or `.txt` (at most
 2 MiB each, 8 MiB for one task). The control room shows it on the task page and every stage of
 the task is given its text. Pass what the user wrote, not a summary of it.
+
+When the user wants a task called something else, call `rename_task` with the new `name` (an empty
+one takes the name away). It works in any state and changes nothing the task does.
 
 ## Report on tasks
 

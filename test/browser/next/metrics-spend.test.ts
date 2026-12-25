@@ -113,7 +113,7 @@ const rounded = (boxesOfIt: Box[], key: keyof Box) =>
   boxesOfIt.map((box) => Math.round(box[key]));
 
 describe("the boards' sizes, in a window 1440 wide", () => {
-  it("Efficiency: the numbers in one row; the plot 200 high over the whole width; two cards of bars; the table's columns", async () => {
+  it("Efficiency: the board's three numbers in one row and two more under them, no line cut; the plot 200 high over the whole width; two cards of bars; the table's columns", async () => {
     await on(stateAt("efficiency"), async (page) => {
       await page.setViewportSize({ width: 1440, height: 1800 });
       await page
@@ -124,9 +124,16 @@ describe("the boards' sizes, in a window 1440 wide", () => {
         path: join(SHOTS, "next-metrics-efficiency-1440.png"),
       });
       const kpis = await boxesOf(page, "main .ofs-kpi");
-      expect(kpis.length).toBe(4);
-      expect(new Set(rounded(kpis, "height")).size).toBe(1);
-      expect(new Set(rounded(kpis, "y")).size).toBe(1);
+      expect(kpis.length).toBe(5);
+      for (const row of [kpis.slice(0, 3), kpis.slice(3)]) {
+        expect(new Set(rounded(row, "height")).size).toBe(1);
+        expect(new Set(rounded(row, "y")).size).toBe(1);
+      }
+      expect(rounded(kpis, "width")).toEqual([357, 357, 357, 544, 544]);
+      const cut = await page.evaluate<string[]>(
+        "[...document.querySelectorAll('main .ofs-kpi-note, main .ofs-kpi-label > span:first-child')].filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)",
+      );
+      expect(cut).toEqual([]);
       const cards = await boxesOf(page, "main .ofs-metric-card");
       expect(rounded(cards, "width")).toEqual([1103, 544, 544, 1103]);
       expect(cards[1]?.y).toBe(cards[2]?.y);

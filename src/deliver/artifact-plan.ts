@@ -125,7 +125,7 @@ function documentArtifact(
  * reviews, then the attached documents. A kind the stage turned on that has nothing to publish —
  * no proof plan, no review round (a review the policy skipped is none), no document — adds nothing
  * and is recorded as nothing (349). So does a name the task has no document for, and a document
- * the stage's list does not name (858).
+ * the stage's list does not name (914).
  */
 export function planArtifacts(input: {
   spec: ArtifactsSpec;

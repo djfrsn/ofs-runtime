@@ -1,9 +1,11 @@
+import { isObject } from "../load/json.js";
 import { noteActor, type Actor } from "./actor.js";
 import { UnknownTaskError } from "./errors.js";
 import type { DelegatedFields } from "./event-payloads.js";
-import { newEvent, type PayloadMap } from "./events.js";
+import { newEvent, type NewEvent, type PayloadMap } from "./events.js";
 import { rootRunId } from "./ids.js";
 import type { Phase, Position } from "./position.js";
+import type { TaskResolution } from "./resolution.js";
 import { TERMINAL_STATUSES, type Store } from "./store.js";
 
 /** Human interventions besides gate answers. Each one is a first-class event in the log. */
@@ -55,10 +57,17 @@ export function cancelTask(
 }
 
 /**
- * Makes a failed task runnable again from the step that failed, with a fresh budget for the
- * bound that stopped it: attempts start again at 1 (the agent still gets the last feedback), and
- * a stage whose visit limit was hit may be entered once more, and so may each other stage of its
- * loop until the task is back at it (`extraRound` in `visit-limit.ts`). The next `run` continues.
+ * Makes a failed or cancelled task runnable again from the step it ended at. The next `run`
+ * continues.
+ *
+ * A failed step gets a fresh budget for the bound that stopped it: attempts start again at 1 (the
+ * agent still gets the last feedback), and a stage whose visit limit was hit may be entered once
+ * more, and so may each other stage of its loop until the task is back at it (`extraRound` in
+ * `visit-limit.ts`).
+ *
+ * No bound stopped a cancelled task, so its limits stay where they were: it goes on in the same
+ * visit, with the attempt that was cut asked again (1020). At a gate that waits for
+ * an answer it waits there again.
  */
 export function retryTask(
   store: Store,
@@ -68,11 +77,20 @@ export function retryTask(
   store.transaction(() => {
     const task = store.getTask(taskId);
     if (!task) throw new UnknownTaskError(taskId);
-    if (task.status !== "failed")
+    const { status } = task;
+    if (status !== "failed" && status !== "cancelled")
       throw new InterventionError(
-        `only a failed task can be retried (task ${taskId} is ${task.status})`,
+        `only a failed or cancelled task can be retried (task ${taskId} is ${status})`,
       );
-    const position = retryPosition(store.getPosition(taskId));
+    const landed =
+      status === "cancelled"
+        ? landedAs(store, taskId, task.resolved)
+        : undefined;
+    if (landed !== undefined)
+      throw new InterventionError(
+        `task ${taskId} is cancelled and its change already landed (${landed}), so there is nothing to retry; start a new task for what is still to be done`,
+      );
+    const position = retryPosition(store.getPosition(taskId), status);
     const payload: PayloadMap["task.retried"] = {
       by: who.by,
       channel: who.channel ?? "api",
@@ -83,31 +101,112 @@ export function retryTask(
     if (who.note !== undefined) payload.note = who.note;
     noteActor(payload, who.actor);
     Object.assign(payload, who.delegated);
-    store.append(taskId, [newEvent("task.retried", payload)], {
-      runId: rootRunId(taskId),
-    });
+    store.append(
+      taskId,
+      [
+        newEvent("task.retried", payload),
+        ...waitAgain(store, taskId, position),
+      ],
+      { runId: rootRunId(taskId) },
+    );
   });
 }
 
-function retryPosition(position: Position): Position {
+/**
+ * How the log says that the task's change is on its target: the commit it was resolved with, a
+ * merge recorded since the last retry, or a stage whose latest outputs say `result: merged`, which
+ * a landing writes (docs/delivery.md, "Landing"). Undefined when it says none of them.
+ */
+function landedAs(
+  store: Store,
+  taskId: string,
+  resolved: TaskResolution | undefined,
+): string | undefined {
+  if (resolved?.commit !== undefined)
+    return `it is resolved with commit ${resolved.commit.slice(0, 12)}`;
+  let merged = false;
+  for (const event of store.eventsOf(taskId, [
+    "task.intervened",
+    "task.retried",
+  ])) {
+    if (event.type === "task.retried") merged = false;
+    else if (event.payload.kind === "merge") merged = true;
+  }
+  if (merged) return "a merge of its pull request is recorded";
+  for (const [stage, { outputs }] of Object.entries(store.outputs(taskId)))
+    if (isObject(outputs) && outputs["result"] === "merged")
+      return `stage ${stage} ended with result merged`;
+  return undefined;
+}
+
+/**
+ * The events that leave a retried task waiting at its gate, when the gate has no answer to go on
+ * with. An answer that itself cancelled the task (`x-ofs.cancel`) is taken back, or the task would
+ * be cancelled by it again at once. Any other answer stands, and the task goes on with it.
+ */
+function waitAgain(
+  store: Store,
+  taskId: string,
+  position: Position,
+): NewEvent[] {
+  const { phase } = position;
+  if (phase.kind !== "wait") return [];
+  const gate = store.getGate(phase.gateId);
+  if (gate === undefined) return [];
+  const events: NewEvent[] = [];
+  if (gate.status === "answered") {
+    // Only the step that cancels leaves a gate (`gate.resumed`) and keeps the task's position.
+    const last = store
+      .eventsOf(taskId, ["gate.answered", "gate.resumed"])
+      .findLast(({ payload }) => payload.gateId === gate.id);
+    if (last?.type !== "gate.resumed") return [];
+    events.push(
+      newEvent(
+        "gate.reopened",
+        {
+          gateId: gate.id,
+          gate: gate.gate,
+          differences: [],
+          found: [],
+          reason: `the answer ${JSON.stringify(gate.choice ?? "")} to gate ${gate.gate} (${gate.id}) cancelled the task, and the task was retried: the gate waits for a new answer: ofs answer ${gate.id}`,
+        },
+        { stage: gate.stage },
+      ),
+    );
+  }
+  events.push(
+    newEvent("step.committed", {
+      step: "task.retried",
+      status: "waiting_gate",
+      position,
+    }),
+  );
+  return events;
+}
+
+function retryPosition(
+  position: Position,
+  ended: "failed" | "cancelled",
+): Position {
   const phase: Phase = structuredClone(position.phase);
   switch (phase.kind) {
     case "edges":
     case "turn":
     case "gates":
     case "checks":
-      phase.attempt = 1;
+      if (ended === "failed") phase.attempt = 1;
       break;
     case "enter":
       // Stopped at the gate of a delivery's return: that gate opens again for a new decision.
-      if (phase.held === undefined) phase.force = true;
+      if (ended === "failed" && phase.held === undefined) phase.force = true;
       break;
     case "wait":
       break;
     // A command stage has no attempt to give back: `x-ofs.maxAttempts` does not apply to it,
     // and a retry is exactly what runs its command again (docs/execution.md). A stage that was
     // waiting to be run again starts the command at once and with fresh limits: the runs made
-    // and the due time of this visit are dropped.
+    // and the due time of this visit are dropped. After a cancel too, since those limits are of
+    // time, and nobody waited while the task was cancelled.
     case "command":
       delete phase.retry;
       break;

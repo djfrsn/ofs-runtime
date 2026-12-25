@@ -8,7 +8,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fakeGh, type GhReply } from "../helpers/fake-gh.js";
+import type { GhReply } from "../helpers/fake-gh.js";
+import { shellGh } from "../helpers/fake-gh-shell.js";
 import {
   added,
   adds,
@@ -37,7 +38,7 @@ afterEach(() => {
 
 /** One run of the script for each list of replies, in order: one forge, one log of its calls. */
 function looks(steps: readonly GhReply[][], env: NodeJS.ProcessEnv = {}) {
-  const gh = fakeGh(dir, []);
+  const gh = shellGh(dir, []);
   const file = join(dir, "outputs.json");
   const seen = steps.map((replies) => {
     gh.script(replies);

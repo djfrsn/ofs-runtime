@@ -105,7 +105,10 @@ export function EndPills(props: {
 export const CommandButton = (props: {
   readonly text: string;
   readonly look?: "primary" | "secondary" | "ghost";
+  readonly size?: "small" | undefined;
   readonly icon?: ReactNode;
+  /** After its text, for who does not see where it stands. */
+  readonly spoken?: string | undefined;
   readonly title: string;
   readonly about: string;
   readonly command: string;
@@ -113,9 +116,12 @@ export const CommandButton = (props: {
   <Popover
     title={props.title}
     trigger={
-      <Button look={props.look ?? "secondary"}>
+      <Button look={props.look ?? "secondary"} size={props.size}>
         {props.icon}
         {props.text}
+        {props.spoken !== undefined && (
+          <span className="kit-spoken">: {props.spoken}</span>
+        )}
       </Button>
     }
   >

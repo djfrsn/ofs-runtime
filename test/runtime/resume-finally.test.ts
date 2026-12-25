@@ -18,7 +18,7 @@ import { readConfig } from "../../src/registry/config.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { runStartLoop } from "../../src/runtime/start.js";
-import { cli, fakeDrivers, present, useTemp } from "./helpers.js";
+import { cli, fakeDrivers, present, useTemp, saysOf } from "./helpers.js";
 
 const temp = useTemp();
 
@@ -146,7 +146,7 @@ describe("ofs resume completes x-ofs.finally steps a crash left unfinished", () 
     });
     expect(resumed.code, resumed.out + resumed.err).toBe(0);
     // The run-through-continueHere wording ("completed"), not the early-return one ("is completed").
-    expect(resumed.out).toContain(`task ${taskId} completed`);
+    expect(resumed.out).toMatch(saysOf(taskId, "completed"));
 
     const store = Store.open({ name: entry.name, root: entry.path }, { env });
     try {

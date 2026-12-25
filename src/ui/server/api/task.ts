@@ -146,6 +146,7 @@ async function taskDetailView(
       return repository;
     }),
     durationMs: Math.max(0, end - task.createdAt),
+    agentTime: { ...facts.agentTime },
     visits: facts.visits,
     stageVisits: stageVisitViews(store, taskId),
     openGates: detail.openGates.map((g) => gateView(g, task.request)),

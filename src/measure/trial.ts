@@ -13,6 +13,7 @@ import { answerGate, type GateAnswerInput } from "../exec/gates.js";
 import { cancelTask, rootRunId } from "../exec/interventions.js";
 import { describeError } from "../harness/errors.js";
 import { isString } from "../load/json.js";
+import { removeScratch } from "../runtime/scratch.js";
 import type { GateRecord, Store, TaskRecord } from "../exec/store.js";
 import { providerError, recordNotRun, trialWork } from "./no-work.js";
 import type { CheckResult, TrialRecord, UsageTotals } from "./report.js";
@@ -127,7 +128,11 @@ export async function runTrial(ctx: TrialContext): Promise<TrialRecord> {
     if (record.judge.label === undefined)
       record.judge.notRun ??= "the trial ended with an error";
   } finally {
-    if (!ctx.keepWorkspaces) await workspace.remove();
+    if (!ctx.keepWorkspaces) {
+      await workspace.remove();
+      if (record.taskId !== undefined)
+        await removeScratch(ctx.store, record.taskId);
+    }
   }
   return record;
 }

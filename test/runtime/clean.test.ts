@@ -1,6 +1,6 @@
 /** `ofs clean`: removes the worktrees of finished tasks only; branches, state and log stay. */
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -44,6 +44,7 @@ async function setup(factoryExtra = "") {
 /** The fields of `ofs show --json` the test reads. */
 const shownSchema = z.looseObject({
   status: z.string(),
+  scratch: z.object({ path: z.string(), bytes: z.number() }).optional(),
   repositories: z.array(
     z.looseObject({
       path: z.string(),
@@ -145,5 +146,55 @@ describe("ofs clean", () => {
     const forced = await cli(["clean", taskId, "--force"], { home });
     expect(forced.out).toContain("removed worktree");
     expect(gitIn(repo, "status", "--porcelain")).toBe("");
+  });
+
+  it("removes the scratch folder with the last worktree, and says what it held (AC3, AC7)", async () => {
+    const { home, repo, opts } = await setup(
+      'x-ofs:\n  defaults:\n    commit: "off"\n',
+    );
+    const run = await cli(["run", "measure"], { ...opts, cwd: repo });
+    const taskId = taskIdFrom(run.out);
+    const show = async () =>
+      parseJson(
+        shownSchema,
+        (await cli(["show", taskId, "--json"], { home })).out,
+      );
+    const worktree = (await show()).repositories[0]?.path ?? "";
+    const scratch = join(dirname(worktree), ".scratch");
+    expect((await show()).scratch).toEqual({ path: scratch, bytes: 0 });
+
+    mkdirSync(join(scratch, "old"));
+    writeFileSync(join(scratch, "old", "data"), "x".repeat(1400));
+    writeFileSync(join(scratch, "result.txt"), "x".repeat(100));
+    expect((await show()).scratch?.bytes).toBe(1500);
+    expect((await cli(["show", taskId], { home })).out).toContain(
+      `  scratch folder: ${scratch} (1.5 kB)\n`,
+    );
+    const doctor = await cli(["doctor", "--no-sessions", "--offline"], {
+      home,
+    });
+    expect(doctor.out).toContain("scratch folders: 1 task, 1.5 kB together");
+
+    // The worktree has uncommitted changes and stays, so the folder does too.
+    expect((await cli(["cancel", taskId], { home })).code).toBe(0);
+    expect((await cli(["clean", taskId], { home })).out).not.toContain(
+      "scratch folder",
+    );
+    expect(existsSync(join(scratch, "result.txt"))).toBe(true);
+
+    const forced = await cli(["clean", taskId, "--force"], { home });
+    expect(forced.code).toBe(0);
+    expect(forced.out).toContain(`removed scratch folder ${scratch} (1.5 kB)`);
+    expect(existsSync(scratch)).toBe(false);
+    expect((await show()).scratch).toBeUndefined();
+
+    // A removal that stopped after the worktree: the next one takes the folder.
+    mkdirSync(scratch);
+    expect((await cli(["clean", "--finished"], { home })).out).toContain(
+      `removed scratch folder ${scratch} (0 B)`,
+    );
+    expect((await cli(["clean", "--finished"], { home })).out).toBe(
+      "nothing to clean\n",
+    );
   });
 });

@@ -16,13 +16,16 @@ export const REPOSITORY_RULES = {
   "app/src/kit/values.test.ts": "every value of the page is a token",
   "app/src/page-source.test.ts": "the page loads nothing from elsewhere",
   "app/src/pages/registry.test.tsx": "each folder is a page, listed nowhere",
+  "app/src/workbench/browser-lists.test.ts":
+    "the browser suite's lists name every state of the workbench",
   "test/app/server.test.ts": "one module of the page's server knows the stores",
   "test/cli/packed.test.ts": "the package imports only what it declares",
-  "test/cli/startup.test.ts": "how many modules each command loads",
+  "test/cli/startup.test.ts": "which areas of src/ each command loads",
   "test/docs.test.ts": "the documents' links, titles and lists",
   "test/guarantees/docs.test.ts": "what guarantees/ imports and its document",
   "test/hermetic-env.test.ts": "no test reads an agent's marker",
   "test/improve/imports.test.ts": "what src/improve may import",
+  "test/load/schemas.test.ts": "every schema shipped here is a valid one",
   "test/mcp/imports.test.ts": "what the MCP server may import",
   "test/mcp/plugin.test.ts": "the plugin's files agree with the server",
   "test/plugins/pull-request-outcomes-apart.test.ts":
@@ -51,6 +54,7 @@ export const NOT_A_RULE = {
   "test/plugins/doctor.test.ts": "lists the folders it made itself",
   "test/quality/clock.test.ts": "of test/numbers alone, and takes 20 seconds",
   "test/quality/delivery-check.test.ts": "of the quick check itself",
+  "test/runtime/meets.test.ts": "lists the folders it made itself",
   "test/ui/doctor.test.ts": "lists the folders it made itself",
 } satisfies Record<string, string>;
 

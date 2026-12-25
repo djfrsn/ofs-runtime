@@ -1,4 +1,5 @@
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
+import { Button } from "./button.tsx";
 import { LinkList, type LinkRow } from "./link-list.tsx";
 import { LONG, TASKS, UNBROKEN } from "./samples.ts";
 
@@ -93,6 +94,20 @@ const LINK_LIST_STATES: readonly BenchState[] = [
   { name: "Pressed", force: "pressed", draw: listOf(ROWS) },
   { name: "More than fit", draw: listOf(many) },
   { name: "Narrow", draw: listOf(ROWS, true) },
+  {
+    name: "A button that works",
+    draw: (surface) => (
+      <LinkList
+        label={`Tasks with a button on ${surface}`}
+        rows={ROWS}
+        now={NOW}
+        empty=""
+        act={({ state, action }) =>
+          state === "fail" ? <Button size="small">{action}</Button> : undefined
+        }
+      />
+    ),
+  },
   { name: "Empty", draw: listOf([]) },
   { name: "Long text", draw: listOf(long) },
   { name: "States without a form of their own", draw: listOf(others) },

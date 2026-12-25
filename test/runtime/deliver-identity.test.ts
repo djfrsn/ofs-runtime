@@ -23,7 +23,7 @@ import {
   setupIdentity,
   type IdentitySetupOptions,
 } from "../helpers/identity.js";
-import { cli, present, taskIdFrom, useTemp } from "./helpers.js";
+import { cli, present, taskIdFrom, useTemp, saysOf } from "./helpers.js";
 
 // The tests run beside each other: most of their time is spent waiting for programs.
 const temp = useTemp("file");
@@ -51,7 +51,7 @@ describe("a delivery that acts as a named identity", BESIDE, () => {
     const run = await cli(["run", "Add a greeting."], s.opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
 
     // One installation token, for the one repository and the two permissions of a delivery.
     expect(s.forge.calls).toHaveLength(1);
@@ -195,7 +195,7 @@ describe("the git of a delivery that names an identity", BESIDE, () => {
     const run = await cli(["run", "Add a greeting."], s.opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     // The `gh` of the delivery acts as the identity...
     for (const call of ghCalls(s.gh.calls()))
       expect(call.env).toEqual({ GH_TOKEN: token });

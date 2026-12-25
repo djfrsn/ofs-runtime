@@ -22,8 +22,6 @@ import type { Store } from "./store.js";
 const KEY = "criteria";
 /** How often a proposing stage with a gate is asked again before the person writes the list. */
 const RETRIES = 1;
-/** Given/when/then: a situation or an action, then what must hold. */
-const GIVEN_THEN = /\b(given|when)\b[\s\S]*\bthen\b/i;
 
 const Texts = z.array(z.string());
 
@@ -52,15 +50,24 @@ export function proposalPrompt(
 
 ## Propose the acceptance criteria
 This task was started without acceptance criteria. Propose them from the request and from what you read in the repository. Change no file.
-- Each criterion states one behaviour a person can check, as given/when/then: "Given <a situation>, when <something is done>, then <what must hold>".
 - Cover what the request asks for and nothing it does not ask for: as few criteria as that takes, at most ${criteriaLimit(factory.ext)}.
 - Return them in your outputs under \`"${KEY}"\`: a list of strings, one criterion each, without numbers. The runtime gives each its id (\`AC1\`, \`AC2\`, ...).
+
+How to write one, unless this stage's own prompt asks for another form or another rule; then follow that prompt:
+- A criterion is a black box. It states one outcome someone can observe from outside the code (a person on a page, a caller of a command or an API, an operator reading a log or the forge), never an instruction to whoever builds or reviews the change.
+- It names no test to write, no file to change, no command to run as a check, no way to measure, and nothing the summary must say. Those belong to the request.
+- An internal change (speed, a refactor, a test's shape) is stated one level up: what stays true and what gets better, as someone outside would notice it.
+- An instruction, so not a criterion: "Add an index to the orders table and a test that the query is fast." The same as an outcome: "Given a shop with 100,000 orders, when a person opens the list of orders, then it shows within a second."
+- The form is given/when/then: "Given <a situation>, when <something is done>, then <what must hold>". Who wants it and why ("As a ..., I want ..., so that ...") may lead it where that helps.
+
 ${after}${again}`;
 }
 
 /**
- * Why a proposing stage's outputs hold no list the task can take: not a list of texts, none or
- * too many, or a text that is not given/when/then. Undefined when they do, and for any other stage.
+ * Why a proposing stage's outputs hold no list the task can take: not a list of texts, none, too
+ * many, or a text that is too long. How a text is worded is never a reason: the brief advises a
+ * form, and the factory's prompt may ask for another. Undefined when they do, and for any other
+ * stage.
  */
 export function proposalProblem(
   factory: Pick<EffectiveFactory, "ext">,
@@ -77,10 +84,7 @@ export function proposalProblem(
   const max = criteriaLimit(factory.ext);
   if (criteria.length > max)
     return `outputs.${KEY}: ${criteria.length} criteria are more than a task of this factory may have (${max})`;
-  const odd = criteria.find((c) => !GIVEN_THEN.test(c.text));
-  return odd === undefined
-    ? undefined
-    : `outputs.${KEY}: ${JSON.stringify(odd.text.split("\n")[0])} is not written as given/when/then ("Given <a situation>, when <something is done>, then <what must hold>")`;
+  return undefined;
 }
 
 /**

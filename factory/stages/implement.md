@@ -37,6 +37,12 @@ line says what you need. Then give the answer you recommend and why, and what yo
   in a later visit: the answer you were given still holds.
 - The answer `go-on` comes as the next message of this conversation, and your work is still there.
   Its text is the decision; without a text, do what you recommended.
+- Once a gate `blocked` was answered `go-on`, the summary of that visit and of every later visit
+  starts with a line of this form, one for each such decision that still holds:
+  `Decided at the gate blocked (<gate id>): <the answer's text, or the recommended answer where the text was empty>`.
+  You read the answer in this conversation: the message that brought it names the gate's id, the
+  choice and the text. The line is for the people who read your summary. The reviewer does not see
+  the summary; the runtime gives it the question and the answer from the event log.
 
 The dependencies of the repository and of `app/` are installed before your turn. Install again only
 after you changed a `package.json` or a lock file.
@@ -46,6 +52,10 @@ beside yours and your own tests do not slow each other: `ofs exec -- npx vitest 
 runtime or `ofs exec -- npm --prefix app test -- <path>` for the page. Check adjacent consumers of
 shared code. For a review correction test the fix and its callers. For broad changes exercise every
 affected area. Use `npm run pins` for changes to the controls. Report the commands and results.
+
+When you change a page of the control room or a `*.bench.tsx` or `*.bench.ts` file, run
+`app/src/workbench/browser-lists.test.ts`: this test of the required gate holds the browser suite's
+lists of states (`test/browser/next/sections-*.ts`) to the workbench, and says where to add a state.
 
 Leave the implementation checkpoint and the full gate to the runtime. This overrides any
 end-of-turn gate in CLAUDE.md. Never run the whole suite or `npm run check` during this stage.
@@ -88,6 +98,10 @@ outputs has findings. Main's newest commit with the change on it does not pass t
 nothing was pushed. `reason` holds the end of the output. When there is a `start`, main has moved
 since this branch last took it in: do what `start` says first, if the branch does not hold that
 commit yet, and then fix what fails on the two together.
+
+When the outputs above hold a stage `mended` whose `exit` is 1, the budget the request names was
+still broken with the change as it was then: `answer` has the number and the limit. Bring it back
+within the limit, and change no limit.
 
 If the runtime's run failed in a test your change cannot have touched, run that test file alone.
 If it passes alone, say so in your summary and name the test; do not raise a timeout, add a retry

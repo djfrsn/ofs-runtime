@@ -1,8 +1,8 @@
 /**
  * Judging a task that changed two repositories by a commit that names it (`landed-work.ts`,
- * 1042): the commit counts only when no repository got work of the task after it. A task in
+ * 1128): the commit counts only when no repository got work of the task after it. A task in
  * one repository is judged through the runner in `found-work.test.ts`. Also the near match of such
- * a task, whose lines are those of every repository (860).
+ * a task, whose lines are those of every repository (916).
  */
 import { join } from "node:path";
 import { expect, it } from "vitest";

@@ -7,6 +7,12 @@ transaction. Types: [`src/exec/events.ts`](../src/exec/events.ts), which joins t
 from [`src/exec/events/`](../src/exec/events) and a few feature modules.
 This log is private to the runtime; a plugin or any other outside reader gets the [published events](published-events.md).
 
+**Each area has its own section.** The section of an area of `src/exec/events/` names its module, and
+an event of that module has its row there, with whose [`actor`](#who-caused-an-event) it carries and
+what follows from it. So two changes that each add an event, to different areas, write in different
+places. The section of a new area goes beside the area it is closest to, not at the end of this
+document: there every new section would meet the next one.
+
 ## Guarantees
 
 - **Append-only.** There is no update or delete API, and SQL triggers reject
@@ -19,16 +25,22 @@ This log is private to the runtime; a plugin or any other outside reader gets th
   time the next run of a waiting command stage is due from its events alone.
   Tests compare it with the cached state, also after crashes.
 - **One transaction per step.** An executor step appends its events and a
-  `step.committed` checkpoint together, or nothing. The exceptions are
-  `turn.started`, appended on its own before the turn the step waits for (see
-  below), and `session.configured`, appended on its own as the turn's session
-  is opened, loaded or found with a changed level, and
-  `workspace.lock_removed`, appended on its own before the lock file is
-  removed; the step's own events,
-  `turn.completed` among them, still come together at its end. The judge turns
-  of a gate's policy are one more: each `turn.completed` is appended with its
-  `autonomy.voted` before the next vote is asked
-  ([below](#the-policy-of-a-gate)).
+  `step.committed` checkpoint together, or nothing. The step's own events,
+  `turn.completed` among them, come together at its end. The exceptions are:
+
+  - `turn.started`, appended on its own before the turn the step waits for (see
+    below);
+
+  - `session.configured`, appended on its own as the turn's session
+    is opened, loaded or found with a changed level;
+
+  - `workspace.lock_removed`, appended on its own before the lock file is
+    removed;
+
+  - the judge turns of a gate's policy: each `turn.completed` is appended with its
+    `autonomy.voted` before the next vote is asked
+    ([below](#the-policy-of-a-gate)).
+
 - **No secrets.** The runtime never writes environment values or credentials.
   Check output and agent text are kept as produced: a command or agent that
   prints a secret puts it in a blob, and possibly in the event's excerpt.
@@ -65,7 +77,7 @@ Every event has these fields:
 | `worker` | The worker acting (the stage's worker, or the scope worker for edges and gate decisions) |
 | `adapter` | `worker.harness.type`, when a worker applies |
 | `model` | The model the adapter reported, else `worker.harness.model` |
-| `reasoning` | `{ level, source }`: the reasoning level the agent reported for the turn's session through the adapter's `reasoningVia` option, read when the session was opened or loaded, and replaced when the agent sends a `config_option_update` for a live session (during a turn or between turns); `source` is `selected` (the level is the one the worker carried as `reasoningLevel`: its own, its role's or the task's `--effort`) or `default` (any other level: the agent's own). On `session.configured`, written as the session opens, and on the events a turn writes when it returns (`session.started`, `session.resumed`, `turn.completed`, `permission.decided`, `turn.changes_undone`, `score.rejected`), never on `turn.started`. For a model the agent offers no reasoning option for, when the adapter passed the worker's level in the agent's environment (`reasoningVia.env`), it is that level with `selected`: what the runtime passed, which the agent does not confirm (decision 799). Absent for any other agent that offers or reports no level, and on every event written before the runtime recorded it: both read "not reported", and nothing is guessed. Not the level the task asked for, which is `task.created`'s `effort` (decision 405) |
+| `reasoning` | `{ level, source }`: the reasoning level the agent reported for the turn's session through the adapter's `reasoningVia` option, read when the session was opened or loaded, and replaced when the agent sends a `config_option_update` for a live session (during a turn or between turns); `source` is `selected` (the level is the one the worker carried as `reasoningLevel`: its own, its role's or the task's `--effort`) or `default` (any other level: the agent's own). On `session.configured`, written as the session opens, and on the events a turn writes when it returns (`session.started`, `session.resumed`, `turn.completed`, `permission.decided`, `turn.changes_undone`, `score.rejected`), never on `turn.started`. For a model the agent offers no reasoning option for, when the adapter passed the worker's level in the agent's environment (`reasoningVia.env`), it is that level with `selected`: what the runtime passed, which the agent does not confirm (decision 847). Absent for any other agent that offers or reports no level, and on every event written before the runtime recorded it: both read "not reported", and nothing is guessed. Not the level the task asked for, which is `task.created`'s `effort` (decision 405) |
 | `type` | One of the types below |
 | `payload` | The type's payload |
 
@@ -77,16 +89,27 @@ and a head and tail excerpt.
 
 ### Task lifecycle
 
+Module: [`task.ts`](../src/exec/events/task.ts).
+
 | Type | Payload | When |
 | --- | --- | --- |
-| `task.created` | `request`, `entryStage?`, `risk?` (the tier declared with `ofs run --risk`), `ticket?` (the key given with `ofs run --ticket` or `start_task`'s `ticket`, checked against the pattern before the task exists; every reader of the task takes the key from here, it names the task wherever a task id does, and it is in the name of the task's branch; [delivery.md](delivery.md#the-description), decisions 402 to 404), `name?` (the friendly label given with `ofs run --name` or `start_task`'s `name`; shown, and used for nothing else), `branch?` (the name of the task's branch, decided here when the task is created: `ofs/<key>-<task id>` with a key, `ofs/<task id>` without. Absent in a log written by a version before the one that ships this field, the published 0.2.5 included; such a task is on `ofs/<task id>` whenever its workspace is first prepared, key or no key, and the **presence of the field** is the whole of the rule (decision 404)), `onto?` (`{ task, branch }`: the task this one was started on top of with `ofs run --onto` or `start_task`'s `onto`, and that task's branch read from its own `workspace.prepared`; [delivery.md](delivery.md#a-task-on-top-of-another-task)), `effort?` (the reasoning level the task runs at per role, given with `ofs run --effort` or `start_task`'s `effort`, in place of the role's configured one; the implementer's is under its older name `worker`; [cli.md](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)), `criteria?` (the acceptance criteria given with the request, `ofs run --criteria` or `start_task`'s `criteria`: a list of `{ id, text }` with the ids `AC1`, `AC2`, ... in the order they were given; absent for a task given none and in every log written before the field existed, which read as a task without criteria; [cli.md](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)), `trigger?` (`{ automation, key, claimant? }`: the poll trigger that started the task in `ofs start` and the key of the item it listed; `claimant` is who claimed the item in its source before the task was created, for a trigger with a claim, `after` (`{ by, expired? }`) is whom the item was taken over from when that holder's lease had run out, and the task's `branch` is then `ofs/<key>` with the ticket key alone ([execution.md](execution.md#work-sources-and-the-claim)); `urgent` (`true`, else absent) says that the task goes first, because the automation's file said `x-ofs.poll.urgent: true` when the task was created; which keys an automation has started a task for is read from this field, so a key starts a task once ever. Absent for a task a person or an agent started; [execution.md](execution.md#poll-triggers)), `position` (initial), `factoryDigest?` (SHA-256 of the resolved factory the task runs under; absent in a log written before 0.2.3) | `createTask` |
+| `task.created` | `request`, `entryStage?`, `risk?` (the tier declared with `ofs run --risk`), `ticket?` (the key given with `ofs run --ticket` or `start_task`'s `ticket`, checked against the pattern before the task exists; every reader of the task takes the key from here, it names the task wherever a task id does, and it is in the name of the task's branch; [delivery.md](delivery.md#the-description), decisions 402 to 404), `name?` (the task's friendly label; shown, and used for nothing else; a later `task.renamed` takes its place), `nameFrom?` (where that name came from: `given` with `ofs run --name`, `start_task`'s `name`, the New task page or as the title of a poll's item, or `derived` by the runtime from the request ([cli.md](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)); absent without a name, and in a log from before names were derived, where every name was given), `branch?` (the name of the task's branch, decided here when the task is created: `ofs/<key>-<task id>` with a key, `ofs/<task id>` without. Absent in a log written by a version before the one that ships this field, the published 0.2.5 included; such a task is on `ofs/<task id>` whenever its workspace is first prepared, key or no key, and the **presence of the field** is the whole of the rule (decision 404)), `onto?` (`{ task, branch }`: the task this one was started on top of with `ofs run --onto` or `start_task`'s `onto`, and that task's branch read from its own `workspace.prepared`; [delivery.md](delivery.md#a-task-on-top-of-another-task)), `effort?` (the reasoning level the task runs at per role, given with `ofs run --effort` or `start_task`'s `effort`, in place of the role's configured one; the implementer's is under its older name `worker`; [cli.md](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)), `criteria?` (the acceptance criteria given with the request, `ofs run --criteria` or `start_task`'s `criteria`: a list of `{ id, text }` with the ids `AC1`, `AC2`, ... in the order they were given; absent for a task given none and in every log written before the field existed, which read as a task without criteria; [cli.md](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)), `trigger?` (`{ automation, key, claimant? }`: the poll trigger that started the task in `ofs start` and the key of the item it listed; `claimant` is who claimed the item in its source before the task was created, for a trigger with a claim, `after` (`{ by, expired? }`) is whom the item was taken over from when that holder's lease had run out, and the task's `branch` is then `ofs/<key>` with the ticket key alone ([execution.md](execution.md#work-sources-and-the-claim)); `urgent` (`true`, else absent) says that the task goes first, because the automation's file said `x-ofs.poll.urgent: true` when the task was created; which keys an automation has started a task for is read from this field, so a key starts a task once ever. Absent for a task a person or an agent started; [execution.md](execution.md#poll-triggers)), `position` (initial), `factoryDigest?` (SHA-256 of the resolved factory the task runs under; absent in a log written before 0.2.3) | `createTask` |
 | `task.completed` | `result` (`{ stages, endedAt }` of the root scope) | the root scope reached `end` |
 | `task.failed` | `reason`, `step` (phase that failed) | attempts, visits or decision re-asks exhausted; configuration error; a git lock the runtime could not tell to be dead ([execution.md](execution.md#git-locks)) |
 | `task.cancelled` | `reason`, `by`, `channel`, `interactive?`, and for a delegate (`by: "delegate"`) `delegate?` (its name), `for?` (the person it acted for) and `rule?` (the rule of its `commands` list that allowed it, as declared: `{ factory, commands }`) | `ofs cancel`, by a person or with `--as` by a delegate; or the runtime, after an answer the gate lists in `x-ofs.cancel` ([execution.md](execution.md#gates)): `by`, `channel`, `interactive?` and `actor?` are then the answer's, the `reason` names the gate, the answer and who gave it, and none of the three fields of a delegate's command is there |
-| `task.retried` | `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`), `previousFailure`, `note?`, `position` (where it continues) | `ofs retry`, by a person or with `--as` by a delegate |
-| `task.resolved` | `note`, `commit?` (full id), `repo?` (the repository the commit was found in, as `workspace.prepared` names it), `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`) | `ofs resolve <task>`, by a person or with `--as` by a delegate: a person finished a failed or cancelled task's work by hand ([cli.md](cli.md), decision 335). The runner (`ofs start`): it found the work in its target branch; then `by`, `channel` and `actor.kind` are `runtime`, `commit` is the target's commit and `note` names the branch ([cli.md](cli.md#resolved-by-the-runtime), 664) |
-| `task.near_match` | `kind`. For `found`: `repo` (as `workspace.prepared` names it), `branch?` (the target branch the commit is on; absent in a log from before 812), `commit` (full id), `title`, `committedAt`, `matching` and `total` (of the lines the task changed, how many the commit changes too), `files` (at most 20: `path`, `repo?` when it is not the commit's, `only?` (`task` or `target`) when only that side changed the file, `taskLines` and `targetLines`, how many lines only one side has, and `onlyTask` and `onlyTarget`, the first of them with their `+` or `-`) and `filesTotal`. For `refused`: `repo`, `commit`, `note?`, `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`) | `found`: the runner found a commit of the target that holds most of a failed or cancelled task's work ([cli.md](cli.md#a-near-match), 860); no model writes any of it. `refused`: `ofs resolve <task> --refuse`, by a person or with `--as` by a delegate; that commit is never offered for the task again. The other answer, `--confirm`, is a `task.resolved` |
+| `task.retried` | `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`), `previousFailure` (why the task had failed, or the reason of its cancel), `note?`, `position` (where it continues) | `ofs retry` of a failed or cancelled task, by a person or with `--as` by a delegate. Where the task goes back to waiting at its gate, a `step.committed` with step `task.retried` and status `waiting_gate` follows it, and before that a `gate.reopened` when the gate's answer was what cancelled the task |
+| `task.resolved` | `note`, `commit?` (full id), `repo?` (the repository the commit was found in, as `workspace.prepared` names it), `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`) | `ofs resolve <task>`, by a person or with `--as` by a delegate: a person finished a failed or cancelled task's work by hand ([cli.md](cli.md), decision 335). The runner (`ofs start`): it found the work in its target branch; then `by`, `channel` and `actor.kind` are `runtime`, `commit` is the target's commit and `note` names the branch ([cli.md](cli.md#resolved-by-the-runtime), 699) |
+| `task.near_match` | `kind`. For `found`: `repo` (as `workspace.prepared` names it), `branch?` (the target branch the commit is on; absent in a log from before 861), `commit` (full id), `title`, `committedAt`, `matching` and `total` (of the lines the task changed, how many the commit changes too), `files` (at most 20: `path`, `repo?` when it is not the commit's, `only?` (`task` or `target`) when only that side changed the file, `taskLines` and `targetLines`, how many lines only one side has, and `onlyTask` and `onlyTarget`, the first of them with their `+` or `-`) and `filesTotal`. For `refused`: `repo`, `commit`, `note?`, `by`, `channel`, `interactive?`, `delegate?`, `for?` and `rule?` (as in `task.cancelled`) | `found`: the runner found a commit of the target that holds most of a failed or cancelled task's work ([cli.md](cli.md#a-near-match), 916); no model writes any of it. `refused`: `ofs resolve <task> --refuse`, by a person or with `--as` by a delegate; that commit is never offered for the task again. The other answer, `--confirm`, is a `task.resolved` |
+| `task.renamed` | `name?` (the new name; absent when the name was taken away), `by` (`human` or `agent`), `channel` (`cli`, `mcp` or `control-room`), `interactive?` (whether a terminal was attached; absent over MCP), `actor?` | `ofs rename`, `rename_task` or the task's page, for a task in any state. The newest one says the name of the task, in place of `task.created`'s, given or derived: the event itself says that the name was changed later; the ticket and the branch stay. It is not written when the task already has the name (1016) |
 | `task.override` | `by`, `channel`, `text`, `change` | **Reserved.** A manual change of position or outputs. Not written by this version |
+
+| Type | Whose [`actor`](#who-caused-an-event) |
+| --- | --- |
+| `task.created` | who started the task: `ofs run`, `start_task`, a poll trigger, `ofs bench`. An effort (`--effort`) is given only here |
+| `task.cancelled`, `task.retried`, `task.resolved` | who ran the command: a person, or the delegate of `--as`; who gave the answer, for a task an answer at a gate cancelled; the runtime for a task whose work it found in its target branch; in a benchmark, the runtime that cancels at a gate its script has no answer for |
+| `task.near_match` | who said no (`refused`): a person, or the delegate of `--as`; none on `found`, which only the runner writes |
+| `task.renamed` | who gave the name: a person or an agent, with `via` as the `channel` |
+| `task.override` | reserved, like the event |
 
 `task.resolved` **changes nothing about the task**: the status stays `failed` or `cancelled`, the
 failure reason and the position stay as the end left them, and nothing earlier is rewritten. The
@@ -103,6 +126,8 @@ after it.
 
 ### The factory a task runs under
 
+Module: [`task.ts`](../src/exec/events/task.ts).
+
 See [`execution.md`](execution.md#the-factory-a-task-runs-under). None of these changes a
 cache table; the task's digest and a change waiting are read from the log.
 
@@ -112,6 +137,10 @@ cache table; the task's digest and a change waiting are read from the log.
 | `factory.changed` | `from` (the digest the task runs under), `to` (the digest of the factory's files as they are when the run starts, read again when the process's build differs; never that of a build the process kept), `reason` (which task, and the `ofs accept` commands) | a run found the factory's files changed; the run stops and the task does not continue. Once per new digest |
 | `factory.continued` | `from` (the digest the task runs under, and went on under), `to` (the digest of the files as they are now), `reason` | a run found the factory's files changed while the task had [only closing work left](execution.md#when-only-closing-work-is-left): it was not held and went on under the files it started with. Once per new digest |
 | `factory.accepted` | `from?`, `digest`, `by` (`human` for a person, `delegate` for a delegate of one), `channel`, `interactive?`, `delegate?` (the delegate's name), `rule?` (the entry of its `accept` list that allowed it: `{ factory }`) | `ofs accept`, by a person or with `--as` by a delegate: the task runs under `digest` from its next run |
+
+| Type | Whose [`actor`](#who-caused-an-event) |
+| --- | --- |
+| `factory.accepted` | who ran `ofs accept`: a person, or the delegate of `--as` |
 
 `task.created` also holds `factorySource?`: where the task's factory was read from —
 `{ source: "worktree" | "branch", branch?, commit?, fetchFailed?, checkedOut?, upstream?,
@@ -123,7 +152,7 @@ tree, and its record reads "not recorded".
 `task.created` also holds `harness?`: `{ type, source, by? }`, the agent this machine chose for
 workers that name none when the task was created, how (`configured`, `env`, `detected`,
 `default`) and, for `env` and `detected`, the name of the variable that decided it, never a
-value ([`config.md`](config.md#which-agent-the-runtime-uses), decision 735). It
+value ([`config.md`](config.md#which-agent-the-runtime-uses), decision 772). It
 explains a run; the harness each turn ran on is on the turn's own events. Absent in a log written
 before the field was added.
 
@@ -138,6 +167,8 @@ task whose claim another runtime took over is cancelled by the poll that learns 
 
 ### Runners
 
+Module: [`runner.ts`](../src/exec/events/runner.ts).
+
 | Type | Payload | When |
 | --- | --- | --- |
 | `runner.started` | `runner`, `takeover?: { previousRunner }` | first step of a `run` call that does work, or at once when it took over a stale lease |
@@ -145,6 +176,11 @@ task whose claim another runtime took over is cancelled by the poll that learns 
 | `runner.stopped` | `runner`, `status`, `branchTip?` (the commit the task's branch was at, when git's files say it; the next run compares it, [`delivery.md`](delivery.md#what-the-runtime-notices)) | a `run` call that did work returns normally. Missing after a crash |
 | `error` | `during` (phase), `message`, `cut?` | the driver or workspace provider threw. Position unchanged |
 | `work.stopped` | `during` (the phase whose work was stopped: `turn`, `checks`, `command`, `gates`, `edges`), `reason` (`cancelled`, `quit`), `message?` (what the stopped work ended with, for example the driver's error of the cancelled turn) | the runner stopped the agent turn or the command in flight, because the task was cancelled while it worked on it (after `task.cancelled`) or because `ofs start` was told to quit at once with `ofs stop --now` ([execution.md](execution.md#a-cancel-while-a-runner-works)). Status and position unchanged. Not in a deterministic trace |
+
+| Type | Whose [`actor`](#who-caused-an-event) |
+| --- | --- |
+| `runner.started` | who began this run: `ofs run`, `ofs resume` (which writes no other event of its own), the command that answered or retried and then went on, `ofs bench`, or the runtime when `ofs start` picked the task up |
+| `runner.stopped` | who asked `ofs stop`, when that request ended this run; none on any other end |
 
 `cut` is set when the error is a turn the runtime cut (docs/harness.md), so a
 reader can tell a stalled agent from one that hit a hard limit without reading
@@ -159,6 +195,8 @@ the message:
 | `stage`, `visit` | The stage visit whose turn was cut; absent for a turn that belongs to no stage |
 
 ### Graph
+
+Module: [`graph.ts`](../src/exec/events/graph.ts).
 
 | Type | Payload | When |
 | --- | --- | --- |
@@ -181,7 +219,7 @@ the message:
 back to be done again. An edge to a stage first entered after `from` is the
 next step taken once more (a failed landing tried again) and is not marked.
 A log written by runtime 0.2.8 or an earlier one marks that edge too, since
-back was then any stage the task had been in (932); it is read
+back was then any stage the task had been in (1003); it is read
 as it is.
 
 `how` says who decided: `code` (the only edge), `model` (the scope worker chose
@@ -214,19 +252,25 @@ edge the limited stage names, and `how` is `limit`.
 
 ### Agent turns
 
+Module: [`turn.ts`](../src/exec/events/turn.ts).
+
 | Type | Payload | When |
 | --- | --- | --- |
 | `session.started` | `sessionKey`, `sessionId` (or null), `replayed` | first turn on a conversation key, or a turn the driver ran in a new session (`replayed`: it got the replay context) |
 | `session.resumed` | `sessionKey`, `sessionId` | a resumed turn whose adapter session id differs from the last one recorded for the key |
 | `session.configured` | `kind` (of the turn it was opened for: `stage` / `edge` / `gate` / `judge`), `sessionKey`, `sessionId`, `action` (`new` / `load` / `reuse`: a session the driver kept, whose level the agent changed between turns or during one), `configured?` (`false`: the session opened but selecting its mode, model or reasoning level failed. A failed new session fails the turn; a failed load may be followed by a fresh session for the same turn, with its own `session.configured`) | the driver opened or loaded the agent session for a turn (a judge's too) and configured it, or kept one whose level differs from the last one recorded for it (before the prompt, or at once when the agent changes it during the turn); written in its own transaction, so a turn that fails still leaves it; the envelope carries the adapter, model and `reasoning` the agent last gave for the session (with `configured: false`, what it last gave, which may follow selections that succeeded before the one that failed, and never `selected`); a kept session whose level is unchanged writes none; information only, not in a deterministic trace, and a `judge` one is not counted in where the task's time went (decision 405) |
 | `turn.started` | `kind` (`stage` / `edge` / `gate` / `judge`), `sessionKey`, `attempt`, `visit?`, `trees?` (a turn that may not change files: each git worktree of the task before it — `repository`, `dir`, `head` (or null), `branch` (null: detached), and `tree` and `index`, git tree ids of its content and index, only when it had changes), `deliver?` (`true` for a turn of a delivering stage, which may not change files either), `readOnly?` (`true` for a turn of a stage declared `x-ofs.readOnly`, for the same reason) | right before the runtime asks an agent for a turn |
-| `turn.completed` | `kind` (`stage` / `edge` / `gate`), `sessionKey`, `attempt`, `visit?`, `gate?` (gate decided), `afterGate?` (gate answered before this stage turn), `prompt`, `reply` (TextRefs), `toolCalls` (count), `usage?` ("What a turn cost", below), `stopReason?`, `durationMs?`, `toolMs?`, `toolCallsTimed?` ("Where a turn's time went", below) | an agent turn returned |
+| `turn.completed` | `kind` (`stage` / `edge` / `gate`), `sessionKey`, `attempt`, `visit?`, `gate?` (gate decided), `afterGate?` (gate answered before this stage turn), `prompt` (followed by the messages the agent took while the turn ran), `reply` (TextRefs), `toolCalls` (count), `usage?` ("What a turn cost", below), `stopReason?`, `durationMs?`, `toolMs?`, `toolCallsTimed?` ("Where a turn's time went", below) | an agent turn returned |
 | `turn.corrected` | `turn` (the id of a `turn.completed` of this task), `seq` (its number in the log), `model` (the model version it ran on), `source` (where that is known from, in words), `actor` | `ofs correct-models --add` told the log which model a past turn ran on ([cli.md](cli.md#correcting-the-model-of-past-turns)). The turn's own event stays as it is; the last correction of a turn is read by the spend report, the numbers split by model, the line of each turn in `ofs show` and the stage visits of the task's page, and `ofs log` shows both. The model on other events of the same agent (`output.accepted`, from which a decision and a review name theirs) is shown as recorded. It is no work of the task: the time report and the deterministic trace leave it out |
 | `permission.decided` | `tool`, `toolKind`, `command?`, `decision` (`allowed` / `denied`), `reason?` (why, as the policy says it), `rule?` (what decided: `policy:<n>`, the n-th rule of the policy in force counted from 1; `turn`, a rule of the turn's kind; `saved-output`; absent when the policy's default decided; [harness.md](harness.md#permission-policy)), both absent in an event written before they were recorded, `decidedAt?` (ISO 8601: when the policy answered; the event's own `time` is when it was appended, at the end of the turn's step) | one per tool call in the turn result that carried a permission answer |
 | `turn.changes_undone` | `kind`, `review` (a review stage's turn), `deliver?` (`true` for a delivering stage's turn), `readOnly?` (`true` for a read-only stage's turn), `sessionKey`, `attempt`, `visit?`, `interrupted` (found before the next turn of the task: the runtime stopped, or putting back failed, before the worktree was as it was), `trees`: per changed worktree `repository`, `dir`, `headBefore`, `headAfter`, `branchBefore`, `branchAfter`, `files` (at most 100), `fileCount`, `patch` (TextRef, always a blob: `git diff --binary` from before the turn to after it). Worker, adapter, model and stage are the envelope's | a turn that may not change files (edge, gate, the turn of a review stage, of a delivering stage or of a read-only stage) changed a worktree of the task; written in its own transaction before the worktree is put back ([execution.md](execution.md#turns-that-may-not-change-files)) |
 | `output.rejected` | `visit`, `attempt`, `reason`, `rework?` (when a delivery sends the task back: `to`, and `targetMoved` when that starts a round the target branch caused) | missing or malformed result, schema errors, undeclared or repeated gate request, failed check |
 | `output.accepted` | `visit`, `attempt`, `outputs` (a delivering stage's hold `pullRequest` too, which the runtime adds, [delivery.md](delivery.md); a review stage's are `{ verdict, criteria: [{ id, met, evidence }], findings: [{ file, line, severity, description, blocks }] }` with the `verdict` the runtime derived, and `verdictCorrected: true` with `reviewerVerdict` when the reviewer's own verdict was another one; a review accepted before reviews answered per criterion has neither `criteria` nor `blocks` and is read as it is, [review.md](review.md#the-review-stage)), `decisions?` (`true` for a stage that declares `x-ofs.decisions`: `outputs.decisions` is then the list the runtime checked and gave ids to, `[{ id, unclear, chosen, alternative, where?, changes? }]`, and who decided is this event's `worker`, `adapter` and `model`; absent for any other stage, whatever its outputs are called, [execution.md](execution.md#recorded-decisions)) | outputs passed the schema and every check |
 | `check.ran` | `visit`, `attempt`, `name`, `command`, `passed`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, always a blob), optional `checkedCommit` (clean candidate at the start of a delivery check with rework) | one check command ran. A change to the candidate can fail the check even with exit 0 |
+
+| Type | Whose [`actor`](#who-caused-an-event) |
+| --- | --- |
+| `turn.corrected` | who ran `ofs correct-models --add` |
 
 #### Where a turn's time went
 
@@ -328,6 +372,8 @@ verifies unchanged; its turns simply have no cached split, and they are **not** 
 
 ### Command stages
 
+Module: [`command.ts`](../src/exec/events/command.ts).
+
 A stage with `x-ofs.run` ([execution.md](execution.md)) runs a command instead of
 an agent turn, so it has no `turn.*` and no `session.*` events of its own. Its
 accepted outputs are an ordinary `output.accepted`.
@@ -336,7 +382,7 @@ accepted outputs are an ordinary `output.accepted`.
 | --- | --- | --- |
 | `command.started` | `visit`, `shell`, `command`, `cwd?` (`x-ofs.run.cwd` as written), `outputsFile` (the file of this run, relative to the factory folder), `run?` (which run of the visit it is, for a stage with `x-ofs.run.retry`) | right before the command starts |
 | `command.ended` | `visit`, `exitCode`, `timedOut`, `durationMs`, `result`, `output` (TextRef, always a blob), `reason?`, `run?` | the command ended, however it ended |
-| `command.retry_scheduled` | `visit`, `run` (the run that just ended), `exitCode`, `intervalSeconds`, `dueAt` (ISO time of the next run), `firstStartedAt` (ISO time of the first run of this visit), `maxRuns?`, `timeoutSeconds?`, `unchangedSeconds?` (held against the time since the first of the visit's latest events with this same `note`), `note?` (what the command said it waits for, one line of at most 200 characters; 786) | a run ended with a code mapped to `retry` and the task waits |
+| `command.retry_scheduled` | `visit`, `run` (the run that just ended), `exitCode`, `intervalSeconds`, `dueAt` (ISO time of the next run), `firstStartedAt` (ISO time of the first run of this visit), `maxRuns?`, `timeoutSeconds?`, `unchangedSeconds?` (held against the time since the first of the visit's latest events with this same `note`), `note?` (what the command said it waits for, one line of at most 200 characters; 830) | a run ended with a code mapped to `retry` and the task waits |
 
 `result` is `success`, `fail` (a code the stage maps to fail), `retry` (a code it
 maps to `retry`, see
@@ -399,7 +445,11 @@ text, and the event holds what the list needs. No cache table is written from th
 | --- | --- | --- |
 | `document.attached` | `name` (unique in the task), `title` (the HTML `<title>`, the first Markdown heading, or the name), `kind` (`html` / `markdown` / `text`), `size` (bytes of the text), `sha256` (the blob is `blobs/<sha256>`), `version` (1, then 2, 3, … for the same name), `by` (`{ kind: "person" }` or `{ kind: "stage", stage, visit }`) | one per document: with `task.created` for `ofs run --attach` and the MCP tool `start_task`, or in the step that ends a stage with `x-ofs.documents`, after its commit and before `stage.ended` |
 | `document.not_found` | `visit`, `paths` (the entries of `x-ofs.documents` that were not there, as the stage wrote them) | a stage completed and a file it listed was not there. Not an error: the stage may have had nothing to write (decision 263) |
-| `document.refused` | `visit`, `path` (the entry of `x-ofs.documents`, as the stage wrote it), `reason` (the rule it broke, in a sentence) | one per file a **command stage** listed that could not be attached: too large, of another kind, outside the folder, unreadable, or over the total of the task. The stage ends and the task goes on (952); on a stage an agent works the same file fails the attempt, and `output.rejected` says why |
+| `document.refused` | `visit`, `path` (the entry of `x-ofs.documents`, as the stage wrote it), `reason` (the rule it broke, in a sentence) | one per file a **command stage** listed that could not be attached: too large, of another kind, outside the folder, unreadable, or over the total of the task. The stage ends and the task goes on (1026); on a stage an agent works the same file fails the attempt, and `output.rejected` says why |
+
+| Type | Whose [`actor`](#who-caused-an-event) |
+| --- | --- |
+| `document.attached` | who started the task, on a document given with it; a stage's document has none |
 
 Attaching a name again adds a **version**; the earlier one stays in the log and can still be read
 (`ofs document <task> <name> --version n`). Nothing is ever deleted. A person's attachment is
@@ -507,6 +557,8 @@ step runs leaves no `setup.ran` for it, so the next run runs that step again. A 
 
 ### Gates
 
+Module: [`gate.ts`](../src/exec/events/gate.ts).
+
 | Type | Payload | When |
 | --- | --- | --- |
 | `gate.evaluated` | `gate`, `open`, `how` (`unconditional` / `openIf` / `model` / `autonomy`: the gate opens and has a policy, whose `autonomy.assessed` follows; `command`, `exitCode` and `reason` are still there when a command or a worker opened it), `command?`, `exitCode?`, `reason?` | a gate was checked at stage completion |
@@ -518,6 +570,11 @@ step runs leaves no `setup.ran` for it, so the next run runs that step again. A 
 | `gate.resumed` | `gateId`, `gate`, `mode`, `atVisitLimit?` (as on `edge.chosen`, when `again` let a delivery's return through and so no edge carries it) | the next `run` picked up the answer |
 | `gate.noted` | `gateId`, `gate`, `text` (one line, at most 200 characters), `by` (`human` / `delegate`), `channel`, `interactive?`, `delegate?`, `rule?` (as in `gate.answered`) | someone said they are looking at this open gate (`ofs gate note`, `391`). It answers nothing and holds nobody back from answering |
 | `gate.note_cleared` | `gateId`, `gate`, `text` (the note that was withdrawn), `by`, `channel`, `interactive?`, `delegate?`, `rule?` | the note of an open gate was withdrawn (`ofs gate note <gate> --clear`) |
+
+| Type | Whose [`actor`](#who-caused-an-event) |
+| --- | --- |
+| `gate.answered`, `gate.answer_rejected` | who answered: a person, a delegate, or the runtime for the script of a benchmark |
+| `gate.noted`, `gate.note_cleared` | who wrote or withdrew the note |
 
 A gate's note is kept in the log and nowhere else: no row and no column holds one, so a reader
 folds `gate.noted`, `gate.note_cleared` and `gate.answered` and shows the newest note nothing
@@ -564,6 +621,8 @@ and `visitLimit` holds the facts of the limit:
 
 ### Measure (scorers and benchmarks)
 
+Module: [`measure.ts`](../src/exec/events/measure.ts).
+
 Written after a task's run, into that task's log (only the judge turns of
 [a gate's policy](#the-policy-of-a-gate) come while it runs). They never change the task's state:
 `rebuildTaskState` ignores them. See [`measure.md`](measure.md).
@@ -578,10 +637,16 @@ Written after a task's run, into that task's log (only the judge turns of
 | `bench.check.ran` | `name`, `command`, `passed`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, a blob) | a benchmark task's outcome check ran in the trial workspace (benchmark store only) |
 | `bench.trial.ended` | `runId`, `suite`, `configuration`, `task`, `trial`, `outcome`, `reason?` | a benchmark trial ended (benchmark store only) |
 
+| Type | Whose [`actor`](#who-caused-an-event) |
+| --- | --- |
+| `score.recorded`, `score.failed` | who ran `ofs score` or `ofs bench` |
+
 Scripted gate answers of benchmark trials are ordinary `gate.answered` events with
 `by: benchmark-script` and `channel: benchmark`.
 
 ### Proof
+
+Module: [`proof.ts`](../src/exec/events/proof.ts).
 
 Written by plan and evidence stages ([`proof.md`](proof.md)). They never change the task's
 state: `rebuildTaskState` ignores them. Types: [`src/proof/types.ts`](../src/proof/types.ts).
@@ -594,6 +659,10 @@ state: `rebuildTaskState` ignores them. Types: [`src/proof/types.ts`](../src/pro
 | `proof.agent_evidence.ignored` | `visit`, `attempt`, `keys` (paths such as `outputs.evidence`, `outputs.x-proof.criteria[0].status`), `digest` (sha256 of the canonical JSON of the ignored values; the values are not copied) | a plan or evidence stage returned results or evidence of its own |
 | `proof.evidence.collected` | see below | one per criterion of the approved plan, after an evidence stage's checks passed and the runtime committed its work |
 | `proof.tamper.flagged` | `visit`, `attempt`, `criterion`, `repository`, `file`, `change` (`modified` / `deleted`), `baseCommit`, `headCommit` | a test file named in a `test` proof existed on the base commit and the task modified or deleted it |
+
+| Type | Whose [`actor`](#who-caused-an-event) |
+| --- | --- |
+| `proof.plan.approved` | who gave the gate answer that approved the plan |
 
 `proof.evidence.collected` payload:
 
@@ -630,6 +699,8 @@ the list is in force from this event on. `criteriaInForce` and `criteriaHistory`
 
 ### Review policy
 
+Module: [`review.ts`](../src/exec/events/review.ts).
+
 Written at the start of a review stage's visit (`x-ofs.review`), in that stage's run. See
 [`review.md`](review.md).
 
@@ -657,17 +728,23 @@ compare: the log is the only place it is written.
 
 ### The work pool
 
+Module: [`work.ts`](../src/exec/events/work.ts).
+
 | Type | Payload | When |
 | --- | --- | --- |
 | `work.waited` | `visit`, `kind` (`check` / `command`), `name` (`check <name>` or `stage <name>`), `units` (granted), `size` (the pool's then), `waitedMs`, `behind` (what held the pool when the wait began, at most five: `label`, `units`, `taskId?`) | a check or a command stage's command had to wait for units of the machine's work pool before it started ([`work-pool.md`](work-pool.md)). Written with the step of that command, before its `check.ran` or `command.ended`, and only when it waited; the wait is in neither `durationMs` nor the timeout |
 
 ### Findings
 
+Module: [`findings.ts`](../src/exec/events/findings.ts).
+
 | Type | Payload | When |
 | --- | --- | --- |
 | `findings.recorded` | `visit`, `kind` (`check` / `command`), `name` (`check <name>` or `stage <name>`), `base?` (the commit the `before` numbers are of), `findings` (each with the fields of [`guarantees.md`](guarantees.md#a-finding)), `errors` (why nothing was run, as the output says it), `unreadable?` (why the output is not findings; `findings` and `errors` are then empty) | a check or a command stage's command that declares `findings: true` ended, however it ended: one for each run, in the step of its `check.ran` or `command.ended` and after it. An output longer than 131,072 characters is not read. It changes no state of the task |
 
 ### Checkpoint
+
+Module: [`runner.ts`](../src/exec/events/runner.ts).
 
 | Type | Payload | When |
 | --- | --- | --- |
@@ -690,12 +767,16 @@ the `visit` of the gate's stage. Those of `ofs autonomy replay --judge` have no 
 
 ## Human interventions
 
-Every human action is an event with who, where and the exact words:
-`gate.opened` (what was asked and shown), `gate.answered`,
-`gate.answer_rejected`, `task.cancelled`,
-`task.retried`, `task.resolved`, `task.near_match` of the kind `refused`, `factory.accepted`, and kickbacks (`edge.chosen` with
-`kickback: true`).
-`task.override` is reserved for manual overrides.
+Every human action is an event with who, where and the exact words. By area:
+
+- Gates: `gate.opened` (what was asked and shown), `gate.answered`, `gate.answer_rejected`.
+
+- The task: `task.cancelled`, `task.retried`, `task.resolved`, `task.near_match` of the kind
+  `refused`. `task.override` is reserved for manual overrides.
+
+- Its factory: `factory.accepted`.
+
+- Graph: kickbacks (`edge.chosen` with `kickback: true`).
 
 ## Who caused an event
 
@@ -712,23 +793,12 @@ An event that starts from a command, an MCP tool call or a poll carries the opti
 | `name` | For a person `OFS_ACTOR`, else `actor.name` of the machine config ([config.md](config.md#fields)), else the operating system's user name. For a delegate its declared name. For an agent its role, and `agent` as long as nothing tells the runtime the role: neither an MCP call nor a coding agent's shell does today. For the runtime `runtime` |
 | `via` | `cli`, `mcp`, `control-room` (an act of the control room's page, [ui.md](ui.md#acting-from-the-page)), `poll` (a poll trigger of `ofs start`), `runtime` (the runtime by itself) |
 
-The events that carry it:
-
-| Type | Whose actor |
-| --- | --- |
-| `task.created` | who started the task: `ofs run`, `start_task`, a poll trigger, `ofs bench`. An effort (`--effort`) is given only here |
-| `document.attached` | the same, on a document given with the task; a stage's document has none |
-| `runner.started` | who began this run: `ofs run`, `ofs resume` (which writes no other event of its own), the command that answered or retried and then went on, `ofs bench`, or the runtime when `ofs start` picked the task up |
-| `runner.stopped` | who asked `ofs stop`, when that request ended this run; none on any other end |
-| `task.cancelled`, `task.retried`, `task.resolved` | who ran the command: a person, or the delegate of `--as`; who gave the answer, for a task an answer at a gate cancelled; the runtime for a task whose work it found in its target branch; in a benchmark, the runtime that cancels at a gate its script has no answer for |
-| `task.near_match` | who said no (`refused`): a person, or the delegate of `--as`; none on `found`, which only the runner writes |
-| `task.override` | reserved, like the event |
-| `factory.accepted` | who ran `ofs accept`: a person, or the delegate of `--as` |
-| `gate.answered`, `gate.answer_rejected` | who answered: a person, a delegate, or the runtime for the script of a benchmark |
-| `gate.noted`, `gate.note_cleared` | who wrote or withdrew the note |
-| `proof.plan.approved` | who gave the gate answer that approved the plan |
-| `score.recorded`, `score.failed` | who ran `ofs score` or `ofs bench` |
-| `turn.corrected` | who ran `ofs correct-models --add` |
+Which events carry it, and whose it is, is said in the section of their area, in a table of its own
+after the events or in the event's own row: [the task](#task-lifecycle), [its
+factory](#the-factory-a-task-runs-under), [runners](#runners), [turns](#agent-turns),
+[documents](#documents), [gates](#gates), [measure](#measure-scorers-and-benchmarks),
+[proof](#proof), [messages](#messages-to-a-running-task) and [what was done from
+outside](#what-was-done-to-a-task-from-outside).
 
 `actor` stands **beside** `by`, `channel`, `delegate` and `interactive`, which keep their meaning
 and their values. It is a record and no permission: nothing decides by it, and `OFS_ACTOR` can hold
@@ -754,13 +824,15 @@ on the machine; the commit the runtime makes carries ids only. Fields and states
 
 ## Messages to a running task
 
+Module: [`message.ts`](../src/exec/events/message.ts).
+
 The words of a person, or of a delegate given `say`, to a worker of a task that has not ended (`ofs say`, [`cli.md`](cli.md#writing-to-a-running-task)).
 What the runtime does with them is in [`execution.md`](execution.md#a-persons-message-to-a-running-task).
 
 | Type | Payload |
 | --- | --- |
 | `message.sent` | `to` (the worker), `sessionKey` (the conversation it had, or would have next, when the message was sent), `text` (the exact words), `by`, `channel`, `interactive?` (whether a terminal was attached), `delegate?`, `for?` and `rule?` (as in `task.cancelled`), `actor?` (who sent it, as under [Who caused an event](#who-caused-an-event)). The event's `id` names the message |
-| `message.delivered` | `messages` (the ids of the `message.sent` events, in the order the prompt held them), `sessionKey` (the conversation that got them). Written with the `turn.completed` of the turn whose prompt carried them, in the same commit: a turn that did not complete delivered nothing |
+| `message.delivered` | `messages` (the ids of the `message.sent` events, in the order the agent got them), `sessionKey` (the conversation that got them), `duringTurnAt?` (they went into the turn while it ran, and when the agent took them; absent when the turn's prompt held them). Written with the `turn.completed` of the turn that carried them, in the same commit: a turn that did not complete delivered nothing. A turn whose prompt held some and that took others has one event for each time it got any |
 
 A `message.sent` that no `message.delivered` names still waits, or its task ended first.
 
@@ -786,6 +858,8 @@ The target that stands is read from the log alone: the last `gate.answered` with
 `run-to` gate that stopped the task there is answered `continue`.
 
 ## What was done to a task from outside
+
+Module: [`task.ts`](../src/exec/events/task.ts).
 
 One event for each act of a person or an agent on a task from outside the factory, written by
 [`ofs take` and `ofs note`](cli.md#recording-what-was-done-from-outside), or by the runtime for a

@@ -57,7 +57,7 @@ export interface DocumentPayloadMap {
   "document.attached": DocumentAttachedPayload;
   /** A file a stage's `x-ofs.documents` listed was not there; not an error (decision 263). */
   "document.not_found": DocumentNotFoundPayload;
-  /** A file a command stage listed broke a rule: left out, the task goes on (952). */
+  /** A file a command stage listed broke a rule: left out, the task goes on (1026). */
   "document.refused": DocumentRefusedPayload;
 }
 

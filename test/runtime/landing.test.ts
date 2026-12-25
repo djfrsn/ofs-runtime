@@ -5,12 +5,13 @@
  * with it on the way — a conflict git merges, a real conflict, a failed run, a second one — and
  * what a person does meanwhile are each a case here. The scripted agent, a fake `gh` as the forge,
  * a local bare repository as the remote and a clock moved by hand: no network, no model, and
- * every step of a case is a process of its own (`landing-setup.ts`).
+ * every step of a case is a process of its own (`landing-setup.ts`). The cases of one factory take
+ * up one task at its answered `ship` gate, each from there as it was (`kept-start.ts`).
  */
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, type TestContext } from "vitest";
 import type { OfsEvent } from "../../src/exec/events.js";
 import type { Json } from "../../src/model/types.js";
 import { startAppServer } from "../../src/app/server/server.js";
@@ -28,7 +29,14 @@ import {
 } from "../factory/queue-forge.js";
 import { z } from "zod";
 import { cli, parseJson, present, useTemp } from "./helpers.js";
-import { MINUTE, setup, type Setup } from "./landing-setup.js";
+import { keptStart } from "./kept-start.js";
+import {
+  MINUTE,
+  setup,
+  takeUp,
+  type Script,
+  type Setup,
+} from "./landing-setup.js";
 
 // The tests run beside each other: most of their time is spent waiting for programs.
 const temp = useTemp("file");
@@ -77,6 +85,24 @@ async function shipped(s: Setup): Promise<string> {
   return id;
 }
 
+/** The task most cases start from, once: its change is a file of its own and `shared.txt`. */
+const START = keptStart(temp, async (within) => {
+  const s = await setup(within, {
+    files: () => ({ ...FEATURE(1), "shared.txt": "ours\n" }),
+  });
+  const id = await shipped(s);
+  return { id, now: s.now() };
+});
+
+/** That task as it was then, for one test, with what the implementer does from there on. */
+async function atLanding(
+  { onTestFinished }: Pick<TestContext, "onTestFinished">,
+  script: Script = { files: FEATURE },
+): Promise<{ s: Setup; id: string }> {
+  const { id, now } = await START(onTestFinished);
+  return { s: takeUp(temp, now, script), id };
+}
+
 /** Runs the task once a minute, `times` times; the last result. */
 async function minutes(s: Setup, id: string, times: number) {
   let result = await s.run(id);
@@ -88,9 +114,8 @@ async function minutes(s: Setup, id: string, times: number) {
 }
 
 describe("a task that lands its pull request", BESIDE, () => {
-  it("waits for the checks, adds it to the queue and is completed when the change is on the target branch, saying where it stands on the way", async () => {
-    const s = await setup(temp, { files: FEATURE });
-    const id = await shipped(s);
+  it("waits for the checks, adds it to the queue and is completed when the change is on the target branch, saying where it stands on the way", async (context) => {
+    const { s, id } = await atLanding(context);
     s.forge([
       pull({ checks: "PENDING", once: true }),
       pull({ checks: "SUCCESS", once: true }),
@@ -131,9 +156,8 @@ describe("a task that lands its pull request", BESIDE, () => {
     expect(await s.show(id)).not.toContain("waiting:");
   });
 
-  it("takes in a target git merges, runs the gate again and adds it again, with no person and no turn", async () => {
-    const s = await setup(temp, { files: FEATURE });
-    const id = await shipped(s);
+  it("takes in a target git merges, runs the gate again and adds it again, with no person and no turn", async (context) => {
+    const { s, id } = await atLanding(context);
     s.forge([pull(), adds()]);
     expect((await s.run(id)).status).toBe("waiting_retry");
     // Another pull request merged first, and the queue dropped this one for the conflict.
@@ -192,10 +216,9 @@ describe("a task that lands its pull request", BESIDE, () => {
 });
 
 describe("a landing the queue does not take", BESIDE, () => {
-  it("sends a real conflict back to the implementer, counted, then through the review to the landing again", async () => {
-    const s = await setup(temp, {
-      files: (visit): Record<string, string> =>
-        visit === 1 ? { "shared.txt": "ours\n" } : {},
+  it("sends a real conflict back to the implementer, counted, then through the review to the landing again", async (context) => {
+    const { s, id } = await atLanding(context, {
+      files: () => ({}),
       implement: {
         2: (cwd, prompt) => {
           const sha = present(
@@ -207,7 +230,6 @@ describe("a landing the queue does not take", BESIDE, () => {
         },
       },
     });
-    const id = await shipped(s);
     s.forge([pull(), adds()]);
     expect((await s.run(id)).status).toBe("waiting_retry");
     const target = s.moveMain({ "shared.txt": "theirs\n" });
@@ -246,9 +268,8 @@ describe("a landing the queue does not take", BESIDE, () => {
     expect(events.filter((e) => e.type === "gate.opened")).toHaveLength(1);
   });
 
-  it("adds it once more after a failed run of the queue, and asks a person with the failed checks after the second", async () => {
-    const s = await setup(temp, { files: FEATURE });
-    const id = await shipped(s);
+  it("adds it once more after a failed run of the queue, and asks a person with the failed checks after the second", async (context) => {
+    const { s, id } = await atLanding(context);
     s.forge([pull(), adds()]);
     expect((await s.run(id)).status).toBe("waiting_retry");
     const once = [added(at(s, 0)), removed(at(s, 3), "failed checks")];
@@ -284,7 +305,7 @@ describe("a landing the queue does not take", BESIDE, () => {
     const done = await s.run(id);
     expect(done.status, done.failureReason).toBe("completed");
     // Both answers sent the task on to the landing: the second is no kickback, though the task
-    // had been in `land` before (932).
+    // had been in `land` before (1003).
     expect(
       s
         .events(id)
@@ -304,9 +325,8 @@ describe(
   "a landing a person takes part in, or a factory declares otherwise",
   BESIDE,
   () => {
-    it("is completed when a person merged the pull request by hand meanwhile", async () => {
-      const s = await setup(temp, { files: FEATURE });
-      const id = await shipped(s);
+    it("is completed when a person merged the pull request by hand meanwhile", async (context) => {
+      const { s, id } = await atLanding(context);
       s.forge([
         pull({ checks: "PENDING", once: true }),
         pull({ state: "MERGED", commit: MERGED }),
@@ -323,9 +343,8 @@ describe(
       ]);
     });
 
-    it("fails, and says so, when the pull request was closed without being merged", async () => {
-      const s = await setup(temp, { files: FEATURE });
-      const id = await shipped(s);
+    it("fails, and says so, when the pull request was closed without being merged", async (context) => {
+      const { s, id } = await atLanding(context);
       s.forge([pull({ state: "CLOSED" })]);
       const closed = await s.run(id);
       expect(closed.status).toBe("failed");
@@ -371,9 +390,8 @@ describe(
       expect(events.filter((e) => e.type === "gate.opened")).toHaveLength(1);
     });
 
-    it("is sent by the control room's server with what it waits for, in its row and in its read", async () => {
-      const s = await setup(temp, { files: FEATURE });
-      const id = await shipped(s);
+    it("is sent by the control room's server with what it waits for, in its row and in its read", async (context) => {
+      const { s, id } = await atLanding(context);
       s.forge([pull({ checks: "PENDING" })]);
       expect((await s.run(id)).status).toBe("waiting_retry");
       const home = new ReadHome({ env: { ...process.env, OFS_HOME: s.home } });

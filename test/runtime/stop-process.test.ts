@@ -13,15 +13,13 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import type { OfsEvent } from "../../src/exec/events.js";
-import { registerFactory } from "../../src/registry/registry.js";
 import { readControlRoomState } from "../../src/runtime/control-room-state.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { fileWritten } from "../harness/fixtures/mock-until.js";
-import { alive, mockAdapter } from "../harness/helpers.js";
+import { alive, mockAdapterSetting } from "../harness/helpers.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
 import { http } from "../ui/helpers.js";
 import {
-  cli,
   personEnv,
   present,
   taskIdFrom,
@@ -130,7 +128,7 @@ async function heldTask(): Promise<Held> {
   writeFileSync(
     join(home, "config.yaml"),
     stringify({
-      adapters: { mock: mockAdapter(temp("mock-state")) },
+      adapters: { mock: mockAdapterSetting(temp("mock-state")) },
       roles: { worker: { adapter: "mock", model: "mock-small" } },
     }),
   );
@@ -149,10 +147,10 @@ async function heldTask(): Promise<Held> {
       () => `prompt: ${JSON.stringify(prompt)}`,
     ),
   );
-  await registerFactory(dir, { env: personEnv({ OFS_HOME: home }) });
-  const queued = await cli(
+  const queued = await built.prepare(
+    personEnv({ OFS_HOME: home }),
+    ["register", dir],
     ["run", "held work", "--detach", "--factory", "stop-factory"],
-    { home },
   );
   expect(queued.code, queued.err).toBe(0);
   return { home, task: taskIdFrom(queued.out), go };

@@ -58,8 +58,13 @@ interface ThreadMessage {
   /** The delegate that wrote it, when `by` is `delegate`, and the person it acted for. */
   delegate?: string;
   for?: string;
-  /** When the turn that carried it was committed; absent while none was. */
+  /**
+   * When it was delivered: the moment the agent took it into a running turn (`duringTurn`), else
+   * when the turn whose prompt carried it was committed. Absent while no such turn was committed.
+   */
   deliveredAt?: string;
+  /** It reached the agent while a turn was running, not in a prompt. */
+  duringTurn?: true;
 }
 
 /** A completed turn in a thread. */
@@ -115,7 +120,11 @@ function threadMessage(
   const { delegate, for: person } = event.payload;
   if (delegate !== undefined) out.delegate = delegate;
   if (person !== undefined) out.for = person;
-  if (delivered !== undefined) out.deliveredAt = delivered.time;
+  if (delivered !== undefined) {
+    const { duringTurnAt } = delivered.payload;
+    out.deliveredAt = duringTurnAt ?? delivered.time;
+    if (duringTurnAt !== undefined) out.duringTurn = true;
+  }
   return out;
 }
 
@@ -148,11 +157,12 @@ export function taskThread(
   return entries.filter((e) => written.has(e.sessionKey));
 }
 
-/** A message's line in the text log; undefined for every other event. */
+/** A message's line in the text log, without its times; undefined for every other event. */
 export function describeMessageEvent(e: OfsEvent): string | undefined {
   if (e.type === "message.sent")
     return `message to ${e.payload.to} from ${doneByText(e.payload)} via ${e.payload.channel}: ${quote(e.payload.text)}`;
   if (e.type !== "message.delivered") return undefined;
   const n = e.payload.messages.length;
-  return `${n} message${n === 1 ? "" : "s"} delivered to ${e.payload.sessionKey.replace(`${e.taskId}:`, "")}`;
+  const during = e.payload.duringTurnAt;
+  return `${n} message${n === 1 ? "" : "s"} delivered to ${e.payload.sessionKey.replace(`${e.taskId}:`, "")}${during === undefined ? "" : " during the turn"}`;
 }

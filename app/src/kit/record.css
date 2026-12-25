@@ -85,7 +85,7 @@
   gap: var(--ofs-space-2);
 }
 
-.ofs-record-page-name > h1 {
+.ofs-record-page-name h1 {
   overflow: hidden;
   min-width: 0;
   margin: 0;
@@ -93,27 +93,6 @@
   font: var(--ofs-text-section-title);
   font-weight: var(--ofs-text-page-title-weight);
   overflow-wrap: anywhere;
-}
-
-/* A control that is off: it has a place a hand can press, and answers with nothing. */
-.ofs-record-page-off {
-  display: inline-flex;
-  width: var(--ofs-size-hit);
-  height: var(--ofs-size-hit);
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  border-radius: var(--ofs-radius-md);
-  background: transparent;
-  color: var(--ofs-ink-disabled);
-  cursor: default;
-}
-
-.ofs-record-page-off > .kit-icon {
-  width: var(--ofs-size-banner-icon);
-  height: var(--ofs-size-banner-icon);
 }
 
 .ofs-record-page-marks {

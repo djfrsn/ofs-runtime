@@ -5,7 +5,7 @@
  * repository stand in for GitHub; nothing reaches the network.
  */
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, type TestContext } from "vitest";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { BESIDE } from "../helpers/beside.js";
 import { git, refsOf } from "../helpers/delivery.js";
@@ -25,7 +25,8 @@ import {
   stackLog,
   type StackSetup,
 } from "../helpers/stack.js";
-import { present, taskIdFrom, useTemp } from "./helpers.js";
+import { present, taskIdFrom, useTemp, saysOf } from "./helpers.js";
+import { keptStart } from "./kept-start.js";
 
 // The tests run beside each other: most of their time is spent waiting for programs.
 const temp = useTemp("file");
@@ -37,6 +38,21 @@ function prUrl(number: number): string {
 
 /** The replies of one delivery of a task that stands on its own. */
 const ALONE = [NO_OPEN_PR, createsPr(prUrl(11)), NO_OTHER_STACK];
+
+/** A task that stands on its own and was delivered: the parent of every other task here. */
+const PARENT = keptStart(temp, async (within) => {
+  const s = await setupStack(within, { name: "deliver-stack", replies: ALONE });
+  return { s, first: await runStack(s, ["run", "One."], "one.js") };
+});
+
+/** That parent, untouched, for one test. */
+async function deliveredParent({
+  onTestFinished,
+}: Pick<TestContext, "onTestFinished">) {
+  const { s, first } = await PARENT(onTestFinished);
+  expect(s.registered.code, s.registered.out + s.registered.err).toBe(0);
+  return { s, first, parent: taskIdFrom(first.out) };
+}
 
 /** The replies of one delivery that stacks on an open parent. */
 function stacksOn(number: number, stack?: string) {
@@ -56,7 +72,7 @@ function stacksOn(number: number, stack?: string) {
  */
 function completedTask(out: string): string {
   return present(
-    /task (t-[a-z0-9]+) completed/.exec(out)?.[1],
+    /task (t-[a-z0-9]+) ".+" completed/.exec(out)?.[1],
     "the id of the completed task",
   );
 }
@@ -132,15 +148,10 @@ async function expectReaderSeesTheStack(
 }
 
 describe("a task on top of another task", BESIDE, () => {
-  it("is prepared from the parent's branch and stacked on its pull request", async () => {
-    const s = await setupStack(temp, {
-      name: "deliver-stack",
-      replies: ALONE,
-    });
-    const first = await runStack(s, ["run", "Add a greeting."], "greet.js");
+  it("is prepared from the parent's branch and stacked on its pull request", async (context) => {
+    const { s, first, parent } = await deliveredParent(context);
     expect(first.err).toBe("");
-    const parent = taskIdFrom(first.out);
-    expect(first.out).toContain(`task ${parent} completed`);
+    expect(first.out).toMatch(saysOf(parent, "completed"));
     const parentBranch = `ofs/${parent}`;
     const parentTip = git(
       s.checkout,
@@ -157,7 +168,7 @@ describe("a task on top of another task", BESIDE, () => {
     );
     expect(second.err).toBe("");
     const child = completedTask(second.out);
-    expect(second.out).toContain(`task ${child} completed`);
+    expect(second.out).toMatch(saysOf(child, "completed"));
     const childBranch = `ofs/${child}`;
     expectBaseAndDiff(s, { child, childBranch, parentTip });
 
@@ -194,23 +205,18 @@ describe("a task on top of another task", BESIDE, () => {
     await expectReaderSeesTheStack(s, { child, parent, parentBranch });
   });
 
-  it("adds the third pull request of a chain to the stack that exists", async () => {
-    const s = await setupStack(temp, {
-      name: "deliver-chain",
-      replies: ALONE,
-    });
-    const first = await runStack(s, ["run", "One."], "one.js");
-    const a = taskIdFrom(first.out);
+  it("adds the third pull request of a chain to the stack that exists", async (context) => {
+    const { s, parent: a } = await deliveredParent(context);
 
     s.gh.script(stacksOn(12));
     const second = await runStack(s, ["run", "Two.", "--onto", a], "two.js");
     const b = completedTask(second.out);
-    expect(second.out).toContain(`task ${b} completed`);
+    expect(second.out).toMatch(saysOf(b, "completed"));
 
     s.gh.script(stacksOn(13));
     const third = await runStack(s, ["run", "Three.", "--onto", b], "three.js");
     const c = completedTask(third.out);
-    expect(third.out).toContain(`task ${c} completed`);
+    expect(third.out).toMatch(saysOf(c, "completed"));
 
     // The chain was read from the log and asked about with `gh pr view`: the parent, then its
     // own parent. The stack is the three pull requests, bottom to top.
@@ -234,13 +240,8 @@ describe("a task on top of another task", BESIDE, () => {
 });
 
 describe("a delivery without a stack", BESIDE, () => {
-  it("delivers against the default base when the parent's pull request is merged", async () => {
-    const s = await setupStack(temp, {
-      name: "deliver-merged",
-      replies: ALONE,
-    });
-    const first = await runStack(s, ["run", "One."], "one.js");
-    const parent = taskIdFrom(first.out);
+  it("delivers against the default base when the parent's pull request is merged", async (context) => {
+    const { s, parent } = await deliveredParent(context);
 
     s.gh.script([
       viewsPr("MERGED"),
@@ -256,7 +257,7 @@ describe("a delivery without a stack", BESIDE, () => {
       "two.js",
     );
     const child = completedTask(second.out);
-    expect(second.out).toContain(`task ${child} completed`);
+    expect(second.out).toMatch(saysOf(child, "completed"));
 
     const create = present(
       callsOf(s.gh.calls(), "pr", "create").at(-1),
@@ -276,9 +277,8 @@ describe("a delivery without a stack", BESIDE, () => {
     ).toContain("merged");
   });
 
-  it("never calls gh stack or gh extension for a plain delivery", async () => {
-    const s = await setupStack(temp, { name: "deliver-plain", replies: ALONE });
-    const run = await runStack(s, ["run", "Alone."], "one.js");
+  it("never calls gh stack or gh extension for a plain delivery", async (context) => {
+    const { s, first: run } = await deliveredParent(context);
     expect(run.err).toBe("");
     expect(run.out).toContain("completed");
     expect(s.gh.calls().map((c) => c.args[0])).toEqual(["pr", "pr"]);

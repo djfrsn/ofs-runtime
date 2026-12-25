@@ -7,6 +7,7 @@
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -22,9 +23,11 @@ import { copyRepo } from "../helpers/repo-template.js";
 import { writeRoles } from "../review/helpers.js";
 import { MIXED } from "../review/machines.js";
 import {
+  edgesOf,
   FACTORY,
   ownFactorySettings,
   ownFactoryStages,
+  readFactoryYaml,
   sparing,
 } from "./own-factory-yaml.js";
 import { cli, parseJson, present, useTemp } from "./helpers.js";
@@ -100,7 +103,7 @@ describe("factory/", () => {
 
   // The line of a landing that waits for a mend task stays the same for as long as that task is
   // open, and landings are held 28800 s at most (docs/delivery.md, "When the target branch is
-  // red"): a shorter limit would fail every task that waits (627).
+  // red"): a shorter limit would fail every task that waits (651).
   it("lets a landing wait for as long as a mend task may hold landings", () => {
     expect(ownFactoryStages()["land"]?.["x-ofs"]?.["run"]).toMatchObject({
       retry: { unchangedSeconds: 28800, timeoutSeconds: 28800 },
@@ -201,6 +204,37 @@ describe("factory/", () => {
   });
 });
 
+/** A file, by its path from `factory/`, with every run of blanks and line ends as one blank. */
+const words = (file: string): string =>
+  readFileSync(join(FACTORY, file), "utf8").replaceAll(/\s+/g, " ");
+
+// A review asked again for what a person had decided (task t-t65xtr, docs/dogfood.md). What the
+// runtime shows the reviewer is in `blocked.test.ts`.
+it("tells the implementer to name a decision of the gate blocked, and the reviewer that it settles its question", () => {
+  const implement = words("stages/implement.md");
+  expect(implement).toContain("`go-on`, the summary of that visit and of");
+  expect(implement).toContain(
+    "`Decided at the gate blocked (<gate id>): <the answer's text, or the recommended answer where the text was empty>`",
+  );
+  const review = words("stages/review.md");
+  expect(review).toContain('The section "Decisions given at a gate"');
+  expect(review).toContain("it settles the question it answers");
+  expect(review).toContain('"met by the decision at gate <id>"');
+  expect(review).toMatch(
+    /decision that contradicts the request .* severity `high` that names the gate/,
+  );
+  const record = words("../docs/dogfood.md");
+  expect(record).toMatch(/## The gate `blocked`: .*t-t65xtr/);
+});
+
+it("tells the implementer which required test holds the browser suite's lists of states", () => {
+  const test = "app/src/workbench/browser-lists.test.ts";
+  expect(words("stages/implement.md")).toContain(
+    `When you change a page of the control room or a \`*.bench.tsx\` or \`*.bench.ts\` file, run \`${test}\``,
+  );
+  expect(existsSync(join(FACTORY, "..", test))).toBe(true);
+});
+
 // The delivery's check is quick only because the landing runs the whole one on what lands
 // (docs/delivery.md): with another way of landing it has to be the whole one again.
 it("runs a quick check at the delivery, and the whole one before the review and wherever main is changed", () => {
@@ -216,6 +250,44 @@ it("runs a quick check at the delivery, and the whole one before the review and 
       LAND_BY: "direct",
       LAND_CHECK: expect.stringMatching(whole),
     });
+});
+
+// A task shares the machine, so a budget measured on one is no verdict and its wait for the whole
+// pool costs minutes (docs/dogfood.md, "Budgets are not measured on a task"). Only a task that the
+// automation `after-landing` starts, to mend a broken budget, is measured.
+it("brings no task but one of the automation after-landing to a stage that measures", async () => {
+  const doc = readFactoryYaml(join(FACTORY, "factory.yaml"));
+  const names = Object.keys(doc.blueprint.stages);
+  expect(
+    names.filter((name) =>
+      JSON.stringify(doc.blueprint.stages[name]).includes("guarantees/"),
+    ),
+  ).toEqual(["mended"]);
+
+  // The one edge to `mended` needs an output of `broken`, and no edge and no start leads there.
+  const into = (target: string) =>
+    names.flatMap((from) =>
+      edgesOf(doc, from)
+        .filter(({ stage }) => stage === target)
+        .map((edge) => ({ from, ...edge })),
+    );
+  expect(into("mended")).toMatchObject([
+    {
+      from: "implement",
+      "x-ofs": { when: { output: "mend", of: "broken", equals: true } },
+    },
+  ]);
+  expect(into("broken")).toEqual([]);
+  expect(doc.blueprint["start"]).toEqual({ to: "implement" });
+  const { loaded } = await loadFactory(FACTORY);
+  const starts = Object.entries(loaded?.automations ?? {}).map(
+    ([name, { data }]) => [name, data["stage"]],
+  );
+  expect(Object.fromEntries(starts)).toEqual({
+    "after-landing": "broken",
+    issues: undefined,
+    "self-healing": "mend",
+  });
 });
 
 /** A repository whose `mend.mjs` spares every check, and whether the delivery's check asks it. */

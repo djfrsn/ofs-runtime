@@ -5,6 +5,7 @@
  */
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, expect } from "vitest";
 import type { NewEvent } from "../../src/exec/events.js";
 import { rootRunId } from "../../src/exec/ids.js";
@@ -155,9 +156,40 @@ function changeOf({ files, fileCount }: Said) {
   };
 }
 
+/** How a check run is told from the others of its commit. */
+interface Run extends JobSaid {
+  id: string;
+}
+
+const FAILURES = ["ACTION_REQUIRED", "FAILURE", "STARTUP_FAILURE", "TIMED_OUT"];
+
+/** The runs with their steps, as the forge gives them for the filters of the query. */
+function suitesOf(runs: readonly Run[]) {
+  const those = (of: (run: Run) => boolean) => ({
+    nodes: runs
+      .filter(of)
+      .map(({ id, steps = { nodes: [] } }) => ({ id, steps })),
+  });
+  return {
+    nodes: [
+      null,
+      {
+        going: those(({ status }) => status === "IN_PROGRESS"),
+        failed: those(({ conclusion }) => FAILURES.includes(conclusion ?? "")),
+      },
+    ],
+  };
+}
+
 /** The forge's answer to the one query the server makes. */
 export function forge(said: Said = {}): GhReply {
-  const { commit = FIRST, checks = [], required = [] } = said;
+  const { commit = FIRST, required = [] } = said;
+  const runs = (said.checks ?? []).map((run, index) => ({
+    ...run,
+    id: `run-${index}`,
+  }));
+  // The list of checks has no steps: the query asks for those of a few runs beside it.
+  const checks = runs.map((run) => ({ ...run, steps: undefined }));
   const pullRequest = {
     title: said.title ?? "Build the search index at night",
     body: said.body ?? "The index is swapped when it is whole.",
@@ -183,6 +215,7 @@ export function forge(said: Said = {}): GhReply {
         {
           commit: {
             oid: commit,
+            checkSuites: suitesOf(runs),
             statusCheckRollup:
               checks.length === 0
                 ? null
@@ -204,6 +237,9 @@ export function forge(said: Said = {}): GhReply {
   };
 }
 
+/** When an answer that was given while the forge is asked says to ask again. */
+export const ASKING_MS = 250;
+
 /** A read that ends as `gh` ends when it cannot answer. */
 export const refused = (
   stderr: string,
@@ -221,7 +257,9 @@ export interface PullHome {
   later: (ms: number) => void;
   /** Writes more of the task's log, at the time of the clock. */
   write: (events: readonly NewEvent[]) => Promise<void>;
-  /** The answer, and the bytes it came in. */
+  /** The answer that is given now, whether or not the forge is being asked. */
+  look: () => Promise<TaskPullRequestsResponse & { raw: string }>;
+  /** The answer once the forge has been heard, and the bytes it came in. No time of the clock goes. */
   ask: () => Promise<TaskPullRequestsResponse & { raw: string }>;
   /** The one pull request of the answer. */
   one: () => Promise<TaskPullRequestView>;
@@ -282,11 +320,19 @@ export function usePullHome() {
       read.close();
     });
     const task = present(ids[0], "the task");
-    const ask = async () => {
+    const look = async () => {
       const reply = await http(server.port, `/api/task/${task}/pull-requests`);
       expect(reply.status, reply.body).toBe(200);
       const answer: TaskPullRequestsResponse = JSON.parse(reply.body);
       return { ...answer, raw: reply.body };
+    };
+    const ask = async () => {
+      let answer = await look();
+      while (answer.againMs === ASKING_MS) {
+        await sleep(10);
+        answer = await look();
+      }
+      return answer;
     };
     return {
       dir,
@@ -297,6 +343,7 @@ export function usePullHome() {
         clock.now += ms;
       },
       write,
+      look,
       ask,
       one: async () => {
         const { pulls } = await ask();

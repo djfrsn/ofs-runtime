@@ -144,7 +144,7 @@ export const RETRY_DUE_EVENTS: ReadonlySet<string> = new Set([
 /**
  * What a task that waits for the next run of its command stage waits for, in the command's own
  * words ("landing: in the merge queue"): the note of its newest `command.retry_scheduled`
- * (786). From the log, and only for a task that waits: one read of one event type.
+ * (830). From the log, and only for a task that waits: one read of one event type.
  * Undefined when the task does not wait or the command said nothing.
  */
 export function waitingText(

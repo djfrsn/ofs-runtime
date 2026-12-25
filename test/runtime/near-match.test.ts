@@ -1,5 +1,5 @@
 /**
- * The near match of a failed task (docs/cli.md, "A near match"; 860 and 2): what the
+ * The near match of a failed task (docs/cli.md, "A near match"; 916 and 2): what the
  * runner records of a commit that holds most of the task's change, and what it leaves. It resolves
  * nothing by it. The answers are in `near-match-answer.test.ts`.
  */
@@ -19,6 +19,7 @@ import {
 } from "./found-work-kit.js";
 import { gitIn } from "./helpers.js";
 import {
+  addedAndRemoved,
   corrected,
   FILE,
   firstLines,
@@ -318,19 +319,11 @@ describe("a look over its bounds", () => {
   it("does not read the lines of more than 50 commits", async () => {
     const s = await failedTask();
     commit(s.worktree, { [FILE]: text(12) });
-    for (let i = 0; i < 26; i += 1) {
-      commit(s.checkout, { [FILE]: text(12, [i % 12]) });
-      gitIn(s.checkout, "rm", "-q", FILE);
-      gitIn(s.checkout, "commit", "-q", "-m", "away");
-    }
+    addedAndRemoved(s.checkout, 26);
     // The 26 that take the lines away again have the wrong size, so these are still compared.
     await s.start();
     expect(await nearMatches(s)).toMatchObject([{ matching: 11, total: 12 }]);
-    for (let i = 0; i < 25; i += 1) {
-      commit(s.checkout, { [FILE]: text(12, [i % 12]) });
-      gitIn(s.checkout, "rm", "-q", FILE);
-      gitIn(s.checkout, "commit", "-q", "-m", "away");
-    }
+    addedAndRemoved(s.checkout, 25);
     expect(await s.start()).toContain(
       "51 commits of the target could hold its work, and at most 50 are compared",
     );

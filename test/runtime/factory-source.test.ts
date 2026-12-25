@@ -29,6 +29,7 @@ import {
   personEnv,
   useTemp,
   writeFactory,
+  saysOf,
 } from "./helpers.js";
 import { readValue, tamper } from "./verify-helpers.js";
 
@@ -58,7 +59,7 @@ describe("a factory read from a branch", () => {
     const task = await started(m);
     const answered = await m.run(["answer", task.gateId, "approve"]);
     expect(answered.code, answered.err).toBe(0);
-    expect(answered.out).toContain(`task ${task.taskId} completed`);
+    expect(answered.out).toMatch(saysOf(task.taskId, "completed"));
     expect(m.reportPrompts().some((p) => p.includes(REPORT))).toBe(true);
     expect(m.reportPrompts().some((p) => p.includes(EDITED))).toBe(false);
     expect(m.reportPrompts().some((p) => p.includes(uncommitted))).toBe(false);
@@ -98,7 +99,7 @@ describe("a factory read from a branch", () => {
     // Resumed while the working tree is the setting: the task stays on its commit.
     const answered = await m.run(["answer", old.gateId, "approve"]);
     expect(answered.code, answered.err).toBe(0);
-    expect(answered.out).toContain(`task ${old.taskId} completed`);
+    expect(answered.out).toMatch(saysOf(old.taskId, "completed"));
     expect(m.reportPrompts()).toHaveLength(1);
     expect(m.reportPrompts()[0]).toContain(REPORT);
     expect(m.reportPrompts()[0]).not.toContain(EDITED);
@@ -329,6 +330,6 @@ describe("a task created before the source was recorded", () => {
     await expectVerified(m, task.taskId);
     const answered = await m.run(["answer", task.gateId, "approve"]);
     expect(answered.code, answered.err).toBe(0);
-    expect(answered.out).toContain(`task ${task.taskId} completed`);
+    expect(answered.out).toMatch(saysOf(task.taskId, "completed"));
   });
 });

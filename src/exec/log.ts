@@ -16,6 +16,7 @@ import { describeFindingsEvent } from "./findings.js";
 import { describeGateEvent } from "./gate-log.js";
 import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
+import { describeRenameEvent, startNameText } from "./rename-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
 import { describeInterventionEvent } from "./intervened.js";
 import { describeMessageEvent } from "./message-log.js";
@@ -132,7 +133,7 @@ function describeTaskEvent(
 ): string | undefined {
   switch (e.type) {
     case "task.created":
-      return `task created: ${quote(e.payload.request)}${e.payload.entryStage ? ` (entry stage ${e.payload.entryStage})` : ""}${e.payload.effort ? ` (effort ${effortText(e.payload.effort)})` : ""}`;
+      return `task created: ${quote(e.payload.request)}${startNameText(e.payload)}${e.payload.entryStage ? ` (entry stage ${e.payload.entryStage})` : ""}${e.payload.effort ? ` (effort ${effortText(e.payload.effort)})` : ""}`;
     case "task.completed":
       return `task completed`;
     case "task.failed":
@@ -409,6 +410,7 @@ function describeSlotEvent(e: OfsEvent): string | undefined {
 /** The describers of the event families, tried in turn. */
 const DESCRIBERS = [
   describeTaskEvent,
+  describeRenameEvent,
   describeResolvedEvent,
   describeInterventionEvent,
   describeScopeEvent,

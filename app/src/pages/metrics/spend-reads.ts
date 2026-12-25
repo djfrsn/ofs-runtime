@@ -42,6 +42,14 @@ const Period = z.object({
   merged: Merged,
 });
 
+/** How long agents worked; a turn that recorded no time is counted, never taken as zero. */
+const AgentTime = z.object({
+  ms: z.number().nullable(),
+  notRecorded: z.number(),
+  /** The calendar days of the range on which a turn returned. */
+  days: z.number(),
+});
+
 const Expensive = z.object({
   taskId: z.string(),
   title: z.string().optional(),
@@ -72,6 +80,7 @@ const Spend = Period.extend({
   unreadable: z.object({ message: z.string() }).optional(),
   /** The period before the range. Absent for all time. */
   previous: Period.optional(),
+  agentTime: AgentTime,
   weeks: z.array(
     z.object({
       from: z.string(),
@@ -105,6 +114,7 @@ const Spend = Period.extend({
 export type SpendData = z.infer<typeof Spend>;
 export type PeriodData = z.infer<typeof Period>;
 export type CostData = z.infer<typeof Cost>;
+export type AgentTimeData = z.infer<typeof AgentTime>;
 export type ExpensiveData = z.infer<typeof Expensive>;
 
 /** What the reader chose that the server is asked for. */

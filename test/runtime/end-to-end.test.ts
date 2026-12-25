@@ -21,6 +21,7 @@ import {
   writeFactory,
   parseJson,
   present,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -79,9 +80,9 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
     const taskId = taskIdFrom(run.out);
     const gateId = gateIdFrom(run.out);
     expect(run.out).toContain("check change-file: passed");
-    expect(run.out).toContain(`task ${taskId} waits at a gate`);
+    expect(run.out).toMatch(saysOf(taskId, "waits at a gate"));
     expect(run.out).toContain(
-      `gate ${gateId}  widget-factory / task ${taskId} / stage implement / gate ship`,
+      `gate ${gateId}  widget-factory / task ${taskId} "Add a change file" / stage implement / gate ship`,
     );
     expect(run.out).toContain("question: Ship the change?");
     expect(run.out).toContain("answers: approve, reject");
@@ -117,7 +118,7 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
     const inbox = await cli(["inbox"], opts);
     expect(inbox.code).toBe(0);
     expect(inbox.out).toContain(
-      `gate ${gateId}  widget-factory / task ${taskId} / stage implement / gate ship`,
+      `gate ${gateId}  widget-factory / task ${taskId} "Add a change file" / stage implement / gate ship`,
     );
     const inboxJson = parseJson(
       z.array(
@@ -149,7 +150,7 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
       `answered gate ship (${gateId}) of task ${taskId} in widget-factory`,
     );
     expect(answered.out).toContain("stage report started");
-    expect(answered.out).toContain(`task ${taskId} completed`);
+    expect(answered.out).toMatch(saysOf(taskId, "completed"));
     expect(drivers.calls().every((c) => c.cwd === cwd)).toBe(true);
     expect((await cli(["inbox"], opts)).out).toBe("no open gates\n");
 
@@ -212,7 +213,9 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
     expect(list.out).toContain("widget-factory (");
     expect(list.out).toContain("open gates: 0");
     const tasks = await cli(["tasks"], { ...opts, cwd: repo });
-    expect(tasks.out).toMatch(new RegExp(`${taskId} +completed`));
+    expect(tasks.out).toMatch(
+      new RegExp(`${taskId}  Add a change file  completed`),
+    );
   });
 
   it("resumes in the same worktree with the same base commit", async () => {
@@ -295,6 +298,6 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
     expect(good.code).toBe(0);
     expect(good.out).toContain("stage report started");
     expect(good.out).not.toContain("stage implement started");
-    expect(good.out).toMatch(/task t-[a-z0-9]+ completed/);
+    expect(good.out).toMatch(/task t-[a-z0-9]+ "just report" completed/);
   });
 });

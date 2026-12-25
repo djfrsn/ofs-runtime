@@ -31,7 +31,7 @@ import {
   noteAs,
   payloads,
 } from "./gate-note-helpers.js";
-import { parseJson, personEnv, present, useTemp } from "./helpers.js";
+import { parseJson, personEnv, present, useTemp, saysOf } from "./helpers.js";
 import { Verification } from "./verify-helpers.js";
 
 const temp = useTemp();
@@ -106,7 +106,7 @@ describe("a note is not a lock", () => {
     expect(answered.out).toContain(
       `answered gate ship (${g.gateId}) of task ${g.taskId} in ${g.factory}`,
     );
-    expect(answered.out).toContain(`task ${g.taskId} completed`);
+    expect(answered.out).toMatch(saysOf(g.taskId, "completed"));
     const [answer] = await payloads(g, "gate.answered");
     expect(answer).toMatchObject({
       by: "human",

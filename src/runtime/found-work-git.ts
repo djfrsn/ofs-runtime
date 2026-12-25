@@ -3,10 +3,11 @@
  * "Resolved by the runtime"): the commits the target got, the tasks a commit's message names, and
  * the commit at which the work was in the target.
  */
+import { mergeEach } from "../deliver/merge-tree.js";
 import type { Git } from "../deliver/sync-git.js";
 import { DEFAULT_TASK_TAG } from "../deliver/tracker.js";
 
-/** The most commits of a target one look reads for a task, the newest ones (667). */
+/** The most commits of a target one look reads for a task, the newest ones (702). */
 const MAX_COMMITS = 300;
 
 /** One commit of a target branch. */
@@ -23,7 +24,7 @@ export interface TargetCommit {
 const TRAILER = /^([A-Za-z0-9-]+)[ \t]*:[ \t]*(t-[a-z0-9]{4,16})[ \t]*$/gm;
 /**
  * The tags read whatever a factory names, in lower case: the default, and `Task`, which the runtime
- * wrote before it. Commits made then, or by another machine, carry them (1041).
+ * wrote before it. Commits made then, or by another machine, carry them (1127).
  */
 const ALWAYS_READ = [DEFAULT_TASK_TAG, "task"];
 /** Any task id, as a word. */
@@ -40,7 +41,7 @@ const OWN_ID =
  * The tasks a commit's message says it is the work of. Every `<tag>: <id>` line counts whose tag is
  * `tag`, the factory's own (`x-ofs.taskTag`), or one of `ALWAYS_READ`, in any case. Without one, a
  * message that holds one task id only names that task when the id is written as `OWN_ID` reads; the
- * message of a revert quotes the one it takes back and names none (669).
+ * message of a revert quotes the one it takes back and names none (704).
  */
 export function namedTasks(message: string, tag?: string): ReadonlySet<string> {
   const text = message.replaceAll("\r", "");
@@ -128,23 +129,12 @@ export async function landedAt(
   commits: readonly TargetCommit[],
 ): Promise<string | undefined> {
   if (commits.length === 0) return undefined;
-  const merged = await git(
-    ["merge-tree", "--write-tree", "--stdin", "--no-messages", "--name-only"],
-    commits.map(({ id }) => `${id} ${head}\n`).join(""),
+  const merges = await mergeEach(
+    git,
+    commits.map(({ id }) => [id, head]),
   );
-  if (merged.code !== 0)
-    throw new Error(
-      `git merge-tree exited with ${merged.code ?? "no code"} (it needs git 2.39 or later)`,
-    );
-  // For each merge: 1 when it is clean, its tree, the files in conflict, and an empty field.
-  const fields = merged.stdout.split("\0");
-  let at = 0;
-  for (const { id, tree } of commits) {
-    if (fields[at] === "1" && fields[at + 1] === tree) return id;
-    const end = fields.indexOf("", at);
-    if (end === -1)
-      throw new Error("git merge-tree did not answer for every commit");
-    at = end + 1;
-  }
-  return undefined;
+  return commits.find(({ tree }, i) => {
+    const merged = merges[i];
+    return merged?.clean === true && merged.tree === tree;
+  })?.id;
 }

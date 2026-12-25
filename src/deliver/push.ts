@@ -5,6 +5,7 @@
  * force push with lease at a gate belongs to the part of 0.2.4 that needs it).
  */
 import type { NewEvent } from "../exec/events.js";
+import { readRef } from "../registry/git-files.js";
 import { tail } from "./programs.js";
 import type { DeliveryTarget, RunTool, Step } from "./target.js";
 
@@ -31,19 +32,23 @@ export async function branchCommit(
   run: RunTool,
   guarded?: readonly NewEvent[],
 ): Promise<Step<{ commit: string; source: string }>> {
-  const result = await run(
-    git,
-    ["-C", target.dir, "rev-parse", "--verify", `refs/heads/${target.branch}`],
-    target.dir,
-  );
-  const commit = result.stdout.trim();
-  if (result.code !== 0 || !/^[0-9a-f]{40,64}$/.test(commit)) {
-    return {
-      problem: {
-        cause: "push-failed",
-        reason: `the task's branch ${target.branch} has no commit to push (${tail(result.stderr)})`,
-      },
-    };
+  const ref = `refs/heads/${target.branch}`;
+  let commit = readRef(target.dir, ref)?.id;
+  if (commit === undefined) {
+    const result = await run(
+      git,
+      ["-C", target.dir, "rev-parse", "--verify", ref],
+      target.dir,
+    );
+    commit = result.stdout.trim();
+    if (result.code !== 0 || !/^[0-9a-f]{40,64}$/.test(commit)) {
+      return {
+        problem: {
+          cause: "push-failed",
+          reason: `the task's branch ${target.branch} has no commit to push (${tail(result.stderr)})`,
+        },
+      };
+    }
   }
   if (guarded) {
     // The final check belongs to this still-pending step. Never consult an older pass.
@@ -57,7 +62,7 @@ export async function branchCommit(
         },
       };
   }
-  return { commit, source: guarded ? commit : `refs/heads/${target.branch}` };
+  return { commit, source: guarded ? commit : ref };
 }
 
 /**

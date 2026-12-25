@@ -9,7 +9,7 @@ import { z } from "zod";
 import { ReadHome } from "../../src/runtime/read.js";
 import type { TasksResponse } from "../../src/ui/server/api-types.js";
 import { startAppServer } from "../../src/app/server/server.js";
-import { personEnv, parseJson, useTemp } from "./helpers.js";
+import { personEnv, parseJson, useTemp, saysOf } from "./helpers.js";
 import {
   atGate,
   readValue,
@@ -47,8 +47,8 @@ const count = (s: Scratch, type: string): number =>
 async function expectHeld(s: Scratch, kind: string): Promise<void> {
   const resumed = await s.run(["resume", s.taskId]);
   expect(resumed.code, resumed.err).toBe(0);
-  expect(resumed.out).toContain(`task ${s.taskId} waits at a gate`);
-  expect(resumed.out).toContain(`task ${s.taskId} is held:`);
+  expect(resumed.out).toMatch(saysOf(s.taskId, "waits at a gate"));
+  expect(resumed.out).toMatch(saysOf(s.taskId, "is held:"));
   expect(resumed.out).toContain(`ofs verify ${s.taskId}`);
   expect(resumed.out).not.toContain("gate ship resumed");
   expect(count(s, "gate.resumed")).toBe(0);
@@ -94,7 +94,7 @@ async function expectHeld(s: Scratch, kind: string): Promise<void> {
 async function expectAnswerContinues(s: Scratch): Promise<void> {
   const answered = await s.run(["answer", s.gateId, "approve"]);
   expect(answered.code, answered.err).toBe(0);
-  expect(answered.out).toContain(`task ${s.taskId} completed`);
+  expect(answered.out).toMatch(saysOf(s.taskId, "completed"));
   const shown = parseJson(
     Shown,
     (await s.run(["show", s.taskId, "--json"])).out,
@@ -160,7 +160,7 @@ describe("an answer through the human channel", () => {
     const resumed = await s.run(["resume", s.taskId]);
     expect(resumed.code, resumed.err).toBe(0);
     expect(resumed.out).toContain("gate ship resumed");
-    expect(resumed.out).toContain(`task ${s.taskId} completed`);
+    expect(resumed.out).toMatch(saysOf(s.taskId, "completed"));
     expect(count(s, "gate.reopened")).toBe(0);
   });
 });

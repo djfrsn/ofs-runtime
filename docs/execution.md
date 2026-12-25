@@ -31,6 +31,7 @@ choice the spec does not make is marked **Choice**.
 | `visit-limit.ts`, `visit-limit-types.ts` | `x-ofs.atVisitLimit`: the gate the runtime opens at a stage's visit limit, what it shows, what each answer does, the round one `again` or a retry allows, and which stages are in the loop it covers |
 | `run-to.ts`, `run-to-ahead.ts`, `run-to-stop.ts`, `run-to-types.ts` | How far an answer lets a task run: the target as the log says it, whether it is still ahead of the gate, and where the executor stops and which gates it answers ([below](#running-to-a-checkpoint)) |
 | `workspace.ts` | `WorkspaceProvider` and the plain-folder provider |
+| `scratch.ts` | The task's scratch folder: where it is, making it, the variables that name it and the note in a stage's prompt ([below](#the-scratch-folder-of-a-task)) |
 | `fake-agent.ts` | A scripted `AgentDriver` for deterministic tests |
 | `index.ts` | The module's entry: everything above in one import (the reading API in [`events.md`](events.md)) |
 
@@ -404,7 +405,7 @@ feedback the agent would have got next), so `retryTask` can continue from it.
   (`x-ofs.rework`, below). A stage the task has been in is not back for that
   alone: one it first entered after the stage the edge leaves is the next step
   taken once more, such as a landing that failed, returned the task to the gate
-  and is tried again, and that is no kickback (932). It is
+  and is tried again, and that is no kickback (1003). It is
   marked on the `edge.chosen` event. A delegate's answer counts as a human's
   here (334): it is the same decision, made on the person's standing word.
 - An `edge` turn only picks an edge: it may read and search the workspace and
@@ -452,7 +453,9 @@ for the stage that plans a fix from a review ([review-loop.md](review-loop.md)).
 **The permission rules of the turn's kind** ([harness.md](harness.md#permission-policy)).
 The driver decides each permission request by the turn in flight: an edge, gate
 or judge turn may read and search inside the workspace and nothing else; the turn
-of a review stage or of a delivering stage may not edit, delete or move. An
+of a review stage, of a delivering stage or of a read-only one may not edit, delete or
+move, except in [the task's scratch folder](#the-scratch-folder-of-a-task) and the machine's
+temporary folder: a reviewer can build a copy of the old code there and measure it. An
 override cannot loosen this. These
 rules only reach an agent that asks; Codex and OpenCode, as configured by the
 built-in presets, do not ask ([harness.md](harness.md#what-each-adapter-asks-about)),
@@ -584,7 +587,7 @@ to:
 #### When the work has not changed
 
 A condition on an output can ask one more thing, `workUnchanged: true`
-(1017): that the task's work is the same as it was when the stage was
+(1102): that the task's work is the same as it was when the stage was
 last left with this value. A review loop that cannot end is then a route of the
 blueprint, and not a failure at the visit limit:
 
@@ -643,7 +646,7 @@ route in a whole factory.
 - The condition holds again at every later visit that asks on the same commit, so
   a person whose `again` changed nothing is asked again.
 - Where the log holds no commit the runtime cannot tell, and the condition never
-  holds: a task without a repository, and one with several (1018).
+  holds: a task without a repository, and one with several (1103).
 - It stands beside `output` and is about the stage the edge leaves: no `gate`, no
   `of`, no other value than `true`. An edge after one that takes the same value
   would never be reached, so the narrower edge comes first. `ofs validate`
@@ -858,7 +861,7 @@ chain and keeps running; only a job object (which kills every process started in
 it when it closes) would catch it, and Node has no way to make one without native
 code.
 
-**A command does not outlive its runner** on macOS and Linux (623): a stage's
+**A command does not outlive its runner** on macOS and Linux (647): a stage's
 command, a check, a gate's `openIf`, a setup or `finally` step, a proof command and a poll. When
 the process that started it is gone, however it ended (`kill -9` too), the command's process
 group is asked to end and what is left of it is killed two seconds later. A program that left
@@ -886,13 +889,16 @@ What the command gets instead:
 | `OFS_STAGE` | The stage |
 | `OFS_TASK_BRANCH` | The task's branch, or empty when the task has no git worktree |
 | `OFS_OUTPUTS_FILE` | The outputs file of this run (see below) |
-| `OFS_VISIT_STARTED_AT` | When this visit of the stage started, by this machine's clock: the ISO time of its `visit.counted` event. The same for every run of one visit ([Running a command again later](#running-a-command-again-later)), so a command can tell what happened in this visit from what an earlier one left (837) |
+| `OFS_VISIT_STARTED_AT` | When this visit of the stage started, by this machine's clock: the ISO time of its `visit.counted` event. The same for every run of one visit ([Running a command again later](#running-a-command-again-later)), so a command can tell what happened in this visit from what an earlier one left (893) |
 | `OFS_STAGE_TIMEOUT_SECONDS` | The stage's `timeoutSeconds`: how long this run may last before it is killed |
 | `OFS_TASK_BASE` | The task's base ([below](#the-base-a-command-is-given)); absent when the log holds none for the repository the command runs in |
 | `OFS_HOME` | The home of the runtime that runs the command |
+| `OFS_SCRATCH` | [The task's scratch folder](#the-scratch-folder-of-a-task) |
+| `TMPDIR`, `TMP`, `TEMP` | The scratch folder too |
 | `PATH` | The machine's, with a folder first that holds the runtime's own CLI as `ofs` ([config.md](config.md#what-a-command-the-runtime-runs-sees-and-why)) |
 
-`x-ofs.run.env` **adds** more; it cannot replace the variables above other than `PATH`, nor
+`x-ofs.run.env` **adds** more; it cannot replace the variables above other than `PATH` and the three of
+the temporary folder, nor
 the agent-session marker (decision 222); a `PATH` it sets still gets that folder first. Naming one of them is refused at
 `ofs validate` (`x-ofs/run-reserved-env-name`), and the runtime sets its own
 values after the stage's, so a graph that reaches the executor without that check
@@ -1065,7 +1071,7 @@ listed file is in the stage's commit unless the repository ignores its path; an 
 attached all the same.
 
 A command cannot be asked for a shorter file, so a file that breaks a rule does not
-stop the task (952). Each file is judged by itself, in the order listed: one that is
+stop the task (1026). Each file is judged by itself, in the order listed: one that is
 too large, of another kind, outside the folder, unreadable or over the 8 MiB of the task is left
 out, `document.refused` records its path and the rule, and the others are attached. A person sees
 what is missing and why, a file that was not there included, in `ofs show <task>` (*documents not
@@ -1151,7 +1157,7 @@ run on. The count is looked at when a run ends, so the wait ends with the first 
 says the same line after that time, up to one interval later. It starts at the recorded time of
 the first run that said the line, so a restart does not start it again; `ofs retry` does. A
 command written for this bound keeps out of its line what changes while nothing moves, such as a
-time (919).
+time (984).
 
 **An interval that grows.** `x-ofs.run.retry.backoff: { factor, maxSeconds }` makes the wait
 after run `n` of a visit `intervalSeconds * factor^(n-1)` seconds, rounded, and at most
@@ -1159,7 +1165,7 @@ after run `n` of a visit `intervalSeconds * factor^(n-1)` seconds, rounded, and 
 seldom later. `factor` is above 1 and at most 10, and `maxSeconds` is not under
 `intervalSeconds`; anything else is refused. Left out, every wait is `intervalSeconds`. The
 interval a wait was given is in its `command.retry_scheduled` (`intervalSeconds`), and a new
-visit and `ofs retry` start from the first interval again (792).
+visit and `ofs retry` start from the first interval again (836).
 
 **While it waits.** A run that ends with a code mapped to `retry` is logged
 (`command.ended` with `result: retry`) together with the time the next run is due
@@ -1175,7 +1181,7 @@ others (decision 275).
 to its outputs file. The runtime keeps the text, as one line of at most 200 characters, in
 `command.retry_scheduled` (`note`), and a task that is `waiting_retry` shows the newest one:
 `ofs show` and `ofs tasks` print `waiting: <the line>`, and the task's record carries it as
-`waiting` in `--json`, in the MCP server and in the control room's API (786). The words
+`waiting` in `--json`, in the MCP server and in the control room's API (830). The words
 are the command's own, so the runtime knows nothing of what is waited for. Nothing else of the
 file is read after such a run, and a file that is not one JSON object gives no note; the wait
 goes on either way.
@@ -1215,7 +1221,7 @@ end, and the task continues by itself at the due time.
 the runtime did not see end may simply be repeated: the command decides each run from what is
 there (a forge's state, a file), so a second run does nothing twice. A task continued after a
 crash or a stop in the middle of such a run starts the command again instead of failing, and the
-log holds two `command.started` for one `command.ended` (787). Off unless set; it is
+log holds two `command.started` for one `command.ended` (831). Off unless set; it is
 what lets a landing ([delivery.md](delivery.md#landing)) survive a restart without `ofs retry`.
 
 ### Checks and commands under the work pool (`weight`)
@@ -1319,7 +1325,8 @@ that did not succeed, so a failed cleanup is not silent (decision 280).
 **Each end gets its own run.** A task that ends, is retried with `ofs retry` and
 ends again runs the steps again; every run is logged with the sequence number of
 the end event it belongs to. A task cancelled with `ofs cancel` while no runtime
-process holds it runs the steps in the `ofs cancel` process.
+process holds it runs the steps in the `ofs cancel` process, which holds the task while they run: a
+task retried in that time goes on after them.
 
 **Crash rule.** An end whose steps did not all finish is completed by the next
 process that looks at the factory (`ofs start`, `ofs resume`), except a step with
@@ -1407,14 +1414,14 @@ In declaration order, after the stage's work passed its checks:
 | --- | --- |
 | no `when` (or an empty one) | opens |
 | `x-ofs.openIf: { run }` | the command: exit 0 opens. No model call. It is given the task's base ([above](#the-base-a-command-is-given)). **Choice:** takes precedence over `when`; a timeout counts as not open |
-| `x-ofs.openIf: requested` | the stage's agent, by asking for it in the middle of its work. Passed over when the stage is done: nothing runs, no model is asked and no `gate.evaluated` is written (536) |
+| `x-ofs.openIf: requested` | the stage's agent, by asking for it in the middle of its work. Passed over when the stage is done: nothing runs, no model is asked and no `gate.evaluated` is written (544) |
 | `when` | the scope worker, in a `gate` turn answering `{ "open": true \| false }` (re-asked like edges, bounded by the stage's `maxAttempts`) |
 
 An open gate is a row (and a `gate.opened` event with the prompt, the expected
 outputs, the allowed answers and what the worker presented: the stage outputs).
 A gate an agent asked for in the middle of its work has the agent's question as its
 prompt and presents nothing: the declared `prompt` is what the agent was told about
-when to ask (534). The task becomes `waiting_gate`; `run` returns. Calling `run`
+when to ask (542). The task becomes `waiting_gate`; `run` returns. Calling `run`
 again while the gate is open does nothing and writes nothing.
 
 A gate may have a policy (`x-ofs.autonomy`, [autonomy.md](autonomy.md)). When such a
@@ -1461,7 +1468,7 @@ back when its edge leads to a stage the task entered no later than the gate's
 own. That cannot tell a repair stage of its own, entered only from this gate,
 from the next step: both come after the gate's stage, on their first use and on
 every later one, so undeclared neither is back (a next step that failed and is
-taken once more is no rework, 932). With the declaration such
+taken once more is no rework, 1003). With the declaration such
 an answer may carry new criteria (`ofs answer --criteria`, [cli.md](cli.md)),
 and the edge taken after it is a kickback, whoever chose that edge, unless it
 leads to `end`. For
@@ -1471,7 +1478,7 @@ refuses an entry that is not one of the gate's answers
 (`gate/rework-unknown-answer`).
 
 `x-ofs.cancel` on a gate lists the answers, among its `x-ofs.answers`, that **cancel the
-task** (533):
+task** (541):
 
 ```yaml
 gates:
@@ -1536,7 +1543,7 @@ Entering beyond `x-ofs.maxVisits` (default 5, factory default
 runs, so they bound review loops even when a nested scope is entered again.
 
 **What counts toward the limit.** Every entry does, with one exception: a round that only the
-**target branch** caused (1020). Such a round starts when
+**target branch** caused (1105). Such a round starts when
 
 - a delivery goes back through [`x-ofs.deliver.rework`](delivery.md#syncing-with-the-target-branch)
   because its target moved and conflicts with the work, or would overwrite files in the worktree
@@ -1555,7 +1562,7 @@ new commits broke it, and so does a target that shares no history with the branc
 `x-ofs.maxTargetRounds` of a stage (default 3, at least 1) is how many of these rounds may start at
 it in one task. One conflict is ordinary where several tasks land beside each other, and two happen;
 at a fourth the task keeps losing the same race, and another round of the same kind does not change
-that (1021). Past the bound a stage with `atVisitLimit` asks a person (below). In a
+that (1106). Past the bound a stage with `atVisitLimit` asks a person (below). In a
 stage without it the entry counts toward `maxVisits` like any other, so the bound never fails a task
 sooner than `maxVisits` alone would.
 
@@ -1564,11 +1571,16 @@ fewer, `visit.counted` says how many in `towardLimit`, and marks an entry it lea
 `targetMoved`. A log written before these fields existed counts every entry it holds.
 
 **What a retry allows.** `ofs retry` of a task that failed at a visit limit allows one more round of
-the whole loop (1023): the stage that ended the task, and each other stage of the loop,
+the whole loop (1108): the stage that ended the task, and each other stage of the loop,
 may be entered once past its limit (`afterRetry` on `visit.counted`) until the task is back at
 the stage that ended it, or has left the loop. There a second round fails it as before. The loop of
 a retry holds every way back to that stage, through an answered gate and through
 `x-ofs.deliver.rework` too.
+
+A **cancelled** task reached no limit, so its retry moves none (1020). It goes on in the
+visit it was cancelled in, and the attempt that was cut is asked again under the number it had: the
+cancel and the retry use up no attempt and no visit, and give none back. Only the limits
+of a command stage that waits to be run again start afresh, as after a failure.
 
 ### The gate at a visit limit
 
@@ -1617,7 +1629,7 @@ The three answers:
 | `again` | Takes the edge that was held and allows **one more round** (below): the limited stage is entered once more, `visit.counted` records that extra visit (`atLimitGate: true`), and `ofs log` shows *visit implement #5 of 4, allowed at the visit-limit gate*. The limit itself is unchanged, so reaching it again opens the gate again |
 | `stop` | The task fails with the reason it fails with today, plus *after the visit-limit gate*. `ofs retry` continues from the step the gate replaced: the edge is chosen again and, with the limit still reached, the gate opens again for a new decision |
 
-**When nobody may accept** (1022). The gate has only the answers `again` and `stop` in
+**When nobody may accept** (1107). The gate has only the answers `again` and `stop` in
 two cases:
 
 - **A delivery's return**: a delivery that would send the task back through `x-ofs.deliver.rework`
@@ -1639,7 +1651,7 @@ and the visit is recorded like the first (`atLimitGate: true`). So with `impleme
 both at their limits, one `again` at `implement` lets both run.
 
 The round is over when the task comes back to the limited stage, whose gate then opens again, or
-when it leaves the loop (1019). **In the loop** is a stage from which the blueprint's
+when it leaves the loop (1104). **In the loop** is a stage from which the blueprint's
 edges lead back to the limited stage without a gate that has to be answered on the way, and a stage
 nested in the limited one. Every other stage is outside, however often the task has been in it: its
 own limit holds as if no `again` had been given, and entering it ends the round. So with a `land`
@@ -1744,7 +1756,7 @@ that is not answered ahead of time, or to its end. `next` and `pull-request` pas
   gate the approval was given at, and the runtime as its actor ([events.md](events.md#how-far-a-task-runs));
 - a question a stage asks in the middle of its work, and the `visit-limit` gate, always wait;
 - a failed check sends the stage back or fails the task as it does without a target. A task that
-  failed keeps its target: after `ofs retry` it goes on towards it.
+  failed or was cancelled keeps its target: after `ofs retry` it goes on towards it.
 
 `ofs validate` refuses a `preApprovable` answer the gate does not allow or that is a rework, and one
 on the gate that approves a proof plan or proposed criteria: a person has to read those first.
@@ -1786,14 +1798,24 @@ with `>`.
 
 A request, a document, a file or a tool's output can hold text laid out like such a message. So the
 prompt of every turn of a worker ends with a note of the runtime: a message comes only in front of
-the runtime's own prompt, this prompt carries so many (or none), one that an earlier prompt carried
-still holds, and such text anywhere else is not one (`613`). A judge's turn takes no
+the runtime's own prompt or, while the agent works, as a message of its own between its steps; this
+prompt carries so many (or none); one the agent was sent earlier still holds; and such text anywhere
+else is not one (`634`, `1061`). A judge's turn takes no
 message and has no note.
 
 - **Between turns.** The worker's next prompt, of whatever kind (a stage, a re-ask, an edge or a
   gate decision), starts with every message that waits for it, oldest first and word for word (a
   delegate's quoted). The runtime's own prompt follows.
-- **During a stage's turn, or while its checks run.** The turn, or the check, ends first. The runtime
+- **During a turn whose agent can take it.** Claude Code, Codex and OpenCode can
+  ([`harness.md`](harness.md#a-message-during-a-turn)). While the turn runs, the runtime looks in the
+  log for messages to its worker (every half second, as it looks for a cancel) and hands them to the
+  agent, framed as in a prompt, with one sentence after them: the turn goes on, and ends with its
+  whole result. The agent reads them after the tool call that runs now, or, when it has made its last
+  one, before the turn ends. The turn is neither cut nor asked again: it has one `turn.started`, one
+  result, and the limits, the permissions and the usage of one turn. A turn that may not change files
+  still may not. Its `message.delivered` says when the agent took them (`duringTurnAt`).
+- **During a stage's turn that did not take it, or while its checks run.** The agent cannot, or the
+  message came too late for the turn. The turn, or the check, ends first. The runtime
   looks when the turn has ended, before each check and after the last one. If a message waits, it
   drops the result it has and asks one more turn in the same visit, with the words in front; the
   stage's result is the one that turn gives, and the checks run on it from the first. This uses no
@@ -1808,8 +1830,9 @@ message and has no note.
 A message is for the worker, not for one session: when a stage with `x-ofs.session: fresh` has
 ended, a message sent to its conversation goes to that worker's next one.
 
-`message.delivered` is committed with the turn that carried the words. After a crash before that
-commit the same turn is asked again with the words in it; after it they are not sent again. So the
+`message.delivered` is committed with the turn that carried the words, in its prompt or while it ran.
+After a crash before that commit the same turn is asked again with the words in its prompt; after it
+they are not sent again. So the
 log counts each message as delivered once, although an agent whose turn died may have read it before.
 
 ## Poll triggers
@@ -1879,6 +1902,7 @@ only the fields below are read from it. It prints one JSON object per line on st
 | --- | --- |
 | `key` | Required, a non-empty string of at most 256 characters: what the item is (an issue number, a pull request's URL). A key starts a task **once ever** for that automation of that factory. |
 | `request` | Required, a non-empty string. The task's request is the automation's own text (its body), a blank line, then this. |
+| `title` | Optional, a string: the item's title in its source. It is the task's name, unchanged, when it is one line of at most 256 characters and not blank. Otherwise the name is derived from `request` above, without the automation's text, as [`ofs run`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json) does. |
 | `ticket` | Optional: the task's ticket key, as with `ofs run --ticket`. |
 | `criteria` | Optional, a list of strings: the task's acceptance criteria, as with `start_task`'s `criteria`. |
 
@@ -1965,7 +1989,7 @@ runtime ([`examples/claim-factory`](../examples/claim-factory) holds the one for
 
 | What a source does | How |
 | --- | --- |
-| It **lists** its items | `x-ofs.poll.run` ([above](#poll-triggers)): `key`, `request`, `ticket`, `criteria`. An item's `ticket` is its task's ticket, and the request carries the item's link |
+| It **lists** its items | `x-ofs.poll.run` ([above](#poll-triggers)): `key`, `request`, `title`, `ticket`, `criteria`. An item's `ticket` is its task's ticket, and the request carries the item's link |
 | It **claims** one item for one runtime, and **renews** that claim | `x-ofs.poll.claim`, run with `OFS_CLAIM_ACTION=claim`. Optional |
 | It is **told the end** of the item's task, and releases the claim or writes the outcome back | The same command, run with `OFS_CLAIM_ACTION=end` |
 
@@ -2131,7 +2155,7 @@ branch's `.lock`, `config.lock`, `packed-refs.lock`), and every later command
 that needs the lock fails. When a git command the runtime runs for a task meets
 one, the runtime looks at the file four times a second until it is gone or can
 be told to be dead; a dead one is removed, and the command is run again
-(`src/registry/git-locks.ts`, 598, 599):
+(`src/registry/git-locks.ts`, 619, 620):
 
 | The lock | It is dead when all of these hold |
 | --- | --- |
@@ -2166,13 +2190,13 @@ there too, on a worktree that has its index.
   runtime look again, up to four times in about a second for both files together: on
   Linux a `git` that is just ending has lost its folder already. A lock that is not
   known to be dead then stays, and the runtime's command that needs it waits
-  (810). A worktree whose
+  (859). A worktree whose
   `git worktree add` was killed half way is finished first: git marks it as
   `initializing` until it is done and writes its index last, so without an index
   its files are written again. Otherwise the missing files would be committed as
   deleted. When the command was killed before it wrote any file, the worktree's
   folder is empty or holds only `.git`, and the worktree is made again
-  (`src/registry/half-worktree.ts`, 602). Writing the files, and making
+  (`src/registry/half-worktree.ts`, 623). Writing the files, and making
   again a worktree git has on record, first wait until no `git` runs that counts
   for a shared lock, for 120 seconds at most; then the task fails with what to
   delete. A folder with other files in it
@@ -2195,14 +2219,21 @@ message, and the fetch of target branches is tried again at its interval.
 - `cancelTask(store, task, { by, channel, reason })`: any unfinished task. It
   only writes `task.cancelled`; what a runner working on the task does about it
   is under [A cancel while a runner works](#a-cancel-while-a-runner-works).
-- `retryTask(store, task, { by, channel, note })`: a failed task only. It
-  continues from the failed step: attempts start again at 1, so a stage gets
+- `retryTask(store, task, { by, channel, note })`: a failed or a cancelled task.
+  A failed one continues from the failed step: attempts start again at 1, so a stage gets
   `maxAttempts + 1` more turns (the first carries the feedback it would have got
   next), and a stage that hit its visit limit may be
   entered once more, with each other stage of its loop ([Visits](#visits)).
   Status goes back to `queued`. A stage that asks for a person
   at its limit ([above](#the-gate-at-a-visit-limit)) rarely gets this far: such a
   task waits at the gate instead of failing.
+  A cancelled one continues from the step it was cancelled in, with its limits
+  as they were ([What a retry allows](#visits)), or from its start when no stage
+  had begun. At a gate without an answer its status is `waiting_gate` again; an
+  answer given before the cancel stands, except one that itself cancelled the
+  task (`x-ofs.cancel`): `gate.reopened` takes that back. It is refused when its
+  change already landed: it is resolved with a commit, a merge is recorded for
+  it since its last retry, or a stage's latest outputs say `result: merged`.
 - `task.override` is a reserved event type; no function writes it yet.
 
 ### A cancel while a runner works
@@ -2312,9 +2343,41 @@ Within a process, the `git worktree` commands of `prepare`, `ofs clean` and a pr
 clean checkout run one at a time in a repository. When git reports a worktree another
 process is still writing, or a lock another process holds, the command is tried again
 for about a second and then fails with git's message; any other error is reported at
-once (1123, 1124). In `prepare`, a lock that is still there then
+once (1214, 1215). In `prepare`, a lock that is still there then
 is waited for, or removed when it is dead ([Git locks](#git-locks)). A preparation that failed after git made
 the task's branch is continued on that branch by the next one.
+
+### The scratch folder of a task
+
+Each task has one folder for what is not part of its change: a copy of the repository at another
+commit, a benchmark, its results (1065). `prepareWorkspace` makes it with the workspace
+(`src/exec/scratch.ts`), and it is made again before a turn or a command stage when an agent
+removed it.
+
+| The task's workspace | Its scratch folder |
+| --- | --- |
+| git worktrees | `.scratch` in the task's workspace folder, beside the worktrees |
+| a plain folder | `$OFS_HOME/factories/<id>/scratch/<task>`, because the workspace folder is what the task delivers |
+
+- **Who may use it.** Every agent turn of a stage, also one that
+  [may not change files](#turns-that-may-not-change-files), and every command stage. An edge, a gate
+  and a judge turn may not. The permission rules are in [harness.md](harness.md#the-scratch-folder).
+- **How it is found.** `OFS_SCRATCH` names it. `TMPDIR`, `TMP` and `TEMP` name it too.
+  The first prompt a stage gives a conversation says where the folder is, how long it lasts and that
+  nothing in it is delivered. Checks, `openIf` commands, `x-ofs.setup` and `x-ofs.finally` steps and
+  proof commands do not get `OFS_SCRATCH` and keep the machine's temporary folder.
+- **How long it lasts.** Until the workspace is removed. No end of a turn, a round or a run clears it,
+  so a later stage, a later round and a retry find what an earlier turn left.
+  [`ofs clean`](cli.md#ofs-clean-task----finished---force---json) removes it with the task's last
+  worktree, and keeps it while a worktree is kept. A benchmark trial's goes with the trial's worktree.
+- **What it holds is not the task's work.** It is in no worktree, so nothing in it is committed, and
+  the guard by result does not look at it.
+- **Its size** has no limit. `ofs show` says what one task's folder holds, and `ofs doctor` what they
+  hold together.
+
+A socket's path may be about 100 characters long on macOS and Linux. The names are short for that
+reason, and a home with a long path can still make `TMPDIR` too long for a tool that puts a socket
+there. Give the command another one (`x-ofs.run.env`, or `adapters.<type>.env` for an agent).
 
 ## Fake agent
 

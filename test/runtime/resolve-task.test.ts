@@ -171,8 +171,9 @@ describe("ofs resolve <task>", () => {
 
     // The status is untouched, in the text and in the JSON of both readers.
     const tasks = await s.run(["tasks", "--factory", s.factory]);
-    // The ticket column sits between the id and the status, empty for a task without a key.
-    expect(tasks.out).toMatch(new RegExp(`${s.taskId} +failed \\(resolved\\)`));
+    expect(tasks.out).toMatch(
+      new RegExp(`${s.taskId}  make a change +failed \\(resolved\\)`),
+    );
     const shown = await s.run(["show", s.taskId]);
     expect(shown.out).toContain("status: failed");
     expect(shown.out).toContain("  resolved: finished and merged by hand (by");
@@ -222,7 +223,7 @@ describe("ofs resolve <task>", () => {
     ]);
     expect(resolved.code, resolved.err).toBe(0);
     expect((await s.run(["tasks", "--factory", s.factory])).out).toMatch(
-      new RegExp(`${s.taskId} +cancelled \\(resolved\\)`),
+      new RegExp(`${s.taskId}  second +cancelled \\(resolved\\)`),
     );
   });
 });

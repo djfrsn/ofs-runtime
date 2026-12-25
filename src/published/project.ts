@@ -105,10 +105,11 @@ function created(
   event: EventOf<"task.created">,
   soFar: SoFar,
 ): PublishedOf<"task.created"> {
-  const { ticket, name, actor, trigger } = event.payload;
+  const { ticket, name, nameFrom, actor, trigger } = event.payload;
   const task: PublishedEvent["task"] = { id: event.taskId };
   if (ticket !== undefined) task.ticket = ticket;
-  if (name !== undefined) task.name = name;
+  // A derived name is text of the request, which is not published (1132).
+  if (name !== undefined && nameFrom !== "derived") task.name = name;
   soFar.task = task;
   const started: PublishedOf<"task.created">["started"] = {};
   // A log from before the actor was recorded still names the poll that started a task.

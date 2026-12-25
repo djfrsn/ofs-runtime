@@ -89,13 +89,20 @@ those that exists.
 **Drawn and not built yet.** These are where the design has them, greyed, with the tooltip "Not
 built yet", and lead nowhere: the search beside the Dashboard.
 
-The frame reads two routes of its own besides `/api/overview`, both only after the overview has
+The frame reads three routes of its own besides `/api/overview`, all only after the overview has
 answered, so nothing new is asked before the frame is drawn: `GET /api/frame` (the version, the
-actor name and the recent tasks; about a millisecond) and `GET /api/frame/factories` (for each
-registered factory its branch, the number of errors in its files and whether this machine can run
-it). The second loads every factory's files: with six registered copies of this repository's own
-factory it took 108 ms the first time and 17 to 21 ms after. The page asks for it when it opens,
-when its stream connects or a factory becomes readable, and otherwise every five minutes.
+actor name and the recent tasks; about a millisecond), `GET /api/frame/proposals?factory=<id>` (how
+many proposals of the factory of the address await an answer: the number beside Self-improvement)
+and `GET /api/frame/factories` (for each registered factory its branch, the number of errors in its
+files and whether this machine can run it). The last loads every factory's files: with six
+registered copies of this repository's own factory it took 108 ms the first time and 17 to 21 ms after. The page asks for it when it opens,
+when its stream connects again or a factory becomes readable, and otherwise every five minutes.
+
+**A page that opens asks for each thing once.** Its reads wait until the live stream has begun
+(`hello`), and the server tells of every event from then on, so an event before an answer is in it
+and one after it is told. When the stream fails, or has not begun within a second, the page reads
+without it and reads everything again once the stream is there. It does the same whenever a lost
+connection comes back.
 
 The Factory settings page reads `GET /api/doctor`: what this machine is set up as, from the machine
 config, the names of the environment's variables and the files of the home. Its answer holds no
@@ -248,7 +255,7 @@ sends them with the numbers:
 | Decisions recorded | Decisions the request did not settle, as the task’s stages recorded them: the entries of outputs.decisions of every output.accepted marked decisions, summed over the tasks in the range; the mean is that sum divided by the tasks in the range, a task that recorded none included. |
 | …named in an answer | Recorded decisions that a later gate.answered of the same task named by id (D1, D2, ...) in its text, each counted once however often it was named. |
 | Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back to be done again, to a stage the task entered no later than the gate's own or after an answer its gate declares as a rework. An answer that takes the next step once more is not one. |
-| Retries | task.retried events: a person made a failed task runnable again. |
+| Retries | task.retried events: a person made a failed or cancelled task runnable again. |
 | Cancels | task.cancelled events: a person stopped a task. |
 | No intervention but a required gate answer | Of every task that ended in the range (completed, failed or cancelled), the share that completed without needing a person: no act that only exists when something went wrong (an answer to a gate opened at a limit, a retry, a resolution by a person, or work done on the task from outside the factory): a failed or cancelled task counts against it. |
 | Time to completion, median | The middle time from task.created to the completing event, over the completed tasks in the range. |
@@ -332,7 +339,7 @@ document's own inline scripts run and nothing else: `sandbox allow-scripts`, `de
 `script-src 'unsafe-inline'`, `style-src 'unsafe-inline'`, `img-src`, `media-src` and `font-src`
 of `data:` and `blob:`, `connect-src 'none'`, `frame-src 'none'`, `worker-src 'none'`,
 `object-src 'none'`, `base-uri 'none'`, `form-action 'none'`, `frame-ancestors 'self'`
-(decisions 636 and 2).
+(decisions 660 and 2).
 
 An unknown name or version is a 404; a name with path characters — a slash written as
 one or as `%2F` — or a malformed `%` is a 400 and reaches no file system (a `..` segment written as
@@ -348,7 +355,7 @@ frame. It cannot read the control room's page or reach the page's own address wi
 authority. In the page, where its scripts run, a script can do the same without the reader, only
 to an address of the control room itself (the page's `frame-src 'self'` refuses any other), and
 it can open a peer connection (WebRTC), which no policy of a browser refuses today: decision
-638 lists what the frame does not protect against.
+662 lists what the frame does not protect against.
 
 ## Security model
 
@@ -389,8 +396,8 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   are the same 404. A file over 256 KiB or one that is not UTF-8 text is refused, and the page
   draws the text as text.
 - **Reads the improve loop through its own read functions** (`improveReport`, `listProposals` in
-  `src/improve/read.ts`): the event log, the factory's `x-ofs.improve` (parsed, not resolved) and
-  the proposal records under `$OFS_HOME`. It reaches no module that starts a proposal session or
+  `src/improve/read.ts`): the event log, the plugins' signals, the factory's `x-ofs.improve` (parsed,
+  not resolved) and the proposal records under `$OFS_HOME`. It reaches no module that starts a proposal session or
   writes a record (the import test checks this). The git commands it runs are read-only: the
   `git merge-base` that says whether a proposal's commit is in the repository's current branch,
   and, for the page of one proposal (`GET /api/improve/proposal/<id>/detail`), the `git diff` of
@@ -474,17 +481,27 @@ against its target: how many files, the lines put in and taken away, and at most
 with their lines. It is the one read a page
 makes of something outside this machine without being asked to.
 
-- **When.** Only while the page of a task that has a pull request is open and its tab is seen: about
-  every 10 seconds while a check is under way or still to come, once a minute while the pull request
-  is open and every check has ended, and not again once it is merged or closed and its checks have
-  ended. The server decides the wait (`againMs`); nothing is read for a page nobody looks at. An
-  answer serves every tab for 9 seconds, and "too many requests" for a minute. It is kept in the
-  server's memory and written nowhere.
+- **When.** Only while the page of a task that has a pull request is open and its tab is seen: every
+  12 seconds while a check is under way or still to come, so five times a minute, once a minute
+  while the pull request is open and every check has ended, and not again once it is merged or
+  closed and its checks have ended: what was read then is answered for as long as the server runs,
+  unless the task pushes again. The server decides the wait (`againMs`); nothing is read for a page
+  nobody looks at. A reading serves every tab for 9 seconds from when the forge gave it, however
+  long that took, and "too many requests" for a minute. It is kept in the server's memory and
+  written nowhere.
+- **Nobody waits for it.** An answer is given at once. It has the number and the address of the pull
+  request and whether the change landed, which the task's log knows, and the last reading, if there
+  is one, with when it was read (`readAt`). Where that reading is too old, the forge is asked behind
+  the answer, and the page asks the server again every quarter of a second (`againMs`) until it has
+  the new one. Until then the page says how old an old reading is, and the time of a check
+  that was running then stands still.
 - **As whom.** One `gh api graphql` query for a pull request, as whoever `gh` is signed in as on the
   machine of the server, never as an identity a factory delivers with: the server mints no token and
   reads no key. `gh` starts without a shell, in the environment the runtime gives its commands (a
   `GH_TOKEN` reaches it only where `commands.env.pass` names it), and is ended after 15 seconds. The
-  query changes nothing. In a hosted control room everyone who may open it sees what that sign-in
+  query changes nothing. The step a check is at or failed at is asked for only of checks that are
+  under way or failed: at most 20 and 10 of each check suite, in the first 10 suites of the commit;
+  a check beyond those shows the name of its workflow. In a hosted control room everyone who may open it sees what that sign-in
   may read of the task's pull requests.
 - **Of what.** The request names a task. The address of the pull request comes from the task's own
   log and must be `https://<host>/<owner>/<name>/pull/<number>`, so a page cannot have another
@@ -544,12 +561,13 @@ proposed that wait at this gate, else those in force) and the answers that may c
 is asked of the rule the answer itself is held to (`criteriaRefusalAt` in
 `src/exec/rework-criteria.ts`), so the form and the route cannot disagree. `GET
 /api/session/task/<task id>` says what this session may do with one task: for each act
-(`cancel`, `retry`, `resolve`, `confirm`, `refuse`, `accept`, `say`) whether it may, with the reason
+(`cancel`, `retry`, `resolve`, `confirm`, `refuse`, `accept`, `say`, `rename`) whether it may, with the reason
 when not. A person may do all of them. A delegate may accept where `delegates.<name>.accept` in the
 machine config names the task's factory (the check of `ofs accept --as`, made by the same function,
 `acceptEntryOf`), and may cancel, retry, resolve and write where a rule of
 `delegates.<name>.commands` gives it that command there (the check of `ofs <command> --as`, made by
-the same function, `delegateCommandRule`); `confirm` and `refuse` go with `resolve`. Whether
+the same function, `delegateCommandRule`); `confirm` and `refuse` go with `resolve`. `rename` goes by none
+of these: whoever may start a task from this control room may rename one. Whether
 the task is in a state that takes the command is not said here: the runtime says it when the
 command is given. All three only read.
 
@@ -589,20 +607,20 @@ its sentence, an unknown factory 404, each with the `ofs run --detach` command f
 needs one is started from a terminal.
 
 **A person's commands for a task** are `POST /api/act/task/cancel`, `.../retry`, `.../resolve`,
-`.../confirm`, `.../refuse`, `.../accept` and `.../say`, behind the same checks. The address names the command, and a body that names one is
+`.../confirm`, `.../refuse`, `.../accept`, `.../say` and `.../rename`, behind the same checks. The address names the command, and a body that names one is
 refused. The body is `task` (its id or its ticket key) and what the command takes: `reason` for a
 cancel, `note` for a retry, `note` (required) and `commit` (4 to 40 hexadecimal digits) for a
 resolve, `commit` (the whole id of the one the person was shown) for a confirm and a refuse, which
 answer [a near match](cli.md#a-near-match), `text` (the exact words) and `to` (a worker; without it the one `ofs say` would choose) for
-a message. Each goes through the function its command calls (`cancelTask`, `retryTask`,
-`resolveTask`, `answerNearMatch`, `acceptFactoryChange`, `sendMessage`; for a delegate those of the
+a message, `name` for a rename (an empty one takes the name away). Each goes through the function its command calls (`cancelTask`, `retryTask`,
+`resolveTask`, `answerNearMatch`, `acceptFactoryChange`, `sendMessage`, `renameTask`; for a delegate those of the
 same commands with `--as`, in `src/runtime/delegate-commands.ts` and `delegate-accept.ts`), so the
-log holds what `ofs cancel`, `ofs retry`, `ofs resolve`, `ofs accept` and `ofs say` write, with `channel:
+log holds what `ofs cancel`, `ofs retry`, `ofs resolve`, `ofs accept`, `ofs say` and `ofs rename` write, with `channel:
 "control-room"` and the actor's `via: "control-room"`. The answer is the task's id, its factory's
 id, its status and `runnerAlive`. A session that is nobody, and a delegate whose rules do not
 give it the command or accepting for the factory, is answered 403; a task or a worker that is not there 404; a
 task that is not in a state for the command (one that ended, one that did not fail, one with no
-change to accept, one with no near match that waits or with another commit than the one named) and a message without words 409, in the runtime's sentence; factory files that do not validate 422. Every
+change to accept, one with no near match that waits or with another commit than the one named) and a message without words 409, in the runtime's sentence; factory files that do not validate, and a name that is not one, 422. Every
 refusal carries the command for a terminal, and none names a folder of this machine.
 
 The server continues no task after a retry or an accept: a runner does, and without one the task
@@ -728,8 +746,8 @@ ofs start --serve --host 10.0.0.5      # refused unless OFS_ACCESS_TOKEN_SHA256 
 `ofs start --serve` runs the runner and the server of `ofs ui` with one command, one lock
 and one stop ([`cli.md`](cli.md#ofs-start---drain---serve---port-n---host-address)). It is the
 proof of two rows of [the direction](design/direction.md#decisions): the runner and the server
-together, and a hosted mode that refuses to start open (decisions 740 to
-743). Sign-in and roles are not built.
+together, and a hosted mode that refuses to start open (decisions 777 to
+780). Sign-in and roles are not built.
 
 **Two processes, one of them in charge.** The server runs in a process of its own
 (`ofs control-room`), which the runner starts and supervises (`src/cli/actions/supervise.ts`):
@@ -778,7 +796,7 @@ The runtime is given the digest when it starts, never the token: nothing in its 
 files or its output is a credential, and an agent that reads them learns nothing it can send. It
 does read the token from each request's header, to hash it, and keeps neither. That is where the
 rule "the runtime never reads a credential value" ([`CONTRIBUTING.md`](../CONTRIBUTING.md)) is
-bent, and it is the owner's to accept (decision 743). So
+bent, and it is the owner's to accept (decision 780). So
 the token must be one that cannot be guessed from its digest: make it with
 `openssl rand -hex 32`, and never choose it by hand.
 
@@ -912,8 +930,9 @@ busy, with a load of 36, so the times say only that the difference is within the
 | Factory settings, Integrations | 1 request more, 208 bytes; no code | 2 requests, 6.3 KB, and the renderer |
 | Time until the network is idle | 772 to 830 ms | 807 to 1,059 ms |
 
-Sizes are of what is sent: this server compresses nothing. Each request is made a second time when
-the live stream opens, as every read of a page is. The renderer is what `/workbench?section=views`
+Sizes are of what is sent: this server compresses nothing. When this
+was measured each request was made a second time as the live stream opened; it is made once now
+(decision 499). The renderer is what `/workbench?section=views`
 loads too: the schema, the table, the chart and the timeline; it is loaded once, by the first place
 that has a view's body to draw, and a view's one line and a task's chip need none of it.
 

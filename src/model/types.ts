@@ -323,15 +323,13 @@ export interface TurnRequest {
    */
   review?: boolean;
   /**
-   * A turn of a delivering stage (`x-ofs.deliver`): it writes the pull request's description and
-   * nothing else, so what is delivered is what was reviewed. Refused edits, deletes and moves
-   * like a review's (docs/delivery.md). Omitted for every other turn.
+   * A turn of a delivering stage (`x-ofs.deliver`): it only writes the pull request's description.
+   * Refused edits, deletes and moves like a review's (docs/delivery.md). Omitted for every other.
    */
   deliver?: boolean;
   /**
-   * A turn of a stage declared read-only (`x-ofs.readOnly`): it writes the stage's outputs and
-   * changes no file, so the driver refuses its edits, deletes and moves as it does a review's
-   * (docs/execution.md). Omitted for every other turn.
+   * A turn of a stage declared read-only (`x-ofs.readOnly`): it only writes the stage's outputs.
+   * Refused edits, deletes and moves like a review's (docs/execution.md). Omitted for every other.
    */
   readOnly?: boolean;
   /** The worker whose session runs this turn. */
@@ -343,6 +341,8 @@ export interface TurnRequest {
   sessionKey: string;
   /** Working directory for the agent (the task workspace). */
   cwd: string;
+  /** The task's scratch folder (`src/exec/scratch.ts`); omitted for a turn that has none. */
+  scratch?: string;
   /** Full prompt for this turn. */
   prompt: string;
   /**
@@ -374,8 +374,12 @@ export interface TurnRequest {
   onToolCalls?: (calls: readonly ToolCallRecord[]) => void;
   /** The driver opened or loaded the turn's session, before the prompt; `configured` false: its settings failed (405). */
   onSession?: (opened: OpenedSession, configured: boolean) => void;
+  /** Called once, when the prompt is with an agent that takes a message during a turn (docs/harness.md). */
+  onSteerable?: (steer: Steer) => void;
 }
 
+/** Hands the running turn a message; false: the agent did not take it. Resolves before the turn does, never rejects. */
+export type Steer = (text: string) => Promise<boolean>;
 export interface ToolCallRecord {
   /** ACP tool kind when known: read, edit, delete, move, search, execute, think, fetch, other. */
   kind: string;
@@ -476,10 +480,6 @@ export interface AgentDriver {
   close(): Promise<void>;
 }
 
-// ---------------------------------------------------------------------------
-// Session table (implemented by the state store, used by the harness layer)
-// ---------------------------------------------------------------------------
-
 export interface SessionRecord {
   /** The executor's conversation key. */
   sessionKey: string;
@@ -492,7 +492,7 @@ export interface SessionRecord {
   turns: number;
 }
 
-/** Maps conversation keys to adapter sessions. One table per factory. */
+/** Maps conversation keys to adapter sessions: the state store implements it, the harness layer uses it. One per factory. */
 export interface SessionTable {
   get(sessionKey: string): SessionRecord | undefined;
   put(record: SessionRecord): void;

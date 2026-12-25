@@ -1,6 +1,6 @@
 /**
  * Failed tasks whose work reached its target branch by another road (docs/cli.md, "Resolved by
- * the runtime"; 664): the runner (`ofs start`) finds the work there and appends the
+ * the runtime"; 699): the runner (`ofs start`) finds the work there and appends the
  * task's `task.resolved`, as `ofs resolve` does for a person.
  *
  * **The signals**, in this order, over the first-parent commits the target got
@@ -9,17 +9,16 @@
  * after commits on top, which ancestry does not, and never for a branch that changes nothing.
  *
  * **Almost.** When neither holds, the commit that has most of the task's lines is recorded for a
- * person to answer (`near-match.ts`, 860). It never resolves a task.
+ * person to answer (`near-match.ts`, 916). It never resolves a task.
  *
  * **When.** Every pass of the runner's loop reads the target's tip from git's files, which starts
  * no program. A task is looked at when that tip is not the one of its last look, and only the
- * commits since are tested. What was tested is kept in memory (667), so a runner looks
+ * commits since are tested. What was tested is kept in memory (702), so a runner looks
  * at each task once when it starts, and a look that was cut short is made again by the next runner.
  *
  * **Fetching.** While there is such a task with commits, its target branch is fetched on a slow
  * interval, beside the loop (`target-fetch.ts`). No forge is asked.
  */
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   PROGRAM_TIMEOUT_MS,
@@ -27,16 +26,13 @@ import {
   runProgram,
   TOOL_ENV,
 } from "../deliver/programs.js";
-import { deliverSettings, rawDeliver } from "../deliver/settings.js";
-import { syncedTarget, taskOnto } from "../deliver/state.js";
+import { syncedTarget } from "../deliver/state.js";
 import { fetchGitIn, type Git, safeGitIn } from "../deliver/sync-git.js";
 import type { RunTool } from "../deliver/target.js";
 import { taskTagSetting } from "../deliver/tracker.js";
 import { buildCommandEnv } from "../exec/command-env.js";
 import { xofs } from "../exec/config.js";
 import type { OfsEvent, PreparedRepo } from "../exec/events.js";
-import { factoryCopy } from "../exec/factory-copy.js";
-import { type DigestedFactory, factoryState } from "../exec/factory-digest.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import {
   NEAR_MATCH_EVENTS,
@@ -46,9 +42,7 @@ import {
 import { recordNearMatch, resolveFoundTask } from "../exec/resolve-task.js";
 import type { Store, TaskRecord } from "../exec/store.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
-import type { Scope } from "../model/types.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
-import { readRef } from "../registry/git-files.js";
 import {
   foundIn,
   hasCommits,
@@ -60,20 +54,11 @@ import {
 } from "./landed-work.js";
 import { mappedCheckout } from "./resolve.js";
 import type { Runtime } from "./runtime.js";
-import {
-  FETCH_ENV,
-  FETCH_TIMEOUT_MS,
-  REMOTE,
-  TargetFetch,
-} from "./target-fetch.js";
+import { filesOf, namedBase, type Target, targetIn } from "./target-branch.js";
+import { FETCH_ENV, FETCH_TIMEOUT_MS, TargetFetch } from "./target-fetch.js";
 
 /** A task created longer ago than this is left alone. */
 const MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
-
-/** Where the checkout keeps the remote's branches. */
-const TRACKING = `refs/remotes/${REMOTE}/`;
-/** The branches tried, in order, in a repository that records no default branch of its remote. */
-const USUAL_BRANCHES = ["main", "master"];
 
 /** What a task's log says of its work. The task ended, so this holds until its row changes. */
 interface TaskWork {
@@ -94,8 +79,6 @@ interface TaskWork {
   /** What was tested, by `targetKey`. It outlives a change of the task's row. */
   tested: Map<string, Tested>;
 }
-
-type Target = Place["target"];
 
 const hasTip = (place: Place): place is TipPlace =>
   place.target.tip !== undefined;
@@ -122,45 +105,6 @@ interface LookAt {
 
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
-
-/** The target branches the stages of a scope declare (`x-ofs.deliver.base`). */
-function declaredBases(scope: Scope): string[] {
-  return Object.values(scope.stages).flatMap((stage) => {
-    const base = deliverSettings(rawDeliver(stage.ext), stage.name)?.base;
-    const inside = stage.kind === "scope" ? declaredBases(stage.scope) : [];
-    return base === undefined ? inside : [base, ...inside];
-  });
-}
-
-/** The runtime's copy of the factory's files the task ran under, when there is one. */
-function filesOf(store: Store, taskId: string): DigestedFactory | undefined {
-  const { digest } = factoryState(store, taskId);
-  return digest === undefined ? undefined : factoryCopy(store, digest);
-}
-
-/**
- * The branch the task's work goes to, when something names it: the one its last delivery or
- * target sync recorded, else the one its factory's files declare. Not the branch of the task it
- * was started on top of: that one is itself on its way to the default branch.
- */
-function namedBase(
-  files: DigestedFactory | undefined,
-  events: readonly OfsEvent[],
-): string | undefined {
-  let recorded: string | undefined;
-  for (const event of events)
-    if (
-      event.type === "deliver.pull_request" ||
-      event.type === "deliver.synced"
-    )
-      recorded = event.payload.base ?? recorded;
-  if (recorded !== undefined && recorded !== taskOnto(events)?.branch)
-    return recorded;
-  const root = files?.blueprint?.root;
-  const declared = new Set(root === undefined ? [] : declaredBases(root));
-  // Stages that name different branches do not say which one this task was for.
-  return declared.size === 1 ? [...declared][0] : undefined;
-}
 
 /**
  * The time after which a commit that names the task speaks of its work as it is now. A task that
@@ -204,36 +148,6 @@ function workOf(
     seen: new Map(),
     tested,
   };
-}
-
-/**
- * `branch` with its tip: the remote-tracking branch, else the local one of that name. Undefined
- * when git's files do not say.
- */
-function branchTip(dir: string, branch: string): Target | undefined {
-  const tracking = readRef(dir, `${TRACKING}${branch}`);
-  if (tracking === undefined) return undefined;
-  const tip = tracking.id ?? readRef(dir, `refs/heads/${branch}`)?.id;
-  return { branch, tip };
-}
-
-/**
- * The target in the repository `dir` is in, read from git's files. Undefined when there is none,
- * and for a repository whose refs those files do not say (`git-files.ts`): asking git would start
- * a program at every pass.
- */
-function targetIn(dir: string, base: string | undefined): Target | undefined {
-  if (!existsSync(dir)) return undefined;
-  if (base !== undefined) return branchTip(dir, base);
-  const head = readRef(dir, `${TRACKING}HEAD`);
-  if (head?.id !== undefined && head.target?.startsWith(TRACKING) === true)
-    return { branch: head.target.slice(TRACKING.length), tip: head.id };
-  // Not the branch checked out: that may be the one a person finishes the task's work on.
-  for (const branch of USUAL_BRANCHES) {
-    const found = branchTip(dir, branch);
-    if (found?.tip !== undefined) return found;
-  }
-  return undefined;
 }
 
 export class FoundWork {

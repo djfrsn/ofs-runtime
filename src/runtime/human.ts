@@ -1,6 +1,6 @@
 /**
- * Acts for the human: answer a gate, cancel a task, retry a failed task, write to a worker of a
- * running task (`ofs say`), accept a change of a factory's files for a task, start or dismiss a
+ * Acts for the human: answer a gate, cancel a task, retry a failed or cancelled task, write to a
+ * worker of a running task (`ofs say`), accept a change of a factory's files for a task, start or dismiss a
  * factory proposal (`ofs improve`, which spends the allowance). Marking a failed task as finished
  * by hand (`ofs resolve`) acts for the human too and lives in `resolve.ts`, which uses the guards below. Only the CLI and the acting folder
  * of the control room's server (`src/app/server/act/`) import this module; the read/start API
@@ -161,7 +161,7 @@ export async function cancelTask(
   return cancelLocated(runtime, found, options, whoOf(runtime, options));
 }
 
-/** Makes a failed task runnable again from the step that failed. */
+/** Makes a failed or cancelled task runnable again from the step it ended at. */
 export function retryTask(
   runtime: Runtime,
   named: string,

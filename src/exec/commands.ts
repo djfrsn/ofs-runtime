@@ -343,7 +343,7 @@ const AFTER =
  * command's own exit code and its times are still reported. The signals are caught, not
  * ignored, so the command itself starts with their default.
  *
- * The times (1106): Node reports nothing for a child, `process.resourceUsage()` covers
+ * The times (1197): Node reports nothing for a child, `process.resourceUsage()` covers
  * the calling process only. The shell's `times` is the kernel's sum of user and system time over
  * every descendant that was waited for, and costs no sampling. A process that detached itself is
  * not in the sum, a command that is killed with its group prints nothing, and Windows has no

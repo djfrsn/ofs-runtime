@@ -1,6 +1,6 @@
 /**
  * The work pool's tables in `$OFS_HOME/runtime.db` and the rows read from them
- * (1099). `work-pool.ts` holds the rule of use; this file only reads and writes rows.
+ * (1190). `work-pool.ts` holds the rule of use; this file only reads and writes rows.
  */
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";

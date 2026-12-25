@@ -21,10 +21,12 @@ import { gatesCommand } from "./gates.js";
 import { answerCommand } from "./answer.js";
 import { gateCommand } from "./gate.js";
 import { tasksCommand } from "./tasks.js";
+import { meetsCommand } from "./meets.js";
 import { showCommand } from "./show.js";
 import { documentCommand } from "./document.js";
 import { eventsCommand, logCommand } from "./log.js";
 import { cancelCommand } from "./cancel.js";
+import { renameCommand } from "./rename.js";
 import { retryCommand } from "./retry.js";
 import { acceptCommand } from "./accept.js";
 import { resumeCommand } from "./resume.js";
@@ -61,6 +63,7 @@ export const commands: readonly CliCommand[] = [
   answerCommand,
   gateCommand,
   tasksCommand,
+  meetsCommand,
   showCommand,
   documentCommand,
   logCommand,
@@ -86,6 +89,7 @@ export const commands: readonly CliCommand[] = [
   sayCommand,
   takeCommand,
   noteCommand,
+  renameCommand,
   correctModelsCommand,
   autonomyCommand,
   execCommand,

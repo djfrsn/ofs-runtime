@@ -26,6 +26,7 @@ describe("factory/poll/issues.mjs", () => {
       {
         key: "issue-7",
         ticket: "I-7",
+        title: "Refresh the list",
         request: expect.stringMatching(
           /^Refresh the list\n\nThe list is stale\.\n\nFrom issue 7: https:\/\/example\.test\/issues\/7\n\n[^\n]+\n\nFixes #7$/,
         ),

@@ -4,7 +4,12 @@
  */
 import { createHash } from "node:crypto";
 import type { ImproveSettings } from "./settings.js";
-import { scrubPaths, type Signal, type SignalKind } from "./signals.js";
+import {
+  scrubPaths,
+  type LogSignalKind,
+  type Signal,
+  type SignalKind,
+} from "./signals.js";
 
 export interface PatternKey {
   kind: SignalKind;
@@ -102,10 +107,20 @@ const KIND_WORDS = {
   "task-failed": "task failed",
   error: "error",
   "judge-failed": "judge failed the run",
-} satisfies Record<SignalKind, string>;
+} satisfies Record<LogSignalKind, string>;
+
+const ofLog = (kind: SignalKind): kind is LogSignalKind =>
+  Object.hasOwn(KIND_WORDS, kind);
+
+/** A kind in words; one of a plugin's names the plugin, so it does not read as the runtime's. */
+function kindWords(kind: SignalKind): string {
+  if (ofLog(kind)) return KIND_WORDS[kind];
+  const slash = kind.indexOf("/");
+  return `plugin ${kind.slice(0, slash)} reports ${kind.slice(slash + 1)}`;
+}
 
 function patternLabel(key: PatternKey): string {
-  let label = KIND_WORDS[key.kind];
+  let label = kindWords(key.kind);
   if (key.kind === "rework" && key.detail === undefined)
     label = "stage entered again";
   if (key.rollup) label += ", every kind together";

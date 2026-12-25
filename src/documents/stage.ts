@@ -7,7 +7,7 @@
  * found. A file that breaks a rule fails the stage's attempt with a message the agent can act on,
  * the way a failed check does. A command stage (`x-ofs.run`) has nobody to ask again: there the
  * file is left out, `document.refused` says which and why, and the task goes on
- * (952).
+ * (1026).
  *
  * Only files of that folder are read: the path is checked as written **and** with every symlink
  * resolved, so a stage cannot point the runtime at a file outside its workspace

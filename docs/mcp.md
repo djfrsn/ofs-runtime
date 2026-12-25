@@ -4,7 +4,7 @@
 read its state. The Claude Code integration in [`plugin/`](../plugin) packages it with a skill that
 teaches the agent how to use it.
 
-**The agent can start tasks and read state. It cannot answer a gate, cancel or retry a task,
+**The agent can start tasks, rename them and read state. It cannot answer a gate, cancel or retry a task,
 register a factory or change the machine config.** A gate is answered only by you, with
 `ofs answer` in your own terminal, or by a delegate you declared — and a delegate answers
 **through the CLI only** (`ofs answer --as <delegate>`,
@@ -70,6 +70,7 @@ so. With an empty `$OFS_HOME` every list is empty and comes with a hint to run `
 | --- | --- | --- |
 | `list_factories` | none | Each registered factory: name, id, folder, the repositories it drives (with the mapped checkout or `null`), running / queued / waiting tasks, open gates. |
 | `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `effort?`, `criteria?`, `name?`, `ticket?`, `onto?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
+| `rename_task` | `task`, `name` | Changes the task's friendly name, in any state of the task; an empty `name` takes it away. Returns the task, and `renamed`: `false` when it already had that name, and nothing was recorded. |
 | `get_task` | `task` | The task's `name` and `ticket` when it has them, status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates (`answeredBy` is `human`, `delegate`, or `approval` for a gate an approval at an earlier gate answered, which `approval` then names; `delegate` names the delegate and `answerer` is who answered in words), `runTo` (how far the task runs, when an answer said so: `to`, the `approval` that said it, `by`, `at`, the gates it `answered` on the way, and `stopped` while the task waits there; [`execution.md`](execution.md#running-to-a-checkpoint)), accepted outputs per stage (long texts cut), visits, result, what the task's agent turns cost — `costUsd` (what the adapters reported), `estimatedCostUsd` (what the runtime estimated for turns that reported none, never part of `costUsd`) and `cost` (the same in words, with the turns that reported neither; [`events.md`](events.md#what-a-turn-cost)) — `reportedEffort` (the reasoning levels the agents reported for its turns, counted in words: `medium (default) on 3 turns, not reported on 1 turn`; not the level the task asked for, which is `effort`) and `turnEffort` (one line per completed turn, numbered by its event in the log: `#42 stage implement, visit 1, attempt 1: claude-code/opus, effort high (selected)`; decision 407), workspace, and `pullRequest` (url, number, base, draft, and `stack` — the URLs of its stack, bottom to top — when it is in one) when the runtime delivered one, `nothingDelivered` (`base`, `commit`, `at`) when there was [nothing to deliver](delivery.md#nothing-to-deliver) and no pull request, and `onto` (the task this one was started on top of) when it is on top of one ([`delivery.md`](delivery.md)), and `resolved` (`commit?`, `repo?`, `note`, `by`, `at`, and `delegate` and `for` when a delegate recorded it) when a person finished a failed or cancelled task by hand ([`cli.md`](cli.md), decision 335). `createdBy`, and `actor` on an answered gate, on a gate's note and in `resolved`, say who it was (`{ kind, name, via }`; [`events.md`](events.md#who-caused-an-event)); a task started with `start_task` has `{ kind: agent, name: agent, via: mcp }`. |
 | `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, `name` and `ticket` when it has them, factory, status, request. |
 | `list_gates` | `factory?` | Open gates, oldest first (below). |
@@ -112,6 +113,8 @@ guarantees as the last run found them, and `runs`, how many runs there were.
 **Acceptance criteria** (`start_task`): `criteria` is a list of statements, one per entry, of what
 must be true when the work is done — the same thing `ofs run --criteria` reads from a file
 ([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)).
+Best written as outcomes someone can observe, not as instructions
+([`review.md`](review.md#how-a-criterion-is-written)); any wording is taken.
 They are recorded with the task as `AC1`, `AC2`, ... in the order given, are on the record
 `get_task` returns (`criteria`), reach the implementing stages' prompt, and are answered one by
 one by a review. After an answer at a gate changed them (`ofs answer --criteria` or its single
@@ -129,7 +132,10 @@ words `ofs run` uses, which names the setting and this field. One that limits th
 **The name** (`start_task`): `name` is a friendly label for people, one line of at most 100
 characters, the same as `ofs run --name`; anything else is a tool error before the task is created.
 It is in the record of the task and of its gates (field `name`, absent without one), and finds no
-task: the id and the ticket do.
+task: the id and the ticket do. Without a `name` the runtime takes one from the first statement of the
+request, at most 80 characters, by the rule of [`ofs run`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json).
+`rename_task` changes it later by the same rule, as [`ofs rename`](cli.md#ofs-rename-task-name)
+does, and the log says that an agent did it over MCP.
 
 **The ticket** (`start_task`): `ticket` is the key of the ticket — or of the slice of the plan —
 the task belongs to. It is in the task record of every tool that returns one (field `ticket`),

@@ -1,5 +1,5 @@
 /**
- * The near match of a failed task (docs/cli.md, "A near match"; 860): the commit of its
+ * The near match of a failed task (docs/cli.md, "A near match"; 916): the commit of its
  * target that holds most of the lines the task changed, for a person to say whether it is the
  * task's work. `found-work.ts` asks for it after both sure signals said no, and records it.
  *

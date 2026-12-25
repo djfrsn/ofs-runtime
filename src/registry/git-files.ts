@@ -1,7 +1,7 @@
 /**
  * What git keeps in plain files, read without starting git: where a folder's repository is, and
  * the commit `HEAD`, `MERGE_HEAD` or a branch names (gitrepository-layout(5),
- * 695). A launch of git costs 12 ms, and 72 ms on Windows; these reads cost none.
+ * 732). A launch of git costs 12 ms, and 72 ms on Windows; these reads cost none.
  *
  * Every function answers what git would, or `undefined`: **ask git**, which each caller then does
  * (`refId` in `git.ts` is the plain case). It is undefined for
@@ -57,6 +57,9 @@ const UNKNOWN_CONFIG =
 /** The refs read here: plain names, every one valid to `git check-ref-format`. */
 const SHARED_REF =
   /^(?!.*\.\.)refs\/(?:heads|remotes|tags)(?:\/(?!\.)[A-Za-z0-9._@+=#-]+(?<!\.)(?<!\.lock))+$/;
+/** Whether `name` is a full ref name of the plain kind, which `git check-ref-format` accepts. */
+export const isPlainRef = (name: string): boolean => SHARED_REF.test(name);
+
 /** The refs each worktree has its own of. */
 const OWN_REFS: ReadonlySet<string> = new Set(["HEAD", "MERGE_HEAD"]);
 

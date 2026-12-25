@@ -44,7 +44,7 @@ export const CLI_ENTRY = fileURLToPath(
 
 /**
  * `$OFS_HOME/cli/<hash>`: the folder that holds an `ofs` which is this build's CLI on this Node
- * (625). It is first on the `PATH` of every command the runtime runs
+ * (649). It is first on the `PATH` of every command the runtime runs
  * (`command-env.ts`) and is written when the first of them starts (`commands.ts`): this names it
  * and writes nothing. Named by what the `ofs` in it starts, so two builds that share a home have
  * one each. Undefined where there is no built CLI (the sources, as the tests run them).
@@ -92,6 +92,26 @@ export function withEnvFile(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   // The names the file holds, never a value: a key a person wrote there is theirs on purpose.
   out[ENV_FILE_NAMES] = names.join(",");
   return out;
+}
+
+/**
+ * A reader of a home's file, for one that is read often: a runner reads its config on every pass.
+ * The file is read every time, and its text parsed only when it changed. What `parsed` makes of it
+ * is plain data, and each call gives a copy, so what one caller does to its value reaches no other.
+ */
+export function parsedOnce<T>(
+  parsed: (text: string) => T,
+): (file: string) => T {
+  const lastRead = new Map<string, { text: string; value: T }>();
+  return (file) => {
+    const text = readFileSync(file, "utf8");
+    let last = lastRead.get(file);
+    if (last?.text !== text) {
+      last = { text, value: parsed(text) };
+      lastRead.set(file, last);
+    }
+    return structuredClone(last.value);
+  };
 }
 
 /** Lowercase `[a-z0-9-]` slug, never empty, at most 40 characters. */

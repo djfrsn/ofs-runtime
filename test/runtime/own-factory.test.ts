@@ -24,7 +24,6 @@ import {
   makeDeliveryRepos,
   mapRoles,
   refsOf,
-  setupGh,
 } from "../helpers/delivery.js";
 import {
   createsPr,
@@ -33,6 +32,7 @@ import {
   NO_OPEN_PR,
   type GhCall,
 } from "../helpers/fake-gh.js";
+import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import { readConfig } from "../../src/registry/config.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import {
@@ -51,6 +51,7 @@ import {
   present,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp("file");
@@ -94,7 +95,7 @@ const DOCS_ONLY = (visit: number) => ({
 
 async function setup(options: {
   files: (visit: number) => Record<string, string>;
-  gh: Parameters<typeof setupGh>[2];
+  gh: Parameters<typeof setupShellGh>[2];
   kickbacks?: number;
 }) {
   const home = temp("home");
@@ -114,7 +115,7 @@ async function setup(options: {
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupGh(temp("gh"), home, landingGh(options.gh));
+  const gh = setupShellGh(temp("gh"), home, landingGh(options.gh));
   const script = ownFactoryRules(PR_URL, options.files);
   for (let visit = 1; visit <= (options.kickbacks ?? 0); visit++) {
     script.unshift({
@@ -257,7 +258,7 @@ describe.concurrent("a task of factory/", () => {
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
     const branch = `ofs/${taskId}`;
-    expect(run.out).toContain(`task ${taskId} waits at a gate`);
+    expect(run.out).toMatch(saysOf(taskId, "waits at a gate"));
     expect(run.out).toContain(
       "question: Read the note, the review and the pull request",
     );
@@ -318,7 +319,7 @@ describe.concurrent("a task of factory/", () => {
       cwd: s.home,
     });
     expect(shipped.err).toBe("");
-    expect(shipped.out).toContain(`task ${taskId} completed`);
+    expect(shipped.out).toMatch(saysOf(taskId, "completed"));
     // One pull request for the whole task, two deliveries of it.
     expect(prCalls(s.gh.calls()).filter((c) => c === "pr create")).toHaveLength(
       1,
@@ -333,7 +334,7 @@ describe.concurrent("a task of factory/", () => {
     const run = await s.run("Write a note.");
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     const events = logOf(s, taskId);
     // The gate was evaluated and did not open, so no gate was opened and nobody was asked.
     expect(gateDecisions(events)).toEqual([{ how: "openIf", open: false }]);

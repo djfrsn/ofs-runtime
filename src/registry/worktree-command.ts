@@ -3,7 +3,7 @@
  *
  * git writes a worktree's folder under `.git/worktrees/` file by file, and every such command
  * reads the folders of all the others: one that meets a folder half written fails
- * (1123). So within this process each waits for the one before it, by the
+ * (1214). So within this process each waits for the one before it, by the
  * repository's common git directory: two paths of one repository share a turn, two repositories
  * do not. Another process (a second runner, `ofs clean`, the user's own git) is not part of
  * that turn, so a command that failed for a half-written folder or a held lock is tried again a

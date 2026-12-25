@@ -5,11 +5,14 @@
  *                              name them, and the tasks that changed last, in every factory
  *   GET /api/frame/factories   of each registered factory: the branch its files are read from,
  *                              and whether this machine can run it, as the Blueprint says it
+ *   GET /api/frame/proposals?factory=<id>   how many proposals of the factory await an answer
  *
- * Two routes, since the second reads and checks every factory's files: the page asks for it less
- * often.
+ * Three routes: the second reads and checks every factory's files, so the page asks for it less
+ * often, and the third runs git for a proposal, so it is asked for the factory the reader is in
+ * and not at every event.
  */
 import { existsSync, readFileSync } from "node:fs";
+import { listProposals } from "../../../improve/read.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { git } from "../../../registry/git.js";
 import { readerName } from "../../../runtime/actor.js";
@@ -17,11 +20,13 @@ import { isObject, isString } from "../../../load/json.js";
 import type {
   FrameFactoriesResponse,
   FrameFactoryView,
+  FrameProposalsResponse,
   FrameResponse,
   RecentTaskView,
 } from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import { factoryMap } from "../factory-map.js";
+import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
 import { stepInRow } from "./step-ins.js";
 
@@ -136,10 +141,24 @@ async function frameFactories(ctx: UiContext): Promise<FrameFactoriesResponse> {
   };
 }
 
+function frameProposals(ctx: UiContext, url: URL): FrameProposalsResponse {
+  const id = url.searchParams.get("factory");
+  const entry = ctx.home.registered().find((one) => one.id === id);
+  if (entry === undefined) throw new HttpError(404, "no such factory");
+  const open = listProposals(entry, ctx.home.env).filter(
+    ({ current }) => current === "open",
+  );
+  return { now: ctx.nowIso(), open: open.length };
+}
+
 export const routes: Route[] = [
   { pattern: /^\/api\/frame$/, handle: ({ ctx }) => frame(ctx) },
   {
     pattern: /^\/api\/frame\/factories$/,
     handle: ({ ctx }) => frameFactories(ctx),
+  },
+  {
+    pattern: /^\/api\/frame\/proposals$/,
+    handle: ({ ctx, url }) => frameProposals(ctx, url),
   },
 ];

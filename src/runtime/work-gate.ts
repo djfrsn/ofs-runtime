@@ -1,6 +1,6 @@
 /**
  * The work pool as a runtime hands it to its executors (`WorkGate`), and the time a task's
- * commands waited in it, which a turn's limits do not count (1102).
+ * commands waited in it, which a turn's limits do not count (1193).
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";

@@ -19,8 +19,8 @@ import type { RetrySpec } from "../../src/exec/config.js";
 import { retryInterval } from "../../src/exec/retry.js";
 import { BESIDE } from "../helpers/beside.js";
 import { DEAD_PID } from "../helpers/dead-pid.js";
-import { fakeGh } from "../helpers/fake-gh.js";
 import { refOf } from "../helpers/repo-again.js";
+import { shellGh } from "../helpers/fake-gh-shell.js";
 import {
   appears,
   CHECK,
@@ -74,7 +74,7 @@ describe("the landing slot", BESIDE, () => {
     await appears(started);
 
     // A `gh` that answers nothing it was not told: any call of the waiting run is recorded.
-    const gh = fakeGh(at.dir, []);
+    const gh = shellGh(at.dir, []);
     const waiting = await at.run(b, {
       ...gh.env,
       PULL_REQUEST: PR_URL,

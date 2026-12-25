@@ -4,6 +4,7 @@
  * in it and the runtime cannot do yet is drawn where it will be, off.
  */
 import type { KeyboardEvent, ReactNode } from "react";
+import { useDraft } from "./draft.ts";
 import "./thread.css";
 import { RecordIcon } from "./record-icon.tsx";
 import { type Cover, ReplyCover } from "./reply-cover.tsx";
@@ -16,6 +17,8 @@ export interface ReplyFormProps {
   /** Where the record stands, beside that. */
   readonly context: string;
   readonly text: string;
+  /** Names the draft of the words, as `keep` of a `TextField` does. */
+  readonly keep?: string | undefined;
   readonly onText: (text: string) => void;
   readonly onSend: () => void;
   /** It is being sent: nothing in the box changes until the server has answered. */
@@ -33,6 +36,9 @@ export interface ReplyFormProps {
 export function ReplyForm(props: ReplyFormProps) {
   const { to, text, sending, off, onSend } = props;
   const ready = !off && !sending && text.trim() !== "";
+  const draft = useDraft<HTMLTextAreaElement>(props.keep, (event) =>
+    props.onText(event.target.value),
+  );
   const onKeyDown = (event: KeyboardEvent) => {
     // Enter that ends a word of an input method is not a send.
     if (
@@ -49,6 +55,7 @@ export function ReplyForm(props: ReplyFormProps) {
       <div inert={props.cover !== undefined}>
         <ReplyHead to={to}>{props.context}</ReplyHead>
         <textarea
+          {...draft}
           className="ofs-reply-text"
           aria-label={`Message to ${to}`}
           placeholder={`Reply to ${to}…`}
@@ -56,7 +63,6 @@ export function ReplyForm(props: ReplyFormProps) {
           value={text}
           readOnly={off || sending}
           aria-disabled={off || undefined}
-          onChange={(event) => props.onText(event.target.value)}
           onKeyDown={onKeyDown}
         />
         <div className="ofs-reply-foot">

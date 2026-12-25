@@ -15,6 +15,7 @@ import { useToast } from "../../kit/toast.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import { START_COMMAND } from "../task/commands.ts";
+import { clearDrafts } from "./drafts.ts";
 
 export interface Starting {
   /** Undefined until the server has said; else whether this session may start a task, or why not. */
@@ -38,7 +39,8 @@ export function useStart(): Starting {
   const held = useRef(false);
   const starting = useMutation({
     mutationFn: (body: StartBody) => sendStart({ ask, send, client }, body),
-    onSuccess: ({ task, runnerAlive }) => {
+    onSuccess: ({ task, runnerAlive }, { factory }) => {
+      clearDrafts(factory);
       if (!runnerAlive)
         toast({
           state: "warn",

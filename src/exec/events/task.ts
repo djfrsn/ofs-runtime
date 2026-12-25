@@ -24,6 +24,12 @@ export interface TaskPayloadMap {
     /** The task's friendly name (`ofs run --name`, `start_task`): a label (`task-name.ts`). */
     name?: string;
     /**
+     * Where `name` came from: `given` by whoever started the task or by the item's title in its
+     * work source, or `derived` from the request by the runtime (`derived-name.ts`). Absent
+     * without a name, and in a log from before names were derived, where every name was given.
+     */
+    nameFrom?: "given" | "derived";
+    /**
      * The name of the task's branch, decided when it is created (`src/exec/task-branch.ts`):
      * `ofs/<key>-<task id>` with a ticket key, `ofs/<task id>` without. Absent in a log written
      * by a version before the one that records it (the published 0.2.5 included), and such a
@@ -45,7 +51,7 @@ export interface TaskPayloadMap {
     factoryDigest?: string;
     /** Where the factory was read from (docs/execution.md, 414); absent before it was recorded. */
     factorySource?: FactorySourceRecord;
-    harness?: { type: string; source: string; by?: string }; // the machine's choice, 735
+    harness?: { type: string; source: string; by?: string }; // the machine's choice, 772
     /** Who started the task; `actor` on any event: who caused it (`actor.ts`), absent in old logs. */
     actor?: Actor;
   };
@@ -69,6 +75,15 @@ export interface TaskPayloadMap {
     actor?: Actor;
   };
   "task.resolved": TaskResolvedPayload;
+  /** `ofs rename`: the newest one says the name; without `name` it was taken away. */
+  "task.renamed": {
+    name?: string;
+    /** `human` for a person, else `agent`. */
+    by: string;
+    channel: string;
+    interactive?: boolean;
+    actor?: Actor;
+  };
   "task.intervened": TaskIntervenedPayload;
   /** Reserved: a human changing the position or outputs by hand. Not written by this version. */
   "task.override": {

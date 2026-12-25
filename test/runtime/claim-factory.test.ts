@@ -16,9 +16,9 @@ import {
   issueOf,
   itemsOf,
 } from "../../examples/claim-factory/source/github.mjs";
-import { fakeGh } from "../helpers/fake-gh.js";
 import { apiOf, Issue, orders, Turns } from "./claim-factory-fake.js";
 import { cli, useTemp } from "./helpers.js";
+import { shellGh } from "../helpers/fake-gh-shell.js";
 
 const temp = useTemp();
 const EXAMPLE = fileURLToPath(
@@ -68,6 +68,7 @@ describe("examples/claim-factory", () => {
       {
         key: "issue-7",
         ticket: "I-7",
+        title: "Refresh the list",
         request:
           "Refresh the list\n\nThe list is stale.\n\nFrom issue 7: https://example.test/issues/7",
         criteria: ["Given a poll, then the list shows it."],
@@ -189,7 +190,7 @@ describe("the claim on an issue", () => {
       author_association: "MEMBER",
       login: "octo",
     };
-    const gh = fakeGh(temp("gh"), [
+    const gh = shellGh(temp("gh"), [
       { match: ["api"], stdout: "", once: true },
       { match: ["api"], stdout: "{}\n", once: true },
       { match: ["api"], stdout: `${JSON.stringify([own])}\n`, once: true },

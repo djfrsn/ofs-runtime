@@ -28,11 +28,11 @@ export function tempDir(prefix: string): TempDir {
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-export function mockAdapter(
+/** The scripted agent as a person writes it under `adapters` in the machine config. */
+export function mockAdapterSetting(
   stateDir: string,
-  overrides: Partial<AdapterConfig> = {},
   env: Record<string, string> = {},
-): AdapterConfig {
+) {
   return {
     command: process.execPath,
     args: [MOCK_AGENT],
@@ -48,9 +48,22 @@ export function mockAdapter(
     },
     modelVia: { configOptions: ["model"], category: "model" },
     reasoningVia: { configOptions: ["effort"], category: "thought_level" },
-    systemPrompt: "prompt",
+    systemPrompt: "prompt" as const,
     sessionMeta: {},
     mode: "ask",
+  };
+}
+
+/** The scripted agent as the driver has it: with what the machine config cannot say of an adapter. */
+export function mockAdapter(
+  stateDir: string,
+  overrides: Partial<AdapterConfig> = {},
+  env: Record<string, string> = {},
+): AdapterConfig {
+  const setting = mockAdapterSetting(stateDir, env);
+  return {
+    ...setting,
+    capabilities: { ...setting.capabilities, steering: true },
     ...overrides,
   };
 }

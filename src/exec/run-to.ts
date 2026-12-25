@@ -130,7 +130,7 @@ export function standingRunTo(
 /** How far the task runs, for its record: undefined when no answer says, and once it is over. */
 export function taskRunTo(store: Store, taskId: string): RunTo | undefined {
   const status = store.getTask(taskId)?.status;
-  // A failed task keeps its target: a retry goes on towards it.
+  // A failed task still shows its target: a retry goes on towards it, as one after a cancel does.
   if (status === "completed" || status === "cancelled") return undefined;
   const standing = standingRunTo(store.eventsOf(taskId, RUN_TO_EVENTS));
   if (standing === undefined) return undefined;

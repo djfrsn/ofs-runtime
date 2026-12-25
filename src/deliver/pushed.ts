@@ -13,7 +13,7 @@ import {
   ownCommits,
   type PushedCommits,
 } from "../exec/intervention-noticed.js";
-import { repositoryAt } from "../registry/git-files.js";
+import { isPlainRef, repositoryAt } from "../registry/git-files.js";
 import { programPath, TOOL_ENV } from "./programs.js";
 import { pushTaskBranch } from "./push.js";
 import { revParse, safeGitIn, SHA, type Git } from "./sync-git.js";
@@ -83,9 +83,12 @@ export async function fetchHeads(
   at: { remote: string; base: string; branch: string | undefined },
 ): Promise<Fetched | NotFetched> {
   // The base is given to git as a refspec: one that is no branch name (a `:` would name a local
-  // ref for the fetch to write, for one) is never fetched.
-  const valid = await git(["check-ref-format", `refs/heads/${at.base}`]);
-  if (valid.code !== 0 || at.base.startsWith("-")) return "no-branch";
+  // ref for the fetch to write, for one) is never fetched. git is asked about a name that is not
+  // a plain one.
+  const ref = `refs/heads/${at.base}`;
+  const valid =
+    isPlainRef(ref) || (await git(["check-ref-format", ref])).code === 0;
+  if (!valid || at.base.startsWith("-")) return "no-branch";
   const fetch = (branches: readonly string[]) =>
     git([
       "fetch",

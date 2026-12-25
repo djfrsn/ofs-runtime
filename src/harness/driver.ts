@@ -28,6 +28,7 @@ import {
   type PromptOptions,
 } from "./acp-client.js";
 import type { AdapterConfig } from "./adapters.js";
+import { scratchEnv } from "../exec/scratch.js";
 import { buildAgentEnv, stripFor } from "./env.js";
 import { describeError, HarnessError } from "./errors.js";
 import type { HarnessEventListener } from "./events.js";
@@ -53,7 +54,8 @@ import {
   sessionMeta,
   toAcpMcpServers,
 } from "./session-setup.js";
-import { turnUsage, usageEvent } from "./turn-usage.js";
+import { TurnSteering } from "./steering.js";
+import { type PreviousCost, turnUsage, usageEvent } from "./turn-usage.js";
 import {
   ConfigWatch,
   levelKey,
@@ -94,11 +96,6 @@ export interface AcpAgentDriverOptions {
   /** The total a session last reported, from the task's log; asked when a session is loaded. */
   previousCost?: PreviousCost;
 }
-
-type PreviousCost = (
-  turn: Pick<TurnRequest, "taskId" | "sessionKey">,
-  sessionId: string,
-) => number | undefined;
 
 export class AcpAgentDriver implements AgentDriver {
   private readonly adapters: Record<string, AdapterConfig>;
@@ -177,13 +174,20 @@ export class AcpAgentDriver implements AgentDriver {
   ): Promise<[string, AcpAgentProcess]> {
     const name = request.worker.harness.type;
     const key = JSON.stringify([name, cwd, modelEnv]);
+    const { scratch } = request;
+    const own = scratch === undefined ? {} : scratchEnv(scratch);
     const options: AcpProcessOptions = {
       name,
       command: adapter.command,
       args: adapter.args,
       env: buildAgentEnv(this.parentEnv, {
         strip: stripFor(adapter, this.parentEnv),
-        extra: { ...adapter.env, ...modelEnv },
+        // A temporary folder the machine's config gives the adapter wins over the task's.
+        extra: {
+          ...own,
+          ...adapter.env,
+          ...modelEnv,
+        },
       }),
       cwd,
       declared: adapter.capabilities,
@@ -360,7 +364,12 @@ export class AcpAgentDriver implements AgentDriver {
       cwd,
       env: { ...this.parentEnv, ...adapter.env },
     });
-    const decision = decideTurnPermission(this.policy, query, request, saved);
+    const decision = decideTurnPermission(
+      this.policy,
+      query,
+      { ...request, tmpdir: adapter.env?.["TMPDIR"] },
+      saved,
+    );
     const answer = permissionAnswer(decision, params.options);
     collector.recordPermission(tool, answer);
     this.emit?.({
@@ -417,21 +426,25 @@ export class AcpAgentDriver implements AgentDriver {
           request.replayContext,
         )
       : request.prompt;
+    const steering = new TurnSteering(proc, live.sessionId, this.cancelGraceMs);
     let response;
     try {
       const promptOptions: PromptOptions = {
         limits: request.limits ?? this.turnLimits,
       };
       if (request.signal) promptOptions.signal = request.signal;
-      response = await proc.prompt(
+      const answered = proc.prompt(
         live.sessionId,
         [{ type: "text", text }],
         promptOptions,
       );
+      steering.offer(request, adapter);
+      response = await answered;
     } catch (error) {
       if (proc.exited) this.live.delete(request.sessionKey);
       throw error;
     } finally {
+      await steering.end();
       // Between turns only a change of the session's settings is kept (the level the next turn reports).
       proc.attach(live.sessionId, {
         onUpdate: (n) => noteConfig(n.update),

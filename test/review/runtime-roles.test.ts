@@ -109,7 +109,7 @@ describe("the author", () => {
 });
 
 describe("a role with no mapping on this machine", () => {
-  // Decision 736: a role this machine does not map runs on the harness the
+  // Decision 773: a role this machine does not map runs on the harness the
   // machine chose, so a person writes no `roles` to get started. A mapping still wins.
   it("registers and validates: the role resolves by default, and a mapping to an adapter nobody has is still refused", async () => {
     const home = temp("home");

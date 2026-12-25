@@ -1,10 +1,14 @@
 /**
  * The pull request of a task as the forge has it (`GET /api/task/<id>/pull-requests`): what is
- * read, which commit it is of, when it is read again, and that it is asked for once.
+ * read, which commit it is of, when it is read again, that no answer waits for the forge, and how
+ * often the forge is asked.
  */
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { http } from "./helpers.js";
 import {
+  ASKING_MS,
   FIRST,
   forge,
   job,
@@ -198,7 +202,7 @@ describe("the commit the checks are of", () => {
       pushed: SECOND,
       checks: [],
     });
-    expect(againMs).toBe(10_000);
+    expect(againMs).toBe(12_000);
   });
 
   it("is named as another's when the task never pushed it", async () => {
@@ -223,6 +227,11 @@ describe("the commit the checks are of", () => {
   });
 });
 
+/** A job of the run that the push to the target started. */
+const OF_PUSH = {
+  checkSuite: { workflowRun: { event: "push", workflow: { name: "CI" } } },
+};
+
 describe("a change that the runtime landed itself", () => {
   it("is said to have landed though the forge closed its pull request", async () => {
     const home = await pullHome(
@@ -233,6 +242,50 @@ describe("a change that the runtime landed itself", () => {
     expect(pulls[0]?.landed).toEqual({ commit: SECOND });
     expect(pulls[0]?.reading?.state).toBe("closed");
     expect(againMs).toBeUndefined();
+  });
+
+  it("is not somebody else's commit where the landing moved the branch to it", async () => {
+    const home = await pullHome(
+      [forge({ state: "MERGED", commit: SECOND, checks: [job("test")] })],
+      [...OPENED, landed(SECOND)],
+    );
+    const { reading } = await home.one();
+    expect(reading).toMatchObject({ standing: "current", state: "merged" });
+    expect(reading).not.toHaveProperty("pushed");
+  });
+
+  it("leaves the pull request's own checks out on a landed commit that has others", async () => {
+    const checks = [
+      job("test", { conclusion: "FAILURE" }),
+      job("linux", { conclusion: "CANCELLED" }),
+      job("test", OF_PUSH),
+    ];
+    const said = { state: "MERGED", commit: SECOND, checks } as const;
+    const home = await pullHome([forge(said)], [...OPENED, landed(SECOND)]);
+    expect(rows((await home.one()).reading)).toEqual(["test passed"]);
+
+    // The commits below the last of a batch have no run of a push.
+    const below = await pullHome(
+      [forge({ ...said, checks: [job("test")] })],
+      [...OPENED, landed(SECOND)],
+    );
+    expect(rows((await below.one()).reading)).toEqual(["test passed"]);
+
+    // Before it landed they are the change's own.
+    const open = await pullHome([forge({ checks: checks.slice(0, 2) })]);
+    expect(rows((await open.one()).reading)).toEqual([
+      "test failed",
+      "linux stopped",
+    ]);
+  });
+
+  it("is read again while a check that is left out has not ended", async () => {
+    const checks = [job("test", RUNNING), job("test", OF_PUSH)];
+    const said = { state: "MERGED", commit: SECOND, checks } as const;
+    const home = await pullHome([forge(said)], [...OPENED, landed(SECOND)]);
+    const { pulls, againMs } = await home.ask();
+    expect(rows(pulls[0]?.reading)).toEqual(["test passed"]);
+    expect(againMs).toBe(12_000);
   });
 
   it("is not said of what was pushed after it", async () => {
@@ -252,7 +305,7 @@ describe("when it is read again", () => {
   };
 
   it("is soon while a check is under way", async () => {
-    expect(await wait({ checks: [job("a"), job("b", RUNNING)] })).toBe(10_000);
+    expect(await wait({ checks: [job("a"), job("b", RUNNING)] })).toBe(12_000);
   });
 
   it("is seldom once every check of an open one has ended", async () => {
@@ -260,11 +313,11 @@ describe("when it is read again", () => {
   });
 
   it("is soon while a required check has not reported", async () => {
-    expect(await wait({ checks: [job("a")], required: ["b"] })).toBe(10_000);
+    expect(await wait({ checks: [job("a")], required: ["b"] })).toBe(12_000);
   });
 
   it("is soon just after a push that has no check yet", async () => {
-    expect(await wait({})).toBe(10_000);
+    expect(await wait({})).toBe(12_000);
   });
 
   it("is seldom when no check came for a long time", async () => {
@@ -277,7 +330,113 @@ describe("when it is read again", () => {
 
   it("is soon for a merged one with a check still under way", async () => {
     const checks = [job("a", RUNNING)];
-    expect(await wait({ state: "MERGED", checks })).toBe(10_000);
+    expect(await wait({ state: "MERGED", checks })).toBe(12_000);
+  });
+});
+
+describe("an answer that does not wait for the forge", () => {
+  it("has what the task's log knows before the forge was ever heard", async () => {
+    const home = await pullHome([forge()], [...OPENED, landed(SECOND)]);
+    const { pulls, againMs } = await home.look();
+    expect(pulls).toEqual([
+      { url: PULL_URL, number: 132, landed: { commit: SECOND } },
+    ]);
+    expect(againMs).toBe(ASKING_MS);
+    expect((await home.one()).reading?.state).toBe("open");
+  });
+
+  it("has the last reading with its age, and the new one once it came", async () => {
+    const home = await pullHome([forge({ checks: [job("a", RUNNING)] })]);
+    await home.ask();
+    home.gh.script([forge({ checks: [job("a")] })]);
+    home.later(5 * MINUTE);
+    const { now, pulls, againMs } = await home.look();
+    expect(now).toBe("2026-12-24T10:06:00.000Z");
+    expect(pulls[0]?.reading?.readAt).toBe("2026-12-24T10:01:00.000Z");
+    expect(rows(pulls[0]?.reading)).toEqual(["a running"]);
+    expect(againMs).toBe(ASKING_MS);
+    const { reading } = await home.one();
+    expect(reading?.readAt).toBe("2026-12-24T10:06:00.000Z");
+    expect(rows(reading)).toEqual(["a passed"]);
+    // However many asked while it was read.
+    expect(home.gh.calls()).toHaveLength(2);
+  });
+});
+
+describe("a pull request that is over", () => {
+  it.each(["MERGED", "CLOSED"] as const)(
+    "is asked for once when it is %s and its checks have ended",
+    async (state) => {
+      const home = await pullHome([forge({ state, checks: [job("a")] })]);
+      const first = await home.ask();
+      home.later(30 * 24 * 60 * MINUTE);
+      const again = await home.look();
+      expect(again.pulls).toEqual(first.pulls);
+      expect(again.pulls[0]?.reading?.readAt).toBe("2026-12-24T10:01:00.000Z");
+      expect(again).not.toHaveProperty("againMs");
+      expect(home.gh.calls()).toHaveLength(1);
+    },
+  );
+
+  it("is asked for again while one of its checks is under way", async () => {
+    const checks = [job("a"), job("b", RUNNING)];
+    const home = await pullHome([forge({ state: "MERGED", checks })]);
+    await home.ask();
+    home.later(MINUTE);
+    await home.ask();
+    expect(home.gh.calls()).toHaveLength(2);
+  });
+
+  it("is asked for again when the task pushed after it was read", async () => {
+    const home = await pullHome([forge({ state: "CLOSED" })]);
+    await home.ask();
+    home.later(MINUTE);
+    await home.write([pushed(SECOND), pulled(SECOND)]);
+    home.gh.script([forge({ commit: SECOND })]);
+    expect((await home.one()).reading).toMatchObject({
+      commit: SECOND,
+      state: "open",
+    });
+  });
+});
+
+describe("how often a page that is left open has the forge asked", () => {
+  /** The calls of its first minute; the forge answers in no time, which is when it is asked most. */
+  const inMinute = async (said: Parameters<typeof forge>[0]) => {
+    const home = await pullHome([forge(said)]);
+    for (let left = MINUTE; left > 0; ) {
+      const { againMs = MINUTE } = await home.ask();
+      home.later(againMs);
+      left -= againMs;
+    }
+    return home.gh.calls().length;
+  };
+
+  it("is five times a minute at most while a check is under way", async () => {
+    expect(await inMinute({ checks: [job("a", RUNNING)] })).toBe(5);
+  });
+
+  it.each([
+    ["answered", forge({ checks: [job("a")] }), 60_000],
+    ["failed", refused("error connecting to api.github.com"), 12_000],
+  ])(
+    "waits its time after a read that %s later than an answer is kept",
+    async (_, reply, wait) => {
+      const home = await pullHome([]);
+      const until = join(home.dir, "answer-now");
+      home.gh.script([{ ...reply, until }]);
+      expect((await home.look()).againMs).toBe(ASKING_MS);
+      home.later(15_000);
+      writeFileSync(until, "");
+      expect((await home.ask()).againMs).toBe(wait);
+      home.later(8_000);
+      expect((await home.look()).againMs).toBe(wait);
+      expect(home.gh.calls()).toHaveLength(1);
+    },
+  );
+
+  it("is once a minute when every check of an open one has ended", async () => {
+    expect(await inMinute({ checks: [job("a")] })).toBe(1);
   });
 });
 
@@ -309,13 +468,17 @@ describe("one call of the forge", () => {
     const headers = { "Sec-Fetch-Site": "cross-site" };
     const reply = await http(home.port, path, { headers });
     expect(reply.status).toBe(403);
-    expect(home.gh.calls()).toEqual([]);
+    // Nobody waits for a read, so one begun by it would be the first of two.
+    home.later(MINUTE);
+    await home.ask();
+    expect(home.gh.calls()).toHaveLength(1);
   });
 
   it("is of the pull request of the log, whatever the request names", async () => {
     const home = await pullHome([forge()]);
     const path = `/api/task/${home.task}/pull-requests?url=${encodeURIComponent("https://github.com/other/private/pull/1")}`;
     expect((await http(home.port, path)).status).toBe(200);
+    await home.ask();
     expect(home.gh.calls()[0]?.args).toContain("owner=example-org");
   });
 });

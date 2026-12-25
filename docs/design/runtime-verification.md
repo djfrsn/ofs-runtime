@@ -125,7 +125,7 @@ gate reopens.
 | Contract | Cases and acceptance criteria |
 | --- | --- |
 | [Gates](../../src/exec/gate-check.ts) | Visit the same named gate twice. Only the answer for the current opening counts. A cache disagreement reopens the gate and invalidates the old answer. Exercise human and authorized delegate paths and refusal of an unauthorized delegate. |
-| [Retries](../../src/exec/interventions.ts) and [visit limits](../../src/exec/visit-limit.ts) | Check the boundary on either side of each limit. Only a failed task accepts manual retry. Distinguish an explicit extra visit from a restart. A waiting command cannot run early on ordinary resume. |
+| [Retries](../../src/exec/interventions.ts) and [visit limits](../../src/exec/visit-limit.ts) | Check the boundary on either side of each limit. Only a failed or cancelled task accepts manual retry, and a cancelled one gets no more attempts or visits by it. Distinguish an explicit extra visit from a restart. A waiting command cannot run early on ordinary resume. |
 | [Delivery](../delivery.md) | Simulate remote success followed by a lost response or crash before local recording. Under a single writer and a consistent lookup, resume finds the existing open PR for the branch. Test ambiguous lookup failures separately and document what cannot be guaranteed. |
 | [Blueprints](../validation.md) | Enumerate small graphs with forks, cycles and unreachable stages. Compare reachability with an independent graph traversal. Check rejection only where the documented validation rules require it. |
 

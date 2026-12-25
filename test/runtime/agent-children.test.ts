@@ -17,7 +17,7 @@ import { stringify } from "yaml";
 import { startAgent } from "../../src/harness/agent-watch.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { fileWritten } from "../harness/fixtures/mock-until.js";
-import { alive, mockAdapter } from "../harness/helpers.js";
+import { alive, mockAdapterSetting } from "../harness/helpers.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
 import { BESIDE } from "../helpers/beside.js";
 import { cli, personEnv, present, useTemp } from "./helpers.js";
@@ -76,11 +76,9 @@ async function heldRunner(more: Record<string, string> = {}) {
     join(home, "config.yaml"),
     stringify({
       adapters: {
-        mock: mockAdapter(
-          temp("mock-state"),
-          {},
-          { MOCK_CHILD: `tree:${tree}` },
-        ),
+        mock: mockAdapterSetting(temp("mock-state"), {
+          MOCK_CHILD: `tree:${tree}`,
+        }),
       },
       roles: { worker: { adapter: "mock", model: "mock-small" } },
     }),

@@ -3,12 +3,14 @@
  * person (`human.ts`) or a delegate given it (`delegate-commands.ts`). Nothing else imports this
  * module, and nothing here checks who acts. `ofs resolve <task>` has its own (`resolve.ts`).
  */
+import { randomUUID } from "node:crypto";
 import type { FinallyStep } from "../exec/finally-steps.js";
 import {
   cancelTask as writeCancel,
   retryTask as writeRetry,
   type Who,
 } from "../exec/interventions.js";
+import type { Store } from "../exec/store.js";
 import { lastConversation } from "../exec/message-rule.js";
 import { writeMessage, type WrittenMessage } from "../exec/message-send.js";
 import { runFinallyForTask, underOwnFactory } from "./finally.js";
@@ -29,6 +31,35 @@ export interface CancelOptions {
   onFinallyStep?: (step: FinallyStep) => void;
 }
 
+/** How long the lease of a command that runs an end's steps lasts when its process dies. */
+const LEASE_MS = 60_000;
+
+/**
+ * Runs `work` while this process holds the task, so that no runner takes a task up again that was
+ * retried while the steps of its end still run. Does nothing when a live runner holds it.
+ */
+async function holding(
+  store: Store,
+  taskId: string,
+  work: () => Promise<void>,
+): Promise<void> {
+  const owner = randomUUID();
+  if (!store.acquireLease(taskId, owner, LEASE_MS).ok) return;
+  const renewing = setInterval(() => {
+    try {
+      store.renewLease(taskId, owner, LEASE_MS);
+    } catch {
+      // The store may be busy; the lease lasts for two more of these.
+    }
+  }, LEASE_MS / 3);
+  try {
+    await work();
+  } finally {
+    clearInterval(renewing);
+    store.releaseLease(taskId, owner);
+  }
+}
+
 /**
  * Cancels a task that has not finished, then runs the factory's `x-ofs.finally` steps unless a
  * live runner holds the task, in which case that runner runs them when it stops. The command
@@ -42,11 +73,8 @@ export async function cancelLocated(
 ): Promise<TaskSummary> {
   const taskId = task.id;
   writeCancel(store, taskId, reason === undefined ? who : { ...who, reason });
-  const lease = store.leaseOwner(taskId);
-  if (
-    (lease === undefined || lease.expiresAt <= store.now()) &&
-    (await underOwnFactory(runtime, entry, store, taskId))
-  ) {
+  await holding(store, taskId, async () => {
+    if (!(await underOwnFactory(runtime, entry, store, taskId))) return;
     const config = runtime.config();
     const run: Parameters<typeof runFinallyForTask>[3] = {
       commands: { parent: runtime.env, pass: config.commands.env.pass },
@@ -55,11 +83,11 @@ export async function cancelLocated(
     };
     if (onFinallyStep !== undefined) run.onStep = onFinallyStep;
     await runFinallyForTask(entry, store, taskId, run);
-  }
+  });
   return taskSummary(entry, store.getTask(taskId) ?? task, store);
 }
 
-/** Makes a failed task runnable again from the step that failed. */
+/** Makes a failed or cancelled task runnable again from the step it ended at. */
 export function retryLocated(
   { entry, store, task }: FoundTask,
   { note }: { note?: string },
@@ -82,7 +110,7 @@ export interface SentMessage extends WrittenMessage {
 
 /**
  * Sends words to a worker of a running task: `to`, or else the worker of the agent stage the task
- * entered last. They go out with that worker's next prompt.
+ * entered last. They go into that worker's running turn, or out with its next prompt.
  */
 export async function sendLocated(
   runtime: Runtime,

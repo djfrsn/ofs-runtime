@@ -18,7 +18,14 @@ import {
   reviewState,
   setupLoop,
 } from "../helpers/review-loop.js";
-import { cli, gateIdFrom, present, taskIdFrom, useTemp } from "./helpers.js";
+import {
+  cli,
+  gateIdFrom,
+  present,
+  taskIdFrom,
+  useTemp,
+  saysOf,
+} from "./helpers.js";
 
 const temp = useTemp();
 
@@ -73,7 +80,7 @@ describe("the plan gate of examples/review-loop-factory", () => {
       expect(second).not.toBe(first);
       // `stop`: the task ends where it is, and the pull request is left to the people on it.
       const stopped = await cli(["answer", second, "stop"], s.opts);
-      expect(stopped.out, stopped.err).toContain(`task ${taskId} completed`);
+      expect(stopped.out, stopped.err).toMatch(saysOf(taskId, "completed"));
     } finally {
       s.clock.stop();
     }
@@ -141,7 +148,7 @@ describe("the visit limit of the loop", () => {
         ["answer", gateIdFrom(approved.out), "accept"],
         s.opts,
       );
-      expect(accepted.out, accepted.err).toContain(`task ${taskId} completed`);
+      expect(accepted.out, accepted.err).toMatch(saysOf(taskId, "completed"));
     } finally {
       s.clock.stop();
     }

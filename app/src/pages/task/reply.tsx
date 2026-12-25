@@ -12,6 +12,7 @@ import { Text } from "../../kit/text.tsx";
 import { QueuedMessage } from "../../kit/thread.tsx";
 import { useTaskAct } from "./act.tsx";
 import { sayCommand } from "./commands.ts";
+import { taskDraft } from "./drafts.ts";
 import { deliveryWords, type MessagesData, waitingOf } from "./messages.ts";
 import { isStarting } from "./path.ts";
 import { useQuestion } from "./question.ts";
@@ -52,6 +53,7 @@ function Box({ task, messages, toTimeline }: ReplyProps) {
       to={to}
       context={contextOf(task)}
       text={text}
+      keep={taskDraft(task, "say", to)}
       onText={setText}
       onSend={() => acting.give({ act: "say", to, text }, () => setText(""))}
       sending={acting.sending === "say"}
@@ -94,7 +96,8 @@ export function Reply(props: ReplyProps) {
       {waitingOf(task, messages).map(({ id, text, when }) => (
         <QueuedMessage key={id} text={text} when={when} />
       ))}
-      <Box {...props} />
+      {/* What is written is for this task: the page of another one has a box of its own. */}
+      <Box key={task.id} {...props} />
     </>
   );
 }

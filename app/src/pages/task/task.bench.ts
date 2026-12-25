@@ -77,6 +77,17 @@ export const BENCH: PageBench = new Map([
       ...COMMAND_STATES.runningGiven,
     },
   ],
+  [
+    "rename",
+    { name: "Running: a person renames it", ...COMMAND_STATES.renamed },
+  ],
+  [
+    "rename-refused",
+    {
+      name: "Running: a name the server refuses",
+      ...COMMAND_STATES.renameRefused,
+    },
+  ],
   ["resumed", { name: "Running on, after a gate", ...EARLY_STATES.resumed }],
   ["queued", { name: "Queued: the runner is offline", ...STATES.queued }],
   [
@@ -155,6 +166,24 @@ export const BENCH: PageBench = new Map([
     },
   ],
   ["cancelled", { name: "Cancelled", ...STATES.cancelled }],
+  [
+    "cancelled-person",
+    { name: "Cancelled: a person may retry", ...COMMAND_STATES.cancelled },
+  ],
+  [
+    "cancelled-delegate",
+    {
+      name: "Cancelled: as a delegate",
+      ...COMMAND_STATES.cancelledDelegate,
+    },
+  ],
+  [
+    "cancelled-delegate-given",
+    {
+      name: "Cancelled: a delegate may retry",
+      ...COMMAND_STATES.cancelledGiven,
+    },
+  ],
   ["resolved", { name: "Failed, and marked resolved", ...STATES.resolved }],
   ["complete", { name: "Completed", ...STATES.complete }],
   [

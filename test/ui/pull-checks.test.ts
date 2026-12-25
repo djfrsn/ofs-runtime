@@ -112,6 +112,27 @@ describe("the checks of a commit", () => {
     expect((await home.one()).reading?.checks[0]?.detail).toBe("Run tests");
   });
 
+  it("are said without their steps when the forge kept those back", async () => {
+    const whole = forge({ checks: [job("test", FAILED)] });
+    const errors = [
+      {
+        path: ["repository", "pullRequest", "commits", "nodes", 0].concat([
+          "commit",
+          "checkSuites",
+        ]),
+      },
+    ];
+    const answer = { ...JSON.parse(whole.stdout ?? ""), errors };
+    const { commit } = answer.data.repository.pullRequest.commits.nodes[0];
+    commit.checkSuites = null;
+    const home = await pullHome([
+      refused("gh: Something went wrong", 1, JSON.stringify(answer)),
+    ]);
+    expect((await home.one()).reading?.checks).toMatchObject([
+      { name: "test", state: "failed", detail: "CI" },
+    ]);
+  });
+
   it("have the statuses of outside services among them, linked only to https", async () => {
     const checks = [
       status("preview", "SUCCESS", "https://preview.example.com/7"),
@@ -141,7 +162,7 @@ describe("the checks of a commit", () => {
     const { pulls, againMs } = await home.ask();
     expect(pulls[0]?.reading).toMatchObject({ unread: 120 });
     expect(pulls[0]?.reading?.checks.map(({ name }) => name)).toEqual(["a"]);
-    expect(againMs).toBe(10_000);
+    expect(againMs).toBe(12_000);
   });
 });
 
@@ -188,7 +209,7 @@ describe("a read that failed", () => {
       reason: "offline",
       at: "2026-12-24T10:02:00.000Z",
     });
-    expect(againMs).toBe(10_000);
+    expect(againMs).toBe(12_000);
   });
 
   it("is forgotten when the next one works", async () => {

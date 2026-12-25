@@ -33,6 +33,7 @@ import {
   writeFactory,
   parseJson,
   present,
+  saysOf,
 } from "./helpers.js";
 import { reply } from "../../src/exec/fake-agent.js";
 
@@ -277,9 +278,9 @@ describe("eval (d): human-only functions", () => {
       driverFactory: failing.factory,
     });
     expect(run.code).toBe(1);
-    expect(run.out).toMatch(/task (t-[a-z0-9]+) failed: /);
+    expect(run.out).toMatch(/task (t-[a-z0-9]+) "will fail" failed: /);
     const taskId = present(
-      /task (t-[a-z0-9]+) failed/.exec(run.out)?.[1],
+      /task (t-[a-z0-9]+) "will fail" failed/.exec(run.out)?.[1],
       "the failed task's id",
     );
     expect(run.out).toContain(`retry with: ofs retry ${taskId}`);
@@ -291,7 +292,7 @@ describe("eval (d): human-only functions", () => {
       driverFactory: fixed.factory,
     });
     expect(retried.code).toBe(0);
-    expect(retried.out).toContain(`task ${taskId} waits at a gate`);
+    expect(retried.out).toMatch(saysOf(taskId, "waits at a gate"));
 
     const cancelled = await cli(["cancel", taskId, "--reason", "not needed"], {
       home,

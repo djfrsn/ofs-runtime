@@ -93,7 +93,7 @@ The level of the role's own mapping is **not** lent to another entry: it was cho
 that mapping names, so an escalation or a candidate that names none falls through to the factory
 level or to the agent's default, never to the primary model's level.
 
-A role the machine does not map runs by default (decision 736): on the agent the
+A role the machine does not map runs by default (decision 773): on the agent the
 machine chose, the role named `reviewer` on another agent when one is set up, so that the review
 comes from another agent than the change, and each on the model the table in
 [`config.md`](config.md#the-model-of-a-role-nobody-mapped) gives that kind of role. `review.assigned` records the
@@ -186,9 +186,15 @@ worker must have a role. The runtime then:
     criteria and the request; a decision that contradicts one of them is a finding against that
     criterion; a decision they do not cover is not a finding by itself, and whether the
     reviewer would have chosen differently is not asked. A task without any has no such
-    section, and its prompt is unchanged.
+    section, and its prompt is unchanged;
+  - every answer given in this task at a gate an agent asked for in the middle of its work
+    ([review-loop.md](review-loop.md#an-implementer-that-cannot-go-on)), under *Decisions given at a
+    gate*: the gate and its id, the agent's question, the answer with its text, and who gave it. Of
+    an answer without a text it says that the answer itself decides, and that the question's
+    recommendation holds where the answer accepts it. The runtime reads them from the event log, and the section says that an answer
+    settles the question it answers (707). A task without any has no such section.
 
-  Apart from those decisions it never sees the author's conversation, outputs or summary.
+  Apart from those decisions and questions it never sees the author's conversation, outputs or summary.
 
 - **Requires a structured result**, checked like an `outputSchema` (an invalid result is
   rejected and asked again in the same session):
@@ -222,6 +228,39 @@ Object form: `review: { author: <worker>, maxDiffBytes: <n> }`. A review stage c
 `outputSchema` (the result shape is fixed) and cannot be a scope. There is one review behaviour:
 no setting selects another.
 
+## How a criterion is written
+
+A criterion states an outcome someone can observe from outside the code: a person on a page, a
+caller of a command or an API, an operator reading the log or the forge. It is not an instruction:
+a test to write, a file to change, a command to run, a way to measure or what the summary must say
+goes in the request. An internal change is stated one level up: what stays true and what gets
+better. Given/when/then is the usual form.
+
+| | |
+| --- | --- |
+| An instruction | Add an index to the orders table and a test that the query is fast. |
+| The outcome | Given a shop with 100,000 orders, when a person opens the list of orders, then it shows within a second. |
+
+This is advice. By itself the runtime takes criteria in any wording, from a person and from a stage
+that proposes them (599). A factory that wants to enforce a form on what its
+stage proposes gives that stage an `x-ofs.outputSchema` with a `pattern`:
+
+```yaml
+x-ofs:
+  proposeCriteria: { gate: criteria }
+  outputSchema:
+    type: object
+    required: [criteria]
+    properties:
+      criteria:
+        type: array
+        items: { type: string, pattern: "^Given .+, when .+, then .+" }
+```
+
+A list with a text that does not match is refused like any
+[list that cannot be taken](#criteria-the-factory-proposes). Criteria a person gives are not held to
+the pattern.
+
 ## Criteria the factory proposes
 
 A review validates acceptance criteria, so somebody has to write them. A factory can have its
@@ -240,7 +279,7 @@ blueprint:
     criteria:
       worker: foreman             # any worker; its role decides the model on each machine
       prompt: Propose the acceptance criteria of this request.
-      outputs: The acceptance criteria, as a list of given/when/then sentences.
+      outputs: The acceptance criteria, as a list of outcomes.
       x-ofs:
         proposeCriteria:
           gate: criteria          # a gate of this stage; or `approval: none`
@@ -274,9 +313,13 @@ blueprint:
   [execution.md](execution.md#turns-that-may-not-change-files)) and is bounded by the stage's
   `x-ofs.turn`. The runtime adds a brief to the stage's prompt; the turn returns
   `"criteria": ["Given ..., when ..., then ...", ...]` in its outputs.
+- **How they are written.** The brief carries the rule of
+  [How a criterion is written](#how-a-criterion-is-written) as the default, and says that where the
+  stage's own prompt asks for another form or another rule, the prompt is followed. So a factory
+  overrides the default by what its prompt says.
 - **What is accepted.** A list of strings, at least one and at most the factory's
-  `x-ofs.request.maxCriteria` (else the runtime's 50), each written as given/when/then (a text
-  holds `given` or `when`, and later `then`). Each gets its id (`AC1`, ...) by the rule of a
+  `x-ofs.request.maxCriteria` (else the runtime's 50), each of at most 4000 characters. The
+  wording is checked only where the stage's `x-ofs.outputSchema` has a pattern for it. Each gets its id (`AC1`, ...) by the rule of a
   list a person gives: the number after the highest the task's log has used, so a second
   proposal never takes the ids of a rejected one. Recorded as `criteria.proposed`, whose envelope
   names the worker, adapter and model, and whose payload names the role.
@@ -709,7 +752,7 @@ that; for the same reason the id of a harder case does not say whether it is cle
 ### Replaying a recorded review
 
 A review a task really made can be run again, against any reviewer configuration, from plain
-files — no fixture repository and no SHAs:
+files in a directory. It needs no suite and no fixture repository:
 
 | File | What |
 | --- | --- |
@@ -718,17 +761,30 @@ files — no fixture repository and no SHAs:
 | `criteria.txt` | The acceptance criteria, in the format of `ofs run --criteria` |
 | `repair.diff` | What changed since the previous review |
 | `earlier.json` | The earlier reviews of the change, oldest first: an array of review results as the task's `output.accepted` events hold them, or `{ "maxVisits": n, "reviews": [...] }` |
+| `checkout.txt` | A repository's path on the first line (relative to the case's directory, or absolute) and a commit of it on the second: the reviewer works in a worktree of that commit |
 
 ```console
 $ ofs bench reviewers --case-dir rounds/t-k3m9qa-review-3 --config sonnet --repeat 3
 ```
 
 The directory's name is the case's id. The prompt is the one a review stage would build from the
-same parts. The reviewer works in an empty directory, so it sees the change in the prompt only
-and cannot read the rest of the repository or run its checks; a replayed case has no expected
-outcome (`replayed`), and counts as neither planted nor clean in the catch rates. Without
-`maxVisits` the review is never told that it is the last one the task may make
-(decision 422).
+same parts. The files are written by hand: no command makes such a directory from a task's log,
+and nothing checks that they are the ones the task's review saw. Without `maxVisits` the review
+is never told that it is the last one the task may make (decision 422).
+
+**Where the reviewer works.** Without `checkout.txt`, in an empty directory: it sees the change in
+the prompt only and cannot read the rest of the repository or run its checks. With it, every
+review of the case gets a detached worktree of that commit, made before the review and removed
+after it, so the reviewer can read the code as a stage's reviewer can. The commit is the one the
+file names, usually the commit the review judged; the repository must be on this machine and hold
+it. When the worktree cannot be made, the review is reported as an error.
+
+**What is scored.** A replayed case has no expected outcome (`replayed`) and counts as neither
+planted nor clean in the catch rates. With `--keys <dir>` a case that has an answer key,
+`<dir>/<case>/key.json`, is scored against it
+([`benchmarks.md`](benchmarks.md#reviewer-cases-with-an-answer-key)). A key in the case's
+directory, or in the repository `checkout.txt` names, is refused: the reviewer must not be able
+to read it.
 
 A suite names its fixture generator in `cases.yaml` as `repository.generator`, a path relative
 to the suite directory. The benchmark runs that script with Node to build the repository, so a

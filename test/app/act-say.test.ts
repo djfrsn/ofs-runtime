@@ -135,6 +135,50 @@ it("says when the turn that carried a message ended", async () => {
   expect(shown.out).toContain(`"deliveredAt": "${message?.deliveredAt}"`);
 });
 
+it("says of a message that arrived during a turn that it did, and when, once", async () => {
+  const g = await atShipGate("say-during");
+  const r = await room(g.home);
+  const inner = fakeDrivers();
+  const on = await cli(["answer", g.gateId, "approve"], {
+    home: g.home,
+    env: PERSON,
+    driverFactory: (ctx) => {
+      const agent = inner.factory(ctx);
+      return {
+        // The stage after the gate is the foreman's: it is written to while that turn runs.
+        runTurn: async (request) => {
+          await new Promise<void>((resolve) => {
+            request.onSteerable?.(async () => {
+              resolve();
+              return true;
+            });
+            void r.act(SAY, { task: g.taskId, to: "foreman", text: WORDS });
+          });
+          return agent.runTurn(request);
+        },
+        close: () => agent.close(),
+      };
+    },
+  });
+  expect(on.code, on.err).toBe(0);
+  expect(inner.calls().filter((c) => c.kind === "stage")).toHaveLength(1);
+  const { messages } = await messagesOf(r, g.taskId);
+  expect(messages).toEqual([
+    expect.objectContaining({
+      text: WORDS,
+      deliveredAt: expect.any(String),
+      duringTurn: true,
+    }),
+  ]);
+  const shown = await cli(["show", g.taskId], { home: g.home });
+  const line = `(delivered during the turn, at ${messages[0]?.deliveredAt})`;
+  expect(shown.out.split(line)).toHaveLength(2);
+  const log = await cli(["log", g.taskId], { home: g.home });
+  expect(log.out).toContain(
+    `1 message delivered to foreman during the turn, at ${messages[0]?.deliveredAt}`,
+  );
+});
+
 it("a delegate's message waits in the task's list under the delegate's name", async () => {
   const g = await atShipGate("say-delegate");
   declare(g.home, {

@@ -9,7 +9,8 @@ description: >-
   main's newest commit and pushes it: the task is completed when its change is on main. Changes that touch only the
   control room and the documents skip the human question and are landed the same way
   (see docs/dogfood.md). A task whose work is on main already is reviewed as it is and completed
-  without a pull request.
+  without a pull request. After each landing the automation `after-landing` measures the budgets
+  of guarantees.yaml on main and starts a task for each one that is broken there.
 
 codeForges:
   - github
@@ -100,7 +101,7 @@ blueprint:
       worker: foreman
       prompt:
         file: stages/criteria.md
-      outputs: The acceptance criteria, as a list of given/when/then sentences.
+      outputs: The acceptance criteria, as a list of outcomes.
       x-ofs:
         proposeCriteria:
           gate: criteria
@@ -178,16 +179,102 @@ blueprint:
             # Never by itself when the stage is done.
             openIf: requested
       # The early checks (docs/delivery.md, "The forge's checks beside the review"): the forge's
-      # checks run while the review does. The next line is the whole setting:
-      #   to: review         off, the default of the option: nothing is pushed before `deliver`,
-      #                      and the three stages `early_*` are never entered.
-      #   to: early_checks   wait: the branch is pushed and a draft pull request opened before the
-      #                      review, and the task waits for the review and for the checks.
+      # checks run while the review does. The last edge here is the setting, and the last edge of
+      # `mended` is the same one for the tasks that come through there:
+      #   stage: review         off, the default of the option: nothing is pushed before `deliver`,
+      #                         and the three stages `early_*` are never entered.
+      #   stage: early_checks   wait: the branch is pushed and a draft pull request opened before
+      #                         the review, and the task waits for the review and for the checks.
       # The trade-off: each implement round that changes something starts one more run of the
       # checks, which costs money on a forge that bills its runners, and one short turn of the
       # reporter. In exchange a fault that shows on another system only comes back with the
       # review, not after the ship gate. This repository's runners cost nothing, so: wait.
-      to: early_checks
+      to:
+        # Only a task that came through `broken` has this output, and only the automation
+        # `after-landing` starts one there: no other task is measured.
+        - stage: mended
+          when: The task is to mend a budget that is broken on main.
+          x-ofs:
+            when: { output: mend, of: broken, equals: true }
+        - stage: early_checks
+          when: Any other task.
+
+    # Where a task of the automation `after-landing` starts, and no other task comes
+    # (docs/guarantees.md, "This repository's own factory"). No agent turn.
+    broken:
+      description: >-
+        Runs when a landing broke a budget of guarantees.yaml. It reads which one from the item
+        that started the task.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it reads from the key of the task's
+        item which budget is broken on main.
+      outputs: '{ "mend": true, "guarantee": "its id" }'
+      x-ofs:
+        run:
+          shell: sh
+          command: node factory/landed/broken.mjs
+          timeoutSeconds: 60
+          weight: 0
+          rerun: true
+      gates:
+        # The runtime starts no task at a stage from which a delivery is reached with neither a
+        # review nor a gate in between (src/deliver/entry.ts), and `early_checks` delivers a draft
+        # before the review. This gate is what lets a task start here, as the one of `mend` does
+        # there. It opens only in the case it names, so most of these tasks pass it unasked: their
+        # draft is pushed before the review, as that of every task that starts at `implement`.
+        gone:
+          prompt: >-
+            guarantees.yaml has no budget with the id this task is to mend any more, or cannot be
+            read, so the stage `mended` can measure nothing. Answer 'stop' to end the task, or 'go-on' to have the
+            request worked on all the same, without that measure.
+          outputs: "'go-on' or 'stop'."
+          x-ofs:
+            answers: [go-on, stop]
+            cancel: [stop]
+            openIf:
+              run: node factory/landed/broken.mjs gone
+      to: implement
+
+    # After each visit of `implement`, for such a task only. The build has a weight of its own and
+    # ends before the measure asks for the whole pool. Both waits count in `timeoutSeconds`, because
+    # `ofs exec` waits inside this command.
+    mended:
+      description: >-
+        Runs for a task that mends a broken budget. It measures that budget with the change, with
+        the whole work pool to itself.
+      worker: reporter
+      prompt: >-
+        The runtime runs a command instead of an agent turn: it builds the change and measures the
+        budget the task is to mend, with nothing else of the work pool beside it.
+      outputs: '{ "exit": the exit code of the checker, "answer": its findings }'
+      x-ofs:
+        run:
+          shell: sh
+          env:
+            GUARANTEE: "{{outputs.broken.guarantee}}"
+          # Only the checker's answer is on standard output: the runtime reads it as findings. A
+          # checker that gave none leaves an outputs file that is not JSON, and the task fails
+          # instead of going on unmeasured.
+          command: |
+            ofs exec --weight 3 -- npm run build >&2 || exit 1
+            answer=$(ofs exec --weight all -- node guarantees/check.mjs --json --kind budget --only "$GUARANTEE")
+            code=$?
+            printf '%s\n' "$answer"
+            printf '{"exit":%s,"answer":%s}' "$code" "$answer" > "$OFS_OUTPUTS_FILE"
+          findings: true
+          rerun: true
+          timeoutSeconds: 7200
+          weight: 0
+      to:
+        - stage: implement
+          when: The budget is still broken.
+          x-ofs:
+            when: { output: exit, equals: 1 }
+        - stage: early_checks
+          when: It is mended, or it could not be measured or nothing was run.
+          x-ofs:
+            when: { output: exit, in: [0, 2] }
 
     # The delivery as it is, only earlier and as a draft: it runs no check and waits for nothing.
     # Its words stand until `deliver` writes the real ones.
@@ -220,19 +307,33 @@ blueprint:
           when: The draft pull request is open.
 
     # What the edges of `review` read: this stage has outputs only when the early checks are on.
+    # The forge starts the required checks by itself. For a change of what the page is built from
+    # this stage also asks it for the browser suite on the task's branch (docs/delivery.md, "The
+    # browser suite beside the review"); to turn that off, leave only the `printf` line.
     early_started:
       description: >-
         Notes that the forge's checks were started for this round, so that their result is
-        waited for after the review.
+        waited for after the review. Starts the browser suite too when the change touches the page.
       worker: reporter
-      prompt: The runtime notes that the forge's checks were started for this round.
-      outputs: '{ "checks": "started" }'
+      prompt: >-
+        The runtime notes that the forge's checks were started for this round, and has the forge
+        run the browser suite when the change touches what the page is built from.
+      outputs: >-
+        { "checks": "started", "browser": "started" | "none" | "failed", "reason": "..." }.
       x-ofs:
         run:
           shell: sh
-          command: printf '{"checks":"%s"}' "$CHECKS" > "$OFS_OUTPUTS_FILE"
-          timeoutSeconds: 60
+          # A branch cut before the script was on main has none.
+          command: |
+            if [ -f factory/land/browser.mjs ]; then
+              node factory/land/browser.mjs start
+            else
+              printf '{"checks":"%s"}' "$CHECKS" > "$OFS_OUTPUTS_FILE"
+            fi
+          # More than its two calls to the forge and its git commands together, a minute each at most.
+          timeoutSeconds: 300
           weight: 0
+          # A second run starts nothing when the forge lists a run of the commit.
           rerun: true
           env:
             CHECKS: started
@@ -304,12 +405,13 @@ blueprint:
     # have ended or its limit has passed. When the review approved, failed jobs run again once
     # before they count. Failed checks send the task back whatever the review said, with the failed
     # jobs and the end of their output beside the review's findings; in every other case the
-    # review's verdict decides.
+    # review's verdict decides. An approved change of the page waits for its browser run as well,
+    # and goes back for a browser test that fails on it and not on main.
     early_result:
       description: >-
         Waits for the forge's checks of the reviewed commit. Failed jobs of an approved commit
         run again once. Checks that stay red go back to the implementer together with the
-        review's findings.
+        review's findings, and so do browser tests that fail on a change of the page.
       worker: reporter
       prompt: >-
         The runtime runs a command instead of an agent turn: it waits for the forge's checks of
@@ -317,8 +419,10 @@ blueprint:
       outputs: >-
         { "result": "implement" | "deliver", "review": { "verdict": "...", "findings": [...] },
         "checks": "green" | "red" | "unused", "commit": "...", "reason": "...",
-        "failedJobs": [...], "logs": [...], "rerun": [...] }. `rerun` is there when failed jobs
-        ran again, and says how each ended before that.
+        "failedJobs": [...], "logs": [...], "rerun": [...], "browser": { "state": "green" | "red" |
+        "main" | "missing", "reason": "...", "run": "...", "tests": [...] } }. `rerun` is there when
+        failed jobs ran again, and says how each ended before that. `browser` is there when the
+        change touches the page.
       x-ofs:
         run:
           shell: sh
@@ -336,7 +440,7 @@ blueprint:
                 > "$OFS_OUTPUTS_FILE"
             fi
           # More than its calls to the forge together: each is given a minute at most.
-          timeoutSeconds: 900
+          timeoutSeconds: 2700
           # Calls to the forge only: it does not wait for the work pool behind a suite run.
           weight: 0
           # Safe to run again after a stop: the one thing it asks for, a rerun of the failed jobs,
@@ -373,7 +477,7 @@ blueprint:
     # success, and what is missing is in the outputs and in the document.
     # To turn it off, write `deliver` for `pages_changed` in the two edges that name it. Two stages,
     # so that a task that changes no page pays for one list of files and is not told that a
-    # document is missing (1089).
+    # document is missing (1180).
     pages_changed:
       worker: reporter
       description: >-
@@ -488,14 +592,14 @@ blueprint:
           # `implement` like a failed check (docs/delivery.md, decision 412).
           sync: true
           base: main
-          # Not `reuse: true` (788) beside the early checks: the runtime asks whether the task
+          # Not `reuse: true` (832) beside the early checks: the runtime asks whether the task
           # delivered this commit, in any stage, and after a rework `early_checks` just did. The
-          # words kept would be this stage's own of the version before (646). The
+          # words kept would be this stage's own of the version before (674). The
           # price is one turn when `land` sends the task here to take in main. With the early
           # checks off, `true` saves that turn again.
           reuse: false
           # The recording of a changed page goes on the pull request, and no other document of the
-          # task: whoever can read the pull request can read it (1096). To stop
+          # task: whoever can read the pull request can read it (1187). To stop
           # publishing it, take these two lines out; the task keeps its recording either way.
           artifacts:
             documents: [walkthrough.html]
@@ -508,11 +612,11 @@ blueprint:
         # A person answered `ship` for this change, and then the landing found the pull request in
         # conflict with main and sent it here to take main in. It goes back to the landing and not
         # to the gate, also after a conflict the implementer resolved and the review approved
-        # (789). The same holds for a landing that found the change broken: it was fixed and
-        # reviewed since, and nobody is asked again (784). A landing that failed goes
+        # (833). The same holds for a landing that found the change broken: it was fixed and
+        # reviewed since, and nobody is asked again (828). A landing that failed goes
         # through `ship` again, which starts without an answer. The condition is the answer and
         # not the landing's result: a change nobody was asked about, a proven revert for one, may
-        # be another one after its landing, so `ship` decides about it anew (835).
+        # be another one after its landing, so `ship` decides about it anew (884).
         - stage: land
           when: The ship gate was answered 'ship' for this change and the landing sent it back.
           x-ofs:
@@ -580,7 +684,7 @@ blueprint:
             when: { gate: ship, equals: ship }
         # The gate did not open: this factory's own rule (`openIf` above) let the change through
         # without a person, so it is landed like an accepted one and nobody has to merge it by
-        # hand (791). `end` for `land` here turns that off too.
+        # hand (835). `end` for `land` here turns that off too.
         - stage: land
           when: The ship gate did not open.
 

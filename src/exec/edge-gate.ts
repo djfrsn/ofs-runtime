@@ -14,7 +14,8 @@
  *
  * And here are the texts of the answers that led the task to a stage (`wordsBefore`): what the
  * next prompt of that stage's worker says of them, and whose they are. They too are read from the
- * log, so nothing else is recorded for it.
+ * log, so nothing else is recorded for it. So are the answers to what an agent asked in the middle
+ * of its work (`askedAnswers`), which every later review is told.
  */
 import { isObject } from "../load/json.js";
 import type { Gate, Stage } from "../model/types.js";
@@ -153,7 +154,7 @@ export const STAGE_START_EVENTS = [
  * later than `from`, so that an edge to it sends the work back to be done again. A stage the task
  * has been in is not behind for that alone: one first entered after `from` is the next step,
  * taken once more (an answer that tries a failed landing again), and counting it as a send-back
- * would call every such retry a round of rework (932). `started` is the task's
+ * would call every such retry a round of rework (1003). `started` is the task's
  * `stage.started` events in log order, which every stage writes on every entry, a command stage
  * and a scope included.
  */
@@ -191,25 +192,81 @@ export const GATE_WORDS_EVENTS = [
 
 const STOP: VisitLimitAnswer = "stop";
 
+/** Who gave an answer, in words, as its event names them. */
+function whoAnswered({
+  by,
+  delegate,
+  actor,
+}: PayloadMap["gate.answered"]): string {
+  return actor === undefined ? answererText(by, delegate) : actorText(actor);
+}
+
 function wordsOf(
   answer: EventOf<"gate.answered">,
   opened: EventOf<"gate.opened"> | undefined,
 ): GateWords | undefined {
-  const { gate, choice, text, by, delegate, actor } = answer.payload;
+  const { gate, choice, text } = answer.payload;
   if (text === undefined || opened?.stage === undefined) return undefined;
   const { mode } = opened.payload;
-  // The agent that asked in the middle of its work has the answer in its own conversation, and
-  // `stop` at a visit limit sends the task to no stage.
+  // The agent that asked in the middle of its work has the answer in its own conversation, a review
+  // gets it from `askedAnswers`, and `stop` at a visit limit sends the task to no stage.
   if (mode === "requested" || (mode === "limit" && choice === STOP))
     return undefined;
   const words: GateWords = {
     stage: opened.stage,
     gate,
     text,
-    by: actor === undefined ? answererText(by, delegate) : actorText(actor),
+    by: whoAnswered(answer.payload),
   };
   if (choice !== undefined) words.choice = choice;
   return words;
+}
+
+/** An answer to a gate that a stage's agent asked for in the middle of its work. */
+export interface AskedAnswer {
+  gateId: string;
+  stage: string;
+  gate: string;
+  /** What the agent asked, in its words. */
+  question: string;
+  choice?: string;
+  /** Absent when the answer had none, or a blank one. */
+  text?: string;
+  by: string;
+}
+
+/**
+ * Every answer of the task to a gate an agent asked for in the middle of its work, oldest first.
+ * An answer that cancels the task is followed by no stage, so no prompt holds one. An answer whose
+ * gate opened again does not count until it is answered anew.
+ */
+export function askedAnswers(events: readonly OfsEvent[]): AskedAnswer[] {
+  const opened = new Map<string, EventOf<"gate.opened">>();
+  const answers = new Map<string, AskedAnswer>();
+  for (const event of events) {
+    if (event.type === "gate.opened") {
+      if (event.payload.mode === "requested")
+        opened.set(event.payload.gateId, event);
+    } else if (event.type === "gate.reopened") {
+      answers.delete(event.payload.gateId);
+    } else if (event.type === "gate.answered") {
+      const { gateId, gate, choice, text } = event.payload;
+      const asked = opened.get(gateId);
+      if (asked?.stage === undefined) continue;
+      const answer: AskedAnswer = {
+        gateId,
+        stage: asked.stage,
+        gate,
+        // In a log older than 542 the prompt is the gate's declared one.
+        question: asked.payload.question ?? asked.payload.prompt,
+        by: whoAnswered(event.payload),
+      };
+      if (choice !== undefined) answer.choice = choice;
+      if (text !== undefined && text.trim() !== "") answer.text = text;
+      answers.set(gateId, answer);
+    }
+  }
+  return [...answers.values()];
 }
 
 /**

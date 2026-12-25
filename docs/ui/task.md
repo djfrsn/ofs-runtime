@@ -65,7 +65,7 @@ any other ([Starting and stopping the runner](dashboard.md#starting-and-stopping
 On the right: a card of **facts** (status, who started it, the stage under its scopes, the attempt
 under way or the attempts of the last visit, and the visits, with their limits, the gates that were
 answered while the task runs, how often people stepped in and who ("3 · sam"; notes are counted apart), when it was finished or resolved and the commit, the worker and its model, the branch, the pull request, the digest
-of the factory's files with "changed since" when they changed, the cost, when it started and ended),
+of the factory's files with "changed since" when they changed, the cost, the **agent time**, when it started and ended),
 and **the path through the blueprint**: every stage and gate in the blueprint's order, nested scopes
 indented (a gate that has the name of its stage is no row of its own, and the stage's row is the one
 that waits), with a green dot for what is passed, a yellow square with a ring where the task waits or is
@@ -75,12 +75,16 @@ the person did is not recorded, so no other dot changes. When
 the factory's files cannot be read or do not validate the path says "Not available", and the stages
 that are not started are left out.
 
+**Agent time**, after "Cost so far", is how long the task's agent turns took together, judge turns
+included: `38m`, and from an hour on `1.4h`. How long a task that ended took
+from its start to its end is in the row "Ended". Where a turn recorded no time it says so (`≥ 34m · one turn recorded no time`), and a task
+without a turn has "None recorded".
+
 A task that failed or was cancelled has a notice over both columns: where it stopped ("Failed at
 unit-tests after 3 of 3 attempts"), why, and on which branch its commits stay. Its actions stand in
 the design's order, under the words where they do not fit beside them: **Cancel task** and **Send
 back to** the stage before (both switched off), **Mark resolved**, and **Retry from** the stage. A
-cancelled task has **Retry from** alone, as its board has, switched off: `ofs retry` takes a failed
-task only. The pill of a failed task has a round
+cancelled task has **Retry from** alone, as its board has. The pill of a failed task has a round
 dot, as the board has, and not the kit's square; so has the pill of one that runs or starts, in blue. A task whose work is
 done has one notice instead. **Finished by hand**: who landed it and when, the repository, the commit
 and the pull request, each a link where its address is known, that it counts as finished with help,
@@ -166,7 +170,7 @@ function its command calls:
 
 | Button | Where | What it does |
 | --- | --- | --- |
-| **Retry from** a stage | The notice of a failed task | `ofs retry <task>`, at once for a person. A delegate is asked once, and may write a note (`--note`) |
+| **Retry from** a stage | The notice of a failed or cancelled task | `ofs retry <task>`, at once for a person. A delegate is asked once, with words that say which step it goes on from, and may write a note (`--note`) |
 | **Mark resolved** | The notice of a failed task | Opens a form under the notice: a note (required) and a commit (optional, 4 to 40 hexadecimal digits). Its button is off until the note is written; it asks once, then does `ofs resolve <task> --commit <sha> --note '<note>'` |
 | **Yes, it's finished** | The question of a task that looks finished | `ofs resolve <task> --confirm <sha>`, at once, with the whole id of the commit on the page |
 | **No, it isn't** | The same question | `ofs resolve <task> --refuse <sha>`, at once, with the same id |
@@ -193,17 +197,25 @@ it (404 or 409), which is a toast over the task as it now is. What was written i
 **Cancel task** or **Retry from** is still there when it is opened again after **Not now**, or after
 a command that was refused or could not be sent. The page of another task starts without it.
 
+**The name of the task** is changed where it stands. The pencil after it opens the name for
+writing: **Enter** saves it (`ofs rename <task> "<name>"`), **Escape** leaves it as it was, and an
+empty name takes it away, so the task is called by its ticket or its request again, which the empty
+field shows. Once the server has taken it, the title, the way to the task in the top bar, the sidebar
+and the list of tasks have the new name with no reload. A name the server refuses (more than 100
+characters) stays in the field with the reason under it. Whoever may start a task from this control
+room may rename one, in any state of the task, and no rule of a delegate is needed; for a session
+that may not, the pencil opens the command to copy, with the reason. The ticket does not change: it
+names the branch.
+
 What the design has and the control room cannot do yet is drawn where it belongs, switched off, with
 the tooltip "Not built yet":
 
 | Control | Where | What it will do |
 | --- | --- | --- |
-| The pencil | After the task's name | Rename the task |
 | A screenshot of a task that has no evidence sheet | The group **Screenshots** of the tab **Artifacts**, the first tab of the card of facts | Open the picture. Where the task has an evidence sheet, the picture leads to [the sheet that holds it](#the-review-the-evidence-sheet-and-the-screenshots) |
 | The mark before a changed file | The view of the [files a task changed](#the-commits-and-the-changed-files) | Open the lines of that file |
 | **Open full output** | A gate that waits | All of what the stage gave the gate |
 | **Send back to…** | The notice of a failed task, and the end of a gate's form | Send the task back to an earlier stage the person picks. The runtime has no such command: a task goes back only along an answer its gate declares, and those answers are choices of the form already |
-| **Retry from** a stage | The notice of a cancelled task | The design has it; `ofs retry` takes only a task that failed |
 | **Cancel task** | The notice of a failed task | The design has it; `ofs cancel` takes only a task that has not ended |
 | **Show output** | Under an attempt that did not end well | The output of the check or the turn. The task's answer does not carry it |
 | **Open on GitHub** | The notice of a task that was finished by hand or found, and the commit of one that looks finished | Open the commit. It is a link where the task has a pull request |
@@ -415,6 +427,11 @@ how long after the proof it changed.
 
 ## The documents
 
+The card beside the task has two tabs, **Artifacts** and **Metadata**, and the address says which is
+open: `?side=artifacts` or `?side=metadata`, beside `?view=`. The tab a view opens with adds nothing:
+Metadata, and Artifacts for what is opened from its list. So a reload, the way back and a copied
+address keep the tab.
+
 The documents of a task are a group of the tab **Artifacts** beside it, under its pull request
 (`documents` of the task's answer). Each is a line: its name (an HTML page's title), what it is, and
 the stage it is from or who attached it at the start, with its version from the second on. The line
@@ -430,7 +447,7 @@ which the server answers to a frame under the document's own policy (`sandbox al
 there; it has no origin, so no cookie, no storage and nothing of the page; and it can ask the
 network for no script, style, picture, frame or call, of this server or of another
 (`test/browser/next/task-document-scripts.test.ts` opens a document that tries each and reports
-it). What that does not stop is in decision 638: above all a peer connection
+it). What that does not stop is in decision 662: above all a peer connection
 (WebRTC), which no policy of a browser refuses today. Markdown and plain text are read as text and
 shown preformatted. A video that an HTML document holds as a `data:` address plays in the frame
 with the browser's own controls (`test/browser/next/task-documents.test.ts` plays one).
@@ -573,8 +590,12 @@ keeps what the log says of it.
 - **A read that failed.** What was read last stays, with its age and the reason, and no time counts
   on. With nothing read before, the card says why there is none. Nothing that was not read is called
   passed.
-- **Landed.** A change the runtime landed with its own push leaves a pull request the forge calls
-  closed. The log knows that it landed, and the card says "Landed" with the commit.
+- **Landed.** The forge calls a pull request merged that a direct landing landed, and the card says
+  so. Where the forge calls it closed all the same
+  ([delivery.md](../delivery.md#landing-on-the-factorys-own-check)), the log knows that it landed,
+  and the card says "Landed" with the commit. The commit it landed as is the task's own, also when
+  the pull request's branch was moved to it. The pull request's own checks of
+  that commit, which are skipped as a rule, are left out where it has others.
 
 What differs from the board `RunDelivery`: the order (the board has the checks as they are declared),
 the commit and the age at the end of the heading, and the words after a check's name, which are the
@@ -672,8 +693,8 @@ would go to or why the task takes none, by the rule the command is held to (`rec
 
 | The message | Where it stands |
 | --- | --- |
-| Waits for the worker's next prompt | Over the box, with an edge of dashes: "Queued". It counts as delivered when the turn that carries it ends, as in `ofs show` |
-| Was delivered | Among what happened, at the time it was sent, with when it was delivered |
+| Waits for the worker | Over the box, with an edge of dashes: "Queued". It counts as delivered when the turn that carries it ends, as in `ofs show`, also when the agent got it during that turn |
+| Was delivered | Among what happened, at the time it was sent, with when it was delivered, and "during the turn" when it arrived in one |
 | Was not delivered before the task ended | The same place, and it says so |
 
 While a gate of the task is open a layer in the colour of a gate that waits lies over the whole box:
@@ -683,8 +704,14 @@ open gate into view and puts the focus in its form. The box keeps its size, its 
 typed in it, and cannot be reached until the gate is answered. A task that is held has no such layer. `ofs say`
 takes a message at a gate as before; on the page, the note of the question is the place for words.
 
-No message interrupts a turn, and the line at the foot of the box says when one reaches the worker:
-with its next prompt, after a turn under way; if the task gives it one, where the task waits at a
+Words that were not sent are kept in the browser, for this task and this worker, and are there after a
+reload ([a field that keeps its draft](new-task.md#a-field-that-keeps-its-draft)). When the task goes on
+to another worker while they stand in the box they stay in it, for that worker. The same holds, each
+for its task or its gate, for the note of a gate's answer, the reason of a cancel, and the note of a retry
+and of **Mark resolved**; each goes when the server has taken what it was for.
+
+No message cuts a turn, and the line at the foot of the box says when one reaches the worker: in the
+turn under way where the agent can take it, else with its next prompt; if the task gives it one, where the task waits at a
 gate or is held; or when a runner is back. The box is off, with the reason, for a task that has
 ended and one whose stages have had no agent, in the sentence of `ofs say`. On a server that only
 reads, and for a delegate no rule gives `say`, it is off and **Send from a terminal** opens the command with the

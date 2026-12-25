@@ -1,6 +1,6 @@
 /**
  * The runner fetches the target of a failed task that has commits (docs/cli.md, "Resolved by the
- * runtime"; 668), here from a bare repository on disk.
+ * runtime"; 703), here from a bare repository on disk.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";

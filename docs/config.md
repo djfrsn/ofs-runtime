@@ -188,7 +188,7 @@ prices:
 | `commands.env.pass` | `[]` | Names of this machine's own environment that a command the runtime runs for a factory (a check, a gate's `openIf`, a proof command, a benchmark task's check, a command stage's `x-ofs.run`, a poll trigger's `x-ofs.poll.run` and `x-ofs.poll.claim`) may see, besides the fixed list below. An exact variable name, or a prefix ending in `*` (`NPM_CONFIG_*`). A name is passed when this machine's environment has it; one it lacks is not an error. Anything that is not a list of such strings is refused with the config's other problems. On Windows names are compared without regard to case. |
 | `permissions` | none | A policy override (`default`, `mode: extend \| replace`, `rules`), the shape of `x-ofs.permissions`. |
 | `acknowledgeLocalRunners` | `false` | Without it, a worker that names a `runner` is refused (`harness/runner-local-only`). |
-| `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. The role that writes code is `implementer`; `worker` is its older name and is read as the same role, here and in `x-role`. A file that gives both with different values is refused with a message that names both keys (859). `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`); a factory that declares roles on some of its workers only is a warning (`roles/partial`), because the others run on the factory's own adapter and model whatever is mapped here. `reasoningLevel` here is the level every task of that role runs at; one task can ask for another with `ofs run --effort` ([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)). See [`review.md`](review.md). |
+| `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. The role that writes code is `implementer`; `worker` is its older name and is read as the same role, here and in `x-role`. A file that gives both with different values is refused with a message that names both keys (915). `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`); a factory that declares roles on some of its workers only is a warning (`roles/partial`), because the others run on the factory's own adapter and model whatever is mapped here. `reasoningLevel` here is the level every task of that role runs at; one task can ask for another with `ofs run --effort` ([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json)). See [`review.md`](review.md). |
 | `gateNotes.staleMinutes` | `30` | How long a note on an open gate stays fresh (`ofs gate note`, [`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json)). A note older than this is shown as stale by every reader. Staleness is computed when the note is read, from the event's time and the reader's clock, and is never written to the log or the state store. A whole number of minutes, at least 1. |
 | `actor.name` | the operating system's user name | The person's name in the `actor` of the events they cause on this machine ([`events.md`](events.md#who-caused-an-event)). `OFS_ACTOR` in the environment of a command wins over it, unless it cannot be a name: then it is ignored with a warning. `actor.name` is one line of plain text, not empty; anything else is refused with the config's other problems. |
 | `triggers.keepDays` | `30` | How many days a factory's poll log keeps the record of a poll ([`execution.md`](execution.md#poll-triggers)). A poll's record is working data: when the runtime records a poll it removes, in the same transaction, the records of that automation that are older than this **and** not among its last `triggers.keepPolls`. No task, event or key is removed: the keys that have started a task are read from the event log, not from these records. A whole number of days, at least 1; anything else is refused with the config's other problems. `ofs doctor` shows the values in force. |
@@ -254,7 +254,7 @@ looks again every minute), and its tasks wait where they are; none of them fails
 
 A worker that names no harness, and a role this file does not map, run on one agent: the one this
 machine is set up for. A person says which by the variable that agent needs anyway, in the shell
-or in the env file, and writes nothing else (decisions 735 and -2).
+or in the env file, and writes nothing else (decisions 772 and -2).
 
 The choice, first match wins:
 
@@ -264,7 +264,7 @@ The choice, first match wins:
    agents you have, by name and separated by commas (`OFS_HARNESSES=claude-code,codex`), and is
    how an agent you signed in to with its own login is named, since no variable shows a login.
    The first makes the change and the next reviews it. A name that is no adapter fails
-   `ofs doctor` (decision 738).
+   `ofs doctor` (decision 775).
 4. The first agent, in the order `claude-code`, `codex`, `opencode`, that one of its variables
    names (set and not empty). Such an agent that the list does not hold comes after the list.
 5. `claude-code`, as before there was a choice: the agent a person signed in to with its own
@@ -356,7 +356,7 @@ does not change its mode.
 
 **An API key written here.** An adapter's `stripEnv` removes the provider's API keys from the
 agent's environment so that a subscription sign-in is used and not credit billed by use
-([`harness.md`](harness.md#environment)). One case is left out (decision 739): a
+([`harness.md`](harness.md#environment)). One case is left out (decision 776): a
 key written in this file, with no other credential of that agent set (`CLAUDE_CODE_OAUTH_TOKEN`
 for `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`, `CODEX_API_KEY` for `OPENAI_API_KEY`), is the
 credential you chose: it is kept, it sets the agent up, and `ofs doctor` says on the adapter's
@@ -537,8 +537,10 @@ given the runtime's own environment. They get two groups and nothing else:
 
 On top of those the runtime sets `OFS_TASK_ID` and `OFS_STAGE` for the command (a command stage
 also gets `OFS_TASK_BRANCH`, `OFS_OUTPUTS_FILE`, `OFS_VISIT_STARTED_AT`,
-`OFS_STAGE_TIMEOUT_SECONDS` and its own `x-ofs.run.env`, which adds names and
-cannot replace those or the marker below, decision 247; a `finally` step gets
+`OFS_STAGE_TIMEOUT_SECONDS`, `OFS_SCRATCH`, a `TMPDIR`, `TMP` and `TEMP` that name
+[the task's scratch folder](execution.md#the-scratch-folder-of-a-task) in place of the machine's,
+and its own `x-ofs.run.env`, which adds names and
+cannot replace those but the temporary folder, nor the marker below, decision 247; a `finally` step gets
 `OFS_TASK_ID`, `OFS_TASK_BRANCH`, `OFS_TASK_STATUS` and `OFS_TASK_REASON` instead, under the same
 rule, decision 279), and keeps
 `OFS_AGENT_SESSION` exactly as it has it, so a command started by a runtime that itself runs
@@ -550,7 +552,7 @@ the runtime that runs the command, on the same Node. So `ofs` in a command never
 is installed, and works on the runner's home and its work pool. Both win over everything,
 `commands.env.pass` and a factory's own `env` too. The folder is `$OFS_HOME/cli/<hash>`, one for
 each build that ran commands on this home; it is written when a command first needs it and
-may be deleted while no runner runs (624, 625).
+may be deleted while no runner runs (648, 649).
 
 A check, a gate's `x-ofs.openIf` and a command stage also get **`OFS_TASK_BASE`**: the commit the
 repository the command runs in was prepared at, from the task's log

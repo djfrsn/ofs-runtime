@@ -4,19 +4,16 @@
  * goes. The factory around it is in `test/runtime/own-factory-early.test.ts`.
  */
 import { spawnSync } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { git } from "../helpers/delivery.js";
-import { fakeGh, type GhReply } from "../helpers/fake-gh.js";
+import type { GhReply } from "../helpers/fake-gh.js";
+import { refOf } from "../helpers/repo-again.js";
+import { copyGitFixture } from "../helpers/repo-template.js";
+import { shellGh } from "../helpers/fake-gh-shell.js";
 import {
   type Ended,
   FAILED_JOB,
@@ -42,20 +39,21 @@ let tree = "";
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "ofs-early-"));
   tree = join(dir, "task");
-  mkdirSync(tree);
-  git(tree, "init", "-q", "-b", "task");
-  commit();
+  copyGitFixture(tree, "a task's branch with one empty commit", (made) => {
+    git(made, "init", "-q", "-b", "task");
+    commit(made);
+  });
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
 /** A new commit in the task's worktree. */
-function commit(): string {
-  git(tree, "commit", "-q", "--allow-empty", "-m", "the change");
-  return git(tree, "rev-parse", "HEAD");
+function commit(at = tree): string {
+  git(at, "commit", "-q", "--allow-empty", "-m", "the change");
+  return refOf(at);
 }
-const head = () => git(tree, "rev-parse", "HEAD");
+const head = () => refOf(tree);
 
 /** A time `seconds` ago, by the clock the script reads. */
 const ago = (seconds: number) =>
@@ -68,7 +66,7 @@ function look(
   options: { visit?: number; env?: NodeJS.ProcessEnv; rules?: GhReply } = {},
 ) {
   // `replies` first: a forge that is down answers the rules with an error too.
-  const gh = fakeGh(dir, [...replies, options.rules ?? requires()]);
+  const gh = shellGh(dir, [...replies, options.rules ?? requires()]);
   const file = join(dir, `early_result-${options.visit ?? 1}.json`);
   writeFileSync(file, "");
   const ran = spawnSync(process.execPath, [SCRIPT], {
@@ -359,6 +357,20 @@ describe("factory/land/early.mjs, when a result does not count", () => {
       expect(r.outputs).not.toHaveProperty("failedJobs");
     },
   );
+
+  it("reads the pull request's runs of the reviewed commit, and of main only those of a push", () => {
+    const event = "pull_request";
+    const passed = commitAt(head(), [{ event }]);
+    expect(look("approved", [passed]).outputs).toMatchObject({
+      checks: "green",
+    });
+    // The run of a landed pull request, cancelled, is no failure of main.
+    const main = commitAt("main", [{}, { how: "CANCELLED", event, run: 42 }]);
+    expect(look("approved", red(head(), main)).outputs).toMatchObject({
+      result: "implement",
+      checks: "red",
+    });
+  });
 
   it("sends a change back when it fails more than main does", () => {
     const both = ["test", "test-windows"];

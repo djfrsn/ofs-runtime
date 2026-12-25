@@ -109,6 +109,8 @@ describe("what a landing's run said, and a merge that is found after it", () => 
     "landing: main could not be fetched from origin, asking again",
     "landing: release/2.x moved while the change was checked, landing again",
     `landing: main at ${AT} fails the check too, without this change; trying again later`,
+    "landing: origin did not say where the pull request's branch is, asking again",
+    "landing: origin did not take the pull request's branch back to the commit it held, asking again",
     "waiting: a person must merge https://forge.test/a/b/pull/1",
   ])("is recorded after a wait that did nothing: %s", (note) => {
     expect(recorded(start, waited(note))).toBe(true);

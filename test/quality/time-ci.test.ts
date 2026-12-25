@@ -8,7 +8,7 @@
  * The two required checks, `test` and `test-windows`, only gather: each fails unless every job it
  * needs succeeded. And what `npm run check` chains is what the Linux jobs run, part by part.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
@@ -34,6 +34,13 @@ const expression = (text: string) => ["$", `{{ ${text} }}`].join("");
 /** A shard's number and how many there are, as the workflow writes them. */
 const SHARD = ["$", "{{ matrix.shard }}"].join("");
 const SHARDS = ["$", "{{ strategy.job-total }}"].join("");
+/** The job that says whether the base holds a pull request's commit: then no other one runs. */
+const LANDED = "landed";
+const NOT_LANDED = `needs.${LANDED}.outputs.landed != 'true'`;
+/** What a job of the gate that needs only that one has as its condition: it may have failed. */
+const FIRST = expression(`!cancelled() && ${NOT_LANDED}`);
+/** The condition of one that runs whatever became of the ones it needs. */
+const ALWAYS = `always() && ${NOT_LANDED}`;
 
 function read(path: string): string {
   return readFileSync(
@@ -83,8 +90,9 @@ function stepsOf(job: string): z.infer<typeof Step>[] {
   return workflow.jobs[job]?.steps ?? [];
 }
 
+/** The jobs it needs, but for the one that says whether there is anything to test. */
 function needsOf(job: string): string[] {
-  return workflow.jobs[job]?.needs ?? [];
+  return (workflow.jobs[job]?.needs ?? []).filter((need) => need !== LANDED);
 }
 
 /** The name the workflow gives a needed job's result in a step's environment. */
@@ -120,7 +128,7 @@ describe("the two workflows", () => {
     const suite = [pins.suites.browser.job, REPORTS.browser];
     expect(Object.keys(browser.jobs)).toEqual(suite);
     expect(Object.keys(ci.jobs).toSorted()).toEqual(
-      [...GATES, ...GATES.flatMap(needsOf)].toSorted(),
+      [LANDED, ...GATES, ...GATES.flatMap(needsOf)].toSorted(),
     );
   });
 });
@@ -189,7 +197,9 @@ describe("the time step of each suite", () => {
       // The job that gathers them runs whatever became of the shards, and its three steps are in
       // this order: fetch every shard's report, make one of them, hold that one against the pins.
       expect(needsOf(job)).toEqual([tests]);
-      expect(workflow.jobs[job]?.if).toBe("always()");
+      expect(workflow.jobs[job]?.if).toBe(
+        suite === "browser" ? "always()" : ALWAYS,
+      );
       const steps = stepsOf(job).map((step) => step.run ?? "");
       const fetch = steps.findIndex(
         (text) =>
@@ -250,8 +260,9 @@ describe("the required checks", () => {
       const needs = needsOf(gate);
       expect(needs.length).toBeGreaterThan(1);
       // It runs whatever became of the jobs it needs: a failed need would otherwise skip it, and
-      // a required check that was skipped counts as passed.
-      expect(job?.if).toBe("always()");
+      // a required check that was skipped counts as passed. It is skipped only for a
+      // commit that the base holds already.
+      expect(job?.if).toBe(ALWAYS);
       expect(job?.steps).toHaveLength(1);
       const [step] = job?.steps ?? [];
       expect(step?.if).toBeUndefined();
@@ -286,9 +297,25 @@ describe("the required checks", () => {
     ]);
   });
 
-  it("need only jobs that run on every event of their workflow", () => {
+  it("need only jobs that run on every event of their workflow, but for a commit that the base holds", () => {
     for (const need of GATES.flatMap(needsOf))
-      expect([undefined, "always()"], need).toContain(workflow.jobs[need]?.if);
+      expect(workflow.jobs[need]?.if, need).toBe(
+        needsOf(need).length === 0 ? FIRST : ALWAYS,
+      );
+  });
+
+  it("are in the one workflow that a pull request starts, whose every other job needs the one that asks the forge", () => {
+    const started = readdirSync(
+      fileURLToPath(new URL("../../.github/workflows", import.meta.url)),
+    ).filter((name) =>
+      /^ {2}pull_request/m.test(read(`.github/workflows/${name}`)),
+    );
+    expect(started).toEqual(["ci.yml"]);
+    const { [LANDED]: asks, ...others } = ci.jobs;
+    // Skipped on a push and in the queue, where it says nothing and the others run.
+    expect(asks?.if).toBe("github.event_name == 'pull_request'");
+    for (const [name, job] of Object.entries(others))
+      expect(job.needs, name).toContain(LANDED);
   });
 });
 

@@ -17,6 +17,7 @@ import type { PollRecord } from "../../src/exec/poll-types.js";
 import { Store } from "../../src/exec/store.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
 import { git, makeDeliveryRepos } from "../helpers/delivery.js";
+import { pushAgain, refOf } from "../helpers/repo-again.js";
 import {
   cli,
   fakeDrivers,
@@ -44,10 +45,7 @@ const APPLICATION = {
   "guarantees/check.mjs": `import ${JSON.stringify(CHECK)};\n`,
   "measure.mjs":
     'import { readFileSync } from "node:fs";\nconsole.log(readFileSync(process.argv[2], "utf8"));\n',
-  // Without a package, so that installing it asks no network.
   "package.json": '{ "name": "app", "version": "1.0.0" }\n',
-  "package-lock.json":
-    '{ "name": "app", "version": "1.0.0", "lockfileVersion": 3, "packages": { "": { "name": "app", "version": "1.0.0" } } }\n',
   speed: "41",
   drift: "100",
   size: "10",
@@ -82,6 +80,15 @@ const APPLICATION = {
   }),
 };
 
+/**
+ * With this file the look installs the application in each worktree before it measures. One test
+ * has it: `npm ci` is most of a look's time. It names no package, so that it asks no network.
+ */
+const LOCKED = {
+  "package-lock.json":
+    '{ "name": "app", "version": "1.0.0", "lockfileVersion": 3, "packages": { "": { "name": "app", "version": "1.0.0" } } }\n',
+};
+
 /** An agent that leaves these files at every visit of `implement`. */
 const agent = (files: Record<string, string>) => {
   const rules: FakeRule[] = [
@@ -114,14 +121,17 @@ const Shown = z.object({
 });
 
 /** A machine with the example registered, whose first task has landed a change by `files`. */
-async function landed(files: Record<string, string>) {
+async function landed(
+  files: Record<string, string>,
+  application: Record<string, string> = APPLICATION,
+) {
   const home = temp("home");
   const factory = join(temp("factory"), "guarantee-factory");
   cpSync(EXAMPLE, factory, { recursive: true });
-  const { checkout } = makeDeliveryRepos(
+  const { remote, checkout } = makeDeliveryRepos(
     temp("remote"),
     temp("app"),
-    APPLICATION,
+    application,
   );
   const env = {
     PATH: `${ofsFolder()}${delimiter}${process.env["PATH"] ?? ""}`,
@@ -170,7 +180,7 @@ async function landed(files: Record<string, string>) {
   const message = ["-m", "Take the change in"];
   const branch = present(repository, "its branch").branch;
   git(checkout, "merge", "-q", "--no-ff", ...message, branch);
-  git(checkout, "push", "-q", "origin", "main");
+  pushAgain(remote, checkout);
   return {
     home,
     factory,
@@ -179,14 +189,13 @@ async function landed(files: Record<string, string>) {
     asked,
     task,
     show,
-    commit: () => git(checkout, "rev-parse", "main"),
+    commit: () => refOf(checkout, "refs/heads/main"),
     /** A person's commit on the target branch. */
     push(name: string, text: string): string {
       writeFileSync(join(checkout, name), text);
       git(checkout, "add", ".");
       git(checkout, "commit", "-q", "-m", `Change ${name}`);
-      git(checkout, "push", "-q", "origin", "main");
-      return git(checkout, "rev-parse", "main");
+      return pushAgain(remote, checkout);
     },
     /** A runner started when the next poll is due, until its work is done: the poll's record. */
     async poll(drivers = agent({})): Promise<PollRecord> {
@@ -204,7 +213,7 @@ async function landed(files: Record<string, string>) {
 
 describe.concurrent("the automation after-landing", () => {
   it("starts one task for a landed change that broke a guarantee, and never a second", async () => {
-    const app = await landed({ speed: "53" });
+    const app = await landed({ speed: "53" }, { ...APPLICATION, ...LOCKED });
     expect(app.asked).toBe(true);
     const mender = agent({ speed: "42" });
     const first = await app.poll(mender);

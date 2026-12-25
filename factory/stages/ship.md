@@ -30,5 +30,13 @@ merge the pull request after an earlier answer and could not. Put its `reason` s
 note, as it is, with the failed checks it names: the person decides between trying again and
 a rework.
 
+When the outputs above hold a stage `mended` whose `exit` is 2, the budget this task is to mend was
+not measured with the change: say so in the note, with the reason in its `answer`.
+
+When the outputs above hold a stage `early_result` with a `browser` whose `state` is not `green`,
+say so in the note, with its `reason`: `missing` is a change of the page whose browser tests have no
+result, `main` is one whose failed browser tests fail on main too, and `red` is one that was sent
+back for them and came back unchanged. Say with it that the landing does not run them.
+
 Report only what you read in the diff. Do not repeat what the implementer claimed. Saying that
 the change is merged is not yours to say: the runtime lands the pull request after the gate.

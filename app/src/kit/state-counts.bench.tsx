@@ -1,5 +1,5 @@
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
-import { LONG } from "./samples.ts";
+import { LONG, TASKS } from "./samples.ts";
 import { type StateCount, StateCounts } from "./state-counts.tsx";
 
 const EVERY: readonly StateCount[] = [
@@ -13,12 +13,21 @@ const EVERY: readonly StateCount[] = [
   { state: "merge", label: "Merged", count: 7 },
 ];
 
+/** Each leads to the list of what it counts, but the one that is not built. */
+const LINKED = EVERY.map((one) =>
+  one.notBuilt === true ? one : { ...one, to: TASKS },
+);
+
 const countsOf = (counts: readonly StateCount[]) => () => (
   <StateCounts counts={counts} />
 );
 
 const STATE_COUNTS_STATES: readonly BenchState[] = [
   { name: "Every state", draw: countsOf(EVERY) },
+  { name: "Links to the lists", draw: countsOf(LINKED) },
+  { name: "Hover", force: "hover", draw: countsOf(LINKED) },
+  { name: "Focus", force: "focus", draw: countsOf(LINKED) },
+  { name: "Pressed", force: "pressed", draw: countsOf(LINKED) },
   {
     name: "In two columns",
     draw: () => <StateCounts counts={EVERY} columns />,

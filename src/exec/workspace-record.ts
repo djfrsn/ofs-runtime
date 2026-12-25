@@ -17,6 +17,7 @@ import {
 } from "./events.js";
 import { taskWorkspacePath } from "./home.js";
 import { rootRunId } from "./ids.js";
+import { openScratch, taskScratchPath } from "./scratch.js";
 import type { Store } from "./store.js";
 import type {
   PreparedWorkspace,
@@ -39,12 +40,27 @@ const short = (sha: string | null): string =>
   sha === null ? "none" : sha.slice(0, 12);
 
 /**
+ * Prepares the task's workspace (`preparedAsLogged`) and its scratch folder, on every run: the
+ * folder is left as it is when it is there.
+ */
+export async function prepareWorkspace(
+  store: Store,
+  provider: WorkspaceProvider,
+  request: WorkspaceRequest,
+): Promise<PreparedWorkspace> {
+  const prepared = await preparedAsLogged(store, provider, request);
+  const worktrees = (prepared.repos ?? []).length > 0;
+  const path = taskScratchPath(request.paths, request.taskId, worktrees);
+  return { ...prepared, scratch: openScratch(path) };
+}
+
+/**
  * Prepares the task's workspace through `provider` and returns it with the base from the log.
  * The first time (no `workspace.prepared`, no `stage.started` and no agent turn in the log), what
  * the provider reports is logged. After that the provider gets the logged worktrees and must
  * agree with them; a disagreement is an error that names the task folder.
  */
-export async function prepareWorkspace(
+async function preparedAsLogged(
   store: Store,
   provider: WorkspaceProvider,
   request: WorkspaceRequest,

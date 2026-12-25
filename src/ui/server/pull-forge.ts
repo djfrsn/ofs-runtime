@@ -15,13 +15,22 @@ import { buildCommandEnv } from "../../exec/command-env.js";
 import { withEnvFile } from "../../exec/home.js";
 import type {
   PullChangesView,
+  PullCheckView,
   PullReadFailure,
   PullReadingView,
   PullState,
 } from "./api/pull-requests-types.js";
 import type { UiContext } from "./context.js";
 import { cleaner } from "./doctor-text.js";
-import { CHECK_FIELDS, checkNode, checkViews } from "./pull-checks.js";
+import {
+  CHECK_FIELDS,
+  checkNode,
+  checkViews,
+  isOfPull,
+  STEP_FIELDS,
+  stepsById,
+  stepSuites,
+} from "./pull-checks.js";
 
 /** How long one read may take before `gh` is ended. */
 const TIMEOUT_MS = 15_000;
@@ -39,7 +48,8 @@ const QUERY =
   `files(first: ${MOST_FILES}) { nodes { path additions deletions } } ` +
   "baseRef { refUpdateRule { requiredStatusCheckContexts } rules(first: 50) { nodes { " +
   "parameters { ... on RequiredStatusChecksParameters { requiredStatusChecks { context } } } } } } " +
-  `commits(last: 1) { nodes { commit { oid statusCheckRollup { state contexts(first: ${MOST}) { ` +
+  `commits(last: 1) { nodes { commit { oid ${STEP_FIELDS} ` +
+  `statusCheckRollup { state contexts(first: ${MOST}) { ` +
   `totalCount nodes { ${CHECK_FIELDS} } } } } } } } } }`;
 
 const baseRef = z.object({
@@ -97,6 +107,7 @@ const pullRequest = z.object({
         z.object({
           commit: z.object({
             oid: z.string(),
+            checkSuites: stepSuites,
             statusCheckRollup: z
               .object({
                 state: z.string(),
@@ -134,6 +145,8 @@ const answer = z.object({
 export type ForgeReading = Omit<PullReadingView, "standing" | "pushed"> & {
   /** What the forge has as the head of the branch; it may be newer than `commit`. */
   head: string;
+  /** `checks` without those of the pull request's own runs. */
+  landedChecks: PullCheckView[];
   /** Whether a check among those that were not read may still be under way. */
   unreadGoing: boolean;
 };
@@ -170,6 +183,9 @@ const STATE = {
   CLOSED: "closed",
   OPEN: "open",
 } satisfies Record<PullRequest["state"], PullState>;
+
+const stateOf = ({ state, isDraft }: PullRequest): PullState =>
+  state === "OPEN" && isDraft ? "draft" : STATE[state];
 
 /** The checks the target branch takes no merge without, by name: of its rules and its protection. */
 function requiredOf(pull: PullRequest): Set<string> {
@@ -240,22 +256,25 @@ function readingOf(
   // for none: only then is one that is not listed one that has not reported.
   const missing = unread === 0 && pull.state === "OPEN";
   const required = requiredOf(pull);
-  const checks = checkViews(nodes, required)
-    .filter(({ state }) => missing || state !== "expected")
-    .map((check) => {
-      check.name = clean(check.name);
-      if (check.detail !== undefined) check.detail = clean(check.detail);
-      return check;
-    });
+  const steps = stepsById(last?.commit.checkSuites);
+  const viewsOf = (some: typeof nodes) =>
+    checkViews(some, required, steps)
+      .filter(({ state }) => missing || state !== "expected")
+      .map((check) => {
+        check.name = clean(check.name);
+        if (check.detail !== undefined) check.detail = clean(check.detail);
+        return check;
+      });
   return {
     ...changedOf(pull, clean),
     readAt,
     title: clean(pull.title),
     body: clean(pull.body),
-    state: pull.state === "OPEN" && pull.isDraft ? "draft" : STATE[pull.state],
+    state: stateOf(pull),
     commit: last?.commit.oid ?? pull.headRefOid,
     head: pull.headRefOid,
-    checks,
+    checks: viewsOf(nodes),
+    landedChecks: viewsOf(nodes.filter((node) => !isOfPull(node))),
     unread,
     // The forge's own word for the whole list: it says no more of the ones that were read.
     unreadGoing: unread > 0 && GOING.has(rollup?.state ?? ""),
@@ -272,12 +291,16 @@ const ofChange = ({ path = [] }: ForgeError) =>
 
 /**
  * An error beside the data leaves a hole in it. One about the target's rules only leaves unsaid
- * what is required, and one about the change only what it changes (a forge may keep a large diff
- * back); any other may hide a check, and then nothing is said of the checks at all.
+ * what is required, one about the steps at which step a check is, and one about the change only
+ * what it changes (a forge may keep a large diff back); any other may hide a check, and then
+ * nothing is said of the checks at all.
  */
 const holed = (answered: z.output<typeof answer>) =>
   (answered.errors ?? []).some(
-    (error) => !error.path?.includes("baseRef") && !ofChange(error),
+    (error) =>
+      !error.path?.includes("baseRef") &&
+      !error.path?.includes("checkSuites") &&
+      !ofChange(error),
   );
 
 function parsed(stdout: string): z.output<typeof answer> | undefined {

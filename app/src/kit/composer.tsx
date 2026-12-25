@@ -4,6 +4,7 @@
  * for what was added to it, and a row of suggestions under the box.
  */
 import {
+  type ComponentPropsWithoutRef,
   type ComponentPropsWithRef,
   type ReactElement,
   type ReactNode,
@@ -11,6 +12,7 @@ import {
   useRef,
 } from "react";
 import "./composer.css";
+import { useDraft } from "./draft.ts";
 import { Heading } from "./text.tsx";
 import { Icon } from "./icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
@@ -63,7 +65,7 @@ export const Stage = (props: {
 );
 
 type AreaProps = Omit<
-  ComponentPropsWithRef<"textarea">,
+  ComponentPropsWithoutRef<"textarea">,
   "className" | "id" | "rows"
 >;
 
@@ -72,6 +74,8 @@ export function Composer(
   props: AreaProps & {
     /** The name of the text, read and not drawn. */
     readonly label: string;
+    /** Names the draft of the text, as `keep` of a `TextField` does. What was added is not kept. */
+    readonly keep?: string | undefined;
     /** What was added to the request, over the text. */
     readonly marks?: ReactNode;
     /** The controls under the text, from the start. */
@@ -80,8 +84,9 @@ export function Composer(
     readonly send: ReactNode;
   },
 ) {
-  const { label, marks, tools, send, ...rest } = props;
+  const { label, keep, onChange, marks, tools, send, ...rest } = props;
   const id = useId();
+  const draft = useDraft<HTMLTextAreaElement>(keep, onChange);
   return (
     <div className="kit-request">
       {marks !== undefined && marks !== null && marks !== false && (
@@ -90,7 +95,13 @@ export function Composer(
       <label className="kit-spoken" htmlFor={id}>
         {label}
       </label>
-      <textarea {...rest} id={id} rows={3} className="kit-request-text" />
+      <textarea
+        {...rest}
+        {...draft}
+        id={id}
+        rows={3}
+        className="kit-request-text"
+      />
       <div className="kit-request-bar">
         {tools}
         <span className="kit-request-spring" />

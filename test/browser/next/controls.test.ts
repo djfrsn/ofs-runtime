@@ -1,7 +1,7 @@
 /**
  * The controls of the new control room (`app/src/kit/`), in a real browser, each on its section of
  * the workbench: how each is drawn, and that nothing shifts. That every state is there, in light and
- * in dark, is in `sections.test.ts`; how they move and how the keyboard works them is in
+ * in dark, is in `every-state.ts`; how they move and how the keyboard works them is in
  * `controls-motion.test.ts` and `controls-keyboard.test.ts`. Every test ends by checking that the
  * server's policy was not violated.
  */

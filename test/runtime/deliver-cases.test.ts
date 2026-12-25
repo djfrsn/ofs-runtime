@@ -15,8 +15,8 @@ import { Store } from "../../src/exec/store.js";
 import { BESIDE } from "../helpers/beside.js";
 import {
   makeDeliveryRepos,
-  commitOnRemote,
   makeRemote,
+  otherClone,
   refsOf,
   setupGh,
   writeDeliverFactory,
@@ -29,6 +29,7 @@ import {
   openPr,
   type GhReply,
 } from "../helpers/fake-gh.js";
+import { putOn } from "../helpers/repo-again.js";
 import {
   cli,
   fakeDrivers,
@@ -36,12 +37,15 @@ import {
   present,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 
 // The tests run beside each other: most of their time is spent waiting for programs.
 const temp = useTemp("file");
 const FACTORY = "deliver-cases";
 const PR_URL = "https://github.com/example/demo-app/pull/11";
+/** What the forge's answer carries in front of its host in one test. */
+const SECRET = "x-access-token:SECRET@";
 
 const RULES: FakeRule[] = [
   {
@@ -85,6 +89,8 @@ interface SetupOptions {
   draft?: boolean;
   /** The forge the factory's repository declares (default: none). */
   forge?: string;
+  /** `x-ofs.maxAttempts` of the delivering stage: how often a test needs a refusal repeated. */
+  maxAttempts?: number;
   /**
    * The URL of the checkout's `origin` instead of the local bare remote. A delivery that
    * refuses the remote never reaches it, so no test touches the network.
@@ -92,20 +98,23 @@ interface SetupOptions {
   origin?: string;
 }
 
+/** What the remote holds before anybody works. */
+const SEED = { "README.md": "# demo app\n" };
+
 async function setup(options: SetupOptions) {
   const home = temp("home");
   const spec: Parameters<typeof writeDeliverFactory>[1] = { name: FACTORY };
   if (options.draft === true) spec.draft = true;
   if (options.forge !== undefined) spec.forge = options.forge;
+  if (options.maxAttempts !== undefined) spec.maxAttempts = options.maxAttempts;
   const factory = writeDeliverFactory(join(temp("factory"), FACTORY), spec);
   const remoteDir = temp("remote");
-  const seed = { "README.md": "# demo app\n" };
   const checkoutDir = temp("checkout");
   const { remote, checkout } =
     options.origin === undefined
-      ? makeDeliveryRepos(remoteDir, checkoutDir, seed)
+      ? makeDeliveryRepos(remoteDir, checkoutDir, SEED)
       : {
-          remote: makeRemote(remoteDir, seed),
+          remote: makeRemote(remoteDir, SEED),
           checkout: makeRepo(join(checkoutDir, "demo-app"), options.origin),
         };
   const registered = await cli(
@@ -120,8 +129,8 @@ async function setup(options: SetupOptions) {
   return {
     home,
     factory,
+    registered,
     remote,
-    remoteDir,
     checkout,
     gh,
     drivers,
@@ -155,15 +164,71 @@ function sectionsOf(args: readonly string[]): string[] {
   return [...body.matchAll(/^#+ .*$/gm)].map((m) => m[0]);
 }
 
+/** What `make` made when the first test asked for it, for tests that only read it. */
+function once<T extends Awaited<ReturnType<typeof setup>>, R>(
+  make: () => Promise<{ s: T } & R>,
+): () => Promise<{ s: T } & R> {
+  let made: Promise<{ s: T } & R> | undefined;
+  return async () => {
+    made ??= make();
+    const { registered } = (await made).s;
+    expect(registered.code, registered.out + registered.err).toBe(0);
+    return made;
+  };
+}
+
+/** A task that delivers twice, on a pull request it opens as a draft. */
+const deliveredTwice = once(async () => {
+  const s = await setup({
+    draft: true,
+    replies: [
+      ...noPrThen(11, PR_URL, true),
+      createsPr(PR_URL),
+      editsPr(PR_URL),
+    ],
+  });
+  return { s, run: await cli(["run", "Add a greeting."], s.opts) };
+});
+
+/** A task whose process died mid-delivery, with a pull request that is open, run to its end. */
+const crashed = once(async () => {
+  const s = await setup({
+    replies: [
+      openPr(11, `https://${SECRET}github.com/example/demo-app/pull/11`),
+      editsPr(PR_URL),
+      createsPr(PR_URL),
+    ],
+  });
+  const queued = await cli(["run", "Add a greeting.", "--detach"], s.opts);
+  const taskId = taskIdFrom(queued.out);
+  // The state a process that died between the `deliver.started` and the step leaves behind:
+  // the branch may be pushed and the pull request may exist, and the log says only that a
+  // delivery started.
+  store(s.home, s.factory, (st) =>
+    st.append(
+      taskId,
+      [
+        newEvent("deliver.started", {
+          visit: 1,
+          attempt: 1,
+          repository: "example/demo-app",
+          remote: "origin",
+          branch: `ofs/${taskId}`,
+          base: "main",
+        }),
+      ],
+      { runId: rootRunId(taskId), stage: "deliver" },
+    ),
+  );
+  return { s, taskId, run: await cli(["resume", taskId], s.opts) };
+});
+
 describe("a delivery that is not the first", BESIDE, () => {
   it("updates the same pull request when the stage is visited again", async () => {
-    const s = await setup({
-      replies: [...noPrThen(11, PR_URL), createsPr(PR_URL), editsPr(PR_URL)],
-    });
-    const run = await cli(["run", "Add a greeting."], s.opts);
+    const { s, run } = await deliveredTwice();
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
 
     // One create for two visits of the delivering stage; the second one edited.
     const subcommands = s.gh.calls().map((c) => c.args.slice(0, 2).join(" "));
@@ -197,16 +262,8 @@ describe("a delivery that is not the first", BESIDE, () => {
 
   // Whichever `gh` command a URL comes from, nothing the runtime records carries a credential.
   it("keeps a credential out of the URL gh pr list answered with", async () => {
-    const secret = "x-access-token:SECRET@";
-    const s = await setup({
-      replies: [
-        openPr(11, `https://${secret}github.com/example/demo-app/pull/11`),
-        editsPr(PR_URL),
-      ],
-    });
-    const run = await cli(["run", "Add a greeting."], s.opts);
+    const { s, run, taskId } = await crashed();
     expect(run.err).toBe("");
-    const taskId = taskIdFrom(run.out);
     const events = logOf(s.home, s.factory, taskId);
     const delivered = present(
       events.find((e) => e.type === "deliver.pull_request"),
@@ -223,15 +280,7 @@ describe("a delivery that is not the first", BESIDE, () => {
   });
 
   it("opens the pull request as a draft when the stage asks for one", async () => {
-    const s = await setup({
-      draft: true,
-      replies: [
-        ...noPrThen(11, PR_URL, true),
-        createsPr(PR_URL),
-        editsPr(PR_URL),
-      ],
-    });
-    const run = await cli(["run", "Add a greeting."], s.opts);
+    const { s, run } = await deliveredTwice();
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
     expect(present(s.gh.calls()[1], "the create call").args).toContain(
@@ -246,31 +295,7 @@ describe("a delivery that is not the first", BESIDE, () => {
   });
 
   it("opens no second pull request after a crash mid-delivery", async () => {
-    const s = await setup({
-      replies: [openPr(11, PR_URL), editsPr(PR_URL), createsPr(PR_URL)],
-    });
-    const queued = await cli(["run", "Add a greeting.", "--detach"], s.opts);
-    const taskId = taskIdFrom(queued.out);
-    // The state a process that died between the `deliver.started` and the step leaves behind:
-    // the branch may be pushed and the pull request may exist, and the log says only that a
-    // delivery started.
-    store(s.home, s.factory, (st) =>
-      st.append(
-        taskId,
-        [
-          newEvent("deliver.started", {
-            visit: 1,
-            attempt: 1,
-            repository: "example/demo-app",
-            remote: "origin",
-            branch: `ofs/${taskId}`,
-            base: "main",
-          }),
-        ],
-        { runId: rootRunId(taskId), stage: "deliver" },
-      ),
-    );
-    const run = await cli(["resume", taskId], s.opts);
+    const { s, run, taskId } = await crashed();
     expect(run.err).toBe("");
     expect(run.out).toContain("completed");
 
@@ -294,7 +319,10 @@ describe("a delivery that cannot be finished", BESIDE, () => {
     const queued = await cli(["run", "Add a greeting.", "--detach"], s.opts);
     const taskId = taskIdFrom(queued.out);
     // Somebody else pushed to the task's branch before the delivery.
-    commitOnRemote(s.remoteDir, s.remote, `ofs/${taskId}`);
+    const other = otherClone(temp("other"), s.remote, SEED, {
+      "other.txt": "from somebody else\n",
+    });
+    putOn(s.remote, other, `ofs/${taskId}`);
     const before = refsOf(s.remote);
     const run = await cli(["resume", taskId], s.opts);
     expect(run.out + run.err).toContain("the remote moved");
@@ -325,6 +353,7 @@ describe("a delivery that cannot be finished", BESIDE, () => {
   it("refuses a remote that is the same path on another forge", async () => {
     const s = await setup({
       replies: [NO_OPEN_PR, createsPr(PR_URL)],
+      maxAttempts: 1,
       forge: "github",
       origin: "https://gitlab.com/example/demo-app.git",
     });
@@ -359,7 +388,7 @@ describe("a delivery that cannot be finished", BESIDE, () => {
   });
 
   it("says what to do when gh went missing after the task started", async () => {
-    const s = await setup({ replies: [] });
+    const s = await setup({ replies: [], maxAttempts: 1 });
     const queued = await cli(["run", "Add a greeting.", "--detach"], s.opts);
     const taskId = taskIdFrom(queued.out);
     const without = setupGh(temp("gh"), s.home, [], { found: false });
@@ -383,6 +412,7 @@ describe("a delivery that cannot be finished", BESIDE, () => {
 
   it("says what to do when gh is not signed in", async () => {
     const s = await setup({
+      maxAttempts: 1,
       replies: [
         {
           match: ["pr", "list"],

@@ -20,8 +20,9 @@ export interface WrittenMessage extends Conversation {
 }
 
 /**
- * Logs the message. It goes out with the worker's next prompt. The caller has checked who sends
- * it, and that a worker named in `to` is one of the factory's.
+ * Logs the message. It goes into the worker's running turn where its agent can take it, else out
+ * with the worker's next prompt. The caller has checked who sends it, and that a worker named in
+ * `to` is one of the factory's.
  */
 export function writeMessage(
   store: Store,

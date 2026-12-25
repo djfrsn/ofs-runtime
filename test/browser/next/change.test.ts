@@ -1,6 +1,6 @@
 /**
  * The colours of a diff's words, as drawn: they come after the text and move nothing. Each state
- * of the part is `sections.test.ts`'s, with axe.
+ * of the part is drawn by `every-state.ts`, with axe.
  */
 import { expect, it } from "vitest";
 import { boxesOf } from "./measure-support.js";

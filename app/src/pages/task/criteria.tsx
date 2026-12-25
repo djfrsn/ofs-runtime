@@ -15,9 +15,20 @@ import { Markdown } from "../../markdown.tsx";
 import { criteriaMoments, criteriaView } from "./criteria-view.ts";
 import { useServices } from "../../shell/services.ts";
 import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
-import { taskPlaceAddress } from "./place.ts";
+import { sideOf, taskPlaceAddress, useTaskPlace } from "./place.ts";
 import type { TaskData } from "./reads.ts";
 import type { Entry, Source } from "./rows.ts";
+
+/** The way to the Evidence view, which keeps the tab that is shown beside the timeline. */
+function EvidenceLink({ task }: { readonly task: TaskData }) {
+  const { factory, id } = task;
+  const [place] = useTaskPlace(factory.id, id);
+  const path = taskPlaceAddress(factory.id, id, {
+    view: "evidence",
+    side: sideOf(place),
+  });
+  return <Link text="Evidence" small to={{ kind: "inside", path }} />;
+}
 
 /** The card. With `task` each list ends in the way to the Evidence view. */
 export function Criteria(props: {
@@ -53,16 +64,7 @@ export function Criteria(props: {
           flag={row.flag}
           end={
             task !== undefined && at === 0 ? (
-              <Link
-                text="Evidence"
-                small
-                to={{
-                  kind: "inside",
-                  path: taskPlaceAddress(task.factory.id, task.id, {
-                    view: "evidence",
-                  }),
-                }}
-              />
+              <EvidenceLink task={task} />
             ) : undefined
           }
         />

@@ -26,6 +26,9 @@ import {
   withTaskDecisions,
   type TaskDetail,
 } from "../../runtime/read.js";
+import { locateTask } from "../../runtime/records.js";
+import * as folders from "../../runtime/scratch.js";
+import { agentTimeText } from "../../model/agent-time.js";
 import type { TaskTimes } from "../../exec/times.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
@@ -126,6 +129,19 @@ function costLine(t: TaskDetail): string {
 }
 
 /**
+ * How long the task's agent turns took together, with the time from its start to its end beside
+ * it. Empty for a task with no agent turn at all, as the cost is.
+ */
+function agentTimeLine(t: TaskDetail): string {
+  if (t.agentTime === undefined || t.agentTime.turns === 0) return "";
+  const elapsed = {
+    ms: t.durationMs ?? 0,
+    ended: TERMINAL_STATUSES.includes(t.status),
+  };
+  return `  agent time: ${agentTimeText(t.agentTime, elapsed)}\n`;
+}
+
+/**
  * `--times`: where the task's time went, in place of the task (`show-times.ts`). The task is
  * named by the id its record carries, also when a person named it by its ticket key.
  */
@@ -145,7 +161,7 @@ function printTimes(
 }
 
 /** A task and its recorded decisions as text; `decisions.ts` is loaded only for a task that has any. */
-type Shown = TaskDetail & { decisionsText: string };
+type Shown = TaskDetail & folders.WithScratch & { decisionsText: string };
 
 async function shown(
   runtime: Parameters<typeof getTask>[0],
@@ -153,6 +169,7 @@ async function shown(
   home: string,
 ): Promise<Shown> {
   const task = await withTaskDecisions(runtime, getTask(runtime, named));
+  folders.noteScratch(task, locateTask(runtime, task.id).store);
   // A running task may wait for the machine's work pool; read only for one that runs.
   if (task.status === "running" && task.waiting === undefined) {
     const { poolWaits } = await import("../../runtime/work-status.js");
@@ -337,13 +354,15 @@ function delegatedLines(t: TaskDetail): string {
 /** Whether a person's message was delivered, for the line under it. */
 function deliveryState(
   t: TaskDetail,
-  message: { deliveredAt?: string },
+  message: { deliveredAt?: string; duringTurn?: true },
 ): string {
+  if (message.duringTurn === true)
+    return `delivered during the turn, at ${message.deliveredAt}`;
   if (message.deliveredAt !== undefined)
     return `delivered with the turn that ended at ${message.deliveredAt}`;
   return TERMINAL_STATUSES.includes(t.status)
     ? `not delivered: the task is ${t.status}`
-    : "not delivered yet: it goes with this worker's next prompt, and counts as delivered when that turn ends";
+    : "not delivered yet: it goes into this worker's running turn where its agent can take it, else with its next prompt, and counts as delivered when that turn ends";
 }
 
 /**
@@ -452,10 +471,12 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(effortLine(t));
   for (const hold of t.holds ?? []) io.stdout(`  held: ${hold.message}\n`);
   io.stdout(`  workspace: ${t.workspace}\n`);
+  io.stdout(folders.scratchText(t.scratch));
   io.stdout(deliveryLine(t));
   if (t.repositories.length > 0)
     io.stdout(`  repositories:\n${formatRepositories(t.repositories, "    ")}`);
   io.stdout(costLine(t));
+  io.stdout(agentTimeLine(t));
   io.stdout(reportedEffortLines(t));
   io.stdout(documentLines(t.documents));
   io.stdout(leftOutLines(t.documentsLeftOut));

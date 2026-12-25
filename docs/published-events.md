@@ -22,7 +22,7 @@ a task's log into them is in [`src/published/project.ts`](../src/published/proje
 | `factory.name` | The factory's name |
 | `task.id` | The task's id |
 | `task.ticket` | Optional. The ticket key the task was started with |
-| `task.name` | Optional. The friendly name the task was started with |
+| `task.name` | Optional. The friendly name the task was given at its start. Left out for a name the runtime derived from the request, which is text of the request |
 
 An optional field is left out when there is nothing to say; it is never `null`.
 
@@ -117,7 +117,7 @@ take back.
 
 Also left out, and possible later as an optional field or a new type: who started the task, the
 key of the item an automation started it for, a retry, the answers a gate declares, a
-delivery that failed, a correction of a past turn's model (`turn.corrected`), and what was done to a task from outside the factory (`task.intervened`,
+delivery that failed, a new name of the task (`task.renamed`), a correction of a past turn's model (`turn.corrected`), and what was done to a task from outside the factory (`task.intervened`,
 [`ofs take` and `ofs note`](cli.md#recording-what-was-done-from-outside)). That last one is mostly
 a person's own words, and its kinds are new: what a plugin needs of it is not known yet.
 

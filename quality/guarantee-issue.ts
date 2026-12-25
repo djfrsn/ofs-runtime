@@ -40,6 +40,13 @@ export function runAgain({ id, message }: Finding): string {
   return settings === undefined ? check : `${settings} ${check}`;
 }
 
+/** The command that has the forge check the guarantee on a branch, with the seed it broke with. */
+function onTheForge({ id, message }: Finding): string {
+  const seed = /\bOFS_STRESS_SEED=(\d+)/.exec(message)?.[1];
+  const run = `gh workflow run guarantees.yml --ref <branch> -f only=${id}`;
+  return seed === undefined ? run : `${run} -f seed=${seed}`;
+}
+
 /** What was measured and its limit; a scenario's own numbers are in its message. */
 function numbers({ kind, measured, limit, pin, unit }: Finding): string {
   const bound = limit ?? pin;
@@ -68,14 +75,18 @@ Run it again from the same seed, after \`npm run build\`:
 ${runAgain(finding)}
 \`\`\`
 
-The seed repeats what the scenario plans, not the exact order in which the machine does it, so a rare fault may need several runs (docs/stress.md). Find the cause in the runtime and mend it there.
+The seed repeats what the scenario plans, not the exact order in which the machine does it, so a rare fault may need several runs (docs/stress.md). Find the cause in the runtime and mend it there, with a test that fails without the change. Loosen no limit in \`guarantees.yaml\` and let no scenario in \`stress/\` check less. Run the command three times with the change, and say in the summary what the cause was and the shortest way to see it.
+
+A pull request does not check the guarantees. Once the branch is on the forge, this has it check the guarantee there and report it in the summary of the run:
+
+\`\`\`sh
+${onTheForge(finding)}
+\`\`\`
 
 ## Acceptance criteria
 
-1. Given the cause of the broken guarantee, when the change is described, then it names the cause and the shortest way to see it.
-2. Given that cause, when the tests run, then a test that fails without the change covers it.
-3. Given the command above, when it is run three times with the change, then the guarantee is kept each time.
-4. Given \`guarantees.yaml\` and \`stress/\`, then no limit is looser and no scenario checks less than before.
+1. Given the conditions this guarantee broke under, when the forge checks it on the change, then it is reported as kept.
+2. Given everything this project promises, when the change lands, then each promise is as strict as before and is checked as thoroughly.
 `,
   };
 }

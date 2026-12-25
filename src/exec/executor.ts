@@ -199,6 +199,7 @@ import {
 import { BlueprintIndex } from "./graph.js";
 import { rootRunId, visitSessionKey, workerSessionKey } from "./ids.js";
 import { pendingMessages } from "./message-log.js";
+import { TurnMessages } from "./message-steer.js";
 import type { Frame, GateAnswer, Phase, Position } from "./position.js";
 import {
   afterGatePrompt,
@@ -241,6 +242,7 @@ import {
   type WorkspaceRequest,
 } from "./workspace.js";
 import type { LockAsk, LockTimes } from "../registry/git-lock-types.js";
+import { openScratch, withScratchNote } from "./scratch.js";
 import { prepareWorkspace } from "./workspace-record.js";
 import {
   guardAfter,
@@ -294,7 +296,10 @@ export interface ExecutorOptions {
   workspaces?: WorkspaceProvider;
   /** A runner holds a task's lease for this long without a heartbeat. Default 60 s. */
   leaseTtlMs?: number | undefined;
-  /** How often a run reads whether its task was cancelled by another process. Default 500 ms. */
+  /**
+   * How often a run reads whether another process cancelled its task or, during a turn, sent it a
+   * message. Default 500 ms.
+   */
   cancelPollMs?: number | undefined;
   /** How long a git command waits for a lock file, and when one is dead; tests use shorter times. */
   lockTimes?: Partial<LockTimes> | undefined;
@@ -781,6 +786,8 @@ export class Executor {
       ticket?: string;
       /** The task's friendly name; checked against `task-name.ts` before this is called. */
       name?: string;
+      /** Where that name came from; recorded beside it. */
+      nameFrom?: PayloadMap["task.created"]["nameFrom"];
       /**
        * The reasoning level the task asks for, per role (`ofs run --effort`); checked against
        * the rules of `effort.ts` before this is called.
@@ -846,6 +853,7 @@ export class Executor {
       if (options.risk !== undefined) created.risk = options.risk;
       if (options.ticket !== undefined) created.ticket = options.ticket;
       if (options.name !== undefined) created.name = options.name;
+      if (options.nameFrom !== undefined) created.nameFrom = options.nameFrom;
       if (options.effort !== undefined) created.effort = options.effort;
       if (options.criteria !== undefined && options.criteria.length > 0)
         created.criteria = [...options.criteria];
@@ -2229,7 +2237,7 @@ export class Executor {
     }
     const words = wordsBefore(this.store.eventsOf(taskId, GATE_WORDS_EVENTS));
     // A delivering stage entered again at the commit it delivered last makes no turn: the words
-    // of that delivery are its outputs, and its checks and the delivery follow (788).
+    // of that delivery are its outputs, and its checks and the delivery follow (832).
     const kept = keptWords({
       spec: settings.deliver,
       repair: phase.repair,
@@ -2610,7 +2618,7 @@ export class Executor {
     const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
     const cwd = commandCwd(rs.workspace.cwd, spec);
     // The wait for the work pool comes before `command.started`: a runner killed while it
-    // waits leaves no start without an end (the crash rule, 1102).
+    // waits leaves no start without an end (the crash rule, 1193).
     const pooled = await runPooled(
       {
         gate: this.work,
@@ -2739,7 +2747,7 @@ export class Executor {
   ): CommandStart | { failed: string; events?: NewEvent[] } {
     const log = this.store.events(rs.task.id);
     // A command its factory declares safe to run again (`x-ofs.run.rerun`) is: the log then
-    // holds two starts and one end for that run, which says what happened (787).
+    // holds two starts and one end for that run, which says what happened (831).
     const crashed =
       spec.rerun !== true && startedWithoutEnd(log, stage.name, phase.visit);
     if (crashed) {
@@ -2753,6 +2761,7 @@ export class Executor {
       stage.name,
       phase.visit,
     );
+    const { scratch } = rs.workspace;
     const env = commandEnv(spec, {
       taskId: rs.task.id,
       stage: stage.name,
@@ -2760,6 +2769,7 @@ export class Executor {
       outputsFile: file.path,
       visitStartedAt: visitStartedAt(log, stage.name, phase.visit),
       outputs: this.store.outputs(rs.task.id),
+      scratch: scratch === undefined ? undefined : openScratch(scratch),
     });
     if ("failed" in env)
       return { failed: `stage ${stage.name}: ${env.failed}` };
@@ -3458,7 +3468,7 @@ export class Executor {
       });
     }
     // Documents: the files the stage declared in `x-ofs.documents`, attached with its commit.
-    // Never `failed` for a command stage, which has no attempt to send back (952).
+    // Never `failed` for a command stage, which has no attempt to send back (1026).
     const documents = collectStageDocuments({
       store: this.store,
       taskId: rs.task.id,
@@ -3889,6 +3899,7 @@ export class Executor {
         followUp: this.store.putText(
           afterGatePrompt({
             stage: leaf,
+            gateId: gate.id,
             answer,
             outputSchema: settings.outputSchema,
             requestable: leaf.gates.filter(
@@ -3992,6 +4003,10 @@ export class Executor {
     if (ask.deliver) request.deliver = true;
     if (ask.readOnly) request.readOnly = true;
     if (replay !== undefined) request.replayContext = replay;
+    // Set for every kind of turn: one agent process serves them all, and the driver decides who
+    // may use the folder.
+    const { scratch } = rs.workspace;
+    if (scratch !== undefined) request.scratch = openScratch(scratch);
     return request;
   }
 
@@ -4001,10 +4016,14 @@ export class Executor {
     const { id } = asking.worker;
     const messages = pendingMessages(this.store, rs.task.id, id);
     const words = messages.map((m) => m.payload);
-    const ask = { ...asking, prompt: withMessages(words, asking.prompt) };
-    const { kind, sessionKey, prompt, context, meta } = ask;
-    const cleanMeta: TurnRequest["meta"] = defined(meta);
+    const { kind, sessionKey, context, meta } = asking;
     const earlier = this.store.turns(rs.task.id, sessionKey);
+    // Only a stage's turn may use the scratch folder, so only a stage's prompt names it.
+    const scratch = kind === "stage" ? rs.workspace.scratch : undefined;
+    const own = withScratchNote(asking.prompt, scratch, earlier);
+    const prompt = withMessages(words, own);
+    const ask = { ...asking, prompt };
+    const cleanMeta: TurnRequest["meta"] = defined(meta);
     const replay = replayContext(earlier);
     const request = this.turnRequest(rs, ask, cleanMeta, replay);
     if (rs.signal.aborted) throw rs.signal.reason;
@@ -4050,6 +4069,16 @@ export class Executor {
       const event = sessionConfigured(request, opened, configured);
       this.store.append(rs.task.id, [event], reportedContext(context, opened));
     };
+    // What a person writes while the turn runs goes into it, where its agent takes that.
+    const during = new TurnMessages({
+      store: this.store,
+      taskId: rs.task.id,
+      worker: id,
+      carried: messages,
+      signal: rs.signal,
+      pollMs: this.cancelPollMs,
+    });
+    request.onSteerable = during.begin;
     // Like a check's duration, read from the machine's clock: the store's may be a test's.
     const began = Date.now();
     let result: TurnResult;
@@ -4063,7 +4092,11 @@ export class Executor {
       if (trees && !isSimulatedCrash(error))
         await guardAfter(guard, guarded, trees, context).catch(() => "");
       throw error;
+    } finally {
+      during.stop();
     }
+    const heard = await during.taken(result);
+    const said = [prompt, ...heard.map(({ text }) => text)].join("\n\n");
     // The turn's own time: `turn.completed` is appended when its step ends, which is later. It is
     // read before the record of the running turn is forgotten, so that waiting for the store's
     // writer never counts as the agent's time.
@@ -4079,7 +4112,8 @@ export class Executor {
       trees ? guardAfter(guard, guarded, trees, ctx) : undefined,
     );
 
-    const turn = turnRecord(rs.task.id, ask, cleanMeta, result);
+    const sent = { ...ask, prompt: said };
+    const turn = turnRecord(rs.task.id, sent, cleanMeta, result);
     const events = sessionEvents(earlier.at(-1), result, {
       sessionKey,
       replayed: replay !== undefined,
@@ -4092,7 +4126,7 @@ export class Executor {
       visit: meta.visit,
       gate: kind === "gate" ? meta.gate : undefined,
       afterGate: kind === "stage" ? meta.gate : undefined,
-      prompt: this.store.putText(prompt),
+      prompt: this.store.putText(said),
       reply: this.store.putText(result.text),
       toolCalls: result.toolCalls.length,
       usage: result.usage,
@@ -4103,6 +4137,10 @@ export class Executor {
     events.push(newEvent("turn.completed", completed, ctx));
     if (messages.length > 0) {
       const delivered = { messages: messages.map((m) => m.id), sessionKey };
+      events.push(newEvent("message.delivered", delivered, ctx));
+    }
+    for (const { ids, at } of heard) {
+      const delivered = { messages: ids, sessionKey, duringTurnAt: at };
       events.push(newEvent("message.delivered", delivered, ctx));
     }
     events.push(...permissionEvents(result, ctx));

@@ -183,6 +183,7 @@ describe("import graph of the control room", () => {
       "exec/home: ofsHome",
       "exec/home: withEnvFile",
       "exec/interventions: InterventionError",
+      "exec/task-name: renameProblem",
       // Dismissing a proposal (`act/improve.ts`): the loop's error, and the one function.
       "improve/record-write: ImproveError",
       "registry/config: readConfig",
@@ -212,6 +213,8 @@ describe("import graph of the control room", () => {
       "runtime/human: sendMessage",
       "runtime/label: labelSample",
       "runtime/records: LookupError",
+      // A new name, which whoever may start a task may give (1016).
+      "runtime/rename: renameTask",
       "runtime/resolve: answerNearMatch",
       "runtime/resolve: resolveTask",
       "runtime/runtime: FactoryNotRunnableError",

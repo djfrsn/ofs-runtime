@@ -20,6 +20,7 @@ import {
   writeFactory,
   parseJson,
   present,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -154,16 +155,16 @@ describe("eval (b): two factories, one blueprint, two repositories", () => {
     // The inbox shows both gates, each labelled with its factory.
     const inbox = await cli(["inbox"], opts);
     expect(inbox.out).toContain(
-      `gate ${alphaGate}  alpha-factory / task ${alphaTask} / stage implement / gate ship`,
+      `gate ${alphaGate}  alpha-factory / task ${alphaTask} "Change alpha" / stage implement / gate ship`,
     );
     expect(inbox.out).toContain(
-      `gate ${betaGate}  beta-factory / task ${betaTask} / stage implement / gate ship`,
+      `gate ${betaGate}  beta-factory / task ${betaTask} "Change beta" / stage implement / gate ship`,
     );
 
     // Answering alpha's gate moves alpha only.
     const answered = await cli(["answer", alphaGate, "approve"], opts);
     expect(answered.code).toBe(0);
-    expect(answered.out).toContain(`task ${alphaTask} completed`);
+    expect(answered.out).toMatch(saysOf(alphaTask, "completed"));
     const alphaShow = parseJson(
       shownSchema,
       (await cli(["show", alphaTask, "--json"], opts)).out,
@@ -217,12 +218,11 @@ describe("eval (b): two factories, one blueprint, two repositories", () => {
     );
     // From neither checkout nor factory, `tasks` lists both factories.
     const all = await cli(["tasks"], { ...opts, cwd: home });
-    // The ticket column is between the id and the status, and both tasks have no key.
     expect(all.out).toMatch(
-      new RegExp(`${alphaTask} +completed {5}alpha-factory`),
+      new RegExp(`${alphaTask}  Change alpha  completed {5}alpha-factory`),
     );
     expect(all.out).toMatch(
-      new RegExp(`${betaTask} +waiting_gate {2}beta-factory`),
+      new RegExp(`${betaTask}  Change beta {3}waiting_gate {2}beta-factory`),
     );
     // --factory narrows it.
     const onlyBeta = await cli(

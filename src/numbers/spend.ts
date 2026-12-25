@@ -8,7 +8,7 @@
  *
  * A **merge** is read from where a factory records it: an accepted output of a stage whose
  * `result` is `merged` (`output.accepted`, written by a landing command such as
- * `factory/land/queue.mjs`, 789). The runtime itself asks no forge, so a factory without such
+ * `factory/land/queue.mjs`, 833). The runtime itself asks no forge, so a factory without such
  * a stage records no merge, and a task of it is never counted as merged. `deliver.synced` with the
  * outcome `merged` is the task's branch taking its target in, and is not read here.
  */
@@ -18,9 +18,11 @@ import {
   takeTurnCost,
   type SessionTotals,
 } from "../model/session-total.js";
+import type { TurnTime } from "../model/agent-time.js";
+import { turnTimeOf } from "./agent-time.js";
 import { CORRECTION_TYPE, correctionOf } from "./corrections.js";
 import type { NumbersEvent } from "./facts.js";
-import { fieldsOf, finiteOf, numberOf, textOf } from "./payload.js";
+import { fieldsOf, finiteOf, numberOf, takeName, textOf } from "./payload.js";
 import {
   emptySendBacks,
   foldSendBack,
@@ -31,6 +33,7 @@ import {
 /** Event types `foldTaskSpend` reads. Readers may fetch only these. */
 export const SPEND_EVENT_TYPES: readonly string[] = [
   "task.created",
+  "task.renamed",
   "session.configured",
   "session.started",
   "session.resumed",
@@ -41,8 +44,11 @@ export const SPEND_EVENT_TYPES: readonly string[] = [
   ...SEND_BACK_EVENT_TYPES,
 ];
 
-/** One agent turn that returned: when, who ran it, and what the log holds of its cost and time. */
-export interface TurnSpend {
+/**
+ * One agent turn that returned: when, who ran it, and what the log holds of its cost and time
+ * (`durationMs` and `toolMs`, each absent where the log does not say).
+ */
+export interface TurnSpend extends TurnTime {
   /** The id of the `turn.completed` event, which a correction names. */
   id?: string;
   /** The agent session it ran in, where the log's session events say. */
@@ -55,6 +61,8 @@ export interface TurnSpend {
   adapter?: string;
   /** What the turn's last correction says, else what its event names. */
   model?: string;
+  /** The stage the turn was for; absent where its event names none. */
+  stage?: string;
   visit?: number;
   /**
    * The turn's `usage` as the log holds it, read by `addTurnCost`; only a cost that was recorded
@@ -63,8 +71,6 @@ export interface TurnSpend {
   usage: unknown;
   /** How much more than its own share was recorded for the turn; absent when nothing was. */
   overUsd?: number;
-  /** How long the turn took, where the log says. */
-  durationMs?: number;
 }
 
 /** The pull request a task's delivery opened or updated last. */
@@ -79,6 +85,7 @@ export interface TaskSpend {
   taskId: string;
   /** The first line of the request, at most 200 characters. */
   title?: string;
+  /** The newest: `ofs run --name`, or `ofs rename` after it. */
   name?: string;
   ticket?: string;
   /** The automation whose poll trigger started the task; absent for a task somebody started. */
@@ -115,8 +122,7 @@ function foldCreated(task: TaskSpend, event: NumbersEvent): void {
   const payload = fieldsOf(event.payload);
   const request = textOf(payload["request"]);
   if (request !== undefined) task.title = titleOf(request);
-  const name = textOf(payload["name"]);
-  if (name !== undefined) task.name = name;
+  takeName(task, payload);
   const ticket = textOf(payload["ticket"]);
   if (ticket !== undefined) task.ticket = ticket;
   const automation = textOf(fieldsOf(payload["trigger"])["automation"]);
@@ -166,8 +172,9 @@ function foldTurn(task: TaskSpend, event: NumbersEvent): void {
     at,
     kind: textOf(payload["kind"]) ?? "stage",
     usage: payload["usage"],
+    ...turnTimeOf(payload),
   };
-  for (const key of ["id", "worker", "adapter", "model"] as const)
+  for (const key of ["id", "worker", "adapter", "model", "stage"] as const)
     if (event[key] !== undefined) turn[key] = event[key];
   const sessionKey = textOf(payload["sessionKey"]) ?? "";
   const session = task.sessions.current.get(sessionKey) ?? undefined;
@@ -175,8 +182,6 @@ function foldTurn(task: TaskSpend, event: NumbersEvent): void {
   takeShare(task, turn, sessionKey);
   const visit = numberOf(payload["visit"]);
   if (visit !== undefined) turn.visit = visit;
-  const durationMs = finiteOf(payload["durationMs"]);
-  if (durationMs !== undefined && durationMs >= 0) turn.durationMs = durationMs;
   task.turns.push(turn);
 }
 
@@ -206,6 +211,9 @@ export function foldTaskSpend(task: TaskSpend, event: NumbersEvent): TaskSpend {
   switch (event.type) {
     case "task.created":
       foldCreated(task, event);
+      break;
+    case "task.renamed":
+      takeName(task, event.payload);
       break;
     case "turn.completed":
       foldTurn(task, event);
@@ -254,6 +262,8 @@ export const SPEND_DEFINITIONS = {
     "1,000 divided by the cost for each merged pull request. Where that cost is a lower bound, this is an upper bound.",
   agentHours:
     "The time of every agent turn of the merged tasks (durationMs, tool calls included, waiting at a gate not), divided by the number of merged tasks. A turn whose time was not recorded adds none.",
+  agentTime:
+    "The time of every agent turn that returned in the range (durationMs, tool calls included, waiting at a gate not), of tasks that finished and of tasks that did not, judge turns included: the same turns the spend counts. Turns that ran side by side each count in full. It is the agents' time, not an estimate of how long a person would have taken. A turn whose time was not recorded adds none and is counted apart. The days are the calendar days on which a turn returned; the completed tasks are those that ended in the range.",
   mergedByWeek:
     "The cost for each merged pull request by the week the task finished in. A week in which none merged has no value.",
   mergedByAutomation:
