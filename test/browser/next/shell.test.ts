@@ -200,6 +200,9 @@ describe("by keyboard alone", () => {
   it("a page of another factory is opened from its group", async () => {
     await on(`/${factory("storefront")}/metrics`, async (page) => {
       const pages = pagesOf(page, "docs-site");
+      // The factories are drawn once the server has answered. Tab that has passed the sidebar by
+      // then comes to them only after a round of the window, which is more stops than `tabTo` takes.
+      await page.locator(".shell-head", { hasText: "docs-site" }).waitFor();
       // Its group is closed until its head is pressed, which closes the one that was open.
       expect(await pages.count()).toBe(0);
       await tabTo(page, "docs-site");
