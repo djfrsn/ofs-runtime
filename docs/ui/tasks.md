@@ -68,6 +68,14 @@ or at the tabs, no row comes, goes or changes its place and no count of a tab ch
 how many rows wait, and they are shown when the reader leaves. What the reader asks for (a tab, a filter, a search) is shown at once. A row's own
 words are always current.
 
+A task is found when it has every word typed, in any order; a part of a word is enough, and upper and
+lower case are alike. `failed deliver` finds the tasks that failed at the stage `deliver`. A hyphen, an
+underscore and a space in a task are alike: `stuck review`, `review stuck` and `stuck-review` all find
+`X-stuck-review`. Words typed with a hyphen between them must stand side by side, so `t-wj6` finds the
+task whose id begins so. Something in quotation marks is one phrase, found only as it is written:
+`"review loop"` does not find `review-loop`. The rule is one function, `searchFor` in
+[`search.ts`](../../app/src/pages/tasks/search.ts); **All tasks** uses it too.
+
 The same list over every factory of the machine is a page of its own, [All tasks](all-tasks.md).
 
 Only the rows near what is seen are in the document, so the list stays fast with thousands of tasks.
