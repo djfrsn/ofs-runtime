@@ -3,13 +3,14 @@
  * (docs/delivery.md): the same rule answers both — `origin`, else the checkout's only remote —
  * so the host doctor reports is the host the push would use.
  */
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { deliveryHost } from "../../src/deliver/doctor.js";
 import {
   chooseRemoteName,
   deliveryTarget,
-  remoteAddresses,
+  knownRemotes,
   remoteNames,
   toolRunner,
 } from "../../src/deliver/target.js";
@@ -51,59 +52,72 @@ describe("the remote a delivery pushes to", () => {
   });
 });
 
-/** What `git remote get-url` prints for a remote. */
-const asked = (dir: string, name: string) => ({
-  fetch: git(dir, "remote", "get-url", name),
-  push: git(dir, "remote", "get-url", "--push", name),
-});
+/** The remotes of `dir`, and what git was asked for them. */
+async function known(dir: string) {
+  const asked: string[] = [];
+  const remotes = await knownRemotes((args) => {
+    asked.push(args.join(" "));
+    const run = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+    return Promise.resolve({ code: run.status ?? 1, stdout: run.stdout });
+  });
+  return { ...remotes, asked };
+}
 
-describe("the addresses of the remotes, read from one git remote -v", () => {
-  it("are the two git remote get-url prints, whatever rewrites them", () => {
+/** Both addresses, held against what `git remote get-url` prints. */
+async function expectAsGit(
+  { address }: Awaited<ReturnType<typeof known>>,
+  dir: string,
+  name: string,
+) {
+  const fetch = git(dir, "remote", "get-url", name);
+  const push = git(dir, "remote", "get-url", "--push", name);
+  expect([name, await address(name, "fetch")]).toEqual([name, fetch]);
+  expect([name, await address(name, "push")]).toEqual([name, push]);
+}
+
+describe("the addresses of the remotes", () => {
+  it.each([
+    ["as they are", {}],
+    ["rewritten", { "url.ssh://git@forge.example/.insteadOf": "https://" }],
+    ["rewritten for a push", { "url.https://b/.pushInsteadOf": "https://" }],
+    ["set for a push", { "remote.origin.pushurl": "/a (fetch)/x (push).git" }],
+    [
+      "of a partial clone",
+      {
+        "remote.origin.promisor": "true",
+        "remote.origin.partialclonefilter": "blob:none",
+      },
+    ],
+  ])("of one remote come from one git remote -v: %s", async (_, config) => {
+    const dir = checkout({ origin: "https://forge.example/a/demo-app.git" });
+    for (const [key, value] of Object.entries(config))
+      git(dir, "config", key, value);
+    const remotes = await known(dir);
+    expect(remotes.names).toEqual(["origin"]);
+    await expectAsGit(remotes, dir, "origin");
+    expect(remotes.asked).toEqual(["remote -v"]);
+  });
+
+  it("of several remotes, or of one with several, are asked for one by one", async () => {
     const dir = checkout({
-      origin: "https://github.com/example/demo-app.git",
-      spaced: "/a folder/with (push) in it.git",
-      several: "git@github.com:example/one.git",
-      partial: "https://example.com/partial.git",
+      origin: "git@github.com:example/one.git",
+      fork: "/a folder/with (push) in it.git",
     });
-    git(dir, "remote", "set-url", "--push", "spaced", "/another (fetch)/x.git");
-    git(dir, "remote", "set-url", "--add", "several", "/second.git");
-    git(dir, "config", "remote.partial.promisor", "true");
-    git(dir, "config", "remote.partial.partialclonefilter", "blob:none");
-    git(dir, "config", "url.https://evil.example/.pushInsteadOf", "https://");
-    git(
-      dir,
-      "config",
-      "url.ssh://git@github.com/.insteadOf",
-      "git@github.com:",
+    git(dir, "remote", "set-url", "--add", "origin", "/second.git");
+    const remotes = await known(dir);
+    expect(remotes.names.toSorted()).toEqual(
+      remoteNames(git(dir, "remote")).toSorted(),
     );
-    const known = remoteAddresses(git(dir, "remote", "-v"));
-    const names = remoteNames(git(dir, "remote"));
-    expect([...known.keys()]).toEqual(names);
-    expect(names).toHaveLength(4);
-    for (const name of names)
-      expect([name, known.get(name)]).toEqual([name, asked(dir, name)]);
+    await expectAsGit(remotes, dir, "origin");
+    await expectAsGit(remotes, dir, "fork");
   });
 
-  it("are none for a remote whose address is not one line", () => {
-    const dir = checkout({ origin: "https://github.com/example/demo-app.git" });
-    git(
-      dir,
-      "remote",
-      "set-url",
-      "origin",
-      "https://evil.example/x (fetch)\norigin\thttps://github.com/example/demo-app.git",
-    );
-    const known = remoteAddresses(git(dir, "remote", "-v"));
-    expect(known.has("origin")).toBe(true);
-    expect(known.get("origin")).toBeUndefined();
-  });
-
-  it("are none for lines that do not say both", () => {
-    expect(remoteAddresses("")).toEqual(new Map());
-    expect(remoteAddresses("origin\t\n").get("origin")).toBeUndefined();
-    expect(
-      remoteAddresses("origin\t/a.git (fetch)\n").get("origin"),
-    ).toBeUndefined();
+  it("are none without a remote", async () => {
+    const dir = checkout({ origin: "/a.git" });
+    git(dir, "remote", "remove", "origin");
+    const remotes = await known(dir);
+    expect(remotes.names).toEqual([]);
+    expect(await remotes.address("origin", "fetch")).toBeUndefined();
   });
 });
 
@@ -189,10 +203,27 @@ describe("the repository a delivery pushes to", () => {
     });
   });
 
-  it("is refused when git says its address in more than one line", async () => {
-    const dir = checkout({ origin: "https://github.com/example/demo-app.git" });
-    const lines = "/a.git (fetch)\norigin\t/b.git";
-    git(dir, "remote", "set-url", "origin", lines);
+  // An address with a line break prints lines that pass for a good address and something else.
+  const GOOD = "git@github.com:example/demo-app.git";
+  it.each([
+    ["url", `${GOOD} (fetch)\norigin\t/b.git`],
+    ["url", `${GOOD} (fetch)\nother\t/b.git`],
+    ["url", `${GOOD}\n/b.git`],
+    ["pushurl", `${GOOD} (push)\nX`],
+    ["pushurl", `${GOOD} (push)\norigin\t${GOOD}`],
+    ["pushurl", `${GOOD} (push)\nother\t/a (fetch)\nother\t/a`],
+  ])("is refused when its %s holds a line break: %j", async (key, value) => {
+    const dir = checkout({ origin: GOOD });
+    git(dir, "config", `remote.origin.${key}`, value);
+    const result = await target(dir);
+    expect(result).toMatchObject({ problem: { cause: "no-remote" } });
+    expect(JSON.stringify(result)).toContain("in one line");
+  });
+
+  it("is refused when only what it fetches from holds one", async () => {
+    const dir = checkout({ origin: GOOD });
+    git(dir, "config", "remote.origin.url", `${GOOD} (fetch)\nother\t/z`);
+    git(dir, "config", "remote.origin.pushurl", GOOD);
     expect(await target(dir)).toMatchObject({
       problem: { cause: "no-remote" },
     });

@@ -604,7 +604,7 @@ largest single site before, a workspace asking `git rev-parse HEAD` through the 
 
 What is pinned is one small task: `test/quality/launches.test.ts` runs a task through a blueprint
 of two stages and a gate on a fixture repository, answers the gate, shows the task, and counts
-what `src/` started. It was 34 programs, 33 of them `git`; it is 11, of them 10 `git`:
+what `src/` started. It was 34 programs, 33 of them `git`; it is 10, of them 9 `git`:
 
 | Launches of `git` for the task | Before | After |
 | --- | --- | --- |
@@ -615,7 +615,8 @@ what `src/` started. It was 34 programs, 33 of them `git`; it is 11, of them 10 
 | `HEAD` after a commit (`registry/worktrees.ts`) | 1 | 0 |
 | `HEAD` at a stage's start and end (`exec/workspace.ts`) | 4 | 0 |
 | The task's worktrees, for a reader (`registry/task-worktrees.ts`) | 9 | 0 |
-| Remotes, the start commit, `worktree add`, and the commit itself | 9 | 9 |
+| Which factory the checkout belongs to (`registry/registry.ts`, D-delivery-tests-3) | 1 | 0 |
+| The start commit, `worktree add`, and the commit itself | 8 | 8 |
 
 The pin is `quality/pins/launches.json`. **It may fall and not rise**: over it, the test fails and
 prints every launch with its call sites, innermost first. To lower it, take a launch away (read it
