@@ -669,11 +669,13 @@ the request's first statement as plain text.
   tags and comments, rules, and lines that hold only addresses, code or pictures. The marks of a
   heading, a list or a quotation at the start of a line are taken off, and so are those of bold,
   italic, links and code.
-- The statement ends with its first sentence, or with its line; a line that goes on in lower case on
-  the next one is one line, unless it is a heading. The full stop or colon at its end is left out.
+- The statement ends with its first sentence, or with its line; a line that goes on in words and
+  in lower case on the next one is one line, unless it is a heading. The full stop or colon at its end is left out.
 - A sentence that says who asked (it begins with "asked for by", "asked by", "requested by",
   "reported by" or "suggested by") is passed over; when it has a colon, what follows the colon is
   taken.
+- A line or a sentence of one word, such as "Summary", "Context:" or "Hi!", is passed over when
+  something after it can be the name.
 - It is at most 80 characters: a longer one is cut after a word and ends in `…`.
 
 So "`## The **login** fails`" gives `The login fails`. A request with nothing to take, such as an
@@ -1305,13 +1307,13 @@ takes every task of the factory that has not ended and has a git worktree, and s
 
 ```console
 $ ofs meets --factory web-factory
-t-k3m9qa  0.2.5-2  running
+t-k3m9qa  0.2.5-2 Fix the cart  running
   merges with main (1f2e3d4c5b6a); uncommitted work counted
-  conflicts with t-p7w2dn (0.2.5-3) once one of them has landed: src/cart.ts
-t-p7w2dn  0.2.5-3  waiting_gate
+  conflicts with t-p7w2dn (0.2.5-3 Count the items) once one of them has landed: src/cart.ts
+t-p7w2dn  0.2.5-3 Count the items  waiting_gate
   merges with main (1f2e3d4c5b6a)
-  conflicts with t-k3m9qa (0.2.5-2) once one of them has landed: src/cart.ts
-t-a1b2c3  0.2.5-4  running
+  conflicts with t-k3m9qa (0.2.5-2 Fix the cart) once one of them has landed: src/cart.ts
+t-a1b2c3  0.2.5-4 Show the total  running
   has changed nothing yet
 ```
 

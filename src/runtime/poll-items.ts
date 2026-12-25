@@ -39,10 +39,8 @@ function itemOf(line: string): PollItem | string {
     return `\`key\` is longer than ${MAX_KEY_CHARS} characters`;
   if (!filled(request)) return "`request` is not a non-empty string";
   const item: PollItem = { key, request };
-  if (title !== undefined) {
-    if (!isString(title)) return "`title` is not a string";
-    item.title = title;
-  }
+  // A title only names the task, so one that is no text is left out and stops nothing.
+  if (isString(title)) item.title = title;
   if (ticket !== undefined) {
     if (!isString(ticket)) return "`ticket` is not a string";
     item.ticket = ticket;

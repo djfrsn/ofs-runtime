@@ -25,6 +25,15 @@ describe("poll items", () => {
     expect(pollItems("")).toEqual({ items: [] });
   });
 
+  it.each(["null", "5"])(
+    "leaves out the title %s and keeps the item",
+    (title) => {
+      expect(pollItems(`{"key":"k","request":"r","title":${title}}\n`)).toEqual(
+        { items: [{ key: "k", request: "r" }] },
+      );
+    },
+  );
+
   it.each([
     ["not json", "it is not JSON"],
     ["[1]", "it is not a JSON object"],
@@ -34,7 +43,6 @@ describe("poll items", () => {
       "`key` is longer than 256 characters",
     ],
     ['{"key":"k","request":" "}', "`request` is not a non-empty string"],
-    ['{"key":"k","request":"r","title":5}', "`title` is not a string"],
     ['{"key":"k","request":"r","ticket":5}', "`ticket` is not a string"],
     [
       '{"key":"k","request":"r","criteria":"one"}',

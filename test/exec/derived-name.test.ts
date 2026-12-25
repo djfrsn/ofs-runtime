@@ -49,6 +49,27 @@ describe("the name derived from a request", () => {
     ["```sh\nnpm test\n```\n\nFix login", "Fix login"],
     ["<!-- a note\nof two lines -->\n---\nFix login", "Fix login"],
     ["![a picture](https://example.test/a.png)\nFix login", "Fix login"],
+    [
+      "Fix the login page\nhttps://example.test/issues/42",
+      "Fix the login page",
+    ],
+    [
+      "Fix the login page\nhttps://example.test/a\nand more",
+      "Fix the login page",
+    ],
+    // A label or a greeting, unless there is nothing else.
+    ["## Summary\n\nThe login fails. It says 401.", "The login fails"],
+    ["Context:\nThe login fails", "The login fails"],
+    ["**Problem**\n\nThe login fails", "The login fails"],
+    ["Hi! Please fix login. Thanks!", "Please fix login"],
+    ["Refactor\n\nhttps://example.test/a", "Refactor"],
+    ["Refactor. https://example.test/a", "Refactor"],
+    ["\u4fee\u590d\u767b\u5f55\n\nMore about it.", "\u4fee\u590d\u767b\u5f55"],
+    // Names of files that look like marks.
+    [
+      "Move __init__.py and delete *.log and *.tmp files",
+      "Move __init__.py and delete *.log and *.tmp files",
+    ],
     // Who asked is not what for.
     ["Asked for by the owner on 2026-12-25. Show a title.", "Show a title"],
     ["Asked for by the owner.\n\nShow a title.", "Show a title"],
@@ -81,6 +102,8 @@ describe("the name derived from a request", () => {
     "---",
     "42.",
     "Asked for by the owner.",
+    "Asked for by the owner. https://example.test/a",
+    "Asked for by the owner: https://example.test/a",
   ])("of %j is none", (request) => {
     expect(derivedName(request)).toBeUndefined();
   });

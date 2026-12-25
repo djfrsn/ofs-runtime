@@ -5,9 +5,11 @@
  * 1. Lines without words are passed over: blank ones, HTML comments, blocks of code between
  *    fences, rules, and lines that hold only addresses, code, pictures or HTML tags.
  * 2. The first line with words begins the statement, without the marks of a heading, a list or a
- *    quotation. The line after it belongs to it only when it goes on in lower case, a wrapped line, and never to a heading.
+ *    quotation. The line after it belongs to it only when it has words too and goes on in lower
+ *    case, a wrapped line, and never to a heading.
  * 3. A sentence that says who asked ("Asked for by the owner on Monday.") is passed over when
- *    more follows it. After a colon in it, what follows the colon is taken.
+ *    more follows it. After a colon in it, what follows the colon is taken. A line or a sentence
+ *    of one word ("Summary", "Hi!") is the name only when nothing after it can be.
  * 4. The statement ends with its first sentence, and loses its closing full stop or colon.
  * 5. One longer than 80 characters is cut after a word and ends in an ellipsis.
  */
@@ -33,13 +35,16 @@ const LINE_MARK = /^(?:>\s*|#{1,6}\s+|[-*+]\s+|\d{1,4}[.)]\s+|\[[ xX]\]\s+)/;
 const PICTURE = /!\[[^\]]*\]\([^)\s]*\)/g;
 const LINK = /\[([^[\]]+)\]\([^()\s]*\)/g;
 const ADDRESS = /<?\bhttps?:\/\/\S+/gi;
-const STRONG = /(\*\*|__|~~)(?=\S)(.+?)\1/g;
+/** Not the marks of a file's name: `__init__.py`, `*.log`. */
+const STRONG = /(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1(?!\.?[\p{L}\p{N}])/gu;
 const EMPHASIS =
-  /(?<![\p{L}\p{N}*_])([*_])(?=[^\s*_])([^*_]+)\1(?![\p{L}\p{N}*_])/gu;
+  /(?<![\p{L}\p{N}*_])([*_])(?=[^\s*_])([^*_]+)(?<=\S)\1(?![\p{L}\p{N}*_])/gu;
 /** The end of a sentence: its mark, perhaps a closing quote, and then a space. */
 const SENTENCE_END = /[.!?]["”’»)]*\s/g;
 /** Words that hold a full stop and end no sentence. */
 const ABBREVIATION = /(?:^|[\s(])(?:e\.g|i\.e|cf|vs|approx)\.$/i;
+/** A label or a greeting: one word, in a script that puts spaces between words. */
+const ONE_WORD = /^\p{Script=Latin}+[.:!]?$/u;
 /** Who asked, which is not what for. */
 const WHO_ASKED = /^(?:asked(?: for)?|requested|reported|suggested) by\b/i;
 
@@ -87,7 +92,8 @@ function* statements(request: string): Generator<string> {
   let open = "";
   let heading = false;
   for (const line of linesOf(request)) {
-    if (open !== "" && !heading && /^\p{Ll}/u.test(line)) {
+    const goesOn = /^\p{Ll}/u.test(line) && hasWords(line);
+    if (open !== "" && !heading && goesOn) {
       if (open.length < READ_MAX) open += ` ${line.slice(0, READ_MAX)}`;
       continue;
     }
@@ -115,13 +121,15 @@ function unquoted(text: string): string {
   return inside === undefined ? text : inside.trim();
 }
 
-/** The first sentence that says more than who asked; empty when there is none in `text`. */
+/** The first sentence that says more than one word or who asked; empty when only the latter is there. */
 function toldBy(text: string): string {
   const [sentence, rest] = splitSentence(text);
+  if (ONE_WORD.test(sentence) && hasWords(rest)) return toldBy(rest);
   if (!WHO_ASKED.test(sentence)) return sentence;
   const colon = /:\s+/.exec(sentence);
-  if (colon === null) return rest === "" ? "" : toldBy(rest);
-  return sentence.slice(colon.index + colon[0].length);
+  if (colon === null) return hasWords(rest) ? toldBy(rest) : "";
+  const said = sentence.slice(colon.index + colon[0].length);
+  return hasWords(said) ? said : "";
 }
 
 /** `text` without the marks of Markdown; a span of code keeps its text. */
@@ -159,9 +167,11 @@ function cut(text: string): string {
 /** The name `request` gives its task; undefined when it says nothing a name can be made of. */
 export function derivedName(request: string): string | undefined {
   const oneLine = new RegExp(NOT_ONE_LINE.source, "gu");
+  let word: string | undefined;
   for (const statement of statements(request)) {
     const name = plainSentence(statement.replace(oneLine, " "));
-    if (/\p{L}/u.test(name)) return cut(name);
+    if (ONE_WORD.test(name)) word ??= name;
+    else if (/\p{L}/u.test(name)) return cut(name);
   }
-  return undefined;
+  return word === undefined ? undefined : cut(word);
 }

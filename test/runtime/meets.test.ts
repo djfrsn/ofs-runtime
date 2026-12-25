@@ -58,12 +58,12 @@ describe("ofs meets, the open tasks with each other", () => {
       s.ids
         .map((id, n) => {
           const other = [b, a][n];
-          const row = `${id}  K-${n}  waiting_gate\n`;
+          const row = `${id}  K-${n} change ${n}  waiting_gate\n`;
           if (n === 3) return `${row}  has changed nothing yet\n`;
           const met =
             other === undefined
               ? ""
-              : `  conflicts with ${other} (K-${1 - n}) once one of them has landed: lines.txt\n`;
+              : `  conflicts with ${other} (K-${1 - n} change ${1 - n}) once one of them has landed: lines.txt\n`;
           return `${row}  merges with main (${tip})\n${met}`;
         })
         .join(""),
@@ -108,7 +108,7 @@ describe("ofs meets, the open tasks with each other", () => {
     const { out } = await s.ofs(["meets"]);
     expect(out).toMatch(/conflicts with main \(\w{12}\) already: lines\.txt\n/);
     expect(out).toContain(
-      `not compared with ${b} (K-1): neither merges with main now\n`,
+      `not compared with ${b} (K-1 change 1): neither merges with main now\n`,
     );
   });
 
