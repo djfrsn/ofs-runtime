@@ -562,6 +562,28 @@ whole suite themselves 0 times.
   hold) cost a second clean gate of 98 s on the same commit. The wording is to be checked before
   the gate runs, not after.
 
+## A second factory on another machine
+
+This repository's factory also runs on a second machine beside the first. That machine reads the
+factory from a local branch that is never pushed
+([config.md](config.md#where-a-factory-is-read-from)) and differs from `main` in two things:
+
+- **The automations `self-healing`, `after-landing` and `issues` stay on the first machine.** Each
+  has `enabled: false` on the branch. None of them claims an item before it starts a task, and a
+  runtime knows only from its own event log what was started, so two machines would each start the
+  same task ([execution.md](execution.md#work-sources-and-the-claim)).
+- **Landing stays on the first machine.** One landing checks at a time, but the slot that keeps
+  this is a file on one machine and does not reach another ([delivery.md](delivery.md#landing-on-the-factorys-own-check)).
+  On the branch the two `land` edges of the stage `ship` say `end`: a task ends there with its
+  pull request open, to be landed from the first machine. Nothing hands it over: the stage `land`
+  there starts only for that machine's own tasks.
+
+Each machine has its own sign-ins for the agents and for the forge; the runtime signs nobody in.
+
+A coding agent that reaches the second machine over SSH runs `ofs` with `CLAUDECODE=1` set. SSH
+does not by default carry the variables by which the runtime knows that an agent runs a command
+([cli.md](cli.md#who-can-answer-a-gate)), and without one a command in a terminal counts as a person's.
+
 ## Not run
 
 - No gate in this record was answered by a person at a terminal.
