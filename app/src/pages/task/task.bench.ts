@@ -77,6 +77,17 @@ export const BENCH: PageBench = new Map([
       ...COMMAND_STATES.runningGiven,
     },
   ],
+  [
+    "rename",
+    { name: "Running: a person renames it", ...COMMAND_STATES.renamed },
+  ],
+  [
+    "rename-refused",
+    {
+      name: "Running: a name the server refuses",
+      ...COMMAND_STATES.renameRefused,
+    },
+  ],
   ["resumed", { name: "Running on, after a gate", ...EARLY_STATES.resumed }],
   ["queued", { name: "Queued: the runner is offline", ...STATES.queued }],
   [

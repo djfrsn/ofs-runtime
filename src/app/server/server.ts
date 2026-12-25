@@ -44,6 +44,7 @@ import {
   newActToken,
   READ_ONLY,
   sessionOf,
+  starterOf,
 } from "./session.js";
 import { startedBy } from "./started-by.js";
 import { FactoryStores } from "./stores.js";
@@ -184,7 +185,10 @@ async function createApp(
       taskRights(
         stores,
         stores.machine,
-        actsOf(c.get("identity"), readOnly),
+        {
+          acts: actsOf(c.get("identity"), readOnly),
+          starter: starterOf(c.get("identity"), readOnly),
+        },
         c.req.param("task"),
       ),
     ),

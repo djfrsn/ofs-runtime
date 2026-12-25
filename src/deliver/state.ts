@@ -16,6 +16,8 @@ export const DELIVER_LOG_TYPES = [
   // The task a task is on top of is recorded with `task.created`, so one read of the log by type
   // answers everything a reader shows about a delivery (docs/delivery.md).
   "task.created",
+  // The newest name of the task, for the same read.
+  "task.renamed",
   "deliver.started",
   "deliver.pushed",
   "deliver.pull_request",
@@ -45,12 +47,20 @@ export interface TaskLabels {
   name?: string;
 }
 
-/** The ticket key and the name of the task (`ofs run --ticket`, `--name`), from `task.created`. */
+/** The event types `taskLabels` reads. */
+export const LABEL_LOG_TYPES = ["task.created", "task.renamed"] as const;
+
+/**
+ * The ticket key and the name of the task: both from `task.created` (`ofs run --ticket`,
+ * `--name`), the name from the last `task.renamed` (`ofs rename`) when there is one.
+ */
 export function taskLabels(events: readonly OfsEvent[]): TaskLabels {
   const out: TaskLabels = {};
   const created = events.find((event) => event.type === "task.created");
   if (created?.type !== "task.created") return out;
-  const { ticket, name } = created.payload;
+  const { ticket } = created.payload;
+  const renamed = events.findLast((event) => event.type === "task.renamed");
+  const { name } = (renamed ?? created).payload;
   if (ticket !== undefined) out.ticket = ticket;
   if (name !== undefined) out.name = name;
   return out;

@@ -1,7 +1,7 @@
 /**
  * A task's friendly name (`ofs run --name`, D-names-1): where it is shown and returned, what a
  * task without one looks like, the names that are refused, and `ofs gates` with its older name
- * `ofs inbox`.
+ * `ofs inbox`. And `ofs rename`, which changes it later.
  */
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -15,7 +15,16 @@ import type {
 } from "../../src/ui/server/api-types.js";
 import { startAppServer } from "../../src/app/server/server.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
-import { parseJson, personEnv, taskIdFrom, useTemp } from "./helpers.js";
+import { logOf } from "../review/helpers.js";
+import { FakeAgent, scriptTable } from "../../src/exec/fake-agent.js";
+import {
+  cli,
+  parseJson,
+  personEnv,
+  sampleRules,
+  taskIdFrom,
+  useTemp,
+} from "./helpers.js";
 import {
   KEY,
   scratchHome,
@@ -143,6 +152,134 @@ describe("a task started with --name", () => {
     expect(run.code).toBe(2);
     expect(run.err).toContain(why);
     expect(await out(s, "tasks", "--json")).toBe("[]\n");
+  });
+});
+
+const nameIn = async (s: Scratch, id: string) => {
+  const rows = parseJson(z.array(Listed), await out(s, "tasks", "--json"));
+  const shown = parseJson(Named, await out(s, "show", id, "--json"));
+  return [rows.find((t) => t.id === id)?.name, shown.name];
+};
+const renames = async (s: Scratch, id: string) =>
+  (await logOf(s.home, id))
+    .filter(({ type }) => type === "task.renamed")
+    .map(({ payload }) => payload);
+
+describe("ofs rename", () => {
+  it.each(["waiting_gate", "cancelled"])(
+    "changes the name of a task that is %s, and an empty one takes it away",
+    async (status) => {
+      const s = await scratchHome(temp, "rename");
+      const id = await startNamed(s, "--ticket", KEY);
+      if (status === "cancelled") await out(s, "cancel", id);
+      const before = await logOf(s.home, id);
+      const kept = async () => ({
+        ...parseJson(
+          z.object({ ticket: z.string(), status: z.string() }),
+          await out(s, "show", id, "--json"),
+        ),
+        ...z
+          .object({ branch: z.string() })
+          .parse((await logOf(s.home, id))[0]?.payload),
+      });
+      const asStarted = { ticket: KEY, status, branch: `ofs/${KEY}-${id}` };
+      expect(await kept()).toEqual(asStarted);
+
+      expect(await out(s, "rename", id, " Fix the sign-in ")).toBe(
+        `task ${id} "Fix the sign-in" (ticket ${KEY}) in ${s.factory} has its new name\n`,
+      );
+      expect(await nameIn(s, id)).toEqual([
+        "Fix the sign-in",
+        "Fix the sign-in",
+      ]);
+      expect(await out(s, "show", id)).toContain("  name: Fix the sign-in\n");
+      expect(await out(s, "log", id)).toContain(
+        'task renamed "Fix the sign-in" by',
+      );
+      // The ticket, the branch it names and the status stay as they are.
+      expect(await kept()).toEqual(asStarted);
+
+      // Given twice, it writes nothing more.
+      expect(await out(s, "rename", id, "Fix the sign-in")).toContain(
+        "already has this name: nothing was changed",
+      );
+      expect(await out(s, "rename", id, "")).toContain("has no name any more");
+      expect(await out(s, "rename", id, "  ")).toContain(
+        "no name to take away",
+      );
+      expect(await nameIn(s, id)).toEqual([undefined, undefined]);
+      expect(await out(s, "log", id)).toContain("task name taken away by");
+
+      const who = {
+        by: "human",
+        channel: "cli",
+        interactive: expect.any(Boolean),
+        actor: expect.objectContaining({ kind: "person", via: "cli" }),
+      };
+      expect(await renames(s, id)).toEqual([
+        { ...who, name: "Fix the sign-in" },
+        who,
+      ]);
+      expect(await logOf(s.home, id)).toHaveLength(before.length + 2);
+    },
+  );
+
+  it("changes the name of a task while an agent works on it, and the run goes on", async () => {
+    const s = await scratchHome(temp, "rename-running");
+    const script = scriptTable(sampleRules());
+    const Shown = z.looseObject({ name: z.string(), status: z.string() });
+    const during: z.infer<typeof Shown>[] = [];
+    const run = await cli(
+      ["run", "the login fails", "--factory", s.factory, "--name", NAME],
+      {
+        home: s.home,
+        cwd: s.home,
+        driverFactory: () =>
+          new FakeAgent(async (turn) => {
+            if (turn.meta.stage === "implement") {
+              const id = turn.sessionKey.split(":")[0] ?? "";
+              await out(s, "rename", id, "While it runs");
+              const shown = await out(s, "show", id, "--json");
+              during.push(parseJson(Shown, shown));
+            }
+            return script(turn);
+          }),
+      },
+    );
+    expect(run.code, run.err).toBe(0);
+    expect(during).toEqual([
+      expect.objectContaining({ name: "While it runs", status: "running" }),
+    ]);
+    const id = taskIdFrom(run.out);
+    expect(await nameIn(s, id)).toEqual(["While it runs", "While it runs"]);
+    expect(await renames(s, id)).toHaveLength(1);
+  });
+
+  it("is an agent's too, with no rule in the config, and refuses what --name refuses", async () => {
+    const s = await scratchHome(temp, "rename-agent");
+    const id = await startNamed(s);
+    const agent = await cli(["rename", id, "By an agent"], {
+      home: s.home,
+      env: { CLAUDECODE: "1", OFS_ACTOR: "" },
+    });
+    expect(agent.code, agent.err).toBe(0);
+    expect(await renames(s, id)).toEqual([
+      expect.objectContaining({
+        name: "By an agent",
+        by: "agent",
+        actor: expect.objectContaining({ kind: "agent" }),
+      }),
+    ]);
+    for (const [name, why] of [
+      ["two\nlines", "name: a name is one line"],
+      ["x".repeat(101), "name: a name is at most 100 characters"],
+    ] as const) {
+      const run = await s.run(["rename", id, name]);
+      expect(run.code).toBe(2);
+      expect(run.err).toContain(why);
+    }
+    expect((await s.run(["rename", "t-none", "x"])).code).not.toBe(0);
+    expect(await renames(s, id)).toHaveLength(1);
   });
 });
 

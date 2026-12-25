@@ -22,6 +22,7 @@ import {
   SideCard,
   SideTabs,
 } from "./record.tsx";
+import type { Rename } from "./record-name.tsx";
 import { LONG, TASKS, UNBROKEN } from "./samples.ts";
 import { Text } from "./text.tsx";
 
@@ -40,7 +41,7 @@ const facts = (
 
 /** The tabs of a side card, with the one that is chosen kept as a page keeps it. */
 function Tabs({ name }: { readonly name: string }) {
-  const [shown, setShown] = useHeld("facts");
+  const [shown, setShown] = useHeld<"facts" | "later">("facts");
   return (
     <SideCard>
       <SideTabs
@@ -56,6 +57,30 @@ function Tabs({ name }: { readonly name: string }) {
   );
 }
 
+/** The pencil of a head, whose field takes what is written and saves nothing. */
+const renaming = (
+  so: { open?: string; sending?: boolean; refused?: string } = {},
+): Rename => ({
+  label: "Rename",
+  may: true,
+  value: "search-index",
+  without: "Rebuild the search index",
+  sending: so.sending === true,
+  refused: so.refused,
+  save: (_name, saved) => saved(),
+  ...(so.open !== undefined && { open: so.open }),
+});
+
+const Renaming = (props: { readonly rename: Rename }) => (
+  <RecordHead
+    back={{ text: "Tasks", to: TASKS }}
+    title="search-index"
+    rename={props.rename}
+    marks={<Chip text="Manual" />}
+    facts="Started by sam in a terminal · 18m ago"
+  />
+);
+
 const RECORD_STATES: readonly BenchState[] = [
   {
     name: "head",
@@ -63,7 +88,7 @@ const RECORD_STATES: readonly BenchState[] = [
       <RecordHead
         back={{ text: "Tasks", to: TASKS }}
         title="search-index"
-        rename="Rename"
+        rename={renaming()}
         marks={
           <>
             <StatusPill state="warn" word="Waiting on you" bare />
@@ -71,6 +96,27 @@ const RECORD_STATES: readonly BenchState[] = [
           </>
         }
         facts="Started by sam in a terminal · 18m ago"
+      />
+    ),
+  },
+  {
+    name: "head, renaming",
+    draw: () => <Renaming rename={renaming({ open: "Search index" })} />,
+  },
+  {
+    name: "head, renaming: saving",
+    draw: () => (
+      <Renaming rename={renaming({ open: "Search index", sending: true })} />
+    ),
+  },
+  {
+    name: "head, renaming: refused",
+    draw: () => (
+      <Renaming
+        rename={renaming({
+          open: UNBROKEN,
+          refused: "a name is at most 100 characters, and this one has 104",
+        })}
       />
     ),
   },

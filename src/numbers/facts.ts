@@ -9,7 +9,7 @@ import {
 } from "../model/agent-time.js";
 import { turnTimeOf } from "./agent-time.js";
 import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
-import { fieldsOf, numberOf, textOf } from "./payload.js";
+import { fieldsOf, numberOf, takeName, textOf } from "./payload.js";
 import {
   emptySendBacks,
   foldSendBack,
@@ -56,6 +56,7 @@ export function isTerminalStatus(
 /** Event types that change a number of `TaskFacts`. Readers may fetch only these. */
 export const FACT_EVENT_TYPES: readonly string[] = [
   "task.created",
+  "task.renamed",
   "step.committed",
   "task.cancelled",
   "task.retried",
@@ -105,7 +106,7 @@ export interface TaskFacts {
    * reader built on the index has it without a second read of the log.
    */
   ticket?: string;
-  /** The friendly name of the task, from `task.created` (`ofs run --name`); folded as the key is. */
+  /** The friendly name of the task (`ofs run --name`, `ofs rename`), the newest; folded as the key is. */
   name?: string;
   /**
    * The poll trigger that started the task, from `task.created`: its automation and the key of the
@@ -165,8 +166,7 @@ function foldTaskCreated(facts: TaskFacts, event: NumbersEvent): void {
   const payload = fieldsOf(event.payload);
   const ticket = textOf(payload["ticket"]);
   if (ticket !== undefined) facts.ticket = ticket;
-  const name = textOf(payload["name"]);
-  if (name !== undefined) facts.name = name;
+  takeName(facts, payload);
   const trigger = fieldsOf(payload["trigger"]);
   const automation = textOf(trigger["automation"]);
   if (automation !== undefined)
@@ -221,6 +221,9 @@ export function foldTaskFacts(
   switch (event.type) {
     case "task.created":
       foldTaskCreated(facts, event);
+      break;
+    case "task.renamed":
+      takeName(facts, event.payload);
       break;
     case "step.committed": {
       const status = fieldsOf(event.payload)["status"];

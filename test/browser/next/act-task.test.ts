@@ -77,6 +77,80 @@ const logged = async (s: Scratch, type: string) =>
 const SAM = { kind: "person", name: "sam", via: "control-room" };
 const CONTINUE = "Continue on the new definition";
 
+/** The tab beside the task that is open. */
+const besideIs = (page: Page, name: string) =>
+  expect
+    .poll(() => page.getByRole("tab", { name }).getAttribute("aria-selected"))
+    .toBe("true");
+
+describe("the name of a task and the tab beside it, by clicks", () => {
+  it("a new name is in the title, the top bar, the sidebar and the list of tasks without a reload; Escape leaves it", async () => {
+    const s = await scratchTask("click-rename", "gate");
+    await onTask(s, async ({ page, changing, errors }) => {
+      const title = page.locator("main h1");
+      const pencil = page.getByRole("button", { name: "Rename the task" });
+      // The page is drawn: until then its title is the task's id.
+      await pencil.waitFor();
+      const before = await title.innerText();
+      const field = page.getByRole("textbox", { name: "Rename the task" });
+      // A reload would take this mark away.
+      await page.evaluate("window.notLoadedAgain = true");
+
+      await pencil.click();
+      await field.fill("Never saved");
+      await page.keyboard.press("Escape");
+      await field.waitFor({ state: "detached" });
+      expect(await title.innerText()).toBe(before);
+      expect(changing).toEqual([]);
+
+      await pencil.click();
+      await field.fill("Fix the sign-in");
+      await page.keyboard.press("Enter");
+      await field.waitFor({ state: "detached" });
+      expect(await title.innerText()).toBe("Fix the sign-in");
+      const crumbs = page.getByRole("navigation", { name: "Where you are" });
+      expect(await crumbs.innerText()).toContain("Fix the sign-in");
+      const sidebar = page.locator(".shell-sidebar");
+      expect(await sidebar.innerText()).toContain("Fix the sign-in");
+      await shot(page, "renamed");
+      await page.locator(".ofs-record-page-back").click();
+      await expect.poll(() => main(page)).toContain("Fix the sign-in");
+      expect(await page.evaluate("window.notLoadedAgain")).toBe(true);
+      expect(changing).toEqual([`POST ${TASK_ACT_PATH}/rename`]);
+      expect(errors).toEqual([]);
+    });
+    expect(await logged(s, "task.renamed")).toEqual([
+      expect.objectContaining({
+        name: "Fix the sign-in",
+        channel: "control-room",
+        actor: SAM,
+      }),
+    ]);
+  });
+
+  it("a reload, a copied address and the way back keep the tab beside the task", async () => {
+    const s = await scratchTask("click-side", "gate");
+    await onTask(s, async ({ page }) => {
+      await besideIs(page, "Metadata");
+      const bare = page.url();
+      await page.getByRole("tab", { name: "Artifacts" }).click();
+      await besideIs(page, "Artifacts");
+      const copied = page.url();
+      expect(copied).toBe(`${bare}?side=artifacts`);
+      await page.reload();
+      await besideIs(page, "Artifacts");
+      await page.getByRole("tab", { name: "Metadata" }).click();
+      await besideIs(page, "Metadata");
+      expect(page.url()).toBe(bare);
+      await page.goBack();
+      await besideIs(page, "Artifacts");
+      const other = await page.context().newPage();
+      await other.goto(copied);
+      await besideIs(other, "Artifacts");
+    });
+  });
+});
+
 describe("a person's commands for a task, by clicks", () => {
   it("a held task goes on after one click, as the person who started the control room", async () => {
     const s = await scratchTask("click-accept", "held");

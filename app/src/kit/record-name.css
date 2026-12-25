@@ -1,0 +1,58 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/record.css";
+
+/* The name while it is written: in the place of the name, as wide as the column. */
+.ofs-record-name-form {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: var(--ofs-space-1);
+}
+
+.ofs-record-name-form > .kit-input {
+  font: var(--ofs-text-section-title);
+  font-weight: var(--ofs-text-page-title-weight);
+}
+
+.ofs-record-page-name:has(> .ofs-record-name-form) {
+  width: 100%;
+}
+
+/* A place a hand can press, with the design's small pencil in it. */
+.ofs-record-name-edit {
+  display: inline-flex;
+  width: var(--ofs-size-hit);
+  height: var(--ofs-size-hit);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: transparent;
+  color: var(--ofs-ink-quiet);
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-record-name-edit > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+}
+
+.ofs-record-name-edit:not([aria-disabled="true"]):is(
+  :hover,
+  [data-popup-open],
+  [data-force="hover"] *
+) {
+  background: var(--ofs-surface-hover);
+  color: var(--ofs-ink-900);
+}
+
+.ofs-record-name-edit:is(:active, [data-force="pressed"] *) {
+  transition: none;
+}
+
+.ofs-record-name-edit[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}

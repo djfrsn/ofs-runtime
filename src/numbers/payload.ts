@@ -39,6 +39,16 @@ export function textOf(value: unknown): string | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
+/**
+ * The name of a task as an event says it, on `target`: `task.created` with the one it was started
+ * with, or a `task.renamed` after it with the newest. An event without one leaves no name.
+ */
+export function takeName(target: { name?: string }, payload: unknown): void {
+  const name = textOf(fieldsOf(payload)["name"]);
+  if (name === undefined) delete target.name;
+  else target.name = name;
+}
+
 /** `value` when it is a number of any kind (NaN and the infinities included). */
 export function numberOf(value: unknown): number | undefined {
   const parsed = AnyNumber.safeParse(value);

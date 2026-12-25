@@ -33,3 +33,13 @@ test("a step-in has the words of its card, and a kind that is not known says whi
     "Stepped in · newer · human",
   );
 });
+
+test("a rename says the new name, or that it was taken away, and who did it", () => {
+  const given = { by: "human", channel: "cli" };
+  expect(said("task.renamed", { ...given, name: "Fix login" })).toBe(
+    "Task renamed: Fix login · human via cli",
+  );
+  expect(said("task.renamed", given)).toBe(
+    "The task's name was taken away · human via cli",
+  );
+});

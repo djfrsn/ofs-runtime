@@ -11,7 +11,7 @@ export const mcpCommand: CliCommand = {
     program
       .command("mcp")
       .description(
-        "Serve the MCP server over stdio (start tasks and read state; no gate answers)",
+        "Serve the MCP server over stdio (start and rename tasks, read state; no gate answers)",
       )
       .action(async () => {
         const { mcpAction } = await import("../actions/mcp.js");

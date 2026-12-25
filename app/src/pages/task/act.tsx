@@ -1,7 +1,7 @@
 /**
  * A person's commands for a task, given from its page: cancel, retry, resolve, the answer to a
- * near match (`looks-finished.tsx`), accepting a change of its factory, and a message to a worker
- * (`reply.tsx`). Whether the session, a person's or a delegate's, may give each of them is asked of
+ * near match (`looks-finished.tsx`), accepting a change of its factory, a message to a worker
+ * (`reply.tsx`), and a new name (`rename.tsx`). Whether the session, a person's or a delegate's, may give each of them is asked of
  * the server, never guessed; one that may not has the command to copy in its place, with the
  * server's reason. After a command the server took, the page reads the task again and shows what
  * that read says.
@@ -62,6 +62,7 @@ const DONE = {
   refuse: "answered",
   accept: "continued",
   say: "written to",
+  rename: "renamed",
 } satisfies Record<Kind, string>;
 
 /** In place of the server's reason, where it could not be asked what the session may do. */
@@ -88,8 +89,15 @@ export function useTaskAct(
   const toast = useToast();
   const rights = useQuery(taskRightsQuery(ask, task.factory.id, task.id));
   const acts = useQuery(sessionQuery(ask)).data?.acts;
-  const reread = () =>
+  const reread = (act: Kind) =>
     Promise.all([
+      // The name is also in the lists of tasks: the page of them, and the sidebar's.
+      ...(act === "rename"
+        ? [
+            client.invalidateQueries({ queryKey: ["tasks"] }),
+            client.invalidateQueries({ queryKey: ["frame"] }),
+          ]
+        : []),
       client.invalidateQueries({ queryKey: ["task", task.id] }),
       client.invalidateQueries({ queryKey: ["task-rights", task.id] }),
       client.invalidateQueries({ queryKey: ["overview"] }),
@@ -107,7 +115,7 @@ export function useTaskAct(
           description: `The task goes on when one starts: ${START_COMMAND}.`,
           id: `${act}-${task.id}`,
         });
-      return reread();
+      return reread(act);
     },
     onError: (refused, { act }) => {
       // The task is not as the page showed it any more: the reason is said where it stays.
@@ -122,7 +130,7 @@ export function useTaskAct(
           description: refused.message,
           id: `refused-${act}-${task.id}`,
         });
-      return reread();
+      return reread(act);
     },
   });
   const failed = giving.error;

@@ -6,6 +6,7 @@ import { type KeyboardEvent, type ReactNode, useId } from "react";
 import { addressOf, type Place } from "./place.ts";
 import "./record.css";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
+import { RecordName, type Rename } from "./record-name.tsx";
 import { moveAmongTabs } from "./roving.ts";
 import { Tooltip } from "./tooltip.tsx";
 
@@ -28,24 +29,6 @@ export const Record = (props: {
   </div>
 );
 
-/** A control of the design for what cannot be done yet: off, in the focus order, and it says so. */
-const NotBuiltMark = (props: {
-  /** What it will do: its name. */
-  readonly label: string;
-  readonly icon: RecordIconName;
-}) => (
-  <Tooltip text="Not built yet">
-    <button
-      type="button"
-      className="ofs-record-page-off"
-      aria-disabled="true"
-      aria-label={props.label}
-    >
-      <RecordIcon name={props.icon} />
-    </button>
-  </Tooltip>
-);
-
 /**
  * The name of the record under the way back to the list it is of, then its state and how it began
  * (`marks`), and one quiet line of who started it and when (`facts`).
@@ -55,8 +38,8 @@ export function RecordHead(props: {
   readonly title: string;
   /** All the record is known by: the title of its name. */
   readonly known?: string;
-  /** What will change the name, which nothing does yet. */
-  readonly rename?: string;
+  /** The pencil beside the name, that changes it in its place. */
+  readonly rename?: Rename;
   readonly marks?: ReactNode;
   readonly facts?: string;
   /** A quiet act on the whole record, at the end of the line of its state. */
@@ -69,10 +52,7 @@ export function RecordHead(props: {
         <RecordIcon name="back" />
         {back.text}
       </a>
-      <div className="ofs-record-page-name">
-        <h1 title={known ?? title}>{title}</h1>
-        {rename !== undefined && <NotBuiltMark label={rename} icon="edit" />}
-      </div>
+      <RecordName title={title} known={known ?? title} rename={rename} />
       <div className="ofs-record-page-marks">
         {marks}
         {facts !== undefined && (
@@ -206,8 +186,8 @@ export function SideCard(props: {
   );
 }
 
-interface SideTab {
-  readonly id: string;
+interface SideTab<Id extends string> {
+  readonly id: Id;
   readonly label: string;
   /** Without it the tab is drawn where it belongs, switched off: it is not built yet. */
   readonly content?: ReactNode;
@@ -217,11 +197,11 @@ interface SideTab {
  * The views of the facts card, one shown. A view that is not built yet is a tab that is off. The
  * arrow keys go from one to the next and show it at once, as in `StateTabs`.
  */
-export function SideTabs(props: {
+export function SideTabs<Id extends string>(props: {
   readonly label: string;
-  readonly tabs: readonly SideTab[];
-  readonly shown: string;
-  readonly onShow: (id: string) => void;
+  readonly tabs: readonly SideTab<Id>[];
+  readonly shown: NoInfer<Id>;
+  readonly onShow: (id: NoInfer<Id>) => void;
 }) {
   const { label, tabs, shown, onShow } = props;
   const base = useId();
