@@ -1,6 +1,6 @@
 /**
- * The signals behind a proposal: each event with the task it is of, what it is, and what the log
- * says of it. From a server that says no more than their ids, the ids alone.
+ * The signals behind a proposal: each with the task it is of, what it is, and what the log, or the
+ * plugin that gave it, says of it. From a server that says no more than their ids, the ids alone.
  */
 import { Section } from "../../kit/card.tsx";
 import { type Entry, EntryList } from "../../kit/entry-list.tsx";
@@ -9,10 +9,27 @@ import { CountPill } from "../../kit/pill.tsx";
 import { Text } from "../../kit/text.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import type { DetailData, ProposalData, SignalData } from "./reads.ts";
-import { kindText, many } from "./words.ts";
+import { kindText, many, pluginOf } from "./words.ts";
+
+/** Whether a plugin gave the signal: its id is then no event's, also where only the id is known. */
+const isGiven = ({ eventId }: { readonly eventId: string }) =>
+  eventId.startsWith("s-");
+
+/** Where a signal leads: to its event in its task, and one a plugin gave to the task alone. */
+function addressOfSignal(
+  factory: string,
+  signal: SignalData,
+): string | undefined {
+  const { taskId, eventId } = signal;
+  if (taskId === "") return undefined;
+  return isGiven(signal)
+    ? taskAddress(factory, taskId)
+    : taskAddress(factory, taskId, eventId);
+}
 
 function entryOf(signal: SignalData, factory: string): Entry {
-  const { eventId, taskId, title, kind, stage, worker, detail } = signal;
+  const { eventId, taskId, title, kind, stage, worker, detail, link } = signal;
+  const plugin = pluginOf(kind);
   const facts = [
     kindText(kind),
     stage !== undefined && `stage ${stage}`,
@@ -23,14 +40,31 @@ function entryOf(signal: SignalData, factory: string): Entry {
     id: eventId,
     title:
       title ?? (taskId === "" ? "Its task is not recorded" : `Task ${taskId}`),
-    to: taskId === "" ? undefined : taskAddress(factory, taskId, eventId),
+    to: addressOfSignal(factory, signal),
     end: signal.time === "" ? eventId : timeText(signal.time),
     facts,
     lines: [
       { text: detail ?? "" },
       ...(signal.excerpt === undefined
         ? []
-        : [{ label: "From the log", text: signal.excerpt }]),
+        : [
+            {
+              label:
+                plugin === undefined
+                  ? "From the log"
+                  : `From the plugin ${plugin}`,
+              text: signal.excerpt,
+            },
+          ]),
+      ...(link === undefined
+        ? []
+        : [
+            {
+              label: "Evidence",
+              text: link.kind === "outside" ? link.url : link.path,
+              to: link,
+            },
+          ]),
     ],
   };
 }
@@ -60,7 +94,12 @@ export function Signals(props: {
       under={
         <Text
           look="note"
-          text="The events of the log the proposal is made from. Open one to see it in its task."
+          text={
+            // One pattern is of one kind: every signal is of the log, or every one of one plugin.
+            signals.some(isGiven)
+              ? "The signals of a plugin the proposal is made from. They are no events of the log: open one to see its task."
+              : "The events of the log the proposal is made from. Open one to see it in its task."
+          }
         />
       }
       {...(more > 0 && {
@@ -68,7 +107,7 @@ export function Signals(props: {
       })}
     >
       <EntryList
-        label="The events behind the proposal"
+        label="The signals behind the proposal"
         empty=""
         entries={signals.map((signal) =>
           signal.kind === ""
@@ -78,10 +117,7 @@ export function Signals(props: {
                   signal.taskId === ""
                     ? "Its task is not recorded"
                     : `Task ${signal.taskId}`,
-                to:
-                  signal.taskId === ""
-                    ? undefined
-                    : taskAddress(factory, signal.taskId, signal.eventId),
+                to: addressOfSignal(factory, signal),
                 end: signal.eventId,
                 lines: [],
               }

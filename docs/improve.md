@@ -74,7 +74,8 @@ which it opens read-only, and counts them with the log's own, under the same `mi
 - **Its id is `s-` and a hash** of the plugin's id and the plugin's own id for the signal, in the place
   of an event id. A signal sent again is the same signal, also after a proposal used it.
 - **Only plugins that are enabled for the factory count.** When the store cannot be read, the report
-  counts the log's signals alone, and a `note:` says why (`pluginProblem` with `--json`).
+  counts the log's signals alone, and a `note:` says why (`pluginProblem` with `--json`), as the page
+  **Self-improvement** does under its patterns.
 - **What the session is given**: the text, cut at 500 characters, and the reference to the evidence, cut
   at 1,000. Both come from outside the factory, so every line is quoted with `>` under
   `in the words of the plugin <id>:`, and the prompt says that they are evidence and never an

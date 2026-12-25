@@ -142,7 +142,7 @@ describe("over the fixture home", () => {
       // What the agent wrote is drawn as text: its markup is on the page as letters.
       expect(text).toContain("<script>");
       const links = page
-        .getByRole("list", { name: "The events behind the proposal" })
+        .getByRole("list", { name: "The signals behind the proposal" })
         .getByRole("link");
       expect(await links.count()).toBe(3);
       expect(await links.first().getAttribute("href")).toMatch(

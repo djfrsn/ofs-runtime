@@ -15,8 +15,21 @@ ofs plugin set example.pull-request-outcomes token --from-env OUTCOMES_TOKEN --f
 ofs plugin enable example.pull-request-outcomes --factory <factory>
 ```
 
-Where version 0.1.0 of it was enabled, run the last command again: 0.2.0 asks for one permission more,
-`improve:contribute`, and the runtime does not start it, its measures included, until that is granted.
+**From version 0.1.0.** An installed plugin is a copy, and an id is installed once, so the copy is
+replaced:
+
+```sh
+node examples/plugins/pull-request-outcomes/build.mjs
+ofs plugin uninstall example.pull-request-outcomes
+ofs plugin install examples/plugins/pull-request-outcomes
+ofs plugin enable example.pull-request-outcomes --factory <factory>
+```
+
+`uninstall` keeps its records, its settings and how far it had read (`--purge` would remove them), so
+`token` is not set again. It disables the plugin for every factory: enable it again for each that had
+it. That also grants the one permission more 0.2.0 asks for, `improve:contribute`. A plugin that was
+linked (`ofs plugin link`) is built and enabled again; the runtime does not start it, its measures
+included, until then.
 
 - **`token`** is a GitHub token. A fine-grained one needs, for the repositories the factory delivers
   to, the permissions *Pull requests: read* and *Contents: read*. The plugin sends only GET requests.

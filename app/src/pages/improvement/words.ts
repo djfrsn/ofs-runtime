@@ -11,12 +11,16 @@ export const many = (count: number, one: string, more = `${one}s`) =>
 export const evidenceText = (signals: number, tasks: number) =>
   `${many(signals, "signal")} in ${many(tasks, "task")}`;
 
-/** What kind of signal it is, in words; a plugin's is `<plugin id>/<its kind>` (docs/improve.md). */
+/** The plugin a kind of signal is of (`<plugin id>/<its kind>`, docs/improve.md); none for the log's. */
+export const pluginOf = (kind: string) =>
+  kind.includes("/") ? kind.split("/")[0] : undefined;
+
+/** What kind of signal it is, in words. */
 export function kindText(kind: string): string {
-  const [plugin, own] = kind.split("/");
-  return own === undefined
+  const plugin = pluginOf(kind);
+  return plugin === undefined
     ? kind.replaceAll("-", " ")
-    : `${own.replaceAll("-", " ")}, from the plugin ${plugin}`;
+    : `${kind.slice(plugin.length + 1).replaceAll("-", " ")}, from the plugin ${plugin}`;
 }
 
 /** The states the runtime gives a proposal today, each with its mark, its word and what it means. */
@@ -115,10 +119,12 @@ function nextOf(pattern: PatternData): Pick<Meter, "line" | "note"> {
   return { line: "Under the threshold" };
 }
 
-/** Where a pattern was seen, as an identifier: its stage, its worker, or its kind alone. */
+/** Where a pattern was seen, as an identifier: its stage, its worker, its plugin, or its kind alone. */
 function seenAt({ stage, worker, kind }: PatternData): string {
   if (stage !== undefined) return `stage ${stage}`;
-  return worker === undefined ? kind : `worker ${worker}`;
+  if (worker !== undefined) return `worker ${worker}`;
+  const plugin = pluginOf(kind);
+  return plugin === undefined ? kind : `plugin ${plugin}`;
 }
 
 /** A pattern as how far it is towards being a candidate. */
@@ -130,7 +136,7 @@ export function meterOf(
   return {
     id: pattern.id,
     name: seenAt(pattern),
-    kind: pattern.kind,
+    kind: pattern.kind.split("/").at(-1) ?? pattern.kind,
     bar: {
       done: pattern.signals,
       total: minSignals,
@@ -157,8 +163,24 @@ export function leftOut({
   return parts.length === 0 ? "" : `Not counted: ${parts.join(", ")}.`;
 }
 
-export const countedText = ({ signals }: ImprovementData) =>
-  `${many(signals, "signal")} counted in the log`;
+/** How many signals were counted, those of the log apart from those plugins gave. */
+export function countedText({
+  signals,
+  patterns,
+}: Pick<ImprovementData, "signals" | "patterns">): string {
+  // A roll-up holds the signals of its members once more.
+  const given = patterns
+    .filter(({ kind, rollup }) => !rollup && pluginOf(kind) !== undefined)
+    .reduce((all, pattern) => all + pattern.signals, 0);
+  const logged = `${many(signals - given, "signal")} counted in the log`;
+  return given === 0 ? logged : `${logged}, ${given} given by plugins`;
+}
+
+/** Why the signals of plugins are not in the count, or nothing. */
+export const pluginsLeftOut = ({
+  pluginProblem: why,
+}: Pick<ImprovementData, "pluginProblem">) =>
+  why === undefined ? "" : `${why.charAt(0).toUpperCase()}${why.slice(1)}.`;
 
 /** A cost as the server writes it (`$0.0463`), in dollars; undefined for one it did not report. */
 const dollarsOf = (cost: string) =>

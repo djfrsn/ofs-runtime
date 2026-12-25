@@ -14,6 +14,7 @@ import { BENCH } from "./improvement.bench.ts";
 import { FACTORY } from "./seed.ts";
 import {
   caseRow,
+  countedText,
   kindText,
   leftOut,
   meterOf,
@@ -91,6 +92,12 @@ test.each([
   ["change-cut", "Only its first lines are shown."],
   ["change-gone", "its branch or its commit is not in the repository any more"],
   ["no-detail", "Task t-k3m9qa"],
+  ["plugin-signals", "11 signals counted in the log, 3 given by plugins"],
+  ["proposal-of-plugin", "From the plugin example.pull-requests: "],
+  [
+    "plugins-unreadable",
+    "The signals of plugins cannot be read, so none is counted: file is not a database.",
+  ],
 ])("the state %s says %j, and React reports nothing", async (state, words) => {
   const reported = vi.spyOn(console, "error").mockReturnValue();
   await open(state);
@@ -101,7 +108,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(25);
+  expect(BENCH.size).toBe(28);
 });
 
 test("the page draws its own title, and the top bar says where it is", async () => {
@@ -294,6 +301,20 @@ test("the words of a row, a meter and a sum", () => {
     line: "Under the threshold",
     note: "",
   });
+  // A plugin's pattern has no stage: its plugin stands in that place, and its own kind beside it.
+  const kind = "example.qa/bug";
+  expect(
+    meterOf({ ...pattern, kind }, { minSignals: 4, minTasks: 2 }),
+  ).toMatchObject({ name: "plugin example.qa", kind: "bug" });
+  // A roll-up holds the signals of its members once more.
+  const patterns = [
+    pattern,
+    { ...pattern, kind, signals: 2 },
+    { ...pattern, kind, signals: 2, rollup: { members: 2, top: [] } },
+  ];
+  expect(countedText({ signals: 3, patterns })).toBe(
+    "1 signal counted in the log, 2 given by plugins",
+  );
   const excluded = { used: 1, beforeSince: 2, otherTasks: 3 };
   expect(leftOut({ excluded })).toBe(
     "Not counted: 1 signal used by a merged or dismissed proposal, 2 signals from before the time asked for, 3 signals of other tasks.",
