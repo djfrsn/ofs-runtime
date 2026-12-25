@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { POLL_KEEP } from "../../src/exec/poll-types.js";
 import { Store } from "../../src/exec/store.js";
 import { updateConfig } from "../../src/registry/config.js";
 import { registerFactory } from "../../src/registry/registry.js";
@@ -298,34 +299,33 @@ describe.concurrent("poll triggers: what one poll starts", () => {
   });
 });
 
-describe.concurrent("poll triggers: the lifetime of a poll's record", () => {
-  /** A setup whose machine config keeps `keepDays` days and the last `keepPolls` polls. */
-  async function keeping(
-    keepDays: number,
-    keepPolls: number,
-    options: Options = {},
-  ) {
-    const t = await setup(options);
-    updateConfig(homeEnv(t.home), (c) => {
-      c.triggers = { keepDays, keepPolls };
-    });
-    return t;
-  }
+/**
+ * Records 50 empty polls at the time of the last one: older ones are then not among the last 50.
+ * The clock of this store is today's, and not the test's, so it is told to remove nothing.
+ */
+const fillLog = (t: Awaited<ReturnType<typeof setup>>) =>
+  t.read((s) => {
+    const last = present(s.polls("inbox").at(-1), "poll");
+    const keep = { days: 10_000, polls: 10_000 };
+    for (let i = 0; i < POLL_KEEP.polls; i += 1)
+      s.recordPoll({ ...last, started: [], refused: [] }, { keep });
+  });
 
+describe.concurrent("poll triggers: the lifetime of a poll's record", () => {
   it("removes old records when it records a poll, and no task, event or seen key", async () => {
-    const t = await keeping(1, 2);
+    const t = await setup();
     t.items(item("a"));
-    expect(await t.pollAfterDays(2)).toContain("1 item, 1 new; started t-");
+    expect(await t.poll()).toContain("1 item, 1 new; started t-");
     const tasks = t.read((s) => s.listTasks());
     const events = t.read((s) => s.allEvents().length);
-    await t.pollAfterDays(2);
-    await t.pollAfterDays(2);
-    const at = t.read((s) => s.polls("inbox").map((p) => p.at));
+    fillLog(t);
+    // Beyond the last 50, and not old enough yet.
+    expect(await t.pollAfterDays(29)).toContain("1 item, 0 new; started none");
+    expect(t.read((s) => s.polls("inbox"))).toHaveLength(52);
+    // Now the poll that started `a` is both old and beyond the last 50, and so are two after it.
     expect(await t.pollAfterDays(2)).toContain("1 item, 0 new; started none");
-    // The poll that started `a` and the one after it are gone: both old and beyond the last two.
     const left = t.read((s) => s.polls("inbox"));
-    expect(left.map((p) => p.at).slice(0, 1)).toEqual(at.slice(-1));
-    expect(left).toHaveLength(2);
+    expect(left).toHaveLength(50);
     expect(left.flatMap((p) => p.started)).toEqual([]);
     // Its task, its events and its key are all still there, so `a` starts no second task.
     expect(t.read((s) => s.listTasks())).toEqual(tasks);
@@ -334,12 +334,13 @@ describe.concurrent("poll triggers: the lifetime of a poll's record", () => {
   });
 
   it("logs a refusal again only when its reason changes, after the record of the first one is gone", async () => {
-    const t = await keeping(1, 1, {
+    const t = await setup({
       factoryExtra: "x-ofs:\n  request:\n    criteria: required\n",
     });
     t.items(item("a"));
-    expect(await t.pollAfterDays(2)).toContain("refused a: trigger-factory");
-    expect(await t.pollAfterDays(2)).not.toContain("refused a");
+    expect(await t.poll()).toContain("refused a: trigger-factory");
+    fillLog(t);
+    expect(await t.pollAfterDays(31)).not.toContain("refused a");
     // The record of the first refusal is gone; each `ofs start` is a new process.
     expect(t.read((s) => s.polls("inbox").flatMap((p) => p.refused))).toEqual(
       [],

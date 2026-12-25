@@ -19,7 +19,7 @@ import { type CommandResult, runCommand } from "../exec/commands.js";
 import { listedCriteria } from "../exec/criteria.js";
 import type { AutomationAsk } from "../exec/automation-state.js";
 import type { TaskTrigger } from "../exec/event-payloads.js";
-import type { PollRecord } from "../exec/poll-types.js";
+import { POLL_KEEP, type PollRecord } from "../exec/poll-types.js";
 import type { Store } from "../exec/store.js";
 import { type PollTrigger, readAutomations } from "../load/poll.js";
 import type { RegisteredFactory } from "../registry/config.js";
@@ -41,7 +41,7 @@ import {
   skippedOf,
   sourceEnv,
 } from "./work-source.js";
-import { askRefusal, keepOf } from "./task-starts.js";
+import { askRefusal } from "./task-starts.js";
 
 /** Characters of a failed poll's output kept in its record. */
 const OUTPUT_TAIL_CHARS = 2000;
@@ -219,7 +219,7 @@ export class PollRunner {
       if (listing.output !== undefined) record.output = listing.output;
     }
     if (listing.waiting !== undefined) record.waiting = listing.waiting;
-    const keep = keepOf(this.runtime);
+    const keep = POLL_KEEP;
     // The request is done with once its poll is recorded: a runner that dies before polls again.
     store.transaction(() => {
       if (ask !== undefined) store.automations.takeAsk(ask);

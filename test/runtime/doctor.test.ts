@@ -3,13 +3,20 @@
  * opens one session per adapter and sends no prompt. The adapters are the scripted ACP agent of
  * `test/harness/fixtures/mock-agent.ts`; no real agent and no model are involved.
  */
-import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { runCli } from "../../src/cli/program.js";
 import { Store } from "../../src/exec/store.js";
 import {
+  configPath,
   defaultConfig,
   readConfig,
   writeConfig,
@@ -134,20 +141,26 @@ describe("ofs doctor: where the state lives", () => {
     expect(existsSync(db)).toBe(false);
   });
 
-  it("shows how long a poll's record is kept: the defaults, then the machine's values", async () => {
+  it("shows how long a poll's record is kept, also in a file that still has the removed keys", async () => {
     const home = machine();
-    const line = async () =>
-      (await cli(["doctor", "--no-sessions"], { home })).out
-        .split("\n")
-        .find((l) => l.includes("poll log:"));
-    expect(await line()).toBe(
-      "ok    poll log: a poll's record is kept 30 days, and the last 50 polls of each automation whatever their age (triggers.keepDays, triggers.keepPolls)",
+    const env = { OFS_HOME: home };
+    const doctor = () => cli(["doctor", "--no-sessions"], { home });
+    const kept =
+      "ok    poll log: a poll's record is kept 30 days, and the last 50 polls of each automation whatever their age\n";
+    const before = await doctor();
+    expect(before.out).toContain(kept);
+    expect(before.err).not.toContain("does nothing now");
+    writeFileSync(
+      configPath(env),
+      `${readFileSync(configPath(env), "utf8")}triggers: { keepDays: 1, keepPolls: 200 }\n`,
     );
-    const config = readConfig({ OFS_HOME: home });
-    config.triggers = { keepDays: 1, keepPolls: 200 };
-    writeConfig(config, { OFS_HOME: home });
-    expect(await line()).toContain(
-      "kept 1 day, and the last 200 polls of each automation",
+    const after = await doctor();
+    expect(after.out).toContain(kept);
+    expect(after.err).toContain(
+      "triggers.keepDays does nothing now: a poll's record is kept 30 days; remove it\n",
+    );
+    expect(after.err).toContain(
+      "triggers.keepPolls does nothing now: the last 50 polls of each automation are kept whatever their age; remove it\n",
     );
   });
 

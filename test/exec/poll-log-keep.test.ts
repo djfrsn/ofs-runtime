@@ -9,9 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
-import type { PollRecord } from "../../src/exec/poll-types.js";
+import { POLL_KEEP, type PollRecord } from "../../src/exec/poll-types.js";
 import { Store } from "../../src/exec/store.js";
-import { defaultConfig } from "../../src/registry/config.js";
 
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-06-01T00:00:00Z");
@@ -74,14 +73,13 @@ describe("poll log: what recording a poll removes", () => {
     }
   });
 
-  it("keeps the last 50 polls of an automation that polls rarely, whatever their age, by default", () => {
+  it("keeps the last 50 polls of an automation that polls rarely, whatever their age", () => {
     const store = open();
     try {
       const ats = Array.from({ length: 60 }, (_, i) => NOW - (400 - i) * DAY);
-      // The machine config's defaults, as the scheduler passes them.
-      const { keepDays: days, keepPolls: polls } = defaultConfig().triggers;
+      // As the scheduler passes it.
       for (const at of ats)
-        store.recordPoll(poll("rare", at), { keep: { days, polls } });
+        store.recordPoll(poll("rare", at), { keep: POLL_KEEP });
       expect(times(store, "rare")).toEqual(ats.slice(-50));
     } finally {
       store.close();

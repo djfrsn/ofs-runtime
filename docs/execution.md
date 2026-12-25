@@ -1938,8 +1938,7 @@ it; a store written by an earlier version has none, and reads as one without pol
 automation are kept whatever their age, so a trigger that polls rarely keeps its recent history.
 When the runtime records a poll it removes, in the same transaction, the records of that
 automation that are both older than the kept days and not among its last kept polls; no command
-has to be run. The machine config sets both (`triggers.keepDays`, `triggers.keepPolls`,
-[config.md](config.md)) and `ofs doctor` shows the values in force. Nothing else is removed: no
+has to be run. Neither number is a setting, and `ofs doctor` names both. Nothing else is removed: no
 task, no event, no key. Which keys have started a task does not depend on these records: it is
 read from the event log, so a key whose poll's record is gone still starts no second task.
 

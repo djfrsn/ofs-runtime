@@ -39,7 +39,6 @@ describe("machine config", () => {
       checkouts: {},
       defaultHarness: "claude-code",
       sources: [],
-      triggers: { keepDays: 30, keepPolls: 50 },
       limits: { parallelRuns: 2, factories: {} },
       commands: { env: { pass: [] } },
       acknowledgeLocalRunners: false,
@@ -64,7 +63,6 @@ describe("machine config", () => {
       "claude-code": { stripEnv: false },
     };
     config.defaultHarness = "codex";
-    config.triggers = { keepDays: 7, keepPolls: 20 };
     config.sources = [{ git: "acme-test/components", ref: "main" }];
     Object.assign(config.limits, { parallelRuns: 3, factories: { demo: 1 } });
     config.permissions = {
@@ -100,7 +98,6 @@ describe("machine config", () => {
         "checkouts:",
         "  not a key: /abs",
         "limits: { parallelRuns: 0 }",
-        "triggers: { keepDays: 0, keepPolls: 2.5 }",
         "surprise: 1",
         "",
       ].join("\n"),
@@ -116,7 +113,6 @@ describe("machine config", () => {
     expect(message).toContain("factories.0.path: must be an absolute path");
     expect(message).toContain("checkouts.not a key");
     expect(message).toContain("limits.parallelRuns");
-    expect(message).toMatch(/triggers\.keepDays[^]*triggers\.keepPolls/);
     expect(message).toContain("surprise");
   });
 

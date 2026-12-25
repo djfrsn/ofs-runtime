@@ -45,7 +45,8 @@ import {
 import { delegatesSchema } from "./delegates.js";
 import { editFile, editOf } from "./config-edit.js";
 import { replaceFile } from "./config-file.js";
-import { removedKeys } from "./removed-keys.js";
+import { POLL_KEEP } from "../exec/poll-types.js";
+import { removedKey, removedKeys } from "./removed-keys.js";
 
 /** A configuration problem: the file cannot be read, parsed or validated. */
 export class MachineConfigError extends Error {}
@@ -127,18 +128,17 @@ const mcpSchema = z
   })
   .strict();
 
-/** Days a poll's record is kept by default (`triggers.keepDays`, docs/config.md). */
-const DEFAULT_POLL_KEEP_DAYS = 30;
-/** Polls of each automation kept by default whatever their age (`triggers.keepPolls`). */
-const DEFAULT_POLL_KEEP_POLLS = 50;
-
-/** How long a factory's poll log keeps a poll's record (docs/execution.md, "Poll triggers"). */
+/** How long a poll's record was kept: both keys were removed, and `POLL_KEEP` holds. */
 const triggersSchema = z
   .object({
-    /** Days a poll's record is kept. */
-    keepDays: z.number().int().min(1).default(DEFAULT_POLL_KEEP_DAYS),
-    /** Polls of each automation kept whatever their age. */
-    keepPolls: z.number().int().min(1).default(DEFAULT_POLL_KEEP_POLLS),
+    keepDays: removedKey(
+      "triggers.keepDays",
+      `a poll's record is kept ${POLL_KEEP.days} days`,
+    ),
+    keepPolls: removedKey(
+      "triggers.keepPolls",
+      `the last ${POLL_KEEP.polls} polls of each automation are kept whatever their age`,
+    ),
   })
   .strict();
 
@@ -216,8 +216,7 @@ const configSchema = z
     gateNotes: gateNotesSchema.prefault({}),
     /** Failed tasks the runner resolves by itself (docs/config.md). */
     resolve: resolveSchema.prefault({}),
-    /** How long the poll log of a factory keeps a poll's record (docs/config.md). */
-    triggers: triggersSchema.prefault({}),
+    triggers: triggersSchema.optional(),
     /** Role -> adapter and model on this machine, for workers that declare `x-role` (docs/review.md). */
     roles: z
       .record(
@@ -414,11 +413,6 @@ function writeChangedSettings(config: FileConfig, out: WrittenConfig): void {
     out.gateNotes = config.gateNotes;
   if (!isDeepStrictEqual(config.resolve, resolveSchema.parse({})))
     out.resolve = config.resolve;
-  if (
-    config.triggers.keepDays !== DEFAULT_POLL_KEEP_DAYS ||
-    config.triggers.keepPolls !== DEFAULT_POLL_KEEP_POLLS
-  )
-    out.triggers = config.triggers;
 }
 
 /** The config as written: defaults that were not changed are left out, to keep the file short. */
