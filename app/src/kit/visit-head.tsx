@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import { RecordIcon } from "./record-icon.tsx";
 import type { StageLook } from "./stage-list.tsx";
+import { stageName } from "./stage-words.ts";
 import "./visit-head.css";
 
 /** A stage's tile: its icon on its hue. `size` is where it stands: by the name, or in a list. */
@@ -33,8 +34,8 @@ export function VisitHead(props: {
   readonly look?: StageLook | undefined;
   /** The state of the visit, as a pill. */
   readonly state: ReactNode;
-  /** Which visit of the stage it is: `visit 1 of 4`. */
-  readonly of: string;
+  /** Which visit of the stage it is, where that is worth saying: `visit 3 of 4`. */
+  readonly of?: string | undefined;
   /** What the visit did, in a line; none where its log does not say. */
   readonly summary?: string | undefined;
   /** The worker's name, before what it ran on and what it took. */
@@ -50,9 +51,11 @@ export function VisitHead(props: {
       </a>
       <div className="ofs-visit-name">
         <VisitTile look={props.look} size="name" />
-        <h1 title={name}>{name}</h1>
+        <h1 title={name}>{stageName(name)}</h1>
         {props.state}
-        <span className="ofs-visit-of">{props.of}</span>
+        {props.of !== undefined && (
+          <span className="ofs-visit-of">{props.of}</span>
+        )}
       </div>
       {props.summary !== undefined && (
         <p className="ofs-visit-summary">{props.summary}</p>
@@ -75,7 +78,7 @@ export type VisitEnd = "done" | "fail" | "run" | "none";
 export interface VisitStep {
   readonly id: string;
   readonly name: string;
-  /** Said after the name where the stage was visited before: `visit 2`. */
+  /** Said after the name where the stage is close to its limit of visits: `visit 3`. */
   readonly again?: string | undefined;
   readonly look?: StageLook | undefined;
   readonly end: VisitEnd;
@@ -107,7 +110,7 @@ export const VisitStages = (props: {
             title={step.name}
           >
             <VisitTile look={step.look} size="list" />
-            <code>{step.name}</code>
+            <code>{stageName(step.name)}</code>
             {step.again !== undefined && (
               <span className="ofs-visit-again">{step.again}</span>
             )}

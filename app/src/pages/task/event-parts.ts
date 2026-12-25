@@ -151,6 +151,5 @@ export const good = (
 
 export type Say = (p: Payload, event: ListedEventData) => EventRow;
 
-export const stageOf = (event: ListedEventData): Word => ({
-  code: event.stage ?? "a stage",
-});
+export const stageOf = ({ stage }: ListedEventData): Word =>
+  stage === undefined ? { code: "a stage" } : { stage };

@@ -13,9 +13,10 @@ import type { OpenGate } from "../data/reads.ts";
 import type { PageEntry, PageProps } from "../pages/registry.ts";
 import { pageAddress } from "./address.ts";
 import { gateNews } from "./gate-news.ts";
+import { keptAddresses } from "./kept-addresses.ts";
 import { type SeededServer, SEEDS, seededServer } from "./seed.ts";
 import { SeededShell } from "./seeded.tsx";
-import type { Services } from "./services.ts";
+import { browserAddresses, type Services } from "./services.ts";
 import { Shell } from "./shell.tsx";
 
 beforeEach(() => {
@@ -398,4 +399,44 @@ test("the page of one task is another than its list's, and its steps, which may 
   expect(where()).toEqual(["storefront", "Tasks", "Fix t-1"]);
   expect(errors.mock.calls).toEqual([]);
   errors.mockRestore();
+});
+
+test("Back goes to the place the page was left at, and a link to the top of its page", async () => {
+  const seeded = seededServer("live");
+  if (seeded === undefined) throw new Error("no state live");
+  const addresses = keptAddresses(seeded.services.addresses.current());
+  await open("live", { addresses });
+  const area = screen.getByRole("main");
+  area.scrollTop = 420;
+  fireEvent.click(item(/^Workers/));
+  await pass();
+  expect(area.scrollTop).toBe(0);
+  area.scrollTop = 70;
+  fireEvent.click(item(/^Tasks/));
+  await pass();
+  expect(area.scrollTop).toBe(0);
+  act(() => addresses.back());
+  await pass();
+  expect(area.scrollTop).toBe(70);
+  act(() => addresses.back());
+  await pass();
+  expect(area.scrollTop).toBe(420);
+  // The same page by a link is opened at its top, whatever place it was left at before.
+  fireEvent.click(item(/^Workers/));
+  await pass();
+  expect(area.scrollTop).toBe(0);
+});
+
+test("each entry of the browser's history has a name of its own, which replacing its address keeps", () => {
+  const addresses = browserAddresses(window);
+  const heard = vi.fn();
+  const stop = addresses.follow(heard);
+  const first = addresses.entry();
+  addresses.go("/one");
+  const second = addresses.entry();
+  addresses.replace("/two");
+  expect([addresses.current(), addresses.entry()]).toEqual(["/two", second]);
+  expect(new Set(["", first, second]).size).toBe(3);
+  expect(heard).toHaveBeenCalledTimes(2);
+  stop();
 });

@@ -18,6 +18,8 @@ export interface PageProps {
 /** One step of where the reader is, after the factory; the last one is where they are. */
 export interface Crumb {
   readonly label: string;
+  /** Its identifier, where that is not its label: the title of it. */
+  readonly known?: string | undefined;
   /** The address it leads to. */
   readonly to?: string;
 }

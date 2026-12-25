@@ -30,7 +30,7 @@ export const RetryButton = (props: {
   /** It was cancelled, and did not fail: the question to a delegate says so. */
   readonly cancelled?: boolean;
   readonly acting: TaskActing;
-  readonly text: string;
+  readonly text: ReactNode;
   readonly look?: "primary" | "secondary";
   readonly icon?: ReactNode;
   readonly size?: "small";

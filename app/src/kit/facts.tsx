@@ -27,13 +27,15 @@ export const Fact = (props: {
   /** For the state `ok`: it is alive now, and its mark has a ring. */
   readonly alive?: boolean | undefined;
   readonly label?: string;
+  /** The label with the identifiers of what it names, as its title. */
+  readonly known?: string;
   readonly value?: string;
   /** What the value is of, after it: `3` `queued`. */
   readonly unit?: string;
 }) => {
   const { state, alive, label, value, unit } = props;
   return (
-    <span className="ofs-fact">
+    <span className="ofs-fact" title={props.known}>
       {state !== undefined && <StateMark state={state} ring={alive} />}
       <span>
         {label}

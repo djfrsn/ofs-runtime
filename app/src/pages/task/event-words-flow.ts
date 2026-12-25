@@ -37,7 +37,7 @@ export const SAYS_FLOW = {
       "Task created",
       ...(str(p["entryStage"]) === undefined
         ? []
-        : [" at stage ", { code: str(p["entryStage"]) ?? "" }]),
+        : [" at stage ", { stage: str(p["entryStage"]) ?? "" }]),
       ...quiet(str(p["risk"]) && `declared risk ${str(p["risk"])}`),
     ),
     quote: textRef(p["request"]).preview,
@@ -112,12 +112,12 @@ export const SAYS_FLOW = {
       ),
     ),
   "scope.entered": (p) =>
-    plain("stage", "Scope ", { code: str(p["scope"]) ?? "" }, " entered"),
+    plain("stage", "Scope ", { stage: str(p["scope"]) ?? "" }, " entered"),
   "scope.left": (p) =>
     plain(
       "stage",
       "Scope ",
-      { code: str(p["scope"]) ?? "" },
+      { stage: str(p["scope"]) ?? "" },
       " reached its end",
     ),
   "visit.counted": (p, event) =>
@@ -201,9 +201,9 @@ export const SAYS_FLOW = {
   "edge.chosen": (p, event) =>
     plain(
       "more",
-      { code: str(p["from"]) ?? "start" },
+      { stage: str(p["from"]) ?? "start" },
       " → ",
-      { code: str(p["to"]) ?? "end" },
+      { stage: str(p["to"]) ?? "end" },
       ...quiet(
         `chosen ${
           str(p["how"]) === "model"

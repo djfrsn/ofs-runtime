@@ -55,7 +55,7 @@ import {
   NO_MESSAGES,
 } from "./messages.ts";
 import { Over } from "./over.tsx";
-import { isStarting, notStarted } from "./path.ts";
+import { isStarting } from "./path.ts";
 import {
   type BlueprintData,
   blueprintQuery,
@@ -237,19 +237,11 @@ function Happened(props: {
   const closed = useClosedGates(task);
   const entries = useMemo(
     () =>
-      entriesOf(
-        task,
-        now,
-        [...sourcesOf(course, evidence, messages), closedGateRows(closed)],
-        blueprint === null ||
-          starting ||
-          task.status === "queued" ||
-          // Its work is done: the stages it did not reach are not ahead of it.
-          task.resolved !== undefined
-          ? []
-          : notStarted(task, blueprint),
-      ),
-    [task, blueprint, course, evidence, messages, now, starting, closed],
+      entriesOf(task, now, [
+        ...sourcesOf(course, evidence, messages),
+        closedGateRows(closed),
+      ]),
+    [task, course, evidence, messages, now, closed],
   );
   if (task.status === "queued" && entries.length === 0)
     return (
@@ -402,7 +394,10 @@ function useCrumbs(props: PageProps) {
     { label: "Tasks", to: pageAddress(factory, "tasks") },
     ...(visit === undefined
       ? [{ label: name }]
-      : [{ label: name, to: visit.back }, { label: visit.label }]),
+      : [
+          { label: name, to: visit.back },
+          { label: visit.label, known: visit.known },
+        ]),
   ];
 }
 

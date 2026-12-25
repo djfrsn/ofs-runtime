@@ -52,10 +52,10 @@ test("a task with a review, a sheet and pictures lists the two pages among its d
   expect(heads()).toEqual(["Pull request1", "Documents3", "Screenshots3"]);
   expect(entries().slice(1, 7)).toEqual([
     [
-      "Design: the nightly indexHTML · from plan · v2",
+      "Design: the nightly indexHTML · from Plan · v2",
       "?view=documents&doc=design.html",
     ],
-    ["ReviewHTML · from review · approved, 2 notes", "?view=review"],
+    ["ReviewHTML · from Review · approved, 2 notes", "?view=review"],
     ["Evidence sheetHTML · 4 proofs passed · 3 screenshots", "?view=sheet"],
     [
       "Phone: AC4/search-390x844.png, 390×844, in the evidence sheet",
@@ -81,7 +81,7 @@ test("the review's line counts the rounds that were made, and says findings wher
   expect(heads()).toEqual(["Pull request1", "Documents1"]);
   expect(entries().slice(1, 2)).toEqual([
     [
-      "ReviewHTML · from review · approved, 3 findings · 2 rounds",
+      "ReviewHTML · from Review · approved, 3 findings · 2 rounds",
       "?view=review",
     ],
   ]);

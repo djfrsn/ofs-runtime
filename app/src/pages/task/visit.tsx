@@ -13,7 +13,7 @@ import type { State } from "../../kit/state-mark.tsx";
 import { VisitCard, VisitNote } from "../../kit/visit-card.tsx";
 import { VisitHead, VisitMain } from "../../kit/visit-head.tsx";
 import { useServices } from "../../shell/services.ts";
-import type { PageProps } from "../registry.ts";
+import type { Crumb, PageProps } from "../registry.ts";
 import { type Named, VisitActivity } from "./activity.tsx";
 import {
   type VisitDepthData,
@@ -25,14 +25,15 @@ import type { BlueprintData, TaskData } from "./reads.ts";
 import { stageLook } from "./stage-look.ts";
 import { VisitDid } from "./visit-parts.tsx";
 import { eventThereQuery } from "./visit-reads.ts";
-import { tookFacts, visitEnds, visitOf, VisitSide } from "./visit-side.tsx";
+import { nearLimit, tookFacts, visitEnds, VisitSide } from "./visit-side.tsx";
 import { nameOf } from "./words.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 /** The step of a visit in the top bar, and the way back to its task; none on the task's own page. */
 export function useVisitCrumb(
   props: PageProps,
   task: TaskData | undefined,
-): { readonly label: string; readonly back: string } | undefined {
+): (Crumb & { readonly back: string }) | undefined {
   const { factory, task: id = "" } = props;
   // Read as a hook reads: at every drawing, whatever it says.
   const [place] = useTaskPlace(factory, id);
@@ -40,7 +41,13 @@ export function useVisitCrumb(
   const visit =
     place.stage === undefined ? undefined : task?.stageVisits[place.stage - 1];
   return {
-    label: visit?.stage ?? (props.event === undefined ? "Stage" : "Event"),
+    label:
+      visit === undefined
+        ? props.event === undefined
+          ? "Stage"
+          : "Event"
+        : stageName(visit.stage),
+    known: visit?.stage,
     back: taskPlaceAddress(factory, id),
   };
 }
@@ -73,7 +80,7 @@ const BackToTask = ({ task }: { readonly task: TaskData }) => (
 
 type Depth = VisitDepthData | null | undefined;
 
-/** The head of a visit: its stage, how it ended, which visit it is, and what it took. */
+/** The head of a visit: its stage, how it ended, which visit it is near the limit, what it took. */
 function HeadOfVisit(
   props: Props & {
     readonly visit: TaskData["stageVisits"][number];
@@ -103,7 +110,11 @@ function HeadOfVisit(
           />
         )
       }
-      of={`visit ${visitOf(visit.visit, most)}`}
+      of={
+        nearLimit(visit.visit, most)
+          ? `visit ${visit.visit} of ${most}`
+          : undefined
+      }
       summary={
         visit.attempts?.findLast(({ summary }) => summary !== undefined)
           ?.summary

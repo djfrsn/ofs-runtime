@@ -16,7 +16,7 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   under **Held** whatever its status, until it has ended, and one that waits to be run again
   (`waiting_retry`) is under **Running**. The arrow keys go from tab to tab.
 - **The bar**: a search that narrows the list as it is typed (it looks through the name, the ticket
-  key, the first line of the request, the id, the stage and the state), **Stage**, **Trigger**
+  key, the first line of the request, the id, the stage by its name and its identifier, and the state), **Stage**, **Trigger**
   (**Manual** for a person, **Agent** for an agent, or the automation whose poll trigger started the
   task), and at the far end **Sort**:
   **Newest** (when the task was created), **Oldest**, **Last finished**, **Highest cost**.

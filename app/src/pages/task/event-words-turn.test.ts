@@ -3,6 +3,17 @@ import { expect, test } from "vitest";
 import { event, said } from "./event-said.ts";
 import { rowOf } from "./event-words.ts";
 
+test.each([
+  [{ result: "success", exitCode: 0, durationMs: 40 }, "Command ended"],
+  [{ result: "success", exitCode: 0, durationMs: 4000 }, "Command ended · 4s"],
+  [
+    { result: "failed", exitCode: 1, durationMs: 40 },
+    "Command failed · exit 1 · 0s",
+  ],
+])("a command that ended as %j is told as %j", (payload, words) => {
+  expect(said("command.ended", payload)).toBe(words);
+});
+
 test("the words of a request, a check and a turn", () => {
   expect(
     said("permission.decided", {

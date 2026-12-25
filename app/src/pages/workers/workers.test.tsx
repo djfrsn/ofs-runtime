@@ -70,13 +70,13 @@ test("the list: every worker with its model, harness and stages, the numbers of 
     "triageCustomReads a request and says what it needs",
   );
   expect(rows[1]?.slice(3)).toEqual([
-    "triage",
+    "Triage",
     "12",
     "–Quality of triage: not built yet",
     "No data",
   ]);
   expect(rows[3]?.slice(3)).toEqual([
-    "implementfix+1 more: tests",
+    "ImplementFix+1 more: Tests",
     "128",
     "–Quality of implementer: not built yet",
     "$1.10",
@@ -178,12 +178,12 @@ test("one worker: its set-up, the factory's policy, its instructions as text, wh
   expect(figures.querySelectorAll('[aria-disabled="true"]')).toHaveLength(3);
   const recent = within(card("Recent tasks")).getAllByRole("listitem");
   expect(recent.map((row) => row.textContent)).toEqual([
-    "Waiting for you: Add a gift message to the orderimplement$1.844m ago",
-    "Running: Round prices the same way everywherefix$0.921h ago",
-    "Failed: Do not charge twice on a slow networktests$3.474h ago",
-    "Cancelled: Remove the old coupon formimplement$0.189h ago",
-    "Completed: Translate the receiptimplement$0.7711h ago",
-    "Waiting to run again: Keep the cart after signing inimplement$0.5012h ago",
+    "Waiting for you: Add a gift message to the orderImplement$1.844m ago",
+    "Running: Round prices the same way everywhereFix$0.921h ago",
+    "Failed: Do not charge twice on a slow networkTests$3.474h ago",
+    "Cancelled: Remove the old coupon formImplement$0.189h ago",
+    "Completed: Translate the receiptImplement$0.7711h ago",
+    "Waiting to run again: Keep the cart after signing inImplement$0.5012h ago",
   ]);
 });
 
@@ -206,7 +206,7 @@ test("the tabs are in the address: the file as text with its lines, and the task
   expect(rows).toHaveLength(6);
   expect(rows[0]).toEqual([
     "Add a gift message to the order",
-    "implement",
+    "Implement",
     "–Attempts of Add a gift message to the order: not built yet",
     "$1.84",
     "4m ago",

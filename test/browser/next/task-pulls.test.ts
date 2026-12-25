@@ -27,7 +27,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["checks-running", /Draft[\s\S]*0 of 3 passed/],
   ["checks-failed", /1 failed · 2 of 4 passed/],
   ["checks-passed", /3 of 3 passed/],
-  ["checks-none", /No checks reported yet/],
+  ["checks-none", /No checks/],
   ["checks-older", /the forge still answers for\s+3dd1c07/],
   ["checks-other", /which this task did not push/],
   ["checks-unread", /gh is not signed in/],

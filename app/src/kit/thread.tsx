@@ -8,12 +8,13 @@ import { cloneElement, type ReactElement, type ReactNode } from "react";
 import "./gate-card.css";
 import "./thread.css";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
+import { StageName } from "./stage-name.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
-/** Text with the names in it that are code. */
+/** Text with the names in it that are code, a stage by its identifier. */
 export type Said = readonly {
   readonly text: string;
-  readonly code?: boolean;
+  readonly code?: boolean | "stage";
 }[];
 
 export const SaidText = (props: { readonly said: Said }) => {
@@ -22,6 +23,7 @@ export const SaidText = (props: { readonly said: Said }) => {
   return props.said.map(({ text, code }) => {
     const key = `${begins}/${text}`;
     begins += text.length;
+    if (code === "stage") return <StageName key={key} id={text} />;
     return code === true ? (
       <code key={key}>{text}</code>
     ) : (

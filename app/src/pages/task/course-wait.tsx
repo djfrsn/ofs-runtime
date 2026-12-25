@@ -36,6 +36,7 @@ import type { CoursePart } from "./course-fold.ts";
 import type { CommandData } from "./depth-reads.ts";
 import type { TaskData } from "./reads.ts";
 import { between, durationText } from "./words.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 type RunData = CommandData["runs"][number];
 type WaitData = NonNullable<CommandData["wait"]>;
@@ -49,22 +50,26 @@ const clock = (at: string) => timeText(at).slice(11, 16);
 const plural = (count: number, one: string) =>
   `${count} ${one}${count === 1 ? "" : "s"}`;
 
-/** How a run ended: its exit code and what the stage's map makes of it. */
+const joined = (...parts: readonly (string | undefined)[]) =>
+  parts.filter((part) => part !== undefined).join(" · ");
+
+/** How long a run took; of one that succeeded only from a second on, as less says nothing. */
+const runTook = ({ durationMs, result }: RunData) =>
+  durationMs === undefined || (result === "success" && durationMs < SECOND)
+    ? undefined
+    : durationText(durationMs);
+
+/** How a run ended: that it succeeded, or its exit code and what the stage's map makes of it. */
 export function runWords(run: RunData): string {
   if (run.endedAt === undefined) return "running";
+  if (run.result === "success") return joined("succeeded", runTook(run));
   const code =
     run.timedOut === true
       ? "timed out"
       : run.exitCode === null || run.exitCode === undefined
         ? "no exit code"
         : `exit ${run.exitCode}`;
-  return [
-    code,
-    run.result,
-    run.durationMs === undefined ? undefined : durationText(run.durationMs),
-  ]
-    .filter((part) => part !== undefined)
-    .join(" · ");
+  return joined(code, run.result, runTook(run));
 }
 
 const failed = (run: RunData) =>
@@ -81,7 +86,11 @@ export function commandWords(
   const last = command.runs.at(-1);
   if (last === undefined || last.endedAt === undefined) return said;
   const first = command.runs[0] ?? last;
-  if (command.runs.length === 1) return runWords(last);
+  if (command.runs.length === 1) {
+    if (last.result !== "success") return runWords(last);
+    // The mark at the end of the row says that it succeeded.
+    return reopened ? joined("Ended", runTook(last)) : (runTook(last) ?? "");
+  }
   const over = durationText(between(first.startedAt, last.endedAt));
   const how = last.result === "success" && !reopened ? "Succeeded" : "Ended";
   return `${how} after ${over} · ran ${plural(command.runs.length, "time")}`;
@@ -229,12 +238,12 @@ function Waiting(props: WaitingProps) {
         <WaitOff
           look="quiet"
           text="Stop waiting…"
-          about={`end the waiting of ${visit.stage}`}
+          about={`end the waiting of ${stageName(visit.stage)}`}
         />
         <WaitOff
           look="plain"
           text="Poll now"
-          about={`start the command of ${visit.stage} now`}
+          about={`start the command of ${stageName(visit.stage)} now`}
         />
       </WaitFoot>
     </WaitCard>
@@ -244,8 +253,7 @@ function Waiting(props: WaitingProps) {
 /** The way to what a run wrote: the event that ended it, where the log has one. */
 function Log(props: { readonly run: RunData; readonly task: TaskData }) {
   const { run, task } = props;
-  const took =
-    run.durationMs === undefined ? "" : ` · ${durationText(run.durationMs)}`;
+  const took = runTook(run);
   return (
     <StageLog
       way={
@@ -262,7 +270,7 @@ function Log(props: { readonly run: RunData; readonly task: TaskData }) {
           />
         )
       }
-      text={`${took} · stays in the log, no agent sees it`}
+      text={`${took === undefined ? "" : ` · ${took}`} · stays in the log, no agent sees it`}
     />
   );
 }
@@ -282,7 +290,9 @@ function Times({ visit, command }: CommandProps) {
   if (runs.length < 2 || first === undefined || last === undefined) return null;
   const live = last.endedAt === undefined;
   return (
-    <StageSteps label={`The runs of ${visit.stage}, visit ${visit.n}`}>
+    <StageSteps
+      label={`The runs of ${stageName(visit.stage)}, visit ${visit.n}`}
+    >
       <StageStep
         end={live ? "live" : failed(last) ? "fail" : "done"}
         title={

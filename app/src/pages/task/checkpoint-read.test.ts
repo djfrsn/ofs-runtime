@@ -45,18 +45,25 @@ test("no target is chosen until a person picks one, as the command without --to,
   const first = under("approve");
   expect(first.chosen).toBe(NO_TARGET);
   expect(first.targets).toEqual([
-    { id: NO_TARGET, label: "Next gate", sub: "spec · stops at spec-review" },
-    { id: "next", label: "Next stage", sub: "spec" },
+    {
+      id: NO_TARGET,
+      label: "Next gate",
+      sub: "Spec · stops at spec-review",
+      subKnown: "spec · stops at spec-review",
+    },
+    { id: "next", label: "Next stage", sub: "Spec", subKnown: "spec" },
     {
       id: "ready-for-review",
       label: "ready-for-review",
-      sub: "spec → implement → security-check",
+      sub: "Spec → Implement → Security check",
+      subKnown: "spec → implement → security-check",
       recommended: true,
     },
     {
       id: "pull-request",
       label: "The pull request",
-      sub: "through review · ship still asks",
+      sub: "through Review · ship still asks",
+      subKnown: "through review · ship still asks",
     },
   ]);
   // What the file recommends is marked, never chosen for the person.
@@ -73,7 +80,7 @@ test("a target the answer cannot name is off with the runtime's sentence, and ch
     sub: "Not with this answer",
     off: expect.stringContaining("does not come to checkpoint"),
   });
-  expect(back.targets[0]?.sub).toBe("triage · stops at scoping");
+  expect(back.targets[0]?.sub).toBe("Triage · stops at scoping");
   // An answer that ends its task has no way, and neither has one the read does not know.
   expect(runUntilOf(until, "reject", undefined)).toBeUndefined();
   expect(runUntilOf(until, "no such answer", undefined)).toBeUndefined();
@@ -87,7 +94,12 @@ test("a target the answer cannot name is off with the runtime's sentence, and ch
     }),
   );
   expect(runUntilOf(words, "", undefined)?.targets).toEqual([
-    { id: NO_TARGET, label: "Keep the pull request", sub: "to the end" },
+    {
+      id: NO_TARGET,
+      label: "Keep the pull request",
+      sub: "to the end",
+      subKnown: "to the end",
+    },
   ]);
 });
 
@@ -133,6 +145,9 @@ test("the way under a choice says what becomes of each step, and never calls a g
     "This answer names no target, so the task asks you here.",
   );
   expect(under("approve", "next").summary).toBe(
+    "1 stage runs and spec-review is pre-approved. The task stops when the stage Spec has ended.",
+  );
+  expect(under("approve", "next").summaryKnown).toBe(
     "1 stage runs and spec-review is pre-approved. The task stops when the stage spec has ended.",
   );
   expect(under("approve", "ready-for-review").summary).toBe(
@@ -168,7 +183,7 @@ test("a way that forks says that the task decides it, and a gate no approval ans
   expect(view.summary).toBe(
     "Up to 2 stages run, as the task decides its way. The task stops at the gate docs_ok.",
   );
-  expect(view.targets[1]?.sub).toBe("build, docs · stops at docs_ok");
+  expect(view.targets[1]?.sub).toBe("Build, Docs · stops at docs_ok");
   expect(view.steps[2]?.sub).toBe(
     "The factory's file lets no approval answer it, so the task asks you here.",
   );

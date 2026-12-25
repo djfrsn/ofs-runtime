@@ -6,9 +6,8 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 **New task** (`/<factory>/new-task`) is where a person writes what a task of that factory should do,
 and starts it. **Start task** sends the request to the server, which queues the task as
 `ofs run --detach` would ([Acting from the page](../ui.md#acting-from-the-page)),
-and the page goes to the new task. Under the fields stands the command that does the same from a
-terminal, written again at every keystroke; it is the only way where the page may not start a task.
-The page asks the server who it acts as (`/api/session`); the repository in its box is from the
+and the page goes to the new task. The form gives no command to start the task from a terminal
+instead. The page asks the server who it acts as (`/api/session`); the repository in its box is from the
 overview the frame already has.
 
 In the middle of the page, under the title "Start a new factory task", stands a box for the
@@ -33,7 +32,7 @@ runner runs it. With no runner alive the page says so in a toast as it goes to t
 `ofs start`. What the server refuses stands under the fields in its own words ("The task was not
 started"), and the request can be put right and sent again. A control room started with
 `--read-only`, one reached with an access token, and a server without acting routes start nothing:
-the line over the command says why.
+a line under the fields says why.
 
 The request has the focus when the page opens. What is typed in it and in the three fields under it
 is kept in the browser, one draft for each factory ([below](#a-field-that-keeps-its-draft)): it is
@@ -50,31 +49,21 @@ the drawing. With the first word of a request, three fields the design does not 
 suggestions: **Ticket** (`--ticket`) and **Name** (`--name`) side by side, and **Criteria** under
 them, a box for the acceptance criteria as text: a list, numbered or with `-`, or one to a paragraph, as a
 criteria file holds them. Left empty the task has none, and a factory that proposes criteria
-(`x-ofs.request.criteria: proposed`) starts at the stage that does; one that requires them refuses
-the task, and the page says so. The command reads criteria from a file, so where some are typed it
-names `'<a file with the criteria>'` and a line says to save them to one. Under the fields stands
-the command, with a button that copies it. Nothing the design has moves when they come; they come at once, with no animation. They go again when
+(`x-ofs.request.criteria: proposed`) starts at the stage that does. A field that may stay empty says
+**Optional** beside its label: Ticket and Name always, and Criteria unless the factory's own
+`factory.yaml` requires them (`x-ofs.request.criteria: required`). Such a factory refuses a task
+without them, and the page says so.
+Nothing the design has moves when they come; they come at once, with no animation. They go again when
 the request is emptied and no field holds a value; a field that holds one keeps them. A key or a
 name that `ofs run` would refuse is marked where it is typed, in the runtime's own rules
-([`cli.md`](../cli.md)). An attached file
-stands in the command by its name, and a line says to put its path there: a page cannot learn where
-a chosen file is on the disk. While there is no request, or a
-field is marked, there is no command, and a line says what is missing. The keyboard goes from the
-request through the box's controls and the suggestions to the fields, and then to the button that
-copies.
+([`cli.md`](../cli.md)). The keyboard goes from the
+request through the box's controls and the suggestions to the fields.
 
-The command names the factory by its id (`--factory`), and leaves out every flag whose field is
-empty. Each argument is quoted for a POSIX shell (sh, bash, zsh): a plain word stands as it is, and
-anything else in single quotes, so nothing in a request is expanded or run. A value that begins
-with a dash is joined to its flag (`--name='-x'`), and a request that begins with one stands last,
-after `--`. The space around a field is left out. The flags the design shows nothing for
-(`--stage`, `--risk`, `--effort`, `--onto`, `--detach`, `--json`) are not on the page: add them to
-the command by hand.
+The space around the request, the key and the name is left out.
 
 At 1332 pixels wide the title is 120 under the top bar, the box is 680 wide and 144.5 high in the
 middle of the page area, its controls are 32 high, the suggestions are 16 under it and 32 high, and
-the drawing of a factory, 416 by 240, stands on the foot of the window. The fields and the command
-push the drawing down by their height, and the page scrolls.
+the drawing of a factory, 416 by 240, stands on the foot of the window. The fields push the drawing down by their height, and the page scrolls.
 
 Drawn where the design has it, switched off, with the tooltip "Not built yet":
 

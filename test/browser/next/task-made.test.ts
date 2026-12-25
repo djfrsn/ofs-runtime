@@ -36,7 +36,7 @@ const STATES: [state: string, words: RegExp][] = [
     "made",
     /approved, 2 notes[\s\S]*4 proofs passed · 3 screenshots[\s\S]*Phone[\s\S]*Tablet[\s\S]*Desktop[\s\S]*Not built yet: a picture by itself/,
   ],
-  ["made-rounds", /HTML · from review · approved, 3 findings · 2 rounds/],
+  ["made-rounds", /HTML · from Review · approved, 3 findings · 2 rounds/],
   ["made-off", /This task has no evidence sheet[\s\S]*Screenshots\s*2/],
   ["made-none", /This task has no review\./],
 ];

@@ -258,37 +258,6 @@
   min-width: 0;
 }
 
-/* What decided, on the rule under the card. */
-.ofs-round-decided {
-  padding: var(--ofs-pad-round-decided-row);
-}
-
-.ofs-round-decided > span {
-  display: inline-flex;
-  max-width: 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  padding: var(--ofs-pad-round-decided);
-  border: var(--ofs-border-width) solid var(--ofs-status-held-line);
-  border-radius: var(--ofs-radius-pill);
-  background: var(--ofs-surface-card);
-  color: var(--ofs-status-held-ink);
-  font: var(--ofs-text-micro);
-  gap: var(--ofs-size-count-gap);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-round-decided .kit-icon {
-  width: var(--ofs-size-round-decided-icon);
-  height: var(--ofs-size-round-decided-icon);
-  stroke-width: var(--ofs-size-icon-line-fine);
-}
-
-.ofs-round-decided code {
-  font-family: var(--ofs-font-mono);
-  font-size: var(--ofs-text-note-size);
-}
-
 /* The place of what the reviewer was shown. */
 .ofs-round-seen {
   overflow: hidden;

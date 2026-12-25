@@ -209,7 +209,7 @@ describe("what a person does there", () => {
     });
   });
 
-  it("the fields and the command come with the first word, move nothing of the design, and go with the last", async () => {
+  it("the fields come with the first word, move nothing of the design, and go with the last", async () => {
     const DESIGN =
       "main h1, .kit-request, .kit-request-text, .kit-request-tool, .kit-request-pick, .kit-request-send, .kit-suggestion";
     await on(open("empty"), async (page) => {
@@ -222,20 +222,20 @@ describe("what a person does there", () => {
       const was = await boxesOf(page, DESIGN);
       const drawing = await boxOf(page, ".kit-stage-drawing");
       await fill(page, "Request", "Fix the login");
-      await page.locator(".kit-command-text").waitFor();
+      await fields.first().waitFor();
       await settled(page);
       expect(await fields.count()).toBe(3);
       expect(await boxesOf(page, DESIGN)).toEqual(was);
-      // The drawing goes down by what came over it, and keeps its size: the command ends over it.
+      // The drawing goes down by what came over it, and keeps its size: the fields end over it.
       const lower = await boxOf(page, ".kit-stage-drawing");
       expect(lower).toEqual({ ...drawing, y: lower.y });
       expect(lower.y).toBeGreaterThan(drawing.y);
-      const command = await boxOf(page, "main .kit-command");
-      expect(endOf(command)).toBeLessThanOrEqual(lower.y);
-      // By the keyboard: the request, the design's controls, then the fields, then Copy.
+      const ends = (await boxesOf(page, "main .kit-field")).map(endOf);
+      expect(Math.max(...ends)).toBeLessThanOrEqual(lower.y);
+      // By the keyboard: the request, the design's controls, then the fields.
       await main.getByLabel("Request").focus();
       const stops: string[] = [];
-      for (let stop = 0; stop < 11; stop += 1) {
+      for (let stop = 0; stop < 10; stop += 1) {
         await page.keyboard.press("Tab");
         stops.push(
           await page.evaluate<string>(
@@ -244,7 +244,6 @@ describe("what a person does there", () => {
         );
       }
       expect(stops.slice(7, 10)).toEqual(["Ticket", "Name", "Criteria"]);
-      expect(stops[10]).toMatch(/^Copy the command/);
       // One that holds a value keeps them when the request is emptied; with none they go.
       await fill(page, "Name", "Login");
       await fill(page, "Request", "");
@@ -275,39 +274,19 @@ describe("what a person does there", () => {
         "Start task (off)": "not-allowed",
         "Fix a bug (off)": "default",
       });
-      expect(
-        await page.evaluate<string>(
-          "getComputedStyle(document.querySelector('main .kit-command .kit-button')).cursor",
-        ),
-      ).toBe("pointer");
     });
   });
 
-  it("the command that is copied is the one that is shown, and a button that is off starts nothing", async () => {
-    await on(
-      open("empty"),
-      async (page) => {
-        await page.getByRole("heading", { name: TITLE }).waitFor();
-        await fill(page, "Request", HOSTILE);
-        await fill(page, "Ticket", "X-quotes");
-        const shown = await page.locator(".kit-command-text").innerText();
-        expect(shown).toBe(
-          "ofs run 'Don'\\''t break \"quotes\", $HOME or `ticks`\nand a second line' --factory storefront-00000001 --ticket X-quotes",
-        );
-        await page.getByRole("button", { name: "Copy the command" }).click();
-        await page.getByText("Copied", { exact: true }).first().waitFor();
-        expect(await page.evaluate("navigator.clipboard.readText()")).toBe(
-          shown,
-        );
-        const address = pathOf(page);
-        // The browser's own click, which a test would else refuse on a control that is off.
-        for (const name of ["Start task", "Templates", "Fix a bug"])
-          await page.getByRole("button", { name }).click({ force: true });
-        expect(pathOf(page)).toBe(address);
-        expect(await page.locator(".kit-command-text").innerText()).toBe(shown);
-      },
-      { clipboard: true },
-    );
+  it("a button that is off starts nothing", async () => {
+    await on(open("empty"), async (page) => {
+      await page.getByRole("heading", { name: TITLE }).waitFor();
+      await fill(page, "Request", HOSTILE);
+      const address = pathOf(page);
+      // The browser's own click, which a test would else refuse on a control that is off.
+      for (const name of ["Start task", "Templates", "Fix a bug"])
+        await page.getByRole("button", { name }).click({ force: true });
+      expect(pathOf(page)).toBe(address);
+    });
   });
 });
 
@@ -325,15 +304,14 @@ const PLACED =
   "main h1, .kit-request, .kit-request-text, .kit-request-tool, .kit-request-send, .kit-suggestion, .kit-stage-drawing";
 
 describe("over the fixture home", () => {
-  it("the page is at /<factory>/new-task, and names the factory in its command", async () => {
+  it("the page is at /<factory>/new-task, and has no command for a terminal", async () => {
     const id = factory("storefront");
     await on(`/${id}/new-task`, async (page) => {
       await page.getByRole("heading", { name: TITLE }).waitFor();
       expect(await page.title()).toMatch(/New task/);
       await fill(page, "Request", "Fix the login");
-      expect(await page.locator(".kit-command-text").innerText()).toBe(
-        `ofs run 'Fix the login' --factory ${id}`,
-      );
+      await page.getByRole("main").getByLabel("Ticket").waitFor();
+      expect(await page.locator("main .kit-command").count()).toBe(0);
     });
   });
 

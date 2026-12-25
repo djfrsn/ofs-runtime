@@ -35,6 +35,7 @@ import {
   sourceText,
   statsOf,
 } from "./autonomy-read.ts";
+import { StageName } from "../../kit/stage-name.tsx";
 
 interface Shown {
   readonly policy: PolicyData;
@@ -158,7 +159,7 @@ export const PolicySettingsView = ({
             <PolicyRow label="Gate" source={sourceText(policy.gateSource)}>
               <code>{policy.gate}</code>
               <span className="ofs-policy-quiet"> · after </span>
-              <code>{policy.stage}</code>
+              <StageName id={policy.stage} />
             </PolicyRow>
             <PolicyRow label="Answers">
               {policy.answers.map((answer, at) => (

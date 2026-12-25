@@ -99,7 +99,7 @@ test.each([
   ],
   [
     "evidence-decisions",
-    "Recorded atimplement, visit 1 · implement-worker / sonnet",
+    "Recorded atImplement, visit 1 · implement-worker / sonnet",
   ],
   ["evidence-decisions", "Replaced byD3"],
   ["evidence-decisions", "Named atgate plan, gate ship"],
@@ -113,6 +113,14 @@ test.each([
 ])("%s: the page says “%s”", async (state, words) => {
   await open(state);
   expect(main()).toContain(words);
+});
+
+test("the stage a decision was recorded at has its identifier behind its name", async () => {
+  await open("evidence-decisions");
+  const [where] = screen.getAllByText(/^Implement, visit 1/);
+  expect(where?.getAttribute("title")).toBe(
+    "implement, visit 1 · implement-worker / sonnet",
+  );
 });
 
 test("Red → green is said only where every test failed at the base and passes at the head", async () => {

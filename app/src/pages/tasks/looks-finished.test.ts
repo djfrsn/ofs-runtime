@@ -12,9 +12,9 @@ test("the row keeps the task's status, and says how much of its work was found a
     pill: {
       state: "ok",
       word: "Looks finished",
-      detail: "Failed at review. 7c03e9a on main has 98% of its lines",
+      detail: "Failed at Review. 7c03e9a on main has 98% of its lines",
     },
-    place: "7c03e9a",
+    place: { text: "7c03e9a" },
   });
 });
 

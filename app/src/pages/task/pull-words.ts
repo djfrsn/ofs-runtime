@@ -37,16 +37,16 @@ export const CHECK_STATE = {
   stopped: { word: "Stopped", look: "stopped" },
   running: { word: "Running", look: "live" },
   queued: { word: "Queued", look: "wait" },
-  expected: { word: "Waiting", look: "wait" },
+  expected: { word: "Pending", look: "wait" },
   passed: { word: "Passed", look: "ok" },
   skipped: { word: "Skipped", look: "stopped" },
 } satisfies Record<CheckData["state"], { word: string; look: PullCheckLook }>;
 
-/** What stands after a check's name. */
+/** What stands after a check's name; its state is said at the end of its row. */
 export const checkDetail = (check: CheckData) =>
   [
     check.required ? "Required" : undefined,
-    check.state === "expected" ? "has not reported yet" : check.detail,
+    check.state === "expected" ? undefined : check.detail,
   ]
     .filter((part) => part !== undefined)
     .join(" · ");
@@ -80,12 +80,9 @@ function tallyOf({ checks, unread }: ReadingData): Tally {
   };
 }
 
+/** Where there is nothing to count. */
 const noChecks = (reading: ReadingData) =>
-  reading.checks.length > 0
-    ? "Every check was skipped"
-    : reading.state === "merged" || reading.state === "closed"
-      ? "No checks reported"
-      : "No checks reported yet";
+  reading.checks.length > 0 ? "All skipped" : "No checks";
 
 /** Who ran them: `GitHub Actions`; two by name, more by their number. */
 function runBy({ checks }: ReadingData): string | undefined {
@@ -100,7 +97,7 @@ const joined = (parts: readonly (string | undefined)[], by: string) =>
 
 /** After the heading of the checks: `2 of 3 passed · GitHub Actions`, a failure first. */
 export function tallyWords(reading: ReadingData): string {
-  if (reading.standing === "behind") return "not reported yet";
+  if (reading.standing === "behind") return "pending";
   const { passed, failed, others } = tallyOf(reading);
   if (passed === undefined) return noChecks(reading);
   const unread = others.filter((one) => one.endsWith("not read"));
@@ -109,7 +106,7 @@ export function tallyWords(reading: ReadingData): string {
 
 /** Among the facts: `2 of 3 passed · 1 running`. */
 export function factWords(reading: ReadingData): string {
-  if (reading.standing === "behind") return "Not reported yet";
+  if (reading.standing === "behind") return "Pending";
   const { passed, failed, others } = tallyOf(reading);
   if (passed === undefined) return noChecks(reading);
   return joined([`${passed} passed`, failed, ...others], " · ");
@@ -117,9 +114,10 @@ export function factWords(reading: ReadingData): string {
 
 /** In a sentence: `2 of 3 checks passed, 1 running`. */
 export function checksWords(reading: ReadingData): string {
-  if (reading.standing === "behind") return "checks not reported yet";
+  if (reading.standing === "behind") return "checks pending";
   const { passed, failed, others } = tallyOf(reading);
-  if (passed === undefined) return noChecks(reading).toLowerCase();
+  if (passed === undefined)
+    return reading.checks.length > 0 ? "checks skipped" : "no checks";
   return joined([`${passed} checks passed`, failed, ...others], ", ");
 }
 

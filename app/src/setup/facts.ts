@@ -9,6 +9,7 @@ import type {
   PictureLine,
 } from "../kit/wizard-parts.tsx";
 import type { Agent, Blueprint, Factory, Machine } from "./reads.ts";
+import { stageName } from "../kit/stage-words.ts";
 
 const count = (n: number, one: string, many: string) =>
   `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
@@ -147,10 +148,11 @@ export function flowOf(blueprint: Blueprint): FlowStage[] {
           ? scopes.find((one) => one !== outer && one.name === name)
           : undefined;
       return scope === undefined
-        ? [{ name: shortName(name), gates }]
+        ? [{ name: shortName(name), known: name, gates }]
         : [
             {
               name: shortName(name),
+              known: name,
               gates,
               group: { worker: scope.worker, stages: inScope(scope.stages) },
             },
@@ -160,7 +162,7 @@ export function flowOf(blueprint: Blueprint): FlowStage[] {
 }
 
 /** A nested stage is named by its path; the picture shows its own name. */
-const shortName = (name: string) => name.split("/").at(-1) ?? name;
+const shortName = (name: string) => stageName(name.split("/").at(-1) ?? name);
 
 /** How large a blueprint is, in the words of the card that names it. */
 export function sizeOf({ scopes, stages }: Blueprint): string {

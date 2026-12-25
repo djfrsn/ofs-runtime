@@ -10,10 +10,12 @@ import "./link.css";
 export function Link(props: {
   readonly text: string;
   readonly to: Place;
+  /** The title of a link to a place in the control room, where that is not its text. */
+  readonly detail?: string | undefined;
   /** In a line of the smaller text. */
   readonly small?: boolean;
 }) {
-  const { text, to, small } = props;
+  const { text, to, small, detail = text } = props;
   const address = addressOf(to);
   const written = to.kind === "outside" ? to.url : to.path;
   const words = <span className="ofs-link-text">{text.trim() || written}</span>;
@@ -21,7 +23,7 @@ export function Link(props: {
     return <span className="ofs-unlinked">{words}</span>;
   if (to.kind === "inside")
     return (
-      <a className="ofs-link" data-small={small} href={address} title={text}>
+      <a className="ofs-link" data-small={small} href={address} title={detail}>
         {words}
       </a>
     );

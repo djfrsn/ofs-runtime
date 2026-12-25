@@ -28,6 +28,7 @@ import {
   durationText,
   startedByWords,
 } from "./words.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 /** How often the stage was tried: of the turn under way, or else of its last visit. */
 function attemptFact(
@@ -54,7 +55,12 @@ function placeFacts(task: TaskData, blueprint: BlueprintData | null) {
   const rows: FactRow[] = [
     {
       label: "Stage",
-      value: <FactCode text={[...scopes, stage].join(" › ")} />,
+      value: (
+        <FactCode
+          text={[...scopes, stage].map(stageName).join(" › ")}
+          detail={[...scopes, stage].join(" › ")}
+        />
+      ),
     },
   ];
   const limits = blueprint?.stages.find(({ name }) => name === stage);
@@ -70,7 +76,7 @@ function placeFacts(task: TaskData, blueprint: BlueprintData | null) {
       label: "Visits",
       value: (
         <>
-          <FactCode text={stage} /> {visits}
+          <FactCode text={stageName(stage)} detail={stage} /> {visits}
           {limits === undefined ? "" : ` of ${limits.maxVisits}`}
         </>
       ),
@@ -133,7 +139,10 @@ function branchFacts(task: TaskData, blueprint: BlueprintData | null) {
       label: "Branch",
       value:
         isStarting(task) && first !== undefined ? (
-          <FactNote text={`Created when ${first.name} starts`} />
+          <FactNote
+            text={`Created when ${stageName(first.name)} starts`}
+            detail={first.name}
+          />
         ) : (
           <FactCode text={repo.branch} />
         ),

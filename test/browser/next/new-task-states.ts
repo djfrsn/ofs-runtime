@@ -59,7 +59,7 @@ export const STATES: [
       );
       await attach(page, `${"a-name-with-no-break-".repeat(8)}.md`);
     },
-    /ofs run 'Check that it still merges\./,
+    /server cannot start a task/,
   ],
   [
     "starts",
@@ -67,7 +67,7 @@ export const STATES: [
     async (page) => {
       await fill(page, "Request", "Add a gift message to the order form");
     },
-    /Start task queues it for the runner/,
+    /Ticket\s+Optional[\s\S]*Name\s+Optional[\s\S]*Criteria\s+Optional\s*$/,
   ],
   [
     "starts-no-runner",
@@ -87,7 +87,7 @@ export const STATES: [
       await page.getByRole("button", { name: "Start task" }).click();
       await page.locator('.kit-request-send[aria-busy="true"]').waitFor();
     },
-    /Start task queues it for the runner/,
+    /Criteria\s+Optional\s*$/,
   ],
   [
     "start-refused",
@@ -96,7 +96,7 @@ export const STATES: [
       await fill(page, "Request", "Add a gift message to the order form");
       await page.getByRole("button", { name: "Start task" }).click();
     },
-    /The task was not started[\s\S]*requires acceptance criteria/,
+    /Criteria\s+The task was not started[\s\S]*requires acceptance criteria/,
   ],
   [
     "read-only",
@@ -104,7 +104,7 @@ export const STATES: [
     async (page) => {
       await fill(page, "Request", "Add a gift message to the order form");
     },
-    /--read-only[\s\S]*Run this in your terminal/,
+    /--read-only: it changes nothing\.\s*$/,
   ],
   ["loading", "loading", async () => {}, /loading/],
   [
@@ -122,7 +122,7 @@ export const STATES: [
       await fill(page, "Name", "Gift message");
       await fill(page, "Criteria", "1. The message is printed on the slip");
     },
-    /--ticket X-gift-message --name 'Gift message' --criteria '<a file with the criteria>'/,
+    /server cannot start a task\.\s*$/,
   ],
   [
     "files",
@@ -131,7 +131,7 @@ export const STATES: [
       await fill(page, "Request", HOSTILE);
       await attach(page, "design.html", "notes.md");
     },
-    /--attach design\.html --attach notes\.md/,
+    /design\.html[\s\S]*notes\.md/,
   ],
   [
     "not-attached",
@@ -150,6 +150,6 @@ export const STATES: [
       await fill(page, "Ticket", "t-abcd12");
       await fill(page, "Name", "x".repeat(101));
     },
-    /Put right what is marked above/,
+    /shaped like a task id[\s\S]*at most 100 characters/,
   ],
 ];

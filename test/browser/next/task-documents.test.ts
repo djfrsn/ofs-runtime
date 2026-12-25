@@ -30,7 +30,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["documents", /notes\.md\s+Markdown · version 1 · 412 B/],
   ["documents-text", /# Notes for the nightly index/],
   ["documents-none", /Nothing yet\. The pull request and any documents/],
-  ["documents-left-out", /chart\.html\s+not attached by record: no such file/],
+  ["documents-left-out", /chart\.html\s+not attached by Record: no such file/],
   ["documents-unread", /This document cannot be read\./],
   ["documents-long", /3\.2 MB/],
 ];

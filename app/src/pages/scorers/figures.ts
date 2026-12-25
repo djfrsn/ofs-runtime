@@ -10,6 +10,7 @@ import type {
   VerdictData,
   WeekData,
 } from "./reads.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 export interface Counted {
   readonly verdicts: number;
@@ -132,16 +133,21 @@ export function targetWords(target: Target): string {
   return `${what} ${target.names.join(", ")}`;
 }
 
-/** `Samples 20%`, and of what: `Samples 20% of tasks at implement and review`. */
+/**
+ * `Samples 20%`, and of what: `Samples 20% of tasks at Implement and Review`. `name` is how a stage
+ * is said: by its name, or by its identifier for the title.
+ */
 export function samplingWords(
   config: NonNullable<ScorerData["config"]>,
   long = false,
+  name: (stage: string) => string = stageName,
 ): string {
   const share = `Samples ${config.samplingRate}%`;
   if (!long) return share;
   const { kind, names } = config.target;
   if (kind === "task") return `${share} of tasks, each as a whole`;
-  const at = new Intl.ListFormat("en-US").format(names);
+  const said = kind === "stages" ? names.map((one) => name(one)) : names;
+  const at = new Intl.ListFormat("en-US").format(said);
   return `${share} of tasks ${kind === "stages" ? "at" : "by"} ${at}`;
 }
 
@@ -159,9 +165,8 @@ export function underOf({ target, taskId }: VerdictData) {
   const [kind, ...name] = target.split(" ");
   if (name.length === 0 || (kind !== "worker" && kind !== "stage"))
     return { text: taskId, mono: true };
-  return {
-    label: kind === "worker" ? "Worker:" : "Stage:",
-    text: name.join(" "),
-    mono: true,
-  };
+  const known = name.join(" ");
+  return kind === "worker"
+    ? { label: "Worker:", text: known, mono: true }
+    : { label: "Stage:", text: stageName(known), known, mono: true };
 }

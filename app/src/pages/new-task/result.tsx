@@ -1,69 +1,36 @@
 /**
- * What stands under the fields of New task: what the server said of a request it did not take,
- * whether the page starts the task or only a terminal does, and the command that starts it.
+ * What stands under the fields of New task: what the server said of a request it did not take, and
+ * why this page starts no task, where it does not. Nothing where the page starts it.
  */
-import { Command } from "../../kit/command.tsx";
 import { ActRefused } from "../../kit/gate-card.tsx";
 import { Stack } from "../../kit/layout.tsx";
 import { Text } from "../../kit/text.tsx";
+import { sentence } from "../task/words.ts";
 import type { Starting } from "./start.ts";
 
-/** The sentence over the command. */
-function lead(may: Starting["may"]): string {
-  if (may === undefined) return "The same from your terminal:";
-  if (may !== true) return `${may} Run this in your terminal:`;
-  return "Start task queues it for the runner. The same from your terminal:";
-}
+/** A reason of the server without the way to a terminal it ends with: the page shows no command. */
+const reasonOf = (may: Starting["may"]) =>
+  may === undefined || may === true
+    ? undefined
+    : sentence(may.replace(/\. Run the command in a terminal.*$/s, "."));
 
 export function Result(props: {
-  readonly request: string;
-  /** Undefined while there is no request, or a field would be refused. */
-  readonly command: string | undefined;
   readonly may: Starting["may"];
   readonly refused: Starting["refused"];
-  readonly attached: number;
-  /** Whether criteria were typed: the command names a file for them. */
-  readonly criteria: boolean;
 }) {
-  const { command, refused } = props;
-  const notice = refused !== undefined && (
-    <ActRefused
-      label="The task was not started"
-      title="The task was not started"
-      reason={refused.message}
-    />
-  );
-  if (command === undefined)
-    return (
-      <Stack gap="small">
-        {notice}
-        <Text
-          look="note"
-          text={
-            props.request.trim() === ""
-              ? "Write a request, and the command that starts the task stands here."
-              : "Put right what is marked above, and the command that starts the task stands here."
-          }
-        />
-      </Stack>
-    );
+  const { may, refused } = props;
+  const barred = reasonOf(may);
+  if (refused === undefined && barred === undefined) return null;
   return (
     <Stack gap="small">
-      {notice}
-      <Text look="note" text={lead(props.may)} />
-      <Command command={command} />
-      {props.attached > 0 && (
-        <Text
-          look="note"
-          text="The command reads each attached file from the disk: put its path where the name stands."
+      {refused !== undefined && (
+        <ActRefused
+          label="The task was not started"
+          title="The task was not started"
+          reason={refused.message}
         />
       )}
-      {props.criteria && (
-        <Text
-          look="note"
-          text="The command reads criteria from a file: save them to one, and name it in the command."
-        />
-      )}
+      {barred !== undefined && <Text look="note" text={barred} />}
     </Stack>
   );
 }

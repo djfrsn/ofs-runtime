@@ -386,6 +386,8 @@ export const PictureNext = (props: {
 
 export interface FlowStage {
   readonly name: string;
+  /** Its identifier, where that is not its name: the title of it. */
+  readonly known?: string | undefined;
   /** The gates that may stop a task at it. */
   readonly gates: readonly string[];
   /** A stage that holds others: they are drawn in its box. */
@@ -401,7 +403,7 @@ function Stages({ stages }: { readonly stages: readonly FlowStage[] }) {
       {at > 0 && <i className="kit-wparts-wire" />}
       {stage.group === undefined ? (
         <div className="kit-wparts-stage">
-          <code>{stage.name}</code>
+          <code title={stage.known}>{stage.name}</code>
           {stage.gates[0] !== undefined && (
             <span className="kit-wparts-gate">
               <Icon name="gate" size="small" />
@@ -413,7 +415,7 @@ function Stages({ stages }: { readonly stages: readonly FlowStage[] }) {
       ) : (
         <div className="kit-wparts-group">
           <span className="kit-wparts-group-name">
-            <code>{stage.name}</code>
+            <code title={stage.known}>{stage.name}</code>
             {stage.group.stages.length === 1
               ? "1 nested stage"
               : `${stage.group.stages.length} nested stages`}

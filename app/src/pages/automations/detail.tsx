@@ -53,6 +53,7 @@ import {
   secondsWords,
   spanWords,
 } from "./words.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 const NOT_BUILT = "Not built yet";
 const UNFINISHED = new Set([
@@ -143,7 +144,8 @@ function triggerRows(data: OneData): FactRow[] {
     { label: "Runs in", text: "The factory's folder" },
     {
       label: "Starts",
-      mono: stage ?? "the first stage",
+      mono: stage === undefined ? "the first stage" : stageName(stage),
+      known: stage,
       text: "the automation's text and the item become the task's request",
     },
   );

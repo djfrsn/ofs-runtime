@@ -11,6 +11,7 @@ import { Tooltip } from "./tooltip.tsx";
 import { WorkerTile } from "./worker-parts.tsx";
 import "./page-head.css";
 import "./worker-card.css";
+import { stageName } from "./stage-words.ts";
 
 const NOT_BUILT = "Not built yet";
 
@@ -158,13 +159,15 @@ export const StaffedRows = (props: {
     {props.rows.map((row) => (
       <li key={row.name}>
         <StageTile icon={row.icon} hue={row.hue} small />
-        <span className="kit-worker-staffed-name">{row.name}</span>
+        <span className="kit-worker-staffed-name" title={row.name}>
+          {stageName(row.name)}
+        </span>
         <span className="kit-worker-staffed-about" title={row.about}>
           {row.about}
         </span>
         <a className="kit-worker-staffed-link" href={row.to}>
           Open in blueprint
-          <span className="kit-spoken">: {row.name}</span>
+          <span className="kit-spoken">: {stageName(row.name)}</span>
           <Icon name="outside" size="micro" />
         </a>
       </li>
@@ -243,7 +246,9 @@ export const WorkerTasks = (props: {
           {task.title}
         </a>
         {task.stage !== undefined && (
-          <span className="kit-worker-task-stage">{task.stage}</span>
+          <span className="kit-worker-task-stage" title={task.stage}>
+            {stageName(task.stage)}
+          </span>
         )}
         <span className="kit-worker-task-cost">{task.cost}</span>
         <span className="kit-worker-task-age">{task.age}</span>

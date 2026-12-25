@@ -32,6 +32,7 @@ import {
   Visits,
 } from "./pane-parts.tsx";
 import type { StageData } from "./reads.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 const SESSION = {
   worker: "One conversation for the task",
@@ -124,7 +125,10 @@ function Config(props: {
           name={chosen.name}
           note={chosen.from}
           action={
-            <NotBuiltYet text="Change" about={`the icon of ${stage.name}`} />
+            <NotBuiltYet
+              text="Change"
+              about={`the icon of ${stageName(stage.name)}`}
+            />
           }
         />
       </Fold>
@@ -196,8 +200,12 @@ function WayIn(props: {
 }
 
 /** The line under a stage's name: what it is, where, and who does its work. */
-function subOf(stage: StageData, worker: string): string {
-  const where = stage.scope === "root" ? "" : ` in ${stage.scope}`;
+function subOf(
+  stage: StageData,
+  worker: string,
+  name: (stage: string) => string,
+): string {
+  const where = stage.scope === "root" ? "" : ` in ${name(stage.scope)}`;
   return stage.kind === "leaf"
     ? `Stage${where} · worker ${worker}`
     : `Scope${where} · orchestrated by ${worker}`;
@@ -273,6 +281,7 @@ export function StagePane(props: PaneProps & { readonly node: DrawnNode }) {
             key={row.id}
             {...row.look}
             name={row.name}
+            known={row.known}
             leads={row.leads}
             count={row.count}
             mark={row.mark}
@@ -293,10 +302,12 @@ export function StagePane(props: PaneProps & { readonly node: DrawnNode }) {
   );
   return (
     <Inspector
-      label={`About the stage ${stage.name}`}
+      label={`About the stage ${stage.displayName ?? stageName(stage.name)}`}
       shows={node.id}
-      title={stage.displayName ?? stage.name}
-      sub={subOf(stage, worker)}
+      title={stage.displayName ?? stageName(stage.name)}
+      known={stage.name}
+      sub={subOf(stage, worker, stageName)}
+      subKnown={subOf(stage, worker, String)}
       tile={<StageTile {...lookOfStage(stage)} />}
       onClose={props.onClose}
     >

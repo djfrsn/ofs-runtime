@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import "./gate-lines.css";
 import { RecordIcon } from "./record-icon.tsx";
+import { StageName } from "./stage-name.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 /** A gate that was evaluated and stayed closed: its name, the stage it follows, and what decided. */
@@ -25,7 +26,7 @@ export const ClosedGateLine = (props: {
     </code>
     {props.after !== undefined && (
       <span>
-        after <code>{props.after}</code>
+        after <StageName id={props.after} />
       </span>
     )}
     <span className="ofs-gate-line-word">Not opened</span>

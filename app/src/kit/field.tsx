@@ -5,6 +5,8 @@ import "./field.css";
 
 export interface FieldText {
   readonly label: string;
+  /** It may stay empty: said beside the label. A field without it is one that has to be filled. */
+  readonly optional?: boolean | undefined;
   /** What to type, for someone who has not done it before. */
   readonly hint?: string | undefined;
   /** What is wrong and how to put it right. It takes the place of the hint. */
@@ -31,13 +33,22 @@ export function FieldNote(props: {
   );
 }
 
-/** What a control is told about its note. */
-export function describedBy(noteId: string, text: Omit<FieldText, "label">) {
+const markOf = (id: string) => `${id}-optional`;
+
+/** What a control is told about its note, and that it may stay empty. */
+export function describedBy(
+  noteId: string,
+  text: Omit<FieldText, "label" | "optional">,
+  markId?: string,
+) {
   const { hint, error } = text;
+  const note = hint === undefined && error === undefined ? undefined : noteId;
   return {
     "aria-invalid": error !== undefined,
     "aria-describedby":
-      hint === undefined && error === undefined ? undefined : noteId,
+      markId === undefined || note === undefined
+        ? (markId ?? note)
+        : `${markId} ${note}`,
   };
 }
 
@@ -47,11 +58,23 @@ function Frame(props: {
   readonly children: ReactNode;
 }) {
   const { id, text, children } = props;
+  const label = (
+    <label className="kit-field-label" htmlFor={id}>
+      {text.label}
+    </label>
+  );
   return (
     <div className="kit-field">
-      <label className="kit-field-label" htmlFor={id}>
-        {text.label}
-      </label>
+      {text.optional === true ? (
+        <span className="kit-field-head">
+          {label}
+          <span id={markOf(id)} className="kit-field-optional">
+            Optional
+          </span>
+        </span>
+      ) : (
+        label
+      )}
       {children}
       <FieldNote id={`${id}-note`} hint={text.hint} error={text.error} />
     </div>
@@ -78,16 +101,20 @@ type Kept =
     };
 
 export function TextField(props: FieldText & InputProps & Kept) {
-  const { label, hint, error, keep, onChange, ...rest } = props;
+  const { label, optional, hint, error, keep, onChange, ...rest } = props;
   const id = useId();
   const draft = useDraft<HTMLInputElement>(keep, onChange);
   return (
-    <Frame id={id} text={{ label, hint, error }}>
+    <Frame id={id} text={{ label, optional, hint, error }}>
       <input
         type="text"
         {...rest}
         {...draft}
-        {...describedBy(`${id}-note`, { hint, error })}
+        {...describedBy(
+          `${id}-note`,
+          { hint, error },
+          optional === true ? markOf(id) : undefined,
+        )}
         id={id}
         className="kit-input"
       />
@@ -104,15 +131,19 @@ type AreaProps = Omit<
 };
 
 export function TextArea(props: FieldText & AreaProps) {
-  const { label, hint, error, keep, onChange, ...rest } = props;
+  const { label, optional, hint, error, keep, onChange, ...rest } = props;
   const id = useId();
   const draft = useDraft<HTMLTextAreaElement>(keep, onChange);
   return (
-    <Frame id={id} text={{ label, hint, error }}>
+    <Frame id={id} text={{ label, optional, hint, error }}>
       <textarea
         {...rest}
         {...draft}
-        {...describedBy(`${id}-note`, { hint, error })}
+        {...describedBy(
+          `${id}-note`,
+          { hint, error },
+          optional === true ? markOf(id) : undefined,
+        )}
         id={id}
         className="kit-input"
       />

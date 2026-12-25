@@ -25,7 +25,7 @@ const { on, factory } = servedShell();
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
   ["overview", /7 stages · 11 transitions/],
-  ["stage", /Stage in work · worker task-worker/],
+  ["stage", /Stage in Work · worker task-worker/],
   ["scope", /Nested stages\s*5/],
   ["gate", /The scope is not clear from the request\./],
   ["transition", /Transition priority/i],
@@ -34,7 +34,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["unknown-icon", /Problems\s*1/],
   ["three-stages", /3 stages · 4 transitions/],
   ["twenty-stages", /20 stages/],
-  ["long-names", /a-scope-with-a-name-that-is-far-longer/],
+  ["long-names", /A scope with a name that is far longer/],
   ["no-tasks", /7 stages/],
   ["no-tasks-stage", /No task of this factory has come to this stage/],
   ["fields-absent", /7 stages/],
@@ -42,7 +42,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["invalid-files", /This blueprint can't be drawn/],
   ["cannot-be-read", /The blueprint of this factory cannot be read\./],
   ["cannot-run", /To fix on this machine\s*3/],
-  ["long-stage", /implementation-of-the-change/],
+  ["long-stage", /Implementation of the change/],
   ["loading", /Loading the blueprint/],
   ["unavailable", /The control room's server does not answer/],
 ];
@@ -183,7 +183,7 @@ describe("choosing", () => {
     await on("/workbench/shell?state=blueprint/overview", async (page) => {
       await opened(page);
       await page.locator('[data-id="stage:spec"]').click();
-      expect(await panelName(page)).toBe("About the stage spec");
+      expect(await panelName(page)).toBe("About the stage Spec");
       await page.keyboard.press("Escape");
       expect(await panelName(page)).toBe("About the blueprint");
       // A line is thin: what takes the press is wider than what is seen.
@@ -196,7 +196,7 @@ describe("choosing", () => {
       );
       await page.mouse.click(onLine.x, onLine.y);
       expect(await panelName(page)).toBe(
-        "About the transition review → triage",
+        "About the transition Review → Triage",
       );
       await page
         .locator(".kit-diagram-area")
@@ -222,7 +222,7 @@ describe("choosing", () => {
         ),
       ).not.toBe("0");
       await page.keyboard.press("Enter");
-      expect(await panelName(page)).toBe("About the stage plan");
+      expect(await panelName(page)).toBe("About the stage Plan");
       expect(await focused()).toBe("stage:plan");
     });
   });
@@ -246,7 +246,7 @@ describe("choosing", () => {
       await page.getByLabel("Map: not built yet").focus();
       await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
       await page.keyboard.press("Escape");
-      expect(await panelName(page)).toBe("About the stage triage");
+      expect(await panelName(page)).toBe("About the stage Triage");
     });
   });
 

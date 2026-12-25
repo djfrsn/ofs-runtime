@@ -15,6 +15,7 @@ import {
   WorkerLine,
 } from "./stage-list.tsx";
 import { StepInLine, StepInWords } from "./step-in.tsx";
+import { StageName } from "./stage-name.tsx";
 
 const STAGE_LIST_STATES: readonly BenchState[] = [
   {
@@ -92,25 +93,10 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
         <StartingCard
           title={
             <>
-              Starting at <code>plan</code>
+              Starting at <StageName id="plan" />
             </>
           }
           look={{ icon: "spec", hue: "spec" }}
-          label="Path through the blueprint"
-          stages={[
-            {
-              name: "plan",
-              look: { icon: "spec", hue: "spec" },
-              text: "Writes the plan",
-            },
-            {
-              name: "implement",
-              look: { icon: "implement", hue: "implement" },
-              text: LONG,
-            },
-            { name: "triage", look: { icon: "triage", hue: "triage" } },
-            { name: UNBROKEN },
-          ]}
           foot="Runner: this machine"
         />
       </StageList>

@@ -23,7 +23,9 @@ export interface LinkRow {
   /** What exactly it waits for: the title of the state. */
   readonly detail: string;
   /** An identifier that says where in the work it stands. */
-  readonly place?: string | undefined;
+  readonly place?:
+    | { readonly text: string; readonly detail?: string | undefined }
+    | undefined;
   /** How it came to be, in a word, and more of that as the word's title. */
   readonly start?:
     | { readonly text: string; readonly detail: string }
@@ -57,7 +59,7 @@ const RowLink = (props: { readonly row: LinkRow; readonly now: string }) => {
       </span>{" "}
       <span className="ofs-rows-facts">
         <StatusPill bare state={state} word={word} detail={detail} />{" "}
-        {place !== undefined && <Badge mono text={place} />}{" "}
+        {place !== undefined && <Badge mono {...place} />}{" "}
         {start !== undefined && (
           <>
             <Chip text={start.text} detail={start.detail} />{" "}

@@ -2,6 +2,7 @@
 import { viaWords } from "../../data/start.ts";
 import { agoText, moneyText } from "../../kit/format.ts";
 import type { CostData, DocumentData, TaskData } from "./reads.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -89,11 +90,17 @@ const KINDS = new Map([
   ["text", "Text"],
 ]);
 
-/** `Markdown · attached by sam at start`, `HTML · from plan · v2`: what a document is, and whose. */
-export function documentWords(one: DocumentData): string {
+/**
+ * `Markdown · attached by sam at start`, `HTML · from Plan · v2`: what a document is, and whose.
+ * `name` is how its stage is said: by its name, or by its identifier for the title of the line.
+ */
+export function documentWords(
+  one: DocumentData,
+  name: (stage: string) => string = stageName,
+): string {
   const from =
     one.by?.stage !== undefined
-      ? `from ${one.by.stage}`
+      ? `from ${name(one.by.stage)}`
       : one.actor === undefined
         ? "attached at start"
         : `attached by ${one.actor.name} at start`;

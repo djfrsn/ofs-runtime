@@ -25,10 +25,10 @@ const { on, served, factory } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["waiting", /Human gate\s+ship\s+after\s+review/],
+  ["waiting", /Human gate\s+ship\s+after\s+Review/],
   ["waiting-read-only", /was started with --read-only/],
   ["waiting-delegate", /As foreman-bot, a delegate/],
-  ["waiting-two", /Human gate\s+docs\s+after\s+review/],
+  ["waiting-two", /Human gate\s+docs\s+after\s+Review/],
   ["waiting-looked-at", /foreman-bot is looking at it/],
   ["waiting-criteria", /Your answer/],
   ["answering", /Your answer/],
@@ -39,8 +39,8 @@ const STATES: [state: string, words: RegExp][] = [
   ["running", /Visit 2 · Running for 8m/],
   ["queued", /Queued/],
   ["held", /The factory changed after this task started/],
-  ["failed", /Failed at\s+unit-tests/],
-  ["cancelled", /Cancelled during\s+implement/],
+  ["failed", /Failed at\s+Unit tests/],
+  ["cancelled", /Cancelled during\s+Implement/],
   ["resolved", /Finished by hand · 2m ago/],
   ["step-in-one", /Reran its checks/],
   ["step-in-delegate", /by foreman-bot for sam · 9m ago/],
@@ -65,13 +65,13 @@ const STATES: [state: string, words: RegExp][] = [
   ["not-finished", /sam said 7c03e9a on main isn't this work/],
   ["guarantees-kept", /6 guarantees kept/],
   ["guarantees-broken", /these numbers\. Attempt 2 of 3/],
-  ["guarantees-sent-back", /Sent back to implement\. Visit 2 of 3/],
+  ["guarantees-sent-back", /Sent back to Implement\. Visit 2 of 3/],
   ["guarantees-limit", /at the gate visit-limit, below/],
-  ["guarantees-unmeasured", /The task went on to review/],
+  ["guarantees-unmeasured", /The task went on to Review/],
   ["guarantees-nothing", /two guarantees have the id index-size/],
   ["guarantees-unreadable", /The answer of the check cannot be read/],
   ["guarantees-long", /2 broke/],
-  ["starting", /Starting at plan, the first stage/],
+  ["starting", /Starting at Plan, the first stage/],
   ["resumed", /Running for 1m/],
   ["complete", /Completed in 58m/],
   ["long-names", /a-task-with-a-name-that-does-not-fit/],
@@ -269,9 +269,9 @@ describe("the design's sizes, in a window 1332 wide", () => {
         await page.locator(".ofs-notice-actions .kit-button").allInnerTexts(),
       ).toEqual([
         expect.stringContaining("Cancel task"),
-        expect.stringContaining("Send back to implement"),
+        expect.stringContaining("Send back to Implement"),
         "Mark resolved",
-        "Retry from unit-tests",
+        "Retry from Unit tests",
       ]);
       // One line for each attempt of the stage that failed.
       expect(await page.locator(".ofs-stage-attempt").count()).toBe(3);

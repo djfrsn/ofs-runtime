@@ -33,28 +33,28 @@ const STATES: [state: string, words: RegExp][] = [
   ],
   [
     "visit",
-    /visit 1 of 4[\s\S]*passed · 1 failed before[\s\S]*27 events in this visit[\s\S]*Load 19 more[\s\S]*unknown event kind, shown as sent/,
+    /passed · 1 failed before[\s\S]*Load 19 more[\s\S]*unknown event kind, shown as sent/,
   ],
-  ["visit-review", /review[\s\S]*visit 1 of 4[\s\S]*8 events in this visit/],
+  ["visit-review", /Review[\s\S]*Activity/],
   [
     "visit-running",
-    /Running[\s\S]*visit 1 of 4[\s\S]*115 events so far[\s\S]*Load 106 more[\s\S]*47 tool calls so far[\s\S]*Running now[\s\S]*2 failed[\s\S]*all allowed[\s\S]*1 still going/,
+    /Running[\s\S]*Load 106 more[\s\S]*47 tool calls so far[\s\S]*Running now[\s\S]*2 failed[\s\S]*all allowed[\s\S]*1 still going/,
   ],
   [
     "visit-long",
-    /passed · 2 failed before[\s\S]*3 denied[\s\S]*131 events in this visit[\s\S]*Load 123 more[\s\S]*117 tool calls[\s\S]*2 failed checks[\s\S]*3 denied/,
+    /passed · 2 failed before[\s\S]*3 denied[\s\S]*Load 123 more[\s\S]*117 tool calls[\s\S]*2 failed checks[\s\S]*3 denied/,
   ],
   ["visit-filtered", /No event of this kind\./],
-  ["event", /visit 1 of 4[\s\S]*7 tool calls[\s\S]*Denied/],
+  ["event", /7 tool calls[\s\S]*Denied/],
   ["event-middle", /Committed 3 files[\s\S]*21 tool calls/],
   ["event-call", /38 tool calls[\s\S]*git diff --stat/],
   ["event-runtime", /Runtime steps[\s\S]*Step\b|Runtime steps/],
   ["event-no-visit", /All events of this task/],
   ["event-missing", /This task has no event e-none/],
-  ["events-all", /All events of this task[\s\S]*Stage\s+review\s+ended/],
-  ["visit-old-server", /visit 1 of 4[\s\S]*Not available/],
+  ["events-all", /All events of this task[\s\S]*Stage\s+Review\s+ended/],
+  ["visit-old-server", /Implement[\s\S]*Not available/],
   ["stage-open-old-server", /Ran on claude-code · opus · visit 1 of 4/],
-  ["visit-long-names", /a-stage-with-a-name-that-does-not-fit/],
+  ["visit-long-names", /A stage with a name that does not fit/],
 ];
 
 /** What axe finds wrong in the page as it is. */
@@ -189,7 +189,9 @@ describe("a stage opened in place", () => {
       ).toMatch(/\?stage=4$/);
       await page.getByRole("link", { name: "Open stage" }).click();
       await page.locator(".ofs-visit-card").waitFor();
-      expect(await page.locator("main").innerText()).toMatch(/visit 1 of 4/);
+      expect(await page.locator(".ofs-visit-head").innerText()).not.toMatch(
+        /visit \d/,
+      );
     });
   });
 });

@@ -30,6 +30,7 @@ import {
   gatesOf,
   plural,
   tasksText,
+  transitionKnown,
   transitionName,
   transitionsOf,
 } from "./model.ts";
@@ -44,6 +45,8 @@ import {
 import { StagePane } from "./pane-stage.tsx";
 import type { GateData } from "./reads.ts";
 import { GateRows, Whole } from "./pane-whole.tsx";
+import { StageName } from "../../kit/stage-name.tsx";
+import { stageName } from "../../kit/stage-words.ts";
 
 /** That a task waits at a gate now: the one that came last, with the way to it. */
 function Waiting(props: {
@@ -104,10 +107,15 @@ function GatePane(props: PaneProps & { readonly node: DrawnNode }) {
       label={`About the gate ${gate.name}`}
       shows={node.id}
       title={gate.name}
-      sub={`Human gate after ${stage.name} · ${opensWords(gate)}`}
+      sub={`Human gate after ${stageName(stage.name)} · ${opensWords(gate)}`}
+      subKnown={`Human gate after ${stage.name} · ${opensWords(gate)}`}
       tile={<StageTile {...lookOfGate(gate)} />}
       back={{
-        label: `${stage.name} › ${gate.name}`,
+        label: (
+          <span>
+            <StageName plain id={stage.name} /> › {gate.name}
+          </span>
+        ),
         onClick: () => onSelect(stageId(stage.name)),
       }}
       onClose={props.onClose}
@@ -161,6 +169,11 @@ function GatePane(props: PaneProps & { readonly node: DrawnNode }) {
                   title={
                     stage.scope === "root"
                       ? "Other gates"
+                      : `Other gates in ${stageName(stage.scope)}`
+                  }
+                  known={
+                    stage.scope === "root"
+                      ? undefined
                       : `Other gates in ${stage.scope}`
                   }
                   count={others.length}
@@ -200,7 +213,14 @@ function End(props: {
       label={props.label}
       tile={<StageTile {...lookOf(node, pane.blueprint)} small />}
       name={node.label}
-      where={node.scope === "root" ? undefined : `in ${node.scope}`}
+      known={node.stage}
+      where={
+        node.scope === "root" ? undefined : (
+          <>
+            in <StageName plain id={node.scope} />
+          </>
+        )
+      }
       count={tasks === undefined ? undefined : tasksText(tasks)}
       onPick={() => pane.onSelect(node.id)}
     />
@@ -216,21 +236,24 @@ function TransitionPane(props: PaneProps & { readonly edge: DrawnEdge }) {
   const from = byId(edge.source === "start" ? edge.from : stageId(edge.source));
   const through = byId(edge.from);
   const scope = blueprint.scopes.find((s) => s.name === edge.scope);
-  const sub = [
-    edge.scope === "root" ? "Transition" : `Transition in ${edge.scope}`,
-    through?.kind === "gate"
-      ? `passes through the ${through.label} gate`
-      : undefined,
-    edge.back ? "leads back" : undefined,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const subWith = (scopeName: string) =>
+    [
+      edge.scope === "root" ? "Transition" : `Transition in ${scopeName}`,
+      through?.kind === "gate"
+        ? `passes through the ${through.label} gate`
+        : undefined,
+      edge.back ? "leads back" : undefined,
+    ]
+      .filter(Boolean)
+      .join(" · ");
   return (
     <Inspector
       label={`About the transition ${transitionName(edge)}`}
       shows={edge.id}
       title={transitionName(edge)}
-      sub={sub}
+      known={transitionKnown(edge)}
+      sub={subWith(stageName(edge.scope))}
+      subKnown={subWith(edge.scope)}
       tile={<StageTile icon="transition" hue="tile-blue" />}
       onClose={props.onClose}
     >
@@ -253,7 +276,11 @@ function TransitionPane(props: PaneProps & { readonly edge: DrawnEdge }) {
               <Fold
                 title="Transition priority"
                 count={siblings.length}
-                note={`from ${edge.source}`}
+                note={
+                  <>
+                    from <StageName plain id={edge.source} />
+                  </>
+                }
                 open
               >
                 <TransitionRows
@@ -266,9 +293,9 @@ function TransitionPane(props: PaneProps & { readonly edge: DrawnEdge }) {
               {scope !== undefined && (
                 <InfoNote icon="worker">
                   <strong>How it is chosen:</strong> by{" "}
-                  <code>{scope.worker}</code>. When {edge.source} ends, the
-                  rules are tried from the top and the first that holds is
-                  taken.
+                  <code>{scope.worker}</code>. When{" "}
+                  <StageName plain id={edge.source} /> ends, the rules are tried
+                  from the top and the first that holds is taken.
                 </InfoNote>
               )}
             </>,

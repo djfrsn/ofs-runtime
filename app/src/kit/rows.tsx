@@ -42,6 +42,8 @@ interface RowsCell {
   readonly under?: {
     readonly label?: string;
     readonly text: string;
+    /** Its identifier, where that is not its text: the title of it. */
+    readonly known?: string;
     readonly mono?: boolean;
   };
 }
@@ -101,7 +103,9 @@ function Cell({ cell, to }: { readonly cell: RowsCell; readonly to?: string }) {
       {under !== undefined && (
         <span className="ofs-rows-under">
           {under.label !== undefined && `${under.label} `}
-          <span data-mono={under.mono || undefined}>{under.text}</span>
+          <span data-mono={under.mono || undefined} title={under.known}>
+            {under.text}
+          </span>
         </span>
       )}
     </>

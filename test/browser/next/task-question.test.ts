@@ -102,7 +102,7 @@ describe("the box of a reply while a question is open", () => {
       await way(page).focus();
       await page.keyboard.press("Enter");
       expect(await focused(page)).toBe(
-        "Human gate: ship, after review > approve",
+        "Human gate: ship, after Review > approve",
       );
       const gate = await boxOf(page, ".ofs-gate");
       const area = await boxOf(page, "main");

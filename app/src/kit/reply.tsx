@@ -15,7 +15,7 @@ export interface ReplyFormProps {
   /** Whom it goes to. */
   readonly to: string;
   /** Where the record stands, beside that. */
-  readonly context: string;
+  readonly context: ReactNode;
   readonly text: string;
   /** Names the draft of the words, as `keep` of a `TextField` does. */
   readonly keep?: string | undefined;

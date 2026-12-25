@@ -405,7 +405,7 @@ describe("a failed task, and a server that only reads", () => {
   it("a cancelled task is retried by one click, and waits at its gate again", async () => {
     const s = await scratchTask("click-retry-cancelled", "cancelled");
     await onTask(s, async ({ page, changing, errors }) => {
-      const retry = page.getByRole("button", { name: "Retry from implement" });
+      const retry = page.getByRole("button", { name: "Retry from Implement" });
       await retry.waitFor();
       await shot(page, "cancelled-retry");
       await retry.click();
@@ -415,7 +415,7 @@ describe("a failed task, and a server that only reads", () => {
         .toEqual([`POST ${TASK_ACT_PATH}/retry`]);
       await expect
         .poll(() => main(page))
-        .not.toContain("Cancelled during implement");
+        .not.toContain("Cancelled during Implement");
       await page.getByRole("button", { name: "Cancel task" }).waitFor();
       expect(errors).toEqual([]);
       await shot(page, "cancelled-retried");

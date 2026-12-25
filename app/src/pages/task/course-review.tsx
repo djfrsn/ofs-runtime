@@ -1,7 +1,6 @@
 /** A review among what happened: what the reviewer found, criterion by criterion and finding by finding. */
 import { Link } from "../../kit/link.tsx";
 import {
-  DecidedLine,
   ReviewCard,
   ReviewCriteria,
   ReviewFinding,
@@ -21,7 +20,7 @@ const reviewerWords = (review: ReviewData) =>
     ? "reviewer"
     : `${review.reviewer.adapter} / ${review.reviewer.model}`;
 
-/** Where the review was posted, or why it was not. */
+/** Where the review was posted, or why it could not be. */
 function Posted({ review }: { readonly review: ReviewData }) {
   const { posted, postFailed } = review;
   if (posted !== undefined)
@@ -35,7 +34,9 @@ function Posted({ review }: { readonly review: ReviewData }) {
         />
       </>
     );
-  return ` · ${postFailed === undefined ? "not posted on the pull request" : `not posted: ${postFailed.reason}`}`;
+  return postFailed === undefined
+    ? null
+    : ` · not posted: ${postFailed.reason}`;
 }
 
 /** The place of the diff a review of a resolved merge was given. */
@@ -73,13 +74,9 @@ function Tier({ review }: { readonly review: ReviewData }) {
   );
 }
 
-/** What a finding stands in the way of, as its row says it. */
+/** What a finding stands in the way of, as its row says it; nothing where that is nothing. */
 const blocksWords = (blocks: string | undefined) =>
-  blocks === undefined
-    ? undefined
-    : blocks === "none"
-      ? "a note, blocks nothing"
-      : `blocks ${blocks}`;
+  blocks === undefined || blocks === "none" ? undefined : `blocks ${blocks}`;
 
 /** The card of a review that was made: its verdict, its findings, its criteria. */
 function Made({ review }: { readonly review: ReviewData }) {
@@ -100,6 +97,7 @@ function Made({ review }: { readonly review: ReviewData }) {
       beside={
         <>
           {plural(review.findings.length, "finding")}
+          {review.corrected && " · corrected by the runtime"}
           <Posted review={review} />
         </>
       }
@@ -145,13 +143,6 @@ export function ReviewBody({ visit, review }: ReviewProps) {
   return (
     <>
       <Made review={review} />
-      {review.verdict !== undefined && (
-        <DecidedLine
-          text="Decided by output"
-          code={`verdict = ${review.verdict}`}
-          more={review.corrected ? "corrected by the runtime" : undefined}
-        />
-      )}
       {visit.resolution && SEEN}
     </>
   );

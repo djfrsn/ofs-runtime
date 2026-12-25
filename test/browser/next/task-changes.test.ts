@@ -28,7 +28,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["changes-files", /5 files · \+142[\s\S]*−18[\s\S]*docs\/search\.md/],
   ["changes-files-more", /1,320 files[\s\S]*and 1314 more/],
   ["changes-files-log", /53\+ files[\s\S]*Not recorded: the lines of a change/],
-  ["changes-commits-log", /implement · visit 2\s+63 files · 14m ago/],
+  ["changes-commits-log", /Implement · visit 2\s+63 files · 14m ago/],
   ["changes-none", /This task has no commit\./],
 ];
 

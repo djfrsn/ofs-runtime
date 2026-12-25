@@ -58,8 +58,10 @@ export interface LongRow {
         readonly code?: string | undefined;
       }
     | undefined;
-  /** An identifier that says where in the work it stands. */
-  readonly place?: string | undefined;
+  /** Where in the work it stands, and the identifier of that where it has another name. */
+  readonly place?:
+    | { readonly text: string; readonly detail?: string | undefined }
+    | undefined;
   /** How it came to be, in a word, and more of that as the word's title. */
   readonly start?:
     | { readonly text: string; readonly detail: string }
@@ -162,7 +164,7 @@ function RowLink(props: {
           </>
         )}
         {pill !== undefined && <Pill pill={pill} />}{" "}
-        {place !== undefined && <Badge mono text={place} />}{" "}
+        {place !== undefined && <Badge mono {...place} />}{" "}
         {start !== undefined && (
           <Chip text={start.text} detail={start.detail} />
         )}{" "}

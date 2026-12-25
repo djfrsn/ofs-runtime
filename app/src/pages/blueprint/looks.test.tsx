@@ -128,7 +128,7 @@ test("a factory's chosen icons: on the boxes, on the panel's tile, and as a row 
   expect(panel().textContent).toContain("Iconsearch · teal");
   expect(panel().textContent).toContain("Chosen in the factory's file");
   const change = within(panel()).getByRole("button", { name: /^Change/ });
-  expect(change.textContent).toBe("Change: the icon of research");
+  expect(change.textContent).toBe("Change: the icon of Research");
   expect(change.getAttribute("aria-disabled")).toBe("true");
 });
 

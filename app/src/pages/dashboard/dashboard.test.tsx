@@ -110,7 +110,7 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
       mark: "held",
       facts: [
         "Held: the factory's files changed since it started",
-        "spec",
+        "Spec",
         "Manual",
         "release-train·5m",
       ],
@@ -122,7 +122,7 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
       title: "search-index · X-search-31 · t-fail31",
       mark: "fail",
       facts: [
-        "Failed at security-check: the check unit-tests failed 3 times",
+        "Failed at Security check: the check unit-tests failed 3 times · stage security-check",
         "Manual",
         "docs-site·31m",
       ],
@@ -135,7 +135,7 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
       mark: "warn",
       facts: [
         "Waiting on you: Gate ship: Ship this change?",
-        "implement",
+        "Implement",
         "issues",
         "storefront·1h",
       ],
@@ -333,7 +333,7 @@ test("what an older server does not say is drawn as not available", async () => 
   expect(facts).toEqual([
     [
       "Waiting on you: Gate ship: Ship this change?",
-      "implement",
+      "Implement",
       "storefront·9m",
     ],
     ["Failed: the check unit-tests failed 3 times", "storefront·12m"],

@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./stage-body.css";
 import { Tooltip } from "./tooltip.tsx";
+import { StageName } from "./stage-name.tsx";
 
 /** What became of the stage: as the rows of a stage list say it. */
 export type BodyEnd = "done" | "fail" | "run" | "wait" | "stopped";
@@ -46,9 +47,7 @@ export const RuntimeRow = (props: {
     <span className="ofs-body-tile" data-tile={props.tile}>
       <RecordIcon name={TILE[props.tile]} />
     </span>
-    <code className="ofs-body-name" title={props.name}>
-      {props.name}
-    </code>
+    <StageName id={props.name} className="ofs-body-name" />
     <RuntimeChip />
     <span className="ofs-body-words">{props.words}</span>
     {props.end === "done" && <RecordIcon name="done" />}

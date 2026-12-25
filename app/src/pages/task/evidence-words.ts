@@ -12,6 +12,7 @@ import type {
   VerifyData,
 } from "./evidence-reads.ts";
 import { ago, between, durationText } from "./words.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 const plural = (count: number, one: string, many = `${one}s`) =>
   `${count} ${count === 1 ? one : many}`;
@@ -175,13 +176,15 @@ export function fileFacts(file: ProofData["files"][number]): string {
 interface Fact {
   readonly label: string;
   readonly value: string;
+  /** The value by its identifiers, as its title. */
+  readonly known?: string;
   readonly mono?: boolean;
 }
 
 /** Everything recorded of a decision, each under its own word; what is not recorded has no row. */
 export function decisionFacts(one: DecisionData): readonly Fact[] {
   const by = [one.worker, one.model].filter((part) => part !== undefined);
-  const where = `${one.stage}, visit ${one.visit}${by.length > 0 ? ` · ${by.join(" / ")}` : ""}`;
+  const where = `, visit ${one.visit}${by.length > 0 ? ` · ${by.join(" / ")}` : ""}`;
   const facts: (Fact | undefined)[] = [
     { label: "Unclear", value: one.unclear },
     { label: "Alternative", value: one.alternative },
@@ -191,7 +194,11 @@ export function decisionFacts(one: DecisionData): readonly Fact[] {
     one.changes === undefined
       ? undefined
       : { label: "Changes", value: one.changes },
-    { label: "Recorded at", value: where },
+    {
+      label: "Recorded at",
+      value: stageName(one.stage) + where,
+      known: one.stage + where,
+    },
     one.changedBy === undefined
       ? undefined
       : { label: "Replaced by", value: one.changedBy, mono: true },

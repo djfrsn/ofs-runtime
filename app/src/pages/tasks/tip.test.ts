@@ -31,7 +31,7 @@ test("a running task says since when, its stage and its cost so far", () => {
     when: "for 9m",
     why: undefined,
     facts: [
-      { name: "Stage", text: "implement" },
+      { name: "Stage", text: "Implement", detail: undefined },
       { name: "Cost so far", text: "$0.71", detail: undefined },
     ],
   });
@@ -105,7 +105,7 @@ test("a task that ended says when and how, and one that failed why", () => {
   expect(saidIn(ONE_OF_EACH, "t-resolved")).toMatchObject({
     state: "Finished by hand",
     when: "2d ago",
-    why: "Failed at implement. Finished by release-desk: finished the last check by hand",
+    why: "Failed at Implement. Finished by release-desk: finished the last check by hand",
   });
   expect(saidIn(ONE_OF_EACH, "t-resolved")?.facts).toContainEqual({
     name: "Stepped in",

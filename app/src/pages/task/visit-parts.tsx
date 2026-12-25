@@ -29,6 +29,8 @@ import {
 import { taskPlaceAddress } from "./place.ts";
 import { useEventText } from "./visit-reads.ts";
 import { durationText } from "./words.ts";
+import { StageName } from "../../kit/stage-name.tsx";
+import { stageName } from "../../kit/stage-words.ts";
 
 type Check = VisitDepthData["checks"][number];
 type Turn = VisitDepthData["turns"][number];
@@ -399,7 +401,7 @@ function Reviewed({ factory, task, depth }: Props) {
       }
     >
       {by.skipped === undefined ? "Reviewed at " : "Review skipped at "}
-      <code>{by.stage}</code>
+      <StageName id={by.stage} />
       {by.skipped !== undefined && `: ${by.skipped}`}
       {by.skipped === undefined && on !== "" && (
         <>
@@ -419,7 +421,7 @@ interface Props {
 
 export const VisitDid = (props: Props) => (
   <VisitCard
-    label={`What visit ${props.depth.visit} of ${props.depth.stage} did`}
+    label={`What visit ${props.depth.visit} of ${stageName(props.depth.stage)} did`}
   >
     <Checks {...props} />
     <Permissions {...props} />

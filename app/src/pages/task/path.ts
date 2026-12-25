@@ -1,5 +1,6 @@
 /** The path of a task through its factory's blueprint: each stage and gate, and where the task is. */
 import type { PathState, PathStep } from "../../kit/record.tsx";
+import { stageName } from "../../kit/stage-words.ts";
 import type { BlueprintData, TaskData } from "./reads.ts";
 
 const ENDED = new Set(["completed", "failed", "cancelled"]);
@@ -90,7 +91,13 @@ export function pathOf(
       if (seen.has(name)) continue;
       seen.add(name);
       const stage = stages.get(name);
-      steps.push({ id: `stage/${name}`, name, depth, state: stageState(name) });
+      steps.push({
+        id: `stage/${name}`,
+        name: stageName(name),
+        known: name,
+        depth,
+        state: stageState(name),
+      });
       if (stage?.kind === "scope") walk(name, depth + 1);
       for (const gate of stage?.gates ?? []) {
         if (gate.name === name) continue;
@@ -133,13 +140,4 @@ export function pathOf(
             : "hand",
     },
   ];
-}
-
-/** The stages of the blueprint the task has not started, in their order; scopes are no rows. */
-export function notStarted(task: TaskData, blueprint: BlueprintData): string[] {
-  if (task.status === "completed") return [];
-  const visited = new Set(task.stageVisits.map(({ stage }) => stage));
-  return blueprint.stages
-    .filter(({ kind, name }) => kind === "leaf" && !visited.has(name))
-    .map(({ name }) => name);
 }

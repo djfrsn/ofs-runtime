@@ -17,6 +17,7 @@ import type { CheckpointRow, GateRule } from "../../kit/checkpoint-pane.tsx";
 import { moneyText } from "../../kit/format.ts";
 import { stageLook } from "./stage-look.ts";
 import { ago } from "./words.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 const Kind = z.enum(["stage", "gate", "checkpoint"]);
 
@@ -167,22 +168,26 @@ function subOf(step: StepData, ahead: boolean): string | undefined {
     : "The task stops here and waits for you to continue it.";
 }
 
+/** How a stage is named in a line: `stageName` for what is read, `asKnown` for the title of it. */
+type Naming = (id: string) => string;
+const asKnown: Naming = (id) => id;
+
 /** The stages a way runs before it stops, the one it stops after among them. */
-const stagesOf = (steps: readonly StepData[]) =>
+const stagesOf = (steps: readonly StepData[], naming: Naming) =>
   steps
     .filter(({ kind, does }) => kind === "stage" && does !== "later")
-    .map(({ name }) => name);
+    .map(({ name }) => naming(name));
 
-function stopText(stop: StepData | undefined): string {
+function stopText(stop: StepData | undefined, naming: Naming): string {
   if (stop === undefined) return "The task runs to its end.";
   return stop.kind === "stage"
-    ? `The task stops when the stage ${stop.name} has ended.`
+    ? `The task stops when the stage ${naming(stop.name)} has ended.`
     : `The task stops at the ${stop.kind} ${stop.name}.`;
 }
 
 /** One sentence on a way: what runs, what is answered ahead, and where the task stops first. */
-function summaryOf({ steps, branches }: WayData): string {
-  const stages = stagesOf(steps).length;
+function summaryOf({ steps, branches }: WayData, naming: Naming): string {
+  const stages = stagesOf(steps, naming).length;
   const ahead = steps
     .filter(({ does }) => does === "preapproved")
     .map(({ name }) => name);
@@ -197,8 +202,8 @@ function summaryOf({ steps, branches }: WayData): string {
       ? ""
       : ` and ${ahead.join(", ")} ${ahead.length === 1 ? "is" : "are"} pre-approved`;
   // A way with nothing on it: the answer's own stage was the last.
-  if (stages === 0 && ahead.length === 0) return stopText(stop);
-  return `${runs}${answered}. ${stopText(stop)}`;
+  if (stages === 0 && ahead.length === 0) return stopText(stop, naming);
+  return `${runs}${answered}. ${stopText(stop, naming)}`;
 }
 
 /** How a target is named on its card: the next stage, the pull request, or the checkpoint's name. */
@@ -217,8 +222,12 @@ function withoutLabel(standing: string | undefined): string {
 }
 
 /** The way in a line: its stages, and the gate that stops the task before the target. */
-function waySub(way: WayData, kind: TargetData["kind"] | "none"): string {
-  const stages = stagesOf(way.steps);
+function waySub(
+  way: WayData,
+  kind: TargetData["kind"] | "none",
+  naming: Naming,
+): string {
+  const stages = stagesOf(way.steps, naming);
   const stop = way.steps.find(({ does }) => does === "stops");
   const asks = stop?.kind === "gate" ? stop.name : undefined;
   if (kind === "end") {
@@ -272,7 +281,8 @@ export function runUntilOf(
   const first: RunTarget = {
     id: NO_TARGET,
     label: withoutLabel(without.standing),
-    sub: waySub(without, "none"),
+    sub: waySub(without, "none", stageName),
+    subKnown: waySub(without, "none", asKnown),
   };
   return {
     targets: [
@@ -283,15 +293,20 @@ export function runUntilOf(
           label: labelOf(target.to),
           sub:
             target.refused === undefined
-              ? waySub(target, target.kind)
+              ? waySub(target, target.kind, stageName)
               : "Not with this answer",
+          subKnown:
+            target.refused === undefined
+              ? waySub(target, target.kind, asKnown)
+              : undefined,
           recommended: target.recommended,
           off: target.refused,
         }),
       ),
     ],
     chosen: picked?.to ?? NO_TARGET,
-    summary: summaryOf(way),
+    summary: summaryOf(way, stageName),
+    summaryKnown: summaryOf(way, asKnown),
     steps: way.steps.map(
       (step): PlanStep => ({
         name: step.name,

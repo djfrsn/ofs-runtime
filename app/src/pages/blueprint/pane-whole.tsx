@@ -24,6 +24,7 @@ import {
   toFixCount,
   Views,
 } from "./pane-parts.tsx";
+import { stageName } from "../../kit/stage-words.ts";
 
 /** The rows of some gates: after which stage each opens and when, and who waits at it. */
 export function GateRows(props: {
@@ -35,12 +36,14 @@ export function GateRows(props: {
     const gate = props.blueprint.stages
       .find((s) => s.name === row.stage)
       ?.gates.find((g) => g.name === row.name);
+    const opens = gate === undefined ? "" : ` · ${opensWords(gate)}`;
     return (
       <PickRow
         key={row.id}
         {...row.look}
         name={row.name}
-        note={`after ${row.stage}${gate === undefined ? "" : ` · ${opensWords(gate)}`}`}
+        note={`after ${stageName(row.stage)}${opens}`}
+        noteKnown={`after ${row.stage}${opens}`}
         end={<RowEnd waiting={row.waiting} />}
         onPick={() => props.onSelect(row.id)}
       />
@@ -86,6 +89,7 @@ export function Whole(props: PaneProps) {
                     key={row.id}
                     {...row.look}
                     name={row.name}
+                    known={row.known}
                     depth={row.depth}
                     leads={row.leads}
                     count={row.count}

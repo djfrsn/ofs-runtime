@@ -1,8 +1,7 @@
 /**
  * New task: a person writes what a task of this factory should do and starts it. The server queues
- * the task as `ofs run --detach` would (`start.ts`) and the page goes to it; the command that does
- * the same stands under the fields, and is the only way where the page may not start one. What the
- * design has that `ofs run` has no flag for is drawn off.
+ * the task as `ofs run --detach` would (`start.ts`) and the page goes to it; where the page may not
+ * start one it says why. What the design has that `ofs run` has no flag for is drawn off.
  */
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -28,9 +27,9 @@ import {
   DOCUMENT_ENDINGS,
   withFiles,
 } from "./attach.ts";
-import { commandOf, problemsOf } from "./command.ts";
 import { draftOf } from "./drafts.ts";
-import { repositoriesQuery } from "./reads.ts";
+import { problemsOf } from "./problems.ts";
+import { criteriaRequiredQuery, repositoriesQuery } from "./reads.ts";
 import { Result } from "./result.tsx";
 import { useStart } from "./start.ts";
 
@@ -51,21 +50,18 @@ export function repositoryWords(
   return more.length === 0 ? short(first) : `${short(first)} +${more.length}`;
 }
 
-/** What stands in the command where the criteria's file is named: the page holds no file. */
-export const CRITERIA_FILE = "<a file with the criteria>";
-
 /** Why the button starts nothing, in a few words; undefined when it does. */
 function whyNot(
   may: true | string | undefined,
   has: {
     readonly request: boolean;
-    readonly command: boolean;
+    readonly problem: boolean;
   },
 ): string | undefined {
   if (may === undefined) return "Asking the server";
   if (may !== true) return "This control room cannot start a task";
   if (!has.request) return "Write a request first";
-  if (!has.command) return "Put right what is marked first";
+  if (has.problem) return "Put right what is marked first";
   return undefined;
 }
 
@@ -116,21 +112,12 @@ function Form({ factory }: { readonly factory: string }) {
   const [name, setName] = useState("");
   const [criteria, setCriteria] = useState("");
   const { attached, add, remove } = useAttached();
-  // The command takes criteria as a file, and the page as text: the command says where it goes.
-  const entered = {
-    factory,
-    request,
-    ticket,
-    name,
-    criteria: criteria.trim() === "" ? "" : CRITERIA_FILE,
-    attach: attached.map((one) => one.name),
-  };
-  const problems = problemsOf(entered);
+  const required = useQuery(criteriaRequiredQuery(ask, factory));
+  const problems = problemsOf({ ticket, name });
   const starting = useStart();
-  const command = commandOf(entered);
   const why = whyNot(starting.may, {
     request: request.trim() !== "",
-    command: command !== undefined,
+    problem: problems.ticket !== undefined || problems.name !== undefined,
   });
   const start = () =>
     starting.start({
@@ -202,6 +189,7 @@ function Form({ factory }: { readonly factory: string }) {
           <Grid columns={2}>
             <TextField
               label="Ticket"
+              optional
               hint="Names the task and its branch."
               error={problems.ticket}
               keep={draftOf(factory, "ticket")}
@@ -212,6 +200,7 @@ function Form({ factory }: { readonly factory: string }) {
             />
             <TextField
               label="Name"
+              optional
               hint="A label for people."
               error={problems.name}
               keep={draftOf(factory, "name")}
@@ -222,19 +211,13 @@ function Form({ factory }: { readonly factory: string }) {
           </Grid>
           <TextArea
             label="Criteria"
-            hint="What must hold for the task to be done: a list, or one to a paragraph. Empty for none, or for the factory to propose them where it does."
+            // Not said until it is known, and optional where the factory's file cannot be read.
+            optional={required.isPending ? false : required.data !== true}
             keep={draftOf(factory, "criteria")}
             value={criteria}
             onChange={(event) => setCriteria(event.target.value)}
           />
-          <Result
-            request={request}
-            command={command}
-            may={starting.may}
-            refused={starting.refused}
-            attached={attached.length}
-            criteria={criteria.trim() !== ""}
-          />
+          <Result may={starting.may} refused={starting.refused} />
         </>
       )}
     </Stage>

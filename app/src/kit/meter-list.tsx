@@ -7,8 +7,10 @@ import { Tooltip } from "./tooltip.tsx";
 
 export interface Meter {
   readonly id: string;
-  /** What is counted, as an identifier. */
+  /** What is counted. */
   readonly name: string;
+  /** Its identifier, where that is not its name: the title of it. */
+  readonly known?: string | undefined;
   /** Its kind, at the end of the name's line. */
   readonly kind: string;
   /** How far it is: `done` of `total`, and the words for both ends of the bar. */
@@ -27,12 +29,12 @@ export interface Meter {
 }
 
 function MeterRow({ meter }: { readonly meter: Meter }) {
-  const { name, kind, bar, line, note } = meter;
+  const { name, known, kind, bar, line, note } = meter;
   const share = bar === undefined || bar.total <= 0 ? 0 : bar.done / bar.total;
   return (
     <li className="kit-meter">
       <div className="kit-meter-name">
-        <span title={name}>{name}</span>
+        <span title={known ?? name}>{name}</span>
         <span className="kit-meter-kind">{kind}</span>
       </div>
       {bar !== undefined && (

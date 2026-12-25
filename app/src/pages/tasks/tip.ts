@@ -8,6 +8,7 @@ import { agoText } from "../../kit/format.ts";
 import type { LongRow } from "../../kit/long-rows.tsx";
 import type { RowTipWords } from "../../kit/row-tip.tsx";
 import type { TaskData } from "./reads.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 /** What the list has worked out of the task already. */
 export interface Told {
@@ -85,6 +86,10 @@ function endedWords(task: TaskData, told: Told): Said {
   return { when, why: joined(found, failureReason ?? "No reason is recorded") };
 }
 
+/** Its name differs from it by the capital alone, and says it. */
+const isPlain = (stage: string) =>
+  stageName(stage).toLowerCase() === stage.toLowerCase();
+
 const times = (count: number) =>
   count === 1 ? "once" : `${count.toLocaleString("en-US")} times`;
 
@@ -102,7 +107,14 @@ export function tipOf(task: TaskData, told: Told): RowTipWords {
     facts: [
       ...(stage === undefined
         ? []
-        : [{ name: open ? "Stage" : "Last stage", text: stage }]),
+        : [
+            {
+              name: open ? "Stage" : "Last stage",
+              text: stageName(stage),
+              // The card is itself what is shown by pointing, so the identifier stands in it.
+              detail: isPlain(stage) ? undefined : stage,
+            },
+          ]),
       ...(rework > 0 ? [{ name: "Sent back", text: times(rework) }] : []),
       ...(stepIns === undefined
         ? []

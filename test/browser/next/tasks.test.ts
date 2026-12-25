@@ -28,7 +28,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["one-of-each", /checkout-limits/],
   ["no-task", /No tasks on this machine yet/],
   ["no-task-no-runner", /Runner not running · a task waits/],
-  ["failed", /Failed at security-check/],
+  ["failed", /Failed at Security check/],
   ["none-in-tab", /No task has failed\./],
   ["no-match", /No task matches the search and the filters\./],
   ["chosen", /Only the 2 tasks a link chose are listed\./],
@@ -316,7 +316,7 @@ describe("a row says more of its task when it is pointed at", () => {
       const tip = page.locator(TIP);
       await page.locator(NAME).hover({ position: { x: 20, y: 10 } });
       await tip.waitFor();
-      expect(await tip.innerText()).toMatch(/Running\s+for 9m[^]*implement/);
+      expect(await tip.innerText()).toMatch(/Running\s+for 9m[^]*Implement/);
       const [over] = await boxesOf(page, TIP);
       const [row] = await boxesOf(page, LINK);
       const [name] = await boxesOf(page, NAME);
@@ -336,6 +336,27 @@ describe("a row says more of its task when it is pointed at", () => {
       );
       await page.mouse.move(2, 2);
       await expect.poll(() => tip.count()).toBe(0);
+    });
+  });
+
+  it("its state is on one line, beside the longest words that can stand after it", async () => {
+    await on("/workbench/shell?state=tasks/one-of-each", async (page) => {
+      await page.locator(NAME).hover({ position: { x: 20, y: 10 } });
+      await page.locator(TIP).waitFor();
+      const lines = await page.evaluate<number[]>(
+        `(() => {
+          const state = document.querySelector('.ofs-row-tip-state > b');
+          const lines = () => new Set([...state.childNodes].flatMap((node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            return [...range.getClientRects()].map(({ y }) => y);
+          })).size;
+          const drawn = lines();
+          state.nextElementSibling.textContent = "for 9m ".repeat(30);
+          return [drawn, lines()];
+        })()`,
+      );
+      expect(lines).toEqual([1, 1]);
     });
   });
 

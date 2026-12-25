@@ -68,8 +68,10 @@ export const WayCard = (props: {
   readonly label: string;
   readonly tile: ReactNode;
   readonly name: string;
-  /** Where it stands: "in work". */
-  readonly where?: string | undefined;
+  /** Its identifier, where that is not its name: the title of it. */
+  readonly known?: string | undefined;
+  /** Where it stands: "in Work". */
+  readonly where?: ReactNode;
   readonly count?: string | undefined;
   readonly onPick?: (() => void) | undefined;
 }) => (
@@ -78,9 +80,16 @@ export const WayCard = (props: {
     <div className="kit-way-line">
       {props.tile}
       {props.onPick === undefined ? (
-        <span className="kit-way-name">{props.name}</span>
+        <span className="kit-way-name" title={props.known}>
+          {props.name}
+        </span>
       ) : (
-        <button type="button" className="kit-way-name" onClick={props.onPick}>
+        <button
+          type="button"
+          className="kit-way-name"
+          title={props.known}
+          onClick={props.onPick}
+        >
           {props.name}
         </button>
       )}
@@ -121,6 +130,8 @@ export const RuleCard = (props: {
 export const Step = (props: {
   readonly number: number;
   readonly name: string;
+  /** Its identifier, where that is not its name: the title of it. */
+  readonly known?: string | undefined;
   readonly note?: string | undefined;
   /** It is the one the panel shows. */
   readonly current?: boolean;
@@ -134,7 +145,9 @@ export const Step = (props: {
   >
     <span className="kit-step-number">{props.number}</span>
     <span className="kit-step-words">
-      <span className="kit-step-name">{props.name}</span>
+      <span className="kit-step-name" title={props.known}>
+        {props.name}
+      </span>
       {props.note !== undefined && props.note !== "" && (
         <span className="kit-step-note">{props.note}</span>
       )}

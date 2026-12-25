@@ -67,7 +67,7 @@ test("a status the page does not know is under no tab, and its row says the stat
     mark: "ended",
     state: "paused",
     pill: { word: "paused", detail: "A state this page does not know" },
-    place: "spec",
+    place: { text: "Spec", detail: "spec" },
   });
   expect(rowsFor([...list, ...(one ? [one] : [])], NO_FILTERS)).toHaveLength(
     list.length + 1,
@@ -143,7 +143,7 @@ test("a row is named by the task's name, links to the task and says how it was s
     mark: "waiting",
     state: "Waiting on you",
     pill: { state: "warn", word: "Waiting on you" },
-    place: "scoping",
+    place: { text: "Scoping", detail: "scoping" },
     start: { text: "Manual", detail: "Started by hand" },
     cost: "≥ $0.38",
   });
@@ -175,12 +175,12 @@ test("each state has its mark and its words", () => {
       word: "Held",
       detail: "The factory's files changed since it started",
     },
-    place: "spec",
+    place: { text: "Spec", detail: "spec" },
   });
   expect(rowOf("t-retry")).toMatchObject({
     mark: "running",
     pill: { state: "none", word: "Waiting to run again" },
-    place: "wait-for-ci",
+    place: { text: "Wait for ci", detail: "wait-for-ci" },
   });
   expect(rowOf("t-retry").pill?.detail).toMatch(
     /^Its stage's command runs again at /,
@@ -197,7 +197,7 @@ test("each state has its mark and its words", () => {
     mark: "failed",
     pill: {
       state: "fail",
-      word: "Failed at security-check",
+      word: "Failed at Security check",
       detail: "the check unit-tests failed 3 times",
     },
   });
@@ -225,7 +225,7 @@ test("a task a person landed is complete, and says it was finished by hand, with
       word: "Finished by hand",
       code: "4f1c2d9",
       detail:
-        "Failed at implement. Finished by release-desk: finished the last check by hand",
+        "Failed at Implement. Finished by release-desk: finished the last check by hand",
     },
   });
   expect(rowOf("t-resolved").place).toBeUndefined();
@@ -258,9 +258,9 @@ test("a task the runner found landed keeps its mark and says Resolved, with the 
     pill: {
       state: "ok",
       word: "Resolved",
-      detail: "Failed at implement. Resolved by the factory: it is on main",
+      detail: "Failed at Implement. Resolved by the factory: it is on main",
     },
-    place: "4f1c2d9",
+    place: { text: "4f1c2d9" },
   });
   const { commit: _commit, ...unnamed } = resolved;
   const cancelled = task({ status: "cancelled", resolved: unnamed });

@@ -40,7 +40,7 @@ function taskOf(state: string): TaskData {
 }
 
 const idsOf = (task: TaskData) =>
-  entriesOf(task, "2026-01-15T12:00:00.000Z", [visitRows], []).map(
+  entriesOf(task, "2026-01-15T12:00:00.000Z", [visitRows]).map(
     ({ kind }) => kind,
   );
 
@@ -117,7 +117,7 @@ test("a message to a worker and a step-in are rows of one list, each at its time
     reply: { to: "implement-worker" },
   });
   expect(
-    entriesOf(task, "2026-01-15T12:00:00.000Z", [messages], [])
+    entriesOf(task, "2026-01-15T12:00:00.000Z", [messages])
       .filter(({ kind }) => kind === "message" || kind === "step-in")
       .map(({ id }) => id.split("/").slice(0, 2).join("/")),
   ).toEqual(["message/before", "step-in/0", "message/after"]);

@@ -1,7 +1,6 @@
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { Link } from "./link.tsx";
 import {
-  DecidedLine,
   ReviewCard,
   ReviewCriteria,
   ReviewFinding,
@@ -64,10 +63,6 @@ const REVIEW_ROUND_STATES: readonly BenchState[] = [
           />
           <ReviewCriteria text="1 of 2 criteria met" rows={CRITERIA} />
         </ReviewCard>
-        <DecidedLine
-          text="Decided by output"
-          code="verdict = changes_requested"
-        />
       </StageList>
     ),
   },
@@ -89,11 +84,6 @@ const REVIEW_ROUND_STATES: readonly BenchState[] = [
         >
           <ReviewLine>The change is of low risk: documents only.</ReviewLine>
         </ReviewCard>
-        <DecidedLine
-          text="Decided by output"
-          code="verdict = approved"
-          more="corrected by the runtime"
-        />
         <ReviewSeen
           title="What the reviewer sees"
           tabs={["Resolution only", "Full diff"]}
@@ -126,7 +116,6 @@ const REVIEW_ROUND_STATES: readonly BenchState[] = [
             rows={[{ id: UNBROKEN, met: false, evidence: LONG }]}
           />
         </ReviewCard>
-        <DecidedLine text="Decided by output" code={UNBROKEN} more={LONG} />
       </StageList>
     ),
   },

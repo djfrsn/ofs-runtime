@@ -131,7 +131,6 @@ test("at the end of the list the newest rows come by themselves", async () => {
   expect(rows().at(-1)).toBe("ofs-activity-now");
   expect(list().textContent).toContain("47 tool calls so far");
   await tell(later(MORE));
-  expect(head()).toContain("117 events so far");
   expect(list().textContent).toContain("49 tool calls so far");
   expect(rows().slice(-3)).toEqual([
     "call-11-47",

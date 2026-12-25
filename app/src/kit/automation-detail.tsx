@@ -112,8 +112,10 @@ export interface FactRow {
   readonly label: string;
   /** A command or a name of the file, in a chip. */
   readonly code?: string;
-  /** An identifier, as it is written. */
+  /** An identifier as it is written, or the name of a stage. */
   readonly mono?: string;
+  /** The identifier of what `mono` names, for the title. */
+  readonly known?: string | undefined;
   /** Plain words; after `code` or `mono`, quieter and behind a dot. */
   readonly text?: string;
 }
@@ -121,12 +123,12 @@ export interface FactRow {
 /** What a file says, a row for each thing under a hairline. */
 export const FactRows = (props: { readonly rows: readonly FactRow[] }) => (
   <dl className="ofs-file-facts">
-    {props.rows.map(({ label, code, mono, text }) => {
+    {props.rows.map(({ label, code, mono, known = mono, text }) => {
       const lead = code !== undefined || mono !== undefined;
       return (
         <div key={label} className="ofs-file-fact">
           <dt>{label}</dt>
-          <dd title={[code, mono, text].filter(Boolean).join(" · ")}>
+          <dd title={[code, known, text].filter(Boolean).join(" · ")}>
             {code !== undefined && <code>{code}</code>}
             {mono !== undefined && <span data-mono="true">{mono}</span>}
             {text !== undefined && (

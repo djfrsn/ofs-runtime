@@ -25,6 +25,7 @@ import { isStarting } from "./path.ts";
 import { blueprintQuery, type TaskData } from "./reads.ts";
 import type { Source } from "./rows.ts";
 import { ago } from "./words.ts";
+import { StageName } from "../../kit/stage-name.tsx";
 
 const said = (...words: readonly (string | undefined)[]) =>
   words.filter((one) => one !== undefined);
@@ -66,7 +67,12 @@ export const guaranteeRows: Source = ({ findings: run, stageVisits }) => {
 const Words = ({ words }: { readonly words: NextWords }) => (
   <>
     {words.before}
-    {words.name !== undefined && <code>{words.name}</code>}
+    {words.name !== undefined &&
+      (words.gate === true ? (
+        <code>{words.name}</code>
+      ) : (
+        <StageName id={words.name} />
+      ))}
     {words.after}
   </>
 );
@@ -155,6 +161,16 @@ const Foot = ({ run }: { readonly run: FindingsData }) => (
   </GuaranteeFoot>
 );
 
+/** The check, by its name; that of a stage of its own for it is made from the stage's. */
+const Checked = ({ run }: { readonly run: FindingsData }) =>
+  run.stage !== undefined && run.name === `stage ${run.stage}` ? (
+    <>
+      stage <StageName id={run.stage} />
+    </>
+  ) : (
+    <code>{run.name}</code>
+  );
+
 export function GuaranteesEntry(props: {
   readonly run: FindingsData;
   readonly task: TaskData;
@@ -185,13 +201,13 @@ export function GuaranteesEntry(props: {
       where={
         <>
           {open && rows.length > 0 ? did : capital(did)} {place}{" "}
-          {run.stage !== undefined && <code>{run.stage}</code>} ·{" "}
+          {run.stage !== undefined && <StageName id={run.stage} />} ·{" "}
           {ago(run.at, now)}
         </>
       }
       from={
         <>
-          From <code>{run.name}</code>
+          From <Checked run={run} />
           <GuaranteeLater
             link
             text="Open in editor"

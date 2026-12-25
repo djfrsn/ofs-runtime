@@ -11,6 +11,7 @@ import type { Drawing, DrawnEdge, DrawnNode } from "./layout/geometry.ts";
 import { stageId } from "./layout/layout.ts";
 import { type Look, lookOf } from "./looks.ts";
 import type { BlueprintData, LiveData } from "./reads.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 const WHAT = {
   start: "Start",
@@ -43,10 +44,15 @@ function scopesAround(scope: string, blueprint: BlueprintData): string[] {
     : [scope, ...scopesAround(holder.scope, blueprint)];
 }
 
-const arrow = (edge: DrawnEdge) => `${edge.source} → ${edge.target}`;
+const arrow = (edge: DrawnEdge) =>
+  `${stageName(edge.source)} → ${stageName(edge.target)}`;
 
 /** What a transition is called: where it comes from and where it leads. */
 export const transitionName = arrow;
+
+/** The same by identifiers, as the factory's file has them: the title of the name. */
+export const transitionKnown = (edge: DrawnEdge) =>
+  `${edge.source} → ${edge.target}`;
 
 export interface DiagramParts {
   readonly cards: DiagramCard[];
@@ -66,6 +72,7 @@ function cardOf(
   return {
     ...placeOf(node),
     name: node.label,
+    known: node.stage,
     what: WHAT.scope,
     note: `· ${plural(scope?.stages.length ?? 0, "nested stage")}`,
     foot: scope === undefined ? "" : `Orchestrated by ${scope.worker}`,
@@ -109,11 +116,15 @@ function boxOf(
   return {
     ...placeOf(node),
     name: node.label,
+    known: counted ? node.stage : undefined,
     what: WHAT[node.kind],
     ...lookOf(node, blueprint),
     drawn: node.kind === "gate" ? "pill" : "box",
     note: noteOf(node, blueprint),
-    where: terminal && node.scope !== "root" ? `in ${node.scope}` : undefined,
+    where:
+      terminal && node.scope !== "root"
+        ? `in ${stageName(node.scope)}`
+        : undefined,
     counted,
     count: tasks === undefined ? undefined : tasksText(tasks),
     mark: at?.mark,
@@ -126,8 +137,12 @@ const lineOf = (edge: DrawnEdge, way: Way | undefined): DiagramLine => ({
   id: edge.id,
   name:
     edge.kind === "link"
-      ? `${edge.source} opens its gate ${edge.target}`
+      ? `${stageName(edge.source)} opens its gate ${edge.target}`
       : arrow(edge),
+  known:
+    edge.kind === "link"
+      ? `${edge.source} opens its gate ${edge.target}`
+      : transitionKnown(edge),
   points: edge.points,
   fixed: edge.kind === "link",
   lit: way?.lines.has(edge.id) === true,
@@ -199,6 +214,8 @@ export function diagramOf(
 export interface ListedRow {
   readonly id: string;
   readonly name: string;
+  /** The identifier of a stage, whose name is another. */
+  readonly known?: string | undefined;
   readonly look: Look;
   readonly depth: number;
   /** It holds stages: choosing it leads into them. */
@@ -226,6 +243,7 @@ export function listed(
     rows.push({
       id: node.id,
       name: node.label,
+      known: node.stage,
       look: lookOf(node, blueprint),
       depth,
       leads: node.kind === "scope",

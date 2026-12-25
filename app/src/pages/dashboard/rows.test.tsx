@@ -53,7 +53,7 @@ test("a task goes by its name, or its key, or the first line of its request; a f
     found.map(({ text, title, word, start }) => [text, title, word, start]),
   ).toEqual([
     ["named", "named · X-1 · t-1", "Failed", undefined],
-    ["X-2", "X-2 · t-2", "Failed at review", undefined],
+    ["X-2", "X-2 · t-2", "Failed at Review", undefined],
     ["Do it", "Do it · t-3", "Failed", undefined],
     ["t-4", "t-4", "Failed", undefined],
   ]);

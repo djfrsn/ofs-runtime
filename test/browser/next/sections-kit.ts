@@ -54,6 +54,7 @@ export const SECTIONS: DrawnSection[] = [
     states: ["field", "textarea"].flatMap((of) => [
       ...touched(of),
       `${of}, empty`,
+      `${of}, optional`,
       `${of}, disabled`,
       `${of}, error`,
       `${of}, long text`,

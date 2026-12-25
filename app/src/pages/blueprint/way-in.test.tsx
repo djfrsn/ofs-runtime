@@ -34,17 +34,17 @@ async function panelOf(state: string, stage: string) {
 const NONE = "No task of this factory has come to this stage. One comes when:";
 
 test("a stage no task came to says so, with the way that leads to it", async () => {
-  const said = await panelOf("no-tasks", "triage");
+  const said = await panelOf("no-tasks", "Triage");
   // Two ways lead to it: from the start, and back from the review.
   expect(said).toContain("No task yet2");
-  expect(said).toContain("start → triage");
+  expect(said).toContain("Start → Triage");
   expect(said).toContain(NONE);
-  expect(said).toContain("review → triage");
+  expect(said).toContain("Review → Triage");
   expect(said).toContain("has no description of this stage");
 });
 
 test("a stage that had tasks, and one whose tasks are not known, say no such thing", async () => {
-  expect(await panelOf("stage", "triage")).not.toContain(NONE);
+  expect(await panelOf("stage", "Triage")).not.toContain(NONE);
   cleanup();
-  expect(await panelOf("fields-absent", "triage")).not.toContain(NONE);
+  expect(await panelOf("fields-absent", "Triage")).not.toContain(NONE);
 });

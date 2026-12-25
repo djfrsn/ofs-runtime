@@ -22,9 +22,9 @@ import {
 } from "./event-words.ts";
 import { readAddress, taskAddress } from "../../shell/address.ts";
 import { readTaskPlace, taskPlaceAddress } from "./place.ts";
-import { REVIEW_EVENTS } from "./seed-visit-depth.ts";
-import { EVENTS, type Listed } from "./seed-visit-events.ts";
+import { DEPTH } from "./seed-visit-depth.ts";
 import { checkGlance } from "./stage-open.tsx";
+import { nearLimit } from "./visit-side.tsx";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -34,14 +34,24 @@ afterEach(() => {
 
 const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-async function open(state: string) {
+/** Opens a made-up state; `depth` is what the server answers for a visit in depth in place of its own. */
+async function open(state: string, stage?: number, depth?: typeof DEPTH) {
   const server = seededServer(`task/${state}`);
   if (server === undefined) throw new Error(`no state ${state}`);
-  render(<Shell services={server.services} />);
+  const { ask } = server.services;
+  const answer = (path: string) =>
+    depth !== undefined && /\/visit\/\d+$/.test(path)
+      ? Promise.resolve(new Response(JSON.stringify(depth)))
+      : ask(path);
+  render(<Shell services={{ ...server.services, ask: answer }} />);
   // The page's own code is loaded in real time, which no fake timer passes.
   await act(() => import("./task.tsx"));
   await act(() => import("./visit.tsx"));
   await pass();
+  if (stage !== undefined) {
+    const { addresses } = server.services;
+    act(() => addresses.go(`${addresses.current()}?stage=${stage}`));
+  }
   await pass();
   return server;
 }
@@ -56,12 +66,6 @@ const rows = () =>
 
 const head = () =>
   document.querySelector(".ofs-activity-head")?.textContent ?? "";
-
-/** How many rows events make: a turn is one, whatever events it is made of. */
-const counted = (events: readonly Listed[]) =>
-  events.filter(({ type }) => type !== "turn.started").length;
-const listed = (events: readonly Listed[]) =>
-  counted(events.filter(({ kind }) => kind !== "runtime"));
 
 /** The card of what the visit did. */
 function card(): HTMLElement {
@@ -159,14 +163,73 @@ test("how a check went, in the words of the stage opened in place", () => {
   expect(clockText("not a time")).toBe("not a time");
 });
 
+test.each([
+  [1, 1, true],
+  [1, 4, false],
+  [2, 4, false],
+  [3, 4, true],
+  [4, 4, true],
+  [2, 3, true],
+  [1, 2, true],
+  [2, 2, true],
+  [9, undefined, false],
+])("visit %i of at most %s says its number: %s", (visit, most, says) => {
+  expect(nearLimit(visit, most)).toBe(says);
+});
+
+test("a stage is named as a person reads it, with its identifier behind the name", async () => {
+  await open("command-ran", 2);
+  const names = within(screen.getByRole("main")).getAllByText("Unit tests");
+  expect(
+    names.map((one) => one.closest("[title]")?.getAttribute("title")),
+  ).toContain("unit-tests");
+  expect(screen.queryByText("unit-tests")).toBeNull();
+  const step = screen
+    .getByRole("navigation", { name: "Where you are" })
+    .querySelector("[aria-current]");
+  expect(step?.textContent).toBe("Unit tests");
+  expect(step?.getAttribute("title")).toBe("unit-tests");
+});
+
+/** What the facts beside a visit are of. */
+const labels = () => screen.getAllByRole("term").map((one) => one.textContent);
+
+test("a step that no agent worked in has no cost, and one whose cost is not known says so", async () => {
+  await open("command-ran", 2);
+  expect(labels()).toContain("Started");
+  expect(labels()).not.toContain("Cost");
+  cleanup();
+  await open("command-ran", 1);
+  expect(labels()).toContain("Cost");
+});
+
+test.each([
+  ["edge", false],
+  ["gate", false],
+  ["stage", true],
+])(
+  "a turn of the kind %s in a command's visit gives it a cost: %s",
+  async (kind, costs) => {
+    const depth = { ...DEPTH, n: 2, stage: "unit-tests" };
+    await open("command-ran", 2, { ...depth, turns: [{ kind, attempt: 1 }] });
+    // The turn is there: what is read is the answer given here.
+    expect(screen.getByRole("main").textContent).toContain("Turns1");
+    expect(labels().includes("Cost")).toBe(costs);
+  },
+);
+
 test("a visit in depth: its head, what it did, and how its activity began and ended", async () => {
   await open("visit");
   const main = screen.getByRole("main");
-  expect(main.textContent).toContain("visit 1 of 4");
   expect(main.textContent).toContain(
     "Implement: toggle, flag and settings copy",
   );
-  expect(head()).toContain(`${listed(EVENTS)} events in this visit`);
+  // Its first visit of four has no number, and the list of its events no count.
+  expect(document.querySelector(".ofs-visit-head")?.textContent).not.toMatch(
+    /visit \d/i,
+  );
+  expect(labels()).not.toContain("Visit");
+  expect(head()).toBe("ActivityRuntime steps");
   // How it began, what lies between as one button, and what is newest.
   expect(rows()).toEqual([
     "event-e-implement-2",
@@ -249,7 +312,6 @@ test("the address of a refused request opens its visit and the calls it is among
   expect(
     document.querySelectorAll("[aria-current=true].ofs-activity-row"),
   ).toHaveLength(1);
-  expect(screen.getByRole("main").textContent).toContain("visit 1 of 4");
 });
 
 test("an event that is not there says so, with a way back", async () => {
@@ -262,8 +324,7 @@ test("an event that is not there says so, with a way back", async () => {
 test("a server without the visit's own read still draws the visit, and says what is missing", async () => {
   await open("visit-old-server");
   const main = screen.getByRole("main");
-  expect(main.textContent).toContain("implement");
-  expect(main.textContent).toContain("visit 1 of 4");
+  expect(main.textContent).toContain("Implement");
   expect(main.textContent).toMatch(/not (available|kept)/i);
 });
 
@@ -301,17 +362,13 @@ test("the events stay when the list is switched to all of the task's and back", 
   await pass();
   await pass();
   // The events of every visit: the newest are those of the review.
-  expect(head()).toContain(
-    `${listed([...EVENTS, ...REVIEW_EVENTS])} events in this task`,
-  );
   expect(rows().at(-1)).toBe("event-e-review-9");
   expect(screen.getByRole("main").textContent).not.toMatch(/Not available/);
-  fireEvent.click(
-    screen.getByRole("button", { name: "This visit of implement" }),
-  );
+  const own = screen.getByRole("button", { name: "This visit of Implement" });
+  expect(own.getAttribute("title")).toBe("implement");
+  fireEvent.click(own);
   await pass();
   await pass();
-  expect(head()).toContain(`${listed(EVENTS)} events in this visit`);
   expect(rows()).toEqual(inVisit);
   expect(screen.getByRole("main").textContent).not.toMatch(/Not available/);
 });
@@ -324,8 +381,6 @@ test("the address of an event of the runtime's own switches its kind on, so its 
     screen.getByRole<HTMLInputElement>("switch", { name: "Runtime steps" })
       .checked,
   ).toBe(true);
-  // Its rows are counted with the others: a turn is one row, whatever events it is made of.
-  expect(head()).toContain(`${counted(EVENTS)} events in this visit`);
   expect(rows()[0]).toBe("event-e-implement-1");
 });
 
@@ -334,9 +389,6 @@ test("the address of an event of no visit lists all the task's events, with its 
   expect(
     document.getElementById("call-5-7")?.getAttribute("aria-current"),
   ).toBe("true");
-  expect(head()).toContain(
-    `${listed([...EVENTS, ...REVIEW_EVENTS])} events in this task`,
-  );
   expect(screen.queryByRole("button", { name: /This visit of/ })).toBeNull();
 });
 

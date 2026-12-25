@@ -88,6 +88,12 @@ test("the page is headed Inbox, counts what waits and what was answered, and eac
 test("an answered gate says who answered and how, and only what the server calls a person is drawn as one", async () => {
   await open("answered");
   const [person, delegate, , script] = answers();
+  // The stage is named in the title of the answer alone, so its identifier stands beside its name.
+  expect(
+    person?.querySelector(".ofs-answers-given")?.getAttribute("title"),
+  ).toBe(
+    "After the stage Scoping (scoping): Is this the right scope for the change?",
+  );
   expect(person?.textContent).toContain("alex · in the control room");
   expect(person?.querySelector('[data-kind="person"]')?.textContent).toBe("A");
   expect(delegate?.textContent).toContain(

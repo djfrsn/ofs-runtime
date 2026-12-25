@@ -91,7 +91,7 @@ describe("how far a task runs, said from the page", () => {
         .getByRole("radio", { name: /^Next stage/ })
         .click();
       expect(await choice(page).innerText()).toContain(
-        "The task stops when the stage report has ended.",
+        "The task stops when the stage Report has ended.",
       );
       await shot(page, "chosen");
       await gate(page)

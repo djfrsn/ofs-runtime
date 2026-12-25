@@ -51,7 +51,7 @@ function made(id: string) {
 /** The rows of a state, in their order: the kind of each and what says which. */
 function rowsOf(id: string) {
   const { task, now, course } = made(id);
-  return entriesOf(task, now, [visitRows, gateRows, courseRows(course)], []);
+  return entriesOf(task, now, [visitRows, gateRows, courseRows(course)]);
 }
 
 const said = (id: string) =>
@@ -64,24 +64,24 @@ const said = (id: string) =>
   );
 
 test.each([
-  ["delivered", "deliverruntimeCompleted in 1m · opened PR #132"],
+  ["delivered", "DeliverruntimeCompleted in 1m · opened PR #132"],
   ["delivered", "Update from main"],
   ["delivered", "Pushed to the task's own branch, now at 7c2e9a1"],
   ["delivered", "Open pull request #132"],
   ["delivered", "example-org/storefront · ofs/t-pull1 → main"],
   ["delivered", "CI checks on #1322 of 3 passed · GitHub Actions"],
-  ["delivery-failed", "deliverruntimeDelivery failed"],
+  ["delivery-failed", "DeliverruntimeDelivery failed"],
   ["conflict", "Conflict in 2 files: src/search/index.ts, src/search/swap.ts"],
-  ["conflict", "Sent back to implement-worker at implement"],
+  ["conflict", "Sent back to implement-worker at Implement"],
   ["conflict", "Review round 2"],
-  ["review-loop", "reviewChanges requested · 2 findings"],
+  ["review-loop", "ReviewChanges requested · 2 findings"],
   ["review-loop", "onsrc/jobs/index.ts:42majorblocks merge"],
-  ["review-loop", "Decided by output · verdict = changes_requested"],
+  ["review-loop", "Reviewchanges requested2 findings"],
   ["review-loop", "Review skipped"],
   ["landing", "landing: in the merge queue"],
   ["landing", "Runs again in1m "],
   ["landing", "No agent is running. Waiting costs nothing."],
-  ["command-ran", "unit-testsruntimeexit 0 · success · 38s"],
+  ["command-ran", "Unit testsruntime38s"],
   // Beside what happened: the facts the course gives.
   ["delivered", "Target branchmain @ b0b4634CI2 of 3 passed · 1 running"],
   ["conflict", "MergeConflict resolved"],
@@ -98,7 +98,7 @@ test.each([
 test("a state of before has no course: its rows are as they were", async () => {
   await open("waiting");
   expect(main()).not.toContain("runtime");
-  expect(main()).toContain("Human gateshipafter review");
+  expect(main()).toContain("Human gateshipafter Review");
 });
 
 test("a delivery and a command take the place of their stage's row and its workers", () => {
@@ -191,6 +191,25 @@ test("the words of a delivery, a review and a command", () => {
       durationMs: 2000,
     }),
   ).toBe("exit 75 · retry · 2s");
+  // One that ran once: the mark says that it succeeded, and a time only from a second on.
+  const once = (result: string, exitCode: number, durationMs: number) => ({
+    ...land,
+    runs: [
+      {
+        run: 1,
+        startedAt: "2026-01-01T00:00:00Z",
+        endedAt: "2026-01-01T00:00:02Z",
+        result,
+        exitCode,
+        durationMs,
+      },
+    ],
+  });
+  expect(commandWords(once("success", 0, 999), "")).toBe("");
+  expect(commandWords(once("success", 0, 1000), "")).toBe("1s");
+  expect(commandWords(once("failed", 1, 2000), "")).toBe(
+    "exit 1 · failed · 2s",
+  );
 });
 
 test("the time to the next start counts down each second, and what is past is due now", async () => {

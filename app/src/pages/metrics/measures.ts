@@ -62,6 +62,8 @@ export type Card =
       readonly read: (period: Period) => readonly NamedData[];
       /** The count of a row: the server's value, or how many tasks are behind it. */
       readonly count: "value" | "tasks";
+      /** The names of the rows are stages: each is said as a person reads it. */
+      readonly of?: "stages";
       readonly tone?: "fail";
       readonly names?: "wide";
       readonly foot?: string;
@@ -212,6 +214,7 @@ const RELIABILITY: readonly (readonly Card[])[] = [
       under:
         "Stage visits above one: going back once adds one at every stage done again",
       read: ({ total }) => total.rework.stages,
+      of: "stages",
       count: "value",
       empty: "No stage was visited twice.",
     },

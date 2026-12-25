@@ -14,7 +14,7 @@ import { BUILT_PAGES } from "../registry.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { repositoryWords } from "./new-task.tsx";
-import { repositoriesQuery } from "./reads.ts";
+import { repositoriesQuery, requiresCriteria } from "./reads.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -37,7 +37,15 @@ const main = () => screen.getByRole("main");
 const field = (name: string) => within(main()).getByLabelText(name);
 const type = (name: string, text: string) =>
   fireEvent.change(field(name), { target: { value: text } });
-const command = () => main().querySelector(".kit-command-text")?.textContent;
+/** The field takes no terminal's words: the page starts the task itself. */
+const command = () =>
+  main().querySelector(".kit-command") ?? /\bofs \w/.exec(said())?.[0] ?? null;
+const said = () => main().textContent ?? "";
+/** What a field says of itself beside its label. */
+const beside = (name: string) => {
+  const ids = field(name).getAttribute("aria-describedby")?.split(" ") ?? [];
+  return ids.map((id) => document.getElementById(id)?.textContent);
+};
 const button = (name: string) => within(main()).getByRole("button", { name });
 
 test("the page has one title, its own, and the frame draws none over it", async () => {
@@ -55,65 +63,68 @@ const shown = () =>
 
 test("at rest the page has what the design has, and no more", async () => {
   await open("empty");
-  expect(command()).toBeUndefined();
   expect(shown()).toEqual([]);
   expect(main().textContent).toBe(
     "Start a new factory taskRequestTRepository: storefrontFix a bugAdd a settingWrite docs",
   );
 });
 
-test("the fields and the command come with the request, and go with it when they are empty", async () => {
+test("the fields come with the request, and go with it when they are empty", async () => {
   await open("empty");
   type("Request", "  ");
   expect(shown()).toEqual([]);
   type("Request", "Fix the login");
   expect(shown()).toEqual(FIELDS);
-  expect(command()).toContain("ofs run");
   type("Request", "");
   expect(shown()).toEqual([]);
-  // One that holds a value keeps them, and the page says what is missing for the command.
+  // One that holds a value keeps them.
   type("Request", "Fix the login");
   type("Name", "Login");
   type("Request", "");
   expect(shown()).toEqual(FIELDS);
-  expect(command()).toBeUndefined();
-  expect(main().textContent).toContain(
-    "Write a request, and the command that starts the task stands here.",
-  );
   type("Name", "");
   expect(shown()).toEqual([]);
 });
 
-test("the command is built from what is typed, as it is typed", async () => {
-  await open("empty");
+test("each field that may stay empty says so beside its label, and no note does", async () => {
+  await open("starts");
   type("Request", "Add a gift message");
-  expect(command()).toBe(
-    "ofs run 'Add a gift message' --factory storefront-00000001",
-  );
-  type("Ticket", "X-gift");
-  type("Name", "Gift message");
-  // The page holds criteria as text and the command reads a file: the command says where it goes.
-  type("Criteria", "1. The message is printed on the slip");
-  expect(command()).toBe(
-    "ofs run 'Add a gift message' --factory storefront-00000001 --ticket X-gift --name 'Gift message' --criteria '<a file with the criteria>'",
-  );
-  expect(main().textContent).toContain("save them to one");
-  type("Request", "");
-  expect(command()).toBeUndefined();
-  expect(shown()).toEqual(FIELDS);
+  await pass();
+  expect(beside("Ticket")).toContain("Optional");
+  expect(beside("Name")).toContain("Optional");
+  expect(beside("Criteria")).toEqual(["Optional"]);
+  expect(beside("Request")).not.toContain("Optional");
+  cleanup();
+  // A factory that takes no request without criteria: they are not optional there.
+  await open("start-refused");
+  type("Request", "Add a gift message");
+  await pass();
+  expect(beside("Ticket")).toContain("Optional");
+  expect(beside("Criteria")).toEqual([]);
 });
 
-test("a key that would be refused is marked, and there is no command until it is put right", async () => {
+test.each([
+  ["x-ofs:\n  request:\n    criteria: required\n", true],
+  ["x-ofs:\n  request: { criteria: required } # each one\n", true],
+  ["x-ofs: { request: { criteria: 'required' } }\n", true],
+  ['name: a\r\nx-ofs:\r\n  request:\r\n    criteria: "required"\r\n', true],
+  ["x-ofs:\n  request:\n    # criteria: required\n    other: 1\n", false],
+  ["x-ofs:\n  request:\n    criteria: proposed\n", false],
+  ["x-ofs:\n  other:\n    criteria: required\n", false],
+  ["request:\n  criteria: required\n", false],
+  ["", false],
+])("whether the file %j requires criteria: %s", (yaml, required) => {
+  expect(requiresCriteria(yaml)).toBe(required);
+});
+
+test("a key that would be refused is marked until it is put right", async () => {
   await open("empty");
   type("Request", "Fix the login");
   type("Ticket", "t-k3m9qa");
   expect(field("Ticket").getAttribute("aria-invalid")).toBe("true");
   expect(main().textContent).toContain("shaped like a task id");
-  expect(command()).toBeUndefined();
-  expect(main().textContent).toContain("Put right what is marked above");
   type("Ticket", "OFS-13");
   expect(field("Ticket").getAttribute("aria-invalid")).toBe("false");
-  expect(command()).toContain("--ticket OFS-13");
 });
 
 /** Chooses files in the system's chooser, which the button opens. */
@@ -141,17 +152,10 @@ test("+ opens the system's chooser: what is chosen is shown in the box, taken aw
   expect(document.body.textContent).toContain(
     "A document is an .html, .htm, .md or .txt file.",
   );
-  expect(command()).toBe(
-    "ofs run 'Build the field' --factory storefront-00000001 --attach design.html --attach My-notes.md",
-  );
-  expect(main().textContent).toContain(
-    "reads each attached file from the disk",
-  );
+  expect(said()).toContain("My-notes.md");
   fireEvent.click(button("Remove design.html"));
   await pass();
-  expect(command()).toBe(
-    "ofs run 'Build the field' --factory storefront-00000001 --attach My-notes.md",
-  );
+  expect(said()).not.toContain("design.html");
   fireEvent.click(button("Start task"));
   await pass();
   expect(server.sent).toEqual([
@@ -189,8 +193,9 @@ test("what the control room cannot do is drawn off, and does nothing; a server w
   // On a server that cannot act the button is off however much is written, and nothing is sent.
   expect(button("Start task").getAttribute("aria-disabled")).toBe("true");
   expect(main().textContent).toContain(
-    "This control room's server cannot start a task. Run this in your terminal:",
+    "This control room's server cannot start a task.",
   );
+  expect(command()).toBeNull();
 });
 
 test("Start task sends what was typed, once, and the page goes to the task", async () => {
@@ -198,7 +203,7 @@ test("Start task sends what was typed, once, and the page goes to the task", asy
   expect(button("Start task").getAttribute("aria-disabled")).toBe("true");
   type("Request", "  Add a gift message ");
   expect(button("Start task").getAttribute("aria-disabled")).toBeNull();
-  expect(main().textContent).toContain("Start task queues it for the runner");
+  expect(command()).toBeNull();
   type("Ticket", " X-gift ");
   type("Criteria", "1. Printed on the slip\n2. At most 200 characters");
   fireEvent.click(button("Start task"));
@@ -273,7 +278,8 @@ test("a problem in a field and a read-only server each turn the button off and s
   type("Ticket", "");
   expect(button("Start task").getAttribute("aria-disabled")).toBe("true");
   expect(main().textContent).toContain("--read-only");
-  expect(command()).toContain("ofs run 'Fix the login'");
+  expect(said()).not.toContain("terminal");
+  expect(command()).toBeNull();
 });
 
 test.each([

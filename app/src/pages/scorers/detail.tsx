@@ -349,7 +349,10 @@ const About = ({ scorer }: { readonly scorer: ScorerData }) => (
       <Fact label={`Observer ${scorer.config.model}`} />
     )}
     {scorer.config !== undefined && (
-      <Fact label={samplingWords(scorer.config, true)} />
+      <Fact
+        label={samplingWords(scorer.config, true)}
+        known={samplingWords(scorer.config, true, String)}
+      />
     )}
   </Facts>
 );

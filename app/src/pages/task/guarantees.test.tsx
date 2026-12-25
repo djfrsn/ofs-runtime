@@ -58,26 +58,27 @@ const main = () => said(screen.getByRole("main"));
 const opener = () => screen.getByRole("button", { name: "Each guarantee" });
 
 test.each([
-  ["guarantees-kept", "6 guarantees keptChecked after implement · 31m ago"],
+  ["guarantees-kept", "6 guarantees keptChecked after Implement · 31m ago"],
   ["guarantees-kept", "Guarantees6 kept"],
   ["guarantees-broken", "Guarantees1 broke5 kept · 1 broke · checked after"],
   ["guarantees-broken", "From check guarantees"],
   ["guarantees-broken", "53 ms is 10 ms over the limit"],
   [
     "guarantees-broken",
-    "What happens nextSent back to implement with these numbers. Attempt 2 of 3.",
+    "What happens nextSent back to Implement with these numbers. Attempt 2 of 3.",
   ],
   ["guarantees-broken", "Before is commit 1a2b3c4, which"],
   ["guarantees-broken", "Guarantees1 broke · 5 kept"],
-  ["guarantees-sent-back", "checked at unit-tests"],
-  ["guarantees-sent-back", "Sent back to implement. Visit 2 of 3."],
+  ["guarantees-sent-back", "checked at Unit tests"],
+  ["guarantees-sent-back", "From stage Unit tests"],
+  ["guarantees-sent-back", "Sent back to Implement. Visit 2 of 3."],
   [
     "guarantees-limit",
     "The task waits on a person at the gate visit-limit, below.",
   ],
   ["guarantees-limit", "This is the last of 3 checks."],
   ["guarantees-unmeasured", "Guarantees1 not measured5 kept · 1 not measured"],
-  ["guarantees-unmeasured", "The task went on to review."],
+  ["guarantees-unmeasured", "The task went on to Review."],
   ["guarantees-nothing", "must have the key 'says'"],
   ["guarantees-nothing", "What happens nextThe task failed."],
   ["guarantees-unreadable", "The answer of the check cannot be read"],
@@ -190,12 +191,10 @@ function taskOf(state: string) {
 
 test("the run stands right after the stage it was a part of", () => {
   const { task } = readTaskAnswer(taskOf("guarantees-limit"));
-  const ids = entriesOf(
-    task,
-    "2026-01-15T12:00:00.000Z",
-    [visitRows, guaranteeRows],
-    [],
-  ).map((entry) => entry.kind);
+  const ids = entriesOf(task, "2026-01-15T12:00:00.000Z", [
+    visitRows,
+    guaranteeRows,
+  ]).map((entry) => entry.kind);
   const at = ids.indexOf("guarantees");
   expect(at).toBeGreaterThan(0);
   // The line of who did the work belongs to the visit.
@@ -214,7 +213,6 @@ test("what somebody did while the stage was at work comes after the run", () => 
     },
     "2026-01-15T12:00:00.000Z",
     [visitRows, guaranteeRows],
-    [],
   ).map((entry) => entry.kind);
   expect(kinds.indexOf("guarantees")).toBe(kinds.indexOf("step-in") - 1);
 });

@@ -31,14 +31,18 @@ export function Inspector(props: {
   /** What the panel is: its accessible name. */
   readonly label: string;
   readonly title: string;
-  /** The title is an identifier, set in the monospace face. */
+  /** Its identifier, where that is not its name: the title of it. */
+  readonly known?: string | undefined;
+  /** The title is a name of the factory's file, set in the monospace face. */
   readonly mono?: boolean;
   /** One quiet line under the title. */
   readonly sub: string;
+  /** The line with the identifiers of what it names, as its title. */
+  readonly subKnown?: string | undefined;
   readonly tile: ReactNode;
   /** The way back to what holds this, over the title. */
   readonly back?:
-    | { readonly label: string; readonly onClick: () => void }
+    | { readonly label: ReactNode; readonly onClick: () => void }
     | undefined;
   readonly onClose: () => void;
   /** Changes when another thing is shown, so that the panel comes in again. */
@@ -74,7 +78,11 @@ export function Inspector(props: {
           )}
           <div className="kit-inspector-title">
             {props.tile}
-            <h2 className="kit-inspector-name" data-mono={mono} title={title}>
+            <h2
+              className="kit-inspector-name"
+              data-mono={mono}
+              title={props.known ?? title}
+            >
               {title}
             </h2>
             <Tooltip text="Close the panel">
@@ -88,7 +96,7 @@ export function Inspector(props: {
               </button>
             </Tooltip>
           </div>
-          <p className="kit-inspector-sub" title={sub}>
+          <p className="kit-inspector-sub" title={props.subKnown ?? sub}>
             {sub}
           </p>
         </header>
@@ -101,17 +109,21 @@ export function Inspector(props: {
 /** A named list of the panel that folds, with how many it holds. */
 export const Fold = (props: {
   readonly title: string;
+  /** The title by its identifiers, shown by pointing at it. */
+  readonly known?: string | undefined;
   readonly count?: number | undefined;
   readonly open?: boolean;
   /** Before the chevron: a few quiet words on what it holds. */
-  readonly note?: string | undefined;
+  readonly note?: ReactNode;
   /** At the end of its line: a small control that belongs to it. */
   readonly beside?: ReactNode;
   readonly children: ReactNode;
 }) => (
   <details className="kit-fold" open={props.open ?? false}>
     <summary className="kit-fold-row">
-      <span className="kit-fold-title">{props.title}</span>
+      <span className="kit-fold-title" title={props.known}>
+        {props.title}
+      </span>
       {props.count !== undefined && (
         <span className="kit-fold-count">{props.count}</span>
       )}
@@ -150,10 +162,14 @@ export function PickRow(props: {
   readonly icon: IconName;
   readonly hue?: Hue;
   readonly name: string;
+  /** Its identifier, where that is not its name: the title of it. */
+  readonly known?: string | undefined;
   /** How deep it is nested: it is set in by as much. */
   readonly depth?: number;
   /** A quiet line under the name. */
   readonly note?: string | undefined;
+  /** The line with the identifiers of what it names, as its title. */
+  readonly noteKnown?: string | undefined;
   /** At the end: a word about it, such as "Viewing". */
   readonly tag?: string | undefined;
   /** At the end, quiet: how many, with the word for it ("12 tasks"). */
@@ -180,11 +196,11 @@ export function PickRow(props: {
         <StageTile icon={props.icon} hue={props.hue} small />
       )}
       <span className="kit-pick-words">
-        <span className="kit-pick-name" title={name}>
+        <span className="kit-pick-name" title={props.known ?? name}>
           {name}
         </span>
         {note !== undefined && note !== "" && (
-          <span className="kit-pick-note" title={note}>
+          <span className="kit-pick-note" title={props.noteKnown ?? note}>
             {note}
           </span>
         )}

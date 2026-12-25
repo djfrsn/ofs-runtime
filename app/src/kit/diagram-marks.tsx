@@ -36,6 +36,8 @@ interface Placed {
 export interface DiagramNode extends Placed {
   readonly id: string;
   readonly name: string;
+  /** Its identifier, where that is not its name: the title of it. */
+  readonly known?: string | undefined;
   /** What it is, read with its name: "stage", "gate". */
   readonly what: string;
   readonly icon: IconName;
@@ -61,6 +63,8 @@ export interface DiagramNode extends Placed {
 export interface DiagramCard extends Placed {
   readonly id: string;
   readonly name: string;
+  /** Its identifier, where that is not its name: the title of it. */
+  readonly known?: string | undefined;
   readonly what: string;
   /** After the name: "5 nested stages". */
   readonly note: string;
@@ -75,6 +79,8 @@ export interface DiagramLine {
   readonly id: string;
   /** What it joins, read to who does not see it: "triage to spec". */
   readonly name: string;
+  /** The same by identifiers, where that is not its name: the title of it. */
+  readonly known?: string | undefined;
   readonly points: readonly { readonly x: number; readonly y: number }[];
   /** It cannot be chosen: it only joins a stage and its gate. */
   readonly fixed?: boolean;
@@ -170,6 +176,7 @@ export function Card(props: {
         select();
       }}
     >
+      <title>{card.known ?? card.name}</title>
       {/* A button element cannot stand in a drawing, so a group has its role. */}
       <g
         className="kit-diagram-press"
@@ -280,7 +287,7 @@ export function Line(props: {
           r={2.6}
         />
       )}
-      <title>{line.name}</title>
+      <title>{line.known ?? line.name}</title>
     </g>
   );
 }

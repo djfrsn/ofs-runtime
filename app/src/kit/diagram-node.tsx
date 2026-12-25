@@ -114,7 +114,7 @@ export function Node(props: {
         select();
       }}
     >
-      <title>{node.name}</title>
+      <title>{node.known ?? node.name}</title>
       {/* A button element cannot stand in a drawing, so a group has its role. */}
       <g
         className="kit-diagram-press"

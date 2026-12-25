@@ -58,7 +58,7 @@ test("an HTML document stands in a frame that lets its scripts run and gives it 
   expect(framed?.getAttribute("referrerpolicy")).toBe("no-referrer");
   expect(shown().textContent).toContain("Sandboxed · can't reach this page");
   expect(shown().textContent).toContain("HTML page · version 2 · 6.1 KB");
-  expect(shown().textContent).toContain("v2 made by plan · 56m ago");
+  expect(shown().textContent).toContain("v2 made by Plan · 56m ago");
 });
 
 test("it is shown as wide as its place, as a tablet or as a phone", async () => {

@@ -21,9 +21,9 @@ import {
 } from "./activity-reads.ts";
 import type { Named } from "./activity-row-parts.tsx";
 import type { EventKind } from "./depth-reads.ts";
-import { plural } from "./event-parts.ts";
 import type { TaskData } from "./reads.ts";
 import { useSaid } from "./visit-reads.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 export type { Named } from "./activity-row-parts.tsx";
 
@@ -75,17 +75,6 @@ const chipsOf = (
     count: counts?.[kind],
   })),
 ];
-
-function countWords(
-  activity: ActivityData | undefined,
-  inVisit: boolean,
-  runtime: boolean,
-): string {
-  const where = inVisit ? "in this visit" : "in this task";
-  if (activity === undefined) return `the events ${where}`;
-  const events = plural(countAll(activity.counts, runtime), "event");
-  return `${events} ${activity.live ? "so far" : where}`;
-}
 
 interface ActivityProps {
   readonly factory: string;
@@ -143,7 +132,8 @@ const WhoseEvents = (props: {
         ? [
             {
               value: "visit",
-              label: `This visit of ${props.stage ?? "the stage"}`,
+              label: `This visit of ${props.stage === undefined ? "the stage" : stageName(props.stage)}`,
+              known: props.stage,
             },
           ]
         : []),
@@ -172,7 +162,6 @@ export function VisitActivity(props: ActivityProps) {
     <Activity
       title="Activity"
       live={counted?.live === true}
-      count={countWords(counted, of !== "all", runtime)}
       control={
         <Switch
           label="Runtime steps"

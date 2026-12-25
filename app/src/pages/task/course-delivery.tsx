@@ -18,6 +18,8 @@ import { useLivePull } from "./pull-reads.ts";
 import { pullWord } from "./pull-words.ts";
 import type { TaskData } from "./reads.ts";
 import { durationText } from "./words.ts";
+import { StageName } from "../../kit/stage-name.tsx";
+import { stageName } from "../../kit/stage-words.ts";
 
 const short = (commit: string | undefined) => (commit ?? "").slice(0, 7);
 
@@ -312,7 +314,7 @@ function PullStep({ visit, delivery, task }: BodyProps) {
         {wrote !== undefined && (
           <>
             {" "}
-            · words by <code>{wrote}</code>
+            · by <code>{wrote}</code>
           </>
         )}
         {published !== undefined && ` · ${published}`}
@@ -331,7 +333,7 @@ function Steps(props: BodyProps) {
     failed !== undefined;
   if (!any) return null;
   return (
-    <StageSteps label={`What ${visit.stage} did, visit ${visit.n}`}>
+    <StageSteps label={`What ${stageName(visit.stage)} did, visit ${visit.n}`}>
       {delivery.syncs.map((sync) => (
         <Sync key={sync.at} sync={sync} delivery={delivery} />
       ))}
@@ -384,7 +386,7 @@ function Conflicted({ visit, delivery, task }: BodyProps) {
                   <code>{next.worker}</code> at{" "}
                 </>
               )}
-              {next.stage}
+              <StageName plain id={next.stage} />
             </>
           }
           text="With the files git could not merge named."

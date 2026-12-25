@@ -146,7 +146,7 @@ test("each signal names its task, what it is and what the log says, and leads to
     `/${FACTORY.id}/tasks/t-k3m9qa/events/e-000041`,
   );
   expect(signals.textContent).toContain(
-    "check failedstage implementworker implementertests: exit 1From the log: FAIL test/cart/delivery.test.ts",
+    "check failedstage Implementworker implementertests: exit 1From the log: FAIL test/cart/delivery.test.ts",
   );
   expect(signals.textContent).toContain("judge not validated");
 });

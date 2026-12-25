@@ -273,12 +273,25 @@ export interface FactRow {
   readonly value: ReactNode;
 }
 
-/** An identifier among the facts, and what is said in passing after a value. */
-export const FactCode = (props: { readonly text: string }) => (
-  <code className="ofs-fact-code">{props.text}</code>
+/**
+ * An identifier or a name among the facts, and what is said in passing after a value. `detail` is
+ * the identifier of what a name stands for, as its title.
+ */
+export const FactCode = (props: {
+  readonly text: string;
+  readonly detail?: string;
+}) => (
+  <code className="ofs-fact-code" title={props.detail}>
+    {props.text}
+  </code>
 );
-export const FactNote = (props: { readonly text: string }) => (
-  <span className="ofs-fact-note">{props.text}</span>
+export const FactNote = (props: {
+  readonly text: string;
+  readonly detail?: string;
+}) => (
+  <span className="ofs-fact-note" title={props.detail}>
+    {props.text}
+  </span>
 );
 
 /** The facts about one record: a label and its value in each row. */
@@ -322,6 +335,8 @@ const PATH_WORDS = {
 export interface PathStep {
   readonly id: string;
   readonly name: string;
+  /** Its identifier, where that is not its name: the title of it. */
+  readonly known?: string | undefined;
   /** How deep it is nested: 0 at the outside. */
   readonly depth: number;
   readonly state: PathState;
@@ -336,10 +351,10 @@ export interface PathStep {
 export const PathList = (props: { readonly steps: readonly PathStep[] }) => (
   <>
     <ol className="ofs-path">
-      {props.steps.map(({ id, name, depth, state, note }) => (
+      {props.steps.map(({ id, name, known, depth, state, note }) => (
         <li key={id} data-state={state} data-depth={Math.min(depth, 3)}>
           <span className="ofs-path-dot" />
-          {name}
+          {known === undefined ? name : <span title={known}>{name}</span>}
           <span className="kit-spoken">: {PATH_WORDS[state]}</span>
           {note !== undefined && <span className="ofs-path-note">{note}</span>}
         </li>

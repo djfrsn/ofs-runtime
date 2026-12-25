@@ -16,7 +16,11 @@ export interface Entry {
   /** At the end of the title's line: an identifier, or when. */
   readonly end?: string | undefined;
   /** What it is, in a word or an identifier, before the sentences. */
-  readonly facts?: readonly string[];
+  readonly facts?: readonly {
+    readonly text: string;
+    /** The identifier of what it names, as its title. */
+    readonly known?: string | undefined;
+  }[];
   /** Sentences about it, each with what it says of: `Expected to prevent`, and the words. */
   readonly lines: readonly {
     readonly label?: string;
@@ -44,8 +48,10 @@ function EntryRow({ entry }: { readonly entry: Entry }) {
       </div>
       {facts.length > 0 && (
         <div className="kit-entry-facts">
-          {facts.map((fact) => (
-            <span key={fact}>{fact}</span>
+          {facts.map(({ text, known }) => (
+            <span key={text} title={known}>
+              {text}
+            </span>
           ))}
         </div>
       )}

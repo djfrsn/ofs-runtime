@@ -47,7 +47,7 @@ test("a document given with the task is listed with who gave it, with the files 
     /\/tasks\/t-doc6\?view=documents&doc=notes\.md$/,
   );
   expect(panel().textContent).toContain(
-    "chart.htmlnot attached by record: no such file was there when the command ended",
+    "chart.htmlnot attached by Record: no such file was there when the command ended",
   );
 });
 
@@ -99,8 +99,8 @@ test("the commits stand in the place of the timeline: each with its visit, its f
   expect(shown.textContent).toContain("2 commits");
   const rows = within(shown).getAllByRole("listitem");
   expect(rows.map((one) => one.textContent)).toEqual([
-    "4a1c07b: the files it changedimplement3 files · 33m agoOn the forge(opens in a new tab)",
-    "7c2e9a1: the files it changedimplement2 files · 12m agoOn the forge(opens in a new tab)",
+    "4a1c07b: the files it changedImplement3 files · 33m agoOn the forge(opens in a new tab)",
+    "7c2e9a1: the files it changedImplement2 files · 12m agoOn the forge(opens in a new tab)",
   ]);
   const [first] = rows;
   if (first === undefined) throw new Error("no commit");
@@ -126,7 +126,7 @@ test("the commits stand in the place of the timeline: each with its visit, its f
     "src/search/swap.ts",
     "test/search/swap.test.ts",
   ]);
-  expect(shown.textContent).toContain("Not recorded: what a commit is called.");
+  expect(shown.textContent).not.toContain("Not recorded");
   fireEvent.click(screen.getByRole("button", { name: "Back to task" }));
   await pass();
   expect(screen.getByRole("tab", { name: "Timeline" })).toBeTruthy();
@@ -192,7 +192,7 @@ test("a commit that is on no forge has no address, and one of a later visit name
   ).toBeNull();
   const rows = within(shown).getAllByRole("listitem");
   expect(rows[1]?.textContent).toBe(
-    "9be27d1: the files it changedimplement · visit 263 files · 14m ago",
+    "9be27d1: the files it changedImplement · visit 263 files · 14m ago",
   );
   const turn = within(rows[1] ?? shown).getByRole("button");
   fireEvent.click(turn);
@@ -230,7 +230,7 @@ test("a document's line says what it is, whose it is, and its version from the s
   };
   const stage = { kind: "stage", stage: "spec", visit: 1 };
   expect(documentWords({ ...one, kind: "html", version: 2, by: stage })).toBe(
-    "HTML · from spec · v2",
+    "HTML · from Spec · v2",
   );
   expect(documentWords({ ...one, kind: "text" })).toBe(
     "Text · attached at start",

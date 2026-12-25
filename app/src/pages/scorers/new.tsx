@@ -35,6 +35,7 @@ import {
   stagesQuery,
 } from "./draft.ts";
 import { Publish } from "./new-publish.tsx";
+import { stageName } from "../../kit/stage-words.ts";
 
 /** The part of the address that opens this form; no scorer can have it as its name. */
 export const NEW = "new";
@@ -199,7 +200,8 @@ function Applies(
               stages.map((stage) => (
                 <Checkbox
                   key={stage}
-                  label={stage}
+                  label={stageName(stage)}
+                  title={stage}
                   checked={form.stages.includes(stage)}
                   onChange={() => toggle(stage)}
                 />

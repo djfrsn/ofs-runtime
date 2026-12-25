@@ -511,37 +511,6 @@
   font-weight: var(--ofs-text-card-title-weight);
 }
 
-.ofs-stage-starting > .ofs-stage-starting-label {
-  margin: var(--ofs-space-3) 0 var(--ofs-space-1);
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-note);
-  font-weight: var(--ofs-text-label-weight);
-}
-
-.ofs-stage-starting > ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The names in one column, what each stage is for in the next. */
-.ofs-stage-starting > ol > li {
-  display: grid;
-  align-items: center;
-  padding: var(--ofs-space-1) 0;
-  font: var(--ofs-text-lead);
-  gap: var(--ofs-size-disclosure-gap);
-  grid-template-columns: auto var(--ofs-size-column-small) minmax(0, 1fr);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-stage-starting > ol > li > span:last-child {
-  overflow: hidden;
-  color: var(--ofs-ink-700);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .ofs-stage-starting > .ofs-stage-starting-foot {
   margin: var(--ofs-space-2) 0 0;
   color: var(--ofs-ink-quiet);
@@ -576,8 +545,7 @@
     .ofs-stage-by,
     .ofs-stage-from,
     .ofs-stage-worker > code,
-    .ofs-stage-worker-text,
-    .ofs-stage-starting > ol > li > span:last-child
+    .ofs-stage-worker-text
   ) {
     flex-shrink: 1;
     overflow-wrap: anywhere;

@@ -10,6 +10,7 @@ import { Text } from "../../kit/text.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import type { DetailData, ProposalData, SignalData } from "./reads.ts";
 import { kindText, many, pluginOf } from "./words.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 /** Whether a plugin gave the signal: its id is then no event's, also where only the id is known. */
 const isGiven = ({ eventId }: { readonly eventId: string }) =>
@@ -31,10 +32,10 @@ function entryOf(signal: SignalData, factory: string): Entry {
   const { eventId, taskId, title, kind, stage, worker, detail, link } = signal;
   const plugin = pluginOf(kind);
   const facts = [
-    kindText(kind),
-    stage !== undefined && `stage ${stage}`,
-    worker !== undefined && `worker ${worker}`,
-    signal.unvalidated === true && "judge not validated",
+    { text: kindText(kind) },
+    stage !== undefined && { text: `stage ${stageName(stage)}`, known: stage },
+    worker !== undefined && { text: `worker ${worker}` },
+    signal.unvalidated === true && { text: "judge not validated" },
   ].filter((fact) => fact !== false);
   return {
     id: eventId,

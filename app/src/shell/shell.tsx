@@ -5,7 +5,6 @@
 import { CSPProvider } from "@base-ui/react/csp-provider";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import {
-  type RefObject,
   useEffect,
   useMemo,
   useRef,
@@ -32,6 +31,7 @@ import { LiveProvider } from "./live-words.tsx";
 import { itemOf } from "./navigation.ts";
 import { namedBy, PageArea, placed, titleOf, useGivenCrumbs } from "./page.tsx";
 import { useRail } from "./rail.ts";
+import { usePlaces } from "./scroll.ts";
 import {
   followInside,
   type Services,
@@ -76,18 +76,6 @@ function useLive(reads: FirstReads): LiveState | undefined {
   return live;
 }
 
-/** A new page starts at its top, and has the focus when what had it is gone with the old one. */
-function useNewPage(area: RefObject<HTMLElement | null>, path: string): void {
-  const before = useRef(path);
-  useEffect(() => {
-    if (before.current === path) return;
-    before.current = path;
-    area.current?.scrollTo(0, 0);
-    if (document.activeElement === document.body)
-      area.current?.focus({ preventScroll: true });
-  }, [area, path]);
-}
-
 /** Links to pages of the control room, wherever they are drawn, a toast among them. */
 function useLinks(): void {
   const { addresses } = useServices();
@@ -122,7 +110,7 @@ function Frame(props: {
 
   const live = useLive(reads);
   useLinks();
-  useNewPage(area, path);
+  usePlaces(area, addresses, path);
   useGateNews(data?.gates, factory?.id);
   useWindowTitle(data, namedBy(crumbs, title), viewed?.name);
 

@@ -7,6 +7,7 @@ import "./artifacts.css";
 import { LineCounts, type Lines } from "./commits.tsx";
 import { addressOf } from "./place.ts";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
+import { StageName } from "./stage-name.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 /**
@@ -85,6 +86,8 @@ export const DocumentEntry = (props: {
   readonly title: string;
   /** What it is and who gave it, in a line. */
   readonly text: string;
+  /** The line's title, where that says more than the line. */
+  readonly detail?: string | undefined;
   readonly look: DocumentLook;
   /** It is the one that is open in the page. */
   readonly open?: boolean;
@@ -101,7 +104,7 @@ export const DocumentEntry = (props: {
     </span>
     <span className="ofs-artifact-words">
       <span title={props.title}>{props.title}</span>
-      <span title={props.text}>{props.text}</span>
+      <span title={props.detail ?? props.text}>{props.text}</span>
     </span>
   </a>
 );
@@ -171,7 +174,7 @@ export const LeftOutEntry = (props: {
   <div className="ofs-artifact-left-out">
     <span>{props.path}</span>
     <span>
-      not attached by {props.stage}: {props.reason}
+      not attached by <StageName plain id={props.stage} />: {props.reason}
     </span>
   </div>
 );

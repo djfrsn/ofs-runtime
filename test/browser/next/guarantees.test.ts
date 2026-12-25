@@ -192,7 +192,7 @@ describe("the rows of the list", () => {
       const row = page.locator("li", { hasText: "order-export" }).last();
       const parts = await row.innerText();
       expect(parts.replaceAll(/\s+/g, " ")).toMatch(
-        /sent back 1× Guarantee broke implement/,
+        /sent back 1× Guarantee broke Implement/,
       );
       // At work and all kept, or without an answer: nothing is said.
       for (const quiet of ["search-index", "address-book"])

@@ -27,11 +27,14 @@ import { plural } from "./event-parts.ts";
 import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
 import { type TaskPlace, taskPlaceAddress, useTaskPlace } from "./place.ts";
 import type { TaskData } from "./reads.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 /** One of the two pages: what the list says of it, and what stands over it when it is open. */
 interface MadePage {
   /** In the list, under its name. */
   readonly text: string;
+  /** The same with the identifier of its stage, for the title of that line. */
+  readonly detail?: string;
   /** Over the page when it is open. */
   readonly facts: string;
   /** Changes when the page would read differently, so the frame asks for it again. */
@@ -79,8 +82,11 @@ function reviewPage(course: CourseData): MadePage | undefined {
     last.findings.length === 0 ? "" : `, ${plural(last.findings.length, word)}`;
   const said = `${VERDICTS[last.verdict]}${found}`;
   const several = rounds.length > 1 ? [plural(rounds.length, "round")] : [];
+  const line = (stage: string) =>
+    ["HTML", `from ${stage}`, said, ...several].join(" · ");
   return {
-    text: ["HTML", `from ${last.stage}`, said, ...several].join(" · "),
+    text: line(stageName(last.stage)),
+    detail: line(last.stage),
     facts: [
       "HTML page",
       "written from the task's log",
@@ -175,6 +181,7 @@ export function MadeEntries(props: {
         <DocumentEntry
           title="Review"
           text={made.review.text}
+          detail={made.review.detail}
           look="review"
           open={place.view === "review"}
           to={to("review")}

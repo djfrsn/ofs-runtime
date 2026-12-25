@@ -9,6 +9,7 @@ import { StateMark } from "./state-mark.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./stage-list.css";
 import { Tooltip } from "./tooltip.tsx";
+import { StageName } from "./stage-name.tsx";
 
 export const StageList = (props: {
   readonly label: string;
@@ -99,9 +100,7 @@ export const StageRow = (props: {
   return (
     <li className="ofs-stage-row" data-end={end}>
       <StageTile look={props.look} />
-      <code className="ofs-stage-name" title={name}>
-        {name}
-      </code>
+      <StageName id={name} className="ofs-stage-name" />
       <span className="ofs-stage-words">{words}</span>
       {end === "run" && <StateMark state="run" live />}
       {icon !== undefined && <RecordIcon name={icon} />}
@@ -325,19 +324,11 @@ export const StageStrip = (props: {
   </p>
 );
 
-interface Ahead {
-  readonly name: string;
-  readonly look?: StageLook | undefined;
-  readonly text?: string | undefined;
-}
-
-/** Before the first stage has begun: where the record starts, and the stages ahead of it. */
+/** Before the first stage has begun: where the record starts, and what follows. */
 export const StartingCard = (props: {
   readonly title: ReactNode;
   /** The look of the stage it starts at. */
   readonly look?: StageLook | undefined;
-  readonly label: string;
-  readonly stages: readonly Ahead[];
   readonly foot?: string | undefined;
 }) => (
   <li className="ofs-stage-starting">
@@ -345,24 +336,6 @@ export const StartingCard = (props: {
       <StageTile look={props.look} />
       <span>{props.title}</span>
     </p>
-    {props.stages.length > 0 && (
-      <>
-        <p className="ofs-stage-starting-label">{props.label}</p>
-        <ol>
-          {props.stages.map((stage) => (
-            <li key={stage.name}>
-              <StageTile look={stage.look} />
-              <code className="ofs-stage-name" title={stage.name}>
-                {stage.name}
-              </code>
-              {stage.text !== undefined && (
-                <span title={stage.text}>{stage.text}</span>
-              )}
-            </li>
-          ))}
-        </ol>
-      </>
-    )}
     {props.foot !== undefined && (
       <p className="ofs-stage-starting-foot">{props.foot}</p>
     )}

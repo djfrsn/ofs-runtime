@@ -10,6 +10,8 @@ import { Tooltip } from "./tooltip.tsx";
 export interface Choice {
   readonly value: string;
   readonly label: string;
+  /** The label by its identifiers, as its title. */
+  readonly known?: string | undefined;
   /** How many are in it, after its label. */
   readonly count?: number | undefined;
   readonly notBuilt?: boolean;
@@ -34,12 +36,14 @@ export function Choices(props: {
       data-look={look}
       data-size={props.size}
     >
-      {items.map(({ value: id, label: text, count, notBuilt = false }) => {
+      {items.map((item) => {
+        const { value: id, label: text, known, count, notBuilt = false } = item;
         const button = (
           <button
             key={id}
             type="button"
             className="ofs-choice"
+            title={known}
             aria-pressed={id === value}
             aria-disabled={notBuilt || undefined}
             onClick={() => {

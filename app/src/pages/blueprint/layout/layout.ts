@@ -18,6 +18,7 @@ import {
   type Point,
   round,
 } from "./geometry.ts";
+import { stageName } from "../../../kit/stage-words.ts";
 import { type PlaceEdge, type PlaceNode, placeScope } from "./place.ts";
 
 /** What the drawing needs of a blueprint: the server's map of one has all of it. */
@@ -164,8 +165,8 @@ class Builder {
     const start = terminal("start");
     /** Where the transitions of each stage leave: the stage, or the last of its gates. */
     const tails = new Map<string, Node>();
-    for (const stageName of scope?.stages ?? []) {
-      const stage = this.stages.get(stageName);
+    for (const inScope of scope?.stages ?? []) {
+      const stage = this.stages.get(inScope);
       if (stage === undefined) continue;
       let tail = add(this.stageNode(stage, depth));
       for (const gate of stage.gates) {
@@ -217,11 +218,11 @@ class Builder {
       });
     };
     transitions(start, "start", scope?.start ?? []);
-    for (const stageName of scope?.stages ?? []) {
-      const tail = tails.get(stageName);
-      const stage = this.stages.get(stageName);
+    for (const inScope of scope?.stages ?? []) {
+      const tail = tails.get(inScope);
+      const stage = this.stages.get(inScope);
       if (tail !== undefined && stage !== undefined)
-        transitions(tail, stageName, stage.to);
+        transitions(tail, inScope, stage.to);
     }
 
     placeScope(nodes, edges);
@@ -266,7 +267,7 @@ class Builder {
     const base = {
       id: stageId(stage.name),
       stage: stage.name,
-      label: stage.displayName ?? stage.name,
+      label: stage.displayName ?? stageName(stage.name),
       port: false,
     };
     if (stage.kind !== "scope")

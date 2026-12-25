@@ -3,6 +3,7 @@ import type { CaseRow, CaseState } from "../../kit/case-list.tsx";
 import type { Amount, Meter } from "../../kit/meter-list.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import type { ImprovementData, PatternData, RowData } from "./reads.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 export const many = (count: number, one: string, more = `${one}s`) =>
   `${count.toLocaleString("en-US")} ${count === 1 ? one : more}`;
@@ -121,7 +122,7 @@ function nextOf(pattern: PatternData): Pick<Meter, "line" | "note"> {
 
 /** Where a pattern was seen, as an identifier: its stage, its worker, its plugin, or its kind alone. */
 function seenAt({ stage, worker, kind }: PatternData): string {
-  if (stage !== undefined) return `stage ${stage}`;
+  if (stage !== undefined) return `stage ${stageName(stage)}`;
   if (worker !== undefined) return `worker ${worker}`;
   const plugin = pluginOf(kind);
   return plugin === undefined ? kind : `plugin ${plugin}`;
@@ -136,6 +137,7 @@ export function meterOf(
   return {
     id: pattern.id,
     name: seenAt(pattern),
+    known: pattern.stage,
     kind: pattern.kind.split("/").at(-1) ?? pattern.kind,
     bar: {
       done: pattern.signals,

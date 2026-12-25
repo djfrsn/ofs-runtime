@@ -21,6 +21,7 @@ import type { Card } from "./measures.ts";
 import { CANCELLED, COMPLETED, FAILED } from "./measures.ts";
 import type { GroupData, MeasureData, NumbersData } from "./reads.ts";
 import { written } from "./words.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 /** What a card is drawn from. */
 export interface Shown {
@@ -215,7 +216,8 @@ function body(card: Exclude<Card, SplitCard>, shown: Shown): ReactNode {
         label={card.title}
         rows={card.read(data).map(({ name, value, tasks }) => ({
           id: name,
-          name,
+          name: card.of === "stages" ? stageName(name) : name,
+          known: name,
           count: card.count === "tasks" ? tasks.length : (value ?? 0),
           to: tasksPlace(factory, tasks),
         }))}

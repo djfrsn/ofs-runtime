@@ -11,6 +11,7 @@ import { Command } from "./command.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import { Act } from "./thread.tsx";
 import { Tooltip } from "./tooltip.tsx";
+import { stageName } from "./stage-words.ts";
 
 type StepHue = "triage" | "spec" | "implement" | "security" | "neutral";
 
@@ -41,6 +42,8 @@ export interface RunTarget {
   readonly label: string;
   /** The way there in short: "spec · stops at spec-review". */
   readonly sub: string;
+  /** The way by its identifiers, as the title of `sub`. */
+  readonly subKnown?: string | undefined;
   readonly recommended?: boolean | undefined;
   /** Why the chosen answer cannot send its task there: the target is off, and a press says this. */
   readonly off?: string | undefined;
@@ -88,6 +91,18 @@ const StepMark = (props: {
   </span>
 );
 
+/** A stage by its name, a gate and a checkpoint by the identifier they have. */
+const StepName = (props: {
+  readonly step: { readonly kind: PlanStep["kind"]; readonly name: string };
+}) => {
+  const { kind, name } = props.step;
+  return (
+    <code className="ofs-run-step-name" title={name}>
+      {kind === "stage" ? stageName(name) : name}
+    </code>
+  );
+};
+
 const StepBadge = (props: { readonly step: PlanStep }) => {
   const { does, locked } = props.step;
   const { icon, text } = BADGES[does];
@@ -123,9 +138,7 @@ const PlanList = (props: { readonly steps: readonly PlanStep[] }) => (
       <li key={key} data-does={step.does}>
         <div className="ofs-run-step">
           <StepMark kind={step.kind} hue={step.hue} locked={step.locked} />
-          <code className="ofs-run-step-name" title={step.name}>
-            {step.name}
-          </code>
+          <StepName step={step} />
           <span className="ofs-run-step-words">{step.words}</span>
           <StepBadge step={step} />
         </div>
@@ -166,7 +179,9 @@ function TargetCard(props: {
           <span className="ofs-run-recommended">Recommended</span>
         )}
       </span>
-      <span className="ofs-run-target-sub">{target.sub}</span>
+      <span className="ofs-run-target-sub" title={target.subKnown}>
+        {target.sub}
+      </span>
       {off !== undefined && <span className="kit-spoken">: {off}</span>}
     </button>
   );
@@ -186,6 +201,8 @@ export function RunUntil(props: {
   readonly chosen: string;
   /** One sentence on what the chosen target does. */
   readonly summary: string;
+  /** The sentence by its identifiers, as its title. */
+  readonly summaryKnown?: string | undefined;
   readonly steps: readonly PlanStep[];
   readonly locked?: RunLocked | undefined;
   readonly onChoose?: ((id: string) => void) | undefined;
@@ -228,7 +245,9 @@ export function RunUntil(props: {
       )}
       <div className="ofs-run-plan">
         <div className="ofs-run-plan-title">What happens next</div>
-        <p className="ofs-run-plan-summary">{props.summary}</p>
+        <p className="ofs-run-plan-summary" title={props.summaryKnown}>
+          {props.summary}
+        </p>
         <PlanList steps={props.steps} />
       </div>
       <p className="ofs-run-until-foot">
@@ -319,9 +338,7 @@ export function CheckpointCard(props: {
                     hue={step.hue}
                     locked={step.locked}
                   />
-                  <code className="ofs-run-step-name" title={step.name}>
-                    {step.name}
-                  </code>
+                  <StepName step={step} />
                   <span className="ofs-run-step-words" data-long>
                     {step.words}
                   </span>
@@ -343,7 +360,9 @@ export function CheckpointCard(props: {
             <Act live={live}>
               <Button look="ghost">
                 <RecordIcon name="back" />
-                Iterate at {props.iterate}…
+                <span title={props.iterate}>
+                  Iterate at {stageName(props.iterate)}…
+                </span>
               </Button>
             </Act>
           )}

@@ -20,6 +20,10 @@ const statesOf = (
     draw: () => <Field label="Name" placeholder="A few words" />,
   },
   {
+    name: `${of}, optional`,
+    draw: () => <Field label="Name" optional hint={HINT} />,
+  },
+  {
     name: `${of}, disabled`,
     draw: () => (
       <Field label="Name" hint={HINT} defaultValue="Fix login" disabled />

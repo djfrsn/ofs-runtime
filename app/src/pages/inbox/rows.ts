@@ -9,6 +9,7 @@ import type {
   OpenGateData,
   WhoData,
 } from "./reads.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 /**
  * What every row has of its task. It goes by its name alone, or by the key people report it by, or
@@ -140,7 +141,8 @@ function answerRow(gate: AnsweredGateData): AnswerRow {
     id: gate.id,
     gate: gate.gate,
     answer: choice ?? "Answered",
-    question: `After the stage ${gate.stage}: ${question}`,
+    // It is itself what is shown by pointing, so the identifier stands in it.
+    question: `After the stage ${stageName(gate.stage)} (${gate.stage}): ${question}`,
     who: answererOf(gate.who),
     // An answer that is one of the gate's own words is said once.
     note: text.trim() === (choice ?? "") ? undefined : text.trim(),

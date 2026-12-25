@@ -321,7 +321,10 @@ const ENTRIES: readonly Entry[] = [
     title: "Task t-k3m9qa",
     to: "/workbench?section=side-lists",
     end: "e-000041",
-    facts: ["check failed", "implement"],
+    facts: [
+      { text: "check failed" },
+      { text: "Early result", known: "early_result" },
+    ],
     lines: [
       {
         label: "Evidence",

@@ -12,6 +12,21 @@
   overflow-wrap: anywhere;
 }
 
+/* Beside the label, quieter: the field may stay empty. */
+.kit-field-head {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: var(--ofs-space-2);
+}
+
+.kit-field-optional {
+  flex: none;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-secondary);
+  line-height: inherit;
+}
+
 /* One line high when it is empty, so an error that arrives moves nothing below the field. */
 .kit-field-note {
   min-height: calc(

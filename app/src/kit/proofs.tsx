@@ -245,6 +245,8 @@ export const DecisionRow = (props: {
   readonly facts: readonly {
     readonly label: string;
     readonly value: string;
+    /** The value by its identifiers, as its title. */
+    readonly known?: string;
     readonly mono?: boolean;
   }[];
   /** A later decision replaced it. */
@@ -260,7 +262,9 @@ export const DecisionRow = (props: {
       {props.facts.map((fact) => (
         <div key={fact.label}>
           <dt>{fact.label}</dt>
-          <dd data-mono={fact.mono || undefined}>{fact.value}</dd>
+          <dd data-mono={fact.mono || undefined} title={fact.known}>
+            {fact.value}
+          </dd>
         </div>
       ))}
     </dl>

@@ -189,7 +189,7 @@ test("a row is a link named by its text and its state, with its facts in one ord
         row("1", {
           back: 1200,
           pill: { state: "fail", word: "Failed at check", detail: "why" },
-          place: "check",
+          place: { text: "Check", detail: "check" },
           start: { text: "Manual", detail: "Started by hand" },
         }),
         row("2", {
@@ -204,7 +204,7 @@ test("a row is a link named by its text and its state, with its facts in one ord
   ).getAllByRole("link");
   expect(first?.getAttribute("href")).toBe("/shop/tasks/1");
   expect(first?.textContent).toBe(
-    "task 1, Running sent back 1,200× Failed at check: why check Manual $1.00 12m",
+    "task 1, Running sent back 1,200× Failed at check: why Check Manual $1.00 12m",
   );
   // What it says when it is pointed at is the kit's, not a title of the browser's.
   expect(first?.querySelector(".ofs-long-text")?.hasAttribute("title")).toBe(

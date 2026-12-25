@@ -9,6 +9,8 @@ import "./stage-list.css";
 import "./thread-cards.css";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import type { StageLook } from "./stage-list.tsx";
+import { StageName } from "./stage-name.tsx";
+import { stageName } from "./stage-words.ts";
 import { Act, type Said, SaidText } from "./thread.tsx";
 
 /** Each piece with a key of its own: where its words begin among all of them, and the words. */
@@ -36,7 +38,7 @@ export const BlockedCard = (props: {
   <div
     role="group"
     className="ofs-blocked"
-    aria-label={`${props.worker} cannot go on, at ${props.stage}`}
+    aria-label={`${props.worker} cannot go on, at ${stageName(props.stage)}`}
   >
     <div className="ofs-blocked-head">
       <span className="ofs-blocked-tile">
@@ -44,7 +46,7 @@ export const BlockedCard = (props: {
       </span>
       <h3 className="ofs-blocked-title">{props.worker} can't go on</h3>
       <span>
-        at <code>{props.stage}</code> · {props.visit}
+        at <StageName id={props.stage} /> · {props.visit}
       </span>
       <span className="ofs-blocked-rule">
         Doesn't use an attempt · once per visit
@@ -112,7 +114,7 @@ export const ReopenCard = (props: {
   <div
     role="group"
     className="ofs-reopen"
-    aria-label={`Reopen the task at ${props.stage}`}
+    aria-label={`Reopen the task at ${stageName(props.stage)}`}
   >
     <div className="ofs-reopen-head">
       <span className="ofs-stage-tile" data-hue={props.look?.hue ?? "neutral"}>
@@ -120,7 +122,7 @@ export const ReopenCard = (props: {
       </span>
       <div>
         <h3 className="ofs-reopen-title">
-          This reopens the task at <code>{props.stage}</code>
+          This reopens the task at <StageName id={props.stage} />
         </h3>
         <p className="ofs-reopen-words">
           <SaidText said={props.words} />
@@ -145,7 +147,7 @@ export const ReopenCard = (props: {
                 />
               </span>
               <span className="ofs-reopen-name" title={step.name}>
-                {step.name}
+                {step.gate === true ? step.name : stageName(step.name)}
               </span>
               <span title={step.words}>{step.words}</span>
             </li>
@@ -187,7 +189,7 @@ export const ReopenedLine = (props: {
   <p className="ofs-reopened">
     <span className="ofs-reopened-dot" />
     <strong>
-      Reopened at <code>{props.stage}</code>
+      Reopened at <StageName id={props.stage} />
     </strong>
     <span>{props.words}</span>
   </p>

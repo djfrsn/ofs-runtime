@@ -1,6 +1,5 @@
 /**
- * What happened in one visit of a stage, event by event: how many there are, the kinds they are
- * narrowed by, and one row for each with its time, a tile and words. An event of a kind the page
+ * What happened in one visit of a stage, event by event: the kinds they are narrowed by, and one row for each with its time, a tile and words. An event of a kind the page
  * does not know is a plain row with its type and what it carries, as text. A command is one line,
  * and a press shows all of it. What a long or a running activity adds is in `activity-live.tsx`.
  */
@@ -16,13 +15,13 @@ import {
 } from "react";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./activity.css";
+import { StageName } from "./stage-name.tsx";
+import { stageName } from "./stage-words.ts";
 
 export function Activity(props: {
   readonly title: string;
   /** Its name where the title alone does not tell it from another on the page. */
   readonly label?: string | undefined;
-  /** How many events, in words. */
-  readonly count: string;
   /** An agent is at work: more is coming. */
   readonly live?: boolean;
   /** At the end of the head: what the list hides until it is switched on. */
@@ -42,7 +41,6 @@ export function Activity(props: {
             Live
           </span>
         )}
-        <span className="ofs-activity-count">{props.count}</span>
         {props.control !== undefined && (
           <span className="ofs-activity-control">{props.control}</span>
         )}
@@ -118,6 +116,8 @@ export type ActivityTone = "plain" | "ok" | "fail" | "stage" | "unknown";
 export type Word =
   | { readonly text: string }
   | { readonly code: string }
+  /** A stage, by its identifier. */
+  | { readonly stage: string }
   | { readonly strong: string }
   | { readonly quiet: string }
   | { readonly ok: string }
@@ -126,6 +126,7 @@ export type Word =
 const wordOf = (word: Word, at: number) => {
   if ("text" in word) return word.text;
   if ("code" in word) return <code key={at}>{word.code}</code>;
+  if ("stage" in word) return <StageName key={at} id={word.stage} />;
   if ("strong" in word) return <b key={at}>{word.strong}</b>;
   if ("quiet" in word) return <q key={at}>{word.quiet}</q>;
   if ("ok" in word)
@@ -183,7 +184,9 @@ function RowFace(props: {
         data-line={line && (line.open ? "open" : "one")}
       >
         {props.from !== undefined && (
-          <span className="ofs-activity-from">{props.from}</span>
+          <span className="ofs-activity-from" title={props.from}>
+            {stageName(props.from)}
+          </span>
         )}
         {words.map(wordOf)}
       </span>

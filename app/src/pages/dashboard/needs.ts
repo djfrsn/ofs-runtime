@@ -3,6 +3,7 @@ import type { LinkRow } from "../../kit/link-list.tsx";
 import { startWord } from "../../data/start.ts";
 import { taskAddress } from "../../shell/address.ts";
 import type { DashboardData } from "./reads.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 type Task = DashboardData["failed"][number];
 
@@ -24,6 +25,12 @@ const heldFor = (kind: string, message: string) =>
   kind === "factory-changed"
     ? "the factory's files changed since it started"
     : message;
+
+/** Why it failed, and the identifier of the stage its state names in words. */
+function failedFor({ stage, failureReason }: Task): string {
+  const why = failureReason ?? "no reason is recorded";
+  return stage === undefined ? why : `${why} · stage ${stage}`;
+}
 
 /**
  * What every row has. The task goes by its name alone, or by the key people report it by, or by the
@@ -66,7 +73,7 @@ export function needsOf({
       state: "warn" as const,
       word: "Waiting on you",
       detail: `Gate ${gate.gate}: ${gate.question}`,
-      place: gate.stage,
+      place: { text: stageName(gate.stage), detail: gate.stage },
       at: gate.openedAt,
       action: "Review gate",
     })),
@@ -78,8 +85,11 @@ export function needsOf({
         ...taskOf(task.id, task),
         id: `failed-${task.id}`,
         state: "fail" as const,
-        word: task.stage === undefined ? "Failed" : `Failed at ${task.stage}`,
-        detail: task.failureReason ?? "no reason is recorded",
+        word:
+          task.stage === undefined
+            ? "Failed"
+            : `Failed at ${stageName(task.stage)}`,
+        detail: failedFor(task),
         at: task.since ?? null,
         action: "Retry",
         failed: task,
@@ -90,7 +100,10 @@ export function needsOf({
       state: "held" as const,
       word: "Held",
       detail: heldFor(task.kind, task.message),
-      place: task.stage,
+      place:
+        task.stage === undefined
+          ? undefined
+          : { text: stageName(task.stage), detail: task.stage },
       at: task.since ?? null,
       action: "Review change",
     })),

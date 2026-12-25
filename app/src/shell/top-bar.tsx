@@ -104,12 +104,12 @@ export function TopBar(props: {
               {factory}
             </li>
           )}
-          {steps.map(({ label, to }, at) => (
+          {steps.map(({ label, known, to }, at) => (
             <li
               key={label}
               className="shell-crumb"
               aria-current={at === steps.length - 1 ? "page" : undefined}
-              title={label}
+              title={known ?? label}
             >
               {to === undefined ? label : <a href={to}>{label}</a>}
             </li>

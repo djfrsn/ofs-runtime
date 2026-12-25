@@ -12,6 +12,7 @@ import { RetryButton } from "./retry.tsx";
 import { Settled } from "./settled.tsx";
 import { shortCommit } from "./stepped-in.tsx";
 import { sentence } from "./words.ts";
+import { StageName } from "../../kit/stage-name.tsx";
 
 /** The stage the task was at before the one it stopped in: where it would be sent back to. */
 const stageBefore = (task: TaskData) =>
@@ -49,7 +50,16 @@ function Retry(props: {
       acting={props.acting}
       look="primary"
       icon={<RecordIcon name="play" />}
-      text={stage === undefined ? "Retry" : `Retry from ${stage}`}
+      text={
+        stage === undefined ? (
+          "Retry"
+        ) : (
+          // One part of the button, so that the space in it is kept.
+          <span>
+            Retry from <StageName plain id={stage} />
+          </span>
+        )
+      }
       cancelled={status === "cancelled"}
     />
   );
@@ -94,7 +104,7 @@ function End(props: OverProps) {
     return <Settled task={task} now={now} />;
   if (status !== "failed" && status !== "cancelled")
     return <Unchanged task={task} />;
-  const at = stage === undefined ? null : <code>{stage}</code>;
+  const at = stage === undefined ? null : <StageName id={stage} />;
   const before = stageBefore(task);
   const kept = <Kept branch={task.repositories[0]?.branch} />;
   // The design's order: what ends it, what sends it back, what settles it, and what tries again.
@@ -110,7 +120,13 @@ function End(props: OverProps) {
           <NotBuiltButton
             icon={<RecordIcon name="back" />}
             text={
-              before === undefined ? "Send back to…" : `Send back to ${before}`
+              before === undefined ? (
+                "Send back to…"
+              ) : (
+                <span>
+                  Send back to <StageName plain id={before} />
+                </span>
+              )
             }
             about="send the task back to an earlier stage"
           />

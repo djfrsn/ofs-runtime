@@ -402,6 +402,7 @@ export function Artifacts(props: { readonly task: TaskData }) {
           key={one.name}
           title={one.kind === "html" ? one.title || one.name : one.name}
           text={documentWords(one)}
+          detail={documentWords(one, String)}
           look={one.kind === "html" ? "page" : "text"}
           open={place.view === "documents" && place.doc === one.name}
           to={taskPlaceAddress(task.factory.id, task.id, {

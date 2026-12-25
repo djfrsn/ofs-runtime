@@ -20,7 +20,8 @@ import {
 import type { Send } from "../data/acts.ts";
 import { madeUpCard, madeUpOverview } from "../data/made-up.ts";
 import type { Ask } from "../data/reads.ts";
-import type { Addresses, Services } from "../shell/services.ts";
+import { keptAddresses } from "../shell/kept-addresses.ts";
+import type { Services } from "../shell/services.ts";
 import { SETUP, stepAddress } from "./address.ts";
 import type { Factory, Machine } from "./reads.ts";
 
@@ -352,25 +353,6 @@ export const STATES: ReadonlyMap<string, SetupState> = new Map([
 class SilentStream extends EventTarget {
   readonly readyState = 0;
   close(): void {}
-}
-
-function keptAddresses(first: string): Addresses {
-  let address = first;
-  const listeners = new Set<() => void>();
-  const change = (next: string) => {
-    address = next;
-    for (const listener of listeners) listener();
-  };
-  return {
-    current: () => address,
-    go: change,
-    replace: change,
-    leave: change,
-    follow: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
 }
 
 const json = <Body>(body: Body, status = 200) =>

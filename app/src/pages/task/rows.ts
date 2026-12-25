@@ -376,13 +376,13 @@ function lastRows(task: TaskData): Entry[] {
 
 /**
  * The rows of every source in the order of their times, oldest first; rows of one time stay in the
- * order of the sources. Then how the task was settled, and the stages it has not started.
+ * order of the sources. Then how the task was settled. A stage it has not entered is no row: the
+ * path beside what happened has it.
  */
 export function entriesOf(
   task: TaskData,
   now: string,
   sources: readonly Source[],
-  idle: readonly string[],
 ): Entry[] {
   // First of a moment comes the end, then what somebody did about it.
   const timed = [...sources, endRows, nearMatchRows, stepInRows]
@@ -402,17 +402,6 @@ export function entriesOf(
       now,
     ),
     ...lastRows(task),
-    ...idle
-      .filter((name) => name !== heldBefore(task))
-      .map(
-        (name): Entry => ({
-          kind: "stage",
-          id: `idle/${name}`,
-          name,
-          words: "Not started",
-          end: "idle",
-        }),
-      ),
   ];
 }
 

@@ -155,9 +155,9 @@ test("the bars and the rows that open have the server's counts, each a link to t
   await open("ninety-days");
   const rework = within(card("Rework by stage")).getAllByRole("listitem");
   expect(rework.map((row) => row.textContent)).toEqual([
-    "implement89",
-    "review39",
-    "spec12",
+    "Implement89",
+    "Review39",
+    "Spec12",
   ]);
   expect(
     within(card("Rework by stage"))

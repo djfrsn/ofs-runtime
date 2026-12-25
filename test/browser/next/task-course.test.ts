@@ -26,10 +26,10 @@ const { on } = servedShell();
 const STATES: [state: string, words: RegExp][] = [
   ["delivered", /Completed in 1m · opened PR #132[\s\S]*View on GitHub/],
   ["delivery-failed", /Delivery failed/],
-  ["conflict", /Sent back to\s+implement-worker\s+at implement/],
+  ["conflict", /Sent back to\s+implement-worker\s+at Implement/],
   ["review-loop", /Review round 2[\s\S]*Review skipped/],
   ["landing", /landing: in the merge queue[\s\S]*Runs again in/],
-  ["command-ran", /exit 0 · success · 38s/],
+  ["command-ran", /Unit tests[\s\S]*38s/],
   ["landing-failed", /the gate\s+ship\s+was opened again/],
   ["course-long", /a-name-with-no-place-to-break-anywhere-in-it/],
 ];

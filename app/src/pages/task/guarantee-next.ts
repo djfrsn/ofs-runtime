@@ -10,6 +10,8 @@ import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
 export interface NextWords {
   readonly before: string;
   readonly name?: string;
+  /** The name is a gate's, and not a stage's. */
+  readonly gate?: true;
   readonly after: string;
 }
 
@@ -76,6 +78,7 @@ export function nextOf(
     return {
       before: "The task waits on a person at the gate ",
       name: gate.gate,
+      gate: true,
       after: ", below.",
     };
   if (task.status === "failed")

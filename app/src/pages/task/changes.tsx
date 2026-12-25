@@ -28,6 +28,7 @@ import { taskPlaceAddress, useTaskPlace } from "./place.ts";
 import { type ChangesData, useLivePull } from "./pull-reads.ts";
 import type { TaskData } from "./reads.ts";
 import { ago } from "./words.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 /** The task's commits: undefined until they are read, null from a server that does not say. */
 export function useCommits(task: TaskData) {
@@ -106,16 +107,19 @@ function Made(props: { readonly task: TaskData; readonly commit: CommitData }) {
   const at = task.stageVisits.findIndex(
     (one) => one.stage === stage && one.visit === visit,
   );
-  const text =
-    visit === undefined || visit < 2 ? stage : `${stage} · visit ${visit}`;
-  if (at < 0) return text;
+  const again = visit === undefined || visit < 2 ? "" : ` · visit ${visit}`;
+  const text = stageName(stage) + again;
+  if (at < 0) return <span title={stage}>{text}</span>;
   const path = taskPlaceAddress(task.factory.id, task.id, { stage: at + 1 });
-  return <Link small text={text} to={{ kind: "inside", path }} />;
+  return (
+    <Link
+      small
+      text={text}
+      detail={stage + again}
+      to={{ kind: "inside", path }}
+    />
+  );
 }
-
-const COMMITS_SAID = [
-  "Not recorded: what a commit is called. The runtime's log holds its id and its files, not its subject.",
-];
 
 function Commits(props: {
   readonly task: TaskData;
@@ -127,7 +131,7 @@ function Commits(props: {
     <ChangeCard
       title="Commits"
       note={plural(commits.length, "commit")}
-      said={commits.length === 0 ? ["This task has no commit."] : COMMITS_SAID}
+      said={commits.length === 0 ? ["This task has no commit."] : []}
     >
       {commits.map((one) => (
         <CommitRow

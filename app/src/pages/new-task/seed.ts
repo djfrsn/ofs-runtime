@@ -37,6 +37,21 @@ export const MAY_NOT_START = new Map<string, object>([
   ],
 ]);
 
+const YAML = `apiVersion: ofs/v0.1
+x-ofs:
+  request:
+    criteria: required
+`;
+
+/** One whose factory takes no request without criteria, as its file says. */
+export const REQUIRES_CRITERIA = new Map<string, object>([
+  ...MAY_START,
+  [
+    "/api/factory/storefront-00000001/file?name=factory.yaml",
+    { name: "factory.yaml", lines: 4, text: YAML },
+  ],
+]);
+
 /** The task the made-up server says it queued. */
 export const STARTED: Started = {
   task: { id: "t-made01", factory: "storefront-00000001" },

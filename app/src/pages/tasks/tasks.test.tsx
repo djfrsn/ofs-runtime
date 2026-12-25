@@ -82,7 +82,7 @@ test.each([
     "no-task-no-runner",
     "Runner not running · a task waits until it is started",
   ],
-  ["failed", "Failed at security-check"],
+  ["failed", "Failed at Security check"],
   ["guarantees", "Guarantee broke"],
   ["looks-finished", "Looks finished"],
   ["none-in-tab", "No task has failed."],
@@ -143,12 +143,12 @@ test("every task is listed newest first, each a link to its own address", async 
   const row = screen.getByRole("link", { name: /checkout-limits/ });
   expect(row.getAttribute("href")).toBe(`/${FACTORY}/tasks/t-gate`);
   expect(row.textContent).toBe(
-    "checkout-limits, Waiting on you  Waiting on you: A gate of this task is open scoping Manual ≥ $0.38 12m",
+    "checkout-limits, Waiting on you  Waiting on you: A gate of this task is open Scoping Manual ≥ $0.38 12m",
   );
   expect(within(row).getByText("≥ $0.38").title).toBe("");
   const resolved = screen.getByRole("link", { name: /coupon-codes/ });
   expect(resolved.textContent).toContain(
-    "coupon-codes, Finished by hand  3× people stepped in Finished by hand ·4f1c2d9: Failed at implement. Finished by release-desk",
+    "coupon-codes, Finished by hand  3× people stepped in Finished by hand ·4f1c2d9: Failed at Implement. Finished by release-desk",
   );
   expect(resolved.textContent).toMatch(/ Manual \$4\.12 3d$/);
   expect(resolved.getAttribute("aria-setsize")).toBeNull();

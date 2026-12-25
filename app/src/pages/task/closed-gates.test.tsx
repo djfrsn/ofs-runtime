@@ -50,12 +50,11 @@ test("a closed gate is a row at the time it was decided, and a step of the path 
   const { answers } = CLOSED_STATES.pastGates;
   const { task } = readTaskAnswer(answers.get(taskPath("t-past1")));
   const closed = readClosedGates(CLOSED_GATES);
-  const rows = entriesOf(
-    task,
-    NOW,
-    [visitRows, gateRows, closedGateRows(closed)],
-    [],
-  );
+  const rows = entriesOf(task, NOW, [
+    visitRows,
+    gateRows,
+    closedGateRows(closed),
+  ]);
   const kinds = rows.map((row) =>
     row.kind === "stage" ? row.name : row.kind === "closed" ? "closed" : "",
   );
@@ -92,10 +91,10 @@ test("the page says of each closed gate that it was not opened, and what decided
   const text = within(list).getAllByText("Not opened");
   expect(text).toHaveLength(2);
   expect(list.textContent).toContain(
-    "approve-planafter planNot opened· the worker decided: a change to the documents alone, with no plan to approve",
+    "approve-planafter PlanNot opened· the worker decided: a change to the documents alone, with no plan to approve",
   );
   expect(list.textContent).toContain(
-    "shipafter reviewNot opened· test -f needs-a-person exited 1",
+    "shipafter ReviewNot opened· test -f needs-a-person exited 1",
   );
   expect(screen.getByRole("main").textContent).toContain(
     "ship: passed without being openednot opened",

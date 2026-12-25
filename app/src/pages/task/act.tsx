@@ -248,7 +248,7 @@ function AskedFirst(props: {
   readonly acting: TaskActing;
   readonly act: Given;
   readonly ask: Asked;
-  readonly text: string;
+  readonly text: ReactNode;
   readonly trigger: ReactElement;
 }) {
   const { acting, ask, text, written, write } = props;
@@ -305,7 +305,7 @@ function AskedFirst(props: {
 export function ActButton(props: {
   readonly acting: TaskActing;
   readonly act: Given;
-  readonly text: string;
+  readonly text: ReactNode;
   readonly look?: "primary" | "secondary" | "ghost";
   readonly icon?: ReactNode;
   /** `small` in a row of a list, where `about` says which row's it is to who does not see it. */

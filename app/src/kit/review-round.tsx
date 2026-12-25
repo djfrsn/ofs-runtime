@@ -1,7 +1,7 @@
 /**
  * A review among what happened to a task: the line over each round of it, the card of what the
- * reviewer found with a row for each finding and each criterion, the line of what decided where
- * the task went, and the place of what the reviewer was shown.
+ * reviewer found with a row for each finding and each criterion, and the place of what the reviewer
+ * was shown.
  */
 import type { ReactNode } from "react";
 import { AgentText } from "./agent-text.tsx";
@@ -26,6 +26,7 @@ export const ReviewCard = (props: {
   /** Who reviewed: the adapter and the model. */
   readonly source: string;
   readonly title: string;
+  /** Its word as the reviewer's output has it: `changes_requested` reads "changes requested". */
   readonly verdict?:
     | { readonly text: string; readonly tone: "ok" | "fail" }
     | undefined;
@@ -42,7 +43,7 @@ export const ReviewCard = (props: {
       <span>{props.title}</span>
       {props.verdict !== undefined && (
         <span className="ofs-round-verdict" data-tone={props.verdict.tone}>
-          {props.verdict.text}
+          {props.verdict.text.replaceAll("_", " ")}
         </span>
       )}
       <span className="ofs-round-beside">{props.beside}</span>
@@ -111,21 +112,6 @@ export const ReviewCriteria = (props: {
       ))}
     </ul>
   </details>
-);
-
-/** What decided where the task went on: a value of the stage's output. */
-export const DecidedLine = (props: {
-  readonly text: string;
-  readonly code: string;
-  readonly more?: string | undefined;
-}) => (
-  <li className="ofs-round-decided">
-    <span>
-      <RecordIcon name="trigger" />
-      {props.text} · <code>{props.code}</code>
-      {props.more !== undefined && ` · ${props.more}`}
-    </span>
-  </li>
 );
 
 /** The place of what the reviewer was shown, which the control room does not read yet. */

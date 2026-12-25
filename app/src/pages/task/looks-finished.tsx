@@ -55,6 +55,7 @@ import type { Source } from "./rows.ts";
 import { EndPills } from "./state.tsx";
 import { shortCommit } from "./stepped-in.tsx";
 import { ago, nameOf, sentence } from "./words.ts";
+import { StageName } from "../../kit/stage-name.tsx";
 
 type Answer = "confirm" | "refuse";
 
@@ -307,13 +308,23 @@ function Alone(props: {
     );
   if (match !== undefined) {
     const stopped = task.status === "cancelled" ? "was cancelled" : "failed";
-    const at = task.stage === undefined ? "" : ` at ${task.stage}`;
     return (
       <MatchAlone
         marks={<EndPills task={task} />}
         steps={steps}
         title={nameOf(task)}
-        text={`It ${stopped}${at}. Code very like its work landed on ${branchOf(match)}${madeAfter(task, match) ? " after that" : ""}. Is this task finished?`}
+        text={
+          <>
+            It {stopped}
+            {task.stage !== undefined && (
+              <>
+                {" at "}
+                <StageName plain id={task.stage} />
+              </>
+            )}
+            {`. Code very like its work landed on ${branchOf(match)}${madeAfter(task, match) ? " after that" : ""}. Is this task finished?`}
+          </>
+        }
         past={open}
         foot={<Foot task={task} match={match} />}
         actions={<Answers plain task={task} match={match} acting={acting} />}

@@ -103,7 +103,7 @@ export function EndPills(props: {
 
 /** A button that shows the command which does what its words say. */
 export const CommandButton = (props: {
-  readonly text: string;
+  readonly text: ReactNode;
   readonly look?: "primary" | "secondary" | "ghost";
   readonly size?: "small" | undefined;
   readonly icon?: ReactNode;

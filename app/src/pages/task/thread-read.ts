@@ -145,7 +145,7 @@ export function replyOf(thread: ThreadData): ReplyBoxProps {
     to: reply.worker,
     context: [
       { text: "at " },
-      { text: reply.stage, code: true },
+      { text: reply.stage, code: "stage" },
       { text: ` · ${stands}` },
     ],
     tone: reply.state === "blocked" ? "blocked" : undefined,
@@ -245,7 +245,7 @@ export function reopenOf(reopen: ReopenData) {
     look: stageLook(stage),
     words: [
       { text: `The task is complete. Your message starts visit ${visit} of ` },
-      { text: stage, code: true },
+      { text: stage, code: "stage" },
       {
         text: ` in ${worker}'s conversation, and everything after it runs again, so a follow-up can't skip the review or the gates.`,
       },
@@ -254,7 +254,7 @@ export function reopenOf(reopen: ReopenData) {
     kept: rows,
     uses: [
       { text: "Uses a new visit: " },
-      { text: stage, code: true },
+      { text: stage, code: "stage" },
       { text: ` ${visit} of ${maxVisits}.` },
     ] satisfies Said,
     reopened: {

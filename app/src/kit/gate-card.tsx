@@ -10,6 +10,8 @@ import { Button } from "./button.tsx";
 import { Command } from "./command.tsx";
 import { Notice } from "./record.tsx";
 import { RecordIcon } from "./record-icon.tsx";
+import { StageName } from "./stage-name.tsx";
+import { stageName } from "./stage-words.ts";
 import { Tooltip } from "./tooltip.tsx";
 
 /** A gate that waits: its name, the stage it follows and how long it has waited, over its body. */
@@ -29,7 +31,7 @@ export function GateCard(props: {
     <section
       id={props.id}
       className="ofs-gate"
-      aria-label={`Human gate: ${name}, after ${after}`}
+      aria-label={`Human gate: ${name}, after ${stageName(after)}`}
     >
       <div className="ofs-gate-head">
         <span className="ofs-gate-tile">
@@ -40,7 +42,7 @@ export function GateCard(props: {
           <code className="ofs-gate-name">{name}</code>
         </h2>
         <span className="ofs-gate-after">
-          after <code>{after}</code>
+          after <StageName id={after} />
         </span>
         <span className="ofs-gate-waiting" title={since}>
           <RecordIcon name="clock" />
@@ -78,7 +80,7 @@ export const GateOutput = (props: {
   <div className="ofs-gate-output">
     <div className="ofs-gate-output-head">
       <span className="ofs-gate-label">Output from</span>
-      <code>{props.from}</code>
+      <StageName id={props.from} />
       <Tooltip text="Not built yet">
         <button type="button" className="ofs-gate-more" aria-disabled="true">
           {props.more}
@@ -224,7 +226,7 @@ export const HoldActions = (props: { readonly children: ReactNode }) => (
 
 /** A button of the design, at its full size, for what cannot be done yet: off, and it says so. */
 export const NotBuiltButton = (props: {
-  readonly text: string;
+  readonly text: ReactNode;
   /** What it is about, read to who does not see where it stands. */
   readonly about: string;
   readonly icon?: ReactNode;
@@ -244,7 +246,7 @@ export const NotBuiltButton = (props: {
  * pointer and the keyboard. Without a reason it is off for a moment, and says nothing.
  */
 export const OffButton = (props: {
-  readonly text: string;
+  readonly text: ReactNode;
   readonly why: string;
   readonly look?: "primary" | "secondary";
 }) => (

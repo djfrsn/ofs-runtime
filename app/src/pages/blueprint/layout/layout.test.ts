@@ -44,9 +44,9 @@ test("stages in a line stand in one column, top down, at the design's size", () 
   const { nodes, edges, width } = layoutBlueprint(THREE);
   expect(nodes.map((n) => n.label)).toEqual([
     "Start",
-    "plan",
-    "build",
-    "check",
+    "Plan",
+    "Build",
+    "Check",
     "End",
   ]);
   // One column: every box has the same middle.

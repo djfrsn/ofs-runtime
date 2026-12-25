@@ -5,6 +5,8 @@
  */
 import type { ReactNode } from "react";
 import { RecordIcon } from "./record-icon.tsx";
+import { StageName } from "./stage-name.tsx";
+import { stageName } from "./stage-words.ts";
 import { Tooltip } from "./tooltip.tsx";
 import "./wait-card.css";
 
@@ -17,12 +19,15 @@ export const WaitCard = (props: {
   readonly children: ReactNode;
 }) => (
   <li className="ofs-wait">
-    <div role="group" aria-label={`A stage that waits: ${props.name}`}>
+    <div
+      role="group"
+      aria-label={`A stage that waits: ${stageName(props.name)}`}
+    >
       <div className="ofs-wait-head">
         <span className="ofs-wait-head-tile">
           <RecordIcon name="clock" />
         </span>
-        <code title={props.name}>{props.name}</code>
+        <StageName id={props.name} />
         <span className="ofs-wait-kind">{props.chip}</span>
         <span className="ofs-wait-state">
           <span className="ofs-wait-dot kit-live" data-state="run" />

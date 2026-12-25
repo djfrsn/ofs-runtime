@@ -10,6 +10,7 @@ import { StageTile } from "./inspector.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import "./page-head.css";
 import "./worker-parts.css";
+import { stageName } from "./stage-words.ts";
 
 const NOT_BUILT = "Not built yet";
 
@@ -79,13 +80,15 @@ export const PlainFacts = (props: {
   </div>
 );
 
-/** An identifier in a cell. */
+/** An identifier in a cell, or the name of one. */
 export const PlainMono = (props: {
   readonly text: string;
+  /** Its identifier, where that is not its name: the title of it. */
+  readonly known?: string | undefined;
   /** Before it, in its line: the mark of an agent. */
   readonly before?: ReactNode;
 }) => (
-  <span className="kit-plain-mono" title={props.text}>
+  <span className="kit-plain-mono" title={props.known ?? props.text}>
     {props.before}
     {props.text}
   </span>
@@ -194,7 +197,7 @@ export function StageChips(props: {
       {shown.map((stage) => (
         <span key={stage.name} className="kit-worker-chip" title={stage.name}>
           <StageTile icon={stage.icon} hue={stage.hue} small />
-          <span>{stage.name}</span>
+          <span>{stageName(stage.name)}</span>
         </span>
       ))}
       {rest.length > 0 && (
@@ -205,7 +208,7 @@ export function StageChips(props: {
           +{rest.length}
           <span className="kit-spoken">
             {" "}
-            more: {rest.map((stage) => stage.name).join(", ")}
+            more: {rest.map((stage) => stageName(stage.name)).join(", ")}
           </span>
         </span>
       )}

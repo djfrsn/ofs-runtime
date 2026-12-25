@@ -184,7 +184,8 @@ test("under a scored task: the worker or the stage its verdict is of, else the t
   });
   expect(underOf(verdict("stage review"))).toEqual({
     label: "Stage:",
-    text: "review",
+    text: "Review",
+    known: "review",
     mono: true,
   });
   expect(underOf(verdict("task"))).toEqual({ text: "t-one", mono: true });
@@ -198,7 +199,7 @@ test("what a scorer scores and samples, in words", () => {
   expect(targetWords(CONFIG.target)).toBe("stages implement, review");
   expect(samplingWords(CONFIG)).toBe("Samples 20%");
   expect(samplingWords(CONFIG, true)).toBe(
-    "Samples 20% of tasks at implement and review",
+    "Samples 20% of tasks at Implement and Review",
   );
   expect(
     samplingWords({ ...CONFIG, target: { kind: "task", names: [] } }, true),

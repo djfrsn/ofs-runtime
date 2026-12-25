@@ -10,6 +10,11 @@
   gap: var(--ofs-size-count-gap);
 }
 
+/* Under the box before it, as far from it as the kit's blocks stand apart. */
+.ofs-queued {
+  margin: var(--ofs-space-3) 0 0;
+}
+
 .ofs-queued-text {
   box-sizing: border-box;
   max-width: min(100%, var(--ofs-size-thread-bubble));

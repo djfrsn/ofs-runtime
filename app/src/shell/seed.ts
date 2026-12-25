@@ -20,7 +20,8 @@ import type { Ask } from "../data/reads.ts";
 import { type PageBench, type PageState, PlainText } from "../pages/bench.ts";
 import { BENCHES } from "../pages/benches.ts";
 import type { PluginPage } from "./navigation.ts";
-import type { Addresses, Services } from "./services.ts";
+import { keptAddresses } from "./kept-addresses.ts";
+import type { Services } from "./services.ts";
 
 /** A factory of a state: its name, with what differs from one that is ready. */
 interface SeedFactory {
@@ -279,26 +280,6 @@ const statesOf = (seed: Seed) => ({
       canRun: factory.canRun ?? true,
     })),
 });
-
-/** Addresses that are kept here and not in the browser's history. */
-function keptAddresses(first: string): Addresses {
-  let address = first;
-  const listeners = new Set<() => void>();
-  const change = (next: string) => {
-    address = next;
-    for (const listener of listeners) listener();
-  };
-  return {
-    current: () => address,
-    go: change,
-    replace: change,
-    leave: change,
-    follow: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-}
 
 /** A stream that opens and fails as it is told. */
 class SeededStream extends EventTarget {

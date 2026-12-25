@@ -65,7 +65,7 @@ test("a row of a list leads to its thing, with the full words and the full time 
     state: "fail",
     word: "Failed at review",
     detail: "no reason",
-    place: "review",
+    place: { text: "Review", detail: "review" },
     start: { text: "Manual", detail: "Started by hand" },
     of: "storefront",
     at,
@@ -77,7 +77,7 @@ test("a row of a list leads to its thing, with the full words and the full time 
   const [first, second] = screen.getAllByRole("link");
   expect(first?.getAttribute("href")).toBe(addressOf(TASKS));
   expect(first?.textContent).toBe(
-    "name Failed at review: no reason review Manual storefront·12m",
+    "name Failed at review: no reason Review Manual storefront·12m",
   );
   expect(first?.querySelector(".kit-chip")?.getAttribute("title")).toBe(
     "Started by hand",

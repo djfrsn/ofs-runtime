@@ -114,7 +114,7 @@ test("typing fills the file, keeps the draft in this browser, and says what is w
   expect(off(button("Validate"))).toBe(true);
   type("Name", "changelog-entry");
   type("What it grades", "Pass when the changelog has an entry.");
-  fireEvent.click(within(main()).getByRole("checkbox", { name: "implement" }));
+  fireEvent.click(within(main()).getByRole("checkbox", { name: "Implement" }));
   fireEvent.click(within(main()).getByRole("radio", { name: "50%" }));
   await pass();
   expect(text()).toContain("scorers/changelog-entry/scorer.md");

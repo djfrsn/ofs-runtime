@@ -52,7 +52,13 @@ function Answering({ doctor }: Shown) {
             label="Delegates"
             items={delegates.map((delegate) => ({
               name: delegate.name,
-              end: <SettingValue text={delegateWords(delegate)} look="quiet" />,
+              end: (
+                <SettingValue
+                  text={delegateWords(delegate)}
+                  known={delegateWords(delegate, String)}
+                  look="quiet"
+                />
+              ),
             }))}
           />
         )}

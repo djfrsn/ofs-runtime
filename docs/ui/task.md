@@ -31,7 +31,10 @@ On the left, from top to bottom:
   with what became of it ("Completed in 4m 2s", "Running for 8m", "Failed after 22m", "Visit 2 · …"),
   and under it the worker that ran it with what the worker said it did (the summary of its accepted
   output; what it ran on, its turns, its checks and its cost are the line's title, and the line
-  itself where there is no summary). A stage has the icon and the tint of its kind, by its name:
+  itself where there is no summary). A stage is named as a person reads it: `unit-tests` and
+  `early_result` are "Unit tests" and "Early result", here, in every other place that names a stage,
+  and on the other pages. The identifier of the factory's file is the title of the name, and stands
+  as it is in an address, a command and a filter. A stage has the icon and the tint of its kind, by its name:
   triage and review, spec (also plan, design), implement (also build, fix), security; any other has
   a cube on a grey tile. Where a visit took more than one attempt, or its one attempt did not end
   well, each attempt has a line in place of the worker's: its number, how it ended (**Accepted**,
@@ -40,9 +43,9 @@ On the left, from top to bottom:
   that was answered is a row in its place: its name, the answer, who gave it and how long it waited. A
   gate that waits is a card in its place: what it asks, what the stage gave it (as Markdown), a note of
   whoever is looking at it, and **Your answer**. What holds the task is a card too. Then come how the
-  task ended (the reason of a failure, "Cancelled"), how it was settled (below), and the stages of the blueprint it has not started. A queued task has a
-  card "Nothing has run yet" instead, and one that is starting a card with the stage it starts at
-  and the stages ahead, each with its description from the factory's file. A completed task has one line over the list: how long it took,
+  task ended (the reason of a failure, "Cancelled"), and how it was settled (below). A stage the task has not started is no row here: the path beside it
+  has it. A queued task has a card "Nothing has run yet" instead, and one that is starting a card with
+  the stage it starts at. A completed task has one line over the list: how long it took,
   and how many stages, gates and workers.
 - **What became of the application's guarantees**, right after the visit that checked them
   ([below](#the-guarantees)).
@@ -81,7 +84,7 @@ from its start to its end is in the row "Ended". Where a turn recorded no time i
 without a turn has "None recorded".
 
 A task that failed or was cancelled has a notice over both columns: where it stopped ("Failed at
-unit-tests after 3 of 3 attempts"), why, and on which branch its commits stay. Its actions stand in
+Unit tests after 3 of 3 attempts"), why, and on which branch its commits stay. Its actions stand in
 the design's order, under the words where they do not fit beside them: **Cancel task** and **Send
 back to** the stage before (both switched off), **Mark resolved**, and **Retry from** the stage. A
 cancelled task has **Retry from** alone, as its board has. The pill of a failed task has a round
@@ -92,6 +95,10 @@ and the first clause of the reason of its own end; what the person wrote stands 
 completed task has it too when a merge by hand is recorded. **Resolved by the factory**:
 where the runner found the work, and by which of its two signals. **Resolved by** a person: somebody
 said that a commit which looked like the task's work is it.
+
+A link to another page opens that page at its top, and the browser's Back returns to the place this
+one was scrolled to; so it is with every page of the control room, until it is loaded again. A link
+that stays on the task (to a visit of a stage, a view or a tab) does not scroll the page by itself.
 
 In the top bar the page says where the reader is: the factory, **Tasks** (the way back), and the
 task's name. The window's title begins with the task's name too. A row of the Tasks list opens this
@@ -251,7 +258,7 @@ made up for it:
 - **The output of an attempt, and the sentence after its exit code** ("2 high vulnerabilities").
   The log keeps the output as a file of its own, which the task's answer does not carry.
 - **What a worker is doing now** ("Turn 3 · read …") under a stage that runs.
-- **The gates in the list of a starting task**, and "1 ahead" in the pill of a queued one.
+- **"1 ahead"** in the pill of a queued task.
 - **The files that changed in a held task's factory**, and the commit they changed at. A hold has the
   two digests only.
 - **More of a step-in than its record says.** The commits of a push as such, with their titles, how the checks
@@ -505,8 +512,8 @@ What it shows comes from one of two places, and it says which under the rows:
   commit that took in the target branch lists that branch's files with its own, a commit of more
   than 50 files lists 50 ("53+ files"), and no lines are said.
 
-What the log does not hold is said under the rows and never made up: the subject of a commit, and
-the lines of a change. Drawn switched off with "Not built yet": the mark before a file, which will
+What the log does not hold is never made up: a commit has no subject here, and the lines of a change
+are said to be missing under the rows. Drawn switched off with "Not built yet": the mark before a file, which will
 open its lines.
 
 ## The review, the evidence sheet and the screenshots
@@ -553,9 +560,12 @@ did (`src/ui/server/api/course-types.ts`); it is read before the page is drawn. 
   the pull request's card ([below](#the-pull-request-live)). A conflict shows the failed merge with its
   files and the card "Sent back to <worker> at <stage>".
 - **A review** is the runtime's own review: adapter and model, the verdict, each finding with its
-  file and line, its severity and what it blocks, the risk tier, the criteria, whether it was posted
-  on the pull request. From the second review on a line says "Review round N". A skipped review says
+  file and line, its severity and what it blocks (a note that blocks nothing says no more), the risk
+  tier, the criteria, and where it was posted on the pull request or why that failed. From the second review on a line says "Review round N". A skipped review says
   why.
+- **A command that ran once** says no more than its time when it succeeded, and that only from a second
+  on: the check mark of its row says the rest. One that failed says its exit code and what the stage
+  makes of it.
 - **A command that waits** (`waiting_retry`) is the wait card: its note as the headline ("landing:
   in the merge queue"), when it is started again (counted down each second, in place), when it
   times out, how often it ran, the last of its runs. Landing is on no board; it is drawn in the
@@ -580,7 +590,7 @@ keeps what the log says of it.
 
 - **Order.** The required ones first, a failed one of them on top; then the others, a failed one of
   those first. What passed beyond 15 rows and what was skipped are folded into a count. A skipped check is
-  in no "2 of 3 passed". A job that ran again counts once, by its newest attempt.
+  in no "2 of 3 passed". One that has not reported is **Pending**. A job that ran again counts once, by its newest attempt.
 - **Age.** The heading names the commit the checks are of and says how long ago they were read. A
   running check's time counts on in its place; a screen reader hears the count of checks when it
   changes and no seconds.
@@ -613,8 +623,10 @@ count of its tests, which the forge does not give.
   came to (the checks run by run with their output, the requests that were denied, a shell command in the colours of its words, the commits, the
   turns with their prompt and reply, who reviewed it and why), every section shut with its count and
   a word beside it ("2 failed", "passed · 2 failed before", "all allowed", "3 denied"), and the
-  activity. The activity comes first while the visit runs and under the card once it has ended; the
-  order is the one the page was opened with, so nothing changes places under a person who watches a
+  activity. The number of the visit stands in its head, among its facts and in **Stages in this task**
+  only close to the most the stage may have: in the last visit it allows and the one before it. A
+  step that no agent worked in has no cost. The activity comes first while the visit runs and under
+  the card once it has ended; the order is the one the page was opened with, so nothing changes places under a person who watches a
   visit end.
 - **The activity** lists what happened in the visit, or in the whole task, by kind, with "Runtime
   steps" off at first: `GET /api/task/<id>/visit/<n>/activity?kind=&middle=`, with `all` for `<n>`.

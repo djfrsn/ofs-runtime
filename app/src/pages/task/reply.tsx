@@ -18,12 +18,19 @@ import { isStarting } from "./path.ts";
 import { useQuestion } from "./question.ts";
 import type { TaskData } from "./reads.ts";
 import { CommandButton, IN_TERMINAL, pillOf } from "./state.tsx";
+import { StageName } from "../../kit/stage-name.tsx";
 
 /** Where the task stands, for the line of the box. */
-function contextOf(task: TaskData): string {
-  const at = task.stage === undefined ? "" : `at ${task.stage} · `;
-  return `${at}${pillOf(task).word.toLowerCase()}`;
-}
+const Context = ({ task }: { readonly task: TaskData }) => (
+  <>
+    {task.stage !== undefined && (
+      <>
+        at <StageName plain id={task.stage} /> ·{" "}
+      </>
+    )}
+    {pillOf(task).word.toLowerCase()}
+  </>
+);
 
 interface ReplyProps {
   readonly task: TaskData;
@@ -51,7 +58,7 @@ function Box({ task, messages, toTimeline }: ReplyProps) {
   return (
     <ReplyForm
       to={to}
-      context={contextOf(task)}
+      context={<Context task={task} />}
       text={text}
       keep={taskDraft(task, "say", to)}
       onText={setText}

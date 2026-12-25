@@ -92,27 +92,24 @@ test("the activity stands first while the visit is under way, and under what the
   expect(order()).toEqual(["ofs-visit-card", "ofs-activity"]);
 });
 
-test("the head says that the list is live and how many events there are so far, or in the visit, or in the task", async () => {
+test("the head says that the list is live, and gives no count of the events", async () => {
   await open("visit-running");
   expect(head()).toContain("Live");
-  expect(head()).toContain("115 events so far");
+  expect(head()).not.toMatch(/\d/);
   cleanup();
   await open("visit-long");
   expect(head()).not.toContain("Live");
-  expect(head()).toContain("131 events in this visit");
+  expect(head()).not.toMatch(/\d/);
   await press("All events of this task", screen.getByRole("main"));
-  expect(head()).toContain("131 events in this task");
-  // The runtime's own steps are counted once they are listed.
+  expect(head()).not.toMatch(/\d/);
   cleanup();
   await open("visit");
-  expect(head()).toContain("27 events in this visit");
   fireEvent.click(screen.getByRole("switch", { name: "Runtime steps" }));
   await pass();
   await pass();
-  expect(head()).toContain("30 events in this visit");
   expect(rows()[0]).toBe("event-e-implement-1");
   expect(row("event-e-implement-1").textContent).toContain(
-    "Visit 1 of 4 to implement",
+    "Visit 1 of 4 to Implement",
   );
 });
 

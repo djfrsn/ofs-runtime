@@ -47,12 +47,6 @@
   background: currentcolor;
 }
 
-.ofs-activity-count {
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-note);
-  line-height: var(--ofs-line-single);
-}
-
 /* As high as a line of the head, whatever the control in it needs: the head keeps its height. */
 .ofs-activity-control {
   display: inline-flex;

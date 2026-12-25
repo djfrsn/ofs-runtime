@@ -338,14 +338,14 @@ test("a person retries a failed task from its notice, and the notice is gone onc
 test("a cancelled task is retried from its notice: a person's at once, a delegate's after the question", async () => {
   const retried = ["/api/act/task/retry", { task: "t-stop1" }];
   const person = await open("cancelled-person");
-  fireEvent.click(named("Retry from implement"));
+  fireEvent.click(named("Retry from Implement"));
   await pass();
   expect(person.sent).toEqual([retried]);
   expect(screen.queryByRole("button", { name: /^Retry from/ })).toBeNull();
   expect(main().textContent).not.toContain("Cancelled during");
   cleanup();
   const delegate = await open("cancelled-delegate-given");
-  fireEvent.click(named("Retry from implement"));
+  fireEvent.click(named("Retry from Implement"));
   await pass();
   expect(delegate.sent).toEqual([]);
   expect(screen.getByRole("dialog").textContent).toContain(
@@ -358,7 +358,7 @@ test("a cancelled task is retried from its notice: a person's at once, a delegat
 
 test("a session that may not retry a cancelled task has the command to copy, with the reason", async () => {
   const server = await open("cancelled-delegate");
-  fireEvent.click(named("Retry from implement"));
+  fireEvent.click(named("Retry from Implement"));
   await pass();
   const shown = screen.getByRole("dialog").textContent;
   expect(shown).toContain('no rule of delegate "foreman-bot" gives it retry');

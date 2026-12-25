@@ -207,9 +207,9 @@ test("each pattern says how far it is towards a proposal", async () => {
     .getAllByRole("listitem")
     .map((row) => row.textContent);
   expect(rows).toEqual([
-    "stage implementpermission-denied6 signals, 3 needed4 tasks, 2 neededA candidate: Run now starts a proposalpermission denied, every kind together",
-    "stage implementcheck-failed3 signals, 3 needed3 tasks, 2 neededNothing to startcheck failed: tests. Its signals are in proposal p-1a2b3c4d-1, which waits for you.",
-    "stage implementpermission-denied2 signals, 3 needed2 tasks, 2 neededUnder the thresholdpermission denied: git push",
+    "stage Implementpermission-denied6 signals, 3 needed4 tasks, 2 neededA candidate: Run now starts a proposalpermission denied, every kind together",
+    "stage Implementcheck-failed3 signals, 3 needed3 tasks, 2 neededNothing to startcheck failed: tests. Its signals are in proposal p-1a2b3c4d-1, which waits for you.",
+    "stage Implementpermission-denied2 signals, 3 needed2 tasks, 2 neededUnder the thresholdpermission denied: git push",
   ]);
 });
 

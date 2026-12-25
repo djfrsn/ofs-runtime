@@ -19,6 +19,7 @@ import type { HoldData, OpenGateData, TaskData } from "./reads.ts";
 import { ActButton, CancelButton, TaskActRefused, useTaskAct } from "./act.tsx";
 import { short } from "./state.tsx";
 import { ago, between, durationText } from "./words.ts";
+import { StageName } from "../../kit/stage-name.tsx";
 
 /** A gate that waits: what it asks, what its stage gave, and the form that answers it. */
 export function OpenGate(props: {
@@ -74,8 +75,8 @@ export function Hold(props: {
       <HoldText>
         This task started on the old definition, so it stopped
         {task.stage === undefined ? "" : " before "}
-        {task.stage !== undefined && <code>{task.stage}</code>}. Choose how it
-        goes on.
+        {task.stage !== undefined && <StageName id={task.stage} />}. Choose how
+        it goes on.
       </HoldText>
       <HoldLine>
         <span>

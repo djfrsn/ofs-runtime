@@ -72,7 +72,7 @@ it("the page of a task says of a gate its command kept closed that it was not op
     await line.waitFor();
     await settled(page);
     expect((await line.innerText()).replace(/\s+/g, " ")).toBe(
-      "ship after implement Not opened · exit 3 exited 3",
+      "ship after Implement Not opened · exit 3 exited 3",
     );
     const step = page.locator('.ofs-path > li[data-state="closed"]');
     expect((await step.innerText()).replace(/\s+/g, " ")).toContain(

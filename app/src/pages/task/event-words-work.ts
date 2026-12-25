@@ -92,7 +92,14 @@ function commandEnded(p: Payload, what: string): EventRow {
       ok ? "check" : "cross",
       `${what} `,
       ok ? { ok: "ended" } : { fail: str(p["result"]) ?? "failed" },
-      ...quiet(exit(p), took(p["durationMs"]), str(p["reason"])),
+      // Of one that succeeded there is no more to say, but for how long it kept the task waiting.
+      ...quiet(
+        ok ? undefined : exit(p),
+        ok && (num(p["durationMs"]) ?? 0) < 1000
+          ? undefined
+          : took(p["durationMs"]),
+        str(p["reason"]),
+      ),
     ),
     texts: text("Show output", "payload.output", p["output"]),
   };

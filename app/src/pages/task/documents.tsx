@@ -29,6 +29,7 @@ import { documentPath } from "./depth-reads.ts";
 import { useTaskPlace } from "./place.ts";
 import type { DocumentData, TaskData } from "./reads.ts";
 import { ago } from "./words.ts";
+import { StageName } from "../../kit/stage-name.tsx";
 
 const KIND_WORDS = new Map([
   ["html", "HTML page"],
@@ -90,10 +91,14 @@ function Text(props: {
 }
 
 /** Who made the newest version, as the foot says it. */
-function madeBy(one: DocumentData): string {
-  if (one.by?.stage !== undefined) return `made by ${one.by.stage}`;
-  return `attached by ${one.actor?.name ?? "a person"}`;
-}
+const MadeBy = ({ one }: { readonly one: DocumentData }) =>
+  one.by?.stage === undefined ? (
+    `attached by ${one.actor?.name ?? "a person"}`
+  ) : (
+    <>
+      made by <StageName plain id={one.by.stage} />
+    </>
+  );
 
 /** What is known of the version that is shown: all of it for the newest, which the task lists. */
 function factsOf(one: DocumentData, version: number, now: string): string {
@@ -153,9 +158,15 @@ function Foot(props: {
   return (
     <>
       <span>
-        {version === newest
-          ? `v${version} ${madeBy(document)} · ${ago(document.at, now)}`
-          : `v${version}, an earlier version. The newest is v${newest}.`}
+        {version === newest ? (
+          <>
+            {`v${version} `}
+            <MadeBy one={document} />
+            {` · ${ago(document.at, now)}`}
+          </>
+        ) : (
+          `v${version}, an earlier version. The newest is v${newest}.`
+        )}
       </span>
       {newest > 1 && (
         <Off

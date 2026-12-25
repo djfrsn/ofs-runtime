@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { resolveCommand, shellWord } from "./commands.ts";
-import { notStarted, pathOf } from "./path.ts";
+import { pathOf } from "./path.ts";
 import { readTaskAnswer } from "./reads.ts";
 import {
   entriesOf,
@@ -45,29 +45,29 @@ function taskOf(state: keyof typeof STATES) {
 }
 
 test.each([
-  ["waiting", "Human gateshipafter review"],
+  ["waiting", "Human gateshipafter Review"],
   [
     "waiting",
     "The gate asksThe review found nothing that blocks. Ship this change?",
   ],
-  ["running", "implementVisit 2 · Running for 8m"],
+  ["running", "ImplementVisit 2 · Running for 8m"],
   ["queued", "Queued"],
-  ["held", "unit-testsHeld before visit 1"],
+  ["held", "Unit testsHeld before visit 1"],
   ["held", "Factory digest 4be19c → a07d33"],
   [
     "failed",
-    "Failed at unit-tests after 3 of 3 attemptsThe check unit-tests failed 3 times. Commits stay on ofs/t-fail1.",
+    "Failed at Unit tests after 3 of 3 attemptsThe check unit-tests failed 3 times. Commits stay on ofs/t-fail1.",
   ],
   [
     "cancelled",
-    "Cancelled during implementThe work was stopped. Commits stay on ofs/t-stop1.",
+    "Cancelled during ImplementThe work was stopped. Commits stay on ofs/t-stop1.",
   ],
   [
     "resolved",
     "Finished by hand · 2m agosam finished the work in example-org/storefront as c41a9b2. It counts as finished, with help.",
   ],
-  ["starting", "Starting at plan, the first stage of the storefront blueprint"],
-  ["resumed", "implementRunning for 1m"],
+  ["starting", "Starting at Plan, the first stage of the storefront blueprint"],
+  ["resumed", "ImplementRunning for 1m"],
   [
     "queued",
     "The local runner is offline. Queued tasks start as soon as it is back.",
@@ -81,6 +81,15 @@ test.each([
 ])("%s says: %s", async (state, words) => {
   await open(state);
   expect(main()).toContain(words);
+});
+
+test("a stage the task has not started is in the overview and not among what happened", async () => {
+  await open("waiting");
+  const listed = screen.getByRole("list", {
+    name: "What happened, stage by stage",
+  }).textContent;
+  expect(listed).not.toMatch(/Deliver:|not started/i);
+  expect(main()).toContain("Deliver: not reached");
 });
 
 test.each([...BENCH.keys()])("%s says task and never run", async (state) => {
@@ -164,7 +173,7 @@ test("what is not built is drawn, switched off: no link, and it says so", async 
 
 test("a cancelled task has its board's retry, and is not marked resolved from its notice", async () => {
   await open("cancelled");
-  const retry = screen.getByRole("button", { name: "Retry from implement" });
+  const retry = screen.getByRole("button", { name: "Retry from Implement" });
   expect(retry.getAttribute("aria-disabled")).toBeNull();
   expect(screen.queryByRole("button", { name: "Mark resolved" })).toBeNull();
 });
@@ -198,12 +207,11 @@ test("what happened takes rows from more than one source, each at its own time",
       text: "CI failed on main",
     },
   ];
-  const entries = entriesOf(
-    task,
-    now,
-    [visitRows, gateRows, observationRows(seen)],
-    [],
-  );
+  const entries = entriesOf(task, now, [
+    visitRows,
+    gateRows,
+    observationRows(seen),
+  ]);
   const order = entries.map((entry) =>
     entry.kind === "stage" || entry.kind === "answered"
       ? `${entry.kind} ${entry.name}`
@@ -238,31 +246,26 @@ test("the path is the blueprint in its order, with the task's place in it", () =
     );
   expect(states("waiting")).toEqual([
     "Start done",
-    "plan done",
+    "Plan done",
     "approve-plan done",
-    "build done",
-    "  implement done",
-    "  unit-tests done",
-    "review done",
+    "Build done",
+    "  Implement done",
+    "  Unit tests done",
+    "Review done",
     "ship wait",
-    "deliver ahead",
+    "Deliver ahead",
     "End ahead",
   ]);
   expect(states("failed").slice(3, 6)).toEqual([
-    "build fail",
-    "  implement done",
-    "  unit-tests fail",
+    "Build fail",
+    "  Implement done",
+    "  Unit tests fail",
   ]);
   expect(states("running").slice(3, 5)).toEqual([
-    "build done",
-    "  implement run",
+    "Build done",
+    "  Implement run",
   ]);
   expect(states("complete").at(-1)).toBe("End done");
-  expect(notStarted(taskOf("held").task, MAP.blueprint)).toEqual([
-    "unit-tests",
-    "review",
-    "deliver",
-  ]);
 });
 
 test("a duration has its two largest parts, and no part that is nothing", () => {
@@ -328,11 +331,11 @@ test("a gate that has its stage's name is no second row of the path: the stage's
     pathOf(at, blueprint).map(({ name, state }) => `${name} ${state}`),
   ).toEqual([
     "Start done",
-    "criteria done",
-    "implement done",
+    "Criteria done",
+    "Implement done",
     // A gate of another name keeps its row, as on the board.
     "review ahead",
-    "ship wait",
+    "Ship wait",
     "End ahead",
   ]);
 });

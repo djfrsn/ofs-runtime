@@ -7,6 +7,7 @@ import type {
   RegisteredData,
   TargetData,
 } from "./reads.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 /** The runtime's home is never named by its folder: no answer of the server has it. */
 export const HOME = "The runtime's home";
@@ -100,10 +101,16 @@ export function folderWords(factory: RegisteredData): FolderSaid {
   }
 }
 
-/** What a delegate may do, one line for each rule. */
-export function delegateWords(delegate: DelegateData): string {
+/**
+ * What a delegate may do, one line for each rule. `name` is how a stage is said: by its name, or by
+ * its identifier for the title.
+ */
+export function delegateWords(
+  delegate: DelegateData,
+  name: (stage: string) => string = stageName,
+): string {
   const gates = delegate.gates.map(({ factory, gate, stage, answers }) => {
-    const where = stage === undefined ? gate : `${gate} of ${stage}`;
+    const where = stage === undefined ? gate : `${gate} of ${name(stage)}`;
     const how =
       answers === undefined || answers.length === 0
         ? ""

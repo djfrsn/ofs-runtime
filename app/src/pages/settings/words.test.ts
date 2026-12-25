@@ -143,7 +143,7 @@ test("what a delegate may do, rule by rule", () => {
       commands: [],
     }),
   ).toBe(
-    "answers ship in web with approve or reject; answers review of check in docs; accepts changed files in web",
+    "answers ship in web with approve or reject; answers review of Check in docs; accepts changed files in web",
   );
   expect(
     delegateWords({ name: "idle", gates: [], accept: [], commands: [] }),

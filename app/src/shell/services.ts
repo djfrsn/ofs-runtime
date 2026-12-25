@@ -1,5 +1,6 @@
 /** What the shell needs of the world outside it. The browser's, or made up for tests and the workbench. */
 import { createContext, useContext } from "react";
+import { z } from "zod";
 import type { Send } from "../data/acts.ts";
 import type { OpenStream } from "../data/live.ts";
 import type { Ask } from "../data/reads.ts";
@@ -10,6 +11,8 @@ import type { PluginPage } from "./navigation.ts";
 export interface Addresses {
   /** Path, search and hash. */
   readonly current: () => string;
+  /** The entry of the history the reader is at: another after `go`, the same after `replace`. */
+  readonly entry: () => string;
   readonly go: (address: string) => void;
   /** Goes there and leaves no way back to here: for an address that only led on. */
   readonly replace: (address: string) => void;
@@ -33,25 +36,47 @@ export interface Services {
   readonly pluginPages: readonly PluginPage[];
 }
 
+/** What an entry of the history keeps in its state: the name it was given. */
+const Entry = z.object({ entry: z.string() });
+
+const nameIn = (state: unknown): string | undefined =>
+  Entry.safeParse(state).data?.entry;
+
 /** The addresses of the browser's own history. */
 export function browserAddresses(page: Window): Addresses {
   const listeners = new Set<() => void>();
   const changed = () => {
     for (const listener of listeners) listener();
   };
+  let made = 0;
+  // Never the name of an entry from before the page was loaded again.
+  const next = () => {
+    made += 1;
+    return { entry: `${page.performance.timeOrigin}/${made}` };
+  };
+  /** An entry the page did not make has no name yet: the first, and a hash that is typed. */
+  const named = () => {
+    if (nameIn(page.history.state) === undefined)
+      page.history.replaceState(next(), "");
+  };
+  named();
   // Back, forward, and a hash that is typed.
-  page.addEventListener("popstate", changed);
+  page.addEventListener("popstate", () => {
+    named();
+    changed();
+  });
   return {
     current: () => {
       const { pathname, search, hash } = page.location;
       return pathname + search + hash;
     },
+    entry: () => nameIn(page.history.state) ?? "",
     go: (address) => {
-      page.history.pushState(null, "", address);
+      page.history.pushState(next(), "", address);
       changed();
     },
     replace: (address) => {
-      page.history.replaceState(null, "", address);
+      page.history.replaceState(page.history.state, "", address);
       changed();
     },
     leave: (address) => page.location.replace(address),

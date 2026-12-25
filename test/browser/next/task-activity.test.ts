@@ -208,7 +208,7 @@ describe("a turn that is under way, over the fixture home", () => {
       await now.waitFor();
       expect(await now.innerText()).toMatch(/Running now\s+step 30/);
       expect(await page.locator(".ofs-activity-head").innerText()).toMatch(
-        /Live[\s\S]*so far/i,
+        /Live/,
       );
       expect(await page.locator("main").innerText()).toContain(
         "30 tool calls so far",

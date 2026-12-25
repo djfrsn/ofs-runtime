@@ -68,6 +68,8 @@ export function Shares(props: { readonly parts: readonly Share[] }) {
 export interface BarRow {
   readonly id: string;
   readonly name: string;
+  /** Its identifier, where that is not its name: the title of it. */
+  readonly known?: string | undefined;
   readonly count: number;
   readonly to?: Place | undefined;
 }
@@ -94,9 +96,9 @@ export function BarRows(props: {
       data-tone={props.tone}
       data-names={props.names}
     >
-      {rows.map(({ id, name, count, to }) => (
+      {rows.map(({ id, name, known, count, to }) => (
         <li key={id}>
-          <span className="ofs-bar-name" title={name}>
+          <span className="ofs-bar-name" title={known ?? name}>
             {name}
           </span>
           <span className="ofs-bar-track" aria-hidden="true">

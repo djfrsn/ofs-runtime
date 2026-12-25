@@ -16,13 +16,19 @@ const STATE_WORDS = {
 export const wordOf = (state: State, word = "") =>
   word.trim() === "" ? STATE_WORDS[state] : word;
 
-/** A word that is no state. With `mono` it is an identifier, such as the name of a stage. */
+/** A word that is no state. With `mono` it is a name of the work, such as the name of a stage. */
 export function Badge(props: {
   readonly text: string;
+  /** More of it, as its title: the identifier of what it names. */
+  readonly detail?: string | undefined;
   readonly mono?: boolean;
 }) {
   return (
-    <span className="kit-pill" data-mono={props.mono} title={props.text}>
+    <span
+      className="kit-pill"
+      data-mono={props.mono}
+      title={props.detail ?? props.text}
+    >
       <span className="kit-pill-word">{props.text}</span>
     </span>
   );

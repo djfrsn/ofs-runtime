@@ -76,7 +76,7 @@ test("an open gate covers the box, takes no focus by itself, and the button lead
   expect(document.activeElement).toBe(
     screen.getByRole("radio", { name: "reject" }),
   );
-  expect(focusedGate()).toBe("Human gate: ship, after review");
+  expect(focusedGate()).toBe("Human gate: ship, after Review");
 });
 
 test("with two gates open the button leads to the first on the page, whatever order the server has", async () => {
@@ -85,8 +85,8 @@ test("with two gates open the button leads to the first on the page, whatever or
     .getAllByRole("region", { name: /^Human gate/ })
     .map((gate) => gate.getAttribute("aria-label"));
   expect(gates).toEqual([
-    "Human gate: ship, after review",
-    "Human gate: docs, after review",
+    "Human gate: ship, after Review",
+    "Human gate: docs, after Review",
   ]);
   go();
   expect(focusedGate()).toBe(gates[0]);
@@ -119,7 +119,7 @@ test("from an open document the button leads back to the timeline, where the que
   await open("waiting", "?view=documents&doc=spec.html");
   expect(screen.queryByRole("region", { name: /^Human gate/ })).toBeNull();
   go();
-  expect(focusedGate()).toBe("Human gate: ship, after review");
+  expect(focusedGate()).toBe("Human gate: ship, after Review");
 });
 
 test("words typed before a gate opened stay under the layer, and are the person's again once it is answered", async () => {

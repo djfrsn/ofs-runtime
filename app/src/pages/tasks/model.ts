@@ -14,6 +14,7 @@ import { looksFinishedOf } from "./looks-finished.ts";
 import type { CostData, TaskData, TasksData } from "./reads.ts";
 import { searchFor } from "./search.ts";
 import { type Told, tipOf } from "./tip.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 /** A tab of one state. Every task is under one of them at most, so the counts add up. */
 export type StateTabId = Exclude<TabId, "all">;
@@ -89,11 +90,19 @@ type Said = Pick<LongRow, "mark" | "state" | "pill" | "place">;
 const plain = (word: string, detail: string) =>
   ({ state: "none", word, detail }) as const;
 
+/** The stage a task is at, by its name, with the identifier as the title. */
+const placeOf = ({ stage }: TaskData): LongRow["place"] =>
+  stage === undefined ? undefined : { text: stageName(stage), detail: stage };
+
+/** `Failed at Early result`; without a stage, `Failed`. */
+const wasAt = (state: string, stage: string | undefined) =>
+  stage === undefined ? state : `${state} at ${stageName(stage)}`;
+
 /** A task whose work was found or marked done keeps its status, and says so with the commit of it. */
 function resolvedOf(task: TaskData, mark: RowMark, state: string): Said {
   const { resolved, stage } = task;
   if (resolved === undefined) return { mark, state };
-  const was = stage === undefined ? state : `${state} at ${stage}`;
+  const was = wasAt(state, stage);
   return {
     mark,
     state: `${state}, resolved`,
@@ -102,7 +111,10 @@ function resolvedOf(task: TaskData, mark: RowMark, state: string): Said {
       word: "Resolved",
       detail: `${was}. Resolved by ${doerOf(resolved).words}: ${resolved.note}`,
     },
-    place: resolved.commit?.slice(0, 7),
+    place:
+      resolved.commit === undefined
+        ? undefined
+        : { text: resolved.commit.slice(0, 7) },
   };
 }
 
@@ -116,7 +128,7 @@ function failedOf(task: TaskData): Said {
     state: "Failed",
     pill: {
       state: "fail",
-      word: stage === undefined ? "Failed" : `Failed at ${stage}`,
+      word: wasAt("Failed", stage),
       detail: failureReason,
     },
   };
@@ -135,7 +147,8 @@ function cancelledOf(task: TaskData): Said {
 }
 
 function runningOf(task: TaskData, runtimeAlive: boolean): Said {
-  const { stage: place, status, retryDueAt } = task;
+  const { status, retryDueAt } = task;
+  const place = placeOf(task);
   const said = { mark: "running", state: "Running", place } as const;
   if (status === "waiting_retry")
     return {
@@ -160,8 +173,7 @@ function runningOf(task: TaskData, runtimeAlive: boolean): Said {
 /** A task a person landed: how the factory itself ended it is the title of the word. */
 function handOf(task: TaskData): Said {
   const { resolved, stage, status, finishedByHand } = task;
-  const at = stage === undefined ? "" : ` at ${stage}`;
-  const was = status === "cancelled" ? "Cancelled" : `Failed${at}`;
+  const was = status === "cancelled" ? "Cancelled" : wasAt("Failed", stage);
   return {
     mark: "hand",
     state: "Finished by hand",
@@ -179,7 +191,8 @@ function handOf(task: TaskData): Said {
 
 /** What the mark and the words beside the name say of the task. */
 function saidOf(task: TaskData, runtimeAlive: boolean): Said {
-  const { stage: place, status } = task;
+  const { status } = task;
+  const place = placeOf(task);
   if (task.finishedByHand !== undefined) return handOf(task);
   switch (tabOf(task)) {
     case "held":
@@ -262,7 +275,9 @@ function listed(task: TaskData, data: TasksData, every: boolean): Listed {
     name,
     ticket,
     title,
+    // As it is written in a filter and in the factory's file, and as the row names it.
     task.stage,
+    task.stage && stageName(task.stage),
     said.state,
     said.pill?.word,
     every && factory.name,

@@ -68,7 +68,7 @@ describe("a new scorer, drafted and published from the page", () => {
         .fill("Pass when the change does what the request asks, and no more.");
       await page.getByRole("radio", { name: "50%" }).check();
       // A stage the blueprint does not have cannot be picked: the form lists the blueprint's own.
-      await page.getByRole("checkbox", { name: "implement" }).check();
+      await page.getByRole("checkbox", { name: "Implement" }).check();
       const file = page.getByRole("region", {
         name: "scorers/change-quality/scorer.md",
       });

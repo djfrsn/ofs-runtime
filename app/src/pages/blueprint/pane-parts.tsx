@@ -16,7 +16,7 @@ import { Markdown } from "../../markdown.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import type { Drawing, DrawnEdge } from "./layout/geometry.ts";
-import { transitionName } from "./model.ts";
+import { transitionKnown, transitionName } from "./model.ts";
 import {
   type BlueprintData,
   type DiagnosticData,
@@ -25,6 +25,7 @@ import {
   type LiveData,
   visitsQuery,
 } from "./reads.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 export interface PaneProps {
   readonly map: FactoryMapData;
@@ -70,6 +71,7 @@ export function TransitionRows(props: {
         key={edge.id}
         number={at + 1}
         name={transitionName(edge)}
+        known={transitionKnown(edge)}
         note={edge.when ?? "No condition."}
         current={edge.id === viewing}
         onPick={() => onSelect(edge.id)}
@@ -79,6 +81,7 @@ export function TransitionRows(props: {
         key={edge.id}
         icon="transition"
         name={transitionName(edge)}
+        known={transitionKnown(edge)}
         note={edge.when}
         onPick={() => onSelect(edge.id)}
       />
@@ -148,18 +151,25 @@ export function Positions(props: {
           : "No task is at this stage now."}
       </PanelNote>
     );
+  /** Its state, where it is by the stage's name or by its identifier, and since when. */
+  const noteOf = (
+    { status, stage: at, since }: LiveData["positions"][number],
+    name: (stage: string) => string,
+  ) =>
+    [
+      statusWord(status),
+      stage === undefined ? `at ${name(at)}` : "",
+      since === undefined ? "" : agoText(since, live.now),
+    ]
+      .filter((part) => part !== "")
+      .join(" · ");
   return here.map((position) => (
     <PickRow
       key={position.id}
       icon="tasks"
       name={position.title}
-      note={[
-        statusWord(position.status),
-        stage === undefined ? `at ${position.stage}` : "",
-        position.since === undefined ? "" : agoText(position.since, live.now),
-      ]
-        .filter((part) => part !== "")
-        .join(" · ")}
+      note={noteOf(position, stageName)}
+      noteKnown={noteOf(position, String)}
       href={taskAddress(factory, position.id)}
     />
   ));

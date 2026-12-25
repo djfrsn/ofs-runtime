@@ -117,7 +117,7 @@ export function MatchAlone(props: {
   readonly marks: ReactNode;
   readonly steps?: MatchSteps | undefined;
   readonly title: string;
-  readonly text: string;
+  readonly text: ReactNode;
   /** What it is compared with, and how much of it is there: one card. */
   readonly about: ReactNode;
   readonly share: ReactNode;

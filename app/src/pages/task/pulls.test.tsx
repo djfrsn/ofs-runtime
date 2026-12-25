@@ -124,7 +124,7 @@ test("all passed", async () => {
 
 test("none reported yet: it says so, and an empty description has no control", async () => {
   await open("checks-none");
-  expect(checks()).toContain("No checks reported yet");
+  expect(checks()).toContain("No checks");
   expect(screen.queryByRole("button", { name: /PR description/ })).toBeNull();
   expect(checks()).not.toMatch(/passed/i);
 });
@@ -211,7 +211,7 @@ test("more than fifteen: what passed beyond them and what was skipped are folded
   expect(rows()).toHaveLength(15);
   expect(rows().slice(0, 3)).toEqual([
     ["test", "Required · Collect the results", "Running", "40s"],
-    ["test-windows", "Required · has not reported yet", "Waiting", ""],
+    ["test-windows", "Required", "Pending", ""],
     ["linux (3)", "Run the tests", "Failed", "3m 14s"],
   ]);
   expect(checks()).toContain("8 more passed");
@@ -242,5 +242,5 @@ test("landed by the runtime: it says so, though the forge calls it closed", asyn
 test("a server without this read: the card says that, and the page is whole", async () => {
   await open("conflict");
   expect(checks()).toContain("does not read the forge");
-  expect(main()).toContain("Sent back to implement-worker at implement");
+  expect(main()).toContain("Sent back to implement-worker at Implement");
 });

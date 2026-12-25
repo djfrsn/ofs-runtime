@@ -13,6 +13,7 @@ import { taskAddress } from "../../shell/address.ts";
 import { useServices } from "../../shell/services.ts";
 import { tasksQuery, type WorkerData } from "./reads.ts";
 import { stagesOf, taskRow, tasksAt } from "./words.ts";
+import { stageName } from "../../kit/stage-words.ts";
 
 /** Rows that are shown; Tasks has all of them. */
 const MOST = 50;
@@ -65,7 +66,11 @@ export function TasksTab(props: {
                 to={taskAddress(factory, task.id)}
                 text={row.title}
               />,
-              <PlainMono key="stage" text={task.stage ?? ""} />,
+              <PlainMono
+                key="stage"
+                text={stageName(task.stage ?? "")}
+                known={task.stage}
+              />,
               <PlainOff key="attempts" about={`Attempts of ${row.title}`} />,
               row.cost,
               row.age,

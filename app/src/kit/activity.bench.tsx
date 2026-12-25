@@ -235,7 +235,6 @@ function Whole(props: {
       title="Activity"
       label={`Activity, ${props.name}, on ${props.surface}`}
       live={props.live === true}
-      count={props.live ? "26 events so far" : "26 events in this visit"}
       control={
         <Switch
           label="Runtime steps"
