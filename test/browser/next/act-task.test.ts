@@ -348,7 +348,11 @@ describe("a message to a worker, written on the page", () => {
 async function toDashboard(page: Page) {
   const { origin, pathname } = new URL(page.url());
   await page.goto(`${origin}/${pathname.split("/")[1]}/dashboard`);
-  await page.getByRole("region", { name: "Factory cards" }).waitFor();
+  // The scratch home has one factory: the part has this name once the server has answered, and the
+  // name for several until then.
+  await page
+    .getByRole("region", { name: "Factory card", exact: true })
+    .waitFor();
 }
 
 describe("a failed task, and a server that only reads", () => {
