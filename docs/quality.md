@@ -118,7 +118,9 @@ node quality/time.ts weights reports/<run>/vitest-report.json
 issue once. To run one runner's share: `npx vitest run --config vitest.browser.config.ts
 --shard=3/4`. Because a file is what a runner gets, a file that grows long is split by what it
 checks (`sections.test.ts`, `sections-dark.test.ts` and `sections-moves.test.ts` were one file
-of 300 seconds).
+of 300 seconds), and one that makes the same check of every section is split by the sections: the
+check in dark is in `sections-dark.test.ts` and `sections-dark-second.test.ts`, half of the list
+each (D-dark-halves-1).
 
 ## What it checks
 
