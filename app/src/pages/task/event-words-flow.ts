@@ -1,4 +1,4 @@
-/** The words of the events of a task's course: the task, its factory and runner, stages, edges and gates. */
+/** The words of the events of a task's course: the task, its factory and runner, stages, edges, gates and complaints. */
 import {
   type Say,
   worded,
@@ -305,6 +305,29 @@ export const SAYS_FLOW = {
     ),
   "gate.note_cleared": (p) =>
     plain("hand", "Note withdrawn from gate ", { code: str(p["gate"]) ?? "" }),
+  "complaint.reported": (p) => ({
+    ...plain(
+      "info",
+      { strong: "Slowed down" },
+      ...quiet(str(p["cost"]), str(p["how"])),
+    ),
+    quote: str(p["what"]),
+  }),
+  "complaint.dismissed": (p) =>
+    plain(
+      "info",
+      "Complaints ",
+      { code: str(p["group"]) ?? "" },
+      " dismissed",
+      ...quiet(who(p), str(p["reason"])),
+    ),
+  "complaint.fix_started": (p) =>
+    plain(
+      "play",
+      "Started to fix complaints ",
+      { code: str(p["group"]) ?? "" },
+      ...quiet(who(p)),
+    ),
   "step.committed": (p) =>
     plain(
       "info",

@@ -759,6 +759,16 @@ Module: [`runner.ts`](../src/exec/events/runner.ts).
 | --- | --- | --- |
 | `step.committed` | `step` (what the step did), `status`, `position` | closes every executor step |
 
+### Complaints
+
+Module: [`complaint.ts`](../src/exec/events/complaint.ts). What they mean: [`complaints.md`](complaints.md).
+
+| Type | Payload |
+| --- | --- |
+| `complaint.reported` | `visit`, `what` (what slowed the agent down), `how` (how to see it again), `cost` (in the agent's words). Written when the turn's result is accepted, before the stage's checks run, at most two for a visit |
+| `complaint.dismissed` | `group` (its id), `reason?`, `by`, `channel`, `interactive?`, `actor?` (who dismissed it, as under [Who caused an event](#who-caused-an-event)). In the log of the task whose complaint was the group's newest, also when that task has ended |
+| `complaint.fix_started` | `group`, `by`, `channel`, `interactive?`, `actor?` (who asked for the fix). In the log of the task that was started, written in the transaction that creates it |
+
 ### The policy of a gate
 
 Written where a gate with `x-ofs.autonomy` opens because its stage is done
@@ -787,6 +797,8 @@ Every human action is an event with who, where and the exact words. By area:
 
 - Graph: kickbacks (`edge.chosen` with `kickback: true`).
 
+- [Complaints](#complaints): `complaint.dismissed`, `complaint.fix_started`.
+
 ## Who caused an event
 
 An event that starts from a command, an MCP tool call or a poll carries the optional payload field
@@ -806,8 +818,8 @@ Which events carry it, and whose it is, is said in the section of their area, in
 after the events or in the event's own row: [the task](#task-lifecycle), [its
 factory](#the-factory-a-task-runs-under), [runners](#runners), [turns](#agent-turns),
 [documents](#documents), [gates](#gates), [measure](#measure-scorers-and-benchmarks),
-[proof](#proof), [messages](#messages-to-a-running-task), [what was done from
-outside](#what-was-done-to-a-task-from-outside) and [what was found after the
+[proof](#proof), [complaints](#complaints), [messages](#messages-to-a-running-task), [what was done
+from outside](#what-was-done-to-a-task-from-outside) and [what was found after the
 merge](#what-was-found-after-the-merge).
 
 `actor` stands **beside** `by`, `channel`, `delegate` and `interactive`, which keep their meaning

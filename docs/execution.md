@@ -675,6 +675,8 @@ After the stage turn, in this order:
 3. Validate `outputs` against `x-ofs.outputSchema` (Ajv, all errors). Invalid:
    rejected with the errors. **Choice:** formats (`format: uri`, ...) are not
    checked.
+   What the result says in `complaints` is recorded with the accepted outputs and decides nothing
+   ([`complaints.md`](complaints.md)).
 4. Run each `x-ofs.checks` command in the task workspace (this machine's
    shell via `spawn(shell)`: `/bin/sh`, and `cmd.exe` on Windows, where a check
    written for `sh` does not run; async, killed with what it started at

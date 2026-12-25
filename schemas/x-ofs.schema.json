@@ -1009,6 +1009,10 @@
             }
           }
         },
+        "complaints": {
+          "type": "boolean",
+          "description": "Whether the agents of this factory are asked, when their work is done, what slowed them down (docs/complaints.md). Default: true. false: they are not asked, and nothing is recorded."
+        },
         "taskTag": {
           "description": "The tag of the line that names a task, `<tag>: <task id>` (docs/delivery.md): the runtime ends the description of a pull request with it, and the runner finds a failed task by it in a commit of the target branch. Letters, digits and hyphens. Default: ofs-task. Lines with `ofs-task` and `Task` are always read too. The value is checked by code, so that a mistake has its own diagnostic (docs/validation.md)."
         },

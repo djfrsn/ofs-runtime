@@ -234,6 +234,8 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs evidence <task>` | Writes the task's evidence sheet: one HTML file with every criterion, its status and its proof. |
 | `ofs score <task>`, `ofs bench <suite>` | LLM-judge scorers and benchmarks that compare configurations. |
 | `ofs bench reviewers` | Plants known bugs in changes and counts how many each reviewer model catches. |
+| `ofs complaints [<group>]` | What agents said slowed them down, similar complaints as one group. Reads only. |
+| `ofs complaints fix <group>`, `dismiss <group>` | Starts one task that fixes a group, or puts it away until a new complaint comes in. For a person. |
 | `ofs reviews` | How long a factory's reviews take, what they cost, what they find and how often approved work was sent back, by reviewer model and risk tier. Reads only. |
 | `ofs qa` | Record what was found in a task's change after it was merged, list it, or start a task for it. |
 | `ofs autonomy replay`, `autonomy record` | What a gate's policy says of past tasks, and how it compares with what people answered. |
@@ -465,6 +467,11 @@ it try again. The result is one commit and a record with the exact `ofs bench` c
 compare the current and the proposed factory. Nothing is merged, scheduled or replayed:
 [`docs/improve.md`](docs/improve.md).
 
+An agent whose work is done may also say what slowed it down: a flaky test, a slow script, a document
+that is wrong. `ofs complaints` lists these, similar ones as one group, and a person starts a task
+that fixes one with `ofs complaints fix <group>` or puts it away with `dismiss`. Nothing starts by
+itself, and one line in `factory.yaml` turns it off: [`docs/complaints.md`](docs/complaints.md).
+
 ## Known limits
 
 Compared with the spec, this version does not do the following. Where the spec says a runtime
@@ -559,6 +566,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/review-loop.md`](docs/review-loop.md) | The review loop from people: the wait on the pull request, the fix plan approved at a gate, the update push |
 | [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): its page, numbers, acting and security model, browser tests |
 | [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |
+| [`docs/complaints.md`](docs/complaints.md) | `ofs complaints`: what slowed agents down, how it is grouped and what that misses, dismissing a group and starting its fix |
 | [`docs/plugins.md`](docs/plugins.md) | Plugins: writing, installing, enabling and checking one, the protocol, and what is not built yet |
 | [`docs/dogfood.md`](docs/dogfood.md) | The record of this repository changed through its own factory: tasks, costs, interventions, frictions |
 | [`docs/principles.md`](docs/principles.md) | What the project is trying to be, in three parts, and what every feature is designed and reviewed against |

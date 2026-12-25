@@ -35,6 +35,7 @@ import { mcpCommand } from "./mcp.js";
 import { evidenceCommand } from "./evidence.js";
 import { controlRoomCommand, uiCommand } from "./ui.js";
 import { improveCommand } from "./improve.js";
+import { complaintsCommand } from "./complaints.js";
 import { verifyCommand } from "./verify.js";
 import { viewCommand } from "./view.js";
 import { pluginCommand } from "./plugin.js";
@@ -87,6 +88,7 @@ export const commands: readonly CliCommand[] = [
   viewCommand,
   pluginCommand,
   improveCommand,
+  complaintsCommand,
   reviewsCommand,
   triggersCommand,
   sayCommand,

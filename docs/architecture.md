@@ -96,6 +96,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | factory | `x-ofs.risk` | `{ default?, rules?, testFiles? }`: the mechanical risk tier of a review from the task's diff (rules on `paths`, `minDiffLines`, `testFilesChanged`). See [`review.md`](review.md). |
 | worker | `x-role` (or `x-ofs.role`) | The worker's role. The machine config's `roles` maps it to an adapter and a model. See [`review.md`](review.md). |
 | factory | `x-ofs.improve` | `{ minSignals?, minTasks?, worker?, maxTurns? }`: when a pattern of signals is a candidate for `ofs improve` (defaults 3 and 2), whose harness runs the proposal session (default the foreman), and its turns (default 3). See [`improve.md`](improve.md). |
+| factory | `x-ofs.complaints` | `false`: the agents are not asked what slowed them down, and nothing of it is recorded (default `true`). See [`complaints.md`](complaints.md). |
 | MCP server entry | `x-ofs.transport` | `http` or `sse`: how a remote MCP server (one with a `url`) is reached. On entries of the factory, `workerDefaults` and workers. |
 | factory | `x-ofs.defaults` | Defaults for `maxAttempts` and `maxVisits`; `commit`: `auto` (default, the runtime commits a leaf stage's uncommitted work in the task's git worktrees when the stage ends) or `off`. |
 | factory | `x-ofs.proof` | `{ allowUnproven?, mutation?, setup? }`: carry criteria without a proof as unproven; the mutation check; a command run in each clean checkout before a proof. |
@@ -210,6 +211,7 @@ last block of that kind and ignores the rest of the message.
 ````
 
 - Stage turn: `status` is `done`, or `needs_gate` with `gate` (a gate declared on
-  the stage) and `question`.
+  the stage) and `question`. Beside the `outputs` of `done` there may be `complaints`, what slowed the
+  agent down ([`complaints.md`](complaints.md)).
 - Edge turn: `{ "edge": <1-based index>, "reason": "..." }`.
 - Gate turn: `{ "open": true | false, "reason": "..." }`.

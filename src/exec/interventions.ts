@@ -1,4 +1,5 @@
 import { noteActor, type Actor } from "./actor.js";
+import { otherRunningFix } from "./complaint-fixes.js";
 import { UnknownTaskError } from "./errors.js";
 import type { DelegatedFields } from "./event-payloads.js";
 import { newEvent, type NewEvent, type PayloadMap } from "./events.js";
@@ -89,6 +90,11 @@ export function retryTask(
     if (landed !== undefined)
       throw new InterventionError(
         `task ${taskId} is cancelled and its change already landed (${landed}), so there is nothing to retry; start a new task for what is still to be done`,
+      );
+    const fix = otherRunningFix(store, taskId);
+    if (fix !== undefined)
+      throw new InterventionError(
+        `task ${taskId} fixes the complaints ${fix.group}, and another fix of them is running (${fix.taskId}); retry it when that one has ended`,
       );
     const position = retryPosition(store.getPosition(taskId), status);
     const payload: PayloadMap["task.retried"] = {

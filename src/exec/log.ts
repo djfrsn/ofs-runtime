@@ -12,6 +12,7 @@ import {
 } from "./edge-log.js";
 import { effortText } from "./effort.js";
 import { describeAutonomyEvent } from "../autonomy/text.js";
+import { describeComplaintEvent } from "./complaint-log.js";
 import { describeFindingsEvent } from "./findings.js";
 import { describeGateEvent } from "./gate-log.js";
 import { describeGateNoteEvent } from "./gate-note.js";
@@ -25,6 +26,7 @@ import { describePermissionEvent } from "./refusals.js";
 import { nearMatchLogText, resolvedLogText } from "./resolution.js";
 import { answerSource, runsToText } from "./run-to.js";
 import { describeStepEvent, quote, stepDurationSuffix } from "./finally-log.js";
+import { describeSlotEvent } from "./slot-log.js";
 import type { Store } from "./store.js";
 import { describeSessionConfigured, turnLineSuffix } from "./turn-cost.js";
 
@@ -381,12 +383,6 @@ function describeResolvedEvent(e: OfsEvent): string | undefined {
   return resolvedLogText(e.payload, quote(e.payload.note));
 }
 
-/** How long the task waited for a run slot. */
-function describeSlotEvent(e: OfsEvent): string | undefined {
-  if (e.type !== "slot.waited") return undefined;
-  return `waited ${(e.payload.waitedMs / 1000).toFixed(1)}s for a run slot`;
-}
-
 /** The describers of the event families, tried in turn. */
 const DESCRIBERS = [
   describeTaskEvent,
@@ -400,6 +396,7 @@ const DESCRIBERS = [
   describeOutputEvent,
   describeCommandEvent,
   describeFindingsEvent,
+  describeComplaintEvent,
   describeStepEvent,
   describeGateEvent,
   describeAutonomyEvent,

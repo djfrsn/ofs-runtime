@@ -781,6 +781,11 @@ export class Store {
     );
   }
 
+  /** Every event of these types in the factory's log, of all its tasks, in log order. */
+  factoryEventsOf<T extends EventType>(types: readonly T[]): Array<EventOf<T>> {
+    return this.rawEvents({ types }).map((r) => parse<EventOf<T>>(r.body));
+  }
+
   /**
    * Whether this factory's log holds an event of `type` whose stored JSON holds `text`. One row
    * at most is read, so a check over a whole factory costs the same on a log of any size

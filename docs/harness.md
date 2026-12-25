@@ -576,8 +576,9 @@ policy:
 - deny the other commands that no agent of a task may run (decision 240): `ofs cancel`, `ofs retry`, `ofs accept`
   (decision 257), `ofs say`,
   `ofs improve`, `ofs improve dismiss` and `ofs improve compare` (`dismiss` and `compare`
-  whatever follows them); `ofs improve --report`, `ofs improve list` and `ofs improve diff` only
-  read and stay allowed. `ofs` (or `ofs-runtime`) must be
+  whatever follows them), `ofs complaints dismiss` and `ofs complaints fix`; `ofs improve --report`,
+  `ofs improve list`, `ofs improve diff`, `ofs complaints` and `ofs complaints <group>` only read and
+  stay allowed. `ofs` (or `ofs-runtime`) must be
   a word of its own followed by the subcommand, so a path such as
   `ofs-runtime/src/cli/commands/retry.ts` or `~/.ofs/…` does not match. Covered: `ofs cancel`,
   `npx [--yes] ofs cancel`, `npx ofs-runtime[@version] cancel`, `npm exec ofs -- cancel`,

@@ -358,6 +358,12 @@ workspace, in another home, is outside this task's (decision 190).
 Every number but the permission denials follows the split; the denials are always of the whole
 range.
 
+### The complaints of a factory
+
+`GET /api/complaints?factory=<id>` gives what the factory's agents said slowed them down, as groups:
+the object `ofs complaints --json` prints ([`complaints.md`](complaints.md#the-list)). A factory that
+is not registered is a 404. No page shows it yet.
+
 ### The polls of a trigger
 
 `GET /api/factory/<id>/triggers` gives what the runner fires of the factory by itself (its poll triggers and its schedules) as `ofs triggers --factory` prints

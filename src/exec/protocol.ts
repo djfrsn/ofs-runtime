@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { Json, JsonObject } from "../model/types.js";
+import { readComplaints } from "./complaints.js";
+import type { Complaint } from "./events/complaint.js";
 
 /**
  * The agent turn protocol: an agent ends its turn with a fenced `ofs-result` JSON block.
@@ -55,7 +57,7 @@ function resultFields(text: string): Parsed<JsonObject> {
 }
 
 export type StageReply =
-  | { status: "done"; outputs: JsonObject }
+  | { status: "done"; outputs: JsonObject; complaints?: Complaint[] }
   | { status: "needs_gate"; gate: string; question: string };
 
 /** Parses a stage turn's result. Gate names are checked by the executor, not here. */
@@ -67,7 +69,11 @@ export function parseStageReply(text: string): Parsed<StageReply> {
     const outputs = v["outputs"] ?? {};
     if (!isJsonObject(outputs))
       return { ok: false, error: '"outputs" must be a JSON object' };
-    return { ok: true, value: { status: "done", outputs } };
+    const reply: StageReply = { status: "done", outputs };
+    // Never a reason to refuse the result: what cannot be read is left out.
+    const complaints = readComplaints(v["complaints"]);
+    if (complaints.length > 0) reply.complaints = complaints;
+    return { ok: true, value: reply };
   }
   if (v["status"] === "needs_gate") {
     const gate = GateName.safeParse(v["gate"]);

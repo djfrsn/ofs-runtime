@@ -19,6 +19,9 @@ change to the factory's files. A person starts it, reads the proposal, tests it 
 | `src/improve/read.ts` | `improveReport` and `listProposals`: the read functions for the CLI and a later control-room view |
 | `src/runtime/improve.ts` | The wiring to the runtime (factory choice, driver, validation) |
 
+What agents themselves say slowed them down is another list, with its own commands:
+[`complaints.md`](complaints.md).
+
 Three rules hold the whole loop:
 
 1. **A proposal is manual only.** A person runs `ofs improve`; it has no schedule. An automation can

@@ -16,6 +16,7 @@ import { routes as numbersRoutes } from "./api/numbers.js";
 import { routes as measureRoutes } from "./api/measure.js";
 import { routes as spendRoutes } from "./api/spend.js";
 import { routes as improveRoutes } from "./api/improve.js";
+import { routes as complaintRoutes } from "./api/complaints.js";
 import { routes as frameRoutes } from "./api/frame.js";
 import { routes as doctorRoutes } from "./api/doctor.js";
 import { routes as closedGateRoutes } from "./api/closed-gates.js";
@@ -81,6 +82,7 @@ const ROUTES: readonly Route[] = [
   ...measureRoutes,
   ...spendRoutes,
   ...improveRoutes,
+  ...complaintRoutes,
   ...frameRoutes,
   ...doctorRoutes,
   ...closedGateRoutes,

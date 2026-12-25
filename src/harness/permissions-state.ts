@@ -32,6 +32,12 @@ const CANCEL_RETRY = `${PROGRAM}${GAP}(?:cancel|retry|accept|say)${END}`;
  */
 const IMPROVE = `${PROGRAM}${GAP}improve${END}(?:\\s+['"]?(?:dismiss|compare)${END}|(?!\\s+['"]?(?:list|diff)${END})(?![^;&|\\n]*\\s['"]?--report${END}))`;
 
+/**
+ * `ofs complaints dismiss` and `ofs complaints fix`: a person decides about a group of complaints
+ * and starts its fix. The list and one group (`ofs complaints`, `ofs complaints <group>`) only read.
+ */
+const COMPLAINTS = `${PROGRAM}${GAP}complaints${END}[^;&|\\n]*\\s['"]?(?:dismiss|fix)${END}`;
+
 /** Text that names a variable deciding where the state is or who is asking. */
 const STATE_VARIABLES = [
   // Reading where this home is. Setting `OFS_HOME=` stays allowed: a scratch home is how an agent
@@ -70,10 +76,10 @@ export function runtimeStateRules(
   return [
     {
       action: "deny",
-      commands: [CANCEL_RETRY, IMPROVE],
+      commands: [CANCEL_RETRY, IMPROVE, COMPLAINTS],
       tools: ["ofs[\\w-]*(?:cancel|retry|accept)", "ofs[\\w-]*[_-]say$"],
       reason:
-        "an agent of a task must not cancel, retry, write to or accept a factory change for a task, or start or dismiss a proposal",
+        "an agent of a task must not cancel, retry, write to or accept a factory change for a task, start or dismiss a proposal, or dismiss complaints or start their fix",
     },
     {
       action: "deny",

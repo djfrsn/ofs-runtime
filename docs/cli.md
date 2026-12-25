@@ -277,7 +277,11 @@ refreshes its entry. Each `--checkout` maps a repository as `ofs checkout` does.
 $ ofs register ../factories/web --checkout example-org/web=.
 registered web-factory (web-factory-3f9a1c2e) at /path/to/factories/web
   repository example-org/web: /path/to/src/web
+  complaints: agents are asked what slowed them down (ofs complaints); to turn it off, set x-ofs.complaints: false in factory.yaml
 ```
+
+The last line says whether the factory's agents are asked what slowed them down
+([`complaints.md`](complaints.md#turning-it-off)).
 
 `--branch <name>` reads the factory from a branch of its folder's repository (`origin/main`,
 `main`) instead of the files in the folder, and validates it from there; `--worktree` goes back to
@@ -293,6 +297,7 @@ folder your checkout does not hold. See [`config.md`](config.md#where-a-factory-
 $ ofs register ../factories/web --branch origin/main
 updated web-factory (web-factory-3f9a1c2e) at /path/to/factories/web
   source: branch origin/main, read at the commit it names when a task is created
+  complaints: agents are asked what slowed them down (ofs complaints); to turn it off, set x-ofs.complaints: false in factory.yaml
 ```
 
 ### `ofs unregister <factory>`
@@ -2015,7 +2020,8 @@ answer cancelled the task (`x-ofs.cancel`) opens again for a new one. Both acts 
 Refused, with exit 2 and the reason: a task that neither failed nor was cancelled, and a cancelled
 task whose change already landed. The log says that it landed when the task is resolved with a commit,
 when a merge of its pull request is recorded since its last retry, or when a stage's latest outputs
-say `result: merged`. A worktree that `ofs clean` removed is no reason to refuse: it is made again from the
+say `result: merged`. Refused as well is a task that fixes a group of complaints while another fix of that
+group has not ended ([`complaints.md`](complaints.md#fixing-a-group)). A worktree that `ofs clean` removed is no reason to refuse: it is made again from the
 task's branch, for a failed task and a cancelled one.
 
 A task that had already reached an end and is retried runs the `x-ofs.finally` steps again when it ends
@@ -2513,6 +2519,37 @@ branch was cut from, read with git in the repository the record names, or the pa
 proposal whose factory is not in git. The proposal is found as `compare` finds it. Read-only;
 anyone may run it. Exit 2 when there is no such proposal or it kept no change (a refused one).
 
+### `ofs complaints [<group>] [--factory F] [--json]`
+
+What agents said slowed them down in the factory, similar complaints as one group
+([`complaints.md`](complaints.md)): the most reported first, then the one reported last. With a
+group's id it prints that group's complaints with their tasks, also of a group that is dismissed.
+Without `--factory` it is the factory of the current directory. Read-only; anyone may run it. Exit 2
+when there is no such group.
+
+```console
+$ ofs complaints
+complaints of web-factory: 1 group
+  c-1a2b3c4d  2 reports, 2 tasks  test/cart.test.ts
+      cost: 3 runs, 10 minutes; 4 runs
+      first 2026-03-04T10:01:00.000Z, last 2026-03-04T10:02:00.000Z
+      a fix is running: t-abc123 (queued)
+one group: ofs complaints <group>; a person decides: ofs complaints fix <group>, or dismiss <group>
+```
+
+### `ofs complaints dismiss <group> [--reason "..."] [--factory F] [--json]`
+
+Takes the group off the list until a new complaint of it comes in; the list then says that it was
+dismissed before. A group that is dismissed already stays as it is, with exit 0. Human only: see
+[Who can answer a gate](#who-can-answer-a-gate).
+
+### `ofs complaints fix <group> [--factory F] [--json]`
+
+Starts one task whose request is the group: what was reported, how to see it again and by which tasks.
+It is queued as with `ofs run --detach`, and the command says when no runner is on. While a fix of the
+group has not ended, it starts no second one and names the first, with exit 0. Human only: see
+[Who can answer a gate](#who-can-answer-a-gate).
+
 ### `ofs reviews [--factory F] [--since <time>] [--json]`
 
 How well, how fast and at what cost the reviews of a factory ([`review.md`](review.md)) work, read
@@ -2590,13 +2627,13 @@ in the log. A delegate may also accept a changed factory for a task, when you de
 ([below](#a-delegate-that-accepts-a-changed-factory-ofs-accept-task---as-delegate)), and `retry`,
 `cancel`, `resolve <task>` and `say` a task, each when you give it that command
 ([below](#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)).
-`accept --all`, `improve` (without `--report`), `improve dismiss` and `improve compare` have no
-delegate: they stay a person's.
+`accept --all`, `improve` (without `--report`), `improve dismiss`, `improve compare`,
+`complaints dismiss` and `complaints fix` have no delegate: they stay a person's.
 
 ### A person: `ofs answer <gate> <choice>`
 
 `ofs answer`, `accept`, `cancel`, `retry`, `resolve <task>` and `say` without `--as`, and `improve`,
-`improve dismiss` and `improve compare`, refuse (exit 2):
+`improve dismiss`, `improve compare`, `complaints dismiss` and `complaints fix`, refuse (exit 2):
 
 - inside an agent session the runtime started (`OFS_AGENT_SESSION` is set);
 - inside a coding agent's shell: when one of the variables those agents set for the commands
@@ -2739,8 +2776,8 @@ writes one: no MCP tool and no other agent-facing interface can.
 
 Other commands and the limits of both paths:
 
-`ofs verify`, `ofs document`, `ofs improve --report`, `ofs improve list` and `ofs improve diff`
-read and change nothing, so they go through neither path and anyone may run them, inside an agent session or not.
+`ofs verify`, `ofs document`, `ofs improve --report`, `ofs improve list`, `ofs improve diff` and
+`ofs complaints [<group>]` read and change nothing, so they go through neither path and anyone may run them, inside an agent session or not.
 
 These guards stop a well-behaved agent and accidents. They are **not** a security boundary: a
 process that runs as your OS user can remove the variables, fake a terminal, claim a delegate's

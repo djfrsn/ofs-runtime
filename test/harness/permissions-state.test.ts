@@ -88,6 +88,9 @@ describe("the ordinary work of an agent in a workspace inside the home", () => {
       "npx ofs improve --report --json",
       "ofs improve list",
       "ofs improve diff p-1a2b3c4d-1",
+      "ofs complaints",
+      "ofs complaints c-1a2b3c4d --json",
+      "npx ofs complaints --factory web",
       "ofs show t-abc123",
       "npx ofs validate",
       "node dist/cli/main.js verify t-abc123",
@@ -184,6 +187,18 @@ describe("the human-only commands", () => {
       "ofs improve compare p-1a2b3c4d-1 --report",
       'ofs improve dismiss p-1a2b3c4d-1 --reason " --report"',
       '"ofs" "improve"',
+    ];
+    expect(answers(commands)).toEqual(all(commands, "deny"));
+  });
+
+  it("denies the forms of ofs complaints that a person decides with", () => {
+    const commands = [
+      "ofs complaints dismiss c-1a2b3c4d",
+      "ofs complaints fix c-1a2b3c4d",
+      "npx ofs complaints fix c-1a2b3c4d --json",
+      "ofs complaints --factory web fix c-1a2b3c4d",
+      "node dist/cli/main.js complaints dismiss c-1a2b3c4d --reason done",
+      '"ofs" "complaints" "fix" c-1a2b3c4d',
     ];
     expect(answers(commands)).toEqual(all(commands, "deny"));
   });

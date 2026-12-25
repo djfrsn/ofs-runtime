@@ -71,6 +71,7 @@ By name; the row of a new folder goes in its place, not at the end.
 | `src/app`, `app/` | The control room (`ofs ui`): its server and its page's package |
 | `src/autonomy` | The policy of a gate, which changes need no person: recorded only ([`docs/autonomy.md`](docs/autonomy.md)) |
 | `src/cli`, `src/mcp` | The `ofs` command and the MCP server |
+| `src/complaints` | What slowed agents down: the groups, and the request of a fix ([`docs/complaints.md`](docs/complaints.md)) |
 | `src/deliver`, `src/identity` | The push and the pull request, and the GitHub identity a delivery acts as |
 | `src/doctor` | The checks of `ofs doctor`, for the command and the control room |
 | `src/documents` | Documents attached to a task: the rules, the events, the prompt section, HTML to text |

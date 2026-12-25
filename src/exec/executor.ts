@@ -196,6 +196,12 @@ import {
   type TextRef,
   type TurnCutPayload,
 } from "./events.js";
+import {
+  complaintEvents,
+  complaintsAsked,
+  complaintsPrompt,
+} from "./complaints.js";
+import type { Complaint } from "./events/complaint.js";
 import { BlueprintIndex } from "./graph.js";
 import { rootRunId, visitSessionKey, workerSessionKey } from "./ids.js";
 import { pendingMessages } from "./message-log.js";
@@ -2364,7 +2370,8 @@ export class Executor {
         }) +
         proofPrompt(this.factory, stage, () => this.store.events(rs.task.id)) +
         this.proposalBrief(stage, phase.visit) +
-        deliverPrompt(settings.deliver !== undefined);
+        deliverPrompt(settings.deliver !== undefined) +
+        complaintsPrompt(complaintsAsked(this.factory.ext), settings);
     const asked = await this.turn(rs, {
       kind: "stage",
       worker,
@@ -2423,15 +2430,20 @@ export class Executor {
     const { outputs } = judged;
     // Proof: agent-supplied evidence is logged as ignored; a plan stage's plan must be valid.
     const proof = checkStageOutputs(this.factory, stage, outputs, phase, ctx);
-    const turnEvents = [...asked.events, ...proof.events];
+    const judgedEvents = [...asked.events, ...proof.events];
     const unfit = proof.reject ?? this.unfitProposal(stage, outputs);
     if (unfit !== undefined)
       return this.refuse(rs, pos, {
         ...refused,
         reason: unfit,
-        events: turnEvents,
+        events: judgedEvents,
         turn: asked.turn,
       });
+    // Only an accepted result is heard: a refused one is given again, with its complaints.
+    const turnEvents = [
+      ...judgedEvents,
+      ...this.complaints(rs, phase.visit, reply.complaints, ctx),
+    ];
     if (settings.checks.length > 0) {
       const next = withPhase(pos, {
         kind: "checks",
@@ -2458,6 +2470,18 @@ export class Executor {
       events: turnEvents,
     });
     return { ...done, turn: asked.turn };
+  }
+
+  /** What the worker said slowed it down, in a factory that asks for it (docs/complaints.md). */
+  private complaints(
+    rs: RunState,
+    visit: number,
+    given: readonly Complaint[] | undefined,
+    ctx: EventContext,
+  ): NewEvent[] {
+    if (!complaintsAsked(this.factory.ext)) return [];
+    const at = { taskId: rs.task.id, visit, cwd: rs.workspace.cwd };
+    return complaintEvents(this.store, at, given, ctx);
   }
 
   /**

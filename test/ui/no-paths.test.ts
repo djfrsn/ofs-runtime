@@ -217,6 +217,7 @@ describe("no answer names a folder of this machine", () => {
         `/api/numbers?factory=${id}`,
         `/api/measure?factory=${id}`,
         `/api/spend?factory=${id}&range=all`,
+        `/api/complaints?factory=${id}`,
         `/api/inbox?factory=${id}&answered=200&days=3660`,
         added,
         `${added}&bodies=factory`,

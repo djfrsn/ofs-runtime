@@ -69,12 +69,24 @@ export async function registerAction(
     if (source !== undefined) registerOptions.source = source;
     const result = await registerFactory(resolve(base, path), registerOptions);
     if (opts.json) json(io, result);
-    else printRegistered(io, result);
+    else {
+      printRegistered(io, result);
+      const { askedIn } = await import("../../complaints/read.js");
+      io.stdout(askedText(await askedIn(result.factory, env)));
+    }
     setExitCode(EXIT.ok);
   } catch (error) {
     const { reportError } = await import("../report-error.js");
     setExitCode(reportError(io, error));
   }
+}
+
+/** Whether the factory's agents are asked what slowed them down, and how a person changes it. */
+function askedText(asked: boolean | undefined): string {
+  if (asked === undefined) return "";
+  return asked
+    ? "  complaints: agents are asked what slowed them down (ofs complaints); to turn it off, set x-ofs.complaints: false in factory.yaml\n"
+    : "  complaints: agents are not asked what slowed them down (x-ofs.complaints: false in factory.yaml)\n";
 }
 
 /** The result of `ofs register` in words. */

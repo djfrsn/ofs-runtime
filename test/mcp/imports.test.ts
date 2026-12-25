@@ -44,6 +44,8 @@ const FORBIDDEN = [
   "runtime/improve.ts",
   "improve/propose.ts",
   "improve/record-write.ts",
+  // Dismissing a group of complaints and starting its fix (`ofs complaints`).
+  "runtime/complaints.ts",
   // Installing and enabling a plugin (docs/plugins.md): the CLI only.
   "plugins/store.ts",
 ];
