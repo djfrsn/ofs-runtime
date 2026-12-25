@@ -1034,10 +1034,9 @@ server's reason. A server without the read is one that takes no message.
 ## Parts the runtime cannot fill yet
 
 The rest of a thread with a worker (taking a message back, an interrupt, a blocked worker, reopening)
-and a policy's assessment of a gate are drawn in the workbench only, from made-up answers of the
-reads they will have. Each read's shape stands beside where its handler will be, marked as not
-served (`src/ui/server/api/thread-types.ts`, `autonomy-types.ts`); the page's
-reading of it (`thread-read.ts`, and `autonomy-read.ts` under Factory settings)
+is drawn in the workbench only, from made-up answers of the read it will have. The read's shape
+stands beside where its handler will be, marked as not
+served (`src/ui/server/api/thread-types.ts`); the page's reading of it (`thread-read.ts`)
 is tested over those answers, and the workbench draws each part through that reading. Every control
 of these parts is off and says "Not built yet" unless the workbench sets `live` to show the designed
 look. What the runtime must record for each is in

@@ -34,7 +34,6 @@ const IN_PLACE = [
   ["review-round", "changes requested, closed", ".ofs-round-card button"],
   ["stage-open", "closed", ".ofs-stage-workers button"],
   ["stage-body", "a command, and one that waits", ".ofs-body-more button"],
-  ["no-person", "Kept closed: folded", ".ofs-noperson-head"],
   [
     "commit-menu",
     "rows: a local one, its details, one of no known size, one pushed",
@@ -42,11 +41,8 @@ const IN_PLACE = [
   ],
 ] as const;
 
-/** A list in one line has its arrow first, and the head of the no-person window last. */
-const arrowOf = (opener: Locator, part: string) => {
-  const icons = opener.locator(".kit-icon");
-  return part === ".ofs-noperson-head" ? icons.last() : icons.first();
-};
+/** What opens has its arrow first. */
+const arrowOf = (opener: Locator) => opener.locator(".kit-icon").first();
 
 describe("the arrow of what opens in place", () => {
   it.each(IN_PLACE)(
@@ -56,7 +52,7 @@ describe("the arrow of what opens in place", () => {
         mkdirSync(SHOTS, { recursive: true });
         const drawn = state(page, name);
         const opener = drawn.locator(part).first();
-        const arrow = arrowOf(opener, part);
+        const arrow = arrowOf(opener);
         const shot = (at: string) =>
           inEachScheme(page, async (scheme) => {
             await settled(page);
@@ -90,7 +86,7 @@ describe("the arrow of what opens in place", () => {
       await onSection(
         id,
         async (page) => {
-          const arrow = arrowOf(state(page, name).locator(part).first(), part);
+          const arrow = arrowOf(state(page, name).locator(part).first());
           expect(await pointsOf(arrow)).toBe("right");
           expect(await movesOf(page, `${inState(name, part)}.click()`)).toEqual(
             [],
