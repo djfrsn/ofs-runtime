@@ -39,12 +39,12 @@ describe("machine config", () => {
       checkouts: {},
       defaultHarness: "claude-code",
       sources: [],
+      triggers: { keepDays: 30, keepPolls: 50 },
       limits: { parallelRuns: 2, factories: {} },
       commands: { env: { pass: [] } },
       acknowledgeLocalRunners: false,
       mcp: { autoStart: true },
       gateNotes: { staleMinutes: 30 },
-      triggers: { keepDays: 30, keepPolls: 50 },
     });
   });
 
@@ -64,6 +64,7 @@ describe("machine config", () => {
       "claude-code": { stripEnv: false },
     };
     config.defaultHarness = "codex";
+    config.triggers = { keepDays: 7, keepPolls: 20 };
     config.sources = [{ git: "acme-test/components", ref: "main" }];
     Object.assign(config.limits, { parallelRuns: 3, factories: { demo: 1 } });
     config.permissions = {
@@ -72,7 +73,6 @@ describe("machine config", () => {
     };
     config.acknowledgeLocalRunners = true;
     config.gateNotes = { staleMinutes: 45 };
-    config.triggers = { keepDays: 7, keepPolls: 20 };
     // Token prices: a corrected model and one adapter's own name for it (docs/config.md).
     config.prices = {
       models: {

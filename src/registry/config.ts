@@ -214,10 +214,10 @@ const configSchema = z
     mcp: mcpSchema.prefault({}),
     /** Notes on open gates (`ofs gate note`, docs/cli.md). */
     gateNotes: gateNotesSchema.prefault({}),
-    /** How long the poll log of a factory keeps a poll's record (docs/config.md). */
-    triggers: triggersSchema.prefault({}),
     /** Failed tasks the runner resolves by itself (docs/config.md). */
     resolve: resolveSchema.prefault({}),
+    /** How long the poll log of a factory keeps a poll's record (docs/config.md). */
+    triggers: triggersSchema.prefault({}),
     /** Role -> adapter and model on this machine, for workers that declare `x-role` (docs/review.md). */
     roles: z
       .record(
@@ -412,13 +412,13 @@ function writeChangedSettings(config: FileConfig, out: WrittenConfig): void {
   if (!config.mcp.autoStart) out.mcp = { autoStart: false };
   if (config.gateNotes.staleMinutes !== DEFAULT_NOTE_STALE_MINUTES)
     out.gateNotes = config.gateNotes;
+  if (!isDeepStrictEqual(config.resolve, resolveSchema.parse({})))
+    out.resolve = config.resolve;
   if (
     config.triggers.keepDays !== DEFAULT_POLL_KEEP_DAYS ||
     config.triggers.keepPolls !== DEFAULT_POLL_KEEP_POLLS
   )
     out.triggers = config.triggers;
-  if (!isDeepStrictEqual(config.resolve, resolveSchema.parse({})))
-    out.resolve = config.resolve;
 }
 
 /** The config as written: defaults that were not changed are left out, to keep the file short. */
