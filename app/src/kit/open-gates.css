@@ -153,6 +153,24 @@
   margin: var(--ofs-space-2) 0 var(--ofs-space-2) auto;
 }
 
+/*
+ * The pull request stands under the words, level with them, over room they leave free: a link
+ * holds no link, and what can be done stays in one column down the list.
+ */
+.ofs-waits-place {
+  position: relative;
+}
+
+.ofs-waits-place[data-pull="true"] .ofs-waits-main {
+  padding-block-end: var(--ofs-size-hit);
+}
+
+.ofs-waits-place > .ofs-pull-both {
+  position: absolute;
+  inset: auto auto var(--ofs-space-2)
+    calc(var(--ofs-size-waits-mark) + 2 * var(--ofs-space-4));
+}
+
 .ofs-waits-form {
   border-top: var(--ofs-border-width) solid var(--ofs-waits-line);
   border-radius: 0 0 var(--ofs-radius-xl) var(--ofs-radius-xl);
@@ -179,12 +197,28 @@
   }
 
   .ofs-waits-row {
-    position: relative;
     padding-right: 0;
   }
 
   .ofs-waits-row > .ofs-waits-one {
     padding-right: var(--ofs-space-4);
+  }
+
+  /* Over the words: the foot of the card has what can be done. */
+  .ofs-waits-place[data-pull="true"] > .ofs-waits-one {
+    padding-block-start: calc(
+      var(--ofs-space-2) +
+      var(--ofs-size-hit) +
+      var(--ofs-space-1)
+    );
+  }
+
+  .ofs-waits-place[data-pull="true"] .ofs-waits-main {
+    padding-block-end: 0;
+  }
+
+  .ofs-waits-place > .ofs-pull-both {
+    inset-block: var(--ofs-space-2) auto;
   }
 
   .ofs-waits-row > .kit-button {

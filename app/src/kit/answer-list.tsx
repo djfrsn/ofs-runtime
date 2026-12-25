@@ -8,6 +8,7 @@ import { agoText, timeText } from "./format.ts";
 import { Icon } from "./icon.tsx";
 import { Chip } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
+import { PullNamed, type ShownPull } from "./pull-mark.tsx";
 
 /** The name of a gate, an identifier, beside the task it is of. */
 export const GateName = ({ name }: { readonly name: string }) => (
@@ -49,6 +50,8 @@ export interface AnswerRow {
   readonly start?:
     | { readonly text: string; readonly detail: string }
     | undefined;
+  /** The pull request of the task, which leads to the forge. */
+  readonly pull?: ShownPull | undefined;
   /** When it was answered; null where nobody recorded it. */
   readonly at: string | null;
   /** How long the gate had waited, in words; in the title of the time. */
@@ -186,6 +189,7 @@ function Row(props: { readonly row: AnswerRow; readonly now: string }) {
             {start !== undefined && (
               <Chip text={start.text} detail={start.detail} />
             )}
+            {row.pull !== undefined && <PullNamed pull={row.pull} />}
           </span>
         </div>
         <p className="ofs-answers-facts">

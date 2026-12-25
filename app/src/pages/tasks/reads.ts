@@ -5,6 +5,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { StartedBy } from "../../data/start.ts";
+import { NamedPull } from "../../data/pulls.ts";
 import { Match } from "../../data/near-match.ts";
 import type { Ask } from "../../data/reads.ts";
 
@@ -61,6 +62,7 @@ const Task = z.object({
   // Absent where the server is of a version that does not say.
   startedBy: StartedBy,
   failureReason: z.string().optional(),
+  pull: NamedPull,
   /** Its worker stopped to ask for a decision that nobody has given yet. */
   blocked: z.literal(true).optional().catch(undefined),
   /** What the last run of its application's guarantees found. */

@@ -14,6 +14,7 @@ import {
   madeUpOverview,
   minutesAgo,
 } from "../../data/made-up.ts";
+import { FAILED, FROM_THE_LOG, READY } from "../../data/made-up-pulls.ts";
 
 const NAMES = [
   "storefront",
@@ -126,7 +127,11 @@ export const ONE_OF_EACH = withCards(
     }),
     madeUpCard("release-train", 2),
   ],
-  { gates: [openGate(60)], failed: [failedTask(31)], held: [heldTask(5)] },
+  {
+    gates: [{ ...openGate(60), pull: READY }],
+    failed: [failedTask(31, { pull: FAILED })],
+    held: [heldTask(5, { pull: FROM_THE_LOG })],
+  },
 );
 
 /** Fifty: gates, failed and held tasks in turn, over three factories. */

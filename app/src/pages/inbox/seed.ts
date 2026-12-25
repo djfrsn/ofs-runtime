@@ -11,6 +11,7 @@ import {
   madeUpOverview,
   minutesAgo,
 } from "../../data/made-up.ts";
+import { FROM_THE_LOG, MERGED, READY } from "../../data/made-up-pulls.ts";
 import { LONG, UNBROKEN } from "../../kit/samples.ts";
 import { type Filters, NO_FILTERS } from "./filters.ts";
 import { inboxPath, PAGE_SIZE } from "./reads.ts";
@@ -54,6 +55,7 @@ export const OPEN: InboxGateView[] = [
     gate: "ship",
     question: "Ship this change to the storefront?",
     startedBy: { kind: "trigger", automation: "issues", key: "412" },
+    pull: READY,
   }),
 ];
 
@@ -138,11 +140,13 @@ const EACH: HistoryGateView[] = [
     text: "Name the currency in the message a buyer sees.",
   }),
   answered("order-export", 3 * HOUR, {
+    pull: MERGED,
     interactive: false,
     who: { kind: "script", name: "alex", via: "cli" },
     createdBy: { kind: "agent", name: "agent", via: "mcp" },
   }),
   answered("stock-alerts", 5 * HOUR, {
+    pull: FROM_THE_LOG,
     stage: "spec",
     gate: "spec-review",
     question: "Is the spec ready to build?",

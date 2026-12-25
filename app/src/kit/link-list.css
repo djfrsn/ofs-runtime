@@ -164,7 +164,14 @@
     white-space: normal;
   }
 
-  .ofs-rows-one > .ofs-rows-link + * {
+  .ofs-rows-one > .ofs-rows-link + *,
+  .ofs-rows-one > .ofs-pull-both + * {
     margin-inline-start: calc(var(--ofs-size-mark-place) + var(--ofs-space-3));
+  }
+
+  /* On a line of its own, over the button. */
+  .ofs-rows-one > .ofs-pull-both {
+    min-width: calc(100% - var(--ofs-size-mark-place) - var(--ofs-space-3));
+    margin-block-end: var(--ofs-space-1);
   }
 }

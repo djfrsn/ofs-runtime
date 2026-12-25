@@ -18,6 +18,7 @@ import { titleOf, type UiContext } from "../context.js";
 import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
 import { blockedInRow } from "./blocked-gates.js";
+import { pullOf } from "./named-pulls.js";
 import { startOf } from "./overview.js";
 import { stepInRow } from "./step-ins.js";
 
@@ -44,6 +45,7 @@ export function taskRow(
     ),
     ...index.guarantees.get(task.id),
     ...blockedInRow(store, task),
+    ...pullOf(ctx, index, task.id),
   };
   if (facts.ticket !== undefined) row.ticket = facts.ticket;
   if (facts.name !== undefined) row.name = facts.name;

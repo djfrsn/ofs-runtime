@@ -66,9 +66,11 @@ async function open(state: string, pages?: Parameters<typeof seededServer>[1]) {
 }
 
 const main = () => screen.getByRole("main");
+/** The link of a row, and not that of its pull request. */
+const ROW = /^(?!Pull request )/;
 const names = () =>
   within(screen.getByRole("list", { name: "Tasks" }))
-    .getAllByRole("link")
+    .getAllByRole("link", { name: ROW })
     .map((row) => row.querySelector(".ofs-long-text")?.firstChild?.textContent);
 const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
 const filter = (name: RegExp) => screen.getByRole("button", { name });

@@ -212,8 +212,8 @@ turns of the merged tasks say they took) in one row, and under them **Agent hour
 as a line, a week without a merge being a gap; the same **by automation** (the automation whose
 trigger started the task; "Manual tasks" for the others) and **by worker** (what each worker's turns
 in the merged tasks reported, for each merge); and **Most expensive tasks**: the five finished tasks
-that reported the most, each with its pull request (a link to the forge when its address is
-`https`) and whether it merged, a link to the task's page, the model that reported the most of its
+that reported the most, each with its pull request by its mark
+([Pull requests in a list](../ui.md#pull-requests-in-a-list)), a link to the task's page, the model that reported the most of its
 cost, and the tokens its turns reported.
 
 ### Agent hours
@@ -248,7 +248,7 @@ Drawn and not built yet in the two tabs, or not as the boards have them:
 | What | Why, and what record it would need |
 | --- | --- |
 | The bar "Tokens / tools / compute" of a task and its legend | Not there: the owner dropped it, since nothing records how a cost is split. The column says the tokens that are recorded |
-| A pull request's title | The row has its number, and whether it merged. `deliver.pull_request` records the number and the address, not the title |
+| A pull request's title | In the card of its mark, and only while this server keeps a reading of it. `deliver.pull_request` records the number and the address, not the title |
 | "Most expensive PRs" | Named "Most expensive tasks": it lists finished tasks, merged or not, since most factories record no merge |
 | "excludes 6 cut turns" on the chip | A turn has no record of having been cut at a limit. The chip says what the log does hold: the estimated cost and the turns with none |
 | "Estimated spend", "Weekly, estimated", "Lower bound, estimated locally" | The sums are reported cost, so the words say "Reported spend", "Reported cost" and "A lower bound: reported cost only" |

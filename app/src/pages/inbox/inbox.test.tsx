@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { minutesAgo } from "../../data/made-up.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { filtersSearch, NO_FILTERS, readFilters } from "./filters.ts";
@@ -36,6 +37,8 @@ async function open(state: string, pages?: Parameters<typeof seededServer>[1]) {
   return server;
 }
 
+/** The link of a row, and not that of its pull request. */
+const ROW = /^(?!Pull request )/;
 const main = () => screen.getByRole("main");
 const tab = (name: RegExp) => screen.getByRole("tab", { name });
 const answers = () =>
@@ -75,7 +78,7 @@ test("the page is headed Inbox, counts what waits and what was answered, and eac
   expect(tab(/^Answered/).textContent).toContain("44");
   expect(tab(/^Open/).getAttribute("aria-selected")).toBe("true");
   const list = screen.getByRole("list", { name: "What waits on you" });
-  const links = within(list).getAllByRole("link");
+  const links = within(list).getAllByRole("link", { name: ROW });
   expect(links.map((link) => link.getAttribute("href"))).toEqual(
     OPEN.map(({ taskId }) => `/${FACTORY.id}/tasks/${taskId}`),
   );
@@ -134,15 +137,16 @@ test("a person's answer names the way it came by, and a way the page does not kn
 });
 
 test("the gates that wait are narrowed by the gate and by how the task was started, and counted so", async () => {
+  const NOW = minutesAgo(0);
   const all = { gate: "", started: "" };
-  expect(openRows(OPEN, all)).toHaveLength(2);
+  expect(openRows(OPEN, all, NOW)).toHaveLength(2);
   expect(
-    openRows(OPEN, { ...all, gate: "ship" }).map(({ text }) => text),
+    openRows(OPEN, { ...all, gate: "ship" }, NOW).map(({ text }) => text),
   ).toEqual(["gift-message"]);
   expect(
-    openRows(OPEN, { ...all, started: "manual" }).map(({ text }) => text),
+    openRows(OPEN, { ...all, started: "manual" }, NOW).map(({ text }) => text),
   ).toEqual(["checkout-limits"]);
-  expect(openRows(OPEN, { gate: "ship", started: "manual" })).toEqual([]);
+  expect(openRows(OPEN, { gate: "ship", started: "manual" }, NOW)).toEqual([]);
   await open("no-match-open");
   // A tab that holds nothing says no number.
   expect(tab(/^Open/).textContent).toBe("Open");
@@ -183,7 +187,7 @@ test("with two pages shown, an answer that comes is listed first and no gate is 
   act(() => server.returnStream());
   await pass(3000);
   const links = answers().map(
-    (row) => within(row).getByRole("link").textContent,
+    (row) => within(row).getByRole("link", { name: ROW }).textContent,
   );
   expect(links).toHaveLength(40);
   expect(new Set(links).size).toBe(40);
@@ -300,7 +304,7 @@ test("a gate that is answered elsewhere leaves the open ones and enters the hist
   expect(tab(/^Open/).textContent).toContain("1");
   expect(tab(/^Answered/).textContent).toContain("45");
   const list = screen.getByRole("list", { name: "What waits on you" });
-  expect(within(list).getAllByRole("link")).toHaveLength(1);
+  expect(within(list).getAllByRole("link", { name: ROW })).toHaveLength(1);
   fireEvent.click(tab(/^Answered/));
   await pass();
   expect(answers()[0]?.textContent).toContain("sam · in a terminal");

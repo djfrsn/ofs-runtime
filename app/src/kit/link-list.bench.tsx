@@ -1,6 +1,7 @@
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { Button } from "./button.tsx";
 import { LinkList, type LinkRow } from "./link-list.tsx";
+import { EACH_PULL, LONG_PULL } from "./pull-samples.ts";
 import { LONG, TASKS, UNBROKEN } from "./samples.ts";
 
 const NOW = "2026-01-15T10:42:00.000Z";
@@ -72,6 +73,11 @@ const long = ROWS.map((row) => ({
   of: UNBROKEN,
 }));
 
+const pulls = ROWS.slice(0, 1).flatMap((row) => [
+  ...EACH_PULL.map((pull) => ({ ...row, id: `pull-${pull.number}`, pull })),
+  { ...row, id: "long", text: UNBROKEN, of: UNBROKEN, pull: LONG_PULL },
+]);
+
 /** The states that have no form of their own at the start of a row. */
 const others = (["ok", "run", "merge"] as const).map(
   (state): LinkRow => ({
@@ -111,6 +117,8 @@ const LINK_LIST_STATES: readonly BenchState[] = [
   { name: "Empty", draw: listOf([]) },
   { name: "Long text", draw: listOf(long) },
   { name: "States without a form of their own", draw: listOf(others) },
+  { name: "Pull requests", draw: listOf(pulls) },
+  { name: "Pull requests, narrow", draw: listOf(pulls, true) },
 ];
 
 export const SECTIONS: readonly BenchSection[] = [

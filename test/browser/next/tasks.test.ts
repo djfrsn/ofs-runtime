@@ -235,7 +235,8 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
       const ends = (await find(".ofs-long-age")).map((box) =>
         Math.round(rightOf(box)),
       );
-      expect(new Set(ends)).toEqual(new Set([Math.round(rightOf(bar))]));
+      // After them, up to the end of the bar, is the room of the pull requests: in every row.
+      expect(new Set(ends)).toEqual(new Set([Math.round(rightOf(bar)) - 166]));
     });
   });
 

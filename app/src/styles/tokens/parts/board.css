@@ -28,6 +28,8 @@
   /* The mark is level with the first line of the name; the facts begin where the name does. */
   --ofs-size-board-card-line: 1.25rem;
   --ofs-pad-board-facts: 26px;
+  /* Level with the facts: the pad of a card and theirs, less the pad of what stands there. */
+  --ofs-size-board-pull-in: 35px;
   --ofs-size-board-facts-gap: 6px;
   --ofs-lines-board-name: 4;
   --ofs-pad-board-pill: 3px 9px;

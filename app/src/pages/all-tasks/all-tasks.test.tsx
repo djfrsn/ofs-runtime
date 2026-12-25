@@ -57,7 +57,10 @@ async function open(state: string) {
 }
 
 const rows = () =>
-  within(screen.getByRole("list", { name: "Tasks" })).getAllByRole("link");
+  within(screen.getByRole("list", { name: "Tasks" })).getAllByRole("link", {
+    // Without those of the pull requests, which lead to the forge.
+    name: /^(?!Pull request )/,
+  });
 const leadsTo = () => [
   ...new Set(rows().map((row) => row.getAttribute("href")?.split("/")[1])),
 ];

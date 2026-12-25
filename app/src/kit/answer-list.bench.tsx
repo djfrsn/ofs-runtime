@@ -1,6 +1,7 @@
 import { type BenchSection, type BenchState } from "../workbench/bench.tsx";
 import { AnswerList, type AnswerRow } from "./answer-list.tsx";
 import { Button } from "./button.tsx";
+import { LONG_PULL, pullOf } from "./pull-samples.ts";
 import { LONG, UNBROKEN } from "./samples.ts";
 
 const NOW = "2026-03-08T15:00:00.000Z";
@@ -129,6 +130,21 @@ const STATES: readonly BenchState[] = [
       <AnswerList
         label="Answered gates with long text"
         rows={LONG_ROWS}
+        now={NOW}
+        foot="Showing 3 of 3 answered gates"
+      />
+    ),
+  },
+  {
+    name: "Pull requests",
+    draw: () => (
+      <AnswerList
+        label="Answered gates with pull requests"
+        rows={[
+          row("t-9", { sent: "on", pull: pullOf(146, "merged") }),
+          row("t-10", { text: "tax-rounding", pull: pullOf(143, "running") }),
+          row("t-11", { text: LONG, note: LONG, pull: LONG_PULL }),
+        ]}
         now={NOW}
         foot="Showing 3 of 3 answered gates"
       />

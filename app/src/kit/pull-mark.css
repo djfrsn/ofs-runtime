@@ -1,0 +1,300 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/pull-mark.css";
+
+.ofs-pull-both {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-pull-named {
+  display: inline-flex;
+  box-sizing: border-box;
+  min-height: var(--ofs-size-hit);
+  flex: none;
+  align-items: center;
+  padding: 0 var(--ofs-space-1);
+  border: 0;
+  border-radius: var(--ofs-radius-md);
+  background: none;
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  font: var(--ofs-text-label);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-size-pull-mark-gap);
+  line-height: var(--ofs-line-single);
+  text-decoration: none;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+  white-space: nowrap;
+}
+
+/* A number longer than its place is cut: the card has all of it. */
+.ofs-pull-named > span:last-child {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.ofs-pull-named:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-pull-named:is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+.ofs-pull-named:is(:focus-visible, [data-force="focus"] *) {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+/* How it stands: the shape says it, the sign at its corner, and the colour. */
+.ofs-pull-mark-sign {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  color: var(--ofs-ink-400);
+}
+
+.ofs-pull-mark-sign > .kit-icon {
+  width: var(--ofs-size-pull-mark);
+  height: var(--ofs-size-pull-mark);
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+.ofs-pull-mark-sign:has(> .ofs-pull-mark-corner) > .kit-icon {
+  mask-image: var(--ofs-mask-pull-corner);
+}
+
+.ofs-pull-mark-sign:is([data-state="open"], [data-state="ready"]) {
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-pull-mark-sign[data-state="running"] {
+  color: var(--ofs-status-run);
+}
+
+.ofs-pull-mark-sign[data-state="failed"] {
+  color: var(--ofs-status-fail);
+}
+
+.ofs-pull-mark-sign[data-state="merged"] {
+  color: var(--ofs-status-merge);
+}
+
+.ofs-pull-mark-corner {
+  position: absolute;
+  display: flex;
+  width: var(--ofs-size-pull-corner);
+  height: var(--ofs-size-pull-corner);
+  align-items: center;
+  justify-content: center;
+  inset: auto var(--ofs-size-pull-corner-out) var(--ofs-size-pull-corner-down)
+    auto;
+}
+
+.ofs-pull-mark-corner:has(> .kit-icon) {
+  border-radius: var(--ofs-radius-pill);
+  background: currentcolor;
+}
+
+.ofs-pull-mark-corner > .kit-icon {
+  width: var(--ofs-size-pull-corner-glyph);
+  height: var(--ofs-size-pull-corner-glyph);
+  color: var(--ofs-surface-card);
+  stroke-width: var(--ofs-size-pull-corner-line);
+}
+
+.ofs-pull-mark-live {
+  width: var(--ofs-size-pull-live);
+  height: var(--ofs-size-pull-live);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-status-run);
+}
+
+/* The checks: the ring has a part for each, and the count the colour of the worst. */
+.ofs-pull-tally {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-label);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  font-weight: var(--ofs-text-card-title-weight);
+  gap: var(--ofs-size-pull-tally-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-pull-count > .ofs-pull-tally > span {
+  min-width: var(--ofs-size-pull-count);
+  text-align: start;
+}
+
+.ofs-pull-tally[data-look="ok"] {
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-pull-tally[data-look="fail"] {
+  color: var(--ofs-status-fail);
+}
+
+.ofs-pull-tally[data-look="run"] {
+  color: var(--ofs-status-run-ink);
+}
+
+/*
+ * On the darker fill of what is pointed at, or of a row that is pressed, green and red are not
+ * readable as text: the count is in the ink there, and its ring keeps the colours.
+ */
+.ofs-pull-count:is(:hover, :active, [data-force] *) > .ofs-pull-tally,
+a:is(:active, [data-force="pressed"] *) ~ * .ofs-pull-count > .ofs-pull-tally,
+a:is(:active, [data-force="pressed"] *)
+  ~ .ofs-pull-both
+  > .ofs-pull-count
+  > .ofs-pull-tally {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-pull-ring {
+  width: var(--ofs-size-pull-ring);
+  height: var(--ofs-size-pull-ring);
+  flex: none;
+}
+
+.ofs-pull-ring > circle {
+  fill: none;
+  stroke: var(--ofs-line-group);
+  stroke-width: var(--ofs-size-pull-ring-line);
+}
+
+.ofs-pull-ring > [data-look="ok"] {
+  stroke: var(--ofs-status-ok);
+}
+
+.ofs-pull-ring > [data-look="fail"] {
+  stroke: var(--ofs-status-fail);
+}
+
+.ofs-pull-ring > [data-look="run"] {
+  stroke: var(--ofs-status-run);
+}
+
+/* The card of either. It is no wider and no higher than the window has room for. */
+.kit-popup.ofs-pull-pop {
+  display: flex;
+  overflow: hidden auto;
+  box-sizing: border-box;
+  width: var(--ofs-size-pull-pop);
+  max-width: var(--available-width);
+  max-height: var(--available-height);
+  flex-direction: column;
+  padding: var(--ofs-pad-pull-pop);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-secondary);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-size-pull-pop-gap);
+}
+
+.kit-popup.ofs-pull-pop[data-look="checks"] {
+  width: var(--ofs-size-pull-pop-checks);
+  gap: 0;
+}
+
+.ofs-pull-pop > span {
+  flex: none;
+}
+
+.ofs-pull-pop code {
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
+}
+
+.ofs-pull-pop-head,
+.ofs-pull-pop-way,
+.ofs-pull-pop-size,
+.ofs-pull-pop-check {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-pull-pop-head > b {
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-pull-pop-head > .ofs-pull-tally,
+.ofs-pull-pop-age {
+  margin-inline-start: auto;
+}
+
+.ofs-pull-pop-title {
+  overflow: hidden;
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-pull-pop-way > * {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* No number is broken: what does not fit goes to a next line. */
+.ofs-pull-pop-size {
+  flex-wrap: wrap;
+  white-space: nowrap;
+}
+
+/* Where the workbench keeps a card shown. */
+.ofs-pull-kept {
+  position: absolute;
+}
+
+.ofs-pull-kept .kit-popup.ofs-pull-pop {
+  max-height: none;
+}
+
+.ofs-pull-pop-added {
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-pull-pop-removed {
+  color: var(--ofs-status-fail);
+}
+
+.ofs-pull-pop-check {
+  min-height: var(--ofs-size-pull-pop-row);
+}
+
+.ofs-pull-pop-check > code {
+  flex: 1;
+}
+
+.ofs-pull-pop-mark {
+  display: inline-flex;
+  width: var(--ofs-size-pull-pop-mark);
+  flex: none;
+  justify-content: center;
+}
+
+.ofs-pull-pop-mark > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+  stroke-width: var(--ofs-size-icon-line-drawn);
+}
+
+[data-look="ok"] > .ofs-pull-pop-mark {
+  color: var(--ofs-status-ok-ink);
+}
+
+[data-look="fail"] > .ofs-pull-pop-mark {
+  color: var(--ofs-status-fail);
+}

@@ -3,6 +3,7 @@ import { Button } from "./button.tsx";
 import { TextArea } from "./field.tsx";
 import { AnswerCards, GateActions, GateForm } from "./gate-card.tsx";
 import { type OpenGate, OpenGates } from "./open-gates.tsx";
+import { LONG_PULL, pullOf } from "./pull-samples.ts";
 import { LONG, UNBROKEN } from "./samples.ts";
 
 const NOW = "2026-03-08T15:00:00.000Z";
@@ -40,6 +41,12 @@ const LONG_ONES = [
     question: `${LONG} ${LONG} ${LONG} <b>not bold</b> ${UNBROKEN}`,
     at: minutesAgo(60 * 30),
   }),
+];
+
+const PULLS = [
+  gate("t-5", { pull: pullOf(145, "ready") }),
+  gate("t-6", { text: "gift-message", pull: pullOf(144, "failed") }),
+  ...LONG_ONES.map((one) => ({ ...one, id: "t-7", pull: LONG_PULL })),
 ];
 
 const listOf = (gates: readonly OpenGate[]) => () => (
@@ -99,6 +106,8 @@ const STATES: readonly BenchState[] = [
   { name: "Answerable, focus", force: "focus", draw: answerable(ONE) },
   { name: "Answerable, form shown", draw: answerable(SOME, "t-1") },
   { name: "Answerable, long text", draw: answerable(LONG_ONES, "t-4") },
+  { name: "Pull requests", draw: listOf(PULLS) },
+  { name: "Answerable, pull requests", draw: answerable(PULLS) },
 ];
 
 export const SECTIONS: readonly BenchSection[] = [

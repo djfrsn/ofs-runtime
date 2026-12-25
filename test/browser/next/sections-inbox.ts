@@ -35,7 +35,8 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "answer-list",
     surfaces: ["window"],
-    states: ["Rest", "Hover", "Focus", "Long text"],
+    live: true,
+    states: ["Rest", "Hover", "Focus", "Long text", "Pull requests"],
   },
   {
     id: "open-gates",
@@ -52,6 +53,8 @@ export const SECTIONS: DrawnSection[] = [
       "Answerable, focus",
       "Answerable, form shown",
       "Answerable, long text",
+      "Pull requests",
+      "Answerable, pull requests",
     ],
   },
 ];

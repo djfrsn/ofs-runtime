@@ -8,6 +8,7 @@ import { agoText, timeText } from "./format.ts";
 import "./link-list.css";
 import { Badge, Chip, StatusPill } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
+import { PullNamed, type ShownPull } from "./pull-mark.tsx";
 import { type State, StateMark } from "./state-mark.tsx";
 
 export interface LinkRow {
@@ -30,6 +31,8 @@ export interface LinkRow {
   readonly start?:
     | { readonly text: string; readonly detail: string }
     | undefined;
+  /** Its pull request, which leads to the forge. */
+  readonly pull?: ShownPull | undefined;
   /** What it belongs to. */
   readonly of: string;
   /** Since when; null where nobody recorded it. */
@@ -101,6 +104,7 @@ export function LinkList<Row extends LinkRow>(props: {
       {rows.map((row) => (
         <li key={row.id} className="ofs-rows-one">
           <RowLink row={row} now={now} />
+          {row.pull !== undefined && <PullNamed pull={row.pull} />}
           {props.act?.(row) ?? (
             <NotBuiltYet text={row.action} about={row.text} />
           )}

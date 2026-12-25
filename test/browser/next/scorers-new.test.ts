@@ -86,7 +86,7 @@ describe("a new scorer, drafted and published from the page", () => {
       await page
         .getByRole("button", { name: "Publish as a pull request" })
         .click();
-      const link = page.getByRole("link", { name: /Open the pull request/ });
+      const link = page.getByRole("link", { name: /^Pull request \d+, Open/ });
       await link.waitFor();
       await shot(page, "published");
       expect(await link.getAttribute("href")).toBe(DRAFT_PR_URL);

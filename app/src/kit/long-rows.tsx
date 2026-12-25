@@ -18,6 +18,7 @@ import "./long-rows.css";
 import { Badge, Chip, StatusPill } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
 import { PlainPill } from "./record.tsx";
+import { PullNamed, type ShownPull } from "./pull-mark.tsx";
 import { RecordIcon } from "./record-icon.tsx";
 import { type RowMark, RowStateMark } from "./row-mark.tsx";
 import {
@@ -68,6 +69,8 @@ export interface LongRow {
     | undefined;
   /** What something outside the runtime says of it, in a word or two: a plugin's chips. */
   readonly added?: ReactNode;
+  /** Its pull request, which stands at the end of the row and leads to the forge. */
+  readonly pull?: ShownPull | undefined;
   /** What it cost, as it is to be read: a missing cost is no zero. */
   readonly cost: string;
   /** Since when; null where nobody recorded it. */
@@ -258,6 +261,8 @@ export function LongRows(props: {
       <ul
         ref={list}
         className="ofs-long"
+        // Where one has a pull request every row keeps room for it, so what a row ends with stays in line.
+        data-pulls={rows.some(({ pull }) => pull !== undefined) || undefined}
         aria-label={label}
         style={{ height: virtual.getTotalSize() }}
       >
@@ -270,11 +275,18 @@ export function LongRows(props: {
                 ref={virtual.measureElement}
                 data-index={index}
                 className="ofs-long-one"
+                data-pull={row.pull !== undefined || undefined}
                 aria-setsize={rows.length}
                 aria-posinset={index + 1}
                 style={{ transform: `translateY(${start - margin}px)` }}
               >
                 <RowLink row={row} now={now} tip={tip} />
+                {/* Beside the link and not in it: a link holds no link. */}
+                {row.pull !== undefined && (
+                  <span className="ofs-long-pull">
+                    <PullNamed pull={row.pull} />
+                  </span>
+                )}
               </li>
             )
           );

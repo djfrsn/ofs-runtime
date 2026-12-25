@@ -8,6 +8,7 @@ import "./board.css";
 import { type LongRow, RowPill, RowSince, SentBack } from "./long-rows.tsx";
 import { Chip } from "./pill.tsx";
 import { addressOf, type Place } from "./place.ts";
+import { PullNamed } from "./pull-mark.tsx";
 import { RowStateMark } from "./row-mark.tsx";
 import {
   RowTip,
@@ -118,8 +119,13 @@ function Column(props: {
       </div>
       <ul className="ofs-board-cards" aria-label={name}>
         {cards.map((card) => (
-          <li key={card.id}>
+          <li key={card.id} data-pull={card.pull !== undefined || undefined}>
             <Card card={card} now={now} tip={tip} />
+            {card.pull !== undefined && (
+              <span className="ofs-board-pull">
+                <PullNamed pull={card.pull} />
+              </span>
+            )}
           </li>
         ))}
       </ul>

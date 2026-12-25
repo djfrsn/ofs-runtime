@@ -171,7 +171,7 @@ describe("the answered gates", () => {
         await page.getByRole("button", { name: /^Show \d+ more/ }).count(),
       ).toBe(0);
       const ids = await rows
-        .getByRole("link")
+        .locator(".ofs-answers-name")
         .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
       expect(new Set(ids).size).toBe(44);
     });
@@ -212,7 +212,7 @@ describe("the gates that wait", () => {
       const list = page.getByRole("list", { name: "What waits on you" });
       await list.waitFor();
       const addresses = await list
-        .getByRole("link")
+        .locator(".ofs-waits-one")
         .evaluateAll((links) => links.map((a) => a.getAttribute("href")));
       expect(addresses).toHaveLength(2);
       for (const address of addresses)

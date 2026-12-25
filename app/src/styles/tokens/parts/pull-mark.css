@@ -1,0 +1,35 @@
+/* Layer 3, for one part: what `kit/pull-mark.css` alone uses. */
+:root {
+  --ofs-size-pull-mark: 18px;
+
+  /* Leaves room for a sign at the corner, also where there is none: numbers stand in line down a list. */
+  --ofs-size-pull-mark-gap: 8px;
+  --ofs-size-pull-tally-gap: 6px;
+
+  /* The sign at the mark's corner, and the way it stands out past it. */
+  --ofs-size-pull-corner: 10px;
+  --ofs-size-pull-corner-out: -4px;
+  --ofs-size-pull-corner-down: -3px;
+  --ofs-size-pull-corner-glyph: 8px;
+  --ofs-size-pull-corner-line: 4;
+
+  /* The mark is cut around that sign, so the two stand apart on any fill. */
+  --ofs-mask-pull-corner: radial-gradient(
+    circle at 17px 16px,
+    transparent 7px,
+    #000 7.5px
+  );
+
+  /* The room of `13/13`, so that 2 checks and 13 take the same. */
+  --ofs-size-pull-count: 2.5rem;
+  --ofs-size-pull-ring: 16px;
+  --ofs-size-pull-ring-line: 2.6;
+  --ofs-size-pull-live: 8px;
+
+  --ofs-size-pull-pop: 310px;
+  --ofs-size-pull-pop-checks: 250px;
+  --ofs-pad-pull-pop: 11px 13px;
+  --ofs-size-pull-pop-gap: 6px;
+  --ofs-size-pull-pop-row: 22px;
+  --ofs-size-pull-pop-mark: 16px;
+}

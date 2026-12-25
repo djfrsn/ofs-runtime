@@ -5,6 +5,7 @@
  */
 import { infiniteQueryOptions, keepPreviousData } from "@tanstack/react-query";
 import { z } from "zod";
+import { NamedPull } from "../../data/pulls.ts";
 import { StartedBy } from "../../data/start.ts";
 import type { Ask } from "../../data/reads.ts";
 import type { Filters } from "./filters.ts";
@@ -23,6 +24,7 @@ const Gate = z.object({
   question: z.string(),
   openedAt: z.string(),
   startedBy: StartedBy,
+  pull: NamedPull,
   /** The answers the gate takes, where it restricts them; a gate without them takes any words. */
   answers: z.array(z.string()).optional(),
   /** `ofs answer` for each of them in their order, or the one for a gate that takes any words. */

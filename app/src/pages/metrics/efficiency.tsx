@@ -3,6 +3,7 @@
  * and a completed task cost, over the tasks that finished in the range. A merge is known where a
  * factory's landing stage recorded it; where none did, the numbers say so and none is made up.
  */
+import { shownPull } from "../../data/pulls.ts";
 import { Grid, Item } from "../../kit/layout.tsx";
 import { MetricNote } from "../../kit/metric.tsx";
 import { type AmountRow, AmountRows } from "../../kit/metric-money.tsx";
@@ -150,19 +151,12 @@ const COLUMNS: readonly FigureColumn[] = [
   { id: "cost", label: "Cost", end: true, share: 12 },
 ];
 
-function pullRequestCell(row: ExpensiveData): FigureCell {
+function pullRequestCell(row: ExpensiveData, now: string): FigureCell {
   const { pullRequest, merged } = row;
   if (pullRequest === undefined)
     return { kind: "quiet", text: "No pull request" };
-  return {
-    kind: "line",
-    text: `#${pullRequest.number}`,
-    to:
-      pullRequest.url === undefined
-        ? undefined
-        : { kind: "outside", url: pullRequest.url },
-    aside: merged ? "merged" : "no merge recorded",
-  };
+  const { pull = { ...pullRequest, state: merged ? "merged" : "open" } } = row;
+  return { kind: "pull", pull: shownPull(pull, now) };
 }
 
 function modelCell({ model, models }: ExpensiveData): FigureCell {
@@ -175,10 +169,10 @@ function modelCell({ model, models }: ExpensiveData): FigureCell {
   };
 }
 
-const expensiveRow = (factory: string, row: ExpensiveData) => ({
+const expensiveRow = (factory: string, row: ExpensiveData, now: string) => ({
   id: row.taskId,
   cells: {
-    pr: pullRequestCell(row),
+    pr: pullRequestCell(row, now),
     task: {
       kind: "line",
       lead: row.ticket,
@@ -272,7 +266,9 @@ export function EfficiencyTab({ shown }: { readonly shown: SpendShown }) {
             <FigureTable
               label="Most expensive tasks"
               columns={COLUMNS}
-              rows={data.expensive.map((row) => expensiveRow(factory, row))}
+              rows={data.expensive.map((row) =>
+                expensiveRow(factory, row, data.now),
+              )}
               empty="No task that finished in this range has a cost."
             />
           </SpendCard>

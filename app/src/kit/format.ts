@@ -43,6 +43,15 @@ export function hoursText(ms: number): string {
 
 const two = (part: number) => String(part).padStart(2, "0");
 
+/** `18s`, `1m 02s`, `1h 04m`: how long something took; its last part always takes the same room. */
+export function tookText(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(seconds / 60);
+  if (minutes >= 60)
+    return `${Math.floor(minutes / 60)}h ${two(minutes % 60)}m`;
+  return minutes > 0 ? `${minutes}m ${two(seconds % 60)}s` : `${seconds}s`;
+}
+
 /** `2026-12-22 14:05:09` where the reader is; a text that is no time, as it was given. */
 export function timeText(at: string): string {
   const time = new Date(at);

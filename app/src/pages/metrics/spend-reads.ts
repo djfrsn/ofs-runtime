@@ -4,6 +4,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
+import { NamedPull } from "../../data/pulls.ts";
 import type { Ask } from "../../data/reads.ts";
 import { narrow } from "./reads.ts";
 
@@ -60,6 +61,8 @@ const Expensive = z.object({
   pullRequest: z
     .object({ number: z.number(), url: z.string().optional() })
     .optional(),
+  /** The same with how it stands; absent from a server of a version that does not say. */
+  pull: NamedPull,
   merged: z.boolean(),
   model: z.string().optional(),
   models: z.number(),

@@ -1,6 +1,7 @@
 /** The gates as the kit draws them: one that waits as a card, one that was answered as a row with its answer. */
 import type { AnswerRow, Answerer } from "../../kit/answer-list.tsx";
 import type { OpenGate } from "../../kit/open-gates.tsx";
+import { shownPull } from "../../data/pulls.ts";
 import { startKey, startWord } from "../../data/start.ts";
 import { taskAddress } from "../../shell/address.ts";
 import type {
@@ -15,7 +16,7 @@ import { stageName } from "../../kit/stage-words.ts";
  * What every row has of its task. It goes by its name alone, or by the key people report it by, or
  * by the first line of its request; the name, the key and the id are all in the title.
  */
-function taskOf(gate: OpenGateData) {
+function taskOf(gate: OpenGateData, now: string) {
   const { factory, taskId, name, ticket, taskTitle } = gate;
   const text = [name, ticket, taskTitle, taskId].find((word) => word) ?? taskId;
   return {
@@ -24,13 +25,14 @@ function taskOf(gate: OpenGateData) {
     title: [...new Set([text, ticket, taskId])]
       .filter((word) => word)
       .join(" · "),
+    pull: shownPull(gate.pull, now),
   } as const;
 }
 
 const openedAt = ({ at }: OpenGate) => Date.parse(at) || 0;
 
-const openRow = (gate: OpenGateData): OpenGate => ({
-  ...taskOf(gate),
+const openRow = (gate: OpenGateData, now: string): OpenGate => ({
+  ...taskOf(gate, now),
   id: gate.id,
   gate: gate.gate,
   question: gate.question,
@@ -45,6 +47,7 @@ const openRow = (gate: OpenGateData): OpenGate => ({
 export function openRows(
   open: readonly OpenGateData[],
   { gate, started }: { readonly gate: string; readonly started: string },
+  now: string,
 ): OpenGate[] {
   return open
     .filter(
@@ -52,7 +55,7 @@ export function openRows(
         (gate === "" || one.gate === gate) &&
         (started === "" || startKey(one.startedBy) === started),
     )
-    .map(openRow)
+    .map((one) => openRow(one, now))
     .toSorted((a, b) => openedAt(b) - openedAt(a));
 }
 
@@ -133,11 +136,11 @@ function chipOf(gate: AnsweredGateData): AnswerRow["start"] {
   return startedBy?.kind === "trigger" ? startWord(startedBy) : undefined;
 }
 
-function answerRow(gate: AnsweredGateData): AnswerRow {
+function answerRow(gate: AnsweredGateData, now: string): AnswerRow {
   const { choice, text = "", answeredAt } = gate;
   const [question = ""] = gate.question.trim().split("\n");
   return {
-    ...taskOf(gate),
+    ...taskOf(gate, now),
     id: gate.id,
     gate: gate.gate,
     answer: choice ?? "Answered",
@@ -159,8 +162,8 @@ function answerRow(gate: AnsweredGateData): AnswerRow {
 /** The answered gates of every page that was read, each once, in the server's order. */
 export function answeredRows(pages: readonly InboxData[]): AnswerRow[] {
   const rows = new Map<string, AnswerRow>();
-  for (const { answered } of pages)
+  for (const { answered, now } of pages)
     for (const gate of answered)
-      if (!rows.has(gate.id)) rows.set(gate.id, answerRow(gate));
+      if (!rows.has(gate.id)) rows.set(gate.id, answerRow(gate, now));
   return [...rows.values()];
 }

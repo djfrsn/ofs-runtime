@@ -36,6 +36,7 @@ import type { FactoryIndex } from "../index-cache.js";
 import type { Route } from "../routes.js";
 import type { LooksFinishedView } from "./near-match-types.js";
 import { tasksThatLookFinished } from "./near-matches.js";
+import { pullOf } from "./named-pulls.js";
 import { needsDecision } from "./blocked-gates.js";
 import {
   completedIn,
@@ -296,15 +297,24 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
       );
       const startedBy = startOf(index.task(g.taskId));
       if (startedBy !== undefined) view.startedBy = startedBy;
-      gates.push(view);
+      gates.push({ ...view, ...pullOf(ctx, index, g.taskId) });
     }
     for (const t of store.listTasks({ status: "failed" }))
-      failed.push(
-        failedTaskView({ id: entry.id, name: entry.name }, t, index.task(t.id)),
-      );
-    held.push(
-      ...heldTasks(entry, store, index, new Set(open.map(({ id }) => id))),
-    );
+      failed.push({
+        ...failedTaskView(
+          { id: entry.id, name: entry.name },
+          t,
+          index.task(t.id),
+        ),
+        ...pullOf(ctx, index, t.id),
+      });
+    for (const task of heldTasks(
+      entry,
+      store,
+      index,
+      new Set(open.map(({ id }) => id)),
+    ))
+      held.push({ ...task, ...pullOf(ctx, index, task.id) });
     looksFinished.push(...tasksThatLookFinished(entry, store, index));
     const cost = (range: typeof ranges.today): CostView =>
       costOf(index.turns, range);

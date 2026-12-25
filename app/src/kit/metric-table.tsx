@@ -4,6 +4,7 @@ import { Icon } from "./icon.tsx";
 import { Figure, MetricEmpty } from "./metric.tsx";
 import { type Share, ShareBar } from "./metric-bars.tsx";
 import { addressOf, type Place } from "./place.ts";
+import { PullNamed, type ShownPull } from "./pull-mark.tsx";
 import { Sparkline } from "./sparkline.tsx";
 import { ShellText } from "./syntax-text.tsx";
 import "./metric.css";
@@ -44,6 +45,8 @@ export type FigureCell =
       readonly kind: "trend";
       readonly values: readonly (number | null)[];
     }
+  /** A pull request, by its mark. */
+  | { readonly kind: "pull"; readonly pull: ShownPull }
   /** An amount, set strong at the end of its row. */
   | { readonly kind: "amount"; readonly text: string };
 
@@ -99,6 +102,7 @@ function CellView({ cell }: { readonly cell: FigureCell }) {
     return <ShareBar label={cell.label} parts={cell.parts} size="small" />;
   if (cell.kind === "trend") return <Sparkline values={cell.values} />;
   if (cell.kind === "line") return <LineView {...cell} />;
+  if (cell.kind === "pull") return <PullNamed pull={cell.pull} />;
   if (cell.kind === "mono")
     return (
       <>

@@ -28,7 +28,8 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   of a held task, and a small chip that says how the task was started: **Manual** for a person,
   **Agent** for an agent's `ofs run` or `start_task` (its title says who and where), or the name of the automation whose poll trigger started it, with
   the item's key in its title. Last are the factory and how long ago it began to wait. The row leads to
-  the task. A row has no read state, and cannot be archived or dismissed. A long list scrolls in place.
+  the task; the task's pull request, where it has one, stands after it
+  ([Pull requests in a list](../ui.md#pull-requests-in-a-list)). A row has no read state, and cannot be archived or dismissed. A long list scrolls in place.
   A failed or cancelled task whose work [seems to have landed](task.md#a-task-that-looks-finished) is
   asked about after the other rows, and not among the failed ones too: its name, the pill **Looks
   finished**, "`7c03e9a` on main has 98% of its lines" with the factory and since when, and **Check**,

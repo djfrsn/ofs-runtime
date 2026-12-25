@@ -202,7 +202,7 @@ function Head(props: {
 }) {
   const { first, filters, set, note } = props;
   // Counted as it is listed: the open gates the filters leave.
-  const waiting = first && openRows(first.open, filters).length;
+  const waiting = first && openRows(first.open, filters, first.now).length;
   return (
     <ListBar
       note={note}
@@ -285,8 +285,8 @@ function Listing(props: {
   const { pages, first, filters, set, show, head, more } = props;
   const { gate, started } = filters;
   const open = useMemo(
-    () => openRows(first.open, { gate, started }),
-    [first.open, gate, started],
+    () => openRows(first.open, { gate, started }, first.now),
+    [first.open, first.now, gate, started],
   );
   const answered = useMemo(() => answeredRows(pages), [pages]);
   const waiting = useMemo(

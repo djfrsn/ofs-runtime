@@ -127,7 +127,7 @@ blueprint's stages from the factory's map.
   apart, and a file that is already at the path is said. A change to the form asks for it again.
 - **Publish as a pull request** works once the factory validates: the runtime commits the one
   file on a branch of its own, pushes it and opens a pull request, and the page says each of the
-  three and links the pull request, or says what was left undone. It never merges.
+  three and names the pull request by its mark, a link to it, or says what was left undone. It never merges.
 - A control room that only reads shows the draft and `ofs validate`; one that acts as a delegate
   validates and does not publish.
 

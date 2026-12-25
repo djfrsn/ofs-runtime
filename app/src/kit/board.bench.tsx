@@ -1,6 +1,7 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import { Board, type BoardColumn } from "./board.tsx";
 import type { LongRow } from "./long-rows.tsx";
+import { EACH_PULL, LONG_PULL } from "./pull-samples.ts";
 import { LONG, TASKS, UNBROKEN } from "./samples.ts";
 
 const NOW = "2026-01-15T10:42:00.000Z";
@@ -105,6 +106,25 @@ const BOARD_STATES: readonly BenchState[] = [
       ],
     },
     { id: "b", name: UNBROKEN, cards: [] },
+  ]),
+  state("pull requests", [
+    {
+      id: "a",
+      name: "Implement",
+      cards: EACH_PULL.slice(0, 4).map((pull) =>
+        card(`${pull.number}`, "checkout-limits", { pull }),
+      ),
+    },
+    {
+      id: "b",
+      name: "Finished",
+      cards: [
+        ...EACH_PULL.slice(4).map((pull) =>
+          card(`${pull.number}`, "checkout-limits", { pull }),
+        ),
+        card("long", LONG, { pull: LONG_PULL }),
+      ],
+    },
   ]),
 ];
 

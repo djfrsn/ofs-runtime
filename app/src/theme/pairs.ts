@@ -250,6 +250,24 @@ export const PAIR_RULES: readonly PairRule[] = [
     colours: ["status-ok-ink", "status-fail"],
     on: ["surface-hover", "surface-active"],
   },
+  // A pull request named in a row: the count of its checks, which is in the ink on the two darker
+  // fills, and its mark.
+  {
+    use: "text",
+    colours: ["status-ok-ink", "status-fail", "status-run-ink"],
+    on: ["surface-row", "status-warn-row"],
+  },
+  { use: "text", colours: ["ink-400"], on: ["status-warn-row"] },
+  {
+    use: "mark",
+    colours: ["status-merge"],
+    on: ["surface-hover", "surface-row", "surface-active", "status-warn-row"],
+  },
+  {
+    use: "mark",
+    colours: ["status-run"],
+    on: ["status-warn-row"],
+  },
   // The dot of the collapsed sidebar, which has no word beside it: `status-warn` itself is under 3:1.
   {
     use: "mark",

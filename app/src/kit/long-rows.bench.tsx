@@ -1,5 +1,6 @@
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { type LongRow, LongRows } from "./long-rows.tsx";
+import { EACH_PULL, LONG_PULL } from "./pull-samples.ts";
 import { LONG, TASKS, UNBROKEN } from "./samples.ts";
 
 const NOW = "2026-01-15T10:42:00.000Z";
@@ -166,6 +167,12 @@ const long = ROWS.map((row) => ({
   cost: "≥ $12,345.67",
 }));
 
+/** One of each state, and a row that has none between them. */
+const pulls = [
+  ...ROWS.map((row, at) => ({ ...row, pull: EACH_PULL[at] })),
+  ...long.slice(0, 1).map((row) => ({ ...row, id: "long", pull: LONG_PULL })),
+];
+
 const many = Array.from({ length: 250 }, (_, round) =>
   ROWS.map((row, at) => ({
     ...row,
@@ -185,6 +192,7 @@ const LONG_ROWS_STATES: readonly BenchState[] = [
   { name: "Pointed at, complete", draw: pointedAt("5") },
   { name: "Pointed at, failed", draw: pointedAt("6") },
   { name: "Pointed at, its name cut", draw: pointedAt("1", long) },
+  { name: "Pull requests", draw: listOf(pulls) },
   { name: "Two thousand rows", only: "window", draw: listOf(many) },
 ];
 

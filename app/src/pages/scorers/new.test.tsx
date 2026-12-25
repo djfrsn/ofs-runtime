@@ -160,7 +160,7 @@ test("a kept draft is there again; it is validated, then published, and the brow
   );
   expect(text()).toContain("The runtime does not merge it.");
   const pr = within(main()).getByRole("link", {
-    name: /Open the pull request/,
+    name: /^Pull request 41, Open/,
   });
   expect(pr.getAttribute("href")).toBe(
     "https://github.com/example/shop/pull/41",
@@ -212,7 +212,7 @@ test("without a remote it says that the branch was left and no pull request open
   expect(text()).toContain("has no remote");
   expect(text()).not.toContain("The branch is pushed.");
   expect(
-    within(main()).queryByRole("link", { name: /Open the pull request/ }),
+    within(main()).queryByRole("link", { name: /pull request/i }),
   ).toBeNull();
 });
 

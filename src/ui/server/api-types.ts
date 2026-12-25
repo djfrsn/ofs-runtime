@@ -11,6 +11,7 @@ import type {
   NearMatchDetail,
   NearMatchView,
 } from "./api/near-match-types.js";
+import type { WithPull } from "./api/named-pulls-types.js";
 import type { ListedCounts } from "./api/overview-counts-types.js";
 import type { StepInDetail, StepInRow } from "./api/step-ins-types.js";
 
@@ -92,7 +93,7 @@ export type TaskStartView =
       by?: { kind: string; name: string; via: string };
     };
 
-export interface GateView {
+export interface GateView extends WithPull {
   factory: FactoryRefView;
   id: string;
   taskId: string;
@@ -118,7 +119,7 @@ export interface GateView {
   note?: GateNoteView;
 }
 
-export interface FailedTaskView {
+export interface FailedTaskView extends WithPull {
   factory: FactoryRefView;
   id: string;
   /** The ticket key of the task, beside its id; absent when it carries none. */
@@ -141,7 +142,7 @@ export interface FailedTaskView {
 }
 
 /** An unfinished task that waits for a person, and for more than the answer to an open gate. */
-export interface HeldTaskView {
+export interface HeldTaskView extends WithPull {
   factory: FactoryRefView;
   id: string;
   ticket?: string;
@@ -274,7 +275,7 @@ export interface InboxGateView extends GateView {
 }
 
 /** A gate that was answered: what the answer was and who gave it. */
-export interface AnsweredGateView {
+export interface AnsweredGateView extends WithPull {
   factory: FactoryRefView;
   id: string;
   taskId: string;
@@ -350,7 +351,7 @@ export interface TaskHoldView {
   to?: string;
 }
 
-export interface TaskRowView extends StepInRow {
+export interface TaskRowView extends StepInRow, WithPull {
   factory: FactoryRefView;
   id: string;
   /**

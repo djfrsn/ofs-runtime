@@ -28,6 +28,7 @@ import {
   rangeParam,
   rangeViewOf,
 } from "./numbers.js";
+import { pullOf } from "./named-pulls.js";
 import type { SpendResponse } from "./spend-types.js";
 
 /** What the report takes of a task: its folded spend, and how and when the numbers say it ended. */
@@ -62,7 +63,8 @@ function spend(ctx: UiContext, url: URL): SpendResponse {
     .map((task) => spendTask(task, numbers?.get(task.taskId)));
 
   const previous = previousRangeOf(kind, now, offsetMinutes);
-  const { weeks, ...report } = spendReport(tasks, {
+  const index = entry === undefined ? undefined : ctx.index(entry);
+  const { weeks, expensive, ...report } = spendReport(tasks, {
     range,
     now,
     offsetMinutes,
@@ -80,6 +82,10 @@ function spend(ctx: UiContext, url: URL): SpendResponse {
       from: new Date(week.from + offsetMinutes * 60_000)
         .toISOString()
         .slice(0, 10),
+    })),
+    expensive: expensive.map((row) => ({
+      ...row,
+      ...(index && pullOf(ctx, index, row.taskId)),
     })),
     definitions: { ...SPEND_DEFINITIONS },
   };

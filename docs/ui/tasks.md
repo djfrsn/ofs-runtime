@@ -36,6 +36,9 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   how long ago it was created. A task that is running or complete has no words: its mark says it. "≥"
   before a cost says that some turns reported none, "~" that the runtime estimated it, and a dash that
   nobody reported one; it is never shown as $0.00.
+- **The pull request of a task**, at the end of its row (on a phone under it, on the board at the foot
+  of the card), beside the row's link and no part of it: its mark with the number, which leads to the
+  forge, and its checks ([Pull requests in a list](../ui.md#pull-requests-in-a-list)).
 - **More of a row, while it is pointed at**: after a third of a second, or at once with the focus of the
   keyboard, a tooltip over the row says its state in the state's colour and since when; what it waits
   for, why it failed (in one line) or how it ended; its stage, how often it was sent back and people
@@ -157,19 +160,19 @@ with the tooltip "Not built yet":
 | **Worker** | The bar | Narrow the list by the machine that ran the task. One runner on one machine runs them all |
 | **Take the blueprint tour** | A factory with no task | A walk through the Blueprint, which is not built |
 
-For the row the answer of `/api/tasks` says two things more, each optional, so that an older server's
+For the row the answer of `/api/tasks` says three things more, each optional, so that an older server's
 answer is still read: `startedBy` of a task (`{ kind: "manual", by }` or
-`{ kind: "trigger", automation, key }`), and `failureReason` of a failed one. Where `startedBy` is
-absent the chip is left out.
+`{ kind: "trigger", automation, key }`), `failureReason` of a failed one, and `pull`, its pull
+request. Where `startedBy` is absent the chip is left out.
 
 These things of the design are not there, or not as the design has them:
 
 - The first tab is **All tasks**, not "My runs": the control room knows one actor, so there is no
   list of anybody else's tasks to set it apart from.
 - The key hint "/" in the search. "/" opens the frame's own search, and one key cannot do both.
-- The words **Waiting on CI**, **Review round 2**, **Merge conflict** and **PR #132 open** beside a
-  task. The list's answer says the task's status and stage, not what a stage waits for, and nothing
-  about a pull request.
+- The words **Waiting on CI**, **Review round 2** and **Merge conflict** beside a task. The list's
+  answer says the task's status and stage, not what a stage waits for. A pull request is named by its
+  mark ([Pull requests in a list](../ui.md#pull-requests-in-a-list)), not in words.
 - The chips **Git hook**, **Automation** and **Agent session · Claude Code**. The runtime records
   whether a poll trigger started a task and which, and else who did and from where, not which agent's
   session: an agent's (or a delegate's) `ofs run` or `start_task` is **Agent**, a person's is

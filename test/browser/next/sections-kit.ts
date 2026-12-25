@@ -357,6 +357,7 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "link-list",
     surfaces: PAPER,
+    live: true,
     states: [
       "Rest",
       ...FORCED,
@@ -366,6 +367,8 @@ export const SECTIONS: DrawnSection[] = [
       "Empty",
       "Long text",
       "States without a form of their own",
+      "Pull requests",
+      "Pull requests, narrow",
     ],
   },
   {

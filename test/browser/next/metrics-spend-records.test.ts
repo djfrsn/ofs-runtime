@@ -6,7 +6,7 @@
  */
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 import { beforeAll, describe, expect, it } from "vitest";
 import { writeSpendHome } from "../../ui/spend-home.js";
 import { SHOTS } from "../helpers.js";
@@ -22,13 +22,26 @@ const said = async (page: Page, name: string) =>
     .map((line) => line.trim())
     .filter((line) => line !== "" && !line.startsWith("About "));
 
+/** What each of `rows` says, as one line. */
+const linesOf = async (rows: Locator) =>
+  (await rows.allInnerTexts()).map((row) => row.replace(/\s+/g, " ").trim());
+
 /** The rows of a list of bars, each as one line. */
-const rowsOf = async (page: Page, label: string) => {
-  const rows = page.getByRole("list", { name: label }).getByRole("listitem");
-  return (await rows.allInnerTexts()).map((row) =>
-    row.replace(/\s+/g, " ").trim(),
-  );
-};
+const rowsOf = (page: Page, label: string) =>
+  linesOf(page.getByRole("list", { name: label }).getByRole("listitem"));
+
+/** Each pull request a table names, with its state, as a reader that hears the page is told. */
+const pullsOf = (table: Locator): Promise<string[]> =>
+  table
+    .getByRole("link", { name: /^Pull request / })
+    .evaluateAll((links) =>
+      links.map((link) =>
+        (link.getAttribute("aria-label") ?? "").replace(
+          /^Pull request | \(opens in a new tab\)$/g,
+          "",
+        ),
+      ),
+    );
 
 /**
  * The page over real-shaped records (`test/ui/spend-home.ts`): two merged tasks, one of them
@@ -81,11 +94,7 @@ describe("over a home with real-shaped records", () => {
       const weeks = page.getByRole("table", {
         name: "Cost per merged PR by week: the numbers",
       });
-      expect(
-        (await weeks.getByRole("row").allInnerTexts()).map((row) =>
-          row.replace(/\s+/g, " ").trim(),
-        ),
-      ).toEqual([
+      expect(await linesOf(weeks.getByRole("row"))).toEqual([
         "Week of Cost per merged PR Merged PRs",
         "Feb 23 ≥ $3.00 1",
         "Mar 2 $2.45 1",
@@ -101,15 +110,17 @@ describe("over a home with real-shaped records", () => {
         "scorer · 1 task $0.03",
       ]);
       const table = page.getByRole("table", { name: "Most expensive tasks" });
-      expect(
-        (await table.getByRole("row").allInnerTexts())
-          .slice(1)
-          .map((row) => row.replace(/\s+/g, " ").trim()),
-      ).toEqual([
-        "#8 (opens in a new tab) merged Bump the tax tables claude-opus-5-5 +1 2.5K in · 250 out ≥ $3.00",
-        "#7 (opens in a new tab) merged X-gift Add a gift message field to checkout claude-opus-5-5 +2 2.1K in · 205 out $2.45",
+      expect((await linesOf(table.getByRole("row"))).slice(1)).toEqual([
+        "#8 Bump the tax tables claude-opus-5-5 +1 2.5K in · 250 out ≥ $3.00",
+        "#7 X-gift Add a gift message field to checkout claude-opus-5-5 +2 2.1K in · 205 out $2.45",
         "No pull request Migrate the order table claude-opus-5-5 1.5K in · 150 out $2.00",
-        "#9 (opens in a new tab) no merge recorded Round totals to the cent claude-haiku-5-5 +1 400 in · 40 out ≥ $0.10",
+        "#9 Round totals to the cent claude-haiku-5-5 +1 400 in · 40 out ≥ $0.10",
+      ]);
+      // Two merged, and the one with no merge recorded is not said to be.
+      expect(await pullsOf(table)).toEqual([
+        "8, Merged",
+        "7, Merged",
+        "9, Open",
       ]);
       mkdirSync(SHOTS, { recursive: true });
       await settled(page);

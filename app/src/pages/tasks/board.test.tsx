@@ -54,7 +54,7 @@ const press = async (name: string) => {
 const board = () => screen.queryByRole("region", { name: "Tasks by stage" });
 const column = (name: string) =>
   within(board() ?? document.body)
-    .getAllByRole("link")
+    .getAllByRole("link", { name: /^(?!Pull request )/ })
     .filter((card) => card.closest(`[role=group][aria-label="${name}"]`))
     .map(
       (card) =>

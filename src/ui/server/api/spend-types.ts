@@ -1,4 +1,5 @@
 /** The answer of `GET /api/spend` (`spend.ts`), as the Spend and Efficiency tabs of Metrics read it. */
+import type { WithPull } from "./named-pulls-types.js";
 import type {
   RangeKind,
   SpendReport,
@@ -11,7 +12,8 @@ type SpendWeekView = Omit<SpendWeek, "from"> & {
   from: string;
 };
 
-export interface SpendResponse extends Omit<SpendReport, "weeks"> {
+export interface SpendResponse
+  extends Omit<SpendReport, "weeks" | "expensive"> {
   /** The server's clock when it answered. */
   now: string;
   range: {
@@ -34,6 +36,7 @@ export interface SpendResponse extends Omit<SpendReport, "weeks"> {
   /** Set when the factory's state cannot be read: why. Every number is then of no task. */
   unreadable?: { kind: string; message: string };
   weeks: SpendWeekView[];
+  expensive: (SpendReport["expensive"][number] & WithPull)[];
   /** What each number means, by its id, in the server's words. */
   definitions: Record<string, string>;
 }

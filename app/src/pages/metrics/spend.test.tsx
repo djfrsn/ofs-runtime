@@ -198,15 +198,15 @@ test("a task of the table leads to its page, and its pull request to the forge",
       .getByRole("link", { name: "Keep the cart when a session expires" })
       .getAttribute("href"),
   ).toBe("/storefront-00000001/tasks/t-001");
-  const forge = table.getByRole("link", { name: /^#418/ });
+  const forge = table.getByRole("link", { name: /^Pull request 418, / });
   expect(forge.getAttribute("href")).toBe(
     "https://github.com/example-org/storefront/pull/418",
   );
   expect(forge.getAttribute("rel")).toContain("noreferrer");
-  // A task with a pull request nobody merged says so, and one without says that.
-  expect(card("Most expensive tasks").textContent).toContain(
-    "#433 (opens in a new tab)no merge recorded",
-  );
+  // One that nobody merged is not said to be merged, and a task without one says that.
+  expect(
+    table.queryByRole("link", { name: /^Pull request 433, Open/ }),
+  ).not.toBeNull();
   expect(card("Most expensive tasks").textContent).toContain("No pull request");
 });
 

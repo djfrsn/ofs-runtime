@@ -10,28 +10,25 @@
  * How soon to ask again is decided here, once, for every page: soon while something can change by
  * itself, seldom for an open pull request whose checks have all ended, never for one that is over.
  */
-import { fieldsOf, finiteOf, textOf } from "../../../numbers/payload.js";
-import type { VisitEvent } from "../../../numbers/index.js";
 import type { UiContext } from "../context.js";
 import { readEventBody } from "../event-body.js";
 import { refuseOtherSites } from "../http.js";
 import { hasEnded } from "../pull-checks.js";
-import type { ForgeReading } from "../pull-forge.js";
 import { pullRead, type PullRead } from "../pull-reads.js";
 import type { Route } from "../routes.js";
+import {
+  emptyPulls,
+  foldPulls,
+  heldAgainst,
+  type LoggedPulls,
+  PULL_EVENT_TYPES,
+} from "./pull-log.js";
 import type {
   PullReadFailure,
-  PullReadingView,
   TaskPullRequestsResponse,
   TaskPullRequestView,
 } from "./pull-requests-types.js";
 import { findTask } from "./task.js";
-
-const EVENT_TYPES = [
-  "deliver.pushed",
-  "deliver.pull_request",
-  "output.accepted",
-];
 
 /** While the forge is being asked: how late its answer may come to a page. */
 const ASKING_MS = 250;
@@ -43,77 +40,6 @@ const SOON_MS = 12_000;
 const SELDOM_MS = 60_000;
 /** How long after a push a commit without a check is one whose checks are still to come. */
 const CHECKS_COME_MS = 10 * 60_000;
-
-/** What the task's log says of its pull requests. */
-interface LoggedPulls {
-  /** By address; the one the task delivered to last is last. */
-  pulls: Map<string, number>;
-  /** The commits it pushed, oldest first. */
-  commits: string[];
-  /** When it pushed last, in ms. */
-  pushedAt?: number;
-  /** A stage said that the change landed, and nothing was pushed since. */
-  landed?: { commit?: string };
-}
-
-/** One event of the log. A landing is an accepted result of `merged`, as the numbers read it. */
-function foldPulls(log: LoggedPulls, event: VisitEvent): void {
-  const payload = fieldsOf(event.payload);
-  if (event.type === "output.accepted") {
-    const outputs = fieldsOf(payload["outputs"]);
-    if (outputs["result"] !== "merged") return;
-    const commit = textOf(outputs["commit"]) ?? "";
-    log.landed = commit === "" ? {} : { commit };
-    return;
-  }
-  if (event.type === "deliver.pushed") {
-    const commit = textOf(payload["commit"]);
-    if (commit === undefined) return;
-    log.commits.push(commit);
-    log.pushedAt = Date.parse(event.time) || 0;
-    delete log.landed;
-    return;
-  }
-  const url = textOf(payload["url"]);
-  const number = finiteOf(payload["number"]);
-  if (event.type !== "deliver.pull_request") return;
-  if (url === undefined || number === undefined) return;
-  log.pulls.delete(url);
-  log.pulls.set(url, number);
-}
-
-/**
- * The forge's reading held against the commits the task pushed, and the one it `landed` as: a
- * direct landing moves the pull request's branch to that one, so it has a run of the pull
- * request's checks too, skipped as a rule. Where the commit has others, those say how it stands.
- */
-function heldAgainst(
-  { head, unreadGoing: _, landedChecks, ...reading }: ForgeReading,
-  commits: readonly string[],
-  landed: string | undefined,
-): PullReadingView {
-  const pushed = commits.at(-1);
-  // The forge itself knows a newer commit than the one its checks are of.
-  if (head !== reading.commit)
-    return {
-      ...reading,
-      standing: "behind",
-      pushed: head,
-      checks: [],
-      unread: 0,
-    };
-  if (reading.commit === landed)
-    return {
-      ...reading,
-      standing: "current",
-      checks: landedChecks.length > 0 ? landedChecks : reading.checks,
-    };
-  if (pushed === undefined || pushed === reading.commit)
-    return { ...reading, standing: "current" };
-  return commits.includes(reading.commit)
-    ? { ...reading, standing: "behind", pushed, checks: [], unread: 0 }
-    : { ...reading, standing: "other", pushed };
-}
 
 const FAILURE_MS = {
   offline: SOON_MS,
@@ -191,8 +117,10 @@ export const routes: Route[] = [
       // It starts a program, so no page of another site may have a browser ask for it.
       refuseOtherSites(res.req);
       const { store, task } = findTask(ctx, params["task"] ?? "");
-      const log: LoggedPulls = { pulls: new Map(), commits: [] };
-      for (const row of store.rawTaskEvents(task.id, { types: EVENT_TYPES })) {
+      const log = emptyPulls();
+      for (const row of store.rawTaskEvents(task.id, {
+        types: PULL_EVENT_TYPES,
+      })) {
         const event = readEventBody(row.body);
         if (event !== undefined) foldPulls(log, event);
       }

@@ -3,6 +3,14 @@ import type {
   TaskRowView,
   TasksResponse,
 } from "../../../../src/ui/server/api-types.ts";
+import {
+  FAILED,
+  FROM_THE_LOG,
+  LONG_PULL,
+  MERGED,
+  READY,
+  RUNNING,
+} from "../../data/made-up-pulls.ts";
 import { madeUpMatches } from "../../data/made-up-matches.ts";
 import { madeUpCost, madeUpId, minutesAgo } from "../../data/made-up.ts";
 import { LONG, UNBROKEN } from "../../kit/samples.ts";
@@ -74,6 +82,7 @@ export const EACH: TaskRowView[] = [
     retryDueAt: minutesAgo(-3),
     waiting: "landing: 2 checks of the pull request are not done",
     cost: madeUpCost(1.05),
+    pull: RUNNING,
     startedBy: byIssues,
   }),
   task("review", 2 * HOUR, {
@@ -81,6 +90,7 @@ export const EACH: TaskRowView[] = [
     title: "Keep more than one address for a buyer",
     stage: "wait-for-review",
     cost: atLeast(6.2),
+    pull: READY,
     rework: 2,
     startedBy: byIssues,
   }),
@@ -89,6 +99,7 @@ export const EACH: TaskRowView[] = [
     title: "Export orders as a spreadsheet",
     stage: "implement",
     cost: madeUpCost(1.48),
+    pull: FROM_THE_LOG,
     rework: 1,
     startedBy: byIssues,
   }),
@@ -105,6 +116,7 @@ export const EACH: TaskRowView[] = [
     stage: "deliver",
     finishedAt: minutesAgo(HOUR),
     cost: madeUpCost(3.4),
+    pull: MERGED,
   }),
   task("failed", DAY + HOUR, {
     name: "image-resize",
@@ -114,6 +126,7 @@ export const EACH: TaskRowView[] = [
     finishedAt: minutesAgo(DAY),
     failureReason: "the check unit-tests failed 3 times",
     cost: madeUpCost(2.31),
+    pull: FAILED,
     rework: 2,
   }),
   task("resolved", 3 * DAY, {
@@ -259,6 +272,7 @@ export const LONG_NAMES = answers(
     EACH.map((one, at) => ({
       ...one,
       name: at % 2 === 0 ? UNBROKEN : LONG,
+      ...(at % 2 === 0 && { pull: LONG_PULL }),
       ...(one.stage !== undefined && { stage: UNBROKEN }),
       startedBy: { kind: "trigger", automation: UNBROKEN, key: LONG },
       cost: madeUpCost(12_345.67, { notReported: 1 }),

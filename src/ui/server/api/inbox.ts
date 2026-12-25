@@ -49,6 +49,7 @@ import {
   whoAnswered,
   startedTask,
 } from "./inbox-history.js";
+import { pullOf } from "./named-pulls.js";
 import { waitingNearMatches } from "./near-matches.js";
 import { findTask } from "./task.js";
 
@@ -151,8 +152,8 @@ function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
     const startedBy = ({ taskId }: { taskId: string }) =>
       startOf(index.task(taskId));
     for (const gate of answerableGates(store))
-      open.push(
-        openGateView(
+      open.push({
+        ...openGateView(
           store,
           gateSummary(
             entry,
@@ -163,11 +164,13 @@ function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
           ),
           startedBy(gate),
         ),
-      );
+        ...pullOf(ctx, index, gate.taskId),
+      });
     for (const gate of store.listGates({ status: "answered" }))
-      all.push(
-        historyView(answeredView(ctx, entry, store, gate), startedBy(gate)),
-      );
+      all.push({
+        ...historyView(answeredView(ctx, entry, store, gate), startedBy(gate)),
+        ...pullOf(ctx, index, gate.taskId),
+      });
   }
   open.sort((a, b) => a.openedAt.localeCompare(b.openedAt));
   const answered = all.filter((gate) => inHistory(gate, query, now));

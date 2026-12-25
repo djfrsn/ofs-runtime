@@ -43,6 +43,35 @@
   transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
 }
 
+/* The pull request stands over the end of the row, in a room the row's own words leave free. */
+.ofs-long[data-pulls="true"] .ofs-long-link {
+  padding-inline-end: calc(
+    var(--ofs-size-long-pull) +
+    var(--ofs-size-long-fact-gap) +
+    var(--ofs-space-3)
+  );
+}
+
+.ofs-long-pull {
+  position: absolute;
+  display: flex;
+  width: var(--ofs-size-long-pull);
+  align-items: center;
+  inset: 0 var(--ofs-space-3) var(--ofs-border-width) auto;
+  pointer-events: none;
+}
+
+.ofs-long-pull > * {
+  min-width: 0;
+  flex: 0 1 auto;
+  pointer-events: auto;
+}
+
+.ofs-long-pull .ofs-pull-named:first-child {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
 /* What waits on a person is seen before it is read. */
 .ofs-long-link[data-mark="waiting"] {
   background: var(--ofs-status-warn-row);
@@ -152,7 +181,10 @@
   white-space: nowrap;
 }
 
-.ofs-long-link:not([data-mark="waiting"]):is(:hover, [data-force="hover"] *) {
+.ofs-long-link:not([data-mark="waiting"]):is(
+  .ofs-long-one:hover > *,
+  [data-force="hover"] *
+) {
   background: var(--ofs-surface-row);
 }
 
@@ -189,6 +221,20 @@
 
   .ofs-long-cost {
     min-width: 0;
+  }
+
+  .ofs-long[data-pulls="true"] .ofs-long-link {
+    padding-inline-end: var(--ofs-space-3);
+  }
+
+  /* Under the facts, where they begin. */
+  .ofs-long .ofs-long-one[data-pull="true"] > .ofs-long-link {
+    padding-block-end: calc(var(--ofs-size-hit) + var(--ofs-space-3));
+  }
+
+  .ofs-long-pull {
+    width: auto;
+    inset: auto auto var(--ofs-space-2) var(--ofs-space-2);
   }
 
   .ofs-long-age {

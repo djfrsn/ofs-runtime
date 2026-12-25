@@ -46,21 +46,21 @@ const counts = (name: string) =>
     .getAllByRole("listitem")
     .map((one) => one.textContent);
 const needs = () => screen.getByRole("list", { name: "What waits on you" });
+/** The links of the rows, without those of their pull requests. */
+const rowLinks = () =>
+  within(needs()).getAllByRole("link", { name: /^(?!Pull request )/ });
 const rows = () =>
-  within(needs())
-    .getAllByRole("link")
-    .map((row) => ({
-      to: row.getAttribute("href"),
-      name: row.querySelector(".ofs-rows-text")?.textContent,
-      title: row.querySelector(".ofs-rows-text")?.getAttribute("title"),
-      mark: row.firstElementChild?.firstElementChild?.getAttribute(
-        "data-state",
-      ),
-      facts: [...(row.querySelector(".ofs-rows-facts")?.children ?? [])].map(
-        (fact) => fact.textContent,
-      ),
-      button: row.parentElement?.querySelector("button")?.textContent,
-    }));
+  rowLinks().map((row) => ({
+    to: row.getAttribute("href"),
+    name: row.querySelector(".ofs-rows-text")?.textContent,
+    title: row.querySelector(".ofs-rows-text")?.getAttribute("title"),
+    mark: row.firstElementChild?.firstElementChild?.getAttribute("data-state"),
+    facts: [...(row.querySelector(".ofs-rows-facts")?.children ?? [])].map(
+      (fact) => fact.textContent,
+    ),
+    button: row.parentElement?.querySelector("button:not(.ofs-pull-count)")
+      ?.textContent,
+  }));
 
 test.each([
   [
@@ -152,7 +152,7 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
   );
   // The two that are not built are off; the retry works.
   const off = within(needs())
-    .getAllByRole("button")
+    .getAllByRole("button", { name: /^(?!.*checks passed)/ })
     .map((button) => button.getAttribute("aria-disabled"));
   expect(off).toEqual(["true", null, "true"]);
 });
@@ -426,9 +426,9 @@ test("a gate that opens waits also while the pointer is at a button under the li
 
 test("a gate that opens waits while the keyboard goes from row to row, until it leaves the list", async () => {
   const { openGates } = await open("one-of-each");
-  const [first, second] = within(needs()).getAllByRole("link");
+  const [first, second] = rowLinks();
   if (first === undefined || second === undefined) throw new Error("no rows");
-  const count = () => within(needs()).getAllByRole("link").length;
+  const count = () => rowLinks().length;
   act(() => first.focus());
   act(() => openGates(1));
   await pass();

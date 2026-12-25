@@ -74,6 +74,7 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "long-rows",
     surfaces: PAPER,
+    live: true,
     states: [
       "Rest",
       "Hover",
@@ -85,6 +86,7 @@ export const SECTIONS: DrawnSection[] = [
       "Pointed at, complete",
       "Pointed at, failed",
       "Pointed at, its name cut",
+      "Pull requests",
       "Two thousand rows",
     ],
     once: "Two thousand rows",
@@ -92,11 +94,13 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "board",
     surfaces: PAPER,
+    live: true,
     states: [
       ...touched("columns and strips"),
       "every column empty",
       "a link to the rest",
       "long text",
+      "pull requests",
     ],
   },
   {

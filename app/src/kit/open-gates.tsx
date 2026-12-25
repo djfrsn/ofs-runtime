@@ -9,6 +9,7 @@ import { Button } from "./button.tsx";
 import { agoText, timeText } from "./format.ts";
 import "./open-gates.css";
 import { addressOf, type Place } from "./place.ts";
+import { PullNamed, type ShownPull } from "./pull-mark.tsx";
 
 export interface OpenGate {
   readonly id: string;
@@ -22,6 +23,8 @@ export interface OpenGate {
   readonly gate: string;
   /** What the gate asks, as it was written: text, never markup. */
   readonly question: string;
+  /** The pull request of its task, which leads to the forge. */
+  readonly pull?: ShownPull | undefined;
   /** When the gate opened. */
   readonly at: string;
 }
@@ -50,10 +53,13 @@ function Card(props: {
   readonly answering: Answering | undefined;
 }) {
   const { gate, answering } = props;
+  const pull = gate.pull !== undefined && <PullNamed pull={gate.pull} />;
+  const pulled = gate.pull !== undefined || undefined;
   if (answering === undefined)
     return (
-      <li>
+      <li className="ofs-waits-place" data-pull={pulled}>
         <Leading {...props} />
+        {pull}
       </li>
     );
   const open = answering.open === gate.id;
@@ -61,8 +67,9 @@ function Card(props: {
   return (
     <li>
       <div className="ofs-waits-card" data-open={open}>
-        <div className="ofs-waits-row">
+        <div className="ofs-waits-row ofs-waits-place" data-pull={pulled}>
           <Leading {...props} />
+          {pull}
           <Button
             size="row"
             aria-expanded={open}

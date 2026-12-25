@@ -1,5 +1,7 @@
 /* Layer 3, for one part: what `kit/long-rows.css` alone uses. */
 :root {
+  /* The mark of a pull request with its number, and its checks, to the end of the row. */
+  --ofs-size-long-pull: 156px;
   /* A row's name, and at its end what it cost and how old it is. */
   --ofs-text-long-name: 400 0.90625rem / 1.5 var(--ofs-font-sans); /* 14.5px */
   --ofs-text-long-figure:

@@ -124,7 +124,15 @@
 }
 
 .ofs-board-cards > li {
+  position: relative;
   min-width: 0;
+}
+
+/* The pull request stands under the facts, over room the card leaves free: a link holds no link. */
+.ofs-board-pull {
+  position: absolute;
+  display: flex;
+  inset: auto auto var(--ofs-space-1) var(--ofs-size-board-pull-in);
 }
 
 .ofs-board-card {
@@ -137,6 +145,10 @@
   cursor: pointer;
   text-decoration: none;
   transition: border-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+[data-pull="true"] > .ofs-board-card {
+  padding-block-end: calc(var(--ofs-size-hit) + var(--ofs-space-2));
 }
 
 /* What waits on a person is seen before it is read. */

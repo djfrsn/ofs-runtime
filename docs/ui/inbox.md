@@ -34,6 +34,9 @@ The Dashboard's Inbox is wider on purpose: everything that waits on a person, ov
   ([Answering in the card](#answering-in-the-card)). With none it says **Nothing waiting on you**. **Gate** and **Started by**
   narrow the cards too, and the tab counts what they leave; a filter that leaves none says how many
   gates wait and has **Clear the filters**.
+  Under the words of a card (on a phone over them) stands the pull request of its task, and in a row of
+  **Answered** after the task's name
+  ([Pull requests in a list](../ui.md#pull-requests-in-a-list)).
 - **Answered**: one card, newest answer first. A row has the mark of a gate, the gate's name, the
   task's name as a link to the task, and a chip where the task was not started by a person by hand:
   **Agent session** where the log says an agent created it (with the agent's name after a point

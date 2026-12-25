@@ -31,6 +31,12 @@ import {
   STEP_IN_EVENT_TYPES,
   type StepInFacts,
 } from "./api/step-in-facts.js";
+import {
+  emptyPulls,
+  foldPulls,
+  type LoggedPulls,
+  PULL_EVENT_TYPES,
+} from "./api/pull-log.js";
 import { readEventBody } from "./event-body.js";
 
 /** What the index reads of a `turn.completed` payload: the usage, whatever its shape. */
@@ -38,7 +44,8 @@ const turnPayload = z.object({ usage: z.unknown().optional() }).catch({});
 
 /**
  * Every event type the index folds: the numbers of each task and stage, who answered each gate,
- * what was done to a task from outside the factory, and what became of its guarantees.
+ * what was done to a task from outside the factory, what became of its guarantees, and its pull
+ * requests.
  */
 const INDEX_EVENT_TYPES: readonly string[] = [
   ...new Set([
@@ -48,6 +55,7 @@ const INDEX_EVENT_TYPES: readonly string[] = [
     ...STEP_IN_EVENT_TYPES,
     ...FINDINGS_EVENT_TYPES,
     ...NEAR_MATCH_EVENTS,
+    ...PULL_EVENT_TYPES,
   ]),
 ];
 
@@ -65,6 +73,9 @@ export class FactoryIndex {
   readonly guarantees = new Map<string, GuaranteeRow>();
   /** The near match of a task that waits or was confirmed, by task id; no entry for any other. */
   readonly nearMatches = new Map<string, NearMatchFacts>();
+
+  /** What a task's log says of its pull requests, by task id; no entry where it delivered nothing. */
+  readonly pulls = new Map<string, LoggedPulls>();
 
   private readonly store: Store;
 
@@ -102,6 +113,7 @@ export class FactoryIndex {
     if (!foldNearMatch(this.nearMatches, taskId, event))
       foldStepIn(this.stepIns, taskId, event);
     foldFindings(this.guarantees, taskId, event);
+    this.foldPull(type, taskId, event);
     let facts = this.facts.get(taskId);
     if (!facts) {
       facts = emptyFacts(taskId);
@@ -119,6 +131,14 @@ export class FactoryIndex {
         usage: turnPayload.parse(event.payload).usage,
       });
     }
+  }
+
+  /** Only a delivery begins an entry: a landing or a merge alone names no pull request. */
+  private foldPull(type: string, taskId: string, event: NumbersEvent): void {
+    if (!PULL_EVENT_TYPES.includes(type)) return;
+    const log = this.pulls.get(taskId) ?? emptyPulls();
+    foldPulls(log, event);
+    if (type.startsWith("deliver.")) this.pulls.set(taskId, log);
   }
 
   get seq(): number {

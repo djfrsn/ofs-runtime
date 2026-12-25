@@ -5,6 +5,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import { StartedBy } from "../../data/start.ts";
+import { NamedPull } from "../../data/pulls.ts";
 import { LooksFinishedList } from "../../data/near-match.ts";
 import {
   type Ask,
@@ -20,6 +21,7 @@ const Task = z.object({
   ticket: z.string().optional(),
   name: z.string().optional(),
   startedBy: StartedBy,
+  pull: NamedPull,
 });
 
 const Cost = z.object({

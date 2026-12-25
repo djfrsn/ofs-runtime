@@ -608,6 +608,31 @@ makes of something outside this machine without being asked to.
 A machine without `gh`, without a sign-in or without a network has the whole page; the card says
 which of these it is, and keeps what it read last, marked with its age.
 
+### Pull requests in a list
+
+Where a list names the pull request of a task (Tasks and its board, All tasks, the Inbox, the
+Dashboard, the most expensive tasks of Metrics) it is one mark with the number, and beside it the
+checks as a ring and a count (`app/src/kit/pull-mark.tsx`).
+
+- **The mark** says by its shape or the sign at its corner, and by its colour, that it is a draft,
+  open, open with checks running, open with a failed check, ready to merge (every check that was read
+  passed, and all were read), merged or closed. Pointed at, or with the focus of the keyboard, it
+  shows a card: the state, the title, the branch and its target, the lines and files; Escape closes
+  it. What is not known is left out. A press opens the pull request on its forge.
+- **The checks** are as wide for two as for thirteen. The count is of those that passed, in the colour
+  of the worst; a skipped check is in the list and not in the count. Pointed at, focused or pressed it lists every check
+  with how it stands and how long it took.
+- **Where it comes from.** `pull` of a row of `/api/tasks`, `/api/overview`, `/api/inbox` and
+  `/api/spend`: the last pull request the task's log says it delivered, as the factory's index has
+  folded it, and the last reading the task's own page had made, while this server keeps it. No list
+  asks the forge and none makes a read of its own for it, so a pull request nobody has looked at since
+  the server started has its number, the state its log knows and its branches alone.
+- **How old it is.** The card of a draft or an open one says "As of 3h ago" when what is known is a
+  minute old or more: one that was merged by hand on the forge stays open here until its task's page
+  is opened, or the task's log says it landed or was found merged. A minute after they were read,
+  checks that were under way are only counted, as not read; one that had ended still says how. The
+  lines and files are left out once the task has delivered again.
+
 ### Acting from the page
 
 The control room (`ofs ui`, `ofs start --serve`) answers a gate, starts a task, gives a person's commands for one task

@@ -11,6 +11,7 @@ import { FileChecks, FileFindings } from "../../kit/file-view.tsx";
 import { Row, Stack } from "../../kit/layout.tsx";
 import { Link } from "../../kit/link.tsx";
 import { Notice } from "../../kit/notice.tsx";
+import { PullMark } from "../../kit/pull-mark.tsx";
 import { Text } from "../../kit/text.tsx";
 import { useServices } from "../../shell/services.ts";
 import {
@@ -80,6 +81,18 @@ function Checked({ checked }: { readonly checked: CheckedData }) {
   );
 }
 
+/** The pull request that was just opened, by its mark where its address says its number. */
+function Opened({ url }: { readonly url: string }) {
+  const number = /\/pull\/(\d+)$/.exec(url)?.[1];
+  return number === undefined ? (
+    <Link text="Open the pull request" to={{ kind: "outside", url }} />
+  ) : (
+    <Row>
+      <PullMark pull={{ number: Number(number), state: "open", url }} />
+    </Row>
+  );
+}
+
 function Published({ published }: { readonly published: PublishedData }) {
   return (
     <Stack gap="small">
@@ -93,10 +106,7 @@ function Published({ published }: { readonly published: PublishedData }) {
         ]}
       />
       {published.pullRequest !== undefined && (
-        <Link
-          text="Open the pull request"
-          to={{ kind: "outside", url: published.pullRequest }}
-        />
+        <Opened url={published.pullRequest} />
       )}
       {published.note !== undefined && <Notice text={published.note} />}
     </Stack>

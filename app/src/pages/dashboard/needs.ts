@@ -1,5 +1,6 @@
 /** What waits for a person, over all factories, as the rows of one list. */
 import type { LinkRow } from "../../kit/link-list.tsx";
+import { type NamedPullData, shownPull } from "../../data/pulls.ts";
 import { startWord } from "../../data/start.ts";
 import { taskAddress } from "../../shell/address.ts";
 import type { DashboardData } from "./reads.ts";
@@ -18,6 +19,7 @@ interface Named {
   readonly ticket?: string | undefined;
   readonly title: string;
   readonly startedBy?: Task["startedBy"];
+  readonly pull?: NamedPullData | undefined;
 }
 
 /** What a hold waits for. The server's own sentence names the task and the command first. */
@@ -36,7 +38,7 @@ function failedFor({ stage, failureReason }: Task): string {
  * What every row has. The task goes by its name alone, or by the key people report it by, or by the
  * first line of its request; the name, the key and the id are all in the title.
  */
-function taskOf(id: string, task: Named) {
+function taskOf(id: string, task: Named, now: string) {
   const { factory, name, ticket, title } = task;
   const text = [name, ticket, title, id].find((word) => word) ?? id;
   return {
@@ -44,6 +46,7 @@ function taskOf(id: string, task: Named) {
     text,
     title: [...new Set([text, ticket, id])].filter((word) => word).join(" · "),
     start: startWord(task.startedBy),
+    pull: shownPull(task.pull, now),
     of: factory.name,
   } as const;
 }
@@ -59,6 +62,7 @@ const startOf = ({ at }: LinkRow) => Date.parse(at ?? "") || 0;
  * task may both have an open gate and be held.
  */
 export function needsOf({
+  now,
   gates,
   failed,
   held = [],
@@ -68,7 +72,7 @@ export function needsOf({
   const asked = new Set(looksFinished.map(whose));
   const rows: NeedRow[] = [
     ...gates.map((gate) => ({
-      ...taskOf(gate.taskId, { ...gate, title: gate.taskTitle }),
+      ...taskOf(gate.taskId, { ...gate, title: gate.taskTitle }, now),
       id: gate.id,
       state: "warn" as const,
       word: "Waiting on you",
@@ -82,7 +86,7 @@ export function needsOf({
     ...failed
       .filter((task) => task.resolved === undefined && !asked.has(whose(task)))
       .map((task) => ({
-        ...taskOf(task.id, task),
+        ...taskOf(task.id, task, now),
         id: `failed-${task.id}`,
         state: "fail" as const,
         word:
@@ -95,7 +99,7 @@ export function needsOf({
         failed: task,
       })),
     ...held.map((task) => ({
-      ...taskOf(task.id, task),
+      ...taskOf(task.id, task, now),
       id: `held-${task.id}`,
       state: "held" as const,
       word: "Held",

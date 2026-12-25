@@ -2,6 +2,7 @@
  * The tasks of the answer as the rows of the list: which tab each is under, what its row says, and
  * which of them are shown for the filters. Pure, so each rule is tested alone.
  */
+import { shownPull } from "../../data/pulls.ts";
 import { startKey, startWord } from "../../data/start.ts";
 import { moneyText, timeText } from "../../kit/format.ts";
 import type { LongRow } from "../../kit/long-rows.tsx";
@@ -279,6 +280,7 @@ function listed(task: TaskData, data: TasksData, every: boolean): Listed {
     key: ticket === text ? undefined : ticket,
     ...said,
     start: startWord(task.startedBy),
+    pull: shownPull(task.pull, data.now),
     cost: cost.text,
     at: task.createdAt,
     ...(stepIns !== undefined && { stepIns }),
