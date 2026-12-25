@@ -45,3 +45,17 @@ has a consistent flavour, because the same steps, checks and reviews made it.
 Where it shows: a factory is files in a folder: its blueprint, stages, workers, checks and gates
 ([`architecture.md`](architecture.md)); a machine holds as many factories as you register, and
 one can be read from a branch ([`config.md`](config.md)).
+
+## Provability
+
+When you control the data and can see the whole process, you can prove what works. That is what
+makes feedback loops possible: the factory proposes a change to itself, tries it, and shows from
+its own record whether the change made it better.
+
+*The owner, 2026-12-25. He called it another way of thinking about [Analytics](#analytics).*
+
+Where it shows: every stage's turns, checks and answers are in the log
+([`principles.md`](principles.md#observable)); proofs and the evidence sheet show that a change
+does what was asked ([`proof.md`](proof.md)); scorers and benchmarks compare one version of a
+factory with another ([`measure.md`](measure.md), [`benchmarks.md`](benchmarks.md)); proposals to
+change the factory are made from repeated problems in the log ([`improve.md`](improve.md)).
