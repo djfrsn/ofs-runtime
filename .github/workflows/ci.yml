@@ -46,9 +46,10 @@ jobs:
           if [ "$behind" = 0 ]; then echo "landed=true" >> "$GITHUB_OUTPUT"; fi
 
   # The gate on Linux (docs/quality.md) in parts that run side by side: everything of
-  # `npm run check` but the root tests here, the root tests on three runners in `linux-tests`,
-  # their time and coverage as one suite in `linux-report`. `test` gathers the three. They
-  # run on a push to main as well: the watch on main reads their result there.
+  # `npm run check` but the tests here and in `linux-app`, the root tests on three runners in
+  # `linux-tests`, their time and coverage as one suite in `linux-report`, the page's tests on two
+  # in `linux-app-tests`. `test` gathers them all. They run on a push to main as well: the watch on
+  # main reads their result there.
   linux-checks:
     needs: landed
     if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
@@ -71,18 +72,91 @@ jobs:
         if: always()
         run: npm run test:floor
 
-  # The app package's check: types, lint, unused code, format, its tests, its floor and its build.
-  # Apart from `linux-checks`, where it was four of that job's five minutes.
-  linux-app:
+  # The page's tests with coverage, their files dealt to two runners by the time each took on CI, as
+  # those of `linux-tests` are (app/vitest.config.ts, test/weights/app-linux.json). `linux-app` holds
+  # the two together to the floor.
+  linux-app-tests:
     needs: landed
     if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - name: The app package's check
-        run: npm run check:app
+      - name: Page tests
+        run: npm --prefix app run test:coverage -- --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=blob --reporter=json --outputFile.json=vitest-report.json
+        timeout-minutes: 4
+      # For the weights that deal the files (docs/quality.md).
+      - name: Keep the shard's report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-report-app-linux-${{ matrix.shard }}
+          path: app/vitest-report.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
+      - name: Keep the shard's coverage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-blob-app-linux-${{ matrix.shard }}
+          path: app/.vitest/blob
+          include-hidden-files: true
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 1
+
+  # The rest of the app package's check (`check:app`): types, lint, unused code, format, its floor
+  # and its build, and the coverage of its tests as one. It runs whatever became of the shards, and
+  # after them, so that one runner does both.
+  linux-app:
+    needs: [landed, linux-app-tests]
+    if: always() && needs.landed.outputs.landed != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      # One step for each part, so that one failure does not hide the next.
+      - name: Type check
+        if: always()
+        run: npm --prefix app run typecheck
+      - name: Lint
+        if: always()
+        run: npm --prefix app run lint
+      - name: Unused code
+        if: always()
+        run: npm --prefix app run unused
+      - name: Format check
+        if: always()
+        run: npm --prefix app run format:check
+      - name: The page's gate rejects what it exists to reject
+        if: always()
+        run: npm --prefix app run test:floor
+      - name: Build
+        if: always()
+        run: npm --prefix app run build
+      # Each runner covered half of the page. Together they must meet the floor of
+      # app/vitest.config.ts, which no runner was held to alone.
+      - name: Fetch the coverage of the shards
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'vitest-blob-app-linux-*' --dir shard-blobs
+          mkdir -p app/.vitest/blob
+          mv shard-blobs/*/*.json app/.vitest/blob/
+      - name: Coverage of the page's whole suite against its floor
+        if: always()
+        run: npm --prefix app run test:coverage -- --merge-reports --reporter=default
 
   # The root tests with coverage, their files dealt to three runners by the time each took on
   # CI (test/helpers/shards-by-time.ts, test/weights/linux.json). A runner alone covers part of
@@ -176,7 +250,7 @@ jobs:
   # The required check `test`: the gate on Linux. It fails when a part failed, was cancelled, was ended
   # at its ceiling or did not run.
   test:
-    needs: [landed, linux-checks, linux-app, linux-tests, linux-report]
+    needs: [landed, linux-checks, linux-app-tests, linux-app, linux-tests, linux-report]
     if: always() && needs.landed.outputs.landed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 11
@@ -184,10 +258,11 @@ jobs:
       - name: Require every part
         env:
           LINUX_CHECKS_RESULT: ${{ needs.linux-checks.result }}
+          LINUX_APP_TESTS_RESULT: ${{ needs.linux-app-tests.result }}
           LINUX_APP_RESULT: ${{ needs.linux-app.result }}
           LINUX_TESTS_RESULT: ${{ needs.linux-tests.result }}
           LINUX_REPORT_RESULT: ${{ needs.linux-report.result }}
-        run: test "$LINUX_CHECKS_RESULT" = success && test "$LINUX_APP_RESULT" = success && test "$LINUX_TESTS_RESULT" = success && test "$LINUX_REPORT_RESULT" = success
+        run: test "$LINUX_CHECKS_RESULT" = success && test "$LINUX_APP_TESTS_RESULT" = success && test "$LINUX_APP_RESULT" = success && test "$LINUX_TESTS_RESULT" = success && test "$LINUX_REPORT_RESULT" = success
 
   # The deterministic gate on Windows, in parts that run side by side as on Linux. No browser
   # tests. Here everything but the root tests, each part as its own step so that one failure
@@ -218,10 +293,15 @@ jobs:
         if: always()
         run: npm run build
 
-  # The app package's check on Windows, apart as on Linux.
-  windows-app:
+  # The page's tests on two runners, as on Linux (test/weights/app-windows.json). In bash, as every
+  # step here that passes flags through npm: PowerShell may take the `--` before them for its own.
+  windows-app-tests:
     needs: landed
     if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: windows-latest
     timeout-minutes: 7
     steps:
@@ -229,8 +309,80 @@ jobs:
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - name: The app package's check
-        run: npm run check:app
+      - name: Page tests
+        shell: bash
+        run: npm --prefix app run test:coverage -- --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=blob --reporter=json --outputFile.json=vitest-report.json
+        timeout-minutes: 5
+      # For the weights that deal the files (docs/quality.md).
+      - name: Keep the shard's report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-report-app-windows-${{ matrix.shard }}
+          path: app/vitest-report.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 14
+      - name: Keep the shard's coverage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-blob-app-windows-${{ matrix.shard }}
+          path: app/.vitest/blob
+          include-hidden-files: true
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 1
+
+  # The rest of the app package's check, as on Linux. Coverage names files by their paths, so that
+  # of a Windows runner is read on Windows.
+  windows-app:
+    needs: [landed, windows-app-tests]
+    if: always() && needs.landed.outputs.landed != 'true'
+    runs-on: windows-latest
+    timeout-minutes: 7
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      # One step for each part, so that one failure does not hide the next.
+      - name: Type check
+        if: always()
+        run: npm --prefix app run typecheck
+      - name: Lint
+        if: always()
+        run: npm --prefix app run lint
+      - name: Unused code
+        if: always()
+        run: npm --prefix app run unused
+      - name: Format check
+        if: always()
+        run: npm --prefix app run format:check
+      - name: The page's gate rejects what it exists to reject
+        if: always()
+        run: npm --prefix app run test:floor
+      - name: Build
+        if: always()
+        run: npm --prefix app run build
+      # Each runner covered half of the page. Together they must meet the floor of
+      # app/vitest.config.ts, which no runner was held to alone.
+      - name: Fetch the coverage of the shards
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'vitest-blob-app-windows-*' --dir shard-blobs
+          mkdir -p app/.vitest/blob
+          mv shard-blobs/*/*.json app/.vitest/blob/
+      - name: Coverage of the page's whole suite against its floor
+        if: always()
+        shell: bash
+        run: npm --prefix app run test:coverage -- --merge-reports --reporter=default
 
   # The root tests on six runners, their files dealt by the time each took on CI
   # (test/helpers/shards-by-time.ts, test/weights/windows.json). `windows-report` holds the six
@@ -326,7 +478,7 @@ jobs:
   # The required check `test-windows`: the gate on Windows. It fails when a part failed, was cancelled, was ended
   # at its ceiling or did not run.
   test-windows:
-    needs: [landed, windows-checks, windows-app, windows-tests, windows-report]
+    needs: [landed, windows-checks, windows-app-tests, windows-app, windows-tests, windows-report]
     if: always() && needs.landed.outputs.landed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 1
@@ -334,7 +486,35 @@ jobs:
       - name: Require every part
         env:
           WINDOWS_CHECKS_RESULT: ${{ needs.windows-checks.result }}
+          WINDOWS_APP_TESTS_RESULT: ${{ needs.windows-app-tests.result }}
           WINDOWS_APP_RESULT: ${{ needs.windows-app.result }}
           WINDOWS_TESTS_RESULT: ${{ needs.windows-tests.result }}
           WINDOWS_REPORT_RESULT: ${{ needs.windows-report.result }}
-        run: test "$WINDOWS_CHECKS_RESULT" = success && test "$WINDOWS_APP_RESULT" = success && test "$WINDOWS_TESTS_RESULT" = success && test "$WINDOWS_REPORT_RESULT" = success
+        run: test "$WINDOWS_CHECKS_RESULT" = success && test "$WINDOWS_APP_TESTS_RESULT" = success && test "$WINDOWS_APP_RESULT" = success && test "$WINDOWS_TESTS_RESULT" = success && test "$WINDOWS_REPORT_RESULT" = success
+
+  # On main, after everything else: warns of each job that used more than 80% of its ceiling, and
+  # writes it to this job's summary (docs/quality.md, "Time is pinned"). No required check needs it,
+  # and it is not to fail the run: a step that fails does not fail the job, nor the job the run.
+  job-times:
+    needs: [landed, test, test-windows]
+    if: always() && github.ref == 'refs/heads/main'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        continue-on-error: true
+      - uses: ./.github/actions/setup
+        continue-on-error: true
+        with:
+          install: false
+      - run: npm ci --ignore-scripts
+        continue-on-error: true
+      - name: Jobs close to their ceiling
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node quality/time.ts jobs

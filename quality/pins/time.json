@@ -6,6 +6,10 @@
     "linux-checks": {
       "minutes": 5
     },
+    "linux-app-tests": {
+      "minutes": 5,
+      "testsMinutes": 4
+    },
     "linux-app": {
       "minutes": 5
     },
@@ -29,6 +33,10 @@
     "windows-checks": {
       "minutes": 7
     },
+    "windows-app-tests": {
+      "minutes": 7,
+      "testsMinutes": 5
+    },
     "windows-app": {
       "minutes": 7
     },
@@ -41,6 +49,9 @@
     },
     "test-windows": {
       "minutes": 1
+    },
+    "job-times": {
+      "minutes": 2
     }
   },
   "suites": {

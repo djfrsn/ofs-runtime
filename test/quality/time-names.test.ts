@@ -121,6 +121,36 @@ it("weights leaves out a file the repository does not hold, and names it", () =>
   ).toEqual({ "test/a.test.ts": 2 });
 });
 
+it.each([
+  [WINDOWS, "app-windows.json"],
+  [LINUX, "app-linux.json"],
+])("weights of the page's tests in %s go to %s", (root, file) => {
+  const repo = temp("repo");
+  const weights = join(repo, "test", "weights");
+  mkdirSync(weights, { recursive: true });
+  mkdirSync(join(repo, "app", "src"), { recursive: true });
+  writeFileSync(join(repo, "app", "src", "a.test.tsx"), "");
+  git(repo, "init", "--quiet");
+  git(repo, "add", ".");
+  const result = {
+    name: `${root}/app/src/a.test.tsx`,
+    startTime: 1,
+    endTime: 2001,
+    assertionResults: [{ status: "passed" }],
+  };
+  const report = JSON.stringify({ testResults: [result] });
+  writeFileSync(join(repo, "report.json"), report);
+  const ran = spawnSync(
+    process.execPath,
+    [join(REPOSITORY, "quality", "time.ts"), "weights", "report.json"],
+    { cwd: repo, encoding: "utf8" },
+  );
+  expect(ran.status, ran.stderr).toBe(0);
+  expect(JSON.parse(readFileSync(join(weights, file), "utf8"))).toEqual({
+    "app/src/a.test.tsx": 2,
+  });
+});
+
 it("a file slow on two systems has one name in the issues, the warnings and the summaries", () => {
   for (const [suite, root] of [
     ["gate-windows", WINDOWS],

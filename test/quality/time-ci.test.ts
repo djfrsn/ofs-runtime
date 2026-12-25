@@ -6,7 +6,9 @@
  * a test step that writes no report, and a suite whose time is no longer checked. Every suite is
  * spread over runners, and a second job holds the reports of all of them against the pins, once.
  * The two required checks, `test` and `test-windows`, only gather: each fails unless every job it
- * needs succeeded. And what `npm run check` chains is what the Linux jobs run, part by part.
+ * needs succeeded. What `npm run check` chains is what the Linux jobs run, part by part, and what
+ * the page's own check chains is what the page's jobs run on each system. A run on main warns of
+ * the jobs that came close to their ceiling, and nothing of that can fail it.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -29,6 +31,11 @@ const REPORTS = {
 } satisfies Record<Suite, string>;
 /** The required checks, which run nothing themselves. */
 const GATES = ["test", "test-windows"] as const;
+/** The job that warns of the jobs close to their ceiling, once the required checks have ended. */
+const TIMES = "job-times";
+const ON_MAIN = "always() && github.ref == 'refs/heads/main'";
+/** A script of the page's package, as CI runs it. */
+const PAGE = "npm --prefix app run ";
 /** An expression of the workflow, as it writes them. */
 const expression = (text: string) => ["$", `{{ ${text} }}`].join("");
 /** A shard's number and how many there are, as the workflow writes them. */
@@ -54,6 +61,7 @@ const Step = z.object({
   run: z.string().optional(),
   if: z.string().optional(),
   "timeout-minutes": z.number().optional(),
+  "continue-on-error": z.boolean().optional(),
   env: z.record(z.string(), z.string()).optional(),
   with: z.record(z.string(), z.unknown()).optional(),
 });
@@ -64,6 +72,7 @@ const Workflow = z.object({
     z.string(),
     z.object({
       "timeout-minutes": z.number().optional(),
+      "continue-on-error": z.boolean().optional(),
       if: z.string().optional(),
       // One job or several: read as a list either way.
       needs: z
@@ -105,7 +114,8 @@ function writesReport(step: z.infer<typeof Step>): boolean {
   const run = step.run ?? "";
   if (step.env?.["OFS_TEST_REPORT"] === REPORT) return run === "npm run check";
   return (
-    run.startsWith("npx vitest run ") &&
+    (run.startsWith("npx vitest run ") ||
+      run.startsWith(`${PAGE}test:coverage -- `)) &&
     run.includes(" --reporter=json ") &&
     run.includes(` --outputFile.json=${REPORT}`)
   );
@@ -128,7 +138,7 @@ describe("the two workflows", () => {
     const suite = [pins.suites.browser.job, REPORTS.browser];
     expect(Object.keys(browser.jobs)).toEqual(suite);
     expect(Object.keys(ci.jobs).toSorted()).toEqual(
-      [LANDED, ...GATES, ...GATES.flatMap(needsOf)].toSorted(),
+      [LANDED, ...GATES, ...GATES.flatMap(needsOf), TIMES].toSorted(),
     );
   });
 });
@@ -162,6 +172,25 @@ describe("the ceilings of the CI jobs", () => {
       // The step ends first, as a failure, so that the steps after it still run.
       expect(testsMinutes, name).toBeLessThan(minutes);
     }
+  });
+});
+
+describe("the jobs close to their ceiling", () => {
+  const command = "node quality/time.ts jobs";
+
+  it("are looked for on main when every other job of the gate has ended, by a job no check needs and that fails nothing, nor does a step of it", () => {
+    expect(needsOf(TIMES)).toEqual([...GATES]);
+    expect(workflow.jobs[TIMES]?.if).toBe(ON_MAIN);
+    expect(workflow.jobs[TIMES]?.["continue-on-error"]).toBe(true);
+    expect(GATES.flatMap(needsOf)).not.toContain(TIMES);
+    const steps = stepsOf(TIMES);
+    expect(steps.at(-1)?.run).toBe(command);
+    for (const step of steps) expect(step["continue-on-error"]).toBe(true);
+  });
+
+  it("are looked for on main where the browser suite's runners are gathered", () => {
+    const step = stepsOf(REPORTS.browser).find(({ run }) => run === command);
+    expect(step).toMatchObject({ if: ON_MAIN, "continue-on-error": true });
   });
 });
 
@@ -283,12 +312,14 @@ describe("the required checks", () => {
   it("gather the other checks, a suite's tests and the job that holds them against the pins", () => {
     expect(needsOf("test")).toEqual([
       "linux-checks",
+      "linux-app-tests",
       "linux-app",
       pins.suites["gate-linux"].job,
       REPORTS["gate-linux"],
     ]);
     expect(needsOf("test-windows")).toEqual([
       "windows-checks",
+      "windows-app-tests",
       "windows-app",
       pins.suites["gate-windows"].job,
       REPORTS["gate-windows"],
@@ -319,17 +350,19 @@ describe("the required checks", () => {
 
 describe("the parts of npm run check", () => {
   const Package = z.object({ scripts: z.record(z.string(), z.string()) });
-  const scripts = Package.parse(JSON.parse(read("package.json"))).scripts;
+  const scriptsOf = (path: string) =>
+    Package.parse(JSON.parse(read(path))).scripts;
+  const scripts = scriptsOf("package.json");
   const parts = (scripts["check"] ?? "").split(" && ");
+  /** The parts that jobs of their own run: the root tests, and the page's check (below). */
+  const apart = ["npm run test:coverage", "npm run check:app"];
 
-  it("each run on Linux: the root tests on the shards, their floor where the shards are one, and every other part as a step of linux-checks or linux-app", () => {
-    expect(parts).toContain("npm run test:coverage");
+  it("each run on Linux: the root tests on the shards, their floor where the shards are one, the page's check in its own jobs, and every other part as a step of linux-checks", () => {
+    for (const part of apart) expect(parts).toContain(part);
     expect(scripts["test:coverage"]).toBe("vitest run --coverage");
-    const runs = ["linux-checks", "linux-app"]
-      .flatMap(stepsOf)
-      .map((step) => step.run ?? "");
+    const runs = stepsOf("linux-checks").map((step) => step.run ?? "");
     expect(runs.filter((run) => run.startsWith("npm run "))).toEqual(
-      parts.filter((part) => part !== "npm run test:coverage"),
+      parts.filter((part) => !apart.includes(part)),
     );
     // A runner alone covers part of the source and is held to no floor; the report job merges
     // the shards' coverage with the floor of vitest.config.ts in force.
@@ -341,4 +374,53 @@ describe("the parts of npm run check", () => {
       "npx vitest run --merge-reports --coverage --reporter=default",
     );
   });
+
+  it.each(["linux", "windows"])(
+    "of the page each run once on %s: its tests on two runners, their floor where the two are one, and every other part as a step there",
+    (system) => {
+      const page = scriptsOf("app/package.json");
+      const chained = (page["check"] ?? "").split(" && ");
+      expect(scripts["check:app"]).toBe("npm --prefix app run check");
+      expect(chained).toContain("npm run test:coverage");
+      expect(page["test:coverage"]).toBe("vitest run --coverage");
+      const tests = `${system}-app-tests`;
+      const whole = `${system}-app`;
+      const ofPage = (job: string) =>
+        stepsOf(job).filter((step) => step.run?.startsWith(PAGE));
+
+      // Each runner takes its share, names what fails in the log and keeps its coverage, passed
+      // or not. It covers part of the page and is held to no floor.
+      expect(workflow.jobs[tests]?.strategy?.matrix.shard).toEqual([1, 2]);
+      expect(ofPage(tests)).toHaveLength(1);
+      const run = ofPage(tests)[0]?.run;
+      expect(run).toContain(`${PAGE}test:coverage -- `);
+      for (const flag of [
+        `--shard=${SHARD}/${SHARDS}`,
+        "--reporter=default",
+        "--reporter=blob",
+      ])
+        expect(run).toContain(` ${flag} `);
+      const kept = stepsOf(tests).find(
+        (step) => step.with?.["path"] === "app/.vitest/blob",
+      );
+      expect(kept?.if).toBe("always()");
+      expect(kept?.with?.["name"]).toBe(`vitest-blob-app-${system}-${SHARD}`);
+
+      // The other parts, then the coverage of both runners with the page's floor in force.
+      expect(needsOf(whole)).toEqual([tests]);
+      expect(ofPage(whole).map((step) => step.run)).toEqual([
+        ...chained
+          .filter((part) => part !== "npm run test:coverage")
+          .map((part) => part.replace(/^npm run /, PAGE)),
+        `${PAGE}test:coverage -- --merge-reports --reporter=default`,
+      ]);
+      for (const step of ofPage(whole)) expect(step.if).toBe("always()");
+      // What fetches the coverage is the step before the last.
+      const fetch = stepsOf(whole).at(-2);
+      expect(fetch?.if).toBe("always()");
+      expect(fetch?.run).toContain(
+        ` --pattern 'vitest-blob-app-${system}-*' --dir shard-blobs`,
+      );
+    },
+  );
 });

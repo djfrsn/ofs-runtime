@@ -23,22 +23,26 @@ another (decisions 570 to 575).
 | Job | Runs | Where |
 | --- | --- | --- |
 | `linux-checks` | Types, format, pins and the floor | One Linux runner |
-| `linux-app` | The app package's check, `check:app` | One Linux runner |
+| `linux-app-tests` | The page's tests with coverage | Two Linux runners |
+| `linux-app` | The rest of the app package's check, `check:app`, and the two runners' coverage as one against the page's floor | One Linux runner |
 | `linux-tests` | The root tests with coverage | Three Linux runners |
 | `linux-report` | The three runners' reports as one against the time pins, and their coverage as one against the floor | One Linux runner |
-| **`test`** | Nothing itself: it fails unless the four above succeeded | Required check |
+| **`test`** | Nothing itself: it fails unless the five above succeeded | Required check |
 | `windows-checks` | Types, format, pins, the floor and the build | One Windows runner |
-| `windows-app` | The app package's check, `check:app` | One Windows runner |
+| `windows-app-tests` | The page's tests with coverage | Two Windows runners |
+| `windows-app` | The rest of the app package's check, `check:app`, and the two runners' coverage as one against the page's floor | One Windows runner |
 | `windows-tests` | The root tests | Six Windows runners |
 | `windows-report` | The six runners' reports as one against the time pins | One Linux runner |
-| **`test-windows`** | Nothing itself: it fails unless the four above succeeded | Required check |
+| **`test-windows`** | Nothing itself: it fails unless the five above succeeded | Required check |
+| `job-times` | On main only, after the rest: warns of the jobs close to their ceiling ([below](#time-is-pinned)) | One Linux runner |
 
 **The required checks only gather.** `test` and `test-windows` are the names the repository's
 rules require, and each has one step: every job it needs must have ended as a success. A part that
 failed, was cancelled, was ended at its ceiling or did not run fails the check; a check that was
 itself skipped would count as passed, so both run whatever became of their parts.
 `test/quality/time-ci.test.ts` holds the workflow to this, and to running every part that
-`npm run check` chains: a part added to the script and to neither `linux-checks` nor `linux-app` fails there.
+`npm run check` chains: a part added to the script and not to `linux-checks` fails there, and so does
+one added to the page's own `check` and not to both `linux-app` and `windows-app`.
 
 **The setup is written once.** Node, npm's cache and the two installs are the action
 `.github/actions/setup`, which every job that checks the repository out uses next, in every
@@ -60,13 +64,25 @@ gh run download <run> -n vitest-report-gate-windows -D reports/<run>
 node quality/time.ts weights reports/<run>/vitest-report.json
 ```
 
+The page's tests are dealt the same way by `app/vitest.config.ts`, with
+`test/weights/app-linux.json` and `test/weights/app-windows.json`. No job makes one report of
+theirs, so that is a step of its own when their weights are written again:
+
+```sh
+gh run download <run> -p 'vitest-report-app-linux-*' -D reports/<run>
+node quality/time.ts merge vitest-report.json reports/<run>/*/vitest-report.json
+node quality/time.ts weights vitest-report.json
+```
+
 To run one runner's share: `npx vitest run --shard=2/6` (on Windows, the share of a Windows
 runner; elsewhere the weights are the Linux ones, so use `--shard=2/3` for a Linux runner's).
 
 **Coverage is held once.** A runner alone covers part of `src`, so each of the three runs with
 the floor at zero and keeps Vitest's blob report. `linux-report` merges the three
 (`vitest run --merge-reports --coverage`) with the floor of `vitest.config.ts` in force: the same
-numbers as one run of the whole suite, and a failure when they are under it.
+numbers as one run of the whole suite, and a failure when they are under it. The page's two runners
+and `app/vitest.config.ts` are held the same way, in `linux-app` and in `windows-app`: a report of
+coverage names files by their paths, so that of Windows is merged on Windows.
 
 **The Windows tests' temp folder is on the workspace drive.** The tests make their repositories
 and homes in the temp folder, and the runner's own is on the system drive under the user's
@@ -319,6 +335,12 @@ change on:
   step that runs its tests. A job at its ceiling ends and is not a success. The step's ceiling is
   lower and ends the step as a failure, so the steps after it still run, the time report among them. `test/quality/time-ci.test.ts` fails when the workflows and the
   pin file differ, so a ceiling is not raised by editing a workflow alone.
+  **A run on main warns before that.** `node quality/time.ts jobs` asks the forge what each job of
+  the run took, and a job that used more than 80% of its ceiling is a warning of the run with its
+  name, its time and its ceiling. The same lines are in the summary of the job that asks:
+  `job-times` in `ci.yml`, after every other job, and `test-browser` in `browser.yml`. It fails
+  nothing, and says so when the forge does not answer. Those two jobs still run when they ask, so
+  they are not measured (D-page-shards-2).
 - **A budget for each suite's test files**, read from Vitest's JSON report. The spans of all files
   added up (a file's first test's start to its last test's end) have a budget, `totalSeconds`, and
   each file has a cap, `fileSeconds`. **Neither stops a change.** What is over is a warning on the
@@ -386,6 +408,10 @@ and 45 in the next, which is why a suite has one cap for any file and not a pin 
 budget does not catch a suite that grows by a tenth. It catches one that grows by half, names the
 files, and the ceiling stops the rest. The runs behind the numbers are in
 [the history](history/quality-2026-12.md#the-time-pins-2026-12-24).
+
+**Not measured yet:** `linux-app-tests` and `windows-app-tests` have the ceilings of the jobs they were
+cut out of, `linux-app` and `windows-app`, which kept theirs and now do far less. All four can fall once
+five runs on main are read (D-page-shards-1).
 
 **Loose today:** the ceilings of `test`, `windows-tests` and `browser-tests` are those of the days before the
 suites were spread over runners. They fall once five runs on main (ten for `browser-tests`) are read.

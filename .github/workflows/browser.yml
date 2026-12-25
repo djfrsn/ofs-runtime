@@ -88,6 +88,13 @@ jobs:
       - name: Test time against its pins
         if: always()
         run: node quality/time.ts check browser vitest-report.json
+      # `browser-tests` alone: this job has not ended yet. It fails nothing.
+      - name: Jobs close to their ceiling
+        if: always() && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node quality/time.ts jobs
       # Kept for lowering the pins. A failed upload does not fail the job.
       - name: Keep the test report
         if: always()

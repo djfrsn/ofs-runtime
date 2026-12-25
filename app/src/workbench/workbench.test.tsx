@@ -109,6 +109,12 @@ test.each(SECTIONS)(
         .mockReturnValue(360);
       onTestFinished(() => height.mockRestore());
     }
+    // Nor does it load the tokens, and a list whose rows have no height draws every one of them.
+    const { style } = document.documentElement;
+    style.setProperty("--ofs-size-row", "36px");
+    style.setProperty("--ofs-size-long-row", "48px");
+    style.setProperty("--ofs-size-long-row-two", "58px");
+    onTestFinished(() => document.documentElement.removeAttribute("style"));
     open(id);
     expect(reported.mock.calls).toEqual([]);
     expect(screen.getByRole("region", { name: title })).toBeTruthy();

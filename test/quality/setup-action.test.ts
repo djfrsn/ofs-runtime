@@ -107,9 +107,11 @@ describe("the setup of a CI job", () => {
     ).toEqual([
       "browser-tests",
       "linux-app",
+      "linux-app-tests",
       "linux-checks",
       "linux-tests",
       "windows-app",
+      "windows-app-tests",
       "windows-checks",
       "windows-tests",
     ]);
@@ -123,6 +125,7 @@ describe("the setup of a CI job", () => {
     expect(Object.fromEntries(next)).toEqual({
       check: "npm ci",
       explore: "npm ci",
+      "job-times": "npm ci --ignore-scripts",
       "linux-report": "npm ci --ignore-scripts",
       "test-browser": "npm ci --ignore-scripts",
       "windows-report": "npm ci --ignore-scripts",

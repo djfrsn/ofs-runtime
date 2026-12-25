@@ -7,9 +7,11 @@
  *   node quality/time.ts lower <suite> <report.json>...    lowers the suite's pins; never raises
  *   node quality/time.ts merge <out.json> <report.json>... the reports of a run's shards as one
  *   node quality/time.ts weights <report.json>             what deals the report's suite to runners
+ *   node quality/time.ts jobs                              warns of the jobs of this run that came close to their ceiling (time-jobs.ts)
  *
  * A report is what Vitest's JSON reporter writes. The suites are gate-linux, gate-windows and
- * browser; their pins are measurements of CI's runners, so only CI checks them.
+ * browser; their pins are measurements of CI's runners, so only CI checks them. The page's tests
+ * have weights and no pins.
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -38,17 +40,22 @@ import {
 } from "./time-budget.ts";
 import { lastRuns, reason } from "./time-history.ts";
 import { slowestLines } from "./time-issue.ts";
+import { CLOSE, closeToCeiling, jobsOfThisRun } from "./time-jobs.ts";
 import { RUNS_NEEDED } from "./time-median.ts";
 
 const PIN_FILE = join("quality", "pins", "time.json");
+/** The page's tests on each system: dealt to runners by weights, and held to no pin. */
+type PageSuite = "app-linux" | "app-windows";
 /** Where the weights of each suite are: the times its files took on that suite's runners. */
 const WEIGHT_FILES = {
   browser: join("test", "browser", "weights.json"),
   "gate-linux": join("test", "weights", "linux.json"),
   "gate-windows": join("test", "weights", "windows.json"),
-} satisfies Record<Suite, string>;
+  "app-linux": join("test", "weights", "app-linux.json"),
+  "app-windows": join("test", "weights", "app-windows.json"),
+} satisfies Record<Suite | PageSuite, string>;
 const USAGE =
-  "usage: node quality/time.ts report <report.json> | check <suite> <report.json> | ask <suite> <report.json> | lower <suite> <report.json>... | merge <out.json> <report.json>... | weights <report.json>";
+  "usage: node quality/time.ts report <report.json> | check <suite> <report.json> | ask <suite> <report.json> | lower <suite> <report.json>... | merge <out.json> <report.json>... | weights <report.json> | jobs";
 
 function readReport(path: string): Report {
   let text: string;
@@ -261,12 +268,19 @@ function merge(out: string | undefined, paths: readonly string[]): number {
   return 0;
 }
 
-/** The suite a report of a whole run is of: the browser suite, or the root suite on its system. */
-function suiteOfReport(read: Report): Suite {
+/**
+ * The suite a report of a whole run is of: the browser suite, or the page's or the root's on its
+ * system. `spans` are the report's.
+ */
+function suiteOfReport(
+  read: Report,
+  spans: readonly FileSpan[],
+): Suite | PageSuite {
   if (wrongSuite("browser", read) === undefined) return "browser";
-  return wrongSystem("gate-windows", read) === undefined
-    ? "gate-windows"
-    : "gate-linux";
+  const windows = wrongSystem("gate-windows", read) === undefined;
+  if (spans.length > 0 && spans.every(({ name }) => name.startsWith("app/")))
+    return windows ? "app-windows" : "app-linux";
+  return windows ? "gate-windows" : "gate-linux";
 }
 
 /**
@@ -278,8 +292,9 @@ function suiteOfReport(read: Report): Suite {
 function weights(path: string | undefined): number {
   if (path === undefined) throw new Error(USAGE);
   const read = readReport(path);
-  const suite = suiteOfReport(read);
-  const spans = spansOf(suiteReport(suite, path));
+  const spans = spansOf(read);
+  const suite = suiteOfReport(read, spans);
+  if (isSuite(suite)) suiteReport(suite, path);
   const known = repositoryFiles();
   const took = new Map<string, number>();
   for (const { name, seconds } of spans) {
@@ -299,6 +314,25 @@ function weights(path: string | undefined): number {
   return 0;
 }
 
+/** What came close to its ceiling is a warning of the run and a line of the job's summary. */
+function jobs(): number {
+  const title = "Jobs close to their ceiling";
+  const share = `${CLOSE * 100}%`;
+  try {
+    const close = closeToCeiling(jobsOfThisRun(), readPins().jobs);
+    for (const line of close) console.log(`::warning title=${title}::${line}`);
+    const none = `No job that has ended used more than ${share} of its ceiling.`;
+    if (close.length === 0) console.log(none);
+    const lines = close.length === 0 ? [none] : close.map((job) => `- ${job}`);
+    writeSummary([`## ${title}`, "", ...lines, ""]);
+  } catch (error) {
+    const stopped = `stopped: ${reason(error)}`;
+    console.log(`::warning title=${title}::${stopped}`);
+    writeSummary([`## ${title}`, "", `- ${stopped}`, ""]);
+  }
+  return 0;
+}
+
 async function main(args: readonly string[]): Promise<number> {
   const [command, first, ...rest] = args;
   try {
@@ -308,6 +342,7 @@ async function main(args: readonly string[]): Promise<number> {
     if (command === "lower") return lower(first, rest);
     if (command === "merge") return merge(first, rest);
     if (command === "weights") return weights(first);
+    if (command === "jobs") return jobs();
     console.error(USAGE);
     return 2;
   } catch (error) {

@@ -15,14 +15,24 @@ const VITEST = fileURLToPath(
   new URL("../../node_modules/vitest/vitest.mjs", import.meta.url),
 );
 
-const Listed = z.array(z.object({ file: z.string(), projectName: z.string() }));
+const APP = join(ROOT, "app");
+const APP_VITEST = join(APP, "node_modules", "vitest", "vitest.mjs");
 
-/** The files Vitest would run, by project, as paths from the repository's root. */
-function listedFiles(): Map<string, string[]> {
+const Listed = z.array(
+  // The page's suite has no project, so no name of one.
+  z.object({ file: z.string(), projectName: z.string().default("") }),
+);
+
+/** The files a Vitest in `cwd` would run, by project, as paths from the repository's root. */
+function listedFiles(
+  vitest = VITEST,
+  cwd = ROOT,
+  ...flags: string[]
+): Map<string, string[]> {
   const list = spawnSync(
     process.execPath,
-    [VITEST, "list", "--filesOnly", "--json"],
-    { cwd: ROOT, encoding: "utf8" },
+    [vitest, "list", "--filesOnly", "--json", ...flags],
+    { cwd, encoding: "utf8" },
   );
   expect(list.status, list.stderr).toBe(0);
   const byProject = new Map<string, string[]>();
@@ -80,4 +90,31 @@ describe("the projects of the suite", () => {
       }
     },
   );
+});
+
+describe("the page's tests", () => {
+  const listed = (...flags: string[]) =>
+    (listedFiles(APP_VITEST, APP, ...flags).get("") ?? []).toSorted();
+
+  it("spread over two runners by their weights, every file is on exactly one", () => {
+    const files = listed();
+    expect(files).toContain("app/src/page-source.test.ts");
+    const shares = [listed("--shard=1/2"), listed("--shard=2/2")];
+    expect(shares.flat().toSorted()).toEqual(files);
+    // The weights name the files as the page's configuration looks them up: with names from
+    // another folder every file would count as a middling one, and nothing else would show it.
+    const system = process.platform === "win32" ? "windows" : "linux";
+    const weights = readWeights(
+      new URL(`../weights/app-${system}.json`, import.meta.url),
+    );
+    const known = files.filter((file) => weights[file] !== undefined);
+    expect(known.length).toBeGreaterThan(files.length / 2);
+    const runs = files.map((file) => ({ file, moduleId: join(ROOT, file) }));
+    const dealt = [1, 2].map((index) =>
+      shareOf(runs, ROOT, weights, { index, count: 2 })
+        .map(({ file }) => file)
+        .toSorted(),
+    );
+    expect(shares).toEqual(dealt);
+  });
 });
