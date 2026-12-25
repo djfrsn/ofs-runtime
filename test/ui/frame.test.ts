@@ -8,10 +8,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type {
   FactoryMapResponse,
   FrameFactoriesResponse,
+  FrameProposalsResponse,
   FrameResponse,
+  ImproveResponse,
   TasksResponse,
 } from "../../src/ui/server/api-types.js";
 import {
+  http,
   json,
   makeFixture,
   serve,
@@ -108,5 +111,31 @@ describe("GET /api/frame/factories", () => {
         )
         .map(({ branch }) => branch),
     ).not.toContain("");
+  });
+});
+
+describe("GET /api/frame/proposals", () => {
+  it("counts the proposals of the factory that the Self-improvement page lists as open", async () => {
+    const counts: number[] = [];
+    for (const { id } of ui.home.registered()) {
+      const { open } = await json<FrameProposalsResponse>(
+        port,
+        `/api/frame/proposals?factory=${id}`,
+      );
+      const { proposals } = await json<ImproveResponse>(
+        port,
+        `/api/improve?factory=${id}`,
+      );
+      expect(open).toBe(proposals.filter((p) => p.state === "open").length);
+      counts.push(open);
+    }
+    expect(Math.max(...counts)).toBeGreaterThan(0);
+  });
+
+  it("answers 404 for a factory that is not registered, and without one", async () => {
+    for (const query of ["", "?factory=nope-00000000"])
+      expect((await http(port, `/api/frame/proposals${query}`)).status).toBe(
+        404,
+      );
   });
 });

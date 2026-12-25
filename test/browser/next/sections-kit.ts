@@ -360,6 +360,7 @@ export const SECTIONS: DrawnSection[] = [
       ...FORCED,
       "More than fit",
       "Narrow",
+      "A button that works",
       "Empty",
       "Long text",
       "States without a form of their own",
@@ -370,6 +371,8 @@ export const SECTIONS: DrawnSection[] = [
     surfaces: PAPER,
     states: [
       "Every state",
+      "Links to the lists",
+      ...FORCED,
       "In two columns",
       "All zero",
       "Not available",

@@ -65,9 +65,9 @@ const leadsTo = () => [
 test("the tasks of every factory are one list, asked for without a factory, each row leading into its own factory", async () => {
   const { asked } = await open("all-tasks/many-factories");
   expect(leadsTo()).toHaveLength(6);
-  // Asked again when the stream connects, as every page is; never factory by factory.
+  // Asked once, and never factory by factory.
   const lists = asked.filter((path) => path.startsWith("/api/tasks"));
-  expect(new Set(lists)).toEqual(new Set(["/api/tasks"]));
+  expect(lists).toEqual(["/api/tasks"]);
   const held = rows().find((row) => row.textContent?.includes("gift-message"));
   expect(held?.getAttribute("href")).toContain(`/${DOCS}/tasks/`);
   expect(screen.getByRole("main").textContent).toContain("docs-site");

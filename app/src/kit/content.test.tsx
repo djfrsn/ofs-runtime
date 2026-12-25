@@ -1,5 +1,11 @@
 /** The small content: headings, text, values, a list of values, progress, a link and a statistic. */
-import { render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { Divider, Section } from "./card.tsx";
 import { Fact, Facts, SlotsFact } from "./facts.tsx";
@@ -154,18 +160,58 @@ test("every count is there, a zero and one that nobody can say too, each with it
     "Done 1,204",
     "Blocked – not built yet",
   ]);
-  // A state that nothing counts yet says so, and is no figure.
-  expect(items.map((one) => one.getAttribute("title"))).toEqual([
-    null,
-    null,
-    null,
-    "Not built yet",
-  ]);
+  // Without an address a count is text, and nothing has the browser's own title.
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(container.querySelector("[title]")).toBeNull();
   expect(
     [...container.querySelectorAll(".ofs-counts-mark")].map((mark) =>
       mark.getAttribute("data-state"),
     ),
   ).toEqual(["run", "held", "ok", "blocked"]);
+});
+
+test("a count with an address is a link named by its label and number", () => {
+  const to = { kind: "inside", path: "/docs/tasks?status=failed" } as const;
+  render(
+    <StateCounts counts={[{ state: "fail", label: "Failed", count: 2, to }]} />,
+  );
+  const link = screen.getByRole("link", { name: "Failed 2" });
+  expect(link.getAttribute("href")).toBe("/docs/tasks?status=failed");
+});
+
+const said = () => screen.queryByRole("tooltip")?.textContent;
+
+test("a state that is not built says so to the pointer and to the keyboard, in the kit's tooltip", async () => {
+  render(
+    <StateCounts
+      counts={[
+        {
+          state: "blocked",
+          label: "Blocked",
+          count: undefined,
+          notBuilt: true,
+        },
+      ]}
+    />,
+  );
+  const blocked = screen.getByRole("button", {
+    name: "Blocked not built yet",
+  });
+  expect(blocked.getAttribute("aria-disabled")).toBe("true");
+  expect(said()).toBeUndefined();
+  act(() => blocked.focus());
+  expect(await screen.findByRole("tooltip")).toBeTruthy();
+  expect(said()).toBe("Not built yet");
+  // Outside the list, which cuts what passes its edge.
+  expect(screen.getByRole("list").textContent).not.toContain("Not built yet");
+  act(() => blocked.blur());
+  await waitFor(() => expect(said()).toBeUndefined());
+  fireEvent.pointerEnter(blocked, { pointerType: "mouse" });
+  fireEvent.mouseEnter(blocked);
+  fireEvent.mouseMove(blocked);
+  expect((await screen.findByRole("tooltip")).textContent).toBe(
+    "Not built yet",
+  );
 });
 
 test.each([

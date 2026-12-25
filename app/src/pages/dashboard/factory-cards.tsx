@@ -12,9 +12,10 @@ import { Tile, tintOf } from "../../kit/icon.tsx";
 import { Row, Stack } from "../../kit/layout.tsx";
 import { Link } from "../../kit/link.tsx";
 import type { Place } from "../../kit/place.ts";
-import { type StateCount, StateCounts } from "../../kit/state-counts.tsx";
+import { StateCounts } from "../../kit/state-counts.tsx";
 import { Hint, Text } from "../../kit/text.tsx";
 import { type PageId, pageAddress } from "../../shell/address.ts";
+import { stateCounts, type Waiting } from "./counts.ts";
 import { Problems } from "./problems.tsx";
 import type { CardData, CostData, DashboardData } from "./reads.ts";
 import type { Hold } from "./still.ts";
@@ -39,43 +40,6 @@ function costWords(cost: CostData): string {
   if (usd !== null) return least + moneyText(usd);
   if (estimatedUsd === null) return "not recorded";
   return `${least}${moneyText(estimatedUsd)} estimated`;
-}
-
-/** How many tasks of a factory are held, and how many have a gate that nobody answered yet. */
-interface Waiting {
-  /** Undefined where the server does not say. */
-  readonly held: number | undefined;
-  readonly atOpenGate: number;
-}
-
-/**
- * The seven the design has, zeros too. A task may be in a state it has no place for: at a gate that is
- * answered, until a runner takes it, or between two runs of a command that waits. Those are added
- * when there are any.
- */
-function stateCounts(
-  { counts, openGates, completedWeek }: CardData,
-  { held, atOpenGate }: Waiting,
-): StateCount[] {
-  const more: StateCount[] = [
-    {
-      state: "none",
-      label: "At an answered gate",
-      count: counts.waiting_gate - atOpenGate,
-    },
-    { state: "run", label: "Retrying", count: counts.waiting_retry },
-  ];
-  return [
-    { state: "warn", label: "Waiting on you", count: openGates },
-    { state: "run", label: "Running", count: counts.running },
-    { state: "none", label: "Queued", count: counts.queued },
-    // The runtime has no such state yet: the design's place for it is kept.
-    { state: "blocked", label: "Blocked", count: undefined, notBuilt: true },
-    { state: "held", label: "Held", count: held },
-    { state: "fail", label: "Failed", count: counts.failed },
-    { state: "ok", label: "Completed · 7 days", count: completedWeek },
-    ...more.filter(({ count = 0 }) => count > 0),
-  ];
 }
 
 const howMany = (count: number, one: string, more: string) =>
@@ -147,7 +111,9 @@ const Numbers = (props: Omit<CardProps, "title">) => {
   const { card, hold, waiting, under } = props;
   return (
     <div>
-      <StateCounts counts={stateCounts(card, waiting)} />
+      <div {...hold}>
+        <StateCounts counts={stateCounts(card, waiting)} />
+      </div>
       {notKnown(card).map((words) => (
         <Text key={words} look="note" text={words} />
       ))}
