@@ -137,9 +137,14 @@ it("tells the person through the browser when a gate opens, once they turned it 
   await atSettings(async ({ page, origin, h }) => {
     const told: string[] = [];
     await page.exposeFunction("toldOf", (title: string) => told.push(title));
-    // The browser's own, which also says what it was made with.
+    // The browser's own, which also says what it was made with. Playwright's headless shell (CI's
+    // browser) goes on saying `denied` in `permission` after it has answered `granted`, where any
+    // other browser says what it answered: so does this one.
     await page.addInitScript(`
+      let answered;
       window.Notification = class extends window.Notification {
+        static get permission() { return answered ?? super.permission; }
+        static async requestPermission() { return (answered = await super.requestPermission()); }
         constructor(title, options) { super(title, options); window.toldOf(title); }
       };`);
     await page.goto(`${origin}/${h.id}/settings/integrations`);
@@ -149,6 +154,7 @@ it("tells the person through the browser when a gate opens, once they turned it 
     await turned.click();
     await expect.poll(() => turned.getAttribute("aria-checked")).toBe("true");
     await started(h.m);
-    await expect.poll(() => told.length).toBe(1);
+    // The server looks for events twice a second and the page gathers them before it reads.
+    await expect.poll(() => told.length, { timeout: 10_000 }).toBe(1);
   });
 });
