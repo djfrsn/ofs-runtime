@@ -55,6 +55,8 @@ interface RunnerActing {
   readonly runner: RunnerData | null | undefined;
   /** True for a person; else why not, or undefined until the server has said. */
   readonly may: true | string | undefined;
+  /** The server has not said yet, and has not failed to. */
+  readonly pending: boolean;
   readonly sending: RunnerAct | undefined;
   readonly give: (act: RunnerAct) => void;
 }
@@ -127,6 +129,7 @@ function useRunnerActing(): RunnerActing {
         : runner.data === null
           ? "This control room's server does not start or stop a runner."
           : (why ?? true),
+    pending: session.isPending || runner.isPending,
     sending: giving.isPending ? giving.variables : undefined,
     give: giving.mutate,
   };
@@ -171,7 +174,10 @@ const InTerminal = (
 export function StartRunner(props: Drawn) {
   const acting = useRunnerActing();
   const { look = "primary", size } = props;
-  if (acting.may !== true)
+  // Until the server has said who may, it is the same button and cannot be pressed: the one with the
+  // command in its place would answer an early click with a terminal, and then be swapped away.
+  const { pending } = acting;
+  if (acting.may !== true && !pending)
     return (
       <InTerminal
         look={look}
@@ -188,7 +194,10 @@ export function StartRunner(props: Drawn) {
       {...sized(size)}
       loading={acting.sending === "start"}
       loadingLabel="Starting"
-      onClick={() => acting.give("start")}
+      {...(pending && { "aria-disabled": true })}
+      onClick={() => {
+        if (!pending) acting.give("start");
+      }}
     >
       Start runner
     </Button>

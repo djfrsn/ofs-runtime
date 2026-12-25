@@ -406,12 +406,15 @@ it("the workflow calls it on main, for a red and for a green run, and hands it n
   const Workflow = z.object({
     jobs: z.object({
       "test-browser": z.object({
+        permissions: z.record(z.string(), z.string()),
         steps: z.array(z.record(z.string(), z.unknown())),
       }),
     }),
   });
   const path = join(REPOSITORY, ".github/workflows/browser.yml");
   const { jobs } = Workflow.parse(parse(readFileSync(path, "utf8")));
+  // Without it the forge refuses the issue, and a red main is told to nobody.
+  expect(jobs["test-browser"].permissions["issues"]).toBe("write");
   // They are the last steps, so that what failed before them counts.
   expect(jobs["test-browser"].steps.slice(-2)).toMatchObject([
     {

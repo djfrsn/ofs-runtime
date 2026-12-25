@@ -13,7 +13,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { RUNNER_ACT_PATH } from "../../../src/app/act.ts";
+import { RUNNER_ACT_PATH, SESSION_PATH } from "../../../src/app/act.ts";
 import { seededServer } from "./seed.ts";
 import { Shell } from "./shell.tsx";
 
@@ -65,6 +65,36 @@ test("while the server has not answered the button works, and a second click sen
   expect(main().textContent).toContain("Runner not running");
   await press(button);
   expect(server.sent).toHaveLength(1);
+});
+
+test("until the server says who may, Start runner is the same button and cannot be pressed", async () => {
+  const server = seededServer("dashboard/runner-start");
+  if (server === undefined) throw new Error("no such state");
+  const { ask } = server.services;
+  const waiting: (() => void)[] = [];
+  const said = new Promise<void>((done) => {
+    waiting.push(done);
+  });
+  const services = {
+    ...server.services,
+    ask: async (...given: Parameters<typeof ask>) => {
+      if (given[0] === SESSION_PATH) await said;
+      return ask(...given);
+    },
+  };
+  render(<Shell services={services} />);
+  await act(() => import("../pages/dashboard/dashboard.tsx"));
+  await pass();
+  const early = inMain("Start runner");
+  expect(early?.getAttribute("aria-disabled")).toBe("true");
+  await press(early);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(server.sent).toEqual([]);
+  for (const answer of waiting) answer();
+  await pass();
+  expect(inMain("Start runner")).toBe(early);
+  await press(early);
+  expect(server.sent).toEqual([[`${RUNNER_ACT_PATH}/start`, {}]]);
 });
 
 test("a start the server refuses is said with its reason and the command, and nothing is drawn as started", async () => {
