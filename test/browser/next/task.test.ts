@@ -404,7 +404,7 @@ describe("over the fixture home", () => {
     const id = taskId(served(), "waiting");
     await on(`/${factory("storefront")}/tasks/${id}`, async (page) => {
       await page.setViewportSize({ width: 1332, height: 1600 });
-      // Live, the frame says nothing of its stream: the page is read again once the stream answers.
+      // Live, the frame says nothing of its stream.
       const stream = page.waitForResponse((answer) =>
         answer.url().endsWith("/api/live"),
       );
