@@ -120,7 +120,7 @@ export const signalOf = (pull, at) => ({
   time: iso(at),
   kind: "pull-request",
   reason: "abandoned",
-  text: `${pull.name} was closed and had not landed a day later`,
+  text: `${pull.name} was closed, and a day later no landing of it had been found`,
   link: outside(pull.url),
 });
 

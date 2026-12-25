@@ -295,7 +295,7 @@ describe("a signal for ofs improve", () => {
       time: at("03", "10:00"),
       kind: "pull-request",
       reason: "abandoned",
-      text: "acme/shop#3 was closed and had not landed a day later",
+      text: "acme/shop#3 was closed, and a day later no landing of it had been found",
       link: { kind: "outside", url: "https://github.com/acme/shop/pull/3" },
     };
     expect(host.signals()).toEqual([signal]);

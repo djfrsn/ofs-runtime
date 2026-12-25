@@ -8,7 +8,7 @@ import { fieldsOf, textOf } from "../numbers/payload.js";
 
 export const IMPROVE_SYSTEM_PROMPT = [
   "You improve a software factory: the files that tell coding agents how to work (prompts, worker",
-  "files, skills, checks and settings). You get a problem that repeats in the factory's event log.",
+  "files, skills, checks and settings). You get a problem that repeats in the factory's work.",
   "Change the factory's files in your working directory so the problem happens less. Change only",
   "factory files; never product code. Do not loosen control: keep every gate, check, limit,",
   "permission, scorer and review setting at least as strict as it is. Do not run git commit or",

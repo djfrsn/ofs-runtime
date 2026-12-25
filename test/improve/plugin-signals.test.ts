@@ -157,9 +157,13 @@ describe("the report with a plugin's signals", () => {
       rmSync(`${file}${end}`, { force: true });
     writeFileSync(file, "no database".repeat(1000));
     expect((await reportOf(at)).pluginProblem).toMatch(/cannot be read/);
-    expect(await at.ofs(REPORT)).toContain(
-      "note: the signals of plugins cannot be read, so none is counted: ",
-    );
+    const note =
+      "note: the signals of plugins cannot be read, so none is counted: ";
+    expect(await at.ofs(REPORT)).toContain(note);
+    // With nothing to propose, a person is told what was left out too.
+    const proposed = await at.ofs(["improve", "--factory", "deliveries"]);
+    expect(proposed).toContain(note);
+    expect(proposed).toContain("nothing to propose for deliveries");
   });
 });
 

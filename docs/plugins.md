@@ -576,7 +576,7 @@ Nothing is declared for it in `activate`:
   time: "2026-03-03T10:00:00.000Z",
   kind: "pull-request",
   reason: "abandoned",
-  text: "acme/shop#3 was closed and had not landed a day later",
+  text: "acme/shop#3 was closed, and a day later no landing of it had been found",
   link: { kind: "outside", url: "https://github.com/acme/shop/pull/3" },
 }
 ```
@@ -589,15 +589,17 @@ Nothing is declared for it in `activate`:
 | `time` | When it happened at its source, ISO 8601 in UTC. `--since` goes by it |
 | `kind` | What it is about: a name in lower case, with dots and hyphens, at most 64 characters |
 | `reason` | Why it is a signal: a name of the same form. The report groups by it, so use few, and the same one for the same problem |
-| `text` | What happened, in plain text, 1 to 2,000 characters. A proposal session is given the first 500 |
+| `text` | What happened, in plain text, 1 to 2,000 characters. A proposal session is given it cut at 500 |
 | `link` | Where the evidence is, in the form of an observation's link. Required |
 
 - **One wrong signal refuses the whole answer**, as with every record, and so does a missing permission.
 - **It is counted while the plugin is enabled** for the factory. Those of a disabled or uninstalled
   plugin are kept and not counted, and `ofs plugin uninstall <id> --purge` removes them.
-- **It cannot be taken back.** Give one when it is certain. The example below waits a day before it calls
-  a pull request abandoned.
-- **It is shown nowhere else.** For a row on the task's timeline, answer with an observation too.
+- **It cannot be taken back.** Give one when it is certain. The example
+  [pull request outcomes](#a-third-example-pull-request-outcomes) shows a pull request as abandoned at
+  once, in rows and numbers it can replace, and waits a day before it gives the signal.
+- **It adds no row to the task's timeline** and nothing to Metrics; for a row, answer with an observation
+  too. `ofs plugin records` lists the signals that were kept.
 - **The text reaches a model** when a person starts `ofs improve` on a pattern that holds the signal. It
   is quoted there as the plugin's words.
 

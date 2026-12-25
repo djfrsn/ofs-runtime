@@ -15,6 +15,9 @@ ofs plugin set example.pull-request-outcomes token --from-env OUTCOMES_TOKEN --f
 ofs plugin enable example.pull-request-outcomes --factory <factory>
 ```
 
+Where version 0.1.0 of it was enabled, run the last command again: 0.2.0 asks for one permission more,
+`improve:contribute`, and the runtime does not start it, its measures included, until that is granted.
+
 - **`token`** is a GitHub token. A fine-grained one needs, for the repositories the factory delivers
   to, the permissions *Pull requests: read* and *Contents: read*. The plugin sends only GET requests.
   `--from-command 'gh auth token'` works too, and gives it all that your own sign-in may do.
@@ -58,14 +61,14 @@ interface has ([below](#what-the-interface-lacks)).
 
 ## Its signal
 
-A pull request that was abandoned, and has not landed a day after it was closed, is a signal for
+A pull request that is still abandoned by the rule above a day after it was closed is a signal for
 `ofs improve`: kind `pull-request`, reason `abandoned`, at the time it was closed. When enough tasks have
 one, it is a pattern of the factory's improvement report
 ([`docs/improve.md`](../../../docs/improve.md#signals-of-plugins)).
 
 - **After a day**, because a landing that pushes by itself may close a pull request before its commit
   is on the target branch, and a signal cannot be taken back. One that lands later than that keeps its
-  signal, which is still true: it says that it had not landed after a day.
+  signal, which is still true: it says that no landing had been found after a day.
 - **It asks GitHub nothing.** The first look of each UTC day goes through the pull requests the plugin
   follows, by its own records. One that was closed more than four weeks before it was first read is not
   followed, and gives none.
