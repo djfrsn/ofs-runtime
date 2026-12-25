@@ -104,6 +104,23 @@ and one after it is told. When the stream fails, or has not begun within a secon
 without it and reads everything again once the stream is there. It does the same whenever a lost
 connection comes back.
 
+**A tab that stays open while the server changes** keeps working. The code of a page is fetched when
+the page is first opened in the tab, and a server that was restarted on a newer build no longer has
+the file of the old one. When that code does not come, the tab asks the server for the page a new tab
+would get (`GET /`). If it answers, the tab reloads itself at the address the person asked for, and
+is then on the server's build. If it does not, the page says so and the tab asks again every three
+seconds while it is seen, and at once when it is seen again or the network returns; when the
+server answers, the tab reloads itself and the page is there.
+
+For one page and one build the tab reloads itself once, unless the server was away in between: it
+notes the build in the browser's storage of the tab, until the page has opened. If the page still
+cannot be loaded, the screen says that in a sentence, with a button **Reload**. Where the browser
+keeps nothing for a tab, only a server that was away brings a reload. What was typed in a field that
+[keeps its draft](ui/new-task.md#a-field-that-keeps-its-draft) is there again after a reload. A
+field without a draft loses its words when the person goes to another page, with a reload or without;
+the reload itself takes none, because it is made only where the page that was left is gone and the
+next one has not been drawn.
+
 The Factory settings page reads `GET /api/doctor`: what this machine is set up as, from the machine
 config, the names of the environment's variables and the files of the home. Its answer holds no
 value of a variable, no credential and no folder of this machine. Its Landing tab reads

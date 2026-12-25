@@ -7,7 +7,7 @@ import { type ReactNode, useCallback, useLayoutEffect, useState } from "react";
 import { PluginPagePlace } from "../contributions/places.tsx";
 import { ButtonLink } from "../kit/button.tsx";
 import { Command } from "../kit/command.tsx";
-import { Empty, LoadingWord, Unavailable } from "../kit/data-state.tsx";
+import { Empty } from "../kit/data-state.tsx";
 import { Stack } from "../kit/layout.tsx";
 import { Link } from "../kit/link.tsx";
 import { Heading, Text } from "../kit/text.tsx";
@@ -20,6 +20,12 @@ import type {
 } from "../pages/registry.ts";
 import { homeAddress, type PageId } from "./address.ts";
 import { OWN_PAGES, type PluginPage } from "./navigation.ts";
+import {
+  Awaited,
+  CannotLoad,
+  PageMissing,
+  useForgetTry,
+} from "./page-missing.tsx";
 
 /** What there is to show at an address. */
 export type Shown =
@@ -69,12 +75,6 @@ export function placed(
   return takes ? shown : { kind: "not-found", home };
 }
 
-const Awaited = (props: { readonly label: string }) => (
-  <div role="status">
-    <LoadingWord label={props.label} />
-  </div>
-);
-
 /** The title of what is shown, with what a page has beside it, over the rest. */
 const Titled = (props: {
   readonly title: string;
@@ -96,10 +96,19 @@ const Titled = (props: {
   );
 };
 
-/** The code of a built page, which comes from the server when it is first opened, and is kept. */
+/** A built page among the others: that of one task has the id of the list, and another name. */
+const nameOf = (entry: PageEntry) => `${entry.id}/${entry.of ?? "whole"}`;
+
+/**
+ * The code of a built page, which comes from the server when it is first opened, and is kept. While
+ * the page is shown it is asked for once: a file of a build that is gone never comes, and
+ * `PageMissing` finds out what to do.
+ */
 const moduleQuery = (entry: PageEntry) => ({
-  queryKey: ["page", entry.id, entry.of ?? "whole"],
+  queryKey: ["page", nameOf(entry)],
   queryFn: entry.load,
+  retry: false,
+  refetchOnWindowFocus: false,
 });
 
 /** No steps: the frame names the page itself. */
@@ -189,6 +198,7 @@ function BuiltPage(props: {
 }) {
   const { title, entry, at, give } = props;
   const { data, isError } = useQuery(moduleQuery(entry));
+  useForgetTry(nameOf(entry), data !== undefined);
   if (data !== undefined)
     return (
       <LoadedPage
@@ -201,13 +211,10 @@ function BuiltPage(props: {
     );
   return (
     <Titled title={title}>
-      {!isError && <Awaited label="Loading the page" />}
-      {isError && (
-        <Unavailable
-          what="This page could not be loaded."
-          next="Reload it in the browser. If the server has stopped, start it again first."
-          action={<Command command="ofs ui" />}
-        />
+      {isError ? (
+        <PageMissing page={nameOf(entry)} />
+      ) : (
+        <Awaited label="Loading the page" />
       )}
     </Titled>
   );
@@ -241,11 +248,7 @@ function bodyOf(shown: Shown): ReactNode {
       return <Awaited label="Loading the factories" />;
     case "unavailable":
       return (
-        <Unavailable
-          what="The control room's server does not answer."
-          next="The page asks again by itself. If the server has stopped, start it again."
-          action={<Command command="ofs ui" />}
-        />
+        <CannotLoad why="The control room's server does not answer, and this page opens by itself as soon as it does." />
       );
     case "no-factory":
       return (
@@ -294,7 +297,7 @@ export function PageArea(props: {
   if (shown.kind === "page" && entry !== undefined)
     return (
       <BuiltPage
-        key={`${entry.id}/${entry.of ?? "whole"}`}
+        key={nameOf(entry)}
         title={title}
         entry={entry}
         at={shown}

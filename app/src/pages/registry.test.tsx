@@ -92,12 +92,12 @@ test("a page's code is loaded when the page is opened, and once", async () => {
   expect(load).toHaveBeenCalledTimes(1);
 });
 
-test("a page whose code cannot be loaded says so, and what to do", async () => {
+test("a page whose code cannot be loaded says so", async () => {
   await open(`/${SHOP}/tasks`, [
     { id: "tasks", load: () => Promise.reject(new Error("no such file")) },
   ]);
   await pass(3000);
-  expect(words()).toContain("This page could not be loaded");
+  expect(words()).toContain("The control room does not answer");
 });
 
 test.each(PAGES)(

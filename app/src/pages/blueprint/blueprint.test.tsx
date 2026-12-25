@@ -358,7 +358,7 @@ test("loading and unavailable say so in the canvas's place", async () => {
   await open("unavailable");
   await pass(60_000);
   expect(main().textContent).toContain(
-    "The control room's server does not answer.",
+    "The control room's server does not answer",
   );
   cleanup();
   await open("cannot-be-read");

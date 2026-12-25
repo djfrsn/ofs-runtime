@@ -338,6 +338,9 @@ bar, and the page area under it.
   pill and the version stay where they are; live, the bar says nothing of it.
 - **A gate that opens while the page is open** is one toast with the name of its task and a link to
   it; several that open together are one toast with their number and a link to the Inbox.
+- **A page that cannot be loaded** is its title, one sentence that says what happened, and one button,
+  "Reload" (`CannotLoad` of `page-missing.tsx`): no badge, no command, and nothing a person would
+  have to do to the server.
 - **It only reads.** Where a person would act, it shows the command (`ofs start`).
 
 **The pages of a factory are one list**, `navigation()` in
