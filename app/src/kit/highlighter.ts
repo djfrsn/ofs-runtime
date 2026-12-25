@@ -130,6 +130,9 @@ export function highlight(
     lang: language,
     theme: "css-variables",
     tokenizeMaxLineLength: LONGEST_LINE,
+    // No clock. Shiki stops within a line after half a second, and the first line of a language
+    // also pays for its grammar: on a busy machine a comment never closed, and coloured the rest.
+    tokenizeTimeLimit: 0,
   });
   return lines.map((line, at) => {
     const pieces: SyntaxPiece[] = [];
