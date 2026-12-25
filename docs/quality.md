@@ -636,6 +636,30 @@ To count the launches of a run: `OFS_SPAWN_LOG=/tmp/spawns.tsv npx vitest run [p
 says whether `src/` or the test asked). `test/helpers/count-spawns.ts` sees the launches of the
 test process only, not what a launched program starts in turn.
 
+### What a run leaves behind
+
+Nothing in the machine's temporary folder, whether its tests pass or fail. Each run of the root suite
+and of the browser suite makes one folder there, `ofs-test-run-…`, and gives it to its workers as
+`TMPDIR`, `TMP` and `TEMP`. All that a test or a program it starts makes in the temporary folder is
+therefore in it, and the global teardown (`test/helpers/global-setup.ts`) removes it. Do not clean up
+in a listener for `exit`: a worker of Vitest never calls it. `test/helpers/leftovers.test.ts` runs a
+file that cleans up nothing, once passing and once failing, and looks. Two things are not covered: a
+run that is killed leaves its one folder, and `npx` keeps a `node-compile-cache` of its own there.
+
+Runs before 2026-12-25 left a folder for every test process, `ofs-repo-template-…` or
+`ofs-landings-…`, and a machine can hold a hundred thousand of them. No run removes those. Remove them
+yourself, which can take minutes:
+
+```sh
+find "${TMPDIR:-/tmp}" -maxdepth 1 -type d -mmin +120 \
+  \( -name 'ofs-repo-template-*' -o -name 'ofs-landings-*' -o -name 'ofs-test-run-*' \) \
+  -exec rm -rf {} +
+```
+
+It leaves the folders of the last two hours, which a run at work may still use. On Windows, in
+PowerShell, while no suite runs:
+`Get-ChildItem $env:TEMP -Directory | Where-Object Name -Match '^ofs-(repo-template|landings|test-run)-' | Remove-Item -Recurse -Force`.
+
 ### Launches are pinned
 
 What the runtime itself starts is most of it. Before this pin one run of the root suite started

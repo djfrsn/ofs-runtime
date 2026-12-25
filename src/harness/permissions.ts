@@ -23,8 +23,8 @@ export interface PermissionRule {
   kinds?: string[] | undefined;
   /**
    * `inside`: every path the request names is inside the workspace, the task's scratch folder or
-   * the machine's temporary folder (a request that names no path counts as inside). `outside`: at
-   * least one path is outside. Omitted: anywhere.
+   * the machine's temporary folder, or is a file of another task that a file tool reads (a request
+   * that names no path counts as inside). `outside`: at least one path is outside. Omitted: anywhere.
    */
   location?: PathLocation | undefined;
   /** Regular expressions (JavaScript syntax) searched in the command line. Rules with `commands` match only requests that carry a command. */
@@ -35,7 +35,8 @@ export interface PermissionRule {
   paths?: string[] | undefined;
   /**
    * Absolute folders. Matches when a path the request names is inside one of them and not inside
-   * the workspace or the task's scratch folder (links resolved on both sides). A word with a shell expansion never matches.
+   * the workspace or the task's scratch folder (links resolved on both sides), nor a file of another
+   * task that a file tool reads or a command names. A word with a shell expansion never matches.
    * Used by the default policy for `$OFS_HOME`; not accepted in an override.
    */
   under?: string[] | undefined;
@@ -69,6 +70,8 @@ export interface PermissionQuery {
   scratch?: string;
   /** The machine's temporary folders, for a turn that has a scratch folder; they count as inside too. */
   temporary?: string[];
+  /** The folders that hold the files of the factory's tasks, for such a turn: it may read them. */
+  tasks?: string[];
 }
 
 export interface PermissionDecision {

@@ -242,7 +242,7 @@ import {
   type WorkspaceRequest,
 } from "./workspace.js";
 import type { LockAsk, LockTimes } from "../registry/git-lock-types.js";
-import { openScratch, withScratchNote } from "./scratch.js";
+import { openScratch, readingGitEnv, withScratchNote } from "./scratch.js";
 import { prepareWorkspace } from "./workspace-record.js";
 import {
   guardAfter,
@@ -2635,6 +2635,8 @@ export class Executor {
       async (held) => {
         const ready = this.startCommand(rs, phase, stage, spec, ctx);
         if ("failed" in ready) return ready;
+        const reading = readingGitEnv(this.commands.parent ?? process.env);
+        const own = { ...reading, ...ready.env };
         const result = await runShellCommand(
           shellArgv(spec.shell, spec.command),
           {
@@ -2649,7 +2651,7 @@ export class Executor {
             // repository this command runs in, from the task's log, and is the runtime's own
             // last word on that name.
             env: withTaskBase(
-              unitsEnv(buildCommandEnv(this.commands, ready.env), held),
+              unitsEnv(buildCommandEnv(this.commands, own), held),
               await this.taskBase(rs, cwd),
             ),
           },

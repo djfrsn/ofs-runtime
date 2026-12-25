@@ -1,11 +1,12 @@
 /**
  * The places outside the workspace that a stage's turn may work in, whatever else its kind keeps
  * it from: the task's scratch folder (`src/exec/scratch.ts`) and the machine's own temporary
- * folder. The policy counts both as inside the workspace.
+ * folder. The policy counts both as inside the workspace. Such a turn is also told where the files
+ * of the factory's tasks are, which it may read (`permissions-tasks.ts`).
  */
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
-import { SCRATCH_ENV } from "../exec/scratch.js";
+import { factoryTaskFolders, SCRATCH_ENV } from "../exec/scratch.js";
 import { SCRATCH_HINT } from "../model/commands.js";
 import type {
   PermissionDecision,
@@ -15,11 +16,12 @@ import type {
 import { commandPaths, isBeside, locate } from "./permissions-paths.js";
 
 /**
- * The machine's temporary folders, and the agent's own (`agentTmpdir`). A variable that names the
- * root or the home names none.
+ * The machine's temporary folders, and the one its config gives the agent (`configured`). A
+ * variable that is empty or relative, or that names the root or the home, names none.
  */
-function temporaryFolders(agentTmpdir: string): string[] {
-  return ["/tmp", tmpdir(), agentTmpdir]
+function temporaryFolders(configured: string | undefined): string[] {
+  return ["/tmp", tmpdir(), configured ?? ""]
+    .filter((p) => path.isAbsolute(p))
     .map((p) => path.resolve(p))
     .filter((p) => p !== path.parse(p).root && p !== homedir());
 }
@@ -36,22 +38,25 @@ function writtenOut(command: string, name: string, value: string): string {
 
 /**
  * The request of a turn that has a scratch folder: with these places, and its variables written out.
- * `agentTmpdir` is the `TMPDIR` the machine's config gives the agent; without one it is the folder.
+ * `configured` is the `TMPDIR` the machine's config gives the agent; without one it is the folder.
+ * One that names no folder stays as written, and a command with it is judged as with any variable.
  */
 export function withScratch(
   query: PermissionQuery,
   scratch: string | undefined,
-  agentTmpdir: string | undefined,
+  configured: string | undefined,
 ): PermissionQuery {
   if (scratch === undefined) return query;
-  const tmp = agentTmpdir ?? scratch;
-  const placed = { ...query, scratch, temporary: temporaryFolders(tmp) };
+  const placed = {
+    ...query,
+    scratch,
+    temporary: temporaryFolders(configured),
+    tasks: factoryTaskFolders(scratch),
+  };
   if (query.command === undefined) return placed;
-  const command = writtenOut(
-    writtenOut(query.command, SCRATCH_ENV, scratch),
-    "TMPDIR",
-    tmp,
-  );
+  const tmp = configured ?? scratch;
+  const own = writtenOut(query.command, SCRATCH_ENV, scratch);
+  const command = path.isAbsolute(tmp) ? writtenOut(own, "TMPDIR", tmp) : own;
   if (command === query.command || query.kind !== "execute") return placed;
   const read = new Set(commandPaths(query.command));
   const stated = query.paths.filter((p) => !read.has(p));

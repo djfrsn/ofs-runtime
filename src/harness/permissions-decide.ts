@@ -73,7 +73,10 @@ const WRITES_ARGUMENT =
  * command that writes where an argument says is given a path outside the workspace: what refuses
  * such a line today may be its text alone, and it stays refused.
  */
-function withoutTextOf(query: PermissionQuery): PermissionQuery {
+function withoutTextOf(
+  query: PermissionQuery,
+  homes: string[],
+): PermissionQuery {
   if (query.command === undefined) return query;
   const command = withoutText(query.command);
   if (command === query.command) return query;
@@ -83,7 +86,7 @@ function withoutTextOf(query: PermissionQuery): PermissionQuery {
     const stated = query.paths.filter((p) => !all.has(p));
     read.paths = [...stated, ...commandPaths(command)];
   }
-  return WRITES_ARGUMENT.test(command) && locate(read) === "outside"
+  return WRITES_ARGUMENT.test(command) && locate(read, homes) === "outside"
     ? query
     : read;
 }
@@ -93,9 +96,10 @@ export function evaluatePermission(
   policy: PermissionPolicy,
   query: PermissionQuery,
 ): PermissionDecision {
-  const location = locate(query);
-  const read = withoutTextOf(query);
-  const readLocation = read === query ? location : locate(read);
+  const homes = policy.rules.flatMap((rule) => rule.under ?? []);
+  const location = locate(query, homes);
+  const read = withoutTextOf(query, homes);
+  const readLocation = read === query ? location : locate(read, homes);
   // Taking the text out only ever loosens: a deny rule must match the line with it and without it,
   // an allow rule either of them.
   const matches = (rule: PermissionRule): boolean => {

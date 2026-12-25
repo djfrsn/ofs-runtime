@@ -2362,6 +2362,9 @@ removed it.
 - **Who may use it.** Every agent turn of a stage, also one that
   [may not change files](#turns-that-may-not-change-files), and every command stage. An edge, a gate
   and a judge turn may not. The permission rules are in [harness.md](harness.md#the-scratch-folder).
+- **Other tasks.** A stage's agents may read the scratch folders and the worktrees of the factory's
+  other tasks, and change nothing there with their file tools
+  ([harness.md](harness.md#the-files-of-other-tasks), D-scratch-4). The same first prompt says so.
 - **How it is found.** `OFS_SCRATCH` names it. `TMPDIR`, `TMP` and `TEMP` name it too.
   The first prompt a stage gives a conversation says where the folder is, how long it lasts and that
   nothing in it is delivered. Checks, `openIf` commands, `x-ofs.setup` and `x-ofs.finally` steps and

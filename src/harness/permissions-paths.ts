@@ -1,9 +1,10 @@
 /** Where the paths of a permission request are: inside the workspace, outside it, or in a folder. */
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { PermissionQuery } from "./permissions.js";
 import { commandWords } from "./permissions-state.js";
+import { holderOf, isTaskFile } from "./permissions-tasks.js";
 
 /** Where a request's paths are relative to the task workspace. */
 export type PathLocation = "inside" | "outside";
@@ -39,23 +40,49 @@ function resolveIn(file: string, workspace: string): string {
   );
 }
 
+/** Where the task's scratch folder is, with the links above it resolved. */
+const scratchPlace = (scratch: string): string =>
+  path.join(canonicalPath(path.dirname(scratch)), path.basename(scratch));
+
+const isLink = (place: string): boolean =>
+  lstatSync(place, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+
 /** Whether a canonical path is in the task's scratch folder. A link in the folder's place is none. */
 function inScratch(target: string, scratch: string | undefined): boolean {
   if (scratch === undefined) return false;
-  const above = canonicalPath(path.dirname(scratch));
-  return within(target, path.join(above, path.basename(scratch)));
+  const place = scratchPlace(scratch);
+  return within(target, place) && !isLink(place);
 }
 
+/** Whether a canonical path is where a link in the place of the task's scratch folder leads. */
+function throughLink(target: string, scratch: string | undefined): boolean {
+  if (scratch === undefined) return false;
+  const place = scratchPlace(scratch);
+  const places = [place, canonicalPath(place)];
+  return isLink(place) && places.some((p) => within(target, p));
+}
+
+/** The folders that hold the files of the factory's tasks, links resolved. */
+const taskHolders = (query: PermissionQuery): string[] =>
+  (query.tasks ?? []).map(canonicalPath);
+
+/** Whether a path is a file of a task of the factory that the turn may read (`permissions-tasks.ts`). */
+const mayRead = (file: string, query: PermissionQuery): boolean =>
+  !file.includes("$") &&
+  isTaskFile(file, resolveIn(file, query.workspace), taskHolders(query));
+
 /**
- * Whether a path is in the task's scratch folder, or in the machine's temporary folder and not in
- * the workspace (a home under `/tmp` has its workspaces there).
+ * Whether a path is in the task's scratch folder, or in the machine's temporary folder and neither
+ * in the workspace nor among the folders of the factory's tasks (a home under `/tmp` has both there).
  */
 export function isBeside(file: string, query: PermissionQuery): boolean {
   if (file.includes("$")) return false;
   const target = resolveIn(file, query.workspace);
   if (inScratch(target, query.scratch)) return true;
   return (
+    !throughLink(target, query.scratch) &&
     !within(target, canonicalPath(query.workspace)) &&
+    holderOf(target, taskHolders(query)) === undefined &&
     (query.temporary ?? []).some((t) => within(target, canonicalPath(t)))
   );
 }
@@ -84,10 +111,21 @@ function embeddedPaths(command: string, roots: string[]): string[] {
   return found;
 }
 
+/** Every path a command writes below one of `folders`, written as given or with links resolved. */
+function writtenUnder(query: PermissionQuery, folders: string[]): string[] {
+  if (query.command === undefined) return [];
+  const spellings = folders.flatMap((f) => [path.resolve(f), canonicalPath(f)]);
+  return embeddedPaths(query.command, [...new Set(spellings)]);
+}
+
+/** The kinds of request that may name a file of another task. */
+const LOOKS = new Set(["read", "search", "execute"]);
+
 /**
  * Whether a path of the query is inside one of `folders` and not inside the workspace or the
- * task's scratch folder. For a command only absolute paths count, and every spelling of a folder written anywhere in the
- * command: the shell's current folder is not known here, so a relative `..` is not resolved.
+ * task's scratch folder, nor a file of another task in a request that may name one. For a command
+ * only absolute paths count, and every spelling of a folder written anywhere in the command: the
+ * shell's current folder is not known here, so a relative `..` is not resolved.
  */
 export function namesUnder(query: PermissionQuery, folders: string[]): boolean {
   const roots = folders.map((f) => canonicalPath(f));
@@ -96,19 +134,14 @@ export function namesUnder(query: PermissionQuery, folders: string[]): boolean {
     query.kind === "execute"
       ? query.paths.filter((p) => path.isAbsolute(p))
       : query.paths;
-  const written =
-    query.command === undefined
-      ? []
-      : embeddedPaths(query.command, [
-          ...new Set([...folders.map((f) => path.resolve(f)), ...roots]),
-        ]);
-  return [...named, ...written].some((file) => {
+  return [...named, ...writtenUnder(query, folders)].some((file) => {
     if (file.includes("$")) return false;
     const target = resolveIn(file, query.workspace);
     return (
       !within(target, workspace) &&
       !inScratch(target, query.scratch) &&
-      roots.some((root) => within(target, root))
+      roots.some((root) => within(target, root)) &&
+      !(LOOKS.has(query.kind) && mayRead(file, query))
     );
   });
 }
@@ -124,8 +157,9 @@ export function commandPaths(command: string): string[] {
   const found: string[] = [];
   for (const value of commandWords(command)) {
     if (value.includes("$")) found.push(value);
+    // Every name of it as written: `{..,x}/..` tidied away would hide where the shell goes.
     else if (value === "~" || value.startsWith("~/"))
-      found.push(path.join(homedir(), value.slice(1)));
+      found.push(homedir() + value.slice(1).replaceAll("/", path.sep));
     else if (value.startsWith("/")) found.push(value);
     else if (
       value === ".." ||
@@ -137,10 +171,27 @@ export function commandPaths(command: string): string[] {
   return found;
 }
 
-export function locate(query: PermissionQuery): PathLocation {
-  return query.paths.every(
-    (p) => isInside(p, query.workspace) || isBeside(p, query),
-  )
+/**
+ * Where a request's paths are. A file of another task is inside for a file tool that reads it, and
+ * outside for a command, which may change it. In a command it is also found glued to an option or
+ * in Windows' form, by the runtime's homes (`homes`), where `commandPaths` sees no path; and so is
+ * a path through a link in the place of the task's scratch folder.
+ */
+export function locate(
+  query: PermissionQuery,
+  homes: string[] = [],
+): PathLocation {
+  const own = (p: string) => isInside(p, query.workspace) || isBeside(p, query);
+  const leadsOut = (p: string) =>
+    !own(p) &&
+    (mayRead(p, query) ||
+      throughLink(resolveIn(p, query.workspace), query.scratch));
+  if (query.kind === "execute")
+    return query.paths.every(own) && !writtenUnder(query, homes).some(leadsOut)
+      ? "inside"
+      : "outside";
+  const reads = LOOKS.has(query.kind);
+  return query.paths.every((p) => own(p) || (reads && mayRead(p, query)))
     ? "inside"
     : "outside";
 }

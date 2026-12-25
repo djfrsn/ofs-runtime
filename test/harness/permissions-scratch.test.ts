@@ -48,8 +48,9 @@ const PLACES = {
   "the home": path.join(HOME, "config.yaml"),
   "the user's checkout": path.resolve("/srv/user/code/web/src/a.ts"),
 };
-/** The first of them are the task's to use. */
+/** The first of them are the task's to use, and the two after them its to read. */
 const OWN = Object.keys(PLACES).slice(0, 5);
+const READ = Object.keys(PLACES).slice(0, 7);
 
 function ask(asked: Partial<PermissionQuery>, by: Turn, policy = POLICY) {
   const query = { kind: "other", title: "", paths: [], workspace: WORKTREE };
@@ -64,13 +65,15 @@ const allowedPlaces = (kind: string, by: Turn) =>
 
 describe("each kind of turn in each place", () => {
   it("a stage's turn reads and changes files in its worktree, its scratch folder and the temporary folder", () => {
-    for (const kind of ["read", "search", "edit", "delete", "move"])
+    for (const kind of ["read", "search"])
+      expect(allowedPlaces(kind, STAGE), kind).toEqual(READ);
+    for (const kind of ["edit", "delete", "move"])
       expect(allowedPlaces(kind, STAGE), kind).toEqual(OWN);
   });
 
   it("a review, a delivering and a read-only turn do too, but change nothing in the worktree", () => {
     for (const by of HELD) {
-      expect(allowedPlaces("read", by)).toEqual(OWN);
+      expect(allowedPlaces("read", by)).toEqual(READ);
       for (const kind of ["edit", "delete", "move"])
         expect(allowedPlaces(kind, by), kind).toEqual(OWN.slice(1));
       // Moving a file out of the worktree changes it.
@@ -162,7 +165,8 @@ describe("what stays refused says where the folder is (AC5)", () => {
   it("for a command that names such a place", () => {
     for (const command of [
       `echo x > ${PLACES["another task's worktree"]}`,
-      `cat ${PLACES["another task's scratch"]}`,
+      `rm ${PLACES["another task's scratch"]}`,
+      `cat ${PLACES["the task's manifest"]}`,
       `rm ${PLACES["the home"]}`,
       "rm -rf /srv/user/code/web/src",
       "rm $HOME/.ofs/config.yaml",
@@ -225,7 +229,7 @@ describe("on disk", () => {
       spy,
       `import { tmpdir } from "node:os";
 import { writeFileSync } from "node:fs";
-writeFileSync(${JSON.stringify(said)}, JSON.stringify([process.env.OFS_SCRATCH, tmpdir()]));
+writeFileSync(${JSON.stringify(said)}, JSON.stringify([process.env.OFS_SCRATCH, tmpdir(), process.env.GIT_OPTIONAL_LOCKS]));
 `,
     );
     const seen = async (env: Record<string, string>) => {
@@ -243,10 +247,10 @@ writeFileSync(${JSON.stringify(said)}, JSON.stringify([process.env.OFS_SCRATCH, 
       }
       return readFileSync(said, "utf8");
     };
-    expect(await seen({})).toBe(JSON.stringify([scratch, scratch]));
+    // Its git does without optional locks too, unless the machine's config says otherwise.
+    expect(await seen({})).toBe(JSON.stringify([scratch, scratch, "0"]));
     const own = homedir();
-    expect(await seen({ TMPDIR: own, TEMP: own, TMP: own })).toBe(
-      JSON.stringify([scratch, own]),
-    );
+    const named = { TMPDIR: own, TEMP: own, TMP: own, GIT_OPTIONAL_LOCKS: "1" };
+    expect(await seen(named)).toBe(JSON.stringify([scratch, own, "1"]));
   });
 });

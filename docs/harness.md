@@ -26,6 +26,7 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `permissions-text.ts`, `permissions-line.ts` | Which part of a command line is text and not a command; the reader of the line. |
 | `permissions-saved.ts` | The folder a session's own harness saves long output in. |
 | `permissions-scratch.ts` | The task's scratch folder and the machine's temporary folder: which requests stay in them, and what a refusal says of the first. |
+| `permissions-tasks.ts` | Which paths are files of the factory's other tasks, which a stage's turn may read. |
 | `permissions-answer.ts` | The answer the agent is given, and what is recorded of it. |
 | `capabilities.ts` | `checkCapabilities` (before a run) and the `initialize` check (at session start). |
 | `session-table.ts` | `MemorySessionTable`, an in-memory `SessionTable` for tests. |
@@ -534,7 +535,8 @@ rules:
 A request is `inside` when every path it names is inside the workspace (after resolving
 symlinks); paths are the tool call's locations and path fields, and for commands the words
 that look like paths (absolute, `~`, `..`). For a turn of a stage, the task's scratch folder and
-the machine's temporary folder count as inside too ([below](#the-scratch-folder)). The default
+the machine's temporary folder count as inside too ([below](#the-scratch-folder)), and so does a
+[file of another task](#the-files-of-other-tasks) for a file tool that reads it. The default
 policy:
 
 - allow `read`/`search` inside, and `edit`/`delete`/`move` inside;
@@ -586,7 +588,8 @@ policy:
   command; a search for the words is allowed ([below](#text-in-a-command-line));
 - deny a request that names a path inside the runtime's state folder (`$OFS_HOME` as the
   runtime resolved it, and `~/.ofs` too when `OFS_HOME` points elsewhere), unless the path is
-  inside the session's folder (decision 241) or the task's own scratch folder. The runtime puts the task's workspace inside
+  inside the session's folder (decision 241) or the task's own scratch folder, or is
+  [a file of another task](#the-files-of-other-tasks) that a stage's turn reads. The runtime puts the task's workspace inside
   the home (`factories/<id>/workspaces/<task>/<repository>`), and a judge's empty folder and the
   factory folder of a proposal's worktree too; the rest of a proposal's worktree is not the
   session's folder and is refused. What counts as naming a path: for a file tool, every path it
@@ -598,8 +601,8 @@ policy:
   (`factories/<id>/state.db`), the machine config (`config.yaml`, which declares the `delegates`
   that may answer a gate — [`cli.md`](cli.md#who-can-answer-a-gate) — so an agent can neither read
   nor add one), the run slots
-  (`runtime.db`), another task's workspace and the task folder's `.ofs-workspace.json` when they
-  are named by absolute path. File tools outside the workspace were already denied by the last
+  (`runtime.db`), the workspaces of other factories and every task folder's `.ofs-workspace.json`
+  when they are named by absolute path. File tools outside the workspace were already denied by the last
   rule; this one also wins over an override that allows them. The rule's field, `under`, is not
   accepted in an override;
 - deny command text that names the state another way (decision 242): `$OFS_HOME` or
@@ -684,7 +687,8 @@ inside it (`permissions-scratch.ts`, D-scratch-2):
 
 So a file tool may read and write there, and a command may name them in a redirect, an `rm` or an
 `mv`. Links are resolved first: a link in the scratch folder that leads elsewhere is judged by where
-it leads. In a command, `$OFS_SCRATCH`, `${OFS_SCRATCH}`, `$TMPDIR` and `${TMPDIR}` are read as the
+it leads, and where a link stands in the place of the scratch folder itself, nothing it leads to
+counts as the scratch folder or as a temporary one. In a command, `$OFS_SCRATCH`, `${OFS_SCRATCH}`, `$TMPDIR` and `${TMPDIR}` are read as the
 folders they name in the agent's process, unless the same line also names the variable without the `$`, because it may set it.
 Any other variable, and `$(mktemp -d)`, still counts as outside for a command that writes or
 deletes. Every other rule holds there as anywhere: a push is refused, and so is what a factory's own
@@ -693,7 +697,8 @@ deny rule matches.
 The agent's process gets `OFS_SCRATCH`, and `TMPDIR`, `TMP` and `TEMP` that name the
 same folder, so what a tool writes to the system's temporary folder lies in the scratch folder. A
 `TMPDIR` under `adapters.<type>.env` in the machine config wins, and the folder it names is then a
-temporary folder to the rules too. On macOS, `mktemp` without a template, or with `-t`, uses the user's own temporary folder of the
+temporary folder to the rules too; one that is empty or relative names no folder, and `$TMPDIR` in a
+command then counts as any other variable. On macOS, `mktemp` without a template, or with `-t`, uses the user's own temporary folder of the
 system before `TMPDIR`: that is allowed, and lies outside the scratch folder.
 
 A refusal of a turn that has the folder ends with `; the task's scratch folder is <path>` when the
@@ -701,6 +706,36 @@ request was refused for the place it reaches or by the rule of the turn's kind. 
 reason. The agent does not always see it: an ACP answer to a permission request carries the chosen option and
 no text, and `claude-agent-acp` tells the model only that permission was refused. That is why the
 stage's prompt names the folder before anything is refused.
+
+#### The files of other tasks
+
+A turn of a stage, of any kind of stage, may read the files of the other tasks of its factory
+(`permissions-tasks.ts`, D-scratch-4): their worktrees, their scratch folders, and the workspace
+folder of a task without worktrees. An edge, a gate and a judge turn may not.
+
+| Request | Decided |
+| --- | --- |
+| A file tool that reads or searches there | as inside the workspace: allowed |
+| A file tool that edits, deletes or moves there | refused, in every turn |
+| A command that names a path there | as any command that names a path outside the workspace: allowed unless a deny rule matches. `rm`, `mv`, `git clean`, a redirect to a file and the other destructive commands are refused, also when the path is only what they read (`diff a <other>/a > out.txt`) |
+
+Refused as before are the rest of the runtime's home and the folders of other factories. So are a
+task's `.ofs-workspace.json`, the folder that holds it beside the worktrees (a search of that folder
+would read it) and `workspaces` itself: name a worktree or a scratch folder. A path is judged with
+its links resolved. In a path below the folder of the tasks, a glob or a brace that may stand for
+`.ofs-workspace.json` or for `..` is refused, and so is a backslash outside Windows.
+
+The policy does not know which commands write. These get through although they change the other
+task's files, as they do anywhere outside the workspace: `cp`, `tee`, `touch`, `mkdir`, `ln`,
+`sed -i`, `git -C <other> commit` (and `checkout`, `reset`, `stash`), an install or a build there, and
+any script. The stage's prompt says that the folders are not to be changed.
+
+So that a look does not get in the way of the other task's git, the agent's process and a command
+stage get `GIT_OPTIONAL_LOCKS=0`: `git status` then does not write the index of the worktree it looks
+at. A value in the runtime's own environment, in `adapters.<type>.env` or in a stage's `x-ofs.run.env`
+wins. `git diff` against the working tree and `git describe --dirty` do not heed the variable: they
+still write the index when a file there has another time and the same text, and go on without it when
+the index is locked.
 
 #### What the rules do not catch
 
@@ -728,7 +763,7 @@ whole task, and one worker can staff both a scope and a stage.
 | Turn | May | Refused, with the reason that is recorded |
 | --- | --- | --- |
 | `stage` | what the policy allows | nothing more |
-| `stage` of a review stage (`review: true`) | read, search, run commands, under the policy; change files in [the scratch folder](#the-scratch-folder) and the machine's temporary folder | elsewhere `edit`, `delete`, `move`: "a review stage's turn does not change files: it reports findings and the implementer makes the changes" |
+| `stage` of a review stage (`review: true`) | read, search, run commands, under the policy, [other tasks' files](#the-files-of-other-tasks) included; change files in [the scratch folder](#the-scratch-folder) and the machine's temporary folder | elsewhere `edit`, `delete`, `move`: "a review stage's turn does not change files: it reports findings and the implementer makes the changes" |
 | `stage` of a read-only stage (`readOnly: true`, [execution.md](execution.md#turns-that-may-not-change-files)) | the same | `edit`, `delete`, `move`: "this stage is declared read-only (x-ofs.readOnly): its turn writes the stage's outputs, and a later stage makes the change" |
 | `edge` | `read` and `search` with every path inside the workspace, if the policy allows them too | everything else: "a turn that picks the next stage only reads: it does not change files, run commands or use other tools" |
 | `gate` | the same | everything else: "a turn that decides whether a gate opens only reads: …" |

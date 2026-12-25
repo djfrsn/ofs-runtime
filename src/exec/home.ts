@@ -224,6 +224,9 @@ export function factoryPaths(
 
 const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
+/** The runtime's record of a task's worktrees, a file in the task's workspace folder (`src/registry/manifest.ts`). */
+export const WORKSPACE_MANIFEST = ".ofs-workspace.json";
+
 /** `$OFS_HOME/factories/<id>/workspaces/<task>`. Rejects task ids that could escape the folder. */
 export function taskWorkspacePath(paths: FactoryPaths, taskId: string): string {
   if (!SAFE_ID.test(taskId))
