@@ -71,7 +71,6 @@ import type {
 } from "./api-types.js";
 import type { UiContext } from "./context.js";
 import { noPermissions, permissionsView } from "./map-permissions.js";
-import { DEFAULT_MAX_DIFF_BYTES } from "../../review/settings.js";
 import { readinessOf, renamed } from "./map-readiness.js";
 
 /** The factory folder is gone: nothing can be loaded from it. */
@@ -231,7 +230,7 @@ function addReview(
   config: MachineConfig,
 ): void {
   const review: NonNullable<MapStageView["review"]> = {
-    maxDiffBytes: DEFAULT_MAX_DIFF_BYTES,
+    maxDiffBytes: settings.maxDiffBytes,
   };
   if (settings.author !== undefined) review.author = settings.author;
   view.review = review;

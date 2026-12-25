@@ -55,11 +55,7 @@ import { earlierReviews } from "./rounds.js";
 import { computeRisk, riskConfig, type ModelTier } from "./risk.js";
 import { deriveFamily, workerRole, type RoleMapping } from "./roles.js";
 import type { AuthorModel } from "./select.js";
-import {
-  DEFAULT_MAX_DIFF_BYTES,
-  rawReview,
-  type ReviewSettings,
-} from "./settings.js";
+import { rawReview, type ReviewSettings } from "./settings.js";
 
 export interface ReviewPolicyOptions {
   /** The machine config's `roles`. Without them a review stage reviews with its worker's own harness. */
@@ -299,7 +295,7 @@ export class ReviewPolicy {
 
   /** Computes the risk and, unless it is low, chooses the reviewer and builds the review prompt. */
   async plan(input: ReviewPlanInput): Promise<ReviewPlan> {
-    const { factory, store, taskId, stage, visit } = input;
+    const { factory, store, taskId, stage, visit, settings } = input;
     const events = store.events(taskId);
     const created = events.find((e) => e.type === "task.created");
     const declared =
@@ -349,7 +345,7 @@ export class ReviewPolicy {
         ),
         askedAnswers(events),
       ),
-      diff: renderDiff(diff, DEFAULT_MAX_DIFF_BYTES),
+      diff: renderDiff(diff, settings.maxDiffBytes),
       instructions: stage.prompt,
       standing: { ...input.entry, visit, maxVisits: input.maxVisits, earlier },
       protocol: input.protocol,
@@ -361,7 +357,7 @@ export class ReviewPolicy {
         diff,
         since: previousReviewHead(events, stage.name, visit),
         review: earlier.length,
-        maxBytes: DEFAULT_MAX_DIFF_BYTES,
+        maxBytes: settings.maxDiffBytes,
       });
     return { kind: "review", prompt: reviewPrompt(ask), events: out };
   }

@@ -44,7 +44,7 @@ export interface PendingLimitEdge {
   /** The limit itself (`x-ofs.maxVisits`), which the gate never changes. */
   maxVisits: number;
   /**
-   * The bound of the rounds the target caused (`MAX_TARGET_ROUNDS`), when the stage reached
+   * The bound of the rounds the target caused (`x-ofs.maxTargetRounds`), when the stage reached
    * that one.
    */
   maxTargetRounds?: number;

@@ -1010,8 +1010,9 @@ Off unless a factory asks for it, and only beside `rework` (`x-ofs/deliver-sync`
 
 **A conflict is not a failure of the task.** Nothing was changed — the branch is as the review saw
 it — and the work goes back through `rework` as a failed delivery check does, but the round it
-starts does not count toward `x-ofs.maxVisits`, because only the target caused it. At most 3 such rounds
-may start at the repair stage in one task; past it a stage with `x-ofs.atVisitLimit` asks a person, with the conflicting files and no answer that
+starts does not count toward `x-ofs.maxVisits`, because only the target caused it. How many such
+rounds there may be is bounded by `x-ofs.maxTargetRounds` of the repair stage (default 3); past
+it a stage with `x-ofs.atVisitLimit` asks a person, with the conflicting files and no answer that
 accepts ([execution.md](execution.md#visits)). It is a new visit of the repair stage whose repair text names the target's commit and asks for `git
 merge <commit>` — the commit is fetched already — with the conflicts resolved; the runtime's
 commit of the stage's work concludes the merge, even when the resolution keeps the branch's own
@@ -1664,8 +1665,8 @@ two adds in a visit; the stage's `retry.unchangedSeconds` and `retry.timeoutSeco
 waiting of one visit, after which the task fails
 with the limit named and `ofs retry` lands it again; `maxVisits` of the landing and of the
 delivery for the rounds, with `atVisitLimit` asking a person instead of failing. The rounds of
-`behind`, on an edge marked `targetMoved`, do not count toward `maxVisits` and at most
-3 of them start at the delivery ([execution.md](execution.md#visits)). Every run is a
+`behind`, on an edge marked `targetMoved`, do not count toward `maxVisits` and are bounded by
+`maxTargetRounds` of the delivery ([execution.md](execution.md#visits)). Every run is a
 `command.started` and a `command.ended` with its output, every wait a `command.retry_scheduled`
 with what was waited for, every round a `visit.counted`, and every merge a `deliver.synced`
 ([`events.md`](events.md)).

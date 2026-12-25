@@ -10,7 +10,7 @@ import type { BlueprintIndex } from "./graph.js";
 import {
   countedEntries,
   inTargetRound,
-  MAX_TARGET_ROUNDS,
+  maxTargetRounds,
   TARGET_ROUND_EVENTS,
   targetRounds,
 } from "./target-round.js";
@@ -74,7 +74,7 @@ export function planEntry(ask: EntryAsk, way: WayIn): EntryPlan {
   const { gate } = atVisitLimit(stage);
   if (way.moved) {
     const events = ask.events();
-    const max = MAX_TARGET_ROUNDS;
+    const max = maxTargetRounds(stage);
     if (targetRounds(events, stage.name) < max) return { startsRound: true };
     const counted = toward(visit, countedEntries(events, stage.name, visits));
     const held = { visit, maxVisits, maxTargetRounds: max, ...counted };

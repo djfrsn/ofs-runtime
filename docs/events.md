@@ -640,10 +640,10 @@ and `visitLimit` holds the facts of the limit:
 | `from` | The stage the edge leaves, or `start` when it leaves a scope's `start`; the delivering stage for a return |
 | `to` | The stage that reached its limit: the target of the edge or the return |
 | `visit` | The visit that would have been, counted over every entry |
-| `towardLimit?` | How many entries `maxVisits` would count, or counts so far when `maxTargetRounds` is set; only when that is fewer than `visit` |
+| `towardLimit?` | How many entries `maxVisits` would count, or counts so far beside `maxTargetRounds`; only when that is fewer than `visit` |
 | `maxVisits` | The limit, which no answer changes |
-| `maxTargetRounds?` | The bound of the rounds the target caused (3), set when it was reached, and not `maxVisits` |
-| `accept?` | The forward edge the answer `accept` takes (`x-ofs.atVisitLimit.accept`): a stage, or `end`. Absent for a delivery's return and when `maxTargetRounds` is set: nobody may accept such work |
+| `maxTargetRounds?` | Set when the bound of the rounds the target caused was reached, and not `maxVisits` |
+| `accept?` | The forward edge the answer `accept` takes (`x-ofs.atVisitLimit.accept`): a stage, or `end`. Absent for a delivery's return and at `maxTargetRounds`: nobody may accept such work |
 | `choice?` | How the held edge was chosen: `how`, and `choice`, `reason` and `condition` as `edge.chosen` records them. Absent for a delivery's return |
 | `options` | The edges the choice was made from (`[{ to, when? }]`, the full list); empty for a delivery's return |
 | `sentBack?` | Why a delivery sent the task back: `reason`, and for a conflict `files` (at most 50) and `fileCount` |

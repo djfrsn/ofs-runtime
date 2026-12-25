@@ -13,7 +13,10 @@ import {
 import { reviewPrompt } from "../../src/review/prompt.js";
 import { computeRisk, riskConfig } from "../../src/review/risk.js";
 import { deriveFamily, modelId } from "../../src/review/roles.js";
-import { reviewSettings } from "../../src/review/settings.js";
+import {
+  DEFAULT_MAX_DIFF_BYTES,
+  reviewSettings,
+} from "../../src/review/settings.js";
 
 describe("risk settings and tiers", () => {
   it("a risk rule that is not a mapping or names no known tier is ignored, so it cannot lower or raise the tier", () => {
@@ -75,22 +78,28 @@ describe("x-ofs.review of a stage", () => {
     expect(reviewSettings(false, "s")).toBeUndefined();
   });
 
-  it("a mapping sets the author; an empty author is no author", () => {
-    expect(reviewSettings({ author: "implementer" }, "s")).toEqual({
+  it("a mapping sets the author and the diff limit; an empty author is no author", () => {
+    expect(
+      reviewSettings({ author: "implementer", maxDiffBytes: 10 }, "s"),
+    ).toEqual({
       author: "implementer",
+      maxDiffBytes: 10,
     });
-    expect(reviewSettings({ author: "" }, "s")).toEqual({});
+    expect(reviewSettings({ author: "" }, "s")).toEqual({
+      maxDiffBytes: DEFAULT_MAX_DIFF_BYTES,
+    });
   });
 
-  it("the removed diff limit changes nothing, whatever its value", () => {
-    for (const old of [10, 0, "big"])
-      expect(reviewSettings({ maxDiffBytes: old }, "s")).toEqual({});
-  });
-
-  it("a value that is neither true nor a mapping is an error that names the stage", () => {
+  it("a value that is neither true nor a mapping, or a diff limit below 1, is an error that names the stage", () => {
     expect(() => reviewSettings("yes", "stage review")).toThrow(
       "stage review: x-ofs.review must be true or a mapping",
     );
+    for (const bad of [0, 1.5, "big"])
+      expect(() =>
+        reviewSettings({ maxDiffBytes: bad }, "stage review"),
+      ).toThrow(
+        "stage review: x-ofs.review.maxDiffBytes must be an integer >= 1",
+      );
   });
 });
 

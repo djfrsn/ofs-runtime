@@ -27,7 +27,7 @@ export async function conflicting(
   script: Omit<Script, "files" | "implement">,
 ): Promise<Setup> {
   const implement: NonNullable<Script["implement"]> = {};
-  for (const visit of [1, 2, 3, 4, 5, 6])
+  for (const visit of [1, 2, 3, 4, 5])
     implement[visit] = (cwd, prompt) => {
       const sha = /git merge ([0-9a-f]{40})/.exec(prompt)?.[1];
       if (sha !== undefined) {

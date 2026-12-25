@@ -1,8 +1,7 @@
 /**
  * Rule cases of `x-ofs.postReview`, the step that posts a review on the task's pull request
  * (docs/review.md, docs/validation.md): it belongs on a review stage, and the factory has to be
- * able to have delivered a pull request before that review. The last case is of `x-ofs.review`: the
- * key it no longer reads.
+ * able to have delivered a pull request before that review.
  *
  * In the `full` fixture the stage named `deliver` is a nested scope holding `code` and `check`;
  * a delivery on `check` is therefore passed on the way out of that scope and before `wrapup`.
@@ -75,12 +74,5 @@ export const POST_REVIEW_CASES: Case[] = [
     mutate: (f) =>
       oneRepository(f).set(F, WRAPUP, { deliver: { ready: true } }),
     expect: [],
-  },
-  {
-    name: "review: the removed maxDiffBytes is accepted and reported",
-    base: "full",
-    mutate: (f) =>
-      allRoles(f).set(F, [...CHECK, "x-ofs", "review"], { maxDiffBytes: 10 }),
-    expect: [["x-ofs/removed-setting", F]],
   },
 ];
