@@ -107,7 +107,13 @@ export const BENCH: PageBench = new Map([
     "starting",
     { name: "Starting: no stage has begun", ...EARLY_STATES.starting },
   ],
-  ["held", { name: "Held: the factory changed", ...STATES.held }],
+  [
+    "held",
+    {
+      name: "Held, and on older files than the factory has now",
+      ...STATES.held,
+    },
+  ],
   [
     "held-person",
     { name: "Held: a person may continue or cancel", ...COMMAND_STATES.held },

@@ -244,7 +244,7 @@ export async function sendMessage(
 ): Promise<SentMessage> {
   assertHuman(runtime, "write to a task");
   const found = locateTask(runtime, named);
-  return sendLocated(runtime, found, message, whoOf(runtime, who));
+  return sendLocated(found, message, whoOf(runtime, who));
 }
 
 /**
@@ -308,8 +308,8 @@ export async function fixComplaints(
 }
 
 /**
- * Accepts the factory as its files are now for one task (`ofs accept <task>`, decision
- * 257): the files are read and validated, and their digest is logged as the one the task
+ * Accepts the factory as its files are now for one task (`ofs accept <task>`,
+ * D-own-files-1): the files are read and validated, and their digest is logged as the one the task
  * runs under from its next run. Refuses a finished task and one that already runs under it.
  */
 export async function acceptFactoryChange(
@@ -327,8 +327,8 @@ export async function acceptFactoryChange(
 
 /**
  * Accepts the factory as its files are now for every unfinished task of `entry` that runs under
- * another digest (`ofs accept --all`), whether or not a run has found the change yet. A task
- * created before digests, with none recorded, is left alone: its next run records one.
+ * another digest (`ofs accept --all`). A task created before digests, with none recorded, is left
+ * alone.
  */
 export async function acceptFactoryChanges(
   runtime: Runtime,

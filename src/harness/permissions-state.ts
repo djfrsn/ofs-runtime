@@ -22,7 +22,7 @@ const END = "['\"]?(?![\\w-])";
 /**
  * `ofs cancel`, `ofs retry`, `ofs accept`, `ofs say`: they change a task's state or speak to its
  * agents. A person runs them, or a delegate given them, and never an agent of a task. `accept`
- * lets a task run under factory files that changed (decision 257).
+ * moves a task to the factory's present files (D-own-files-1).
  */
 const CANCEL_RETRY = `${PROGRAM}${GAP}(?:cancel|retry|accept|say)${END}`;
 /**

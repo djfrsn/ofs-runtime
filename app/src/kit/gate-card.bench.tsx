@@ -12,13 +12,10 @@ import {
   GateCard,
   GateOutput,
   GateText,
-  HoldActions,
   HoldCard,
-  HoldLine,
   HoldText,
   LockedNote,
   NotBuiltButton,
-  NotBuiltLink,
   OffButton,
 } from "./gate-card.tsx";
 import {
@@ -207,20 +204,10 @@ const GATE_CARD_STATES: readonly BenchState[] = [
   {
     name: "hold",
     draw: () => (
-      <HoldCard title="The factory changed" beside="25m ago">
+      <HoldCard title="The task is held" beside="25m ago">
         <HoldText>
-          It stopped before <code>spec</code>.
+          No agent is named that may do the next turn of <code>spec</code>.
         </HoldText>
-        <HoldLine>
-          <span>
-            Factory digest <code>a3f91c</code> → <code>c71d0e</code>
-          </span>
-          <NotBuiltLink text="View changes" />
-        </HoldLine>
-        <HoldActions>
-          <Button look="primary">Continue</Button>
-          <NotBuiltButton text="Keep the old one" about="go on as before" />
-        </HoldActions>
       </HoldCard>
     ),
   },

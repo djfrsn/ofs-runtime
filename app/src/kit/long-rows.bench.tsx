@@ -41,7 +41,7 @@ const ROWS: readonly LongRow[] = [
     text: "gift-message",
     mark: "held",
     state: "Held",
-    pill: { state: "held", word: "Held", detail: "The factory changed" },
+    pill: { state: "held", word: "Held", detail: "No agent is named" },
     place: { text: "spec" },
     start: MANUAL,
     cost: COST,

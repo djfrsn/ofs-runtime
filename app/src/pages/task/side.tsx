@@ -16,6 +16,8 @@ import {
   gatesAnswered,
   useCheckpoints,
 } from "./checkpoints.tsx";
+import { ActButton, useTaskAct } from "./act.tsx";
+import { acceptCommand } from "./commands.ts";
 import { useCourseFacts } from "./course-facts.tsx";
 import { guaranteeFacts } from "./guarantees.tsx";
 import { firstStage, isStarting } from "./path.ts";
@@ -208,6 +210,21 @@ function agentTimeFact({ agentTime }: TaskData): FactRow {
   };
 }
 
+/** Moves the task from the files it started with to the factory's present ones (`ofs accept`). */
+function MoveToPresent({ task }: { readonly task: TaskData }) {
+  const acting = useTaskAct(task, "toast");
+  return (
+    <ActButton
+      acting={acting}
+      act={{ act: "accept" }}
+      size="small"
+      text="Move to the present files"
+      title="Move the task to the present files"
+      command={acceptCommand(task.id)}
+    />
+  );
+}
+
 /** The definition it runs under, what it cost, and how long its agents worked. */
 function costFacts(task: TaskData) {
   const rows: FactRow[] = [];
@@ -217,8 +234,13 @@ function costFacts(task: TaskData) {
       value: (
         <>
           <FactCode text={short(task.factoryDigest)} />
-          {task.holds?.some(({ kind }) => kind === "factory-changed") && (
-            <FactNote text=" · changed since" />
+          {task.factoryNow !== undefined && (
+            <>
+              <FactNote
+                text={` · older than the present files (${short(task.factoryNow)})`}
+              />
+              <MoveToPresent task={task} />
+            </>
           )}
         </>
       ),

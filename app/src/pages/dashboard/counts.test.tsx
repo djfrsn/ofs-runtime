@@ -104,7 +104,7 @@ test("the list each count leads to has as many tasks as the count says", async (
         task("t-queued1", "queued"),
         task("t-blocked1", "waiting_gate", { blocked: true }),
         task("t-held1", "running", {
-          holds: [{ kind: "factory-changed", message: "it changed" }],
+          holds: [{ kind: "no-agent", message: "no agent" }],
         }),
         ...Array.from({ length: 15 }, (_, at) =>
           task(`t-failed${at}`, "failed", { finishedByHand: {} }),

@@ -923,10 +923,9 @@ expired), tasks whose waiting command stage is due to run again, and finished ta
 `$OFS_HOME`: a second one exits with code 2. Its heartbeat tells `answer` and `retry` that a
 runner will continue the task. `--drain` exits when nothing is runnable, which a task
 waiting for a time that has not come is not. A task whose run stops with an error is not retried
-for a minute (with `--drain`, not again in this process). Each run reads the factory's files
-again: when they changed since the build the process keeps, the task runs on a new build of them,
-and tasks still running on the older build finish on it
-([`execution.md`](execution.md#a-build-older-than-the-files)). A changed role applies to the next
+for a minute (with `--drain`, not again in this process). Each task runs on the factory files it
+started with, whatever becomes of the files meanwhile
+([`execution.md`](execution.md#the-factory-a-task-runs-under)). A changed role applies to the next
 turn, without a restart ([`config.md`](config.md#when-the-config-is-read)). Ctrl-C stops after the
 running steps, as [`ofs stop`](#ofs-stop---now) does from anywhere else; a second Ctrl-C quits at
 once.
@@ -1555,7 +1554,8 @@ came from (`started by: automation issues, item "issue-12"`, with `(self-improve
 one a schedule started, `its schedule due <time>`, and for one that was run now, `asked for <time>`
 (`trigger.by`: `schedule` or `asked`); status, position (scope and phase), the digest of the factory the task runs
 under (short; field
-`factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
+`factoryDigest` with `--json`) and whether it is older than the factory's present files (their
+digest is `factoryNow` with `--json`) or cannot be read (`factoryProblem`),
 where the factory was read from in one line (`factory read from: branch origin/main at
 1a2b3c4d5e6f`, or `the working tree, on main at …, 3 commits behind origin/main as last fetched,
 uncommitted changes in the factory's folder`, or `not recorded` for a task from before it was
@@ -1812,9 +1812,7 @@ no running turn has neither field.
 
 A task is held when the executor opened one of its gates again because the gate's row said
 answered and the log did not hold that answer (decision 254); the line names the gate and
-says to run `ofs verify <task>` and then `ofs answer <gate>`. It is also held when a run found
-the factory's files changed since the task started (decision 257); the line says to run
-`ofs accept <task>`.
+says to run `ofs verify <task>` and then `ofs answer <gate>`.
 
 ### `ofs document <task> <name> [--version n] [--out <file>]`
 
@@ -2075,20 +2073,15 @@ again; each run is logged with the end it belongs to.
 
 ### `ofs accept <task> [--as D] [--no-run] [--json]`, `ofs accept --all [--factory F] [--json]`
 
-A task runs under the factory it was created with: `task.created` records a digest of the
-resolved factory, and a run that builds the factory with another digest does not continue the
-task ([`execution.md`](execution.md#the-factory-a-task-runs-under), decision 257). It
-stops with exit 1 and this message, logged once per new digest as `factory.changed`:
+A task runs to its end on the factory files it started with; an edit reaches new tasks only
+([`execution.md`](execution.md#the-factory-a-task-runs-under)). `ofs show` says when a task runs on
+older files, and this command moves it to the present ones:
 
 ```console
-$ ofs resume t-k3m9qa
-error: task t-k3m9qa: the files of factory web-factory changed since the task started (digest 3f9a1c2e7b4d, now 0c5e8a1f9d2b); it does not continue until a person accepts the change: ofs accept t-k3m9qa (or, for every task of the factory: ofs accept --all --factory web-factory)
+$ ofs show t-k3m9qa
+...
+  factory digest: 3f9a1c2e7b4d; older than the factory's present files (0c5e8a1f9d2b): the task goes on with the files it started with, or move it to the present ones with: ofs accept t-k3m9qa
 ```
-
-A task with only closing work left is not held: no stage, check or gate is ahead of it any more,
-only the edges to its end and the `x-ofs.finally` steps. It finishes under the files it started
-with, and `factory.continued` in its log says so
-([`execution.md`](execution.md#when-only-closing-work-is-left) says where the line is).
 
 `ofs accept <task>` reads and validates the factory's files as they are now, logs
 `factory.accepted` with its digest, who and the channel, and continues the task here under the
@@ -2110,15 +2103,9 @@ error: factory web-factory (web-factory-1a2b3c4d) is not valid under the install
 ```
 
 `--all` does the same for every unfinished task of the factory (`--factory`, or the current
-directory's) that runs under other files, whether or not a run has found the change yet: after
-editing a prompt with ten tasks waiting at gates, one command accepts it for all of them. It does
-not continue them; they continue on their next run. A task created before 0.2.3 has no digest
-and is left alone: its next run records one. `--all` is human only.
-
-If the files change back to the ones the task runs under before you accept, the next run
-continues the task with nothing to accept, and the change found is no longer shown once the task
-has taken a step. `ofs accept` accepts the files as they are when you run it, which may be newer
-than the change the message named.
+directory's) that runs under other files: after editing a prompt with ten tasks waiting at gates,
+one command moves all of them. It does not continue them; they continue on their next run. A task
+with no digest in its log (from before 0.2.3) is left alone. `--all` is human only.
 
 ### `ofs resume <task> [--json]`
 

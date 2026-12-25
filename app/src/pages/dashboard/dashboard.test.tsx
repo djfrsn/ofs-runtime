@@ -112,7 +112,7 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
       name: "Let a customer add a gift message",
       mark: "held",
       facts: [
-        "Held: the factory's files changed since it started",
+        "Held: no agent is named that may do its next turn",
         "Spec",
         "Manual",
         "release-train·5m",

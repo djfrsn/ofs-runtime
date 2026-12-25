@@ -86,12 +86,6 @@ export function costOf(cost: CostData, working = false): Told["cost"] {
   return { text: "—", detail: `Not reported: ${missing}` };
 }
 
-/** What a hold waits for. The server's own sentence names the task and the command first. */
-const heldFor = ({ kind, message }: { kind: string; message: string }) =>
-  kind === "factory-changed"
-    ? "The factory's files changed since it started"
-    : message;
-
 type Said = Pick<LongRow, "mark" | "state" | "pill" | "place">;
 
 const plain = (word: string, detail: string) =>
@@ -214,7 +208,7 @@ function saidOf(task: TaskData, runtimeAlive: boolean): Said {
         pill: {
           state: "held",
           word: "Held",
-          detail: (task.holds ?? []).map(heldFor).join(" · "),
+          detail: (task.holds ?? []).map(({ message }) => message).join(" · "),
         },
         place,
       };

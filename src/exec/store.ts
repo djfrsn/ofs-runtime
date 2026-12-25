@@ -682,7 +682,10 @@ export class Store {
    * Keeps a text by digest. Short texts are returned inline; long ones (or all, with
    * `blob: true`) are written once to `blobs/<sha256>` and referenced with an excerpt.
    */
-  putText(text: string, options: { blob?: boolean } = {}): TextRef {
+  putText(
+    text: string,
+    options: { blob?: boolean; mode?: number } = {},
+  ): TextRef {
     this.assertWritable();
     const bytes = Buffer.from(text, "utf8");
     const sha256 = createHash("sha256").update(bytes).digest("hex");
@@ -695,7 +698,7 @@ export class Store {
     const file = join(this.blobDir, sha256);
     if (!existsSync(file)) {
       const tmp = `${file}.${process.pid}.tmp`;
-      writeFileSync(tmp, bytes);
+      writeFileSync(tmp, bytes, { mode: options.mode ?? 0o666 });
       renameSync(tmp, file);
     }
     ref.blob = `blobs/${sha256}`;

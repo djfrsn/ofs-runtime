@@ -108,5 +108,5 @@ export async function sendMessageAsDelegate(
   delegate: DelegateActor,
 ): Promise<SentMessage> {
   const { found, who } = given(runtime, named, "say", delegate);
-  return sendLocated(runtime, found, message, who);
+  return sendLocated(found, message, who);
 }

@@ -1,7 +1,7 @@
 /**
  * The copy of a commit is verified against the commit before it is reused (427): an
  * edit that keeps a file's size, or a file added to the copy, makes the copy be rebuilt from git
- * and the rebuild logged; a resumed task runs its committed definition; one process verifies an
+ * and the rebuild logged; a resumed task runs the definition it started with and reads no copy; one process verifies an
  * unchanged copy once; a factory read from its working tree has no copy at all.
  */
 import {
@@ -118,7 +118,7 @@ describe("a new task on a copy that is not the commit's", () => {
 });
 
 describe("a resumed task whose copy was edited", () => {
-  it("runs the committed definition and does not stop on a changed digest", async () => {
+  it("runs the definition it started with, and does not read the commit's copy", async () => {
     const { repo, m } = await onMain("resumed", "resumed");
     const task = await started(m);
     const { copy, yaml } = copyOf(m, repo);
@@ -129,7 +129,7 @@ describe("a resumed task whose copy was edited", () => {
     expect(done.out).toMatch(saysOf(task.taskId, "completed"));
     expect(m.reportPrompts()[0]).toContain(REPORT);
     expect(m.reportPrompts()[0]).not.toContain(SAME_LENGTH);
-    expect(rebuilds(m)).toHaveLength(1);
+    expect(rebuilds(m)).toEqual([]);
   });
 });
 

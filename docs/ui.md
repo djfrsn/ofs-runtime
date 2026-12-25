@@ -832,8 +832,8 @@ is the one act that runs `git push` and `gh` in the server's process and writes 
 factory's repository (`docs/decisions/acting-elsewhere.md`, 12 and 17).
 A person needs no command line to add a scorer this way: the draft touches no checkout, and it is
 published as a pull request, never as a direct write. Once the merged file is where the factory is
-read from, the factory has changed, so tasks that started before it are held until a person accepts
-the change ([`execution.md`](execution.md#the-factory-a-task-runs-under)).
+read from, the scorer is there for tasks started from then on; tasks that started before it go on
+with the files they started with ([`execution.md`](execution.md#the-factory-a-task-runs-under)).
 
 **A label for a scorer's sample** is `POST /api/act/label`, behind the same checks: `factory`,
 `scorer` (its slug), `key` (the sample, `<task>/<target>`) and `label` (one the scorer defines).

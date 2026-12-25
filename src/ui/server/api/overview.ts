@@ -122,7 +122,6 @@ function failedTaskView(
 /** The events that begin a hold, each with the kind of hold it begins. */
 const HOLD_EVENTS = new Map([
   ["gate.reopened", "gate-reopened"],
-  ["factory.changed", "factory-changed"],
   ["agent.passed_over", "no-agent"],
 ]);
 

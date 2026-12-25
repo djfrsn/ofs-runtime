@@ -138,8 +138,6 @@ const Hold = z.object({
   kind: z.string(),
   message: z.string(),
   gateId: z.string().optional(),
-  from: z.string().optional(),
-  to: z.string().optional(),
 });
 
 /** A document attached to the task: the newest version of its name. */
@@ -202,6 +200,8 @@ const Task = z.object({
   cost: Cost,
   holds: z.array(Hold).optional(),
   factoryDigest: z.string().optional(),
+  /** The factory's files as they are now, where the task runs on older ones. */
+  factoryNow: z.string().optional(),
   resolved: z
     .object({
       commit: z.string().optional(),

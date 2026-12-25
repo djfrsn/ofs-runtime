@@ -29,6 +29,8 @@ export const AGENT_WORDS = "AGENT-WORDS-4c1e";
 export const REQUEST = "Add a greeting to the app.";
 export const POLICY = "Send the change to a person when it touches money.";
 
+const MODEL = "cheap-judge";
+
 const LABELS = [
   { value: "no-person", score: 1 },
   { value: "person", score: 0 },
@@ -52,6 +54,8 @@ interface AutonomySpec {
   autonomy?: JsonObject | null;
   /** The Markdown body of the scorer. */
   policy?: string;
+  /** `scorerDefaults` of the factory; the scorer then names no model of its own. */
+  scorerDefaults?: JsonObject;
   /** `ship` leads to a stage `land` that may lead back to the gate, and `rework` to a stage `repair`. */
   landing?: boolean;
 }
@@ -95,6 +99,7 @@ function writeAutonomyFactory(dir: string, spec: AutonomySpec = {}): string {
       repositories: [{ owner: "example-test", name: "app" }],
       workerDefaults: { model: "test-model" },
       "x-ofs": { risk: { default: "medium" } },
+      ...(spec.scorerDefaults && { scorerDefaults: spec.scorerDefaults }),
       blueprint: {
         worker: "foreman",
         start: { to: "implement" },
@@ -148,12 +153,18 @@ function writeAutonomyFactory(dir: string, spec: AutonomySpec = {}): string {
     "workers/reviewer/worker.md",
     "---\ndescription: Reviews.\nx-role: reviewer\n---\nYou review.\n",
   );
-  writePolicy(dir, spec.policy ?? POLICY);
+  const own: JsonObject =
+    spec.scorerDefaults === undefined ? { model: MODEL } : {};
+  writePolicy(dir, spec.policy ?? POLICY, own);
   return dir;
 }
 
 /** Writes the scorer that holds the policy. */
-export function writePolicy(dir: string, body: string): void {
+export function writePolicy(
+  dir: string,
+  body: string,
+  own: JsonObject = { model: MODEL },
+): void {
   const file = join(dir, "scorers/no-person-needed/scorer.md");
   mkdirSync(dirname(file), { recursive: true });
   const data = {
@@ -163,7 +174,7 @@ export function writePolicy(dir: string, body: string): void {
     labels: LABELS,
     passingScore: 1,
     samplingRate: 0,
-    model: "cheap-judge",
+    ...own,
   };
   writeFileSync(file, `---\n${stringify(data)}---\n${body}\n`);
 }

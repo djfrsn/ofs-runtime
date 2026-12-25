@@ -354,16 +354,12 @@ export interface TaskHoldView {
   /**
    * `gate-reopened`: a gate's row held an answer the log does not (decision 254), or its answer
    * cancelled the task, which was then retried (1020).
-   * `factory-changed`: the factory's files changed since the task started (decision 257).
    * `no-agent`: nobody attends the task, and no agent is named that may do its next turn.
    */
   kind: string;
   /** What happened and what a person runs. */
   message: string;
   gateId?: string;
-  /** For `factory-changed`: the digest the task runs under, and the one found. */
-  from?: string;
-  to?: string;
 }
 
 export interface TaskRowView extends StepInRow, WithPull {
@@ -716,6 +712,8 @@ export interface TaskDetailView
   eventCount: number;
   /** Where the task's factory was read from; absent for a task created before it was recorded. */
   factorySource?: FactorySourceView;
+  /** The digest of the factory's files as they are now, when the unfinished task runs on others. */
+  factoryNow?: string;
   failureReason?: string;
   /** Steps of `x-ofs.finally` that did not succeed (empty when every one did, or there are none). */
   finallyProblems: FinallyProblemView[];

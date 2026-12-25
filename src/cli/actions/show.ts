@@ -24,9 +24,11 @@ import {
   type TaskDetail,
 } from "../../runtime/read.js";
 import { locateTask } from "../../runtime/records.js";
+import type { Runtime } from "../../runtime/runtime.js";
 import * as folders from "../../runtime/scratch.js";
 import { agentTimeText } from "../../model/agent-time.js";
 import type { TaskTimes } from "../../exec/times.js";
+import { withPresentFactory } from "../../runtime/present-factory.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { nearMatchLines, resolutionLine } from "../resolution-line.js";
@@ -49,12 +51,15 @@ export interface ShowFlags {
   wide?: boolean;
 }
 
-/** The short digest of the factory the task runs under, and whether a change waits. */
+/** The short digest of the factory the task runs under, and whether its files are others now. */
 function factoryLine(t: TaskDetail): string {
-  if (t.factoryDigest === undefined)
-    return "none recorded yet (a task created before 0.2.3; the next run records it)";
-  const change = t.holds?.find((h) => h.kind === "factory-changed");
-  return `${shortDigest(t.factoryDigest)}${change?.to === undefined ? "" : `; a change to ${shortDigest(change.to)} waits to be accepted (ofs accept ${t.id})`}`;
+  const digest =
+    t.factoryDigest === undefined
+      ? "none recorded"
+      : shortDigest(t.factoryDigest);
+  if (t.factoryProblem !== undefined) return `${digest}; ${t.factoryProblem}`;
+  if (t.factoryNow === undefined) return digest;
+  return `${digest}; older than the factory's present files (${shortDigest(t.factoryNow)}): the task goes on with the files it started with, or move it to the present ones with: ofs accept ${t.id}`;
 }
 
 /** Who attached a document: its actor when the log names one, else what its `by` says. */
@@ -170,11 +175,14 @@ type Shown = TaskDetail &
   };
 
 async function shown(
-  runtime: Parameters<typeof getTask>[0],
+  runtime: Runtime,
   named: string,
   home: string,
 ): Promise<Shown> {
-  const task = await withTaskDecisions(runtime, getTask(runtime, named));
+  const task = await withPresentFactory(
+    runtime,
+    await withTaskDecisions(runtime, getTask(runtime, named)),
+  );
   const { store } = locateTask(runtime, task.id);
   folders.noteScratch(task, store);
   // A running task may wait for the machine's work pool; read only for one that runs.

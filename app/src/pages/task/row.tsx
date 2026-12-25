@@ -142,7 +142,7 @@ export function Row(props: {
     case "hold":
       return (
         <StageCard>
-          <Hold hold={entry.hold} task={task} />
+          <Hold hold={entry.hold} />
         </StageCard>
       );
     case "approved-ahead":

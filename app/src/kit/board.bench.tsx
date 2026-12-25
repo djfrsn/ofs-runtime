@@ -40,7 +40,7 @@ const COLUMNS: readonly BoardColumn[] = [
       card("4", "gift-message", {
         mark: "held",
         state: "Held",
-        pill: { state: "held", word: "Held", detail: "The factory changed" },
+        pill: { state: "held", word: "Held", detail: "No agent is named" },
       }),
     ],
   },

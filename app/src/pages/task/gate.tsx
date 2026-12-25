@@ -4,23 +4,15 @@ import {
   GateCard,
   GateOutput,
   GateText,
-  HoldActions,
   HoldCard,
-  HoldLine,
   HoldText,
-  NotBuiltButton,
-  NotBuiltLink,
 } from "../../kit/gate-card.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { AnswerForm } from "./answer-form.tsx";
 import { NeedsDecision, useAsked } from "./blocked.tsx";
-import { acceptCommand } from "./commands.ts";
 import { questionId } from "./question.ts";
 import type { HoldData, OpenGateData, TaskData } from "./reads.ts";
-import { ActButton, CancelButton, TaskActRefused, useTaskAct } from "./act.tsx";
-import { short } from "./state.tsx";
 import { ago, between, durationText } from "./words.ts";
-import { StageName } from "../../kit/stage-name.tsx";
 
 /** Who is looking at the gate, and what they say (`ofs gate note`); nothing without a note. */
 export const GateNote = ({
@@ -74,50 +66,9 @@ export function OpenGate(props: {
   );
 }
 
-/** What holds the task, with the command that lets it go on. */
-export function Hold(props: {
-  readonly hold: HoldData;
-  readonly task: TaskData;
-}) {
-  const { hold, task } = props;
-  const acting = useTaskAct(task);
-  if (hold.kind !== "factory-changed")
-    return (
-      <HoldCard title="The task is held">
-        <HoldText>{hold.message}</HoldText>
-      </HoldCard>
-    );
-  return (
-    <HoldCard title="The factory changed after this task started">
-      <HoldText>
-        This task started on the old definition, so it stopped
-        {task.stage === undefined ? "" : " before "}
-        {task.stage !== undefined && <StageName id={task.stage} />}. Choose how
-        it goes on.
-      </HoldText>
-      <HoldLine>
-        <span>
-          Factory digest <code>{short(hold.from)}</code> →{" "}
-          <code>{short(hold.to)}</code>
-        </span>
-        <NotBuiltLink text="View changes" />
-      </HoldLine>
-      <HoldActions>
-        <ActButton
-          acting={acting}
-          act={{ act: "accept" }}
-          look="primary"
-          text="Continue on the new definition"
-          title="Continue on the new definition"
-          command={acceptCommand(task.id)}
-        />
-        <NotBuiltButton
-          text="Keep the old definition for this task"
-          about="go on under the files the task started with"
-        />
-        <CancelButton task={task} acting={acting} />
-      </HoldActions>
-      <TaskActRefused acting={acting} />
-    </HoldCard>
-  );
-}
+/** What holds the task, in the server's words, which name the command that lets it go on. */
+export const Hold = ({ hold }: { readonly hold: HoldData }) => (
+  <HoldCard title="The task is held">
+    <HoldText>{hold.message}</HoldText>
+  </HoldCard>
+);

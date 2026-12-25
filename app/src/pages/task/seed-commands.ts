@@ -93,11 +93,15 @@ export const taken = (view: View, runnerAlive = true): MadeUpAct => ({
   },
 });
 
-/** The held task once the change is accepted: it goes on where it was. */
-const ACCEPTED: View = { ...HELD, holds: [] };
+/** The held task, which runs on older files, once it is moved to the present ones. */
+const { factoryNow: PRESENT, ...UNMOVED } = HELD;
+const ACCEPTED: View = {
+  ...UNMOVED,
+  ...(PRESENT !== undefined && { factoryDigest: PRESENT }),
+};
 /** The held task once it is cancelled. */
 const STOPPED: View = {
-  ...HELD,
+  ...UNMOVED,
   holds: [],
   status: "cancelled",
   statusSince: minutesAgo(0),

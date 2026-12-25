@@ -364,7 +364,7 @@ export class Titles {
   private async withBuild(ask: TitleAsk, cwd: string): Promise<void> {
     const { entry, taskId, prepared } = ask;
     if (prepared !== undefined) return this.inFolder(prepared, taskId, cwd);
-    const use = await this.runtime.use(entry, taskId);
+    const use = await this.runtime.useFor(entry, taskId);
     try {
       await this.inFolder(use.build, taskId, cwd);
     } finally {

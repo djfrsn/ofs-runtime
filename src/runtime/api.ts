@@ -252,7 +252,7 @@ export async function startTask(
   // The factory as its files are now, also in a process that built it before (260), read from
   // the source the chosen entry names; the task records it (414). A branch whose
   // declarations chose the factory is not resolved again: the task is on that commit (417).
-  const use = await runtime.use(entry, undefined, at);
+  const use = await runtime.use(entry, at);
   try {
     return await startOn(runtime, use.build, options, use.source);
   } finally {
@@ -457,8 +457,7 @@ export async function continueTask(
   hooks: RunHooks = {},
 ): Promise<RunSummary> {
   const { entry, store, task } = locateTask(runtime, named);
-  // The task's own source: a branch task stays on its commit (415).
-  const use = await runtime.use(entry, task.id);
+  const use = await runtime.useFor(entry, task.id);
   try {
     const out = await runTask(
       runtime,

@@ -24,8 +24,8 @@ interface GateReopenedPayload {
 }
 
 /**
- * The digest of the factory a task runs under, recorded by the first process that touched a task
- * created before `task.created` carried one (decision 258). Always `late: true`.
+ * Read from old logs only: the digest of a task created before `task.created` carried one
+ * (decision 258). Always `late: true`.
  */
 interface FactoryDigestRecordedPayload {
   digest: string;
@@ -33,9 +33,8 @@ interface FactoryDigestRecordedPayload {
 }
 
 /**
- * A process built the factory with another digest than the one the task runs under, and the
- * task does not continue until a person accepts the change (decision 257). Written once
- * per new digest.
+ * Read from old logs only: the factory's files had changed, and the task was held until a person
+ * accepted them (docs/removed.md).
  */
 interface FactoryChangedPayload {
   /** The digest the task runs under. */
@@ -46,10 +45,7 @@ interface FactoryChangedPayload {
   reason: string;
 }
 
-/**
- * A process found the factory's files changed while the task had only closing work left, and the
- * task went on under the files it started with. Written once per new digest.
- */
+/** Read from old logs only: the files had changed, and the task finished its closing work on its own. */
 interface FactoryContinuedPayload {
   /** The digest the task runs under, and went on under. */
   from: string;
@@ -84,18 +80,14 @@ export interface TaskHold {
   /**
    * `gate-reopened`: a gate's row held an answer the log does not (decision 254), or its answer
    * cancelled the task, which was then retried (1020).
-   * `factory-changed`: the factory's files changed since the task started (decision 257).
    * `no-agent`: nobody attends the task, and no agent is named that may do its next turn
    * (`attended.ts`).
    */
-  kind: "gate-reopened" | "factory-changed" | "no-agent";
+  kind: "gate-reopened" | "no-agent";
   /** What happened and what a person runs. */
   message: string;
   /** The gate, for `gate-reopened`. */
   gateId?: string;
-  /** For `factory-changed`: the digest the task runs under, and the one found. */
-  from?: string;
-  to?: string;
 }
 
 /**

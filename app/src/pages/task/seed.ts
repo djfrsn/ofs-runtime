@@ -237,13 +237,12 @@ export const HELD = task("t-held1", {
   answeredGates: [planGate],
   holds: [
     {
-      kind: "factory-changed",
+      kind: "no-agent",
       message:
-        "task t-held1 is held: the factory's files changed since it started; run ofs accept t-held1",
-      from: "4be19c07aa31",
-      to: "a07d33e2910c",
+        "Nobody attends the task, and no agent is named that may do the next turn of the worker tester",
     },
   ],
+  factoryNow: "a07d33e2910c",
 });
 
 const TESTS = { name: "unit-tests", command: "npm test -- test/index" };

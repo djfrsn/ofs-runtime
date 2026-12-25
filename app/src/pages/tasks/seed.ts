@@ -45,9 +45,8 @@ const byIssues = { kind: "trigger", automation: "issues", key: "412" } as const;
 const atLeast = (usd: number) => madeUpCost(usd, { notReported: 2 });
 
 const HELD = {
-  kind: "factory-changed",
-  message:
-    "the factory's files changed since this task started; run `ofs accept` to go on",
+  kind: "no-agent",
+  message: "No agent is named that may do its next turn",
 };
 
 /** One row of each kind the list can show, in the order of the design. */

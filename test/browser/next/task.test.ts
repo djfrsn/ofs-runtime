@@ -53,7 +53,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["running-to-checkpoint", /Run to\s+reviewed/],
   ["running", /Visit 2 · Running for 8m/],
   ["queued", /Queued/],
-  ["held", /The factory changed after this task started/],
+  ["held", /The task is held/],
   ["failed", /Failed at\s+Unit tests/],
   ["cancelled", /Cancelled during\s+Implement/],
   ["resolved", /Finished by hand · 2m ago/],

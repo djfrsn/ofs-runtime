@@ -64,7 +64,7 @@ const DONE = {
   resolve: "marked resolved",
   confirm: "marked finished",
   refuse: "answered",
-  accept: "continued",
+  accept: "moved to the present files",
   say: "written to",
   rename: "renamed",
 } satisfies Record<Kind, string>;
@@ -170,7 +170,7 @@ export function useTaskAct(
  * Cancels a task once it was asked for, with the reason where one is written. A delegate writes
  * one: whoever it acts for reads in the log why their work was stopped.
  */
-export function CancelButton(props: {
+function CancelButton(props: {
   readonly task: TaskData;
   readonly acting: TaskActing;
 }) {
@@ -206,12 +206,12 @@ export function CancelButton(props: {
 const ENDED = new Set(["completed", "failed", "cancelled"]);
 
 /**
- * Cancel, in the head of a task that has not ended and is not held (a held task has it in its
- * card). No board draws it: it is the quiet button at the end of the line of the task's state.
+ * Cancel, in the head of a task that has not ended. No board draws it: it is the quiet button at
+ * the end of the line of the task's state.
  */
 export function HeadCancel({ task }: { readonly task: TaskData }) {
   const acting = useTaskAct(task, "toast");
-  if (ENDED.has(task.status) || (task.holds?.length ?? 0) > 0) return null;
+  if (ENDED.has(task.status)) return null;
   return <CancelButton task={task} acting={acting} />;
 }
 

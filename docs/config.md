@@ -242,9 +242,10 @@ A running `ofs start` reads this file again, so most edits need no restart:
 | `roles` (adapter, model, `reasoningLevel`, `escalation`, `candidates`, `family`) | At the next turn of every task, also one that is running. A reviewer is chosen when its review stage is entered, and all turns of that visit run on it, unless its agent reaches a usage limit and [another one takes over](review.md#reviewers-take-turns). |
 | `factories`, `limits`, `resolve` | At the next look for work (about every half second). A lower limit stops no task that runs. |
 | `limits.work` | When the process builds the factory, as `adapters` below; the runtime then keeps it in `runtime.db` for `ofs exec`, which reads no config. |
-| `checkouts`, `defaultHarness`, `sources` | At the next run of a task. |
+| `checkouts` | At the next run of a task. |
+| `defaultHarness`, `sources` | For tasks started after the edit. They are part of how the factory's files are read, and an open task keeps [its copy](execution.md#the-factory-a-task-runs-under) until `ofs accept`. |
 | `triggers`, `commands.env.pass` for a poll's command | At the next poll of a trigger. |
-| `adapters`, `permissions`, `acknowledgeLocalRunners`, `commands.env.pass`, `identities`, `prices` | When the process builds the factory: at the next run of one of its tasks that starts while none of its tasks runs, or after a change of the factory's files. `ofs restart` applies them for certain. |
+| `adapters`, `permissions`, `acknowledgeLocalRunners`, `commands.env.pass`, `identities`, `prices` | When the process builds the factory: at the next run of one of its tasks that starts while none of its tasks runs on the same [copy of its files](execution.md#the-factory-a-task-runs-under). `ofs restart` applies them for certain. |
 
 The conversation of a task goes on when its role's model changes: the agent's session is loaded and
 set to the new model, or, on another adapter, a new session is given the earlier turns
@@ -258,8 +259,8 @@ prints one line with the file and the error, once until the error changes. A com
 with an invalid file refuses it, as before.
 
 For a role this machine cannot run, that holds only while the process keeps the factory's build,
-which is while one of the factory's tasks runs. The next build is made with the roles as the file
-has them: it is refused, `ofs start` prints why and skips the factory until the file is fixed (it
+which is while a task on the same files runs. The next build is made with the roles as the file
+has them: it is refused, `ofs start` prints why and skips the tasks on those files until the file is fixed (it
 looks again every minute), and its tasks wait where they are; none of them fails.
 
 ## Which agent the runtime uses

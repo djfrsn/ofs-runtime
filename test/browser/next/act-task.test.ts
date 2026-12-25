@@ -1,8 +1,8 @@
 /**
  * A person's commands for a task given by clicks, in a real browser on the real server over a
- * scratch home: continuing and cancelling a held task, retrying and resolving a failed one, retrying
- * a cancelled one, a message to a worker, a server that only reads, and a failed task retried from
- * the Dashboard. What was written is read from the task's log.
+ * scratch home: moving a task to the present files, cancelling one, retrying and resolving a
+ * failed one, retrying a cancelled one, a message to a worker, a server that only reads, and a
+ * failed task retried from the Dashboard. What was written is read from the task's log.
  */
 import { join } from "node:path";
 import type { Page } from "playwright";
@@ -76,7 +76,7 @@ const logged = async (s: Scratch, type: string) =>
     .filter((event) => event.type === type)
     .map((event) => event.payload);
 const SAM = { kind: "person", name: "sam", via: "control-room" };
-const CONTINUE = "Continue on the new definition";
+const MOVE = "Move to the present files";
 
 /** The tab beside the task that is open. */
 const besideIs = (page: Page, name: string) =>
@@ -153,13 +153,13 @@ describe("the name of a task and the tab beside it, by clicks", () => {
 });
 
 describe("a person's commands for a task, by clicks", () => {
-  it("a held task goes on after one click, as the person who started the control room", async () => {
-    const s = await scratchTask("click-accept", "held");
+  it("a task on older files moves to the present ones by one click, as the person who started the control room", async () => {
+    const s = await scratchTask("click-accept", "older");
     await onTask(s, async ({ page, changing, errors }) => {
-      const go = page.getByRole("button", { name: CONTINUE });
+      const go = page.getByRole("button", { name: MOVE });
       await go.waitFor();
       expect(await main(page)).not.toContain("ofs accept");
-      await shot(page, "held");
+      await shot(page, "older");
       await go.click();
       await go.waitFor({ state: "detached" });
       // The button goes with the click; the request goes once the session's token is there.
@@ -175,7 +175,7 @@ describe("a person's commands for a task, by clicks", () => {
   });
 
   it("cancelling asks first, and the task is cancelled only after the second click", async () => {
-    const s = await scratchTask("click-cancel", "held");
+    const s = await scratchTask("click-cancel", "older");
     await onTask(s, async ({ page, changing }) => {
       await page.getByRole("button", { name: "Cancel task" }).click();
       const asked = page.getByRole("dialog", { name: "Cancel this task?" });
@@ -215,8 +215,8 @@ describe("a person's commands for a task, by clicks", () => {
     ]);
   });
 
-  it("a delegate the config lets accept continues a held task by a click, and has the command where it may not cancel", async () => {
-    const s = await scratchTask("click-delegate", "held");
+  it("a delegate the config lets accept moves a task to the present files by a click, and has the command where it may not cancel", async () => {
+    const s = await scratchTask("click-delegate", "older");
     declare(s.home, { "foreman-bot": { accept: [{ factory: s.factory }] } });
     await onTask(
       s,
@@ -227,7 +227,7 @@ describe("a person's commands for a task, by clicks", () => {
           .toContain(`ofs cancel ${s.taskId}`);
         expect(changing).toEqual([]);
         await page.keyboard.press("Escape");
-        const go = page.getByRole("button", { name: CONTINUE });
+        const go = page.getByRole("button", { name: MOVE });
         await go.click();
         await go.waitFor({ state: "detached" });
         // The button goes with the click; the request goes once the session's token is there.
@@ -248,7 +248,7 @@ describe("a person's commands for a task, by clicks", () => {
   });
 
   it("a delegate the config gives cancel writes its reason first, and the task is cancelled as the delegate", async () => {
-    const s = await scratchTask("click-delegate-cancel", "held");
+    const s = await scratchTask("click-delegate-cancel", "older");
     declare(s.home, {
       "foreman-bot": {
         commands: [{ factory: s.factory, commands: ["cancel"] }],
@@ -288,7 +288,7 @@ describe("a person's commands for a task, by clicks", () => {
 
 describe("a message to a worker, written on the page", () => {
   it("Enter sends what was typed, line break included, and the page shows it waiting; Shift+Enter only breaks the line", async () => {
-    const s = await scratchTask("click-say", "held");
+    const s = await scratchTask("click-say", "older");
     await onTask(s, async ({ page, changing, errors }) => {
       const box = page.getByRole("textbox", { name: "Message to implementer" });
       const send = page.getByRole("button", { name: "Send the message" });
@@ -320,11 +320,11 @@ describe("a message to a worker, written on the page", () => {
   });
 
   it("a task that ended while the words were written refuses them: they stay, with the server's reason", async () => {
-    const s = await scratchTask("click-say-late", "held");
+    const s = await scratchTask("click-say-late", "older");
     await onTask(s, async ({ page }) => {
       const box = page.getByRole("textbox", { name: "Message to implementer" });
       await box.fill("One more thing.");
-      // The page is told nothing of it: it still shows a task that is held.
+      // The page is told nothing of it: it still shows a task that goes on.
       await page.route("**/api/task/**", (route) => route.abort());
       const ended = await cli(["cancel", s.taskId], {
         home: s.home,
@@ -471,11 +471,11 @@ describe("a failed task, and a server that only reads", () => {
   });
 
   it("a server that only reads shows the command, and sends nothing", async () => {
-    const s = await scratchTask("click-read-only", "held");
+    const s = await scratchTask("click-read-only", "older");
     await onTask(
       s,
       async ({ page, changing }) => {
-        await page.getByRole("button", { name: CONTINUE }).click();
+        await page.getByRole("button", { name: MOVE }).click();
         await expect
           .poll(() => page.locator("body").innerText())
           .toContain(`ofs accept ${s.taskId}`);

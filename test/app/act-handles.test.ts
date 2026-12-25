@@ -43,19 +43,19 @@ function openUnder(dir: string): string[] {
 describe.skipIf(process.platform === "win32")("what an act leaves open", () => {
   it("acts do not add up to more open files than the reading server holds, and a closed server holds none", async () => {
     const s = await scratchTask("handles", "gate");
-    const held = await scratchTask("handles-held", "held");
-    declare(held.home, {
-      "foreman-bot": { accept: [{ factory: held.factory }] },
+    const older = await scratchTask("handles-older", "older");
+    declare(older.home, {
+      "foreman-bot": { accept: [{ factory: older.factory }] },
     });
     const r = await room(s.home);
-    const agent = await room(held.home, AGENT);
+    const agent = await room(older.home, AGENT);
     // The reads that open each home's store in its server.
     expect((await r.get(`${TASK_RIGHTS_PATH}/${s.taskId}`)).status).toBe(200);
     expect((await r.get(`/api/task/${s.taskId}`)).status).toBe(200);
-    expect((await agent.get(`${TASK_RIGHTS_PATH}/${held.taskId}`)).status).toBe(
-      200,
-    );
-    const reading = [openUnder(s.home), openUnder(held.home)];
+    expect(
+      (await agent.get(`${TASK_RIGHTS_PATH}/${older.taskId}`)).status,
+    ).toBe(200);
+    const reading = [openUnder(s.home), openUnder(older.home)];
     expect(reading[0]?.length).toBeGreaterThan(0);
 
     // The first act of each server. After it SQLite may keep one more descriptor of the store:
@@ -64,14 +64,14 @@ describe.skipIf(process.platform === "win32")("what an act leaves open", () => {
     const first = await r.act(`${TASK_ACT_PATH}/retry`, { task: s.taskId });
     expect(first.status).toBe(409);
     const early = await agent.act(`${TASK_ACT_PATH}/cancel`, {
-      task: held.taskId,
+      task: older.taskId,
     });
     expect(early.status).toBe(403);
     const refusedAccept = await r.act(`${TASK_ACT_PATH}/accept`, {
       task: s.taskId,
     });
     expect(refusedAccept.status).toBe(409);
-    const before = [openUnder(s.home), openUnder(held.home)];
+    const before = [openUnder(s.home), openUnder(older.home)];
     expect(before[0]?.length).toBeLessThanOrEqual(
       (reading[0]?.length ?? 0) + 1,
     );
@@ -93,16 +93,16 @@ describe.skipIf(process.platform === "win32")("what an act leaves open", () => {
     const again = await r.act(`${TASK_ACT_PATH}/cancel`, { task: s.taskId });
     expect(again.status).toBe(409);
     const accepted = await agent.act(`${TASK_ACT_PATH}/accept`, {
-      task: held.taskId,
+      task: older.taskId,
     });
     expect(accepted.status, accepted.body).toBe(200);
     // Five acts later each server holds what it held after its first, and no more.
     await r.get(`/api/task/${s.taskId}`);
-    const after = [openUnder(s.home), openUnder(held.home)];
+    const after = [openUnder(s.home), openUnder(older.home)];
     expect(after[0]).toEqual(before[0]);
     expect(after[1]?.length).toBeLessThanOrEqual((reading[1]?.length ?? 0) + 1);
 
     await closeHolders();
-    expect([openUnder(s.home), openUnder(held.home)]).toEqual([[], []]);
+    expect([openUnder(s.home), openUnder(older.home)]).toEqual([[], []]);
   });
 });

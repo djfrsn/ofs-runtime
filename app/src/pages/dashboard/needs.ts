@@ -24,12 +24,6 @@ interface Named {
   readonly pull?: NamedPullData | undefined;
 }
 
-/** What a hold waits for. The server's own sentence names the task and the command first. */
-const heldFor = (kind: string, message: string) =>
-  kind === "factory-changed"
-    ? "the factory's files changed since it started"
-    : message;
-
 /** Why it failed, and the identifier of the stage its state names in words. */
 function failedFor({ stage, failureReason }: Task): string {
   const why = failureReason ?? "no reason is recorded";
@@ -100,7 +94,7 @@ export function needsOf({
       id: `held-${task.id}`,
       state: "held" as const,
       word: "Held",
-      detail: heldFor(task.kind, task.message),
+      detail: task.message,
       place:
         task.stage === undefined
           ? undefined

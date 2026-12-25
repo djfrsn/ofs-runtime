@@ -112,7 +112,7 @@ export const SAYS_FLOW = {
   "factory.changed": (p) =>
     failed(
       "warning",
-      "The factory's files changed; the task is held",
+      "The factory's files changed; the task was held",
       ...quiet(str(p["reason"])),
     ),
   "factory.continued": () =>

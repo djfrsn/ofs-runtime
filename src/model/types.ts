@@ -191,6 +191,17 @@ export interface ExpandedBlueprint {
   ext: JsonObject;
 }
 
+type FolderText = Record<"path" | "base64" | "sha256", string>;
+/** A factory's folder that its commands name, as it was read (`src/exec/factory-folder.ts`). */
+export interface FactoryFolder {
+  /** Every path under which a command may name the folder. */
+  at: string[];
+  /** By path in the folder, with `/`; `sha256` is the digest of the text `base64`. */
+  files: (FolderText & { executable: boolean })[];
+  /** Folders that are not kept and stay where they are (`node_modules`). */
+  links: { path: string; to: string }[];
+}
+
 export interface EffectiveFactory {
   /** Absolute path of the factory root. */
   root: string;
@@ -205,6 +216,8 @@ export interface EffectiveFactory {
   blueprint?: ExpandedBlueprint;
   /** Extension fields (`x-*`) of factory.yaml, by key. */
   ext: JsonObject;
+  /** The factory's folder, when a command of the blueprint names it. */
+  folder?: FactoryFolder;
   /** The loaded tree the factory was resolved from (scorers, benchmarks, automations, ... live here). */
   loaded: LoadedFactory;
   /** Resolved shared components, for `ofs validate --explain` and lock output: ref -> resolved version and source. */

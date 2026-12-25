@@ -1,6 +1,6 @@
 /**
- * A person, or a delegate of one, accepts a change of a factory's files for a task (`ofs accept`,
- * decision 257). Kept apart from `factory-digest.ts`, which the read API and the control room
+ * A person, or a delegate of one, moves a task to the factory's present files (`ofs accept`,
+ * D-own-files-1). Kept apart from `factory-digest.ts`, which the read API and the control room
  * import: only the human channel (`src/runtime/human.ts`) and the delegate path
  * (`src/runtime/delegate-accept.ts`) reach this module.
  */

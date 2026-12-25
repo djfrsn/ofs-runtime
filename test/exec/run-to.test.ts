@@ -4,7 +4,6 @@
  * answered by that approval and recorded so.
  */
 import { describe, expect, it } from "vitest";
-import { onlyClosingLeft } from "../../src/exec/closing.js";
 import { SimulatedCrash } from "../../src/exec/errors.js";
 import type { EventOf, OfsEvent } from "../../src/exec/events.js";
 import { Executor } from "../../src/exec/executor.js";
@@ -476,23 +475,5 @@ describe("a crash after any step on the way", () => {
         comparable(whole.events),
       );
     }
-  });
-});
-
-describe("when only closing work is left", () => {
-  it("is not said while the task will stop where it was told to", async () => {
-    const task = await atPlanGate();
-    const closing = () =>
-      onlyClosingLeft(task.store, task.taskId, task.factory);
-    await task.answer("plan_ok", { choice: "yes", to: "shipped" });
-    await task.answer("run-to", { choice: "continue", to: "next" });
-    // Stopped after report, the last stage: nothing but the end is left once it goes on.
-    const { id } = task.open();
-    expect(closing()).toBe(false);
-    answerGate(task.store, id, { choice: "iterate", text: "Again." }, "human");
-    expect(closing()).toBe(false);
-    await task.executor.run(task.taskId);
-    answerGate(task.store, task.open().id, { choice: "continue" }, "human");
-    expect(closing()).toBe(true);
   });
 });

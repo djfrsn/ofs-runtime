@@ -88,7 +88,7 @@ test("a task that waits says what for", () => {
   expect(saidIn(RUNNER_STOPPED, "t-run")?.why).toMatch(/^It was running when/);
   // Since when it is held is not in the answer.
   const held = saidIn(ONE_OF_EACH, "t-held");
-  expect(held?.why).toBe("The factory's files changed since it started");
+  expect(held?.why).toBe("No agent is named that may do its next turn");
   expect(held?.when).toBeUndefined();
 });
 

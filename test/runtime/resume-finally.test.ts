@@ -224,7 +224,7 @@ describe("steps a stop left to the next process, under changed factory files", (
   ];
 
   it.each(changes)(
-    "run under the files the task ran under, with one event, when the files %s",
+    "run under the files the task ran under when the files %s",
     async (_files, change) => {
       const home = temp("home");
       const factory = temp("factory");
@@ -246,20 +246,14 @@ describe("steps a stop left to the next process, under changed factory files", (
       try {
         expect(order(store.paths, taskId)).toEqual(["first", "second"]);
         expect(store.eventsOf(taskId, ["finally.not_run"])).toEqual([]);
-        const went = store.eventsOf(taskId, ["factory.continued"]);
-        expect(went).toHaveLength(1);
-        const { from, to } = present(went[0], "the event").payload;
-        expect(from).toBe(factoryState(store, taskId).digest);
-        expect(to).not.toBe(from);
       } finally {
         store.close();
       }
     },
   );
 
-  // The names of the steps come from the log: the changed files may not declare them any more.
   it.each(changes)(
-    "are recorded once as not run, and shown, without a copy of the task's files, when the files %s",
+    "are not run without a copy of the task's files, and the runner says so, when the files %s",
     async (_files, change) => {
       const home = temp("home");
       const factory = temp("factory");
@@ -275,7 +269,10 @@ describe("steps a stop left to the next process, under changed factory files", (
       // A task last run by a version that kept no copies has none.
       const before = openStore(env);
       const { digest } = factoryState(before, taskId);
-      rmSync(join(before.blobDir, present(digest, "the task's digest")));
+      const copy = join(before.blobDir, present(digest, "the task's digest"));
+      const kept = readFileSync(copy, "utf8");
+      rmSync(copy);
+      const events = before.events(taskId).length;
       before.close();
 
       const run = async (...args: string[]): Promise<string> => {
@@ -286,31 +283,21 @@ describe("steps a stop left to the next process, under changed factory files", (
         expect(done.code, done.out + done.err).toBe(0);
         return done.out;
       };
-      // The second process finds the event and adds none.
-      await run("start", "--drain");
-      await run("start", "--drain");
+      const said = await run("start", "--drain");
+      expect(said).toContain(
+        `task ${taskId} cannot go on: the runtime has no usable copy of the factory's files the task started with; do the steps left after its end by hand`,
+      );
+      expect(said).toContain("0 with errors");
 
-      const entry = present(readConfig(env).factories[0], "the factory");
-      const store = Store.open({ name: entry.name, root: entry.path }, { env });
+      const store = openStore(env);
       try {
         expect(order(store.paths, taskId)).toEqual(["first"]);
-        const events = store.eventsOf(taskId, ["finally.not_run"]);
-        expect(events.map((e) => [e.payload.end, e.payload.steps])).toEqual([
-          ["completed", ["second"]],
-        ]);
-        const reason = present(events[0], "the event").payload.reason;
-        expect(reason).toContain(
-          "the factory's files are not the ones the task ran under",
-        );
-        expect(await run("show", taskId)).toContain(
-          `  finally second (after completed): not-run — ${reason}\n`,
-        );
-
-        // When the steps run is unchanged: with the task's own files back, a next process runs it.
-        writeFileSync(file, original);
+        // Nothing is written on a finished task.
+        expect(store.events(taskId)).toHaveLength(events);
+        // With the copy back, the next process runs what is left.
+        writeFileSync(copy, kept);
         await run("start", "--drain");
         expect(order(store.paths, taskId)).toEqual(["first", "second"]);
-        expect(await run("show", taskId)).not.toContain("not-run");
       } finally {
         store.close();
       }
@@ -326,7 +313,7 @@ describe("finished tasks that owe no step, while ofs start polls", () => {
       (y: string) => y.replace(/ {2}x-ofs:[\s\S]*(?= {2}stages:)/, ""),
     ],
   ])(
-    "are not read again until their log or the steps change, in a factory that %s",
+    "are not read again until their log changes, in a factory that %s",
     async (_name, edit) => {
       const home = temp("home");
       const factory = temp("factory");
@@ -407,7 +394,7 @@ describe("finished tasks that owe no step, while ofs start polls", () => {
         await polls(2);
         expect(said).not.toContain(running(two));
 
-        // Other steps in the registered folder: every finished task may owe one of them.
+        // Other steps in the registered folder change nothing for a task that ran under its own.
         writeFileSync(
           file,
           yaml.replace(
@@ -415,9 +402,10 @@ describe("finished tasks that owe no step, while ofs start polls", () => {
             `${yaml.includes("finally:") ? "" : "  x-ofs:\n    finally:\n"}      - name: third\n        shell: sh\n        command: "true"\n  stages:\n`,
           ),
         );
-        await vi.waitFor(() => expect(said).toContain(running(two)), {
-          timeout: 10_000,
-        });
+        const quiet = readsOf(two);
+        await polls(10);
+        expect(readsOf(two)).toBe(quiet);
+        expect(said).not.toContain(running(two));
       } finally {
         quit.abort();
         await loop;

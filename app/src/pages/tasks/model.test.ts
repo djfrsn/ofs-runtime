@@ -40,7 +40,7 @@ const task = (other: Partial<TaskData>): TaskData => ({
   rework: 0,
   ...other,
 });
-const HOLD = { kind: "factory-changed", message: "changed" };
+const HOLD = { kind: "no-agent", message: "no agent" };
 
 test("a task is under the tab of its state, and one that waits to run again is under way", () => {
   expect(tabOf(task({ status: "waiting_gate" }))).toBe("waiting_gate");
@@ -197,7 +197,7 @@ test("each state has its mark and its words", () => {
     pill: {
       state: "held",
       word: "Held",
-      detail: "The factory's files changed since it started",
+      detail: "No agent is named that may do its next turn",
     },
     place: { text: "Spec", detail: "spec" },
   });
@@ -242,9 +242,7 @@ test("each state has its mark and its words", () => {
 test("a hold that is not about the factory's files says what the server says", () => {
   const held = task({ holds: [HOLD, { kind: "other", message: "wait" }] });
   const [one] = listOf({ ...EACH, tasks: [held] });
-  expect(one?.row.pill?.detail).toBe(
-    "The factory's files changed since it started · wait",
-  );
+  expect(one?.row.pill?.detail).toBe("no agent · wait");
 });
 
 test("a task a person landed is complete, and says it was finished by hand, with the commit", () => {

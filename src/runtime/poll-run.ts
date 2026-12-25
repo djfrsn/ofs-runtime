@@ -305,7 +305,7 @@ export class PollRunner {
     command: string,
     env: NodeJS.ProcessEnv,
   ): Promise<CommandResult> {
-    const use = await this.runtime.use(entry, undefined, poll.at);
+    const use = await this.runtime.use(entry, poll.at);
     try {
       return await runCommand(command, {
         cwd: use.root,

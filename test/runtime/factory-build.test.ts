@@ -1,17 +1,12 @@
 /**
- * A long-running `ofs start` keeps a build of a factory while its tasks run. When the files
- * change under it, the build is older than the files, not the tasks: a task created under the
- * new files runs on a new build right away, with no `factory.changed`, and a task whose digest
- * differs from the files is stopped with the files' digest, never the kept build's
- * (decision 260).
+ * A long-running `ofs start` holds one build for each copy of a factory's files that its tasks run
+ * under: a task created after an edit runs on a new build right away, beside an older task that
+ * goes on with the files it started with, and files that do not validate stop neither.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  factoryDigest,
-  StaleBuildError,
-} from "../../src/exec/factory-digest.js";
+import { factoryDigest } from "../../src/exec/factory-digest.js";
 import { validateFactory } from "../../src/load/index.js";
 import type { AgentDriver, TurnRequest } from "../../src/model/types.js";
 import { readConfig } from "../../src/registry/config.js";
@@ -21,7 +16,6 @@ import { runStartLoop } from "../../src/runtime/start.js";
 import {
   cli,
   fakeDrivers,
-  gateIdFrom,
   personEnv,
   present,
   taskIdFrom,
@@ -31,11 +25,7 @@ import {
 
 const temp = useTemp();
 
-const PROMPTS = [
-  "Report what was done.",
-  "Report what was done, in one line.",
-  "Report what was done, in two lines.",
-];
+const PROMPTS = ["Report what was done.", "Report what was done, in one line."];
 
 const nothing = (): void => undefined;
 
@@ -53,6 +43,8 @@ interface Holding {
   /** How many drivers were built, and how many of them were closed. */
   built: () => number;
   closed: () => number;
+  /** The prompts of every turn of a task. */
+  prompts: (taskId: string) => string[];
 }
 
 function holdingDrivers(): Holding {
@@ -96,7 +88,18 @@ function holdingDrivers(): Holding {
     };
     return wrapped;
   };
-  return { factory, hold, built: () => built, closed: () => closed };
+  const prompts = (taskId: string) =>
+    drivers
+      .calls()
+      .filter((call) => call.sessionKey.includes(taskId))
+      .map((call) => call.prompt);
+  return {
+    factory,
+    hold,
+    built: () => built,
+    closed: () => closed,
+    prompts,
+  };
 }
 
 /**
@@ -140,8 +143,8 @@ async function setup(prefix: string) {
   return { home, name, env, entry, file, edit, filesDigest, other };
 }
 
-describe("a long-running ofs start whose kept build is older than the files", () => {
-  it("runs a task created under the new files on a new build, with no factory.changed, while an older task still runs", async () => {
+describe("a long-running ofs start while the files are edited", () => {
+  it("runs a task created under the new files on a new build while an older task still runs, and ends both on their own files", async () => {
     const s = await setup("stale-new");
     const drivers = holdingDrivers();
     const { factory, hold } = drivers;
@@ -159,7 +162,6 @@ describe("a long-running ofs start whose kept build is older than the files", ()
       const loop = runStartLoop(runtime, { signal: controller.signal });
       // The older task is in flight on the build of the first files.
       await hold.entered();
-      const firstFiles = await s.filesDigest();
 
       s.edit();
       // Another process creates a task under the files as they are now.
@@ -177,102 +179,44 @@ describe("a long-running ofs start whose kept build is older than the files", ()
         () => store.getTask(newer)?.status === "waiting_gate",
         "the newer task reaches its gate",
       );
-      expect(store.eventsOf(newer, ["factory.changed"])).toEqual([]);
       expect(store.getTask(older)?.status).toBe("running");
-      // Two builds are open: the first files' for the older task, the new files' for the newer.
-      expect([drivers.built(), drivers.closed()]).toEqual([2, 0]);
 
       hold.release();
       await until(
         () => store.getTask(older)?.status === "waiting_gate",
         "the older task reaches its gate",
       );
-      expect(store.eventsOf(older, ["factory.changed"])).toEqual([]);
-      // With no run left on either build, both are closed.
-      await until(() => drivers.closed() === 2, "both builds are closed");
-
-      // At its next run the older task is checked against the files as they are now.
-      const gate = present(
-        store.listGates({ taskId: older, status: "open" })[0],
-        "the older task's gate",
+      // With no run left on any build, all are closed.
+      await until(
+        () => drivers.closed() === drivers.built(),
+        "every build is closed",
       );
-      const answered = await s.other([
-        "answer",
-        gate.id,
-        "approve",
-        "--no-run",
+
+      for (const id of [older, newer]) {
+        const gate = present(
+          store.listGates({ taskId: id, status: "open" })[0],
+          "the task's gate",
+        );
+        const answered = await s.other([
+          "answer",
+          gate.id,
+          "approve",
+          "--no-run",
+        ]);
+        expect(answered.code, answered.err).toBe(0);
+        await until(
+          () => store.getTask(id)?.status === "completed",
+          "the task ends",
+        );
+      }
+      const reports = (id: string) =>
+        drivers.prompts(id).filter((p) => p.includes("Report what was done"));
+      expect(reports(older)).toEqual([
+        expect.stringContaining(present(PROMPTS[0], "the first prompt")),
       ]);
-      expect(answered.code, answered.err).toBe(0);
-      await until(
-        () => store.eventsOf(older, ["factory.changed"]).length > 0,
-        "the older task is stopped",
-      );
-      expect(
-        store
-          .eventsOf(older, ["factory.changed"])
-          .map((e) => [e.payload.from, e.payload.to]),
-      ).toEqual([[firstFiles, await s.filesDigest()]]);
-      controller.abort();
-      await loop;
-    } finally {
-      controller.abort();
-      await runtime.close();
-    }
-  });
-
-  it("stops a task whose files changed with the files' digest, not the digest of the build it kept", async () => {
-    const s = await setup("stale-old");
-    // A task waits at its gate under the first files.
-    const first = await s.other(["run", "first", "--factory", s.name]);
-    expect(first.code, first.err).toBe(0);
-    const waiting = taskIdFrom(first.out);
-    const gateId = gateIdFrom(first.out);
-    const created = await s.filesDigest();
-
-    // The loop builds the second files and keeps them while another task runs on them.
-    s.edit();
-    const kept = await s.filesDigest();
-    const busy = taskIdFrom(
-      (await s.other(["run", "busy", "--detach", "--factory", s.name])).out,
-    );
-    const { factory, hold } = holdingDrivers();
-    const runtime = openRuntime({
-      env: s.env,
-      driverFactory: factory,
-      pollMs: 10,
-    });
-    const controller = new AbortController();
-    try {
-      hold.arm();
-      const loop = runStartLoop(runtime, {
-        signal: controller.signal,
-        retryDelayMs: 60_000,
-      });
-      await hold.entered();
-
-      // The files change again, and the waiting task's gate is answered for the loop to run.
-      s.edit();
-      const now = await s.filesDigest();
-      const answered = await s.other(["answer", gateId, "approve", "--no-run"]);
-      expect(answered.code, answered.err).toBe(0);
-
-      const store = runtime.store(s.entry);
-      await until(
-        () => store.eventsOf(waiting, ["factory.changed"]).length > 0,
-        "the waiting task is stopped",
-      );
-      const changes = store.eventsOf(waiting, ["factory.changed"]);
-      expect(changes.map((e) => [e.payload.from, e.payload.to])).toEqual([
-        [created, now],
+      expect(reports(newer)).toEqual([
+        expect.stringContaining(present(PROMPTS[1], "the second prompt")),
       ]);
-      expect(now).not.toBe(kept);
-      expect(store.getTask(busy)?.status).toBe("running");
-      hold.release();
-      await until(
-        () => store.getTask(busy)?.status === "waiting_gate",
-        "the busy task finishes its run on its own build",
-      );
-      expect(store.eventsOf(busy, ["factory.changed"])).toEqual([]);
       controller.abort();
       await loop;
     } finally {
@@ -301,13 +245,14 @@ describe("a build older than the files, used directly", () => {
         s.name,
       ]);
       const taskId = taskIdFrom(created.out);
-      await expect(kept.executor.run(taskId)).rejects.toBeInstanceOf(
-        StaleBuildError,
+      const events = kept.store.events(taskId).length;
+      await expect(kept.executor.run(taskId)).rejects.toThrow(
+        "runs under other files of factory",
       );
-      expect(kept.store.eventsOf(taskId, ["factory.changed"])).toEqual([]);
+      expect(kept.store.events(taskId)).toHaveLength(events);
       expect(kept.store.getTask(taskId)?.status).toBe("queued");
-      // A run that asks for the files as they are now gets a build of them.
-      const use = await runtime.use(s.entry);
+      // A run of the task gets a build of its own files.
+      const use = await runtime.useFor(s.entry, taskId);
       try {
         expect(use.build).not.toBe(kept);
         expect(use.build.digest).toBe(await s.filesDigest());
@@ -316,7 +261,6 @@ describe("a build older than the files, used directly", () => {
       } finally {
         await use.done();
       }
-      expect(kept.store.eventsOf(taskId, ["factory.changed"])).toEqual([]);
     } finally {
       await runtime.close();
     }
@@ -324,44 +268,33 @@ describe("a build older than the files, used directly", () => {
 });
 
 describe("a long-running ofs start and files that do not validate", () => {
-  it("looks at the factory again after the retry delay, says why once, and runs its task once the files are valid", async () => {
-    const s = await setup("broken-then-fixed");
+  it("runs the open tasks to their gate, on the files they started with", async () => {
+    const s = await setup("broken");
     const taskId = taskIdFrom(
       (await s.other(["run", "work", "--detach", "--factory", s.name])).out,
     );
     // A file caught half-way through an edit: it does not validate when the loop reads it.
     const valid = readFileSync(s.file, "utf8");
     writeFileSync(s.file, valid.replace('"0.2.0"', '"9.9.9"'));
-    const lines: string[] = [];
-    const skipped = () =>
-      lines.filter((line) => line.startsWith("skipping factory"));
     const runtime = openRuntime({
       env: s.env,
       driverFactory: fakeDrivers().factory,
       pollMs: 10,
     });
     const controller = new AbortController();
+    const lines: string[] = [];
     try {
       const loop = runStartLoop(runtime, {
         signal: controller.signal,
-        retryDelayMs: 30,
         log: (line) => lines.push(line),
       });
-      await until(() => skipped().length > 0, "the factory is skipped");
-      // Several retry delays pass with the same reason: it is said once.
-      await new Promise((r) => setTimeout(r, 200));
-      expect(skipped()).toHaveLength(1);
-      const store = runtime.store(s.entry);
-      expect(store.getTask(taskId)?.status).toBe("queued");
-
-      writeFileSync(s.file, valid);
       await until(
-        () => store.getTask(taskId)?.status === "waiting_gate",
-        "the task runs once the files are valid",
+        () => runtime.store(s.entry).getTask(taskId)?.status === "waiting_gate",
+        "the task runs to its gate",
       );
-      expect(store.eventsOf(taskId, ["factory.changed"])).toEqual([]);
       controller.abort();
       await loop;
+      expect(lines.join("\n")).not.toContain("skipping factory");
     } finally {
       controller.abort();
       await runtime.close();

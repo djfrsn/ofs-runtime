@@ -64,10 +64,10 @@ export function taskRow(
   const startedBy = startOf(facts);
   if (startedBy !== undefined) row.startedBy = startedBy;
   if (task.failureReason !== undefined) row.failureReason = task.failureReason;
-  const state = factoryState(store, task.id);
-  const holds = taskHolds(store, task, state);
+  const { digest } = factoryState(store, task.id);
+  const holds = taskHolds(store, task);
   if (holds.length > 0) row.holds = holds;
-  if (state.digest !== undefined) row.factoryDigest = state.digest;
+  if (digest !== undefined) row.factoryDigest = digest;
   return row;
 }
 

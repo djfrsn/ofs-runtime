@@ -1,8 +1,8 @@
 /**
  * A build of a registered factory: its validated definition, state store, agent driver and
  * executor (`Runtime` in `runtime.ts` makes and keeps them, and loads this module when it builds
- * one). One build is of one source of the factory's files: its working tree, or one commit of a
- * branch (414).
+ * one). One build is of one source of the factory's files (its working tree, or one commit of a
+ * branch, 414), or of the copy a task runs under.
  */
 import type { CommandEnvRule } from "../exec/command-env.js";
 import type { Executor, ExecutorOptions, StepInfo } from "../exec/executor.js";
@@ -19,7 +19,6 @@ import type {
 } from "../model/types.js";
 import type { AdapterLaunch } from "../harness/launch.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
-import type { SourceRead } from "../registry/factory-source.js";
 import type { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 import type { ReviewPolicy } from "../review/policy.js";
 
@@ -43,22 +42,22 @@ export interface FactoryRuntimeOptions {
   changeLimits: NonNullable<ExecutorOptions["changeLimits"]>;
   /** Digest of the factory as its files resolve, before this machine's roles (decision 256). */
   digest: string;
-  /** The digest of the factory's files as they are now, read again (decision 260). */
-  fresh: () => Promise<string>;
   /** The executor's class; `assemble` loads `exec/executor.ts` when it prepares a factory (373). */
   executorClass: new (
     options: ExecutorOptions,
   ) => Executor;
 }
 
-/** A build of a factory used by one run. Call `done` when the run ends. */
-export interface BuildUse {
+/** A build used by one run of a task, made from the task's own copy of its factory. */
+export interface TaskBuildUse {
   build: FactoryRuntime;
+  /** To be called when the run ends. */
   done: () => Promise<void>;
-  /**
-   * Where the build's files were read from, as a task created on it records it (414): for a
-   * new task the setting as it is now, for an existing task what its log records.
-   */
+}
+
+/** A build of a factory's files as they are now. */
+export interface BuildUse extends TaskBuildUse {
+  /** Where the build's files were read from, as a task created on it records it (414). */
   source: FactorySourceRecord;
   /**
    * The folder the build's files were read from: the registered folder for the working tree,
@@ -69,11 +68,11 @@ export interface BuildUse {
 
 /** A factory's files, read and validated, with the machine config they were read with. */
 export interface LoadedFactory {
+  /** The digest a task's copy is kept under; absent for a factory read from its files. */
+  digest?: string;
   config: MachineConfig;
   validated: EffectiveFactory;
   diagnostics: Diagnostic[];
-  /** Where the files were read from (414). */
-  read: SourceRead;
 }
 
 /** What a build is made of: the factory, its validated definition, its store, driver and workspaces. */
@@ -116,7 +115,7 @@ export class FactoryRuntime {
   readonly warnings: Diagnostic[];
   /** The workers under the machine's roles as they are now, for a turn beside a task's own. */
   readonly roles: (() => MachineRoles) | undefined;
-  /** The digest new tasks record and running tasks are checked against (decision 256). */
+  /** The digest new tasks record, and the one of every task that runs on this build (decision 256). */
   readonly digest: string;
 
   constructor(parts: FactoryRuntimeParts, options: FactoryRuntimeOptions) {
@@ -134,7 +133,6 @@ export class FactoryRuntime {
       driver,
       workspaces,
       factoryDigest: options.digest,
-      freshDigest: options.fresh,
       leaseTtlMs: options.leaseTtlMs,
       cancelPollMs: options.cancelPollMs,
       commands: options.commands,

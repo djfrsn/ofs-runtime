@@ -36,17 +36,18 @@ async function open(state: string) {
 
 const main = () => screen.getByRole("main");
 const named = (name: string | RegExp) => screen.getByRole("button", { name });
-const CONTINUE = "Continue on the new definition";
+const MOVE = "Move to the present files";
 const form = () =>
   within(screen.getByRole("region", { name: "Mark resolved" }));
 
-test("a person continues a held task with one click, and the hold is gone by what the server says next", async () => {
+test("a person moves a task on older files to the present ones with one click, and the page says so no more", async () => {
   const server = await open("held-person");
   expect(main().textContent).not.toContain("ofs accept");
-  fireEvent.click(named(CONTINUE));
+  fireEvent.click(named(MOVE));
   await pass();
   expect(server.sent).toEqual([["/api/act/task/accept", { task: "t-held1" }]]);
-  expect(screen.queryByRole("button", { name: CONTINUE })).toBeNull();
+  expect(screen.queryByRole("button", { name: MOVE })).toBeNull();
+  expect(main().textContent).not.toContain("older than the present files");
   expect(document.body.textContent).not.toContain("No runner is alive");
 });
 
@@ -62,7 +63,7 @@ test("until the server has said what the session may do, each command's button i
   render(<Shell services={{ ...server.services, ask }} />);
   await act(() => import("./task.tsx"));
   await pass();
-  for (const name of [CONTINUE, "Cancel task"]) {
+  for (const name of [MOVE, "Cancel task"]) {
     expect(named(name).getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(named(name));
   }
@@ -72,8 +73,8 @@ test("until the server has said what the session may do, each command's button i
   expect(document.body.textContent).not.toContain("ofs accept");
   for (const say of held) say();
   await pass();
-  expect(named(CONTINUE).getAttribute("aria-disabled")).toBeNull();
-  fireEvent.click(named(CONTINUE));
+  expect(named(MOVE).getAttribute("aria-disabled")).toBeNull();
+  fireEvent.click(named(MOVE));
   await pass();
   expect(server.sent).toEqual([["/api/act/task/accept", { task: "t-held1" }]]);
 });
@@ -89,8 +90,8 @@ test("a server that does not say what the session may do leaves each command to 
   await act(() => import("./task.tsx"));
   // The read is tried once more before the page gives it up.
   await pass(5000);
-  expect(named(CONTINUE).getAttribute("aria-disabled")).toBeNull();
-  fireEvent.click(named(CONTINUE));
+  expect(named(MOVE).getAttribute("aria-disabled")).toBeNull();
+  fireEvent.click(named(MOVE));
   await pass();
   expect(server.sent).toEqual([]);
   const shown = screen.getByRole("dialog").textContent;
@@ -100,7 +101,7 @@ test("a server that does not say what the session may do leaves each command to 
 
 test("a task that goes on with no runner alive says so, with the command that starts one", async () => {
   await open("held-no-runner");
-  fireEvent.click(named(CONTINUE));
+  fireEvent.click(named(MOVE));
   await pass();
   expect(document.body.textContent).toContain("No runner is alive");
   expect(document.body.textContent).toContain("ofs start");
@@ -127,10 +128,10 @@ test("cancelling asks once: not now sends nothing, and the task is cancelled onl
   await pass();
   expect(server.sent).toEqual([["/api/act/task/cancel", { task: "t-held1" }]]);
   expect(main().textContent).toContain("Cancelled");
-  expect(screen.queryByRole("button", { name: CONTINUE })).toBeNull();
+  expect(screen.queryByRole("button", { name: MOVE })).toBeNull();
 });
 
-test("a delegate continues from the page, and has the command and the reason where a person's command would be", async () => {
+test("a delegate moves a task from the page, and has the command and the reason where a person's command would be", async () => {
   const server = await open("held-delegate");
   fireEvent.click(named("Cancel task"));
   await pass();
@@ -305,24 +306,23 @@ test("a delegate the config gives retry and resolve gives both from the page, a 
 
 test("a command that is being sent turns its button, and no second one is sent", async () => {
   const server = await open("held-sending");
-  fireEvent.click(named(CONTINUE));
+  fireEvent.click(named(MOVE));
   await pass();
   const button = named(/Sending/);
   expect(button.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(button);
-  fireEvent.click(named(/^Cancel task/));
   await pass();
   expect(server.sent).toHaveLength(1);
-  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-test("a command the server refuses is said under the buttons, with the command, and can be given again", async () => {
+test("a command the server refuses is said, and can be given again", async () => {
   const server = await open("held-refused");
-  fireEvent.click(named(CONTINUE));
+  fireEvent.click(named(MOVE));
   await pass();
-  expect(main().textContent).toContain("Nothing was changed");
-  expect(main().textContent).toContain("ofs accept t-held1");
-  fireEvent.click(named(CONTINUE));
+  expect(document.body.textContent).toContain(
+    "The task was not moved to the present files",
+  );
+  fireEvent.click(named(MOVE));
   await pass();
   expect(server.sent).toHaveLength(2);
 });
@@ -465,7 +465,7 @@ test("a task that runs or waits at a gate has a quiet cancel in its head, which 
   expect(document.body.textContent).toContain("--read-only");
 });
 
-test("a held task has its cancel in its card alone, and an ended one has none", async () => {
+test("a held task has one cancel, and an ended one has none", async () => {
   for (const [state, count] of [
     ["held-person", 1],
     ["failed-person", 0],

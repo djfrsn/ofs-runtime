@@ -4,7 +4,7 @@ import type { CliCommand } from "../context.js";
 /**
  * `ofs accept <task> [--as D] [--no-run] [--json]` and `ofs accept --all [--factory F] [--json]`:
  * a task whose factory's files changed since it started runs under the factory as its files are
- * now (decision 257). Human only, but for a delegate the machine config declares (`--as`).
+ * now (D-own-files-1). Human only, but for a delegate the machine config declares (`--as`).
  */
 export const acceptCommand: CliCommand = {
   register(program, context) {

@@ -36,7 +36,7 @@ const TODAY = [
   "run the command in your own terminal.",
 ];
 
-interface Held {
+interface Older {
   taskId: string;
   factoryId: string;
   file: string;
@@ -47,14 +47,14 @@ interface Held {
   declare: (delegates: Record<string, DelegateMapping>) => void;
 }
 
-/** A task held because the prompt of its next stage changed while it waited at a gate. */
-async function held(): Promise<Held> {
+/** A task on older files: the prompt of its next stage changed while it waited at its gate, now answered. */
+async function older(): Promise<Older> {
   const home = temp("accept-home");
   const env = personEnv({ OFS_HOME: home });
   const dir = writeFactory(temp("accept"), { name: NAME, repositories: [] });
   const { factory } = await registerFactory(dir, { env });
   const drivers = fakeDrivers();
-  const run: Held["run"] = (args, options = {}) =>
+  const run: Older["run"] = (args, options = {}) =>
     cli(args, { home, cwd: home, driverFactory: drivers.factory, ...options });
   const started = await run(["run", "make a change", "--factory", NAME]);
   expect(started.code, started.err).toBe(0);
@@ -63,8 +63,9 @@ async function held(): Promise<Held> {
     file,
     readFileSync(file, "utf8").replace("Report what was done.", "Report."),
   );
-  const answered = await run(["answer", gateIdFrom(started.out), "approve"]);
-  expect(answered.code).toBe(1);
+  const gate = gateIdFrom(started.out);
+  const answered = await run(["answer", gate, "approve", "--no-run"]);
+  expect(answered.code, answered.err).toBe(0);
   return {
     taskId: taskIdFrom(started.out),
     factoryId: factory.id,
@@ -79,7 +80,7 @@ async function held(): Promise<Held> {
 
 const Logged = z.looseObject({ type: z.string(), payload: z.looseObject({}) });
 
-async function acceptances(h: Held) {
+async function acceptances(h: Older) {
   const log = await h.run(["log", h.taskId, "--json"]);
   return log.out
     .trim()
@@ -89,14 +90,14 @@ async function acceptances(h: Held) {
     .map((e) => e.payload);
 }
 
-const acceptAs = (h: Held, delegate = "foreman-bot") =>
+const acceptAs = (h: Older, delegate = "foreman-bot") =>
   h.run(["accept", h.taskId, "--as", delegate], AGENT_SHELL);
 
 describe("ofs accept --as", () => {
   it.each(["name", "id"])(
     "continues the task inside a coding agent, for a factory declared by its %s",
     async (by) => {
-      const h = await held();
+      const h = await older();
       const factory = by === "id" ? h.factoryId : NAME;
       h.declare({ "foreman-bot": { accept: [{ factory }] } });
 
@@ -125,7 +126,7 @@ describe("ofs accept --as", () => {
   );
 
   it("is refused without a delegate, for another factory and under another name", async () => {
-    const h = await held();
+    const h = await older();
     const refused = async (missing: string, delegate?: string) => {
       const run = await acceptAs(h, delegate);
       expect(run.code).toBe(2);
@@ -145,7 +146,7 @@ describe("ofs accept --as", () => {
   });
 
   it("is refused for a worker of a task, and with --all", async () => {
-    const h = await held();
+    const h = await older();
     h.declare({ "foreman-bot": { accept: [{ factory: NAME }] } });
     const worker = await h.run(["accept", h.taskId, "--as", "foreman-bot"], {
       env: { OFS_AGENT_SESSION: "t-other:implementer" },
@@ -162,7 +163,7 @@ describe("ofs accept --as", () => {
   });
 
   it("changes nothing without --as: a person accepts, a coding agent does not", async () => {
-    const h = await held();
+    const h = await older();
     h.declare({ "foreman-bot": { accept: [{ factory: NAME }] } });
     const agent = await h.run(["accept", h.taskId], AGENT_SHELL);
     expect(agent.code).toBe(2);
@@ -212,7 +213,7 @@ describe("ofs accept on files this build does not validate", () => {
   it.each([["one task"], ["--all"]])(
     "names the installed version before the findings (%s)",
     async (what) => {
-      const h = await held();
+      const h = await older();
       // A setting this build does not know, as an older install finds one of a newer version.
       appendFileSync(h.file, "x-ofs:\n  settingOfALaterVersion: true\n");
       const refused = await h.run(

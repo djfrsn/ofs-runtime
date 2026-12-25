@@ -23,11 +23,7 @@ import type { Actor } from "../exec/actor.js";
 import { answererText } from "../exec/answerer.js";
 import { attendedHolds } from "../exec/attended.js";
 import { taskEffort, type TaskEffort } from "../exec/effort.js";
-import {
-  factoryHolds,
-  factoryState,
-  type FactoryState,
-} from "../exec/factory-digest.js";
+import { factoryState } from "../exec/factory-digest.js";
 import type { TaskCause } from "../exec/events/task.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { gateHolds } from "../exec/gate-check.js";
@@ -115,9 +111,8 @@ export interface TaskSummary {
   standIn?: true;
   /**
    * What keeps the task where it is until a person acts, read from its log: a gate the
-   * executor opened again because its row held an answer the log does not (decision 254),
-   * or a change of the factory's files not accepted yet (decision 257). Absent when
-   * nothing does.
+   * executor opened again because its row held an answer the log does not (decision 254), or no
+   * agent that may do its next turn. Absent when nothing does.
    */
   holds?: TaskHold[];
   /**
@@ -243,10 +238,10 @@ export function taskSummary(
   };
   if (task.entryStage !== undefined) out.entryStage = task.entryStage;
   if (task.failureReason !== undefined) out.failureReason = task.failureReason;
-  const state = factoryState(store, task.id);
-  const holds = taskHolds(store, task, state);
+  const { digest } = factoryState(store, task.id);
+  const holds = taskHolds(store, task);
   if (holds.length > 0) out.holds = holds;
-  if (state.digest !== undefined) out.factoryDigest = state.digest;
+  if (digest !== undefined) out.factoryDigest = digest;
   Object.assign(out, waitFields(store, task));
   if (task.resolved !== undefined) out.resolved = task.resolved;
   // From the log, not from a column: there is no cache of a delivery (decision 295). One read
@@ -292,17 +287,9 @@ function createdFields(events: readonly OfsEvent[]): CreatedFields {
 }
 
 /** What keeps an unfinished task where it is until a person acts (none for a finished one). */
-export function taskHolds(
-  store: Store,
-  task: TaskRecord,
-  state?: FactoryState,
-): TaskHold[] {
+export function taskHolds(store: Store, task: TaskRecord): TaskHold[] {
   if (TERMINAL_STATUSES.includes(task.status)) return [];
-  return [
-    ...gateHolds(store, task.id),
-    ...factoryHolds(state ?? factoryState(store, task.id)),
-    ...attendedHolds(store, task.id),
-  ];
+  return [...gateHolds(store, task.id), ...attendedHolds(store, task.id)];
 }
 
 /** The ticket key of a task, read from its `task.created`; undefined when it carries none. */

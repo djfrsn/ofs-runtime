@@ -282,30 +282,6 @@
   overflow-wrap: anywhere;
 }
 
-.ofs-hold-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  padding: var(--ofs-space-2) 0 0;
-  border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-note);
-  gap: var(--ofs-size-count-gap) var(--ofs-space-3);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-hold-actions {
-  display: flex;
-  flex-wrap: wrap;
-  margin: var(--ofs-space-4) 0 0;
-  gap: var(--ofs-space-2);
-}
-
-/* As the design has them, so that the three stand in one row. */
-.ofs-hold-actions .kit-button[data-look="ghost"] {
-  padding-inline: var(--ofs-space-3);
-}
-
 /* The place of a reply, switched off. */
 .ofs-composer {
   margin: var(--ofs-space-6) 0 0;
@@ -383,7 +359,7 @@
 }
 
 /* The way on at the end of a line stands at the line's end, whatever wraps it. */
-:is(.ofs-gate-output-head, .ofs-hold-line) > :last-child {
+.ofs-gate-output-head > :last-child {
   margin-inline-start: auto;
 }
 

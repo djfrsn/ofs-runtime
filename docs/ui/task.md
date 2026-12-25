@@ -204,9 +204,8 @@ function its command calls:
 | **Mark resolved** | The notice of a failed task | Opens a form under the notice: a note (required) and a commit (optional, 4 to 40 hexadecimal digits). Its button is off until the note is written; it asks once, then does `ofs resolve <task> --commit <sha> --note '<note>'` |
 | **Yes, it's finished** | The question of a task that looks finished | `ofs resolve <task> --confirm <sha>`, at once, with the whole id of the commit on the page |
 | **No, it isn't** | The same question | `ofs resolve <task> --refuse <sha>`, at once, with the same id |
-| **Continue on the new definition** | The card of a held task | `ofs accept <task>`, at once |
-| **Cancel task** | The head of a task that has not ended, at the end of the line of its state (a quiet button; no board draws it) | Asks once, with a field for the reason (`--reason`), then `ofs cancel <task>`: a runner that works on the task stops it. A person may leave the reason out; for a delegate the button of the question is off until one is written. A refusal is a toast |
-| **Cancel task** | The card of a held task | The same question, then `ofs cancel <task>`. Where the factory declares `x-ofs.finally` steps and no runner holds the task, the server runs them before it answers, as the command does |
+| **Move to the present files** | The row **Definition**, for a task that runs on older files than the factory has now | `ofs accept <task>`, at once. A refusal is a toast |
+| **Cancel task** | The head of a task that has not ended, at the end of the line of its state (a quiet button; no board draws it) | Asks once, with a field for the reason (`--reason`), then `ofs cancel <task>`: a runner that works on the task stops it. A person may leave the reason out; for a delegate the button of the question is off until one is written. Where the factory declares `x-ofs.finally` steps and no runner holds the task, the server runs them before it answers, as the command does. A refusal is a toast |
 
 Whether the session may give them is asked of the server for each (`GET /api/session/task/<task
 id>`). A person may give all of them. **A delegate's control room** may do what the same delegate
@@ -252,8 +251,6 @@ the tooltip "Not built yet":
 | **Open on GitHub** | The notice of a task that was finished by hand or found, and the commit of one that looks finished | Open the commit. It is a link where the task has a pull request |
 | **Compare on GitHub** | The notice of a task found by what its branch changes | Compare its branch with the branch that has the work |
 | **Queue** | The facts of a queued task | Its place among the queued tasks, which the task's answer does not say |
-| **Keep the old definition for this task** | The card of a held task | Go on under the files the task started with |
-| **View changes** | The card of a held task | What changed in the factory's files |
 | The clock and **Add a file** in the reply | Under what happened | Choose whether a message waits for the turn or interrupts it; attach a file |
 | **Scorers**, **Summary** | A completed task | Each is a card that says "Not built yet" |
 

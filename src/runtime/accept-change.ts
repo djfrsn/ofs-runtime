@@ -1,5 +1,5 @@
 /**
- * The work of accepting a change of a factory's files (`ofs accept`, decision 257) once it is
+ * The work of accepting a change of a factory's files (`ofs accept`, D-own-files-1) once it is
  * settled that the caller may: reading the files as they are now, and the record. Who may is
  * `human.ts` for a person and `delegate-accept.ts` for a delegate; nothing else imports this.
  */

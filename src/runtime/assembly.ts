@@ -17,6 +17,7 @@ import type { DriverApart } from "./factory-runtime.js";
 import type { WorkTiming } from "./work-pool.js";
 
 export { factoryDefaults } from "../exec/config.js";
+export { onKeptFolder } from "../exec/factory-folder.js";
 export { AcpAgentDriver } from "../harness/driver.js";
 export { previousCostIn } from "../harness/turn-usage.js";
 export { GitWorktreeWorkspaces } from "../registry/worktrees.js";

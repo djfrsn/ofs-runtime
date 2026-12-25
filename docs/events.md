@@ -137,13 +137,14 @@ after it.
 Module: [`task.ts`](../src/exec/events/task.ts).
 
 See [`execution.md`](execution.md#the-factory-a-task-runs-under). None of these changes a
-cache table; the task's digest and a change waiting are read from the log.
+cache table; the task's digest is read from the log. The first three are in old logs only: they are
+read and shown, and no longer written ([`removed.md`](removed.md)).
 
 | Type | Payload | When |
 | --- | --- | --- |
-| `factory.digest_recorded` | `digest`, `late` (always `true`) | the first run of a task created before 0.2.3, which has no `factoryDigest`; the task continues |
-| `factory.changed` | `from` (the digest the task runs under), `to` (the digest of the factory's files as they are when the run starts, read again when the process's build differs; never that of a build the process kept), `reason` (which task, and the `ofs accept` commands) | a run found the factory's files changed; the run stops and the task does not continue. Once per new digest |
-| `factory.continued` | `from` (the digest the task runs under, and went on under), `to` (the digest of the files as they are now), `reason` | a run found the factory's files changed while the task had [only closing work left](execution.md#when-only-closing-work-is-left): it was not held and went on under the files it started with. Once per new digest |
+| `factory.digest_recorded` | `digest`, `late` (always `true`) | old logs: the first run of a task created before 0.2.3, which had no `factoryDigest` |
+| `factory.changed` | `from` (the digest the task ran under), `to` (the digest of the factory's files then), `reason` | old logs: the factory's files had changed, and the task waited until a person accepted them |
+| `factory.continued` | `from` (the digest the task ran under, and went on under), `to` (the digest of the files then), `reason` | old logs: the files had changed while the task had only closing work left, and it went on under its own |
 | `factory.accepted` | `from?`, `digest`, `by` (`human` for a person, `delegate` for a delegate of one), `channel`, `interactive?`, `delegate?` (the delegate's name), `rule?` (the entry of its `accept` list that allowed it: `{ factory }`) | `ofs accept`, by a person or with `--as` by a delegate: the task runs under `digest` from its next run |
 
 | Type | Whose [`actor`](#who-caused-an-event) |
@@ -528,7 +529,7 @@ They belong to the task, not to a stage, so their envelope carries no `stage`.
 | `finally.started` | `end` (`completed`, `failed` or `cancelled`), `endSeq` (seq of the event of that end), `step` (its name), `index` (position in the list), `shell`, `command`, `cwd?` | right before the step starts |
 | `finally.ended` | `end`, `endSeq`, `step`, `index`, `exitCode`, `timedOut`, `durationMs`, `result` (`success`, `fail`, `timeout` or `not-started`), `output` (TextRef, always a blob), `reason?` | the step ended, however it ended |
 | `finally.owed` | `end`, `endSeq`, `steps` (the names of the steps still to run, in order) | once per end, before the first step a process runs for it |
-| `finally.not_run` | `end`, `endSeq`, `steps` (the names of the steps not run, in order), `from` (the digest the task ran under), `to` (the digest of the factory's files now), `reason` | a process found steps of `finally.owed` that never started, the factory's files are not the ones the task ran under, and the runtime has no copy of those; once per end |
+| `finally.not_run` | `end`, `endSeq`, `steps` (the names of the steps not run, in order), `from`, `to` (the digests the task ran under and the files had), `reason` | old logs only, no longer written: the factory's files had changed, and the runtime had no copy of the task's |
 
 `endSeq` says **which end** a run belongs to: a task that ends, is retried and
 ends again runs the steps again, and each run names the end event it followed.
@@ -543,13 +544,9 @@ died while that step ran, and the runtime never runs that step again. The next
 process that looks at the factory runs the steps of that end that have neither
 event.
 
-It runs them as the files the task ran under declare them. When the factory's files are others now,
-it takes the runtime's copy of the task's files and writes `factory.continued` first. Without a copy
-it runs none and writes `finally.not_run`; the names come from `finally.owed`, because the changed
-files may not declare those steps any more. `finally.not_run` does not close the end: when the
-files are the task's again, a later process still runs the steps, and their `finally.started`
-follows it in the log. An end from before `finally.owed` existed, or whose process died before
-writing it, gets no `finally.not_run`.
+It runs them as the task's copy of the factory declares them
+([`execution.md`](execution.md#the-factory-a-task-runs-under)). Without a copy it runs none and
+writes nothing on the finished task.
 
 ### The steps of `x-ofs.setup`
 

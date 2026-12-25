@@ -33,14 +33,7 @@ import {
   register,
   started,
 } from "./factory-source-helpers.js";
-import {
-  gitIn,
-  personEnv,
-  present,
-  useTemp,
-  writeFactory,
-  saysOf,
-} from "./helpers.js";
+import { gitIn, personEnv, present, useTemp, writeFactory } from "./helpers.js";
 
 const temp = useTemp();
 
@@ -77,11 +70,11 @@ describe("the checkout around a factory read from a branch", () => {
     },
   );
 
-  it("copies a commit again when its copy lost a file other than factory.yaml", async () => {
+  it("copies a commit again for a new task when its copy lost a file other than factory.yaml", async () => {
     const repo = factoryRepo(temp("lost-repo"), "lost");
     const m = machine(temp, "lost", "lost");
     expect((await register(m, repo, "--branch", "main")).code).toBe(0);
-    const task = await started(m);
+    await started(m);
     const worker = join(
       copyOf(m.home, repo),
       "tree",
@@ -92,9 +85,7 @@ describe("the checkout around a factory read from a branch", () => {
     );
     rmSync(worker);
 
-    const done = await m.run(["answer", task.gateId, "approve"]);
-    expect(done.code, done.err).toBe(0);
-    expect(done.out).toMatch(saysOf(task.taskId, "completed"));
+    await started(m);
     expect(existsSync(worker)).toBe(true);
   });
 

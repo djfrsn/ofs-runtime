@@ -77,17 +77,24 @@ function append(factory: string, task: string, events: NewEvent[]): void {
   }
 }
 
+/** Holds a task: no agent that may do its next turn is named (`src/exec/attended.ts`). */
+const PASSED = [{ harness: "test-agent", model: "test-model" }];
+const HELD = newEvent("agent.passed_over", {
+  passed: PASSED,
+  reason: "no agent is named",
+});
+/** Lets it go on: another agent takes the work. */
+const RELEASED = newEvent("agent.passed_over", {
+  passed: PASSED,
+  takes: { harness: "other-agent", model: "test-model" },
+  reason: "another agent is named",
+});
+
 describe("held tasks", () => {
-  it("are those whose factory changed, since that event, until a person accepts it", async () => {
+  it("are those no agent may work on, since that event, until one is named", async () => {
     const task = idOf(fixture.manifest.tasks, "queued");
     expect((await overview()).held).toEqual([]);
-    append("storefront", task, [
-      newEvent("factory.changed", {
-        from: "a".repeat(64),
-        to: "b".repeat(64),
-        reason: "the files changed; run ofs accept",
-      }),
-    ]);
+    append("storefront", task, [HELD]);
     const { events } = await json<EventsPageResponse>(
       ui.server.port,
       `/api/task/${task}/events`,
@@ -101,21 +108,15 @@ describe("held tasks", () => {
         // Nobody named it: its name is from its request.
         name: expect.stringMatching(/./),
         standIn: true,
-        kind: "factory-changed",
-        message: "the files changed; run ofs accept",
-        since: events.find(({ type }) => type === "factory.changed")?.time,
+        kind: "no-agent",
+        message: "no agent is named",
+        since: events.find(({ type }) => type === "agent.passed_over")?.time,
         // It is queued: it started no stage yet.
         startedBy: { kind: "manual" },
       },
     ]);
     expect(held?.[0]?.since).toEqual(expect.any(String));
-    append("storefront", task, [
-      newEvent("factory.accepted", {
-        digest: "b".repeat(64),
-        by: "human",
-        channel: "cli",
-      }),
-    ]);
+    append("storefront", task, [RELEASED]);
     expect((await overview()).held).toEqual([]);
   });
 
@@ -157,24 +158,12 @@ describe("how a task was started, and where it stands", () => {
 
   it("a held task has the stage it last started", async () => {
     const task = idOf(fixture.manifest.tasks, "running");
-    append("storefront", task, [
-      newEvent("factory.changed", {
-        from: "a".repeat(64),
-        to: "b".repeat(64),
-        reason: "the files changed; run ofs accept",
-      }),
-    ]);
+    append("storefront", task, [HELD]);
     try {
       const { held } = await overview();
       expect(held).toMatchObject([{ id: task, stage: "implement" }]);
     } finally {
-      append("storefront", task, [
-        newEvent("factory.accepted", {
-          digest: "b".repeat(64),
-          by: "human",
-          channel: "cli",
-        }),
-      ]);
+      append("storefront", task, [RELEASED]);
     }
     expect((await overview()).held).toEqual([]);
   });
@@ -248,17 +237,6 @@ describe("the counts of a card and the lists they lead to", () => {
     return { ...listed, completedWeek };
   }
 
-  const CHANGED = newEvent("factory.changed", {
-    from: "a".repeat(64),
-    to: "b".repeat(64),
-    reason: "the files changed; run ofs accept",
-  });
-  const ACCEPTED = newEvent("factory.accepted", {
-    digest: "b".repeat(64),
-    by: "human",
-    channel: "cli",
-  });
-
   it("agree for every factory of the fixture", async () => {
     for (const { name } of (await overview()).factories) await agree(name);
   });
@@ -266,14 +244,14 @@ describe("the counts of a card and the lists they lead to", () => {
   it("agree while a running task is held: it is counted as held alone", async () => {
     const task = idOf(fixture.manifest.tasks, "running");
     const before = await agree("storefront");
-    append("storefront", task, [CHANGED]);
+    append("storefront", task, [HELD]);
     try {
       const after = await agree("storefront");
       expect(before.running).toContain(task);
       expect(after.running).not.toContain(task);
       expect(after.held).toBe(before.held + 1);
     } finally {
-      append("storefront", task, [ACCEPTED]);
+      append("storefront", task, [RELEASED]);
     }
   });
 

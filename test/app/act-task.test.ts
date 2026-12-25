@@ -183,7 +183,7 @@ describe("accepting a change of the factory, and what every command is held to",
   });
 
   it("files of the factory that do not validate are not accepted, and the refusal names no folder", async () => {
-    const s = await task("accept-broken", "held");
+    const s = await task("accept-broken", "older");
     writeFileSync(join(s.dir, "factory.yaml"), "name: [\n");
     const r = await room(s.home);
     const sent = await give(r, "accept", { task: s.taskId });
@@ -235,8 +235,8 @@ describe("accepting a change of the factory, and what every command is held to",
     );
   });
 
-  it("accept takes the factory's files as they are for a held task, as the person or as a delegate the config names", async () => {
-    const s = await task("accept", "held");
+  it("accept takes the factory's files as they are for a task on older ones, as the person or as a delegate the config names", async () => {
+    const s = await task("accept", "older");
     const person = await room(s.home);
     await taken(person, "accept", { task: s.taskId });
     expect(await eventsOf(s, "factory.accepted")).toEqual([
@@ -249,7 +249,7 @@ describe("accepting a change of the factory, and what every command is held to",
     const again = await give(person, "accept", { task: s.taskId });
     expect(again.status).toBe(409);
 
-    const d = await task("accept-as", "held");
+    const d = await task("accept-as", "older");
     const agent = await room(d.home, AGENT);
     // Not declared: the rights say what is missing, and the route says the same.
     expect((await rightsOf(agent, d.taskId)).accept).toEqual({

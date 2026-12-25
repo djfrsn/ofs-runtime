@@ -21,6 +21,10 @@ import {
   withTaskDecisions,
   readTaskEventsPage,
 } from "../../../runtime/read.js";
+import {
+  presentDigest,
+  withPresentFactory,
+} from "../../../runtime/present-factory.js";
 import { locateTask, LookupError } from "../../../runtime/records.js";
 import type {
   EventsPageResponse,
@@ -121,6 +125,36 @@ const qaOf = ({
   ...(causedBy !== undefined && { causedBy }),
 });
 
+/** The digest of the factory's present files, for a task that runs on older ones. */
+const olderOf = ({
+  factoryNow,
+}: Pick<TaskDetailView, "factoryNow">): Pick<TaskDetailView, "factoryNow"> =>
+  factoryNow === undefined ? {} : { factoryNow };
+
+/** The files change without an event, and the page is read often: they are read again after this. */
+const PRESENT_MS = 5_000;
+
+type PresentDigests = Map<
+  string,
+  { at: number; digest: ReturnType<typeof presentDigest> }
+>;
+
+const presentDigests = new WeakMap<UiContext, PresentDigests>();
+
+/** `presentDigest`, read once for all the reads of a factory's tasks within `PRESENT_MS`. */
+function presentFor(ctx: UiContext): typeof presentDigest {
+  const known: PresentDigests = presentDigests.get(ctx) ?? new Map();
+  presentDigests.set(ctx, known);
+  return (source, entry) => {
+    const now = performance.now();
+    const last = known.get(entry.id);
+    if (last !== undefined && now - last.at < PRESENT_MS) return last.digest;
+    const digest = presentDigest(source, entry);
+    known.set(entry.id, { at: now, digest });
+    return digest;
+  };
+}
+
 async function taskDetailView(
   ctx: UiContext,
   taskId: string,
@@ -134,7 +168,11 @@ async function taskDetailView(
     reportedEffort: false,
     now,
   });
-  const detail = await withTaskDecisions(ctx.home, plain);
+  const detail = await withPresentFactory(
+    ctx.home,
+    await withTaskDecisions(ctx.home, plain),
+    presentFor(ctx),
+  );
   const facts = ctx.index(entry).task(taskId);
   const end =
     TERMINAL_STATUSES.some((status) => status === task.status) &&
@@ -186,6 +224,7 @@ async function taskDetailView(
     ...findingsOf(detail),
     ...nothingOf(detail),
     ...qaOf(detail),
+    ...olderOf(detail),
   };
   if (task.failureReason !== undefined) view.failureReason = task.failureReason;
   view.documentsLeftOut = detail.documentsLeftOut;

@@ -213,15 +213,9 @@ export function HoldCard(props: {
   );
 }
 
-/** A sentence of a hold's card, a line of it under a faint rule, and the row of what can be done. */
+/** A sentence of a hold's card. */
 export const HoldText = (props: { readonly children: ReactNode }) => (
   <p className="ofs-hold-text">{props.children}</p>
-);
-export const HoldLine = (props: { readonly children: ReactNode }) => (
-  <div className="ofs-hold-line">{props.children}</div>
-);
-export const HoldActions = (props: { readonly children: ReactNode }) => (
-  <div className="ofs-hold-actions">{props.children}</div>
 );
 
 /** A button of the design, at its full size, for what cannot be done yet: off, and it says so. */
@@ -255,15 +249,5 @@ export const OffButton = (props: {
       {props.text}
       {props.why !== "" && <span className="kit-spoken">: {props.why}</span>}
     </Button>
-  </Tooltip>
-);
-
-/** A link of the design to what is not built yet, at the end of a line: off, and it says so. */
-export const NotBuiltLink = (props: { readonly text: string }) => (
-  <Tooltip text="Not built yet">
-    <button type="button" className="ofs-gate-more" aria-disabled="true">
-      {props.text}
-      <RecordIcon name="more" />
-    </button>
   </Tooltip>
 );

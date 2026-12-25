@@ -4,7 +4,6 @@
  * them, never one that is being registered (decision 371). The codes are in `exit.ts`.
  */
 import { UnknownTaskError } from "../exec/errors.js";
-import { FactoryChangedError } from "../exec/factory-digest.js";
 import { GateNoteError } from "../exec/gate-note-write.js";
 import { GateAnswerError } from "../exec/gates.js";
 import { InterventionError } from "../exec/interventions.js";
@@ -53,11 +52,7 @@ export function reportError(io: CliIO, error: unknown): number {
       ? error.diagnostics
       : [];
   for (const d of diagnostics) io.stderr(`  ${formatDiagnostic(d)}\n`);
-  // A changed factory is not an error to fix: its message already says what a person runs.
-  if (
-    error instanceof TaskRunError &&
-    !(error.cause instanceof FactoryChangedError)
-  ) {
+  if (error instanceof TaskRunError) {
     const id = error.taskId;
     io.stderr(
       `task ${id} in ${error.factory.name} stopped with this error and is ${error.status === "running" ? "left running (status running; nothing runs it now)" : error.status}; its state and workspace are kept.\n`,

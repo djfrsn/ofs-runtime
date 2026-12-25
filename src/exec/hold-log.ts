@@ -18,7 +18,7 @@ export function describeHoldEvent(e: OfsEvent): string | undefined {
     case "factory.digest_recorded":
       return `factory digest ${short(e.payload.digest)} recorded late (the task was created before digests were recorded)`;
     case "factory.changed":
-      return `factory changed (${short(e.payload.from)} -> ${short(e.payload.to)}); the task waits for a person to accept it`;
+      return `factory changed (${short(e.payload.from)} -> ${short(e.payload.to)}); the task waited for a person to accept it`;
     case "factory.continued":
       return `factory changed (${short(e.payload.from)} -> ${short(e.payload.to)}); only closing work was left, so the task went on under the files it started with`;
     case "factory.accepted":

@@ -13,7 +13,8 @@ import {
 import type { Store } from "../exec/store.js";
 import { lastConversation } from "../exec/message-rule.js";
 import { writeMessage, type WrittenMessage } from "../exec/message-send.js";
-import { runFinallyForTask, underOwnFactory } from "./finally.js";
+import { taskFactory } from "../exec/factory-copy.js";
+import { runFinallyForTask } from "./finally.js";
 import {
   LookupError,
   taskSummary,
@@ -74,12 +75,9 @@ export async function cancelLocated(
   const taskId = task.id;
   writeCancel(store, taskId, reason === undefined ? who : { ...who, reason });
   await holding(store, taskId, async () => {
-    if (!(await underOwnFactory(runtime, entry, store, taskId))) return;
     const config = runtime.config();
     const run: Parameters<typeof runFinallyForTask>[3] = {
       commands: { parent: runtime.env, pass: config.commands.env.pass },
-      // The steps of the task's own source: a branch task's commit (415).
-      root: (await runtime.source(entry, taskId, { withState: false })).root,
     };
     if (onFinallyStep !== undefined) run.onStep = onFinallyStep;
     await runFinallyForTask(entry, store, taskId, run);
@@ -113,18 +111,16 @@ export interface SentMessage extends WrittenMessage {
  * entered last. They go into that worker's running turn, or out with its next prompt.
  */
 export async function sendLocated(
-  runtime: Runtime,
   { entry, store, task }: FoundTask,
   message: Message,
   who: Who,
 ): Promise<SentMessage> {
   const { to } = message;
-  // A worker that has not worked on the task yet is looked up in the factory's files, so that a
+  // A worker that has not worked on the task yet is looked up in the task's factory, so that a
   // misspelled name is refused instead of logged as a message nobody will ever get.
   if (to !== undefined && lastConversation(store, task.id, to) === undefined) {
-    const source = await runtime.source(entry, task.id);
-    const { effective } = await runtime.prepare(entry, source);
-    const workers = Object.keys(effective.workers);
+    const { factory } = taskFactory(store, task.id, entry.path);
+    const workers = Object.keys(factory.workers);
     if (!workers.includes(to))
       throw new LookupError(
         `factory ${entry.name} has no worker ${JSON.stringify(to)}; its workers: ${workers.join(", ")}`,

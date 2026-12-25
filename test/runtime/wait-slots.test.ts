@@ -226,7 +226,7 @@ describe("a task waiting to run its command again", () => {
     expect(readFileSync(join(dir, "ended.log"), "utf8")).toContain("completed");
   });
 
-  it("is held at its due time when the factory's files changed, until a person accepts", async () => {
+  it("runs at its due time on the files it started with when the factory was edited meanwhile", async () => {
     const set = await setup();
     const taskId = await queueAndWait(set);
 
@@ -241,23 +241,14 @@ describe("a task waiting to run its command again", () => {
     );
     expect(readFileSync(file, "utf8")).toContain("Edited.");
 
-    // The due time comes: the command is not run under files nobody accepted.
+    // The due time comes: the wait goes on under the files the task started with.
     set.clock.now += 30_000;
-    await cli(["start", "--drain"], set.opts);
-    expect(commandRuns(set.home, set.factory, taskId)).toBe(1);
-    expect(taskStatus(set.home, set.factory, taskId)).toBe("waiting_retry");
-    const shown = await cli(["show", taskId], set.opts);
-    expect(shown.out).toContain("held: ");
-    expect(shown.out).toContain(`ofs accept ${taskId}`);
-
-    // A person accepts the files as they are; the wait goes on from there.
-    const accepted = await cli(["accept", taskId, "--no-run"], {
-      ...set.opts,
-      interactive: true,
-    });
-    expect(accepted.code, accepted.out + accepted.err).toBe(0);
-    await cli(["start", "--drain"], set.opts);
+    const ran = await cli(["start", "--drain"], set.opts);
+    expect(ran.code, ran.out + ran.err).toBe(0);
     expect(commandRuns(set.home, set.factory, taskId)).toBe(2);
+    const shown = await cli(["show", taskId], set.opts);
+    expect(shown.out).not.toContain("held: ");
+    expect(shown.out).toContain("older than the factory's present files");
   });
 
   it("verifies clean, and reports a due time the row and the log disagree about", async () => {

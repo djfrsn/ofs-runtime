@@ -81,7 +81,6 @@ const WORK = [
   "autonomy/gate",
   "deliver/deliver",
   "documents/attach",
-  "exec/closing",
   "exec/config",
   "exec/decisions",
   "exec/executor",
@@ -106,6 +105,12 @@ const STATE =
 /** What a command that checks a factory's files loads. */
 const CHECKS =
   "ajv app autonomy cli deliver exec exec/config fast-deep-equal fast-uri harness identity improve json-schema-traverse load load/schemas measure model numbers proof registry resolve review semver yaml zod";
+/**
+ * What `show` loads to resolve the present files of an open task's factory: their digest says
+ * whether the task runs on older ones. Files that are the same are resolved and not validated.
+ */
+const RESOLVES =
+  "ajv app exec/config fast-deep-equal fast-uri improve json-schema-traverse load load/schemas resolve semver";
 /** What `doctor` loads besides: it puts each factory together as the runner does. */
 const RUNNER =
   "@agentclientprotocol/sdk autonomy/gate deliver/deliver doctor documents documents/attach exec/executor harness/acp-client harness/permissions-decide identity/tokens registry/git registry/worktrees review/select runtime runtime/assembly runtime/factory-runtime";
@@ -121,7 +126,7 @@ const LOADS = {
   tasks: `${STATE} documents load`,
   log: `${STATE} documents autonomy`,
   evidence: `${STATE} proof`,
-  show: `${STATE} documents autonomy`,
+  show: `${STATE} documents autonomy ${RESOLVES}`,
   validate: CHECKS,
   resolve: CHECKS,
   doctor: `${CHECKS} ${RUNNER}`,

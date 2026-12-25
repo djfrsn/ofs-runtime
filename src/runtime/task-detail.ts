@@ -138,6 +138,14 @@ export interface TaskDetail extends TaskSummary {
    * waits there. Absent for a task nothing was proposed for.
    */
   criteriaProposal?: CriteriaProposal & { waiting: boolean };
+  /**
+   * The digest of the factory's files as they are now, when the unfinished task runs on others
+   * (`withPresentFactory`). Absent for a factory read from a branch, whose task stays on a commit,
+   * and while the files do not validate.
+   */
+  factoryNow?: string;
+  /** Why the unfinished task cannot go on: no copy of its factory this version can read. */
+  factoryProblem?: string;
   /** The task's workspace folder. */
   workspace: string;
   /** The task's git worktrees: repository, branch, worktree path, base and head commits. */

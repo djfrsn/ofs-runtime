@@ -99,7 +99,7 @@ const TASK_SECTION: DrawnSection = {
     "Running on, after a gate",
     "Queued: the runner is offline",
     "Starting: no stage has begun",
-    "Held: the factory changed",
+    "Held, and on older files than the factory has now",
     "Held: a person may continue or cancel",
     "Held: continued with no runner alive",
     "Held: a person cancels",

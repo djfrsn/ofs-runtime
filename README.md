@@ -232,7 +232,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs cancel`, `retry`, `resume`, `clean` | Stop a task, retry a failed or cancelled one (each for a person, or a delegate they gave it to with `--as`), continue one, remove finished worktrees. |
 | `ofs rename <task> "<name>"` | Changes a task's friendly name, in any state; an empty name takes it away. |
 | `ofs resolve <task> --note "..."` | Records that a person finished a failed or cancelled task's work by hand. The status does not change. For a person, or a delegate they gave it to (`--as`). |
-| `ofs accept <task>`, `accept --all` | Let a task run under factory files that changed since it started. For a person; for one task also a delegate they gave it to (`--as`). |
+| `ofs accept <task>`, `accept --all` | Move a task to the factory's present files; without it a task runs to its end on the files it started with. For a person; for one task also a delegate they gave it to (`--as`). |
 | `ofs evidence <task>` | Writes the task's evidence sheet: one HTML file with every criterion, its status and its proof. |
 | `ofs score <task>` | LLM-judge scorers on finished tasks. |
 | `ofs bench <suite>`, `bench list`, `show`, `now`, `cancel`, `report` | Queues a benchmark that compares configurations; `ofs start` runs it where tasks leave room. For a person. |
@@ -584,6 +584,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/principles.md`](docs/principles.md) | What the project is trying to be, in three parts, and what every feature is designed and reviewed against |
 | [`docs/security.md`](docs/security.md) | The level of security the project needs, as a threat model: what is protected, from whom, how far, and what is left open on purpose |
 | [`docs/quality.md`](docs/quality.md) | The quality gate: what `npm run check` rejects, and the pins that may only fall |
+| [`docs/removed.md`](docs/removed.md) | What was taken out of the runtime, why, and how to bring it back |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
 | [`docs/roadmap.md`](docs/roadmap.md) | What remains, and a proposed order |
 | [`docs/design/direction.md`](docs/design/direction.md) | Where the project is going, decided 2026-12-22: the three shapes it runs in, who may act, the words, and the order of work. Read first |

@@ -51,7 +51,7 @@ test.each([
   ["running", "ImplementVisit 2 · Running for 8m"],
   ["queued", "Queued"],
   ["held", "Unit testsHeld before visit 1"],
-  ["held", "Factory digest 4be19c → a07d33"],
+  ["held", "4be19c · older than the present files (a07d33)"],
   [
     "failed",
     "Failed at Unit tests after 3 of 3 attemptsThe check unit-tests failed 3 times. Commits stay on ofs/t-fail1.",

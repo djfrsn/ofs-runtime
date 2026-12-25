@@ -3,6 +3,8 @@
  * what each step decides, what the judge is given, what the log then holds, and that the gate
  * opens whatever the policy says.
  */
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { MAX_ASSESSED_DIFF_BYTES } from "../../src/autonomy/policy.js";
 import type { OfsEvent } from "../../src/exec/events.js";
@@ -105,6 +107,39 @@ describe.concurrent("shadow mode changes nothing (AC1)", () => {
       "unconditional",
     );
   });
+});
+
+it("a judge whose model is in scorerDefaults runs on the one the task started with", async () => {
+  const setup = await setUp(temp, {
+    scorerDefaults: { model: "default-judge" },
+  });
+  const edit = () => {
+    const file = join(setup.factory, "factory.yaml");
+    const text = readFileSync(file, "utf8");
+    writeFileSync(file, text.replace("default-judge", "later-judge"));
+  };
+  const by = agents({
+    votes: ["no-person"],
+    // The factory is edited while the task runs, before its gate is assessed.
+    extra: [
+      {
+        kind: "stage",
+        stage: "implement",
+        reply: () => {
+          edit();
+          return reply.done(
+            { summary: AGENT_WORDS },
+            { files: { "src/greet.js": "export const greet = 1;\n" } },
+          );
+        },
+      },
+    ],
+  });
+  const { taskId } = await runToGate(setup, by);
+  const assessed = await assessedIn(setup.home, taskId);
+  expect(assessed.result, JSON.stringify(assessed)).toBe("no-person");
+  const models = by.judged().map((turn) => turn.worker.harness.model);
+  expect(new Set(models)).toEqual(new Set(["default-judge"]));
 });
 
 describe.concurrent("steps 1 and 2 decide without the judge", () => {
@@ -236,7 +271,6 @@ describe.concurrent("the judge", () => {
 
   it("AC4: the machine's default adapter is used when the config names one", async () => {
     const setup = await setUp(temp);
-    const { writeFileSync, readFileSync } = await import("node:fs");
     const config = `${setup.home}/config.yaml`;
     writeFileSync(
       config,
