@@ -17,7 +17,7 @@ import { get } from "node:http";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FactoryPaths } from "../../src/exec/home.js";
 import { rootRunId } from "../../src/exec/ids.js";
 import { Store, StoreSchemaError } from "../../src/exec/store.js";
@@ -35,6 +35,7 @@ import {
   makeFixture,
   serve,
   type Fixture,
+  type Running,
   idOf,
   FIXTURE_HOOK_MS,
 } from "./helpers.js";
@@ -74,6 +75,61 @@ function textRefs(
   return out;
 }
 
+/** Reads all the pages of one task ask for, every text of every event included; how many it read. */
+async function readTask(port: number, id: string): Promise<number> {
+  let reads = 0;
+  const [, , verified, course, page] = await Promise.all([
+    json(port, `/api/task/${id}`),
+    json(port, `/api/task/${id}/evidence`),
+    json<TaskVerifyResponse>(port, `/api/task/${id}/verify`),
+    json<TaskCourseResponse>(port, `/api/task/${id}/course`),
+    json<EventsPageResponse>(port, `/api/task/${id}/events`),
+  ]);
+  expect(verified.consistent, id).toBe(true);
+  for (const { n } of course.visits) {
+    await json(port, `/api/task/${id}/visit/${n}`);
+    await json(port, `/api/task/${id}/visit/${n}/activity?middle=1`);
+    await json(port, `/api/task/${id}/visit/${n}/events?kind=runtime`);
+    reads += 1;
+  }
+  for (const e of page.events) {
+    await json(port, `/api/task/${id}/event/${e.id}`);
+    const paths = textRefs(e.payload);
+    if (paths.length > 0) await json(port, `/api/task/${id}/visit/of/${e.id}`);
+    for (const path of paths) {
+      const r = await http(port, `/api/task/${id}/text/${e.id}?path=${path}`);
+      expect(r.status, `${e.type} ${path}`).toBe(200);
+      reads += 1;
+    }
+  }
+  return reads;
+}
+
+/** Keeps the live stream open until it has looked at the stores `looks` times. */
+async function live(ui: Running, looks: number): Promise<void> {
+  const { port } = ui.server;
+  const looked = vi.spyOn(ui.home, "factories");
+  try {
+    await new Promise<void>((done, reject) => {
+      const req = get({ host: "127.0.0.1", port, path: "/api/live" }, (res) =>
+        res.once("data", () => {
+          // The page's connection has its own look; from here on only the poll asks.
+          looked.mockClear();
+          const seen = setInterval(() => {
+            if (looked.mock.calls.length < looks) return;
+            clearInterval(seen);
+            req.destroy();
+            done();
+          }, 5);
+        }),
+      );
+      req.once("error", reject);
+    });
+  } finally {
+    looked.mockRestore();
+  }
+}
+
 let fixture: Fixture;
 beforeAll(async () => {
   fixture = await makeFixture();
@@ -84,47 +140,14 @@ describe("the control room writes nothing", () => {
   it("leaves every file of the home byte-for-byte as it was after reading all of it", async () => {
     const home = fixture.manifest.home;
     const before = snapshot(home);
-    const ui = await serve(fixture);
+    const ui = await serve(fixture, { pollMs: 10 });
     const port = ui.server.port;
     let reads = 0;
     try {
       await json<OverviewResponse>(port, "/api/overview");
       const { tasks } = await json<TasksResponse>(port, "/api/tasks");
-      for (const t of tasks) {
-        await json(port, `/api/task/${t.id}`);
-        await json(port, `/api/task/${t.id}/evidence`);
-        const verified = await json<TaskVerifyResponse>(
-          port,
-          `/api/task/${t.id}/verify`,
-        );
-        expect(verified.consistent, t.id).toBe(true);
-        const course = await json<TaskCourseResponse>(
-          port,
-          `/api/task/${t.id}/course`,
-        );
-        for (const { n } of course.visits) {
-          await json(port, `/api/task/${t.id}/visit/${n}`);
-          await json(port, `/api/task/${t.id}/visit/${n}/activity?middle=1`);
-          await json(port, `/api/task/${t.id}/visit/${n}/events?kind=runtime`);
-          reads += 1;
-        }
-        const page = await json<EventsPageResponse>(
-          port,
-          `/api/task/${t.id}/events`,
-        );
-        for (const e of page.events) {
-          await json(port, `/api/task/${t.id}/event/${e.id}`);
-          for (const path of textRefs(e.payload)) {
-            const r = await http(
-              port,
-              `/api/task/${t.id}/text/${e.id}?path=${path}`,
-            );
-            await json(port, `/api/task/${t.id}/visit/of/${e.id}`);
-            expect(r.status, `${e.type} ${path}`).toBe(200);
-            reads += 1;
-          }
-        }
-      }
+      const read = await Promise.all(tasks.map((t) => readTask(port, t.id)));
+      reads = read.reduce((sum, n) => sum + n, 0);
       for (const f of Object.values(fixture.manifest.factories)) {
         const dir = join(home, "factories", f.id, "blobs");
         for (const sha of existsSync(dir) ? readdirSync(dir) : [])
@@ -133,13 +156,7 @@ describe("the control room writes nothing", () => {
           );
       }
       // The live stream polls the stores too.
-      await new Promise<void>((resolveLive) => {
-        const req = get({ host: "127.0.0.1", port, path: "/api/live" }, (res) =>
-          res.once("data", () =>
-            setTimeout(() => (req.destroy(), resolveLive()), 300),
-          ),
-        );
-      });
+      await live(ui, 3);
     } finally {
       await ui.close();
     }

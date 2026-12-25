@@ -60,13 +60,14 @@ import { makeImprove } from "./improve.js";
 import { makeLarge } from "./large.js";
 import {
   FIXTURE_NOW,
+  type FixtureImprove,
   type FixtureManifest,
   type FixtureOptions,
 } from "./manifest.js";
 import { makePlugins } from "./plugins.js";
 import { componentRegistry, releaseFactory } from "./release-factory.js";
 import { Clock, operatorEnv, Script } from "./script.js";
-import { docsProofs, FixtureRun, storefrontHistory, today } from "./story.js";
+import { docsStory, FixtureRun, storefrontStory } from "./story.js";
 
 export {
   DESIGN_DOCUMENT,
@@ -110,27 +111,23 @@ async function setUpHome(
       },
     }),
   );
-  const shopRepo = makeRepo(
-    join(root, "repos", "storefront"),
-    "https://github.com/example-org/storefront.git",
-    {
+  const repo = (name: string, files: Record<string, string>) =>
+    makeRepo(
+      join(root, "repos", name),
+      `https://github.com/example-org/${name}.git`,
+      files,
+    );
+  const [shopRepo, docsRepo, platformRepo] = await Promise.all([
+    repo("storefront", {
       "README.md": "# storefront\n",
       "src/templates/product.html": "<main></main>\n",
-    },
-  );
-  const docsRepo = makeRepo(
-    join(root, "repos", "docs"),
-    "https://github.com/example-org/docs.git",
-    {
+    }),
+    repo("docs", {
       "README.md": "# docs\n",
       "docs/limits.md": "# Rate limits\n\nTo be written.\n",
-    },
-  );
-  const platformRepo = makeRepo(
-    join(root, "repos", "platform"),
-    "https://github.com/example-org/platform.git",
-    { "README.md": "# platform\n" },
-  );
+    }),
+    repo("platform", { "README.md": "# platform\n" }),
+  ]);
   componentRegistry(join(root, "components"));
   const shopDir = storefrontFactory(join(root, "factories", "storefront"));
   const docsDir = docsFactory(join(root, "factories", "docs-site"));
@@ -218,7 +215,7 @@ export async function makeFixtureHome(
   });
   const manifest = copyBase
     ? copyBase(root)
-    : await populateHome(root, home, env, clock, script);
+    : await populateHome(root, home, env, script);
   if (options.large)
     manifest.large = await makeLarge(root, env, clock, script, manifest);
   writeFileSync(
@@ -228,66 +225,85 @@ export async function makeFixtureHome(
   return manifest;
 }
 
+/** The improve loop of docs-site: signals that repeat, and three proposals (no model is asked). */
+function improveLoop(
+  env: NodeJS.ProcessEnv,
+  clock: Clock,
+  entry: RegisteredFactory,
+  run: FixtureRun,
+): Promise<FixtureImprove> {
+  const proof = run.taskOf("proof");
+  const second = run.taskOf("proofSecond");
+  const waiting = run.taskOf("proofWaiting");
+  return makeImprove({
+    env,
+    clock,
+    entry,
+    tasks: {
+      candidate: [proof, second, waiting],
+      underThreshold: [proof, run.taskOf("docsWaiting")],
+      visitLimit: [proof, proof, second],
+      dismissed: [proof, second, waiting],
+    },
+  });
+}
+
+/** Runs one factory's story in a runtime of its own, and closes it. */
+async function tell(
+  story: (run: FixtureRun) => Promise<void>,
+  options: RuntimeOptions,
+  script: Script,
+  clock: Clock,
+): Promise<FixtureRun> {
+  const runtime = openRuntime(options);
+  const run = new FixtureRun(runtime, script, clock);
+  try {
+    await story(run);
+  } finally {
+    await runtime.close();
+  }
+  return run;
+}
+
 async function populateHome(
   root: string,
   home: string,
   env: NodeJS.ProcessEnv,
-  clock: Clock,
   script: Script,
 ): Promise<FixtureManifest> {
   mkdirSync(home);
-  const runtimeOptions = {
+  const { shop, docs, release } = await setUpHome(root, home, env);
+
+  // The two factories share no task, no store and no checkout, so their stories are told beside
+  // each other: most of the time here is waiting for git. A clock moves each time it is read, so
+  // each story has its own, and its times do not depend on what the other does meanwhile.
+  const options = (clock: Clock) => ({
     env,
     driverFactory: script.driver,
     now: clock.now,
     pollMs: 20,
-  };
-  const { shop, docs, release } = await setUpHome(root, home, env);
-
-  const runtime = openRuntime(runtimeOptions);
-  const run = new FixtureRun(runtime, script, clock);
-  try {
-    await storefrontHistory(run);
-    await docsProofs(run);
-    await today(run);
-  } finally {
-    await runtime.close();
-  }
-
-  await scoreAndBench(root, env, runtimeOptions, run);
-
-  // Two events this version does not read as their type: an unknown type and a newer schemaVersion.
-  const shopPaths = factoryPaths({ name: shop.name, root: shop.path }, env);
-  const injected = injectEvents(
-    shopPaths.stateDb,
-    shop.id,
-    run.taskOf("completed"),
-  );
-
-  // The improve loop of docs-site: signals that repeat, and three proposals (no model is asked).
-  const improve = await makeImprove({
-    env,
-    clock,
-    entry: docs,
-    tasks: {
-      candidate: [
-        run.taskOf("proof"),
-        run.taskOf("proofSecond"),
-        run.taskOf("proofWaiting"),
-      ],
-      underThreshold: [run.taskOf("proof"), run.taskOf("docsWaiting")],
-      visitLimit: [
-        run.taskOf("proof"),
-        run.taskOf("proof"),
-        run.taskOf("proofSecond"),
-      ],
-      dismissed: [
-        run.taskOf("proof"),
-        run.taskOf("proofSecond"),
-        run.taskOf("proofWaiting"),
-      ],
-    },
   });
+  const storefront = async () => {
+    const clock = new Clock();
+    const run = await tell(storefrontStory, options(clock), script, clock);
+    // Two events this version does not read as their type: an unknown type and a newer schemaVersion.
+    const { stateDb } = factoryPaths({ name: shop.name, root: shop.path }, env);
+    return {
+      run,
+      injected: injectEvents(stateDb, shop.id, run.taskOf("completed")),
+    };
+  };
+  const docsSite = async () => {
+    const clock = new Clock();
+    const run = await tell(docsStory, options(clock), script, clock);
+    await scoreAndBench(root, env, options(clock), run);
+    return { run, improve: await improveLoop(env, clock, docs, run) };
+  };
+  const stories = [storefront(), docsSite()] as const;
+  // Both have ended before a failure is passed on: none goes on in a folder that is removed.
+  await Promise.allSettled(stories);
+  const [{ run: shopRun, injected }, { run: docsRun, improve }] =
+    await Promise.all(stories);
 
   const plugins = await makePlugins(root, env, { shop, docs });
 
@@ -300,8 +316,8 @@ async function populateHome(
       docs: { id: docs.id, name: docs.name },
       release: { id: release.id, name: release.name },
     },
-    tasks: run.tasks,
-    gates: run.gates,
+    tasks: { ...shopRun.tasks, ...docsRun.tasks },
+    gates: { ...shopRun.gates, ...docsRun.gates },
     injected,
     improve,
   };
