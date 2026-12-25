@@ -1,12 +1,14 @@
 /**
- * The form of a new automation, as the AutomationNew board draws it, for a control room that
- * writes no file yet: its controls stand where the design has them, look switched off, take the
- * focus and say "Not built yet".
+ * The forms that write an automation's file. That of a new automation, as the AutomationNew board
+ * draws it, is not built yet: its controls stand where the design has them, look switched off, take
+ * the focus and say "Not built yet". That of a new loop is, and has the same parts with a hand on them.
  */
 import { type ReactNode, useId } from "react";
 import { OffSwitch } from "./automation-card.tsx";
-import { Icon } from "./icon.tsx";
+import { Switch } from "./choice.tsx";
+import { Icon, type IconName } from "./icon.tsx";
 import { PlainPill } from "./record.tsx";
+import { Select } from "./select.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import "./card.css";
 import "./automation-form.css";
@@ -58,24 +60,35 @@ export const FormFields = (props: { readonly children: ReactNode }) => (
   <div className="ofs-form-fields">{props.children}</div>
 );
 
-/**
- * A choice from a list, or a time, that cannot be made yet: its name, the box with what would
- * stand in it written quietly, and the mark at its end.
- */
-export function OffSelect(props: {
+/** A choice from a list that cannot be made yet: the select itself, off, with what would stand in it. */
+export const OffSelect = (props: {
   readonly label: string;
   /** What would stand in it: an example, not a value. */
   readonly example: string;
-  /** `time` has a clock at its end, a list a chevron. */
-  readonly kind?: "time";
   readonly mono?: boolean;
   /** How much of a row of fields it takes. */
-  readonly width?: "wide" | "short" | "stage";
+  readonly width?: "wide" | "stage";
   readonly hint?: string;
+}) => (
+  <Select
+    label={props.label}
+    hint={props.hint}
+    mono={props.mono}
+    width={props.width ?? "wide"}
+    off="Not built yet"
+    options={[{ value: props.example, label: props.example }]}
+    value={props.example}
+  />
+);
+
+/** A time that cannot be set yet: its name, the box with an example written quietly, and a clock. */
+export function OffTime(props: {
+  readonly label: string;
+  readonly example: string;
 }) {
   const id = useId();
   return (
-    <div className="ofs-off-select" data-width={props.width}>
+    <div className="ofs-off-time">
       <span id={`${id}-name`} className="ofs-form-label">
         {props.label}
       </span>
@@ -84,17 +97,13 @@ export function OffSelect(props: {
           type="button"
           className="ofs-off-control"
           aria-disabled
-          // Its name and what stands in it, as a list's button is read.
+          // Its name and what stands in it, as a field is read.
           aria-labelledby={`${id}-name ${id}-in`}
-          data-mono={props.mono || undefined}
         >
           <span id={`${id}-in`}>{props.example}</span>
-          <Icon name={props.kind === "time" ? "clock" : "open"} size="small" />
+          <Icon name="clock" size="small" />
         </button>
       </Tooltip>
-      {props.hint !== undefined && (
-        <span className="ofs-form-hint">{props.hint}</span>
-      )}
     </div>
   );
 }
@@ -143,11 +152,58 @@ export const StartCards = (props: {
   </div>
 );
 
-/** A switch at the end of a row that says what it does and what follows from it. */
+export interface PickCard {
+  readonly value: string;
+  readonly icon: IconName;
+  readonly title: string;
+  readonly line: string;
+  readonly notBuilt?: boolean;
+}
+
+/** The same cards, one of them chosen; one that is not built yet says so and cannot be. */
+export const PickCards = (props: {
+  /** What is chosen: the accessible name of the group. */
+  readonly label: string;
+  readonly cards: readonly PickCard[];
+  readonly value: string;
+  readonly onPick: (value: string) => void;
+}) => (
+  <div className="ofs-start-cards" role="group" aria-label={props.label}>
+    {props.cards.map(({ value, icon, title, line, notBuilt = false }) => {
+      const card = (
+        <button
+          key={value}
+          type="button"
+          aria-disabled={notBuilt || undefined}
+          aria-pressed={value === props.value}
+          onClick={() => {
+            if (!notBuilt) props.onPick(value);
+          }}
+        >
+          <span className="ofs-start-card-title">
+            <Icon name={icon} size="small" />
+            {title}
+          </span>
+          <span className="ofs-start-card-line">{line}</span>
+        </button>
+      );
+      return notBuilt ? (
+        <Tooltip key={value} text="Not built yet">
+          {card}
+        </Tooltip>
+      ) : (
+        card
+      );
+    })}
+  </div>
+);
+
+/** A switch at the end of a row that says what it does and what follows from it; off without `onChange`. */
 export const ActivateRow = (props: {
   readonly title: string;
   readonly under: string;
   readonly checked: boolean;
+  readonly onChange?: (checked: boolean) => void;
 }) => (
   <div className="ofs-activate-row">
     <div>
@@ -156,7 +212,15 @@ export const ActivateRow = (props: {
       </div>
       <div className="ofs-activate-under">{props.under}</div>
     </div>
-    <OffSwitch label={props.title} checked={props.checked} />
+    {props.onChange === undefined ? (
+      <OffSwitch label={props.title} checked={props.checked} />
+    ) : (
+      <Switch
+        label={props.title}
+        checked={props.checked}
+        onChange={(event) => props.onChange?.(event.currentTarget.checked)}
+      />
+    )}
   </div>
 );
 

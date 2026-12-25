@@ -17,6 +17,7 @@ import {
   FormPage,
   OffSegments,
   OffSelect,
+  OffTime,
   StartCards,
 } from "../../kit/automation-form.tsx";
 import { ButtonLink } from "../../kit/button.tsx";
@@ -59,12 +60,7 @@ export function NewAutomation({ factory }: { readonly factory: string }) {
                 />
                 <FormFields>
                   <OffSelect label="Repeat" example="Every weekday" />
-                  <OffSelect
-                    label="At"
-                    example="09:00"
-                    kind="time"
-                    width="short"
-                  />
+                  <OffTime label="At" example="09:00" />
                   <OffSelect label="Time zone" example="This machine" />
                 </FormFields>
                 <FormHint text="The runner fires a schedule and a poll, and reads a schedule in UTC. A git hook is not built yet." />

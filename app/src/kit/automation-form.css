@@ -97,21 +97,47 @@
   gap: var(--ofs-space-3);
 }
 
-.ofs-off-select {
+/* Fields right under the name of their group: only the group's own room between. */
+.ofs-form-label + .ofs-form-fields {
+  margin-top: 0;
+}
+
+/* An error under one field makes no other of its row higher. */
+.ofs-form-fields > .kit-field {
+  flex: 1 1 var(--ofs-size-fields-at);
+  align-content: start;
+}
+
+.ofs-form-fields > .kit-field:has(.kit-select) {
+  flex-basis: var(--ofs-size-fields-choice);
+}
+
+.ofs-form-fields > .kit-field:has([type="time"]) {
+  flex-basis: var(--ofs-size-fields-time);
+}
+
+.ofs-form-fields > .kit-field[data-width="short"] {
+  flex-basis: var(--ofs-size-fields-short);
+}
+
+.ofs-form-fields > .kit-field[data-width="wide"] {
+  flex: 2 1 var(--ofs-size-fields-repeat);
+}
+
+.kit-field[data-width="stage"] {
+  max-width: var(--ofs-size-form-stage);
+}
+
+.kit-field[data-width="half"] {
+  max-width: var(--ofs-size-form-half);
+}
+
+.ofs-off-time {
   display: flex;
   min-width: 0;
-  flex: 2 1 var(--ofs-size-fields-repeat);
+  flex: 1 1 var(--ofs-size-fields-at);
   flex-direction: column;
   gap: var(--ofs-space-2);
-}
-
-.ofs-off-select[data-width="short"] {
-  flex: 1 1 var(--ofs-size-fields-at);
-}
-
-.ofs-off-select[data-width="stage"] {
-  max-width: var(--ofs-size-form-stage);
-  flex: none;
 }
 
 .ofs-off-control {
@@ -129,10 +155,6 @@
   cursor: default;
   font: var(--ofs-text-body);
   gap: var(--ofs-space-2);
-}
-
-.ofs-off-control[data-mono] {
-  font: var(--ofs-text-file-preview-head);
 }
 
 .ofs-off-control > span {
@@ -205,6 +227,24 @@
 .ofs-start-card-line {
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-start-card-line);
+}
+
+/* A card that can be chosen, and the one that is. */
+.ofs-start-cards > button:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+.ofs-start-cards > button:not([aria-disabled="true"]) .ofs-start-card-title {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-start-cards
+  > button:not([aria-disabled="true"]):is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-start-cards > button[aria-pressed="true"] {
+  border-color: var(--ofs-surface-ink);
 }
 
 .ofs-activate-row {

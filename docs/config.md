@@ -657,7 +657,7 @@ $OFS_HOME/
   factories/<id>/commands/<task>/      # the outputs file of each command stage run (outside the worktrees)
   factories/<id>/workspaces/<task>/    # the task's worktrees (or a plain folder)
   plugins/                             # installed and linked plugins, and what each is enabled for (plugins.md)
-  setting-changes.jsonl                # the settings changed from the control room: who, when, from what to what (ui/settings.md)
+  setting-changes.jsonl                # the settings and the automations changed from the control room: who, when, from what to what (ui/settings.md)
 ```
 
 The runtime never signs anyone in and never stores or prints a credential value. Remote URLs

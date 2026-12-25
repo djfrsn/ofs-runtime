@@ -38,7 +38,15 @@ const ringOf = (page: Page) =>
   );
 
 describe("each control", () => {
-  it.each(["button", "field", "choice", "tabs", "tooltip", "command"])(
+  it.each([
+    "button",
+    "field",
+    "select",
+    "choice",
+    "tabs",
+    "tooltip",
+    "command",
+  ])(
     "%s: is reached, with the ring of the token and 28 pixels to hit",
     async (id) => {
       await onSection(id, async (page) => {
@@ -53,7 +61,7 @@ describe("each control", () => {
           expect(stop.hit, stop.id).toBeGreaterThanOrEqual(28);
         }
         const missed = await page.evaluate<string[]>(
-          "[...document.querySelectorAll('.bench-component :is(button, input, textarea):not(:disabled, [type=radio], [role=tab], [aria-disabled=true])')].filter((e) => !e.dataset.stop).map((e) => e.outerHTML)",
+          "[...document.querySelectorAll('.bench-component :is(button, input, select, textarea):not(:disabled, [type=radio], [role=tab], [aria-disabled=true])')].filter((e) => !e.dataset.stop).map((e) => e.outerHTML)",
         );
         expect(missed).toEqual([]);
         expect(stops).toBeGreaterThan(10);
@@ -63,6 +71,19 @@ describe("each control", () => {
 });
 
 describe("what is chosen", () => {
+  it("a select: a letter finds a value, and the list steps over what cannot be chosen", async () => {
+    await onSection("select", async (page) => {
+      const select = state(page, "select, rest").getByRole("combobox");
+      await select.focus();
+      await page.keyboard.type("every m");
+      expect(await select.inputValue()).toBe("monday");
+      await expect(
+        select.selectOption("landing", { timeout: 500 }),
+      ).rejects.toThrow("not enabled");
+      expect(await select.inputValue()).toBe("monday");
+    });
+  });
+
   it("a switch, a checkbox, radio buttons and option cards", async () => {
     await onSection("choice", async (page) => {
       const toggle = state(page, "switch off, rest").getByRole("switch");

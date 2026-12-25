@@ -2,7 +2,8 @@
  * Automations: the files of the factory that start work by themselves, what fires each, when it
  * last started a task and when it is due next. `/<factory>/automations/<name>` opens one with its polls, and
  * `/<factory>/automations/new/automation` the form of a new one. Each can be run now
- * (`run-now.tsx`); whether it is on is what its file says, and is shown and not switched here.
+ * (`run-now.tsx`); whether it is on is what its file says, which its own page switches
+ * (`switch.tsx`) and the list shows.
  */
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -15,12 +16,13 @@ import { ButtonLink } from "../../kit/button.tsx";
 import { Command } from "../../kit/command.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
-import { Stack } from "../../kit/layout.tsx";
+import { Row, Stack } from "../../kit/layout.tsx";
 import { PlainPill } from "../../kit/record.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { useClockTime } from "../../shell/clock.ts";
 import { placeOf } from "../../shell/places.ts";
 import { useServices } from "../../shell/services.ts";
+import { NewLoopLink } from "../improvement/loop-link.tsx";
 import type { Crumb, PageProps } from "../registry.ts";
 import { Detail } from "./detail.tsx";
 import { NewAutomation } from "./new.tsx";
@@ -133,7 +135,7 @@ function Card(props: {
 }
 
 const NOTE =
-  "Automations fire only while the runner is running. One is switched on or off in its file.";
+  "Automations fire only while the runner is running. One is switched on or off on its own page.";
 
 function Runner({ data }: { readonly data: ListData }) {
   const all = data.automations.length;
@@ -173,7 +175,12 @@ const Head = (props: {
       title={TITLE}
       about={ABOUT}
       actionAt="beside"
-      action={<NewLink factory={props.factory} />}
+      action={
+        <Row gap="small">
+          <NewLoopLink factory={props.factory} />
+          <NewLink factory={props.factory} />
+        </Row>
+      }
     />
     {props.children}
   </Stack>

@@ -139,8 +139,8 @@ async function sourceRoot(
   }
 }
 
-/** Every automation of the factory as its files have it now, by name; or why they cannot be read. */
-async function automationFiles(
+/** The factory as its files have it now, its automations among them; or why they cannot be read. */
+export async function effectiveFactory(
   home: ReadHome,
   entry: RegisteredFactory,
 ): Promise<{ effective: EffectiveFactory } | { problem: string }> {
@@ -285,7 +285,7 @@ export async function factoryAutomations(
     polling,
     now: new Date(now).toISOString(),
   };
-  const read = await automationFiles(home, entry);
+  const read = await effectiveFactory(home, entry);
   if ("problem" in read) {
     out.problem = read.problem;
     return out;

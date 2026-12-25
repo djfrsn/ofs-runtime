@@ -70,7 +70,10 @@ export function firesWords(automation: AutomationData): string {
   return `${KIND[kind]} · ${first}${more > 0 ? ` and ${more} more` : ""}`;
 }
 
-export const nameOf = ({ title, name }: AutomationData) => title ?? name;
+export const nameOf = ({
+  title,
+  name,
+}: Pick<AutomationData, "title" | "name">) => title ?? name;
 
 const count = (n: number, one: string, more = `${one}s`) =>
   `${n} ${n === 1 ? one : more}`;

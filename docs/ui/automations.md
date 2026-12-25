@@ -4,7 +4,8 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/automations/`](../../app/src/pages/automations).
 
 The page of one factory at `/<factory>/automations`: every automation of its files, what fires
-each, when it last started a task and when it is due next. One can be run now; nothing else is changed
+each, when it last started a task and when it is due next. One can be run now, and switched on or off on
+its own page; **New loop** leads to the form of a self-improvement loop. Nothing else is changed
 from here, and a control for what is not built is drawn where the design has it, off, and says "Not
 built yet". It is built to the
 owner's boards `Automations`, `AutomationPoll` and `AutomationNew`.
@@ -40,9 +41,30 @@ Until a runner has taken it the card and the page say who asked, when, and what 
 refusal is said with its reason and the command. With `--read-only` the button is off and its tooltip
 has the command.
 
+**The switch "On"**, on the page of an automation, shows whether its file has it on. Pressing it opens a
+dialog with the file and the line that is written, `enabled: true` or `enabled: false`; nothing is
+written before **Switch on** or **Switch off** is pressed there. Then it sends
+`POST /api/act/automation/switch` ([ui.md](../ui.md#acting-from-the-page)), which changes that one value,
+or adds the line where the file has none, and leaves every other character as it was.
+
+- Switched on, it runs at the next time of its schedule after that. No time that passed while it was off
+  is made up. Switched off, it does not run from its next time on; the tasks it started go on, and a
+  person can still run it. A runner that is on reads the files again at most once a minute, so a time that
+  comes before it has read the change still goes by the file as it was.
+- The change is in the factory's folder and is not committed. Commit the file to keep it.
+- Only a person switches. For a delegate, an agent's session and a control room started with `--read-only`
+  the dialog says why, and has no button to confirm.
+- A factory that is read from a branch is refused, since a file in its folder would change nothing that
+  runs. So is a file that was changed meanwhile, or is written in a form that cannot be edited in place. A
+  toast gives the reason, and the switch stays as the file has it.
+
+The switch is a part of its own (`AutomationSwitch`, `app/src/pages/automations/switch.tsx`), for any list
+of automations; the cards of the list here do not have it.
+
 ## The list
 
-The head with **New automation**, which leads to the form. A line that says whether a runner is on
+The head with **New loop**, which leads to [the form of a loop](improvement.md#a-new-loop), and **New
+automation**, which leads to the form below. A line that says whether a runner is on
 and how many automations fire by themselves. Then one card for each automation: its picture by kind, its
 name (which leads to its page), what fires it, the first line of its text, when it
 last started a task, when it is due next, and its file. At its end are **Run now** and whether it is on,
@@ -58,7 +80,7 @@ that cannot be read.
 
 ## One automation
 
-At `/<factory>/automations/<name>`. The head with whether it is on, **Poll now** or **Run now**, and
+At `/<factory>/automations/<name>`. The head with the switch **On**, **Poll now** or **Run now**, and
 **Open in editor**, which is off. Four numbers: the last poll, the next, the tasks its polls started (of the polls shown,
 and it says so where more are kept), and the polls that failed in the last 24 hours. Then:
 
@@ -79,7 +101,8 @@ fires by itself says so over them.
 ## The form
 
 At `/<factory>/automations/new/automation` (two parts, so an automation named `new` keeps its
-page). Every field of the board is drawn, empty and off; **Cancel** leads back.
+page). Every field of the board is drawn, empty and off; **Cancel** leads back. The one automation that can
+be made from the page today is a self-improvement loop, by [its own form](improvement.md#a-new-loop).
 
 ## Differences from the boards
 
@@ -94,9 +117,9 @@ history 538 for eight polls, the columns of the form 585 and 485. What is left:
 | A picture for each automation by what it does | A picture by what fires it: poll, schedule (the sun), hook; the bars and the trophy are in the kit and no file asks for them | The files do not say what an automation is for. |
 | `exit 0 · 1.2s`, an item's title and when it was first seen, "Already seen" items | The exit alone; a started item has its task's title, the others say what was done with them | No record holds a poll's duration, an item's title or the items seen before. |
 | Parallel tasks and Queued as meters with numbers | The same rows with empty meters, "Not built yet" | The runtime has neither limit. The limits a file does set stand above them in the same rows. |
-| Controls of the form that work, filled in, and the file drawn | The same controls, off, with an example in grey where the board has a value; the file's card with its head and a sentence | The control room writes no file; nothing here is an automation of this factory. |
+| Controls of the form that work, filled in, and the file drawn | The same controls, off, with an example in grey where the board has a value; the file's card with its head and a sentence | The control room writes only the file of a loop; nothing here is an automation of this factory. |
 | "Open in editor", "Create" in full ink | The kit's look of a button that is off | They do nothing yet, and say "Not built yet". |
-| A switch "Active on this machine" | A pill, "On in its file" or "Off in its file" | An automation is on or off in its file, for this machine only for now (D-run-now-8). |
+| A switch "Active on this machine" | On a card a pill, "On in its file" or "Off in its file"; on its page a switch "On", which writes the file | An automation is on or off in its file, for this machine only for now (D-run-now-8). |
 | "Next: In 2m" | "Next: In 2m · 14:50" | The time of day, in the reader's time zone. |
 | The line about the runner and the last card on `#fcfcfd` | `#fdfdfd`, the window's colour | No token is one step from the window; one level of 255. |
 | A card that is not polled at 86% | Only its picture is quieter | Words at 86% fall under the contrast the checks require (510). |

@@ -112,6 +112,12 @@ test.each([
     "plugins-unreadable",
     "The signals of plugins cannot be read, so none is counted: file is not a database.",
   ],
+  ["new-loop", "What it watches"],
+  ["new-loop-taken", "What it watches"],
+  ["new-loop-invalid", "What it watches"],
+  ["new-loop-delegate", "acts as the delegate foreman-bot"],
+  ["new-loop-read-only", "was started with --read-only"],
+  ["new-loop-branch", "is read from the branch main"],
 ])("the state %s says %j, and React reports nothing", async (state, words) => {
   const reported = vi.spyOn(console, "error").mockReturnValue();
   await open(state);
@@ -122,7 +128,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(42);
+  expect(BENCH.size).toBe(48);
 });
 
 test("the page draws its own title, and the top bar says where it is", async () => {

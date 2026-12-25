@@ -5,6 +5,7 @@
 import { deliveryEntryRefusal } from "../deliver/entry.js";
 import type { TaskCriterion } from "../exec/events.js";
 import { changeStage, proposingStage } from "../load/xofs-read-only.js";
+import { stageNames } from "../load/xofs-run.js";
 import type { EffectiveFactory } from "../model/types.js";
 import { LookupError } from "./records.js";
 
@@ -60,4 +61,23 @@ export function entryStageOf(
       `${entry.name} has acceptance criteria proposed for a request without them (x-ofs.request.criteria: proposed), and that starts at stage ${proposing}, not at ${asked}: give the criteria with \`ofs run --criteria <file>\` (or start_task's \`criteria\`), or leave the stage out`,
     );
   return proposing ?? asked;
+}
+
+/** Every stage of the blueprint, nested scopes included. */
+export const stagesOf = ({ blueprint }: EffectiveFactory): string[] =>
+  blueprint === undefined ? [] : [...stageNames(blueprint.root, new Set())];
+
+/**
+ * Why a task an automation starts, which has no criteria, may not enter at the stage; undefined
+ * when it may. The control room asks before a stage is written into an automation's file.
+ */
+export function stageRefusal(factory: In, stage: string): string | undefined {
+  try {
+    refuseEntry(factory, stage, stagesOf(factory.effective));
+    entryStageOf(factory, { entryStage: stage });
+    return undefined;
+  } catch (error) {
+    if (error instanceof LookupError) return error.message;
+    throw error;
+  }
 }

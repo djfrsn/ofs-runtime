@@ -477,6 +477,39 @@ count when 6 or more of them stand outside the name of a file or a word of 24 or
 paraphrase, a shorter piece, a name alone, and what a command of the factory itself sends to a pull
 request. The ids of tasks and events are no log text.
 
+### Making a loop
+
+A loop is one file, so it can be written by hand, as above. A person can also make one with a form:
+**New loop**, on the Automations page and in the head of the Self-improvement page of the control room
+([ui/improvement.md](ui/improvement.md#a-new-loop)). The form writes
+`automations/<name>/automation.md`, with the folder made from the loop's name, and shows the file as it will be
+written.
+
+| In the form | In the file |
+| --- | --- |
+| Name | `displayName`, and the folder |
+| What it watches | `x-ofs.poll.watch` with `problems` or `grades`, or `x-ofs.poll.run` for a command |
+| Stage | `watch.at`; "Any stage" leaves it out |
+| Problems, Different tasks, Seen in the last | `watch.min`, `watch.tasks`, `watch.days` |
+| When it runs | the `cron` of its schedule trigger |
+| Start at stage | `stage`; "The blueprint's start" leaves it out |
+| What to tell it | the text under the frontmatter |
+| Open at the same time | `x-ofs.poll.maxOpen` |
+| Turn on now | `enabled`, `false` unless the person turns it on |
+
+- **It starts switched off.** Turn it on in the form, on the page of the automation, or with
+  `enabled: true` in its file. It then runs at the next time of its schedule.
+- **It is checked before it is written**, by the rules of `ofs validate`, in a copy of the factory. When anything
+  is wrong nothing is written, and the field it is about says why. No automation is ever written over: a name
+  that one has already is refused.
+- **The time is written in UTC**, since a schedule is read in UTC. A time in the machine's zone is converted as
+  the clocks are when the loop is made, and a comment in the file says from what. When the clocks change the
+  loop runs at another hour of the day until the file is changed.
+- **It is in the factory's folder and not committed.** Commit it to keep it with the factory. For a factory read from
+  a branch the form refuses: add the file on that branch.
+- **It starts a task.** A loop cannot start a proposal ([Not built](#not-built)); the form shows that choice
+  switched off.
+
 ## Older proposals
 
 Before proposals were tasks, `ofs improve` ran one agent session that wrote the change itself, on a branch
@@ -527,7 +560,8 @@ worktree; it prints the git commands that remove them.
 
 The **Self-improvement** page of a factory ([ui/improvement.md](ui/improvement.md)) reads through
 the functions below: what waits for an answer, what is in flight, what is done, and the patterns against
-the thresholds. It starts no proposal: for that it shows the command. A proposal has a page of its own, with
+the thresholds. It starts no proposal: for that it shows the command. **New loop** in its head leads to the
+form that [makes a loop](#making-a-loop). A proposal has a page of its own, with
 what was found, the request, the problems, the history and the answer.
 
 ## Read functions for a view

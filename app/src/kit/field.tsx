@@ -33,7 +33,8 @@ export function FieldNote(props: {
   );
 }
 
-const markOf = (id: string) => `${id}-optional`;
+/** The id of the word "Optional" beside the label of the control `id`. */
+export const markOf = (id: string) => `${id}-optional`;
 
 /** What a control is told about its note, and that it may stay empty. */
 export function describedBy(
@@ -52,9 +53,12 @@ export function describedBy(
   };
 }
 
-function Frame(props: {
+/** What stands around the control `id`: its label over it, its hint or its error under it. */
+export function FieldFrame(props: {
   readonly id: string;
   readonly text: FieldText;
+  /** How much of a row of fields it takes, for the stylesheet of the form. */
+  readonly width?: string | undefined;
   readonly children: ReactNode;
 }) {
   const { id, text, children } = props;
@@ -64,7 +68,7 @@ function Frame(props: {
     </label>
   );
   return (
-    <div className="kit-field">
+    <div className="kit-field" data-width={props.width}>
       {text.optional === true ? (
         <span className="kit-field-head">
           {label}
@@ -105,7 +109,7 @@ export function TextField(props: FieldText & InputProps & Kept) {
   const id = useId();
   const draft = useDraft<HTMLInputElement>(keep, onChange);
   return (
-    <Frame id={id} text={{ label, optional, hint, error }}>
+    <FieldFrame id={id} text={{ label, optional, hint, error }}>
       <input
         type="text"
         {...rest}
@@ -118,7 +122,7 @@ export function TextField(props: FieldText & InputProps & Kept) {
         id={id}
         className="kit-input"
       />
-    </Frame>
+    </FieldFrame>
   );
 }
 
@@ -135,7 +139,7 @@ export function TextArea(props: FieldText & AreaProps) {
   const id = useId();
   const draft = useDraft<HTMLTextAreaElement>(keep, onChange);
   return (
-    <Frame id={id} text={{ label, optional, hint, error }}>
+    <FieldFrame id={id} text={{ label, optional, hint, error }}>
       <textarea
         {...rest}
         {...draft}
@@ -147,6 +151,6 @@ export function TextArea(props: FieldText & AreaProps) {
         id={id}
         className="kit-input"
       />
-    </Frame>
+    </FieldFrame>
   );
 }

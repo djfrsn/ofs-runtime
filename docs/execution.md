@@ -1924,7 +1924,10 @@ error. The runtime reads `poll` and `loop` in an automation's `x-ofs`: any other
 `ofs start` sees a trigger it records that time (`trigger_armed`), and the trigger is first due
 at the next time of its schedule after it. After that it is due at the next time after its last
 poll. A poll that was due while no runtime ran is run **once** when `ofs start` starts, not once
-per missed time. One poll of an automation runs at a time; polls run beside the tasks and hold
+per missed time. A poll that `ofs start` finds switched off in its file, or gone, is forgotten, and so is one that is
+switched on from [the control room](ui/automations.md#what-it-does): it is then counted from when `ofs start` sees it
+on, and no time that passed meanwhile is made up. One that is switched off and on again by hand while nothing
+read the files is as one that was on all the time. One poll of an automation runs at a time; polls run beside the tasks and hold
 no run slot. The factory's automations are read again at most once a minute of that clock.
 
 **The command** runs like a command stage's: the machine's shell, the folder the factory's files

@@ -14,6 +14,7 @@ const PARTS: DrawnSection = {
     "A Markdown file open, folders closed",
     "A file under the pointer",
     "A long line and a marked line",
+    "Long lines that wrap",
     "A file that is not shown",
     "The note under the files",
     "Findings and what was found",

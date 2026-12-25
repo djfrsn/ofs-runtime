@@ -29,6 +29,11 @@ export interface SourceOptions {
   refresh?: boolean;
   /** Never fetch; git sources work only from the cache. */
   offline?: boolean;
+  /**
+   * The folder a relative path of the factory's `x-ofs.sources` starts from, for a copy of the
+   * factory that stands somewhere else. Default: the folder that is read.
+   */
+  relativeTo?: string;
 }
 
 /** A source that could not be configured; it fails when consulted (never a silent skip). */
@@ -82,7 +87,10 @@ function factorySources(
     if (isString(entry["path"]))
       return [
         new RegistrySource(
-          resolve(loaded.root, ...entry["path"].split("/")),
+          resolve(
+            options.relativeTo ?? loaded.root,
+            ...entry["path"].split("/"),
+          ),
           `path:${entry["path"]}`,
         ),
       ];

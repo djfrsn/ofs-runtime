@@ -3,6 +3,7 @@ import type { PageBench } from "../bench.ts";
 import { IMPROVEMENT_STATES } from "./seed.ts";
 import { ACTING_STATES } from "./seed-acting.ts";
 import { ASKED_STATES } from "./seed-asked.ts";
+import { LOOP_STATES } from "./seed-loop.ts";
 import { PLUGIN_STATES } from "./seed-plugins.ts";
 
 export const BENCH: PageBench = new Map(
@@ -11,5 +12,6 @@ export const BENCH: PageBench = new Map(
     ...ASKED_STATES,
     ...ACTING_STATES,
     ...PLUGIN_STATES,
+    ...LOOP_STATES,
   }),
 );

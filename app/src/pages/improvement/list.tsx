@@ -16,6 +16,7 @@ import { Tooltip } from "../../kit/tooltip.tsx";
 import { WithAside } from "../../kit/with-aside.tsx";
 import { useServices } from "../../shell/services.ts";
 import { type ImprovementData, improvementQuery } from "./reads.ts";
+import { NewLoopLink } from "./loop-link.tsx";
 import { RunNow } from "./run-now.tsx";
 import { type Hold, useStill } from "./still.ts";
 import {
@@ -310,6 +311,7 @@ export function ListPage(props: {
       action={
         <>
           <Settings />
+          <NewLoopLink factory={props.factory} />
           <RunNow data={known} />
         </>
       }

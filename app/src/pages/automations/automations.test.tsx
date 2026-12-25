@@ -179,12 +179,18 @@ test("the form of a new automation is drawn and all of it is off, but the way ba
     /^A task/,
     /^A scorer pass/,
     /^A benchmark/,
-    "Repeat Every weekday",
     "At 09:00",
-    "Time zone This machine",
-    "Start at stage triage",
   ])
     expect(off(within(main()).getByRole("button", { name }))).toBe(true);
+  for (const [name, example] of [
+    ["Repeat", "Every weekday"],
+    ["Time zone", "This machine"],
+    ["Start at stage", "triage"],
+  ] as const) {
+    const select = within(main()).getByRole("combobox", { name });
+    expect(off(select)).toBe(true);
+    expect(select).toHaveProperty("value", example);
+  }
   expect(
     within(main()).getByRole("switch", { name: "Activate on this machine" }),
   ).toHaveProperty("checked", false);
@@ -308,7 +314,10 @@ test("an automation that never polled, a schedule, a hook, one that waits, and o
   cleanup();
   await open("one-asked-no-runner");
   expect(words()).toContain("nothing starts until a runner is on.");
-  expect(words()).toContain("Off in its file");
+  expect(within(main()).getByRole("switch", { name: /^On: / })).toHaveProperty(
+    "checked",
+    false,
+  );
   cleanup();
   await open("one-unknown");
   expect(words()).toContain("This factory has no automation no-such.");

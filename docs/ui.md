@@ -645,7 +645,7 @@ checks as a ring and a count (`app/src/kit/pull-mark.tsx`).
 
 The control room (`ofs ui`, `ofs start --serve`) answers a gate, starts a task, gives a person's commands for one task
 (cancel, retry, resolve and accept), records what was found in a task's merged change, dismisses an older proposal of the improve loop, labels a sample of a
-scorer, publishes the draft of a scorer, asks for an automation to run now, registers a factory or a checkout, and starts and stops
+scorer, publishes the draft of a scorer, asks for an automation to run now, switches one on or off, makes a new self-improvement loop, registers a factory or a checkout, and starts and stops
 the runner of the machine. Those are the
 things it changes, with three settings of the machine (how many tasks run at once, where a factory
 is read from and which plugins are enabled for it), and what follows holds them. `--read-only` turns all of them off.
@@ -749,6 +749,22 @@ the server polls nothing and starts no task. The answer is `does` (`poll` or `ta
 request that waits was made), `kept` (false when one waited already) and `runnerAlive`. An automation
 the factory does not have, and one that is off in its file when no person asks, are answered 422, an
 unknown factory 404, each with the command.
+
+**Writing an automation's file is a person's alone**, behind the same checks; a delegate, an agent's session
+and a worker get 403. Both acts go through `src/runtime/automation-file.ts`, write in the factory's folder and commit
+nothing, and refuse a factory that is read from a branch (422). Neither body has a path or the text of a file.
+
+- `POST /api/act/automation/switch` takes `factory` (the id), `automation` (its name) and `on` (how it shall
+  be, so a request that is sent twice leaves it so). It changes `enabled` in the file and nothing else, by a
+  new file renamed into its place, and answers `changed`, false when the file said so already. An automation the
+  factory does not have is answered 404, a file that cannot be edited in place 422.
+- `POST /api/act/automation/create` takes `factory` and `loop`, the fields of
+  [the form](ui/improvement.md#a-new-loop). The server builds the file with the function the page previews with and
+  validates a copy of the factory with it. It answers `written: true` with the automation's name and path, or
+  `written: false` with `problems`, each a `message` and, where it is about one, the `field`. The new folder appears in
+  one step with its file in it, and never in the place of another.
+
+Each change is recorded in `$OFS_HOME/setting-changes.jsonl`, as a changed setting is.
 
 **A person's commands for a task** are `POST /api/act/task/cancel`, `.../retry`, `.../resolve`,
 `.../confirm`, `.../refuse`, `.../accept`, `.../say` and `.../rename`, behind the same checks. The address names the command, and a body that names one is

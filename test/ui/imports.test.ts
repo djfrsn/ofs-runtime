@@ -67,6 +67,7 @@ const HUMAN_ONLY = [
   "runtime/human.ts",
   "runtime/label.ts",
   "runtime/draft.ts",
+  "runtime/automation-file.ts",
   "runtime/bench-queue.ts",
   "measure/label-write.ts",
   "exec/gates.ts",
@@ -195,6 +196,12 @@ describe("import graph of the control room", () => {
       "runtime/actor: personActor",
       "runtime/api: startTask",
       "runtime/ask-automation: askToRun",
+      "runtime/automation-file: AutomationFileError",
+      "runtime/automation-file: NoAutomationError",
+      "runtime/automation-file: ReadFromBranchError",
+      "runtime/automation-file: nameTaken",
+      "runtime/automation-file: planCreate",
+      "runtime/automation-file: planSwitch",
       // A benchmark run (`act/bench.ts`): written down here, and run by the runner.
       "runtime/bench-queue: cancelBenchRun",
       "runtime/bench-queue: hurryBenchRun",
@@ -236,8 +243,10 @@ describe("import graph of the control room", () => {
         /import\s*\(|import \* as|^import [A-Za-z_$]+ from "\./m,
       );
   });
+});
 
-  it("the only way to runtime.ts is a type-only import", () => {
+describe("the context of a command", () => {
+  it("names runtime.ts by a type-only import alone", () => {
     expect(readFileSync(join(SRC, "cli/context.ts"), "utf8")).toMatch(
       /^import type \{ RuntimeOptions \} from ["']\.\.\/runtime\/runtime\.js["'];$/m,
     );

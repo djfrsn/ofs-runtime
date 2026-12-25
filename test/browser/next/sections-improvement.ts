@@ -122,6 +122,12 @@ const PAGE: DrawnSection = {
     "Signals that plugins gave",
     "A proposal made from a plugin's signals",
     "Signals of plugins that cannot be read",
+    "The form of a new loop",
+    "A new loop whose name is taken",
+    "A new loop in a factory with errors",
+    "A delegate at the form of a new loop",
+    "The form of a new loop in a control room that only reads",
+    "A new loop in a factory read from a branch",
   ],
 };
 

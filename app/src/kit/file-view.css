@@ -339,6 +339,16 @@
   white-space: pre;
 }
 
+.kit-code[data-wrap] > .kit-code-line {
+  width: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.kit-code[data-wrap] > .kit-code-line > span:last-child {
+  min-width: 0;
+}
+
 .kit-code-line[data-marked="true"] {
   background: var(--ofs-code-highlight);
 }

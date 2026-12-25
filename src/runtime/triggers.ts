@@ -212,10 +212,28 @@ export class PollScheduler {
       store.automations.countOnly(
         new Set(read.tasks.filter(firesItself).map((t) => t.automation)),
       );
+      this.armOnly(entry, store, read.polls);
       return known;
     } catch (error) {
       return this.notRead(entry, now, error);
     }
+  }
+
+  /**
+   * Forgets when a poll was first seen once it is off or gone, so that one switched on again polls
+   * at its next time, and not at once for a time that passed meanwhile.
+   */
+  private armOnly(
+    entry: RegisteredFactory,
+    store: Store,
+    polls: readonly PollTrigger[],
+  ): void {
+    const firing = new Set(polls.filter(firesItself).map((t) => t.automation));
+    store.automations.armOnly(firing);
+    const factory = `${entry.id}/`;
+    for (const key of this.armed.keys())
+      if (key.startsWith(factory) && !firing.has(key.slice(factory.length)))
+        this.armed.delete(key);
   }
 
   /** Notes that the factory's files cannot be used now, and says why once. */

@@ -10,6 +10,8 @@ import {
   FormNote,
   OffSegments,
   OffSelect,
+  OffTime,
+  PickCards,
   StartCards,
 } from "./automation-form.tsx";
 import { Off } from "./off.tsx";
@@ -33,11 +35,13 @@ const STATES: readonly BenchState[] = [
   {
     name: "Fields that cannot be set",
     draw: () => (
-      <FormFields>
-        <OffSelect label="Repeat" example="Every weekday" />
-        <OffSelect label="At" example="09:00" kind="time" width="short" />
-        <OffSelect label="Time zone" example="This machine" />
-      </FormFields>
+      <FormGroups>
+        <FormFields>
+          <OffSelect label="Repeat" example="Every weekday" />
+          <OffTime label="At" example="09:00" />
+          <OffSelect label="Time zone" example="This machine" />
+        </FormFields>
+      </FormGroups>
     ),
   },
   {
@@ -51,6 +55,48 @@ const STATES: readonly BenchState[] = [
         title="Activate on this machine"
         under="Other machines that pull this file start with it off."
         checked={false}
+      />
+    ),
+  },
+  {
+    name: "Cards to choose from, one not built",
+    draw: () => (
+      <PickCards
+        label="What it starts"
+        value="fix"
+        onPick={() => undefined}
+        cards={[
+          {
+            value: "proposal",
+            icon: "improvement",
+            title: "A proposal",
+            line: "Suggests one change.",
+            notBuilt: true,
+          },
+          {
+            value: "fix",
+            icon: "tasks",
+            title: "A fix task",
+            line: "Starts work right away.",
+          },
+          {
+            value: "none",
+            icon: "code",
+            title: "A command",
+            line: "Runs your own script.",
+          },
+        ]}
+      />
+    ),
+  },
+  {
+    name: "A switch at a row's end that works",
+    draw: () => (
+      <ActivateRow
+        title="Turn on now"
+        under="Runs from its next time."
+        checked
+        onChange={() => undefined}
       />
     ),
   },

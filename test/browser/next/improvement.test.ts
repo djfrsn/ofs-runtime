@@ -67,6 +67,12 @@ const STATES: [state: string, words: RegExp][] = [
   ["plugin-signals", /3 given by plugins/],
   ["proposal-of-plugin", /From the plugin example\.pull-requests/],
   ["plugins-unreadable", /The signals of plugins cannot be read/],
+  ["new-loop", /Next three: /],
+  ["new-loop-taken", /Create loop/],
+  ["new-loop-invalid", /Create loop/],
+  ["new-loop-delegate", /only a person makes a loop/],
+  ["new-loop-read-only", /was started with --read-only/],
+  ["new-loop-branch", /The factory is read from the branch main/],
 ];
 
 /** What axe finds wrong in the page as it is. */
@@ -245,6 +251,55 @@ const styleOf = (page: Page, selector: string, property: string) =>
     `getComputedStyle(document.querySelector('${selector}')).${property}`,
   );
 
+const LOOP_ROWS = [
+  ["Problem", "Stage"],
+  ["Problems", "Different tasks", "Seen in the last"],
+  ["Repeat", "At", "Time zone"],
+];
+
+describe("the form of a new loop", () => {
+  it.each([
+    { device: "desktop", width: 1440, sideBySide: true },
+    { device: "laptop", width: 1280, sideBySide: true },
+    { device: "phone", width: 390, sideBySide: false },
+  ])(
+    "$device: the fields of a row, 36 high, and no line of the file is cut",
+    async ({ device, width, sideBySide }) => {
+      await on(stateAt("new-loop"), async (page) => {
+        await page.setViewportSize({ width, height: 1900 });
+        await page.getByText("Next three: ").waitFor();
+        await settled(page);
+        await page.screenshot({
+          path: join(SHOTS, `next-improvement-new-loop-${device}.png`),
+        });
+        const boxOf = async (label: string) => {
+          const box = await page
+            .getByLabel(label, { exact: true })
+            .and(page.locator("input, select"))
+            .boundingBox();
+          if (box === null) throw new Error(`${label} is not drawn`);
+          return box;
+        };
+        for (const labels of LOOP_ROWS) {
+          const boxes = await Promise.all(labels.map(boxOf));
+          expect(boxes.map(({ height }) => height)).toEqual(
+            labels.map(() => 36),
+          );
+          const tops = new Set(boxes.map(({ y }) => y));
+          expect(tops.size === 1, labels.join()).toBe(sideBySide);
+        }
+        // The comment that says from what the time was converted is the longest line.
+        const file = page.getByRole("region", { name: "The file it writes" });
+        expect(await file.innerText()).toContain("# In UTC: ");
+        const cut = await page.evaluate<number>(
+          "(() => { const e = document.querySelector('.kit-code'); return e.scrollWidth - e.clientWidth; })()",
+        );
+        expect(cut).toBe(0);
+      });
+    },
+  );
+});
+
 describe("the boards' sizes, in a window 1440 wide", () => {
   it("the page: its head, the two columns, a row of a card and the cards beside", async () => {
     await on(stateAt("to-review"), async (page) => {
@@ -268,7 +323,7 @@ describe("the boards' sizes, in a window 1440 wide", () => {
       expect([about.y - title.y - title.height, about.width]).toEqual([4, 640]);
       // The buttons beside it are 36 high; the line of facts stands 10 under the words.
       const buttons = await find(".kit-page-head-action .kit-button");
-      expect(buttons.map(({ height }) => height)).toEqual([36, 36]);
+      expect(buttons.map(({ height }) => height)).toEqual([36, 36, 36]);
       const facts = await firstOf(find(".kit-page-head > .kit-fact-line"));
       expect(facts.y - about.y - about.height).toBe(10);
       // The cards begin 24 under the head: the wide column, 24 of room, and 300 beside.

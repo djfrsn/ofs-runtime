@@ -29,7 +29,6 @@ import { Stack } from "../../kit/layout.tsx";
 import { Link } from "../../kit/link.tsx";
 import { Notice } from "../../kit/notice.tsx";
 import { Off } from "../../kit/off.tsx";
-import { PlainPill } from "../../kit/record.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import { useClockTime } from "../../shell/clock.ts";
@@ -56,9 +55,9 @@ import {
   secondsWords,
   spanWords,
   startsWords,
-  switchWords,
   waitingWords,
 } from "./words.ts";
+import { AutomationSwitch } from "./switch.tsx";
 import { stageName } from "../../kit/stage-words.ts";
 
 const NOT_BUILT = "Not built yet";
@@ -345,7 +344,7 @@ function Shown(props: {
         actionAt="beside"
         action={
           <DetailActions>
-            <PlainPill text={switchWords(automation)} />
+            <AutomationSwitch factory={factory} automation={automation} />
             <RunNow
               factory={factory}
               name={name}

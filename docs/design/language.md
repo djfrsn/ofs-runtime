@@ -240,7 +240,8 @@ Rules they share:
 | `ButtonLink` | The way from a card to a page, with the look of a button | In a sentence or a line of text: `Link` |
 | `NotBuiltYet` | A button of the design for what the control room cannot do yet, at its place. It is off, takes the focus, and its tooltip says "Not built yet" | Where there is a command to copy: a `Button` that opens a `Popover` with it |
 | `IconButton` | An action whose icon everybody knows, where a label has no room. Its `label` is its name | When the icon needs explaining: use a `Button` with the word |
-| `TextField`, `TextArea` | Text a person types: one line, or several. The hint says what to type, the error what is wrong and how to put it right | For one of a few known values: `RadioGroup` |
+| `TextField`, `TextArea` | Text a person types: one line, or several. The hint says what to type, the error what is wrong and how to put it right | For one of a few known values: `RadioGroup` or `Select` |
+| `Select` | One of several known values in a form, in the browser's own list. A value that cannot be chosen stays in the list, off, with why after its name. With `off` the whole control is off: it takes the focus, and its tooltip says why | For two to five values that should all be seen: `RadioGroup`. For something done at once: `Menu` |
 | `Switch` | A setting that takes effect at once | In a form that is sent later: `Checkbox` |
 | `Checkbox` | Yes or no in a form, or several of a list | For something that takes effect at once: `Switch` |
 | `RadioGroup` | One of two to five values, all of them seen | For on and off: `Switch` |

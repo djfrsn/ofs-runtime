@@ -10,8 +10,8 @@ record with a change on a branch, and has the page it had. The page reads `GET /
 proposal, `GET /api/improve/change/<task>` or, for an older one, `GET /api/improve/proposal/<id>` and its
 `/detail`. A person can answer a proposal, and dismiss an older one. The page draws its own head: its title,
 what the loop does, and under that a line of what is so of it (a person starts each proposal; how many
-signals were counted in the log, and how many plugins gave). Beside the title are **Settings**, which is
-off, and **Run now**, which opens a dialog: the patterns that are candidates without a proposal, a checkbox
+signals were counted in the log, and how many plugins gave). Beside the title are **New loop**, which leads to
+[its form](#a-new-loop), **Settings**, which is off, and **Run now**, which opens a dialog: the patterns that are candidates without a proposal, a checkbox
 for `--include-unvalidated`, a field for one task (`--task`), and the command that starts a proposal as
 chosen (`ofs improve --pattern <id> --factory <name>`). The dialog starts nothing itself.
 
@@ -134,6 +134,30 @@ most 100) with `signalCount`, `turns` and `compare`; its types are in
 `src/ui/server/api/improve-detail-types.ts`. The page stands without it: on a server that does
 not have the route it shows the signals by their ids and the command that prints the change.
 
+## A new loop
+
+At `/<factory>/improvement/new`: the form that makes a self-improvement loop, and beside it the file as it
+will be written. What each field writes is in [`improve.md`](../improve.md#making-a-loop). The file is built
+by one function (`loopFile`, `src/app/act-automation-file.ts`) for the page and for the server, so what is
+shown is what is written; what is not filled in yet stands in it as `<name>`.
+
+- **What it can offer** comes from `GET /api/factory/<id>/loop-form`: the server's time and the machine's time
+  zone, the factory's stages, the scorers and the stages each grades, and why no loop can be made where the
+  factory's files do not validate or are read from a branch. The problems are the kinds a `watch` takes. A
+  stage that a task started by an automation may not enter stays in the list of **Start at stage**, off, with
+  why after its name.
+- **Its rows** are those of the board `LoopNew`: Problem beside Stage; Problems, Different tasks and Seen in the
+  last; Repeat, At and Time zone. In a narrow place the fields of a row go under each other. A long line of the
+  file wraps.
+- **When it runs**: every hour, every day or every Monday, at a time in the machine's zone or in UTC, with the next
+  three times.
+- **Create loop** says at its field what is wrong, and sends nothing until that is put right. Then it sends
+  `POST /api/act/automation/create`; what the server refuses is said at its field too, and what is about no
+  field under the form. Once the file is written, the page of the new automation opens, with its
+  [switch](automations.md#what-it-does).
+- Only a person makes one. For a delegate, an agent's session and a control room started with `--read-only`, and
+  where the factory takes no file, the form says why and **Create loop** is off.
+
 ## Both
 
 While the pointer or the keyboard is in a list, rows that come or go wait until it leaves, and the
@@ -149,6 +173,8 @@ Drawn switched off, with the tooltip "Not built yet" or the words "Not built yet
 | **Settings** | Beside the title | Change the thresholds and the schedule of the loop |
 | **Schedule** | The line under what the page is about | Say when the loop checks by itself: the runtime has no schedule, a person starts each proposal |
 | **Start the proposal** | The dialog of Run now | Start it from the page; today the dialog gives the command |
+| **A proposal** | A new loop, What it starts | Have a loop start a proposal. Needs: an automation that may start the stage that proposes |
+| **After each landing** | A new loop, When it runs | Look each time a task has landed. Needs: a trigger other than a schedule |
 | **Benchmarks** | What the loop costs | What comparing proposals on the benchmark has cost |
 | **Approve and merge** | An older proposal, under "Your answer" | Merge the change. Needs: a merge by the runtime, with who merged and when in the record |
 | **Merges cleanly** | An older proposal, Checks | Say whether the branch merges. Needs: a trial merge, recorded |

@@ -37,7 +37,7 @@ import { factoryPaths } from "../exec/home.js";
 import { shortId } from "../exec/ids.js";
 import { hasErrors } from "../load/codes.js";
 import { validateFactory } from "../load/index.js";
-import type { Diagnostic } from "../model/types.js";
+import type { Diagnostic, EffectiveFactory } from "../model/types.js";
 import { componentSourceOptions } from "../registry/config.js";
 import { describeRemote, parseRemoteUrl } from "../registry/remote.js";
 import { git, hasIdentity, realPath, workTreeRoot } from "../registry/git.js";
@@ -78,6 +78,8 @@ export interface DraftFile {
 export interface DraftCheck {
   exists: boolean;
   diagnostics: Array<Diagnostic & { before: boolean }>;
+  /** The factory with the file, where it loads. */
+  effective: EffectiveFactory | undefined;
 }
 
 export interface Published {
@@ -90,7 +92,10 @@ export interface Published {
 }
 
 /** The kinds of file the factory format defines, at the paths it defines; nothing else is written. */
-const DEFINED = [/^scorers\/[a-z0-9][a-z0-9-]{0,62}\/scorer\.md$/];
+const DEFINED = [
+  /^scorers\/[a-z0-9][a-z0-9-]{0,62}\/scorer\.md$/,
+  /^automations\/[a-z0-9][a-z0-9-]{0,62}\/automation\.md$/,
+];
 
 function assertDefined(file: DraftFile): void {
   if (!DEFINED.some((path) => path.test(file.path)))
@@ -138,7 +143,8 @@ export async function checkDraft(
         return name !== ".git" && name !== "node_modules";
       },
     });
-    const options = validation(runtime);
+    // Shared components beside the factory are not in the copy: they are read where they are.
+    const options = { ...validation(runtime), relativeTo: entry.path };
     // What the factory had before the draft is not the draft's.
     const had = new Set(
       (await validateFactory(copy, options)).diagnostics.map(keyOf),
@@ -149,9 +155,10 @@ export async function checkDraft(
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, file.text);
     }
-    const { diagnostics } = await validateFactory(copy, options);
+    const { diagnostics, effective } = await validateFactory(copy, options);
     return {
       exists,
+      effective,
       diagnostics: diagnostics.map((d) => ({
         ...d,
         before: had.has(keyOf(d)),

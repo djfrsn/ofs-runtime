@@ -17,7 +17,12 @@
   --ofs-text-activate-under: 400 0.78125rem / 1.2 var(--ofs-font-sans);
   --ofs-size-file-preview-head: 48px;
   --ofs-text-file-preview-head: 500 0.78125rem / 1.28 var(--ofs-font-mono);
-  --ofs-size-fields-repeat: 200px;
+  /* 200 on the boards; this keeps the three of a row together in a window of 1280 too. */
+  --ofs-size-fields-repeat: 172px;
+  --ofs-size-fields-time: 132px; /* 120 on the boards, which cuts "06:00 AM" */
   --ofs-size-fields-at: 120px;
+  --ofs-size-fields-choice: 180px;
+  --ofs-size-fields-short: 160px;
   --ofs-size-form-stage: 280px;
+  --ofs-size-form-half: 298px;
 }

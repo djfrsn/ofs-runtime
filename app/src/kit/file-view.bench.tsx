@@ -143,6 +143,19 @@ const STATES: readonly BenchState[] = [
     ),
   },
   {
+    name: "Long lines that wrap",
+    draw: (surface) => (
+      <FileBox>
+        <CodeView
+          label={`A file that wraps, on the ${surface}`}
+          text={`a:\n  key: "${LONG} ${LONG}"\n  other: ${UNBROKEN}`}
+          kind="yaml"
+          wrap
+        />
+      </FileBox>
+    ),
+  },
+  {
     name: "A file that is not shown",
     draw: (surface) => (
       <Files>

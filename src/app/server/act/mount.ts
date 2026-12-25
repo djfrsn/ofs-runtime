@@ -28,6 +28,12 @@ import {
   AutomationRunBody,
 } from "../../act-automation.js";
 import {
+  AUTOMATION_CREATE_PATH,
+  AUTOMATION_SWITCH_PATH,
+  AutomationCreateBody,
+  AutomationSwitchBody,
+} from "../../act-automation-file.js";
+import {
   BENCH_CANCEL_PATH,
   BENCH_NOW_PATH,
   BENCH_START_PATH,
@@ -59,6 +65,7 @@ import type { AppEnv } from "../policy.js";
 import { actsOf, starterOf } from "../session.js";
 import { recordAnswer } from "./answer.js";
 import { runAutomationFor } from "./automation.js";
+import { createLoopFor, switchAutomationFor } from "./automation-file.js";
 import { cancelBenchFor, hurryBenchFor, startBenchFor } from "./bench.js";
 import { mapFor } from "./checkout.js";
 import { ownPageOnly, boundedBodyOnly } from "./guard.js";
@@ -216,6 +223,13 @@ export function mountAct(
   );
   act(PLUGIN_DISABLE_PATH, PluginDisableBody, (identity, body) =>
     disableFor(env, actsOf(identity, false), body),
+  );
+  // An automation's file in the factory's folder (docs/ui/automations.md): a person's acts alone.
+  act(AUTOMATION_SWITCH_PATH, AutomationSwitchBody, (identity, body) =>
+    switchAutomationFor(env, actsOf(identity, false), body),
+  );
+  act(AUTOMATION_CREATE_PATH, AutomationCreateBody, (identity, body) =>
+    createLoopFor(env, actsOf(identity, false), body),
   );
   app.all(ACT_ROUTES, () => {
     throw new HttpError(404, "no such act");

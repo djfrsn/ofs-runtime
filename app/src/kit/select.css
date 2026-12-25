@@ -1,0 +1,36 @@
+@import "./field.css";
+
+.kit-select-box {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+/* The look of a field, with room for the mark at its end in place of the browser's own. Both names,
+   so that it holds whichever stylesheet is read last. */
+.kit-input.kit-select {
+  appearance: none;
+  cursor: pointer;
+  padding-inline-end: var(--ofs-space-8);
+  text-overflow: ellipsis;
+}
+
+.kit-input.kit-select[data-mono] {
+  font: var(--ofs-text-mono-id);
+}
+
+/* Off and still to be read: what stands in it is an example. */
+.kit-input.kit-select[aria-disabled="true"] {
+  color: var(--ofs-ink-quiet);
+  cursor: default;
+}
+
+/* A press on the mark is one on the select. */
+.kit-select-box > .kit-icon {
+  position: absolute;
+  color: var(--ofs-ink-500);
+  inset-block: 0;
+  inset-inline-end: var(--ofs-space-3);
+  margin-block: auto;
+  pointer-events: none;
+}

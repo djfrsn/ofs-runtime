@@ -4,10 +4,12 @@ import type {
   AutomationsResponse,
 } from "../../../../src/ui/server/api/automations-types.ts";
 import type { AutomationAsked } from "../../../../src/app/act-automation.ts";
+import type { AutomationSwitched } from "../../../../src/app/act-automation-file.ts";
 import { type Session, SESSION_PATH } from "../../../../src/app/act.ts";
 import type { MadeUpAct, PageBench, PageState } from "../bench.ts";
 import { automationPath, automationsPath } from "./reads.ts";
 import {
+  DELEGATE,
   LIST,
   LIST_ASKED,
   LONG_NAME,
@@ -25,12 +27,15 @@ import {
   ONE_MORE,
   ONE_NEVER,
   ONE_NO_RUNNER,
+  ONE_OFF,
   ONE_OLDER,
+  ONE_ON,
   ONE_SCHEDULE,
   PERSON,
   READER,
   REFUSED,
   SHOP,
+  SWITCH_REFUSED,
   TAKEN,
   TAKEN_NO_RUNNER,
 } from "./seed.ts";
@@ -64,16 +69,18 @@ const one = (
   automation: string,
   answer: AutomationPollsResponse | undefined,
   all: AutomationsResponse = LIST,
+  { session = PERSON, act }: { session?: Session; act?: MadeUpAct } = {},
 ): PageState => ({
   name,
   at: `automations/${encodeURIComponent(automation)}`,
   answers: new Map<string, object>([
-    [SESSION_PATH, PERSON],
+    [SESSION_PATH, session],
     [automationsPath(SHOP.id), all],
     ...(answer === undefined
       ? []
       : ([[automationPath(SHOP.id, automation), answer]] as const)),
   ]),
+  ...(act !== undefined && { act }),
 });
 
 export const BENCH: PageBench = new Map([
@@ -134,6 +141,39 @@ export const BENCH: PageBench = new Map([
   [
     "one-unknown",
     one("An automation the factory does not have", "no-such", undefined),
+  ],
+  [
+    "one-switched",
+    one("One that is switched on", "stale-branches", ONE_OFF, LIST, {
+      act: {
+        status: 200,
+        says: { changed: true } satisfies AutomationSwitched,
+        after: {
+          task: "",
+          answers: new Map([
+            [automationPath(SHOP.id, "stale-branches"), ONE_ON],
+          ]),
+        },
+      },
+    }),
+  ],
+  [
+    "one-switch-refused",
+    one("One whose switch is refused", "stale-branches", ONE_OFF, LIST, {
+      act: { status: 422, says: SWITCH_REFUSED },
+    }),
+  ],
+  [
+    "one-delegate",
+    one("One automation, a delegate", "stale-branches", ONE_OFF, LIST, {
+      session: DELEGATE,
+    }),
+  ],
+  [
+    "one-read-only",
+    one("One automation, a server that only reads", "issues", ONE, LIST, {
+      session: READER,
+    }),
   ],
   [
     "new",

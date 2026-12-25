@@ -279,12 +279,19 @@ export function CodeView(props: {
   readonly text: string;
   readonly kind: CodeKind;
   readonly marked?: readonly number[];
+  /** Puts what is longer than the view on lines of its own, for a file that is read and not copied. */
+  readonly wrap?: boolean;
 }) {
-  const { label, text, kind, marked = [] } = props;
+  const { label, text, kind, marked = [], wrap = false } = props;
   const lines = useMemo(() => numbered(codeLines(text, kind)), [text, kind]);
   return (
     // A region that scrolls sideways is reached by the keyboard, to be scrolled with it.
-    <section className="kit-code" aria-label={label} tabIndex={0}>
+    <section
+      className="kit-code"
+      aria-label={label}
+      tabIndex={0}
+      data-wrap={wrap || undefined}
+    >
       {lines.map((line) => (
         <div
           key={line.number}

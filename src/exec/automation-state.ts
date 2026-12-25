@@ -117,6 +117,30 @@ export class AutomationState {
     }
   }
 
+  /** The same for the polls (`Store.armTrigger`): forgets when each was first seen but `automations`. */
+  armOnly(automations: ReadonlySet<string>): void {
+    const rows = this.db.prepare("SELECT automation FROM trigger_armed").all();
+    for (const row of rows) {
+      const automation = String(row["automation"]);
+      if (!automations.has(automation)) this.disarm(automation);
+    }
+  }
+
+  private disarm(automation: string): void {
+    this.assertWritable();
+    this.db
+      .prepare("DELETE FROM trigger_armed WHERE automation = ?")
+      .run(automation);
+  }
+
+  /** Forgets from when one automation's times are counted: a runner counts from when it sees it. */
+  forget(automation: string): void {
+    this.disarm(automation);
+    this.db
+      .prepare("DELETE FROM trigger_schedules WHERE automation = ?")
+      .run(automation);
+  }
+
   /** Takes the time that came: counts on from `to` when it was counted from `from`; else false. */
   takeDue(automation: string, from: number, to: number): boolean {
     this.assertWritable();

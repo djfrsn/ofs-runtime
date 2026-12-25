@@ -323,6 +323,9 @@ export const ONE_ASKED = one({ ...ASLEEP, asked: ASKED }, []);
 export const ONE_ASKED_NO_RUNNER = one({ ...ASLEEP, asked: ASKED }, [], {
   polling: false,
 });
+/** The same without a request, and once it is switched on. */
+export const ONE_OFF = one(ASLEEP, []);
+export const ONE_ON = one({ ...ASLEEP, enabled: true, fires: true }, []);
 export const ONE_NO_RUNNER = one(
   (({ nextDue: _, ...rest }) => rest)(ISSUES),
   POLLS,
@@ -348,6 +351,19 @@ const READ_ONLY =
 export const READER: Session = {
   acts: { kind: "none", reason: READ_ONLY },
   start: { may: false, reason: READ_ONLY },
+};
+
+/** A delegate, who may start work and writes no file. */
+export const DELEGATE: Session = {
+  acts: { kind: "delegate", name: "foreman-bot" },
+  start: { may: true },
+  token: "made-up",
+};
+
+export const SWITCH_REFUSED: Refused = {
+  error:
+    "storefront is read from the branch main, so a file written in its folder changes nothing that runs: change the file on that branch, or have the factory read from its folder (Settings, Machine)",
+  command: "ofs register <the factory's folder> --worktree",
 };
 
 export const TAKEN: AutomationAsked = {

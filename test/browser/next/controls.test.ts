@@ -25,6 +25,7 @@ describe("how it is drawn", () => {
   it.each([
     { section: "field", of: "field", part: "input" },
     { section: "field", of: "textarea", part: "textarea" },
+    { section: "select", of: "select", part: "select" },
   ])(
     "a $of answers the pointer with its edge, and only a disabled one is grey",
     async ({ section, of, part }) => {

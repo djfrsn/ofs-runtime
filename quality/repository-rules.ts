@@ -52,6 +52,7 @@ export const REPOSITORY_RULES = {
 
 /** Tests that look like one to `looksLikeARule` and are not, each with the reason. */
 export const NOT_A_RULE = {
+  "test/app/act-automation-file.test.ts": "lists the folders it made itself",
   "test/guarantees/base.test.ts": "lists the folders it made itself",
   "test/guarantees/check.test.ts": "lists the folders it made itself",
   "test/helpers/leftovers.test.ts": "lists the folders it made itself",

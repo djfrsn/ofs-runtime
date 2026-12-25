@@ -50,7 +50,7 @@ $OFS_HOME/
   factories/<factory-id>/proof/       # temporary clean checkouts while the runtime proves a plan
   factories/<factory-id>/improve/     # older `ofs improve` proposals: a record, a worktree or a patch, bench reports (docs/improve.md)
   plugins/                            # installed and linked plugins, and what each is enabled for (docs/plugins.md)
-  setting-changes.jsonl               # the settings changed from the control room (docs/ui/settings.md)
+  setting-changes.jsonl               # the settings and the automations changed from the control room (docs/ui/settings.md)
 ```
 
 `<factory-id>` is a slug of the factory name plus a short hash of the factory's
