@@ -21,7 +21,10 @@ import { FIXTURE_NOW } from "../../src/ui/fixture/make-fixture-home.js";
 import type {
   EventsPageResponse,
   OverviewResponse,
+  TaskRowView,
+  TasksResponse,
 } from "../../src/ui/server/api-types.js";
+import { cli } from "../runtime/helpers.js";
 import {
   FIXTURE_HOOK_MS,
   idOf,
@@ -204,6 +207,86 @@ describe("tasks completed in 7 days", () => {
     } finally {
       now = FIXTURE_NOW;
     }
+  });
+});
+
+describe("the counts of a card and the lists they lead to", () => {
+  const ENDED = ["completed", "failed", "cancelled"];
+
+  /** The tab of the Tasks page a row is under, by the page's rule (`tabOf`), written out here. */
+  function tabOf({ status, holds, finishedByHand }: TaskRowView): string {
+    if (finishedByHand !== undefined) return "completed";
+    if (holds !== undefined && !ENDED.includes(status)) return "held";
+    return status === "waiting_retry" ? "running" : status;
+  }
+
+  /** The counts of the factory's card, once each was found equal to what its tab lists. */
+  async function agree(name: string) {
+    const { id, listed, completedWeek } = await cardOf(name);
+    if (listed === undefined) throw new Error("the card has no such counts");
+    const { tasks } = await json<TasksResponse>(
+      ui.server.port,
+      `/api/tasks?factory=${id}`,
+    );
+    const under = (tab: string) =>
+      tasks
+        .filter((task) => tabOf(task) === tab)
+        .map((task) => task.id)
+        .toSorted();
+    expect([...listed.waiting, ...listed.answered].toSorted()).toEqual(
+      under("waiting_gate"),
+    );
+    expect([...listed.running, ...listed.retrying].toSorted()).toEqual(
+      under("running"),
+    );
+    expect([listed.queued, listed.held, listed.failed]).toEqual(
+      ["queued", "held", "failed"].map((tab) => under(tab).length),
+    );
+    return { ...listed, completedWeek };
+  }
+
+  const CHANGED = newEvent("factory.changed", {
+    from: "a".repeat(64),
+    to: "b".repeat(64),
+    reason: "the files changed; run ofs accept",
+  });
+  const ACCEPTED = newEvent("factory.accepted", {
+    digest: "b".repeat(64),
+    by: "human",
+    channel: "cli",
+  });
+
+  it("agree for every factory of the fixture", async () => {
+    for (const { name } of (await overview()).factories) await agree(name);
+  });
+
+  it("agree while a running task is held: it is counted as held alone", async () => {
+    const task = idOf(fixture.manifest.tasks, "running");
+    const before = await agree("storefront");
+    append("storefront", task, [CHANGED]);
+    try {
+      const after = await agree("storefront");
+      expect(before.running).toContain(task);
+      expect(after.running).not.toContain(task);
+      expect(after.held).toBe(before.held + 1);
+    } finally {
+      append("storefront", task, [ACCEPTED]);
+    }
+  });
+
+  it("agree when every failed task was marked resolved: none is counted as failed", async () => {
+    const task = idOf(fixture.manifest.tasks, "failed");
+    const before = await agree("storefront");
+    expect(before.failed).toBe(1);
+    const done = await cli(["resolve", task, "--note", "merged by hand"], {
+      home: fixture.manifest.home,
+    });
+    expect(done.code, done.err).toBe(0);
+    const after = await agree("storefront");
+    expect(after.failed).toBe(0);
+    // Its status is as it was, and the page lists it as complete: so does the card.
+    expect((await cardOf("storefront")).counts.failed).toBe(1);
+    expect(after.completedWeek).toBe(Number(before.completedWeek) + 1);
   });
 });
 

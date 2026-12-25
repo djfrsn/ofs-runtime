@@ -1,11 +1,11 @@
 /**
  * The Dashboard: whether anything runs, what needs a person in any factory, and how each factory is
- * doing. It reads and changes nothing. Where a person would act it shows the command, or a button
- * that is off until the control room can do it.
+ * doing. A failed task is retried from its row, and the runner started and stopped; where else a
+ * person would act it shows the command, or a button that is off until the control room can do it.
  */
 import { FactorySummaryPlace } from "../../contributions/places.tsx";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Button, ButtonLink } from "../../kit/button.tsx";
 import { Card, Section } from "../../kit/card.tsx";
 import { Command } from "../../kit/command.tsx";
@@ -14,7 +14,7 @@ import { Fact, Facts, SlotsFact } from "../../kit/facts.tsx";
 import { Icon } from "../../kit/icon.tsx";
 import { Row, Stack } from "../../kit/layout.tsx";
 import { Link } from "../../kit/link.tsx";
-import { LinkList, type LinkRow } from "../../kit/link-list.tsx";
+import { LinkList } from "../../kit/link-list.tsx";
 import { Popover } from "../../kit/overlay.tsx";
 import { CountPill } from "../../kit/pill.tsx";
 import { Text } from "../../kit/text.tsx";
@@ -32,8 +32,9 @@ import {
   withMatches,
 } from "./looks-finished.tsx";
 import { useNarrow } from "./narrow.ts";
-import { needsOf } from "./needs.ts";
+import { type NeedRow, needsOf } from "./needs.ts";
 import { type DashboardData, dashboardQuery } from "./reads.ts";
+import { RetryRow } from "./retry-row.tsx";
 import { type Hold, useStill } from "./still.ts";
 
 const fixesOf = (factory: string) => <Fixes factory={factory} />;
@@ -181,15 +182,25 @@ function needsNote({ held }: DashboardData, waiting: number): string {
   return held === undefined ? "Held tasks: not available" : "";
 }
 
+/** The button of a failed task's row; that of any other is not built yet. */
+const retryIn =
+  (onGiven: (row: string) => void) =>
+  ({ id, text, failed }: NeedRow) =>
+    failed && (
+      <RetryRow task={failed} name={text} onGiven={() => onGiven(id)} />
+    );
+
 function Inbox(props: {
   readonly loading: boolean;
   readonly data: DashboardData;
-  readonly rows: readonly LinkRow[];
+  readonly rows: readonly NeedRow[];
   readonly matches: readonly MatchNeed[];
   readonly waiting: number;
   readonly hold: Hold;
+  /** Told of a row whose button gave its command. */
+  readonly onGiven: (row: string) => void;
 }) {
-  const { loading, data, rows, matches, waiting, hold } = props;
+  const { loading, data, rows, matches, waiting, hold, onGiven } = props;
   const narrow = useNarrow();
   return (
     <Section
@@ -216,6 +227,7 @@ function Inbox(props: {
               now={data.now}
               empty="Nothing waiting on you"
               narrow={narrow}
+              act={retryIn(onGiven)}
             />
           )}
           <LooksFinished matches={matches} now={data.now} narrow={narrow} />
@@ -252,7 +264,8 @@ export function Page({ factory }: PageProps) {
     () => withMatches(needsOf(data), data.looksFinished),
     [data],
   );
-  const { rows: needs, waiting, hold } = useStill(all);
+  const [given, setGiven] = useState<ReadonlySet<string>>(new Set());
+  const { rows: needs, waiting, hold } = useStill(all, given);
   if (loading && isError)
     return (
       <Unavailable
@@ -273,7 +286,11 @@ export function Page({ factory }: PageProps) {
         <Awaited loading={loading} label="Loading the runner">
           <Runner data={data} />
         </Awaited>
-        <Inbox {...{ loading, data, waiting, hold }} {...partsOf(needs)} />
+        <Inbox
+          {...{ loading, data, waiting, hold }}
+          {...partsOf(needs)}
+          onGiven={(row) => setGiven((rows) => new Set([...rows, row]))}
+        />
         <Section
           title="Factories"
           // The sidebar has a part named Factories too: two parts of one page have two names.

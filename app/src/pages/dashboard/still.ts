@@ -19,18 +19,24 @@ interface Still<Row> {
 /**
  * While the pointer or the keyboard is at an element with `hold`, no row is added and none is taken
  * away, so nothing moves away under it; what a row says is still kept current. The rest is shown
- * when the reader leaves. `rows` must be the same array until they change.
+ * when the reader leaves. A row of `asked`, which the reader acted on, goes as soon as `rows` no
+ * longer has it: that is what they asked for. `rows` must be the same array until they change.
  */
 export function useStill<Row extends { readonly id: string }>(
   rows: readonly Row[],
+  asked: ReadonlySet<string>,
 ): Still<Row> {
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [kept, setKept] = useState(rows);
+  const [last, setKept] = useState(rows);
+  const now = new Map(rows.map((row) => [row.id, row]));
+  const goes = ({ id }: Row) => asked.has(id) && !now.has(id);
+  const kept = last.some(goes) ? last.filter((row) => !goes(row)) : last;
   // The line that says there are none is as high as the first row that takes its place.
   const still = (pointed || focused) && kept.length > 0;
   // During the render, so the new rows are drawn at once and not one frame later.
-  if (!still && kept !== rows) setKept(rows);
+  const next = still ? kept : rows;
+  if (next !== last) setKept(next);
   // An element that is taken away while it has the focus reports no blur.
   useEffect(() => {
     if (focused && document.activeElement === document.body) setFocused(false);
@@ -48,7 +54,6 @@ export function useStill<Row extends { readonly id: string }>(
     },
   };
   if (!still) return { rows, waiting: 0, hold };
-  const now = new Map(rows.map((row) => [row.id, row]));
   const here = new Set(kept.map(({ id }) => id));
   const came = rows.filter(({ id }) => !here.has(id)).length;
   const went = kept.filter(({ id }) => !now.has(id)).length;
