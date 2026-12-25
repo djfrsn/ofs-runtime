@@ -48,7 +48,7 @@ $OFS_HOME/
   factories/<factory-id>/workspaces/  # one workspace (git worktree or plain folder) per task
   factories/<factory-id>/evidence/    # evidence sheets written by `ofs evidence` (docs/proof.md)
   factories/<factory-id>/proof/       # temporary clean checkouts while the runtime proves a plan
-  factories/<factory-id>/improve/     # `ofs improve` proposals: a record, a worktree or a patch, bench reports (docs/improve.md)
+  factories/<factory-id>/improve/     # older `ofs improve` proposals: a record, a worktree or a patch, bench reports (docs/improve.md)
   plugins/                            # installed and linked plugins, and what each is enabled for (docs/plugins.md)
   setting-changes.jsonl               # the settings changed from the control room (docs/ui/settings.md)
 ```
@@ -95,7 +95,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | factory | `x-ofs.permissions` | The permission policy for agent tool calls: `{ default?, mode?: extend \| replace, rules? }`, each rule with an `action` (allow or deny) and its matchers. |
 | factory | `x-ofs.risk` | `{ default?, rules?, testFiles? }`: the mechanical risk tier of a review from the task's diff (rules on `paths`, `minDiffLines`, `testFilesChanged`). See [`review.md`](review.md). |
 | worker | `x-role` (or `x-ofs.role`) | The worker's role. The machine config's `roles` maps it to an adapter and a model. See [`review.md`](review.md). |
-| factory | `x-ofs.improve` | `{ minSignals?, minTasks?, worker?, maxTurns? }`: when a pattern of signals is a candidate for `ofs improve` (defaults 3 and 2), whose harness runs the proposal session (default the foreman), and its turns (default 3). See [`improve.md`](improve.md). |
+| factory | `x-ofs.improve` | `{ minSignals?, minTasks? }`: when a pattern of signals is a candidate for `ofs improve` (defaults 3 and 2). `worker` and `maxTurns` are read and do nothing. See [`improve.md`](improve.md). |
 | factory | `x-ofs.complaints` | `false`: the agents are not asked what slowed them down, and nothing of it is recorded (default `true`). See [`complaints.md`](complaints.md). |
 | MCP server entry | `x-ofs.transport` | `http` or `sse`: how a remote MCP server (one with a `url`) is reached. On entries of the factory, `workerDefaults` and workers. |
 | factory | `x-ofs.defaults` | Defaults for `maxAttempts` and `maxVisits`; `commit`: `auto` (default, the runtime commits a leaf stage's uncommitted work in the task's git worktrees when the stage ends) or `off`. |

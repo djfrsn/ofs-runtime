@@ -1,6 +1,8 @@
 /**
  * The text of other tasks' logs in the request of a task a loop started (docs/improve.md,
- * "Loops that start tasks"), and what keeps it on this machine. A watch marks every line it takes
+ * "Loops that start tasks") or of a task that proposes an improvement, and what keeps it on this
+ * machine. The task an approved proposal started is held to the lines its proposal was made from
+ * (`task.from_proposal`). A watch marks every line it takes
  * from the log with `MARK`; everything that goes from such a task to its pull request is held against those
  * lines (`heldIn`, `withoutLogText`). Pure functions over the task's own events: nothing else is
  * kept, so a task resumed or delivered again is held to the same.
@@ -35,7 +37,7 @@ const REMOVED = "[text of another task's log, kept on this machine]";
 /** The text with each line marked as text of the log. */
 export const marked = (text: string): string =>
   text
-    .split("\n")
+    .split(/\r\n?|\n/)
     .map((line) => `${MARK}${line}`)
     .join("\n");
 
@@ -79,15 +81,41 @@ function runsOf(line: string): string[] {
   return runs;
 }
 
-/** The log text in the request of a task a watch started; undefined for every other task. */
+/** The payload of the task's first event of a type; undefined when it has none. */
+function payloadOf(
+  events: readonly LogEvent[],
+  type: string,
+): ReturnType<typeof fieldsOf> | undefined {
+  const event = events.find((e) => e.type === type);
+  return event === undefined ? undefined : fieldsOf(event.payload);
+}
+
+/** The text that holds the marked lines of a task; undefined for a task that was given none. */
+function markedText(events: readonly LogEvent[]): string | undefined {
+  const from = payloadOf(events, "task.from_proposal");
+  if (from !== undefined) return textOf(from["log"]) ?? "";
+  const created = payloadOf(events, "task.created") ?? {};
+  const given =
+    fieldsOf(created["trigger"])["evidence"] !== undefined ||
+    payloadOf(events, "improvement.asked") !== undefined;
+  return given ? (textOf(created["request"]) ?? "") : undefined;
+}
+
+/** The marked lines of a proposing task: what the task an approval starts is held to. */
+export function markedLines(events: readonly LogEvent[]): string {
+  return (markedText(events) ?? "")
+    .split("\n")
+    .filter((line) => line.startsWith(MARK))
+    .join("\n");
+}
+
+/** The log text a task was given, or its proposal was; undefined for every other task. */
 export function logTextOf(events: readonly LogEvent[]): LogText | undefined {
-  const created = events.find((e) => e.type === "task.created");
-  const payload = fieldsOf(created?.payload);
-  const request = textOf(payload["request"]) ?? "";
-  if (fieldsOf(payload["trigger"])["evidence"] === undefined) return undefined;
+  const text = markedText(events);
+  if (text === undefined) return undefined;
   const lines = new Set<string>();
   const runs = new Set<string>();
-  for (const raw of request.split("\n")) {
+  for (const raw of text.split("\n")) {
     if (!raw.startsWith(MARK)) continue;
     const line = raw.slice(MARK.length);
     const words = line.replace(NAME, " name ").match(/[\p{L}\p{N}_]+/gu) ?? [];
@@ -124,16 +152,25 @@ export function withoutLogText(log: LogText | undefined, text: string): string {
   return heldIn(log, kept) === undefined ? kept : REMOVED;
 }
 
-/** The task's events with the marked lines left out of its request: what may leave the machine. */
+/**
+ * The task's events without the text of other tasks' logs: what may leave the machine. The marked
+ * lines are left out of its request, as is each line a person put there when they changed one.
+ */
 export function publicEvents(events: readonly LogEvent[]): readonly LogEvent[] {
-  if (logTextOf(events) === undefined) return events;
+  const log = logTextOf(events);
+  if (log === undefined) return events;
   return events.map((event) => {
+    if (event.type === "task.from_proposal") {
+      const { proposal } = fieldsOf(event.payload);
+      return { ...event, payload: { proposal } };
+    }
     if (event.type !== "task.created") return event;
     const payload = fieldsOf(event.payload);
     const request = (textOf(payload["request"]) ?? "")
       .split("\n")
       .filter((line) => !line.startsWith(MARK))
       .join("\n");
-    return { ...event, payload: { ...payload, request } };
+    const said = withoutLogText(log, request);
+    return { ...event, payload: { ...payload, request: said } };
   });
 }

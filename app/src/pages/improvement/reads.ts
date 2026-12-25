@@ -1,7 +1,8 @@
 /**
  * What the Self-improvement page reads: the report of one factory (`/api/improve`), and one proposal
- * in full when its row is opened (`/api/improve/proposal/<id>`, and `/detail` under it for its
- * change as lines and its signals). A schema names only the fields that
+ * in full when its row is opened: a task (`/api/improve/change/<task>`), or a record of an older
+ * version (`/api/improve/proposal/<id>`, and `/detail` under it for its change as lines and its
+ * signals). A schema names only the fields that
  * are used here, and what a server of another version may not say is optional.
  */
 import { queryOptions } from "@tanstack/react-query";
@@ -50,7 +51,7 @@ const Where = z
 
 const Row = z.object({
   id: z.string(),
-  /** `open`, `merged`, `dismissed` or `refused`; another word is shown as it is. */
+  /** A state of `words.ts`; another word is shown as it is. */
   state: z.string(),
   pattern: z.object({ id: z.string(), label: z.string() }),
   createdAt: z.string(),
@@ -58,6 +59,13 @@ const Row = z.object({
   cost: z.string(),
   summary: z.string(),
   evidence: z.object({ signals: z.number(), tasks: z.number() }).optional(),
+  /** On a proposal that is a task, and only there. */
+  change: z
+    .object({
+      kind: z.string().optional(),
+      task: z.object({ stage: z.string().optional() }).optional(),
+    })
+    .optional(),
 });
 
 const Improvement = z.object({
@@ -111,6 +119,52 @@ const Proposal = z.object({
   dismissed: z
     .object({ at: z.string(), by: z.string(), reason: z.string().optional() })
     .optional(),
+});
+
+const Task = z.object({
+  id: z.string(),
+  title: z.string(),
+  stage: z.string().optional(),
+  createdAt: z.string(),
+});
+
+/** A proposal that is a task (`src/ui/server/api/improve-change-types.ts`). */
+const Asked = z.object({
+  factory: Factory,
+  proposal: Row,
+  problem: z.string(),
+  by: z.string(),
+  channel: z.string(),
+  task: Task,
+  versions: z.array(
+    z.object({
+      at: z.string(),
+      kind: z.string(),
+      title: z.string(),
+      finding: z.string(),
+      request: z.string().optional(),
+    }),
+  ),
+  answers: z.array(
+    z.object({
+      at: z.string(),
+      by: z.string(),
+      choice: z.string(),
+      text: z.string().optional(),
+    }),
+  ),
+  cases: z.array(
+    z.object({
+      eventId: z.string(),
+      taskId: z.string(),
+      title: z.string().optional(),
+      what: z.string(),
+      shows: z.boolean(),
+    }),
+  ),
+  gateId: z.string().optional(),
+  approved: z.object({ request: z.string(), changed: z.boolean() }).optional(),
+  change: Task.extend({ gateId: z.string().optional() }).optional(),
 });
 
 const Line = z.object({
@@ -184,6 +238,7 @@ export type SignalData = z.infer<typeof Signal>;
 export type PatternData = z.infer<typeof Pattern>;
 export type RowData = z.infer<typeof Row>;
 export type ProposalData = z.infer<typeof Proposal>;
+export type AskedData = z.infer<typeof Asked>;
 
 async function read<T>(
   ask: Ask,
@@ -198,9 +253,9 @@ async function read<T>(
 const of = (factory: string) => `factory=${encodeURIComponent(factory)}`;
 
 /**
- * The report of a factory. It is read again when a task of the factory ends, not at each event: no
- * event tells of a proposal, the report is counted from the whole log, and by then the signals of
- * that task are all in it.
+ * The report of a factory. It is read again when a task of the factory ends and when something
+ * happens to a proposal, not at each event: the report is counted from the whole log, and by the end
+ * of a task its signals are all in it.
  */
 export const improvementQuery = (ask: Ask, factory: string) =>
   queryOptions({
@@ -209,7 +264,25 @@ export const improvementQuery = (ask: Ask, factory: string) =>
     meta: { follows: [{ factory, kind: "proposals" }] },
   });
 
-/** One proposal in full. Its record does not change while it is read. */
+/** One proposal that is a task. Every event of that task makes it stale. */
+export const askedQuery = (ask: Ask, factory: string, id: string) =>
+  queryOptions({
+    queryKey: ["improvement", factory, "change", id],
+    queryFn: () =>
+      read(
+        ask,
+        `/api/improve/change/${encodeURIComponent(id)}?${of(factory)}`,
+        Asked,
+      ),
+    meta: {
+      follows: [
+        { factory, kind: "proposals" },
+        { factory, kind: `task:${id}` },
+      ],
+    },
+  });
+
+/** One older proposal in full. Its record does not change while it is read. */
 export const proposalQuery = (ask: Ask, factory: string, id: string) =>
   queryOptions({
     queryKey: ["improvement", factory, "proposal", id],

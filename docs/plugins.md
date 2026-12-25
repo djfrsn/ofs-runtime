@@ -602,7 +602,7 @@ Nothing is declared for it in `activate`:
 - **It adds no row to the task's timeline** and nothing to Metrics; for a row, answer with an observation
   too. `ofs plugin records` lists the signals that were kept.
 - **The text reaches a model** when a person starts `ofs improve` on a pattern that holds the signal. It
-  is quoted there as the plugin's words.
+  is marked there as text from outside, like a line of the log.
 
 ## Jobs
 

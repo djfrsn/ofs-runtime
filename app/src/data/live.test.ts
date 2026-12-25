@@ -134,9 +134,13 @@ test("an event marks the queries of its keys stale, and no other", async () => {
   expect(await since("append", { ...event, type: "gate.opened" })).toEqual([
     "all gates",
     "shop gates",
+    "shop proposals",
     "shop task 1",
     "shop tasks",
   ]);
+  expect(
+    await since("append", { ...event, type: "improvement.proposed" }),
+  ).toEqual(["shop proposals", "shop task 1", "shop tasks"]);
   expect(await since("append", { ...event, type: "task.completed" })).toEqual([
     "all gates",
     "shop gates",

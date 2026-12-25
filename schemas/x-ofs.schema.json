@@ -581,6 +581,20 @@
             }
           }
         },
+        "proposeChange": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "gate"
+          ],
+          "description": "The stage's turn proposes one improvement from a group of like problems in earlier tasks (docs/improve.md). Only `ofs improve` starts a task here. The turn may not change files. Approving the proposal starts an ordinary task with its request.",
+          "properties": {
+            "gate": {
+              "$ref": "#/$defs/nonEmptyString",
+              "description": "The stage's one gate, unconditional and with x-ofs.answers: [approve, send-back, reject]. Only a person answers it."
+            }
+          }
+        },
         "proofPlan": {
           "type": "object",
           "required": [
@@ -1036,7 +1050,7 @@
         "improve": {
           "type": "object",
           "additionalProperties": false,
-          "description": "Settings of `ofs improve` (docs/improve.md): when a pattern of signals in the event log is a candidate for a proposal, and how the proposal session runs. A proposal may not change these settings.",
+          "description": "Settings of `ofs improve` (docs/improve.md): when a pattern of signals in the event log is a candidate for a proposal. The change of a proposal may not change these settings.",
           "properties": {
             "minSignals": {
               "$ref": "#/$defs/positiveInteger",
@@ -1050,14 +1064,14 @@
             },
             "worker": {
               "$ref": "#/$defs/nonEmptyString",
-              "description": "The worker whose harness (adapter and model, after the machine's role mapping) runs the proposal session (default: the foreman)."
+              "description": "No longer used: the stage with x-ofs.proposeChange names the worker that proposes. Read and ignored, so an older factory still loads."
             },
             "maxTurns": {
               "type": "integer",
               "minimum": 1,
               "maximum": 10,
               "default": 3,
-              "description": "Turns of the proposal session: the first answer plus re-asks after a refusal (default 3, at most 10)."
+              "description": "No longer used: the stage with x-ofs.proposeChange has the limits of any stage. Read and ignored, so an older factory still loads."
             }
           }
         }

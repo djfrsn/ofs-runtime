@@ -118,14 +118,13 @@ other items are taken from the document named. "The first record" is the record 
     misses a process whose parent already exited; a job object with kill-on-close would catch
     every descendant but needs native code or a helper program. An agent has such a program
     (`src/harness/agent-watch-windows.ts`); a check or a command has not.
-  - (3) The commands `ofs improve` prints for a person to paste are quoted for a POSIX shell
-    (`shellQuote` in `src/improve/propose.ts`): a path with a backslash gets single quotes,
+  - (3) The commands the runtime prints for a person to paste are quoted for a POSIX shell: a path with a backslash gets single quotes,
     which `cmd.exe` does not strip and PowerShell reads without the `'\''` escape. Whose shell
     they are for is open.
   - (4) Line endings. Git for Windows' system configuration sets `core.autocrlf=true`, and the
     runtime's own git calls do not pin it, so on such a machine the clean checkout a proof runs
     in holds CRLF where the commit holds LF: an artifact proof's sha256 then differs from the
-    one computed elsewhere, and `ofs improve`'s worktree differs from the committed factory. The
+    one computed elsewhere. The
     tests pin it in their throwaway home (253); the runtime needs a choice (pin
     `core.autocrlf=false` in its checkouts, or digest the committed blob).
   - (5) One form for a path: `realPath` returns the long form git prints (252), while
@@ -166,8 +165,7 @@ other items are taken from the document named. "The first record" is the record 
   a routing reason. Source: the first record, "Open".
 - **D4. The improvement loop's judgement is weak.** The evidence it gives the agent is a class and
   a count, and the one real proposal wrote a broader rule than the log supports. This
-  repository's factory has no benchmark suite, so no proposal can be measured. A squash or rebase
-  merge of a proposal is not seen (decision 157). Sources: the first record;
+  repository's factory has no benchmark suite, so no proposal can be measured. Sources: the first record;
   [`improve.md`](improve.md).
 - **D5. This repository's factory has no scorer**, and none that ships has an agreement record against
   a person's labels. Sources: README; status M6.

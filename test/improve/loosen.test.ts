@@ -457,8 +457,8 @@ describe("which files a proposal may change", () => {
       promptFiles((await load(base)).loaded.factory.data),
     );
     expect([...prompts]).toEqual(["stages/implement.md"]);
-    const check = (path: string, outside = false) =>
-      checkPaths([{ path, outside }], prompts).map((r) => r.message);
+    const check = (path: string, shared = false) =>
+      checkPaths([path], prompts, shared).map((r) => r.message);
     for (const ok of [
       "factory.yaml",
       "stages/implement.md",
@@ -467,9 +467,9 @@ describe("which files a proposal may change", () => {
       "skills/release/SKILL.md",
     ])
       expect(check(ok), ok).toEqual([]);
-    expect(check("src/app.ts", true)).toEqual([
-      "changes src/app.ts, which is outside the factory folder: a change to product code is a task, not a proposal",
-    ]);
+    // A factory at the top of its repository stands beside the code it works on.
+    expect(check("src/app.ts", true)).toEqual([]);
+    expect(check("scorers/quality/scorer.md", true)).toHaveLength(1);
     expect(check("scorers/quality/scorer.md")).toEqual([
       "changes scorers/quality/scorer.md: a proposal may not change scorers (how a proposal is tested, judged or triggered)",
     ]);

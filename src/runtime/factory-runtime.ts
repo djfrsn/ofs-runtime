@@ -39,6 +39,8 @@ export interface FactoryRuntimeOptions {
   identities?: Identities;
   /** The machine's `defaultHarness`, which the judge of a gate's policy runs on (docs/autonomy.md). */
   defaultHarnessType: string;
+  /** What the task of an approved proposal may not change (docs/improve.md). */
+  changeLimits: NonNullable<ExecutorOptions["changeLimits"]>;
   /** Digest of the factory as its files resolve, before this machine's roles (decision 256). */
   digest: string;
   /** The digest of the factory's files as they are now, read again (decision 260). */
@@ -134,6 +136,7 @@ export class FactoryRuntime {
       cancelPollMs: options.cancelPollMs,
       commands: options.commands,
       defaultHarnessType: options.defaultHarnessType,
+      changeLimits: options.changeLimits,
       onStep: (info) => {
         for (const listener of this.listeners) listener(info);
       },

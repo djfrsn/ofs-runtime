@@ -21,7 +21,7 @@ type StoredState = "open" | "dismissed" | "refused";
 /** State as shown: `merged` when the proposal's commit is in the factory repository's current branch. */
 export type ProposalState = "open" | "merged" | "dismissed" | "refused";
 
-export interface ProposalChange {
+interface ProposalChange {
   /** Factory-relative path. */
   file: string;
   /** What the change is (the agent's words). */
@@ -30,7 +30,7 @@ export interface ProposalChange {
   prevents: string;
 }
 
-export interface ProposalCost {
+interface ProposalCost {
   /** True when the adapter reported a cost for every turn. */
   reported: boolean;
   costUsd?: number;
@@ -40,7 +40,7 @@ export interface ProposalCost {
   text: string;
 }
 
-export interface ProposalTurn {
+interface ProposalTurn {
   turn: number;
   /** Why the runtime refused the result of this turn (absent for the accepted turn). */
   refused?: Refusal[];

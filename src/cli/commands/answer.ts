@@ -4,7 +4,7 @@ import type { CliCommand } from "../context.js";
 /** Collects a flag that may be given more than once. */
 const each = (value: string, all: string[] = []): string[] => [...all, value];
 
-/** `ofs answer <gate-id> [choice] [--text "..."] [--criteria <file>] [--add-criterion <text>] [--remove-criterion <id>] [--change-criterion <id>=<text>] [--to <target>] [--as <delegate>] [--no-run] [--json]` */
+/** `ofs answer <gate-id> [choice] [--text "..."] [--criteria <file>] [--add-criterion <text>] [--remove-criterion <id>] [--change-criterion <id>=<text>] [--to <target>] [--request <file>] [--as <delegate>] [--no-run] [--json]` */
 export const answerCommand: CliCommand = {
   register(program, context) {
     program
@@ -40,6 +40,10 @@ export const answerCommand: CliCommand = {
       .option(
         "--to <target>",
         "how far the task runs from this answer on: next (the next stage), a checkpoint of the factory, or pull-request; pre-approvable gates on the way are answered by it",
+      )
+      .option(
+        "--request <file>",
+        "with approve, at the gate of a proposed improvement: a text file with the request its task gets, in place of the proposed one",
       )
       .option(
         "--as <delegate>",

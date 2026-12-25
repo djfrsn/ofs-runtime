@@ -3,14 +3,14 @@
  *
  *   GET /api/improve?factory=<id>                 the report (signals, patterns, candidates) and
  *                                                 the factory's proposals
- *   GET /api/improve/proposal/<id>?factory=<id>    one proposal in full
+ *   GET /api/improve/change/<task>?factory=<id>    one proposal that is a task (`improve-change.ts`)
+ *   GET /api/improve/proposal/<id>?factory=<id>    one older proposal, a record, in full
  *   GET /api/improve/proposal/<id>/detail?factory=<id>   its change as lines, its signals and
  *                                                 its comparison (`improve-detail.ts`)
  *
- * Both read through `src/improve/read.ts` (`improveReport`, `listProposals`), which reads the
- * event log through the read-only home, the factory's files (parsed, not resolved) and the
- * proposal records, and writes nothing. Nothing here starts a proposal or dismisses one: the page
- * shows the exact command for a person to run in their own terminal.
+ * They read through `src/improve/read.ts` (`improveReport`, `listProposals`, `listChanges`), which
+ * reads the event log through the read-only home, the factory's files (parsed, not resolved) and the
+ * proposal records, and writes nothing. Nothing here starts a proposal or answers one.
  *
  * A record is read as it is found: a half-written or foreign one must not break the route, so
  * every field of it is read defensively and shown as text.
@@ -20,6 +20,7 @@ import { ofsHome } from "../../../exec/home.js";
 import { benchCommands } from "../../../improve/bench-commands.js";
 import {
   improveReport,
+  listChanges,
   listProposals,
   proposalFolder,
   type FactoryImproveReport,
@@ -43,6 +44,7 @@ import {
   type ProposalRecordFields,
 } from "../proposal-record.js";
 import type { Route } from "../routes.js";
+import { changeRow, improveChange } from "./improve-change.js";
 import { improveDetail } from "./improve-detail.js";
 
 /** Quotes a word for a POSIX shell when it needs it, so a copied command is the command. */
@@ -95,7 +97,7 @@ function patternView(
         count: t.count,
       })),
     };
-  // Only a candidate nobody has an open proposal on is worth a session: the same rule the CLI uses.
+  // Only a candidate nobody has an open proposal on is worth a task: the same rule the CLI uses.
   if (p.candidate && open.length === 0)
     view.proposeCommand = `ofs improve --pattern ${p.id} --factory ${quote(factoryName)}`;
   return view;
@@ -197,7 +199,10 @@ async function improve(ctx: UiContext, url: URL): Promise<ImproveResponse> {
     signals: report.signals,
     excluded: report.excluded,
     patterns: report.patterns.map((p) => patternView(p, report, entry.name)),
-    proposals: listProposals(entry, ctx.home.env).map(rowOf).toReversed(),
+    proposals: [
+      ...listProposals(entry, ctx.home.env).map(rowOf),
+      ...listChanges(ctx.home, entry).map((p) => changeRow(ctx, entry, p)),
+    ].toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)),
   };
   if (report.problem !== undefined) response.problem = report.problem;
   // An error of the file system names the file.
@@ -266,8 +271,7 @@ function benchOf(
 
 /** The proposal an address names, with its factory; 404 for one that is not there. */
 function proposalAt(ctx: UiContext, url: URL, id: string) {
-  const entry = pick(ctx, url);
-  if (!entry) throw new HttpError(404, "no factory is registered");
+  const entry = factoryAt(ctx, url);
   if (!PROPOSAL_ID.test(id)) throw new HttpError(404, "not a proposal id");
   const record = listProposals(entry, ctx.home.env).find((p) => p.id === id);
   if (!record) throw new HttpError(404, "no such proposal");
@@ -321,7 +325,19 @@ function improveProposal(
   return response;
 }
 
+/** The factory an address asks for; 404 when none is registered. */
+function factoryAt(ctx: UiContext, url: URL): RegisteredFactory {
+  const entry = pick(ctx, url);
+  if (!entry) throw new HttpError(404, "no factory is registered");
+  return entry;
+}
+
 export const routes: Route[] = [
+  {
+    pattern: /^\/api\/improve\/change\/(?<id>[^/]+)$/,
+    handle: ({ ctx, url, params }) =>
+      improveChange(ctx, factoryAt(ctx, url), params["id"] ?? ""),
+  },
   { pattern: /^\/api\/improve$/, handle: ({ ctx, url }) => improve(ctx, url) },
   {
     pattern: /^\/api\/improve\/proposal\/(?<id>[^/]+)$/,

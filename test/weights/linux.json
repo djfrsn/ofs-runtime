@@ -137,7 +137,6 @@
   "test/improve/loosen-controls.test.ts": 2,
   "test/improve/loosen-reach.test.ts": 1,
   "test/improve/loosen.test.ts": 1,
-  "test/improve/propose.test.ts": 17,
   "test/improve/report.test.ts": 1,
   "test/load/parse.test.ts": 2,
   "test/load/poll.test.ts": 1,

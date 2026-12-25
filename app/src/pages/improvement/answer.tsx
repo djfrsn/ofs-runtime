@@ -1,6 +1,6 @@
 /**
- * The answer to a proposal, beside it. The runtime has one answer of its own, dismissing, which a
- * person gives here; taking the change is the reader's own merge, and sending it back is not built.
+ * The answer to a proposal of an older version, beside it. It has one answer, dismissing, which a
+ * person gives here; taking the change is the reader's own merge, and it cannot be sent back.
  * Who may not dismiss from the page sees why, and the command that does it.
  */
 import { useState } from "react";
@@ -142,7 +142,7 @@ function OpenAnswer(props: {
             label: "Send back",
             content: null,
             disabled: true,
-            hint: "Not built yet",
+            hint: "Not for an older proposal",
           },
           {
             value: "reject",

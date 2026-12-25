@@ -25,7 +25,7 @@ const extension = (ext: Record<string, Json>): Record<string, Json> => {
 /** The gate a setting of the stage names, for the settings whose answer approves what was written. */
 function gateOf(
   stage: Stage,
-  key: "proofPlan" | "proposeCriteria",
+  key: "proofPlan" | "proposeCriteria" | "proposeChange",
 ): Json | undefined {
   const value = extension(stage.ext)[key];
   return isObject(value) ? value["gate"] : undefined;
@@ -61,7 +61,11 @@ function preApprovable(stage: Stage, at: string, file: string): Diagnostic[] {
           where,
         ),
       );
-    for (const key of ["proofPlan", "proposeCriteria"] as const)
+    for (const key of [
+      "proofPlan",
+      "proposeCriteria",
+      "proposeChange",
+    ] as const)
       if (gateOf(stage, key) === gate.name)
         out.push(
           diag(

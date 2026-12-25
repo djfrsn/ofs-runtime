@@ -349,7 +349,7 @@ again on resume, exactly as before.
 A turn runs for as long as the agent keeps working. Each turn carries its limits
 to the driver: a stage turn those of its stage (`x-ofs.turn`, with
 `stallSeconds` and `maxSeconds`), every other turn — an edge choice, a gate
-decision, a judge, an improvement proposal — the factory's
+decision, a judge — the factory's
 (`x-ofs.defaults.turn`). A stage's value wins over the factory default, key by
 key, and that over the built-in default (stall 1800 s, no maximum). What the
 limits mean is in [`harness.md`](harness.md); what happens after a cut is
@@ -428,7 +428,9 @@ folder of its own (285), empty or with a
 in an empty folder; it may not even read ([cli.md](cli.md#a-title-written-by-a-model)).
 
 A stage that proposes a task's criteria (`x-ofs.proposeCriteria`,
-[review.md](review.md#criteria-the-factory-proposes)) is held to the rules of a read-only stage.
+[review.md](review.md#criteria-the-factory-proposes)) and one that proposes an improvement
+(`x-ofs.proposeChange`, [improve.md](improve.md#the-stage-that-proposes)) are held to the rules of a
+read-only stage.
 
 **`x-ofs.readOnly`** is the general form of this for a stage that works for an
 agent: a stage that plans, reads or judges and whose change belongs to the stage

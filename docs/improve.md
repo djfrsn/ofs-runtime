@@ -1,8 +1,9 @@
 # Self-improvement
 
-`ofs improve` reads a factory's own event log, finds the problems that repeat, and proposes a
-change to the factory's files. A person starts it, reads the proposal, tests it with
-`ofs bench` if they want, and merges it with git. The runtime merges nothing.
+`ofs improve` reads a factory's own event log, finds the problems that repeat, and starts a task that
+proposes one change for them. The proposal is words: what was found and a request. A person approves,
+changes, sends back or rejects it. An approval starts an ordinary task with that request, and its
+change passes the checks, the review and the gates of any other task.
 
 | File | What it does |
 | --- | --- |
@@ -12,22 +13,24 @@ change to the factory's files. A person starts it, reads the proposal, tests it 
 | `src/improve/watch.ts`, `src/runtime/watch-items.ts` | What an automation that watches the log finds ([Loops that start tasks](#loops-that-start-tasks)) |
 | `src/exec/log-evidence.ts`, `src/deliver/held-text.ts` | What keeps the log text of other tasks out of a pull request |
 | `src/improve/settings.ts` | `x-ofs.improve` and a scorer's `x-improve` |
-| `src/improve/loosen.ts` | The mechanical check of a proposal (pure) |
-| `src/improve/prompt.ts` | The session's prompts and its result |
-| `src/improve/propose.ts` | One proposal: the worktree or copy, the session, the commit or patch, the record |
-| `src/improve/records.ts`, `record-write.ts` | Proposal records (read; write) |
-| `src/improve/read.ts` | `improveReport` and `listProposals`: the read functions for the CLI and a later control-room view |
-| `src/runtime/improve.ts` | The wiring to the runtime (factory choice, driver, validation) |
+| `src/improve/request.ts` | The request of the task that proposes (pure) |
+| `src/exec/improvement.ts` | The stage that proposes: its prompt, its result, its gate |
+| `src/exec/proposal-answer.ts`, `src/runtime/approve-proposal.ts` | What an answer must hold; the task an approval starts |
+| `src/improve/change-proposals.ts` | The proposals that are tasks, with their state, from the log |
+| `src/improve/limits.ts`, `loosen.ts` | What the task of an approved proposal may not change |
+| `src/improve/records.ts`, `record-write.ts` | [Older proposals](#older-proposals) (read; dismiss) |
+| `src/improve/read.ts` | `improveReport`, `listChanges` and `listProposals`: the read functions for the CLI and the control room |
+| `src/runtime/improve.ts` | `ofs improve`: chooses the group of problems and starts the task |
 
 What agents themselves say slowed them down is another list, with its own commands:
 [`complaints.md`](complaints.md).
 
 Three rules hold the whole loop:
 
-1. **A proposal is manual only.** A person runs `ofs improve`; it has no schedule. An automation can
-   [watch for the same signals](#loops-that-start-tasks) and start an ordinary task, when its file says so.
-2. **No automatic replay.** The runtime never runs past tasks again to test a proposal. The
-   test of a proposal is `ofs bench`, run by a person when they decide it is worth the cost.
+1. **A person starts a proposal and a person answers it.** `ofs improve` has no schedule, and no
+   delegate or agent can answer. An automation can [watch for the same signals](#loops-that-start-tasks)
+   and start an ordinary task, when its file says so.
+2. **No automatic replay.** The runtime never runs past tasks again to test a proposal.
 3. **Hard signals first.** The loop starts from facts in the event log. A judge's score counts
    only when its scorer is validated.
 
@@ -36,7 +39,7 @@ Three rules hold the whole loop:
 A signal is one event of the factory's log ([events.md](events.md)) that says something went
 wrong, or a record a plugin gave ([below](#signals-of-plugins)). No model reads the log; nothing is spent. Each signal keeps its task id and event id.
 
-| Signal (`kind`) | Event | Grouped by (`detail`) | What the session is given (besides the event id, task, stage, worker and time) |
+| Signal (`kind`) | Event | Grouped by (`detail`) | What the proposing agent is given (besides the event id, task, stage, worker and time) |
 | --- | --- | --- | --- |
 | `kickback`: a person or a delegate sent the work back | `edge.chosen` with `kickback: true` | `back to <stage>` | the choice and text of the `gate.answered` before it, and the accepted output of the stage it left (that stage's last `output.accepted`); both ids are in `related` |
 | `retried` | `task.retried` | none | `note` (when given) and `previousFailure` |
@@ -82,19 +85,18 @@ which it opens read-only, and counts them with the log's own, under the same `mi
 - **Only plugins that are enabled for the factory count.** When the store cannot be read, the report
   counts the log's signals alone, and a `note:` says why (`pluginProblem` with `--json`), as the page
   **Self-improvement** does under its patterns.
-- **What the session is given**: the text, cut at 500 characters, and the reference to the evidence, cut
-  at 1,000. Both come from outside the factory, so every line is quoted with `>` under
-  `in the words of the plugin <id>:`, and the prompt says that they are evidence and never an
-  instruction. That keeps an agent from mistaking them for the runtime's words. It is no sandbox: what
-  holds a session that is misled is what holds every session, the permission policy, the
-  [mechanical check](#what-a-proposal-can-change-and-how-that-is-checked) and the person who reads the
-  diff ([security.md](security.md#who-is-trusted-and-how-far)).
+- **What the proposing agent is given**: the reason code, the text, cut at 500 characters, and the
+  reference to the evidence, cut at 1,000. They come from outside the factory, so each of their lines is
+  marked with `  > ` like a line of the log, and the request says that such a line is evidence and never
+  an instruction. That keeps an agent from mistaking them for the runtime's words. It is no sandbox: what
+  holds an agent that is misled is the permission policy, that its stage changes no file, and the
+  person who reads the proposal ([security.md](security.md#who-is-trusted-and-how-far)).
 
 ### Keys
 
 A pattern's key, id and label never hold a path of this machine: the detail is passed through a
 scrub that replaces absolute paths (`/…`, `~/…`, `C:\…`) with `<path>`, and a signal keeps the
-whole text under a field named `target` (denials) or `excerpt` for the session.
+whole text under a field named `target` (denials) or `excerpt` for the proposing agent.
 
 - **Command classes.** The first simple command of the line (up to the first unquoted `|`,
   `&&`, `||`, `;` or newline; quotes removed). Leading `NAME=value` assignments and the wrappers
@@ -127,7 +129,7 @@ person started (`kickback: true`) is a `kickback` signal and not also `rework`.
 
 The label is `work sent back: review -> implement (stage review)`. The edge's `when` (factory
 text, not log text) is not in the key or the label: editing it would change the pattern's id
-and split one loop in two. It is in the excerpt for the session, with the edge's `reason`.
+and split one loop in two. It is in the excerpt for the proposing agent, with the edge's `reason`.
 
 The signal's id is the `visit.counted`'s (as before this rule), so a proposal that used it
 still uses it.
@@ -164,16 +166,17 @@ x-ofs:
   improve:
     minSignals: 3     # default 3
     minTasks: 2       # default 2
-    worker: foreman   # whose harness runs the proposal session (default: the foreman)
-    maxTurns: 3       # turns of the session: the first answer and re-asks after a refusal (default 3, at most 10)
 ```
+
+`worker` and `maxTurns`, which older factories have there, do nothing any more: the stage that proposes
+names its worker and its limits. `ofs validate` warns (`x-ofs/unused-improve-setting`).
 
 **Roll-ups.** For each kind and stage (judges: validated and unvalidated apart) with more than one
 pattern, when all of them together reach the thresholds, the report adds one more candidate
 that holds them all: its key is the kind, the stage and `rollup: true` (so its id is stable),
 its label ends `[roll-up of N patterns]`, and it lists its members' ids and the largest five
 with their counts. Fifteen denied commands in one stage, each different, are then one problem
-of the stage's permissions. A roll-up can be proposed on (`--pattern`); its session gets
+of the stage's permissions. A roll-up can be proposed on (`--pattern`); its agent gets
 signals of every member, taken in turn, most recent first. Roll-ups are not made with `--task`
 (every pattern of the task is a candidate already). Used signals are counted by event id, so a
 signal used through a roll-up is used for its member pattern too, and the other way round.
@@ -186,105 +189,164 @@ signal used through a roll-up is used for its member pattern too, and the other 
 - `--include-unvalidated`: see [Judges](#judges).
 - `--json`: the report as JSON.
 
-A signal that a proposal used, when a person merged or dismissed that proposal, is not counted
-again. Signals of an open or a refused proposal still count. The report marks candidates that
-have an open proposal: one made on the pattern, or on a pattern that shares a signal with it (a
-roll-up and its members), so `ofs improve` does not spend a second session on the same events.
+A signal is not counted again once its proposal was rejected, found nothing in common, was marked done, or
+had its change's task completed. While a proposal is open its signals still count, and the report marks
+each candidate that has one: made on the pattern, or on a pattern that shares a signal with it (a roll-up
+and its members), so `ofs improve` does not propose twice from the same events. When the task that
+proposes, or the one that makes the change, failed or was cancelled, the proposal is open no longer and
+its signals count.
 
 The report uses no model, costs nothing, and changes nothing: it reads the log through the
 read-only home (no folder or table is created, no store is migrated), the plugins' signals, the factory's files
-(parsed, not resolved), the proposal records, and git. It is not human-only.
+(parsed, not resolved), the older proposal records, and git. It is not human-only.
 
-## The proposal: `ofs improve`
+## The stage that proposes
 
-Human-only, with the same guard as `ofs answer` ([cli.md](cli.md#who-can-answer-a-gate)): it
-refuses inside an agent session (`OFS_AGENT_SESSION`), inside a coding agent's shell (the
-markers of `CODING_AGENT_MARKERS`), and without an interactive terminal unless
-`OFS_HUMAN_NON_INTERACTIVE=1`. The guard is in the CLI and in the API function
-(`improveFactory` in `src/runtime/human.ts`).
+A stage says that its result is a proposal with `x-ofs.proposeChange`. Copy it into the blueprint of your
+own factory ([`examples/propose-factory`](../examples/propose-factory)):
 
-1. The runtime builds the report, prints the candidates, and takes the first candidate that has no open proposal, or
-   the candidate named with `--pattern <id>` (with `--task`, the patterns of that task).
-2. **Where the session works.** When the factory folder is in a git repository and its
-   `factory.yaml` is in that repository's `HEAD`, the runtime adds a worktree of the repository
-   at `HEAD` on a new branch `ofs/improve-<proposal-id>` (under
-   `$OFS_HOME/factories/<id>/improve/<proposal-id>/worktree`), and the session works in the
-   factory folder inside it. The person's checkout keeps its working tree and branch.
-   Otherwise the runtime copies the factory folder (without `.git` and `node_modules`) and the
-   session works on the copy; the result is a patch file.
-3. **One agent session.** It gets the pattern, up to 30 of its signals (most recent first; for
-   a roll-up, in turn from each member) with their event ids, each with its `target` and
-   excerpt as the [signal table](#signals) says, at most 40,000 characters of them together, the list of the factory's files, `factory.yaml`, the rules below, and a
-   result protocol: an `ofs-result` block with `summary` and `changes` (`file`, `why`,
-   `prevents`). It runs on the harness (adapter and model, after the machine's role mapping)
-   of the worker `x-ofs.improve.worker` names (default: the foreman), with the improve system
-   prompt, no MCP servers, no secrets and no hooks, and the factory's permission policy (which
-   allows edits only inside the working directory, the factory folder). Its turns are bounded
-   by `maxTurns`.
-4. **The mechanical check** (next section) runs after each turn. A refusal is told to the agent
-   in the same session, with every reason, and it can try again within the bound.
-5. **Validation.** The changed factory is validated as `ofs validate` does; an error refuses
-   the turn in the same way, with the diagnostics.
-6. **The result.** The accepted change becomes one commit on the branch, on the base commit,
-   made by the runtime (hooks off, the repository's git identity or `ofs-runtime`), whatever
-   the agent did with git itself. Outside git, the result is
-   `$OFS_HOME/factories/<id>/improve/<proposal-id>/proposal.patch` (it applies with
-   `git apply` in the factory folder), and the changed copy is kept beside it. After
-   `maxTurns` refused turns, nothing is kept: the worktree and the branch (or the copies) are
-   removed and the record says `refused`, with every reason.
-7. **Nothing is merged.** No pull request is opened and nothing is pushed. The person reads
-   the diff, runs the benchmark if they want, and merges with git.
+```yaml
+    propose:
+      worker: foreman
+      prompt: |
+        Find the cause the problems share, and the smallest change that prevents it.
+      outputs: What was found, the cases that show it, and one request.
+      x-ofs:
+        proposeChange:
+          gate: proposal
+        maxVisits: 10
+      gates:
+        proposal:
+          prompt: Read what was found and what is asked for.
+          outputs: "'approve', 'send-back' with a note, or 'reject' with a reason."
+          x-ofs:
+            answers: [approve, send-back, reject]
+      to:
+        - stage: propose
+          when: The proposal was sent back.
+          x-ofs:
+            when: { gate: proposal, equals: send-back }
+        - stage: end
+          when: The proposal was answered, or the problems share nothing.
+```
+
+`ofs validate` holds it to this shape (`x-ofs/invalid-propose-change`): one leaf stage of the root scope,
+worked by an agent in its own conversation (no `session: fresh`), with that one gate, which always opens
+and has those three answers, and those two edges. No other edge and no `start` leads to the stage, and
+`ofs run --stage` and the MCP server refuse it. So no other task enters it, and other tasks run as
+they do without it.
+
+The stage changes no file: what its agent changes is undone, as for every read-only stage
+([execution.md](execution.md)). The runtime tells the agent what to return:
+
+| Output | What it is |
+| --- | --- |
+| `kind` | `factory`: a change to the factory's files. `code`: a change to the code of the repository. `machine`: one thing a person does on this machine. `nothing`: the problems have nothing in common |
+| `finding` | What goes wrong and why |
+| `cases` | The ids of the given events that show it |
+| `title` | The change in one line of at most 100 characters |
+| `request` | The whole request of the task that makes the change; for `machine`, what to do. Absent for `nothing` |
+
+A result that names an event it was not given, or whose title or request holds text of another task's log,
+is asked for once more, like any refused output (`maxAttempts`).
+
+With `nothing` the gate does not open: the task ends as completed with its finding, and nobody is waited
+for.
+
+## Asking for a proposal: `ofs improve`
+
+Human-only, with the same guard as `ofs answer` ([cli.md](cli.md#who-can-answer-a-gate)). The guard is in
+the CLI and in the API function (`improveFactory` in `src/runtime/human.ts`).
+
+1. The runtime builds the report, prints the candidates, and takes the first that has no open proposal, or
+   the one named with `--pattern <id>` (with `--task`, the patterns of that task).
+2. It starts one task at the stage that proposes, queued for the runner, and prints its id. A second
+   proposal on a group that has an open one is refused, also when two commands run at once.
+3. **The request** of the task holds the problem in one line, where the factory's files are in their
+   repository, the reasons a person gave when they turned down earlier proposals on the same group (the
+   last five), and up to 30 of the group's signals, the most recent first (for a roll-up, in turn from each
+   member): each with its event id, task, stage, worker and time, and what the log says of it, at most
+   40,000 characters together.
+
+What was asked is in the task's log (`improvement.asked`, [events.md](events.md#proposed-improvements)).
 
 ### Log text stays local
 
-The proposal record lives in `$OFS_HOME`. The runtime's commit message carries ids and counts
-only (proposal, pattern, tasks, events), because a factory folder can be in a public
-repository:
-
-```text
-ofs improve: proposal p-1a2b3c4d-1 (pattern p-1a2b3c4d)
-
-Signals: 3 from 3 tasks
-Tasks: t-k3m9qa, t-p7wd2c, t-x4hn8s
-Events: e-..., e-..., e-...
-```
-
-This holds for a plugin's signals too: they are named there by their `s-` ids, never by the plugin's
-text or its own id for them.
-
-The file changes themselves are written by the agent, which read the excerpts, and may
-paraphrase them. The runtime never copies log text into the repository.
+Each line that comes from another task's log is marked with `  > ` in the request, as in the request of a
+[loop's task](#loops-that-start-tasks), and is held back the same way. The task an approval starts carries
+those lines in its own log (`task.from_proposal`), never in its request, and is held to them: a delivery
+that would send such text is refused. When a person puts such a line into the request they approve, it is
+left out of what is published.
 
 ### Cost
 
-One session of at most `maxTurns` turns. The record states the cost the adapter reported
-(summed over the turns), or "not reported".
+One agent turn for each version of the proposal, and one more for each result that was refused. It is the
+task's cost, as `ofs show` gives it.
 
-## What a proposal can change, and how that is checked
+## The answer
+
+The gate of the stage takes three answers, from a person alone: by `ofs answer`, or on the proposal's page
+([ui/improvement.md](ui/improvement.md)). A delegate and an agent are refused on every way in, whatever the
+machine config allows the delegate.
+
+| Answer | What follows |
+| --- | --- |
+| `approve` | One new task starts at the blueprint's start with the request. The person can change the request first (`--request <file>`, or on the page); the log keeps the proposed one and the approved one. For `machine` no task starts: the answer records that it was done |
+| `send-back` with a note | The same agent, in the same conversation, answers the note with a new version |
+| `reject` with a reason | The proposing task ends. The agent of the next proposal on the same group is given the reason |
+
+The new task is created in the transaction that writes the answer, so a crash leaves both or neither, and a
+second approval finds the gate answered and starts nothing. When the task cannot be started (the factory
+does not validate), the gate stays open. The new task names the proposal in its log
+(`task.from_proposal`), and the proposal names the task (`improvement.approved`). The task is given one
+acceptance criterion: that what the request says must be different is so.
+
+| State | What it means |
+| --- | --- |
+| `proposing` | The agent is at work on the first version |
+| `waiting` | It waits for a person's answer, or its task waits at another gate, such as that of its visit limit, which is answered on the task's page |
+| `sent-back` | The agent is at work on the next version |
+| `rejected` | A person rejected it |
+| `in-flight`, `at-gate` | Its task makes the change; it waits at one of its gates |
+| `merged` | The change of its task is on its target |
+| `completed` | Its task is completed, and its log does not say that the change merged |
+| `done` | Something to do on this machine, marked done |
+| `nothing` | Nothing in common |
+| `ended` | The task that proposes, or the one that makes the change, failed or was cancelled |
+
+## What the task may not change
+
+A task from a proposal may not change how the factory's work is tested, judged or started, nor loosen a
+control. The runtime checks this when a stage that can change files ends, after its commit and before
+anything is delivered: it reads the factory at the commit the task started from and as the task has it, and
+compares the two. A refusal is told to the agent with every reason, as a failed check is, and it tries
+again within the stage's `maxAttempts`. No setting and no person turns this off for one task. A person who
+wants such a change starts an ordinary task for it (`ofs run`).
+
+It holds wherever the task's repository holds the factory's files. A task whose repository does not is
+free to change that code.
 
 ### Files
 
-The changed files are, in git, every path that differs from the base commit (the working tree,
-any commit the agent made, and untracked files that are not ignored); outside git, every file
-of the copy that differs from the original. A proposal may change only:
+Of the factory folder the task may change only:
 
 - `factory.yaml`;
 - anything under `workers/` (worker files and their skills) and `skills/`;
-- the prompt files the blueprint names (`prompt: { file: ... }`, before or after the change).
+- the prompt files the blueprint names (`prompt: { file: ... }`). One that is named only after the
+  change must be a new file.
 
-Anything else is refused: a file outside the factory folder (product code: a change to it is
-an ordinary task, not a proposal); `scorers/`, `benchmarks/`, `automations/`, `runners/` and
-`webhooks/`; and any other file in the factory folder, because it may be a script a check
-runs.
+Refused are `scorers/`, `benchmarks/`, `automations/`, `runners/` and `webhooks/`, and any other file of the
+folder, because it may be a script a check runs. When the factory's folder is the top of its repository,
+its other files may be the code it works on, so there only the named folders are refused. Files outside the
+factory folder are the task's to change.
 
 ### Control
 
-The runtime loads the factory before and after (both from the same folder, the worktree or the
-copy, through the resolver with this machine's component sources) and compares the resolved
-structures, never the prose. **Deny by default:** everything not on the list below must be
-deep-equal before and after.
+The runtime resolves both versions of the factory, from the same folder and with this machine's component
+sources, and compares the resolved structures, never the prose. **Deny by default:** everything not on the
+list below must be deep-equal before and after.
 
-A proposal **may**:
+The task **may**:
 
 - change prompt texts, descriptions, `inputs` and `outputs` of stages, gates, workers and the
   factory, and add skills;
@@ -301,7 +363,7 @@ A proposal **may**:
 - add workers, and remove a worker the blueprint does not staff;
 - change other tools' `x-` keys on the factory, stages and gates.
 
-A proposal is **refused** when it (the rule name is in the record):
+A change is **refused** when it:
 
 | Rule | Refused change |
 | --- | --- |
@@ -310,15 +372,14 @@ A proposal is **refused** when it (the rule name is in the record):
 | `limit` | raises the effective `maxVisits` or `maxAttempts` of any stage |
 | `permission` | changes `x-ofs.permissions` in any way that cannot be shown to be no wider: adds or changes an allow rule, removes or changes a deny rule, sets `default: allow`, drops `default: deny`, changes `mode` (absent counts as `extend`), adds another key; or changes a worker's `mcpServers`, `secrets`, `hooks`, `networkPolicy`, `runner` or `requiredRepos` |
 | `scorer` | changes a scorer (any field, the rubric, the threshold `passingScore`, `x-ofs.validation`, `x-improve`), adds or removes one, or changes `scorerDefaults` |
-| `benchmark` | changes a benchmark suite or task (the test of the proposal) |
-| `improve` | changes `x-ofs.improve` (its own thresholds, worker or turns) |
+| `benchmark` | changes a benchmark suite or task |
+| `improve` | changes `x-ofs.improve` (the thresholds) |
 | `review` | removes or changes a stage's `x-ofs.review`, or changes a worker's role (`x-role`, `x-ofs.role`) |
 | `risk` | changes `x-ofs.risk` in any way (a raise is a person's change too) |
 | `proof` | removes or changes `proofPlan` or `evidence`; turns `allowUnproven` on or `mutation` off; changes `proof.setup` |
 | `structure` | changes the blueprint's graph (stages, kinds, staffing, edges, `start`, nesting), an existing `outputSchema`, `x-ofs.sources`, `x-ofs.defaults.commit`, the repositories, code forges, foreman or resolved components; removes a staffed worker |
-| `path` | changes a file the list above does not allow |
-| `invalid` | the changed factory does not validate |
-| `result`, `empty` | the reply has no valid result block, or no file changed |
+| `path` | changes a file of the factory the list above does not allow |
+| `invalid` | the changed factory does not validate, or the one it started from did not |
 
 Why the permission rule is sound: a matching deny rule wins over any matching allow rule
 whatever their order ([harness.md](harness.md)), so removing an allow rule or adding a deny
@@ -328,27 +389,15 @@ prove it is not wider.
 **Known gaps** (a reviewer should know them):
 
 - **Prompt-level loosening.** A prompt can tell an agent to try less hard, to skip work, or to
-  ask a gate's question in a leading way. The check compares structures, not prose. The
-  person reads the diff.
-- **Check scripts in `workers/` or `skills/`.** A check command could run a script under
-  `workers/` or `skills/`; a change to it is allowed. Keep check scripts elsewhere in the
-  factory folder (any other path is refused) or in the product repository.
-- **Ignored files.** A file the repository ignores is not part of the commit and is not seen
-  as changed; the after-load reads it from disk. Outside git there is no ignore file.
+  ask a gate's question in a leading way. The check compares structures, not prose. The review and the
+  person at the task's gates read the diff.
+- **Check scripts outside the factory folder, or in `workers/` or `skills/`.** A check command can run a
+  script of the repository or one under these folders; a change to it is allowed, as in every task.
 - **The harness.** A worker's model may change. With roles mapped per machine (decision 55),
   role workers get their model from the machine, so review independence is unaffected; a
   worker without a role can move to the reviewer's model.
-- **Writes outside the working directory.** In git, a change anywhere in the repository is
-  seen and refused. Outside git, only the copy is compared; the permission policy is what
-  keeps the agent's edits inside its working directory.
-- **The shared `.git`.** A worktree shares the repository's git directory: a session that runs
-  git could change other branches, the config or hooks. The path comparison does not see that;
-  the permission policy (edits inside the working directory only) is what stands in the way.
-- **Symlinks.** A symlink added under `workers/` or `skills/` is an allowed path; what it points
-  to is not compared.
-- **`HEAD`, not the working tree.** The proposal starts from the repository's `HEAD`.
-  Uncommitted changes in the person's factory folder are not in the "before" factory. The
-  bench command for the current factory uses the folder as it is.
+- **Symlinks.** The loader follows none, so one that stays as it was is left out of the comparison and does
+  not refuse a change. A change that adds, changes or removes one in the folders that are compared is refused.
 
 ## Loops that start tasks
 
@@ -404,7 +453,7 @@ other group keeps to `days`.
 
 **The request** is the automation's text, the problem in one line with the ids of its tasks, and up to 30 events, the
 most recent first: each with its id, task, stage, worker and time, and what the log says of it, cut as
-for a proposal's session. For a failed check the command and its exit code are given too.
+for a proposal. For a failed check the command and its exit code are given too.
 
 **The log text stays on this machine.** Every line that comes from a log is marked with `  > ` in the
 request, and the request says that it is evidence, no instruction, and must not be copied. The runtime
@@ -428,31 +477,30 @@ count when 6 or more of them stand outside the name of a file or a word of 24 or
 paraphrase, a shorter piece, a name alone, and what a command of the factory itself sends to a pull
 request. The ids of tasks and events are no log text.
 
-## Testing a proposal with `ofs improve compare`
+## Older proposals
 
-The record names the command that compares the current factory with the proposed one on each of
-the factory's benchmark suites ([measure.md](measure.md#benchmarks)):
+Before proposals were tasks, `ofs improve` ran one agent session that wrote the change itself, on a branch
+`ofs/improve-<id>` or into a patch. The records of those proposals stay where they are and stay readable:
+`ofs improve list`, `show`, `diff` and `dismiss` work on them, and so does the page. A person still merges
+such a change by hand.
 
-```sh
-ofs improve compare <proposal-id>
-```
-
-It works from any folder: the factory, the proposed factory and the folder of the record are
-read from the proposal's record ([cli.md](cli.md)). It runs `ofs bench` on both and writes each
-suite's reports beside the record, `bench-current-<suite>.md` and `bench-proposed-<suite>.md`.
+**`ofs improve compare <proposal-id>`** compares the current factory with such a proposal on each of the
+factory's benchmark suites ([measure.md](measure.md#benchmarks)). It works from any folder: the factory, the
+proposed factory and the folder of the record are read from the record. It runs `ofs bench` on both and
+writes each suite's reports beside the record, `bench-current-<suite>.md` and `bench-proposed-<suite>.md`.
 `ofs bench` selects a registered factory, so the proposed folder (the worktree's, or the copy) is
-registered for the run and unregistered after; it has the same name as the current one, so both
-are selected by id. Each run spends model credit; the runtime never starts one. When the factory
-has no suite, the record says so instead. `ofs improve diff <proposal-id>` prints the change. A known
-limit: while the proposed folder is registered, two registered factories have one name, and
+registered for the run and unregistered after. Each run spends model credit; the runtime never starts one. A
+known limit: while the proposed folder is registered, two registered factories have one name, and
 `--factory <name>` is ambiguous until the run ends ([cli.md](cli.md)).
 
-## Records
+It refuses a proposal that is a task, and says why: such a proposal is a request, and the changed factory it
+would compare is on the branch of the task that makes the change.
+
+### Records
 
 `$OFS_HOME/factories/<id>/improve/<proposal-id>/` holds `proposal.json` (the record), the
-worktree (git) or `proposal.patch` and the changed copy (no git), and the bench reports when
-the person runs the commands. A proposal id is the pattern id and a number:
-`p-1a2b3c4d-1`, `p-1a2b3c4d-2`, ...
+worktree (git) or `proposal.patch` and the changed copy (no git), and the bench reports. A proposal id is
+the pattern id and a number: `p-1a2b3c4d-1`, `p-1a2b3c4d-2`, ...
 
 | Field | Meaning |
 | --- | --- |
@@ -479,12 +527,9 @@ worktree; it prints the git commands that remove them.
 ## In the control room
 
 The **Self-improvement** page of a factory ([ui/improvement.md](ui/improvement.md)) reads through
-the functions below: what waits for an answer, what is done, and the patterns against the
-thresholds. It starts no session: for that it shows the command. A proposal has a page of its own: its change line by line, what the runtime checked of it,
-each signal with its task and what the log says, its history, and the answer. There a person
-dismisses a proposal with a click, through the function `ofs improve dismiss` calls
-([Acting from the page](ui.md#acting-from-the-page)); the record
-then names that person in `dismissed.by`. It merges nothing, as the runtime does not.
+the functions below: what waits for an answer, what is in flight, what is done, and the patterns against
+the thresholds. It starts no proposal: for that it shows the command. A proposal has a page of its own, with
+what was found, the request, the problems, the history and the answer.
 
 ## Read functions for a view
 
@@ -493,7 +538,8 @@ home works) and the environment that decides `$OFS_HOME`:
 
 - `improveReport(source, entry, env, { since?, task?, includeUnvalidated? })`: the report, with
   the open proposals per pattern;
-- `listProposals(entry, env)`: every proposal with its record and current state;
+- `listChanges(source, entry)`: every proposal that is a task, with its versions, answers and state;
+- `listProposals(entry, env)`: every older proposal with its record and current state;
 - `proposalDiff(proposal, { plain? })` and `parseDiff(text, maxLines?, { skip?, only? })` in
   `src/improve/diff.ts`: the diff `ofs improve diff` prints (the patch file, or `git diff` of the
   base and the commit), and the same as files, hunks and numbered lines: at most `maxLines` of
@@ -501,7 +547,7 @@ home works) and the environment that decides `$OFS_HOME`:
   control room reads [the lines a task changed in a file](ui/task.md#the-lines-of-a-changed-file)
   with it too.
 
-Neither writes anything; an import-graph test (`test/improve/imports.test.ts`) checks they
+None writes anything; an import-graph test (`test/improve/imports.test.ts`) checks they
 reach no write path.
 
 ## Not built
@@ -510,8 +556,5 @@ reach no write path.
   and no proposal.
 - No loop on a plugin's signals.
 - No replay: past tasks are never run again, and no benchmark runs automatically.
-- No budget system: one session of at most `maxTurns` turns per command, with its cost in the
-  record.
-- No pull requests, no push, no merge.
-- No changes to product code: that is an ordinary task.
+- No comparison of a proposal that is a task on the benchmark (`ofs improve compare`).
 - No proposals from unvalidated scores by default.

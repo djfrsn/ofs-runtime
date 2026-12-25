@@ -201,11 +201,13 @@ function aliasProblem(
   return undefined;
 }
 
+const isLink = ({ mode }: TreeFile): boolean => mode === "120000";
+
 /** Why the files cannot be copied as they are; undefined when they can. */
 function treeProblem(files: readonly TreeFile[]): string | undefined {
   const seen = new Map<string, string>();
   for (const f of files) {
-    if (f.mode === "120000")
+    if (isLink(f))
       return `${f.path} is a symbolic link; a factory read from a branch holds plain files only`;
     const parts = f.path.split("/");
     if (
@@ -315,7 +317,7 @@ function offlineHint(offline: boolean): string {
  * The text of `factory.yaml` at `commit`, read from git; undefined when the commit has none.
  * A file the commit has but the repository cannot give (a partial clone offline) is an error.
  */
-async function factoryYamlAt(
+export async function factoryYamlAt(
   at: { repo: string; prefix: string; offline: boolean },
   commit: string,
 ): Promise<string | undefined> {
@@ -360,13 +362,25 @@ async function committedTree(
     throw new FactorySourceError(
       `factory ${entry.name}: cannot find its folder in a git repository`,
     );
-  const at = { ...found, offline };
+  return treeOf({ ...found, offline }, entry.name, commit);
+}
+
+/**
+ * `committedTree` of the factory called `name` in a place of a repository found already. A
+ * symbolic link is refused, or with `links` put there and left out of the files.
+ */
+export async function treeOf(
+  at: CommittedTree["at"],
+  name: string,
+  commit: string,
+  links?: TreeFile[],
+): Promise<CommittedTree> {
   const { prefix } = at;
   const where = prefix === "" ? "the top folder" : prefix;
   const text = await factoryYamlAt(at, commit);
   if (text === undefined)
     throw new FactorySourceError(
-      `factory ${entry.name}: commit ${commit} has no factory.yaml in ${where}`,
+      `factory ${name}: commit ${commit} has no factory.yaml in ${where}`,
     );
   const folders = sourceFolders(text, prefix);
   // A source at the top of the repository (`..` from a folder one down) takes all of it.
@@ -375,16 +389,21 @@ async function committedTree(
       ? []
       : [prefix, ...folders.map((f) => `${f}/`)];
   const listed = await treeFiles(at, commit, paths);
-  const problem = listed.problem ?? treeProblem(listed.files);
+  const files = links ? listed.files.filter((f) => !isLink(f)) : listed.files;
+  links?.push(...listed.files.filter(isLink));
+  const problem = listed.problem ?? treeProblem(files);
   if (problem !== undefined)
     throw new FactorySourceError(
-      `factory ${entry.name}: commit ${commit} cannot be read: ${problem}`,
+      `factory ${name}: commit ${commit} cannot be read: ${problem}`,
     );
-  return { at, files: listed.files };
+  return { at, files };
 }
 
 /** Writes the factory's files at `commit` (listed as `tree`) to `dest`, whole or not at all. */
-async function writeSnapshot(dest: string, tree: CommittedTree): Promise<void> {
+export async function writeSnapshot(
+  dest: string,
+  tree: CommittedTree,
+): Promise<void> {
   const { at, files } = tree;
   const tmp = `${dest}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   try {

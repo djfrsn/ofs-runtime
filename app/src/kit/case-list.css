@@ -35,6 +35,12 @@
   border-radius: var(--ofs-radius-md);
 }
 
+.kit-case-tile,
+.kit-kind {
+  background: var(--ofs-surface-muted);
+  color: var(--ofs-ink-700);
+}
+
 .kit-case-tile[data-kind="factory"],
 .kit-kind[data-kind="factory"] {
   background: var(--ofs-kind-factory-wash);

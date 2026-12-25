@@ -12,6 +12,13 @@ import type { RegisteredFactory } from "../registry/config.js";
 import { viewedSourceFolder } from "../registry/git.js";
 import type { StoreSource } from "../runtime/records.js";
 import {
+  changeProposals,
+  isAbout,
+  isOpenChange,
+  usedByChanges,
+  type ChangeProposal,
+} from "./change-proposals.js";
+import {
   buildReport,
   type ImproveReport,
   type ReportOptions,
@@ -109,6 +116,32 @@ export interface FactoryImproveReport extends ImproveReport {
   pluginProblem?: string;
 }
 
+/**
+ * The open proposals of each pattern, by its id. A pattern has one when it was made on it, or on a
+ * pattern that shares its signals (a roll-up and its members).
+ */
+function openOn(
+  patterns: ImproveReport["patterns"],
+  proposals: readonly ProposalView[],
+  changes: readonly ChangeProposal[],
+): FactoryImproveReport["openProposals"] {
+  const open: FactoryImproveReport["openProposals"] = {};
+  for (const r of proposals) {
+    if (r.current !== "open") continue;
+    const events = new Set(r.pattern.eventIds);
+    for (const p of patterns) {
+      if (p.id === r.pattern.id || p.eventIds.some((id) => events.has(id)))
+        (open[p.id] ??= []).push(r.id);
+    }
+    if (!patterns.some((p) => p.id === r.pattern.id))
+      (open[r.pattern.id] ??= []).push(r.id);
+  }
+  for (const change of changes.filter(isOpenChange))
+    for (const p of patterns)
+      if (isAbout(change, p)) (open[p.id] ??= []).push(change.id);
+  return open;
+}
+
 /** The improve report of one factory. Uses no model and changes nothing. */
 export async function improveReport(
   source: StoreSource,
@@ -129,32 +162,20 @@ export async function improveReport(
   const { pluginSignals } = await import("./plugin-signals.js");
   const ofPlugins = pluginSignals(entry.id, env);
   const proposals = listProposals(entry, env);
+  const changes = listChanges(source, entry);
   const options: ReportOptions = {
     settings: config.settings,
-    used: usedEventIds(proposals),
+    used: new Set([...usedEventIds(proposals), ...usedByChanges(changes)]),
   };
   if (request.since !== undefined) options.since = request.since;
   if (request.task !== undefined) options.task = request.task;
   const report = buildReport([...ofLog, ...ofPlugins.signals], options);
-  const openProposals: Record<string, string[]> = {};
-  // A pattern has an open proposal when one was made on it, or on a pattern that shares its
-  // signals (a roll-up and its members).
-  for (const r of proposals) {
-    if (r.current !== "open") continue;
-    const events = new Set(r.pattern.eventIds);
-    for (const p of report.patterns) {
-      if (p.id === r.pattern.id || p.eventIds.some((id) => events.has(id)))
-        (openProposals[p.id] ??= []).push(r.id);
-    }
-    if (!report.patterns.some((p) => p.id === r.pattern.id))
-      (openProposals[r.pattern.id] ??= []).push(r.id);
-  }
   const out: FactoryImproveReport = {
     ...report,
     factory: { id: entry.id, name: entry.name, path: entry.path },
     improveScorers: config.improveScorers,
     includeUnvalidated: request.includeUnvalidated === true,
-    openProposals,
+    openProposals: openOn(report.patterns, proposals, changes),
   };
   if (config.problem !== undefined) out.problem = config.problem;
   if (ofPlugins.problem !== undefined) out.pluginProblem = ofPlugins.problem;
@@ -185,7 +206,21 @@ export function proposalOf(
   return record === undefined ? undefined : viewProposal(record);
 }
 
-/** The proposals of one factory with their state (open, merged, dismissed, refused), oldest first. */
+/** The proposals of one factory that are tasks, oldest first; none while it has no store. */
+export function listChanges(
+  source: StoreSource,
+  entry: RegisteredFactory,
+): ChangeProposal[] {
+  let store;
+  try {
+    store = source.store(entry);
+  } catch {
+    return [];
+  }
+  return changeProposals(store);
+}
+
+/** The older proposals of one factory, kept as files, with their state (open, merged, dismissed, refused), oldest first. */
 export function listProposals(
   entry: RegisteredFactory,
   env: NodeJS.ProcessEnv,

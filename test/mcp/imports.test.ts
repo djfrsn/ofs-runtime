@@ -42,7 +42,7 @@ const FORBIDDEN = [
   "cli/report-error.ts",
   // Starting and dismissing a factory proposal (`ofs improve`) is human-only too.
   "runtime/improve.ts",
-  "improve/propose.ts",
+  "runtime/approve-proposal.ts",
   "improve/record-write.ts",
   // Dismissing a group of complaints and starting its fix (`ofs complaints`).
   "runtime/complaints.ts",

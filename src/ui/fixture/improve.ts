@@ -6,7 +6,7 @@ import { factoryPaths } from "../../exec/home.js";
 import { rootRunId } from "../../exec/ids.js";
 import { Store } from "../../exec/store.js";
 import type { Pattern } from "../../improve/patterns.js";
-import { benchCommands, commitMessage } from "../../improve/propose.js";
+import { benchCommands } from "../../improve/bench-commands.js";
 import { writeProposal } from "../../improve/record-write.js";
 import { improveReport } from "../../improve/read.js";
 import { proposalDir, type ProposalRecord } from "../../improve/records.js";
@@ -344,7 +344,7 @@ function openProposal(
     `${readFileSync(reviewer, "utf8")}\nWrite what you want changed as one list, not one finding per round.\n`,
   );
   git(worktree, "add", "-A");
-  git(worktree, "commit", "-q", "-m", commitMessage(openId, visitLimit));
+  git(worktree, "commit", "-q", "-m", `Improve proposal ${openId}`);
   const commit = git(worktree, "rev-parse", "HEAD");
   writeProposal(
     stateDir,

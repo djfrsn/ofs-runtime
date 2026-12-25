@@ -1,44 +1,27 @@
 /**
  * The follow-up evals on real logs (the CLI with the scripted fake agent, no model): a review
- * loop is one pattern and the session sees the reviewer's output of each visit; a denied tool
- * call groups by tool and place and its path appears in no pattern; a roll-up can be proposed on
- * and dismissing it uses its members' signals.
+ * loop is one pattern and the proposing agent is given the reviewer's output of each visit; a
+ * denied tool call groups by tool and place and its path appears in no pattern; a roll-up can be
+ * proposed on, with a problem of every member.
  */
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import type { FactoryImproveReport } from "../../src/improve/read.js";
-import type { ProposalRecord } from "../../src/improve/records.js";
-import { cli, fakeDrivers, taskIdFrom, useTemp } from "../runtime/helpers.js";
+import type { Pattern } from "../../src/improve/patterns.js";
+import { casesOf, proposalRequest } from "../../src/improve/request.js";
+import {
+  cli,
+  fakeDrivers,
+  present,
+  taskIdFrom,
+  useTemp,
+} from "../runtime/helpers.js";
 import { LOOP_NAME, loopRules, writeLoopFactory } from "./loop-helpers.js";
 
 const temp = useTemp();
 /** A path planted in a denied tool call: it must reach no pattern id, key or label. */
 const PLANTED = "/planted/abs-ZQ7/agent/tool-results";
 const COMMANDS = ["cat a.txt", "rm -rf b", "sed -n 1p 'c d.txt'"];
-
-const IMPROVE: FakeRule = {
-  kind: "stage",
-  stage: "improve",
-  reply: reply.done(
-    {
-      summary: "Ask the implementer for the error message up front.",
-      changes: [
-        {
-          file: "workers/implementer/worker.md",
-          why: "the reviewer kept asking for it",
-          prevents: "the review loop",
-        },
-      ],
-    },
-    {
-      files: {
-        "workers/implementer/worker.md":
-          "---\ndescription: Implements changes.\n---\nYou implement changes. Always add an error message and a test.\n",
-      },
-    },
-  ),
-};
 
 async function setup(): Promise<{ home: string; tasks: string[] }> {
   const home = temp("home");
@@ -89,22 +72,9 @@ async function report(home: string): Promise<FactoryImproveReport> {
   return JSON.parse(r.out) as FactoryImproveReport;
 }
 
-async function improve(
-  home: string,
-  pattern: string,
-): Promise<{ record: ProposalRecord; prompt: string }> {
-  const drivers = fakeDrivers([IMPROVE]);
-  const r = await cli(
-    ["improve", "--json", "--factory", LOOP_NAME, "--pattern", pattern],
-    { home, driverFactory: drivers.factory },
-  );
-  expect(r.code, r.err).toBe(0);
-  const calls = drivers.calls().filter((c) => c.meta.stage === "improve");
-  return {
-    record: (JSON.parse(r.out) as { proposal: ProposalRecord }).proposal,
-    prompt: calls[0]!.prompt,
-  };
-}
+/** The request of the task that would propose for the pattern. */
+const requestFor = (pattern: Pattern): string =>
+  proposalRequest(pattern, { earlier: [], prefix: "factory/" });
 
 describe("improve on a real loop log", () => {
   it("one pattern per loop, tool denials by tool and place, and a roll-up of the stage", async () => {
@@ -211,62 +181,38 @@ describe("improve on a real loop log", () => {
   });
 });
 
-describe("improve on a real loop log", () => {
-  it("the loop's session gets the reviewer's accepted output of each visit that sent the work back", async () => {
+describe("the request for a proposal on a real loop log", () => {
+  it("holds the reviewer's accepted output of each visit that sent the work back", async () => {
     const { home } = await setup();
-    const loop = (await report(home)).patterns.find(
-      (p) => p.key.kind === "rework",
+    const loop = present(
+      (await report(home)).patterns.find((p) => p.key.kind === "rework"),
+      "the loop",
     );
-    const { record, prompt } = await improve(home, loop!.id);
-    expect(record.state).toBe("open");
-    expect(prompt).toContain(
-      "work sent back: review -> implement (stage review): 4 signals from 3 tasks",
-    );
-    expect(prompt).toContain(
-      `review's accepted output (visit 1): { "approved": false, "findings": "visit 1: the error message is missing" }`,
-    );
-    expect(prompt).toContain(
-      `review's accepted output (visit 2): { "approved": false, "findings": "visit 2: the error message is missing" }`,
-    );
-    expect(prompt).toContain("edge taken: The reviewer asked for changes.");
-    expect(prompt.match(/review's accepted output/g)).toHaveLength(4);
+    const request = requestFor(loop);
+    expect(request).toContain("4 signals from 3 tasks");
+    expect(request).toContain("in `factory/` of its repository");
+    for (const visit of [1, 2])
+      expect(request).toContain(
+        `  > review's accepted output (visit ${visit}): { "approved": false, "findings": "visit ${visit}: the error message is missing" }`,
+      );
+    expect(request).toContain("edge taken: The reviewer asked for changes.");
+    expect(request.match(/review's accepted output/g)).toHaveLength(4);
   });
 
-  it("a roll-up can be proposed on; the session sees every member; dismissing it uses the members too", async () => {
+  it("holds a problem of every member of a roll-up, and each is a case", async () => {
     const { home } = await setup();
-    const roll = (await report(home)).patterns.find((p) => p.rollup);
-    const { record, prompt } = await improve(home, roll!.id);
-    expect(record.pattern).toMatchObject({
-      id: roll?.id,
-      why: "rollup",
-      count: 9,
-    });
-    expect(record.pattern.rollup?.members).toHaveLength(5);
-    for (const c of COMMANDS) expect(prompt).toContain(`target: ${c}`);
-    expect(prompt).toContain(`target: Read ${PLANTED}/r0x9q.txt (1 - 5000)`);
-    expect(prompt).toContain("This is a roll-up of 5 patterns");
-    // While it is open its members count as having a proposal: the next pick is the loop, not a member.
-    const open = await report(home);
-    for (const id of record.pattern.rollup?.members ?? [])
-      expect(open.openProposals[id]).toEqual([record.id]);
-    const next = fakeDrivers([IMPROVE]);
-    const picked = await cli(["improve", "--json", "--factory", LOOP_NAME], {
-      home,
-      driverFactory: next.factory,
-    });
-    expect(
-      (JSON.parse(picked.out) as { proposal: ProposalRecord }).proposal.pattern
-        .key.kind,
-    ).toBe("rework");
-    expect(
-      (
-        await cli(["improve", "dismiss", record.id, "--factory", LOOP_NAME], {
-          home,
-        })
-      ).code,
-    ).toBe(0);
-    const after = await report(home);
-    expect(after.excluded.used).toBe(9);
-    expect(after.patterns.map((p) => p.key.kind)).toEqual(["rework"]);
+    const roll = present(
+      (await report(home)).patterns.find((p) => p.rollup),
+      "the roll-up",
+    );
+    expect(roll.rollup?.members).toHaveLength(5);
+    const request = requestFor(roll);
+    for (const c of COMMANDS) expect(request).toContain(`  > ${c}`);
+    expect(request).toContain(`  > Read ${PLANTED}/r0x9q.txt (1 - 5000)`);
+    const cases = casesOf(roll);
+    expect(cases.map((c) => c.event).toSorted()).toEqual(
+      roll.eventIds.toSorted(),
+    );
+    expect(JSON.stringify(cases)).not.toContain("/planted");
   });
 });

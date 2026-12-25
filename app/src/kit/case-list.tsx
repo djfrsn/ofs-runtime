@@ -12,11 +12,15 @@ import { FactLine } from "./page-head.tsx";
 import { Badge, StatusPill } from "./pill.tsx";
 import type { State } from "./state-mark.tsx";
 
-/** What a case changes. There is one kind today: the factory's own files. */
-export type CaseKind = "factory";
+/** What a case changes: the factory's files, a repository's code, this machine, or nothing. */
+export type CaseKind = "factory" | "code" | "machine" | "nothing" | "unknown";
 
 const KINDS = {
   factory: { icon: "definition", word: "Factory" },
+  code: { icon: "code", word: "Code" },
+  machine: { icon: "hand", word: "This machine" },
+  nothing: { icon: "less", word: "No change" },
+  unknown: { icon: "help", word: "Not known yet" },
 } satisfies Record<CaseKind, { icon: IconName; word: string }>;
 
 /** The kind of a case as a small badge, in the colour of its tile. */

@@ -32,7 +32,12 @@ export interface GateAnswer {
   readonly send: (answer: Omit<AnswerBody, "gate">) => void;
 }
 
-export function useGateAnswer(gate: OpenGateData, task: TaskData): GateAnswer {
+export function useGateAnswer(
+  gate: Pick<OpenGateData, "id">,
+  task: Pick<TaskData, "id"> & {
+    readonly factory: Pick<TaskData["factory"], "id">;
+  },
+): GateAnswer {
   const { ask, send } = useServices();
   const client = useQueryClient();
   const toast = useToast();
@@ -54,6 +59,7 @@ export function useGateAnswer(gate: OpenGateData, task: TaskData): GateAnswer {
       // The stream says so too; where it is down, this is what shows the answer.
       return Promise.all([
         client.invalidateQueries({ queryKey: ["task", task.id] }),
+        client.invalidateQueries({ queryKey: ["improvement", factory] }),
         client.invalidateQueries({ queryKey: ["overview"] }),
       ]);
     },
@@ -72,6 +78,7 @@ export function useGateAnswer(gate: OpenGateData, task: TaskData): GateAnswer {
       return Promise.all([
         client.invalidateQueries({ queryKey: ["gate-rights", gate.id] }),
         client.invalidateQueries({ queryKey: ["task", task.id] }),
+        client.invalidateQueries({ queryKey: ["improvement", factory] }),
       ]);
     },
   });

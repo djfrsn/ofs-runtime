@@ -1,19 +1,17 @@
-/** Factory-file rules of the improve settings, on the expanded factory (shared workers count). */
+/** What `ofs validate` says of improve settings that no longer do anything (docs/improve.md). */
 import { diag } from "../load/codes.js";
 import type { Diagnostic, EffectiveFactory } from "../model/types.js";
-import { improveSettings } from "./settings.js";
+import { fieldsOf } from "../numbers/payload.js";
 
 export function checkImproveRules(factory: EffectiveFactory): Diagnostic[] {
-  const worker = improveSettings(factory.ext).worker;
-  if (worker === undefined || worker in factory.workers) return [];
-  return [
-    diag(
-      "x-ofs/unknown-improve-worker",
-      `x-ofs.improve.worker names ${JSON.stringify(worker)}, which is not a worker of this factory`,
-      {
-        file: "factory.yaml",
-        pointer: "/x-ofs/improve/worker",
-      },
-    ),
-  ];
+  const improve = fieldsOf(fieldsOf(factory.ext["x-ofs"])["improve"]);
+  return ["worker", "maxTurns"]
+    .filter((key) => improve[key] !== undefined)
+    .map((key) =>
+      diag(
+        "x-ofs/unused-improve-setting",
+        `x-ofs.improve.${key} does nothing any more: the stage with x-ofs.proposeChange names its worker and its limits; remove it`,
+        { file: "factory.yaml", pointer: `/x-ofs/improve/${key}` },
+      ),
+    );
 }

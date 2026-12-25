@@ -2,6 +2,7 @@
  * A proposal by its id alone, from any folder: the registered factories are asked in turn, since
  * a proposal's id is made from its pattern's and says nothing of its factory. Reads only.
  */
+import { TASK_ID_PATTERN } from "../exec/ids.js";
 import { readConfig, type RegisteredFactory } from "../registry/config.js";
 import { findFactory } from "../registry/registry.js";
 import { proposalFolder, proposalOf } from "./read.js";
@@ -27,6 +28,10 @@ export function findProposal(
   env: NodeJS.ProcessEnv,
   factory?: string,
 ): FoundProposal {
+  if (TASK_ID_PATTERN.test(id))
+    throw new ImproveError(
+      `proposal ${id} is a task, which holds no change of its own: the task its approval started makes it (ofs improve show ${id}), and its branch is what a comparison would need`,
+    );
   if (!PROPOSAL_ID.test(id))
     throw new ImproveError(
       `not a proposal id: ${JSON.stringify(id)} (ofs improve list shows them)`,

@@ -47,6 +47,12 @@ function dataOf<T>(event: Event, schema: z.ZodType<T>): T | undefined {
 
 const ENDED = new Set(["task.completed", "task.failed", "task.cancelled"]);
 
+/** Whether an event can change a proposal: its own, a gate's of a task of one, or a task's end. */
+const ofProposals = (type: string) =>
+  ENDED.has(type) ||
+  type.startsWith("improvement.") ||
+  type.startsWith("gate.");
+
 /** What an event of a task makes stale. */
 function keysOfEvent(event: z.infer<typeof Append>): LiveKey[] {
   const { factoryId: factory, taskId, type } = event;
@@ -57,8 +63,7 @@ function keysOfEvent(event: z.infer<typeof Append>): LiveKey[] {
   // A task that is cancelled or that ends takes its open gates with it.
   if (type.startsWith("gate.") || type.startsWith("task."))
     keys.push({ factory, kind: "gates" });
-  // No event tells of a proposal; the tasks it is made from are the nearest there is.
-  if (ENDED.has(type)) keys.push({ factory, kind: "proposals" });
+  if (ofProposals(type)) keys.push({ factory, kind: "proposals" });
   return keys;
 }
 

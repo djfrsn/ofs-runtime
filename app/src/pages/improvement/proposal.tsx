@@ -1,5 +1,5 @@
 /**
- * One proposal on a page of its own: what the agent found, the changes it made line by line, what
+ * One proposal of an older version on a page of its own: what the agent found, the changes it made line by line, what
  * was checked of them, the signals behind them, and beside those the answer and its history.
  */
 import { useQuery } from "@tanstack/react-query";
@@ -20,7 +20,7 @@ import { useServices } from "../../shell/services.ts";
 import { Answer } from "./answer.tsx";
 import { Checks, Compare, TheChange } from "./change.tsx";
 import { Signals } from "./evidence.tsx";
-import { History, NotBuiltMerged, NotBuiltOpen } from "./history.tsx";
+import { History, NotBuiltMerged } from "./history.tsx";
 import { detailQuery, type ProposalData, proposalQuery } from "./reads.ts";
 import { evidenceText, nameOf, stateOf, titleOf } from "./words.ts";
 
@@ -149,7 +149,7 @@ function Standing({
         parted
         before={
           <>
-            <CaseStatus {...stateOf(proposal.state)} />
+            <CaseStatus {...stateOf(proposal)} />
             <KindBadge kind="factory" />
           </>
         }
@@ -224,7 +224,6 @@ export function ProposalPage(props: {
         {where.kind !== "none" && <Checks data={data} />}
         <Signals data={data} detail={detail} factory={factory} />
         <Compare data={data} detail={detail} />
-        {state === "open" && <NotBuiltOpen />}
         {state === "merged" && <NotBuiltMerged />}
       </WithAside>
     </Stack>

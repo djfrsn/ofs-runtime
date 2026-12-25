@@ -124,6 +124,8 @@ export const AnswerBody = z
       .max(200)
       .optional(),
     addCriteria: z.array(z.string().max(8000)).max(200).optional(),
+    /** With the approval of a proposed improvement: the request of its task, changed by the person. */
+    request: z.string().max(100_000).optional(),
   })
   .refine(
     (body) =>
@@ -139,6 +141,8 @@ export type AnswerBody = z.infer<typeof AnswerBody>;
 /** What the server says of an answer it recorded. */
 export const Answered = z.object({
   gate: z.object({ id: z.string(), taskId: z.string() }),
+  /** The task an approved improvement started. */
+  started: z.string().optional(),
   /** Whether a runner is alive to take the task on; without one it waits for `ofs start`. */
   runnerAlive: z.boolean(),
 });

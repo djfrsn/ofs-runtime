@@ -276,7 +276,8 @@ import {
   stageToPlanAgain,
   stageEvidence,
 } from "../proof/hooks.js";
-import { proposesCriteria } from "../load/xofs-read-only.js";
+import { changeGate, proposesCriteria } from "../load/xofs-read-only.js";
+import type * as ChangeHooks from "./improvement.js";
 import type * as ProposalHooks from "./proposal.js";
 import { workerRole } from "../review/roles.js";
 
@@ -361,6 +362,14 @@ export interface ExecutorOptions {
   freshDigest?: () => Promise<string>;
   /** The machine's default adapter, which the judge of a gate's policy runs on (docs/autonomy.md). */
   defaultHarnessType?: string | undefined;
+  /**
+   * Why the committed change of a task that came from a proposal is one it may not make
+   * (`src/improve/limits.ts`); undefined for a change it may, and for every other task.
+   */
+  changeLimits?: (
+    events: readonly OfsEvent[],
+    workspace: PreparedWorkspace,
+  ) => Promise<string | undefined>;
 }
 
 /** How the process that runs a task ends the run from outside (`ofs stop`, docs/cli.md). */
@@ -778,11 +787,15 @@ export class Executor {
    * loads nothing for it and runs as before.
    */
   private proposal: typeof ProposalHooks | undefined;
+  /** The same for a stage that proposes an improvement (`improvement.ts`). */
+  private change: typeof ChangeHooks | undefined;
 
   private async loadProposal(): Promise<void> {
     const root = Object.values(this.factory.blueprint?.root.stages ?? {});
     if (this.proposal === undefined && root.some(proposesCriteria))
       this.proposal = await import("./proposal.js");
+    if (this.change === undefined && root.some((s) => changeGate(s)))
+      this.change = await import("./improvement.js");
   }
 
   // -------------------------------------------------------------------------
@@ -2450,7 +2463,7 @@ export class Executor {
     // Proof: agent-supplied evidence is logged as ignored; a plan stage's plan must be valid.
     const proof = checkStageOutputs(this.factory, stage, outputs, phase, ctx);
     const judgedEvents = [...asked.events, ...proof.events];
-    const unfit = proof.reject ?? this.unfitProposal(stage, outputs);
+    const unfit = proof.reject ?? this.unfitProposal(rs, stage, outputs);
     if (unfit !== undefined)
       return this.refuse(rs, pos, {
         ...refused,
@@ -2571,14 +2584,23 @@ export class Executor {
     return commit;
   }
 
-  /** Why a proposing stage's list is not one the task can take (`proposal.ts`); else undefined. */
-  private unfitProposal(stage: Stage, outputs: Json): string | undefined {
-    return this.proposal?.proposalProblem(this.factory, stage, outputs);
+  /** Why a proposing stage's outputs are not ones the task can take; else undefined. */
+  private unfitProposal(
+    { task }: RunState,
+    stage: Stage,
+    outputs: Json,
+  ): string | undefined {
+    return (
+      this.proposal?.proposalProblem(this.factory, stage, outputs) ??
+      this.change?.changeProblem(this.store, task.id, stage, outputs)
+    );
   }
 
   /** What a proposing stage's turn is told after the stage's own prompt; "" for any other stage. */
   private proposalBrief(stage: Stage, visit: number): string {
-    return this.proposal?.proposalPrompt(this.factory, stage, visit) ?? "";
+    const criteria =
+      this.proposal?.proposalPrompt(this.factory, stage, visit) ?? "";
+    return criteria + (this.change?.changePrompt(stage, visit) ?? "");
   }
 
   /**
@@ -2989,7 +3011,8 @@ export class Executor {
       };
     const planGate =
       refuseGateRequest(stage, declared.name) ??
-      this.proposal?.refuseProposalGate(stage, declared.name);
+      this.proposal?.refuseProposalGate(stage, declared.name) ??
+      this.change?.refuseChangeGate(stage, declared.name);
     if (planGate !== undefined) return { refused: planGate };
     const gateId = this.store.newGateId();
     const gs = gateSettings(stage, declared);
@@ -3487,19 +3510,7 @@ export class Executor {
     const { stage, visit, attempt, outputs, requested, events } = accepted;
     const ctx = this.stageContext(rs.task.id, pos, stage, visit);
     const committed = await this.commitWork(rs, stage, visit, ctx);
-    // Proof: an evidence stage proves the approved plan on the committed work before it ends.
-    const evidence = await stageEvidence({
-      factory: this.factory,
-      store: this.store,
-      taskId: rs.task.id,
-      stage,
-      visit,
-      attempt,
-      workspace: rs.workspace,
-      commands: this.commands,
-      env: this.ownEnv(rs, stage),
-      context: ctx,
-    });
+    const evidence = await this.evidenceOf(rs, stage, { visit, attempt }, ctx);
     if (evidence.fatal !== undefined)
       return this.fail(pos, pos, evidence.fatal, [...events, ...committed]);
     if (evidence.failed !== undefined) {
@@ -3595,7 +3606,10 @@ export class Executor {
       stage: stage.name,
       visit,
       index: 0,
-      skip: requested,
+      skip: [
+        ...requested,
+        ...(this.change?.gateNotNeeded(stage, outputs) ?? []),
+      ],
       attempt: 1,
     });
     return {
@@ -3627,7 +3641,46 @@ export class Executor {
     };
   }
 
-  /** `criteria.proposed` of a stage that proposes the task's criteria, naming its worker's role. */
+  /**
+   * What the committed work of a stage is held to before the stage ends: the limits of a task that
+   * came from a proposal (docs/improve.md), then the proof of an evidence stage.
+   */
+  private async evidenceOf(
+    rs: RunState,
+    stage: Stage,
+    { visit, attempt }: { visit: number; attempt: number },
+    context: EventContext,
+  ): ReturnType<typeof stageEvidence> {
+    const { task, workspace } = rs;
+    const reason = this.isHeldToLimits(task.id, stage)
+      ? await this.options.changeLimits?.(this.store.events(task.id), workspace)
+      : undefined;
+    if (reason !== undefined)
+      return { events: [], failed: { reason, details: "" } };
+    return stageEvidence({
+      factory: this.factory,
+      store: this.store,
+      taskId: task.id,
+      stage,
+      visit,
+      attempt,
+      workspace,
+      commands: this.commands,
+      env: this.ownEnv(rs, stage),
+      context,
+    });
+  }
+
+  /** Whether the task came from a proposal and the stage is one whose agent can change files. */
+  private isHeldToLimits(taskId: string, stage: Stage): boolean {
+    if (stage.kind !== "leaf" || runSettings(stage) !== undefined) return false;
+    const from = this.store.eventsOf(taskId, ["task.from_proposal"]);
+    if (from.length === 0) return false;
+    const { readOnly, review } = this.settings(stage);
+    return readOnly !== true && review === undefined;
+  }
+
+  /** What a proposing stage proposed: criteria, naming its worker's role, or an improvement. */
   private proposed(
     taskId: string,
     stage: Stage,
@@ -3635,6 +3688,8 @@ export class Executor {
     outputs: Json,
     ctx: EventContext,
   ): NewEvent[] {
+    const change = this.change?.changeRecorded(stage, visit, outputs, ctx);
+    if (change !== undefined && change.length > 0) return change;
     if (this.proposal === undefined || stage.kind !== "leaf") return [];
     const role = workerRole(this.worker(stage.worker, taskId));
     const at = { store: this.store, taskId, visit, role };
@@ -3871,6 +3926,7 @@ export class Executor {
             stage,
             gate,
           ) ??
+          this.change?.changeGatePrompt(this.store, rs.task.id, stage, gate) ??
           gate.prompt,
       ),
       expectedOutputs: gate.outputs,

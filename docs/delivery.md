@@ -667,7 +667,7 @@ names the cause and what to do. `deliver.failed` carries the cause as one word:
 | `push-failed`, `gh-failed` | Anything else `git` or `gh` reported |
 | `bad-outputs` | The stage's outputs do not hold the parts of the description |
 | `bad-key-functions` | A key function the stage named is not in the delivered commit; the message names each one |
-| `log-text` | The task was started by a loop, and its description, a commit message or a line its commits add holds text of another task's log; the message names the line ([improve.md](improve.md#loops-that-start-tasks)) |
+| `log-text` | The task was started by a loop, proposes an improvement or came from such a proposal, and its description, a commit message or a line its commits add holds text of another task's log; the message names the line ([improve.md](improve.md#loops-that-start-tasks)) |
 | `unknown-identity` | The stage names an identity (`x-ofs.deliver.as`) this machine does not declare; the message names it and the file to declare it in |
 | `identity-failed` | The identity is declared and its source gave no token: the variable is not set, the program failed, the key file cannot be read or does not parse, or the forge refused the installation token |
 

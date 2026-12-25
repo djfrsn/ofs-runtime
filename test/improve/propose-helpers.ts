@@ -1,21 +1,26 @@
 /**
- * What the evals of `ofs improve` share: a registered factory with a benchmark suite and three
- * tasks that each failed a check once, the scripted agent's work, and one `ofs improve` run.
+ * What the tests of older proposals share: a registered factory with a benchmark suite and three
+ * tasks that each failed a check once, the scripted agent's work, and a proposal as a version
+ * before the stage `propose` left one: a record, and a branch or a patch with the change.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { expect } from "vitest";
-import {
-  reply,
-  type FakeReply,
-  type FakeRule,
-} from "../../src/exec/fake-agent.js";
+import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
+import { benchCommands } from "../../src/improve/bench-commands.js";
+import { improveReport, proposalFolder } from "../../src/improve/read.js";
+import { writeProposal } from "../../src/improve/record-write.js";
+import type { ProposalRecord } from "../../src/improve/records.js";
+import { readConfig } from "../../src/registry/config.js";
+import { openReadHome } from "../../src/runtime/read.js";
 import { nodeCheck } from "../helpers/node-check.js";
 import { copyGitFixture } from "../helpers/repo-template.js";
 import {
   cli,
   fakeDrivers,
   gitIn,
+  personEnv,
+  present,
   taskIdFrom,
   writeFactory,
   type useTemp,
@@ -25,16 +30,16 @@ import {
 const FILE_EXISTS = nodeCheck("require('fs').existsSync('change.txt')");
 
 export const NAME = "imp-factory";
-export const MARKER = "ZEBRA-MARKER-7f3k";
+const MARKER = "ZEBRA-MARKER-7f3k";
 
 export function writeE2EFactory(
   dir: string,
-  options: { suite?: boolean; maxTurns?: number } = {},
+  options: { suite?: boolean } = {},
 ): string {
   writeFactory(dir, {
     name: NAME,
     repositories: [],
-    factoryExtra: `x-ofs:\n  improve:\n    minSignals: 3\n    minTasks: 2\n${options.maxTurns !== undefined ? `    maxTurns: ${options.maxTurns}\n` : ""}`,
+    factoryExtra: `x-ofs:\n  improve:\n    minSignals: 3\n    minTasks: 2\n`,
   });
   const write = (rel: string, text: string) => {
     mkdirSync(join(dir, rel, ".."), { recursive: true });
@@ -88,35 +93,8 @@ export const WORK: FakeRule[] = [
   },
 ];
 
-export const GOOD_PROMPT =
+const GOOD_PROMPT =
   "---\ndescription: Implements changes.\n---\nYou implement changes. Before you finish, write change.txt and check that it exists.\n";
-
-export function proposalReply(
-  extra: Omit<FakeReply, "result"> = {},
-): FakeReply {
-  return reply.done(
-    {
-      summary: "Tell the implementer to write change.txt before finishing.",
-      changes: [
-        {
-          file: "workers/implementer/worker.md",
-          why: "the prompt asks for the file",
-          prevents: "the change-file check failing on the first attempt",
-        },
-      ],
-    },
-    extra,
-  );
-}
-
-export const GOOD: FakeRule = {
-  kind: "stage",
-  stage: "improve",
-  reply: proposalReply({
-    files: { "workers/implementer/worker.md": GOOD_PROMPT },
-    usage: { costUsd: 0.0125, inputTokens: 100, outputTokens: 20 },
-  }),
-};
 
 export interface Setup {
   home: string;
@@ -128,13 +106,13 @@ export interface Setup {
 /** A registered factory (in `repo/factory`, committed, or a plain folder) and three tasks with a failed check each. */
 export async function setupIn(
   temp: ReturnType<typeof useTemp>,
-  options: { git?: boolean; suite?: boolean; maxTurns?: number } = {},
+  options: { git?: boolean; suite?: boolean } = {},
 ): Promise<Setup> {
   const home = temp("home");
   let repo: string | undefined;
   let factory: string;
   if (options.git !== false) {
-    const scenario = `improve-propose/${options.suite !== false}/${options.maxTurns ?? "default"}`;
+    const scenario = `improve-propose/${options.suite !== false}`;
     repo = copyGitFixture(temp("repo"), scenario, (seed) => {
       gitIn(seed, "init", "-q", "-b", "main");
       writeE2EFactory(join(seed, "factory"), options);
@@ -160,4 +138,107 @@ export async function setupIn(
   const s: Setup = { home, factory, tasks };
   if (repo !== undefined) s.repo = repo;
   return s;
+}
+
+const WORKER = "workers/implementer/worker.md";
+
+/** The change of the proposal, on a branch of its own or as a patch beside the record. */
+function changeOf(
+  s: Setup,
+  folder: string,
+  id: string,
+): Pick<ProposalRecord, "mode" | "git" | "patch"> {
+  if (s.repo === undefined) {
+    const patch = {
+      file: join(folder, "proposal.patch"),
+      copy: join(folder, "factory"),
+    };
+    mkdirSync(folder, { recursive: true });
+    cpSync(s.factory, patch.copy, { recursive: true });
+    writeFileSync(join(patch.copy, WORKER), GOOD_PROMPT);
+    writeFileSync(
+      patch.file,
+      `diff --git a/${WORKER} b/${WORKER}\n--- a/${WORKER}\n+++ b/${WORKER}\n@@ -4 +4 @@\n-You implement changes.\n+You implement changes. Before you finish, write change.txt and check that it exists.\n`,
+    );
+    return { mode: "patch", patch };
+  }
+  const branch = `ofs/improve-${id}`;
+  const worktree = join(folder, "worktree");
+  const base = gitIn(s.repo, "rev-parse", "HEAD");
+  mkdirSync(folder, { recursive: true });
+  gitIn(s.repo, "worktree", "add", "-q", "-b", branch, worktree, base);
+  const proposedFactory = join(worktree, "factory");
+  writeFileSync(join(proposedFactory, WORKER), GOOD_PROMPT);
+  gitIn(worktree, "commit", "-q", "-am", `Improve proposal ${id}`);
+  return {
+    mode: "git",
+    git: {
+      repository: s.repo,
+      factoryDir: "factory",
+      branch,
+      base,
+      commit: gitIn(worktree, "rev-parse", "HEAD"),
+      worktree,
+      proposedFactory,
+    },
+  };
+}
+
+/** An open proposal of an earlier version on the failed checks of the three tasks. */
+export async function writeOldProposal(s: Setup): Promise<ProposalRecord> {
+  const env = personEnv({ OFS_HOME: s.home });
+  const entry = present(readConfig(env).factories[0], "the factory");
+  const home = openReadHome({ env });
+  try {
+    const report = await improveReport(home, entry, env);
+    const p = present(
+      report.patterns.find((one) => one.candidate),
+      "a candidate",
+    );
+    const id = `${p.id}-1`;
+    const folder = proposalFolder(entry, env, id);
+    const record: ProposalRecord = {
+      schemaVersion: 1,
+      id,
+      factory: { id: entry.id, name: entry.name },
+      createdAt: "2026-03-05T10:00:00.000Z",
+      by: "human",
+      channel: "cli",
+      interactive: true,
+      state: "open",
+      pattern: {
+        id: p.id,
+        key: p.key,
+        label: p.label,
+        count: p.count,
+        taskIds: p.taskIds,
+        eventIds: p.eventIds,
+        why: "threshold",
+        signals: p.signals,
+      },
+      session: {
+        worker: "foreman",
+        adapter: "claude-code",
+        model: "test-model",
+        maxTurns: 3,
+      },
+      turns: [{ turn: 1 }],
+      cost: { reported: true, costUsd: 0.0125, text: "$0.0125" },
+      ...changeOf(s, folder, id),
+      files: [WORKER],
+      summary: "Tell the implementer to write change.txt before finishing.",
+      changes: [
+        {
+          file: WORKER,
+          why: "the prompt asks for the file",
+          prevents: "the change-file check failing on the first attempt",
+        },
+      ],
+      bench: benchCommands(id, ["core"]),
+    };
+    writeProposal(dirname(dirname(folder)), record);
+    return record;
+  } finally {
+    home.close();
+  }
 }

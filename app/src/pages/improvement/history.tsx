@@ -1,27 +1,23 @@
 /**
- * What happened to a proposal, newest first, as its record says it; and the cards of the design
- * the runtime keeps no record for, each in its place and off.
+ * What happened to a proposal of an older version, newest first, as its record says it; and the card
+ * of the design the runtime keeps no record for, in its place and off.
  */
-import type { ReactNode } from "react";
 import { Button } from "../../kit/button.tsx";
 import { Section, Words } from "../../kit/card.tsx";
-import { Checkbox } from "../../kit/choice.tsx";
 import { agoText } from "../../kit/format.ts";
-import { NotBuiltButton } from "../../kit/gate-card.tsx";
-import { Row, Stack } from "../../kit/layout.tsx";
 import { type Step, StepList } from "../../kit/steps.tsx";
 import { Text } from "../../kit/text.tsx";
 import { Tooltip } from "../../kit/tooltip.tsx";
 import type { DetailData, ProposalData } from "./reads.ts";
 import { many } from "./words.ts";
 
-const ago = (at: string, now: string) => {
+export const ago = (at: string, now: string) => {
   if (at === "") return "time not recorded";
   const text = agoText(at, now);
   return /^\d/.test(text) ? `${text} ago` : text;
 };
 
-const parts = (...all: (string | false | undefined)[]) =>
+export const parts = (...all: (string | false | undefined)[]) =>
   all
     .filter((one) => one !== false && one !== undefined && one !== "")
     .join(" · ");
@@ -108,7 +104,6 @@ const NotBuilt = (props: {
   readonly button: string;
   readonly about: string;
   readonly why: string;
-  readonly children?: ReactNode;
 }) => (
   <Section
     title={props.title}
@@ -123,44 +118,7 @@ const NotBuilt = (props: {
       </Tooltip>
     }
     foot={<Text look="note" text={`Not built yet. ${props.why}`} />}
-  >
-    {props.children}
-  </Section>
-);
-
-/** For a proposal that waits: the request it came from, and the tasks its merge would hold. */
-export const NotBuiltOpen = () => (
-  <>
-    <NotBuilt
-      title="Request"
-      button="Open the request"
-      about="that a person approved before the change was made"
-      why="A proposal is started by a command and makes its change in one session: no request is approved before it."
-    />
-    <NotBuilt
-      title="Tasks the merge holds"
-      button="Send back to the task"
-      about="that makes the change"
-      why="The runtime merges nothing and starts no task for a proposal, so it holds none while a change is taken."
-    >
-      <Words>
-        <Stack gap="snug">
-          <Checkbox
-            label="Move the held tasks onto the new definition after merging"
-            disabled
-          />
-          <Row gap="small">
-            <NotBuiltButton
-              look="primary"
-              text="Merge"
-              about="the proposal's change"
-            />
-            <NotBuiltButton text="Reject" about="while tasks are held" />
-          </Row>
-        </Stack>
-      </Words>
-    </NotBuilt>
-  </>
+  />
 );
 
 /** For a proposal that was merged: what was measured before and after. */

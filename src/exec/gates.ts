@@ -20,22 +20,25 @@ import {
 } from "./rework-criteria.js";
 import { ITERATE, RUN_TO_GATE, targetRefusal } from "./run-to.js";
 import { behindRefusal } from "./run-to-ahead.js";
+import { proposalRefusal } from "./proposal-answer.js";
 import { TERMINAL_STATUSES, type GateRecord, type Store } from "./store.js";
 
-type GateAnswerErrorCode =
+export type GateAnswerErrorCode =
   | "unknown-gate"
   | "already-answered"
   | "invalid-choice"
   | "empty-answer"
   | "task-closed"
   | "criteria-refused"
-  | "target-refused";
+  | "target-refused"
+  | "proposal-refused";
 
 /** Mistakes in the command, like an invalid file: no answer was refused, so none is logged. */
 const NOT_LOGGED: readonly GateAnswerErrorCode[] = [
   "unknown-gate",
   "criteria-refused",
   "target-refused",
+  "proposal-refused",
 ];
 
 export class GateAnswerError extends Error {
@@ -69,6 +72,8 @@ export interface GateAnswerInput {
   actor?: Actor | undefined;
   /** How far the task runs from this answer on: one of the `targets` the gate was opened with. */
   to?: string;
+  /** The task an approved improvement started, written with the answer (`approve-proposal.ts`). */
+  started?: Omit<PayloadMap["improvement.approved"], "gateId">;
 }
 
 /**
@@ -82,12 +87,24 @@ export function answerGate(
   input: GateAnswerInput,
   answeredBy: string,
 ): GateRecord {
+  return logged(store, gateId, input, answeredBy, () =>
+    writeAnswer(store, gateId, input, answeredBy),
+  );
+}
+
+/** Runs `act`. A refused answer is still a human intervention: it is logged, outside of `act`. */
+function logged<T>(
+  store: Store,
+  gateId: string,
+  input: GateAnswerInput,
+  by: string,
+  act: () => T,
+): T {
   try {
-    return writeAnswer(store, gateId, input, answeredBy);
+    return act();
   } catch (error) {
-    // A refused answer is still a human intervention: log it (outside the rolled-back transaction).
     if (error instanceof GateAnswerError && !NOT_LOGGED.includes(error.code))
-      logRejection(store, gateId, input, answeredBy, error);
+      logRejection(store, gateId, input, by, error);
     throw error;
   }
 }
@@ -173,6 +190,12 @@ function openGate(store: Store, gateId: string): GateRecord {
   return gate;
 }
 
+/** Throws what is wrong with an answer at the gate of a proposed improvement (docs/improve.md). */
+function refuseUnfitProposal(...asked: Parameters<typeof proposalRefusal>) {
+  const refused = proposalRefusal(...asked);
+  if (refused !== undefined) throw new GateAnswerError(...refused);
+}
+
 /** Checks an answer against the gate and its task; throws the GateAnswerError that refuses it. */
 function validAnswer(
   store: Store,
@@ -197,6 +220,11 @@ function validAnswer(
   } else if (choice === undefined && text === undefined) {
     throw new GateAnswerError("empty-answer", `gate ${gateId} needs an answer`);
   }
+  refuseUnfitProposal(store, gate, {
+    choice,
+    text,
+    started: input.started !== undefined,
+  });
   if (gate.gate === RUN_TO_GATE && choice === ITERATE && text === undefined)
     throw new GateAnswerError(
       "empty-answer",
@@ -253,6 +281,21 @@ function criteriaOfAnswer(
   return edited;
 }
 
+/**
+ * Refuses an answer that could not be written now, and logs the refusal: for an answer that starts
+ * a task before it is written.
+ */
+export function checkAnswer(
+  store: Store,
+  gateId: string,
+  input: GateAnswerInput,
+  answeredBy: string,
+): void {
+  logged(store, gateId, input, answeredBy, () =>
+    validAnswer(store, gateId, input),
+  );
+}
+
 function writeAnswer(
   store: Store,
   gateId: string,
@@ -289,11 +332,12 @@ function writeAnswer(
       input.onCriteria?.(after);
     }
     noteActor(payload, input.actor);
-    store.append(
-      gate.taskId,
-      [newEvent("gate.answered", payload)],
-      openedContext(store, gate),
-    );
+    const events = [newEvent("gate.answered", payload)];
+    if (input.started !== undefined)
+      events.push(
+        newEvent("improvement.approved", { gateId, ...input.started }),
+      );
+    store.append(gate.taskId, events, openedContext(store, gate));
     const answered = store.getGate(gateId);
     if (!answered)
       throw new GateAnswerError(

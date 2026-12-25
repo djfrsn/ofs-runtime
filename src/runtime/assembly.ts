@@ -1,9 +1,14 @@
 /** Dependencies loaded when the runtime assembles a validated factory. */
+import type { ExecutorOptions } from "../exec/executor.js";
 import type { WorkGate } from "../exec/work.js";
 import type { ForgeFetch } from "../identity/forge.js";
 import type { Identities } from "../identity/tokens.js";
 import { machineIdentities } from "../identity/machine.js";
-import type { MachineConfig } from "../registry/config.js";
+import {
+  componentSourceOptions,
+  type MachineConfig,
+  type RegisteredFactory,
+} from "../registry/config.js";
 import type { AdapterConfig } from "../harness/adapters.js";
 import { keepingOut } from "../harness/factory-policy.js";
 import type { PermissionPolicy } from "../harness/permissions.js";
@@ -73,10 +78,11 @@ function work(
   };
 }
 
-/** What a factory's runtime takes from the machine itself: its identities and its work pool. */
+/** What a factory's runtime takes from the machine itself: its identities, work pool and harness. */
 interface MachineParts {
   identities: Identities;
   work: WorkGate;
+  defaultHarnessType: string;
 }
 
 export function ofMachine(
@@ -88,5 +94,25 @@ export function ofMachine(
   return {
     identities: machineIdentities(config, env, forge),
     work: work(env, config, timing),
+    defaultHarnessType: config.defaultHarness,
+  };
+}
+
+/** What the task of an approved proposal may not change, loaded when such a task is checked. */
+export function changeLimitsOf(
+  entry: RegisteredFactory,
+  config: MachineConfig,
+  env: NodeJS.ProcessEnv,
+): NonNullable<ExecutorOptions["changeLimits"]> {
+  return async (events, workspace) => {
+    const { changeRefused } = await import("../improve/limits.js");
+    const { validateFactory } = await import("../load/index.js");
+    const validate = (root: string) =>
+      validateFactory(root, {
+        defaultHarnessType: config.defaultHarness,
+        ...componentSourceOptions(config, env),
+        offline: false,
+      });
+    return changeRefused({ entry, validate }, events, workspace);
   };
 }

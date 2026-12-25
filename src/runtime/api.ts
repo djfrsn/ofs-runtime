@@ -7,14 +7,13 @@
  * in `human.ts`, which this module does not import, so an MCP server built on this API cannot
  * reach them.
  */
-import { deliveryEntryRefusal, deliveryToolRefusal } from "../deliver/entry.js";
+import { deliveryToolRefusal } from "../deliver/entry.js";
 import { resolveOnto, type OntoAsk } from "../deliver/onto.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { ticketKeyProblem } from "../deliver/tracker.js";
 import type { DocumentCandidate } from "../documents/attach.js";
 import { criteriaRefusal } from "../exec/criteria.js";
 import { effortProblem, type TaskEffort } from "../exec/effort.js";
-import { proposingStage } from "../load/xofs-read-only.js";
 import {
   startName,
   taskNameProblem,
@@ -52,6 +51,7 @@ import {
 } from "./records.js";
 import { chooseFactory } from "./choose-factory.js";
 import { type CausedBy, causeOf } from "./cause.js";
+import { entryStageOf, refuseEntry } from "./entry-stage.js";
 import { earlierWith, type EarlierTask } from "./earlier.js";
 import { lastSeq, runTask, type RunHooks, type TaskOutcome } from "./run.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
@@ -185,6 +185,11 @@ export interface StartOptions extends RunHooks {
    */
   onCreated?: (taskId: string) => void;
   /**
+   * Start at the stage that proposes an improvement (`x-ofs.proposeChange`), which no other start
+   * may name. Only `ofs improve` sets it (`improve.ts`).
+   */
+  proposesChange?: true;
+  /**
    * The branch of a task for an item the poll claimed (`claimedBranchName`), in place of the
    * usual `ofs/<key>-<task id>`. Never given by a person or an agent.
    */
@@ -317,20 +322,8 @@ function ontoFor(
  * rule, and a request without acceptance criteria in a factory that requires them.
  */
 function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
-  if (options.entryStage !== undefined) {
-    const stages = stageNames(prepared.effective);
-    if (!stages.includes(options.entryStage)) {
-      throw new LookupError(
-        `${options.entryStage} is not a stage of ${prepared.entry.name}; stages: ${stages.join(", ")}`,
-      );
-    }
-    // A task cannot be steered past the review or the gate that guards a delivery (decision 296).
-    const refused = deliveryEntryRefusal(
-      prepared.effective,
-      options.entryStage,
-    );
-    if (refused !== undefined) throw new LookupError(refused);
-  }
+  if (options.entryStage !== undefined)
+    refuseEntry(prepared, options.entryStage, stageNames(prepared.effective));
   // A key is checked before it can reach an address of the tracker, a branch name or a command
   // that names a task, and before the task exists: a task with a key nothing may link to would
   // carry it to every later delivery.
@@ -351,28 +344,11 @@ function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
   if (effort !== undefined) throw new LookupError(`effort: ${effort}`);
   // Here, on the one path every request takes (`ofs run`, `start_task`), so each is refused in
   // the same words. A benchmark trial creates its task from a suite and is not a request.
-  const criteria = criteriaRefusal(prepared.effective, options.criteria);
+  const criteria =
+    options.proposesChange === true
+      ? undefined
+      : criteriaRefusal(prepared.effective, options.criteria);
   if (criteria !== undefined) throw new LookupError(criteria);
-}
-
-/**
- * The stage the task enters at: the one asked for (`--stage`), or, for a request without
- * criteria in a factory that has them proposed (`x-ofs.request.criteria: proposed`), the stage
- * that proposes them. Such a request cannot be steered past that stage: it would run with no
- * criteria and nobody asked for any.
- */
-function entryStageOf(
-  prepared: FactoryRuntime,
-  options: StartOptions,
-): string | undefined {
-  const { entryStage: asked, criteria = [] } = options;
-  const proposing =
-    criteria.length > 0 ? undefined : proposingStage(prepared.effective);
-  if (proposing !== undefined && asked !== undefined && asked !== proposing)
-    throw new LookupError(
-      `${prepared.entry.name} has acceptance criteria proposed for a request without them (x-ofs.request.criteria: proposed), and that starts at stage ${proposing}, not at ${asked}: give the criteria with \`ofs run --criteria <file>\` (or start_task's \`criteria\`), or leave the stage out`,
-    );
-  return proposing ?? asked;
 }
 
 /** A factory that delivers needs `gh` before its task exists (774). */

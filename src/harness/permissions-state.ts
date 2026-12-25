@@ -27,10 +27,10 @@ const END = "['\"]?(?![\\w-])";
 const CANCEL_RETRY = `${PROGRAM}${GAP}(?:cancel|retry|accept|say)${END}`;
 /**
  * `ofs improve`, `ofs improve dismiss` and `ofs improve compare` start or dismiss a proposal or
- * run its benchmark. `ofs improve --report`, `ofs improve list` and `ofs improve diff` only read
- * (docs/cli.md) and stay allowed; `dismiss` and `compare` are denied whatever follows them.
+ * run its benchmark. `ofs improve --report`, `ofs improve list`, `ofs improve show` and
+ * `ofs improve diff` only read (docs/cli.md) and stay allowed; `dismiss` and `compare` are denied whatever follows them.
  */
-const IMPROVE = `${PROGRAM}${GAP}improve${END}(?:\\s+['"]?(?:dismiss|compare)${END}|(?!\\s+['"]?(?:list|diff)${END})(?![^;&|\\n]*\\s['"]?--report${END}))`;
+const IMPROVE = `${PROGRAM}${GAP}improve${END}(?:\\s+['"]?(?:dismiss|compare)${END}|(?!\\s+['"]?(?:list|show|diff)${END})(?![^;&|\\n]*\\s['"]?--report${END}))`;
 
 /**
  * `ofs complaints dismiss` and `ofs complaints fix`: a person decides about a group of complaints

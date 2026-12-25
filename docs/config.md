@@ -475,7 +475,7 @@ commands that choose a factory (`ofs tasks`, `ofs show`, …) and `ofs doctor --
 branch as last fetched, without fetching; in a partial clone they fetch no missing file either
 (`GIT_NO_LAZY_FETCH`), and a file the clone does not hold yet is reported; `ofs doctor
 --offline` validates the factory without fetching a git component source either. `ofs improve`
-reads its settings and scorers from the same source as the worker it runs, and `ofs improve
+reads its settings and scorers from the same source as the task it starts, and `ofs improve
 --report` from the copy the control room reads. The control room fetches nothing and copies nothing: its map and its overview read the
 copy of the commit the branch names as last fetched, and report a commit not copied yet (a task
 created on it, or `ofs register`, copies it).

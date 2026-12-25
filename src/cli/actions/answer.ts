@@ -1,4 +1,6 @@
 /** The work of `ofs answer`; `src/cli/commands/answer.ts` declares the command. */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import type { Actor } from "../../exec/actor.js";
 import { answererText } from "../../exec/answerer.js";
 import {
@@ -9,7 +11,7 @@ import { runsToText } from "../../exec/run-to.js";
 import { delegateActor } from "../../runtime/actor.js";
 import { runtimeProcessAlive } from "../../runtime/api.js";
 import { answerGateAsDelegate } from "../../runtime/delegate.js";
-import { answerGate } from "../../runtime/human.js";
+import { giveAnswer, type HumanAnswer } from "../../runtime/human.js";
 import type { GateSummary } from "../../runtime/records.js";
 import type { Runtime } from "../../runtime/runtime.js";
 import type { CliContext, CliIO } from "../context.js";
@@ -19,8 +21,8 @@ import { continueHere } from "../continue.js";
 import { humanTerminal } from "../human-terminal.js";
 import { json, taskName, withRuntime, type NamedTask } from "../shared.js";
 
-/** The choice, the text and the new criteria of an answer, as `answerGate` takes them. */
-type GateAnswer = Parameters<typeof answerGate>[2];
+/** The choice, the text and the new criteria of an answer, as `giveAnswer` takes them. */
+type GateAnswer = HumanAnswer;
 
 /**
  * After a human action (answer, retry): continue the task here unless `--no-run`, or unless a
@@ -62,6 +64,8 @@ export interface AnswerOptions {
   changeCriterion?: string[];
   /** How far the task runs from this answer on: `next`, a checkpoint or `pull-request`. */
   to?: string;
+  /** `--request <file>`: the request of the task an approved improvement starts. */
+  request?: string;
   run: boolean;
   json?: boolean;
   /** `--as <delegate>`: answer as a delegate this machine declares, not as a person. */
@@ -72,23 +76,24 @@ export interface AnswerOptions {
  * Records the answer: as a person through the human channel, or as the delegate `--as` names,
  * which does not go through that channel at all (`src/runtime/delegate.ts`, docs/cli.md).
  */
-function recordAnswer(
+async function recordAnswer(
   context: CliContext,
   runtime: Runtime,
   gateId: string,
   answer: GateAnswer,
   opts: AnswerOptions,
-): GateSummary {
+): Promise<{ gate: GateSummary; started?: string }> {
   const interactive =
     context.options.interactive ?? process.stdin.isTTY === true;
   if (opts.as === undefined) {
     const terminal = humanTerminal(context, runtime, "answer a gate");
-    return answerGate(runtime, gateId, answer, terminal);
+    return giveAnswer(runtime, gateId, answer, terminal);
   }
-  return answerGateAsDelegate(runtime, gateId, answer, {
+  const gate = answerGateAsDelegate(runtime, gateId, answer, {
     delegate: opts.as,
     interactive,
   });
+  return { gate };
 }
 
 /**
@@ -148,6 +153,23 @@ function readCriteriaFlags(
   return undefined;
 }
 
+/** Puts the request the file of `--request` holds onto the answer, or says why it cannot. */
+function readRequest(
+  runtime: Runtime,
+  { request, as }: AnswerOptions,
+  answer: GateAnswer,
+): string | undefined {
+  if (request === undefined) return undefined;
+  if (as !== undefined)
+    return "--request does not go with --as: only a person approves a proposed improvement";
+  try {
+    answer.request = readFileSync(resolve(runtime.cwd, request), "utf8");
+    return undefined;
+  } catch {
+    return `--request ${request}: no such file, or it cannot be read`;
+  }
+}
+
 export function answerAction(
   context: CliContext,
   gateId: string,
@@ -160,19 +182,26 @@ export function answerAction(
     if (choice !== undefined) answer.choice = choice;
     if (opts.text !== undefined) answer.text = opts.text;
     if (opts.to !== undefined) answer.to = opts.to;
-    const problem = readCriteriaFlags(runtime, io, opts, answer);
+    const problem =
+      readRequest(runtime, opts, answer) ??
+      readCriteriaFlags(runtime, io, opts, answer);
     if (problem !== undefined) {
       io.stderr(`error: ${problem}\n`);
       return EXIT.usage;
     }
-    const gate = recordAnswer(context, runtime, gateId, answer, opts);
+    const recorded = await recordAnswer(context, runtime, gateId, answer, opts);
+    const { gate, started } = recorded;
     if (opts.json && !opts.run) {
-      json(io, { gate });
+      json(io, recorded);
       return EXIT.ok;
     }
     if (!opts.json)
       io.stdout(
         `answered gate ${gate.gate} (${gate.id}) of ${taskName(gate.taskId, gate.ticket)} in ${gate.factory.name}${gate.delegate === undefined ? "" : ` as ${answererText(gate.answeredBy ?? "", gate.delegate)}`}${runsToText(opts.to)}\n`,
+      );
+    if (!opts.json && started !== undefined)
+      io.stdout(
+        `started task ${started}, which makes the change (ofs resume ${started} runs it when no runner is on)\n`,
       );
     const actor = opts.as === undefined ? undefined : delegateActor(opts.as);
     return continueAfter(

@@ -1,6 +1,6 @@
 /**
- * Dismissing a proposal from the control room (`POST /api/act/improve/dismiss`), over a home in
- * which `ofs improve` made the proposal with the scripted agent: the record it leaves is the one
+ * Dismissing a proposal from the control room (`POST /api/act/improve/dismiss`), over a home with
+ * a proposal of an earlier version: the record it leaves is the one
  * `ofs improve dismiss` leaves, a person's alone, and every refusal says why and gives the command.
  * The rules every act is held to before its body is read are in `act-refused.test.ts`.
  */

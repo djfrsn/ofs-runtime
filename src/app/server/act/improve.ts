@@ -5,8 +5,8 @@
  * Only a person dismisses a proposal: the command has no delegate (docs/cli.md), so a delegate's
  * session is refused here as it is at a terminal. The record says who the request's identity is.
  *
- * Nothing else of the loop is an act of the page: taking a proposal's change is a merge with git,
- * which the runtime never does, and starting one runs an agent session.
+ * This is for a proposal of an older version: one that is a task is answered at its gate
+ * (`answer.ts`). Taking an older one's change is a merge with git, which the runtime never does.
  */
 import type { Acts } from "../../act.js";
 import type { DismissBody, Dismissed } from "../../act-improve.js";

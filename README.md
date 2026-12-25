@@ -462,13 +462,12 @@ sent back, retries and cancels, failed checks, refused outputs, rework, denied p
 failures, and failing scores of validated judges that opt in) into patterns; a pattern with 3
 signals from 2 tasks is a candidate. No model, no cost.
 
-`ofs improve` (a person, in their own terminal) runs one agent session that changes the
-factory's prompts and settings on a branch `ofs/improve-<id>` in a worktree. The runtime
-compares the resolved factory before and after and refuses a change that removes or weakens a
-gate, a check, a limit, a permission, a scorer, review or proof, tells the agent why, and lets
-it try again. The result is one commit and a record with the exact `ofs bench` commands that
-compare the current and the proposed factory. Nothing is merged, scheduled or replayed:
-[`docs/improve.md`](docs/improve.md).
+`ofs improve` (a person, in their own terminal) starts a task that reads such a pattern, changes
+nothing, and proposes one change in words. A person approves it, changes the request, sends it back or
+rejects it. An approval starts an ordinary task with that request, which goes through the checks, the review
+and the gates of every task. The runtime refuses, in such a task, a change to a scorer, a benchmark or an
+automation, and one that removes or weakens a gate, a check, a limit, a permission, review or proof, and
+tells the agent why: [`docs/improve.md`](docs/improve.md).
 
 An agent whose work is done may also say what slowed it down: a flaky test, a slow script, a document
 that is wrong. `ofs complaints` lists these, similar ones as one group, and a person starts a task

@@ -12,11 +12,9 @@ import {
   scrubPaths,
   toolLocation,
 } from "../../src/improve/index.js";
-import {
-  firstPrompt,
-  promptSignals,
-  signalText,
-} from "../../src/improve/prompt.js";
+import { promptSignals } from "../../src/improve/prompt.js";
+import { proposalRequest } from "../../src/improve/request.js";
+import { evidenceLines } from "../../src/improve/watch.js";
 import type { SignalOptions } from "../../src/improve/signals.js";
 import { commandClass as sharedCommandClass } from "../../src/model/commands.js";
 import type { JsonObject } from "../../src/model/types.js";
@@ -421,22 +419,15 @@ describe("command denials: the class of a command, and roll-ups", () => {
     expect(afterCat.patterns.find((p) => p.rollup)?.count).toBe(14);
   });
 
-  it("the session gets signals of every member, taken in turn, with each command's text", () => {
+  it("the proposing agent gets signals of every member, taken in turn, with each command's text", () => {
     const roll = buildReport(
       extractSignals(log(), OPTS),
       SETTINGS,
     ).patterns.find((p) => p.rollup)!;
     const shown = promptSignals(roll);
     expect(new Set(shown.map((s) => s.detail)).size).toBe(13);
-    const prompt = firstPrompt({
-      factoryName: "f",
-      pattern: roll,
-      files: ["factory.yaml"],
-      factoryYaml: "name: f\n",
-      maxTurns: 3,
-    });
-    for (const [, c] of commands) expect(prompt).toContain(`target: ${c}`);
-    expect(prompt).toContain("This is a roll-up of 13 patterns");
+    const request = proposalRequest(roll, { earlier: [], prefix: undefined });
+    for (const [, c] of commands) expect(request).toContain(`  > ${c}`);
     // More signals than the prompt shows: every member still appears.
     const many = Array.from({ length: 40 }, (_, i) =>
       deniedCommand(`t-${i % 2 ? "aaaaaa" : "bbbbbb"}`, "cat x"),
@@ -620,9 +611,9 @@ describe("a review loop: one pattern, keyed by the edge that sent the work back"
       [deniedCommand("t-aaaaaa", `cat <<EOF\n${"y".repeat(5000)}\nEOF`)],
       OPTS,
     );
-    const line = signalText(s!, 40_000);
+    const line = evidenceLines([s!]).join("");
     expect(line).toMatch(
-      /target: cat <<EOF[\s\S]*… \[cut: \d+ more characters\]$/,
+      / {2}> cat <<EOF[\s\S]*… \[cut: \d+ more characters\]$/,
     );
     expect(line.length).toBeLessThan(1200);
   });

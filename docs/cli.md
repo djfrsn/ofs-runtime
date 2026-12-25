@@ -1226,6 +1226,10 @@ the old ones, with the gate, the answerer and the time, and `ofs show` lists the
 with `criteriaChange` beside them in `--json`). A later answer with `--criteria` replaces them
 again. A delegate may give it wherever it may give the answer.
 
+**`--request <file>`**, with `approve` at the gate of a proposed improvement
+([`improve.md`](improve.md#the-answer)), gives the task it starts the text of the file as its request, in
+place of the proposed one. The log keeps both. The command prints the task it started.
+
 **An id names one criterion for the whole task.** A paragraph of the file whose text equals a
 criterion in force keeps that criterion's id; equal texts pair up in order. Any other paragraph
 is a new criterion and takes the number after the highest the task has used, so no id is given
@@ -2399,7 +2403,8 @@ candidate; `--since` takes an ISO date or time or `90m`, `12h`, `7d`, `2w`;
 patterns of one kind in one stage reach the thresholds only together, a roll-up candidate holds
 them all and lists the largest with their counts. A loop (a reviewer sending work back) is one
 pattern keyed by the edge, and no pattern id or label holds a path of the machine. Signals
-already used by a proposal a person merged or dismissed are left out. No model, no cost, and
+of a proposal that was answered and is over ([`improve.md`](improve.md#the-report-ofs-improve---report))
+are left out. No model, no cost, and
 it changes nothing (it opens `$OFS_HOME` read-only); anyone may run it.
 
 ```console
@@ -2421,57 +2426,61 @@ other patterns:
   p-0c1d2e3f  2 signals, 2 tasks  permission denied: cat (stage implement, worker implementer)
   p-7a7b7c7d  2 signals, 1 task  permission denied: tool Read, outside the workspace (stage implement, worker implementer)
 
-propose a change (a person, in their own terminal; one agent session): ofs improve --pattern p-5e6f7a8b
+propose a change (a person, in their own terminal; starts a task): ofs improve --pattern p-5e6f7a8b
 ```
 
 ### `ofs improve [--factory F] [--pattern <id>] [--task <id>] [--since <time>] [--include-unvalidated] [--json]`
 
-Proposes a change to the factory's files for one candidate: the first without an open
-proposal, or `--pattern`. One agent session (at most `x-ofs.improve.maxTurns` turns, on the
-harness of `x-ofs.improve.worker`, default the foreman) changes the factory folder in a
-worktree of its git repository, on a branch `ofs/improve-<proposal-id>`, or in a copy when the
-folder is not in git (the result is then a patch file). The runtime refuses a change to a
-file that is not a factory file, a change that loosens control (a gate, check, limit,
-permission, scorer, review, proof, risk or improve setting; checked on the resolved factory,
-see [`improve.md`](improve.md#what-a-proposal-can-change-and-how-that-is-checked)), and an
-invalid factory, and tells the agent why. The result is one commit (its message holds ids
-only) and a record in `$OFS_HOME` with each change, the pattern and event ids behind it, what
-it should prevent, the cost, and the command that compares the current and the proposed factory
-on its benchmark (`ofs improve compare <proposal-id>`, or a note that the factory has no suite). It merges nothing, pushes
-nothing and opens no pull request. Exit 0 when a proposal is open or there is nothing to
-propose, 1 when every turn was refused (nothing is kept), 2 on a usage error. Human only: see
-[Who can answer a gate](#who-can-answer-a-gate); it spends the allowance.
+Starts the task that proposes one change for one candidate: the first without an open proposal, or
+`--pattern`. The task starts at the factory's stage with `x-ofs.proposeChange`
+([`improve.md`](improve.md#the-stage-that-proposes)), with the candidate's problems and what the log says of
+them in its request. It changes no file, and waits at its gate with what it found and one request; approving
+starts the task that makes the change ([The answer](improve.md#the-answer)). The command prints the task and
+ends: the runner takes it, and without one `ofs resume <task>` runs it here. With `--json` it prints
+`{ task, runnerAlive }`, or `{ task: null, reason }` when there is nothing to propose.
+
+Exit 0 when the task was started or there is nothing to propose; not 0 for a factory without such a stage, a
+pattern that is no candidate and one that has an open proposal. Human only: see
+[Who can answer a gate](#who-can-answer-a-gate); the task spends the allowance.
 
 ```console
 $ ofs improve
 candidates of web-factory:
   p-1a2b3c4d  3 signals, 3 tasks  check failed: tests (stage implement, worker implementer)
-candidate p-1a2b3c4d: check failed: tests (stage implement, worker implementer)
-proposal p-1a2b3c4d-1: working on branch ofs/improve-p-1a2b3c4d-1 in /path/to/.ofs/factories/web-factory-3f9a1c2e/improve/p-1a2b3c4d-1/worktree/factory
-  turn 1 of 3
-proposal p-1a2b3c4d-1 is open: Tell the implementer to run the tests before it finishes.
-  branch ofs/improve-p-1a2b3c4d-1 in /path/to/web (commit 4be1c0d2a9f1)
-  read the diff: ofs improve diff p-1a2b3c4d-1
-  ...
-  compare it with the current factory on its benchmark (runs agents and spends allowance; your call):
-    ofs improve compare p-1a2b3c4d-1
+started task t-w4it1n, which proposes one change for p-1a2b3c4d and waits for your answer (ofs improve show t-w4it1n)
+the runner picks it up
 ```
 
 ### `ofs improve list [--factory F] [--json]`
 
-The factory's proposals, oldest first, with their state: `open`, `merged` (its commit is in
-the repository's current branch, read from git), `dismissed` or `refused`. Read-only; anyone
-may run it.
+The factory's proposals, oldest first, each with its id, its state, when it was asked for and what it is
+about. The id of a proposal is the id of its task, and its states are those of
+[`improve.md`](improve.md#the-answer). A proposal of an older version has an id of its own (`p-1a2b3c4d-1`)
+and is `open`, `merged` (its commit is in the repository's current branch, read from git), `dismissed` or
+`refused`. Read-only; anyone may run it.
+
+### `ofs improve show <proposal-id> [--factory F] [--json]`
+
+One proposal of either kind: what was found, what it asks for, the request as approved when a person changed
+it, the answers, the task that makes the change, and while it waits the commands that answer it. Read-only;
+anyone may run it. Without `--factory` it is found from any folder.
 
 ### `ofs improve dismiss <proposal-id> [--reason "..."] [--factory F] [--json]`
 
-Marks an open proposal dismissed, so its signals are not counted again. The branch and the
-worktree are kept (the command prints how to remove them). After applying a patch proposal by
+Rejects a proposal that waits for an answer, as `ofs answer <gate> reject --text "..."` does: `--reason` is
+required, and the agent of the next proposal on the same problems is given it. The task then goes on to its
+end, here when no runner is on.
+
+An older proposal that is open is marked dismissed, with or without a reason. Either way its signals are not
+counted again. The branch and the worktree of an older one are kept (the command prints how to remove them). After applying a patch proposal by
 hand, dismiss it with `--reason applied`. Human only. Without `--factory` the proposal is found
 as `compare` finds it, and when that names no single factory, in the factory of the current
 directory.
 
 ### `ofs improve compare <proposal-id> [--suite <slug>] [--factory F]`
+
+For a proposal of an older version, which holds the changed factory. A proposal that is a task holds a
+request, so there is nothing to compare: the command says so (exit 2).
 
 Runs the benchmark on the factory as it is and on the factory as the proposal would make it, on
 every suite the proposal's record names or on `--suite` alone. It works from any folder: the
@@ -2513,7 +2522,8 @@ written: /path/to/.ofs/factories/web-factory-3f9a1c2e/improve/p-1a2b3c4d-1/bench
 
 ### `ofs improve diff <proposal-id> [--factory F]`
 
-Prints the proposal's change, from any folder: the diff of its one commit against the commit its
+Prints the change of a proposal of an older version, from any folder (the change of a newer one is that of
+its task): the diff of its one commit against the commit its
 branch was cut from, read with git in the repository the record names, or the patch file of a
 proposal whose factory is not in git. The proposal is found as `compare` finds it. Read-only;
 anyone may run it. Exit 2 when there is no such proposal or it kept no change (a refused one).
@@ -2775,7 +2785,8 @@ writes one: no MCP tool and no other agent-facing interface can.
 
 Other commands and the limits of both paths:
 
-`ofs verify`, `ofs document`, `ofs improve --report`, `ofs improve list`, `ofs improve diff` and
+`ofs verify`, `ofs document`, `ofs improve --report`, `ofs improve list`, `ofs improve show`,
+`ofs improve diff` and
 `ofs complaints [<group>]` read and change nothing, so they go through neither path and anyone may run them, inside an agent session or not.
 
 These guards stop a well-behaved agent and accidents. They are **not** a security boundary: a

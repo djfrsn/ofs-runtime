@@ -6,7 +6,6 @@ import {
   PROPOSAL_FILE,
   PROPOSAL_ID,
   readProposal,
-  readProposals,
   proposalState,
   type ProposalRecord,
 } from "./records.js";
@@ -24,20 +23,6 @@ export function writeProposal(
   writeFileSync(tmp, JSON.stringify(record, null, 2) + "\n");
   renameSync(tmp, file);
   return file;
-}
-
-/** The next proposal id of a pattern: `<pattern-id>-<n>`, n one more than any earlier proposal of it. */
-export function nextProposalId(
-  factoryStateDir: string,
-  patternId: string,
-): string {
-  let n = 0;
-  for (const r of readProposals(factoryStateDir)) {
-    if (r.pattern.id !== patternId) continue;
-    const m = /-(\d+)$/.exec(r.id);
-    if (m) n = Math.max(n, Number(m[1]));
-  }
-  return `${patternId}-${n + 1}`;
 }
 
 /**

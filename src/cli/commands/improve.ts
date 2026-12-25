@@ -13,7 +13,8 @@ import { lazyRuntimeMeasureDeps } from "../measure-deps.js";
 
 /**
  * `ofs improve [--report] [--factory F] [--pattern <id>] [--task <task>] [--since <time>] [--include-unvalidated] [--json]`,
- * `ofs improve list [--factory F] [--json]`, `ofs improve dismiss <proposal-id> [--reason "..."] [--factory F] [--json]`.
+ * `ofs improve list [--factory F] [--json]`, `ofs improve show <proposal-id> [--factory F] [--json]`,
+ * `ofs improve dismiss <proposal-id> [--reason "..."] [--factory F] [--json]`.
  * `ofs improve compare <proposal-id> [--suite <slug>] [--factory F]`, `ofs improve diff <proposal-id> [--factory F]`.
  */
 export const improveCommand: CliCommand = {
@@ -21,7 +22,7 @@ export const improveCommand: CliCommand = {
     const improve = program
       .command("improve")
       .description(
-        "Find problems that repeat in a factory's event log and propose a change to its files (a person starts it; --report only reads)",
+        "Find problems that repeat in a factory's event log and start the task that proposes one change for them (a person starts it; --report only reads)",
       )
       .option(
         "--report",
@@ -56,7 +57,7 @@ export const improveCommand: CliCommand = {
     improve
       .command("list")
       .description(
-        "List the factory's proposals with their state (open, merged, dismissed, refused)",
+        "List the factory's proposals with their state (docs/improve.md)",
       )
       .option(
         "--factory <name-or-dir>",
@@ -71,15 +72,38 @@ export const improveCommand: CliCommand = {
       });
 
     improve
-      .command("dismiss")
+      .command("show")
       .description(
-        "Dismiss an open proposal: its signals are not counted again (a person runs it)",
+        "Show one proposal: what was found, what it asks for, the answers and the task that makes the change (reads only)",
       )
       .argument(
         "<proposal-id>",
         "the proposal id, as ofs improve list shows it",
       )
-      .option("--reason <text>", "why, for the record")
+      .option(
+        "--factory <name-or-dir>",
+        "the factory (default: the factory of the current directory)",
+      )
+      .option("--json", "print the proposal as JSON")
+      .action(async (id: string, _own: unknown, command: Command) => {
+        const opts = command.optsWithGlobals<ImproveListFlags>();
+        const { improveShowAction } = await import("../actions/improve.js");
+        await improveShowAction(context, id, opts);
+      });
+
+    improve
+      .command("dismiss")
+      .description(
+        "Dismiss an open proposal: its signals are not counted again; one that waits for an answer is rejected, which needs --reason (a person runs it)",
+      )
+      .argument(
+        "<proposal-id>",
+        "the proposal id, as ofs improve list shows it",
+      )
+      .option(
+        "--reason <text>",
+        "why, for the record and for the next proposal on the same problems",
+      )
       .option(
         "--factory <name-or-dir>",
         "the factory (default: the factory of the current directory)",

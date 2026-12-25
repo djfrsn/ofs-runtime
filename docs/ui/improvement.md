@@ -4,25 +4,28 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/improvement/`](../../app/src/pages/improvement).
 
 The page of one factory at `/<factory>/improvement`, built to the owner's boards: what waits for an
-answer, what is done, and what repeats in the factory's log. It reads `GET /api/improve` and, for one proposal, `GET /api/improve/proposal/<id>`, and one
-route more for a proposal's own page. It changes one thing: a person can dismiss a proposal. The page draws its own head: its title, what the loop does today, and under that a line
-of what is so of it (a person starts each proposal; how many signals were counted in the log, and
-how many plugins gave). Beside the
-title are **Settings**, which is off, and **Run now**, which opens a dialog: the patterns that are
-candidates without a proposal, a checkbox for `--include-unvalidated`, a field for one task
-(`--task`), and the command that starts a proposal as chosen
-(`ofs improve --pattern <id> --factory <name>`). The dialog starts nothing itself.
+answer, what is under way, what is done, and what repeats in the factory's log. A proposal is a task that
+ends at a gate ([`improve.md`](../improve.md#the-stage-that-proposes)); one that an older version made is a
+record with a change on a branch, and has the page it had. The page reads `GET /api/improve` and, for one
+proposal, `GET /api/improve/change/<task>` or, for an older one, `GET /api/improve/proposal/<id>` and its
+`/detail`. A person can answer a proposal, and dismiss an older one. The page draws its own head: its title,
+what the loop does, and under that a line of what is so of it (a person starts each proposal; how many
+signals were counted in the log, and how many plugins gave). Beside the title are **Settings**, which is
+off, and **Run now**, which opens a dialog: the patterns that are candidates without a proposal, a checkbox
+for `--include-unvalidated`, a field for one task (`--task`), and the command that starts a proposal as
+chosen (`ofs improve --pattern <id> --factory <name>`). The dialog starts nothing itself.
 
 In the wide column:
 
-- **To review**, with how many: the proposals a person has not merged or dismissed, newest first.
-  A row has a tile for its kind, the first sentence of what the proposal says (its pattern's label
-  when it said nothing) as the link to its page, its state in words, under it the kind (**Factory**:
-  a change to the factory's files, the one kind there is), how many signals of how many tasks stand
-  behind it and its pattern, then where its change is kept and how long ago it was started; at the
-  end **Review** leads to its page. Ten rows are shown, and a button shows all of them.
-- **In flight**, which is off: the runtime starts no task for a proposal, so none is under way.
-- **Done**, closed until it is opened: the proposals that are merged, dismissed or refused.
+- **To review**, with how many: the proposals that wait for a person, newest first. A row has a tile for its
+  kind, the title of what was proposed (its pattern's label before there is one) as the link to its page, its
+  state in words, under it the kind (**Factory**, **Code**, **This machine**), how many signals of how many
+  tasks stand behind it and its pattern, then how long ago it was started and, for an older one, where its
+  change is kept; at the end **Review** leads to its page. Ten rows are shown, and a button shows all of them.
+- **In flight**: the proposals an agent is at work on, for the first time or on a note, and the approved ones
+  whose task makes the change, with the gate that task waits at.
+- **Done**, closed until it is opened: merged, completed, marked done, rejected, nothing in common, ended
+  without a result, and the older ones that are merged, dismissed or refused.
 
 Beside them:
 
@@ -32,12 +35,39 @@ Beside them:
   rows is the rule that makes a pattern a candidate, under them what was not counted and why,
   also when the signals of plugins cannot be read. A pattern of a plugin's signals names the plugin
   where another names its stage. Five are shown, and a button shows all.
-- **What the loop costs**: the costs the records of this factory's proposals report, added up; a
-  record without a cost makes the sum a lower bound, and the row says so. Reading the log costs
+- **What the loop costs**: what this factory's proposals cost to make, added up, without the tasks that make
+  the changes; a proposal without a cost makes the sum a lower bound, and the row says so. Reading the log costs
   nothing. The cost of benchmarks is recorded nowhere, and its row is off.
 
 A proposal has a page of its own at `/<factory>/improvement/<proposal>`, so it can be sent to
 somebody; the top bar names the page and the proposal, and the page begins with the way back.
+Under its title are its state, its kind, who started it and how and when, and what it is made from. A button
+leads to the task that proposes. In the wide column:
+
+- **Its task**, once an approval started one: the task that makes the change, its stage, and whether it waits
+  at a gate.
+- **What it found**, in the agent's words.
+- **Request**: what is asked of the task, as proposed; once approved, as approved, with the proposed one
+  under it when the person changed it. For something to do on this machine the card is **What to do**, and
+  says that the factory cannot check it.
+- **Tasks with this problem**: the problems the agent was given, each a link to its event in the timeline of
+  its task, with a mark on those it says do not show the finding.
+
+Beside them:
+
+- **Your answer**. **Approve** starts the task; the person can change the request first. For something to do
+  on this machine it is **Done**, which only records it. **Send back** takes a note and **Reject** a reason;
+  neither can be sent without. It is the answer of the task's gate
+  ([Acting from the page](../ui.md#acting-from-the-page)). Whoever may not answer (a delegate, a control room
+  started with `--read-only`) sees **Locked**, the reason and the command. A proposal that waits for no
+  answer says where it stands.
+- **History**, newest first, and what is on record: the ids, the versions, when it was started, the cost.
+
+`GET /api/improve/change/<task>?factory=<id>` answers all of it; its types are in
+`src/ui/server/api/improve-change-types.ts`.
+
+## A proposal of an older version
+
 Under its title are its state, its kind, who started it and how (at a terminal or not) and when,
 and what it is made from. In the wide column:
 
@@ -68,14 +98,14 @@ and what it is made from. In the wide column:
 - **Compare on the benchmark**: the command `ofs improve compare`, which is the reader's to
   start, and, once it was run, when each side of each suite was last compared (the times of the
   two reports beside the record). **Open the comparison** is off.
-- For an open proposal **Request** and **Tasks the merge holds**, and for a merged one **Before
-  and after**: cards of the design the runtime has no record for, in their place and off.
+- For a merged one **Before and after**: a card of the design the runtime has no record for, in its place
+  and off.
 
 Beside them:
 
 - **Your answer**. For an open proposal: **Approve** says that the runtime merges nothing and
   names `ofs improve diff` and the branch to merge with git, with the button **Approve and
-  merge** off; **Send back** is off; **Reject** dismisses the proposal. A person at the page
+  merge** off; **Reject** dismisses the proposal. A person at the page
   writes why, if they wish, and **Reject the proposal** sends it
   ([Acting from the page](../ui.md#acting-from-the-page)); the
   page then reads the proposal and the list again and shows what the record says. Under the
@@ -104,6 +134,8 @@ most 100) with `signalCount`, `turns` and `compare`; its types are in
 `src/ui/server/api/improve-detail-types.ts`. The page stands without it: on a server that does
 not have the route it shows the signals by their ids and the command that prints the change.
 
+## Both
+
 While the pointer or the keyboard is in a list, rows that come or go wait until it leaves, and the
 page says how many changes wait. A number that changes moves nothing. At 1440 wide the cards
 begin 24 under the head, the wide column and the cards beside it are 24 apart and those are 300
@@ -117,33 +149,22 @@ Drawn switched off, with the tooltip "Not built yet" or the words "Not built yet
 | **Settings** | Beside the title | Change the thresholds and the schedule of the loop |
 | **Schedule** | The line under what the page is about | Say when the loop checks by itself: the runtime has no schedule, a person starts each proposal |
 | **Start the proposal** | The dialog of Run now | Start it from the page; today the dialog gives the command |
-| **In flight**, **Open the task** | The wide column | The task that makes a proposal's change: the runtime starts none |
 | **Benchmarks** | What the loop costs | What comparing proposals on the benchmark has cost |
-| **Send back** | A proposal, under "Your answer" | Return it to the loop with a note. Needs: a proposal that can be asked again, with the note in its record |
-| **Approve and merge** | A proposal, under "Your answer" | Merge the change. Needs: a merge by the runtime, with who merged and when in the record |
-| **Merges cleanly** | A proposal, Checks | Say whether the branch merges. Needs: a trial merge, recorded |
-| **Open the comparison** | A proposal, Compare on the benchmark | The two sides case by case. Needs: the ids of the two benchmark runs in the proposal's record |
-| **Request**, **Open the request** | An open proposal | The request a person approved before the change was made. Needs: a proposal that begins as a request, and a task that makes its change |
-| **Tasks the merge holds**, with **Send back to the task**, **Merge**, **Reject** and the checkbox that moves the held tasks | An open proposal | The tasks held while a change is taken, and moving them to it. Needs: which tasks run on which digest of the factory, and a merge by the runtime |
-| **Before and after**, **Open Metrics** | A merged proposal | What was measured before and after the change. Needs: the time or the digest at which the proposal's commit became the factory's definition |
+| **Approve and merge** | An older proposal, under "Your answer" | Merge the change. Needs: a merge by the runtime, with who merged and when in the record |
+| **Merges cleanly** | An older proposal, Checks | Say whether the branch merges. Needs: a trial merge, recorded |
+| **Open the comparison** | An older proposal, Compare on the benchmark | The two sides case by case. Needs: the ids of the two benchmark runs in the proposal's record |
+| **Before and after**, **Open Metrics** | An older proposal that is merged | What was measured before and after the change. Needs: the time or the digest at which the proposal's commit became the factory's definition |
 
 A row of `GET /api/improve` has the field `evidence`,
-`{ signals, tasks }`, how many events and how many different tasks the proposal's changes name. It
+`{ signals, tasks }`, how many events and how many different tasks the proposal is made from. It
 is optional, so an older server's answer is still read; without it the line has the pattern alone.
 
 Not there, because the runtime does not have it. From the board of the page: a schedule, with its
-last check and how many tasks it started today, and the state of the page while the runner is
-stopped (a proposal's session does not go through the runner, so the board's sentence would not
-be true); proposals of other kinds than a change to the factory's files (the local machine, the
-code of a repository); a scorer's verdict on each failed task, whether a scorer is validated, and
-the mark of thin evidence; a task that carries out a proposal, and so its stage and the link to
-it; the costs of judging and of improvement tasks over thirty days. From the boards of a
-proposal: a PIN that unlocks the answer (the control room has none: who may act is decided by
-who started its server, and the locked answer gives the reason and the command); a proposal to
-the code of a repository, with its task in flight, and a note about the local machine with
-**Mark done** (the runtime has the one kind, a change to the factory's files, so no state of
-the page has a place for them: they need a kind in the proposal's record, and for the first a
-task the proposal starts). What the page shows in place of the rest is said above. Removed with this page's earlier form:
+last check and how many tasks it started today; a scorer's verdict on each failed task, whether a scorer is
+validated, and the mark of thin evidence; the costs of judging and of improvement tasks over thirty days.
+From the boards of a proposal: a PIN that unlocks the answer (the control room has none: who may act is
+decided by who started its server); the comparison on the benchmark, the pass rates before and after, and
+the tasks that would move to a new definition, which have no data yet. Removed with this page's earlier form:
 the Patterns card with a row that opened to a pattern's counts and the members of a roll-up (the
 patterns are the meters beside the page now), the Settings card (the thresholds are in the rule
 over the meters), and a proposal opened in place (`?proposal=`, `?pattern=`).

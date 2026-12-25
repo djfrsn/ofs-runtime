@@ -88,8 +88,7 @@ blueprint:
 ```
 
 A stage's value wins over the factory default, key by key; the factory default wins over the
-built-in default. Turns that belong to no stage — an edge choice, a gate decision, a judge, an
-improvement proposal — use the factory default. A review stage is a stage like any other.
+built-in default. Turns that belong to no stage — an edge choice, a gate decision, a judge — use the factory default. A review stage is a stage like any other.
 `ofs validate` rejects a value that is not a whole number of seconds, a limit under 60 s, a
 `maxSeconds` below the `stallSeconds` in effect — either of the two may be the stage's own or
 the factory's default — and an unknown key under `turn` ([validation.md](validation.md)). A key
@@ -621,7 +620,7 @@ policy:
   (decision 257), `ofs say`,
   `ofs improve`, `ofs improve dismiss` and `ofs improve compare` (`dismiss` and `compare`
   whatever follows them), `ofs complaints dismiss` and `ofs complaints fix`; `ofs improve --report`,
-  `ofs improve list`, `ofs improve diff`, `ofs complaints` and `ofs complaints <group>` only read and
+  `ofs improve list`, `ofs improve show`, `ofs improve diff`, `ofs complaints` and `ofs complaints <group>` only read and
   stay allowed. `ofs` (or `ofs-runtime`) must be
   a word of its own followed by the subcommand, so a path such as
   `ofs-runtime/src/cli/commands/retry.ts` or `~/.ofs/…` does not match. Covered: `ofs cancel`,

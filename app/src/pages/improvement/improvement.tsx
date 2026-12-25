@@ -1,10 +1,11 @@
 /**
  * Self-improvement of one factory, as the runtime has it today: the proposals a person has started,
  * those that wait for an answer first, what repeats in the factory's log, and one proposal on a
- * page of its own (`/<factory>/improvement/<proposal>`). It reads and changes nothing. Where a
- * person would act it shows the command, or a control that is off until the control room can do it.
+ * page of its own (`/<factory>/improvement/<proposal>`), where a person answers it. A proposal is
+ * started by a command, which the page shows.
  */
 import type { Crumb, PageProps } from "../registry.ts";
+import { AskedPage } from "./asked.tsx";
 import { ListPage } from "./list.tsx";
 import { ProposalPage } from "./proposal.tsx";
 import { pageAddress } from "../../shell/address.ts";
@@ -26,9 +27,9 @@ export function crumbs({ factory, rest = HERE }: PageProps): readonly Crumb[] {
 
 export function Page({ factory, rest = HERE }: PageProps) {
   const [proposal] = rest;
-  return proposal === undefined ? (
-    <ListPage factory={factory} title={TITLE} />
-  ) : (
-    <ProposalPage factory={factory} id={proposal} back={TITLE} />
-  );
+  if (proposal === undefined)
+    return <ListPage factory={factory} title={TITLE} />;
+  // A proposal that is a task goes by the task's id; a record of an older version by its own.
+  const One = proposal.startsWith("t-") ? AskedPage : ProposalPage;
+  return <One factory={factory} id={proposal} back={TITLE} />;
 }

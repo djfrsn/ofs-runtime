@@ -708,6 +708,18 @@ With a `gate`, the list is **not in force**: the criteria in force are those of 
 the list is in force from this event on. `criteriaInForce` and `criteriaHistory`
 (`src/exec/answerer.ts`) read `task.created`, `gate.answered` and this event, and nothing else.
 
+### Proposed improvements
+
+Module: [`improvement.ts`](../src/exec/events/improvement.ts). What they mean:
+[`improve.md`](improve.md#the-stage-that-proposes).
+
+| Type | Payload |
+| --- | --- |
+| `improvement.asked` | `group` (the pattern's id), `problem` (in the runtime's words), `cases` (the problems the agent was given: `event`, `task`, `what`), `evidence` (the ids of every event of the group), `by`, `channel`, `interactive?`, `actor?` (who asked). In the log of the proposing task, written in the transaction that creates it |
+| `improvement.proposed` | `visit`, `kind` (`factory`, `code`, `machine` or `nothing`), `title`, `finding`, `cases` (the ids of the events that show it), `request?` and `gate?` (absent for `nothing`). In the same step as `output.accepted`; the last one counts |
+| `improvement.approved` | `gateId`, `task` (the task the approval started), `request` (as approved), `changed` (whether the person changed it). Beside the `gate.answered` that says who. Not written for `machine`, which starts no task |
+| `task.from_proposal` | `proposal` (the proposing task), `log?` (the lines of other tasks' logs it was made from, which stay on this machine). In the log of the task an approval started, written in the transaction that creates it |
+
 ### Review policy
 
 Module: [`review.ts`](../src/exec/events/review.ts).
@@ -820,7 +832,8 @@ Which events carry it, and whose it is, is said in the section of their area, in
 after the events or in the event's own row: [the task](#task-lifecycle), [its
 factory](#the-factory-a-task-runs-under), [runners](#runners), [turns](#agent-turns),
 [documents](#documents), [gates](#gates), [measure](#measure-scorers-and-benchmarks),
-[proof](#proof), [complaints](#complaints), [messages](#messages-to-a-running-task), [what was done
+[proof](#proof), [complaints](#complaints), [proposed improvements](#proposed-improvements),
+[messages](#messages-to-a-running-task), [what was done
 from outside](#what-was-done-to-a-task-from-outside) and [what was found after the
 merge](#what-was-found-after-the-merge).
 
@@ -838,7 +851,8 @@ request asks for more (`--now`), its actor replaces the first.
 
 ## Improve records (not events)
 
-`ofs improve` reads the log and writes nothing to it. Its proposals are JSON records in
+A proposal is a task, and its log is its record ([proposed improvements](#proposed-improvements)). An older
+version of `ofs improve` wrote nothing to the log. Its proposals are JSON records in
 `$OFS_HOME/factories/<factory-id>/improve/<proposal-id>/proposal.json`, beside the proposal's
 worktree or patch file and its bench reports: a proposal belongs to the factory, not to one
 task, and the event log is per task. The record holds the pattern's task and event ids, the

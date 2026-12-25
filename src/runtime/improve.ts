@@ -1,27 +1,35 @@
 /**
- * Connects the improve loop (`src/improve`) to the runtime assembly: the factory is chosen as
- * every other command chooses it, the session runs on the factory's adapters and permission
- * policy with its own in-memory session table. Not guarded here: `human.ts` wraps `runImprove`
- * and `dismissImprovement` with the human-only guard, and only the CLI imports that module.
+ * Connects the improve loop (`src/improve`) to the runtime: the factory and the group of problems
+ * are chosen, and one task is started at the stage that proposes (docs/improve.md). Not guarded
+ * here: `human.ts` wraps `runImprove` and `dismissImprovement` with the human-only guard, and only
+ * the CLI imports that module.
  */
-import { MemorySessionTable } from "../harness/session-table.js";
+import { newEvent, type PayloadMap } from "../exec/events.js";
+import { rootRunId, TASK_ID_PATTERN } from "../exec/ids.js";
+import type { Who } from "../exec/interventions.js";
+import type { Store } from "../exec/store.js";
+import {
+  changeProposal,
+  changeProposals,
+  isAbout,
+  isOpenChange,
+} from "../improve/change-proposals.js";
+import type { Pattern } from "../improve/patterns.js";
 import {
   improveReport,
+  listProposals,
   type FactoryImproveReport,
   type ReportRequest,
 } from "../improve/read.js";
-import { propose, type ProposeInput } from "../improve/propose.js";
 import { ImproveError, dismissProposal } from "../improve/record-write.js";
 import type { ProposalRecord } from "../improve/records.js";
-import { IMPROVE_SYSTEM_PROMPT } from "../improve/prompt.js";
-import type { Pattern } from "../improve/patterns.js";
-import { improveSettings } from "../improve/settings.js";
-import { TASK_ID_PATTERN } from "../exec/ids.js";
-import { validateFactory } from "../load/index.js";
-import type { EffectiveWorker } from "../model/types.js";
-import { componentSourceOptions } from "../registry/config.js";
-import { chooseFactory } from "./api.js";
-import { taskNamed } from "./records.js";
+import { casesOf, proposalRequest, turnedDown } from "../improve/request.js";
+import { problemOf } from "../improve/watch.js";
+import { changeStage } from "../load/xofs-read-only.js";
+import type { RegisteredFactory } from "../registry/config.js";
+import { locateFactory } from "../registry/source-snapshot.js";
+import { chooseFactory, runtimeProcessAlive, startTask } from "./api.js";
+import { taskNamed, type TaskSummary } from "./records.js";
 import type { Runtime } from "./runtime.js";
 
 export { ImproveError } from "../improve/record-write.js";
@@ -31,17 +39,19 @@ export interface ImproveOptions extends ReportRequest {
   factory?: string;
   /** The pattern to propose for (a candidate's id). Default: the first candidate without an open proposal. */
   pattern?: string;
-  who: { by: string; channel: string; interactive: boolean };
+  who: Who;
   onProgress?: (line: string) => void;
 }
 
 export type ImproveOutcome =
   | { kind: "none"; report: FactoryImproveReport; reason: string }
   | {
-      kind: "proposal";
+      kind: "task";
       report: FactoryImproveReport;
       pattern: Pattern;
-      record: ProposalRecord;
+      task: TaskSummary;
+      /** Whether a runner is on to take the task; without one it waits. */
+      runnerAlive: boolean;
     };
 
 function pick(
@@ -60,13 +70,18 @@ function pick(
         `pattern ${wanted} is not a candidate: ${found.count} signals from ${found.taskCount} tasks, needs ${report.settings.minSignals} from ${report.settings.minTasks}; for a problem you saw in one task, use --task <id>`,
       );
     }
+    const [open] = report.openProposals[wanted] ?? [];
+    if (open !== undefined)
+      throw new ImproveError(
+        `pattern ${wanted} has an open proposal already: ${open} (ofs improve show ${open} says where it stands)`,
+      );
     return found;
   }
   const free = candidates.find((p) => !(p.id in report.openProposals));
   if (free) return free;
   if (candidates.length === 0)
     return `no candidate: no pattern has ${report.settings.minSignals} signals from ${report.settings.minTasks} tasks`;
-  return `every candidate already has an open proposal (see: ofs improve list); name one with --pattern to propose again`;
+  return `every candidate already has an open proposal (see: ofs improve list)`;
 }
 
 /** Says what there is to choose from, and what was left out of it. */
@@ -85,12 +100,12 @@ function sayCandidates(
   }
 }
 
-/** Chooses a candidate and runs one proposal session. Spends the allowance: call it for a person only. */
-export async function runImprove(
+/** The request of the report, with a task named by its ticket key resolved in the factory's store. */
+function requestOf(
   runtime: Runtime,
+  entry: RegisteredFactory,
   options: ImproveOptions,
-): Promise<ImproveOutcome> {
-  const entry = await chooseFactory(runtime, options.factory);
+): ReportRequest {
   const request: ReportRequest = {};
   if (options.since !== undefined) request.since = options.since;
   // `task` is a task id or a ticket key only one task of this factory carries (403); the
@@ -105,7 +120,47 @@ export async function runImprove(
         ).id;
   }
   if (options.includeUnvalidated) request.includeUnvalidated = true;
-  // The report and the worker read the same files: the source a new task would read (414).
+  return request;
+}
+
+/** Throws when a proposal on the group, or on one that shares its events, is open: one at a time. */
+function refuseSecond(store: Store, group: Pattern): void {
+  const open = changeProposals(store).find(
+    (p) => isOpenChange(p) && isAbout(p, group),
+  );
+  if (open !== undefined)
+    throw new ImproveError(
+      `proposal ${open.id} on ${open.asked.group} is open already${open.asked.group === group.id ? "" : `, and holds problems of ${group.id}`} (ofs improve show ${open.id})`,
+    );
+}
+
+function askedOf(group: Pattern, who: Who): PayloadMap["improvement.asked"] {
+  const asked: PayloadMap["improvement.asked"] = {
+    group: group.id,
+    problem: problemOf(group),
+    cases: casesOf(group),
+    evidence: group.eventIds,
+    by: who.by,
+    channel: who.channel ?? "api",
+  };
+  if (who.interactive !== undefined) asked.interactive = who.interactive;
+  if (who.actor !== undefined) asked.actor = who.actor;
+  return asked;
+}
+
+/**
+ * Chooses a candidate and starts the task that proposes for it, queued as `ofs run --detach` queues
+ * one. What it was asked about is written in the transaction that creates the task, where it is
+ * looked once more for an open proposal on the same group. The task spends the allowance: call it
+ * for a person only.
+ */
+export async function runImprove(
+  runtime: Runtime,
+  options: ImproveOptions,
+): Promise<ImproveOutcome> {
+  const entry = await chooseFactory(runtime, options.factory);
+  const request = requestOf(runtime, entry, options);
+  // The report reads the files a new task would read (414).
   const read = await runtime.source(entry, undefined, { withState: false });
   request.root = read.root;
   const report = await improveReport(runtime, entry, runtime.env, request);
@@ -116,58 +171,56 @@ export async function runImprove(
     return { kind: "none", report, reason: chosen };
 
   const prepared = await runtime.prepare(entry, read);
-  const createDriver = prepared.createDriver;
-  if (!createDriver)
-    throw new Error(`factory ${entry.name} has no driver factory`);
-  const settings = improveSettings(prepared.effective.ext);
-  const workerId = settings.worker ?? prepared.effective.foreman;
-  const base = prepared.effective.workers[workerId];
-  if (!base)
+  if (changeStage(prepared.effective) === undefined)
     throw new ImproveError(
-      `x-ofs.improve.worker names ${workerId}, which is not a worker of ${entry.name}`,
+      `${entry.name} has no stage that proposes a change (x-ofs.proposeChange): docs/improve.md, "The stage that proposes", has one to copy into factory.yaml`,
     );
-  // The worker's harness (after the machine's role mapping), nothing else: no tools of its own,
-  // no secrets, no hooks, the improve prompt.
-  const worker: EffectiveWorker = {
-    id: "improve",
-    local: false,
-    role: "custom",
-    prompt: IMPROVE_SYSTEM_PROMPT,
-    harness: base.harness,
-    secrets: [],
-    mcpServers: {},
-    requiredRepos: [],
-    hooks: [],
-    ext: {},
+  const { store } = prepared;
+  refuseSecond(store, chosen);
+  const { who } = options;
+  const earlier = turnedDown(
+    chosen,
+    changeProposals(store),
+    listProposals(entry, runtime.env),
+  );
+  const prefix = (await locateFactory(entry.path))?.prefix;
+  const text = proposalRequest(chosen, { earlier, prefix });
+  const start: Parameters<typeof startTask>[1] = {
+    request: text,
+    item: { title: `Propose: ${problemOf(chosen)}`, request: text },
+    factory: entry.id,
+    detach: true,
+    proposesChange: true,
+    onCreated: (taskId) => {
+      refuseSecond(store, chosen);
+      store.append(
+        taskId,
+        [newEvent("improvement.asked", askedOf(chosen, who))],
+        { runId: rootRunId(taskId) },
+      );
+    },
   };
-  const config = runtime.config();
-  const driver = createDriver(new MemorySessionTable());
-  try {
-    const input: ProposeInput = {
-      entry,
-      stateDir: runtime.store(entry).paths.dir,
-      pattern: chosen,
-      driver,
-      worker,
-      workerId,
-      maxTurns: settings.maxTurns,
-      validate: (root) =>
-        validateFactory(root, {
-          defaultHarnessType: config.defaultHarness,
-          ...componentSourceOptions(config, runtime.env),
-        }),
-      who: options.who,
-      now: () => new Date(runtime.store(entry).now()),
-    };
-    if (options.onProgress) input.onProgress = options.onProgress;
-    const record = await propose(input);
-    return { kind: "proposal", report, pattern: chosen, record };
-  } finally {
-    await driver.close();
-  }
+  if (who.actor !== undefined) start.actor = who.actor;
+  const { task } = await startTask(runtime, start);
+  const runnerAlive = runtimeProcessAlive(runtime);
+  return { kind: "task", report, pattern: chosen, task, runnerAlive };
 }
 
-/** Marks an open proposal of the chosen factory dismissed. */
+/** The open gate of a proposal that is a task; throws when it waits for no answer. */
+export function waitingGate(store: Store, id: string): string {
+  const proposal = changeProposal(store, id);
+  if (proposal === undefined)
+    throw new ImproveError(`task ${id} is no proposal (see: ofs improve list)`);
+  if (proposal.gateId === undefined)
+    throw new ImproveError(
+      proposal.state === "waiting"
+        ? `the task of proposal ${id} waits at another gate: answer that first (ofs show ${id})`
+        : `proposal ${id} is ${proposal.state}, not waiting; only a proposal that waits for an answer can be dismissed`,
+    );
+  return proposal.gateId;
+}
+
+/** Marks an open proposal of an older kind dismissed in its record. */
 export async function dismissImprovement(
   runtime: Runtime,
   id: string,

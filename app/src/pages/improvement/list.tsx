@@ -21,6 +21,7 @@ import { type Hold, useStill } from "./still.ts";
 import {
   caseRow,
   countedText,
+  inFlight,
   leftOut,
   meterOf,
   pluginsLeftOut,
@@ -82,7 +83,7 @@ const changesNote = (waiting: number) => {
 
 /** What the page is about: the loop as the runtime has it. */
 const ABOUT =
-  "The runtime reads this factory's log for what repeats across its tasks. For a pattern you choose, one agent session proposes a change to the factory's files on a branch of its own. Nothing merges until you merge that branch.";
+  "The runtime reads this factory's log for what repeats across its tasks. For a pattern you choose, one task proposes a change and waits for your answer. If you approve, a second task makes the change, and you review it like any other.";
 
 interface Part {
   readonly loading: boolean;
@@ -159,34 +160,40 @@ function ToReview(
   );
 }
 
-/** The runtime starts no task for a proposal, so none is ever under way: the card keeps its place. */
-const InFlight = () => (
-  <Section
-    title="In flight"
-    look="rows"
-    beside={<span className="kit-spoken">: not built yet</span>}
-    action={
-      <Tooltip text="Not built yet">
-        <Button size="row" aria-disabled>
-          Open the task
-          <span className="kit-spoken">: of a proposal that is under way</span>
-        </Button>
-      </Tooltip>
-    }
-    foot={
-      <Text
-        look="note"
-        text="Not built yet. A proposal is one agent session that ends before it is listed here, and the runtime starts no task that makes its change."
-      />
-    }
-  />
-);
+/** The proposals an agent is at work on, and those whose task makes the change. */
+function InFlight({ loading, data }: Part) {
+  const rows = useMemo(
+    () =>
+      data.proposals
+        .filter(inFlight)
+        .map((row) => caseRow(row, data.factory.id)),
+    [data],
+  );
+  const { shown, more } = useFirst(rows, FIRST_PROPOSALS, "in flight");
+  return (
+    <Section
+      title="In flight"
+      look="rows"
+      beside={!loading && <CountPill count={rows.length} label="in flight" />}
+    >
+      <Awaited loading={loading} label="Loading what is in flight">
+        <CaseList
+          label="Proposals in flight"
+          rows={shown}
+          now={data.now}
+          empty="No proposal is in flight"
+          more={more}
+        />
+      </Awaited>
+    </Section>
+  );
+}
 
 function Done({ loading, data }: Part) {
   const rows = useMemo(
     () =>
       data.proposals
-        .filter((row) => !toReview(row))
+        .filter((row) => !toReview(row) && !inFlight(row))
         .map((row) => caseRow(row, data.factory.id)),
     [data],
   );
@@ -195,13 +202,13 @@ function Done({ loading, data }: Part) {
     <CasesDone
       title="Done"
       count={loading ? undefined : rows.length}
-      beside="Merged, dismissed and refused"
+      beside="Merged, turned down and ended"
     >
       <CaseList
-        label="Proposals that are merged, dismissed or refused"
+        label="Proposals that are done"
         rows={shown}
         now={data.now}
-        empty="No proposal has been merged, dismissed or refused yet"
+        empty="No proposal is done yet"
         more={more}
       />
     </CasesDone>
@@ -249,7 +256,7 @@ function Next({ loading, data, hold }: Part & { readonly hold: Hold }) {
   );
 }
 
-/** What the loop has spent, as far as anything says it: the sessions of the proposals listed. */
+/** What the loop has spent, as far as anything says it: proposing what is listed. */
 const Costs = ({ loading, data }: Part) => (
   <Section
     title="What the loop costs"
@@ -258,7 +265,7 @@ const Costs = ({ loading, data }: Part) => (
     foot={
       <Text
         look="note"
-        text="Added up from what each proposal's record says its session cost. A session that reported no cost makes the sum a lower bound."
+        text="Added up from what each proposal cost to make. The task that makes a change is not in it. A proposal that reported no cost makes the sum a lower bound."
       />
     }
   >
@@ -351,7 +358,7 @@ export function ListPage(props: {
           }
         >
           <ToReview {...part} hold={still.hold} waiting={waiting} />
-          <InFlight />
+          <InFlight {...part} />
           <Done {...part} />
         </WithAside>
       </Content>

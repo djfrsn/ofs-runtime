@@ -440,8 +440,8 @@ export class Runtime {
         sessions,
         policy: own.policy,
         env: this.env,
-        // Turns that belong to no stage (a judge, an improvement proposal) carry no limits
-        // of their own: the factory's defaults are the driver's (docs/harness.md).
+        // Turns that belong to no stage (a judge) carry no limits of their own: the
+        // factory's defaults are the driver's (docs/harness.md).
         turnLimits: turnLimits(assembly.factoryDefaults(effective).turn),
         prices: config.prices,
         previousCost: assembly.previousCostIn(store),
@@ -474,7 +474,7 @@ export class Runtime {
       // machine passes through, and nothing else of the runtime's environment (docs/config.md).
       commands: { parent: this.env, pass: config.commands.env.pass },
       ...assembly.ofMachine(config, this.env, this.forge, this.options.timing),
-      defaultHarnessType: config.defaultHarness,
+      changeLimits: assembly.changeLimitsOf(entry, config, this.env),
       leaseTtlMs: this.options.leaseTtlMs,
       cancelPollMs: this.pollMs,
     };

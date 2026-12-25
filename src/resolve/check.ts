@@ -24,6 +24,7 @@ import { checkFinallyEnvStages } from "../load/xofs-finally.js";
 import { checkRunEnvStages } from "../load/xofs-run.js";
 import { checkProofSettings } from "../proof/validate.js";
 import {
+  checkChangeProposal,
   checkProposalSettings,
   checkReadOnlyEffect,
 } from "../load/xofs-read-only.js";
@@ -489,6 +490,7 @@ export function checkEffective(effective: EffectiveFactory): Diagnostic[] {
     ...checkFinallyEnvStages(effective),
     ...checkProofSettings(effective),
     ...checkProposalSettings(effective),
+    ...checkChangeProposal(effective),
     ...checkReadOnlyEffect(effective),
     ...checkTurnSettings(effective),
     ...checkAutonomySettings(effective),

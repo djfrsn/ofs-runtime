@@ -43,10 +43,10 @@ function scorerProblem(
   return undefined;
 }
 
-/** Whether the gate approves a proof plan or proposed criteria: there is no change yet to judge. */
+/** Whether the gate approves a proof plan, proposed criteria or a proposed change: there is no change yet to judge. */
 function approvesPlan(stage: Stage, gate: Gate): boolean {
   const x = xofs(stage.ext);
-  return ["proofPlan", "proposeCriteria"].some((key) => {
+  return ["proofPlan", "proposeCriteria", "proposeChange"].some((key) => {
     const setting = x[key];
     return isObject(setting) && setting["gate"] === gate.name;
   });
@@ -61,7 +61,7 @@ function gateProblem(
   // Any other shape is reported by the schema.
   if (!isObject(autonomy) || !isString(autonomy["judge"])) return undefined;
   if (approvesPlan(stage, gate))
-    return `gate ${JSON.stringify(gate.name)} approves a plan or criteria: there is no change yet for a policy to judge`;
+    return `gate ${JSON.stringify(gate.name)} approves a plan, criteria or a proposal: there is no change yet for a policy to judge`;
   if (rework === undefined)
     return `gate ${JSON.stringify(gate.name)} does not say which of its answers ask for changes (x-ofs.rework), so a person's answer could not be compared with the policy`;
   return scorerProblem(factory, autonomy["judge"]);

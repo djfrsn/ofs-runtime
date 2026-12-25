@@ -337,11 +337,12 @@ export const COMPONENT_CODES = {
     severity: "error",
     summary: "A scorer's `x-improve` is not `true` or `false`.",
   },
-  "x-ofs/unknown-improve-worker": {
+  "x-ofs/unused-improve-setting": {
     section: "x-ofs",
     by: "code",
-    severity: "error",
-    summary: "`x-ofs.improve.worker` names a worker the factory does not have.",
+    severity: "warning",
+    summary:
+      "`x-ofs.improve.worker` or `x-ofs.improve.maxTurns`, which do nothing: the stage with `x-ofs.proposeChange` names its worker and its limits.",
     postExpansion: true,
   },
 

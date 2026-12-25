@@ -1,23 +1,37 @@
 /** The work of `ofs improve`; `src/cli/commands/improve.ts` declares the command. */
+import type { ChangeKind } from "../../exec/events/improvement.js";
 import { TASK_ID_PATTERN } from "../../exec/ids.js";
 import type { Store } from "../../exec/store.js";
 import type { Pattern } from "../../improve/patterns.js";
+import type { ChangeProposal } from "../../improve/change-proposals.js";
 import { findProposal } from "../../improve/find.js";
 import {
   improveReport,
+  listChanges,
   listProposals,
   type FactoryImproveReport,
   type ReportRequest,
 } from "../../improve/read.js";
 import type { ProposalRecord, ProposalView } from "../../improve/records.js";
-import { noTaskNamed, taskNamed } from "../../runtime/records.js";
-import { dismissImprovement, improveFactory } from "../../runtime/human.js";
+import { openReadHome } from "../../runtime/read.js";
+import {
+  locateTask,
+  LookupError,
+  noTaskNamed,
+  taskNamed,
+} from "../../runtime/records.js";
+import {
+  dismissImprovement,
+  improveFactory,
+  rejectProposal,
+} from "../../runtime/human.js";
 import { ImproveError } from "../../runtime/improve.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { humanTerminal } from "../human-terminal.js";
 import { sinceTime, withReadHome } from "../read-home.js";
 import { json, withRuntime } from "../shared.js";
+import { continueAfter } from "./answer.js";
 
 /** What `improveFactory` takes: the factory, the pattern and the signals to count. */
 type ImproveRequest = Parameters<typeof improveFactory>[1];
@@ -61,7 +75,7 @@ function patternLine(p: Pattern, open: Record<string, string[]>): string {
 function signalsLine(r: FactoryImproveReport): string {
   const left = [
     r.excluded.used > 0
-      ? `${r.excluded.used} used by merged or dismissed proposals`
+      ? `${r.excluded.used} used by proposals that were answered`
       : undefined,
     r.excluded.beforeSince > 0
       ? `${r.excluded.beforeSince} before ${r.since ?? "--since"}`
@@ -118,7 +132,7 @@ function printReport(io: CliIO, r: FactoryImproveReport): void {
   const next = candidates.find((p) => !(p.id in r.openProposals));
   if (next)
     io.stdout(
-      `\npropose a change (a person, in their own terminal; one agent session): ofs improve --pattern ${next.id}${r.task !== undefined ? ` --task ${r.task}` : ""}\n`,
+      `\npropose a change (a person, in their own terminal; starts a task): ofs improve --pattern ${next.id}${r.task !== undefined ? ` --task ${r.task}` : ""}\n`,
     );
 }
 
@@ -161,10 +175,11 @@ function benchLines(r: ProposalRecord): string[] {
   return r.bench.note ? [`  benchmark: ${r.bench.note}`] : [];
 }
 
-function proposalText(r: ProposalRecord): string {
+/** A proposal of the older kind, whose change is on a branch or in a patch. */
+function proposalText(r: ProposalView): string {
   if (r.state === "refused") return refusedText(r);
   const out = [
-    `proposal ${r.id} is open: ${r.summary.split("\n")[0] ?? ""}`,
+    `proposal ${r.id} is ${r.current}: ${r.summary.split("\n")[0] ?? ""}`,
     ...proposalWhere(r),
   ];
   out.push("  changes:");
@@ -174,6 +189,9 @@ function proposalText(r: ProposalRecord): string {
     `  pattern ${r.pattern.id}: ${r.pattern.count} signals from ${r.pattern.taskIds.length} tasks`,
   );
   out.push(`  cost: ${r.cost.text}`);
+  if (r.dismissed?.reason !== undefined)
+    out.push(`  dismissed: ${r.dismissed.reason}`);
+  if (r.current !== "open") return out.join("\n") + "\n";
   out.push(...benchLines(r));
   out.push(
     r.git
@@ -183,13 +201,77 @@ function proposalText(r: ProposalRecord): string {
   return out.join("\n") + "\n";
 }
 
-function listLine(p: ProposalView): string {
-  const where = p.git
-    ? `branch ${p.git.branch}`
-    : p.patch
-      ? `patch ${p.patch.file}`
-      : "";
-  return `${p.id}  ${p.current.padEnd(9)}  ${p.createdAt}  ${p.pattern.label}${where ? `  (${where})` : ""}\n`;
+/** The one line of a proposal in the list: an older record, or a task. */
+function listLine(p: ProposalView | ChangeProposal): string {
+  if ("current" in p) {
+    const where = p.git
+      ? `branch ${p.git.branch}`
+      : p.patch
+        ? `patch ${p.patch.file}`
+        : "";
+    return `${p.id}  ${p.current.padEnd(9)}  ${p.createdAt}  ${p.pattern.label}${where ? `  (${where})` : ""}\n`;
+  }
+  const title = p.versions.at(-1)?.title;
+  const about = title === undefined || title === "" ? p.asked.problem : title;
+  const change = p.change === undefined ? "" : `  (task ${p.change.task.id})`;
+  return `${p.id}  ${p.state.padEnd(9)}  ${p.createdAt}  ${about}${change}\n`;
+}
+
+const KIND_TEXT = {
+  factory: "a change to the factory",
+  code: "a change to the code",
+  machine: "something to do on this machine",
+  nothing: "nothing in common",
+} satisfies Record<ChangeKind, string>;
+
+const indented = (text: string): string =>
+  text
+    .split("\n")
+    .map((line) => `    ${line}`)
+    .join("\n");
+
+/** What was proposed last, and what of it was approved. */
+function versionText(p: ChangeProposal): string[] {
+  const last = p.versions.at(-1);
+  if (last === undefined) return [];
+  const out = [
+    `  ${last.title === "" ? KIND_TEXT[last.kind] : `${last.title} (${KIND_TEXT[last.kind]})`}`,
+    "  what was found:",
+    indented(last.finding),
+  ];
+  if (last.request !== undefined)
+    out.push(
+      `  ${last.kind === "machine" ? "what to do" : "the request"}:`,
+      indented(last.request),
+    );
+  if (p.approved?.changed)
+    out.push("  the request as approved:", indented(p.approved.request));
+  return out;
+}
+
+/** A proposal that is a task, with its answers and the task its approval started. */
+function changeText(p: ChangeProposal): string {
+  const out = [
+    `proposal ${p.id}: ${p.state}, asked ${p.createdAt}`,
+    `  problem: ${p.asked.problem}, ${p.asked.evidence.length} signals`,
+    ...versionText(p),
+  ];
+  for (const { at, choice = "", text } of p.answers)
+    out.push(`  ${at} ${choice}${text === undefined ? "" : `: ${text}`}`);
+  if (p.change !== undefined)
+    out.push(
+      `  task that makes the change: ${p.change.task.id} (${p.change.task.status})`,
+    );
+  if (p.gateId !== undefined)
+    out.push(
+      "  answer it:",
+      `    ofs answer ${p.gateId} approve [--request <file>]`,
+      `    ofs answer ${p.gateId} send-back --text "<your note>"`,
+      `    ofs answer ${p.gateId} reject --text "<your reason>"`,
+    );
+  else if (p.state === "waiting")
+    out.push(`  its task waits for you at another gate: ofs show ${p.id}`);
+  return out.join("\n") + "\n";
 }
 
 /** `ofs improve --report`: reads the signals and patterns, changes nothing. */
@@ -233,7 +315,7 @@ function task(
   return taskNamed(open, text, where).id;
 }
 
-/** `ofs improve`: the report, or a proposal session a person starts. */
+/** `ofs improve`: the report, or the task a person starts to have a change proposed. */
 export async function improveAction(
   context: CliContext,
   opts: ImproveFlags,
@@ -262,18 +344,20 @@ export async function improveAction(
       request.onProgress = (line: string) => io.stdout(`${line}\n`);
     const outcome = await improveFactory(runtime, request, terminal);
     if (outcome.kind === "none") {
-      if (opts.json) json(io, { proposal: null, reason: outcome.reason });
+      if (opts.json) json(io, { task: null, reason: outcome.reason });
       else
         io.stdout(
           `nothing to propose for ${outcome.report.factory.name}: ${outcome.reason}\n`,
         );
       return EXIT.ok;
     }
-    if (opts.json) json(io, { proposal: outcome.record });
-    else {
-      io.stdout(proposalText(outcome.record));
-    }
-    return outcome.record.state === "open" ? EXIT.ok : EXIT.failed;
+    const { task: started, runnerAlive } = outcome;
+    if (opts.json) json(io, { task: started, runnerAlive });
+    else
+      io.stdout(
+        `started task ${started.id}, which proposes one change for ${outcome.pattern.id} and waits for your answer (ofs improve show ${started.id})\n${runnerAlive ? "the runner picks it up" : `no runner is on: ofs resume ${started.id} runs it here`}\n`,
+      );
+    return EXIT.ok;
   });
 }
 
@@ -283,8 +367,11 @@ export function improveListAction(
   opts: ImproveListFlags,
 ): Promise<void> {
   const { io } = context;
-  return withReadHome(context, opts.factory, async (entry, _home, env) => {
-    const proposals = listProposals(entry, env);
+  return withReadHome(context, opts.factory, async (entry, home, env) => {
+    const proposals = [
+      ...listProposals(entry, env),
+      ...listChanges(home, entry),
+    ].toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
     if (opts.json) json(io, proposals);
     else if (proposals.length === 0)
       io.stdout(`no proposals for ${entry.name}\n`);
@@ -298,12 +385,45 @@ export function improveListAction(
  * when none or two have it, and the factory of the current folder is asked as before.
  */
 function factoryOf(id: string, env: NodeJS.ProcessEnv): string | undefined {
+  const home = openReadHome({ env });
   try {
-    return findProposal(id, env).entry.id;
+    return TASK_ID_PATTERN.test(id)
+      ? locateTask(home, id).entry.id
+      : findProposal(id, env).entry.id;
   } catch (error) {
-    if (error instanceof ImproveError) return undefined;
+    if (error instanceof ImproveError || error instanceof LookupError)
+      return undefined;
     throw error;
+  } finally {
+    home.close();
   }
+}
+
+/** `ofs improve show <proposal-id>`: one proposal of either kind. */
+export function improveShowAction(
+  context: CliContext,
+  id: string,
+  opts: ImproveListFlags,
+): Promise<void> {
+  const { io } = context;
+  const factory =
+    opts.factory ?? factoryOf(id, context.options.env ?? process.env);
+  return withReadHome(context, factory, async (entry, home, env) => {
+    if (TASK_ID_PATTERN.test(id)) {
+      const change = listChanges(home, entry).find((p) => p.id === id);
+      if (change === undefined)
+        throw new ImproveError(
+          `task ${id} is no proposal of ${entry.name} (see: ofs improve list)`,
+        );
+      if (opts.json) json(io, change);
+      else io.stdout(changeText(change));
+      return EXIT.ok;
+    }
+    const { proposal } = findProposal(id, env, opts.factory);
+    if (opts.json) json(io, proposal);
+    else io.stdout(proposalText(proposal));
+    return EXIT.ok;
+  });
 }
 
 /** `ofs improve dismiss <proposal-id>`: a person stops counting a proposal's signals. */
@@ -319,6 +439,20 @@ export function improveDismissAction(
       runtime,
       "dismiss a factory proposal",
     );
+    if (TASK_ID_PATTERN.test(id)) {
+      const gate = rejectProposal(runtime, id, opts.reason, terminal);
+      if (opts.json) json(io, { gate });
+      else
+        io.stdout(
+          `rejected proposal ${id}; its signals are not counted again, and the next proposal on them is given your reason\n`,
+        );
+      return continueAfter(
+        runtime,
+        io,
+        { id: gate.taskId, ticket: gate.ticket },
+        { run: opts.json !== true, json: opts.json === true },
+      );
+    }
     const request: DismissRequest = {};
     const factory = opts.factory ?? factoryOf(id, runtime.env);
     if (factory !== undefined) request.factory = factory;

@@ -100,6 +100,7 @@ export async function loopFactory(temp: Temp, options: Options) {
   const command = (...args: string[]) =>
     cli(args, {
       home,
+      cwd: checkout,
       driverFactory: drivers.factory,
       runtime: { now, pollMs: 1 },
       ...(options.made?.env !== undefined && { env: options.made.env }),

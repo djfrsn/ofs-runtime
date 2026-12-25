@@ -4,6 +4,8 @@
  * every response is the server's clock, which the page uses for ages (so a test clock works).
  */
 
+import type { ChangeKind } from "../../exec/events/improvement.js";
+import type { ChangeState } from "../../improve/change-state.js";
 import type { AgentTime } from "../../model/agent-time.js";
 import type { WorkerTurns } from "../../numbers/index.js";
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
@@ -1647,19 +1649,26 @@ export type ImproveWhereView =
   | { kind: "patch"; file: string }
   | { kind: "none" };
 
-/** One proposal as the list shows it. */
+/** One proposal as the list shows it: a task, or a record of an older version. */
 export interface ImproveProposalRowView {
   id: string;
-  state: "open" | "merged" | "dismissed" | "refused";
+  state: "open" | "merged" | "dismissed" | "refused" | ChangeState;
   pattern: { id: string; label: string };
   createdAt: string;
   where: ImproveWhereView;
-  /** The cost the record states, or "not reported". */
+  /** The cost the record or the proposing task states, or "not reported". */
   cost: string;
-  /** The first line of the agent's summary (empty for a refused proposal). */
+  /** The first line of the agent's summary, or its title (empty for a refused or unwritten one). */
   summary: string;
-  /** What the record holds behind it: the signals of its pattern, and the tasks they are of. */
+  /** What is behind it: the signals of its pattern, and the tasks they are of. */
   evidence?: { signals: number; tasks: number };
+  /** On a proposal that is a task, and only there. */
+  change?: {
+    /** What it asks for; absent until the agent proposed something. */
+    kind?: ChangeKind;
+    /** The task that makes the change, once a person approved it. */
+    task?: { id: string; title: string; status: string; stage?: string };
+  };
 }
 
 export interface ImproveResponse {
@@ -1674,7 +1683,7 @@ export interface ImproveResponse {
   candidateRule: string;
   /** Signals counted. */
   signals: number;
-  /** Signals left out: used by a merged or dismissed proposal, before `since`, of another task. */
+  /** Signals left out: used by a proposal that was answered, before `since`, of another task. */
   excluded: { used: number; beforeSince: number; otherTasks: number };
   /** Candidates first, then the other patterns, as `ofs improve --report` orders them. */
   patterns: ImprovePatternView[];

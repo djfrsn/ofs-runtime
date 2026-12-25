@@ -465,9 +465,9 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   in that listing and never composes a path: any other name, `..`, an absolute path and a symlink
   are the same 404. A file over 256 KiB or one that is not UTF-8 text is refused, and the page
   draws the text as text.
-- **Reads the improve loop through its own read functions** (`improveReport`, `listProposals` in
+- **Reads the improve loop through its own read functions** (`improveReport`, `listChanges`, `listProposals` in
   `src/improve/read.ts`): the event log, the plugins' signals, the factory's `x-ofs.improve` (parsed,
-  not resolved) and the proposal records under `$OFS_HOME`. It reaches no module that starts a proposal session or
+  not resolved) and the proposal records under `$OFS_HOME`. It reaches no module that starts a proposal or
   writes a record (the import test checks this). The git commands it runs are read-only: the
   `git merge-base` that says whether a proposal's commit is in the repository's current branch,
   and, for the page of one proposal (`GET /api/improve/proposal/<id>/detail`), the `git diff` of
@@ -637,7 +637,7 @@ checks as a ring and a count (`app/src/kit/pull-mark.tsx`).
 ### Acting from the page
 
 The control room (`ofs ui`, `ofs start --serve`) answers a gate, starts a task, gives a person's commands for one task
-(cancel, retry, resolve and accept), records what was found in a task's merged change, dismisses a proposal of the improve loop, labels a sample of a
+(cancel, retry, resolve and accept), records what was found in a task's merged change, dismisses an older proposal of the improve loop, labels a sample of a
 scorer, publishes the draft of a scorer, asks for an automation to run now, registers a factory or a checkout, and starts and stops
 the runner of the machine. Those are the
 things it changes, with three settings of the machine (how many tasks run at once, where a factory
@@ -821,7 +821,12 @@ verdict of a sample the person has not labelled. A sample that is not there is 4
 scorer does not define 422; the command of a refusal is `ofs score agreement`, which takes the
 same labels from a file.
 
-**Dismissing a proposal** is `POST /api/act/improve/dismiss`, behind the same checks of the
+**Answering a proposal** that is a task is answering its gate, `POST /api/act/answer`, with `request` beside an
+approval when the person changed it. It calls `giveAnswer`, which starts the task that makes the change in the
+transaction of the answer, and the reply names that task (`started`). The gate is a person's alone, so a
+delegate is refused.
+
+**Dismissing a proposal of an older version** is `POST /api/act/improve/dismiss`, behind the same checks of the
 request (method, `Origin`, token, JSON, size, schema: `src/app/act-improve.ts`). Its body is
 `factory` (the registered factory's id; a name or a path is not read), `proposal` and, when the
 person gave one, `reason`. Only a session that acts as a **person** may: `ofs improve dismiss`
@@ -831,7 +836,7 @@ does a session that acts as nobody. The server calls the function the command ca
 `dismissed.by` is the person's name, where the command line writes `human`. A proposal that is
 not open is a 409, one that is not there a 404, each with the command
 (`ofs improve dismiss <id> [--reason …] --factory <id>`), which names no folder. Nothing else of
-a proposal is acted on: the runtime merges none, so approving stays the reader's own merge.
+such a proposal is acted on: the runtime merges none, so approving stays the reader's own merge.
 
 **A person's commands for the runner** are `POST /api/act/runner/start`, `.../drain` and
 `.../stop`, behind the same checks, with an empty body (`{}`). They are a person's only: a delegate

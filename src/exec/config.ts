@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { proposesCriteria } from "../load/xofs-read-only.js";
+import { personsGate, proposes } from "../load/xofs-read-only.js";
 import {
   DEFAULT_TURN_SETTINGS,
   MIN_TURN_SECONDS,
@@ -290,8 +290,8 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
     settings.deliver = deliver;
     settings.outputSchema = DELIVER_OUTPUT_SCHEMA;
   }
-  // A stage that proposes the task's criteria reads and writes no file (`proposal.ts`).
-  const readOnly = proposesCriteria(stage) ? true : x["readOnly"];
+  // A stage that proposes criteria (`proposal.ts`) or an improvement (`improvement.ts`) writes no file.
+  const readOnly = proposes(stage) ? true : x["readOnly"];
   if (readOnlyStage(readOnly, where, settings)) settings.readOnly = true;
   if (x["decisions"] === true) settings.decisions = true;
   return settings;
@@ -335,7 +335,7 @@ export function gateSettings(stage: Stage, gate: Gate): GateSettings {
   if (openIf !== undefined && openIf !== null && openIf !== "requested")
     settings.openIf = timedCommand(openIf, `${where}: x-ofs.openIf`).command;
   // `person` is the only value the schema accepts; anything else is refused at `ofs validate`.
-  if (x["answeredBy"] === "person") settings.personOnly = true;
+  if (personsGate(stage, gate)) settings.personOnly = true;
   return settings;
 }
 

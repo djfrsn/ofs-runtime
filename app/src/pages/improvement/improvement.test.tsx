@@ -80,6 +80,20 @@ test.each([
   ["cannot-be-read", "its state was written by a newer version of the runtime"],
   ["long-names", "with-a-name-that-does-not-fit"],
   ["fields-absent", "superseded"],
+  ["asked-list", "Nothing in common"],
+  ["asked-waiting", "Approve and start the task"],
+  ["asked-machine", "Only you can do this."],
+  ["asked-locked", "was started with --read-only"],
+  ["asked-approves", "Approve and start the task"],
+  ["asked-refused", "Approve and start the task"],
+  ["asked-proposing", "The agent still reads the tasks below."],
+  ["asked-sent-back", "The agent is at work on your note."],
+  ["asked-at-limit", "Its task waits for you at another gate."],
+  ["asked-rejected", "The check already does this"],
+  ["asked-in-flight", "which you had changed"],
+  ["asked-at-gate", "It waits for your answer at a gate."],
+  ["asked-merged", "its change is merged"],
+  ["asked-nothing", "Each task failed for a reason of its own"],
   ["loading", "Loading the proposals"],
   ["unavailable", "The control room's server does not answer"],
   ["answer-person", "Rejecting dismisses the proposal, as you."],
@@ -108,7 +122,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(28);
+  expect(BENCH.size).toBe(42);
 });
 
 test("the page draws its own title, and the top bar says where it is", async () => {
@@ -164,7 +178,7 @@ test("the proposals that wait for a person come first, each with what stands beh
 
 test("Done has what was merged, dismissed and refused, each with its word and no button", async () => {
   await open("to-review");
-  const rows = rowsOf("Proposals that are merged, dismissed or refused");
+  const rows = rowsOf("Proposals that are done");
   expect(rows.map(({ state }) => state?.split(":")[0])).toEqual([
     "Merged",
     "Dismissed",
@@ -179,15 +193,12 @@ test("Done has what was merged, dismissed and refused, each with its word and no
   expect(rows.map(({ end }) => end)).toEqual([undefined, undefined, undefined]);
 });
 
-test("what the runtime cannot do is drawn off: Settings, In flight and the benchmarks' cost", async () => {
+test("what the runtime cannot do is drawn off: Settings and the benchmarks' cost", async () => {
   await open("to-review");
   expect(off(screen.getByRole("button", { name: /^Settings/ }))).toBe("true");
-  expect(off(screen.getByRole("button", { name: /^Open the task/ }))).toBe(
-    "true",
-  );
-  expect(card("In flight").textContent).toContain("Not built yet.");
+  expect(card("In flight").textContent).toContain("No proposal is in flight");
   const costs = card("What the loop costs");
-  expect(costs.textContent).toContain("Proposal sessions≥ $0.14lower bound");
+  expect(costs.textContent).toContain("Proposing≥ $0.14lower bound");
   expect(costs.textContent).toContain("Reading the log$0no model");
   expect(
     costs.querySelector('.kit-amount[aria-disabled="true"]')?.textContent,
@@ -201,14 +212,14 @@ test("each pattern says how far it is towards a proposal", async () => {
     "A pattern is a candidate with at least 3 signals from 2 different tasks",
   );
   expect(next.textContent).toContain(
-    "Not counted: 3 signals used by a merged or dismissed proposal.",
+    "Not counted: 3 signals used by a proposal that was answered.",
   );
   const rows = within(next)
     .getAllByRole("listitem")
     .map((row) => row.textContent);
   expect(rows).toEqual([
     "stage Implementpermission-denied6 signals, 3 needed4 tasks, 2 neededA candidate: Run now starts a proposalpermission denied, every kind together",
-    "stage Implementcheck-failed3 signals, 3 needed3 tasks, 2 neededNothing to startcheck failed: tests. Its signals are in proposal p-1a2b3c4d-1, which waits for you.",
+    "stage Implementcheck-failed3 signals, 3 needed3 tasks, 2 neededNothing to startcheck failed: tests. Its signals are in proposal p-1a2b3c4d-1, which is open.",
     "stage Implementpermission-denied2 signals, 3 needed2 tasks, 2 neededUnder the thresholdpermission denied: git push",
   ]);
 });
@@ -264,8 +275,13 @@ test("only the first rows are shown until all are asked for", async () => {
 });
 
 test("the words of a row, a meter and a sum", () => {
-  expect(stateOf("superseded")).toEqual({ state: "none", word: "superseded" });
-  expect(stateOf("constructor").word).toBe("constructor");
+  expect(stateOf({ state: "superseded" })).toEqual({
+    state: "none",
+    word: "superseded",
+  });
+  expect(stateOf({ state: "constructor", change: {} }).word).toBe(
+    "constructor",
+  );
   const row = {
     id: "p-1",
     state: "open",
@@ -317,12 +333,13 @@ test("the words of a row, a meter and a sum", () => {
   );
   const excluded = { used: 1, beforeSince: 2, otherTasks: 3 };
   expect(leftOut({ excluded })).toBe(
-    "Not counted: 1 signal used by a merged or dismissed proposal, 2 signals from before the time asked for, 3 signals of other tasks.",
+    "Not counted: 1 signal used by a proposal that was answered, 2 signals from before the time asked for, 3 signals of other tasks.",
   );
   const cost = (text: string) => ({ ...row, cost: text });
-  expect(sessionsCost([])).toEqual({ label: "Proposal sessions", value: "$0" });
+  expect(sessionsCost([])).toEqual({ label: "Proposing", value: "$0" });
   expect(sessionsCost([cost("not reported")]).value).toBe("not reported");
   expect(sessionsCost([cost("$1.5"), cost("$0.25")]).value).toBe("$1.75");
+  expect(sessionsCost([cost("$1.5"), cost("≥ $1")]).value).toBe("≥ $2.50");
   expect(sessionsCost([cost("$1.5"), cost("")])).toMatchObject({
     value: "≥ $1.50",
     note: "lower bound",

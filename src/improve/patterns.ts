@@ -90,7 +90,7 @@ export function patternId(key: PatternKey): string {
 }
 
 /** A kind in words; one of a plugin's names the plugin, so it does not read as the runtime's. */
-function kindWords(kind: SignalKind): string {
+export function kindWords(kind: SignalKind): string {
   if (isLogKind(kind)) return KIND_WORDS[kind];
   const slash = kind.indexOf("/");
   return `plugin ${kind.slice(0, slash)} reports ${kind.slice(slash + 1)}`;

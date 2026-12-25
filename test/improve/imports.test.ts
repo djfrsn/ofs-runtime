@@ -48,7 +48,6 @@ describe("import graph of the improve module", () => {
       "exec/executor.ts",
       "exec/gates.ts",
       "exec/interventions.ts",
-      "improve/propose.ts",
       "improve/record-write.ts",
     ]) {
       expect(reached, file).not.toContain(file);
@@ -62,9 +61,9 @@ describe("import graph of the improve module", () => {
     }
   });
 
-  it("the walker finds the session from the CLI command (control)", () => {
+  it("the walker finds the start of a proposal from the CLI command (control)", () => {
     expect(reach([join(SRC, "cli/commands/improve.ts")])).toContain(
-      "improve/propose.ts",
+      "runtime/improve.ts",
     );
   });
 
@@ -77,7 +76,6 @@ describe("import graph of the improve module", () => {
     const reached = reach([join(SRC, "numbers/index.ts")]);
     expect(reached).toContain("model/commands.ts");
     for (const file of [
-      "improve/propose.ts",
       "improve/prompt.ts",
       "improve/record-write.ts",
       "improve/records.ts",

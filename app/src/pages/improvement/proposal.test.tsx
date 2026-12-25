@@ -230,9 +230,6 @@ test("the history is the record's: started, proposed, and what became of it", as
 test("what the design draws and the runtime does not record keeps its place, off", async () => {
   await open("proposal-open");
   for (const [title, name] of [
-    ["Request", /Open the request/],
-    ["Tasks the merge holds", /Send back to the task/],
-    ["Tasks the merge holds", /^Merge/],
     ["Compare on the benchmark", /Open the comparison/],
     ["Your answer", /Approve and merge/],
   ] as const)
@@ -240,7 +237,7 @@ test("what the design draws and the runtime does not record keeps its place, off
   const tabs = within(card("Your answer")).getAllByRole("tab");
   expect(tabs.map((tab) => tab.textContent)).toEqual([
     "Approve",
-    "Send back: Not built yet",
+    "Send back: Not for an older proposal",
     "Reject",
   ]);
   expect(tabs.map(off)).toEqual(["false", "true", "false"]);

@@ -45,7 +45,7 @@ export function reasonClass(text: string): string {
   return t === "" ? "(no reason)" : t;
 }
 
-/** Accepted outputs as text for the session, cut at `OUTPUT_LIMIT`. */
+/** Accepted outputs as text for the proposing agent, cut at `OUTPUT_LIMIT`. */
 export function outputsText(outputs: unknown): string | undefined {
   if (outputs === undefined) return undefined;
   const text =

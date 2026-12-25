@@ -16,19 +16,16 @@ import {
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { COMPARE_REGISTRATION } from "../../src/cli/actions/improve-compare.js";
-import type { FakeRule } from "../../src/exec/fake-agent.js";
-import { listProposals, proposalFolder } from "../../src/improve/read.js";
+import { proposalFolder } from "../../src/improve/read.js";
 import type { ProposalRecord } from "../../src/improve/records.js";
 import { readConfig } from "../../src/registry/config.js";
 import { BESIDE } from "../helpers/beside.js";
 import { cli, fakeDrivers, personEnv, useTemp } from "../runtime/helpers.js";
 import {
-  GOOD,
-  GOOD_PROMPT,
   NAME,
-  proposalReply,
   setupIn,
   WORK,
+  writeOldProposal,
   type Setup,
 } from "./propose-helpers.js";
 
@@ -39,7 +36,7 @@ interface Proposed {
   s: Setup;
   record: ProposalRecord;
   folder: string;
-  /** The record's file as `ofs improve` wrote it. */
+  /** The record's file as it was written. */
   written: string;
   env: NodeJS.ProcessEnv;
 }
@@ -47,28 +44,10 @@ interface Proposed {
 /** A factory with an open proposal, and where its record is. */
 async function proposed(options: { git?: boolean } = {}): Promise<Proposed> {
   const s = await setupIn(temp, options);
-  const rules: FakeRule[] =
-    options.git === false
-      ? [
-          {
-            kind: "stage",
-            stage: "improve",
-            reply: proposalReply({
-              files: { "workers/implementer/worker.md": GOOD_PROMPT },
-            }),
-          },
-        ]
-      : [GOOD];
-  const run = await cli(["improve", "--factory", NAME], {
-    home: s.home,
-    driverFactory: fakeDrivers([...rules, ...WORK]).factory,
-  });
-  expect(run.code, run.err).toBe(0);
+  const record = await writeOldProposal(s);
   const env = personEnv({ OFS_HOME: s.home });
   const [entry] = readConfig(env).factories;
   if (entry === undefined) throw new Error("no factory is registered");
-  const [record] = listProposals(entry, env);
-  if (record === undefined) throw new Error("ofs improve made no proposal");
   const folder = proposalFolder(entry, env, record.id);
   const written = readFileSync(join(folder, "proposal.json"), "utf8");
   return { s, record, env, folder, written };

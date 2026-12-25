@@ -99,7 +99,7 @@ export function RunNow({
   return (
     <Dialog
       title="Start a proposal"
-      description="One agent session reads the signals of one pattern and proposes a change to the factory's files, for you to answer."
+      description="One task reads the signals of one pattern and proposes a change, for you to answer."
       trigger={<Button look="primary">{WORDS}</Button>}
       actions={
         <>

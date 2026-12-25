@@ -104,13 +104,13 @@ export interface Signal {
   detail?: string;
   /**
    * Text from the log (a gate answer, a note, a reason, a check's output tail), for the person's
-   * report and the proposal session's prompt only. It is never written to the repository.
+   * report and the proposing task's request only. It is never written to the repository.
    */
   excerpt?: string;
   /**
    * What a denied tool call or command was aimed at, as the log has it (the tool call's title, or
    * the command line). May hold paths of this machine: it is never part of a pattern's key, id or
-   * label; the proposal session sees it. For a plugin's signal, where its evidence is.
+   * label; the proposing agent sees it. For a plugin's signal, where its evidence is.
    */
   target?: string;
   /** The id of the plugin that gave the signal: `excerpt` and `target` are its words. */

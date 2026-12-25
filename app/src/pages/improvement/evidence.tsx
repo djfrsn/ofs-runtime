@@ -17,9 +17,9 @@ const isGiven = ({ eventId }: { readonly eventId: string }) =>
   eventId.startsWith("s-");
 
 /** Where a signal leads: to its event in its task, and one a plugin gave to the task alone. */
-function addressOfSignal(
+export function eventAddress(
   factory: string,
-  signal: SignalData,
+  signal: Pick<SignalData, "eventId" | "taskId">,
 ): string | undefined {
   const { taskId, eventId } = signal;
   if (taskId === "") return undefined;
@@ -41,7 +41,7 @@ function entryOf(signal: SignalData, factory: string): Entry {
     id: eventId,
     title:
       title ?? (taskId === "" ? "Its task is not recorded" : `Task ${taskId}`),
-    to: addressOfSignal(factory, signal),
+    to: eventAddress(factory, signal),
     end: signal.time === "" ? eventId : timeText(signal.time),
     facts,
     lines: [
@@ -118,7 +118,7 @@ export function Signals(props: {
                   signal.taskId === ""
                     ? "Its task is not recorded"
                     : `Task ${signal.taskId}`,
-                to: addressOfSignal(factory, signal),
+                to: eventAddress(factory, signal),
                 end: signal.eventId,
                 lines: [],
               }

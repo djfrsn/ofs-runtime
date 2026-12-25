@@ -84,13 +84,8 @@ const RUNS_TASKS = [
   "exec/fake-agent.ts",
   "ui/fixture/make-fixture-home.ts",
 ];
-/** Starts a proposal session, or writes a proposal record: the Improve view reads, and nothing else. */
-const WRITES_PROPOSALS = [
-  "improve/propose.ts",
-  "improve/prompt.ts",
-  "improve/record-write.ts",
-  "runtime/improve.ts",
-];
+/** Starts a proposing task, or writes a proposal record: the Improve view reads, and nothing else. */
+const WRITES_PROPOSALS = ["improve/record-write.ts", "runtime/improve.ts"];
 
 /** The acting folder of the new server, and whether a file is in it. */
 const ACT = join(SRC, "app/server/act");
@@ -212,9 +207,9 @@ describe("import graph of the control room", () => {
       "runtime/draft: publishDraft",
       "runtime/human: HumanOnlyError",
       "runtime/human: acceptFactoryChange",
-      "runtime/human: answerGate",
       "runtime/human: cancelTask",
       "runtime/human: dismissImprovement",
+      "runtime/human: giveAnswer",
       "runtime/human: retryTask",
       "runtime/human: sendMessage",
       "runtime/label: labelSample",

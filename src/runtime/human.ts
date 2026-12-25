@@ -25,7 +25,11 @@ import {
   type GateAnswerInput,
 } from "../exec/gates.js";
 import type { Who } from "../exec/interventions.js";
-import { TERMINAL_STATUSES, type TaskRecord } from "../exec/store.js";
+import {
+  TERMINAL_STATUSES,
+  type GateRecord,
+  type TaskRecord,
+} from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { DelegableCommand } from "../registry/delegates.js";
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
@@ -46,6 +50,7 @@ import {
 import {
   dismissImprovement as writeDismiss,
   runImprove,
+  waitingGate,
   type ImproveOptions,
   type ImproveOutcome,
 } from "./improve.js";
@@ -127,16 +132,20 @@ export function whoOf(runtime: Runtime, actor: HumanActor): Who {
   return out;
 }
 
-/** Records the human's answer to an open gate. The task continues on its next run. */
-export function answerGate(
+/** An answer as a person gives it. */
+export type HumanAnswer = Pick<GateAnswerInput, "choice" | "text" | "to"> &
+  AnswerCriteria & {
+    /** The request of the task an approved proposal starts, in place of the proposed one. */
+    request?: string;
+  };
+
+/** The answer as it is written, with who gives it. */
+function inputOf(
   runtime: Runtime,
-  gateId: string,
-  answer: Pick<GateAnswerInput, "choice" | "text" | "to"> & AnswerCriteria,
-  who: HumanActor = {},
-): GateSummary {
-  assertHuman(runtime, "answer a gate");
-  const { entry, store } = locateGate(runtime, gateId);
-  const input: Parameters<typeof writeAnswer>[2] = {
+  answer: HumanAnswer,
+  who: HumanActor,
+): GateAnswerInput {
+  const input: GateAnswerInput = {
     channel: who.channel ?? "cli",
     actor: personActor(runtime, who),
   };
@@ -145,7 +154,14 @@ export function answerGate(
   if (answer.text !== undefined) input.text = answer.text;
   if (answer.to !== undefined) input.to = answer.to;
   carryCriteria(input, answer);
-  const gate = writeAnswer(store, gateId, input, who.by ?? "human");
+  return input;
+}
+
+/** The gate with its answer, once it was written. */
+function answeredGate(
+  { entry, store }: Pick<ReturnType<typeof locateGate>, "entry" | "store">,
+  gate: GateRecord,
+): GateSummary {
   // The answer names the task's ticket key beside its id, as every other reader does (403).
   return gateSummary(
     entry,
@@ -153,6 +169,46 @@ export function answerGate(
     store.now(),
     storedLabels(store, gate.taskId),
   );
+}
+
+/** Records the human's answer to an open gate. The task continues on its next run. */
+export function answerGate(
+  runtime: Runtime,
+  gateId: string,
+  answer: Omit<HumanAnswer, "request">,
+  who: HumanActor = {},
+): GateSummary {
+  assertHuman(runtime, "answer a gate");
+  const located = locateGate(runtime, gateId);
+  const input = inputOf(runtime, answer, who);
+  const by = who.by ?? "human";
+  return answeredGate(located, writeAnswer(located.store, gateId, input, by));
+}
+
+/**
+ * The same, for every gate: approving a proposed improvement also starts the task that makes the
+ * change, queued as `ofs run --detach` queues one, whose id is `started` (docs/improve.md).
+ */
+export async function giveAnswer(
+  runtime: Runtime,
+  gateId: string,
+  answer: HumanAnswer,
+  who: HumanActor = {},
+): Promise<{ gate: GateSummary; started?: string }> {
+  assertHuman(runtime, "answer a gate");
+  const located = locateGate(runtime, gateId);
+  const { store } = located;
+  const input = inputOf(runtime, answer, who);
+  const by = who.by ?? "human";
+  const { approveProposal } = await import("./approve-proposal.js");
+  const how = { by, edited: answer.request };
+  const started = await approveProposal(runtime, located, input, how);
+  if (started === undefined)
+    return {
+      gate: answeredGate(located, writeAnswer(store, gateId, input, by)),
+    };
+  const gate = answeredGate(located, store.getGate(gateId) ?? located.gate);
+  return { gate, started };
 }
 
 /** Cancels a task that has not finished, and runs its closing steps as `cancelLocated` says. */
@@ -192,8 +248,8 @@ export async function sendMessage(
 }
 
 /**
- * Runs one proposal session for a candidate pattern of the factory's log (`ofs improve`). It
- * spends the allowance, so only a person starts it. Merges nothing.
+ * Starts the task that proposes an improvement for a candidate pattern of the factory's log
+ * (`ofs improve`). It spends the allowance, so only a person starts it.
  */
 export function improveFactory(
   runtime: Runtime,
@@ -201,17 +257,24 @@ export function improveFactory(
   who: HumanActor = {},
 ): Promise<ImproveOutcome> {
   assertHuman(runtime, "propose a factory change");
-  return runImprove(runtime, {
-    ...options,
-    who: {
-      by: who.by ?? "human",
-      channel: who.channel ?? "cli",
-      interactive: who.interactive ?? false,
-    },
-  });
+  return runImprove(runtime, { ...options, who: whoOf(runtime, who) });
 }
 
-/** Dismisses an open proposal (`ofs improve dismiss`): its signals are not counted again. */
+/** Rejects a proposal that is a task at its gate, which needs a reason (`ofs improve dismiss`). */
+export function rejectProposal(
+  runtime: Runtime,
+  id: string,
+  reason: string | undefined,
+  who: HumanActor = {},
+): GateSummary {
+  assertHuman(runtime, "dismiss a factory proposal");
+  const answer: Omit<HumanAnswer, "request"> = { choice: "reject" };
+  if (reason !== undefined) answer.text = reason;
+  const { store, task } = locateTask(runtime, id);
+  return answerGate(runtime, waitingGate(store, task.id), answer, who);
+}
+
+/** Dismisses an open proposal of the older kind (`ofs improve dismiss`): its signals are not counted again. */
 export function dismissImprovement(
   runtime: Runtime,
   id: string,

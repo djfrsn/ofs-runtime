@@ -287,8 +287,6 @@ export const XOFS_CASES: Case[] = [
         .set(F, ["x-ofs", "improve"], {
           minSignals: 4,
           minTasks: 3,
-          worker: "implementer",
-          maxTurns: 2,
         })
         .set(QUALITY, ["x-improve"], true),
     expect: [],
@@ -300,10 +298,14 @@ export const XOFS_CASES: Case[] = [
     expect: [["x-ofs/invalid-x-improve", QUALITY]],
   },
   {
-    name: "improve: the worker does not exist",
+    name: "improve: a setting of the session there was",
     base: "full",
-    mutate: (f) => f.set(F, ["x-ofs", "improve"], { worker: "ghost" }),
-    expect: [["x-ofs/unknown-improve-worker", F]],
+    mutate: (f) =>
+      f.set(F, ["x-ofs", "improve"], { worker: "ghost", maxTurns: 2 }),
+    expect: [
+      ["x-ofs/unused-improve-setting", F],
+      ["x-ofs/unused-improve-setting", F],
+    ],
   },
   {
     name: "improve: an unknown settings key",
@@ -315,7 +317,10 @@ export const XOFS_CASES: Case[] = [
     name: "improve: zero turns",
     base: "full",
     mutate: (f) => f.set(F, ["x-ofs", "improve"], { maxTurns: 0 }),
-    expect: [["schema/minimum", F]],
+    expect: [
+      ["schema/minimum", F],
+      ["x-ofs/unused-improve-setting", F],
+    ],
   },
   // Warp's own key stays refused: the open spec has no field for it (docs/improve.md says how the two map).
   {

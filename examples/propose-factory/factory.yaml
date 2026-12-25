@@ -1,0 +1,74 @@
+schemaVersion: "0.2.0"
+name: propose-factory
+description: >-
+  Has improvements proposed from its own log. `ofs improve` starts a task at the stage `propose`,
+  whose agent reads a group of problems of earlier tasks and changes nothing. A person approves,
+  sends back or rejects what it proposes; an approval starts an ordinary task with that request.
+  Copy the stage into a factory of your own (docs/improve.md, "The stage that proposes").
+
+codeForges:
+  - github
+
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  model: sonnet
+
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+
+  stages:
+    implement:
+      worker: implementer
+      prompt: |
+        Make the change the request asks for, with a test. Keep the diff small.
+        Do not commit and do not push; the runtime commits your work.
+      outputs: A one-line summary of the change.
+      x-ofs:
+        checks:
+          - name: test
+            run: node --test
+      gates:
+        ship:
+          prompt: Ship the change?
+          outputs: "'approve', or 'reject' with what is wrong."
+          x-ofs:
+            answers: [approve, reject]
+      to:
+        - stage: implement
+          when: The change was rejected.
+          x-ofs:
+            when: { gate: ship, equals: reject }
+        - stage: end
+          when: The change was approved.
+
+    # No edge leads here: only `ofs improve` starts a task at this stage.
+    propose:
+      description: Proposes one improvement from problems that repeat in earlier tasks.
+      worker: foreman
+      prompt: |
+        Find the cause the problems share, and the smallest change that prevents it.
+      outputs: What was found, the cases that show it, and one request.
+      x-ofs:
+        proposeChange:
+          gate: proposal
+        maxVisits: 10
+      gates:
+        proposal:
+          prompt: >-
+            Read what was found and what is asked for. 'approve' starts a task with the request;
+            'send-back' with a note asks for another version; 'reject' with a reason ends it.
+          outputs: "'approve', 'send-back' with a note, or 'reject' with a reason."
+          x-ofs:
+            answers: [approve, send-back, reject]
+      to:
+        - stage: propose
+          when: The proposal was sent back.
+          x-ofs:
+            when: { gate: proposal, equals: send-back }
+        - stage: end
+          when: The proposal was answered, or the problems share nothing.

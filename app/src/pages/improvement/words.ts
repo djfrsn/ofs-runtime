@@ -1,5 +1,5 @@
 /** The page's words, as pure functions of what the server said: the rows, and the lines over them. */
-import type { CaseRow, CaseState } from "../../kit/case-list.tsx";
+import type { CaseKind, CaseRow, CaseState } from "../../kit/case-list.tsx";
 import type { Amount, Meter } from "../../kit/meter-list.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import type { ImprovementData, PatternData, RowData } from "./reads.ts";
@@ -24,7 +24,7 @@ export function kindText(kind: string): string {
     : `${kind.slice(plugin.length + 1).replaceAll("-", " ")}, from the plugin ${plugin}`;
 }
 
-/** The states the runtime gives a proposal today, each with its mark, its word and what it means. */
+/** The states of a proposal of an older version, each with its mark, its word and what it means. */
 const STATES = {
   open: {
     state: "warn",
@@ -48,22 +48,87 @@ const STATES = {
   },
 } satisfies Record<string, CaseState>;
 
-const known = (state: string): state is keyof typeof STATES =>
-  Object.hasOwn(STATES, state);
+/** The states of a proposal that is a task (docs/improve.md). */
+const TASK_STATES = {
+  proposing: { state: "run", word: "Proposing" },
+  waiting: {
+    state: "warn",
+    word: "Waiting for you",
+    detail: "It goes on when a person answers",
+  },
+  "sent-back": {
+    state: "run",
+    word: "Sent back",
+    detail: "The agent is at work on your note",
+  },
+  rejected: { state: "none", word: "Rejected" },
+  "in-flight": {
+    state: "run",
+    word: "In flight",
+    detail: "Its task makes the change",
+  },
+  "at-gate": {
+    state: "warn",
+    word: "At a gate",
+    detail: "Its task waits for your answer",
+  },
+  merged: { state: "ok", word: "Merged", detail: "The change of its task" },
+  completed: { state: "ok", word: "Completed", detail: "Its task ended well" },
+  done: { state: "ok", word: "Done", detail: "On this machine, by a person" },
+  nothing: { state: "none", word: "Nothing in common" },
+  ended: {
+    state: "fail",
+    word: "Ended",
+    detail: "Its task failed or was cancelled",
+  },
+} satisfies Record<string, CaseState>;
 
 /** A state this page does not know is no state: its own word, as the server gave it. */
-export const stateOf = (state: string): CaseState =>
-  known(state) ? STATES[state] : { state: "none", word: state };
+export function stateOf({
+  state,
+  change,
+}: Pick<RowData, "state" | "change">): CaseState {
+  const states: Readonly<Record<string, CaseState>> =
+    change === undefined ? STATES : TASK_STATES;
+  const known = Object.hasOwn(states, state) ? states[state] : undefined;
+  if (known === undefined) return { state: "none", word: state };
+  const stage = change?.task?.stage;
+  return state === "at-gate" && stage !== undefined
+    ? { ...known, word: `At the ${stageName(stage).toLowerCase()} gate` }
+    : known;
+}
 
 /** Whether a proposal waits for a person. */
-export const toReview = ({ state }: RowData) => state === "open";
+export const toReview = ({ state }: RowData) =>
+  state === "open" || state === "waiting";
+
+const FLYING = new Set(["proposing", "sent-back", "in-flight", "at-gate"]);
+
+/** Whether an agent is at work for it, or the task that makes its change is. */
+export const inFlight = ({ state }: RowData) => FLYING.has(state);
+
+const KINDS: ReadonlySet<string> = new Set<CaseKind>([
+  "factory",
+  "code",
+  "machine",
+  "nothing",
+]);
+const isKind = (kind: string): kind is CaseKind => KINDS.has(kind);
+
+/** What it changes. An older proposal is of the factory's files. */
+export function kindOf({ change }: Pick<RowData, "change">): CaseKind {
+  if (change === undefined) return "factory";
+  const { kind } = change;
+  return kind !== undefined && isKind(kind) ? kind : "unknown";
+}
 
 /** What a proposal is called: the first line of what the agent said, or its pattern. */
 export const titleOf = (row: RowData) =>
   row.summary.trim() || row.pattern.label || row.id;
 
 /** Where its change is kept, in words. */
-function keptText({ where }: RowData): string {
+function keptText({ where, change }: RowData): string {
+  if (change !== undefined) return "";
   if (where.kind === "branch")
     return where.commit === undefined
       ? `branch ${where.branch}, removed`
@@ -81,9 +146,9 @@ export function caseRow(row: RowData, factory: string): CaseRow {
   return {
     id: row.id,
     to: proposalAddress(factory, row.id),
-    kind: "factory",
+    kind: kindOf(row),
     title: titleOf(row),
-    state: stateOf(row.state),
+    state: stateOf(row),
     facts: [
       row.evidence === undefined
         ? ""
@@ -113,7 +178,7 @@ function nextOf(pattern: PatternData): Pick<Meter, "line" | "note"> {
   if (open !== undefined)
     return {
       line: "Nothing to start",
-      note: `Its signals are in proposal ${open}, which waits for you.`,
+      note: `Its signals are in proposal ${open}, which is open.`,
     };
   if (pattern.candidate)
     return { line: "A candidate: Run now starts a proposal" };
@@ -156,7 +221,7 @@ export function leftOut({
 }: Pick<ImprovementData, "excluded">): string {
   const parts = [
     excluded.used > 0 &&
-      `${many(excluded.used, "signal")} used by a merged or dismissed proposal`,
+      `${many(excluded.used, "signal")} used by a proposal that was answered`,
     excluded.beforeSince > 0 &&
       `${many(excluded.beforeSince, "signal")} from before the time asked for`,
     excluded.otherTasks > 0 &&
@@ -186,21 +251,24 @@ export const pluginsLeftOut = ({
 
 /** A cost as the server writes it (`$0.0463`), in dollars; undefined for one it did not report. */
 const dollarsOf = (cost: string) =>
-  /^\$\d+(?:\.\d+)?$/.test(cost) ? Number(cost.slice(1)) : undefined;
+  /^(?:≥ )?\$\d+(?:\.\d+)?$/.test(cost)
+    ? Number(cost.slice(cost.indexOf("$") + 1))
+    : undefined;
 
 /**
- * What the sessions of the listed proposals cost together. Where one reported no cost the sum is
- * a lower bound, and says so.
+ * What proposing the listed proposals cost together. Where one reported no cost, or a part of it,
+ * the sum is a lower bound, and says so.
  */
 export function sessionsCost(rows: readonly RowData[]): Amount {
-  const label = "Proposal sessions";
+  const label = "Proposing";
   const costs = rows.map(({ cost }) => dollarsOf(cost));
   const reported = costs.filter((cost) => cost !== undefined);
   if (reported.length === 0)
     return { label, value: rows.length === 0 ? "$0" : "not reported" };
   const sum = reported.reduce((all, cost) => all + cost, 0);
   const text = `$${sum.toFixed(2)}`;
-  return reported.length === costs.length
+  const whole = rows.every(({ cost }) => cost.startsWith("$"));
+  return whole
     ? { label, value: text }
     : { label, value: `≥ ${text}`, note: "lower bound" };
 }

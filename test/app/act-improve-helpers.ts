@@ -1,23 +1,20 @@
 /**
- * Shared by the tests that dismiss a proposal from the control room: a scratch home in which
- * `ofs improve` really made a proposal (three tasks that each failed a check, and one proposal
- * session of the scripted agent; no model), and a dismissal as the page sends it.
+ * Shared by the tests that dismiss a proposal from the control room: a scratch home with an open
+ * proposal of an earlier version (three tasks that each failed a check; no model), and a dismissal
+ * as the page sends it.
  */
-import { expect } from "vitest";
 import { ACT_TOKEN_HEADER } from "../../src/app/act.js";
 import { DISMISS_PATH } from "../../src/app/act-improve.js";
 import { listProposals } from "../../src/improve/read.js";
 import type { ProposalView } from "../../src/improve/records.js";
 import { readConfig } from "../../src/registry/config.js";
 import {
-  GOOD,
-  NAME,
   setupIn,
-  WORK,
+  writeOldProposal,
   type Setup,
 } from "../improve/propose-helpers.js";
-import { cli, fakeDrivers, personEnv, useTemp } from "../runtime/helpers.js";
-import { PERSON, type Room, send, type Sent } from "./act-helpers.js";
+import { personEnv, useTemp } from "../runtime/helpers.js";
+import { type Room, send, type Sent } from "./act-helpers.js";
 
 const temp = useTemp();
 
@@ -28,19 +25,12 @@ export interface Proposed extends Setup {
   proposal: string;
 }
 
-/** A home with one open proposal that `ofs improve` made, on a branch or (`git: false`) as a patch. */
+/** A home with one open proposal of an earlier version, on a branch or (`git: false`) as a patch. */
 export async function proposed(
   options: { git?: boolean } = {},
 ): Promise<Proposed> {
   const s = await setupIn(temp, options);
-  const run = await cli(["improve", "--factory", NAME], {
-    home: s.home,
-    env: PERSON,
-    driverFactory: fakeDrivers([...WORK, GOOD]).factory,
-  });
-  expect(run.code, run.err).toBe(0);
-  const [record] = proposalsOf(s);
-  if (record === undefined) throw new Error("ofs improve made no proposal");
+  const record = await writeOldProposal(s);
   return { ...s, factoryId: record.factory.id, proposal: record.id };
 }
 

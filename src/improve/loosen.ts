@@ -48,12 +48,6 @@ export interface Refusal {
 // Paths
 // ---------------------------------------------------------------------------
 
-/** A changed file: its path relative to the factory folder, or `outside` when it is not in the folder. */
-export interface ChangedPath {
-  path: string;
-  outside: boolean;
-}
-
 /** Folders whose files a proposal may never change (a test of the proposal, or how it is judged and triggered). */
 const REFUSED_DIRS = [
   "scorers/",
@@ -84,25 +78,19 @@ export function promptFiles(factoryData: JsonObject): string[] {
 }
 
 /**
- * The files a proposal may change: `factory.yaml`, anything under `workers/` and `skills/`, and
- * the prompt files the blueprint names (before or after). Everything else is refused, inside the
- * factory folder (scorers, benchmarks, automations, runners, webhooks, any other file, which may
- * be a script a check runs) and outside it (product code).
+ * The files of the factory folder a proposal may change: `factory.yaml`, anything under `workers/`
+ * and `skills/`, and the prompt files the blueprint names (before or after). Everything else in the
+ * folder is refused: scorers, benchmarks, automations, runners, webhooks, and any other file, which
+ * may be a script a check runs. With `shared` the folder is the top of its repository, whose other
+ * files may be the code the factory works on: those are allowed.
  */
 export function checkPaths(
-  changes: readonly ChangedPath[],
+  changes: readonly string[],
   prompts: ReadonlySet<string>,
+  shared = false,
 ): Refusal[] {
   const out: Refusal[] = [];
-  for (const c of changes) {
-    if (c.outside) {
-      out.push({
-        rule: "path",
-        message: `changes ${c.path}, which is outside the factory folder: a change to product code is a task, not a proposal`,
-      });
-      continue;
-    }
-    const p = c.path;
+  for (const p of changes) {
     const refusedDir = REFUSED_DIRS.find((d) => p.startsWith(d));
     if (refusedDir !== undefined) {
       out.push({
@@ -110,6 +98,7 @@ export function checkPaths(
         message: `changes ${p}: a proposal may not change ${refusedDir.slice(0, -1)} (how a proposal is tested, judged or triggered)`,
       });
     } else if (
+      !shared &&
       !(
         p === "factory.yaml" ||
         p.startsWith("workers/") ||

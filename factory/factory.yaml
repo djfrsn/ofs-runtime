@@ -126,6 +126,41 @@ blueprint:
         - stage: implement
           when: The criteria were approved.
 
+    # Entered only by a task `ofs improve` starts, with problems of earlier tasks as its evidence
+    # (docs/improve.md): one agent that reads and changes nothing, on the role `foreman`. Only a
+    # person answers its gate; an approval starts an ordinary task at `implement`.
+    propose:
+      description: >-
+        Proposes one improvement from problems that repeat in earlier tasks. A person approves it
+        before a task makes the change.
+      worker: foreman
+      prompt:
+        file: stages/propose.md
+      outputs: What was found, the cases that show it, and one request.
+      x-ofs:
+        proposeChange:
+          gate: proposal
+        # A person can send it back nine times.
+        maxVisits: 10
+        turn:
+          stallSeconds: 300
+          maxSeconds: 900
+      gates:
+        proposal:
+          prompt: >-
+            Read what was found and what is asked for. Answer 'approve' to start a task with the
+            request, 'send-back' with a note for another version, or 'reject' with a reason.
+          outputs: "'approve', 'send-back' with a note, or 'reject' with a reason."
+          x-ofs:
+            answers: [approve, send-back, reject]
+      to:
+        - stage: propose
+          when: The proposal was sent back.
+          x-ofs:
+            when: { gate: proposal, equals: send-back }
+        - stage: end
+          when: The proposal was answered, or the problems share nothing.
+
     implement:
       description: >-
         Makes the change with its tests, and mends what a check, a review or the forge sends

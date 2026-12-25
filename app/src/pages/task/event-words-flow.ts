@@ -1,4 +1,4 @@
-/** The words of the events of a task's course: the task, its factory and runner, stages, edges, gates and complaints. */
+/** The words of the events of a task's course: the task, its factory and runner, stages, edges, gates, complaints and proposed improvements. */
 import {
   type Say,
   worded,
@@ -328,6 +328,34 @@ export const SAYS_FLOW = {
       { code: str(p["group"]) ?? "" },
       ...quiet(who(p)),
     ),
+  "improvement.asked": (p) =>
+    plain(
+      "info",
+      "Asked to propose an improvement: ",
+      str(p["problem"]),
+      ...quiet(plural(list(p["evidence"]).length, "signal"), who(p)),
+    ),
+  "improvement.proposed": (p) => ({
+    ...plain(
+      "info",
+      str(p["kind"]) === "nothing"
+        ? { strong: "Found nothing in common" }
+        : { strong: "Proposed an improvement" },
+      ...quiet(str(p["title"])),
+    ),
+    quote: str(p["finding"]),
+  }),
+  "improvement.approved": (p) =>
+    good(
+      "play",
+      "Proposal approved, started task ",
+      { code: str(p["task"]) ?? "" },
+      ...quiet(p["changed"] === true ? "with a changed request" : undefined),
+    ),
+  "task.from_proposal": (p) =>
+    plain("info", "Started from proposal ", {
+      code: str(p["proposal"]) ?? "",
+    }),
   "step.committed": (p) =>
     plain(
       "info",

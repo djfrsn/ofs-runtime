@@ -19,6 +19,7 @@ import { FACTORY_CASES } from "./rule-cases/factory.js";
 import { FILE_CASES } from "./rule-cases/files.js";
 import { FINALLY_CASES } from "./rule-cases/finally.js";
 import { POST_REVIEW_CASES } from "./rule-cases/post-review.js";
+import { PROPOSE_CHANGE_CASES } from "./rule-cases/propose-change.js";
 import { RESOURCE_CASES } from "./rule-cases/resources.js";
 import { SCHEMA_CASES } from "./rule-cases/schema.js";
 import {
@@ -43,6 +44,7 @@ const cases: Case[] = [
   ...CHECKPOINT_CASES,
   ...COMMAND_CASES,
   ...EDGE_GATE_CASES,
+  ...PROPOSE_CHANGE_CASES,
   ...DELIVER_CASES,
   ...POST_REVIEW_CASES,
   ...FINALLY_CASES,

@@ -12,7 +12,7 @@
  * and not at every event.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { listProposals } from "../../../improve/read.js";
+import { listChanges, listProposals } from "../../../improve/read.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { git } from "../../../registry/git.js";
 import { readerName } from "../../../runtime/actor.js";
@@ -148,7 +148,10 @@ function frameProposals(ctx: UiContext, url: URL): FrameProposalsResponse {
   const open = listProposals(entry, ctx.home.env).filter(
     ({ current }) => current === "open",
   );
-  return { now: ctx.nowIso(), open: open.length };
+  const waiting = listChanges(ctx.home, entry).filter(
+    ({ state }) => state === "waiting",
+  );
+  return { now: ctx.nowIso(), open: open.length + waiting.length };
 }
 
 export const routes: Route[] = [

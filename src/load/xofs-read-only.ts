@@ -9,11 +9,15 @@
  * and `x-ofs.request.criteria: proposed` on the factory, with what `ofs validate` says of them.
  * They are here, with the checks every command that validates already loads, so that such a
  * command loads no module more for them; what the executor does with them is `exec/proposal.ts`.
+ *
+ * So are the settings of the stage that proposes an improvement (docs/improve.md),
+ * `x-ofs.proposeChange`, which only `ofs improve` starts a task at.
  */
 import { z } from "zod";
 import type {
   Diagnostic,
   EffectiveFactory,
+  Gate,
   Json,
   JsonObject,
   Scope,
@@ -175,6 +179,36 @@ function xofs(ext: Stage["ext"]): Stage["ext"] {
   return isObject(x) ? x : {};
 }
 
+/** The answers of the gate that approves a proposed change, in the order they are declared. */
+const CHANGE_ANSWERS = ["approve", "send-back", "reject"] as const;
+
+/** The gate of `x-ofs.proposeChange` on a stage that proposes an improvement; else undefined. */
+export function changeGate(stage: Stage): string | undefined {
+  const value = xofs(stage.ext)["proposeChange"];
+  const gate = isObject(value) ? value["gate"] : undefined;
+  return strings([gate ?? null])[0];
+}
+
+/** Whether the stage proposes, criteria or an improvement: its turn changes no file. */
+export const proposes = (stage: Stage): boolean =>
+  proposesCriteria(stage) || changeGate(stage) !== undefined;
+
+/**
+ * Whether only a person answers the gate: it says `x-ofs.answeredBy: person`, or it is that of a
+ * proposed improvement, which need not say so (docs/improve.md).
+ */
+export const personsGate = (stage: Stage, gate: Gate): boolean =>
+  xofs(gate.ext)["answeredBy"] === "person" || changeGate(stage) === gate.name;
+
+/** The stage of the root scope that proposes an improvement, where only `ofs improve` starts. */
+export function changeStage(
+  factory: Pick<EffectiveFactory, "blueprint">,
+): Stage | undefined {
+  return Object.values(factory.blueprint?.root.stages ?? {}).find(
+    (stage) => changeGate(stage) !== undefined,
+  );
+}
+
 /** What is wrong with the setting on one stage of the root scope; undefined when nothing is. */
 function stageProblem(stage: Stage): string | undefined {
   if (stage.kind !== "leaf" || xofs(stage.ext)["run"] !== undefined)
@@ -223,5 +257,84 @@ export function checkProposalSettings(
     });
   return problems.map((p) =>
     diag("x-ofs/invalid-propose-criteria", p.problem, { file, pointer: p.at }),
+  );
+}
+
+/** Whether the edges say what the answers mean: `send-back` to the stage itself, any other to `end`. */
+function answersLead(stage: Stage, gate: string): boolean {
+  const [back, on, ...more] = stage.to;
+  const when = back === undefined ? undefined : xofs(back.ext)["when"];
+  return (
+    more.length === 0 &&
+    back?.to === stage.name &&
+    isObject(when) &&
+    when["gate"] === gate &&
+    when["equals"] === "send-back" &&
+    on?.to === "end" &&
+    xofs(on.ext)["when"] === undefined
+  );
+}
+
+/** What is wrong with a stage that proposes a change; undefined when nothing is. */
+function changeProblem(stage: Stage, name: string): string | undefined {
+  const x = xofs(stage.ext);
+  if (stage.kind !== "leaf" || x["run"] !== undefined)
+    return "is for a leaf stage an agent works";
+  if (x["session"] === "fresh")
+    return "needs the worker's own conversation, so that a proposal that is sent back is answered by the agent that wrote it: remove x-ofs.session: fresh";
+  const [gate] = stage.gates;
+  const gx = gate === undefined ? {} : xofs(gate.ext);
+  if (
+    stage.gates.length !== 1 ||
+    gate?.name !== name ||
+    gx["openIf"] !== undefined ||
+    !!gate.when?.trim() ||
+    strings(gx["answers"]).join() !== CHANGE_ANSWERS.join()
+  )
+    return `needs its gate to be the stage's only one, to open always (no \`when\`, no x-ofs.openIf) and to have x-ofs.answers: [${CHANGE_ANSWERS.join(", ")}]`;
+  if (!answersLead(stage, name))
+    return `needs exactly two edges: one to the stage itself with x-ofs.when: { gate: ${name}, equals: send-back }, then one to end`;
+  return undefined;
+}
+
+/** Every stage of the scope and of the scopes in it. */
+function everyStage(scope: Scope): Stage[] {
+  return Object.values(scope.stages).flatMap((stage) =>
+    stage.kind === "scope" ? [stage, ...everyStage(stage.scope)] : [stage],
+  );
+}
+
+/**
+ * What `ofs validate` reports of `x-ofs.proposeChange`: one stage of the root scope at most, that
+ * no other task can reach, whose edges do what its answers say.
+ */
+export function checkChangeProposal(
+  effective: EffectiveFactory,
+  file = "factory.yaml",
+): Diagnostic[] {
+  const root = effective.blueprint?.root;
+  if (root === undefined) return [];
+  const proposing = everyStage(root).filter((s) => changeGate(s) !== undefined);
+  const problems = proposing.flatMap((stage): string[] => {
+    if (root.stages[stage.name] !== stage)
+      return ["is for a stage of the root scope"];
+    const own = changeProblem(stage, changeGate(stage) ?? "");
+    const others = Object.values(root.stages).filter((s) => s !== stage);
+    const reached = [...root.start, ...others.flatMap((s) => s.to)].some(
+      (edge) => edge.to === stage.name,
+    );
+    const entered = reached
+      ? "must be entered by nothing but ofs improve: remove the edge that leads to the stage"
+      : undefined;
+    return [own, entered].filter((p) => p !== undefined);
+  });
+  if (proposing.length > 1)
+    problems.push(`is on ${proposing.length} stages: one is the most`);
+  return problems.map((problem) =>
+    diag(
+      "x-ofs/invalid-propose-change",
+      `x-ofs.proposeChange (stage ${proposing.map((s) => s.name).join(", ")}) ${problem}`,
+      { file, pointer: "/blueprint" },
+    ),
   );
 }

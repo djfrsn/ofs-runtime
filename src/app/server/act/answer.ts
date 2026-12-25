@@ -1,6 +1,6 @@
 /**
  * Answers a gate for the page: the body of `POST /api/act/answer` becomes the answer `ofs answer`
- * would record, and is written through the functions that command calls (`answerGate` for a
+ * would record, and is written through the functions that command calls (`giveAnswer` for a
  * person, `answerGateAsDelegate` for a delegate), so the log holds one kind of answer. The event
  * says where it came from: channel `control-room`, no interactive terminal, and the actor the
  * request's identity gives.
@@ -15,12 +15,14 @@ import {
   answerGateAsDelegate,
   DelegateError,
 } from "../../../runtime/delegate.js";
-import { answerGate, HumanOnlyError } from "../../../runtime/human.js";
+import {
+  giveAnswer,
+  HumanOnlyError,
+  type HumanAnswer,
+} from "../../../runtime/human.js";
 import { LookupError } from "../../../runtime/records.js";
 import { openRuntime } from "../../../runtime/runtime.js";
 import { ActRefused, shell } from "./refused.js";
-
-type GateAnswer = Parameters<typeof answerGate>[2];
 
 /** `ofs answer` for this gate, choice and target; the text and the criteria are the person's to add. */
 const answerCommand = (body: Pick<AnswerBody, "gate" | "choice" | "to">) =>
@@ -44,12 +46,13 @@ function editsOf(body: AnswerBody): CriterionEdit[] {
 }
 
 /** The body as the answer the runtime takes; 422 for a list of criteria it would not read. */
-function answerOf(body: AnswerBody, command: string): GateAnswer {
-  const answer: GateAnswer = {};
+function answerOf(body: AnswerBody, command: string): HumanAnswer {
+  const answer: HumanAnswer = {};
   if (body.choice !== undefined) answer.choice = body.choice;
   if (body.text !== undefined && body.text.trim() !== "")
     answer.text = body.text;
   if (body.to !== undefined) answer.to = body.to;
+  if (body.request !== undefined) answer.request = body.request;
   const edits = editsOf(body);
   if (body.criteria !== undefined) {
     const read = criteriaOf(body.criteria);
@@ -68,6 +71,7 @@ const STATUS = {
   "empty-answer": 422,
   "criteria-refused": 422,
   "target-refused": 422,
+  "proposal-refused": 422,
 } satisfies Record<GateAnswerError["code"], number>;
 
 /** The refusal the page is told, in the runtime's own sentence; anything else names no cause. */
@@ -100,24 +104,35 @@ export async function recordAnswer(
   if (acts.kind === "none") throw new ActRefused(403, acts.reason, command);
   const runtime = openRuntime({ env, onNotice: () => {} });
   try {
+    if (acts.kind !== "person" && body.request !== undefined)
+      throw new ActRefused(
+        403,
+        "only a person approves a proposed improvement",
+        command,
+      );
     const answer = answerOf(body, command);
-    const gate =
+    const { gate, started } =
       acts.kind === "person"
-        ? answerGate(runtime, body.gate, answer, {
+        ? await giveAnswer(runtime, body.gate, answer, {
             channel: "control-room",
             interactive: false,
             name: acts.name,
           })
-        : answerGateAsDelegate(runtime, body.gate, answer, {
-            delegate: acts.name,
-            channel: "control-room",
-            via: "control-room",
-            interactive: false,
-          });
-    return {
+        : {
+            gate: answerGateAsDelegate(runtime, body.gate, answer, {
+              delegate: acts.name,
+              channel: "control-room",
+              via: "control-room",
+              interactive: false,
+            }),
+            started: undefined,
+          };
+    const answered: Answered = {
       gate: { id: gate.id, taskId: gate.taskId },
       runnerAlive: runtime.machine.runtimeProcess()?.alive ?? false,
     };
+    if (started !== undefined) answered.started = started;
+    return answered;
   } catch (error) {
     throw refusalOf(error, command);
   } finally {

@@ -167,7 +167,7 @@ describe("over the fixture home", () => {
       );
       await page.locator(`${DONE} > summary`).click();
       const done = page.getByRole("list", {
-        name: "Proposals that are merged, dismissed or refused",
+        name: "Proposals that are done",
       });
       expect(await done.locator(ROW).count()).toBe(2);
       expect(await done.innerText()).toMatch(/Refused[\s\S]*Dismissed/);
