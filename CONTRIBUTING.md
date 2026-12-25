@@ -36,7 +36,8 @@ Work reaches it in two ways:
 - **An issue with the label `factory`.** The factory polls the open issues every ten minutes and
   starts one task for each labelled issue, once, with the ticket `I-<number>`. Only an issue
   written by an owner, member or collaborator of the repository, or by its own CI workflow (a
-  broken guarantee, a red browser suite), is taken; anybody else's is ignored, label or not. Write what should change and why, and under a heading
+  broken guarantee, a red browser suite, a generated task history that broke a rule), is taken;
+  anybody else's is ignored, label or not. Write what should change and why, and under a heading
   `Acceptance criteria` a numbered list of given/when/then sentences: the review judges the change
   against exactly those. Each states an outcome someone can observe from outside the code;
   instructions (a test to write, a file to change, a command to run, a way to measure) go in the

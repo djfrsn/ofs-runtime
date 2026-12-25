@@ -1,7 +1,7 @@
 # Verifying the OFS execution protocol
 
-**Proposed implementation plan. Section 1 is built; sections 2 to 6 are not.** The first question
-was whether a delayed runner can
+**Proposed implementation plan. Sections 1 and 3 are built; sections 2, 4 and 5 are not, and of
+section 6 only the generated tests are.** The first question was whether a delayed runner can
 commit work after another runner takes over: section 1 has its tests. The rest covers the
 durable execution protocol. Each section below describes a separately reviewable change
 and the evidence needed to accept it. No new verification results are claimed here.
@@ -84,20 +84,31 @@ by a resource limit is inconclusive.
 
 ## 3. Generate implementation tests and compare every durable prefix
 
-Build a Vitest harness under `test/exec/` using fast-check as a development dependency.
-Generate small valid factories, scripted outcomes and schedules, including rejected
-actions. Start with the reference fixture. Generate actions through runtime APIs so
-the executor writes its own events. Reserve direct row edits for explicit fault tests.
+**Built.** [`task-history.test.ts`](../../test/exec/task-history.test.ts) makes histories up with
+fast-check, a development dependency, and [`task-history.ts`](../../test/exec/task-history.ts) plays
+them. How to run them, and what happens to a failure, is in
+[quality.md](../quality.md#a-generated-test).
 
-After each committed transaction compare the task fields shared by
-[projection](../../src/exec/projection.ts) and [replay](../../src/exec/rebuild.ts).
-Include status, position, visits, gate answers, accepted outputs, retry deadline and
-resolution where applicable. Never split an atomic event batch. Check lease ownership
-separately. Preserve logical identities when normalizing generated IDs and timestamps.
+A history is data ([`task-history-data.ts`](../../test/exec/task-history-data.ts)): a small factory
+(an agent's stage, with or without a check, a waiting command and a gate), what each turn, check and
+command comes to, and the steps that happen to one or two tasks: a run, an answer to a gate (also a
+wrong one, or one to an earlier opening), a wait that ends, a cancel, a retry or a rename. During a
+run a person may cancel, retry, answer or rename, or the runner is killed, after a save or a result.
+Everything
+goes through the runtime's own functions, so it writes its own events, and no row is edited.
 
-**Acceptance.** A deliberately omitted projection update fails at the first divergent
-prefix. Print the seed, shrink path, factory and minimized action sequence on failure.
-A fresh process can replay the minimized case without relying on random generation.
+After each transaction that saved an event, the rows of each task are compared with the replay of
+its log. The comparison is `verifyTaskState`, which `ofs verify` uses, so it covers the fields that
+command covers. Besides, a gate takes an answer to its present opening only, an ended task has one
+end and no work after it, and a task that is run undisturbed comes to an end or to an open gate. No
+work whose result is saved is done again, except what a person's retry asks for: the stage a failed
+task goes on in, or the runs of a waiting command.
+
+A failure prints the smallest history in words and as data, what it breaks, and the command with the
+seed and the path that plays it again. Written out as data it needs no generator.
+
+**Not covered:** two runners alive at once (section 1 has those schedules), lease ownership, and
+`x-ofs.finally`, forks and delivery.
 
 ## 4. Connect model traces to the executor
 
@@ -136,6 +147,8 @@ agent correctness or eventual human approval from a proof about checkpoints.
 
 ## 6. Keep the checks useful in CI
 
+- Built for section 3: a fixed sample of generated histories in the existing suite, and new seeds
+  every night ([quality.md](../quality.md#a-generated-test)).
 - Run fixed regression traces and a bounded deterministic generator sample in the
   existing suite. Keep the [local gate](../quality.md) offline after installation.
 - Run the small TLC configuration in a separate PR job with a pinned toolchain.

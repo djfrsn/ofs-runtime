@@ -176,6 +176,23 @@ commit work after another runner takes over. Start there, then cover the rest of
 durable execution protocol. Each section below describes a separately reviewable change
 and the evidence needed to accept it. No new verification results are claimed here.
 
+**In "3. Generate implementation tests and compare every durable prefix":**
+
+Build a Vitest harness under `test/exec/` using fast-check as a development dependency.
+Generate small valid factories, scripted outcomes and schedules, including rejected
+actions. Start with the reference fixture. Generate actions through runtime APIs so
+the executor writes its own events. Reserve direct row edits for explicit fault tests.
+
+After each committed transaction compare the task fields shared by
+[projection](../../src/exec/projection.ts) and [replay](../../src/exec/rebuild.ts).
+Include status, position, visits, gate answers, accepted outputs, retry deadline and
+resolution where applicable. Never split an atomic event batch. Check lease ownership
+separately. Preserve logical identities when normalizing generated IDs and timestamps.
+
+**Acceptance.** A deliberately omitted projection update fails at the first divergent
+prefix. Print the seed, shrink path, factory and minimized action sequence on failure.
+A fresh process can replay the minimized case without relying on random generation.
+
 ## `docs/dogfood.md`
 
 **In "The setup":**

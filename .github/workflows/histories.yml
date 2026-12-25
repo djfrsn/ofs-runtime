@@ -1,0 +1,44 @@
+name: histories
+
+# New made-up histories of a task, played against the runtime (test/exec/task-history.test.ts,
+# docs/quality.md, "A generated test"). The gate plays the same ones every time; this plays others
+# every night. No pull request and no push starts it, so nothing waits for it. Agents are scripted.
+on:
+  schedule:
+    - cron: "51 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: histories
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # The issue for a history that breaks a rule, in the last step.
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          install: false
+      # The test runs the sources: nothing is built for it.
+      - run: npm ci --ignore-scripts
+      # Each round has a new seed. A test's own time limit is made for the suite's one round.
+      - name: Play new histories for ten minutes
+        id: play
+        timeout-minutes: 12
+        env:
+          OFS_HISTORY_MINUTES: "10"
+        run: npx vitest run test/exec/task-history.test.ts -t "holds for every history" --testTimeout=720000 --reporter=default --reporter=json --outputFile.json=vitest-report.json
+      # The script reads the history from the file: it is never part of a command here.
+      - name: Ask for a fix of what was found on main
+        if: failure() && steps.play.outcome == 'failure' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node quality/history-red.ts vitest-report.json

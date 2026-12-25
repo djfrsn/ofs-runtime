@@ -12,9 +12,9 @@ import {
   LookupError,
   locateTask,
   taskSummary,
+  type StoreSource,
   type TaskSummary,
 } from "./records.js";
-import type { Runtime } from "./runtime.js";
 
 /** Who renames, and whether it was in an interactive terminal, when that is known. */
 export interface Renamer {
@@ -33,7 +33,7 @@ export interface RenamedTask {
  * name that `ofs run --name` would refuse is refused in the same words.
  */
 export function renameTask(
-  runtime: Runtime,
+  runtime: StoreSource,
   named: string,
   name: string,
   { actor, interactive }: Renamer,

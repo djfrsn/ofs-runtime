@@ -70,6 +70,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "axe-core": "4.14.1",
     "esbuild": "0.28.2",
+    "fast-check": "5.0.1",
     "knip": "6.29.0",
     "oxlint": "1.78.0",
     "oxlint-tsgolint": "7.0.2001",

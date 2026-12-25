@@ -210,6 +210,38 @@ The stricter compiler flags are in `tsconfig.strict.json`: `exactOptionalPropert
 `noUnusedParameters`, `noUncheckedSideEffectImports`, `erasableSyntaxOnly` and
 `isolatedModules`. The unused-code check is Knip (`knip.json`).
 
+## A generated test
+
+Most tests are plain examples: one case, written out, with what must come of it. **A plain example is
+right** when what must come of it is particular to the case, and for every fault that was found.
+**A generated test is right** for a rule that must always hold, whatever happened before, where the
+cases that break it are orders of events nobody thinks of. It says the rule and what can happen, and
+fast-check makes the cases up. It must not work out the expected result a second time in its own way.
+
+There is one: a task's stored state always matches its log (`test/exec/task-history.test.ts`; what a
+history holds and what is checked is in
+[the design page](design/runtime-verification.md#3-generate-implementation-tests-and-compare-every-durable-prefix)).
+The gate plays 200 histories from one fixed seed, the same ones every time, in about six seconds.
+A failure prints the smallest history that still fails, and the command that plays exactly that one
+again:
+
+```sh
+OFS_HISTORY_SEED=<seed> OFS_HISTORY_PATH=<path> npx vitest run test/exec/task-history.test.ts -t "holds for every history"
+```
+
+The seed and the path belong to a version of the test: another generator makes other histories from
+them. So a history that found a fault is written out as a plain test in the same file, from the line
+"As data" of the failure.
+
+**New ones every night.** `.github/workflows/histories.yml` plays new histories on main for ten
+minutes (`OFS_HISTORY_MINUTES`), each round of 500 from a new seed. It is not a required check, no
+pull request, push or landing waits for it, and it calls no model. When the test fails,
+`node quality/history-red.ts` opens an issue with the label `factory`, so the poll starts a task
+([dogfood.md](dogfood.md)), with the smallest history, its seed and its path. While that issue is
+open, another night's failure is a comment on it. A green night does not close it: other histories
+passed, which says nothing of the one that failed. A run that ends without a failed test in its
+report opens nothing and is only red.
+
 ## How long a command takes to start
 
 `ofs --version` once loaded 708 modules — every command's imports, because registering a command

@@ -6,7 +6,8 @@
 // - it carries the label `factory`, which only someone with write access can set, and
 // - it was written by an owner, a member or a collaborator of the repository, or by this
 //   repository's own workflow (quality/guarantees.ts asks for a fix of a broken
-//   guarantee, quality/browser-red.ts for one of a red browser suite). The forge
+//   guarantee, quality/browser-red.ts for one of a red browser suite,
+//   quality/history-red.ts for one of a generated task history that broke a rule). The forge
 //   sets the author, and a run on a fork's pull request may not write issues.
 // Its acceptance criteria are the numbered list under a heading "Acceptance criteria"; the
 // request is the title and the text before that heading. An issue without the list is still

@@ -58,7 +58,7 @@ export function thisRun(): string {
   return process.env["RUN_URL"] ?? "a run of CI";
 }
 
-function openIssues(): OpenIssue[] {
+export function openIssues(): OpenIssue[] {
   const query = `issue list --state open --label ${FIX_LABEL} --limit 200 --json title,body,url`;
   return z.array(openIssueSchema).parse(JSON.parse(gh(...query.split(" "))));
 }

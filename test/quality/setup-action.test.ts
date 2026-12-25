@@ -127,6 +127,7 @@ describe("the setup of a CI job", () => {
       explore: "npm ci",
       "job-times": "npm ci --ignore-scripts",
       "linux-report": "npm ci --ignore-scripts",
+      play: "npm ci --ignore-scripts",
       "test-browser": "npm ci --ignore-scripts",
       "windows-report": "npm ci --ignore-scripts",
     });
