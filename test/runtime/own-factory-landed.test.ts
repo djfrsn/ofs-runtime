@@ -124,8 +124,8 @@ const turns = (files: (visit: number) => Record<string, string>) =>
   ]);
 
 /**
- * A machine with the factory as it ships, and one task that a person started and that ended: from
- * it a look knows where the checkout is.
+ * A machine with the factory as it ships, `after-landing` switched on, and one task that a person
+ * started and that ended: from it a look knows where the checkout is.
  */
 async function machine({ installs }: { installs: boolean }) {
   const home = temp("home");
@@ -135,6 +135,12 @@ async function machine({ installs }: { installs: boolean }) {
     temp("factory"),
     join(temp("checks"), "log"),
     "wait",
+  );
+  // The automation is off in its file (D-suite-time-6); here a person has switched it on.
+  const file = join(factory, "automations/after-landing/automation.md");
+  writeFileSync(
+    file,
+    readFileSync(file, "utf8").replace(/^enabled: false$/m, "enabled: true"),
   );
   const { checkout } = makeDeliveryRepos(
     temp("remote"),

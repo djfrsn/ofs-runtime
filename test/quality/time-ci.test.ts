@@ -222,12 +222,8 @@ describe("the time step of each suite", () => {
       expect(
         steps.filter((text) => text.includes("time.ts check")),
       ).toHaveLength(1);
-      // A fix is asked for after the check and only on main, whose runs are what it is decided on.
-      const ask = steps.indexOf(`node quality/time.ts ask ${suite} ${REPORT}`);
-      expect(ask).toBeGreaterThan(check);
-      expect(stepsOf(job)[ask]?.if).toBe(
-        "always() && github.ref == 'refs/heads/main'",
-      );
+      // Time asks for no fix by itself: no run opens an issue about it.
+      expect(steps.filter((text) => text.includes("time.ts ask"))).toEqual([]);
     },
   );
 

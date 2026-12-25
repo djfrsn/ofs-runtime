@@ -199,4 +199,4 @@ every task was built, tried by hand on this machine, and taken out before it lan
 
 The automation `after-landing` ([guarantees.md](guarantees.md#this-repositorys-own-factory)) measures
 the four budgets on each commit that landed and starts a task for a broken one, beside the daily run on
-the forge.
+the forge. It is switched off since 2026-12-25 (D-suite-time-6).

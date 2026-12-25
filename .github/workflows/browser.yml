@@ -71,7 +71,6 @@ jobs:
     permissions:
       actions: read
       contents: read
-      issues: write
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -89,16 +88,6 @@ jobs:
       - name: Test time against its pins
         if: always()
         run: node quality/time.ts check browser vitest-report.json
-      # Time does not stop a change. On main an issue asks for the fix of what is over its pin
-      # in the median of ten runs, and the factory starts a task from it. A forge that does not
-      # answer does not fail the job.
-      - name: Ask for a fix of what is over its pin
-        if: always() && github.ref == 'refs/heads/main'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: node quality/time.ts ask browser vitest-report.json
       # Kept for lowering the pins. A failed upload does not fail the job.
       - name: Keep the test report
         if: always()

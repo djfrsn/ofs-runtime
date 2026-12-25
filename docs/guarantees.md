@@ -424,7 +424,9 @@ is reached with neither a review nor a gate in between.
 This repository's factory has the automation
 ([`after-landing`](../factory/automations/after-landing/automation.md),
 [`factory/landed/list.mjs`](../factory/landed/list.mjs)) for its own
-[`guarantees.yaml`](../guarantees.yaml). It differs from the example in this:
+[`guarantees.yaml`](../guarantees.yaml). **It is switched off** (`enabled: false`) since 2026-12-25, on
+the owner's decision; the daily run on the forge still measures the budgets. It differs from the
+example in this:
 
 - **Only budgets** (`--kind budget`), and without `--base`: a budget has a limit of its own, and the
   number before would double the time the pool is held. The stress scenarios run on the forge once a

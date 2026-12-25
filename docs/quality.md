@@ -317,14 +317,14 @@ change on:
 
 - **A ceiling for each CI job** (`timeout-minutes` in `.github/workflows/ci.yml` and `browser.yml`), and one for the
   step that runs its tests. A job at its ceiling ends and is not a success. The step's ceiling is
-  lower and ends the step as a failure, so the steps after it still run: the time report, and in
-  `test-browser` job the issue. `test/quality/time-ci.test.ts` fails when the workflows and the
+  lower and ends the step as a failure, so the steps after it still run, the time report among them. `test/quality/time-ci.test.ts` fails when the workflows and the
   pin file differ, so a ceiling is not raised by editing a workflow alone.
 - **A budget for each suite's test files**, read from Vitest's JSON report. The spans of all files
   added up (a file's first test's start to its last test's end) have a budget, `totalSeconds`, and
   each file has a cap, `fileSeconds`. **Neither stops a change.** What is over is a warning on the
-  run, and on main `node quality/time.ts ask` opens an issue with the label `factory` when the
-  median of ten runs is over (below), and the factory starts a task that makes it faster. One
+  run. **CI opens no issue for it and no task starts from it** (D-suite-time-6): a weekly look at what
+  checking costs takes that place and is not built yet. `node quality/time.ts ask` still opens the
+  issue when a person runs it, as follows: when the median of ten runs is over (below), one
   issue a run for the slowest file and one for the suite, and none while one is open for the same.
   A file has one issue however many suites it is slow in: while it is open, another suite that
   finds the file over writes one comment there, with its numbers. A suite over its budget gets no
