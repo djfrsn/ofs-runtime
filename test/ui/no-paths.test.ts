@@ -212,6 +212,7 @@ describe("no answer names a folder of this machine", () => {
       const added = `/api/contributions?factory=${id}`;
       return pathsIn(
         `/api/factory/${id}`,
+        `/api/frame/proposals?factory=${id}`,
         `/api/numbers?factory=${id}`,
         `/api/measure?factory=${id}`,
         `/api/spend?factory=${id}&range=all`,

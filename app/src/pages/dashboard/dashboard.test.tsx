@@ -16,6 +16,7 @@ import { madeUpCard, madeUpGate, madeUpOverview } from "../../data/made-up.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { BENCH } from "./dashboard.bench.ts";
+import { ACTING_STATES } from "./seed-acting.ts";
 import { RUNNER_STATES } from "./seed-runner.ts";
 import { FactoryCards } from "./factory-cards.tsx";
 import { dashboardQuery } from "./reads.ts";
@@ -94,7 +95,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(19 + RUNNER_STATES.length);
+  expect(BENCH.size).toBe(19 + ACTING_STATES.length + RUNNER_STATES.length);
 });
 
 test("the Inbox has each gate, failed and held task of every factory, newest first, each leading to its task", async () => {
@@ -149,9 +150,11 @@ test("the Inbox has each gate, failed and held task of every factory, newest fir
   expect(within(needs()).getAllByText("Manual")[0]?.parentElement?.title).toBe(
     "Started by hand",
   );
-  const buttons = within(needs()).getAllByRole("button");
-  for (const button of buttons)
-    expect(button.getAttribute("aria-disabled")).toBe("true");
+  // The two that are not built are off; the retry works.
+  const off = within(needs())
+    .getAllByRole("button")
+    .map((button) => button.getAttribute("aria-disabled"));
+  expect(off).toEqual(["true", null, "true"]);
 });
 
 test("a factory's card has its counts by state, its open gates, what it completed and its cost", async () => {
@@ -206,8 +209,8 @@ test("a card has its repositories, and leads to its factory's pages", async () =
   const links = docs
     .getAllByRole("link")
     .map((link) => [link.textContent, link.getAttribute("href")]);
-  // Its name opens it, as the button does; the tile before the name does too, for a pointer alone.
-  expect(links).toEqual([
+  // Its name opens it, as the button does; the counts' own links are in `counts.test.tsx`.
+  expect(links.filter(([, to]) => !to?.includes("?"))).toEqual([
     ["docs-site", "/docs-site-00000002/tasks"],
     ["Blueprint", "/docs-site-00000002/blueprint"],
     ["Open factory", "/docs-site-00000002/tasks"],

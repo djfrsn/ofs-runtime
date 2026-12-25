@@ -20,7 +20,7 @@ interface ButtonProps extends NativeButton {
    * `small` in a card or a row, `large` beside the title of a page, `row` at the end of a row of
    * a card.
    */
-  readonly size?: ButtonSize;
+  readonly size?: ButtonSize | undefined;
   /**
    * For a button whose work takes time: false at rest, true while it works. When it is given, the
    * button is always wide enough for both labels, so its width never changes.

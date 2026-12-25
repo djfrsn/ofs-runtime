@@ -67,13 +67,18 @@ export class LiveHub {
     }
   }
 
-  /** What changes when a plugin's records or its deliveries do: two looks at the folder, no read. */
+  /**
+   * What changes when a plugin's records or its deliveries do: two looks at the folder, no read. An
+   * empty write-ahead log is as none: reading the store makes one, and that is no change.
+   */
   private extensionMark(factoryId: string): string {
     const file = extensionStoreFile(factoryId, this.ctx.home.env);
     return [file, `${file}-wal`]
       .map((path) => {
         const found = statSync(path, { throwIfNoEntry: false });
-        return found === undefined ? "" : `${found.size}:${found.mtimeMs}`;
+        return found === undefined || found.size === 0
+          ? ""
+          : `${found.size}:${found.mtimeMs}`;
       })
       .join(" ");
   }

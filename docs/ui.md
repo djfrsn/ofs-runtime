@@ -89,13 +89,20 @@ those that exists.
 **Drawn and not built yet.** These are where the design has them, greyed, with the tooltip "Not
 built yet", and lead nowhere: the search beside the Dashboard.
 
-The frame reads two routes of its own besides `/api/overview`, both only after the overview has
+The frame reads three routes of its own besides `/api/overview`, all only after the overview has
 answered, so nothing new is asked before the frame is drawn: `GET /api/frame` (the version, the
-actor name and the recent tasks; about a millisecond) and `GET /api/frame/factories` (for each
-registered factory its branch, the number of errors in its files and whether this machine can run
-it). The second loads every factory's files: with six registered copies of this repository's own
-factory it took 108 ms the first time and 17 to 21 ms after. The page asks for it when it opens,
-when its stream connects or a factory becomes readable, and otherwise every five minutes.
+actor name and the recent tasks; about a millisecond), `GET /api/frame/proposals?factory=<id>` (how
+many proposals of the factory of the address await an answer: the number beside Self-improvement)
+and `GET /api/frame/factories` (for each registered factory its branch, the number of errors in its
+files and whether this machine can run it). The last loads every factory's files: with six
+registered copies of this repository's own factory it took 108 ms the first time and 17 to 21 ms after. The page asks for it when it opens,
+when its stream connects again or a factory becomes readable, and otherwise every five minutes.
+
+**A page that opens asks for each thing once.** Its reads wait until the live stream has begun
+(`hello`), and the server tells of every event from then on, so an event before an answer is in it
+and one after it is told. When the stream fails, or has not begun within a second, the page reads
+without it and reads everything again once the stream is there. It does the same whenever a lost
+connection comes back.
 
 The Factory settings page reads `GET /api/doctor`: what this machine is set up as, from the machine
 config, the names of the environment's variables and the files of the home. Its answer holds no
@@ -922,8 +929,9 @@ busy, with a load of 36, so the times say only that the difference is within the
 | Factory settings, Integrations | 1 request more, 208 bytes; no code | 2 requests, 6.3 KB, and the renderer |
 | Time until the network is idle | 772 to 830 ms | 807 to 1,059 ms |
 
-Sizes are of what is sent: this server compresses nothing. Each request is made a second time when
-the live stream opens, as every read of a page is. The renderer is what `/workbench?section=views`
+Sizes are of what is sent: this server compresses nothing. When this
+was measured each request was made a second time as the live stream opened; it is made once now
+(decision D-ask-once-1). The renderer is what `/workbench?section=views`
 loads too: the schema, the table, the chart and the timeline; it is loaded once, by the first place
 that has a view's body to draw, and a view's one line and a task's chip need none of it.
 

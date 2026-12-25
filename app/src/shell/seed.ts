@@ -5,6 +5,7 @@
  * states of a page, and its answers, are in the page's folder and come here by `pages/benches.ts`, which finds them;
  * each is at `<page>/<state>`.
  */
+import { z } from "zod";
 import type { OverviewResponse } from "../../../src/ui/server/api-types.ts";
 import type { Send } from "../data/acts.ts";
 import type { OpenStream } from "../data/live.ts";
@@ -35,6 +36,10 @@ interface SeedFactory {
 /** Factories that are ready, by name. */
 const ready = (...names: readonly string[]): SeedFactory[] =>
   names.map((name) => ({ name }));
+
+const Report = z.object({
+  proposals: z.array(z.object({ state: z.string() })),
+});
 
 interface Seed {
   readonly factories: readonly SeedFactory[];
@@ -394,10 +399,11 @@ export function seededServer(
   const ask: Ask = async (path) => {
     if (seed.answers === "not yet") return new Promise(() => {});
     if (seed.answers === "no") throw new Error("the made-up server is off");
-    const answer = since.get(path) ?? seed.page?.answers?.get(path);
+    const given = (at: string) => since.get(at) ?? seed.page?.answers?.get(at);
+    const answer = given(path);
     if (answer instanceof PlainText) return new Response(answer.text);
     if (answer !== undefined) return new Response(JSON.stringify(answer));
-    const { pathname } = new URL(path, "http://seed.invalid");
+    const { pathname, search } = new URL(path, "http://seed.invalid");
     if (pathname === "/api/overview") {
       if (toOpen > 0) setTimeout(openGates, OPENS_AFTER_MS, toOpen);
       toOpen = 0;
@@ -407,11 +413,13 @@ export function seededServer(
       return new Response(JSON.stringify(frameOf(seed, overview)));
     if (pathname === "/api/frame/factories" && seed.frame)
       return new Response(JSON.stringify(statesOf(seed)));
-    if (pathname === "/api/improve") {
-      const proposals = Array.from({ length: seed.proposals }, () => ({
-        state: "open",
-      }));
-      return new Response(JSON.stringify({ proposals }));
+    if (pathname === "/api/frame/proposals") {
+      // In the state of a page, as many as the page's own report lists.
+      const listed = Report.safeParse(given(`/api/improve${search}`)).data;
+      const open =
+        listed?.proposals.filter((one) => one.state === "open").length ??
+        seed.proposals;
+      return new Response(JSON.stringify({ open }));
     }
     return new Response("{}", { status: 404 });
   };
