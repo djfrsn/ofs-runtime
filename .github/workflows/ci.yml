@@ -70,8 +70,18 @@ jobs:
       - name: The gate rejects what it exists to reject
         if: always()
         run: npm run test:floor
+
+  # The app package's check: types, lint, unused code, format, its tests, its floor and its build.
+  # Apart from `linux-checks`, where it was four of that job's five minutes.
+  linux-app:
+    needs: landed
+    if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
       - name: The app package's check
-        if: always()
         run: npm run check:app
 
   # The root tests with coverage, their files dealt to three runners by the time each took on
@@ -177,7 +187,7 @@ jobs:
   # The required check `test`: the gate on Linux. It fails when a part failed, was cancelled, was ended
   # at its ceiling or did not run.
   test:
-    needs: [landed, linux-checks, linux-tests, linux-report]
+    needs: [landed, linux-checks, linux-app, linux-tests, linux-report]
     if: always() && needs.landed.outputs.landed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 11
@@ -185,9 +195,10 @@ jobs:
       - name: Require every part
         env:
           LINUX_CHECKS_RESULT: ${{ needs.linux-checks.result }}
+          LINUX_APP_RESULT: ${{ needs.linux-app.result }}
           LINUX_TESTS_RESULT: ${{ needs.linux-tests.result }}
           LINUX_REPORT_RESULT: ${{ needs.linux-report.result }}
-        run: test "$LINUX_CHECKS_RESULT" = success && test "$LINUX_TESTS_RESULT" = success && test "$LINUX_REPORT_RESULT" = success
+        run: test "$LINUX_CHECKS_RESULT" = success && test "$LINUX_APP_RESULT" = success && test "$LINUX_TESTS_RESULT" = success && test "$LINUX_REPORT_RESULT" = success
 
   # The deterministic gate on Windows, in parts that run side by side as on Linux. No browser
   # tests. Here everything but the root tests, each part as its own step so that one failure
@@ -217,8 +228,19 @@ jobs:
       - name: Build
         if: always()
         run: npm run build
+
+  # The app package's check on Windows, apart as on Linux.
+  windows-app:
+    needs: landed
+    if: ${{ !cancelled() && needs.landed.outputs.landed != 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 7
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
       - name: The app package's check
-        if: always()
         run: npm run check:app
 
   # The root tests on six runners, their files dealt by the time each took on CI
@@ -326,7 +348,7 @@ jobs:
   # The required check `test-windows`: the gate on Windows. It fails when a part failed, was cancelled, was ended
   # at its ceiling or did not run.
   test-windows:
-    needs: [landed, windows-checks, windows-tests, windows-report]
+    needs: [landed, windows-checks, windows-app, windows-tests, windows-report]
     if: always() && needs.landed.outputs.landed != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 1
@@ -334,6 +356,7 @@ jobs:
       - name: Require every part
         env:
           WINDOWS_CHECKS_RESULT: ${{ needs.windows-checks.result }}
+          WINDOWS_APP_RESULT: ${{ needs.windows-app.result }}
           WINDOWS_TESTS_RESULT: ${{ needs.windows-tests.result }}
           WINDOWS_REPORT_RESULT: ${{ needs.windows-report.result }}
-        run: test "$WINDOWS_CHECKS_RESULT" = success && test "$WINDOWS_TESTS_RESULT" = success && test "$WINDOWS_REPORT_RESULT" = success
+        run: test "$WINDOWS_CHECKS_RESULT" = success && test "$WINDOWS_APP_RESULT" = success && test "$WINDOWS_TESTS_RESULT" = success && test "$WINDOWS_REPORT_RESULT" = success

@@ -106,8 +106,10 @@ describe("the setup of a CI job", () => {
         .toSorted(),
     ).toEqual([
       "browser-tests",
+      "linux-app",
       "linux-checks",
       "linux-tests",
+      "windows-app",
       "windows-checks",
       "windows-tests",
     ]);

@@ -287,11 +287,13 @@ describe("the required checks", () => {
   it("gather the other checks, a suite's tests and the job that holds them against the pins", () => {
     expect(needsOf("test")).toEqual([
       "linux-checks",
+      "linux-app",
       pins.suites["gate-linux"].job,
       REPORTS["gate-linux"],
     ]);
     expect(needsOf("test-windows")).toEqual([
       "windows-checks",
+      "windows-app",
       pins.suites["gate-windows"].job,
       REPORTS["gate-windows"],
     ]);
@@ -324,10 +326,12 @@ describe("the parts of npm run check", () => {
   const scripts = Package.parse(JSON.parse(read("package.json"))).scripts;
   const parts = (scripts["check"] ?? "").split(" && ");
 
-  it("each run on Linux: the root tests on the shards, their floor where the shards are one, and every other part as a step of linux-checks", () => {
+  it("each run on Linux: the root tests on the shards, their floor where the shards are one, and every other part as a step of linux-checks or linux-app", () => {
     expect(parts).toContain("npm run test:coverage");
     expect(scripts["test:coverage"]).toBe("vitest run --coverage");
-    const runs = stepsOf("linux-checks").map((step) => step.run ?? "");
+    const runs = ["linux-checks", "linux-app"]
+      .flatMap(stepsOf)
+      .map((step) => step.run ?? "");
     expect(runs.filter((run) => run.startsWith("npm run "))).toEqual(
       parts.filter((part) => part !== "npm run test:coverage"),
     );

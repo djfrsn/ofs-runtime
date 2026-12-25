@@ -22,21 +22,23 @@ another (decisions 570 to 575).
 
 | Job | Runs | Where |
 | --- | --- | --- |
-| `linux-checks` | Every part of `npm run check` but the root tests: types, format, pins, the floor, `check:app` | One Linux runner |
+| `linux-checks` | Types, format, pins and the floor | One Linux runner |
+| `linux-app` | The app package's check, `check:app` | One Linux runner |
 | `linux-tests` | The root tests with coverage | Three Linux runners |
 | `linux-report` | The three runners' reports as one against the time pins, and their coverage as one against the floor | One Linux runner |
-| **`test`** | Nothing itself: it fails unless the three above succeeded | Required check |
-| `windows-checks` | Types, format, pins, the floor, the build, `check:app` | One Windows runner |
+| **`test`** | Nothing itself: it fails unless the four above succeeded | Required check |
+| `windows-checks` | Types, format, pins, the floor and the build | One Windows runner |
+| `windows-app` | The app package's check, `check:app` | One Windows runner |
 | `windows-tests` | The root tests | Six Windows runners |
 | `windows-report` | The six runners' reports as one against the time pins | One Linux runner |
-| **`test-windows`** | Nothing itself: it fails unless the three above succeeded | Required check |
+| **`test-windows`** | Nothing itself: it fails unless the four above succeeded | Required check |
 
 **The required checks only gather.** `test` and `test-windows` are the names the repository's
 rules require, and each has one step: every job it needs must have ended as a success. A part that
 failed, was cancelled, was ended at its ceiling or did not run fails the check; a check that was
 itself skipped would count as passed, so both run whatever became of their parts.
 `test/quality/time-ci.test.ts` holds the workflow to this, and to running every part that
-`npm run check` chains: a part added to the script and not to `linux-checks` fails there.
+`npm run check` chains: a part added to the script and to neither `linux-checks` nor `linux-app` fails there.
 
 **The setup is written once.** Node, npm's cache and the two installs are the action
 `.github/actions/setup`, which every job that checks the repository out uses next, in every
