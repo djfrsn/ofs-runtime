@@ -1,6 +1,6 @@
 /**
  * The two places of a task's page that plugins add to (docs/design/contributions.md, "a task"): one
- * line under the task's name for each view's summary, and under what happened each view's body as
+ * line under the task's name for each view's summary, and before what happened each view's body as
  * a panel, then what plugins observed of the task. Both are drawn by `app/src/contributions`, from
  * what the host stored: this page asks no plugin, waits for none, and is whole without them. An
  * empty place is absent.

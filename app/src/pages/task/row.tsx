@@ -92,7 +92,10 @@ export function Row(props: {
   /** The row is of a stage that was opened: what closes that. */
   readonly onClose?: (() => void) | undefined;
 }) {
-  const { entry, task, now, onClose } = props;
+  const { entry, task, now, newest, onClose } = props;
+  const open = newest || onClose !== undefined;
+  // What a row begins with it has again when that changes: open as the newest, closed after that.
+  const key = String(open);
   switch (entry.kind) {
     case "worked":
       return <Worked entry={entry} task={task} />;
@@ -108,12 +111,22 @@ export function Row(props: {
         />
       );
     case "workers":
-      return <Workers entry={entry} task={task} open={onClose !== undefined} />;
+      return <Workers key={key} entry={entry} task={task} open={open} />;
     case "criteria":
-      return <CriteriaEntry entry={entry} task={task} now={now} />;
+      return (
+        <CriteriaEntry
+          key={key}
+          entry={entry}
+          task={task}
+          now={now}
+          open={open}
+        />
+      );
     case "course":
       return (
         <CourseBody
+          key={key}
+          open={open}
           visit={entry.visit}
           task={task}
           now={now}
@@ -121,13 +134,29 @@ export function Row(props: {
         />
       );
     case "guarantees":
-      return <GuaranteesEntry run={entry.run} task={task} now={now} />;
+      return (
+        <GuaranteesEntry
+          key={key}
+          run={entry.run}
+          task={task}
+          now={now}
+          open={open}
+        />
+      );
     case "resolved":
-      return <SettledRow task={task} resolved={entry.resolved} now={now} />;
+      return (
+        <SettledRow
+          key={key}
+          task={task}
+          resolved={entry.resolved}
+          now={now}
+          open={open}
+        />
+      );
     case "near-match":
       return <NearMatchRow step={entry.step} now={now} />;
     case "step-in":
-      return <StepIn step={entry.step} now={now} />;
+      return <StepIn key={key} step={entry.step} now={now} open={open} />;
     case "gate":
       return (
         <StageCard>
@@ -149,6 +178,6 @@ export function Row(props: {
     case "passed":
       return <AheadLine entry={entry} task={task} />;
     default:
-      return <Line entry={entry} newest={props.newest} />;
+      return <Line entry={entry} newest={newest} />;
   }
 }

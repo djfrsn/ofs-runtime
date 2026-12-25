@@ -1,14 +1,13 @@
-/** Whether the window is too narrow for what stands beside a name to stay beside it. */
+/** Whether the window is narrower than a page needs: for what stands beside a name, or its own width. */
 import { useSyncExternalStore } from "react";
 
 /** In pixels. */
 const NARROW = 900;
-
-const isNarrow = () => window.innerWidth < NARROW;
 
 function onResize(changed: () => void) {
   window.addEventListener("resize", changed);
   return () => window.removeEventListener("resize", changed);
 }
 
-export const useNarrow = () => useSyncExternalStore(onResize, isNarrow);
+export const useNarrow = (under = NARROW) =>
+  useSyncExternalStore(onResize, () => window.innerWidth < under);

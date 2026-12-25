@@ -17,6 +17,8 @@
   --ofs-space-match-bar: 0 -31px -24px -33px;
   --ofs-size-match-answer: 50px;
   --ofs-size-match-past: 48px;
+  /* A record under the line that leads back to its question: both are as high as the page area. */
+  --ofs-size-match-page: 100cqh;
   --ofs-size-match-done: 64px;
   --ofs-size-match-done-icon: 30px;
   --ofs-size-match-done-text: 300px;

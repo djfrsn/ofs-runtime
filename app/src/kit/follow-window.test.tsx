@@ -1,0 +1,204 @@
+/**
+ * The window on a list that grows, with made-up heights: a row is 100 high unless a test makes the
+ * last one higher, and the window 300. How
+ * it looks and scrolls in a real browser: `test/browser/next/task-window.test.ts`.
+ */
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { FollowWindow } from "./follow-window.tsx";
+
+const ROW = 100;
+const HIGH = 300;
+let reduced = false;
+/** How high the last row is. */
+let last = ROW;
+/** Tells the window that it, or what is in it, has another height. */
+let resize = () => {};
+
+const stub = (name: "scrollHeight" | "clientHeight", get: () => number) =>
+  vi.spyOn(HTMLElement.prototype, name, "get").mockImplementation(get);
+
+beforeEach(() => {
+  reduced = false;
+  last = ROW;
+  stub("clientHeight", () => HIGH);
+  stub(
+    "scrollHeight",
+    () => (document.querySelectorAll("li").length - 1) * ROW + last,
+  );
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: Element) {
+      const rows = [...document.querySelectorAll("li")];
+      const at = rows.findIndex((row) => row === this);
+      if (at < 0) return new DOMRect(0, 0, 9, HIGH);
+      const high = at === rows.length - 1 ? last : ROW;
+      return new DOMRect(0, at * ROW - area().scrollTop, 9, high);
+    },
+  );
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(told: () => void) {
+        resize = () => act(told);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal("matchMedia", () => ({ matches: reduced }));
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const rowsOf = (count: number) =>
+  Array.from({ length: count }, (_, at) => `row ${at + 1}`);
+
+/** The list with so many rows, whose words say what it was told to show. */
+const listOf = (count: number, shows = "now") => (
+  <FollowWindow
+    label="Timeline"
+    rows={rowsOf(count)}
+    shows={shows}
+    turned={undefined}
+  >
+    {(shown) => (
+      <ol>
+        {rowsOf(count).map((row) => (
+          <li key={row}>
+            {row} {shown}
+          </li>
+        ))}
+      </ol>
+    )}
+  </FollowWindow>
+);
+
+const area = () => screen.getByRole("region", { name: "Timeline" });
+const button = () => screen.queryByRole("button");
+const scrollTo = (top: number) => {
+  area().scrollTop = top;
+  fireEvent.scroll(area());
+};
+
+test("it opens at the newest row and follows it, without a button", () => {
+  const { rerender } = render(listOf(10));
+  expect(area().scrollTop).toBe(700);
+  scrollTo(700);
+  rerender(listOf(13));
+  expect(area().scrollTop).toBe(1000);
+  expect(button()).toBeNull();
+});
+
+test("who scrolled up stays, with what was shown, and the button counts what came", () => {
+  const { rerender } = render(listOf(10));
+  scrollTo(200);
+  expect(button()?.textContent).toBe("Go to the newest");
+  rerender(listOf(13, "later"));
+  expect(area().scrollTop).toBe(200);
+  expect(screen.getByText("row 1 now")).toBeDefined();
+  expect(button()?.textContent).toBe("3 new: go to the newest");
+  // Back at the end by hand: the count is gone, and what is shown is of now.
+  scrollTo(1000);
+  expect(button()).toBeNull();
+  expect(screen.getByText("row 1 later")).toBeDefined();
+});
+
+test.each([
+  [false, "smooth"],
+  [true, "instant"],
+])(
+  "the button leads to the newest and gives the focus to the window (less movement: %s)",
+  (less, behavior) => {
+    reduced = less;
+    const went = vi
+      .spyOn(HTMLElement.prototype, "scrollTo")
+      .mockImplementation(() => undefined);
+    render(listOf(10));
+    scrollTo(200);
+    const there = button();
+    if (there === null) throw new Error("no button");
+    fireEvent.click(there);
+    expect(went).toHaveBeenCalledWith({ top: 700, behavior });
+    expect(document.activeElement).toBe(area());
+  },
+);
+
+test("a newest row higher than the window is shown from its start, and followed from there", () => {
+  last = 800;
+  const { rerender } = render(listOf(3));
+  expect(area().scrollTop).toBe(200);
+  // The browser tells of the scroll the window made itself.
+  scrollTo(200);
+  expect(button()).toBeNull();
+  rerender(listOf(4, "later"));
+  expect(area().scrollTop).toBe(300);
+  scrollTo(300);
+  expect(button()).toBeNull();
+  expect(screen.getByText("row 1 later")).toBeDefined();
+});
+
+test("in a newest row higher than the window, who reads on stays there, and at its end stays at the end", () => {
+  last = 800;
+  const went = vi
+    .spyOn(HTMLElement.prototype, "scrollTo")
+    .mockImplementation(() => undefined);
+  render(listOf(3));
+  scrollTo(400);
+  resize();
+  expect(area().scrollTop).toBe(400);
+  // The button does not lead back to the start of what is being read.
+  const there = button();
+  if (there === null) throw new Error("no button");
+  fireEvent.click(there);
+  expect(went).toHaveBeenCalledWith({ top: 700, behavior: "smooth" });
+  scrollTo(700);
+  expect(button()).toBeNull();
+  // What is written in it makes it higher.
+  last = 850;
+  resize();
+  expect(area().scrollTop).toBe(750);
+});
+
+test("a press that opened nothing does not end following", async () => {
+  vi.useFakeTimers({ toFake: ["requestAnimationFrame"] });
+  render(listOf(10));
+  await act(async () => {
+    fireEvent.click(screen.getByText("row 9 now"));
+    await Promise.resolve();
+  });
+  vi.advanceTimersToNextFrame();
+  vi.advanceTimersToNextFrame();
+  // Later the row grows by itself.
+  last = 150;
+  resize();
+  expect(area().scrollTop).toBe(750);
+  expect(button()).toBeNull();
+});
+
+test("the keyboard reaches the window", () => {
+  render(listOf(10));
+  expect(area().tabIndex).toBe(0);
+});
+
+test("what a press opened in it is not scrolled away", async () => {
+  render(listOf(3));
+  expect(button()).toBeNull();
+  stub("scrollHeight", () => 900);
+  area().scrollTop = 0;
+  await act(async () => {
+    fireEvent.click(screen.getByText("row 1 now"));
+    await Promise.resolve();
+  });
+  expect(area().scrollTop).toBe(0);
+  expect(button()).not.toBeNull();
+});

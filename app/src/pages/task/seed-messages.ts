@@ -40,7 +40,7 @@ const BY_DELEGATE: TaskMessageView = {
 };
 /** The agent has this one: it took it into the turn that runs. */
 const TAKEN: TaskMessageView = { ...BY_DELEGATE, inTurn: true };
-const SENT: TaskMessageView = {
+export const SENT: TaskMessageView = {
   id: "m-3",
   to: WORKER,
   text: "Log how long the build of the index took.",
@@ -93,7 +93,7 @@ const MAY_NOT = rightsWith(() => ({ may: false, reason: READ_ONLY }));
 type View = typeof RUNNING;
 
 /** The task with these messages, on a server that says what the session may do. */
-function writing(
+export function writing(
   view: View,
   messages: readonly TaskMessageView[],
   act?: MadeUpAct,

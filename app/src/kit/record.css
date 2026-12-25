@@ -40,6 +40,118 @@
   gap: var(--ofs-space-4);
 }
 
+/*
+ * A record whose list grows (`window`) is as high as the page area, whose container it is measured
+ * by: what happened scrolls in a window of its own, and the rest of the page stays where it is. What
+ * stops the record is over the two columns. The facts scroll by themselves where they are higher
+ * than the page.
+ */
+.ofs-record-page[data-window] {
+  display: grid;
+  height: var(--ofs-size-record-page);
+  row-gap: 0;
+  /* Out to the edge of the frame's page, as its strip and the rings of the facts go. */
+  padding-inline-end: calc(var(--ofs-space-8) - var(--ofs-border-width));
+  margin-inline-end: calc(var(--ofs-border-width) - var(--ofs-space-8));
+  /* The facts get wider only once what happened has its most width. */
+  grid-template:
+    auto minmax(min-content, 1fr) /
+    minmax(0, var(--ofs-size-record-main))
+    clamp(
+      var(--ofs-size-record-side),
+      100% -
+      var(--ofs-size-record-main) -
+      var(--ofs-size-record-columns),
+      var(--ofs-size-record-side-most)
+    );
+}
+
+.ofs-record-page-over {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--ofs-space-8);
+  grid-column: 1 / -1;
+}
+
+/* A strip has its own room under it. */
+.ofs-record-page-over > :last-child:not(.ofs-record-page-strip) {
+  margin-bottom: var(--ofs-space-8);
+}
+
+[data-window] > .ofs-record-page-main {
+  align-self: stretch;
+  grid-area: 2 / 1;
+}
+
+[data-window] > .ofs-record-page-main > * {
+  flex: none;
+}
+
+/* The view that is shown takes the height the head and the foot leave. */
+[data-window] > .ofs-record-page-main > .kit-tabs-root,
+[data-window]
+  > .ofs-record-page-main
+  > .kit-tabs-root
+  > .kit-tab-panel:not([inert]) {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+}
+
+[data-window] > .ofs-record-page-main > .ofs-window:not([data-low]) {
+  flex: 1 1 0;
+}
+
+/* Where what scrolls ends, over the box of a reply. */
+.ofs-record-page-main > :is(.kit-tabs-root, .ofs-window:not([data-low])) {
+  border-bottom: var(--ofs-border-width) solid var(--ofs-line-hairline);
+}
+
+.ofs-record-page-main > .ofs-request {
+  margin-block: var(--ofs-space-3) var(--ofs-space-2);
+}
+
+/*
+ * What scrolls also clips: the ring of what is at an edge has its room inside. However many the
+ * facts are, they make the page no higher.
+ */
+[data-window] > .ofs-record-page-side {
+  overflow: hidden auto;
+  contain: size;
+  min-height: 0;
+  align-self: stretch;
+  padding: var(--ofs-space-1);
+  margin: calc(-1 * var(--ofs-space-1));
+  grid-area: 2 / 2;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+[data-window] > .ofs-record-page-side > * {
+  flex: none;
+}
+
+/*
+ * One column: what happened keeps the height of the page, and the facts begin under it, where the
+ * page area scrolls to them.
+ */
+@container style(--ofs-bar-two: 1) {
+  .ofs-record-page[data-window] {
+    grid-template:
+      auto minmax(min-content, 1fr) 0 /
+      minmax(0, var(--ofs-size-record-main));
+  }
+
+  [data-window] > .ofs-record-page-side {
+    overflow: visible;
+    contain: none;
+    align-self: start;
+    padding-top: var(--ofs-space-8);
+    grid-area: 3 / 1;
+  }
+}
+
 .ofs-record-page-icon {
   stroke-width: var(--ofs-size-icon-line-fine);
 }
@@ -158,76 +270,6 @@
   flex-direction: column;
   margin: var(--ofs-size-record-body) 0 0;
   gap: var(--ofs-size-fact-gap);
-}
-
-.ofs-record-page-bubble {
-  overflow: auto;
-  max-height: var(--ofs-size-record-bubble-most);
-  align-self: stretch;
-  text-align: start;
-  padding: var(--ofs-pad-record-bubble);
-  border-radius: var(--ofs-radius-xl);
-  background: var(--ofs-accent-bubble);
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-body);
-  overflow-wrap: anywhere;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-
-.ofs-record-page-bubble:focus-visible {
-  outline: var(--ofs-focus-ring);
-  outline-offset: var(--ofs-focus-offset);
-}
-
-.ofs-record-page-bubble > :first-child {
-  margin-block-start: 0;
-}
-
-.ofs-record-page-bubble > :last-child {
-  margin-block-end: 0;
-}
-
-.ofs-record-page-bubble :is(p, ul, ol, pre) {
-  margin: var(--ofs-space-2) 0;
-}
-
-.ofs-record-page-bubble :is(ul, ol) {
-  padding-inline-start: var(--ofs-size-mark-place);
-}
-
-.ofs-record-page-bubble li + li {
-  margin-block-start: var(--ofs-space-1);
-}
-
-.ofs-record-page-bubble :is(h1, h2, h3, h4, h5, h6) {
-  margin: var(--ofs-space-3) 0 var(--ofs-space-1);
-  font: var(--ofs-text-body);
-  font-weight: var(--ofs-text-card-title-weight);
-}
-
-.ofs-record-page-bubble strong {
-  font-weight: var(--ofs-text-card-title-weight);
-}
-
-.ofs-record-page-bubble code {
-  padding: var(--ofs-border-width) var(--ofs-size-hint-gap);
-  border-radius: var(--ofs-radius-xs);
-  background: var(--ofs-accent-bubble-code);
-  font: var(--ofs-text-mono-note);
-}
-
-.ofs-record-page-bubble pre {
-  overflow: auto;
-}
-
-.ofs-record-page-bubble pre > code {
-  padding: 0;
-  background: transparent;
-}
-
-.ofs-record-page-bubble a {
-  color: var(--ofs-accent);
 }
 
 /* The cards of the column of facts. */
@@ -668,52 +710,6 @@ button.ofs-path-step:is(:hover, [data-force="hover"] *, [aria-expanded="true"])
   cursor: pointer;
 }
 
-/* What something that is not a person asked for: a card, and over its words where it came from. */
-.ofs-record-page-request {
-  padding: var(--ofs-pad-record-request);
-  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
-  border-radius: var(--ofs-radius-xl);
-  background: var(--ofs-surface-card);
-}
-
-.ofs-record-page-request-from {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin: 0 0 var(--ofs-space-2);
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-note);
-  gap: var(--ofs-space-2);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-record-page-request-from > .kit-icon {
-  width: var(--ofs-size-banner-icon);
-  height: var(--ofs-size-banner-icon);
-  color: var(--ofs-ink-500);
-}
-
-.ofs-record-page-request-from > b {
-  color: var(--ofs-ink-800);
-  font-weight: var(--ofs-text-label-weight);
-}
-
-.ofs-record-page-request-from > code {
-  padding: var(--ofs-size-nudge) var(--ofs-pad-runner-gap);
-  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
-  border-radius: var(--ofs-radius-sm);
-  color: var(--ofs-ink-500);
-  font: var(--ofs-text-mono-micro);
-  white-space: nowrap;
-}
-
-.ofs-record-page-request > p {
-  margin: 0;
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-body);
-  overflow-wrap: anywhere;
-}
-
 /* A pill with an edge and no fill. */
 .ofs-plain-pill {
   display: inline-flex;
@@ -855,12 +851,17 @@ button.ofs-path-step:is(:hover, [data-force="hover"] *, [aria-expanded="true"])
 }
 
 /* Under the row of a record's views the body stands at the room the row's panel gives. */
-.kit-tab-panel > .ofs-record-page-body {
+.kit-tab-panel .ofs-record-page-body {
   margin-top: 0;
 }
 
 /* Out to the edges of the page area on a phone. */
 @container style(--ofs-phone: 1) {
+  .ofs-record-page[data-window] {
+    padding-inline-end: var(--ofs-space-4);
+    margin-inline-end: calc(-1 * var(--ofs-space-4));
+  }
+
   .ofs-record-page-strip {
     padding-inline: var(--ofs-space-4);
     margin-inline: calc(-1 * var(--ofs-space-4));

@@ -6,6 +6,7 @@
  */
 import { useState } from "react";
 import { ActRefused } from "../../kit/gate-card.tsx";
+import { ScrollWindow } from "../../kit/follow-window.tsx";
 import { QuietLine } from "../../kit/record.tsx";
 import { ReplyForm } from "../../kit/reply.tsx";
 import { StageList } from "../../kit/stage-list.tsx";
@@ -107,17 +108,19 @@ export function Reply(props: ReplyProps) {
   return (
     <>
       {onTheirWay.length > 0 && (
-        <StageList label="Messages on their way">
-          {onTheirWay.map((entry) => (
-            <Row
-              key={entry.id}
-              entry={entry}
-              task={task}
-              now={now}
-              newest={entry === entries.at(-1)}
-            />
-          ))}
-        </StageList>
+        <ScrollWindow low label="Messages on their way">
+          <StageList label="Messages on their way">
+            {onTheirWay.map((entry) => (
+              <Row
+                key={entry.id}
+                entry={entry}
+                task={task}
+                now={now}
+                newest={entry === entries.at(-1)}
+              />
+            ))}
+          </StageList>
+        </ScrollWindow>
       )}
       {/* What is written is for this task: the page of another one has a box of its own. */}
       <Box key={task.id} {...props} />

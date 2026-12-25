@@ -15,6 +15,7 @@ import { appendError, taskId } from "./fixture.js";
 import { SHOTS } from "../helpers.js";
 import { nameInHeading, pathOf, servedShell } from "./shell-support.js";
 import { inEachScheme, settled } from "./support.js";
+import { openWordsOf } from "./task-closed.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -110,9 +111,6 @@ async function axeFinds(page: Page): Promise<string[]> {
   );
 }
 
-/** The states whose words are in a step-in, which comes closed: each of theirs is opened here. */
-const IN_A_STEP_IN = new Set(["found-no-change", "step-in-long"]);
-
 describe("every state of a task's page", () => {
   it.each(STATES)(
     "%s, in light and in dark: it says so, axe finds nothing, and no policy is broken",
@@ -121,11 +119,7 @@ describe("every state of a task's page", () => {
         inEachScheme(page, async (colorScheme) => {
           // High enough to see the whole page in the picture.
           await page.setViewportSize({ width: 1332, height: 1900 });
-          if (IN_A_STEP_IN.has(state) && colorScheme === "light") {
-            const lines = page.locator(".ofs-step-in button[aria-expanded]");
-            await lines.first().waitFor();
-            for (const line of await lines.all()) await line.click();
-          }
+          if (colorScheme === "light") await openWordsOf(state, page);
           await expect
             .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
             .toMatch(words);
@@ -192,7 +186,7 @@ describe("the design's sizes, in a window 1332 wide", () => {
         firstOf(find(".shell-sidebar")),
         firstOf(find("main")),
         firstOf(find(".ofs-record-page-main")),
-        firstOf(find(".ofs-record-page-side")),
+        firstOf(find(".ofs-record-page-side .ofs-side-card")),
         firstOf(find(".ofs-record-page-back")),
         firstOf(find("main h1")),
         firstOf(find(".ofs-record-page-marks")),
@@ -269,7 +263,7 @@ describe("the design's sizes, in a window 1332 wide", () => {
       const [notice, main, side, back] = await Promise.all([
         firstOf(find(".ofs-notice")),
         firstOf(find(".ofs-record-page-main")),
-        firstOf(find(".ofs-record-page-side")),
+        firstOf(find(".ofs-record-page-side .ofs-side-card")),
         firstOf(find(".ofs-record-page-back")),
       ]);
       expect(notice.x).toBe(main.x);
@@ -435,7 +429,7 @@ describe("over the fixture home", () => {
       const boxes = () =>
         boxesOf(
           page,
-          "main h1, .ofs-record-page-marks, .ofs-record-page-bubble, .ofs-stages > li, .ofs-side-card, .ofs-fact-row, .ofs-path > li, .ofs-composer",
+          "main h1, .ofs-record-page-marks, .ofs-request, .ofs-stages > li, .ofs-side-card, .ofs-fact-row, .ofs-path > li, .ofs-composer",
         );
       const was = await boxes();
       expect(was.length).toBeGreaterThan(12);

@@ -1,0 +1,188 @@
+/**
+ * What happened to a task, in a window of its own: the stage the task is in, and the earlier ones
+ * a person opened. The newest row is open and every other is closed, but for those of a stage that
+ * was opened. While a person reads further up, what they see neither closes nor leaves.
+ */
+import { useMemo } from "react";
+import { FollowWindow } from "../../kit/follow-window.tsx";
+import { NothingYet, RecordBody, SideCard } from "../../kit/record.tsx";
+import {
+  StageList,
+  StagePlace,
+  StagesBefore,
+  StageStrip,
+} from "../../kit/stage-list.tsx";
+import { Text } from "../../kit/text.tsx";
+import { useNarrow } from "../dashboard/narrow.ts";
+import type { Entry } from "./entry.ts";
+import { isOnItsWay } from "./messages.ts";
+import { isStarting } from "./path.ts";
+import type { BlueprintData, TaskData } from "./reads.ts";
+import { Row } from "./row.tsx";
+import { tookWords } from "./rows.ts";
+import {
+  type Placed,
+  placedOf,
+  type ShownStages,
+  splitAt,
+  visitPlaceId,
+} from "./shown-stages.ts";
+import { DetailSlot, type taskViews } from "./slots.tsx";
+import { visitOf } from "./small-steps.ts";
+import { Starting } from "./starting.tsx";
+import { durationText } from "./words.ts";
+
+/** In pixels: under it the page is one column (`--ofs-bar-two`), with the path under the timeline. */
+const ONE_COLUMN = 1220;
+
+/** Whether the task's path stands out of sight of its timeline. */
+export const useOneColumn = () => useNarrow(ONE_COLUMN);
+
+/** What the timeline shows by itself: from which visit on, and which row is open. */
+interface Shows {
+  readonly from: number;
+  readonly newest: string | undefined;
+}
+
+interface TimelineProps {
+  readonly task: TaskData;
+  readonly blueprint: BlueprintData | null;
+  /** What happened, oldest first; the messages on their way are among it. */
+  readonly entries: readonly Entry[];
+  readonly now: string;
+  readonly stages: ShownStages;
+}
+
+/** One row; of a visit that was opened it is open, and the visit's first says where it is. */
+function Listed(props: {
+  readonly entry: Entry;
+  readonly shown: readonly Placed[];
+  readonly task: TaskData;
+  readonly now: string;
+  readonly newest: boolean;
+  readonly stages: ShownStages;
+}) {
+  const { entry, shown, task, now, newest, stages } = props;
+  const n = visitOf(entry);
+  if (n === undefined || !stages.isOpen(n))
+    return <Row entry={entry} task={task} now={now} newest={newest} />;
+  const stage = task.stageVisits[n - 1]?.stage ?? "";
+  const isFirst =
+    shown.find((one) => visitOf(one.entry) === n)?.entry === entry;
+  return (
+    <>
+      {isFirst && <StagePlace id={visitPlaceId(n)} />}
+      <Row
+        entry={entry}
+        task={task}
+        now={now}
+        newest={newest}
+        onClose={() => stages.close(n, `path/${stage}`)}
+      />
+    </>
+  );
+}
+
+function Rows(
+  props: Omit<TimelineProps, "entries"> & {
+    readonly placed: readonly Placed[];
+    readonly shows: Shows;
+  },
+) {
+  const { task, blueprint, placed, shows, now, stages } = props;
+  const oneColumn = useOneColumn();
+  const { shown, earlier } = splitAt(placed, shows.from, stages);
+  const steps = new Set(earlier.map(({ visit }) => visit)).size;
+  return (
+    <StageList label="What happened, stage by stage">
+      {isStarting(task) && <Starting task={task} blueprint={blueprint} />}
+      {/* Beside the path the steps of it open them; without it in sight this line does. */}
+      {oneColumn && steps > 0 && (
+        <StagesBefore
+          text={`${steps.toLocaleString("en-US")} ${steps === 1 ? "step" : "steps"} completed`}
+        >
+          {earlier.map(({ entry }) => (
+            <Row
+              key={entry.id}
+              entry={entry}
+              task={task}
+              now={now}
+              newest={false}
+            />
+          ))}
+        </StagesBefore>
+      )}
+      {shown.map(({ entry }) => (
+        <Listed
+          key={entry.id}
+          entry={entry}
+          shown={shown}
+          task={task}
+          now={now}
+          newest={entry.id === shows.newest}
+          stages={stages}
+        />
+      ))}
+    </StageList>
+  );
+}
+
+export function Timeline(
+  props: TimelineProps & { readonly views: ReturnType<typeof taskViews> },
+) {
+  const { task, entries, stages, views } = props;
+  const placed = useMemo(
+    () => placedOf(entries.filter((entry) => !isOnItsWay(entry))),
+    [entries],
+  );
+  const shows: Shows = {
+    from: placed.at(-1)?.visit ?? 1,
+    newest: entries.at(-1)?.id,
+  };
+  const completed = task.status === "completed";
+  return (
+    <FollowWindow
+      label="Timeline"
+      // The line over a stage that says how long it took is no row that arrives.
+      rows={placed
+        .filter(({ entry }) => entry.kind !== "worked")
+        .map(({ entry }) => entry.id)}
+      shows={shows}
+      turned={stages.opened}
+      at={stages.at}
+    >
+      {(seen) => (
+        <RecordBody>
+          {completed && (
+            <StageStrip
+              text={`Completed in ${durationText(task.durationMs)}`}
+              more={tookWords(task)}
+            />
+          )}
+          {/* The rows come last: the window opens at its end, which is the newest of them. */}
+          {completed && (
+            <SideCard title="Summary">
+              <Text
+                look="note"
+                text="Not built yet: the last stage's own summary of the work is not shown here."
+              />
+            </SideCard>
+          )}
+          <DetailSlot views={views} />
+          {task.status === "queued" && entries.length === 0 ? (
+            <NothingYet
+              title="Nothing has run yet"
+              text={
+                task.runtimeAlive
+                  ? "This task waits for a free slot of the runner. Its first stage starts then."
+                  : "This task waits for a runner. Its first stage starts when one is back."
+              }
+            />
+          ) : (
+            <Rows {...props} placed={placed} shows={seen} />
+          )}
+        </RecordBody>
+      )}
+    </FollowWindow>
+  );
+}

@@ -6,8 +6,33 @@ import type { DrawnSection } from "./sections.js";
 
 const PAPER = ["window", "card"];
 
-/** `Record`, `StageList` and `GateCard` of the kit. */
+/** The parts of the kit a task's page is made of. */
 const RECORD_SECTIONS: DrawnSection[] = [
+  {
+    id: "follow-window",
+    surfaces: PAPER,
+    states: [
+      "at the newest",
+      "scrolled up",
+      "scrolled up, and three came",
+      "scrolled up, and three came, hover",
+      "scrolled up, and three came, focus",
+      "another view, from its start",
+    ],
+  },
+  {
+    id: "request-line",
+    surfaces: PAPER,
+    states: [
+      "closed",
+      "closed, hover",
+      "closed, focus",
+      "closed, pressed",
+      "long text",
+      "open",
+    ],
+    once: "open",
+  },
   {
     id: "step-in",
     surfaces: PAPER,
@@ -27,7 +52,6 @@ const RECORD_SECTIONS: DrawnSection[] = [
       "head, no title yet",
       "head, with an act",
       "head, long text",
-      "request",
       "facts in tabs",
       "path",
       "path, folded, with steps that open",
@@ -50,6 +74,7 @@ const RECORD_SECTIONS: DrawnSection[] = [
       "starting",
       "a row from a plugin",
       "a stage that was opened",
+      "the stages before",
       "completed",
       "long text",
     ],
@@ -255,6 +280,7 @@ const TASK_SECTION: DrawnSection = {
     "Stopped at a checkpoint: a delegate is at it",
     "Stopped at a checkpoint: an answer the server refuses",
     "Running to a checkpoint",
+    "Timeline: the fourth round, and three rows come once a message is sent",
   ],
 };
 

@@ -3,7 +3,8 @@
  * or in the place of its timeline a document, `?view=documents&doc=<name>`, the page of its
  * reviews, `?view=review`, its evidence sheet, `?view=sheet`, or the files it changed,
  * `?view=files`; `?view=commits` is its timeline with the list of its commits open over it), or one visit of a stage in
- * depth (`?stage=<n>`: its place among the task's visits). An event has an address of its own
+ * depth (`?stage=<n>`: its place among the task's visits). `?open=<n>` is the timeline at the rows
+ * of such a visit, which are opened there. An event has an address of its own
  * (`/<factory>/tasks/<task>/events/<event>`), which opens the visit the event is of. Beside a view
  * stands the tab of the card about the task, `?side=artifacts` or `?side=metadata`, said only where
  * it is not the one the view opens with.
@@ -41,6 +42,8 @@ export interface TaskPlace {
   readonly doc: string | undefined;
   /** The visit that is open in depth. */
   readonly stage: number | undefined;
+  /** The visit whose rows the timeline opens at. */
+  readonly open: number | undefined;
   /** The tab beside it that the address names; `sideOf` says which is shown. */
   readonly side: TaskSide | undefined;
 }
@@ -54,16 +57,19 @@ export const sideOf = ({ view, side }: TaskPlace): TaskSide =>
 
 const HERE = "http://control-room.invalid";
 
+const visitIn = (said: string | null) =>
+  said !== null && /^[1-9]\d{0,5}$/.test(said) ? Number(said) : undefined;
+
 /** What the search of an address says; what it does not say well is read as not said. */
 export function readTaskPlace(address: string): TaskPlace {
   const { searchParams } = new URL(address, HERE);
   const view = VIEWS.find((one) => one === searchParams.get("view"));
-  const stage = searchParams.get("stage") ?? "";
   return {
     view: view ?? "timeline",
     doc: searchParams.get("doc") ?? undefined,
     side: SIDES.find((one) => one === searchParams.get("side")),
-    stage: /^[1-9]\d{0,5}$/.test(stage) ? Number(stage) : undefined,
+    stage: visitIn(searchParams.get("stage")),
+    open: visitIn(searchParams.get("open")),
   };
 }
 

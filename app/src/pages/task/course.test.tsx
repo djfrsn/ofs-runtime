@@ -6,6 +6,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { openEarlier } from "./earlier.testing.ts";
 import { CourseBody, courseRows } from "./course.tsx";
 import { deliveryWords } from "./course-delivery.tsx";
 import { reviewWords } from "./course-fold.ts";
@@ -93,6 +94,7 @@ test.each([
   ["landing-failed", "The landing failed: the merge queue dropped"],
 ])("%s: the page says “%s”", async (state, words) => {
   await open(state);
+  openEarlier();
   expect(main()).toContain(words);
 });
 
@@ -161,6 +163,7 @@ test("a delivery that a conflict stopped names the small step after it too", () 
       visit={{ ...visit, followedBy: "then Note change" }}
       task={task}
       now={now}
+      open={false}
     />,
   );
   expect(document.querySelector(".ofs-body-words")?.textContent).toBe(

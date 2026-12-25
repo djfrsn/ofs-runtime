@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { openEarlier } from "./earlier.testing.ts";
 import { readTaskAnswer } from "./reads.ts";
 import { entriesOf, visitRows } from "./rows.ts";
 import { taskPath } from "./seed.ts";
@@ -85,7 +86,14 @@ test.each([
   ["guarantees-long", "<b>"],
 ])("%s says: %s", async (state, words) => {
   await open(state);
-  expect(main()).toContain(words);
+  openEarlier();
+  const closed = main();
+  for (const line of screen.queryAllByRole("button", {
+    name: "Each guarantee",
+    expanded: false,
+  }))
+    fireEvent.click(line);
+  expect(`${closed} ${main()}`).toContain(words);
 });
 
 test("what broke comes first, and the others stay in their order", async () => {
@@ -104,6 +112,7 @@ test("what broke comes first, and the others stay in their order", async () => {
 
 test("kept ones are one line, which opens to each of them", async () => {
   await open("guarantees-kept");
+  openEarlier();
   expect(screen.queryByRole("table")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Each guarantee" }));
   expect(within(screen.getByRole("table")).getAllByText("Kept")).toHaveLength(
@@ -112,7 +121,7 @@ test("kept ones are one line, which opens to each of them", async () => {
   expect(main()).toContain("This is the last of 2 checks.");
 });
 
-test("a later run that broke one opens by itself, unless the reader closed it", async () => {
+test("a later run opens nothing: its line, which is not the newest, says what broke", async () => {
   const Answer = z.looseObject({ task: z.looseObject({ id: z.string() }) });
   const kept = Answer.parse(taskOf("guarantees-kept"));
   const { findings } = Answer.parse(taskOf("guarantees-broken")).task;
@@ -120,22 +129,20 @@ test("a later run that broke one opens by itself, unless the reader closed it", 
   const answers = new Map([[taskPath(kept.task.id), broke]]);
 
   const say = await open("guarantees-kept");
-  expect(opener().getAttribute("aria-expanded")).toBe("false");
+  openEarlier();
   await say(answers);
-  expect(opener().getAttribute("aria-expanded")).toBe("true");
-  expect(main()).toContain("53 ms is 10 ms over the limit");
-  cleanup();
-
-  const again = await open("guarantees-kept");
-  fireEvent.click(opener());
-  fireEvent.click(opener());
-  await again(answers);
   expect(opener().getAttribute("aria-expanded")).toBe("false");
   expect(main()).toContain("1 broke");
+  cleanup();
+  // The run is the newest thing that happened here.
+  await open("guarantees-broken");
+  expect(opener().getAttribute("aria-expanded")).toBe("true");
 });
 
 test("what the runtime cannot do is drawn off, and no answer of a gate is drawn twice", async () => {
   await open("guarantees-limit");
+  openEarlier();
+  fireEvent.click(opener());
   for (const name of [
     /^Compare measurements ?: of search-p95$/,
     /^Open in editor ?: the file with the guarantees$/,
@@ -146,6 +153,8 @@ test("what the runtime cannot do is drawn off, and no answer of a gate is drawn 
   expect(main()).not.toMatch(/Accept the cost|budget of the task/);
   cleanup();
   await open("guarantees-unmeasured");
+  openEarlier();
+  fireEvent.click(opener());
   expect(
     screen
       .getByRole("button", { name: /^Measure again ?: search-p95$/ })
@@ -166,6 +175,7 @@ test("a narrow page has the rows stacked, with what broke first in the head", as
 test("a narrow page has kept ones as one line without a count beside it", async () => {
   window.innerWidth = 390;
   await open("guarantees-kept");
+  openEarlier();
   const row = screen
     .getByRole("button", { name: "Each guarantee" })
     .closest("li");

@@ -380,7 +380,8 @@
 /*
  * What the top bar has room for beside the numbers of a page, asked for as `--ofs-phone` is: under
  * the first width not for all of it, under the second the numbers have a line of their own, and
- * under the third each of them is narrow there.
+ * under the third each of them is narrow there. Under the second the page of a record has one column
+ * too (`ONE_COLUMN` of `pages/task/timeline.tsx` is the same number).
  */
 @media (width < 1332px) {
   :root {

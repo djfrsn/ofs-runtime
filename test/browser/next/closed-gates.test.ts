@@ -19,6 +19,7 @@ import {
   writeFactory,
 } from "../../runtime/helpers.js";
 import { SHOTS } from "../helpers.js";
+import { openEarlier } from "./shell-support.js";
 import { settled } from "./support.js";
 
 /** The page as built (`npm run test:browser` builds first). */
@@ -68,6 +69,7 @@ it("the page of a task says of a gate its command kept closed that it was not op
     });
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     await page.goto(`${r.origin}/#/task/${taskIdFrom(started.out)}`);
+    await openEarlier(page);
     const line = page.locator(".ofs-gate-line");
     await line.waitFor();
     await settled(page);

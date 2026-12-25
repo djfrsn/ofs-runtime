@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { openEarlier } from "./earlier.testing.ts";
 
 const scrolled = vi.fn();
 
@@ -102,7 +103,7 @@ test("more than four stages: the first, the last, and one row that says how many
   ).toBeNull();
 });
 
-test("a press on a step opens its stage in the timeline and goes to it, and a second takes it away", async () => {
+test("a press on a step opens its stage in the timeline and goes to it, and a second closes it", async () => {
   await open("path-sent-back");
   const plan = step(/^Plan/);
   expect(plan.getAttribute("aria-expanded")).toBe("false");
@@ -167,6 +168,7 @@ test("a press on a step goes back to the timeline from another tab", async () =>
 
 test("a step without an agent that succeeded at once is no row, and the row before it names it", async () => {
   await open("path-sent-back");
+  openEarlier();
   expect(rows()).not.toContain("Note change");
   expect(timeline().textContent).toContain("then Note change");
 });

@@ -13,7 +13,7 @@ import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { pointsOf } from "./arrow-support.js";
-import { servedShell } from "./shell-support.js";
+import { openEarlier, servedShell } from "./shell-support.js";
 import { settled, style } from "./support.js";
 
 const AXE = readFileSync(
@@ -52,6 +52,9 @@ const STATES: [state: string, words: RegExp][] = [
   ["evidence-long", /Acceptance criteria\s+1 of 2 met/],
 ];
 
+/** The states whose words are in a stage before the current one, which is opened here. */
+const EARLIER = new Set(["criteria-in-force", "criteria-met"]);
+
 async function axeFinds(page: Page): Promise<string[]> {
   await page.evaluate(AXE);
   return page.evaluate<string[]>(
@@ -75,14 +78,16 @@ describe("the criteria of a task", () => {
           `/workbench/shell?state=task/${state}`,
           async (page) => {
             await page.setViewportSize({ width: 1332, height: 1900 });
+            if (EARLIER.has(state)) await openEarlier(page);
             await expect
               .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
               .toMatch(words);
             await settled(page);
             // In what happened, every line of the criteria is opened, so the list is checked too.
             for (const line of await page
-              .locator(".ofs-acceptance-opener button")
-              .all())
+              .locator(".ofs-acceptance-opener button[aria-expanded=false]")
+              .all()
+              .then((lines) => lines.toReversed()))
               await line.click();
             // So is every criterion.
             for (const row of await page
@@ -112,6 +117,7 @@ describe("the criteria of a task", () => {
   it("a line of what happened opens to the list in place, and closes again: nothing over it moves", async () => {
     await on("/workbench/shell?state=task/criteria-in-force", async (page) => {
       await page.setViewportSize({ width: 1332, height: 1900 });
+      await openEarlier(page);
       const line = page.locator(".ofs-acceptance-opener button").last();
       await line.waitFor();
       await settled(page);
@@ -174,8 +180,12 @@ describe("the criteria of a task", () => {
       await removed.locator("summary").click();
       expect(await removed.innerText()).toMatch(/Removed at gate ship by sam/);
       await page.getByRole("tab", { name: "Timeline" }).click();
-      await expect.poll(() => card.count()).toBe(0);
       await page.locator(".ofs-stages").first().waitFor();
+      // The list is there too, in the newest row, which is open.
+      await expect.poll(() => card.count()).toBe(1);
+      expect(
+        await page.locator(".ofs-acceptance-opener .ofs-acceptance").count(),
+      ).toBe(1);
     });
   });
 });

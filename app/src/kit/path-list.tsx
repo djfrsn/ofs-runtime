@@ -43,9 +43,9 @@ export interface PathStep {
   readonly times?: number;
   /** It belongs to the stage before it, as a gate does, and is not counted as one. */
   readonly after?: boolean;
-  /** Shows what happened at it elsewhere on the page, or takes that away; without it, it is a line. */
-  readonly onPress?: (step: HTMLElement) => void;
-  /** What happened at it is shown. */
+  /** Opens what happened at it elsewhere on the page, or closes it; without it, it is a line. */
+  readonly onPress?: () => void;
+  /** What happened at it is open. */
   readonly open?: boolean;
 }
 
@@ -77,7 +77,7 @@ function Step({ step }: { readonly step: PathStep }) {
           id={id}
           className="ofs-path-step"
           aria-expanded={step.open === true}
-          onClick={({ currentTarget }) => onPress(currentTarget)}
+          onClick={onPress}
         >
           {says}
         </button>

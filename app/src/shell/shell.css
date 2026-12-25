@@ -13,10 +13,12 @@
 
 /*
  * The page area is what its parts stand in: a part taken out of the flow (text for a screen reader
- * alone) would else stand in the window, far below its end, and make the window itself scroll.
+ * alone) would else stand in the window, far below its end, and make the window itself scroll. A
+ * page that is as high as the page area measures itself by it (`cqh`).
  */
 .shell-page {
   position: relative;
+  container-type: size;
   overflow: auto;
   border-left: var(--ofs-border-width) solid var(--ofs-line-hairline);
   padding: var(--ofs-pad-page);

@@ -1,0 +1,158 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/request-line.css";
+
+.ofs-request {
+  position: relative;
+  min-width: 0;
+}
+
+.ofs-request-line {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ofs-size-button);
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-request-line);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-700);
+  cursor: pointer;
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+  text-align: start;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-request-line:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+.ofs-request-line:is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-active);
+  transition: none;
+}
+
+.ofs-request-line:focus-visible,
+[data-force="focus"] .ofs-request-line,
+.ofs-request-whole:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}
+
+.ofs-request-line > .kit-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+  flex: none;
+  color: var(--ofs-ink-500);
+  transition: rotate var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-request[data-open="true"] > .ofs-request-line > .kit-icon {
+  rotate: 90deg;
+}
+
+.ofs-request-label {
+  flex: none;
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-request-first {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-request-whole {
+  position: absolute;
+  z-index: 1;
+  overflow: auto;
+  max-height: var(--ofs-size-request-whole);
+  padding: var(--ofs-pad-request-whole);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  animation: ofs-request-open var(--ofs-duration-panel) var(--ofs-ease);
+  background: var(--ofs-surface-card);
+  box-shadow: var(--ofs-shadow-request-whole);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  inset: calc(100% + var(--ofs-space-1)) 0 auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  text-align: start;
+}
+
+@keyframes ofs-request-open {
+  from {
+    opacity: 0;
+  }
+}
+
+.ofs-request-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-request-from > .kit-icon {
+  width: var(--ofs-size-banner-icon);
+  height: var(--ofs-size-banner-icon);
+}
+
+.ofs-request-whole :is(p, ul, ol, pre) {
+  margin: var(--ofs-space-2) 0;
+}
+
+.ofs-request-whole :is(ul, ol) {
+  padding-inline-start: var(--ofs-size-mark-place);
+}
+
+.ofs-request-whole li + li {
+  margin-block-start: var(--ofs-space-1);
+}
+
+.ofs-request-whole :is(h1, h2, h3, h4, h5, h6) {
+  margin: var(--ofs-space-3) 0 var(--ofs-space-1);
+  font: var(--ofs-text-body);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-request-whole strong {
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-request-whole code {
+  padding: var(--ofs-border-width) var(--ofs-size-hint-gap);
+  border-radius: var(--ofs-radius-xs);
+  background: var(--ofs-surface-muted);
+  font: var(--ofs-text-mono-note);
+}
+
+.ofs-request-whole pre {
+  overflow: auto;
+}
+
+.ofs-request-whole pre > code {
+  padding: 0;
+  background: transparent;
+}
+
+.ofs-request-whole a {
+  color: var(--ofs-accent);
+}
+
+.ofs-request-whole > :first-child {
+  margin-block-start: 0;
+}
+
+.ofs-request-whole > :last-child {
+  margin-block-end: 0;
+}

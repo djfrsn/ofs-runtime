@@ -81,10 +81,13 @@ export const StepInLine = (props: {
   readonly at?: string;
   /** The words that were left, of which the closed line has the first. */
   readonly first?: string | undefined;
+  /** Open at first. */
+  readonly open?: boolean;
   /** What the line opens to. Without it there is nothing to open. */
   readonly children?: ReactNode;
 }) => {
   const { icon, title, good, pill, who, when, at, first, children } = props;
+  const open = props.open === true;
   const tile = (
     <span
       className="ofs-step-in-tile"
@@ -116,7 +119,7 @@ export const StepInLine = (props: {
           {says}
         </div>
       ) : (
-        <LineFold look="card" lead={tile} title={title} says={says}>
+        <LineFold look="card" lead={tile} title={title} says={says} open={open}>
           {children}
         </LineFold>
       )}

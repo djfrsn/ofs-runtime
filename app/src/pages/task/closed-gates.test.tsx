@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { openEarlier } from "./earlier.testing.ts";
 import { closedGateRows, readClosedGates } from "./closed-gates.tsx";
 import { pathOf } from "./path.ts";
 import { readTaskAnswer } from "./reads.ts";
@@ -92,6 +93,7 @@ test("a closed gate is a row at the time it was decided, and a step of the path 
 
 test("the page says of each closed gate that it was not opened, and what decided", async () => {
   await open("gates-not-opened");
+  openEarlier();
   const list = screen.getByRole("list", {
     name: "What happened, stage by stage",
   });

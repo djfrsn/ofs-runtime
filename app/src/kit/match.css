@@ -471,6 +471,16 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* With a record that is as high as the page, the line over it takes its room from that. */
+.ofs-match-passed:has(> [data-window]) {
+  height: var(--ofs-size-match-page);
+  grid-template-rows: auto minmax(min-content, 1fr);
+}
+
+.ofs-match-passed > .ofs-record-page[data-window] {
+  height: auto;
+}
+
 .ofs-match-more {
   display: flex;
   flex: 1 1 100%;

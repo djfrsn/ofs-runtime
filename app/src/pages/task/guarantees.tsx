@@ -175,15 +175,15 @@ export function GuaranteesEntry(props: {
   readonly run: FindingsData;
   readonly task: TaskData;
   readonly now: string;
+  /** Open at first. */
+  readonly open: boolean;
 }) {
   const { run, task, now } = props;
   const { ask } = useServices();
   // Read before the page was drawn, and kept.
   const { data: blueprint } = useQuery(blueprintQuery(ask, task.factory.id));
   const { end, kept, pill, tally, alone } = standing(run);
-  /** What the reader chose; until then a later run that broke one opens by itself. */
-  const [chosen, setChosen] = useState<boolean>();
-  const open = chosen ?? end !== "kept";
+  const [open, setOpen] = useState(props.open);
   const narrow = useNarrow();
   const next =
     end === "kept" ? undefined : nextOf(task, run, blueprint ?? null);
@@ -216,7 +216,7 @@ export function GuaranteesEntry(props: {
         </>
       }
       open={open}
-      onOpenChange={setChosen}
+      onOpenChange={setOpen}
       stacked={narrow}
     >
       <Problem run={run} next={next} />

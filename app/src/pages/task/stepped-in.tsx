@@ -31,6 +31,7 @@ export const stepInRows: Source = (task) =>
 export function StepIn(props: {
   readonly step: StepInData;
   readonly now: string;
+  readonly open: boolean;
 }) {
   const { step, now } = props;
   const { title, icon } = stepInSays(step.kind) ?? STEPPED_IN;
@@ -43,6 +44,7 @@ export function StepIn(props: {
       when={ago(step.at, now)}
       at={timeText(step.at)}
       first={step.text ?? step.branch}
+      open={props.open}
     >
       {opens ? (
         <>
@@ -140,8 +142,9 @@ export function SettledRow(props: {
   readonly task: TaskData;
   readonly resolved: ResolvedData;
   readonly now: string;
+  readonly open: boolean;
 }) {
-  const { task, resolved, now } = props;
+  const { task, resolved, now, open } = props;
   const who = doerOf(resolved);
   const time = {
     who,
@@ -158,6 +161,7 @@ export function SettledRow(props: {
             : `Found the work on ${task.found.branch}`
         }
         good
+        open={open}
         {...time}
       >
         <Found task={task} resolved={resolved} />
@@ -177,6 +181,7 @@ export function SettledRow(props: {
       }
       {...time}
       first={resolved.note}
+      open={open}
     >
       <StepInWords text={resolved.note} />
     </StepInLine>

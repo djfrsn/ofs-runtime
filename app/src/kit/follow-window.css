@@ -1,0 +1,91 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/follow-window.css";
+
+/* It takes the height that is left where it stands, and what is in it scrolls inside. */
+.ofs-window-frame,
+.ofs-window {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: var(--ofs-size-window-least);
+  flex: 1 1 0;
+  flex-direction: column;
+}
+
+/* What scrolls also clips: its padding holds the focus ring of what is at its edge. */
+.ofs-window {
+  overflow: hidden auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  padding: var(--ofs-pad-window);
+  border-radius: var(--ofs-radius-sm);
+  margin-inline: calc(-1 * var(--ofs-space-1));
+  scrollbar-width: thin;
+}
+
+.ofs-window > * {
+  flex: none;
+}
+
+.ofs-window[data-low] {
+  min-height: 0;
+  max-height: var(--ofs-size-window-low);
+  flex: none;
+}
+
+.ofs-window:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+/* Over the end of the list, in its middle. */
+.ofs-window-newest {
+  position: absolute;
+  bottom: var(--ofs-space-3);
+  left: 50%;
+  display: inline-flex;
+  min-width: var(--ofs-size-button-small);
+  height: var(--ofs-size-button-small);
+  align-items: center;
+  justify-content: center;
+  padding: var(--ofs-pad-window-newest);
+  border: 0;
+  border-radius: var(--ofs-radius-pill);
+  animation: ofs-window-newest var(--ofs-duration-panel) var(--ofs-ease);
+  background: var(--ofs-surface-ink);
+  box-shadow: var(--ofs-shadow-float);
+  color: var(--ofs-ink-inverse);
+  cursor: pointer;
+  font: var(--ofs-text-label);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-1);
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+  translate: -50% 0;
+  white-space: nowrap;
+}
+
+@keyframes ofs-window-newest {
+  from {
+    opacity: 0;
+  }
+}
+
+.ofs-window-newest > .kit-icon {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+}
+
+.ofs-window-newest:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-ink-hover);
+}
+
+.ofs-window-newest:is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-ink-pressed);
+  transition: none;
+}
+
+.ofs-window-newest:focus-visible,
+[data-force="focus"] .ofs-window-newest {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}

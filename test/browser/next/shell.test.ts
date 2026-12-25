@@ -7,9 +7,7 @@
  */
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
-import { Store } from "../../../src/exec/store.js";
 import type { OverviewResponse } from "../../../src/ui/server/api-types.js";
-import type { TaskCourseResponse } from "../../../src/ui/server/api/course-types.js";
 import { appendError, taskId, whileRuntimeRuns } from "./fixture.js";
 import { boxOf, framed, pathOf, servedShell } from "./shell-support.js";
 import { settled } from "./support.js";
@@ -58,82 +56,37 @@ const ringOfArea = (page: Page) =>
     "getComputedStyle(document.getElementById('page')).outlineStyle",
   );
 
-/** The first event of a task's log: a place in it for a link to lead to. */
-function firstEvent(task: string): string {
-  const { env, home } = served();
-  const entry = home.factories().find(({ name }) => name === "storefront");
-  if (entry === undefined) throw new Error("the fixture has no storefront");
-  const store = Store.open({ name: entry.name, root: entry.path }, { env });
-  try {
-    const event = store.events(task).find((e) => e.type === "stage.started");
-    if (event === undefined) throw new Error("the task has no stage");
-    return event.id;
-  } finally {
-    store.close();
-  }
-}
-
 describe("addresses", () => {
   it("Back returns to the place the page was scrolled to, and a link opens at the top", async () => {
     const task = taskId(served(), "waiting");
-    const event = firstEvent(task);
-    await on(
-      `/${factory("storefront")}/tasks/${task}`,
-      async (page) => {
-        await page.setViewportSize({ width: 1280, height: 420 });
-        const log = page.getByRole("link", { name: "Log", exact: true });
-        await log.waitFor();
-        await settled(page);
-        const top = () =>
-          page.evaluate<number>("document.getElementById('page').scrollTop");
-        await page.evaluate("document.getElementById('page').scrollBy(0, 60)");
-        const left = await top();
-        expect(left).toBe(60);
-        await log.click();
-        await page.locator(".ofs-activity").waitFor();
-        expect(pathOf(page)).toMatch(/\/events\//);
-        await page.goBack();
-        await log.waitFor();
-        await expect.poll(top).toBe(left);
-        // A link forward: another page, at its top.
-        await pagesOf(page, "storefront")
-          .getByRole("link", { name: /^Tasks/ })
-          .click();
-        await page.locator(".ofs-long-link").first().waitFor();
-        expect(await top()).toBe(0);
-        await page.goBack();
-        await log.waitFor();
-        await expect.poll(top).toBe(left);
-      },
-      {
-        // The fixture has no stage that runs a command: its first visit is given one.
-        before: async (page) => {
-          await page.route(`**/api/task/${task}/course`, async (route) => {
-            const response = await route.fetch();
-            const course: TaskCourseResponse = await response.json();
-            const [visit] = course.visits;
-            if (visit === undefined) throw new Error("the task has no visit");
-            const at = visit.startedAt;
-            visit.command = {
-              command: "npm test",
-              runs: [
-                {
-                  run: 1,
-                  startedAt: at,
-                  endedAt: at,
-                  exitCode: 0,
-                  result: "success",
-                  durationMs: 2000,
-                  event,
-                },
-              ],
-              committed: false,
-            };
-            await route.fulfill({ response, json: course });
-          });
-        },
-      },
-    );
+    await on(`/${factory("storefront")}/tasks`, async (page) => {
+      await page.setViewportSize({ width: 1280, height: 420 });
+      const link = page.locator(`.ofs-long-link[href$="/tasks/${task}"]`);
+      await link.waitFor();
+      await settled(page);
+      const top = () =>
+        page.evaluate<number>("document.getElementById('page').scrollTop");
+      await page.evaluate("document.getElementById('page').scrollBy(0, 60)");
+      const left = await top();
+      expect(left).toBe(60);
+      await link.click();
+      // A link forward: another page, at its top.
+      await page.locator(".ofs-gate").first().waitFor();
+      expect(pathOf(page)).toMatch(new RegExp(`/tasks/${task}$`));
+      expect(await top()).toBe(0);
+      await page.goBack();
+      await link.waitFor();
+      await expect.poll(top).toBe(left);
+      await pagesOf(page, "storefront")
+        .getByRole("link", { name: /^Workers/ })
+        .click();
+      await expect.poll(() => pathOf(page)).toMatch(/\/workers$/);
+      await settled(page);
+      expect(await top()).toBe(0);
+      await page.goBack();
+      await link.waitFor();
+      await expect.poll(top).toBe(left);
+    });
   });
 
   it("the bare address leads to the dashboard of the first factory", async () => {

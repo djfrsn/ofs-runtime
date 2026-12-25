@@ -1,67 +1,113 @@
 /**
- * The stages a person opened in the timeline from the task's path, or took off it there. A visit
- * nobody touched is a row as ever, so a visit that begins later is always there.
+ * Which of a task's stages stand in its timeline: the one the task is in, and the earlier ones a
+ * person opened from the task's path or came to by a link.
  */
 import { useState } from "react";
 import { flushSync } from "react-dom";
-import { scrollerOf } from "../../kit/scroller.ts";
+import { toStart } from "../../kit/scroller.ts";
+import type { Entry } from "./entry.ts";
 import type { TaskData } from "./reads.ts";
-
-type Touched = ReadonlyMap<number, "open" | "off">;
-
-const NONE: Touched = new Map();
+import { type SmallSteps, visitOf } from "./small-steps.ts";
 
 /** The id of the place in the timeline where a visit's rows begin. */
 export const visitPlaceId = (n: number) => `visit-${n}`;
 
+/** A row, and the visit it stands with: its own, or that of the row before it. */
+export interface Placed {
+  readonly entry: Entry;
+  readonly visit: number;
+}
+
+/** What has no visit of its own, as a gate or a message, came while the one before it was the last. */
+export function placedOf(entries: readonly Entry[]): readonly Placed[] {
+  let visit =
+    entries.map(visitOf).find((n): n is number => n !== undefined) ?? 1;
+  return entries.map((entry) => {
+    visit = visitOf(entry) ?? visit;
+    return { entry, visit };
+  });
+}
+
+/** What waits for a person is on the timeline whatever came after it. */
+const waits = ({ kind }: Entry) => kind === "gate" || kind === "hold";
+
+/** The rows that are on the timeline, and those of earlier stages that are not. */
+export function splitAt(
+  placed: readonly Placed[],
+  /** The first visit of what the timeline shows by itself. */
+  from: number,
+  stages: Pick<ShownStages, "isOpen">,
+) {
+  const isShown = ({ entry, visit }: Placed) =>
+    visit >= from || stages.isOpen(visit) || waits(entry);
+  return {
+    shown: placed.filter(isShown),
+    earlier: placed.filter((one) => !isShown(one)),
+  };
+}
+
 export interface ShownStages {
   readonly isOpen: (n: number) => boolean;
-  readonly isOff: (n: number) => boolean;
-  /** A press on a step of the path: opens its visits and goes to the first, or takes them off. */
-  readonly press: (visits: readonly number[], step: HTMLElement) => void;
+  /** The visits that are open: another set each time one is opened or closed. */
+  readonly opened: ReadonlySet<number>;
+  /** The place the address names, where it names one. */
+  readonly at: string | undefined;
+  /** A press on a step of the path: opens its visits and goes to the first, or closes them. */
+  readonly press: (visits: readonly number[]) => void;
   /** A press on the row of an opened visit, whose step of the path has the id `step`. */
   readonly close: (n: number, step: string) => void;
 }
 
+const NONE: ReadonlySet<number> = new Set();
+
+/** The visit an address names, or the one it is folded into; none the task does not have. */
+function linkedOf(
+  task: TaskData,
+  small: SmallSteps,
+  n: number | undefined,
+): number | undefined {
+  if (n === undefined || n > task.stageVisits.length) return undefined;
+  return small.get(n) ?? n;
+}
+
 export function useShownStages(
   task: TaskData,
+  small: SmallSteps,
+  /** The visit the address names. */
+  link: number | undefined,
   /** Whether the timeline is the view that is shown, and what shows it. */
   timeline: { readonly shown: boolean; readonly show: () => void },
 ): ShownStages {
-  const [kept, setKept] = useState({ task: task.id, touched: NONE });
-  // What was opened is of its task: the page of another one starts without it.
-  const touched = kept.task === task.id ? kept.touched : NONE;
-  const put = (visits: readonly number[], as: "open" | "off") =>
-    setKept({
-      task: task.id,
-      touched: new Map([
-        ...touched,
-        ...visits.map((n): [number, "open" | "off"] => [n, as]),
-      ]),
-    });
-  const isOpen = (n: number) => timeline.shown && touched.get(n) === "open";
+  const linked = linkedOf(task, small, link);
+  const [kept, setKept] = useState<{
+    readonly link?: number | undefined;
+    readonly opened: ReadonlySet<number>;
+  }>({ opened: NONE });
+  let { opened } = kept;
+  if (kept.link !== linked) {
+    if (linked !== undefined) opened = new Set([...opened, linked]);
+    setKept({ link: linked, opened });
+  }
+  const put = (next: ReadonlySet<number>) =>
+    setKept({ link: linked, opened: next });
+  const isOpen = (n: number) => timeline.shown && opened.has(n);
   return {
     isOpen,
-    isOff: (n) => touched.get(n) === "off",
-    press: (visits, step) => {
-      const open = visits.filter(isOpen);
-      if (open.length === 0) {
-        timeline.show();
-        // Drawn at once, so that what is gone to is there.
-        flushSync(() => put(visits, "open"));
-        document
-          .getElementById(visitPlaceId(visits[0] ?? 0))
-          ?.scrollIntoView({ block: "start" });
+    opened,
+    at: linked === undefined ? undefined : visitPlaceId(linked),
+    press: (visits) => {
+      if (visits.some(isOpen)) {
+        put(new Set([...opened].filter((n) => !visits.includes(n))));
         return;
       }
-      // In a narrow window the path is under the timeline: the step stays under the pointer.
-      const was = step.getBoundingClientRect().top;
-      flushSync(() => put(open, "off"));
-      const moved = step.getBoundingClientRect().top - was;
-      scrollerOf(step)?.scrollBy({ top: moved, behavior: "instant" });
+      timeline.show();
+      // Drawn at once, so that what is gone to is there.
+      flushSync(() => put(new Set([...opened, ...visits])));
+      const place = document.getElementById(visitPlaceId(visits[0] ?? 0));
+      if (place !== null) toStart(place);
     },
     close: (n, step) => {
-      flushSync(() => put([n], "off"));
+      flushSync(() => put(new Set([...opened].filter((one) => one !== n))));
       // The row that had the focus is gone. Its step may be folded away: then the line that folds it.
       const next =
         document.getElementById(step) ??

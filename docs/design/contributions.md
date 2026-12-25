@@ -169,7 +169,7 @@ it is read, and a third time by the page before it is drawn.
 | Place of the contract | Where it is drawn | From |
 | --- | --- | --- |
 | A task: summary | one line under the task's state, and a chip in the task's row of the Tasks list | a view's `summary` |
-| A task: panel | under what happened on the task's page, the plugins by id | a view's body |
+| A task: panel | in the timeline of the task's page, before its rows, the plugins by id | a view's body |
 | A task: observation | "Observed by plugins" on the task's page, each row marked with the plugin it is from | observations |
 | A factory: summary | one line in the factory's card on the Dashboard | a view's `summary` |
 | A factory: panel | Factory settings, Integrations, under the plugins' cards | a view's body |

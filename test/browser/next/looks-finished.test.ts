@@ -167,6 +167,18 @@ describe("the question alone, 390 wide", () => {
     });
   });
 
+  it("past it, the task's message box is in sight under the line that leads back", async () => {
+    const size = { width: 390, height: 1200 };
+    await at("task/looks-finished", size, async (page) => {
+      await page.getByRole("button", { name: "Open the task" }).click();
+      await page.locator(".ofs-match-more").waitFor();
+      await settled(page);
+      const area = await boxOf(page, ".shell-page");
+      const box = await boxOf(page, ".ofs-composer");
+      expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height);
+    });
+  });
+
   it("after an answer says so in the middle, and offers the task and the next one", async () => {
     await at("task/looks-finished-several", PHONE, async (page) => {
       await page.getByRole("button", { name: "Yes, it's finished" }).click();

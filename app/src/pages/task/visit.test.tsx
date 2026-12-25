@@ -350,11 +350,12 @@ test("a stage opened in place says what the task's own answer knows, then what t
     "npm install @example/push-notifications",
   );
   expect(main.textContent).toContain("2 commits");
+  // The newest row is open too, as on every page.
   expect(
     within(main)
-      .getByRole("link", { name: /open stage/i })
-      .getAttribute("href"),
-  ).toMatch(/\?stage=4$/);
+      .getAllByRole("link", { name: /open stage/i })
+      .map((link) => link.getAttribute("href")?.split("?")[1]),
+  ).toEqual(["stage=4", "stage=6"]);
 });
 
 test("the events stay when the list is switched to all of the task's and back", async () => {

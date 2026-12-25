@@ -19,6 +19,7 @@ import {
 import { cli, fakeDrivers } from "../../runtime/helpers.js";
 import { NEW, OLD, REWORK, waiting } from "../../runtime/rework-helpers.js";
 import { SHOTS } from "../helpers.js";
+import { openEarlier } from "./shell-support.js";
 
 /** The page as built (`npm run test:browser` builds first). */
 const PAGE = join(import.meta.dirname, "../../../dist/app/page");
@@ -158,6 +159,8 @@ describe("a gate answered from the page", () => {
         .first()
         .waitFor();
       await gate(page).waitFor({ state: "detached" });
+      // The task went on: its gate is in a stage before the one it is in.
+      await openEarlier(page);
       await expect
         .poll(() => page.locator("main").innerText())
         .toMatch(/ship\s+reject\s+by sam/);

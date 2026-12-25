@@ -5,6 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { gateRightsQuery, sessionQuery } from "../../data/acts.ts";
 import type { Cover } from "../../kit/reply-cover.tsx";
+import { toStart } from "../../kit/scroller.ts";
 import { useServices } from "../../shell/services.ts";
 import type { OpenGateData, TaskData } from "./reads.ts";
 
@@ -26,7 +27,7 @@ const firstOf = ({ openGates, holds = [], finishedAt }: TaskData) =>
  */
 export function goTo(gate: OpenGateData) {
   const card = document.getElementById(questionId(gate));
-  card?.scrollIntoView({ block: "start" });
+  if (card !== null) toStart(card);
   const field =
     card?.querySelector<HTMLElement>("fieldset input:checked, textarea") ??
     card?.querySelector<HTMLElement>('[data-look="link"]');

@@ -55,7 +55,7 @@ export function PathCard(props: {
               : {
                   ...step,
                   open: visits.some(stages.isOpen),
-                  onPress: (at: HTMLElement) => stages.press(visits, at),
+                  onPress: () => stages.press(visits),
                 },
           )}
         />

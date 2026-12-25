@@ -9,6 +9,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { openEarlier } from "./earlier.testing.ts";
 import { messageRows } from "./messages.ts";
 import { pathOf } from "./path.ts";
 import { readTaskAnswer, type TaskData } from "./reads.ts";
@@ -83,13 +84,17 @@ test.each([
   ["step-in-long", "These are its first words"],
 ])("%s says: %s", async (state, words) => {
   await open(state);
-  for (const line of document.querySelectorAll(".ofs-step-in button"))
+  openEarlier();
+  for (const line of document.querySelectorAll(
+    '.ofs-step-in button[aria-expanded="false"]',
+  ))
     fireEvent.click(line);
   expect(main()).toContain(words);
 });
 
 test("a note is one line with who left it, when and its first words, and opens to all of them", async () => {
   await open("step-in-note");
+  openEarlier();
   const note = screen.getByRole("button", { name: "Note" });
   expect(note.getAttribute("aria-expanded")).toBe("false");
   expect(document.querySelector(".ofs-step-in-words")).toBeNull();

@@ -14,6 +14,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { openEarlier } from "./earlier.testing.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -35,6 +36,7 @@ async function open(state: string) {
 /** The page with the line of the checks opened. */
 async function look(state: string) {
   await open(state);
+  openEarlier();
   fireEvent.click(screen.getByRole("button", { name: "CI checks" }));
 }
 

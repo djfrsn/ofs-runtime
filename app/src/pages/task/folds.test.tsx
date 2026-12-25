@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { openEarlier } from "./earlier.testing.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -39,16 +40,22 @@ const buttons = (name: string) => screen.getAllByRole("button", { name });
 /** The first review of the state with three of them: one blocker and two smaller findings. */
 async function openReview() {
   await open("review-loop");
+  openEarlier();
   const [review] = buttons("Review");
   const card = review?.closest("li");
   if (review === undefined || !card) throw new Error("no review");
   return { review, card };
 }
 
-test("on a page that opens every list is one closed line that says what is in it", async () => {
+test("in the stages before every list is one closed line that says what is in it", async () => {
   await open("delivered");
-  const folds = [...document.querySelectorAll(".ofs-line-fold")];
-  expect(folds.length).toBeGreaterThan(3);
+  openEarlier();
+  const folds = [
+    ...document.querySelectorAll(
+      ".ofs-stages-before .ofs-stages .ofs-line-fold",
+    ),
+  ];
+  expect(folds.length).toBeGreaterThan(2);
   expect(folds.map((fold) => fold.getAttribute("data-open"))).toEqual(
     folds.map(() => "false"),
   );
@@ -125,6 +132,7 @@ test("the bars say the level to a screen reader, and on focus what it means and 
 
 test("a change of low risk has no card: its mark stands on the row of the review", async () => {
   await open("review-loop");
+  openEarlier();
   expect(buttons("Review")).toHaveLength(2);
   const low = screen.getByRole("img", { name: /^Low risk\. / });
   expect(low.querySelectorAll("[data-on=true]")).toHaveLength(1);

@@ -18,6 +18,7 @@ import { PULL_STATES } from "./seed-pulls.ts";
 import { STEP_IN_STATES } from "./seed-stepin.ts";
 import { STOPPED_STATES } from "./seed-stopped.ts";
 import { VISIT_STATES } from "./seed-visit.ts";
+import { WINDOW_STATES } from "./seed-window.ts";
 
 export const BENCH: PageBench = new Map([
   ["waiting", { name: "Waiting at a gate", ...ACTING_STATES.waiting }],
@@ -245,4 +246,5 @@ export const BENCH: PageBench = new Map([
   ...STEP_IN_STATES,
   ...MATCH_STATES,
   ...STOPPED_STATES,
+  ...WINDOW_STATES,
 ]);

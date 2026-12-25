@@ -123,10 +123,13 @@ const at1332 = (
 describe("a stage opened in place", () => {
   it("opens under its line with a move of its own, moves nothing above it, and what comes late takes the room that was kept", async () => {
     await at1332("stage-open", ".ofs-stage-more", async (page) => {
-      // The fourth stage is open by the address; the first is opened here.
-      expect(await page.locator(".ofs-stage-more").count()).toBe(1);
+      // The first is open by the address, and the newest row. The first is closed, and opened again.
+      expect(await page.locator(".ofs-stage-more").count()).toBe(2);
+      await page.locator(".ofs-stage-workers button").first().click();
+      await expect.poll(() => page.locator(".ofs-stage-more").count()).toBe(1);
+      await settled(page);
       const above =
-        "main h1, .ofs-record-page-marks, .ofs-record-page-bubble, .ofs-stage-strip, .ofs-record-page-side .ofs-side-card, .ofs-fact-row";
+        "main h1, .ofs-record-page-marks, .ofs-request, .ofs-stage-strip, .ofs-record-page-side .ofs-side-card, .ofs-fact-row";
       const was = await boxesOf(page, above);
       expect(was.length).toBeGreaterThan(8);
       const [button] = await boxesOf(page, ".ofs-stage-workers button");
@@ -189,7 +192,7 @@ describe("a stage opened in place", () => {
           .getByRole("link", { name: "Worked for 21m 5s" })
           .getAttribute("href"),
       ).toMatch(/\?stage=4$/);
-      await page.getByRole("link", { name: "Open stage" }).click();
+      await page.getByRole("link", { name: "Open stage" }).first().click();
       await page.locator(".ofs-visit-card").waitFor();
       expect(await page.locator(".ofs-visit-head").innerText()).not.toMatch(
         /visit \d/,

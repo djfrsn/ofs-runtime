@@ -19,7 +19,6 @@ import { usageText } from "./event-words.ts";
 import { taskPlaceAddress } from "./place.ts";
 import { blueprintQuery, type TaskData, type VisitData } from "./reads.ts";
 import type { Entry } from "./rows.ts";
-import { useSaid } from "./visit-reads.ts";
 import { costText } from "./words.ts";
 
 /** How long a visit's work took: the way to the visit's own page. */
@@ -176,12 +175,10 @@ function Glance(props: {
 export function Workers(props: {
   readonly entry: Extract<Entry, { kind: "workers" }>;
   readonly task: TaskData;
-  /** The stage was opened from the path. */
+  /** It is the newest, or its stage was opened. */
   readonly open: boolean;
 }) {
-  const { entry, task } = props;
-  const said = useSaid("open") === String(entry.n);
-  const open = props.open || said;
+  const { entry, task, open } = props;
   // The attempts say more than the one line of the worker, where there are any to show.
   return (
     <StageWorkers

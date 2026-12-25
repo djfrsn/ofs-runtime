@@ -189,7 +189,7 @@ export function CriteriaCard(props: {
  */
 export const CriteriaOpener = (props: {
   readonly text: string;
-  /** Open at first, for the workbench. */
+  /** Open at first. */
   readonly open?: boolean;
   readonly children: ReactNode;
 }) => (

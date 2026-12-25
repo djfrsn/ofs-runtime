@@ -93,11 +93,11 @@ export const eventThereQuery = (ask: Ask, task: string, event: string) => ({
 
 /**
  * What the address says beyond the place of the page, read once when a part is first drawn: the
- * stage that is open in place (`open=<n>`), the kind the activity is narrowed to (`kind=<kind>`),
+ * kind the activity is narrowed to (`kind=<kind>`),
  * and whether it lists all the task's events (`events=all`). Nothing writes them back: they make a
  * state of the page something an address can name.
  */
-export function useSaid(word: "open" | "kind" | "events"): string | null {
+export function useSaid(word: "kind" | "events"): string | null {
   const { addresses } = useServices();
   const [said] = useState(() =>
     new URL(

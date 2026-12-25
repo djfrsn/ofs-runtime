@@ -31,10 +31,12 @@ export function CourseBody(props: {
   readonly visit: CoursePart;
   readonly task: TaskData;
   readonly now: string;
+  /** Its card is open at first. */
+  readonly open: boolean;
   /** The visit was opened: what closes it. */
   readonly onClose?: (() => void) | undefined;
 }) {
-  const { visit, task, now, onClose } = props;
+  const { visit, task, now, open, onClose } = props;
   if (visit.part === "round")
     return (
       <RoundLine
@@ -63,12 +65,7 @@ export function CourseBody(props: {
     );
   if (visit.review !== undefined)
     return (
-      <ReviewBody
-        visit={visit}
-        review={visit.review}
-        task={task}
-        open={onClose !== undefined}
-      />
+      <ReviewBody visit={visit} review={visit.review} task={task} open={open} />
     );
   return null;
 }

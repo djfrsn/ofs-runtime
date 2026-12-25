@@ -139,7 +139,7 @@ export function TaskSummaryPlace(props: {
   return <Lines views={views} />;
 }
 
-/** Under what happened in a task: each of its views as a panel, then what plugins observed of it. */
+/** Before what happened in a task: each of its views as a panel, then what plugins observed of it. */
 export function TaskDetailPlace(props: {
   readonly factory: string;
   readonly task: string;

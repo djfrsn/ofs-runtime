@@ -11,6 +11,7 @@ import {
   type Setup,
   type Watched,
 } from "../helpers.js";
+import { settled } from "./support.js";
 
 interface Opened {
   colorScheme?: "light" | "dark";
@@ -91,4 +92,25 @@ export async function boxOf(page: Page, selector: string) {
   const box = await page.locator(selector).boundingBox();
   if (box === null) throw new Error(`${selector} is not drawn`);
   return box;
+}
+
+/**
+ * Opens the stages before the one a task is in, as a person does: by the steps of its path, and
+ * where the path is out of sight by the line that stands for them. By the path their rows are open
+ * too; by the line each of them is closed. By the keyboard, so that a focus after it shows.
+ */
+export async function openEarlier(page: Page): Promise<void> {
+  await page.locator(".ofs-stages").first().waitFor();
+  await settled(page);
+  const line = page.getByRole("button", { name: /^\d+ steps? completed$/ });
+  const rest = page.locator(".ofs-path-rest button[aria-expanded=false]");
+  if ((await line.count()) > 0) await line.press("Enter");
+  else {
+    if ((await rest.count()) > 0) await rest.first().press("Enter");
+    const steps = page.locator("button.ofs-path-step[aria-expanded=false]");
+    // From the last: one that is open is no longer among them.
+    for (const step of (await steps.all()).toReversed())
+      await step.press("Enter");
+  }
+  await settled(page);
 }

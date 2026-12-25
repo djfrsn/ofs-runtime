@@ -15,6 +15,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { openEarlier } from "./earlier.testing.ts";
 import { NO_MESSAGES, readMessages } from "./messages.ts";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -246,6 +247,7 @@ test("a message with a newer entry after it is one line, delivered or not, and o
 
 test("a delivered message stands among what happened, and one the task ended before says so", async () => {
   await open("message-ended");
+  openEarlier();
   const list = happened().textContent;
   expect(list).toContain("delivered 41m ago");
   fireEvent.click(
@@ -262,6 +264,7 @@ test("a delivered message stands among what happened, and one the task ended bef
 
 test("a message that arrived during a turn says so, with when", async () => {
   await open("message-during");
+  openEarlier();
   fireEvent.click(
     within(happened()).getByRole("button", { name: /delivered 41m ago$/ }),
   );

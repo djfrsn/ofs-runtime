@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
-import { servedShell } from "./shell-support.js";
+import { openEarlier, servedShell } from "./shell-support.js";
 import { inEachScheme, settled, style } from "./support.js";
 
 const AXE = readFileSync(
@@ -55,8 +55,10 @@ const boxesOf = (page: Page, selector: string) =>
     })`,
   );
 
+/** The state with its earlier stages opened: what they did is what is looked at. */
 const opened = async (page: Page, words: RegExp) => {
   await page.setViewportSize({ width: 1332, height: 2300 });
+  await openEarlier(page);
   await expect
     .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
     .toMatch(words);

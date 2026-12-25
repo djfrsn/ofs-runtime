@@ -3,6 +3,7 @@
  * place of the tabs when it is opened from the list beside the task.
  */
 import type { ReactNode } from "react";
+import { ScrollWindow } from "../../kit/follow-window.tsx";
 import { ChangeView } from "./changes.tsx";
 import { DocumentView } from "./documents.tsx";
 import { EvidenceView } from "./evidence.tsx";
@@ -63,12 +64,17 @@ export function useViews(
       : {
           value: LABELS.evidence,
           label: LABELS.evidence,
-          content: <EvidenceView task={task} evidence={evidence} now={now} />,
+          content: (
+            <ScrollWindow label={LABELS.evidence}>
+              <EvidenceView task={task} evidence={evidence} now={now} />
+            </ScrollWindow>
+          ),
         },
   ];
   const open = more.find(
     (tab) => tab.label.toLowerCase() === place.view && tab.disabled !== true,
   );
+  const opened = inPlace(task, place, now);
   return {
     value: open?.value ?? LABELS.timeline,
     onChange: (label: string) => {
@@ -76,6 +82,13 @@ export function useViews(
     },
     more,
     /** What is open in the place of the tabs, where something is. */
-    inPlace: inPlace(task, place, now),
+    inPlace: opened !== undefined && (
+      // Each begins at its own start.
+      <ScrollWindow key={`${place.view}/${place.doc}`} label="Opened in place">
+        {opened}
+      </ScrollWindow>
+    ),
+    /** The visit whose rows the address asks the timeline for. */
+    link: place.open,
   };
 }

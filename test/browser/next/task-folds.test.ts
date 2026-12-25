@@ -12,7 +12,7 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
-import { servedShell } from "./shell-support.js";
+import { openEarlier, servedShell } from "./shell-support.js";
 import { movesOf, settled, style } from "./support.js";
 
 const AXE = readFileSync(
@@ -65,12 +65,14 @@ describe("the lists of a task's page", () => {
           `/workbench/shell?state=task/${state}`,
           async (page) => {
             await opened(page, width);
+            // The newest row alone is open: of this state it is one that folds.
             expect(
               await page.locator('.ofs-line-fold[data-open="true"]').count(),
-            ).toBe(0);
+            ).toBe(state === "step-in-note" ? 1 : 0);
             await shot(page, `${state}-closed-${look}`);
             expect(await axeFinds(page)).toEqual([]);
             expect(await wider(page)).toEqual([]);
+            await openEarlier(page);
             const lines = page.locator(
               ".ofs-line-fold-line > button[aria-expanded=false]:not([aria-disabled])",
             );
@@ -93,7 +95,7 @@ it("a step-in is a card as wide as the request, with its words under its title",
         (await page.locator(selector).all()).map((part) => part.boundingBox()),
       );
     const cards = await boxesOf(".ofs-step-in");
-    const [bubble] = await boxesOf(".ofs-record-page-bubble");
+    const [bubble] = await boxesOf(".ofs-request");
     expect(cards).toHaveLength(3);
     for (const card of cards)
       expect([card?.x, card?.width]).toEqual([bubble?.x, bubble?.width]);
@@ -174,8 +176,7 @@ describe("a review at a glance", () => {
   it("opened, only its blocker is open", async () => {
     await on("/workbench/shell?state=task/review-loop", async (page) => {
       await opened(page, 1332);
-      await review(page).getByRole("button", { name: "Review" }).click();
-      await settled(page);
+      await openEarlier(page);
       expect(
         await review(page)
           .locator(".ofs-round-finding button")
@@ -194,6 +195,7 @@ describe("a review at a glance", () => {
         "/workbench/shell?state=task/review-loop",
         async (page) => {
           await opened(page, width);
+          await openEarlier(page);
           for (const [level, means] of [
             ["Low", "The checks alone decide."],
             ["Medium", "One reviewer, on its usual model."],
@@ -223,6 +225,7 @@ describe("a review at a glance", () => {
   it("the logo names the harness", async () => {
     await on("/workbench/shell?state=task/review-loop", async (page) => {
       await opened(page, 1332);
+      await openEarlier(page);
       await review(page).getByRole("img", { name: "Codex" }).hover();
       await expect
         .poll(() => page.getByRole("tooltip").allInnerTexts())

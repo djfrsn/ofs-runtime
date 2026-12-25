@@ -13,18 +13,9 @@ import { itemWord } from "../../data/start.ts";
 import { HeadCancel } from "./act.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Link } from "../../kit/link.tsx";
-import {
-  NothingYet,
-  Record,
-  RecordBody,
-  RequestBubble,
-  RequestCard,
-  SideCard,
-  Strip,
-} from "../../kit/record.tsx";
-import { StageList, StagePlace, StageStrip } from "../../kit/stage-list.tsx";
+import { Record, Strip } from "../../kit/record.tsx";
+import { RequestLine } from "../../kit/request-line.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
-import { Text } from "../../kit/text.tsx";
 import { pageAddress } from "../../shell/address.ts";
 import { StartRunner } from "../../shell/runner-acts.tsx";
 import { useServices } from "../../shell/services.ts";
@@ -51,11 +42,11 @@ import {
   type MessagesData,
   messagesQuery,
   NO_MESSAGES,
-  isOnItsWay,
 } from "./messages.ts";
 import { Over } from "./over.tsx";
 import { stepsAheadQuery } from "./ahead-read.ts";
 import { isStarting, scopesOf } from "./path.ts";
+import { PullFact } from "./pull-live.tsx";
 import {
   type BlueprintData,
   blueprintQuery,
@@ -64,36 +55,25 @@ import {
 } from "./reads.ts";
 import { TaskHead } from "./rename.tsx";
 import { Reply } from "./reply.tsx";
-import { Row } from "./row.tsx";
 import {
   type Entry,
   entriesOf,
   observationRows,
   type Source,
-  tookWords,
   visitRows,
 } from "./rows.ts";
-import {
-  type ShownStages,
-  useShownStages,
-  visitPlaceId,
-} from "./shown-stages.ts";
+import { useShownStages } from "./shown-stages.ts";
 import { Side } from "./side.tsx";
-import {
-  foldSmall,
-  type SmallSteps,
-  smallStepsOf,
-  visitOf,
-} from "./small-steps.ts";
-import { DetailSlot, SummarySlot, taskViews } from "./slots.tsx";
+import { foldSmall, type SmallSteps, smallStepsOf } from "./small-steps.ts";
+import { SummarySlot, taskViews } from "./slots.tsx";
 import { StartedChip, startedWords } from "./started.tsx";
-import { Starting } from "./starting.tsx";
 import { Markdown } from "../../markdown.tsx";
 import { EndPills } from "./state.tsx";
 import { LooksFinishedFirst } from "./looks-finished.tsx";
+import { Timeline, useOneColumn } from "./timeline.tsx";
 import { useViews } from "./views.tsx";
 import { VisitPage, useVisitCrumb } from "./visit.tsx";
-import { durationText, nameOf } from "./words.ts";
+import { nameOf } from "./words.ts";
 
 /**
  * The sources of what happened: the task's own log, what its visits did beyond their one line
@@ -118,22 +98,25 @@ const sourcesOf = (
 
 /** The request, as the words of the person who asked or as what an automation asked for. */
 function Request({ task }: { readonly task: TaskData }) {
-  const { startedBy } = task;
-  if (task.status === "queued" && startedBy?.kind === "trigger") {
-    const { automation, key, loop } = startedBy;
-    return (
-      <RequestCard
-        from={`Request from the ${loop === undefined ? "automation" : "loop"}`}
-        name={automation}
-        about={itemWord(key) ?? "found in the log"}
-        text={task.request}
-      />
-    );
-  }
+  const { startedBy, request } = task;
+  const trigger = startedBy?.kind === "trigger" ? startedBy : undefined;
   return (
-    <RequestBubble label="The request">
-      <Markdown text={task.request} />
-    </RequestBubble>
+    <RequestLine
+      label={
+        trigger === undefined
+          ? "Request"
+          : `Request from the ${trigger.loop === undefined ? "automation" : "loop"}`
+      }
+      text={request}
+      from={
+        trigger && {
+          name: trigger.automation,
+          about: itemWord(trigger.key) ?? "found in the log",
+        }
+      }
+    >
+      <Markdown text={request} />
+    </RequestLine>
   );
 }
 
@@ -176,78 +159,6 @@ function useEntries(props: {
   );
 }
 
-/** One row; of a visit that was opened from the path it is open, and its first says where it is. */
-function Listed(props: {
-  readonly entry: Entry;
-  readonly task: TaskData;
-  readonly now: string;
-  readonly entries: readonly Entry[];
-  readonly stages: ShownStages;
-}) {
-  const { entry, task, now, entries, stages } = props;
-  const n = visitOf(entry);
-  const newest = entry === entries.at(-1);
-  if (n === undefined || !stages.isOpen(n))
-    return <Row entry={entry} task={task} now={now} newest={newest} />;
-  const stage = task.stageVisits[n - 1]?.stage ?? "";
-  const isFirst = entries.find((one) => visitOf(one) === n) === entry;
-  return (
-    <>
-      {isFirst && <StagePlace id={visitPlaceId(n)} />}
-      <Row
-        // What is in it opens with it, whatever was closed in it before.
-        key="open"
-        entry={entry}
-        task={task}
-        now={now}
-        newest={newest}
-        onClose={() => stages.close(n, `path/${stage}`)}
-      />
-    </>
-  );
-}
-
-function Happened(props: {
-  readonly task: TaskData;
-  readonly blueprint: BlueprintData | null;
-  readonly entries: readonly Entry[];
-  readonly now: string;
-  readonly stages: ShownStages;
-}) {
-  const { task, blueprint, entries, now, stages } = props;
-  const starting = isStarting(task);
-  if (task.status === "queued" && entries.length === 0)
-    return (
-      <NothingYet
-        title="Nothing has run yet"
-        text={
-          task.runtimeAlive
-            ? "This task waits for a free slot of the runner. Its first stage starts then."
-            : "This task waits for a runner. Its first stage starts when one is back."
-        }
-      />
-    );
-  return (
-    <StageList label="What happened, stage by stage">
-      {starting && <Starting task={task} blueprint={blueprint} />}
-      {entries
-        .filter(
-          (entry) => !isOnItsWay(entry) && !stages.isOff(visitOf(entry) ?? 0),
-        )
-        .map((entry) => (
-          <Listed
-            key={entry.id}
-            entry={entry}
-            task={task}
-            now={now}
-            entries={entries}
-            stages={stages}
-          />
-        ))}
-    </StageList>
-  );
-}
-
 /** Whether what the task's end was is said over the page (`Over`). */
 const hasEndToSay = (task: TaskData): boolean =>
   task.status === "failed" ||
@@ -268,114 +179,103 @@ function Whole(props: {
   const entries = useEntries({ ...props, small });
   const views = taskViews(task);
   const shown = useViews(task, evidence, now);
-  const isTimeline = shown.value === "Timeline" && shown.inPlace === undefined;
+  const isTimeline = shown.value === "Timeline" && shown.inPlace === false;
   const toTimeline = () => {
     // Drawn at once, so that what is looked for in it is there.
     if (!isTimeline) flushSync(() => shown.onChange("Timeline"));
   };
-  const stages = useShownStages(task, { shown: isTimeline, show: toTimeline });
+  const stages = useShownStages(task, small, shown.link, {
+    shown: isTimeline,
+    show: toTimeline,
+  });
+  const oneColumn = useOneColumn();
   const queued = task.status === "queued";
+  const { delivery } = task;
   return (
-    <>
-      {queued && !task.runtimeAlive && (
-        <Strip
-          label="The runner is offline"
-          title="The local runner is offline."
-          text="Queued tasks start as soon as it is back."
-          action={<StartRunner look="primary" />}
-        />
-      )}
-      <Record
-        over={
-          hasEndToSay(task) ? (
-            <Over task={task} blueprint={blueprint} now={now} />
-          ) : undefined
-        }
-        close={
-          !isStarting(task) &&
-          (task.status === "running" || task.status === "waiting_gate") &&
-          (task.holds?.length ?? 0) === 0
-        }
-        side={
-          <Side
-            task={task}
-            blueprint={blueprint}
-            now={now}
-            small={small}
-            stages={stages}
+    <Record
+      window
+      over={
+        hasEndToSay(task) ? (
+          <Over task={task} blueprint={blueprint} now={now} />
+        ) : queued && !task.runtimeAlive ? (
+          <Strip
+            label="The runner is offline"
+            title="The local runner is offline."
+            text="Queued tasks start as soon as it is back."
+            action={<StartRunner look="primary" />}
           />
-        }
-      >
-        <TaskHead
-          // What is written in its name is of its task: the page of another one starts without it.
-          key={task.id}
+        ) : undefined
+      }
+      close={
+        !isStarting(task) &&
+        (task.status === "running" || task.status === "waiting_gate") &&
+        (task.holds?.length ?? 0) === 0
+      }
+      side={
+        <Side
           task={task}
-          back={{
-            text: "Tasks",
-            to: { kind: "inside", path: pageAddress(task.factory.id, "tasks") },
-          }}
-          marks={
-            <>
-              <EndPills task={task} commit />
-              <StartedChip task={task} />
-            </>
-          }
-          facts={startedWords(task, now)}
-          act={<HeadCancel task={task} />}
-        />
-        <SummarySlot views={views} />
-        {shown.inPlace === undefined ? (
-          <Tabs
-            label="Views of the task"
-            value={shown.value}
-            onChange={shown.onChange}
-            items={[
-              {
-                value: "Timeline",
-                label: "Timeline",
-                content: (
-                  <RecordBody>
-                    <Request task={task} />
-                    {task.status === "completed" && (
-                      <StageStrip
-                        text={`Completed in ${durationText(task.durationMs)}`}
-                        more={tookWords(task)}
-                      />
-                    )}
-                    <Happened
-                      task={task}
-                      blueprint={blueprint}
-                      entries={entries}
-                      now={now}
-                      stages={stages}
-                    />
-                    {task.status === "completed" && (
-                      <SideCard title="Summary">
-                        <Text
-                          look="note"
-                          text="Not built yet: the last stage's own summary of the work is not shown here."
-                        />
-                      </SideCard>
-                    )}
-                    <DetailSlot views={views} />
-                  </RecordBody>
-                ),
-              },
-              ...shown.more,
-            ]}
-          />
-        ) : (
-          shown.inPlace
-        )}
-        <Reply
-          task={task}
-          messages={messages}
-          entries={entries}
+          blueprint={blueprint}
           now={now}
-          toTimeline={toTimeline}
+          small={small}
+          stages={stages}
         />
-      </Record>
-    </>
+      }
+    >
+      <TaskHead
+        task={task}
+        back={{
+          text: "Tasks",
+          to: { kind: "inside", path: pageAddress(task.factory.id, "tasks") },
+        }}
+        marks={
+          <>
+            <EndPills task={task} commit />
+            <StartedChip task={task} />
+            {/* The facts, which have it too, are out of sight then. */}
+            {oneColumn && delivery !== undefined && (
+              <PullFact task={task} delivery={delivery} />
+            )}
+          </>
+        }
+        facts={startedWords(task, now)}
+        act={<HeadCancel task={task} />}
+      />
+      <SummarySlot views={views} />
+      <Request task={task} />
+      {shown.inPlace === false ? (
+        <Tabs
+          label="Views of the task"
+          value={shown.value}
+          onChange={shown.onChange}
+          items={[
+            {
+              value: "Timeline",
+              label: "Timeline",
+              content: (
+                <Timeline
+                  task={task}
+                  blueprint={blueprint}
+                  entries={entries}
+                  now={now}
+                  stages={stages}
+                  views={views}
+                />
+              ),
+            },
+            ...shown.more,
+          ]}
+        />
+      ) : (
+        shown.inPlace
+      )}
+      <Reply
+        task={task}
+        messages={messages}
+        entries={entries}
+        now={now}
+        toTimeline={toTimeline}
+      />
+    </Record>
   );
 }
 
@@ -481,6 +381,8 @@ export function Page(props: PageProps) {
       >
         <LooksFinishedFirst task={task.data.task}>
           <Whole
+            // What a person opened or wrote is of its task: the page of another starts without it.
+            key={task.data.task.id}
             task={task.data.task}
             blueprint={map.data ?? null}
             course={course.data ?? NO_COURSE}

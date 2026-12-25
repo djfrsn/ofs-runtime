@@ -14,6 +14,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { openEarlier } from "./earlier.testing.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -90,6 +91,7 @@ test("the note of an answer is a part of its row: open while it is the newest, a
 
   await server.services.send("/api/act/any", "made-up", {});
   await pass();
+  openEarlier();
   expect(row().getAttribute("aria-expanded")).toBe("false");
   expect(row().textContent).toContain(words);
   expect(item()).toBeNull();

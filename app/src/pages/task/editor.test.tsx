@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { openEarlier } from "./earlier.testing.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -46,6 +47,7 @@ const unfold = (name: RegExp | string) =>
 
 /** The first review of that state; its blocker is open with it. */
 const unfoldReview = async () => {
+  openEarlier();
   const [first] = screen.getAllByRole("button", { name: "Review" });
   if (first === undefined) throw new Error("no review");
   fireEvent.click(first);

@@ -12,6 +12,7 @@ import { ANSWER_PATH } from "../../../src/app/act.js";
 import { PERSON, room } from "../../app/act-helpers.js";
 import { taskAtShip, withCheckpoints } from "../../ui/checkpoint-helpers.js";
 import { SHOTS } from "../helpers.js";
+import { openEarlier } from "./shell-support.js";
 import { settled } from "./support.js";
 
 /** The page as built (`npm run test:browser` builds first). */
@@ -59,7 +60,8 @@ it("a person sends a task on from the checkpoint it stopped at, opens the answer
     expect(said).toMatch(/Still ahead.*Report.*sent/i);
     await shot(page, "stopped");
 
-    // The line of the gate that did not stop leads to the answer that approved it.
+    // The line of the gate that did not stop, in a stage before, leads to the answer that approved it.
+    await openEarlier(page);
     await page
       .getByRole("link", { name: "Show the answer that approved docs-ok" })
       .click();

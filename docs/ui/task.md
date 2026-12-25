@@ -6,15 +6,19 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 `/<factory>/tasks/<task>` is the page of one task. It has no title of the frame's: the task's name is
 its heading. It reads the task (`/api/task/<id>`) and the map of the task's factory
 (`/api/factory/<id>`), is drawn when both have answered, and is read again at every event of the
-task; what arrives moves nothing. It has two columns, the left one 667 wide and the right one 300 in a
-window of 1332, 28 apart while the task runs or waits at a gate and 32 apart otherwise, as the
-design's boards have them.
+task; what arrives moves nothing. It has two columns, the left one at most 780 wide and the right one
+300 to 360, 28 apart while the task runs or waits at a gate and 32 apart otherwise.
+
+The page is as high as the page area, and only [the timeline scrolls](#the-window-of-the-timeline): the
+title, the right column and the box of a reply stay in place. The Evidence view, and what opens in the
+place of the timeline, scroll in the same place. A right column higher than the page scrolls by itself.
+In a window under 1220 pixels the page has one column, and the right one begins under the box of a
+reply, where the page area scrolls to it.
 
 On the left, from top to bottom:
 
 - **The way back** to the tasks, and under it **the task's title** (the start of its request, lighter,
-  until it has one; all it is known by is the title of the heading). The top bar's crumb and the window's title say the same. The request is
-  not in the head: it is the first thing of the timeline.
+  until it has one; all it is known by is the title of the heading). The top bar's crumb and the window's title say the same.
 - **Its state** as a pill (**Waiting on you**, **Running**, **Starting** while a runner has taken
   it and no stage has begun, **Held**, **Failed**, **Completed**, **Queued**, **Cancelled**,
   **Waiting to run again**), a pill **Resolved** when the runner found its work in the
@@ -24,9 +28,12 @@ On the left, from top to bottom:
   after its state, until a person answers ([below](#a-task-that-looks-finished)).
   A task a person landed has one green pill in place of both, **Finished by hand**, with the first
   seven characters of the commit where one is recorded.
-- **The request**, in a bubble as wide as the list under it; of a queued task that an automation started, in a card that names
-  the automation and what it asked about.
-- **What happened, stage by stage**: for each visit of a stage a line "Worked for 4m 2s", the stage
+- **The request**, one line with its first words. A press opens all of it, drawn as Markdown, in a bubble as wide as
+  the column that lies over what is under the line and moves nothing; a long one scrolls in it. A second press or
+  Escape closes it, and so does going on to something else with the focus. Of a task that an automation started the line says
+  "Request from the automation", or "Request from the loop" where it is one, and the bubble names it
+  and what it asked about; of what a loop found in the log it says "found in the log".
+- **What happened, stage by stage**, of the stage the task is in ([the window](#the-window-of-the-timeline)): for each visit of a stage a line "Worked for 4m 2s", the stage
   with what became of it ("Completed in 4m 2s", "Running for 8m", "Failed after 22m", "Visit 2 · …"),
   and under it the worker that ran it with what the worker said it did (the summary of its accepted
   output; what it ran on, its turns, its checks and its cost are the line's title, and the line
@@ -91,9 +98,33 @@ completed task has it too when a merge by hand is recorded. **Resolved by the fa
 where the runner found the work, and by which of its two signals. **Resolved by** a person: somebody
 said that a commit which looked like the task's work is it.
 
-A link to another page opens that page at its top, and the browser's Back returns to the place this
-one was scrolled to; so it is with every page of the control room, until it is loaded again. A link
+A link to another page opens that page at its top. The browser's Back returns to the place the page
+area was scrolled to, as on every page of the control room until it is loaded again; the timeline
+opens on the current state again. A link
 that stays on the task (to a visit of a stage, a view or a tab) does not scroll the page by itself.
+
+## The window of the timeline
+
+The timeline (`timeline.tsx`) shows the visit of the stage the task is in, with what came after that visit began; of a
+task that ended, its last. A gate that waits and what holds the task are on it whatever came after
+them. The page opens at the end of it, which is the newest row, and follows it. A newest row higher than the
+window, as the form of a gate may be, is shown from its start and followed from there: the next row
+comes into sight by itself. Who reads on in such a row stays where they are, as who scrolled up does.
+
+- **Every row is closed but the newest**, and the rows of a stage that was opened. The newest is the
+  last by its time over the timeline and [the messages on their way](#a-message-to-a-worker).
+- **An earlier stage** opens from [the path](#the-path-through-the-blueprint). Where the page has one
+  column the path is out of sight, and the earlier visits are one closed row at the start of the
+  timeline, "7 steps completed", which opens to their rows, each of them closed. The head has the pull request's mark there too.
+- **Who scrolled up stays** where they are when something arrives, and what they see neither closes
+  nor leaves until they are back at the newest row. A button over the end of the timeline says "3 new", or is
+  only an arrow while nothing is new. It leads to the newest row, at once for who asked for less
+  movement, and puts the focus in the timeline.
+- **A link to an earlier stage**, `?open=<n>`, `n` being the visit's place among the task's visits,
+  opens that visit in the timeline and begins there. One to a [small step](#small-steps) opens the
+  step whose row names it, and one to a visit the task does not have opens the page as ever.
+- **By the keyboard** the timeline is one stop, where the arrows, Page Up, Page Down, Home and End
+  scroll it. The button comes after what is in it, and the path after the box of a reply.
 
 In the top bar the page says where the reader is: the factory, **Tasks** (the way back), and the
 task's name. The window's title begins with the task's name too. A row of the Tasks list opens this
@@ -252,7 +283,7 @@ the tooltip "Not built yet":
 | **Compare on GitHub** | The notice of a task found by what its branch changes | Compare its branch with the branch that has the work |
 | **Queue** | The facts of a queued task | Its place among the queued tasks, which the task's answer does not say |
 | The clock and **Add a file** in the reply | Under what happened | Choose whether a message waits for the turn or interrupts it; attach a file |
-| **Scorers**, **Summary** | A completed task | Each is a card that says "Not built yet" |
+| **Scorers**, **Summary** | A completed task | Each is a card that says "Not built yet"; **Summary** stands before the rows of the timeline |
 
 **Criteria at a gate.** Where the server says an answer may change the task's criteria
 (`criteria` in `GET /api/session/gate/<gate id>`: an answer that sends the task back to work, or
@@ -288,8 +319,7 @@ made up for it:
 Owed to the design, and not built yet:
 
 - **The narrow window** (the design's board `NarrowRun`): there the facts are a panel over the
-  page that a button in the head opens and closes. At 1024 the frame's sidebar is a rail and both
-  columns stand, and where the window has no room for both the right one goes under the left one.
+  page that a button in the head opens and closes. Here the right column goes under the left one in a window under 1220 pixels.
 - **The sizes of the form that marks a task resolved** (the board `ResolveReadOnly`): the form has
   the board's fields and order, and not yet its measures.
 - **The row of tabs** is the kit's `Tabs`, whose type is 14 pixels with 16 between tabs where the
@@ -345,8 +375,8 @@ What the last run of the checks of an application's [guarantees](../guarantees.m
 right after the visit it was a part of. The task carries the last run only; the earlier ones are in
 its log, and the card says of how many it is the last.
 
-- **All kept** is one line, "6 guarantees kept", which opens to the table. Any other run is open from
-  the start.
+- **All kept** is one line, "6 guarantees kept", which opens to the table. Any other run is a line with
+  the count that matters most. It is open while it is the newest row, as every row is.
 - **The table** has a row for each guarantee: its id with what it says, its kind (Budget, Ratchet,
   Replay, Stress), its limit or its pin, the number before, the number now, and what became of it. What
   broke comes first, then what has no answer, then the others in the order they ran. A limit has "≤"
@@ -788,11 +818,10 @@ The checks, the description, a review, its findings and criteria, a stage's work
 step, the criteria in what happened, a note or another step-in, the sections of a visit, the
 changed files and a path of more than four stages fold in one way (`LineFold`). The closed line says what is inside. The whole line opens and
 closes it, so do Enter and Space, and a link on it leads where it says. Its arrow points right while
-it is closed and down while it is open. All are closed when the page opens, but the stage an address
+it is closed and down while it is open. All are closed when the page opens, but the newest row and the stage an address
 names; an opened review has the findings that block open. What is open and higher than 360 px has a
 strip at its end that closes it: what stands under it stays where it is on the screen, and the focus
-goes back to the line. Not folded so: the card of the [guarantees](#the-guarantees), which opens
-itself when one is broken, a criterion in [their card](#the-acceptance-criteria), the output of a
+goes back to the line. Not folded so: the card of the [guarantees](#the-guarantees), a criterion in [their card](#the-acceptance-criteria), the output of a
 proof in the Evidence view, the rows of the activity, a row of the changed files and a local commit
 in [the drop-down of the commits](#the-commits-and-the-changed-files), and a [message](#a-message-to-a-worker) and
 the note of an answer, which are open while they are the newest entry and close when something newer
@@ -878,7 +907,7 @@ sentence.
 
 Three places take what a plugin gives (`docs/design/contributions.md`, "What is built"),
 and are absent for a factory without a plugin: one line under the task's state for each view's
-summary, a panel under what happened for each view, and under those "Observed by plugins", the
+summary, a panel in the timeline before its rows for each view, and under those "Observed by plugins", the
 rows of what plugins observed of the task at their own time, each marked with the plugin's name.
 They are read with one request of their own (`/api/contributions?factory=<id>&task=<id>`), after
 the page: the page never waits for it. Views are drawn by the one renderer of views.
@@ -918,11 +947,10 @@ rest: "5 more stages · at Scoping". It says where the task is, or how it ended.
 checkpoints are not counted.
 
 **A press on a step** the task has been at opens its stage in the timeline, every visit of it, and
-scrolls to the first; from another view it goes to the timeline first. A second press closes them
-and takes them off the timeline, and a third brings them back. An opened stage has an arrow at its
-row; a press on that row closes and takes off that visit alone, and the focus goes to the step, or to
-the line that folds it. Every
-stage is in the timeline until it is taken off. What was opened or taken off is the open page's, and
+scrolls to the first; from another view it goes to the timeline first. A second press closes them.
+An earlier stage is off the timeline then; the one the task is in stays, with its rows closed but the newest. An opened stage has an arrow at its
+row; a press on that row closes that visit alone, and the focus goes to the step, or to
+the line that folds it. What was opened is the open page's, and
 is not kept when the page is loaded again. A step the task has not been at is no button.
 
 ### Small steps
@@ -969,7 +997,7 @@ opens. All of this changes as the task's events come, without a reload.
 
 | The message | Where it stands |
 | --- | --- |
-| Waits for the worker | Over the box, in every view of the task: "waiting", and whether for the turn under way to take it or for the next prompt |
+| Waits for the worker | Over the box, in every view of the task, where several scroll by themselves: "waiting", and whether for the turn under way to take it or for the next prompt |
 | The agent has it, in the turn under way | The same place: "received", drawn as one that arrived. The turn's prompt carried it, or the agent took it since. It counts as delivered when that turn ends, as in `ofs show`; a turn that fails before that leaves it waiting again |
 | Was delivered | Among what happened, at the time it was sent, with when it was delivered, and "during the turn" when it arrived in one |
 | Was not delivered before the task ended | The same place, and it says so |

@@ -2,28 +2,18 @@
 :root {
   /*
    * The page of one record, as a task's. Its two columns: what happened, which is the wider and has
-   * a least and a most width, and the facts beside it. Under the least the facts go under it.
+   * a least and a most width, and the facts beside it. Under the least the facts go under it. With a
+   * window the page is as high as the page area that holds it.
    */
+  --ofs-size-record-page: 100cqh;
   --ofs-size-record-main: 780px;
   --ofs-size-record-main-least: 520px;
   --ofs-size-record-side: 300px;
   --ofs-size-record-side-most: 360px;
   --ofs-size-record-columns: 28px;
-  /*
-   * What a record was asked for, as wide as the column: no taller than this, where it scrolls.
-   * The label of a fact.
-   */
-  --ofs-size-record-bubble-most: 248px;
-  /* A name of the code in those words: a shade of the bubble's own colour. */
-  --ofs-accent-bubble-code: color-mix(
-    in srgb,
-    var(--ofs-accent) 10%,
-    transparent
-  );
-  --ofs-pad-record-bubble: 12px 16px;
+  /* The label of a fact. */
   --ofs-size-record-label: 96px;
-  /* What a trigger asked for, as a card; and the place of what happened while nothing has. */
-  --ofs-pad-record-request: 14px 20px 16px;
+  /* The place of what happened while nothing has. */
   --ofs-pad-record-nothing: 32px 24px;
   --ofs-size-record-nothing: 36px;
   --ofs-size-record-nothing-text: 420px;

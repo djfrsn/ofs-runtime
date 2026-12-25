@@ -103,11 +103,15 @@
   padding: 0;
   border: 0;
   border-radius: var(--ofs-radius-sm);
-  margin: calc(-1 * var(--ofs-space-1)) calc(-1 * var(--ofs-space-2));
-  margin-inline-start: 0;
+  margin: calc(-1 * var(--ofs-space-1)) 0;
   background: transparent;
   color: var(--ofs-ink-400);
   cursor: pointer;
+}
+
+/* The card has room at its end; a line has none. */
+[data-open="true"][data-stacked="false"] .ofs-guarantees-opens {
+  margin-inline-end: calc(-1 * var(--ofs-space-2));
 }
 
 [data-open="false"] .ofs-guarantees-opens::after {

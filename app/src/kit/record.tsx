@@ -10,20 +10,28 @@ import { RecordName, type Rename } from "./record-name.tsx";
 import { moveAmongTabs } from "./roving.ts";
 import { Tooltip } from "./tooltip.tsx";
 
-/** `over` stands over both columns; `side` goes under `children` where the window is narrow. */
+/**
+ * `over` stands over both columns; `side` goes under `children` where the browser's window is
+ * narrow.
+ */
 export const Record = (props: {
   readonly over?: ReactNode;
   readonly side: ReactNode;
   /** The design sets a record that is under way a little closer than one that is not. */
   readonly close?: boolean;
+  /** As high as the page area: one of its children scrolls (`FollowWindow`), and the rest stay. */
+  readonly window?: boolean;
   readonly children: ReactNode;
 }) => (
   <div
     className="ofs-record-page"
     data-over={props.over ? true : undefined}
     data-close={props.close === true ? true : undefined}
+    data-window={props.window === true ? true : undefined}
   >
-    {props.over}
+    {props.over !== undefined && (
+      <div className="ofs-record-page-over">{props.over}</div>
+    )}
     <div className="ofs-record-page-main">{props.children}</div>
     <aside className="ofs-record-page-side">{props.side}</aside>
   </div>
@@ -84,44 +92,6 @@ export function RecordHead(props: {
 /** What happened, under the name: the parts one under the other. */
 export const RecordBody = (props: { readonly children: ReactNode }) => (
   <div className="ofs-record-page-body">{props.children}</div>
-);
-
-/**
- * What was asked for, in the words it was asked in: the width of the column, and a bounded height
- * it scrolls inside, so what happened is never pushed off the page. Its text is drawn by what is given (Markdown).
- */
-export const RequestBubble = (props: {
-  /** Whose words they are: the name of the region. */
-  readonly label: string;
-  readonly children: ReactNode;
-}) => (
-  <section
-    className="ofs-record-page-bubble"
-    aria-label={props.label}
-    tabIndex={0}
-  >
-    {props.children}
-  </section>
-);
-
-/** What was asked for by something that is not a person: where it came from, over its words. */
-export const RequestCard = (props: {
-  /** `Request from the trigger`, and after it the name of what asked. */
-  readonly from: string;
-  readonly name: string;
-  /** What it asked about, said in passing. */
-  readonly about?: string | undefined;
-  readonly text: string;
-}) => (
-  <div className="ofs-record-page-request">
-    <div className="ofs-record-page-request-from">
-      <RecordIcon name="trigger" />
-      <b>{props.from}</b>
-      <code>{props.name}</code>
-      {props.about !== undefined && <span>{props.about}</span>}
-    </div>
-    <p>{props.text}</p>
-  </div>
 );
 
 /** A state or a fact as a pill with an edge and no fill: queued, cancelled, resolved. */

@@ -100,6 +100,7 @@ export const criteriaRows =
 /** The line of what happened, and under it the card once it is opened. */
 export function CriteriaEntry(props: {
   readonly entry: Extract<Entry, { kind: "criteria" }>;
+  readonly open: boolean;
   readonly task: TaskData;
   readonly now: string;
 }) {
@@ -109,7 +110,7 @@ export function CriteriaEntry(props: {
   const { data: evidence } = useQuery(evidenceQuery(ask, factory.id, id));
   if (evidence === null || evidence === undefined) return null;
   return (
-    <CriteriaOpener text={props.entry.text}>
+    <CriteriaOpener text={props.entry.text} open={props.open}>
       <Criteria
         evidence={evidence}
         now={props.now}

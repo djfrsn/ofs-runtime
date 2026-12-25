@@ -8,6 +8,7 @@ import {
   GateLine,
   StageList,
   StageRow,
+  StagesBefore,
   StageStrip,
   StageWorkers,
   StartingCard,
@@ -153,6 +154,17 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
           end="done"
           onClose={nothing}
         />
+        <StageRow name="review" words="Running for 8m" end="run" />
+      </StageList>
+    ),
+  },
+  {
+    name: "the stages before",
+    draw: (surface) => (
+      <StageList label={`What came before, on ${surface}`}>
+        <StagesBefore text="7 steps completed">
+          <StageRow name="plan" words="Completed in 4m 2s" end="done" />
+        </StagesBefore>
         <StageRow name="review" words="Running for 8m" end="run" />
       </StageList>
     ),

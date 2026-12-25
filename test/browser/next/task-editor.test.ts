@@ -15,6 +15,7 @@ import {
   useEditorHome,
 } from "../../ui/editor-home.js";
 import { SHOTS } from "../helpers.js";
+import { openEarlier } from "./shell-support.js";
 
 /** The page as built (`npm run test:browser` builds first). */
 const PAGE = join(import.meta.dirname, "../../../dist/app/page");
@@ -61,9 +62,8 @@ async function onTask(
   }
 }
 
-/** Opens the review, and with it the finding that blocks; by its key, so that a focus after it shows. */
-const openReview = (page: Page) =>
-  page.locator(".ofs-round-card button").first().press("Enter");
+/** Opens the stage of the review, and with it the review and the finding that blocks. */
+const openReview = openEarlier;
 
 it("a click on a finding's file and on a changed file hands each to the editor, and the page stays", async () => {
   const home = await taskHome();

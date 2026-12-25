@@ -1,0 +1,8 @@
+/* Layer 3, for one part: what `kit/request-line.css` alone uses. */
+:root {
+  --ofs-pad-request-line: 0 12px;
+  /* The whole request, over what is under its line: no taller than this, where it scrolls. */
+  --ofs-size-request-whole: min(470px, 60vh);
+  --ofs-pad-request-whole: 14px 18px;
+  --ofs-shadow-request-whole: 0 8px 28px rgba(0, 0, 0, 0.14);
+}

@@ -163,6 +163,21 @@ export const StageOpened = (props: {
   </li>
 );
 
+/** The stages before those that are listed, as one closed line that opens to their rows. */
+export const StagesBefore = (props: {
+  /** How many: "7 steps completed". */
+  readonly text: string;
+  readonly children: ReactNode;
+}) => (
+  <li className="ofs-stages-before">
+    <LineFold look="line" title={props.text}>
+      <ol className="ofs-stages" aria-label={props.text}>
+        {props.children}
+      </ol>
+    </LineFold>
+  </li>
+);
+
 /** Where the rows of a stage begin, for what goes to it. It draws nothing. */
 export const StagePlace = (props: { readonly id: string }) => (
   <li id={props.id} className="ofs-stage-place" aria-hidden="true" />

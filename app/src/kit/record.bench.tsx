@@ -14,10 +14,8 @@ import {
   PlainPill,
   QuietLine,
   QuietMark,
-  RequestCard,
   Strip,
   RecordHead,
-  RequestBubble,
   SideCard,
   SideTabs,
 } from "./record.tsx";
@@ -220,13 +218,6 @@ const RECORD_STATES: readonly BenchState[] = [
     ),
   },
   {
-    name: "request",
-    // A named region: each surface's has its own name, as a page has one.
-    draw: (surface) => (
-      <RequestBubble label={`The request, on ${surface}`}>{LONG}</RequestBubble>
-    ),
-  },
-  {
     name: "facts in tabs",
     draw: (surface) => <Tabs name={`About this, on ${surface}`} />,
   },
@@ -334,12 +325,6 @@ const RECORD_STATES: readonly BenchState[] = [
           label={`The runner is offline, on ${surface}`}
           title="The runner is offline."
           text="Queued tasks start when it is back."
-        />
-        <RequestCard
-          from="Request from the automation"
-          name="nightly-issues"
-          about="issue 214"
-          text={LONG}
         />
         <NothingYet title="Nothing has happened yet" text={LONG} />
         <QuietLine text="A reply can be written once a stage starts." />

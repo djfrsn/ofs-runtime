@@ -10,7 +10,7 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
-import { boxOf, servedShell } from "./shell-support.js";
+import { boxOf, openEarlier, servedShell } from "./shell-support.js";
 import { settled, style } from "./support.js";
 
 const AXE = readFileSync(
@@ -23,7 +23,7 @@ const { on } = servedShell();
 const WIDE = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 
-/** A state in a window of that size, once it is drawn. */
+/** A state in a window of that size, once it is drawn; a task's with its earlier stages opened. */
 const at = (
   state: string,
   size: typeof WIDE,
@@ -34,6 +34,7 @@ const at = (
     `/workbench/shell?state=${state}`,
     async (page) => {
       await page.setViewportSize(size);
+      if (state.startsWith("task/")) await openEarlier(page);
       await page
         .locator(".ofs-guarantees, .ofs-guarantees-pill")
         .first()
@@ -102,6 +103,14 @@ describe("each place it is said in", () => {
           state,
           size,
           async (page) => {
+            // What was not kept is read in the opened row; that all were kept is on the closed one.
+            const row = page.locator(
+              ".ofs-guarantees-opens[aria-expanded=false]",
+            );
+            if (!state.endsWith("-kept") && (await row.count()) > 0) {
+              await row.click();
+              await settled(page);
+            }
             expect(await page.locator("main").innerText()).toMatch(words);
             expect(await page.evaluate<string[]>(CUT)).toEqual([]);
             expect(await page.evaluate<string[]>(OVER)).toEqual([]);
@@ -162,6 +171,9 @@ describe("the card of the guarantees, 1440 wide, at the design's sizes", () => {
 
   it("the kept ones are a line that opens in place, and the focus stays on it", async () => {
     await at("task/guarantees-kept", WIDE, async (page) => {
+      // The stages that were opened are longer than the window.
+      await page.locator(".ofs-guarantees").scrollIntoViewIfNeeded();
+      await settled(page);
       const closed = await boxOf(page, ".ofs-guarantees");
       expect(closed.height).toBeLessThanOrEqual(40);
       // The whole line is the button's.

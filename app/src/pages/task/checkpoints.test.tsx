@@ -15,6 +15,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
+import { openEarlier } from "./earlier.testing.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -174,6 +175,7 @@ test("a session that may not answer has the buttons off and the commands; a dele
 
 test("a gate an answer approved ahead is listed as that, once, and leads to the answer; a checkpoint passed has its line", async () => {
   await open("at-checkpoint");
+  openEarlier();
   expect(lines()).toEqual([
     "Passed checkpointbuilt· kept going: the answer at approve-plan sent it to reviewed",
     "shipPre-approvedby the answer at approve-plan · task to reviewedShow the answer that approved ship",
