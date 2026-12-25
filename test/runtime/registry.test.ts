@@ -43,7 +43,6 @@ describe("machine config", () => {
       commands: { env: { pass: [] } },
       acknowledgeLocalRunners: false,
       mcp: { autoStart: true },
-      gateNotes: { staleMinutes: 30 },
     });
   });
 
@@ -70,7 +69,6 @@ describe("machine config", () => {
       rules: [{ action: "deny", commands: ["\\bnpm\\s+publish\\b"] }],
     };
     config.acknowledgeLocalRunners = true;
-    config.gateNotes = { staleMinutes: 45 };
     // Token prices: a corrected model and one adapter's own name for it (docs/config.md).
     config.prices = {
       models: {

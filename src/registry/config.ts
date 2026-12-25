@@ -38,10 +38,7 @@ import {
 import { pricesSchema } from "../harness/prices.js";
 import { ROLE_NAME } from "../review/roles.js";
 import { actorSettingSchema } from "../exec/actor.js";
-import {
-  DEFAULT_NOTE_STALE_MINUTES,
-  gateNotesSchema,
-} from "../exec/gate-note-types.js";
+import { gateNotesSchema } from "../exec/gate-note-types.js";
 import { delegatesSchema } from "./delegates.js";
 import { editFile, editOf } from "./config-edit.js";
 import { replaceFile } from "./config-file.js";
@@ -212,8 +209,7 @@ const configSchema = z
     acknowledgeLocalRunners: z.boolean().default(false),
     /** The MCP server (`ofs mcp`). */
     mcp: mcpSchema.prefault({}),
-    /** Notes on open gates (`ofs gate note`, docs/cli.md). */
-    gateNotes: gateNotesSchema.prefault({}),
+    gateNotes: gateNotesSchema,
     /** Failed tasks the runner resolves by itself (docs/config.md). */
     resolve: resolveSchema.prefault({}),
     triggers: triggersSchema.optional(),
@@ -409,8 +405,6 @@ type WrittenConfig = Partial<
 /** Adds to `out` the settings of the runtime's own behaviour that differ from their defaults. */
 function writeChangedSettings(config: FileConfig, out: WrittenConfig): void {
   if (!config.mcp.autoStart) out.mcp = { autoStart: false };
-  if (config.gateNotes.staleMinutes !== DEFAULT_NOTE_STALE_MINUTES)
-    out.gateNotes = config.gateNotes;
   if (!isDeepStrictEqual(config.resolve, resolveSchema.parse({})))
     out.resolve = config.resolve;
 }

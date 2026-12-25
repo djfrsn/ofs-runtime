@@ -16,10 +16,7 @@
 import { noteActor } from "./actor.js";
 import { answererText } from "./answerer.js";
 import type { EventOf, OfsEvent } from "./events.js";
-import {
-  DEFAULT_NOTE_STALE_MINUTES,
-  type GateNote,
-} from "./gate-note-types.js";
+import { NOTE_STALE_MINUTES, type GateNote } from "./gate-note-types.js";
 import type { GateRecord, Store } from "./store.js";
 
 // The shape of a note is in `gate-note-types.ts`, which the replay of a log also reads; every
@@ -42,7 +39,7 @@ type NotedGate = Pick<GateRecord, "id" | "taskId">;
 export interface GateNoteView extends GateNote {
   /** How long ago it was written, by the reader's clock (never negative). */
   ageSeconds: number;
-  /** True when it is older than the machine's `gateNotes.staleMinutes` (docs/config.md). */
+  /** True when it is older than `NOTE_STALE_MINUTES`. */
   stale: boolean;
 }
 
@@ -79,28 +76,16 @@ export function gateNoteOf(
 }
 
 /**
- * How long a note stays fresh on this machine, asked for only when a gate carries one. A reader
- * passes a function because the limit comes from the machine config, which the `Runtime` reads
- * from disk each time: a gate with no note then costs nothing but the one query above.
- */
-export type StaleMinutes = () => number;
-
-/**
  * One note as a reader shows it: its age and staleness by that reader's clock (`now` in ms).
  * Staleness is decided on the elapsed milliseconds, not on the rounded age a reader prints, so a
  * note is stale only once it is **older** than the limit (at the limit exactly it is still fresh).
  */
-export function noteView(
-  note: GateNote,
-  now: number,
-  staleMinutes?: StaleMinutes,
-): GateNoteView {
+export function noteView(note: GateNote, now: number): GateNoteView {
   const elapsed = Math.max(0, now - Date.parse(note.at));
-  const limit = staleMinutes?.() ?? DEFAULT_NOTE_STALE_MINUTES;
   return {
     ...note,
     ageSeconds: Math.round(elapsed / 1000),
-    stale: elapsed > limit * 60_000,
+    stale: elapsed > NOTE_STALE_MINUTES * 60_000,
   };
 }
 
@@ -109,10 +94,9 @@ export function gateNoteView(
   store: Store,
   gate: NotedGate,
   now: number,
-  staleMinutes?: StaleMinutes,
 ): GateNoteView | undefined {
   const note = gateNoteOf(store, gate);
-  return note === undefined ? undefined : noteView(note, now, staleMinutes);
+  return note === undefined ? undefined : noteView(note, now);
 }
 
 /** The two note events as `ofs log` prints them. */

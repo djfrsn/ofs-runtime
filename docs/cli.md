@@ -1397,7 +1397,7 @@ the human channel, as `ofs answer` does; with `--as` it does not, and it is refu
 session the runtime itself started. The MCP server and every other agent-facing interface can
 **read** a note and cannot write one: only this command does.
 
-A note **older** than `gateNotes.staleMinutes` ([`config.md`](config.md), default 30 minutes) is
+A note **older** than 30 minutes is
 shown as stale by every reader. Staleness is computed when the note is read, from the event's time
 and the reader's clock, on the elapsed time and not on the age a reader prints; nothing of it is
 written to the log or the store (`391`). A reader that keeps an answer and shows it for a

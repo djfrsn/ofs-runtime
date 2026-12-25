@@ -61,7 +61,7 @@ export interface StoreSource {
    * an undefined. A source that creates the store it is asked for (the `Runtime`) leaves this out.
    */
   storeOrNone?(entry: RegisteredFactory): Store | undefined;
-  /** The machine config; a reader takes the staleness limit of gate notes from it. */
+  /** The machine config. */
   config(): MachineConfig;
 }
 
@@ -77,11 +77,6 @@ export function storeOf(
   return source.storeOrNone === undefined
     ? source.store(entry)
     : source.storeOrNone(entry);
-}
-
-/** How old a gate's note may be on this machine before every reader shows it as stale. */
-export function noteStaleMinutes(source: StoreSource): number {
-  return source.config().gateNotes.staleMinutes;
 }
 
 /** An unknown or ambiguous task or gate id (a usage error). */

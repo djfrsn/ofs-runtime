@@ -591,8 +591,7 @@ A gate's note is kept in the log and nowhere else: no row and no column holds on
 folds `gate.noted`, `gate.note_cleared` and `gate.answered` and shows the newest note nothing
 ended (`391`). A newer note replaces the older one for readers while the log keeps every one;
 an answered gate shows none. Whether a note is **stale** is computed when it is read, from the
-event's time and the reader's clock against `gateNotes.staleMinutes`
-([config.md](config.md#fields)), and is never written. A note **holds no task back and decides
+event's time and the reader's clock (older than 30 minutes), and is never written. A note **holds no task back and decides
 nothing about an answer**: the only place the executor meets these two events is the check it makes
 before a task leaves a gate (`verifyGateAnswer`, decision 254), which replays the whole log and so
 folds them with the rest; a note that the replay accepts changes neither who may answer the gate
