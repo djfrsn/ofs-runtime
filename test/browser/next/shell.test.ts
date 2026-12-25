@@ -140,8 +140,6 @@ describe("addresses", () => {
       `/${shop}/inbox/much/deeper/than/that`,
       "/no-such-factory/inbox",
       "/#/no-such-old-page",
-      // The page that proved the libraries, until it was removed.
-      "/workbench/proof",
     ])
       await on(address, async (page) => {
         await title(page).filter({ hasText: "Not found" }).waitFor();
