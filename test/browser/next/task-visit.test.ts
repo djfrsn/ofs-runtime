@@ -38,7 +38,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["visit-review", /Review[\s\S]*Activity/],
   [
     "visit-running",
-    /Running[\s\S]*Load 106 more[\s\S]*47 tool calls so far[\s\S]*Running now[\s\S]*2 failed[\s\S]*all allowed[\s\S]*1 still going/,
+    /Running[\s\S]*Load 106 more[\s\S]*47 tool calls so far[\s\S]*Running now[\s\S]*npx eslint \. failed[\s\S]*all allowed[\s\S]*1 still going/,
   ],
   [
     "visit-long",
@@ -129,7 +129,7 @@ describe("a stage opened in place", () => {
         "main h1, .ofs-record-page-marks, .ofs-record-page-bubble, .ofs-stage-strip, .ofs-record-page-side .ofs-side-card, .ofs-fact-row";
       const was = await boxesOf(page, above);
       expect(was.length).toBeGreaterThan(8);
-      const [button] = await boxesOf(page, ".ofs-stage-opens");
+      const [button] = await boxesOf(page, ".ofs-stage-workers button");
       const rows = await boxesOf(page, ".ofs-stage-row");
       // Opened by a click in the page, and looked at from the first frame on: how see-through
       // the new part is, how high, and what moves it.
@@ -137,9 +137,9 @@ describe("a stage opened in place", () => {
         { opacity: number; height: number; moves: string[] }[]
       >(`new Promise((resolve) => {
         const seen = [];
-        document.querySelector('.ofs-stage-opens').click();
+        document.querySelector('.ofs-stage-workers button').click();
         const look = () => {
-          const part = document.querySelector('.ofs-stage-more');
+          const part = document.querySelector('.ofs-stage-more')?.parentElement;
           if (part) seen.push({
             opacity: Number(getComputedStyle(part).opacity),
             height: Math.round(part.getBoundingClientRect().height),
@@ -150,7 +150,7 @@ describe("a stage opened in place", () => {
         };
         requestAnimationFrame(look);
       })`);
-      expect(seen[0]?.moves).toEqual(["ofs-stage-more-in 160"]);
+      expect(seen[0]?.moves).toEqual(["ofs-line-fold-in 160"]);
       // It was seen on its way in, and it ended wholly there.
       expect(seen.some(({ opacity }) => opacity < 1)).toBe(true);
       expect(seen.at(-1)?.opacity).toBe(1);
@@ -158,12 +158,14 @@ describe("a stage opened in place", () => {
       expect(await page.locator(".ofs-stage-more").count()).toBe(2);
       expect(
         await page
-          .locator(".ofs-stage-opens")
+          .locator(".ofs-stage-workers button")
           .first()
           .getAttribute("aria-expanded"),
       ).toBe("true");
       expect(await boxesOf(page, above)).toEqual(was);
-      expect((await boxesOf(page, ".ofs-stage-opens"))[0]).toEqual(button);
+      expect((await boxesOf(page, ".ofs-stage-workers button"))[0]).toEqual(
+        button,
+      );
       expect((await boxesOf(page, ".ofs-stage-row"))[0]).toEqual(rows[0]);
       // What is under it went down by its height, and by nothing more once the visit was read.
       const [more] = await boxesOf(page, ".ofs-stage-more");
@@ -173,7 +175,7 @@ describe("a stage opened in place", () => {
         new Set([Math.round(more?.height ?? 0)]),
       );
       // Closed again, everything is where it was.
-      await page.locator(".ofs-stage-opens").first().click();
+      await page.locator(".ofs-stage-workers button").first().click();
       await expect.poll(() => page.locator(".ofs-stage-more").count()).toBe(1);
       await settled(page);
       expect(await boxesOf(page, ".ofs-stage-row")).toEqual(rows);

@@ -29,6 +29,8 @@ export function FileName(props: {
   readonly short?: string | undefined;
   /** Absent while it is not known: the text alone. */
   readonly way?: FileWay | undefined;
+  /** Says in words that it opens in the editor, where it stands alone. */
+  readonly says?: boolean | undefined;
 }) {
   const { text, short = text, way } = props;
   if (way === undefined) return <span title={text}>{short}</span>;
@@ -44,6 +46,9 @@ export function FileName(props: {
         }}
       >
         {short}
+        {props.says === true && (
+          <span className="ofs-file-way-says"> Open in editor</span>
+        )}
       </a>
     );
   const forge =

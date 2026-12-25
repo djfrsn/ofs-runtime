@@ -2,6 +2,7 @@
  * The words of a task's evidence: how many proofs of which kind, how a run ended, what a proof
  * lacks, what a kept file is, and what the comparison of the log with the tables found.
  */
+import { modelName } from "../../kit/model-name.ts";
 import type { ProofTone } from "../../kit/proofs.tsx";
 import type {
   CriterionData,
@@ -201,7 +202,9 @@ interface Fact {
 
 /** Everything recorded of a decision, each under its own word; what is not recorded has no row. */
 export function decisionFacts(one: DecisionData): readonly Fact[] {
-  const by = [one.worker, one.model].filter((part) => part !== undefined);
+  const by = [one.worker, one.model && modelName(one.model)].filter(
+    (part) => part !== undefined,
+  );
   const where = `, visit ${one.visit}${by.length > 0 ? ` · ${by.join(" / ")}` : ""}`;
   const facts: (Fact | undefined)[] = [
     { label: "Unclear", value: one.unclear },

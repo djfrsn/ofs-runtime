@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import "./artifacts.css";
 import { LineCounts, type Lines } from "./commits.tsx";
 import { addressOf } from "./place.ts";
+import { PullNamed, type ShownPull } from "./pull-mark.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import { StageName } from "./stage-name.tsx";
 import { Tooltip } from "./tooltip.tsx";
@@ -179,38 +180,21 @@ export const LeftOutEntry = (props: {
   </div>
 );
 
-/** The pull request among what a task left: one link. */
-export function PullEntry(props: {
-  readonly number: number;
-  readonly title: string;
-  /** Its state and its checks, in a line. */
-  readonly text: string;
-  readonly url: string;
-}) {
-  const address = addressOf({ kind: "outside", url: props.url });
-  const words = (
-    <>
-      <span className="ofs-artifact-tile">
-        <RecordIcon name="trigger" />
-      </span>
-      <span className="ofs-artifact-words">
-        <span title={props.title}>
-          #{props.number} {props.title}
-        </span>
-        <span>{props.text}</span>
-      </span>
-    </>
-  );
-  if (address === undefined) return <div className="ofs-artifact">{words}</div>;
+/** The pull request among what a task left: its mark is the way to it. */
+export const PullEntry = (props: {
+  readonly pull: ShownPull;
+  /** What its mark and its count do not say, in a line. */
+  readonly note?: string | undefined;
+}) => {
+  const { pull, note } = props;
+  const title = pull.title ?? "Pull request";
   return (
-    <a
-      className="ofs-artifact"
-      href={address}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      {words}
-      <span className="kit-spoken"> (opens in a new tab)</span>
-    </a>
+    <div className="ofs-artifact ofs-artifact-pull">
+      <PullNamed pull={pull} />
+      <span className="ofs-artifact-words">
+        <span title={title}>{title}</span>
+        {note !== undefined && <span>{note}</span>}
+      </span>
+    </div>
   );
-}
+};

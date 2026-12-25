@@ -61,11 +61,16 @@ async function onTask(
   }
 }
 
+/** Opens the review, and with it the finding that blocks; by its key, so that a focus after it shows. */
+const openReview = (page: Page) =>
+  page.locator(".ofs-round-card button").first().press("Enter");
+
 it("a click on a finding's file and on a changed file hands each to the editor, and the page stays", async () => {
   const home = await taskHome();
   const asks = `/api/task/${home.task}/editor/open?file=src%2Fsearch%2Findex.ts`;
   const path = realpathSync(join(home.workspace, "storefront", FILE));
   await onTask(home, async (page) => {
+    await openReview(page);
     const finding = page.getByRole("link", { name: `${FILE}:42` });
     await finding.waitFor();
     expect(await finding.getAttribute("href")).toBe(`${asks}&line=42`);
@@ -77,6 +82,7 @@ it("a click on a finding's file and on a changed file hands each to the editor, 
     await page.screenshot({ path: join(SHOTS, "next-task-editor.png") });
 
     await page.goto(`${at}?view=files`);
+    await page.getByRole("button", { name: "Files changed" }).click();
     const file = page.getByRole("link", { name: FILE, exact: true });
     await file.waitFor();
     expect(await file.getAttribute("href")).toBe(asks);
@@ -90,6 +96,7 @@ it("a click on a finding's file and on a changed file hands each to the editor, 
 it("a file whose workspace is removed while the page is open is said not to be opened, and is text after that", async () => {
   const home = await taskHome();
   await onTask(home, async (page) => {
+    await openReview(page);
     const finding = page.getByRole("link", { name: `${FILE}:42` });
     await finding.waitFor();
     rmSync(home.workspace, { recursive: true });
@@ -97,6 +104,7 @@ it("a file whose workspace is removed while the page is open is said not to be o
     await page.getByText("The task's workspace was removed.").waitFor();
     expect(home.opened).toEqual([]);
     await page.reload();
+    await openReview(page);
     const name = page.getByText(`${FILE}:42`, { exact: true });
     await name.waitFor();
     await expect.poll(() => name.getAttribute("tabindex")).toBe("0");

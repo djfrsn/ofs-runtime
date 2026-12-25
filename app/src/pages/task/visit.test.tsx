@@ -76,9 +76,13 @@ function card(): HTMLElement {
 
 /** The sections of the card: what each says while it is shut, and whether it is open. */
 const sections = () =>
-  [...card().querySelectorAll(".ofs-visit-fold-row")].map((row) => [
+  [
+    ...card().querySelectorAll(
+      ".ofs-visit-fold > .ofs-line-fold > .ofs-line-fold-line",
+    ),
+  ].map((row) => [
     row.textContent,
-    row.getAttribute("aria-expanded"),
+    row.querySelector("button")?.getAttribute("aria-expanded"),
   ]);
 
 test("every kind of event the page knows has words, whatever it carries", () => {
@@ -295,7 +299,7 @@ test("what a visit did is shut at first, each part with what matters of it besid
   // While it is under way: the checks that failed, and the turn that has not ended.
   await open("visit-running");
   expect(sections()).toEqual([
-    ["Checks32 failed", "false"],
+    ["Checks3npx eslint . failed", "false"],
     ["Permissions106all allowed", "false"],
     ["Commits2", "false"],
     ["Turns3282k in / 24k out · $0.40 · 1 still going", "false"],

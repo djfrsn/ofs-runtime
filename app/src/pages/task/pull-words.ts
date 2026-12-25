@@ -51,92 +51,50 @@ export const checkDetail = (check: CheckData) =>
     .filter((part) => part !== undefined)
     .join(" · ");
 
-/** How the checks stand: how many passed of how many, and what is to be said of the others. */
-interface Tally {
-  /** `2 of 3`; undefined where there is nothing to count. */
-  readonly passed: string | undefined;
-  readonly failed: string | undefined;
-  /** `1 running`, `2 waiting`, `1 stopped`, `20 not read`. */
-  readonly others: readonly string[];
+/** Why there is no ring and no count; undefined where there is something to count. */
+export function noCount(reading: ReadingData): string | undefined {
+  if (reading.standing === "behind") return "Pending";
+  if (reading.unread > 0) return undefined;
+  if (reading.checks.length === 0) return "No checks";
+  return reading.checks.every(({ state }) => state === "skipped")
+    ? "All skipped"
+    : undefined;
 }
 
 const some = (many: number, word: string) =>
   many === 0 ? [] : [`${many} ${word}`];
 
-/** A skipped check is not counted: it was not to pass, and it did not fail. */
-function tallyOf({ checks, unread }: ReadingData): Tally {
-  const count = (...states: readonly CheckData["state"][]) =>
-    checks.filter(({ state }) => states.includes(state)).length;
-  const total = checks.length - count("skipped") + unread;
-  return {
-    passed: total === 0 ? undefined : `${count("passed")} of ${total}`,
-    failed: some(count("failed"), "failed")[0],
-    others: [
-      ...some(count("stopped"), "stopped"),
-      ...some(count("running"), "running"),
-      ...some(count("queued", "expected"), "waiting"),
-      ...some(unread, "not read"),
-    ],
-  };
-}
-
-/** Where there is nothing to count. */
-const noChecks = (reading: ReadingData) =>
-  reading.checks.length > 0 ? "All skipped" : "No checks";
-
 /** Who ran them: `GitHub Actions`; two by name, more by their number. */
-function runBy({ checks }: ReadingData): string | undefined {
+function runBy({ checks }: ReadingData): readonly string[] {
   const names = [...new Set(checks.flatMap(({ by }) => by ?? []))];
-  return names.length > 2
-    ? `${names.length} services`
-    : names.join(", ") || undefined;
+  if (names.length === 0) return [];
+  return [names.length > 2 ? `${names.length} services` : names.join(", ")];
 }
 
-const joined = (parts: readonly (string | undefined)[], by: string) =>
-  parts.filter((part) => part !== undefined).join(by);
-
-/** After the heading of the checks: `2 of 3 passed · GitHub Actions`, a failure first. */
-export function tallyWords(reading: ReadingData): string {
-  if (reading.standing === "behind") return "pending";
-  const { passed, failed, others } = tallyOf(reading);
-  if (passed === undefined) return noChecks(reading);
-  const unread = others.filter((one) => one.endsWith("not read"));
-  return joined([failed, `${passed} passed`, ...unread, runBy(reading)], " · ");
+/** What the count does not say: `1 failed · 1 running · GitHub Actions`; empty where that is nothing. */
+export function othersWords(reading: ReadingData): string {
+  if (reading.standing === "behind") return "";
+  const count = (...states: readonly CheckData["state"][]) =>
+    reading.checks.filter(({ state }) => states.includes(state)).length;
+  return [
+    ...some(count("failed"), "failed"),
+    ...some(count("stopped"), "stopped"),
+    ...some(count("running"), "running"),
+    ...some(count("queued", "expected"), "waiting"),
+    ...some(reading.unread, "not read"),
+    ...runBy(reading),
+  ].join(" · ");
 }
-
-/** Among the facts: `2 of 3 passed · 1 running`. */
-export function factWords(reading: ReadingData): string {
-  if (reading.standing === "behind") return "Pending";
-  const { passed, failed, others } = tallyOf(reading);
-  if (passed === undefined) return noChecks(reading);
-  return joined([`${passed} passed`, failed, ...others], " · ");
-}
-
-/** In a sentence: `2 of 3 checks passed, 1 running`. */
-export function checksWords(reading: ReadingData): string {
-  if (reading.standing === "behind") return "checks pending";
-  const { passed, failed, others } = tallyOf(reading);
-  if (passed === undefined)
-    return reading.checks.length > 0 ? "checks skipped" : "no checks";
-  return joined([`${passed} checks passed`, failed, ...others], ", ");
-}
-
-const STATE_WORD = {
-  draft: "Draft",
-  open: "Open",
-  merged: "Merged",
-  closed: "Closed",
-} satisfies Record<ReadingData["state"], string>;
 
 /**
- * How the pull request stands, in a word; undefined where nobody read it. A change the runtime
- * landed by its own push leaves a pull request the forge calls closed: the log knows better.
+ * Whether the change landed. One the runtime landed by its own push leaves a pull request the forge
+ * calls closed: the log knows better.
  */
-export function pullWord({ pull }: LivePull): string | undefined {
+export function isLanded({ pull }: LivePull): boolean {
   const state = pull?.reading?.state;
-  if (pull?.landed !== undefined && (state === undefined || state === "closed"))
-    return "Landed";
-  return state && STATE_WORD[state];
+  return (
+    pull?.landed !== undefined && (state === undefined || state === "closed")
+  );
 }
 
 const REASONS = new Map([

@@ -6,6 +6,8 @@
  * hidden from a screen reader.
  */
 import "./agent-mark.css";
+import { modelName } from "./model-name.ts";
+import { Tooltip } from "./tooltip.tsx";
 
 const MARKS = {
   anthropic: {
@@ -28,6 +30,11 @@ type MarkName = keyof typeof MARKS;
 const AGENTS = new Map<string, MarkName>([
   ["claude-code", "claude"],
   ["codex", "openai"],
+]);
+/** What the agents with a mark are called; any other is called by its name in those files. */
+const AGENT_NAMES = new Map([
+  ["claude-code", "Claude Code"],
+  ["codex", "Codex"],
 ]);
 /** Who makes the models of an agent that runs those of one maker only. */
 const MAKERS = new Map<string, MarkName>([
@@ -110,6 +117,31 @@ export function AgentBox({ adapter }: { readonly adapter: string }) {
       data-letters={name === undefined ? lettersOf(adapter) : undefined}
     >
       {name !== undefined && <Drawn name={name} />}
+    </span>
+  );
+}
+
+/** A model by its everyday name, with its id as the title; one without such a name is its id. */
+export function ModelName({ id }: { readonly id: string }) {
+  const name = modelName(id);
+  return name === id ? <code>{id}</code> : <span title={id}>{name}</span>;
+}
+
+/** Who did it, on a line: the agent's mark, which names it when it is pointed at, and its model. */
+export function RanOn(props: {
+  readonly adapter: string;
+  readonly model: string;
+}) {
+  const { adapter, model } = props;
+  const agent = AGENT_NAMES.get(adapter) ?? adapter;
+  return (
+    <span className="kit-ran-on">
+      <Tooltip text={agent} stays>
+        <span role="img" aria-label={agent} tabIndex={0}>
+          <AgentMark adapter={adapter} />
+        </span>
+      </Tooltip>
+      <ModelName id={model} />
     </span>
   );
 }

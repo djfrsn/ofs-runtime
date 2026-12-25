@@ -1,89 +1,52 @@
 @import "./kit.css";
 @import "../styles/tokens/parts/pull-checks.css";
 
-.ofs-pull-toggle {
-  display: flex;
-  align-items: center;
-
-  /* What a hand must hit is at least the hit size; what stands around it keeps its place. */
-  min-height: var(--ofs-size-hit);
-  margin: var(--ofs-pad-pull-toggle);
-  padding: 0;
-  border: 0;
-  border-radius: var(--ofs-radius-sm);
-  background: transparent;
-  color: var(--ofs-accent);
-  cursor: pointer;
-  font: var(--ofs-text-note);
-  font-weight: var(--ofs-text-label-weight);
-  gap: var(--ofs-space-1);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-pull-toggle[aria-disabled="true"] {
-  color: var(--ofs-ink-disabled);
-  cursor: default;
-}
-
-.ofs-pull-toggle > .kit-icon,
-.ofs-pull-fold > summary > .kit-icon {
-  width: var(--ofs-size-pull-check-glyph);
-  height: var(--ofs-size-pull-check-glyph);
-  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
-}
-
-.ofs-pull-toggle[aria-expanded="true"] > .kit-icon,
-.ofs-pull-fold[open] > summary > .kit-icon {
-  rotate: 90deg;
-}
-
 .ofs-pull-words {
-  margin-block-start: var(--ofs-size-pull-words-gap);
   padding: var(--ofs-pad-pull-words);
   border: var(--ofs-border-width) solid var(--ofs-line-quiet);
   border-radius: var(--ofs-radius-lg);
-  animation: ofs-pull-open var(--ofs-duration-popup) var(--ofs-ease);
   background: var(--ofs-surface-window);
   color: var(--ofs-ink-800);
   font: var(--ofs-text-secondary);
 }
 
-@keyframes ofs-pull-open {
-  from {
-    opacity: 0;
-    transform: translateY(var(--ofs-space-2));
-  }
-}
-
 .ofs-pull-checks {
-  margin-block-start: var(--ofs-size-pull-checks-gap);
+  margin-block-start: var(--ofs-space-2);
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
 }
 
 .ofs-pull-checks p {
   margin: 0;
 }
 
-.ofs-pull-checks > .ofs-pull-checks-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-block-end: var(--ofs-size-nudge);
+.ofs-pull-checks .ofs-pull-others {
   color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-micro);
-  gap: var(--ofs-space-2);
-  line-height: var(--ofs-line-single);
+  font: var(--ofs-text-note);
 }
 
-.ofs-pull-checks-head > b {
+/* The ring is red already: the name of the check that failed is in the ink. */
+.ofs-pull-checks-failed {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-space-1);
+}
+
+.ofs-pull-checks-failed > span {
+  flex: none;
+}
+
+/* A long name is cut to one line, and makes nothing around it wider: it may break anywhere. */
+.ofs-pull-checks-failed > code {
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 0;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow-wrap: anywhere;
   color: var(--ofs-ink-900);
-  font: var(--ofs-text-secondary);
-  font-weight: var(--ofs-text-card-title-weight);
+  font: var(--ofs-text-mono-note);
   line-height: var(--ofs-line-single);
-}
-
-/* It takes what is left of its line, so the age is at the end of it, or at the start of the next. */
-.ofs-pull-checks-head > [role="status"] {
-  flex: 1 1 auto;
 }
 
 .ofs-pull-checks-age {
@@ -95,7 +58,7 @@
   font-family: var(--ofs-font-mono);
 }
 
-.ofs-pull-checks > .ofs-pull-note {
+.ofs-pull-checks .ofs-pull-note {
   display: flex;
   align-items: flex-start;
   margin-block: var(--ofs-space-2);
@@ -249,32 +212,6 @@ a.ofs-pull-check-name:hover {
   line-height: var(--ofs-line-single);
   text-align: end;
   white-space: nowrap;
-}
-
-.ofs-pull-fold {
-  border-block-start: var(--ofs-border-width) solid var(--ofs-line-quiet);
-}
-
-.ofs-pull-fold > summary {
-  display: flex;
-  min-height: var(--ofs-size-hit);
-  align-items: center;
-  padding: var(--ofs-pad-pull-check);
-  border-radius: var(--ofs-radius-sm);
-  color: var(--ofs-ink-quiet);
-  cursor: pointer;
-  font: var(--ofs-text-note);
-  gap: var(--ofs-space-1);
-  line-height: var(--ofs-line-single);
-  list-style: none;
-}
-
-.ofs-pull-fold > summary::-webkit-details-marker {
-  display: none;
-}
-
-.ofs-pull-fold > summary:hover {
-  color: var(--ofs-ink-900);
 }
 
 /* On a phone what is said of a check goes under its name, whole. Here and not in another part's

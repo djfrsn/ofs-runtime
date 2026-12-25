@@ -32,13 +32,36 @@ async function open(state: string) {
   await pass();
 }
 
+/** The page with the line of the checks opened. */
+async function look(state: string) {
+  await open(state);
+  fireEvent.click(screen.getByRole("button", { name: "CI checks" }));
+}
+
+/** The tab that is shown beside what happened. */
+const side = () =>
+  within(
+    screen.getByRole("tablist", { name: "About this task" }).parentElement ??
+      document.body,
+  ).getByRole("tabpanel");
+
 const main = () => screen.getByRole("main").textContent;
 
 /** The card's words from its checks on. */
 const checks = () =>
   document.querySelector(".ofs-pull-checks")?.textContent ?? "";
 
-const pill = () => document.querySelector(".ofs-pull-state")?.textContent;
+/** How the pull request stands, by the name of its mark in the card. */
+const mark = () =>
+  document
+    .querySelector(".ofs-pull .ofs-pull-named")
+    ?.getAttribute("aria-label")
+    ?.replace(" (opens in a new tab)", "");
+
+const isOpen = () =>
+  screen
+    .getByRole("button", { name: "CI checks" })
+    .getAttribute("aria-expanded");
 
 /** The rows of a list of checks: name, detail, state and time. */
 const rows = (name = "Checks") =>
@@ -53,10 +76,11 @@ const rows = (name = "Checks") =>
     );
 
 test("some passed: the card has the title, the state, the count and a row for each", async () => {
-  await open("delivered");
+  await look("delivered");
   expect(screen.getByText("Build the search index at night")).toBeDefined();
-  expect(pill()).toBe("Open");
-  expect(checks()).toContain("CI checks on #1322 of 3 passed · GitHub Actions");
+  expect(mark()).toBe("Pull request 132, Checks running");
+  expect(checks()).toContain("CI checks2/3 checks passed");
+  expect(checks()).toContain("1 running · GitHub Actions");
   expect(checks()).toContain("7c2e9a1 · read 4s ago");
   expect(rows()).toEqual([
     ["test", "Run the tests", "Running", "2m 14s"],
@@ -66,13 +90,19 @@ test("some passed: the card has the title, the state, the count and a row for ea
 });
 
 test("some passed: the facts and the artifacts say it too", async () => {
-  await open("delivered");
-  expect(main()).toContain("· open");
-  expect(main()).toContain("CI2 of 3 passed · 1 running");
+  await look("delivered");
+  const facts = side();
+  expect(
+    within(facts).getByRole("link", {
+      name: /^Pull request 132, Checks running/,
+    }),
+  ).toBeDefined();
+  expect(facts.textContent).toContain("CI2/3 checks passed");
   fireEvent.mouseDown(screen.getByRole("tab", { name: /^Artifacts/ }));
   fireEvent.click(screen.getByRole("tab", { name: /^Artifacts/ }));
   await pass();
-  expect(main()).toContain("Open · 2 of 3 checks passed, 1 running");
+  const entry = side().textContent;
+  expect(entry).toContain("#1322/3 checks passedBuild the search index");
 });
 
 test("the description is folded, is Markdown, and nothing in it is HTML or a link without https", async () => {
@@ -82,7 +112,7 @@ test("the description is folded, is Markdown, and nothing in it is HTML or a lin
   expect(document.querySelector(".ofs-pull-words")).toBeNull();
   fireEvent.click(toggle);
   const words = document.querySelector(".ofs-pull-words");
-  expect(toggle.textContent).toBe("Hide PR description");
+  expect(toggle.textContent).toBe("PR description");
   expect(words?.querySelector("strong")?.textContent).toBe("night");
   expect(words?.querySelector("script")).toBeNull();
   const links = [...(words?.querySelectorAll("a[href]") ?? [])];
@@ -92,45 +122,52 @@ test("the description is folded, is Markdown, and nothing in it is HTML or a lin
 });
 
 test("all under way: no check passed, one waits, and the pull request is a draft", async () => {
-  await open("checks-running");
-  expect(pill()).toBe("Draft");
-  expect(checks()).toContain("0 of 3 passed");
+  await look("checks-running");
+  expect(mark()).toBe("Pull request 132, Draft");
+  expect(checks()).toContain("0/3 checks passed");
   expect(rows().map(([, , state]) => state)).toEqual([
     "Running",
     "Running",
     "Queued",
   ]);
   expect(rows()[2]).toEqual(["test", "CI", "Queued", ""]);
-  expect(main()).toContain("CI0 of 3 passed · 2 running · 1 waiting");
+  expect(checks()).toContain("2 running · 1 waiting");
+  expect(main()).toContain("CI0/3 checks passed");
 });
 
-test("one failed: the count begins with it, and it is the first row", async () => {
+test("one failed: the closed line names it, and it is the first row", async () => {
   await open("checks-failed");
-  expect(checks()).toContain("1 failed · 2 of 4 passed");
+  expect(isOpen()).toBe("false");
+  expect(checks()).toContain("CI checks2/4 checks passedtest failed");
+  expect(screen.queryByRole("list", { name: "Checks" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "CI checks" }));
+  expect(checks()).toContain("1 failed · 1 stopped");
+  expect(mark()).toBe("Pull request 132, Checks failed");
   expect(rows()[0]).toEqual([
     "test",
     "Required · Run the tests",
     "Failed",
     "1m 34s",
   ]);
-  expect(main()).toContain("CI2 of 4 passed · 1 failed · 1 stopped");
+  expect(main()).toContain("CI2/4 checks passed");
 });
 
 test("all passed", async () => {
-  await open("checks-passed");
-  expect(checks()).toContain("3 of 3 passed · GitHub Actions");
-  expect(main()).toContain("CI3 of 3 passed");
+  await look("checks-passed");
+  expect(checks()).toContain("CI checks3/3 checks passed");
+  expect(mark()).toBe("Pull request 132, Ready to merge");
+  expect(main()).toContain("CI3/3 checks passed");
 });
 
 test("none reported yet: it says so, and an empty description has no control", async () => {
-  await open("checks-none");
+  await look("checks-none");
   expect(checks()).toContain("No checks");
   expect(screen.queryByRole("button", { name: /PR description/ })).toBeNull();
   expect(checks()).not.toMatch(/passed/i);
 });
 
 test("an older commit's answer: it names both commits and shows no check", async () => {
-  await open("checks-older");
+  await look("checks-older");
   expect(checks()).toContain(
     "The branch is at 7c2e9a1 now, and the forge still answers for 3dd1c07.",
   );
@@ -141,7 +178,7 @@ test("an older commit's answer: it names both commits and shows no check", async
 });
 
 test("a commit the task did not push: the checks are shown as that commit's", async () => {
-  await open("checks-other");
+  await look("checks-other");
   expect(checks()).toContain(
     "These checks are of 3dd1c07, which this task did not push. The last it pushed is 7c2e9a1.",
   );
@@ -149,8 +186,8 @@ test("a commit the task did not push: the checks are shown as that commit's", as
 });
 
 test("a failed read with none before it: the reason, and no word of a check that passed", async () => {
-  await open("checks-unread");
-  expect(pill()).toBe("Opened");
+  await look("checks-unread");
+  expect(mark()).toBe("Pull request 132, Open");
   expect(checks()).toContain(
     "The checks cannot be shown: gh is not signed in to the forge on this machine.",
   );
@@ -159,44 +196,45 @@ test("a failed read with none before it: the reason, and no word of a check that
 });
 
 test("a failed read after a good one: what was read stays, with its age and the reason", async () => {
-  await open("checks-stale");
+  await look("checks-stale");
   expect(checks()).toContain(
     "This is what was read 1m ago and may have changed since: the forge could not be reached.",
   );
   expect(rows()).toHaveLength(3);
-  expect(main()).toContain("2 of 3 passed · 1 running · not up to date");
+  expect(main()).toContain("CI2/3 checks passed · not up to date");
 });
 
 test("a failed read after a good one: a running check's time stays where it was read", async () => {
-  await open("checks-stale");
+  await look("checks-stale");
   const before = rows()[0];
   await pass(5000);
   expect(rows()[0]).toEqual(before);
 });
 
 test("a reading from minutes ago: its age is said in each place, and nothing of it is drawn as under way", async () => {
-  await open("checks-kept");
+  await look("checks-kept");
   expect(checks()).toContain("read 5m ago");
   expect(document.querySelector(".ofs-pull-check[data-look=live]")).toBeNull();
   const before = rows()[0];
   await pass(5000);
   expect(rows()[0]).toEqual(before);
-  expect(main()).toContain("· open · read 5m ago");
-  expect(main()).toContain("CI2 of 3 passed · 1 running · read 5m ago");
+  // What was under way then is not known now, so no mark says that it still is.
+  expect(mark()).toBe("Pull request 132, Open");
+  expect(main()).toContain("CI2/3 checks passed · read 5m ago");
   fireEvent.mouseDown(screen.getByRole("tab", { name: /^Artifacts/ }));
   fireEvent.click(screen.getByRole("tab", { name: /^Artifacts/ }));
   await pass();
-  expect(main()).toContain("2 of 3 checks passed, 1 running · read 5m ago");
+  expect(side().textContent).toContain("read 5m ago");
 });
 
 test("before the forge has answered: the number, the address and that it landed, from the task's log", async () => {
-  await open("pull-logged");
+  await look("pull-logged");
   const card = document.querySelector(".ofs-pull");
   expect(card?.textContent).toContain("#132");
   expect(card?.querySelector("a[href]")?.getAttribute("href")).toBe(
     "https://github.com/example-org/storefront/pull/132",
   );
-  expect(pill()).toBe("Landed");
+  expect(mark()).toBe("Pull request 132, Merged");
   expect(checks()).toContain("Reading them from the forge");
   expect(checks()).toContain(
     "The task's log says that this change landed, as 5e8b7f1.",
@@ -207,7 +245,7 @@ test("before the forge has answered: the number, the address and that it landed,
 });
 
 test("more than fifteen: what passed beyond them and what was skipped are folded into counts", async () => {
-  await open("checks-many");
+  await look("checks-many");
   expect(rows()).toHaveLength(15);
   expect(rows().slice(0, 3)).toEqual([
     ["test", "Required · Collect the results", "Running", "40s"],
@@ -216,31 +254,30 @@ test("more than fifteen: what passed beyond them and what was skipped are folded
   ]);
   expect(checks()).toContain("8 more passed");
   expect(checks()).toContain("2 skipped");
-  expect(checks()).toContain("1 failed · 20 of 23 passed");
+  expect(checks()).toContain("20/23 checks passedlinux (3) failed");
 });
 
 test("merged", async () => {
-  await open("pull-merged");
-  expect(pill()).toBe("Merged");
-  expect(main()).toContain("· merged");
+  await look("pull-merged");
+  expect(mark()).toBe("Pull request 132, Merged");
 });
 
 test("closed", async () => {
-  await open("pull-closed");
-  expect(pill()).toBe("Closed");
+  await look("pull-closed");
+  expect(mark()).toBe("Pull request 132, Closed");
   expect(main()).not.toContain("landed this change");
 });
 
 test("landed by the runtime: it says so, though the forge calls it closed", async () => {
-  await open("pull-landed");
-  expect(pill()).toBe("Landed");
+  await look("pull-landed");
+  expect(mark()).toBe("Pull request 132, Merged");
   expect(checks()).toContain(
     "The runtime landed this change with its own push, as 5e8b7f1. The forge calls the pull request closed, not merged.",
   );
 });
 
 test("a server without this read: the card says that, and the page is whole", async () => {
-  await open("conflict");
+  await look("conflict");
   expect(checks()).toContain("does not read the forge");
   expect(main()).toContain("Sent back to implement-worker at Implement");
 });

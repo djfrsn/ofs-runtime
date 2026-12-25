@@ -1,0 +1,9 @@
+/* Layer 3, for one part: what `kit/risk-mark.css` alone uses. */
+:root {
+  /* Three bars, each higher than the one before, in the room of one letter. */
+  --ofs-size-risk: 11.7px;
+  --ofs-size-risk-bar: 3.4px;
+  --ofs-size-risk-gap: 1.6px;
+  --ofs-size-risk-low: 4.5px;
+  --ofs-size-risk-medium: 8.1px;
+}

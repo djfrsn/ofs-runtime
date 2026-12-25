@@ -14,53 +14,17 @@
   border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
 }
 
-.ofs-visit-fold-row {
-  display: flex;
-  width: 100%;
-  box-sizing: border-box;
-  align-items: center;
-  margin: 0;
+.ofs-visit-fold {
   padding: var(--ofs-pad-visit-fold);
-  border: 0;
-  background: transparent;
-  color: var(--ofs-ink-900);
-  cursor: pointer;
-  font: var(--ofs-text-body);
-  gap: var(--ofs-size-disclosure-gap);
-  line-height: var(--ofs-line-single);
-  text-align: start;
-}
-
-.ofs-visit-fold-row:is(:hover, [data-force="hover"] *) {
-  background: var(--ofs-surface-row);
 }
 
 :is(
-  .ofs-visit-fold-row,
-  .ofs-visit-mini,
   .ofs-visit-link,
   .ofs-visit-show,
   .ofs-visit-text > :is(pre, .ofs-visit-written)
 ):focus-visible {
   outline: var(--ofs-focus-ring);
   outline-offset: calc(var(--ofs-focus-offset) * -1);
-}
-
-.ofs-visit-fold-row > .kit-icon {
-  width: var(--ofs-size-visit-fold-icon);
-  height: var(--ofs-size-visit-fold-icon);
-  flex: none;
-  color: var(--ofs-ink-500);
-  stroke-width: var(--ofs-size-visit-fold-line);
-  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
-}
-
-:is(.ofs-visit-fold-row, .ofs-visit-mini)[aria-expanded="true"] > .kit-icon {
-  rotate: 90deg;
-}
-
-.ofs-visit-fold-row > b {
-  font-weight: var(--ofs-text-card-title-weight);
 }
 
 .ofs-visit-count {
@@ -80,23 +44,9 @@
   line-height: var(--ofs-line-single);
 }
 
-/* What a section holds rises into place when a hand opens it; what is open from the start is there. */
-.ofs-visit-fold-body[data-opened],
-.ofs-visit-mini-body {
-  animation: ofs-visit-open var(--ofs-duration-popup) var(--ofs-ease);
-}
-
-@keyframes ofs-visit-open {
-  from {
-    opacity: 0;
-    translate: 0 var(--ofs-space-2);
-  }
-}
-
 .ofs-visit-fold-body {
   display: flex;
   flex-direction: column;
-  padding: var(--ofs-pad-visit-fold-body);
   gap: var(--ofs-size-visit-lines-wide);
 }
 
@@ -244,52 +194,16 @@
   font: var(--ofs-text-note);
 }
 
-.ofs-visit-mini {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  margin: 0;
-  /* What a hand must hit is at least the hit size; the line it stands in keeps its height. */
-  min-height: var(--ofs-size-hit);
-  margin-block: var(--ofs-size-visit-hit-lift);
-  padding: 0;
-  border: 0;
-  border-radius: var(--ofs-radius-xs);
-  background: transparent;
-  color: var(--ofs-ink-500);
-  cursor: pointer;
-  font: var(--ofs-text-note);
-  font-weight: var(--ofs-text-label-weight);
-  gap: var(--ofs-size-count-gap);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-visit-mini[data-after] {
-  gap: var(--ofs-size-visit-why-gap);
-}
-
-.ofs-visit-mini:is(:hover, [data-force="hover"] *) {
-  color: var(--ofs-ink-900);
-}
-
-.ofs-visit-mini > .kit-icon,
 .ofs-visit-link > .kit-icon {
   width: var(--ofs-size-hint-icon);
   height: var(--ofs-size-hint-icon);
   flex: none;
   stroke-width: var(--ofs-size-visit-fold-line);
-  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
-}
-
-/* Nothing of it takes room while it is closed: the gap of the lines is not doubled. */
-.ofs-visit-mini-place:empty {
-  display: none;
 }
 
 .ofs-visit-mini-body {
   display: flex;
   flex-direction: column;
-  margin: 0 0 0 var(--ofs-size-visit-under-fold);
   color: var(--ofs-ink-500);
   font: var(--ofs-text-note);
   gap: var(--ofs-space-1);
@@ -449,14 +363,6 @@
   line-height: var(--ofs-line-single);
 }
 
-/* What opens under the line of the reviewer takes a line of its own, in from the icon. */
-.ofs-visit-reviewed-line > .ofs-visit-mini-place {
-  flex: 1 1 100%;
-  order: 1;
-}
-
-.ofs-visit-reviewed-line > .ofs-visit-mini-place > .ofs-visit-mini-body {
-  margin: var(--ofs-space-1) 0 0 var(--ofs-size-visit-reviewed-under);
-  gap: var(--ofs-size-count-gap);
-  line-height: inherit;
+.ofs-visit-reviewed > .ofs-visit-mini {
+  padding-inline-start: var(--ofs-size-visit-reviewed-under);
 }

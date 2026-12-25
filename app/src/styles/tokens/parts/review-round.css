@@ -2,20 +2,15 @@
 :root {
   /*
    * A review among what happened: the line over each round, the card of what the reviewer found
-   * with a row for each finding, the line of what decided, and the place of what it was shown.
+   * with a line for each finding, and the place of what it was shown.
    */
   --ofs-pad-round-line: 14px 0 4px;
   --ofs-text-round-tracking: 0.02em;
   --ofs-pad-round-card: 14px 16px;
   --ofs-size-round-card-gap: 6px;
-  --ofs-pad-round-source: 1px 6px;
-  --ofs-radius-round-source: 5px;
-  --ofs-size-round-source-icon: 11px;
   --ofs-pad-round-verdict: 3px 9px;
-  --ofs-pad-round-finding: 12px 0;
-  --ofs-size-round-mark: 24px;
-  --ofs-size-round-mark-icon: 13px;
-  --ofs-pad-round-quote: 8px 12px;
+  --ofs-pad-round-severity: 1px 7px;
+  --ofs-size-round-place: 38%;
   --ofs-line-round-quote: 1.55;
   --ofs-size-round-decided-icon: 12px;
   --ofs-pad-round-seen-head: 10px 14px;

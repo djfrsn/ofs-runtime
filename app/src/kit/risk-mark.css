@@ -1,0 +1,47 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/risk-mark.css";
+
+/* As large as a hand must hit, with the bars in the middle of it. */
+.ofs-risk {
+  display: inline-flex;
+  min-width: var(--ofs-size-hit);
+  height: var(--ofs-size-risk);
+  flex: none;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: var(--ofs-radius-xs);
+  color: var(--ofs-ink-500);
+  gap: var(--ofs-size-risk-gap);
+}
+
+.ofs-risk > span {
+  width: var(--ofs-size-risk-bar);
+  height: 100%;
+  border-radius: var(--ofs-radius-3xs);
+  background: var(--ofs-line-group);
+}
+
+.ofs-risk > span:nth-child(1) {
+  height: var(--ofs-size-risk-low);
+}
+
+.ofs-risk > span:nth-child(2) {
+  height: var(--ofs-size-risk-medium);
+}
+
+.ofs-risk > span[data-on="true"] {
+  background: currentcolor;
+}
+
+.ofs-risk[data-level="medium"] {
+  color: var(--ofs-chart-orange);
+}
+
+.ofs-risk[data-level="high"] {
+  color: var(--ofs-status-fail);
+}
+
+.ofs-risk:is(:focus-visible, [data-force="focus"] *) {
+  outline: var(--ofs-focus-ring);
+  outline-offset: var(--ofs-focus-offset);
+}

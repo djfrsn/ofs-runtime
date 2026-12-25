@@ -10,6 +10,7 @@
   --ofs-pad-stage-workers: 4px 0 4px 2px;
   --ofs-pad-stage-event: 6px 0 6px 2px;
   --ofs-size-stage-rule: 11px;
+  --ofs-pad-stage-more: 2px 0 6px;
   --ofs-pad-stage-worker: 6px 0 6px 18px;
   --ofs-size-stage-worker-gap: 9px;
   --ofs-pad-gate-row: 8px 12px;

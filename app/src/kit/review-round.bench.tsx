@@ -6,8 +6,10 @@ import {
   ReviewFinding,
   ReviewLine,
   ReviewSeen,
+  ReviewSkipped,
   RoundLine,
 } from "./review-round.tsx";
+import type { ShownRisk } from "./risk-mark.tsx";
 import { ELSEWHERE, LONG, UNBROKEN } from "./samples.ts";
 import { StageList } from "./stage-list.tsx";
 
@@ -16,74 +18,80 @@ const CRITERIA = [
   { id: "C2", met: false, evidence: "No test covers the swap." },
 ];
 
+const HIGH: ShownRisk = {
+  level: "high",
+  means: "One reviewer, on a stronger model.",
+  why: "It changes package.json, which this factory lists as high risk.",
+};
+
+const asked = (surface: string, open: boolean) => (
+  <StageList label={`A review, on ${surface}`}>
+    <RoundLine text="Review round 1" when="1h 10m ago" />
+    <ReviewCard
+      verdict={{ text: "changes_requested", tone: "fail" }}
+      risk={HIGH}
+      by={{ adapter: "codex", model: "gpt-5.6-luna" }}
+      blockers={1}
+      findings={2}
+      open={open}
+    >
+      <ReviewLine>
+        Reviewer other model · <Link small text="Posted" to={ELSEWHERE} />
+      </ReviewLine>
+      <ReviewFinding
+        title="The old index is deleted before the new one is whole."
+        place="index.ts:42"
+        at="src/jobs/index.ts:42"
+        severity="high"
+        blocks
+        about="High · a criterion is not met"
+        text={
+          <>
+            <ol>
+              <li>
+                <code>rebuild()</code> drops the index.
+              </li>
+              <li>A search in between finds nothing.</li>
+            </ol>
+            <p>
+              <strong>Fix:</strong> swap the two once the new one is there.
+            </p>
+          </>
+        }
+      />
+      <ReviewFinding
+        title="The swap is not covered by a test."
+        place="swap.ts:118"
+        at="src/search/swap.ts:118"
+        severity="low"
+        blocks={false}
+      />
+      <ReviewCriteria text="1 of 2 criteria met" rows={CRITERIA} />
+    </ReviewCard>
+  </StageList>
+);
+
 const REVIEW_ROUND_STATES: readonly BenchState[] = [
   {
-    name: "changes requested",
-    draw: (surface) => (
-      <StageList label={`A review, on ${surface}`}>
-        <RoundLine text="Review round 1" when="1h 10m ago" />
-        <ReviewCard
-          source="codex / gpt-terra"
-          title="Review"
-          verdict={{ text: "changes_requested", tone: "fail" }}
-          beside={
-            <>
-              2 findings · <Link small text="posted" to={ELSEWHERE} />
-            </>
-          }
-        >
-          <ReviewLine>
-            Risk tier <b>high</b> · touches the save path
-          </ReviewLine>
-          <ReviewFinding
-            by="codex / gpt-terra"
-            at="src/jobs/index.ts:42"
-            severity="major"
-            blocks="blocks the merge"
-            text={
-              <>
-                <p>The old index is deleted before the new one is whole:</p>
-                <ol>
-                  <li>
-                    <code>rebuild()</code> drops the index.
-                  </li>
-                  <li>A search in between finds nothing.</li>
-                </ol>
-                <p>
-                  <strong>Fix:</strong> swap the two once the new one is there.
-                </p>
-              </>
-            }
-          />
-          <ReviewFinding
-            by="codex / gpt-terra"
-            at="src/search/swap.ts:118"
-            severity="minor"
-            text="The swap is not covered by a test."
-          />
-          <ReviewCriteria text="1 of 2 criteria met" rows={CRITERIA} />
-        </ReviewCard>
-      </StageList>
-    ),
+    name: "changes requested, closed",
+    draw: (surface) => asked(surface, false),
   },
+  { name: "changes requested", draw: (surface) => asked(surface, true) },
   {
     name: "approved, skipped, and what the reviewer sees",
     draw: (surface) => (
       <StageList label={`Reviews that passed, on ${surface}`}>
         <RoundLine text="Review round 2" when="now" />
         <ReviewCard
-          source="codex / gpt-terra"
-          title="Review"
           verdict={{ text: "approved", tone: "ok" }}
-          beside="0 findings · not posted"
-        />
-        <ReviewCard
-          source="review policy"
-          title="Review skipped"
-          beside="no reviewer was asked"
+          risk={{ ...HIGH, level: "medium" }}
+          by={{ adapter: "claude-code", model: "claude-sonnet-5-6" }}
+          blockers={0}
+          findings={0}
         >
-          <ReviewLine>The change is of low risk: documents only.</ReviewLine>
+          <ReviewLine>Not posted</ReviewLine>
         </ReviewCard>
+        <ReviewSkipped why="The log does not say how risky the change is." />
         <ReviewSeen
           title="What the reviewer sees"
           tabs={["Resolution only", "Full diff"]}
@@ -98,17 +106,21 @@ const REVIEW_ROUND_STATES: readonly BenchState[] = [
       <StageList label={`A review with long text, on ${surface}`}>
         <RoundLine text="Review round 12" when="yesterday" />
         <ReviewCard
-          source={UNBROKEN}
-          title="Review"
           verdict={{ text: "changes_requested", tone: "fail" }}
-          beside={LONG}
+          risk={HIGH}
+          by={{ adapter: UNBROKEN, model: UNBROKEN }}
+          blockers={104_566}
+          findings={1_320_456}
+          open
         >
           <ReviewLine>{LONG}</ReviewLine>
           <ReviewFinding
-            by={UNBROKEN}
+            title={LONG}
+            place={`${UNBROKEN}:1204`}
             at={`${UNBROKEN}:1204`}
             severity="critical"
-            blocks={LONG}
+            blocks
+            about={LONG}
             text={UNBROKEN}
           />
           <ReviewCriteria

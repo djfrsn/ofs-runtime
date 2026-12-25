@@ -34,6 +34,7 @@ export function StepIn(props: {
 }) {
   const { step, now } = props;
   const { title, icon } = stepInSays(step.kind) ?? STEPPED_IN;
+  const opens = step.branch !== undefined || step.text !== undefined;
   return (
     <StepInLine
       icon={icon}
@@ -41,27 +42,32 @@ export function StepIn(props: {
       who={doerOf(step)}
       when={ago(step.at, now)}
       at={timeText(step.at)}
+      first={step.text ?? step.branch}
     >
-      {step.branch !== undefined && (
-        <StepInText>
-          Moved it to <code>{step.branch}</code>
-          {step.repo !== undefined && ` in ${step.repo}`}
-          {step.commit !== undefined && (
-            <>
-              , at commit <code>{shortCommit(step.commit)}</code>
-            </>
+      {opens ? (
+        <>
+          {step.branch !== undefined && (
+            <StepInText>
+              Moved it to <code>{step.branch}</code>
+              {step.repo !== undefined && ` in ${step.repo}`}
+              {step.commit !== undefined && (
+                <>
+                  , at commit <code>{shortCommit(step.commit)}</code>
+                </>
+              )}
+              .
+            </StepInText>
           )}
-          .
-        </StepInText>
-      )}
-      {step.text !== undefined && (
-        <StepInWords text={step.text} note={step.kind === "note"} />
-      )}
-      {step.textCut === true && (
-        <StepInText>
-          These are its first words: the whole is in the task's events.
-        </StepInText>
-      )}
+          {step.text !== undefined && (
+            <StepInWords text={step.text} note={step.kind === "note"} />
+          )}
+          {step.textCut === true && (
+            <StepInText>
+              These are its first words: the whole is in the task's events.
+            </StepInText>
+          )}
+        </>
+      ) : undefined}
     </StepInLine>
   );
 }
@@ -170,6 +176,7 @@ export function SettledRow(props: {
         />
       }
       {...time}
+      first={resolved.note}
     >
       <StepInWords text={resolved.note} />
     </StepInLine>

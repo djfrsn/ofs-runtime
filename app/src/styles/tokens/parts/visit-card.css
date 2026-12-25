@@ -4,9 +4,7 @@
    * The card of what a visit did: sections that open in place (the row of each, and how far what
    * is in it stands in), and the lines in them.
    */
-  --ofs-pad-visit-fold: 14px 16px;
-  --ofs-pad-visit-fold-body: 0 16px 16px 40px;
-  --ofs-size-visit-fold-icon: 14px;
+  --ofs-pad-visit-fold: 4px 16px;
   --ofs-size-visit-fold-line: 1.7px;
   --ofs-pad-visit-count: 1px 7px;
   --ofs-size-visit-lines-wide: 10px;
@@ -14,7 +12,6 @@
   --ofs-size-visit-mark-line: 2.2px;
   /* Under a line with a mark, what belongs to it stands in by the mark and its gap. */
   --ofs-size-visit-under: 21px;
-  --ofs-size-visit-under-fold: 19px;
   --ofs-pad-visit-denied: 10px 12px;
   --ofs-size-visit-turn: 52px;
   --ofs-size-visit-count-column: 24px;
@@ -23,7 +20,6 @@
   --ofs-size-visit-reviewed-icon: 15px;
   --ofs-size-visit-reviewed-under: 25px;
   --ofs-size-visit-link-gap: 3px;
-  --ofs-size-visit-why-gap: 5px;
   /* A text that was asked for: its room, and how high it is before it scrolls. */
   --ofs-pad-visit-text: 8px 12px;
   --ofs-size-visit-text-most: 320px;

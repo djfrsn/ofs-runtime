@@ -134,8 +134,14 @@ export const COURSE_STATES: readonly (readonly [string, PageState])[] = [
           review: {
             round: 1,
             tier: "high",
-            tierReasons: ["the change touches the save path"],
-            reviewer: { adapter: "codex", model: "gpt-terra", escalated: true },
+            tierReasons: [
+              "rule 1 (high) matched: package.json matches package.json",
+            ],
+            reviewer: {
+              adapter: "codex",
+              model: "gpt-5.6-luna",
+              escalated: true,
+            },
             verdict: "changes_requested",
             corrected: true,
             criteria: [
@@ -154,16 +160,23 @@ export const COURSE_STATES: readonly (readonly [string, PageState])[] = [
               {
                 file: "src/jobs/index.ts",
                 line: 42,
-                severity: "major",
+                severity: "high",
                 description:
                   "The old index is deleted before the new one is whole. A search between the two finds nothing.",
-                blocks: "merge",
+                blocks: "criterion",
               },
               {
                 file: "src/search/swap.ts",
                 line: 118,
-                severity: "minor",
+                severity: "medium",
                 description: "The swap is not covered by a test.",
+                blocks: "none",
+              },
+              {
+                file: "docs/search.md",
+                line: 12,
+                severity: "low",
+                description: "The page still names the old job.",
                 blocks: "none",
               },
             ],
@@ -181,7 +194,7 @@ export const COURSE_STATES: readonly (readonly [string, PageState])[] = [
           review: {
             ...REVIEWED.review,
             round: 2,
-            tierReasons: [],
+            tierReasons: REVIEWED.review?.tierReasons ?? [],
             criteria: [],
             findings: [],
           },
@@ -192,7 +205,10 @@ export const COURSE_STATES: readonly (readonly [string, PageState])[] = [
           startedAt: minutesAgo(5),
           review: {
             round: 3,
-            tierReasons: [],
+            tier: "low",
+            tierReasons: [
+              "rule 2 (low) matched: docs/search.md matches docs/**",
+            ],
             skipped:
               "The change since the last review is of low risk: documents only.",
             criteria: [],

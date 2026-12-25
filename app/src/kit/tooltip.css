@@ -42,3 +42,10 @@
   font-weight: var(--ofs-text-card-title-weight);
   line-height: var(--ofs-line-single);
 }
+
+/* Under what a card says, in a quieter voice: why it says it. */
+.kit-tooltip-note {
+  display: block;
+  margin-top: var(--ofs-space-1);
+  color: var(--ofs-ink-quiet);
+}

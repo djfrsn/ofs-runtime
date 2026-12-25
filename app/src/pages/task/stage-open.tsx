@@ -1,6 +1,6 @@
 /** A stage of what happened, opened in place: the visit at a glance, and the way to it in depth. */
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { modelName } from "../../kit/model-name.ts";
 import {
   AttemptLine,
   StageWorkers,
@@ -114,7 +114,9 @@ function Glance(props: {
   const most =
     blueprint?.stages.find(({ name }) => name === visit.stage)?.maxVisits ??
     depth?.maxVisits;
-  const on = [visit.adapter, visit.model].filter(Boolean).join(" · ");
+  const on = [visit.adapter, visit.model && modelName(visit.model)]
+    .filter(Boolean)
+    .join(" · ");
   const denied = depth ? deniedGlance(depth) : undefined;
   const totals = [
     plural(visit.turns, "turn"),
@@ -176,13 +178,12 @@ export function Workers(props: {
   readonly task: TaskData;
 }) {
   const { entry, task } = props;
-  const [open, setOpen] = useState(useSaid("open") === String(entry.n));
+  const open = useSaid("open") === String(entry.n);
   // The attempts say more than the one line of the worker, where there are any to show.
   return (
     <StageWorkers
       text={entry.text}
       open={open}
-      onOpenChange={setOpen}
       more={<Glance task={task} n={entry.n} visit={entry.visit} />}
     >
       {entry.attempts.length === 0

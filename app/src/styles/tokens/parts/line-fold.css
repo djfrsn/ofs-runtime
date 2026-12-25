@@ -1,0 +1,16 @@
+/* Layer 3, for one part: what `kit/line-fold.css` alone uses. */
+:root {
+  /* A list that folds into one line: as a card, as a row of one, and as a line in a text. */
+  --ofs-pad-line-fold-card: 10px 14px;
+  --ofs-pad-line-fold-card-body: 8px 14px 12px;
+  --ofs-pad-line-fold-row: 6px 0;
+  --ofs-pad-line-fold-row-body: 0 0 12px 22px;
+  --ofs-pad-line-fold-line-body: 2px 0 6px 18px;
+  --ofs-size-line-fold-card: 50px;
+  --ofs-size-line-fold-row: 40px;
+  --ofs-size-line-fold-icon: 14px;
+  --ofs-size-line-fold-icon-line: 1.7px;
+
+  /* The room a title keeps before what is said after it goes to a next line. */
+  --ofs-size-line-fold-title: 180px;
+}

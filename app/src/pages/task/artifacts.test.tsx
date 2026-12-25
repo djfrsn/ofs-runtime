@@ -32,6 +32,10 @@ async function open(state: string) {
   return screen.getByRole("tab", { name: "Artifacts" });
 }
 
+/** Opens the card of the commits or of the files, which comes closed. */
+const unfold = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+
 const panel = () => screen.getByRole("tabpanel", { name: "Artifacts" });
 const heads = () =>
   within(panel())
@@ -93,14 +97,15 @@ test("the ways to the commits and to the files stand at the foot, with the forge
 
 test("the commits stand in the place of the timeline: each with its visit, its files and its address", async () => {
   await open("changes-commits");
+  unfold("Commits");
   expect(screen.queryByRole("tab", { name: "Timeline" })).toBeNull();
   const shown = screen.getByRole("region", { name: "Commits" });
   expect(within(shown).getByRole("heading").textContent).toBe("Commits");
   expect(shown.textContent).toContain("2 commits");
   const rows = within(shown).getAllByRole("listitem");
   expect(rows.map((one) => one.textContent)).toEqual([
-    "4a1c07b: the files it changedImplement3 files · 33m agoOn the forge(opens in a new tab)",
-    "7c2e9a1: the files it changedImplement2 files · 12m agoOn the forge(opens in a new tab)",
+    "4a1c07bImplement3 files · 33m agoOn the forge(opens in a new tab)",
+    "7c2e9a1Implement2 files · 12m agoOn the forge(opens in a new tab)",
   ]);
   const [first] = rows;
   if (first === undefined) throw new Error("no commit");
@@ -134,6 +139,7 @@ test("the commits stand in the place of the timeline: each with its visit, its f
 
 test("the files are those of the pull request, each with its lines, and their lines cannot be opened yet", async () => {
   await open("changes-files");
+  unfold("Files changed");
   const shown = screen.getByRole("region", { name: "Files changed" });
   expect(shown.textContent).toContain(
     "5 files · +142 lines put in −18 lines taken away",
@@ -158,6 +164,7 @@ test("the files are those of the pull request, each with its lines, and their li
 
 test("more files than the forge lists are said as so many more", async () => {
   await open("changes-files-more");
+  unfold("Files changed");
   const shown = screen.getByRole("region", { name: "Files changed" });
   expect(shown.textContent).toContain("1,320 files");
   expect(within(shown).getAllByRole("listitem").at(-1)?.textContent).toBe(
@@ -167,6 +174,7 @@ test("more files than the forge lists are said as so many more", async () => {
 
 test("without a pull request the files are those the commits name, with no lines, and it says so", async () => {
   await open("changes-files-log");
+  unfold("Files changed");
   const shown = screen.getByRole("region", { name: "Files changed" });
   // Three of the first commit and fifty of the second, which changed more than its event lists.
   expect(shown.textContent).toContain("53+ files");
@@ -186,13 +194,14 @@ test("without a pull request the files are those the commits name, with no lines
 
 test("a commit that is on no forge has no address, and one of a later visit names it", async () => {
   await open("changes-commits-log");
+  unfold("Commits");
   const shown = screen.getByRole("region", { name: "Commits" });
   expect(
     within(shown).queryByRole("link", { name: /On the forge/ }),
   ).toBeNull();
   const rows = within(shown).getAllByRole("listitem");
   expect(rows[1]?.textContent).toBe(
-    "9be27d1: the files it changedImplement · visit 263 files · 14m ago",
+    "9be27d1Implement · visit 263 files · 14m ago",
   );
   const turn = within(rows[1] ?? shown).getByRole("button");
   fireEvent.click(turn);

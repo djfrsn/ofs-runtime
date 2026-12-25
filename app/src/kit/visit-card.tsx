@@ -3,8 +3,9 @@
  * and denied, its commits, its turns, and who reviewed the work. Each is a section that opens in
  * place. A text that is asked for (the output of a check, a prompt, a reply) is shown as text.
  */
-import { type ReactNode, useId, useState } from "react";
+import type { ReactNode } from "react";
 import { AgentText } from "./agent-text.tsx";
+import { FoldEnd, LineFold } from "./line-fold.tsx";
 import { RecordIcon } from "./record-icon.tsx";
 import { ShellText } from "./syntax-text.tsx";
 import "./visit-card.css";
@@ -19,57 +20,37 @@ export const VisitCard = (props: {
 );
 
 /** One section of the card: its name, how many are in it, and what is said of them at its end. */
-export function VisitFold(props: {
+export const VisitFold = (props: {
   readonly title: string;
   readonly count?: number | undefined;
-  readonly beside?: string | undefined;
+  readonly beside?: ReactNode;
   /** Open from the start. */
   readonly open?: boolean;
   /** The lines in it stand closer: for lines of one row each. */
   readonly close?: boolean;
   readonly children: ReactNode;
-}) {
-  const [open, setOpen] = useState(props.open === true);
-  // Only what a hand opened rises into place; what is open from the start is there.
-  const [byHand, setByHand] = useState(false);
-  const id = useId();
-  return (
-    <div className="ofs-visit-fold">
-      <button
-        type="button"
-        className="ofs-visit-fold-row"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => {
-          setByHand(true);
-          setOpen(!open);
-        }}
-      >
-        <RecordIcon name="more" />
-        <b>{props.title}</b>
-        {props.count !== undefined && (
-          <span className="ofs-visit-count">
-            {props.count.toLocaleString("en-US")}
-          </span>
-        )}
-        {props.beside !== undefined && (
-          <span className="ofs-visit-beside">{props.beside}</span>
-        )}
-      </button>
-      <div id={id}>
-        {open && (
-          <div
-            className="ofs-visit-fold-body"
-            data-close={props.close}
-            data-opened={byHand || undefined}
-          >
-            {props.children}
-          </div>
-        )}
+}) => (
+  <div className="ofs-visit-fold">
+    <LineFold
+      title={props.title}
+      open={props.open === true}
+      says={
+        <>
+          {props.count !== undefined && (
+            <span className="ofs-visit-count">
+              {props.count.toLocaleString("en-US")}
+            </span>
+          )}
+          {props.beside !== undefined && <FoldEnd>{props.beside}</FoldEnd>}
+        </>
+      }
+    >
+      <div className="ofs-visit-fold-body" data-close={props.close}>
+        {props.children}
       </div>
-    </div>
-  );
-}
+    </LineFold>
+  </div>
+);
 
 /** A line of a section that says there is nothing in it, or that something is not served. */
 export const VisitNote = (props: { readonly text: string }) => (
@@ -152,34 +133,16 @@ export const DeniedCard = (
 );
 
 /** A line that opens what is under it: the requests that were allowed, why a reviewer was chosen. */
-export function MiniFold(props: {
+export const MiniFold = (props: {
   readonly title: string;
-  /** The arrow stands after the words, as in a line of text. */
-  readonly after?: boolean;
   readonly children: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  return (
-    <>
-      <button
-        type="button"
-        className="ofs-visit-mini"
-        data-after={props.after}
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
-      >
-        {!props.after && <RecordIcon name="more" />}
-        {props.title}
-        {props.after && <RecordIcon name="more" />}
-      </button>
-      <div id={id} className="ofs-visit-mini-place">
-        {open && <div className="ofs-visit-mini-body">{props.children}</div>}
-      </div>
-    </>
-  );
-}
+}) => (
+  <div className="ofs-visit-mini">
+    <LineFold look="line" title={props.title}>
+      <div className="ofs-visit-mini-body">{props.children}</div>
+    </LineFold>
+  </div>
+);
 
 /** One kind of request among those allowed: how often, and what. */
 export const AllowedLine = (
@@ -303,8 +266,8 @@ export const ReviewedLine = (props: {
     <div className="ofs-visit-reviewed-line">
       <RecordIcon name="eye" />
       <span>{props.children}</span>
-      {props.why}
       {props.link}
     </div>
+    {props.why}
   </div>
 );

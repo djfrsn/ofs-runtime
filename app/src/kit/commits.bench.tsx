@@ -26,9 +26,25 @@ const outside = (id: string) => (
 
 const STATES: readonly BenchState[] = [
   {
+    name: "files, closed",
+    draw: () => (
+      <ChangeCard
+        title="Files changed"
+        note={
+          <>
+            5 files · <LineCounts added={142} removed={18} />
+          </>
+        }
+      >
+        <FileRow path="src/search/index.ts" lines={{ added: 9, removed: 1 }} />
+      </ChangeCard>
+    ),
+  },
+  {
     name: "files, with their lines",
     draw: () => (
       <ChangeCard
+        open
         title="Files changed"
         note={
           <>
@@ -51,6 +67,7 @@ const STATES: readonly BenchState[] = [
     name: "files, without lines",
     draw: () => (
       <ChangeCard
+        open
         title="Files changed"
         note="2+ files"
         said={["Not recorded: the lines of a change."]}
@@ -64,7 +81,7 @@ const STATES: readonly BenchState[] = [
   {
     name: "commits, one of them open",
     draw: () => (
-      <ChangeCard title="Commits" note="3 commits">
+      <ChangeCard open title="Commits" note="3 commits">
         <CommitRow
           id="4a1c07b"
           made={made("implement", 1)}
@@ -95,7 +112,7 @@ const STATES: readonly BenchState[] = [
   {
     name: "long text",
     draw: () => (
-      <ChangeCard title={LONG} note={LONG} said={[LONG]}>
+      <ChangeCard open title={LONG} note={LONG} said={[LONG]}>
         <FileRow
           path={`src/${UNBROKEN}/${UNBROKEN}.ts`}
           lines={{ added: 104_566, removed: 98_211 }}

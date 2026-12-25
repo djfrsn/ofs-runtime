@@ -101,6 +101,7 @@ export function Row(props: {
           words={entry.words}
           end={entry.end}
           look={stageLook(entry.name)}
+          risk={entry.risk}
         />
       );
     case "workers":

@@ -1,6 +1,6 @@
 /** Beside what happened to a task: the facts about it, and its path through the blueprint. */
+import { ModelName } from "../../kit/agent-mark.tsx";
 import { hoursText, timeText } from "../../kit/format.ts";
-import { Link } from "../../kit/link.tsx";
 import {
   FactCode,
   FactNote,
@@ -22,7 +22,7 @@ import { closedKeys, useClosedGates } from "./closed-gates.tsx";
 import { useCourseFacts } from "./course-facts.tsx";
 import { guaranteeFacts } from "./guarantees.tsx";
 import { firstStage, isStarting, pathOf } from "./path.ts";
-import { Artifacts, PullStateFact } from "./pull-live.tsx";
+import { Artifacts, PullFact } from "./pull-live.tsx";
 import { sideOf, type TaskSide, useTaskPlace } from "./place.ts";
 import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
 import { EndPills, short } from "./state.tsx";
@@ -133,7 +133,7 @@ function workerFacts(task: TaskData, blueprint: BlueprintData | null) {
   if (last?.worker !== undefined)
     rows.push({ label: "Worker", value: <FactCode text={last.worker} /> });
   if (last?.model !== undefined && task.status !== "queued")
-    rows.push({ label: "Model", value: <FactCode text={last.model} /> });
+    rows.push({ label: "Model", value: <ModelName id={last.model} /> });
   return rows;
 }
 
@@ -184,16 +184,7 @@ function workFacts(task: TaskData, blueprint: BlueprintData | null) {
   if (delivery !== undefined)
     rows.push({
       label: "Pull request",
-      value: (
-        <>
-          <Link
-            small
-            text={`#${delivery.number}`}
-            to={{ kind: "outside", url: delivery.url }}
-          />
-          <PullStateFact task={task} delivery={delivery} />
-        </>
-      ),
+      value: <PullFact task={task} delivery={delivery} />,
     });
   return rows;
 }

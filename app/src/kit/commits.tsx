@@ -3,9 +3,10 @@
  * the files it changed, and a card of the files with the lines put in and taken away. A count of
  * lines is drawn only where one was given.
  */
-import { type ReactNode, useId, useState } from "react";
+import { Children, type ReactNode } from "react";
 import "./commits.css";
 import { FileName } from "./file-name.tsx";
+import { FoldEnd, LineFold } from "./line-fold.tsx";
 import { RecordIcon } from "./record-icon.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
@@ -29,28 +30,56 @@ export const LineCounts = ({ added, removed }: Lines) => (
 );
 
 /** A card of rows under a head, with what is to be said of all of them at the head's end. */
-export const ChangeCard = (props: {
+export function ChangeCard(props: {
   readonly title: string;
   /** What the rows come to: how many, and their lines. */
   readonly note?: ReactNode;
-  /** Its rows. */
+  /** Its rows. Without any the head is no line that folds: there is nothing to put away. */
   readonly children?: ReactNode;
   /** Said under the rows: what they are not, and where they are from. */
   readonly said?: readonly string[];
-}) => (
-  <div className="ofs-commits">
-    <div className="ofs-commits-head">
-      <h2>{props.title}</h2>
-      {props.note !== undefined && <span>{props.note}</span>}
-    </div>
+  /** Open at first, for the workbench. */
+  readonly open?: boolean;
+}) {
+  const { title, note, children } = props;
+  const body = (
     <div className="ofs-commits-body">
-      <ul>{props.children}</ul>
+      <ul>{children}</ul>
       {props.said?.map((text) => (
         <p key={text}>{text}</p>
       ))}
     </div>
-  </div>
-);
+  );
+  return (
+    <div className="ofs-commits">
+      {Children.count(children) === 0 ? (
+        <>
+          <div className="ofs-commits-head">
+            <h2>{title}</h2>
+            {note !== undefined && <span>{note}</span>}
+          </div>
+          {body}
+        </>
+      ) : (
+        <LineFold
+          look="card"
+          title={title}
+          level={2}
+          open={props.open === true}
+          {...(note !== undefined && {
+            says: (
+              <FoldEnd>
+                <span>{note}</span>
+              </FoldEnd>
+            ),
+          })}
+        >
+          {body}
+        </LineFold>
+      )}
+    </div>
+  );
+}
 
 /** A file that was changed. Its lines are not shown yet: the mark that would open them is off. */
 export const FileRow = (props: {
@@ -85,7 +114,7 @@ export const RestRow = ({ text }: { readonly text: string }) => (
 );
 
 /** One commit: what it is called, where it was made, and, opened, the files it changed. */
-export function CommitRow(props: {
+export const CommitRow = (props: {
   /** Its short id. */
   readonly id: string;
   /** Where it was made, as a way there. */
@@ -99,39 +128,28 @@ export function CommitRow(props: {
   readonly more: number;
   /** Open at first, for the workbench. */
   readonly open?: boolean;
-}) {
-  const [open, setOpen] = useState(props.open === true);
-  const list = useId();
-  return (
-    <li className="ofs-commits-commit">
-      <div className="ofs-commits-row">
-        <button
-          type="button"
-          className="ofs-commits-turn"
-          aria-expanded={open}
-          aria-controls={open ? list : undefined}
-          onClick={() => setOpen(!open)}
-        >
-          <RecordIcon name={open ? "unfold" : "more"} />
-          <code>{props.id}</code>
-          <span className="kit-spoken">: the files it changed</span>
-        </button>
-        {props.made !== undefined && (
-          <span className="ofs-commits-made">{props.made}</span>
-        )}
-        <span className="ofs-commits-facts">{props.facts}</span>
-        {props.outside !== undefined && (
-          <span className="ofs-commits-outside">{props.outside}</span>
-        )}
-      </div>
-      {open && (
-        <ul id={list} className="ofs-commits-paths">
-          {props.paths.map((path) => (
-            <li key={path}>{path}</li>
-          ))}
-          {props.more > 0 && <li data-rest>and {props.more} more</li>}
-        </ul>
-      )}
-    </li>
-  );
-}
+}) => (
+  <li className="ofs-commits-commit">
+    <LineFold
+      title={props.id}
+      mono
+      open={props.open === true}
+      says={
+        <>
+          {props.made}
+          <FoldEnd>
+            <span>{props.facts}</span>
+            {props.outside}
+          </FoldEnd>
+        </>
+      }
+    >
+      <ul className="ofs-commits-paths">
+        {props.paths.map((path) => (
+          <li key={path}>{path}</li>
+        ))}
+        {props.more > 0 && <li data-rest>and {props.more} more</li>}
+      </ul>
+    </LineFold>
+  </li>
+);

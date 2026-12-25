@@ -35,6 +35,7 @@ export const SECTIONS: DrawnSection[] = [
     states: [
       "a check in each state, and the description",
       "old, of another commit, and with some folded",
+      "closed: all passed, one failed, several failed",
       "not read yet",
       "long text",
     ],
@@ -53,9 +54,36 @@ export const SECTIONS: DrawnSection[] = [
     id: "review-round",
     surfaces: PAPER,
     states: [
+      "changes requested, closed",
       "changes requested",
       "approved, skipped, and what the reviewer sees",
       "long text",
+    ],
+  },
+  {
+    id: "line-fold",
+    surfaces: PAPER,
+    states: [
+      "Closed",
+      "Hover",
+      "Focus",
+      "Open",
+      "Open, and long",
+      "Not known yet",
+      "Long text",
+    ],
+  },
+  {
+    id: "risk-mark",
+    surfaces: PAPER,
+    late: { part: ".kit-tooltip", count: 8 },
+    states: [
+      "Each level",
+      "Focus",
+      "Its words, low",
+      "Its words, medium",
+      "Its words, high",
+      "Its words, long text",
     ],
   },
 ];

@@ -1,10 +1,17 @@
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { PullCard, PullStack } from "./pull-card.tsx";
+import type { ShownPull } from "./pull-mark.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import { StageList } from "./stage-list.tsx";
 
 /** The pull request under the one shown. */
 const UNDER = `#${129}`;
+
+const PULL: ShownPull = {
+  number: 132,
+  state: "open",
+  url: "https://github.com/example-org/storefront/pull/132",
+};
 
 const PULL_CARD_STATES: readonly BenchState[] = [
   {
@@ -12,14 +19,12 @@ const PULL_CARD_STATES: readonly BenchState[] = [
     draw: (surface) => (
       <StageList label={`A pull request, on ${surface}`}>
         <PullCard
-          number={132}
+          pull={PULL}
           where={
             <>
               example-org/storefront · <code>ofs/t-1</code> → <code>main</code>
             </>
           }
-          state="Opened"
-          tone="ok"
           url="https://github.com/example-org/storefront/pull/132"
           view="View on GitHub"
         />
@@ -31,15 +36,16 @@ const PULL_CARD_STATES: readonly BenchState[] = [
     draw: (surface) => (
       <StageList label={`A draft, on ${surface}`}>
         <PullCard
-          number={132}
-          title="Build the search index at night"
+          pull={{
+            ...PULL,
+            state: "draft",
+            title: "Build the search index at night",
+          }}
           where={
             <>
               example-org/storefront · <code>ofs/t-1</code> → <code>main</code>
             </>
           }
-          state="Draft"
-          tone="plain"
           url="https://forge.example.com/storefront/pull/132"
           view="View pull request"
           stack={
@@ -57,11 +63,12 @@ const PULL_CARD_STATES: readonly BenchState[] = [
     draw: (surface) => (
       <StageList label={`A merged one, on ${surface}`}>
         <PullCard
-          number={132}
-          title="Build the search index at night"
+          pull={{
+            ...PULL,
+            state: "merged",
+            title: "Build the search index at night",
+          }}
           where={<code>ofs/t-1</code>}
-          state="Merged"
-          tone="merge"
           url="https://github.com/example-org/storefront/pull/132"
           view="View on GitHub"
         />
@@ -73,15 +80,12 @@ const PULL_CARD_STATES: readonly BenchState[] = [
     draw: (surface) => (
       <StageList label={`Long text, on ${surface}`}>
         <PullCard
-          number={1320456}
-          title={LONG}
+          pull={{ ...PULL, number: 1_320_456, title: LONG }}
           where={
             <>
               {UNBROKEN} · <code>{UNBROKEN}</code> → <code>main</code>
             </>
           }
-          state="Updated"
-          tone="ok"
           url="https://github.com/example-org/storefront/pull/1320456"
           view="View on GitHub"
           stack={<PullStack on={UNDER} text={LONG} />}

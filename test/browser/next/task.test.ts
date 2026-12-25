@@ -105,6 +105,9 @@ async function axeFinds(page: Page): Promise<string[]> {
   );
 }
 
+/** The states whose words are in a step-in, which comes closed: each of theirs is opened here. */
+const IN_A_STEP_IN = new Set(["found-no-change", "step-in-long"]);
+
 describe("every state of a task's page", () => {
   it.each(STATES)(
     "%s, in light and in dark: it says so, axe finds nothing, and no policy is broken",
@@ -113,6 +116,11 @@ describe("every state of a task's page", () => {
         inEachScheme(page, async (colorScheme) => {
           // High enough to see the whole page in the picture.
           await page.setViewportSize({ width: 1332, height: 1900 });
+          if (IN_A_STEP_IN.has(state) && colorScheme === "light") {
+            const lines = page.locator(".ofs-step-in button[aria-expanded]");
+            await lines.first().waitFor();
+            for (const line of await lines.all()) await line.click();
+          }
           await expect
             .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
             .toMatch(words);
@@ -195,7 +203,7 @@ describe("the design's sizes, in a window 1332 wide", () => {
       expect(marks.y - name.y).toBe(35);
       const [worked] = await find(".ofs-stage-worked");
       const [row] = await find(".ofs-stage-row");
-      const [workers] = await find(".ofs-stage-workers > button");
+      const [workers] = await find(".ofs-stage-workers .ofs-line-fold-line");
       const [worker] = await find(".ofs-stage-worker");
       // The line of the workers takes 24 of the list, and its button is the 28 a person can press.
       expect([
@@ -246,22 +254,6 @@ describe("the design's sizes, in a window 1332 wide", () => {
       expect(
         await page.locator(".ofs-gate .kit-command-text").innerText(),
       ).toBe("ofs answer g-ship1 reject --text 'not yet'");
-    });
-  });
-
-  it("a step-in is a card as wide as the request, with its words under its title", async () => {
-    await at1332("finished-by-hand", async (page) => {
-      const cards = await boxesOf(page, ".ofs-step-in");
-      const bubble = await firstOf(boxesOf(page, ".ofs-record-page-bubble"));
-      expect(cards).toHaveLength(3);
-      for (const card of cards)
-        expect([card.x, card.width]).toEqual([bubble.x, bubble.width]);
-      const tiles = await boxesOf(page, ".ofs-step-in-tile");
-      expect(tiles.map(({ width, height }) => [width, height])).toEqual([
-        [24, 24],
-        [24, 24],
-        [24, 24],
-      ]);
     });
   });
 

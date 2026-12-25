@@ -4,6 +4,7 @@
  * observations of plugins, each placed by its own time and marked with the plugin it is from. No
  * plugin host gives any yet; the list is built to take them.
  */
+import { modelName } from "../../kit/model-name.ts";
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import { foldCourse } from "./course-fold.ts";
 import type { AttemptRow, Entry } from "./entry.ts";
@@ -172,7 +173,9 @@ const plural = (count: number, one: string) =>
 /** One line about the worker of a visit: what it ran on, its turns, its checks and its cost. */
 function workerText(visit: VisitData): string {
   const { adapter, model, reviewer, checks, turns, cost } = visit;
-  const on = [adapter, model].filter((part) => part !== undefined).join(" / ");
+  const on = [adapter, model && modelName(model)]
+    .filter((part) => part !== undefined)
+    .join(" / ");
   const failed = checks.filter(({ passed }) => !passed);
   const checked =
     checks.length === 0
@@ -182,7 +185,8 @@ function workerText(visit: VisitData): string {
         : `check ${failed.map(({ name }) => name).join(", ")} failed`;
   return [
     on === "" ? undefined : on,
-    reviewer && `reviewed by ${reviewer.adapter} / ${reviewer.model}`,
+    reviewer &&
+      `reviewed by ${reviewer.adapter} / ${modelName(reviewer.model)}`,
     visit.reviewSkipped && `review skipped: ${visit.reviewSkipped}`,
     turns > 0 ? plural(turns, "turn") : undefined,
     checked,

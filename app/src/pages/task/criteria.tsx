@@ -4,7 +4,6 @@
  * stage proposed them, and at each gate whose answer approved or changed them).
  */
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import {
   CriteriaCard,
   CriteriaOpener,
@@ -12,7 +11,12 @@ import {
 } from "../../kit/criteria.tsx";
 import { Link } from "../../kit/link.tsx";
 import { Markdown, MarkdownLine } from "../../markdown.tsx";
-import { criteriaMoments, criteriaView, firstLine } from "./criteria-view.ts";
+import {
+  criteriaMoments,
+  criteriaView,
+  firstLine,
+  isAllInLine,
+} from "./criteria-view.ts";
 import { TaskFile } from "./editor.tsx";
 import { useServices } from "../../shell/services.ts";
 import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
@@ -56,7 +60,7 @@ export function Criteria(props: {
           id={row.id}
           line={<MarkdownLine text={firstLine(row.text)} />}
           text={<Markdown text={row.text} inCard />}
-          whole={firstLine(row.text) === row.text.trim()}
+          whole={isAllInLine(row.text)}
           mark={row.mark}
           under={row.under.length === 0 ? undefined : row.under.join(" · ")}
           found={row.found ? <Markdown text={row.found} inCard /> : undefined}
@@ -99,14 +103,13 @@ export function CriteriaEntry(props: {
   readonly task: TaskData;
   readonly now: string;
 }) {
-  const [open, setOpen] = useState(false);
   const { ask } = useServices();
   const { factory, id } = props.task;
   // Read before the page was drawn, and kept: the line is there because this was answered.
   const { data: evidence } = useQuery(evidenceQuery(ask, factory.id, id));
   if (evidence === null || evidence === undefined) return null;
   return (
-    <CriteriaOpener text={props.entry.text} open={open} onOpenChange={setOpen}>
+    <CriteriaOpener text={props.entry.text}>
       <Criteria
         evidence={evidence}
         now={props.now}

@@ -24,24 +24,24 @@ const onSection = servedSections();
 
 /** What opens in place: its section, a state it is closed in, what is pressed, and its arrow. */
 const IN_PLACE = [
-  ["criteria", "line that opens", ".ofs-acceptance-opener > button"],
+  ["criteria", "line that opens", ".ofs-acceptance-opener button"],
   [
     "pull-checks",
     "a check in each state, and the description",
-    ".ofs-pull-toggle",
+    ".ofs-line-fold-line > button",
   ],
-  [
-    "pull-checks",
-    "old, of another commit, and with some folded",
-    ".ofs-pull-fold > summary",
-  ],
-  ["review-round", "changes requested", ".ofs-round-criteria > summary"],
-  ["stage-open", "closed", ".ofs-stage-opens"],
-  ["stage-body", "a command, and one that waits", ".ofs-body-more > summary"],
+  ["line-fold", "Closed", ".ofs-line-fold-line > button"],
+  ["review-round", "changes requested, closed", ".ofs-round-card button"],
+  ["stage-open", "closed", ".ofs-stage-workers button"],
+  ["stage-body", "a command, and one that waits", ".ofs-body-more button"],
   ["no-person", "Kept closed: folded", ".ofs-noperson-head"],
 ] as const;
 
-const arrowOf = (opener: Locator) => opener.locator(".kit-icon").last();
+/** A list in one line has its arrow first, and the head of the no-person window last. */
+const arrowOf = (opener: Locator, part: string) => {
+  const icons = opener.locator(".kit-icon");
+  return part === ".ofs-noperson-head" ? icons.last() : icons.first();
+};
 
 describe("the arrow of what opens in place", () => {
   it.each(IN_PLACE)(
@@ -51,7 +51,7 @@ describe("the arrow of what opens in place", () => {
         mkdirSync(SHOTS, { recursive: true });
         const drawn = state(page, name);
         const opener = drawn.locator(part).first();
-        const arrow = arrowOf(opener);
+        const arrow = arrowOf(opener, part);
         const shot = (at: string) =>
           inEachScheme(page, async (scheme) => {
             await settled(page);
@@ -85,7 +85,7 @@ describe("the arrow of what opens in place", () => {
       await onSection(
         id,
         async (page) => {
-          const arrow = arrowOf(state(page, name).locator(part).first());
+          const arrow = arrowOf(state(page, name).locator(part).first(), part);
           expect(await pointsOf(arrow)).toBe("right");
           expect(await movesOf(page, `${inState(name, part)}.click()`)).toEqual(
             [],

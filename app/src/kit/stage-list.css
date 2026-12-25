@@ -37,9 +37,8 @@
   gap: var(--ofs-space-1);
 }
 
-/* The same line as a link to the work, and the line of the workers as what opens the stage. */
-.ofs-stage-worked > a,
-.ofs-stage-opens {
+/* The same line as a link to the work. */
+.ofs-stage-worked > a {
   display: flex;
   width: fit-content;
   align-items: center;
@@ -62,49 +61,25 @@
   gap: var(--ofs-space-1);
 }
 
-:is(.ofs-stage-worked > a, .ofs-stage-opens):is(
-  :hover,
-  [data-force="hover"] *
-) {
+.ofs-stage-worked > a:is(:hover, [data-force="hover"] *) {
   color: var(--ofs-ink-700);
 }
 
-:is(.ofs-stage-worked > a, .ofs-stage-opens):focus-visible {
+.ofs-stage-worked > a:focus-visible {
   outline: var(--ofs-focus-ring);
   outline-offset: var(--ofs-focus-offset);
 }
 
-.ofs-stage-opens > .kit-icon:last-of-type {
-  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
+/* What an opened stage says, under its workers: all of its room is its own, and comes with it. */
+.ofs-stage-workers > .ofs-line-fold[data-look="line"]
+  > .ofs-line-fold-body:has(> .ofs-stage-more) {
+  padding: 0;
 }
 
-.ofs-stage-opens[aria-expanded="true"] > .kit-icon:last-of-type {
-  rotate: 90deg;
-}
-
-/* What an opened stage says rises into place under its workers, and leaves faster than it came. */
 .ofs-stage-more {
+  padding: var(--ofs-pad-stage-more);
   margin: 0 0 0 var(--ofs-size-stage-rule);
   border-inline-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
-  animation: ofs-stage-more-in var(--ofs-duration-popup) var(--ofs-ease);
-}
-
-.ofs-stage-more[data-leaving] {
-  animation: ofs-stage-more-out var(--ofs-duration-hover) var(--ofs-ease);
-  animation-fill-mode: forwards;
-}
-
-@keyframes ofs-stage-more-in {
-  from {
-    opacity: 0;
-    translate: 0 var(--ofs-space-2);
-  }
-}
-
-@keyframes ofs-stage-more-out {
-  to {
-    opacity: 0;
-  }
 }
 
 .ofs-stage-worked .kit-icon,
@@ -223,7 +198,7 @@
   color: var(--ofs-ink-500);
 }
 
-.ofs-stage-workers > ul {
+:is(.ofs-stage-workers, .ofs-stage-workers > .ofs-line-fold) > ul {
   margin: 0 0 0 var(--ofs-size-stage-rule);
   padding: 0;
   border-inline-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
@@ -635,4 +610,14 @@ button.ofs-stage-gate-row:is(:hover, [data-force="hover"] *) > .ofs-stage-end {
       (var(--ofs-size-mark-square) + var(--ofs-size-stage-worker-gap))
     );
   }
+}
+
+/* The line takes 24 of the list, and is the 28 a hand must hit. */
+.ofs-stage-workers > .ofs-line-fold > .ofs-line-fold-line {
+  margin-block: calc(var(--ofs-size-nudge) * -1);
+}
+
+/* What opens under the workers stands where they do. */
+.ofs-stage-workers > .ofs-line-fold > .ofs-line-fold-body {
+  padding: 0;
 }

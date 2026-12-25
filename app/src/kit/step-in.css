@@ -3,13 +3,8 @@
 
 /* A card among the rows of what happened: what somebody did to the record from outside. */
 .ofs-step-in {
-  display: flex;
-  padding: var(--ofs-pad-step-in);
-  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
-  border-radius: var(--ofs-radius-lg);
+  min-width: 0;
   margin: var(--ofs-space-1) 0;
-  background: var(--ofs-surface-card);
-  gap: var(--ofs-size-disclosure-gap);
 }
 
 .ofs-step-in-tile {
@@ -24,7 +19,7 @@
   color: var(--ofs-ink-700);
 }
 
-.ofs-step-in[data-good] > .ofs-step-in-tile {
+.ofs-step-in-tile[data-good] {
   background: var(--ofs-status-ok-bg);
   color: var(--ofs-status-ok-ink);
 }
@@ -35,18 +30,19 @@
   stroke-width: var(--ofs-size-icon-line-drawn);
 }
 
-.ofs-step-in-body {
-  min-width: 0;
-  flex: 1;
-}
-
+/* One that has nothing to open: the same line, without an arrow. */
 .ofs-step-in-head {
   display: flex;
-  min-height: var(--ofs-size-stage-tile);
+  box-sizing: border-box;
+  min-height: var(--ofs-size-step-in-head);
   flex-wrap: wrap;
   align-items: center;
-  font: var(--ofs-text-lead);
-  gap: 0 var(--ofs-space-2);
+  padding: var(--ofs-pad-step-in);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-1) var(--ofs-size-disclosure-gap);
   line-height: var(--ofs-line-single);
 }
 
@@ -68,6 +64,19 @@
 
 .ofs-step-in-who > span:last-child {
   min-width: 0;
+}
+
+/* The first of the words that were left, as many as the line has room for, until it is open. */
+.ofs-step-in-first {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1 1 var(--ofs-size-step-in-first);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-line-fold[data-open="true"] .ofs-step-in-first {
+  display: none;
 }
 
 /* Who did it: the first letter of a person's name, or the mark of what is no person. */

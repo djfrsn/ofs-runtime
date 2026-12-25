@@ -128,6 +128,13 @@
   margin: calc(var(--ofs-space-1) * -1 + var(--ofs-border-width)) 0;
 }
 
+/* So is the mark of a pull request: as high as a hand must hit, in a row of the line's height. */
+.ofs-fact-row > dd .ofs-pull-named {
+  margin-block: calc(-1 * var(--ofs-space-2));
+  margin-inline-start: calc(-1 * var(--ofs-space-1));
+  vertical-align: middle;
+}
+
 .ofs-record-page-facts {
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);

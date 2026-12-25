@@ -10,9 +10,26 @@ import {
   PullEntry,
   ShotEntry,
 } from "./artifacts.tsx";
+import type { CheckLook, ShownPull } from "./pull-mark.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
-const URL = "https://github.com/example-org/storefront/pull/132";
+const check = (name: string, look: CheckLook) => ({
+  id: name,
+  name,
+  look,
+  word: look === "ok" ? "Passed" : "Running",
+  time: "18s",
+});
+
+const PULL: ShownPull = {
+  number: 132,
+  state: "running",
+  url: "https://github.com/example-org/storefront/pull/132",
+  title: "Build the search index at night",
+  checks: {
+    list: [check("lint", "ok"), check("build", "ok"), check("test", "run")],
+  },
+};
 const TASK = "/storefront/tasks/t-made01?view=documents&doc=";
 const CHANGED = "/storefront/tasks/t-made01?view=";
 
@@ -34,12 +51,7 @@ const STATES: readonly BenchState[] = [
     draw: () => (
       <ArtifactList foot={WAYS}>
         <ArtifactsHead text="Pull request" count={1} />
-        <PullEntry
-          number={132}
-          title="Build the search index at night"
-          text="Open · 2 of 3 checks passed, 1 running"
-          url={URL}
-        />
+        <PullEntry pull={PULL} note="read 5m ago" />
         <ArtifactsHead text="Documents" count={2} />
         <DocumentEntry
           title="Design: the nightly index"
@@ -158,7 +170,10 @@ const STATES: readonly BenchState[] = [
           </ArtifactWays>
         }
       >
-        <PullEntry number={1320456} title={LONG} text={LONG} url={URL} />
+        <PullEntry
+          pull={{ ...PULL, number: 1_320_456, title: LONG }}
+          note={LONG}
+        />
         <DocumentEntry
           title={`${UNBROKEN}.html`}
           text={LONG}

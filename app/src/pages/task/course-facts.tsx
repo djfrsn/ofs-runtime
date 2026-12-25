@@ -56,7 +56,7 @@ function deliveryFacts(task: TaskData, course: CourseData): FactRow[] {
   if (last.pullRequest !== undefined)
     rows.push({
       label: "CI",
-      value: <ChecksFact task={task} url={last.pullRequest.url} />,
+      value: <ChecksFact task={task} delivery={last.pullRequest} />,
     });
   return rows;
 }

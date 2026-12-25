@@ -2,8 +2,6 @@
 :root {
   /* What a pull request says of itself, and its checks, one a row. */
   --ofs-pad-pull-words: 12px 14px;
-  --ofs-size-pull-words-gap: 10px;
-  --ofs-size-pull-checks-gap: 14px;
   --ofs-pad-pull-check: 10px 0;
   --ofs-size-pull-check-mark: 18px;
   --ofs-size-pull-check-glyph: 12px;
@@ -21,13 +19,6 @@
 
   /* The room of a time: as long as `59m 59s`, so one that counts moves nothing. */
   --ofs-size-pull-check-time: 56px;
-
-  /* A control lower than the hit size is given that size and drawn back by this, so its line keeps its height. */
-  --ofs-pad-pull-toggle: calc(
-      var(--ofs-space-3) +
-      min(0px, calc((1lh - var(--ofs-size-hit)) / 2))
-    )
-    0 min(0px, calc((1lh - var(--ofs-size-hit)) / 2));
 
   /* The mark of a note. */
   --ofs-size-pull-note-icon: 15px;

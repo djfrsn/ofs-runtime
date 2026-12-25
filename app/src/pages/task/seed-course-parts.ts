@@ -120,8 +120,8 @@ export const REVIEWED: Omit<CourseVisitView, "n" | "seq"> = {
   startedAt: minutesAgo(27),
   review: {
     round: 1,
-    tier: "standard",
-    tierReasons: ["the change touches the search index"],
+    tier: "medium",
+    tierReasons: ["no rule matched: the factory default is medium"],
     reviewer: {
       adapter: "codex",
       model: "gpt-terra",

@@ -22,6 +22,7 @@ import {
   ListEnd,
   MiddleEnd,
 } from "../../kit/activity-live.tsx";
+import { scrollerOf } from "../../kit/scroller.ts";
 import { useServices } from "../../shell/services.ts";
 import {
   type ActivityData,
@@ -69,13 +70,6 @@ function useOpened(reading: boolean) {
     [],
   );
   return { ...state, onOpen, onRead };
-}
-
-/** The part of the page that scrolls and has the element in it. */
-function scrollerOf(element: HTMLElement): Element | null {
-  for (let at = element.parentElement; at !== null; at = at.parentElement)
-    if (/auto|scroll/.test(getComputedStyle(at).overflowY)) return at;
-  return document.scrollingElement;
 }
 
 /**

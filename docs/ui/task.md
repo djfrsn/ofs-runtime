@@ -56,7 +56,7 @@ On the left, from top to bottom:
   what was done, who did it, when, and the words they left. A take, a push, a merge, a rerun, a change
   of the machine's config, a change in the worktree and a note come from `ofs take` and `ofs note`; a
   retry and a cancel from their commands. A delegate reads "by foreman-bot for sam" where the log has
-  the person. A resolved task ends with **Marked resolved** (the commit and the note), or with **Found
+  the person. It is one line with the first of the words, and opens to all of them. A resolved task ends with **Marked resolved** (the commit and the note), or with **Found
   the work on** the branch when the runner found it, and by what. Only what somebody recorded is here:
   the factory does not notice a push, a merge or a rerun by itself. The words are drawn as plain text,
   and long ones scroll in the card.
@@ -419,15 +419,15 @@ whom, and what answers at gates did to single criteria.
   after that gate's row, and "Criteria changed at gate ship: added 1, changed 1, removed 1" after a
   gate whose answer changed them. The lines are found by what the log says (the proposal's time, the
   gate and time of each answer), not by the name of a stage. Opening one moves nothing over it; the
-  card rises in 160 ms and leaves in 120.
+  card rises in 160 ms.
 - **The card** (there, and in the **Evidence** view): the head counts what is met ("5 of 7 met"),
   and each criterion that was judged is a row of its own, a mark and its first line, cut where it has
   no room. A row opens to the whole criterion, the sentence of the review, and the files and lines
-  the review named, each a link that opens the file at that line
+  the review named, each a link that opens the file at that line where the server can open it
   ([A file in the editor](#a-file-in-the-editor)). What is **Not met**, and then what is **Not
   proven** (`shown: false`: nothing shows it either way), stands first and is open; the others are
-  closed. A criterion of more than one line has its whole text in the opened row, and "Proof" over
-  what the review found. A review of before places were recorded is shown as it was written, without
+  closed. A criterion of more than one line, or with a link in it, has its whole text in the opened
+  row, and "Proof" over what the review found. A review of before places were recorded is shown as it was written, without
   links. The id of a criterion is not on the card: it is the title of the row, under the pointer.
 - **Before a review** the head says "Not reviewed yet", or "Not reviewed since they changed" of a
   list that changed after the last one; each criterion stands there whole, and nothing opens. So do
@@ -529,7 +529,7 @@ opens in the place of the timeline, as a document does, with **Back to task** ov
 **Commits** is a card with a row for each commit the runtime made, oldest first: its short id, the
 stage it was made in as a link to that visit (`?stage=<n>`; "visit 2" from the second visit on), how
 many files it changed and how long ago, and **On the forge** where the commit has an address there.
-A row opens to the files of the commit: at most 50 of them, which is what the event holds, then "and
+The card comes closed, as every list of the page does: its line says how many there are. A row opens to the files of the commit: at most 50 of them, which is what the event holds, then "and
 N more". `GET /api/task/<id>/commits` answers them from the task's own log (`workspace.committed`),
 and asks nothing outside this machine. A commit has an address once the log holds a later push of
 its repository to github.com (`deliver.pushed`): a commit made since the last push is not on the
@@ -640,8 +640,9 @@ be the good end, so the choice is left open.
 ## A file in the editor
 
 The file of a review's finding, each place that shows a criterion and each row of **Files changed**
-is a link that opens that file of the task's workspace in VS Code, the first two at their line. The page stays where it is. The page asks
-the server (`GET /api/task/<id>/editor/open?file=…&line=…`), and the server hands
+is a link where the server can open that file of the task's workspace in VS Code; what stands there
+where it cannot is said below. The first two open at their line. The page stays where it is. The page
+asks the server (`GET /api/task/<id>/editor/open?file=…&line=…`), and the server hands
 `vscode://file/<path>:<line>` to the system's opener (`open`, `xdg-open`, `start`); its answer is
 empty, so the page never learns the path. When it did not work, a toast says why. There is nothing
 to configure.
@@ -702,10 +703,15 @@ did (`src/ui/server/api/course-types.ts`); it is read before the page is drawn. 
   what merged, push, open or update the pull request, a failed step with its reason), and
   the pull request's card ([below](#the-pull-request-live)). A conflict shows the failed merge with its
   files and the card "Sent back to <worker> at <stage>".
-- **A review** is the runtime's own review: adapter and model, the verdict, each finding with its
-  file and line, its severity and what it blocks (a note that blocks nothing says no more), the risk
-  tier, the criteria, and where it was posted on the pull request or why that failed. From the second review on a line says "Review round N". A skipped review says
-  why.
+- **A review** is the runtime's own review, on [one line](#one-line-for-each-list): the verdict, the
+  risk of the change as [three bars](#the-risk-of-a-change), who reviewed it (the agent's logo and
+  the model's everyday name, here and on no finding), how many findings block and how many there
+  are. Opened, it has a line for each finding (**Blocks** or its severity, its first sentence, the
+  file and line), of which those that block are open, the criteria, how far the reviewer is from the
+  author, and where it was posted on the pull request or why that failed. A finding of a review that
+  does not say what it blocks is counted, and called no blocker. From the second review on a line
+  says "Review round N". A review that was skipped because the risk is low has no card: the bars
+  stand on the row of its stage. One whose log names no level says why it was skipped.
 - **A command that ran once** says no more than its time when it succeeded, and that only from a second
   on: the check mark of its row says the rest. One that failed says its exit code and what the stage
   makes of it.
@@ -726,35 +732,78 @@ review, with no person's initial.
 
 ### The pull request, live
 
-The card of the last delivery to a pull request shows it as the forge has it: title, state, folded
-description, and a row for each check with its state and its time. The facts "Pull request" and
-"CI" and the tab **Artifacts** say the same in a line. Who reads it, when, and as whom:
+The card of the last delivery to a pull request shows it as the forge has it: its mark with its
+number and state, its title, and a line each for the description and for the checks, which says how
+many passed and names one that failed, and opens to a row for each check with its state and its
+time. The mark, the ring and the count are those of the lists of tasks, here, in the facts "Pull
+request" and "CI" and in the tab **Artifacts**. Who reads it, when, and as whom:
 [The one read of the forge](../ui.md#the-one-read-of-the-forge). The card of an earlier delivery
-keeps what the log says of it.
+has the mark and no checks.
 
 - **Order.** The required ones first, a failed one of them on top; then the others, a failed one of
   those first. What passed beyond 15 rows and what was skipped are folded into a count. A skipped check is
-  in no "2 of 3 passed". One that has not reported is **Pending**. A job that ran again counts once, by its newest attempt.
-- **Age.** The heading names the commit the checks are of and says how long ago they were read. A
+  in no "2/3". One that has not reported is **Pending**. A job that ran again counts once, by its newest attempt.
+- **Age.** The line of the checks names the commit the checks are of and says how long ago they were read. A
   running check's time counts on in its place; a screen reader hears the count of checks when it
   changes and no seconds.
 - **Another commit.** When the task has pushed a newer commit than the forge answers for, the card
   names both and shows no check. When the newest commit is one the task did not push, its checks are
   shown, and the card says whose they are.
-- **A read that failed.** What was read last stays, with its age and the reason, and no time counts
-  on. With nothing read before, the card says why there is none. Nothing that was not read is called
+- **A read that failed.** What was read last stays, with its age and "not up to date" on the line and
+  the reason in it, and no time counts on. What was under way when it was read is counted as not
+  read, here and where a reading is only old. With nothing read before, the card says why there is none. Nothing that was not read is called
   passed.
 - **Landed.** The forge calls a pull request merged that a direct landing landed, and the card says
   so. Where the forge calls it closed all the same
   ([delivery.md](../delivery.md#landing-on-the-factorys-own-check)), the log knows that it landed,
-  and the card says "Landed" with the commit. The commit it landed as is the task's own, also when
+  so its mark says "Merged" and the opened checks say how it landed, with the commit. The commit it landed as is the task's own, also when
   the pull request's branch was moved to it. The pull request's own checks of
   that commit, which are skipped as a rule, are left out where it has others.
 
 What differs from the board `RunDelivery`: the order (the board has the checks as they are declared),
-the commit and the age at the end of the heading, and the words after a check's name, which are the
+the commit and the age at the end of the line, and the words after a check's name, which are the
 step a running or failed job is at or the workflow it is of; the board shows the job's command and a
 count of its tests, which the forge does not give.
+
+### One line for each list
+
+The checks, the description, a review, its findings and criteria, a stage's workers, the runs of a
+step, the criteria in what happened, a note or another step-in, the sections of a visit and the
+commits fold in one way (`LineFold`). The closed line says what is inside. The whole line opens and
+closes it, so do Enter and Space, and a link on it leads where it says. Its arrow points right while
+it is closed and down while it is open. All are closed when the page opens, but the stage an address
+names; an opened review has the findings that block open. What is open and higher than 360 px has a
+strip at its end that closes it: what stands under it stays where it is on the screen, and the focus
+goes back to the line. Not folded so: the card of the [guarantees](#the-guarantees), which opens
+itself when one is broken, a criterion in [their card](#the-acceptance-criteria), the output of a
+proof in the Evidence view, the rows of the activity, and a [message](#a-message-to-a-worker) and
+the note of an answer, which are open while they are the newest entry and close when something newer
+comes.
+
+### The risk of a change
+
+Three bars say the level the runtime gave the change ([review.md](../review.md)): one for low, two
+for medium, three for high. They have no word beside them; a screen reader hears "High risk"
+and the same words as follow. Under the pointer or with the focus they say who reviews a change of that level and what gave this change
+the level: the rule that matched, by the file or the size it saw, whoever started the task, an agent
+that raised it, or that no rule names its files. A reason the page does not know is shown as the log
+has it. A level the page does not know has no bars.
+
+### The name of a model
+
+The page calls a model by its everyday name, made from its id by one rule
+(`app/src/kit/model-name.ts`): `claude-sonnet-5-5` is "Sonnet 5.5", `gpt-5.6-luna` is
+"GPT-5.6 Luna", `kimi-k3` is "Kimi K3". The rule names the families it knows; an id of any other
+stays as it is.
+
+### What these brought to the kit
+
+| Part | For | Not for |
+| --- | --- | --- |
+| `LineFold` | A list, or one thing with more to say, as a line that says what is in it and opens it: a `card` by itself, a `row` of one, or a quiet `line` in a text. `FoldEnd` stands at the end of the line, `FoldFail` is what is wrong | A block of the activity's middle: `Middle`. An act: that is a `Button` |
+| `RiskMark` | The risk of a change as one, two or three bars, with what it means and why on hover and focus | A state: that has its word, `Pill` |
+| `RanOn`, `ModelName` | Which agent and which model did something: the agent's logo, which names it, and the model's everyday name; or the name alone | A list of agents or of models to choose from: `AgentMark`, `ModelMark` |
+| `ChecksCount` | The ring and the count of the checks on a line that opens to them | Checks that nothing on the page lists: `PullTally` |
 
 ## A stage in depth
 
@@ -766,7 +815,7 @@ count of its tests, which the forge does not give.
   `?stage=<n>`, `n` being the visit's place among the task's visits. It has a card of what the visit
   came to (the checks run by run with their output, the requests that were denied, a shell command in the colours of its words, the commits, the
   turns with their prompt and reply, who reviewed it and why), every section shut with its count and
-  a word beside it ("2 failed", "passed · 2 failed before", "all allowed", "3 denied"), and the
+  a word beside it ("npm test failed", "passed · 2 failed before", "all allowed", "3 denied"), and the
   activity. The number of the visit stands in its head, among its facts and in **Stages in this task**
   only close to the most the stage may have: in the last visit it allows and the one before it. A
   step that no agent worked in has no cost. The activity comes first while the visit runs and under

@@ -56,6 +56,8 @@ async function open(state: string, says?: Ask) {
   // The page's own code is loaded in real time, which no fake timer passes.
   await act(() => import("./task.tsx"));
   await pass(500);
+  const line = screen.queryByRole("button", { name: "CI checks" });
+  if (line !== null) fireEvent.click(line);
   expect(forge.reads).toBeGreaterThan(0);
   forge.reads = 0;
   return forge;
@@ -111,8 +113,12 @@ test("a reading from minutes ago is on the page at once, and the new one takes i
   expect(forge.reads).toBe(0);
 });
 
+const unfoldFiles = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Files changed" }));
+
 test("the files are said to be read until the forge has answered, and are never the commits' for a moment", async () => {
   const forge = await open("changes-files");
+  unfoldFiles();
   expect(main()).toContain("against its target");
   cleanup();
   const logged = seededServer("task/pull-logged");
@@ -121,6 +127,7 @@ test("the files are said to be read until the forge has answered, and are never 
   expect(main()).toContain("Reading what the pull request changes.");
   later.says = forge.says;
   await pass(250);
+  unfoldFiles();
   expect(main()).toContain("against its target");
 });
 
@@ -164,7 +171,7 @@ test("a running check's time counts on each second, and a screen reader is not t
   const time = document.querySelector(".ofs-pull-check-time");
   expect(time?.closest("[role=status], [aria-live]")).toBeNull();
   expect(screen.getAllByRole("status").map((one) => one.textContent)).toContain(
-    "2 of 3 passed · GitHub Actions",
+    "2/3 checks passed",
   );
 });
 
@@ -173,7 +180,7 @@ test("when the control room's server stops answering, what was read stays and sa
   forge.down = true;
   await pass(14_000);
   expect(checks()).toContain("the control room's server did not answer");
-  expect(checks()).toContain("2 of 3 passed");
+  expect(checks()).toContain("2/3 checks passed");
   forge.down = false;
   await pass(12_000);
   expect(checks()).not.toContain("did not answer");
@@ -183,7 +190,7 @@ test("a card that is drawn long after the answer came says the age of the readin
   const readAt = "2026-01-15T10:41:56.000Z";
   render(
     <PullLive
-      number={132}
+      pull={{ number: 132, state: "open" }}
       live={{
         answered: {
           now: Date.parse("2026-01-15T10:42:00.000Z"),

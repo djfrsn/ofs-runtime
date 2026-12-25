@@ -1,0 +1,203 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/line-fold.css";
+
+.ofs-line-fold {
+  min-width: 0;
+}
+
+.ofs-line-fold[data-look="card"] {
+  overflow: hidden;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-line-fold-line {
+  display: flex;
+  min-height: var(--ofs-size-hit);
+  flex-wrap: wrap;
+  align-items: center;
+  border-radius: var(--ofs-radius-sm);
+  color: var(--ofs-ink-900);
+  cursor: pointer;
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-1) var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-line-fold[data-look="card"] > .ofs-line-fold-line {
+  box-sizing: border-box;
+  min-height: var(--ofs-size-line-fold-card);
+  padding: var(--ofs-pad-line-fold-card);
+  border-radius: var(--ofs-radius-xl);
+}
+
+.ofs-line-fold[data-look="row"] > .ofs-line-fold-line {
+  box-sizing: border-box;
+  min-height: var(--ofs-size-line-fold-row);
+  padding: var(--ofs-pad-line-fold-row);
+}
+
+.ofs-line-fold[data-look="line"] > .ofs-line-fold-line {
+  width: fit-content;
+  max-width: 100%;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-line-fold[data-look="line"]
+  > .ofs-line-fold-line:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-line-fold-line > :is(h2, h3) {
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+
+.ofs-line-fold-line button[aria-expanded] {
+  display: flex;
+  min-width: 0;
+  min-height: var(--ofs-size-hit);
+  max-width: 100%;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: inherit;
+  font: inherit;
+  gap: var(--ofs-space-2);
+  text-align: start;
+}
+
+/* The ring is around the whole line: all of it is what is pressed. */
+.ofs-line-fold-line button[aria-expanded]:focus-visible {
+  outline: none;
+}
+
+.ofs-line-fold-line:has(button[aria-expanded]:focus-visible),
+[data-force="focus"] .ofs-line-fold-line {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-line-fold-line button[aria-disabled="true"] {
+  color: var(--ofs-ink-disabled);
+  cursor: default;
+}
+
+.ofs-line-fold-line button[aria-expanded] > .kit-icon:first-child {
+  width: var(--ofs-size-line-fold-icon);
+  height: var(--ofs-size-line-fold-icon);
+  flex: none;
+  color: var(--ofs-ink-500);
+  stroke-width: var(--ofs-size-line-fold-icon-line);
+  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+/* No fill under the pointer: green and red are not readable as text on one. The arrow says it. */
+.ofs-line-fold-line:is(:hover, [data-force="hover"] *) button[aria-expanded]
+  > .kit-icon:first-child {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-line-fold-line button[aria-expanded="true"] > .kit-icon:first-child {
+  rotate: 90deg;
+}
+
+.ofs-line-fold-title {
+  min-width: 0;
+  font-weight: var(--ofs-text-card-title-weight);
+  overflow-wrap: anywhere;
+}
+
+.ofs-line-fold[data-look="line"] > .ofs-line-fold-line .ofs-line-fold-title {
+  font-weight: var(--ofs-text-label-weight);
+}
+
+.ofs-line-fold-title[data-mono] {
+  font: var(--ofs-text-mono-note);
+  line-height: var(--ofs-line-single);
+}
+
+/* A title that is a sentence has what the rest of the line leaves, and is whole once it is open. */
+.ofs-line-fold[data-cut] > .ofs-line-fold-line > button {
+  flex: 1 1 var(--ofs-size-line-fold-title);
+}
+
+.ofs-line-fold[data-cut] > .ofs-line-fold-line > .ofs-line-fold-says {
+  flex: 0 1 auto;
+}
+
+.ofs-line-fold[data-cut] > .ofs-line-fold-line .ofs-line-fold-title {
+  font-weight: inherit;
+}
+
+.ofs-line-fold[data-cut][data-open="false"]
+  > .ofs-line-fold-line
+  .ofs-line-fold-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-line-fold-says {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  gap: var(--ofs-space-1) var(--ofs-size-disclosure-gap);
+  line-height: var(--ofs-line-single);
+  overflow-wrap: anywhere;
+}
+
+/* With less room than its longest word it goes under the title. */
+.ofs-line-fold:not([data-cut]) > .ofs-line-fold-line > .ofs-line-fold-says {
+  flex-basis: fit-content;
+}
+
+.ofs-line-fold-end {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-inline-start: auto;
+  gap: var(--ofs-space-1) var(--ofs-size-disclosure-gap);
+}
+
+.ofs-line-fold-fail {
+  min-width: 0;
+  color: var(--ofs-status-fail-ink);
+}
+
+.ofs-line-fold[data-look="card"] > .ofs-line-fold-body {
+  padding: var(--ofs-pad-line-fold-card-body);
+  border-block-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
+}
+
+.ofs-line-fold[data-look="row"] > .ofs-line-fold-body {
+  padding: var(--ofs-pad-line-fold-row-body);
+}
+
+.ofs-line-fold[data-look="line"] > .ofs-line-fold-body {
+  padding: var(--ofs-pad-line-fold-line-body);
+}
+
+.ofs-line-fold-body[data-opened] {
+  animation: ofs-line-fold-in var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+@keyframes ofs-line-fold-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--ofs-space-2);
+  }
+}

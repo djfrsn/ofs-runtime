@@ -69,21 +69,21 @@ test.each([
   ["delivered", "Pushed to the task's own branch, now at 7c2e9a1"],
   ["delivered", "Open pull request #132"],
   ["delivered", "example-org/storefront · ofs/t-pull1 → main"],
-  ["delivered", "CI checks on #1322 of 3 passed · GitHub Actions"],
+  ["delivered", "CI checks2/3 checks passed7c2e9a1 · read 4s ago"],
   ["delivery-failed", "DeliverruntimeDelivery failed"],
   ["conflict", "Conflict in 2 files: src/search/index.ts, src/search/swap.ts"],
   ["conflict", "Sent back to implement-worker at Implement"],
   ["conflict", "Review round 2"],
-  ["review-loop", "ReviewChanges requested · 2 findings"],
-  ["review-loop", "onsrc/jobs/index.ts:42majorblocks merge"],
-  ["review-loop", "Reviewchanges requested2 findings"],
+  ["review-loop", "ReviewChanges requested · 3 findings"],
+  ["review-loop", "ReviewChanges requestedGPT-5.6 Luna1 blocker3 findings"],
+  ["delivered", "ReviewApprovedgpt-terra0 findings"],
   ["review-loop", "Review skipped"],
   ["landing", "landing: in the merge queue"],
   ["landing", "Runs again in1m "],
   ["landing", "No agent is running. Waiting costs nothing."],
   ["command-ran", "Unit testsruntime38s"],
   // Beside what happened: the facts the course gives.
-  ["delivered", "Target branchmain @ b0b4634CI2 of 3 passed · 1 running"],
+  ["delivered", "Target branchmain @ b0b4634CI2/3 checks passed"],
   ["conflict", "MergeConflict resolved"],
   ["review-loop", "Review round3"],
   ["landing", "Runs againin 1m · every 2m"],
@@ -126,7 +126,7 @@ test("each review of several has its line before the rows of its visit, and its 
   expect(rows.slice(first, first + 5)).toEqual([
     "round review",
     "worked",
-    "stage review: Changes requested · 2 findings",
+    "stage review: Changes requested · 3 findings",
     "workers",
     "course review",
   ]);
@@ -171,7 +171,7 @@ test("the words of a delivery, a review and a command", () => {
     visit.review ? [reviewWords(visit.review)] : [],
   );
   expect(reviews).toEqual([
-    "Changes requested · 2 findings",
+    "Changes requested · 3 findings",
     "Approved · 0 findings",
     "Review skipped",
   ]);

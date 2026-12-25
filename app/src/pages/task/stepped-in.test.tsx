@@ -1,5 +1,11 @@
 /** What the page of a task says when somebody stepped into it from outside the factory. */
-import { act, cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
@@ -54,7 +60,7 @@ test.each([
   ["step-in-note", "Stepped inNone · 1 note"],
   [
     "finished-by-hand",
-    "Took the work overSby sam · 8m agoMoved it to sam/search-index in example-org/storefront, at commit 9f2c1d7.",
+    "Moved it to sam/search-index in example-org/storefront, at commit 9f2c1d7.",
   ],
   ["finished-by-hand", "Finished by hand ·9c41e7a"],
   [
@@ -78,7 +84,23 @@ test.each([
   ["step-in-long", "These are its first words"],
 ])("%s says: %s", async (state, words) => {
   await open(state);
+  for (const line of document.querySelectorAll(".ofs-step-in button"))
+    fireEvent.click(line);
   expect(main()).toContain(words);
+});
+
+test("a note is one line with who left it, when and its first words, and opens to all of them", async () => {
+  await open("step-in-note");
+  const note = screen.getByRole("button", { name: "Note" });
+  expect(note.getAttribute("aria-expanded")).toBe("false");
+  expect(document.querySelector(".ofs-step-in-words")).toBeNull();
+  expect(note.closest("li")?.textContent).toContain(
+    "by release-desk · 10m agoTried it on a copy",
+  );
+  fireEvent.click(note);
+  expect(document.querySelector(".ofs-step-in-words")?.textContent).toContain(
+    "Tried it on a copy",
+  );
 });
 
 test("a step-in stands at its time: before the end, or after it", () => {

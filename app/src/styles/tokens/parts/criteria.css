@@ -14,7 +14,5 @@
   /* What stands before the line, in the middle of its first letters. */
   --ofs-size-criteria-drop: 2px;
   --ofs-size-criteria-arrow-drop: 3px;
-  --ofs-pad-criteria-opener: 4px 0 4px 2px;
-  --ofs-pad-criteria-opened: 6px 0 8px;
   --ofs-pad-criteria-flag: 2px 8px;
 }

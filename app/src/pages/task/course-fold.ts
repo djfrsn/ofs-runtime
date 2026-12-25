@@ -7,6 +7,7 @@
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import type { CourseVisitData, ReviewData } from "./depth-reads.ts";
 import type { TaskData } from "./reads.ts";
+import { riskOf } from "./risk-words.ts";
 import type { Entry } from "./rows.ts";
 import { ago } from "./words.ts";
 
@@ -107,7 +108,10 @@ function withCourse(
       ? reviewWords(visit.review)
       : undefined;
   const again = /^Visit \d+ · /.exec(entry.words)?.[0] ?? "";
-  return said === undefined ? entry : { ...entry, words: again + said };
+  if (said === undefined) return entry;
+  const risk =
+    visit.review?.skipped === undefined ? undefined : riskOf(visit.review);
+  return { ...entry, words: again + said, ...(risk && { risk }) };
 }
 
 /** The visits of the course by their number, and the last row of each, after which its course stands. */

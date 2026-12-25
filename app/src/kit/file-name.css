@@ -11,6 +11,11 @@
   transition: text-decoration-color var(--ofs-duration-hover) var(--ofs-ease);
 }
 
+/* What a press does, said after an identifier: words, so in the type of words. */
+.ofs-file-way-says {
+  font-family: var(--ofs-font-sans);
+}
+
 /* It makes the line it stands in no higher. */
 .ofs-file-way > .kit-icon {
   width: var(--ofs-size-icon-small);

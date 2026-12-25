@@ -1,9 +1,10 @@
 /**
  * What somebody did to a record from outside, as a card among the rows of what happened
- * (`StageList`): what it was, who did it and when, and the words they left. Every text is drawn as
+ * (`StageList`): what it was, who did it and when, and, opened, the words they left. Every text is drawn as
  * plain text: it comes from a log anybody may have written to.
  */
 import type { ReactNode } from "react";
+import { LineFold } from "./line-fold.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./step-in.css";
 
@@ -78,27 +79,47 @@ export const StepInLine = (props: {
   readonly when: string;
   /** The whole time, for the title of `when`. */
   readonly at?: string;
+  /** The words that were left, of which the closed line has the first. */
+  readonly first?: string | undefined;
+  /** What the line opens to. Without it there is nothing to open. */
   readonly children?: ReactNode;
 }) => {
-  const { icon, title, good, pill, who, when, at, children } = props;
-  return (
-    <li className="ofs-step-in" data-good={good === true ? true : undefined}>
-      <span className="ofs-step-in-tile">
-        <RecordIcon name={icon} />
+  const { icon, title, good, pill, who, when, at, first, children } = props;
+  const tile = (
+    <span
+      className="ofs-step-in-tile"
+      data-good={good === true ? true : undefined}
+    >
+      <RecordIcon name={icon} />
+    </span>
+  );
+  const says = (
+    <>
+      {pill}
+      <span className="ofs-step-in-who">
+        <Face kind={who.kind} name={who.words} />
+        <span title={at}>
+          by {who.words} · {when}
+        </span>
       </span>
-      <div className="ofs-step-in-body">
+      {first !== undefined && (
+        <span className="ofs-step-in-first">{first}</span>
+      )}
+    </>
+  );
+  return (
+    <li className="ofs-step-in">
+      {children === undefined ? (
         <div className="ofs-step-in-head">
+          {tile}
           <b>{title}</b>
-          {pill}
-          <span className="ofs-step-in-who">
-            <Face kind={who.kind} name={who.words} />
-            <span title={at}>
-              by {who.words} · {when}
-            </span>
-          </span>
+          {says}
         </div>
-        {children}
-      </div>
+      ) : (
+        <LineFold look="card" lead={tile} title={title} says={says}>
+          {children}
+        </LineFold>
+      )}
     </li>
   );
 };

@@ -1,5 +1,4 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
-import { useHeld } from "../workbench/bench.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import {
   StageList,
@@ -17,7 +16,7 @@ import {
 
 const glance = (late: "there" | "waiting" | "none") => (
   <StageGlance>
-    <GlanceLine text="Ran on claude-code · opus · visit 1 of 4" />
+    <GlanceLine text="Ran on claude-code · Opus 5.6 · visit 1 of 4" />
     <GlanceLine
       mark="ok"
       code="npm test"
@@ -51,7 +50,6 @@ const glance = (late: "there" | "waiting" | "none") => (
 );
 
 function Opens(props: { surface: string; open: boolean }) {
-  const [open, setOpen] = useHeld(props.open);
   return (
     <StageList label={`A stage that opens, on ${props.surface}`}>
       <WorkedFor text="Worked for 21m 5s" to="#stage" />
@@ -59,8 +57,7 @@ function Opens(props: { surface: string; open: boolean }) {
       <StageWorkers
         text="Launched 1 worker"
         more={glance("there")}
-        open={open}
-        onOpenChange={setOpen}
+        open={props.open}
       >
         <WorkerLine
           name="lifecycle-worker"

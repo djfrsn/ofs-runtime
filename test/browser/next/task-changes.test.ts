@@ -32,8 +32,21 @@ const STATES: [state: string, words: RegExp][] = [
   ["changes-none", /This task has no commit\./],
 ];
 
+/** The card comes as one closed line, and is opened here; one with nothing in it has no such line. */
 const opened = async (page: Page, words: RegExp, width = 1332) => {
   await page.setViewportSize({ width, height: 2600 });
+  await page.locator(".ofs-commits").waitFor();
+  await page
+    .getByText(/^Reading (?:the task|what)/)
+    .waitFor({ state: "detached" });
+  const line = page.locator(
+    ".ofs-commits > .ofs-line-fold > .ofs-line-fold-line button",
+  );
+  if ((await line.count()) > 0) {
+    expect(await line.getAttribute("aria-expanded")).toBe("false");
+    // By its key and not by a press: what is focused after it is in sight, and says its words.
+    await line.press("Enter");
+  }
   await expect
     .poll(() => page.locator(".ofs-commits").innerText(), { timeout: 10_000 })
     .toMatch(words);
@@ -94,10 +107,11 @@ describe("the card of the files a task changed", () => {
   it("the design's sizes: the head, a row and its mark, and the colours of the lines", async () => {
     await on("/workbench/shell?state=task/changes-files", async (page) => {
       await opened(page, /5 files/);
-      const [head] = await boxesOf(page, ".ofs-commits-head");
-      // 12px over and under a line of 13.5px, and the line under it.
-      expect(head?.height).toBeGreaterThanOrEqual(40);
-      expect(head?.height).toBeLessThanOrEqual(42);
+      const [head] = await boxesOf(
+        page,
+        ".ofs-commits > .ofs-line-fold > .ofs-line-fold-line",
+      );
+      expect(head?.height).toBe(50);
       const rows = await boxesOf(page, ".ofs-commits-row");
       expect(rows).toHaveLength(5);
       // 8px over and under a line of 12.5px; from the second on, the line over it.
@@ -108,7 +122,7 @@ describe("the card of the files a task changed", () => {
       expect(marks.map(({ width, height }) => [width, height])).toEqual(
         Array.from({ length: 5 }, () => [14, 14]),
       );
-      const card = page.locator(".ofs-commits");
+      const card = page.locator(".ofs-commits > .ofs-line-fold");
       expect(await style(card, "border-radius")).toBe("12px");
       const path = page.locator(".ofs-commits-path").first();
       expect(await style(path, "font-size")).toBe("12px");

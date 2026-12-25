@@ -1,60 +1,70 @@
 /**
  * What a pull request says of itself and how its checks stand, in the card of the pull request:
- * its description, folded, then a heading that counts, a row for each check, and what is folded
- * away. A row's time stands in a room of its own, so one that counts on moves nothing beside it.
+ * each is one line that opens (`line-fold.tsx`), the checks to a row for each. A row's time stands
+ * in a room of its own, so one that counts on moves nothing beside it.
  */
-import { type ReactNode, useId, useState } from "react";
+import type { ReactNode } from "react";
+import { FoldEnd, LineFold } from "./line-fold.tsx";
 import { addressOf } from "./place.ts";
 import "./pull-checks.css";
 import { RecordIcon } from "./record-icon.tsx";
 
 /** The description, folded until it is asked for. Without `children` it was not read yet. */
-export function PullWords(props: { readonly children?: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  const read = props.children !== undefined;
-  const shown = open && read;
-  return (
-    <>
-      <button
-        type="button"
-        className="ofs-pull-toggle"
-        aria-expanded={shown}
-        aria-controls={shown ? id : undefined}
-        aria-disabled={read ? undefined : "true"}
-        onClick={() => setOpen(!open)}
-      >
-        {shown ? "Hide" : "Show"} PR description
-        <RecordIcon name="more" />
-      </button>
-      {shown && (
-        <div id={id} className="ofs-pull-words">
-          {props.children}
-        </div>
-      )}
-    </>
-  );
-}
+export const PullWords = (props: { readonly children?: ReactNode }) => (
+  <LineFold
+    look="line"
+    title="PR description"
+    waits={props.children === undefined}
+  >
+    <div className="ofs-pull-words">{props.children}</div>
+  </LineFold>
+);
 
-/** The checks: what they are of, how many passed, how old that is, and the rows. */
+/** The checks: how many passed, which failed, how old that is, and, opened, the rows. */
 export const PullChecks = (props: {
-  readonly title: string;
-  /** How they stand, in few words. A screen reader is told when it changes. */
-  readonly tally: string;
+  /** How they stand: the ring with its count, or a word. A screen reader is told when it changes. */
+  readonly tally: ReactNode;
+  /** The names of those that failed. */
+  readonly failed?: readonly string[];
   /** The commit they are of and when they were read, at the end of the line. */
   readonly age?: ReactNode;
+  /** Open at first, for the workbench. */
+  readonly open?: boolean;
   readonly children?: ReactNode;
-}) => (
-  <div className="ofs-pull-checks">
-    <p className="ofs-pull-checks-head">
-      <b>{props.title}</b>
-      <span role="status">{props.tally}</span>
-      {props.age !== undefined && (
-        <span className="ofs-pull-checks-age">{props.age}</span>
-      )}
-    </p>
-    {props.children}
-  </div>
+}) => {
+  const [first, ...more] = props.failed ?? [];
+  return (
+    <div className="ofs-pull-checks">
+      <LineFold
+        title="CI checks"
+        open={props.open === true}
+        says={
+          <>
+            <span role="status">{props.tally}</span>
+            {first !== undefined && (
+              <span className="ofs-pull-checks-failed">
+                <code title={first}>{first}</code>
+                {more.length > 0 && <span> and {more.length} more</span>}
+                <span className="kit-spoken"> failed</span>
+              </span>
+            )}
+            {props.age !== undefined && (
+              <FoldEnd>
+                <span className="ofs-pull-checks-age">{props.age}</span>
+              </FoldEnd>
+            )}
+          </>
+        }
+      >
+        {props.children}
+      </LineFold>
+    </div>
+  );
+};
+
+/** Above the rows: what the count does not say of them. */
+export const PullOthers = (props: { readonly text: string }) => (
+  <p className="ofs-pull-others">{props.text}</p>
 );
 
 /** What a reader must know of the checks before the rows: that they are old, or of another commit. */
@@ -136,18 +146,4 @@ export const PullCheckRows = (props: {
       </li>
     ))}
   </ul>
-);
-
-/** Checks that need no look, folded into their count. */
-export const PullFold = (props: {
-  readonly text: string;
-  readonly children: ReactNode;
-}) => (
-  <details className="ofs-pull-fold">
-    <summary>
-      {props.text}
-      <RecordIcon name="more" />
-    </summary>
-    {props.children}
-  </details>
 );

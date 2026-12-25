@@ -30,13 +30,20 @@ afterEach(() => {
 
 const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-async function open(state: string) {
+/** The page in a state; `answer` may take the place of what its server answers. */
+async function open(
+  state: string,
+  answer: (path: string, reply: Response) => Promise<Response> = async (
+    _path,
+    reply,
+  ) => reply,
+) {
   const server = seededServer(`task/${state}`);
   if (server === undefined) throw new Error(`no state ${state}`);
   const asked: string[] = [];
-  const ask = (path: string) => {
+  const ask = async (path: string) => {
     asked.push(path);
-    return server.services.ask(path);
+    return answer(path, await server.services.ask(path));
   };
   render(<Shell services={{ ...server.services, ask }} />);
   // The page's own code is loaded in real time, which no fake timer passes.
@@ -271,6 +278,31 @@ test("an opened criterion has all its words, the sentence, and links that open e
     0,
   );
 });
+
+test.each([
+  ["[the notes](https://example.com/notes)", "the notes"],
+  ["<https://example.com/notes>", "https://example.com/notes"],
+])(
+  "a criterion of one line with the link %s has it in the opened row, which its line cannot hold",
+  async (link, words) => {
+    const text = `Given ${link}, when the job has ended, then a search finds each.`;
+    await open("evidence-met", async (path, reply) => {
+      if (!path.endsWith("/evidence")) return reply;
+      const said = await reply.json();
+      return Response.json({
+        ...said,
+        criteria: [{ ...said.criteria[0], text }],
+      });
+    });
+    const [row] = criteriaRows();
+    if (row === undefined) throw new Error("no row");
+    expect(row.querySelector("summary a")).toBeNull();
+    fireEvent.click(row.querySelector("summary") ?? row);
+    expect(
+      within(row).getByRole("link", { name: words }).getAttribute("href"),
+    ).toBe("https://example.com/notes");
+  },
+);
 
 test("a task of before keeps its one row: the whole text and the proof as they were written, without links", async () => {
   await open("evidence-one");

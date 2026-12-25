@@ -12,6 +12,7 @@ export const SECTIONS: DrawnSection[] = [
       "Before the names of agents",
       "Before the names of models",
       "In a box, before the row of an agent",
+      "Who did it, with the model's everyday name",
     ],
   },
 ];

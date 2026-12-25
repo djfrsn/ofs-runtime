@@ -24,6 +24,7 @@ export const SECTIONS: DrawnSection[] = [
   {
     id: "artifacts",
     surfaces: ["window", "card"],
+    live: true,
     states: [
       "a pull request and documents, one of them open",
       "the ways to what it changed, one of them open, one not counted",
@@ -36,6 +37,7 @@ export const SECTIONS: DrawnSection[] = [
     id: "commits",
     surfaces: ["window", "card"],
     states: [
+      "files, closed",
       "files, with their lines",
       "files, without lines",
       "commits, one of them open",

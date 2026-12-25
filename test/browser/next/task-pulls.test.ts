@@ -23,10 +23,10 @@ const { on } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["delivered", /2 of 3 passed · GitHub Actions/],
-  ["checks-running", /Draft[\s\S]*0 of 3 passed/],
-  ["checks-failed", /1 failed · 2 of 4 passed/],
-  ["checks-passed", /3 of 3 passed/],
+  ["delivered", /2\/3[\s\S]*1 running · GitHub Actions/],
+  ["checks-running", /0\/3[\s\S]*2 running · 1 waiting/],
+  ["checks-failed", /2\/4[\s\S]*1 failed/],
+  ["checks-passed", /3\/3/],
   ["checks-none", /No checks/],
   ["checks-older", /the forge still answers for\s+3dd1c07/],
   ["checks-other", /which this task did not push/],
@@ -35,13 +35,14 @@ const STATES: [state: string, words: RegExp][] = [
   ["checks-kept", /read 5m ago/],
   ["pull-logged", /Reading them from the forge[\s\S]*this change landed/],
   ["checks-many", /8 more passed[\s\S]*2 skipped/],
-  ["pull-merged", /Merged/],
-  ["pull-closed", /Closed/],
+  ["pull-merged", /#132/],
+  ["pull-closed", /#132/],
   ["pull-landed", /landed this change with its own push/],
 ];
 
 const opened = async (page: Page, words: RegExp, width = 1332) => {
   await page.setViewportSize({ width, height: 2600 });
+  await page.getByRole("button", { name: "CI checks" }).click();
   await expect
     .poll(() => page.locator(".ofs-pull").innerText(), { timeout: 10_000 })
     .toMatch(words);
@@ -135,7 +136,7 @@ describe("the card of the pull request", () => {
   it("the description opens and closes from the keyboard, as text and never as markup", async () => {
     await on("/workbench/shell?state=task/delivered", async (page) => {
       await opened(page, /Running/);
-      await page.getByRole("button", { name: "Show PR description" }).focus();
+      await page.getByRole("button", { name: "PR description" }).focus();
       await page.keyboard.press("Enter");
       const words = page.locator(".ofs-pull-words");
       await words.waitFor();
@@ -161,8 +162,8 @@ describe("the card of the pull request", () => {
       await page.getByRole("tab", { name: "Artifacts" }).click();
       // The task was reviewed, so the page of its reviews is listed after it.
       const entry = page.locator(".ofs-artifact", { hasText: "#132" });
-      expect(await entry.innerText()).toContain(
-        "Open · 2 of 3 checks passed, 1 running",
+      expect(await entry.innerText()).toMatch(
+        /#132\s+2\/3[\s\S]*Build the search index at night/,
       );
       mkdirSync(SHOTS, { recursive: true });
       await settled(page);

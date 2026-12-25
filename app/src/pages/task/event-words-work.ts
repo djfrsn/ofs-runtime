@@ -1,4 +1,5 @@
 /** The words of the events of the work itself: sessions and turns, checks and commands, delivery, scores, review and proof. */
+import { modelName } from "../../kit/model-name.ts";
 import { moneyText } from "../../kit/format.ts";
 import {
   callText,
@@ -187,7 +188,9 @@ export const SAYS_WORK = {
       ` · ${turnKind(p)} · attempt ${num(p["attempt"]) ?? 1}`,
       ...quiet(
         event.worker,
-        [str(event["adapter"]), event.model].filter(Boolean).join(" / "),
+        [str(event["adapter"]), event.model && modelName(event.model)]
+          .filter(Boolean)
+          .join(" / "),
       ),
     ),
   "turn.completed": turnCompleted,
@@ -203,7 +206,7 @@ export const SAYS_WORK = {
     plain(
       "info",
       `Turn #${num(p["seq"]) ?? "?"} corrected: it ran on `,
-      { code: str(p["model"]) ?? "?" },
+      { code: modelName(str(p["model"]) ?? "?") },
       ...quiet(str(p["source"]), str(obj(p["actor"])["name"])),
     ),
   "message.sent": (p) => ({
@@ -400,7 +403,9 @@ export const SAYS_WORK = {
       "eye",
       "Reviewer ",
       {
-        code: [str(p["adapter"]), str(p["model"])].filter(Boolean).join(" · "),
+        code: [str(p["adapter"]), modelName(str(p["model"]) ?? "")]
+          .filter(Boolean)
+          .join(" · "),
       },
       ...quiet(
         str(p["role"]) && `role ${str(p["role"])}`,

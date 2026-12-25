@@ -1,5 +1,4 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
-import { useHeld } from "../workbench/bench.tsx";
 import { CriteriaCard, CriteriaOpener, CriterionRow } from "./criteria.tsx";
 import { FileName } from "./file-name.tsx";
 import { Link } from "./link.tsx";
@@ -103,23 +102,16 @@ const met = () => (
   </CriteriaCard>
 );
 
-/** The line among the rows of what happened; the page holds whether it is open. */
-function Opening(props: { readonly surface: string; readonly open: boolean }) {
-  const [open, setOpen] = useHeld(props.open);
-  return (
-    <StageList label={`Criteria, on ${props.surface}`}>
-      <StageRow name="criteria" words="Completed in 4m 2s" end="done" />
-      <CriteriaOpener
-        text="Proposed 2 acceptance criteria"
-        open={open}
-        onOpenChange={setOpen}
-      >
-        {reviewed}
-      </CriteriaOpener>
-      <StageRow name="implement" words="Not started" end="idle" />
-    </StageList>
-  );
-}
+/** The line among the rows of what happened. */
+const opening = (surface: string, open: boolean) => (
+  <StageList label={`Criteria, on ${surface}`}>
+    <StageRow name="criteria" words="Completed in 4m 2s" end="done" />
+    <CriteriaOpener text="Proposed 2 acceptance criteria" open={open}>
+      {reviewed}
+    </CriteriaOpener>
+    <StageRow name="implement" words="Not started" end="idle" />
+  </StageList>
+);
 
 const STATES: readonly BenchState[] = [
   { name: "card: reviewed", draw: () => reviewed },
@@ -199,11 +191,11 @@ const STATES: readonly BenchState[] = [
   },
   {
     name: "line that opens",
-    draw: (surface) => <Opening surface={surface} open={false} />,
+    draw: (surface) => opening(surface, false),
   },
   {
     name: "line, opened",
-    draw: (surface) => <Opening surface={surface} open />,
+    draw: (surface) => opening(surface, true),
   },
 ];
 

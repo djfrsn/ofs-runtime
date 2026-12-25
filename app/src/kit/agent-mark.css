@@ -61,3 +61,40 @@
   width: var(--ofs-size-agent-box-claude);
   height: var(--ofs-size-agent-box-claude);
 }
+
+/* An agent's mark and its model on a line; the mark takes the focus, to say whose it is. */
+.kit-ran-on {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  color: var(--ofs-ink-900);
+  font-weight: var(--ofs-text-label-weight);
+  gap: var(--ofs-space-1);
+}
+
+.kit-ran-on > [role="img"] {
+  display: inline-flex;
+  min-width: var(--ofs-size-hit);
+  min-height: var(--ofs-size-hit);
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--ofs-radius-xs);
+  margin-block: calc(-1 * var(--ofs-space-2));
+  margin-inline: calc(-1 * var(--ofs-space-1));
+}
+
+.kit-ran-on > [role="img"] > * {
+  margin: 0;
+}
+
+.kit-ran-on > [role="img"]:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.kit-ran-on > code {
+  min-width: 0;
+  font-family: var(--ofs-font-mono);
+  overflow-wrap: anywhere;
+}

@@ -2,6 +2,7 @@
 import type { TaskCheckpointsData } from "./checkpoint-read.ts";
 import type { ClosedGateData } from "./closed-gates.tsx";
 import type { MessageProps } from "../../kit/message.tsx";
+import type { ShownRisk } from "../../kit/risk-mark.tsx";
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import type { CoursePart } from "./course-fold.ts";
 import type { FindingsData } from "./guarantee-reads.ts";
@@ -51,6 +52,8 @@ export type Entry =
       readonly name: string;
       readonly words: string;
       readonly end: StageEnd;
+      /** How risky the change is, on the row of a review nobody had to make. */
+      readonly risk?: ShownRisk;
     }
   /** A line that opens to the task's acceptance criteria, where they came or changed. */
   | { readonly kind: "criteria"; readonly id: string; readonly text: string }

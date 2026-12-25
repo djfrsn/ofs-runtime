@@ -3,12 +3,14 @@
  * what became of it, its workers, the gates that were answered, and rows from outside the control
  * room, each of which names the plugin it is from. A row that arrives is added at its time.
  */
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { After } from "./after.tsx";
 import { AgentText } from "./agent-text.tsx";
 import { firstWords } from "./first-words.ts";
+import { LineFold } from "./line-fold.tsx";
 import { StateMark } from "./state-mark.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
+import { RiskMark, type ShownRisk } from "./risk-mark.tsx";
 import "./stage-list.css";
 import { Tooltip } from "./tooltip.tsx";
 import { StageName } from "./stage-name.tsx";
@@ -96,6 +98,8 @@ export const StageRow = (props: {
   readonly end: StageEnd;
   /** Without it the stage has the cube of any stage on a neutral tile. */
   readonly look?: StageLook | undefined;
+  /** How risky the change is, where the stage's own card does not say it. */
+  readonly risk?: ShownRisk | undefined;
 }) => {
   const { name, words, end } = props;
   const icon = endIcon(end);
@@ -104,6 +108,7 @@ export const StageRow = (props: {
       <StageTile look={props.look} />
       <StageName id={name} className="ofs-stage-name" />
       <span className="ofs-stage-words">{words}</span>
+      {props.risk !== undefined && <RiskMark risk={props.risk} />}
       {end === "run" && <StateMark state="run" live />}
       {icon !== undefined && <RecordIcon name={icon} />}
       <span className="kit-spoken">: {END_WORD[end]}</span>
@@ -111,84 +116,48 @@ export const StageRow = (props: {
   );
 };
 
-/** What is under an opened line, while it closes: it leaves, and is then gone. */
-function Leaving(props: {
-  readonly open: boolean;
-  readonly children: ReactNode;
-}) {
-  const [leaving, setLeaving] = useState(false);
-  const [was, setWas] = useState(props.open);
-  const body = useRef<HTMLDivElement>(null);
-  if (was !== props.open) {
-    setWas(props.open);
-    setLeaving(!props.open);
-  }
-  // Where nothing moves (reduced motion, no stylesheet) there is no end of a movement to wait for.
-  useEffect(() => {
-    if (!leaving || body.current === null) return;
-    const { animationName, animationDuration } = getComputedStyle(body.current);
-    if (animationName === "none" || Number.parseFloat(animationDuration) === 0)
-      setLeaving(false);
-  }, [leaving]);
-  if (!props.open && !leaving) return null;
-  return (
-    <div
-      ref={body}
-      className="ofs-stage-more"
-      data-leaving={leaving || undefined}
-      onAnimationEnd={() => setLeaving(false)}
-    >
-      {props.children}
-    </div>
-  );
-}
-
 /**
  * The workers a stage ran, under its row. With `more` the line opens the stage in place: what is
  * in `more` stands under the workers then. Without it the line is drawn switched off.
  */
-export function StageWorkers(props: {
+export const StageWorkers = (props: {
   readonly text: string;
   readonly children: ReactNode;
   /** The stage at a glance, shown while the line is open. */
   readonly more?: ReactNode;
+  /** Open at first. */
   readonly open?: boolean | undefined;
-  readonly onOpenChange?: ((open: boolean) => void) | undefined;
-}) {
-  const id = useId();
+}) => {
   const { more, open = false } = props;
+  const workers = <ul>{props.children}</ul>;
   return (
     <li className="ofs-stage-workers">
       {more === undefined ? (
-        <Tooltip text="Not built yet">
-          <button type="button" aria-disabled="true">
-            <RecordIcon name="worker" />
-            {props.text}
-            <RecordIcon name="more" />
-            <span className="kit-spoken">: open the stage</span>
-          </button>
-        </Tooltip>
+        <>
+          <Tooltip text="Not built yet">
+            <button type="button" aria-disabled="true">
+              <RecordIcon name="worker" />
+              {props.text}
+              <RecordIcon name="more" />
+              <span className="kit-spoken">: open the stage</span>
+            </button>
+          </Tooltip>
+          {workers}
+        </>
       ) : (
-        <button
-          type="button"
-          className="ofs-stage-opens"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => props.onOpenChange?.(!open)}
+        <LineFold
+          look="line"
+          lead={<RecordIcon name="worker" />}
+          title={props.text}
+          open={open}
+          always={workers}
         >
-          <RecordIcon name="worker" />
-          {props.text}
-          <RecordIcon name="more" />
-          <span className="kit-spoken">: the stage at a glance</span>
-        </button>
+          <div className="ofs-stage-more">{more}</div>
+        </LineFold>
       )}
-      <ul>{props.children}</ul>
-      <div id={id} className="ofs-stage-more-place">
-        {more !== undefined && <Leaving open={open}>{more}</Leaving>}
-      </div>
     </li>
   );
-}
+};
 
 /** One worker of a stage: whether its work stood, its name, and one line about it. */
 export const WorkerLine = (props: {

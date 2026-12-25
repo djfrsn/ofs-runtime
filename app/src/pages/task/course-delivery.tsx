@@ -15,7 +15,7 @@ import type { CoursePart } from "./course-fold.ts";
 import type { DeliveryData, SyncData } from "./depth-reads.ts";
 import { PullLive, useIsLatest } from "./pull-live.tsx";
 import { useLivePull } from "./pull-reads.ts";
-import { pullWord } from "./pull-words.ts";
+import { useShownPull } from "./pull-shown.ts";
 import type { TaskData } from "./reads.ts";
 import { durationText } from "./words.ts";
 import { StageName } from "../../kit/stage-name.tsx";
@@ -206,17 +206,6 @@ const numberOf = (url: string) => {
 
 type PullRequest = NonNullable<DeliveryData["pullRequest"]>;
 
-/** What the delivery did to it, as the log has it: said until the forge was read. */
-const didTo = (pull: PullRequest) =>
-  pull.draft ? "Draft" : pull.action === "opened" ? "Opened" : "Updated";
-
-const toneOf = (word: string) =>
-  word === "Merged" || word === "Landed"
-    ? "merge"
-    : word === "Draft" || word === "Closed"
-      ? "plain"
-      : "ok";
-
 function Pull(props: {
   readonly n: number;
   readonly delivery: DeliveryData;
@@ -225,25 +214,21 @@ function Pull(props: {
 }) {
   const { n, delivery, pull, task } = props;
   const live = useLivePull(task, pull.url);
-  // A delivery that a later one came after is what it was then: how the pull request stands now
-  // is in the card of the last.
+  const shown = useShownPull(live, pull);
+  // Its mark says how it stands now in the card of each delivery; its checks are in the last.
   const latest = useIsLatest(task, pull.url, n);
   const stack = delivery.stack ?? [];
   const under = stack[stack.indexOf(pull.url) - 1];
   const onGitHub = pull.url.startsWith("https://github.com/");
-  const state = (latest ? pullWord(live) : undefined) ?? didTo(pull);
   return (
     <PullCard
-      number={pull.number}
-      title={live.pull?.reading?.title}
+      pull={shown}
       where={
         <>
           {delivery.repository !== undefined && `${delivery.repository} · `}
           <code>{pull.head}</code> → <code>{pull.base}</code>
         </>
       }
-      state={state}
-      tone={toneOf(state)}
       url={pull.url}
       view={onGitHub ? "View on GitHub" : "View pull request"}
       stack={
@@ -255,7 +240,7 @@ function Pull(props: {
         )
       }
     >
-      {latest && <PullLive live={live} number={pull.number} />}
+      {latest && <PullLive live={live} pull={shown} />}
     </PullCard>
   );
 }

@@ -2,16 +2,10 @@
  * The acceptance criteria of a task: a card with a row for each, saying whether it is met and
  * opening to what shows it, and a line of what happened that opens to the same card in place.
  */
-import {
-  type ReactElement,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import type { ReactElement, ReactNode } from "react";
 import "./criteria.css";
 import { AgentText } from "./agent-text.tsx";
+import { LineFold } from "./line-fold.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 
 /**
@@ -64,7 +58,7 @@ interface CriterionProps {
   readonly line: ReactNode;
   /** All of its words: Markdown the page has read. */
   readonly text: ReactNode;
-  /** Its first line is all of it. */
+  /** The line says all of it: there are no more lines, and no link, which the line cannot hold. */
   readonly whole: boolean;
   readonly mark: CriterionMark;
   /** What shows it, or what happened to it: quiet. */
@@ -189,66 +183,19 @@ export function CriteriaCard(props: {
   );
 }
 
-/** What is under an opened line, while it closes: it leaves, and is then gone. */
-function Leaving(props: {
-  readonly open: boolean;
-  readonly children: ReactNode;
-}) {
-  const [leaving, setLeaving] = useState(false);
-  const [was, setWas] = useState(props.open);
-  const body = useRef<HTMLDivElement>(null);
-  if (was !== props.open) {
-    setWas(props.open);
-    setLeaving(!props.open);
-  }
-  // Where nothing moves (reduced motion, no stylesheet) there is no end of a movement to wait for.
-  useEffect(() => {
-    if (!leaving || body.current === null) return;
-    const { animationName, animationDuration } = getComputedStyle(body.current);
-    if (animationName === "none" || Number.parseFloat(animationDuration) === 0)
-      setLeaving(false);
-  }, [leaving]);
-  if (!props.open && !leaving) return null;
-  return (
-    <div
-      ref={body}
-      className="ofs-acceptance-opened"
-      data-leaving={leaving || undefined}
-      onAnimationEnd={() => setLeaving(false)}
-    >
-      {props.children}
-    </div>
-  );
-}
-
 /**
  * A line of what happened that opens to the criteria in place: under the stage that proposed them,
  * under the gate that approved or changed them, or where the task began with them.
  */
-export function CriteriaOpener(props: {
+export const CriteriaOpener = (props: {
   readonly text: string;
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
+  /** Open at first, for the workbench. */
+  readonly open?: boolean;
   readonly children: ReactNode;
-}) {
-  const id = useId();
-  const { open } = props;
-  return (
-    <li className="ofs-acceptance-opener">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => props.onOpenChange(!open)}
-      >
-        <RecordIcon name="check" />
-        {props.text}
-        <RecordIcon name="more" />
-        <span className="kit-spoken">: the criteria</span>
-      </button>
-      <div id={id}>
-        <Leaving open={open}>{props.children}</Leaving>
-      </div>
-    </li>
-  );
-}
+}) => (
+  <li className="ofs-acceptance-opener">
+    <LineFold look="line" title={props.text} open={props.open === true}>
+      {props.children}
+    </LineFold>
+  </li>
+);

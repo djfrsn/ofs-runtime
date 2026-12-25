@@ -166,6 +166,12 @@ function Tally({ looks }: { readonly looks: readonly CheckLook[] }) {
   );
 }
 
+/** The ring and the count by themselves, on a line that opens to the checks; none where none count. */
+export function ChecksCount({ checks }: { readonly checks: ShownChecks }) {
+  const looks = counted(checks);
+  return looks.length === 0 ? null : <Tally looks={looks} />;
+}
+
 /** How long the pointer rests on a mark before it says more, in thousandths of a second. */
 const REST = 200;
 /** How far one press of an arrow key moves a list that is longer than the window. */

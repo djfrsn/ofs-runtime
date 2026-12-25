@@ -1,5 +1,5 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
-import { AgentBox, AgentMark, ModelMark } from "./agent-mark.tsx";
+import { AgentBox, AgentMark, ModelMark, RanOn } from "./agent-mark.tsx";
 import { Setting } from "./settings.tsx";
 import { PlainMono } from "./worker-parts.tsx";
 
@@ -18,6 +18,13 @@ const MODELS = [
   { adapter: "opencode", model: "example/qwen-coder" },
   { adapter: "antigravity", model: "gemini-made-up" },
   { adapter: "antigravity", model: "claude-made-up" },
+];
+
+const RAN = [
+  { adapter: "claude-code", model: "claude-sonnet-5-6" },
+  { adapter: "codex", model: "gpt-5.6-luna" },
+  { adapter: "opencode", model: "moonshotai/kimi-k3" },
+  { adapter: "house-harness", model: "house-large-2" },
 ];
 
 const AGENT_MARK_STATES: readonly BenchState[] = [
@@ -52,6 +59,15 @@ const AGENT_MARK_STATES: readonly BenchState[] = [
           mono
           before={<AgentBox adapter={adapter} />}
         />
+      )),
+  },
+  {
+    name: "Who did it, with the model's everyday name",
+    draw: () =>
+      RAN.map((ran) => (
+        <p key={ran.model}>
+          <RanOn {...ran} />
+        </p>
       )),
   },
 ];

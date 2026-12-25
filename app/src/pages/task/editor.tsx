@@ -101,6 +101,8 @@ export function TaskFile(props: {
   readonly line?: number;
   /** The files of the forge's list, where the name is from there. */
   readonly listed?: string;
+  /** Says in words that it opens in the editor, where it stands alone. */
+  readonly says?: boolean;
   /** Without its folders, which its title then has. */
   readonly short?: boolean;
 }) {
@@ -114,6 +116,7 @@ export function TaskFile(props: {
       text={name}
       short={props.short ? name.slice(name.lastIndexOf("/") + 1) : undefined}
       way={way}
+      says={props.says}
     />
   );
 }

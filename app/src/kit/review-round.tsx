@@ -1,13 +1,22 @@
 /**
  * A review among what happened to a task: the line over each round of it, the card of what the
- * reviewer found with a row for each finding and each criterion, and the place of what the reviewer
- * was shown.
+ * reviewer found, which says on one line how it ended, how risky the change is and who reviewed it,
+ * and opens to a line for each finding, and the place of what the reviewer was shown.
  */
 import type { ReactNode } from "react";
+import { RanOn } from "./agent-mark.tsx";
 import { AgentText } from "./agent-text.tsx";
+import { FoldEnd, FoldFail, LineFold } from "./line-fold.tsx";
 import { RecordIcon } from "./record-icon.tsx";
 import "./review-round.css";
+import { RiskMark, type ShownRisk } from "./risk-mark.tsx";
 import { Tooltip } from "./tooltip.tsx";
+
+const plural = (count: number, one: string) =>
+  `${count} ${one}${count === 1 ? "" : "s"}`;
+
+const sentence = (words: string) =>
+  words.slice(0, 1).toUpperCase() + words.slice(1);
 
 /** The line over a round: which it is, and when it began. */
 export const RoundLine = (props: {
@@ -21,68 +30,108 @@ export const RoundLine = (props: {
   </li>
 );
 
-/** What a review came to, as a card: who reviewed, the verdict, and what it found. */
+/** What a review came to, as a card of one line, which opens to what it found. */
 export const ReviewCard = (props: {
-  /** Who reviewed: the adapter and the model. */
-  readonly source: string;
-  readonly title: string;
-  /** Its word as the reviewer's output has it: `changes_requested` reads "changes requested". */
+  /** Its word as the reviewer's output has it: `changes_requested` reads "Changes requested". */
   readonly verdict?:
     | { readonly text: string; readonly tone: "ok" | "fail" }
     | undefined;
-  /** At the end of the head: how much it found, and where it was posted. */
-  readonly beside: ReactNode;
-  readonly children?: ReactNode;
-}) => (
-  <li className="ofs-round-card">
-    <div className="ofs-round-head">
-      <span className="ofs-round-source">
-        <RecordIcon name="eye" />
-        {props.source}
-      </span>
-      <span>{props.title}</span>
-      {props.verdict !== undefined && (
-        <span className="ofs-round-verdict" data-tone={props.verdict.tone}>
-          {props.verdict.text.replaceAll("_", " ")}
-        </span>
-      )}
-      <span className="ofs-round-beside">{props.beside}</span>
-    </div>
-    {props.children}
+  readonly risk?: ShownRisk | undefined;
+  /** Who reviewed: the agent and its model. */
+  readonly by?:
+    | { readonly adapter: string; readonly model: string }
+    | undefined;
+  /** How many findings stand in the way, and how many there are with them. */
+  readonly blockers: number;
+  readonly findings: number;
+  /** Open at first, for the workbench. */
+  readonly open?: boolean;
+  readonly children: ReactNode;
+}) => {
+  const { verdict, risk, by, blockers, findings } = props;
+  return (
+    <li className="ofs-round-card">
+      <LineFold
+        look="card"
+        title="Review"
+        open={props.open === true}
+        says={
+          <>
+            {verdict !== undefined && (
+              <span className="ofs-round-verdict" data-tone={verdict.tone}>
+                {sentence(verdict.text.replaceAll("_", " "))}
+              </span>
+            )}
+            {risk !== undefined && <RiskMark risk={risk} />}
+            {by !== undefined && <RanOn {...by} />}
+            <FoldEnd>
+              {blockers > 0 && (
+                <FoldFail>{plural(blockers, "blocker")}</FoldFail>
+              )}
+              <span>{plural(findings, "finding")}</span>
+            </FoldEnd>
+          </>
+        }
+      >
+        {props.children}
+      </LineFold>
+    </li>
+  );
+};
+
+/** A review nobody made, and why not. */
+export const ReviewSkipped = (props: { readonly why: string }) => (
+  <li className="ofs-round-card ofs-round-skipped">
+    <b>Review skipped</b>
+    <p className="ofs-round-text">{props.why}</p>
   </li>
 );
 
-/** A line of the card under its head: the risk tier, why the review was skipped. */
+/** A line of the card: what else is known of the review. */
 export const ReviewLine = (props: { readonly children: ReactNode }) => (
   <p className="ofs-round-text">{props.children}</p>
 );
 
-/** One finding: the reviewer's mark, the place in the code, how grave it is, and its words. */
+/** One finding: a line with what it is and where, which opens to all of its words. */
 export const ReviewFinding = (props: {
-  readonly by: string;
+  readonly title: string;
+  /** The file's own name and the line: `index.ts:42`. */
+  readonly place: string;
   /** The file and the line, as text or as the way to them (`file-name.tsx`). */
   readonly at: ReactNode;
   readonly severity: string;
-  readonly blocks?: string | undefined;
-  /** What the reviewer wrote, as Markdown. */
-  readonly text: ReactNode;
+  /** It stands in the way of the change, so it is open from the start. */
+  readonly blocks: boolean;
+  /** What it stands in the way as, and how grave it is. */
+  readonly about?: string | undefined;
+  /** What the reviewer wrote beyond the title, as Markdown. */
+  readonly text?: ReactNode;
 }) => (
   <div className="ofs-round-finding">
-    <span className="ofs-round-mark">
-      <RecordIcon name="eye" />
-    </span>
-    <div>
-      <p>
-        <b>{props.by}</b>
-        <span>on</span>
+    <LineFold
+      cut
+      open={props.blocks}
+      title={props.title}
+      lead={
+        <span
+          className="ofs-round-severity"
+          data-blocks={props.blocks || undefined}
+        >
+          {props.blocks ? "Blocks" : sentence(props.severity)}
+        </span>
+      }
+      says={<code>{props.place}</code>}
+    >
+      {props.text !== undefined && (
+        <div className="ofs-round-words">
+          <AgentText>{props.text}</AgentText>
+        </div>
+      )}
+      <p className="ofs-round-at">
         <code>{props.at}</code>
-        <span className="ofs-round-severity">{props.severity}</span>
-        {props.blocks !== undefined && <span>{props.blocks}</span>}
+        {props.about !== undefined && <span>{props.about}</span>}
       </p>
-      <blockquote>
-        <AgentText>{props.text}</AgentText>
-      </blockquote>
-    </div>
+    </LineFold>
   </div>
 );
 
@@ -95,24 +144,22 @@ export const ReviewCriteria = (props: {
     readonly evidence: ReactNode;
   }[];
 }) => (
-  <details className="ofs-round-criteria">
-    <summary>
-      {props.text}
-      <RecordIcon name="more" />
-    </summary>
-    <ul>
-      {props.rows.map((row) => (
-        <li key={row.id} data-met={row.met}>
-          <RecordIcon name={row.met ? "check" : "cross"} />
-          <code>{row.id}</code>
-          <span className="kit-spoken">
-            {row.met ? ": met." : ": not met."}
-          </span>
-          <AgentText>{row.evidence}</AgentText>
-        </li>
-      ))}
-    </ul>
-  </details>
+  <div className="ofs-round-criteria">
+    <LineFold title={props.text}>
+      <ul>
+        {props.rows.map((row) => (
+          <li key={row.id} data-met={row.met}>
+            <RecordIcon name={row.met ? "check" : "cross"} />
+            <code>{row.id}</code>
+            <span className="kit-spoken">
+              {row.met ? ": met." : ": not met."}
+            </span>
+            <AgentText>{row.evidence}</AgentText>
+          </li>
+        ))}
+      </ul>
+    </LineFold>
+  </div>
 );
 
 /** The place of what the reviewer was shown, which the control room does not read yet. */

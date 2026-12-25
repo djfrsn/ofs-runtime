@@ -1,4 +1,5 @@
 /** The card of what one visit did: its checks, the requests it made, its commits, its turns, its review. */
+import { RanOn } from "../../kit/agent-mark.tsx";
 import { useState } from "react";
 import { moneyText } from "../../kit/format.ts";
 import {
@@ -131,7 +132,9 @@ function Checks({ task, depth }: Props) {
   const failed = sum(
     checks.map((check) => check.runs.filter((run) => !run.passed).length),
   );
-  const passed = checks.every((check) => check.passed);
+  const failing = checks
+    .filter(({ passed }) => !passed)
+    .map(({ name }) => name);
   return (
     <VisitFold
       title="Checks"
@@ -139,8 +142,8 @@ function Checks({ task, depth }: Props) {
       beside={
         runs === 0
           ? undefined
-          : !passed
-            ? `${failed.toLocaleString("en-US")} failed`
+          : failing.length > 0
+            ? `${failing.join(", ")} failed`
             : failed === 0
               ? "passed"
               : `passed · ${failed.toLocaleString("en-US")} failed before`
@@ -372,7 +375,6 @@ function Turns({ task, depth }: Props) {
 function Reviewed({ factory, task, depth }: Props) {
   const by = depth.reviewedBy;
   if (by === undefined) return null;
-  const on = [by.adapter, by.model].filter(Boolean).join(" · ");
   const why = [
     by.tier === undefined ? undefined : `Risk tier: ${by.tier}.`,
     ...by.tierReasons,
@@ -385,7 +387,7 @@ function Reviewed({ factory, task, depth }: Props) {
     <ReviewedLine
       why={
         why.length === 0 ? undefined : (
-          <MiniFold title="Why this reviewer" after>
+          <MiniFold title="Why this reviewer">
             {why.map((line) => (
               <span key={line}>{line}</span>
             ))}
@@ -403,10 +405,14 @@ function Reviewed({ factory, task, depth }: Props) {
       {by.skipped === undefined ? "Reviewed at " : "Review skipped at "}
       <StageName id={by.stage} />
       {by.skipped !== undefined && `: ${by.skipped}`}
-      {by.skipped === undefined && on !== "" && (
+      {by.skipped === undefined && by.adapter !== undefined && (
         <>
           {" by "}
-          <code>{on}</code>
+          {by.model === undefined ? (
+            <code>{by.adapter}</code>
+          ) : (
+            <RanOn adapter={by.adapter} model={by.model} />
+          )}
         </>
       )}
     </ReviewedLine>

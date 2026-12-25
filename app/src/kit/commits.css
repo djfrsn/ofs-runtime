@@ -17,8 +17,11 @@
 }
 
 .ofs-commits {
-  overflow: hidden;
   min-width: 0;
+}
+
+.ofs-commits:has(> .ofs-commits-head) {
+  overflow: hidden;
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-xl);
   background: var(--ofs-surface-card);
@@ -53,7 +56,7 @@
   line-height: var(--ofs-line-single);
 }
 
-.ofs-commits-body {
+.ofs-commits-head + .ofs-commits-body {
   padding: var(--ofs-pad-commits-body);
 }
 
@@ -94,7 +97,7 @@
   color: var(--ofs-ink-quiet);
 }
 
-/* The mark that opens a row, and with a commit its id beside it. */
+/* The mark that will open a row. */
 .ofs-commits-turn {
   display: inline-flex;
   flex: none;
@@ -119,10 +122,6 @@
 .ofs-commits-mark {
   justify-content: center;
   margin-inline: calc((var(--ofs-size-icon-small) - var(--ofs-size-hit)) / 2);
-}
-
-.ofs-commits-turn > code {
-  font: inherit;
 }
 
 .ofs-commits-turn > .kit-icon {
@@ -166,25 +165,9 @@
   white-space: nowrap;
 }
 
-/* Where it was made: a link, which is never cut, so a long name goes over more lines. */
-.ofs-commits-made {
-  min-width: 0;
-  flex: 1;
-  overflow-wrap: anywhere;
-}
-
-.ofs-commits-facts {
-  min-width: 0;
-  margin-inline-start: auto;
-  color: var(--ofs-ink-quiet);
-  overflow-wrap: anywhere;
-  text-align: end;
-}
-
 /* The files of a commit that is open, each on its line. */
 .ofs-commits-paths {
   display: grid;
-  padding: var(--ofs-pad-commits-paths);
   color: var(--ofs-ink-800);
   font: var(--ofs-text-mono-note);
   gap: var(--ofs-size-commits-path-gap);
@@ -195,39 +178,8 @@
   font: var(--ofs-text-note);
 }
 
-.ofs-commits-outside {
-  flex: none;
-}
-
-/*
- * On a phone a commit is two lines: its id and what is said of it, and under them where it was
- * made and the way to its forge, standing in as far as the id does.
- */
+/* On a phone the path of a file is whole. */
 @container style(--ofs-phone: 1) {
-  .ofs-commits-commit > .ofs-commits-row {
-    display: grid;
-    grid-template-areas: "turn facts facts" "made made outside";
-    grid-template-columns: auto 1fr auto;
-  }
-
-  .ofs-commits-commit .ofs-commits-turn {
-    grid-area: turn;
-  }
-
-  .ofs-commits-facts {
-    grid-area: facts;
-  }
-
-  .ofs-commits-made {
-    grid-area: made;
-    padding-inline-start: var(--ofs-size-commits-under);
-  }
-
-  .ofs-commits-outside {
-    grid-area: outside;
-    justify-self: end;
-  }
-
   .ofs-commits-path {
     overflow-wrap: anywhere;
     white-space: normal;

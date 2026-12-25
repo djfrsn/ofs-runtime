@@ -57,6 +57,8 @@ export function Tooltip(props: {
   readonly within?: RefObject<HTMLElement | null>;
   /** A heading over the words: they are then a small card, under `under` where it is given. */
   readonly title?: string;
+  /** Under the words of a card, quieter: why it says them. */
+  readonly note?: string;
   readonly under?: RefObject<HTMLElement | null>;
 }) {
   const { text, children, open = false } = props;
@@ -91,6 +93,9 @@ export function Tooltip(props: {
           >
             <Heading title={title} />
             {text}
+            {props.note !== undefined && (
+              <span className="kit-tooltip-note">{props.note}</span>
+            )}
           </Base.Popup>
         </Base.Positioner>
       </Base.Portal>

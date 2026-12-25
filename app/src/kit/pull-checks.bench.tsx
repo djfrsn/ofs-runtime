@@ -1,16 +1,32 @@
 import { type BenchSection, type BenchState } from "../workbench/bench.tsx";
 import { AgentText } from "./agent-text.tsx";
+import { LineFold } from "./line-fold.tsx";
 import {
   PullCheckRows,
   PullChecks,
-  PullFold,
   PullNote,
+  PullOthers,
   PullWords,
 } from "./pull-checks.tsx";
+import { ChecksCount, type CheckLook } from "./pull-mark.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 
 const URL = "https://github.com/example-org/storefront/pull/132";
-const TITLE = `CI checks on #${132}`;
+
+/** The ring with its count, of checks that stand so. */
+const tally = (...looks: readonly CheckLook[]) => (
+  <ChecksCount
+    checks={{
+      list: looks.map((look, at) => ({
+        id: String(at),
+        name: "test",
+        look,
+        word: "",
+        time: "",
+      })),
+    }}
+  />
+);
 
 const PULL_CHECK_STATES: readonly BenchState[] = [
   {
@@ -23,14 +39,16 @@ const PULL_CHECK_STATES: readonly BenchState[] = [
           </AgentText>
         </PullWords>
         <PullChecks
-          title={TITLE}
-          tally="1 failed · 1 of 5 passed · GitHub Actions"
+          tally={tally("fail", "none", "run", "wait", "ok")}
+          failed={["test"]}
+          open
           age={
             <>
               <code>7c2e9a1</code> · read 4s ago
             </>
           }
         >
+          <PullOthers text="1 failed · 1 stopped · 1 running · 1 waiting · GitHub Actions" />
           <PullCheckRows
             label={`Checks, on ${surface}`}
             checks={[
@@ -87,8 +105,8 @@ const PULL_CHECK_STATES: readonly BenchState[] = [
     name: "old, of another commit, and with some folded",
     draw: (surface) => (
       <PullChecks
-        title={TITLE}
-        tally="1 of 1 passed · GitHub Actions"
+        tally={tally("ok")}
+        open
         age={
           <>
             <code>7c2e9a1</code> · read 4m ago
@@ -103,7 +121,7 @@ const PULL_CHECK_STATES: readonly BenchState[] = [
           These checks are of <code>7c2e9a1</code>, which this task did not
           push.
         </PullNote>
-        <PullFold text="1 skipped">
+        <LineFold look="line" title="1 skipped" open>
           <PullCheckRows
             label={`Skipped, on ${surface}`}
             checks={[
@@ -117,8 +135,21 @@ const PULL_CHECK_STATES: readonly BenchState[] = [
               },
             ]}
           />
-        </PullFold>
+        </LineFold>
       </PullChecks>
+    ),
+  },
+  {
+    name: "closed: all passed, one failed, several failed",
+    draw: () => (
+      <div>
+        <PullChecks tally={tally("ok", "ok")} age="read 4s ago" />
+        <PullChecks tally={tally("ok", "fail")} failed={["test-windows"]} />
+        <PullChecks
+          tally={tally("fail", "fail", "fail")}
+          failed={["test-windows", "lint", "build"]}
+        />
+      </div>
     ),
   },
   {
@@ -126,7 +157,7 @@ const PULL_CHECK_STATES: readonly BenchState[] = [
     draw: () => (
       <div>
         <PullWords />
-        <PullChecks title={TITLE} tally="Reading them from the forge" />
+        <PullChecks tally="Reading them from the forge" />
       </div>
     ),
   },
@@ -135,8 +166,9 @@ const PULL_CHECK_STATES: readonly BenchState[] = [
     draw: (surface) => (
       <div>
         <PullChecks
-          title="CI checks on #1320456"
-          tally={LONG}
+          tally={tally("ok", "fail")}
+          failed={[UNBROKEN, "test", "lint"]}
+          open
           age="read 59m ago"
         >
           <PullNote tone="warn">{UNBROKEN}</PullNote>

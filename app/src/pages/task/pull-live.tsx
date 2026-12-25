@@ -12,16 +12,22 @@ import {
   LeftOutEntry,
   PullEntry,
 } from "../../kit/artifacts.tsx";
+import { LineFold } from "../../kit/line-fold.tsx";
 import {
   PullCheckRows,
   PullChecks,
-  PullFold,
   PullNote,
+  PullOthers,
   PullWords,
 } from "../../kit/pull-checks.tsx";
+import {
+  ChecksCount,
+  PullMark,
+  PullTally,
+  type ShownPull,
+} from "../../kit/pull-mark.tsx";
 import { FactNote } from "../../kit/record.tsx";
 import { Markdown } from "../../markdown.tsx";
-import { useClock } from "../../shell/clock.ts";
 import { useServices } from "../../shell/services.ts";
 import { ChangeWays, useCommits } from "./changes.tsx";
 import { courseQuery } from "./depth-reads.ts";
@@ -36,14 +42,14 @@ import {
   agoWords,
   CHECK_STATE,
   checkDetail,
-  checksWords,
   checkTime,
-  factWords,
-  pullWord,
+  isLanded,
+  noCount,
+  othersWords,
   reasonWords,
   shortCommit,
-  tallyWords,
 } from "./pull-words.ts";
+import { useNow, useOld, useShownPull } from "./pull-shown.ts";
 import { taskPlaceAddress, useTaskPlace } from "./place.ts";
 import type { TaskData } from "./reads.ts";
 import { documentWords } from "./words.ts";
@@ -104,24 +110,24 @@ function Listed(props: {
         />
       )}
       {folded.length > 0 && (
-        <PullFold text={`${folded.length} more passed`}>
+        <LineFold look="line" title={`${folded.length} more passed`}>
           <Rows
             label="More that passed"
             checks={folded}
             at={props.at}
             stale={props.stale}
           />
-        </PullFold>
+        </LineFold>
       )}
       {skipped.length > 0 && (
-        <PullFold text={`${skipped.length} skipped`}>
+        <LineFold look="line" title={`${skipped.length} skipped`}>
           <Rows
             label="Skipped"
             checks={skipped}
             at={props.at}
             stale={props.stale}
           />
-        </PullFold>
+        </LineFold>
       )}
     </>
   );
@@ -150,7 +156,7 @@ function OtherCommit({ reading }: { readonly reading: ReadingData }) {
  * it the log does not say: only a pull request the forge calls closed was landed past the forge.
  */
 function Landed({ live }: { readonly live: LivePull }) {
-  if (pullWord(live) !== "Landed") return null;
+  if (!isLanded(live)) return null;
   const commit = live.pull?.landed?.commit;
   const unread = live.pull?.reading === undefined;
   return (
@@ -168,68 +174,47 @@ function Landed({ live }: { readonly live: LivePull }) {
   );
 }
 
-/**
- * The server's time now, in whole seconds since it answered and read again each second. A card that
- * is opened long after the answer came says how old it is, not how long the card is open.
- */
-function useNow({ answered }: LivePull): number {
-  const beat = useClock("");
-  if (answered === undefined) return beat;
-  const since = Math.max(0, Date.now() - answered.here);
-  return answered.now + since - (since % 1000);
-}
-
-/** The longest a reading is shown while a page goes on asking, with a check under way and without. */
-const OLD_GOING_MS = 25_000;
-const OLD_MS = 75_000;
-
-const GOING: ReadonlySet<CheckData["state"]> = new Set([
-  "running",
-  "queued",
-  "expected",
-]);
-
-/** `read 5m ago` of a reading that may no longer hold and is not known to have failed since. */
-function useOld(live: LivePull): string | undefined {
-  const now = useNow(live);
-  const reading = live.pull?.reading;
-  if (reading === undefined || live.problem !== undefined) return undefined;
-  const going = reading.checks.some(({ state }) => GOING.has(state));
-  if (!going && (reading.state === "merged" || reading.state === "closed"))
-    return undefined;
-  const age = now - Date.parse(reading.readAt);
-  return age > (going ? OLD_GOING_MS : OLD_MS)
-    ? `read ${agoWords(age)}`
-    : undefined;
-}
-
 /** After a fact: when it was read, where that is too long ago to be taken for how it stands. */
 function OldNote({ live }: { readonly live: LivePull }) {
   const old = useOld(live);
   return old === undefined ? null : <FactNote text={` · ${old}`} />;
 }
 
+/** How the checks stand on their line: the ring with its count, or why there is none. */
+const tallyOf = (reading: ReadingData, pull: ShownPull) =>
+  noCount(reading) ??
+  (pull.checks === undefined ? null : <ChecksCount checks={pull.checks} />);
+
 function Read(props: {
   readonly live: LivePull;
   readonly reading: ReadingData;
-  readonly title: string;
+  readonly pull: ShownPull;
 }) {
-  const { live, reading, title } = props;
+  const { live, reading, pull } = props;
   const now = useNow(live);
   const readAt = Date.parse(reading.readAt);
   const old = useOld(live);
   const stale = live.problem !== undefined || old !== undefined;
   const age = agoWords(now - readAt);
+  const others = othersWords(reading);
   return (
     <PullChecks
-      title={title}
-      tally={tallyWords(reading)}
+      tally={tallyOf(reading, pull)}
+      failed={
+        reading.standing === "behind"
+          ? []
+          : reading.checks
+              .filter(({ state }) => state === "failed")
+              .map(({ name }) => name)
+      }
       age={
         <>
           <Commit of={reading.commit} /> · read {age}
+          {live.problem !== undefined && " · not up to date"}
         </>
       }
     >
+      {others !== "" && <PullOthers text={others} />}
       {live.problem !== undefined && (
         <PullNote tone="warn">
           This is what was read {age} and may have changed since:{" "}
@@ -247,21 +232,20 @@ function Read(props: {
 /** Under the head of the card: the description and the checks, or why there are none. */
 export function PullLive(props: {
   readonly live: LivePull;
-  readonly number: number;
+  readonly pull: ShownPull;
 }) {
-  const { live, number } = props;
-  const title = `CI checks on #${number}`;
+  const { live, pull } = props;
   const reading = live.pull?.reading;
   if (reading === undefined)
     return live.problem === undefined ? (
       <>
         <PullWords />
-        <PullChecks title={title} tally="Reading them from the forge">
+        <PullChecks tally="Reading them from the forge">
           <Landed live={live} />
         </PullChecks>
       </>
     ) : (
-      <PullChecks title={title} tally="not read">
+      <PullChecks tally="Not read">
         <PullNote tone="warn">
           The checks cannot be shown: {reasonWords(live.problem)}.
         </PullNote>
@@ -277,7 +261,7 @@ export function PullLive(props: {
           </AgentText>
         </PullWords>
       )}
-      <Read live={live} reading={reading} title={title} />
+      <Read live={live} reading={reading} pull={pull} />
     </>
   );
 }
@@ -294,16 +278,15 @@ export function useIsLatest(task: TaskData, url: string, n: number): boolean {
   return last === undefined || last.n === n;
 }
 
-/** Among the facts: how the pull request stands, after its number. */
-export function PullStateFact(props: {
+/** Among the facts: the pull request by its mark. */
+export function PullFact(props: {
   readonly task: TaskData;
   readonly delivery: Delivery;
 }) {
   const live = useLivePull(props.task, props.delivery.url);
-  const word = pullWord(live) ?? (props.delivery.draft ? "Draft" : undefined);
-  return word === undefined ? null : (
+  return (
     <>
-      <FactNote text={` · ${word.toLowerCase()}`} />
+      <PullMark pull={useShownPull(live, props.delivery)} />
       <OldNote live={live} />
     </>
   );
@@ -312,9 +295,10 @@ export function PullStateFact(props: {
 /** Among the facts: how the checks stand. */
 export function ChecksFact(props: {
   readonly task: TaskData;
-  readonly url: string;
+  readonly delivery: Delivery;
 }) {
-  const live = useLivePull(props.task, props.url);
+  const live = useLivePull(props.task, props.delivery.url);
+  const { checks } = useShownPull(live, props.delivery);
   const reading = live.pull?.reading;
   if (reading === undefined)
     return (
@@ -322,10 +306,28 @@ export function ChecksFact(props: {
     );
   return (
     <>
-      {factWords(reading)}
+      {noCount(reading) ?? (checks && <PullTally checks={checks} />)}
       {live.problem !== undefined && <FactNote text=" · not up to date" />}
       <OldNote live={live} />
     </>
+  );
+}
+
+/** What the mark and the count do not say of what was read. */
+function artifactNote(live: LivePull, old: string | undefined) {
+  const reading = live.pull?.reading;
+  if (reading === undefined)
+    return live.problem === undefined
+      ? "Reading its checks"
+      : "Checks not read";
+  return (
+    [
+      noCount(reading),
+      live.problem === undefined ? undefined : "not up to date",
+      old,
+    ]
+      .filter((part) => part !== undefined)
+      .join(" · ") || undefined
   );
 }
 
@@ -334,31 +336,9 @@ function PullArtifact(props: {
   readonly task: TaskData;
   readonly delivery: Delivery;
 }) {
-  const { task, delivery } = props;
-  const live = useLivePull(task, delivery.url);
-  const old = useOld(live);
-  const reading = live.pull?.reading;
-  const checks =
-    reading !== undefined
-      ? checksWords(reading)
-      : live.problem === undefined
-        ? "reading its checks"
-        : "checks not read";
-  return (
-    <PullEntry
-      number={delivery.number}
-      title={reading?.title ?? "Pull request"}
-      text={[
-        pullWord(live) ?? (delivery.draft ? "Draft" : "Delivered"),
-        checks,
-        ...(reading !== undefined && live.problem !== undefined
-          ? ["not up to date"]
-          : []),
-        ...(old === undefined ? [] : [old]),
-      ].join(" · ")}
-      url={delivery.url}
-    />
-  );
+  const live = useLivePull(props.task, props.delivery.url);
+  const pull = useShownPull(live, props.delivery);
+  return <PullEntry pull={pull} note={artifactNote(live, useOld(live))} />;
 }
 
 /** Under the pictures: what of them the page cannot do, and where each is to be seen. */

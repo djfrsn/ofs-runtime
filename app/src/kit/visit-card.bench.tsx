@@ -1,5 +1,6 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import { useHeld } from "../workbench/bench.tsx";
+import { RanOn } from "./agent-mark.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import {
   AllowedLine,
@@ -112,13 +113,14 @@ const card = (surface: string, shown: boolean) => (
     </VisitFold>
     <ReviewedLine
       why={
-        <MiniFold title="Why this reviewer" after>
+        <MiniFold title="Why this reviewer">
           <VisitNote text="A model of another family than the one that wrote the change." />
         </MiniFold>
       }
       link={<CardLink text="Open review" to="#review" end />}
     >
-      Reviewed at <code>review</code> by <code>codex · gpt-terra</code>
+      Reviewed at <code>review</code> by{" "}
+      <RanOn adapter="codex" model="gpt-5.6-luna" />
     </ReviewedLine>
   </VisitCard>
 );

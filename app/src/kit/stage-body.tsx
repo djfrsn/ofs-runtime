@@ -5,6 +5,7 @@
  */
 import { After } from "./after.tsx";
 import type { ReactNode } from "react";
+import { LineFold } from "./line-fold.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./stage-body.css";
 import { Tooltip } from "./tooltip.tsx";
@@ -115,13 +116,11 @@ export const StepMore = (props: {
   readonly text: string;
   readonly children: ReactNode;
 }) => (
-  <details className="ofs-body-more">
-    <summary>
-      {props.text}
-      <RecordIcon name="more" />
-    </summary>
-    <ul>{props.children}</ul>
-  </details>
+  <div className="ofs-body-more">
+    <LineFold look="line" title={props.text}>
+      <ul>{props.children}</ul>
+    </LineFold>
+  </div>
 );
 
 /** One run among the runs of a step. */

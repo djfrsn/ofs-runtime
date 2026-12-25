@@ -52,6 +52,27 @@ export const HiddenMiddle = (props: {
   </li>
 );
 
+/** A thin strip at an end of what is open, as wide as it, which closes it. */
+export const GatherStrip = (props: {
+  /** What a press closes, and from where. */
+  readonly label: string;
+  readonly title: string;
+  readonly onClose: () => void;
+  readonly ref?: Ref<HTMLButtonElement> | undefined;
+}) => (
+  <button
+    ref={props.ref}
+    type="button"
+    className="ofs-middle-strip"
+    aria-expanded
+    aria-label={props.label}
+    title={props.title}
+    onClick={props.onClose}
+  >
+    <RecordIcon name="gather" />
+  </button>
+);
+
 /** One end of the middle while it is shown. Either end hides it. */
 export const MiddleEnd = (props: {
   readonly end: "top" | "bottom";
@@ -59,17 +80,12 @@ export const MiddleEnd = (props: {
   readonly ref?: Ref<HTMLButtonElement> | undefined;
 }) => (
   <li className="ofs-middle">
-    <button
+    <GatherStrip
       ref={props.ref}
-      type="button"
-      className="ofs-middle-strip"
-      aria-expanded
-      aria-label={`Hide the middle, from its ${props.end}`}
+      label={`Hide the middle, from its ${props.end}`}
       title="Hide the middle"
-      onClick={props.onClose}
-    >
-      <RecordIcon name="gather" />
-    </button>
+      onClose={props.onClose}
+    />
   </li>
 );
 

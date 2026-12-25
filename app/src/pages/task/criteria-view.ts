@@ -46,6 +46,13 @@ export const firstLine = (text: string): string =>
     .find((line) => line !== "" && !/^(?:```|~~~|-{3,}$)/.test(line)) ??
   text.trim();
 
+/**
+ * Whether the line of a row says all of a criterion: it has one line, and no link, which a line that
+ * is pressed to open the row is drawn without.
+ */
+export const isAllInLine = (text: string): boolean =>
+  firstLine(text) === text.trim() && !/\]\(|<https?:/i.test(text);
+
 type History = EvidenceData["history"][number];
 type Step = History["steps"][number];
 

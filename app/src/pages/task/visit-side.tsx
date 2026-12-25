@@ -1,4 +1,5 @@
 /** Beside a visit in depth: the visits of the task in their order, and the facts about this one. */
+import { modelName } from "../../kit/model-name.ts";
 import {
   FactCode,
   FactNote,
@@ -103,7 +104,9 @@ function factsOf(
   depth: VisitDepthData | null | undefined,
 ): FactRow[] {
   const stage = blueprint?.stages.find(({ name }) => name === visit.stage);
-  const on = [visit.adapter, visit.model].filter(Boolean).join(" · ");
+  const on = [visit.adapter, visit.model && modelName(visit.model)]
+    .filter(Boolean)
+    .join(" · ");
   const ended = visit.endedAt ?? task.finishedAt;
   const tried = visit.attempts?.length;
   const most = depth?.maxVisits ?? stage?.maxVisits;
@@ -175,7 +178,9 @@ export function tookFacts(
   now: string,
   running: boolean,
 ): string[] {
-  const on = [visit.adapter, visit.model].filter(Boolean).join(" · ");
+  const on = [visit.adapter, visit.model && modelName(visit.model)]
+    .filter(Boolean)
+    .join(" · ");
   const ended = visit.endedAt ?? task.finishedAt ?? (running ? now : undefined);
   return [
     on === "" ? undefined : `on ${on}`,

@@ -40,12 +40,28 @@ async function open(
   return asked;
 }
 
+/** Opens a finding of a review, or a list, by what its line says. */
+const unfold = (name: RegExp | string) =>
+  fireEvent.click(screen.getByRole("button", { name }));
+
+/** The first review of that state; its blocker is open with it. */
+const unfoldReview = async () => {
+  const [first] = screen.getAllByRole("button", { name: "Review" });
+  if (first === undefined) throw new Error("no review");
+  fireEvent.click(first);
+  // The way to a file is asked for when there is one to show.
+  await pass();
+};
+
 const OPEN_42 =
   "/api/task/t-pull4/editor/open?file=src%2Fjobs%2Findex.ts&line=42";
 
 test("a finding's file is a link that has the server open it at its line, and leaves the page where it is", async () => {
   const asked = await open("review-loop");
-  const link = screen.getByRole("link", { name: "src/jobs/index.ts:42" });
+  await unfoldReview();
+  const link = screen.getByRole("link", {
+    name: "src/jobs/index.ts:42 Open in editor",
+  });
   expect(link.getAttribute("href")).toBe(OPEN_42);
   expect(link.title).toBe("Open src/jobs/index.ts:42 in VS Code");
   expect(asked).not.toContain(OPEN_42);
@@ -58,6 +74,8 @@ test("a finding's file is a link that has the server open it at its line, and le
 
 test("a file that cannot be opened is text that says why, by its tooltip", async () => {
   await open("review-loop");
+  await unfoldReview();
+  unfold(/The swap is not covered/);
   expect(screen.queryByRole("link", { name: /swap\.ts/ })).toBeNull();
   const name = screen.getByText("src/search/swap.ts:118");
   expect(name.tabIndex).toBe(0);
@@ -77,7 +95,12 @@ test("what the server says when it does not open the file is said on the page", 
         )
       : undefined,
   );
-  fireEvent.click(screen.getByRole("link", { name: "src/jobs/index.ts:42" }));
+  await unfoldReview();
+  fireEvent.click(
+    screen.getByRole("link", {
+      name: "src/jobs/index.ts:42 Open in editor",
+    }),
+  );
   await pass();
   expect(screen.getByText("Not opened")).toBeTruthy();
   expect(screen.getByText("The task's workspace was removed.")).toBeTruthy();
@@ -88,6 +111,8 @@ const files = () =>
 
 test("a changed file opens in the editor, and one that is not there leads to its change on the forge", async () => {
   await open("changes-files");
+  unfold("Files changed");
+  await pass();
   expect(
     files()
       .getAllByRole("link")
@@ -122,12 +147,15 @@ test("on the forge a finding leads to its line", async () => {
         )
       : undefined,
   );
+  await unfoldReview();
   const link = screen.getByRole("link", { name: /^src\/jobs\/index\.ts:42/ });
   expect(link.getAttribute("href")).toBe(`${forge}R42`);
 });
 
 test("without a workspace and without a forge no changed file is a link", async () => {
   await open("changes-files-log");
+  unfold("Files changed");
+  await pass();
   expect(files().queryAllByRole("link")).toEqual([]);
   expect(files().getByText("src/search/index.ts").tabIndex).toBe(0);
 });
@@ -136,6 +164,7 @@ test("a server that opens no file leaves the names as text", async () => {
   await open("review-loop", (path) =>
     path.endsWith("/editor") ? new Response("{}", { status: 404 }) : undefined,
   );
+  await unfoldReview();
   const name = screen.getByText("src/jobs/index.ts:42");
   expect(name.closest("a")).toBeNull();
   expect(name.tabIndex).toBe(-1);
