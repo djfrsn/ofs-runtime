@@ -273,16 +273,73 @@
 }
 
 .ofs-stage-gate {
-  display: flex;
-  align-items: center;
   margin: var(--ofs-space-1) 0;
-  padding: var(--ofs-pad-gate-row);
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
   border-radius: var(--ofs-radius-lg);
   background: var(--ofs-surface-card);
   font: var(--ofs-text-lead);
+}
+
+.ofs-stage-gate-row {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-gate-row);
+  border: 0;
+  border-radius: var(--ofs-radius-lg);
+  background: transparent;
+  color: inherit;
+  font: inherit;
   gap: var(--ofs-size-count-gap) var(--ofs-size-disclosure-gap);
   line-height: var(--ofs-line-single);
+  text-align: start;
+}
+
+/* With a note the row opens to it. */
+button.ofs-stage-gate-row {
+  cursor: pointer;
+}
+
+button.ofs-stage-gate-row:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+button.ofs-stage-gate-row:is(:hover, [data-force="hover"] *) > .ofs-stage-end {
+  color: var(--ofs-status-ok-ink);
+}
+
+.ofs-stage-gate-row > .kit-icon {
+  width: var(--ofs-size-stage-arrow);
+  height: var(--ofs-size-stage-arrow);
+  flex: none;
+  color: var(--ofs-ink-500);
+  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+.ofs-stage-gate-row[aria-expanded="true"] > .kit-icon {
+  rotate: 90deg;
+}
+
+.ofs-stage-gate-first {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  color: var(--ofs-ink-500);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Under the name of the gate, past the arrow and the tile. */
+.ofs-stage-gate-note {
+  max-width: var(--ofs-size-gate-note);
+  padding: var(--ofs-pad-gate-note);
+  color: var(--ofs-ink-800);
+}
+
+.ofs-stage-gate-note p {
+  white-space: pre-line;
 }
 
 .ofs-stage-answer {
@@ -519,7 +576,17 @@
 
 /* On a phone a line is as many lines as it needs, each under the name: nothing in it is cut. */
 @container style(--ofs-phone: 1) {
-  :is(.ofs-stage-row, .ofs-stage-gate, .ofs-stage-event[data-fail]) {
+  /* The first words of a note have a line of their own, under the others. */
+  .ofs-stage-gate-first {
+    flex: 1 1 100%;
+    order: 1;
+  }
+
+  .ofs-stage-gate-note {
+    padding-inline-start: var(--ofs-space-3);
+  }
+
+  :is(.ofs-stage-row, .ofs-stage-gate-row, .ofs-stage-event[data-fail]) {
     flex-wrap: wrap;
     row-gap: var(--ofs-space-1);
   }

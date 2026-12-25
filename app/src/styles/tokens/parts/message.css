@@ -1,0 +1,16 @@
+/* Layer 3, for one part: what `kit/message.css` alone uses, a message between a person and a worker. */
+:root {
+  --ofs-size-message-most: min(600px, 92%);
+  --ofs-pad-message: 12px 14px;
+  --ofs-size-message-icon: 13px;
+  /* About six lines of its text, and how the last of them fade where more follows. */
+  --ofs-size-message-fold: 8.25rem;
+  --ofs-mask-message-fold: linear-gradient(var(--ofs-ink-900) 60%, transparent);
+  /* One that is no longer the newest entry: a line, and its text under it once it is opened. */
+  --ofs-size-message-row: 38px;
+  --ofs-pad-message-row: 6px 12px;
+  --ofs-size-message-row-gap: 10px;
+  /* The most of that line the names may take from the first words. */
+  --ofs-size-message-who: 40%;
+  --ofs-pad-message-under: 2px 14px 12px 34px;
+}

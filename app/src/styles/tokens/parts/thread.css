@@ -1,11 +1,8 @@
 /*
- * Layer 3, for one part: what `kit/thread.css` alone uses, a message that waits for a turn to end
- * and the box a reply to a worker is written in, with the menu and the question over it.
+ * Layer 3, for one part: what `kit/thread.css` alone uses, the box a reply to a worker is written
+ * in, with the menu and the question over it.
  */
 :root {
-  --ofs-size-thread-bubble: 550px;
-  --ofs-pad-thread-bubble: 10px 14px;
-  --ofs-size-thread-icon: 13px;
   --ofs-size-thread-tool: 30px;
   --ofs-size-thread-text: 46px;
   --ofs-size-thread-text-most: 240px;
@@ -40,6 +37,4 @@
   --ofs-radius-thread-confirm-button: 7px;
   --ofs-size-thread-confirm-gap: 10px;
   --ofs-shadow-thread-confirm: 0 8px 24px rgba(0, 0, 0, 0.22);
-  /* What the height a hand needs adds to a line of words, taken back above and below. */
-  --ofs-space-queued-hit: -7px;
 }

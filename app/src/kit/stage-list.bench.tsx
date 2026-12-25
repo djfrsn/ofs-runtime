@@ -1,3 +1,4 @@
+import { Markdown } from "../markdown.tsx";
 import { type BenchState, type BenchSection } from "../workbench/bench.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
 import { PlainPill } from "./record.tsx";
@@ -16,6 +17,14 @@ import {
 } from "./stage-list.tsx";
 import { StepInLine, StepInWords } from "./step-in.tsx";
 import { StageName } from "./stage-name.tsx";
+
+const NOTE_TEXT = `Keep it to the index. The search page can wait: it has its own cache, and changing both at once makes the review harder.
+
+Two things I care about:
+
+- The old index is there until the new one is whole.
+- A build that fails says so in the morning.`;
+const NOTE = { text: NOTE_TEXT, drawn: <Markdown text={NOTE_TEXT} inCard /> };
 
 const STAGE_LIST_STATES: readonly BenchState[] = [
   {
@@ -47,6 +56,26 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
         <EventLine icon="cross" text="the check failed 3 times" fail />
         <EventLine icon="check" text="Marked resolved by sam" />
         <StageRow name="deliver" words="Not started" end="idle" />
+      </StageList>
+    ),
+  },
+  {
+    name: "an answer with a note: the newest, and later",
+    draw: (surface) => (
+      <StageList label={`Notes, on ${surface}`}>
+        <GateLine
+          name="approve-plan"
+          answer="approve"
+          by="by sam · 1h 4m ago"
+          note={NOTE}
+        />
+        <GateLine
+          name="ship"
+          answer="approve"
+          by="by sam · just now"
+          note={NOTE}
+          newest
+        />
       </StageList>
     ),
   },
@@ -125,6 +154,12 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
           <WorkerLine name={UNBROKEN} text={LONG} end="done" />
         </StageWorkers>
         <GateLine name={UNBROKEN} answer={LONG} by="by sam" />
+        <GateLine
+          name={UNBROKEN}
+          answer="approve"
+          by="by sam"
+          note={{ text: LONG, drawn: LONG }}
+        />
         <EventLine icon="cross" text={LONG} fail from={UNBROKEN} />
       </StageList>
     ),

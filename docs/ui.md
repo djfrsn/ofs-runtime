@@ -557,8 +557,8 @@ What it does **not** protect against:
 Text that an agent, or a factory's file, wrote for a person to read is drawn as Markdown by one
 component, `app/src/markdown.tsx`: what a stage gave a gate, a review's findings and evidence, a
 prompt and a reply, a worker's instructions, a pull request's description. A task's request and its
-criteria are drawn by it too. The policy stops a script; what is left is a link or an image that
-sends a person, or a request, somewhere. So:
+criteria, a message to a worker and the note of a gate's answer are drawn by it too. The policy
+stops a script; what is left is a link or an image that sends a person, or a request, somewhere. So:
 
 - **No raw HTML and no image.** Rendering fetches nothing.
 - **Links are followed.** Only an `http:` or `https:` address becomes a link; anything else stays

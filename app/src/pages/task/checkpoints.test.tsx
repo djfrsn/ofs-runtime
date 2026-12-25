@@ -176,8 +176,8 @@ test("a gate an answer approved ahead is listed as that, once, and leads to the 
   const listed = screen.getByRole("list", {
     name: "What happened, stage by stage",
   }).textContent;
-  expect(listed).toContain("approve-planapproveby sam");
-  expect(listed).not.toContain("shipapprove");
+  expect(listed).toContain("approve-plan approve by sam");
+  expect(listed).not.toContain("ship approve");
   const link = screen.getByRole("link", {
     name: "Show the answer that approved ship",
   });

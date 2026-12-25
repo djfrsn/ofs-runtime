@@ -1,14 +1,16 @@
 /**
  * The messages sent to a task's workers (`GET /api/task/<id>/messages`): one a turn carried, or
- * that the task ended before, is a row at the time it was sent; one that waits stands under what
+ * that the task ended before, is a row at the time it was sent; one on its way stands under what
  * happened. With them, whom one sent now would go to, or why the task takes none. A server that
  * has no such route is read as one that takes no message.
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Ask } from "../../data/reads.ts";
+import type { MessageProps } from "../../kit/message.tsx";
 import { followsWork } from "./depth-reads.ts";
 import type { TaskData } from "./reads.ts";
+import type { Entry } from "./entry.ts";
 import type { Source } from "./rows.ts";
 import { ago } from "./words.ts";
 
@@ -75,9 +77,6 @@ export const messagesQuery = (ask: Ask, factory: string, id: string) =>
 
 const ENDED = new Set(["completed", "failed", "cancelled"]);
 
-const waits = (task: TaskData, message: MessageData) =>
-  message.deliveredAt === undefined && !ENDED.has(task.status);
-
 /** Whether that worker is at work on a stage of the task. */
 function inTurn(task: TaskData, to: string): boolean {
   const last = task.stageVisits.at(-1);
@@ -90,45 +89,63 @@ function inTurn(task: TaskData, to: string): boolean {
   );
 }
 
-/** The messages no completed turn has carried yet, while the task goes on, and who has them. */
-export const waitingOf = (task: TaskData, { messages }: MessagesData) =>
-  messages
-    .filter((message) => waits(task, message))
-    .map(({ id, text, from, to, inTurn: taken = false }) => ({
-      id,
-      text,
-      taken,
-      when: `${from} to ${to} · ${
-        taken
-          ? "it has it, in the turn under way"
-          : inTurn(task, to)
-            ? "goes into its turn where it can take it, else with its next prompt"
-            : "goes with its next prompt"
-      }`,
-    }));
+/** Whether a message arrived, and in words when it did or what it waits for. */
+function standOf(
+  task: TaskData,
+  message: MessageData,
+  now: string,
+): Pick<MessageProps, "stand" | "state" | "more"> {
+  const { to, deliveredAt, duringTurn, inTurn: taken } = message;
+  if (deliveredAt !== undefined)
+    return {
+      stand: "arrived",
+      state: `delivered ${ago(deliveredAt, now)}`,
+      more: duringTurn ? ", during the turn" : undefined,
+    };
+  if (ENDED.has(task.status))
+    return {
+      stand: "missed",
+      state: "not delivered",
+      more: ": the task ended first",
+    };
+  if (taken)
+    return {
+      stand: "arrived",
+      state: "received",
+      more: ", in the turn under way",
+    };
+  return {
+    stand: "waits",
+    state: "waiting",
+    more: inTurn(task, to)
+      ? " for the turn to take it, else for its next prompt"
+      : " for its next prompt",
+  };
+}
 
-/** The rows of the messages that are settled, each at the time it was sent. */
+/** The rows of the messages, each at the time it was sent. */
 export const messageRows =
   ({ messages }: MessagesData): Source =>
   (task, now) =>
-    messages
-      .filter((message) => !waits(task, message))
-      .map(({ id, text, from, to, sentAt, deliveredAt, duringTurn }) => ({
-        at: sentAt,
-        entries: [
-          {
-            kind: "message",
-            id: `message/${id}`,
-            text,
-            delivered: deliveredAt !== undefined,
-            note: `${from} to ${to} · ${
-              deliveredAt === undefined
-                ? "not delivered: the task ended first"
-                : `delivered ${ago(deliveredAt, now)}${duringTurn ? ", during the turn" : ""}`
-            }`,
-          } as const,
-        ],
-      }));
+    messages.map((message) => ({
+      at: message.sentAt,
+      entries: [
+        {
+          kind: "message",
+          id: `message/${message.id}`,
+          onItsWay:
+            message.deliveredAt === undefined && !ENDED.has(task.status),
+          text: message.text,
+          from: message.from,
+          to: message.to,
+          ...standOf(task, message, now),
+        } as const,
+      ],
+    }));
+
+/** A message no completed turn has carried yet, while the task goes on. */
+export const isOnItsWay = (entry: Entry) =>
+  entry.kind === "message" && entry.onItsWay;
 
 /** When a message sent now reaches the worker, by where the task stands. */
 export function deliveryWords(task: TaskData, to: string): string {

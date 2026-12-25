@@ -51,7 +51,10 @@ test("a queued message says when it is delivered, and one taken back that it was
     {
       id: "m-1",
       text: QUEUED.messages[0]?.text,
-      when: "delivers when turn 4 ends",
+      from: "release-desk",
+      to: "lifecycle-worker",
+      state: "waiting",
+      more: " for turn 4 to end",
     },
   ]);
   expect(cancelledOf(read(QUEUED))).toEqual([]);

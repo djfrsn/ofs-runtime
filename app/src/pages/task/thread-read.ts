@@ -107,13 +107,16 @@ export function saidOf(text: string): Said {
 export const queuedOf = (thread: ThreadData) =>
   thread.messages
     .filter(({ state }) => state === "queued")
-    .map(({ id, text, afterTurn }) => ({
+    .map(({ id, text, from, afterTurn }) => ({
       id,
       text,
-      when:
+      from,
+      to: thread.reply.worker,
+      state: "waiting",
+      more:
         afterTurn === undefined
-          ? "delivers when the turn ends"
-          : `delivers when turn ${afterTurn} ends`,
+          ? " for the turn to end"
+          : ` for turn ${afterTurn} to end`,
     }));
 
 /** The messages that were taken back, each in a line that says it was never sent. */

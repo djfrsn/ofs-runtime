@@ -48,6 +48,39 @@ const SENT: TaskMessageView = {
   from: "sam",
 };
 
+/** Twenty lines and more, with a list, code, and markup that must stay words. */
+const LONG_TEXT = `Two things, from reading the first build:
+
+- Swap the two indexes **in one step**, never one after the other.
+- Leave \`search.ts\` as it is; it reads whichever is there.
+- A build that fails keeps the old index.
+
+<img src="x" onerror="document.title = 'ran'"><script>document.title = 'ran'</script>
+
+The name of the new one comes from the night it was built:
+
+\`\`\`
+index-2026-03-04.db
+index-2026-03-05.db
+index-2026-03-06.db
+\`\`\`
+
+Then add a test for each of these:
+
+1. Two builds in one night.
+2. A build that is stopped halfway.
+3. A night without a change.
+4. A disk with no room for two.
+5. A search while the two are swapped.
+
+What each says when it fails is in [the notes](https://example.com/notes).`;
+const LONG_ONE: TaskMessageView = {
+  ...SENT,
+  text: LONG_TEXT,
+  deliveredAt: minutesAgo(0),
+  duringTurn: true,
+};
+
 const PERSON: Session = {
   acts: { kind: "person", name: "sam" },
   token: "made-up",
@@ -157,6 +190,34 @@ export const MESSAGE_STATES: readonly (readonly [string, PageState])[] = [
     {
       name: "A message the agent has, and one it has not",
       ...writing(RUNNING, [DELIVERED, TAKEN, SENT]),
+    },
+  ],
+  [
+    "message-long",
+    {
+      name: "A long message, the newest entry",
+      ...writing(RUNNING, [DELIVERED, LONG_ONE]),
+    },
+  ],
+  [
+    "message-older",
+    {
+      name: "Long messages with a newer one that waits",
+      ...writing(RUNNING, [
+        { ...LONG_ONE, id: "m-0", sentAt: minutesAgo(6) },
+        { ...BY_DELEGATE, text: LONG_TEXT },
+        SENT,
+      ]),
+    },
+  ],
+  [
+    "message-arrives",
+    {
+      name: "A message that arrives once the server is told of anything",
+      ...writing(RUNNING, [SENT], {
+        status: 200,
+        after: then(RUNNING, [{ ...SENT, deliveredAt: minutesAgo(0) }]),
+      }),
     },
   ],
   [

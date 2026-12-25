@@ -1,8 +1,8 @@
 /**
- * A task's thread with its worker: a message and what became of it, and the box of a reply as the
- * design has it, with what a reply does while a turn runs. The runtime cannot take a message back
- * or cancel a turn for one, so a control here is off with "Not built yet" unless `live` draws it
- * as it will be, which the workbench alone does. The box a person writes in today is `reply.tsx`.
+ * A task's thread with its worker: the box of a reply as the design has it, with what a reply does
+ * while a turn runs. The runtime cannot cancel a turn for one, so a control here is off with "Not
+ * built yet" unless `live` draws it as it will be, which the workbench alone does. The box a person
+ * writes in today is `reply.tsx`, and a message that was sent is `message.tsx`.
  */
 import { cloneElement, type ReactElement, type ReactNode } from "react";
 import "./gate-card.css";
@@ -44,52 +44,6 @@ export function Act(props: {
     </Tooltip>
   );
 }
-
-/**
- * A message no completed turn has carried yet: what it says, when it is delivered, and the way back.
- * One the worker has already, in the turn that runs, is not queued and cannot be taken back.
- */
-export const QueuedMessage = (props: {
-  readonly text: string;
-  /** Who it is from and when it is delivered: "delivers when turn 4 ends". */
-  readonly when: string;
-  /** The worker has it: `when` says since what. */
-  readonly taken?: boolean | undefined;
-  readonly live?: boolean | undefined;
-}) => (
-  <div className="ofs-queued" data-taken={props.taken}>
-    <p className="ofs-queued-text">{props.text}</p>
-    <p className="ofs-queued-line">
-      <span className="ofs-queued-when">
-        <RecordIcon name={props.taken === true ? "check" : "clock"} />
-        {props.taken === true ? "Received" : "Queued"} · {props.when}
-      </span>
-      {props.taken !== true && (
-        <>
-          <span aria-hidden="true">·</span>
-          <Act live={props.live === true}>
-            <button type="button" className="ofs-queued-cancel">
-              Cancel
-            </button>
-          </Act>
-        </>
-      )}
-    </p>
-  </div>
-);
-
-/** A message that is settled: a turn carried it, or the task ended before one did. */
-export const SentMessage = (props: {
-  readonly text: string;
-  readonly delivered: boolean;
-  /** Who sent it to whom, and what became of it. */
-  readonly note: string;
-}) => (
-  <li className="ofs-sent" data-delivered={props.delivered}>
-    <p className="ofs-queued-text">{props.text}</p>
-    <ThreadNote icon={props.delivered ? "check" : "cross"} text={props.note} />
-  </li>
-);
 
 /** What became of a message, in a line at the person's side. */
 export const ThreadNote = (props: {

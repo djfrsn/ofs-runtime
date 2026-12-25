@@ -77,6 +77,24 @@ test("an answer is sent with the chosen answer and the note, and the gate is ans
   expect(screen.getByRole("main").textContent).toContain("deliver");
 });
 
+const row = () => screen.getByRole("button", { name: /^ship approve by sam/ });
+const item = () =>
+  screen.queryByText("The old index is there until the new one is whole.");
+
+test("the note of an answer is a part of its row: open while it is the newest, and its first words once the next stage begins", async () => {
+  const server = await open("answer-noted");
+  expect(row().getAttribute("aria-expanded")).toBe("true");
+  expect(item()?.closest("ul")?.children).toHaveLength(2);
+  const words = "Keep it to the index. The search page can wait";
+  expect(row().textContent).not.toContain(words);
+
+  await server.services.send("/api/act/any", "made-up", {});
+  await pass();
+  expect(row().getAttribute("aria-expanded")).toBe("false");
+  expect(row().textContent).toContain(words);
+  expect(item()).toBeNull();
+});
+
 test("a note of blanks is not sent, and a second click while the server has not answered sends nothing", async () => {
   const server = await open("answering");
   fireEvent.change(within(gate()).getByRole("textbox"), {

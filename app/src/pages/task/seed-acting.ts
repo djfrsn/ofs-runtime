@@ -102,34 +102,67 @@ const acting = (
 
 const EVERY_ANSWER: GateRights = { may: true, choices: gate?.answers ?? null };
 
-/** The same task once its gate is answered: it goes on at the stage after it. */
-const ANSWERED = answer({
-  ...WAITING,
-  status: "running",
-  statusSince: minutesAgo(0),
-  openGates: [],
-  answeredGates: [
-    planGate,
-    {
-      ...planGate,
-      id: GATE,
-      stage: "review",
-      gate: "ship",
-      question: gate?.question ?? "",
-      openedAt: minutesAgo(12),
-      answeredAt: minutesAgo(0),
-      choice: "approve",
-      actor: { kind: "person", name: "sam", via: "control-room" },
+/** The same task once its gate is answered, with these words: it goes on at the stage after it. */
+const answered = (text?: string, begun = true) =>
+  answer({
+    ...WAITING,
+    status: "running",
+    statusSince: minutesAgo(0),
+    openGates: [],
+    answeredGates: [
+      planGate,
+      {
+        ...planGate,
+        id: GATE,
+        stage: "review",
+        gate: "ship",
+        question: gate?.question ?? "",
+        openedAt: minutesAgo(12),
+        answeredAt: minutesAgo(0),
+        choice: "approve",
+        ...(text !== undefined && { text }),
+        actor: { kind: "person", name: "sam", via: "control-room" },
+      },
+    ],
+    ...(begun && {
+      stageVisits: [
+        ...WAITING.stageVisits,
+        visit("deliver", 0, undefined, { turns: 1 }),
+      ],
+      stage: "deliver",
+      position: { scopes: [], phase: "stage", stage: "deliver" },
+      visits: { ...WAITING.visits, deliver: 1 },
+    }),
+  });
+const ANSWERED = answered();
+
+const NOTE = `Keep it to the index. The search page can wait: it has its own cache.
+
+Two things I care about:
+
+- The old index is there until the new one is whole.
+- A build that fails says so in the morning.`;
+
+/** Its gate was answered with a note, and the next stage begins once the server is told of anything. */
+function noted(): Made & { readonly act: MadeUpAct } {
+  const { at, answers } = acting(PERSON, EVERY_ANSWER);
+  return {
+    at,
+    answers: new Map<string, object>([
+      ...answers,
+      [taskPath(WAITING.id), answered(NOTE, false)],
+    ]),
+    act: {
+      status: 200,
+      after: {
+        task: WAITING.id,
+        answers: new Map<string, object>([
+          [taskPath(WAITING.id), answered(NOTE)],
+        ]),
+      },
     },
-  ],
-  stageVisits: [
-    ...WAITING.stageVisits,
-    visit("deliver", 0, undefined, { turns: 1 }),
-  ],
-  stage: "deliver",
-  position: { scopes: [], phase: "stage", stage: "deliver" },
-  visits: { ...WAITING.visits, deliver: 1 },
-});
+  };
+}
 
 const TAKEN: Answered = {
   gate: { id: GATE, taskId: WAITING.id },
@@ -226,6 +259,7 @@ const LOOKED_AT = WAITING.openGates.map((one) => ({
 export const ACTING_STATES = {
   waiting: acting(PERSON, EVERY_ANSWER),
   twoGates: withGates(TWO_GATES),
+  noted: noted(),
   lookedAt: withGates(LOOKED_AT),
   needsDecision: withGates(NEEDS_DECISION, {
     asked: NEEDS_DECISION.map(({ id }) => id),

@@ -1,6 +1,7 @@
 /** One row of what happened to a task, of whichever source (`rows.ts`). */
 import type { TaskCheckpointsData } from "./checkpoint-read.ts";
 import type { ClosedGateData } from "./closed-gates.tsx";
+import type { MessageProps } from "../../kit/message.tsx";
 import type { StageEnd } from "../../kit/stage-list.tsx";
 import type { CoursePart } from "./course-fold.ts";
 import type { FindingsData } from "./guarantee-reads.ts";
@@ -84,16 +85,16 @@ export type Entry =
       readonly name: string;
       readonly answer: string;
       readonly by: string;
-      readonly detail: string;
+      /** The note written with it, as Markdown. */
+      readonly note?: string | undefined;
     }
-  /** A message to a worker that is settled: a turn carried it, or the task ended first. */
-  | {
+  /** A message to a worker, at the time it was sent, and whether it arrived. */
+  | ({
       readonly kind: "message";
       readonly id: string;
-      readonly text: string;
-      readonly delivered: boolean;
-      readonly note: string;
-    }
+      /** No completed turn has carried it, and the task goes on: it stands over the box. */
+      readonly onItsWay: boolean;
+    } & Pick<MessageProps, "text" | "from" | "to" | "stand" | "state" | "more">)
   /** The last run of the checks of the application's guarantees (`guarantees.tsx`). */
   | {
       readonly kind: "guarantees";

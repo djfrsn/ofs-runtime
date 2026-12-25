@@ -40,7 +40,10 @@ On the left, from top to bottom:
   well, each attempt has a line in place of the worker's: its number, how it ended (**Accepted**,
   **Check failed** with the command and its exit code, **Output rejected** with the reason, **Turn
   cut** with the limit and the last activity), and how long it took. A gate
-  that was answered is a row in its place: its name, the answer, who gave it and how long it waited. A
+  that was answered is a row in its place: its name, the answer, who gave it and how long it waited. The
+  note written with the answer is a part of that row, drawn as Markdown: open while the row is the
+  newest entry, and closed to its first words after that; a press on the row opens and closes it. An
+  answer in free words, to a gate without choices, is such a note, and the row says "Answered". A
   gate that waits is a card in its place: what it asks, what the stage gave it (as Markdown), a note of
   whoever is looking at it, and **Your answer**. What holds the task is a card too. Then come how the
   task ended (the reason of a failure, "Cancelled"), and how it was settled (below). A stage the task has not started is no row here: the path beside it
@@ -57,7 +60,7 @@ On the left, from top to bottom:
   the work on** the branch when the runner found it, and by what. Only what somebody recorded is here:
   the factory does not notice a push, a merge or a rerun by itself. The words are drawn as plain text,
   and long ones scroll in the card.
-- **The box of a reply** to the worker, with the messages that wait over it
+- **The box of a reply** to the worker, with the messages on their way to one over it
   ([below](#a-message-to-a-worker)); before the first stage has begun, one line that says a reply can
   be written then.
 
@@ -259,7 +262,6 @@ the tooltip "Not built yet":
 | **Keep the old definition for this task** | The card of a held task | Go on under the files the task started with |
 | **View changes** | The card of a held task | What changed in the factory's files |
 | The clock and **Add a file** in the reply | Under what happened | Choose whether a message waits for the turn or interrupts it; attach a file |
-| **Cancel** of a message that waits | Under what happened | Take it back before it is delivered |
 | **Scorers**, **Summary** | A completed task | Each is a card that says "Not built yet" |
 
 **Criteria at a gate.** Where the server says an answer may change the task's criteria
@@ -845,12 +847,23 @@ sent it, to which worker, when, and when it was delivered; and `reply`, whom a m
 would go to or why the task takes none, by the rule the command is held to (`recipientOf`,
 `src/exec/message-rule.ts`).
 
+A message is drawn as Markdown, as [text an agent wrote](../ui.md#text-an-agent-wrote) is, with the
+line breaks that were typed kept. One of more than about six lines is folded, and **Show all** opens
+the rest; so does the keyboard when it comes to a link past the fold. Under it stand who sent it to
+whom and whether it arrived, each time in words and with a mark. One that arrived is a filled bubble
+with a check. One that waits has an outline of dashes and a clock, and one that never arrived has
+fainter dashes and a cross. While it is the newest entry of the task it is open. When something newer
+comes, a message too, it closes to one line with its first words and where it stands, which a press
+opens. All of this changes as the task's events come, without a reload.
+
 | The message | Where it stands |
 | --- | --- |
-| Waits for the worker | Over the box, with an edge of dashes: "Queued", and whether it can go into the turn under way or goes with the next prompt |
-| The agent has it, in the turn under way | The same place: "Received". The turn's prompt carried it, or the agent took it since. It counts as delivered when that turn ends, as in `ofs show`; a turn that fails before that leaves it waiting again |
+| Waits for the worker | Over the box, in every view of the task: "waiting", and whether for the turn under way to take it or for the next prompt |
+| The agent has it, in the turn under way | The same place: "received", drawn as one that arrived. The turn's prompt carried it, or the agent took it since. It counts as delivered when that turn ends, as in `ofs show`; a turn that fails before that leaves it waiting again |
 | Was delivered | Among what happened, at the time it was sent, with when it was delivered, and "during the turn" when it arrived in one |
 | Was not delivered before the task ended | The same place, and it says so |
+
+The part it brought to the kit is `Message` (`kit/message.tsx`), a row of a `StageList`.
 
 A worker that stopped in the middle of its work to ask for a decision has a card over the gate it
 asked for: "implement-worker needs a decision", and what it asks. The gate's own card, with the form

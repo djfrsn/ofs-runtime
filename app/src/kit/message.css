@@ -1,0 +1,205 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/message.css";
+
+/* A message among what happened, at the person's side: a bubble, and under it where it stands. */
+.ofs-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: var(--ofs-space-3) 0;
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-message[data-older] {
+  margin: var(--ofs-space-1) 0;
+}
+
+/* It arrived: filled, as the request is. */
+.ofs-message-box {
+  box-sizing: border-box;
+  max-width: var(--ofs-size-message-most);
+  padding: var(--ofs-pad-message);
+  border: var(--ofs-border-width) solid transparent;
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-accent-bubble);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+}
+
+/* It has not: an outline of dashes, quieter once nothing will carry it any more. */
+.ofs-message[data-stand="waits"] > .ofs-message-box {
+  border: var(--ofs-border-width) dashed var(--ofs-accent-ring);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-message[data-stand="missed"] > .ofs-message-box {
+  border: var(--ofs-border-width) dashed var(--ofs-line-queued);
+  background: var(--ofs-surface-card);
+}
+
+.ofs-message[data-older] > .ofs-message-box {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+  border-radius: var(--ofs-radius-lg);
+}
+
+/* What is past the fold is not scrolled to: the button under it opens the whole. */
+.ofs-message-words {
+  overflow: clip;
+  max-height: var(--ofs-size-message-fold);
+}
+
+.ofs-message-words[data-long] {
+  mask-image: var(--ofs-mask-message-fold);
+}
+
+.ofs-message-words[data-whole] {
+  max-height: none;
+  mask-image: none;
+}
+
+/* The lines a person broke stay broken, as they were typed. */
+.ofs-message-words p {
+  white-space: pre-line;
+}
+
+.ofs-message-words a {
+  color: var(--ofs-status-run-ink);
+}
+
+.ofs-message-more {
+  display: flex;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  margin: var(--ofs-space-1) 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  background: transparent;
+  color: var(--ofs-status-run-ink);
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--ofs-text-label-weight);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-message-more:is(:hover, [data-force="hover"] *) {
+  text-decoration: underline;
+}
+
+.ofs-message-note {
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-message-note,
+.ofs-message-stand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-size-count-gap);
+}
+
+.ofs-message-note > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ofs-message :is(.ofs-message-note, .ofs-message-stand) > .kit-icon {
+  width: var(--ofs-size-message-icon);
+  height: var(--ofs-size-message-icon);
+  flex: none;
+}
+
+/* An older one, closed to its line: who, its first words, and where it stands. */
+.ofs-message-row {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ofs-size-message-row);
+  align-items: center;
+  margin: 0;
+  padding: var(--ofs-pad-message-row);
+  border: 0;
+  border-radius: var(--ofs-radius-lg);
+  background: transparent;
+  color: var(--ofs-ink-700);
+  cursor: pointer;
+  font: var(--ofs-text-lead);
+  gap: var(--ofs-size-message-row-gap);
+  line-height: var(--ofs-line-single);
+  text-align: start;
+}
+
+.ofs-message-row:is(:hover, [data-force="hover"] *) {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-message-row > .kit-icon {
+  width: var(--ofs-size-message-icon);
+  height: var(--ofs-size-message-icon);
+  flex: none;
+  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+.ofs-message-row[aria-expanded="true"] > .kit-icon {
+  rotate: 90deg;
+}
+
+.ofs-message-row > span,
+.ofs-message-stand > span {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Holds its spoken word, which would else stand where the names end and widen the page. */
+.ofs-message-who {
+  position: relative;
+}
+
+.ofs-message-row > .ofs-message-who {
+  max-width: var(--ofs-size-message-who);
+  flex: none;
+}
+
+.ofs-message-row > .ofs-message-first {
+  flex: 1;
+  color: var(--ofs-ink-900);
+}
+
+.ofs-message-row > .ofs-message-stand {
+  max-width: 100%;
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.ofs-message-under {
+  padding: var(--ofs-pad-message-under);
+}
+
+/* On a phone the line has room for its first words and where it stands; opened, it says who too. */
+@container style(--ofs-phone: 1) {
+  .ofs-message-row[aria-expanded="false"] > .ofs-message-who {
+    position: absolute;
+    width: var(--ofs-border-width);
+    height: var(--ofs-border-width);
+    clip-path: inset(50%);
+  }
+
+  .ofs-message-row[aria-expanded="true"] {
+    flex-wrap: wrap;
+  }
+
+  .ofs-message-row[aria-expanded="true"] > span,
+  .ofs-message-row[aria-expanded="true"] > .ofs-message-stand > span {
+    max-width: 100%;
+    flex: 0 1 auto;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

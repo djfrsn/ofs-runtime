@@ -25,7 +25,9 @@ import {
 } from "../pages/task/thread-read.ts";
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import { LONG, UNBROKEN } from "./samples.ts";
-import { QueuedMessage, ReplyBox, ThreadNote } from "./thread.tsx";
+import { Message } from "./message.tsx";
+import { StageList } from "./stage-list.tsx";
+import { ReplyBox, ThreadNote } from "./thread.tsx";
 import { BlockedCard, ReopenCard, ReopenedLine } from "./thread-cards.tsx";
 
 /** A made-up answer as the page reads it. */
@@ -41,27 +43,22 @@ const blocked = read(BLOCKED);
 const ended = read(ENDED);
 const interrupt = interruptOf(queued.reply);
 
-const Queued = (props: { readonly live?: boolean | undefined }) =>
-  queuedOf(queued).map(({ id, text, when }) => (
-    <QueuedMessage key={id} text={text} when={when} live={props.live} />
-  ));
+const Queued = () => (
+  <StageList label="Messages on their way">
+    {queuedOf(queued).map(({ id, ...message }) => (
+      <Message key={id} {...message} stand="waits" newest>
+        {message.text}
+      </Message>
+    ))}
+  </StageList>
+);
 
 const THREAD_STATES: readonly BenchState[] = [
-  {
-    name: "A message the worker has",
-    draw: () => (
-      <QueuedMessage
-        text="Keep the fix inside packages/preview."
-        when="release-desk to lifecycle-worker · it has it, in the turn under way"
-        taken
-      />
-    ),
-  },
   {
     name: "A message queued behind a turn",
     draw: () => (
       <>
-        <Queued live />
+        <Queued />
         <ReplyBox {...replyOf(queued)} text={WRITTEN.running} live />
       </>
     ),
@@ -70,7 +67,7 @@ const THREAD_STATES: readonly BenchState[] = [
     name: "The ways to send, open",
     draw: () => (
       <>
-        <Queued live />
+        <Queued />
         <ReplyBox
           {...replyOf(queued)}
           text={WRITTEN.running}
@@ -84,7 +81,7 @@ const THREAD_STATES: readonly BenchState[] = [
     name: "Asked before a turn is cancelled",
     draw: () => (
       <>
-        <Queued live />
+        <Queued />
         <ReplyBox
           {...replyOf(queued)}
           text={WRITTEN.running}
@@ -114,7 +111,6 @@ const THREAD_STATES: readonly BenchState[] = [
     name: "Long text",
     draw: () => (
       <>
-        <QueuedMessage text={LONG} when={LONG} live />
         <ReplyBox
           to={UNBROKEN}
           context={saidOf(LONG)}

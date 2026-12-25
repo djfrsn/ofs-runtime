@@ -49,6 +49,7 @@ import {
   type MessagesData,
   messagesQuery,
   NO_MESSAGES,
+  isOnItsWay,
 } from "./messages.ts";
 import { Over } from "./over.tsx";
 import { isStarting } from "./path.ts";
@@ -62,6 +63,7 @@ import { TaskHead } from "./rename.tsx";
 import { Reply } from "./reply.tsx";
 import { Row } from "./row.tsx";
 import {
+  type Entry,
   entriesOf,
   observationRows,
   type Source,
@@ -119,19 +121,18 @@ function Request({ task }: { readonly task: TaskData }) {
   );
 }
 
-function Happened(props: {
+/** What happened to the task, oldest first; its messages that are on their way are among it. */
+function useEntries(props: {
   readonly task: TaskData;
-  readonly blueprint: BlueprintData | null;
   readonly course: CourseData;
   readonly evidence: EvidenceData | null;
   readonly messages: MessagesData;
   readonly now: string;
-}) {
-  const { task, blueprint, course, evidence, messages, now } = props;
-  const starting = isStarting(task);
+}): readonly Entry[] {
+  const { task, course, evidence, messages, now } = props;
   const closed = useClosedGates(task);
   const checkpoints = useCheckpoints(task);
-  const entries = useMemo(
+  return useMemo(
     () =>
       entriesOf(task, now, [
         ...sourcesOf(course, evidence, messages, checkpoints),
@@ -139,6 +140,16 @@ function Happened(props: {
       ]),
     [task, course, evidence, messages, now, closed, checkpoints],
   );
+}
+
+function Happened(props: {
+  readonly task: TaskData;
+  readonly blueprint: BlueprintData | null;
+  readonly entries: readonly Entry[];
+  readonly now: string;
+}) {
+  const { task, blueprint, entries, now } = props;
+  const starting = isStarting(task);
   if (task.status === "queued" && entries.length === 0)
     return (
       <NothingYet
@@ -153,9 +164,17 @@ function Happened(props: {
   return (
     <StageList label="What happened, stage by stage">
       {starting && <Starting task={task} blueprint={blueprint} />}
-      {entries.map((entry) => (
-        <Row key={entry.id} entry={entry} task={task} now={now} />
-      ))}
+      {entries
+        .filter((entry) => !isOnItsWay(entry))
+        .map((entry) => (
+          <Row
+            key={entry.id}
+            entry={entry}
+            task={task}
+            now={now}
+            newest={entry === entries.at(-1)}
+          />
+        ))}
     </StageList>
   );
 }
@@ -175,7 +194,8 @@ function Whole(props: {
   readonly messages: MessagesData;
   readonly now: string;
 }) {
-  const { task, blueprint, course, evidence, messages, now } = props;
+  const { task, blueprint, evidence, messages, now } = props;
+  const entries = useEntries(props);
   const views = taskViews(task);
   const shown = useViews(task, evidence, now);
   const queued = task.status === "queued";
@@ -241,9 +261,7 @@ function Whole(props: {
                     <Happened
                       task={task}
                       blueprint={blueprint}
-                      course={course}
-                      evidence={evidence}
-                      messages={messages}
+                      entries={entries}
                       now={now}
                     />
                     {task.status === "completed" && (
@@ -267,6 +285,8 @@ function Whole(props: {
         <Reply
           task={task}
           messages={messages}
+          entries={entries}
+          now={now}
           toTimeline={() => {
             // Drawn at once, so that what is looked for in it is there.
             if (shown.value !== "Timeline" || shown.inPlace !== undefined)

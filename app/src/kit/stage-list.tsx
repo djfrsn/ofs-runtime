@@ -5,6 +5,8 @@
  */
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { After } from "./after.tsx";
+import { AgentText } from "./agent-text.tsx";
+import { firstWords } from "./first-words.ts";
 import { StateMark } from "./state-mark.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./stage-list.css";
@@ -256,30 +258,70 @@ export const AttemptLine = (props: {
   </li>
 );
 
-/** A gate that was answered: its name, the answer, who gave it and when. */
-export const GateLine = (props: {
+/**
+ * A gate that was answered: its name, the answer, who gave it and when. The note written with the
+ * answer is a part of the row: open while the row is the newest, and its first words after that.
+ */
+export function GateLine(props: {
   readonly name: string;
   readonly answer: string;
   readonly by: string;
-  /** All of the answer, as the title of the row. */
-  readonly detail?: string;
-}) => (
-  <li
-    className="ofs-stage-gate"
-    title={[props.name, props.detail].filter(Boolean).join(" · ")}
-  >
-    <span className="ofs-stage-tile">
-      <RecordIcon name="hand" />
-    </span>
-    <code className="ofs-stage-name">{props.name}</code>
-    <span className="ofs-stage-answer">{props.answer}</span>
-    <span className="ofs-stage-by">{props.by}</span>
-    <span className="ofs-stage-end">
-      <RecordIcon name="done" />
-      <span className="kit-spoken">answered</span>
-    </span>
-  </li>
-);
+  /** The note as it was written, and as it is to be read. */
+  readonly note?:
+    | { readonly text: string; readonly drawn: ReactNode }
+    | undefined;
+  /** Nothing happened since. */
+  readonly newest?: boolean;
+}) {
+  const { name, note, newest = false } = props;
+  const id = useId();
+  // What a person chose holds until the row is the newest no more.
+  const [chosen, setChosen] = useState({ newest, open: newest });
+  const open = chosen.newest === newest ? chosen.open : newest;
+  const line = (
+    <>
+      <span className="ofs-stage-tile">
+        <RecordIcon name="hand" />
+      </span>
+      <code className="ofs-stage-name">{name}</code>{" "}
+      <span className="ofs-stage-answer">{props.answer}</span>{" "}
+      <span className="ofs-stage-by">{props.by}</span>{" "}
+      {note !== undefined && !open && (
+        <span className="ofs-stage-gate-first">{firstWords(note.text)}</span>
+      )}
+      <span className="ofs-stage-end">
+        <RecordIcon name="done" />
+        <span className="kit-spoken">answered</span>
+      </span>
+    </>
+  );
+  if (note === undefined)
+    return (
+      <li className="ofs-stage-gate" title={name}>
+        <div className="ofs-stage-gate-row">{line}</div>
+      </li>
+    );
+  return (
+    <li className="ofs-stage-gate">
+      <button
+        type="button"
+        className="ofs-stage-gate-row"
+        title={name}
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => setChosen({ newest, open: !open })}
+      >
+        <RecordIcon name="more" />
+        {line}
+      </button>
+      {open && (
+        <div id={id} className="ofs-stage-gate-note">
+          <AgentText>{note.drawn}</AgentText>
+        </div>
+      )}
+    </li>
+  );
+}
 
 /** One thing that happened and belongs to no stage's row: who cancelled, what a person recorded. */
 export const EventLine = (props: {

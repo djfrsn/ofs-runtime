@@ -1,98 +1,25 @@
 @import "./kit.css";
 @import "../styles/tokens/parts/thread.css";
 
-/* A message that waits for the running turn to end: at the person's side, with an edge of dashes. */
-.ofs-queued,
-.ofs-sent {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--ofs-size-count-gap);
-}
-
-/* Under the box before it, as far from it as the kit's blocks stand apart. */
-.ofs-queued {
-  margin: var(--ofs-space-3) 0 0;
-}
-
-.ofs-queued-text {
-  box-sizing: border-box;
-  max-width: min(100%, var(--ofs-size-thread-bubble));
-  margin: 0;
-  padding: var(--ofs-pad-thread-bubble);
-  border: var(--ofs-border-width) dashed var(--ofs-line-queued);
-  border-radius: var(--ofs-radius-xl);
-  background: var(--ofs-surface-card);
-  color: var(--ofs-ink-800);
-  font: var(--ofs-text-body);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-/* A turn carried it: the person's words, filled as the request is. */
-.ofs-sent {
-  margin: var(--ofs-space-3) 0;
-}
-
-.ofs-sent[data-delivered="true"] > .ofs-queued-text {
-  border: var(--ofs-border-width) solid transparent;
-  background: var(--ofs-accent-bubble);
-  color: var(--ofs-ink-900);
-}
-
-.ofs-queued-line,
+/* What became of a message, in a line at the person's side. */
 .ofs-thread-note {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   margin: 0;
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-micro);
-  gap: var(--ofs-space-2);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-queued-line,
-.ofs-thread-note {
-  justify-content: flex-end;
-}
-
-.ofs-thread-note {
   gap: var(--ofs-size-count-gap);
-}
-
-.ofs-queued-when {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ofs-size-hint-gap);
-}
-
-:is(.ofs-queued-line, .ofs-thread-note) .kit-icon {
-  width: var(--ofs-size-thread-icon);
-  height: var(--ofs-size-thread-icon);
-  flex: none;
-  color: var(--ofs-ink-500);
-  stroke-width: var(--ofs-size-icon-line-fine);
+  line-height: var(--ofs-line-single);
 }
 
 .ofs-thread-note .kit-icon {
   width: var(--ofs-space-3);
   height: var(--ofs-space-3);
-}
-
-.ofs-queued-cancel {
-  display: inline-flex;
-  min-height: var(--ofs-size-hit);
-  align-items: center;
-  margin: var(--ofs-space-queued-hit) 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--ofs-radius-xs);
-  background: transparent;
-  color: var(--ofs-accent);
-  cursor: pointer;
-  font: inherit;
-  font-weight: var(--ofs-text-label-weight);
+  flex: none;
+  color: var(--ofs-ink-500);
+  stroke-width: var(--ofs-size-icon-line-fine);
 }
 
 /* The box of a reply. It is the composer of a record (`gate-card.css`) with what a reply adds. */
@@ -279,8 +206,7 @@ textarea.ofs-reply-text::placeholder {
 }
 
 /* Not built yet: every control is drawn where it will be, and off. */
-.ofs-reply [aria-disabled="true"],
-.ofs-queued [aria-disabled="true"] {
+.ofs-reply [aria-disabled="true"] {
   color: var(--ofs-ink-disabled);
   cursor: default;
 }

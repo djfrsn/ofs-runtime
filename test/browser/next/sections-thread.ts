@@ -12,7 +12,6 @@ export const SECTIONS: DrawnSection[] = [
     id: "thread",
     surfaces: PAPER,
     states: [
-      "A message the worker has",
       "A message queued behind a turn",
       "The ways to send, open",
       "Asked before a turn is cancelled",

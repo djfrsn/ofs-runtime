@@ -240,12 +240,6 @@ export const visitRows: Source = (task, now) =>
     return { at: visit.startedAt, entries };
   });
 
-/** The first line of an answer, and no more of it than a row has room for. */
-function answerOf({ choice, text }: AnsweredGateData): string {
-  const [line = ""] = (text ?? "").trim().split("\n");
-  return choice ?? (line === "" ? "Answered" : line);
-}
-
 function answeredBy(gate: AnsweredGateData, now: string): string {
   const who = gate.actor?.name ?? gate.answerer;
   const waited =
@@ -270,11 +264,10 @@ export const gateRows: Source = (task, now) => [
         kind: "answered",
         id: `answered/${gate.id}`,
         name: gate.gate,
-        answer: answerOf(gate),
+        // A gate that takes any words has no choice: what was written is the note.
+        answer: gate.choice ?? "Answered",
         by: answeredBy(gate, now),
-        detail: [gate.choice, gate.text]
-          .filter((part) => part !== undefined && part !== "")
-          .join(": "),
+        note: gate.text?.trim() === "" ? undefined : gate.text,
       } as const,
     ],
   })),

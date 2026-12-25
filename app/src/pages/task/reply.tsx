@@ -1,5 +1,5 @@
 /**
- * Under what happened to a task: the messages that wait for a worker's next prompt, and the box a
+ * Under what happened to a task: the messages that are on their way to a worker, and the box a
  * person writes one in. It sends what `ofs say` sends. Whether the task takes a message and whom
  * it goes to is the server's answer, by the rule of that command; whether this session may send
  * one is asked as for every command of a person.
@@ -8,15 +8,17 @@ import { useState } from "react";
 import { ActRefused } from "../../kit/gate-card.tsx";
 import { QuietLine } from "../../kit/record.tsx";
 import { ReplyForm } from "../../kit/reply.tsx";
+import { StageList } from "../../kit/stage-list.tsx";
 import { Text } from "../../kit/text.tsx";
-import { QueuedMessage } from "../../kit/thread.tsx";
 import { useTaskAct } from "./act.tsx";
 import { sayCommand } from "./commands.ts";
 import { taskDraft } from "./drafts.ts";
-import { deliveryWords, type MessagesData, waitingOf } from "./messages.ts";
+import type { Entry } from "./entry.ts";
+import { deliveryWords, isOnItsWay, type MessagesData } from "./messages.ts";
 import { isStarting } from "./path.ts";
 import { useQuestion } from "./question.ts";
 import type { TaskData } from "./reads.ts";
+import { Row } from "./row.tsx";
 import { CommandButton, IN_TERMINAL, pillOf } from "./state.tsx";
 import { StageName } from "../../kit/stage-name.tsx";
 
@@ -35,6 +37,9 @@ const Context = ({ task }: { readonly task: TaskData }) => (
 interface ReplyProps {
   readonly task: TaskData;
   readonly messages: MessagesData;
+  /** What happened to the task: the messages on their way are among it. */
+  readonly entries: readonly Entry[];
+  readonly now: string;
   /** Opens the view of the task its questions are in. */
   readonly toTimeline: () => void;
 }
@@ -93,16 +98,27 @@ function Box({ task, messages, toTimeline }: ReplyProps) {
 }
 
 export function Reply(props: ReplyProps) {
-  const { task, messages } = props;
+  const { task, entries, now } = props;
+  const onTheirWay = entries.filter(isOnItsWay);
   if (task.status === "queued" || isStarting(task))
     return (
       <QuietLine text="You can message the task once its first stage starts." />
     );
   return (
     <>
-      {waitingOf(task, messages).map(({ id, ...message }) => (
-        <QueuedMessage key={id} {...message} />
-      ))}
+      {onTheirWay.length > 0 && (
+        <StageList label="Messages on their way">
+          {onTheirWay.map((entry) => (
+            <Row
+              key={entry.id}
+              entry={entry}
+              task={task}
+              now={now}
+              newest={entry === entries.at(-1)}
+            />
+          ))}
+        </StageList>
+      )}
       {/* What is written is for this task: the page of another one has a box of its own. */}
       <Box key={task.id} {...props} />
     </>

@@ -82,6 +82,8 @@ export const PAIR_RULES: readonly PairRule[] = [
   },
   // The pill of something merged: that state has no background of its own.
   { use: "text", colours: ["status-merge"], on: ["surface-muted"] },
+  // What opens a long message, and a link in one, on the fill of a message that was delivered.
+  { use: "text", colours: ["status-run-ink"], on: ["accent-bubble"] },
   { use: "text", colours: ["ink-500"], on: ["heat-1"] },
   { use: "text", colours: ["ink-700"], on: ["heat-2"] },
   { use: "text", colours: ["ink-900"], on: ["heat-3"] },
@@ -237,6 +239,12 @@ export const PAIR_RULES: readonly PairRule[] = [
     on: ["surface-canvas", "surface-node"],
   },
   { use: "mark", colours: ["accent"], on: ["accent-wash"] },
+  // The dashes around a message that waits for its worker.
+  {
+    use: "mark",
+    colours: ["accent-ring"],
+    on: ["surface-window", "surface-card"],
+  },
   { use: "mark", colours: ["status-run"], on: ["status-run-bg"] },
   {
     use: "mark",

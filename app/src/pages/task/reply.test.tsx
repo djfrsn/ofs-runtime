@@ -10,6 +10,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
@@ -68,7 +69,9 @@ test("Enter sends the words to the worker the box names, and they show where the
   await pass();
   expect(server.sent).toEqual(SENT);
   expect(words().value).toBe("");
-  expect(main()).toContain(`${TEXT}Queued · sam to implement-worker`);
+  expect(main()).toContain(
+    `${TEXT}sam →to implement-worker · waiting for the turn to take it`,
+  );
 });
 
 test("while it is sent the button works, the words stay as they are, and no second one goes", async () => {
@@ -161,31 +164,97 @@ test("the box says when a message reaches the worker, by where the task stands",
   }
 });
 
-test("a message the agent has says so and cannot be taken back; one it has not is queued", async () => {
+/** The messages that are on their way, over the box. */
+const waiting = () =>
+  within(screen.getByRole("list", { name: "Messages on their way" }));
+const happened = () =>
+  screen.getByRole("list", { name: "What happened, stage by stage" });
+
+test("a message that has not arrived says that it waits, and one the agent has that it was received", async () => {
   await open("message-taken");
-  const said = main();
-  expect(said).toContain(
-    "Received · foreman-bot (delegate) for sam to implement-worker · it has it, in the turn under way",
+  const [older, newest] = waiting().getAllByRole("listitem");
+  expect(older?.textContent).toMatch(/received$/);
+  expect(older?.dataset["stand"]).toBe("arrived");
+  expect(newest?.textContent).toContain(
+    "sam →to implement-worker · waiting for the turn to take it, else for its next prompt",
   );
-  expect(said).toContain(
-    "Queued · sam to implement-worker · goes into its turn where it can take it, else with its next prompt",
+  expect(newest?.dataset["stand"]).toBe("waits");
+  // Each has a shape of its own beside its words.
+  const icons = [older, newest].map((one) =>
+    one?.querySelector("[data-icon='check'], [data-icon='clock']"),
   );
-  // The way back is drawn, off, only beside the one that still waits.
-  expect(said.split("Cancel")).toHaveLength(
-    1 + screen.getAllByRole("button", { name: /^Cancel/ }).length,
+  expect(icons.map((icon) => icon?.getAttribute("data-icon"))).toEqual([
+    "check",
+    "clock",
+  ]);
+  // Nothing here does nothing.
+  expect(document.querySelector("li [aria-disabled='true']")).toBeNull();
+});
+
+test("a message that is delivered changes without a reload, and goes among what happened", async () => {
+  const server = await open("message-arrives");
+  expect(waiting().getByRole("listitem").textContent).toContain("waiting for");
+  await server.services.send("/api/act/any", "made-up", {});
+  await pass();
+  expect(
+    screen.queryByRole("list", { name: "Messages on their way" }),
+  ).toBeNull();
+  const said = [...happened().children].at(-1);
+  expect(said?.textContent).toBe(
+    `${TEXT}sam →to implement-worker · delivered now`,
   );
-  const taken = document.querySelector(".ofs-queued[data-taken]");
-  expect(taken?.querySelector("button")).toBeNull();
+  expect(said?.querySelector("[data-icon='check']")).not.toBeNull();
+});
+
+test("a message is drawn as Markdown, and markup in it is words", async () => {
+  await open("message-long");
+  const said = [...happened().children].at(-1);
+  expect(
+    [...(said?.querySelectorAll("ul > li") ?? [])].map((li) => li.textContent),
+  ).toContain("Leave search.ts as it is; it reads whichever is there.");
+  expect(said?.querySelector("pre > code")?.textContent).toContain(
+    "index-2026-03-04.db",
+  );
+  expect(said?.querySelector("strong")?.textContent).toBe("in one step");
+  expect(said?.querySelector("a")?.getAttribute("href")).toBe(
+    "https://example.com/notes",
+  );
+  expect(said?.querySelector("script, img")).toBeNull();
+  expect(said?.textContent).toContain("<script>document.title");
+});
+
+test("a message with a newer entry after it is one line, delivered or not, and opens on a press", async () => {
+  await open("message-older");
+  const [settled] = [...happened().children].slice(-1);
+  const [older, newest] = waiting().getAllByRole("listitem");
+  for (const one of [settled, older]) {
+    if (!(one instanceof HTMLElement)) throw new Error("a message is missing");
+    const line = within(one).getByRole("button");
+    expect(line.getAttribute("aria-expanded")).toBe("false");
+    expect(line.textContent).toContain(
+      "Two things, from reading the first build: Swap the two indexes in one step",
+    );
+    expect(one.querySelector("ul")).toBeNull();
+    fireEvent.click(line);
+    expect(line.getAttribute("aria-expanded")).toBe("true");
+    expect(one.querySelector("ul")).not.toBeNull();
+    fireEvent.click(line);
+    expect(one.querySelector("ul")).toBeNull();
+  }
+  expect(newest && within(newest).queryByRole("button")).toBeNull();
 });
 
 test("a delivered message stands among what happened, and one the task ended before says so", async () => {
   await open("message-ended");
-  const list = screen.getByRole("list", {
-    name: "What happened, stage by stage",
-  }).textContent;
-  expect(list).toContain("sam to implement-worker · delivered 41m ago");
-  expect(list).toContain("not delivered: the task ended first");
-  expect(main()).not.toContain("Queued ·");
+  const list = happened().textContent;
+  expect(list).toContain("delivered 41m ago");
+  fireEvent.click(
+    screen.getByRole("button", { name: /The nightly job .* not delivered$/ }),
+  );
+  screen.getByText("not delivered: the task ended first");
+  expect(
+    screen.queryByRole("list", { name: "Messages on their way" }),
+  ).toBeNull();
   expect(list?.indexOf("Keep the old index")).toBeLessThan(
     list?.indexOf("The nightly job") ?? 0,
   );
@@ -193,11 +262,10 @@ test("a delivered message stands among what happened, and one the task ended bef
 
 test("a message that arrived during a turn says so, with when", async () => {
   await open("message-during");
-  expect(
-    screen.getByRole("list", { name: "What happened, stage by stage" })
-      .textContent,
-  ).toContain("sam to implement-worker · delivered 41m ago, during the turn");
-  expect(main()).not.toContain("Queued ·");
+  fireEvent.click(
+    within(happened()).getByRole("button", { name: /delivered 41m ago$/ }),
+  );
+  screen.getByText("delivered 41m ago, during the turn");
 });
 
 test("an answer this version cannot read is one that takes no message, and one message it cannot is left out", () => {

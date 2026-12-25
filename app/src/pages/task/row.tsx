@@ -1,12 +1,13 @@
 /** One row of what happened to a task, drawn by its kind (`entry.ts`). */
 import { ClosedGateLine } from "../../kit/gate-lines.tsx";
+import { Message } from "../../kit/message.tsx";
 import {
   EventLine,
   GateLine,
   StageCard,
   StageRow,
 } from "../../kit/stage-list.tsx";
-import { SentMessage } from "../../kit/thread.tsx";
+import { Markdown } from "../../markdown.tsx";
 import { AheadLine } from "./checkpoints.tsx";
 import { closedHow } from "./closed-gates.tsx";
 import { CourseBody } from "./course.tsx";
@@ -27,8 +28,9 @@ function Line(props: {
     Entry,
     { kind: "answered" | "message" | "closed" | "event" }
   >;
+  readonly newest: boolean;
 }) {
-  const { entry } = props;
+  const { entry, newest } = props;
   switch (entry.kind) {
     case "answered":
       return (
@@ -36,16 +38,30 @@ function Line(props: {
           name={entry.name}
           answer={entry.answer}
           by={entry.by}
-          detail={entry.detail}
+          newest={newest}
+          note={
+            entry.note === undefined
+              ? undefined
+              : {
+                  text: entry.note,
+                  drawn: <Markdown text={entry.note} inCard />,
+                }
+          }
         />
       );
     case "message":
       return (
-        <SentMessage
+        <Message
           text={entry.text}
-          delivered={entry.delivered}
-          note={entry.note}
-        />
+          from={entry.from}
+          to={entry.to}
+          stand={entry.stand}
+          state={entry.state}
+          more={entry.more}
+          newest={newest}
+        >
+          <Markdown text={entry.text} inCard />
+        </Message>
       );
     case "closed":
       return (
@@ -71,6 +87,8 @@ export function Row(props: {
   readonly entry: Entry;
   readonly task: TaskData;
   readonly now: string;
+  /** Nothing happened since. */
+  readonly newest: boolean;
 }) {
   const { entry, task, now } = props;
   switch (entry.kind) {
@@ -120,6 +138,6 @@ export function Row(props: {
     case "passed":
       return <AheadLine entry={entry} task={task} />;
     default:
-      return <Line entry={entry} />;
+      return <Line entry={entry} newest={props.newest} />;
   }
 }

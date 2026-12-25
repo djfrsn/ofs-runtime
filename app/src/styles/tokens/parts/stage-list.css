@@ -13,6 +13,10 @@
   --ofs-pad-stage-worker: 6px 0 6px 18px;
   --ofs-size-stage-worker-gap: 9px;
   --ofs-pad-gate-row: 8px 12px;
+  /* The arrow of an answer with a note, and the note under the gate's name. */
+  --ofs-size-stage-arrow: 14px;
+  --ofs-size-gate-note: 74ch;
+  --ofs-pad-gate-note: 2px 12px 12px 70px;
   --ofs-pad-stage-strip: 8px 12px;
   /* An attempt of a stage under its workers, and how far what the log says of it stands in. */
   --ofs-pad-stage-attempt: 8px 0 8px 18px;

@@ -55,6 +55,13 @@ export const BENCH: PageBench = new Map([
     },
   ],
   [
+    "answer-noted",
+    {
+      name: "An answer with a note, the newest entry",
+      ...ACTING_STATES.noted,
+    },
+  ],
+  [
     "answer-refused",
     { name: "An answer the server refuses", ...ACTING_STATES.refused },
   ],
