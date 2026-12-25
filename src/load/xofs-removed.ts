@@ -9,6 +9,7 @@ import type {
   Json,
   Scope,
 } from "../model/types.js";
+import { DEFAULT_MAX_DIFF_BYTES } from "../review/settings.js";
 import { diag } from "./codes.js";
 import { isObject, pointer } from "./json.js";
 
@@ -21,7 +22,9 @@ type Removed = Readonly<Record<string, string>>;
 const OF_STAGE: Removed = {};
 
 /** Keys of a stage's `x-ofs.review`. */
-const OF_REVIEW: Removed = {};
+const OF_REVIEW = {
+  maxDiffBytes: `a review prompt holds up to ${DEFAULT_MAX_DIFF_BYTES} bytes of diff`,
+} satisfies Removed;
 
 /** Keys of a gate's `x-ofs.autonomy`. */
 const OF_AUTONOMY: Removed = {};

@@ -516,8 +516,7 @@
                   "description": "The worker whose change is reviewed (default: the worker of the latest non-review stage the runtime committed work for)."
                 },
                 "maxDiffBytes": {
-                  "$ref": "#/$defs/positiveInteger",
-                  "description": "Most bytes of diff in the review prompt (default 60000); a longer diff is cut with a note."
+                  "description": "No longer used (docs/removed.md): the review prompt holds up to 60000 bytes of diff. Accepted for one version and ignored."
                 }
               }
             }

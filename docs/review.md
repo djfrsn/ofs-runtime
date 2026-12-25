@@ -173,7 +173,7 @@ worker must have a role. The runtime then:
     criteria (a log of an earlier version) is reviewed against the list in force with no proof
     evidence;
   - the change. In the first review: the diff of the task's committed changes (`base..HEAD` of
-    each repository), cut at `maxDiffBytes` (default 60000) on a whole line, with a note and the
+    each repository), cut at 60000 bytes on a whole line, with a note and the
     full list of changed files when cut. **From the second review on, the repair first**
     ("Changed since review N": the diff from the commit the previous review saw to the head now)
     and then the whole change for reference, each cut by the same rule
@@ -231,7 +231,7 @@ worker must have a role. The runtime then:
   and is never the author of the next review. A test run that leaves files the repository does
   not ignore counts as a change too (288).
 
-Object form: `review: { author: <worker>, maxDiffBytes: <n> }`. A review stage cannot set
+Object form: `review: { author: <worker> }`. A review stage cannot set
 `outputSchema` (the result shape is fixed) and cannot be a scope. There is one review behaviour:
 no setting selects another.
 
