@@ -229,3 +229,23 @@ test("an answer that may change the criteria leads to the form on the task's pag
     ["/api/act/answer", { gate: "g-open0", choice: "approve" }],
   ]);
 });
+
+test("a note half written is there after a reload, not at another gate, and gone once the gate was answered", async () => {
+  const note = () => within(form()).getByRole<HTMLTextAreaElement>("textbox");
+  await open("answer-taken");
+  fireEvent.change(note(), { target: { value: "not yet" } });
+  fireEvent.click(toggle("gift-message"));
+  await pass();
+  expect(
+    within(
+      screen.getByRole("group", { name: /^Answer the gate/ }),
+    ).getByRole<HTMLTextAreaElement>("textbox").value,
+  ).toBe("");
+  cleanup();
+  await open("answer-taken");
+  expect(note().value).toBe("not yet");
+  fireEvent.click(button());
+  await pass();
+  cleanup();
+  expect(localStorage).toHaveLength(0);
+});

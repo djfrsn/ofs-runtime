@@ -35,6 +35,13 @@ started"), and the request can be put right and sent again. A control room start
 `--read-only`, one reached with an access token, and a server without acting routes start nothing:
 the line over the command says why.
 
+The request has the focus when the page opens. What is typed in it and in the three fields under it
+is kept in the browser, one draft for each factory ([below](#a-field-that-keeps-its-draft)): it is
+there after a reload and when the page is opened again, and goes when the server has taken the task.
+A start the server refuses leaves it. Attached files are not kept: a file is not text, so after a
+reload they are chosen again. The three fields come with the first word of a request, as always, so
+where the request was emptied and they were not, they are seen again when one is begun.
+
 `--stage`, `--risk`, `--effort` and `--onto` are not on the page: a task that needs one starts from a
 terminal.
 
@@ -84,3 +91,48 @@ Not there, or not as the design has it:
 - A plan by the foreman before the task starts. The runtime has none.
 - A factory that cannot run, or whose files do not validate, has the same page: `ofs run` refuses
   such a factory itself, with the reason.
+
+## A field that keeps its draft
+
+A part of the kit, for any page. A `TextField`, a `TextArea`, a `Composer` and a `ReplyForm` take
+`keep`, the name of a draft, and need nothing else to keep what is typed:
+
+```tsx
+<TextArea
+  label="Note"
+  keep={`gate:${factory}:${gate}:note`}
+  value={note}
+  onChange={(event) => setNote(event.target.value)}
+/>
+```
+
+What sends the words says so, once the server has taken them, and may do it after the field has gone:
+
+```ts
+clearDraft(`gate:${factory}:${gate}:note`);
+```
+
+- **The name** is the caller's: what it is for, the factory's id, the thing's id and the field. It is
+  stored under the prefix `ofs-app-draft:`. Two fields with one name have one draft, as the note of a
+  gate has on the page of its task and in the Inbox.
+- **It is written** to the browser's local storage 400 milliseconds after the typing stops, and at once
+  when the field or the page goes. **It is read** when the field appears, into a field that is empty,
+  and the page is told by `onChange`, as of any typing.
+- **It goes** with `clearDraft`, and when the field is emptied by hand. A page that is closed after a
+  click and before the server's answer keeps it: nobody knows then whether it was taken.
+- **Drafts do not pile up**: one written more than 30 days ago is dropped, and of more than 50 the ones
+  written longest ago. Both are looked at when a field with `keep` appears, the first one after the
+  page was loaded among them, and when a draft is written.
+- **A browser that keeps nothing** (its storage is full, blocked or missing) has fields that work, and
+  no drafts.
+- **Two tabs** are not kept in step: the one that typed last wrote the draft, and a tab that opens
+  later reads that.
+- **A field whose `keep` changes while it is drawn** takes its unsent words along to the new name. So a
+  field for another thing (another task, another factory) has the thing's id as its React `key`.
+- **Never a secret**: a `TextField` of the type `password` with `keep` does not compile, and no field
+  for a token or a key has it. **Never a file**: `RequestFiles` keeps nothing.
+
+The fields that have it: the four of New task; on a task's page the message to a worker, the note of a
+gate's answer, the reason of a cancel, the note of a retry and of **Mark resolved**; the note in the Inbox; and the note of a retry from a row of the
+Dashboard, which is the one of the task's page.
+The workbench has a state for it in its sections `field` and `composer`.

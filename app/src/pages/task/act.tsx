@@ -23,12 +23,14 @@ import {
   taskRightsQuery,
 } from "../../data/acts.ts";
 import { Button } from "../../kit/button.tsx";
+import { clearDraft } from "../../kit/draft.ts";
 import { TextArea } from "../../kit/field.tsx";
 import { ActRefused as Refused, OffButton } from "../../kit/gate-card.tsx";
 import { Dialog, DialogClose } from "../../kit/overlay.tsx";
 import { useToast } from "../../kit/toast.tsx";
 import { useServices } from "../../shell/services.ts";
 import { cancelCommand, START_COMMAND } from "./commands.ts";
+import { taskDraft } from "./drafts.ts";
 import type { TaskData } from "./reads.ts";
 import { CommandButton, IN_TERMINAL } from "./state.tsx";
 
@@ -46,6 +48,8 @@ export interface TaskActing {
   readonly person: boolean;
   /** The delegate the page acts as; undefined for anybody else. */
   readonly delegate: string | undefined;
+  /** The name of the draft of the words that go with a command. */
+  readonly draftOf: (kind: Kind) => string;
   /** The command that is being given, from the click until the task has been read again. */
   readonly sending: Kind | undefined;
   /** What the server said of the last command, when it did not take it. */
@@ -105,7 +109,12 @@ export function useTaskAct(
   const giving = useMutation({
     mutationFn: (act: Given) =>
       sendTaskAct({ ask, send, client }, task.id, act),
-    onSuccess: ({ runnerAlive }, { act }) => {
+    // Named at the click: the page may show another task when the server answers.
+    onMutate: (given) =>
+      taskDraft(task, given.act, given.act === "say" ? given.to : undefined),
+    onSuccess: ({ runnerAlive }, { act }, draft) => {
+      // Here and not in `taken`: that one is not called when the page has gone on meanwhile.
+      clearDraft(draft);
       // A task that goes on needs a runner; one that was ended or settled does not.
       if (!runnerAlive && (act === "retry" || act === "accept"))
         toast({
@@ -142,6 +151,7 @@ export function useTaskAct(
         : rightOf(rights.data, kind),
     person: acts?.kind === "person",
     delegate: acts?.kind === "delegate" ? acts.name : undefined,
+    draftOf: (kind) => taskDraft(task, kind),
     // Until the task has been read again: the mutation ends only when that read has.
     sending: giving.isPending ? giving.variables.act : undefined,
     refused:
@@ -277,6 +287,7 @@ function AskedFirst(props: {
           hint={words.hint}
           rows={2}
           maxLength={words.most}
+          keep={acting.draftOf(props.act.act)}
           value={written}
           onChange={(event) => write(event.target.value)}
         />
