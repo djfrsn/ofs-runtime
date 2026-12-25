@@ -15,16 +15,30 @@ colour and always its word. Everything else is neutral.
 
 ## Words
 
+Every sentence on a page is work for the person who reads it. A page is understood by looking first and
+by reading last. This is a guideline to weigh for each place, not a check.
+
+- **Show, then name, then describe.** Take the first that is enough: a visual (a mark, a number, a bar,
+  a place on the page); a label, where the visual alone is not clear; a description, where a person
+  needs more than the label to act. A description stands with its label and never in its place.
+- **A label is a short name, formal and not conversational**: a noun or two. "Stages", not "Path
+  through the blueprint". "No artifacts", not "Nothing yet. The pull request and any documents a
+  stage saves show up here." In a row the label is already there, so the value does not repeat it as a
+  sentence: "Started by · Agent · CLI", not "Started by · agent in a terminal".
+- **A sentence has its place** where a person decides something, where something went wrong, and where a
+  thing is met for the first time (`FirstUse`). What only explains how the page works goes, or into a
+  tooltip when a person can do without it.
 - The words of [`direction.md`](direction.md) are used everywhere: task, Blueprint, Metrics,
   Inbox, runner.
-- A sentence says what a thing is and what happens next. No praise, no exclamation marks.
+- Where a sentence is needed it says what is so and what happens next. No praise, no exclamation marks.
 - An identifier (a stage, a task's ticket, a model, a command) is set in the monospace face.
 - A task is called by its title wherever it is listed, with its ticket under it; without a ticket
   there is no second line. Until it has a title the start of its request stands in, lighter and in
   the regular weight. A title without room is cut, and whole while it is pointed at or focused
   (`app/src/kit/title.tsx`).
 - A state always has its word; it is never told by colour or shape alone.
-- An error names what is wrong and what a person can do. An empty view says why it is empty.
+- An error names what is wrong and what a person can do. An empty view is a label for what
+  is not there. The reason or the next step follows only where a person can do something about it.
 - Text an agent or a plugin wrote is evidence: agents' text is drawn as Markdown with links
   followed only to `http` and `https`; a plugin's text is drawn as written.
 
@@ -269,7 +283,7 @@ Rules they share:
 | `Section` | A named part of a page, with a heading and what belongs to all of it at the end of the heading's line. On a page of cards it is a `list` over rows, or a `thing`, one of several, with a quieter line under its name and, `before` it, its tile, a picture; `to` makes the name a link; as `rows` it has no padding of its own, a line under its head and between its children, which reach from edge to edge (what is no row stands in a `Words`); `foot` is one quiet line under all of it, or with `footLook="sentence"` a sentence that may wrap. A `group` is a heading over several cards, with no box of its own | Without a name for it: `Card`, or only space |
 | `Divider` | Two groups in one box that space alone does not part; `tight` between two lines, `quiet` over the last line of a card | Between cards, or between the rows of a list |
 | `Loading` | Data that is not here yet. It takes the content's own components as `sizedBy` and is exactly as large as they are | For an action that is under way: the `loading` of its button |
-| `Empty` | There is data and it holds nothing. It says why, and what fills it | For data that could not be read: `Unavailable` or `ErrorNotice` |
+| `Empty` | There is data and it holds nothing. A label says what is not there; why, and what fills it, only where a person can do something about it | For data that could not be read: `Unavailable` or `ErrorNotice` |
 | `Stale` | The last good data, still shown, under the time it was good | When there is no data from before: `Unavailable` |
 | `Unavailable` | The source of the data does not answer, and nothing is left from before | For a fault of the control room's own: `ErrorNotice` |
 | `ErrorNotice` | Something went wrong: what, and what a person can do | For one field's error: the field says it |
@@ -277,8 +291,8 @@ Rules they share:
 
 Rules they share:
 
-- **The states of data are complete**: `Empty`, `Unavailable` and `ErrorNotice` do not compile
-  without what is so and what comes next.
+- **The states of data are complete**: `Unavailable` and `ErrorNotice` do not compile without what is
+  so and what comes next.
 - **What closes fades and does not move.** A popup, a dialog and a toast fade out over
   `duration-hover` and take no click from the first frame, so the page under them answers the next
   one.
