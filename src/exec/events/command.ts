@@ -17,6 +17,8 @@ export interface CommandPayloadMap {
     outputsFile: string;
     /** Which run of this visit it is (1-based); absent for a stage without `x-ofs.run.retry`. */
     run?: number;
+    /** Where it ran (`src/model/place.ts`); absent in a log written before it was recorded: `local`. */
+    place?: string;
   };
   /** The command of a command stage ended, however it ended. */
   "command.ended": {

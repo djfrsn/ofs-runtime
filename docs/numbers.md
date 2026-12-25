@@ -1,7 +1,23 @@
 # What the numbers count
 
-How a task that ends without a change is counted. The numbers themselves are described with the
-pages that show them: [Metrics](ui/metrics.md) and [the control room](ui.md).
+How the numbers by place are counted, and a task that ends without a change. The other numbers are
+described with the pages that show them: [Metrics](ui/metrics.md) and [the control room](ui.md).
+
+## By place
+
+[`ofs numbers`](cli.md#ofs-numbers---factory-f---since-time---json) gives the time, the cost and the
+agent hours of a factory by the **place** the work ran at, the short name of a machine that each turn
+and command has in the log ([events.md](events.md#where-a-turn-or-a-command-ran)). With one place
+there is one row, equal to the total. No page shows it.
+
+- **Agent hours** and **cost** are of the turns that returned, whatever became of their task, judge
+  turns included: the turns the spend of **Metrics** counts, each with the same cost and time
+  ([Agent hours](ui/metrics.md#agent-hours)).
+- **Commands** are the checks, the commands of command stages, and the steps of `x-ofs.setup` and
+  `x-ofs.finally`, each with the `durationMs` of its event. A check that was not run again because it
+  had passed on the same commit is not counted.
+- **Time** is the two together. A command an agent runs is part of its turn and is not counted apart.
+- A turn or a command counts by the time it returned; one that never returned is in no number.
 
 ## A task that had nothing to deliver
 

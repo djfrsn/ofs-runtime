@@ -96,6 +96,8 @@ interface TurnStartedPayload {
    * when it is true.
    */
   readOnly?: boolean;
+  /** Where it ran (`src/model/place.ts`); absent in a log written before it was recorded: `local`. */
+  place?: string;
 }
 
 /** The payloads of the events of this module, by type (part of `PayloadMap`). */

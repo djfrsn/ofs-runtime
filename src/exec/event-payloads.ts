@@ -41,6 +41,8 @@ export interface CheckRanPayload {
    * it failed. The other fields are that run's, with no time of its own (docs/delivery.md).
    */
   passedBefore?: string;
+  /** Where it ran (`src/model/place.ts`); absent in a log written before it was recorded: `local`. */
+  place?: string;
 }
 
 /** `output.accepted`: the outputs a stage's visit ended with. */

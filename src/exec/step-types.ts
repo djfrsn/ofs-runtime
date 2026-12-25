@@ -25,6 +25,8 @@ export interface StepPayloadMap extends ProposalPayloadMap {
     shell: string;
     command: string;
     cwd?: string;
+    /** Where it ran (`src/model/place.ts`); absent in a log written before it was recorded: `local`. */
+    place?: string;
   };
   /** One step ended, however it ended. Nothing about the task's status or result changes. */
   "finally.ended": {
@@ -78,6 +80,8 @@ export interface StepPayloadMap extends ProposalPayloadMap {
     shell: string;
     command: string;
     cwd?: string;
+    /** Where it ran (`src/model/place.ts`); absent in a log written before it was recorded: `local`. */
+    place?: string;
     exitCode: number | null;
     timedOut: boolean;
     durationMs: number;

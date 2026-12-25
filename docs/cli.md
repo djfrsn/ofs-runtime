@@ -1600,7 +1600,8 @@ line says `not recorded (3 turns)`, and a task with no turn has no such line. Wi
 the fields `agentTime` (`ms` and `toolMs`, null when no turn recorded one, `turns`, `notRecorded`) and
 `durationMs`. `--times` (below) also counts turns that never returned, so its agent time can be
 higher. The same figure for a whole factory over a range is on the control room's Metrics page and in
-`GET /api/spend` ([`ui/metrics.md`](ui/metrics.md#agent-hours)); no command prints it.
+`GET /api/spend` ([`ui/metrics.md`](ui/metrics.md#agent-hours)), and
+[`ofs numbers`](#ofs-numbers---factory-f---since-time---json) prints it.
 
 The **reasoning effort** the agents reported for the task's turns is counted on the line after
 that, most turns first: `reported effort: medium (default) on 12 turns, not reported on 2
@@ -1617,7 +1618,8 @@ passed in the agent's environment for a model without a reasoning option reads `
 ([`harness.md`](harness.md), [`events.md`](events.md)). It is not the `effort:` line, which is
 what the task asked for. With `--json` the field `reportedEffort` lists every completed turn in
 log order (`event`, `seq`, `kind`, `stage?`, `visit?`, `gate?`, `session` (the conversation key
-without the task's prefix), `attempt`, `adapter?`, `model?`, `recordedModel?`, `reasoning?` as
+without the task's prefix), `attempt`, `place` (where it ran,
+[`events.md`](events.md#where-a-turn-or-a-command-ran)), `adapter?`, `model?`, `recordedModel?`, `reasoning?` as
 `{ level, source }`, `effort` in words, and `limits?`, the windows of the agent's usage limit as it
 last reported them: which, the share used and when it resets), and the MCP tool `get_task` carries the count in
 words in its own `reportedEffort` and the per-turn lines in `turnEffort` (decision 407).
@@ -1629,6 +1631,10 @@ in the JSON `model` is the first and `recordedModel` the second.
 
 `ofs log` says the same per turn (see below), with the model as it was recorded: a correction is
 a line of its own.
+
+With `--json` the field `checkRuns` lists every check the runtime ran for the task in log order
+(`event`, `seq`, `stage?`, `visit`, `attempt`, `name`, `passed`, and the `place` it ran at); a task
+without one does not have it.
 
 The **findings** of the application's guarantees, for a task with a check or a command stage that
 declares them ([`guarantees.md`](guarantees.md#from-a-factory)): a line with the number of runs,
@@ -2718,6 +2724,33 @@ the tasks behind it: `total`, `models` and `tiers` with the same fields, `highRi
 were found late, stand with their own tasks and with `notRecorded`, the findings of which the log
 does not say it; the count is null, not 0, when it is known of none and there are such. `GET /api/factory/<id>/reviews` of the
 control room answers the same object, and takes `?since=` in the same forms.
+
+### `ofs numbers [--factory F] [--since <time>] [--json]`
+
+How much time, cost and agent hours the turns and commands of a factory's tasks took: all of them
+first, then for each place they ran at ([`numbers.md`](numbers.md#by-place) says what counts). It
+starts nothing and writes nothing (it opens `$OFS_HOME` read-only). `--since` takes what
+`ofs reviews` takes; a turn or a command counts by the time it returned.
+
+```console
+$ ofs numbers
+numbers of web-factory
+every place: 1.75h
+  agent hours: 1.50h (turns: 2)
+  commands: 0.25h (commands: 1)
+  cost: $1.25
+place local: 1.75h
+  agent hours: 1.50h (turns: 2)
+  commands: 0.25h (commands: 1)
+  cost: $1.25
+```
+
+**`--json`** prints `factory`, `since` (null without the flag), `total`, `byPlace` (one row for each
+place something ran at, most time first, each with its `place`; empty when nothing ran) and
+`definitions`. The total and each row have `timeMs`, `agentTime` (`ms` and `toolMs`, null when no turn
+recorded one, `turns`, `notRecorded`), `commandTime` (`ms`, `commands`) and `cost`: `usd` and
+`estimatedUsd`, never added together and null when no turn has one, the turns of each in `reported`,
+`estimated` and `notReported`, and `inputTokens` and `outputTokens`.
 
 ## Who can answer a gate
 

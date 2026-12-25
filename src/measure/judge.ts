@@ -7,6 +7,7 @@ import type {
   TurnRequest,
   TurnResult,
 } from "../model/types.js";
+import { LOCAL_PLACE } from "../model/place.js";
 import { noteActor, type Actor } from "../exec/actor.js";
 import {
   newEvent,
@@ -224,6 +225,7 @@ export function noteJudgeTurnStarted(
       kind: "judge",
       sessionKey: input.sessionKey,
       attempt,
+      place: LOCAL_PLACE,
     };
     if (input.visit !== undefined) started.visit = input.visit;
     store.append(

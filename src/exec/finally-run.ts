@@ -9,6 +9,7 @@
  */
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { LOCAL_PLACE } from "../model/place.js";
 import { buildCommandEnv, type CommandEnvRule } from "./command-env.js";
 import {
   runShellCommand,
@@ -162,6 +163,7 @@ async function runStep(run: StepRun): Promise<FinallyStepReport> {
     index,
     shell: step.shell,
     command: step.command,
+    place: LOCAL_PLACE,
   };
   if (step.cwd !== undefined) started.cwd = step.cwd;
   // Written on its own before the step starts: a log that holds it without a `finally.ended`
@@ -387,6 +389,7 @@ function setupPayload(
     index,
     shell: step.shell,
     command: step.command,
+    place: LOCAL_PLACE,
     exitCode: ran.result.exitCode,
     timedOut: ran.result.timedOut,
     durationMs: ran.durationMs,

@@ -23,6 +23,7 @@ import type {
   TurnKind,
   TurnResult,
 } from "../model/types.js";
+import { TurnPlaces } from "../model/place.js";
 import {
   newEvent,
   type EventContext,
@@ -234,6 +235,8 @@ export interface TurnEffort {
   model?: string;
   /** The model the turn's own event names, when a correction names another. */
   recordedModel?: string;
+  /** The place it ran at, from its `turn.started` (`src/model/place.ts`). */
+  place: string;
   /** What the agent reported; absent: not reported. */
   reasoning?: Reasoning;
   /** `medium (default)`, `high (selected)` or `not reported`. */
@@ -245,6 +248,7 @@ export interface TurnEffort {
 function turnEffort(
   e: EventOf<"turn.completed">,
   corrected: string | undefined,
+  place: string,
 ): TurnEffort {
   const out: TurnEffort = {
     event: e.id,
@@ -252,6 +256,7 @@ function turnEffort(
     kind: e.payload.kind,
     session: e.payload.sessionKey.replace(`${e.taskId}:`, ""),
     attempt: e.payload.attempt,
+    place,
     effort: reportedEffortText(e.reasoning),
   };
   if (e.stage !== undefined) out.stage = e.stage;
@@ -299,16 +304,21 @@ export function turnEffortLine(t: TurnEffort): string {
 
 /**
  * Every completed agent turn of a task with the effort it ran at, in log order. The model of a
- * turn that `events` hold a correction of is the corrected one.
+ * turn that `events` hold a correction of is the corrected one, and its place is the one its
+ * `turn.started` names.
  */
 export function turnEfforts(events: readonly OfsEvent[]): TurnEffort[] {
   const corrected = new Map<string, string>();
   for (const e of events)
     if (e.type === "turn.corrected")
       corrected.set(e.payload.turn, e.payload.model);
-  return events.flatMap((e) =>
-    e.type === "turn.completed" ? [turnEffort(e, corrected.get(e.id))] : [],
-  );
+  const places = new TurnPlaces();
+  return events.flatMap((e) => {
+    if (e.type === "turn.started") places.start(e.payload);
+    return e.type === "turn.completed"
+      ? [turnEffort(e, corrected.get(e.id), places.of(e.payload))]
+      : [];
+  });
 }
 
 /**

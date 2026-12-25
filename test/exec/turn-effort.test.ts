@@ -144,6 +144,7 @@ const gate = (name: string, seq: number): TurnEffort => ({
   gate: name,
   session: "reviewer",
   attempt: 1,
+  place: "local",
   adapter: "x",
   model: "m",
   effort: "low (default)",
@@ -156,6 +157,7 @@ const judge = (session: string, seq: number): TurnEffort => ({
   kind: "judge",
   session,
   attempt: 1,
+  place: "local",
   effort: "x",
 });
 
@@ -167,6 +169,7 @@ const edge = (seq: number): TurnEffort => ({
   stage: "build",
   session: "foreman",
   attempt: 1,
+  place: "local",
   effort: "low (default)",
 });
 
@@ -187,6 +190,7 @@ describe("one line per turn", () => {
       visit: 3,
       session: "builder",
       attempt: 2,
+      place: "local",
       effort: "not reported",
     };
     expect(turnEffortLine(stage)).toBe(

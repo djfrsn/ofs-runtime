@@ -24,6 +24,7 @@ import {
   type CriteriaProposal,
   type CriterionHistory,
 } from "../exec/answerer.js";
+import { checkRunPlaces, type CheckRunPlace } from "../exec/check-runs.js";
 import type { TaskDecision } from "../exec/decisions.js";
 import type { TaskCriterion } from "../exec/events.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-log.js";
@@ -190,6 +191,12 @@ export interface TaskDetail extends TaskSummary {
    */
   reportedEffort?: TurnEffort[];
   /**
+   * Every check the runtime ran for the task, in log order, with the place it ran at. Absent when
+   * none ran, and when the caller asked for no effort of each turn
+   * (`TaskDetailOptions.reportedEffort`).
+   */
+  checkRuns?: CheckRunPlace[];
+  /**
    * How long the task's completed agent turns took together, judge turns included, and how many of
    * them recorded no time. Absent when the caller asked for no effort of each turn
    * (`TaskDetailOptions.reportedEffort`): the control room folds it from the events, as the cost.
@@ -334,7 +341,11 @@ function noteTurns(
   task: TaskRecord,
   now: number,
 ): void {
-  const turns = store.eventsOf(detail.id, ["turn.completed", "turn.corrected"]);
+  const turns = store.eventsOf(detail.id, [
+    "turn.started",
+    "turn.completed",
+    "turn.corrected",
+  ]);
   detail.reportedEffort = turnEfforts(turns);
   detail.agentTime = agentTimeOf(
     turns.flatMap((turn) =>
@@ -342,6 +353,8 @@ function noteTurns(
     ),
   );
   detail.durationMs = taskDuration(store, task, now);
+  const checks = checkRunPlaces(store.eventsOf(detail.id, ["check.ran"]));
+  if (checks.length > 0) detail.checkRuns = checks;
   const refusals = taskRefusals(store, detail.id);
   if (refusals !== undefined) detail.refusals = refusals;
 }

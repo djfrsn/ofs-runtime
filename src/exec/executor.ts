@@ -16,6 +16,7 @@ import type {
 } from "../model/types.js";
 import { turnCutOf, type TurnCut } from "../model/turn-cut.js";
 import { turnLimits, type TurnLimits } from "../model/types.js";
+import { LOCAL_PLACE } from "../model/place.js";
 import { assessOpening } from "../autonomy/gate.js";
 import { documentEvents, type DocumentCandidate } from "../documents/attach.js";
 import { documentsForTurn } from "../documents/copies.js";
@@ -2862,6 +2863,7 @@ export class Executor {
       cwd: spec.cwd,
       outputsFile: file.relative,
       run,
+      place: LOCAL_PLACE,
     });
     // Written on its own before the command starts: a log with no `command.ended` after it says
     // the runtime died while the command ran (docs/execution.md).
@@ -3468,6 +3470,7 @@ export class Executor {
         attempt: phase.attempt,
         name: check.name,
         command: check.run,
+        place: LOCAL_PLACE,
         passed,
         exitCode: run.exitCode,
         timedOut: run.timedOut,
@@ -4269,6 +4272,7 @@ export class Executor {
       trees,
       deliver: ask.deliver === true ? true : undefined,
       readOnly: ask.readOnly === true ? true : undefined,
+      place: LOCAL_PLACE,
     });
     const appended = this.store.append(
       rs.task.id,

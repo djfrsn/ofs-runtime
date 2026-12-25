@@ -114,6 +114,7 @@ describe("turn.started", () => {
       sessionKey: `${task.id}:builder`,
       attempt: 1,
       visit: 1,
+      place: "local",
     });
     expect({
       stage: last.stage,
