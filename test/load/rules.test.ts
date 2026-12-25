@@ -10,6 +10,7 @@ import { checkEffective } from "../../src/resolve/check.js";
 import type { EffectiveFactory, Stage } from "../../src/model/types.js";
 import { type Base, FixturePool } from "../helpers/fixture.js";
 import { AUTONOMY_CASES } from "./rule-cases/autonomy.js";
+import { CHECK_MERGED_CASES } from "./rule-cases/check-merged.js";
 import { CHECKPOINT_CASES } from "./rule-cases/checkpoints.js";
 import { COMMAND_CASES } from "./rule-cases/commands.js";
 import { DELIVER_CASES } from "./rule-cases/deliver.js";
@@ -37,6 +38,7 @@ import { XOFS_CASES } from "./rule-cases/xofs.js";
 
 const cases: Case[] = [
   ...FILE_CASES,
+  ...CHECK_MERGED_CASES,
   ...SCHEMA_CASES,
   ...XOFS_CASES,
   ...UI_CASES,

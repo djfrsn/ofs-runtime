@@ -199,6 +199,8 @@ describe("ofs take", () => {
       { commit: s.head, text: "why" },
       { commit: s.head },
     ]);
+    // Of the commit its id and its repository, and never the folder of this machine it is in.
+    expect(JSON.stringify(await interventions(s))).not.toContain(s.home);
     expect((await shown(s)).status).toBe("cancelled");
   });
 

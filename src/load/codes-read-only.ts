@@ -2,7 +2,8 @@
  * Diagnostic codes of settings of a leaf stage's own turn: `x-ofs.readOnly`, a turn that may
  * not change files (docs/execution.md); the stage that proposes a task's criteria,
  * `x-ofs.proposeCriteria` (docs/review.md); the stage that proposes an improvement,
- * `x-ofs.proposeChange` (docs/improve.md); and `x-ofs.decisions`, a turn whose outputs carry
+ * `x-ofs.proposeChange` (docs/improve.md); the stage that checks a merged change,
+ * `x-ofs.checkMerged` (docs/review.md); and `x-ofs.decisions`, a turn whose outputs carry
  * the decisions the request did not settle. Part of the registry of diagnostic codes; see
  * `codes.ts`.
  */
@@ -53,5 +54,13 @@ export const READ_ONLY_CODES = {
     postExpansion: true,
     summary:
       "`x-ofs.proposeChange` is on more than one stage or on one that is not a leaf stage of the root scope an agent works; or the stage has `session: fresh`, another gate, a conditional gate, other `x-ofs.answers` than `approve`, `send-back`, `reject`, or edges that do not send `send-back` to itself and the rest to `end`; or another stage or the start leads to it.",
+  },
+  "x-ofs/invalid-check-merged": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    postExpansion: true,
+    summary:
+      "`x-ofs.checkMerged` is on more than one stage or on one that is not a leaf stage of the root scope an agent works; or the stage has a gate, another setting of `x-ofs` than `maxAttempts`, `maxVisits`, `turn`, `session` and `ui`, or other edges than one to `end`; or another stage or the start leads to it.",
   },
 } as const satisfies Record<string, CodeInfo>;

@@ -20,6 +20,7 @@ import {
   type NamedItem,
 } from "../exec/task-name.js";
 import type { RiskTier, TaskCriterion, TaskTrigger } from "../exec/events.js";
+import type { StartAt } from "../exec/events/task.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { gateNoteView } from "../exec/gate-note.js";
 import { taskWorkspacePath } from "../exec/home.js";
@@ -51,7 +52,7 @@ import {
 } from "./records.js";
 import { chooseFactory } from "./choose-factory.js";
 import { type CausedBy, causeOf } from "./cause.js";
-import { entryStageOf, refuseEntry } from "./entry-stage.js";
+import { entryStageOf, type Purpose, refuseEntry } from "./entry-stage.js";
 import { earlierWith, type EarlierTask } from "./earlier.js";
 import { lastSeq, runTask, type RunHooks, type TaskOutcome } from "./run.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
@@ -185,10 +186,12 @@ export interface StartOptions extends RunHooks {
    */
   onCreated?: (taskId: string) => void;
   /**
-   * Start at the stage that proposes an improvement (`x-ofs.proposeChange`), which no other start
-   * may name. Only `ofs improve` sets it (`improve.ts`).
+   * Start at the stage that proposes an improvement or checks a merged change, which no other
+   * start may name. Only `improve.ts` and `qa-check.ts` set it.
    */
-  proposesChange?: true;
+  purpose?: Purpose;
+  /** The commit the task's branch starts at, in place of its target's tip (`qa-check.ts`). */
+  startAt?: StartAt;
   /**
    * The branch of a task for an item the poll claimed (`claimedBranchName`), in place of the
    * usual `ofs/<key>-<task id>`. Never given by a person or an agent.
@@ -345,7 +348,7 @@ function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
   // Here, on the one path every request takes (`ofs run`, `start_task`), so each is refused in
   // the same words. A benchmark trial creates its task from a suite and is not a request.
   const criteria =
-    options.proposesChange === true
+    options.purpose !== undefined
       ? undefined
       : criteriaRefusal(prepared.effective, options.criteria);
   if (criteria !== undefined) throw new LookupError(criteria);
@@ -393,6 +396,7 @@ function createOptionsOf(
   if (options.branch !== undefined) createOptions.branch = options.branch;
   if (options.onto !== undefined)
     createOptions.onto = ontoFor(runtime, prepared, options, options.onto);
+  if (options.startAt !== undefined) createOptions.startAt = options.startAt;
   if (options.documents !== undefined)
     createOptions.documents = options.documents;
   if (options.actor !== undefined) createOptions.actor = options.actor;

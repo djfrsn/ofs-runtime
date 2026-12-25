@@ -25,6 +25,23 @@ import {
 } from "./event-parts.ts";
 import { STEPPED_IN, stepInSays } from "./step-in-words.ts";
 
+/** Who was chosen to look at a change: the reviewer, or whoever checks it after the merge. */
+const assigned = (role: string, p: Payload): EventRow =>
+  plain(
+    "eye",
+    role,
+    {
+      code: [str(p["adapter"]), modelName(str(p["model"]) ?? "")]
+        .filter(Boolean)
+        .join(" · "),
+    },
+    ...quiet(
+      str(p["role"]) && `role ${str(p["role"])}`,
+      str(p["independence"]),
+      p["escalated"] === true ? "escalated" : undefined,
+    ),
+  );
+
 /** What a turn was asked for, by its kind. */
 function turnKind(p: Payload): string {
   switch (str(p["kind"])) {
@@ -374,21 +391,8 @@ export const SAYS_WORK = {
       { strong: str(p["tier"]) ?? "unknown" },
       ...quiet(list(p["reasons"]).map(String).join("; ")),
     ),
-  "review.assigned": (p) =>
-    plain(
-      "eye",
-      "Reviewer ",
-      {
-        code: [str(p["adapter"]), modelName(str(p["model"]) ?? "")]
-          .filter(Boolean)
-          .join(" · "),
-      },
-      ...quiet(
-        str(p["role"]) && `role ${str(p["role"])}`,
-        str(p["independence"]),
-        p["escalated"] === true ? "escalated" : undefined,
-      ),
-    ),
+  "review.assigned": (p) => assigned("Reviewer ", p),
+  "qa.assigned": (p) => assigned("Checker ", p),
   "review.skipped": (p) =>
     plain(
       "eye",

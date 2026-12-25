@@ -15,6 +15,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { TaskOnto } from "../deliver/stack-types.js";
+import type { StartAt } from "../exec/events/task.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { SCRATCH_FOLDER } from "../exec/scratch.js";
 import type {
@@ -217,7 +218,18 @@ interface NewWorktree {
   recorded?: ManifestEntry;
   /** The task this one is on top of: its branch is where this branch starts. */
   onto?: TaskOnto;
+  /** The commit a task's branch starts at, in the repository it names (`request.startAt`). */
+  startAt: StartAt | undefined;
   locks: LockAsk | undefined;
+}
+
+/** Where a branch nothing is recorded of starts: the commit its task names, or `start-point.ts`. */
+async function firstBase(made: NewWorktree): Promise<string> {
+  const { checkout, branch, onto, label, startAt } = made;
+  if (startAt?.repository === label) return startAt.commit;
+  return (await hasBranch(checkout, branch))
+    ? branchBase(checkout, branch, onto)
+    : startPoint(checkout, onto);
 }
 
 const hasBranch = async (checkout: string, branch: string): Promise<boolean> =>
@@ -324,6 +336,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
         label,
         dir,
         manifest,
+        startAt: request.startAt,
         locks: request.locks,
       };
       if (recorded !== undefined) made.recorded = recorded;
@@ -437,8 +450,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
   }
 
   private async worktree(made: NewWorktree): Promise<ManifestEntry> {
-    const { checkout, path, branch, label, dir, manifest, recorded, onto } =
-      made;
+    const { checkout, path, branch, label, dir, manifest, recorded } = made;
     const { locks } = made;
     const folder = path.slice(dir.length + 1);
     const { mendWorktree, restartAdd } = await import("./half-worktree.js");
@@ -462,11 +474,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
         `${path} exists but is not a git worktree; remove it to let the task continue`,
       );
 
-    const baseCommit =
-      recorded?.baseCommit ??
-      ((await hasBranch(checkout, branch))
-        ? await branchBase(checkout, branch, onto)
-        : await startPoint(checkout, onto));
+    const baseCommit = recorded?.baseCommit ?? (await firstBase(made));
     const entry = { repo: label, dir: folder, branch, baseCommit, checkout };
     // Record the base before creating anything, so a crash in between keeps the same base.
     this.record(dir, manifest, entry);

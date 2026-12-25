@@ -12,7 +12,7 @@
 import { existsSync } from "node:fs";
 import type { Actor } from "../exec/actor.js";
 import type { PollRecord } from "../exec/poll-types.js";
-import type { Watch } from "../load/rules/watch.js";
+import type { Landed, Watch } from "../load/rules/watch.js";
 import type { EffectiveFactory, LoadedMarkdownFile } from "../model/types.js";
 import type { Store } from "../exec/store.js";
 import { factoryPaths } from "../exec/home.js";
@@ -50,6 +50,8 @@ export interface TriggerView {
   run?: string;
   /** In place of `run`: the problem in finished tasks the poll looks for. */
   watch?: Watch;
+  /** In place of `run`: which merged changes it has checked. */
+  landed?: Landed;
   /** Why the watch counts nothing now, whatever the log holds: its scorer is not validated. */
   waiting?: string;
   /** The command that claims an item before its task starts; absent: nothing is claimed. */
@@ -191,6 +193,7 @@ function pollFields(trigger: PollTrigger): Partial<TriggerView> {
   };
   if (trigger.run !== undefined) view.run = trigger.run;
   if (trigger.watch !== undefined) view.watch = trigger.watch;
+  if (trigger.landed !== undefined) view.landed = trigger.landed;
   if (trigger.maxOpen !== undefined) view.maxOpen = trigger.maxOpen;
   if (trigger.claim !== undefined) view.claim = trigger.claim;
   if (trigger.leaseSeconds !== undefined)

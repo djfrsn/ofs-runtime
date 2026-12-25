@@ -14,7 +14,7 @@ import { diag } from "../load/codes.js";
 import { isString, pointer } from "../load/json.js";
 import { checkTurnSettings } from "../load/turn-settings.js";
 import { pollOf } from "../load/rules/automations.js";
-import { allowed, watchOf } from "../load/rules/watch.js";
+import { allowed, landedProblems, watchOf } from "../load/rules/watch.js";
 import { checkStageChecks, checkVisitLimits } from "../load/xofs.js";
 import { checkCheckpoints } from "../load/xofs-checkpoints.js";
 import { checkDelivery } from "../load/xofs-deliver.js";
@@ -24,7 +24,7 @@ import { checkFinallyEnvStages } from "../load/xofs-finally.js";
 import { checkRunEnvStages } from "../load/xofs-run.js";
 import { checkProofSettings } from "../proof/validate.js";
 import {
-  checkChangeProposal,
+  checkOwnStages,
   checkProposalSettings,
   checkReadOnlyEffect,
 } from "../load/xofs-read-only.js";
@@ -436,7 +436,9 @@ function checkStageReferences(effective: EffectiveFactory): Diagnostic[] {
         ),
       );
     }
-    const at = watchOf(pollOf(automation.data) ?? {})?.at;
+    const poll = pollOf(automation.data) ?? {};
+    out.push(...landedProblems(poll, automation.file, effective));
+    const at = watchOf(poll)?.at;
     if (at !== undefined && !names.has(at))
       out.push(
         diag(
@@ -490,7 +492,7 @@ export function checkEffective(effective: EffectiveFactory): Diagnostic[] {
     ...checkFinallyEnvStages(effective),
     ...checkProofSettings(effective),
     ...checkProposalSettings(effective),
-    ...checkChangeProposal(effective),
+    ...checkOwnStages(effective),
     ...checkReadOnlyEffect(effective),
     ...checkTurnSettings(effective),
     ...checkAutonomySettings(effective),

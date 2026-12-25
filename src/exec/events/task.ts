@@ -53,6 +53,8 @@ export interface TaskPayloadMap {
      * `qa.recorded` that names this one, written in the same transaction.
      */
     causedBy?: TaskCause;
+    /** Where the task's branch starts, in place of its target's tip: a QA task's landed commit. */
+    startAt?: StartAt;
     position: Position;
     factoryDigest?: string;
     /** Where the factory was read from (docs/execution.md, 414); absent before it was recorded. */
@@ -105,6 +107,12 @@ export interface TaskPayloadMap {
     actor?: Actor;
   };
   "task.near_match": NearMatchFound | NearMatchRefused;
+}
+
+/** A commit of one of the factory's repositories, named as `workspace.prepared` names it. */
+export interface StartAt {
+  repository: string;
+  commit: string;
 }
 
 /** A finished task whose landed change caused a problem. */

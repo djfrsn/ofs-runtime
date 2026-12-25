@@ -25,6 +25,7 @@ import { fieldsOf, numberOf, textOf, type PayloadFields } from "./payload.js";
 /** Event types `foldTaskNumbers` reads. Readers may fetch only these. */
 export const REPORT_EVENT_TYPES: readonly string[] = [
   "task.created",
+  "qa.asked",
   "step.committed",
   "task.cancelled",
   "task.retried",
@@ -112,6 +113,8 @@ export interface TaskNumbers {
    * runtime (701). It stays counted as failed: the factory did not finish it.
    */
   resolved: boolean;
+  /** The task checked the merged change of another one (`ofs qa check`, docs/review.md). */
+  check?: true;
   /** `output.rejected` events: a stage result the runtime sent back. */
   rejectedOutputs: number;
   /** Checks that did not pass, by check name. */
@@ -350,6 +353,7 @@ const FOLDS = new Map<string, Fold>([
       setStatus(t, "queued", event.time);
     },
   ],
+  ["qa.asked", (t) => Object.assign(t, { check: true })],
   [
     "step.committed",
     (t, event, payload) => {

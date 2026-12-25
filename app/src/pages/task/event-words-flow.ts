@@ -73,7 +73,11 @@ export const SAYS_FLOW = {
         { strong: result },
         ...quiet(
           `cycle ${num(p["cycle"]) ?? 1}`,
-          p["replaces"] === undefined ? undefined : "corrected",
+          p["replaces"] === undefined
+            ? undefined
+            : p["compared"] === true
+              ? "compared with the review"
+              : "corrected",
           str(p["fix"]) && `task ${str(p["fix"])} started for it`,
           str(obj(p["actor"])["name"]) ?? str(p["by"]),
         ),
@@ -81,6 +85,13 @@ export const SAYS_FLOW = {
       quote: found.length === 0 ? str(p["note"]) : found.join(" · "),
     };
   },
+  "qa.asked": (p) =>
+    plain(
+      "info",
+      "Asked to check the merged change of task ",
+      { code: str(p["task"]) ?? "" },
+      ...quiet(who(p)),
+    ),
   "task.renamed": (p) =>
     str(p["name"]) === undefined
       ? plain("edit", "The task's name was taken away", ...quiet(who(p)))

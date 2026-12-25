@@ -21,6 +21,9 @@ export type { RoleMapping };
 /** Role names: what workers declare with `x-role`, and the keys of the machine config's `roles`. */
 export const ROLE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
+/** The role of the agent that checks a change after it was merged (docs/review.md). */
+const QA_ROLE = "qa";
+
 function isObject(v: Json | undefined): v is JsonObject {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
@@ -162,8 +165,8 @@ export function mappedHarness(
  * The machine's role mappings for one factory: the ones the config holds, and for every role a
  * worker declares that it does not hold, a default from the harness this machine chose
  * (773, `defaultRole`): the chosen harness and its model for that kind of role,
- * and for `reviewer` another harness than the `implementer`'s when one is set up. A mapping a
- * person wrote always wins.
+ * and for `reviewer` another harness than the `implementer`'s when one is set up. The role `qa`
+ * gets the reviewer's mapping, with its candidates. A mapping a person wrote always wins.
  */
 export function machineRoles(
   config: Pick<MachineConfig, "roles" | "harness">,
@@ -175,7 +178,11 @@ export function machineRoles(
   for (const worker of Object.values(effective.workers)) {
     const role = workerRole(worker);
     if (role === undefined || roles[role] !== undefined) continue;
-    roles[role] = defaultRole(config.harness, role, author);
+    // Whoever checks a merged change is chosen among the reviewers where nobody else is named.
+    roles[role] =
+      role === QA_ROLE
+        ? (roles["reviewer"] ?? defaultRole(config.harness, "reviewer", author))
+        : defaultRole(config.harness, role, author);
   }
   return roles;
 }

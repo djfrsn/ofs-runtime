@@ -11,6 +11,13 @@ import { terminalAt, type TaskNumbers } from "./task-numbers.js";
 /** How many days the share of a day looks back over, that day included. */
 export const WEEK_DAYS = 7;
 
+/**
+ * The tasks the share done autonomously is of: a task that checks the merged change of another one
+ * makes no change itself, so checks neither raise nor lower it.
+ */
+export const makingChanges = (tasks: readonly TaskNumbers[]): TaskNumbers[] =>
+  tasks.filter((t) => t.check !== true);
+
 /** Done autonomously: the task completed and nobody gave it a hand. */
 export const isClean = (t: TaskNumbers): boolean =>
   t.status === "completed" && t.hands === 0;
@@ -93,7 +100,7 @@ export interface DayNumbers {
   hands: number;
   /** Changes of mind on them, on whatever day each was made. */
   changesOfMind: number;
-  /** The share (0 to 1) done autonomously; null when no task ended. */
+  /** The share (0 to 1) done autonomously; null when no task it is of ended. */
   clean: number | null;
   /**
    * The same share over the tasks that ended on this day and the six before it, those before the
@@ -104,8 +111,12 @@ export interface DayNumbers {
   workBetweenInterrupts: number | null;
 }
 
-const cleanShare = (tasks: readonly TaskNumbers[]): number | null =>
-  tasks.length === 0 ? null : tasks.filter(isClean).length / tasks.length;
+function cleanShare(ended: readonly TaskNumbers[]): number | null {
+  const tasks = makingChanges(ended);
+  return tasks.length === 0
+    ? null
+    : tasks.filter(isClean).length / tasks.length;
+}
 
 function dayNumbers(
   day: number,

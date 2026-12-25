@@ -595,6 +595,13 @@
             }
           }
         },
+        "checkMerged": {
+          "type": "boolean",
+          "enum": [
+            true
+          ],
+          "description": "true: the stage's worker tries to break a change after it was merged, and what it finds is recorded against the task that made it (docs/review.md). Only `ofs qa check` and a poll with `landed` start a task here. The turn may not change files, and its result is the runtime's own form."
+        },
         "proofPlan": {
           "type": "object",
           "required": [
@@ -1147,7 +1154,7 @@
     "poll": {
       "type": "object",
       "additionalProperties": false,
-      "description": "x-ofs.poll in an automation's frontmatter: a poll trigger. when the automation's schedule trigger is due, `ofs start` runs `run`, or looks for what `watch` names in the factory's own log, and each new item starts one task (docs/execution.md). It has exactly one of the two. The one other key of an automation's x-ofs is `loop` (docs/improve.md): any further one does nothing, and ofs validate warns of it.",
+      "description": "x-ofs.poll in an automation's frontmatter: a poll trigger. when the automation's schedule trigger is due, `ofs start` runs `run`, or looks for what `watch` or `landed` names in the factory's own log, and each new item starts one task (docs/execution.md). It has exactly one of the three. The one other key of an automation's x-ofs is `loop` (docs/improve.md): any further one does nothing, and ofs validate warns of it.",
       "properties": {
         "run": {
           "type": "string",
@@ -1181,6 +1188,21 @@
             "days": {
               "$ref": "#/$defs/positiveInteger",
               "description": "How many days back it looks. Default 14."
+            }
+          }
+        },
+        "landed": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "In place of `run`: has merged changes of this factory checked by the stage with x-ofs.checkMerged, as `ofs qa check` does (docs/review.md, \"An agent that checks after the merge\"): every change whose last risk tier was high, and the same one in `oneIn` of the others. Each is checked once. An empty mapping takes the defaults.",
+          "properties": {
+            "oneIn": {
+              "$ref": "#/$defs/positiveInteger",
+              "description": "Of the changes that were not of high risk one in so many, decided by the task's id. Default 5; 1 is every one."
+            },
+            "days": {
+              "$ref": "#/$defs/positiveInteger",
+              "description": "Only changes that landed within so many days. Default 14."
             }
           }
         },

@@ -71,7 +71,8 @@ describe("factory/", () => {
     expect(bare.valid, bare.out).toBe(true);
     expect(bare.diagnostics).toEqual([]);
     // On this repository's own machine the reviewer can run on Codex, which asks for no
-    // permission: the one warning the factory is known to carry, and nothing else.
+    // permission, and so can whoever checks a merged change: the one warning the factory is known
+    // to carry, for each of the two, and nothing else.
     const machine = temp("home");
     writeRoles(machine, {
       ...MIXED,
@@ -81,6 +82,7 @@ describe("factory/", () => {
     expect(mapped.valid, mapped.out).toBe(true);
     expect(mapped.errors).toBe(0);
     expect(mapped.diagnostics.map((d) => d.code)).toEqual([
+      "harness/permissions-not-enforced",
       "harness/permissions-not-enforced",
     ]);
   });

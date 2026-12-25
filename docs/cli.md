@@ -3158,7 +3158,8 @@ recorded for task t-k3m9qa in web-factory: cycle 1 returned by alex (person) via
 
 A check ends as `accepted` (it found nothing), `returned` (it found a problem) or `not-checked`
 (it could not be made). A returned one has at least one finding, and the two others have none.
-Without a result, and with no option but `--json`, the command lists the checks of the task.
+Without a result, and with no option but `--json`, the command lists the checks of the task, and for
+each returned one that has no task yet how to start it, or what the log lacks for that.
 `ofs show` has one line for them, and all of them in the field `qa` with `--json`.
 
 `<task>` is a task id or a ticket key, and also what the task landed: its merged commit (at least 7
@@ -3217,6 +3218,29 @@ of its own on the causing task.
 
 The task must have ended, and be completed or have landed. A check that breaks a rule is refused
 with what is allowed.
+
+### `ofs qa check <task> [--commit <sha>] [--as <delegate>] [--json]`
+
+Queues one task in which an agent, another one than the reviewer where the machine names one, tries to
+break the change after it was merged. [`review.md`](review.md#an-agent-that-checks-after-the-merge) says what the agent is given, who
+it is and what it costs.
+
+```console
+$ ofs qa check 411
+queued task t-q7w2zc "Check: Save button" in web-factory: it checks task t-k3m9qa "Save button" at commit 3f1c0a9d2b44
+  no runner is running; start one with: ofs start (or run it here with: ofs resume t-q7w2zc)
+  the checked task is unchanged (completed); what is found is listed by: ofs qa t-k3m9qa
+```
+
+`<task>` is what `ofs qa` takes: a task id, a ticket key, the merged commit or the pull request.
+`--commit <sha>` names the commit to check, for a task whose log says that it landed and not with which
+commit. The commit must be in this machine's checkout: the runtime does not fetch it. `--json` prints
+`task` (the new task), `checks` (the finished one), `commit` and `before`.
+
+It is refused, and nothing starts, when the task has not finished, landed nothing or is itself a check,
+while another check of it has not ended, and in a factory without a stage that has
+`x-ofs.checkMerged`; the message names what to add. When the check has ended, the command starts another one,
+which is the task's next cycle. Anyone may start one, as with `ofs run`.
 
 ### Who may record
 

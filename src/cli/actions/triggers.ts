@@ -111,7 +111,9 @@ function dueText(trigger: TriggerView, polling: boolean, now: string): string {
 }
 
 /** Where a poll's items come from: its command, or what it looks for in the factory's log. */
-function sourceText({ run, watch }: TriggerView): string {
+function sourceText({ run, watch, landed }: TriggerView): string {
+  if (landed !== undefined)
+    return `checks merged changes: every one of high risk, one in ${landed.oneIn} of the others, within ${landed.days} day${landed.days === 1 ? "" : "s"}`;
   if (watch === undefined) return `run: ${run ?? ""}`;
   const { problems, grades, at, min, tasks, days } = watch;
   const what = problems ?? `tasks ${grades} failed`;

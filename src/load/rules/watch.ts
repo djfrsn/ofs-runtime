@@ -1,13 +1,20 @@
 /**
  * The rules of a loop: `x-ofs.loop`, which names an automation as one, and `x-ofs.poll.watch`,
- * which makes a poll read the factory's own log in place of a command (docs/improve.md, "Loops that start tasks").
+ * which makes a poll read the factory's own log in place of a command (docs/improve.md, "Loops that
+ * start tasks"); and `x-ofs.poll.landed`, which has merged changes checked (docs/review.md).
  * That the stage of `at` exists is checked on the expanded blueprint, in `src/resolve/check.ts`.
  */
 import { isLogKind, KIND_WORDS } from "../../improve/kinds.js";
 import type { LogSignalKind } from "../../improve/signals.js";
-import type { Diagnostic, Json, JsonObject } from "../../model/types.js";
+import type {
+  Diagnostic,
+  EffectiveFactory,
+  Json,
+  JsonObject,
+} from "../../model/types.js";
 import { diag } from "../codes.js";
 import { isObject, isString, stringList } from "../json.js";
+import { mergedCheckStage } from "../xofs-read-only.js";
 import type { RuleContext } from "./context.js";
 
 /** Every key the runtime reads in an automation's `x-ofs`; `ofs validate` warns of any other. */
@@ -70,27 +77,65 @@ export function watchOf(poll: JsonObject): Watch | undefined {
   return undefined;
 }
 
+/** Which merged changes a poll has checked: all of high risk, and one in `oneIn` of the others. */
+export interface Landed {
+  oneIn: number;
+  /** Only what landed within so many days. */
+  days: number;
+}
+
+/** The `landed` of a poll; undefined when it has none. */
+export function landedSetting(poll: JsonObject): Landed | undefined {
+  const landed = poll["landed"];
+  return isObject(landed)
+    ? {
+        oneIn: count(landed["oneIn"], 5),
+        days: count(landed["days"], DEFAULTS.days),
+      }
+    : undefined;
+}
+
+/** `landed` in a factory where no stage checks a merged change. */
+export const landedProblems = (
+  poll: JsonObject,
+  file: string,
+  effective: EffectiveFactory,
+): Diagnostic[] =>
+  landedSetting(poll) === undefined || mergedCheckStage(effective)
+    ? []
+    : [
+        diag(
+          "automations/landed-without-stage",
+          'x-ofs.poll.landed has merged changes checked, and no stage of the blueprint sets x-ofs.checkMerged: docs/review.md, "An agent that checks after the merge", has one to copy',
+          { file, pointer: "/x-ofs/poll/landed" },
+        ),
+      ];
+
 const AT = "/x-ofs/poll/watch";
 
-/** What is wrong with where a poll's items come from: exactly one of `run` and `watch`. */
+/** What is wrong with where a poll's items come from: exactly one of `run`, `watch` and `landed`. */
 export function sourceProblems(poll: JsonObject, file: string): Diagnostic[] {
-  const { run, watch, claim } = poll;
-  if (watch === undefined)
+  const { run, watch, landed, claim } = poll;
+  if (watch === undefined && landed === undefined)
     return isString(run) && run.trim() !== ""
       ? []
       : [
           diag(
             "automations/poll-without-command",
-            "x-ofs.poll needs `run`, the command that lists the items, or `watch`, the problem in finished tasks to look for",
+            "x-ofs.poll needs `run`, the command that lists the items, or `watch`, the problem in finished tasks to look for, or `landed`, the merged changes to have checked",
             { file, pointer: "/x-ofs/poll" },
           ),
         ];
   const out: Diagnostic[] = [];
-  if (run !== undefined)
+  const given = Object.entries({ run, watch, landed }).flatMap(
+    ([key, value]) =>
+      value === undefined ? [] : [`\`${key}\` (${JSON.stringify(value)})`],
+  );
+  if (given.length > 1)
     out.push(
       diag(
         "automations/poll-run-and-watch",
-        `x-ofs.poll has both \`run\` (${JSON.stringify(run)}) and \`watch\` (${JSON.stringify(watch)}); exactly one of them is allowed`,
+        `x-ofs.poll has both ${given.join(" and ")}; exactly one of them is allowed`,
         { file, pointer: "/x-ofs/poll" },
       ),
     );
@@ -98,11 +143,11 @@ export function sourceProblems(poll: JsonObject, file: string): Diagnostic[] {
     out.push(
       diag(
         "automations/watch-with-claim",
-        "x-ofs.poll.claim belongs to a poll with `run`: what `watch` finds is in this factory's own log, and no other runtime takes it",
+        "x-ofs.poll.claim belongs to a poll with `run`: what `watch` and `landed` find is in this factory's own log, and no other runtime takes it",
         { file, pointer: "/x-ofs/poll/claim" },
       ),
     );
-  return [...out, ...watchProblems(watch, file)];
+  return watch === undefined ? out : [...out, ...watchProblems(watch, file)];
 }
 
 function watchProblems(watch: Json, file: string): Diagnostic[] {

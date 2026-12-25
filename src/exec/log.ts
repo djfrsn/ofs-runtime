@@ -344,9 +344,10 @@ function describeReviewEvent(
   switch (e.type) {
     case "risk.computed":
       return `${stage}: risk ${e.payload.tier} (mechanical ${e.payload.mechanicalTier}, declared ${e.payload.declaredTier ?? "none"}, model ${e.payload.modelTier ?? "none"})`;
+    case "qa.assigned":
     case "review.assigned": {
       const chosen = choiceWords(e.payload);
-      return `${stage}: reviewer ${e.payload.adapter}/${e.payload.model} (${e.payload.independence} from ${e.payload.author} on ${e.payload.authorAdapter}/${e.payload.authorModel}${e.payload.escalated ? ", escalated" : ""}${e.payload.escalationMissing ? ", no escalation model set" : ""}${chosen === undefined ? "" : `; ${chosen}`})`;
+      return `${stage}: ${e.type === "qa.assigned" ? "checker" : "reviewer"} ${e.payload.adapter}/${e.payload.model} (${e.payload.independence} from ${e.payload.author} on ${e.payload.authorAdapter}/${e.payload.authorModel}${e.payload.escalated ? ", escalated" : ""}${e.payload.escalationMissing ? ", no escalation model set" : ""}${chosen === undefined ? "" : `; ${chosen}`})`;
     }
     case "review.skipped":
       return `${stage}: review skipped (${e.payload.reason})`;

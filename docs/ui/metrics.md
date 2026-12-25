@@ -88,7 +88,8 @@ older server:
 
 The notes are not drawn. What each number means is in the answer's `definitions` and in
 [`ui.md`](../ui.md). **Done autonomously** (`clean`) is the share of the tasks that ended that
-completed without needing a person. Work sent back at a gate is a person steering and does not lower it
+completed without needing a person; a task that checks the merged change of another one
+(`ofs qa check`) is not among them. Work sent back at a gate is a person steering and does not lower it
 (`766`).
 
 The measures, cards and tabs come from a registry in the page ([`measures.ts`](../../app/src/pages/metrics/measures.ts)):

@@ -143,8 +143,11 @@ export async function recordTake(
           take.commit,
           `Say what you took with ofs note ${task.id} "<text>"`,
         );
+  // By name: the folder the commit was found in is a path of this machine, and stays out of the log.
+  const { commit, repo } = taken;
   const work: Parameters<typeof writeTake>[2] = {
-    ...taken,
+    commit,
+    repo,
     branch: take.branch,
   };
   if (take.text !== undefined) work.text = take.text;

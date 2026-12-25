@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { personsGate, proposes } from "../load/xofs-read-only.js";
+import { personsGate, writesNothing } from "../load/xofs-read-only.js";
 import {
   DEFAULT_TURN_SETTINGS,
   MIN_TURN_SECONDS,
@@ -290,8 +290,8 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
     settings.deliver = deliver;
     settings.outputSchema = DELIVER_OUTPUT_SCHEMA;
   }
-  // A stage that proposes criteria (`proposal.ts`) or an improvement (`improvement.ts`) writes no file.
-  const readOnly = proposes(stage) ? true : x["readOnly"];
+  // One that proposes (`proposal.ts`, `improvement.ts`) or checks (`qa-stage.ts`) writes no file.
+  const readOnly = writesNothing(stage) ? true : x["readOnly"];
   if (readOnlyStage(readOnly, where, settings)) settings.readOnly = true;
   if (x["decisions"] === true) settings.decisions = true;
   return settings;

@@ -1,6 +1,6 @@
 /**
- * Diagnostic codes of a loop: `x-ofs.loop` and `x-ofs.poll.watch` in an automation's file
- * (docs/improve.md, "Loops that start tasks"). Part of the registry of diagnostic codes; see `codes.ts`.
+ * Diagnostic codes of a loop: `x-ofs.loop`, `x-ofs.poll.watch` and `x-ofs.poll.landed` in an
+ * automation's file (docs/improve.md, "Loops that start tasks"; docs/review.md). Part of the registry of diagnostic codes; see `codes.ts`.
  */
 import type { CodeInfo } from "./code-info.js";
 
@@ -16,7 +16,15 @@ export const WATCH_CODES = {
     by: "code",
     severity: "error",
     summary:
-      "`x-ofs.poll` has both `run` and `watch`; its items come from exactly one of them.",
+      "`x-ofs.poll` has more than one of `run`, `watch` and `landed`; its items come from exactly one of them.",
+  },
+  "automations/landed-without-stage": {
+    section: "§5.4",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.poll.landed` in a factory without a stage that sets `x-ofs.checkMerged`: there is nothing that could check a merged change.",
+    postExpansion: true,
   },
   "automations/watch-not-one": {
     section: "§5.4",
@@ -30,7 +38,7 @@ export const WATCH_CODES = {
     by: "code",
     severity: "error",
     summary:
-      "`x-ofs.poll` has `claim` beside `watch`: what a watch finds is in the factory's own log, so there is no source to claim it in.",
+      "`x-ofs.poll` has `claim` beside `watch` or `landed`: what they find is in the factory's own log, so there is no source to claim it in.",
   },
   "automations/watch-unknown-problem": {
     section: "§5.4",

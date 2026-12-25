@@ -28,6 +28,7 @@ import type { TerminalStatus } from "./facts.js";
 import {
   handNumbers,
   isClean,
+  makingChanges,
   numbersByDay,
   type DayNumbers,
   type HandNumbers,
@@ -111,7 +112,8 @@ export interface NumbersGroup extends HandNumbers {
   decisions: DecisionNumbers;
   /**
    * Done autonomously: the share (0 to 1) of the tasks that ended, however they ended, that
-   * completed with no hand (`hands`); `of` is how many ended.
+   * completed with no hand (`hands`); `of` is how many ended. Checks of a merged change
+   * (`ofs qa check`) are in neither.
    */
   clean: { share: Measure; of: number };
   /** Milliseconds from `task.created` to the completing event, over the completed tasks. */
@@ -291,7 +293,8 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
   const retries = totalOf(tasks, (t) => t.retries);
   const cancels = totalOf(tasks, (t) => t.cancels);
   const rejected = totalOf(tasks, (t) => t.rejectedOutputs);
-  const clean = tasks.filter(isClean);
+  const changes = makingChanges(tasks);
+  const clean = changes.filter(isClean);
 
   return {
     key,
@@ -360,10 +363,10 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
     ...handNumbers(tasks),
     clean: {
       share: measure(
-        tasks.length === 0 ? null : clean.length / tasks.length,
+        changes.length === 0 ? null : clean.length / changes.length,
         clean.map((t) => t.taskId),
       ),
-      of: tasks.length,
+      of: changes.length,
     },
     timeToCompletion: {
       median: measure(median(durations), timedIds),

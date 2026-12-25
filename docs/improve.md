@@ -446,10 +446,11 @@ The same check fails again and again. Find the cause and fix it there.
 | --- | --- |
 | `x-ofs.loop` | Which loop the automation is: `self-improvement` or `qa`. It works on any automation, also one with a command or without a poll. It is a name: it is recorded on each task the automation starts (`trigger.loop`) and shown by `ofs triggers`, `ofs show`, `ofs log` and the control room's reads. Its one other effect is that the automation is on only with `enabled: true`. |
 | `x-ofs.poll.watch` | In place of `run`: what to look for. Exactly one of `problems`, a `kind` of the table under [Signals](#signals), and `grades`, a scorer's folder under `scorers/`. `at` is a stage, and may be left out. `min` signals (3) of `tasks` different tasks (2) within `days` days (14) make an item. |
+| `x-ofs.poll.landed` | In place of `run`: has changes checked after they were merged, by a task at the stage with `x-ofs.checkMerged` ([review.md](review.md#the-loop-that-checks-what-landed)). |
 | `x-ofs.poll.maxOpen` | How many tasks of this automation may be open at once, for any poll. A further item is held and starts at a later poll. Without it there is no such limit. |
 
 `ofs validate`, and every read of the factory, refuse a problem, a stage, a scorer or a loop there is
-not, and a poll with both `run` and `watch`, and name what is allowed ([validation.md](validation.md)).
+not, and a poll with more than one of `run`, `watch` and `landed`, and name what is allowed ([validation.md](validation.md)).
 
 **What counts.** The signals above, of tasks that have ended (completed, failed or cancelled). They are
 grouped as in the report, without roll-ups: the same kind, stage, worker and detail. A plugin's signal

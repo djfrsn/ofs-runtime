@@ -2,7 +2,8 @@
  * One poll of a poll trigger (docs/execution.md, "Poll triggers"): the run of its command, and a
  * task for what it lists. Each new item the command lists starts one task, queued as
  * `ofs run --detach` queues it, so the limit of tasks at once holds. A trigger with a `watch` runs
- * no command: its items are what `watch-items.ts` finds in the factory's own log. A key starts a task once ever
+ * no command: its items are what `watch-items.ts` finds in the factory's own log. One with a `landed`
+ * has merged changes checked: `landed-items.ts` lists them, and each starts a QA task. A key starts a task once ever
  * for its automation: the keys are read from the event log. Every poll goes into the factory's
  * poll log (`Store.recordPoll`), which removes the records past their lifetime.
  *
@@ -17,6 +18,7 @@ import { buildCommandEnv } from "../exec/command-env.js";
 import { type CommandResult, runCommand } from "../exec/commands.js";
 import { listedCriteria } from "../exec/criteria.js";
 import type { AutomationAsk } from "../exec/automation-state.js";
+import type { TaskTrigger } from "../exec/event-payloads.js";
 import type { PollRecord } from "../exec/poll-types.js";
 import type { Store } from "../exec/store.js";
 import { type PollTrigger, readAutomations } from "../load/poll.js";
@@ -114,23 +116,27 @@ interface Ran {
 }
 
 /**
- * What the watch finds in the factory's log. A log that cannot be read fails the poll, as a
+ * What a poll without a command finds in the factory's log. A log that cannot be read fails the poll, as a
  * command would, and it is tried again when the schedule next comes.
  */
-async function watchListing(
+async function logListing(
   use: BuildUse,
   store: Store,
-  automation: string,
-  watch: PollTrigger["watch"],
+  { automation, watch, landed }: PollTrigger,
 ): Promise<Listing> {
   const listing: Listing = { items: [], exitCode: null };
-  if (watch === undefined) return listing;
   const last = store.recentPolls(automation, 1).polls[0];
   try {
-    const { watchItems } = await import("./watch-items.js");
-    const { effective } = use.build;
-    const watched = { effective, paths: store.paths, store };
-    listing.items = watchItems(watched, automation, watch, last?.waiting);
+    if (landed !== undefined) {
+      const { landedItems } = await import("./landed-items.js");
+      listing.items = landedItems(store, landed, last?.waiting);
+    }
+    if (watch !== undefined) {
+      const { watchItems } = await import("./watch-items.js");
+      const { effective } = use.build;
+      const watched = { effective, paths: store.paths, store };
+      listing.items = watchItems(watched, automation, watch, last?.waiting);
+    }
   } catch (error) {
     listing.waiting = last?.waiting;
     listing.failure = `the log could not be read: ${error instanceof Error ? error.message : String(error)}`;
@@ -239,10 +245,10 @@ export class PollRunner {
     // Switched off since: it is polled only for whoever may run one that is off.
     if (ask === undefined ? !trigger.enabled : askRefusal(trigger, ask.actor))
       return undefined;
-    const { run, watch } = trigger;
+    const { run } = trigger;
     const listing =
       run === undefined
-        ? await watchListing(use, store, trigger.automation, watch)
+        ? await logListing(use, store, trigger)
         : await this.commandListing(use, store, trigger, run);
     return { trigger, listing };
   }
@@ -398,6 +404,26 @@ export class PollRunner {
     return still;
   }
 
+  /** Queues the check of a merged change, as `ofs qa check` would; throws when it is refused. */
+  private async startCheck(
+    store: Store,
+    { trigger, at }: Polled,
+    { key }: PollItem,
+  ): Promise<string> {
+    const { startCheck } = await import("./qa-check.js");
+    const started: TaskTrigger = { automation: trigger.automation, key };
+    if (trigger.loop !== undefined) started.loop = trigger.loop;
+    if (trigger.urgent) started.urgent = true;
+    const { task } = await startCheck(this.runtime, key, {
+      who: { by: "runtime", channel: "poll", actor: POLL_ACTOR },
+      at,
+      trigger: started,
+      onCreated: (taskId) =>
+        refuseTwice(store, trigger, { taskId, evidence: undefined }),
+    });
+    return task.id;
+  }
+
   /** Queues the task of one item, as `ofs run --detach` would; throws when it is refused. */
   private async startOne(
     entry: RegisteredFactory,
@@ -407,6 +433,7 @@ export class PollRunner {
     claimed?: ClaimRequest & { after?: ClaimedAfter },
   ): Promise<string> {
     const { trigger } = poll;
+    if (trigger.landed !== undefined) return this.startCheck(store, poll, item);
     const options: StartOptions = {
       request: requestOf(trigger, item),
       item,

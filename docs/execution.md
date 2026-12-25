@@ -428,9 +428,10 @@ folder of its own (285), empty or with a
 in an empty folder; it may not even read ([cli.md](cli.md#a-title-written-by-a-model)).
 
 A stage that proposes a task's criteria (`x-ofs.proposeCriteria`,
-[review.md](review.md#criteria-the-factory-proposes)) and one that proposes an improvement
-(`x-ofs.proposeChange`, [improve.md](improve.md#the-stage-that-proposes)) are held to the rules of a
-read-only stage.
+[review.md](review.md#criteria-the-factory-proposes)), one that proposes an improvement
+(`x-ofs.proposeChange`, [improve.md](improve.md#the-stage-that-proposes)) and one that checks a merged
+change (`x-ofs.checkMerged`, [review.md](review.md#an-agent-that-checks-after-the-merge)) are held to
+the rules of a read-only stage.
 
 **`x-ofs.readOnly`** is the general form of this for a stage that works for an
 agent: a stage that plans, reads or judges and whose change belongs to the stage
@@ -1890,7 +1891,7 @@ triggers:
       cron: "*/15 * * * *"
 x-ofs:
   poll:
-    run: node inbox/list.mjs   # required, or `watch` in its place (improve.md)
+    run: node inbox/list.mjs   # required, or `watch` (improve.md) or `landed` (review.md) in its place
     timeoutSeconds: 60         # default 120
     maxItems: 10               # default 20
     # maxOpen: 1               # optional: most tasks of this automation open at once
@@ -1902,7 +1903,8 @@ An issue of the tracker is labelled ready. Make the change it asks for.
 
 **What is polled.** An automation with `x-ofs.poll` (and not `enabled: false`; one that says it is a
 loop, `x-ofs.loop`, only with `enabled: true`). With `watch` in place of `run` it looks for a problem that
-repeats in the factory's own log and runs no command: [improve.md](improve.md#loops-that-start-tasks). One with a schedule
+repeats in the factory's own log and runs no command: [improve.md](improve.md#loops-that-start-tasks). With
+`landed` it has merged changes checked: [review.md](review.md#the-loop-that-checks-what-landed). One with a schedule
 and no poll [starts one task](#schedules-that-start-a-task) instead; event triggers and webhooks are
 validated and never fired. Only `ofs start` polls: `ofs run`, `ofs resume` and the MCP server never
 run a poll command.
@@ -1913,7 +1915,7 @@ day of the month, month, day of the week) with numbers, `*`, lists, ranges and s
 one is due, as in cron. With several schedule triggers the poll is due at the first of them. A
 cron this runtime cannot read (`@every 1h`, `@monthly`, names such as `JAN`, a value out of
 range, a date that never comes) is an error of `ofs validate`
-(`automations/poll-cron-unreadable`), as are a poll without `run`
+(`automations/poll-cron-unreadable`), as are a poll with nothing to list items from
 (`automations/poll-without-command`) and one without a schedule trigger
 (`automations/poll-without-schedule`); see [validation.md](validation.md). The cron code is
 reported also for a cron the spec's own pattern refuses (four fields), beside the schema's

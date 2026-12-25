@@ -4,6 +4,7 @@ import type { RepoRef } from "../model/types.js";
 import { readRef } from "../registry/git-files.js";
 import type { LockAsk } from "../registry/git-lock-types.js";
 import type { PreparedRepo } from "./events.js";
+import type { StartAt } from "./events/task.js";
 import { runShellCommand } from "./commands.js";
 import { taskWorkspacePath, type FactoryPaths } from "./home.js";
 import type { TreeChange, TreeSnapshot } from "./turn-guard-types.js";
@@ -35,6 +36,8 @@ export interface WorkspaceRequest {
    * branch's tip is this task's base (docs/delivery.md).
    */
   onto?: TaskOnto;
+  /** The commit the task's branch starts at in that repository (from its own `task.created`). */
+  startAt?: StartAt;
   /**
    * How a provider whose git command meets a lock file goes on: it waits for a live one, and
    * removes a dead one through the task's log (`src/registry/git-locks.ts`). Absent: such a

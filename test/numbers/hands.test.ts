@@ -95,6 +95,20 @@ describe("a range of ten tasks that ended", () => {
     });
   });
 
+  // A check of a merged change is no change: a check, and what it returns, move nothing.
+  it("is as much done autonomously with checks of merged changes among them", () => {
+    const asked = [ev("qa.asked")];
+    const { total, days } = numbersReport([
+      ...tasks,
+      ended("t-check-1", "completed", asked),
+      ended("t-check-2", "failed", asked),
+    ]);
+    expect(total.tasks).toBe(12);
+    expect(total.clean.share.value).toBe(0.6);
+    expect(total.clean.of).toBe(10);
+    expect(days[0]).toMatchObject({ tasks: 12, clean: 0.6, cleanWeek: 0.6 });
+  });
+
   it("has the same numbers on the day they ended", () => {
     expect(numbersReport(tasks).days).toEqual([
       {

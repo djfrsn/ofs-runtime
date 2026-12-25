@@ -9,6 +9,7 @@ import type { EffectiveWorker } from "../model/types.js";
 import type { RoleMapping } from "../registry/config.js";
 import { workerRole } from "./roles.js";
 import { reviewerCandidates, type ReviewerCandidate } from "./select.js";
+import { notReviewers, type ReviewerRef } from "./turns.js";
 
 interface EligibleReviewers {
   candidates: ReviewerCandidate[];
@@ -41,4 +42,33 @@ export function eligibleReviewers(
   if (candidates.length === 0)
     throw new NoAgentError(id, passing, rule.advice(id, first));
   return { candidates, passing };
+}
+
+/** Who had reviewed a merged change, and what the role of each review maps to. */
+export interface Reviewed {
+  reviewers: readonly ReviewerRef[];
+  mappings: readonly (RoleMapping | undefined)[];
+}
+
+/**
+ * Who may check a merged change (docs/review.md, "An agent that checks after the merge"): the
+ * strongest models, as at high risk, of the entries that did not review it; else those entries on
+ * their standard models; else the same with only the last reviewer left out; else anyone.
+ */
+export function eligibleCheckers(
+  worker: EffectiveWorker,
+  mapping: RoleMapping | undefined,
+  rule: AttendedRule | undefined,
+  { reviewers, mappings }: Reviewed,
+): EligibleReviewers {
+  const strong = eligibleReviewers(worker, mapping, "high", rule);
+  const { harness } = worker;
+  const standard = reviewerCandidates(mapping, harness, "medium", rule?.mayRun);
+  const maps = [mapping, ...mappings];
+  for (const some of [reviewers, reviewers.slice(-1)])
+    for (const among of [strong.candidates, standard]) {
+      const candidates = notReviewers(among, maps, some);
+      if (candidates.length > 0) return { ...strong, candidates };
+    }
+  return strong;
 }

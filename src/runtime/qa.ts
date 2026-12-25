@@ -31,8 +31,7 @@ export interface RecordedQa {
 }
 
 /** A task, and its checks as they stand. */
-interface TaskChecks {
-  task: TaskSummary;
+interface TaskChecks extends Pick<RecordedQa, "task" | "landed"> {
   checks: QaCheck[];
 }
 
@@ -46,6 +45,7 @@ export function readQa(
   return {
     task: taskSummary(entry, task, store),
     checks: qaChecks(store, task.id),
+    landed: landedOf(store, task) !== undefined,
   };
 }
 

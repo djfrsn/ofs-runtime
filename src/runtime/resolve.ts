@@ -73,6 +73,8 @@ function placesOf(
 interface FoundCommit {
   commit: string;
   repo: string;
+  /** The folder it was found in. */
+  dir: string;
 }
 
 /**
@@ -92,7 +94,7 @@ async function findCommit(
     ]);
     const full = found.stdout.trim();
     if (found.code === 0 && COMMIT_ID.test(full))
-      return { commit: full, repo: place.repository };
+      return { commit: full, repo: place.repository, dir: place.dir };
   }
   return undefined;
 }

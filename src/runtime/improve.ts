@@ -189,7 +189,7 @@ export async function runImprove(
     item: { title: `Propose: ${problemOf(chosen)}`, request: text },
     factory: entry.id,
     detach: true,
-    proposesChange: true,
+    purpose: "propose",
     onCreated: (taskId) => {
       refuseSecond(store, chosen);
       store.append(

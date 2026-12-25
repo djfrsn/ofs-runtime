@@ -120,6 +120,11 @@ roles:
     candidates:
       - adapter: codex
         model: gpt-6.1-sol
+  # Who checks a change after it was merged (docs/review.md, "An agent that checks after the
+  # merge"), in the form of `reviewer`. Without it the reviewer's candidates do.
+  # qa:
+  #   adapter: codex
+  #   model: gpt-6.1-sol
 
 # Named GitHub identities (docs/delivery.md): a step the runtime runs with `gh` can act as one
 # (`x-ofs.deliver.as` on a delivering stage), and this file says where that name's token comes
@@ -318,7 +323,8 @@ The choice, first match wins:
 ### The model of a role nobody mapped
 
 A role with no entry under `roles` runs on the chosen agent, and the role `reviewer` on another
-agent when one is set up. The model comes from one table in `src/harness/env.ts`, as of
+agent when one is set up. The role `qa` gets the reviewer's entry and its candidates
+([review.md](review.md#an-agent-that-checks-after-the-merge)). The model comes from one table in `src/harness/env.ts`, as of
 2026-12-22: the agent's flagship for the role that makes the change (`implementer`), a
 cost-efficient model for every other role. It is an opinion about the models that exist now; a
 release updates it as models appear and are retired, and an entry under `roles` wins at any time.

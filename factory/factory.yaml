@@ -179,6 +179,25 @@ blueprint:
         - stage: end
           when: The proposal was answered, or the problems share nothing.
 
+    # Entered only by a task `ofs qa check` starts, or the automation `qa-after-merge`, which is
+    # off (docs/review.md, "An agent that checks after the merge"): an agent that did not review the
+    # change tries to break it on main. What it finds is recorded on the task that made the change,
+    # which stays as it is.
+    qa:
+      description: >-
+        Tries to break a change after it was merged, and records what it finds. It changes nothing
+        and waits for nobody.
+      worker: qa
+      prompt:
+        file: stages/qa.md
+      outputs: Whether the change holds, and each failure with what shows it.
+      x-ofs:
+        checkMerged: true
+        turn:
+          stallSeconds: 900
+          maxSeconds: 3600
+      to: end
+
     implement:
       description: >-
         Makes the change with its tests, and mends what a check, a review or the forge sends

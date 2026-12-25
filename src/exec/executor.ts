@@ -229,7 +229,7 @@ import {
   withWords,
 } from "./prompts.js";
 import { acceptReviewOutputs, ReviewPolicy } from "../review/policy.js";
-import type { ReviewAssignment, TakenOver } from "../review/assign.js";
+import type { TakenOver } from "../review/assign.js";
 import { TaskRoles, type MachineRoles } from "./task-roles.js";
 import {
   parseEdgeReply,
@@ -283,9 +283,14 @@ import {
   stageToPlanAgain,
   stageEvidence,
 } from "../proof/hooks.js";
-import { changeGate, proposesCriteria } from "../load/xofs-read-only.js";
+import {
+  changeGate,
+  checksMerged,
+  proposesCriteria,
+} from "../load/xofs-read-only.js";
 import type * as ChangeHooks from "./improvement.js";
 import type * as ProposalHooks from "./proposal.js";
+import type * as CheckHooks from "./qa-stage.js";
 import { workerRole } from "../review/roles.js";
 
 const DEFAULT_LEASE_TTL_MS = 60_000;
@@ -411,6 +416,8 @@ interface Commit {
   status?: TaskStatus;
   events: NewEvent[];
   turn?: NewTurn;
+  /** Writes into the log of another task, in the transaction of the step: the record of a check. */
+  also?: () => void;
 }
 
 interface RunState {
@@ -793,6 +800,8 @@ export class Executor {
   private proposal: typeof ProposalHooks | undefined;
   /** The same for a stage that proposes an improvement (`improvement.ts`). */
   private change: typeof ChangeHooks | undefined;
+  /** The same for a stage that checks merged changes (`qa-stage.ts`). */
+  private check: typeof CheckHooks | undefined;
 
   private async loadProposal(): Promise<void> {
     const root = Object.values(this.factory.blueprint?.root.stages ?? {});
@@ -800,6 +809,8 @@ export class Executor {
       this.proposal = await import("./proposal.js");
     if (this.change === undefined && root.some((s) => changeGate(s)))
       this.change = await import("./improvement.js");
+    if (this.check === undefined && root.some(checksMerged))
+      this.check = await import("./qa-stage.js");
   }
 
   // -------------------------------------------------------------------------
@@ -840,6 +851,8 @@ export class Executor {
       onto?: TaskOnto;
       /** The landed task that caused what this one mends; looked up before this is called. */
       causedBy?: PayloadMap["task.created"]["causedBy"];
+      /** The commit the task's branch starts at (docs/review.md, a check after the merge). */
+      startAt?: PayloadMap["task.created"]["startAt"];
       documents?: readonly DocumentCandidate[];
       /** Where the factory was read from (`src/registry/factory-source.ts`, 414). */
       factorySource?: FactorySourceRecord;
@@ -883,6 +896,7 @@ export class Executor {
         // The name of the task's branch is decided here, so a task created before this version
         // keeps `ofs/<task id>` however long after the change it is first run (404).
         branch: options.branch ?? taskBranchName(taskId, options.ticket),
+        ...defined({ startAt: options.startAt }),
       };
       if (options.entryStage !== undefined)
         created.entryStage = options.entryStage;
@@ -1044,10 +1058,9 @@ export class Executor {
     // decided when it was created. A task created before this was recorded has no name there and is prepared
     // on `ofs/<task id>` (decision 404).
     const created = this.store.eventsOf(taskId, ["task.created"]);
-    const onto = taskOnto(created);
-    if (onto !== undefined) ask.onto = onto;
+    const startAt = created[0]?.payload.startAt;
     const branch = taskCreatedBranch(created);
-    if (branch !== undefined) ask.branch = branch;
+    Object.assign(ask, defined({ onto: taskOnto(created), branch, startAt }));
     const run = { taskId, owner: runner.owner, signal };
     // Loaded here: `ofs doctor` loads the executor and runs no task.
     const { lockAsk } = await import("./workspace-locks.js");
@@ -1366,6 +1379,7 @@ export class Executor {
         ],
         this.scopeContext(before),
       );
+      commit.also?.();
       return true;
     });
   }
@@ -2305,10 +2319,7 @@ export class Executor {
         [],
       );
     }
-    // Proof: a stage that collects evidence starts only after a person approved the proof plan.
-    const refused = evidenceStartRefusal(stage, () =>
-      this.store.events(taskId),
-    );
+    const refused = this.startRefusal(taskId, stage);
     if (refused !== undefined) return this.fail(pos, pos, refused, []);
     const started: PayloadMap["stage.started"] = {
       visit: count,
@@ -2383,6 +2394,17 @@ export class Executor {
   }
 
   /**
+   * Why the stage may not start: one that collects evidence starts only after a person approved
+   * the proof plan, and one that checks a merged change only for `ofs qa check`.
+   */
+  private startRefusal(taskId: string, stage: Stage): string | undefined {
+    return (
+      evidenceStartRefusal(stage, () => this.store.events(taskId)) ??
+      this.check?.checkStartRefusal(this.store, taskId, stage)
+    );
+  }
+
+  /**
    * The first phase of a stage that answers with a text led to. A stage's own prompt holds them
    * (`stepTurn`); a prompt written here (a review's) gets them at its end.
    */
@@ -2406,6 +2428,8 @@ export class Executor {
     ctx: EventContext,
   ): Promise<Position["phase"]> {
     const settings = this.settings(stage);
+    if (checksMerged(stage))
+      return this.checkTurn(rs, stage, turn, events, ctx);
     if (!settings.review) return turn;
     const roles = this.roles.of(rs.task.id);
     const entered = events.find((event) => event.type === "visit.counted");
@@ -2435,6 +2459,55 @@ export class Executor {
       : { ...turn, followUp: this.store.putText(plan.prompt) };
   }
 
+  /**
+   * The first phase of a stage that checks a merged change: who checks is chosen once in the task,
+   * and a stage entered again after its first answer was recorded goes on with the second step.
+   */
+  private checkTurn(
+    rs: RunState,
+    stage: LeafStage,
+    turn: TurnPhase,
+    events: NewEvent[],
+    ctx: EventContext,
+  ): TurnPhase {
+    const { store, check, driver } = this;
+    const taskId = rs.task.id;
+    if (check === undefined) return turn;
+    if (check.checkerOf(store, taskId, stage) === undefined) {
+      const roles = this.roles.of(taskId);
+      const chosen = roles.review.checker({
+        factory: { ...this.factory, workers: roles.workers },
+        store,
+        taskId,
+        checked: check.checkedEvents(store, taskId, stage),
+        stage,
+        visit: turn.visit,
+        context: ctx,
+        limitInTheWay: (worker) =>
+          driver instanceof LimitedDriver
+            ? driver.inTheWay(worker, taskId)
+            : undefined,
+      });
+      events.push(...chosen);
+    }
+    const again = check.checkAgainPrompt(store, taskId, stage);
+    return again === undefined
+      ? turn
+      : { ...turn, followUp: store.putText(again) };
+  }
+
+  /** The turns of a review run on the reviewer recorded when the visit started, those of a check on who checks. */
+  private assignedTo(
+    taskId: string,
+    stage: LeafStage,
+    visit: number,
+  ): Parameters<ReviewPolicy["reviewer"]>[1] | undefined {
+    if (!this.settings(stage).review)
+      return this.check?.checkerOf(this.store, taskId, stage);
+    const { review } = this.roles.of(taskId);
+    return review.assigned(this.store, taskId, stage.name, visit);
+  }
+
   private async stepTurn(
     rs: RunState,
     pos: Position,
@@ -2443,12 +2516,7 @@ export class Executor {
     const stage = this.leaf(phase.stage);
     const settings = this.settings(stage);
     const frame = top(pos);
-    // A review stage's turns run on the reviewer recorded when the visit started.
-    const assigned = settings.review
-      ? this.roles
-          .of(rs.task.id)
-          .review.assigned(this.store, rs.task.id, stage.name, phase.visit)
-      : undefined;
+    const assigned = this.assignedTo(rs.task.id, stage, phase.visit);
     const worker = this.stageWorker(stage.worker, rs.task.id, assigned);
     const stageCtx = this.stageContext(rs.task.id, pos, stage, phase.visit);
     const ctx = assigned
@@ -2480,7 +2548,7 @@ export class Executor {
           decisions: this.decisionsPrompt(rs.task.id, settings),
         }) +
         proofPrompt(this.factory, stage, () => this.store.events(rs.task.id)) +
-        this.proposalBrief(stage, phase.visit) +
+        this.proposalBrief(rs.task.id, stage, phase.visit) +
         deliverPrompt(settings.deliver !== undefined) +
         complaintsPrompt(complaintsAsked(this.factory.ext), settings);
     const asked = await this.turn(rs, {
@@ -2573,15 +2641,42 @@ export class Executor {
         events: turnEvents,
       };
     }
-    const done = await this.completeStage(rs, pos, {
-      stage,
-      visit: phase.visit,
-      attempt: phase.attempt,
-      outputs,
-      requested: phase.requested,
-      events: turnEvents,
-    });
+    const { visit, attempt, requested } = phase;
+    const events = turnEvents;
+    const accepted = { stage, visit, attempt, outputs, requested, events };
+    const done = checksMerged(stage)
+      ? await this.checkedStep(rs, pos, accepted, workerRole(worker))
+      : await this.completeStage(rs, pos, accepted);
     return { ...done, turn: asked.turn };
+  }
+
+  /**
+   * What follows an accepted answer of a stage that checks a merged change: its record in the log
+   * of the checked task, and the second step in the same conversation, or the end of the stage.
+   */
+  private async checkedStep(
+    rs: RunState,
+    pos: Position,
+    accepted: AcceptedOutputs,
+    role: string | undefined,
+  ): Promise<Commit> {
+    const { stage, visit, outputs, requested, events } = accepted;
+    const { store } = this;
+    const by = { outputs, role };
+    const answered = this.check?.checkAnswered(store, rs.task.id, stage, by);
+    if (answered === undefined) return this.completeStage(rs, pos, accepted);
+    const also = answered.write;
+    if (answered.next === undefined)
+      return { ...(await this.completeStage(rs, pos, accepted)), also };
+    const position = withPhase(pos, {
+      kind: "turn",
+      stage: stage.name,
+      visit,
+      attempt: 1,
+      requested,
+      followUp: store.putText(answered.next),
+    });
+    return { step: "turn", position, events, also };
   }
 
   /** What the worker said slowed it down, in a factory that asks for it (docs/complaints.md). */
@@ -2664,7 +2759,7 @@ export class Executor {
     return commit;
   }
 
-  /** Why a proposing stage's outputs are not ones the task can take; else undefined. */
+  /** Why the outputs of a stage that proposes or checks are not ones the task can take; else undefined. */
   private unfitProposal(
     { task }: RunState,
     stage: Stage,
@@ -2672,15 +2767,18 @@ export class Executor {
   ): string | undefined {
     return (
       this.proposal?.proposalProblem(this.factory, stage, outputs) ??
-      this.change?.changeProblem(this.store, task.id, stage, outputs)
+      this.change?.changeProblem(this.store, task.id, stage, outputs) ??
+      this.check?.checkProblem(this.store, task.id, stage, outputs)
     );
   }
 
-  /** What a proposing stage's turn is told after the stage's own prompt; "" for any other stage. */
-  private proposalBrief(stage: Stage, visit: number): string {
-    const criteria =
-      this.proposal?.proposalPrompt(this.factory, stage, visit) ?? "";
-    return criteria + (this.change?.changePrompt(stage, visit) ?? "");
+  /** What the turn of a stage that proposes or checks is told after its own prompt; "" for any other. */
+  private proposalBrief(taskId: string, stage: Stage, visit: number): string {
+    return [
+      this.proposal?.proposalPrompt(this.factory, stage, visit),
+      this.change?.changePrompt(stage, visit),
+      this.check?.checkPrompt(this.store, taskId, stage),
+    ].join("");
   }
 
   /**
@@ -4788,7 +4886,7 @@ export class Executor {
   private stageWorker(
     id: string,
     taskId: string,
-    assigned: ReviewAssignment | undefined,
+    assigned: Parameters<ReviewPolicy["reviewer"]>[1] | undefined,
   ): EffectiveWorker {
     const worker = this.worker(id, taskId);
     return assigned === undefined

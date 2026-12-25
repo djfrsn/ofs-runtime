@@ -1,10 +1,15 @@
 /**
  * The stage a new task enters at: the one it was asked with, the one that proposes its criteria, or,
- * for `ofs improve`, the one that proposes an improvement; and why a stage asked for is refused.
+ * for `ofs improve` and `ofs qa check`, the one that does their work; and why a stage asked for is
+ * refused.
  */
 import { deliveryEntryRefusal } from "../deliver/entry.js";
 import type { TaskCriterion } from "../exec/events.js";
-import { changeStage, proposingStage } from "../load/xofs-read-only.js";
+import {
+  changeStage,
+  mergedCheckStage,
+  proposingStage,
+} from "../load/xofs-read-only.js";
 import { stageNames } from "../load/xofs-run.js";
 import type { EffectiveFactory } from "../model/types.js";
 import { LookupError } from "./records.js";
@@ -19,8 +24,14 @@ interface In {
 interface Entry {
   entryStage?: string;
   criteria?: readonly TaskCriterion[];
-  proposesChange?: true;
+  purpose?: Purpose;
 }
+
+/**
+ * What a task is for that makes no change of its own: it proposes an improvement (`ofs improve`)
+ * or checks a merged change (`ofs qa check`). Each has a stage no other start may name.
+ */
+export type Purpose = "propose" | "check";
 
 /** Refuses an entry stage the blueprint does not have, or that a start may not name. */
 export function refuseEntry(
@@ -37,6 +48,10 @@ export function refuseEntry(
     throw new LookupError(
       `stage ${asked} of ${entry.name} proposes an improvement from problems of earlier tasks, which only ofs improve gives it: run ofs improve`,
     );
+  if (asked === mergedCheckStage(effective)?.name)
+    throw new LookupError(
+      `stage ${asked} of ${entry.name} checks a change that was merged, which only ofs qa check gives it: run ofs qa check <task>`,
+    );
   // A task cannot be steered past the review or the gate that guards a delivery (decision 296).
   const refused = deliveryEntryRefusal(effective, asked);
   if (refused !== undefined) throw new LookupError(refused);
@@ -52,8 +67,9 @@ export function entryStageOf(
   { entry, effective }: In,
   options: Entry,
 ): string | undefined {
-  // A proposing task makes no change, so there is nothing for criteria to say of it.
-  if (options.proposesChange === true) return changeStage(effective)?.name;
+  // Such a task makes no change, so there is nothing for criteria to say of it.
+  if (options.purpose === "propose") return changeStage(effective)?.name;
+  if (options.purpose === "check") return checkStageOf({ entry, effective });
   const { entryStage: asked, criteria = [] } = options;
   const proposing = criteria.length > 0 ? undefined : proposingStage(effective);
   if (proposing !== undefined && asked !== undefined && asked !== proposing)
@@ -61,6 +77,16 @@ export function entryStageOf(
       `${entry.name} has acceptance criteria proposed for a request without them (x-ofs.request.criteria: proposed), and that starts at stage ${proposing}, not at ${asked}: give the criteria with \`ofs run --criteria <file>\` (or start_task's \`criteria\`), or leave the stage out`,
     );
   return proposing ?? asked;
+}
+
+/** The stage that checks merged changes; refuses a factory without one, and names what to add. */
+function checkStageOf({ entry, effective }: In): string {
+  const stage = mergedCheckStage(effective);
+  if (stage === undefined)
+    throw new LookupError(
+      `${entry.name} has no stage that checks a merged change (x-ofs.checkMerged): docs/review.md, "An agent that checks after the merge", has one to copy into factory.yaml`,
+    );
+  return stage.name;
 }
 
 /** Every stage of the blueprint, nested scopes included. */

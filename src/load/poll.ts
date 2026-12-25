@@ -16,7 +16,14 @@ import {
   pollProblems,
   scheduleCrons,
 } from "./rules/automations.js";
-import { type Loop, loopOf, type Watch, watchOf } from "./rules/watch.js";
+import {
+  type Landed,
+  landedSetting,
+  type Loop,
+  loopOf,
+  type Watch,
+  watchOf,
+} from "./rules/watch.js";
 
 export { type Cron, nextDue, parseCron } from "./rules/automations.js";
 
@@ -54,10 +61,12 @@ export type TaskAutomation = Read;
 
 /** A poll trigger as `ofs start` runs it. */
 export interface PollTrigger extends Read {
-  /** The command that lists the items; absent for one that watches the log. */
+  /** The command that lists the items; absent for one that reads the log. */
   run?: string;
   /** What it looks for in the factory's own log; absent for one with a command. */
   watch?: Watch;
+  /** Which merged changes it has checked (`ofs qa check`); absent for any other. */
+  landed?: Landed;
   /** Most tasks of this automation open at once; absent: no such limit. */
   maxOpen?: number;
   /** The command that claims one item before its task starts; absent: nothing is claimed. */
@@ -124,7 +133,9 @@ function pollTrigger(
     urgent: poll["urgent"] === true,
   };
   const watch = watchOf(poll);
+  const landed = landedSetting(poll);
   if (watch !== undefined) trigger.watch = watch;
+  else if (landed !== undefined) trigger.landed = landed;
   else trigger.run = String(poll["run"]);
   if (poll["maxOpen"] !== undefined)
     trigger.maxOpen = setting(poll["maxOpen"], 1);

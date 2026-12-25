@@ -3,6 +3,7 @@
  * log of the task that was checked, and nothing else of it changes. Reading it back is `qa.ts`.
  */
 import { newEvent, type IntervenedBy, type PayloadMap } from "./events.js";
+import type { QaChecker, QaReviewed } from "./events/qa.js";
 import { rootRunId } from "./ids.js";
 import { landedOf } from "./landed.js";
 import { qaChecks, type QaCheck } from "./qa.js";
@@ -22,16 +23,43 @@ export function assertCheckable(store: Store, task: TaskRecord): void {
     );
 }
 
+/** Who made the check and what was compared: said now, else as the check it replaces has it. */
+function made(
+  before: QaCheck | undefined,
+  checker: QaChecker | undefined,
+  compared: QaReviewed[] | undefined,
+): Partial<PayloadMap["qa.recorded"]> {
+  const out: Partial<PayloadMap["qa.recorded"]> = {};
+  const by = checker ?? before?.checker;
+  const reviewed = compared ?? before?.reviewed ?? [];
+  if (by !== undefined) out.checker = by;
+  if (reviewed.length > 0) out.reviewed = reviewed;
+  if (compared !== undefined) out.compared = true;
+  return out;
+}
+
 /**
  * Records the check. Its number is given here, inside the transaction, so two that are recorded at
  * the same moment get two numbers. `fix` is the task that was started for what it found; a
  * correction keeps the one of the check it replaces, and no second one is started for a check.
+ * `checker` is the agent that made the check, and `compared` what it then found of the reviewer's
+ * blocking findings: a correction keeps both.
  */
 export function writeQa(
   store: Store,
   taskId: string,
   ask: QaAsk,
-  { who, fix }: { who: IntervenedBy; fix?: string },
+  {
+    who,
+    fix,
+    checker,
+    compared,
+  }: {
+    who: IntervenedBy;
+    fix?: string;
+    checker?: QaChecker;
+    compared?: QaReviewed[];
+  },
 ): QaCheck {
   return store.transaction(() => {
     const checks = qaChecks(store, taskId);
@@ -45,6 +73,7 @@ export function writeQa(
     const payload: PayloadMap["qa.recorded"] = {
       ...ask,
       ...who,
+      ...made(before, checker, compared),
       cycle: replaces ?? (checks.at(-1)?.cycle ?? 0) + 1,
     };
     const started = fix ?? before?.fix;

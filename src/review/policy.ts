@@ -104,6 +104,8 @@ interface AssignInput {
   limitInTheWay?: LimitInTheWay | undefined;
 }
 
+type AuthorSetting = Pick<ReviewSettings, "author">;
+
 export interface ReviewPlanInput extends AssignInput {
   request: string;
   /** How many times the task may enter the stage (`x-ofs.maxVisits`). */
@@ -157,7 +159,7 @@ function isReviewStage(
 function findAuthor(
   events: readonly OfsEvent[],
   factory: EffectiveFactory,
-  settings: ReviewSettings,
+  settings: AuthorSetting,
 ): string {
   if (settings.author !== undefined) return settings.author;
   const pick = (type: OfsEvent["type"]): string | undefined => {
@@ -362,7 +364,7 @@ export class ReviewPolicy {
 
   /** What the choice of a visit's reviewer is made from. */
   private askFor(
-    input: AssignInput,
+    input: Omit<AssignInput, "settings"> & { settings: AuthorSetting },
     events: readonly OfsEvent[],
     tier: RiskTier,
   ): AssignAsk {
@@ -389,6 +391,32 @@ export class ReviewPolicy {
       declared: this.declaredLevel,
       limitInTheWay: input.limitInTheWay,
     };
+  }
+
+  /**
+   * Who checks a merged change in a QA task, as its `qa.assigned`: chosen as a reviewer of high
+   * risk is, with the reviewers of the checked task (`checked` is its log) left out while another
+   * candidate is there.
+   */
+  checker(
+    input: Omit<AssignInput, "settings"> & { checked: readonly OfsEvent[] },
+  ): NewEvent[] {
+    const { checked, store, taskId } = input;
+    const reviews = checked.flatMap((e) =>
+      e.type === "review.assigned" ? [e.payload] : [],
+    );
+    const settings: AuthorSetting = {};
+    const last = reviews.at(-1);
+    if (last !== undefined) settings.author = last.author;
+    const ask = this.askFor({ ...input, settings }, checked, "high");
+    return assignReviewer({
+      ...ask,
+      events: store.events(taskId),
+      check: {
+        reviewers: reviews,
+        mappings: reviews.map(({ role }) => this.roles[role]),
+      },
+    });
   }
 
   /**
@@ -429,7 +457,7 @@ export class ReviewPolicy {
   /** The review worker with the chosen reviewer's harness. Its own system prompt stays. */
   reviewer(
     worker: EffectiveWorker,
-    assigned: ReviewAssignment,
+    assigned: Pick<ReviewAssignment, "adapter" | "model" | "reasoningLevel">,
   ): EffectiveWorker {
     const harness: EffectiveWorker["harness"] = {
       type: assigned.adapter,

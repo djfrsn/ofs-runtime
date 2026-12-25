@@ -283,6 +283,20 @@ describe("AC5: what the reviewer had said, and what caused it", () => {
 });
 
 describe("AC6: a fix", () => {
+  it("is offered in the list as it can be started, and not for a task that landed nothing", async () => {
+    const h = await qaHome(temp, "qa-offer");
+    const landed = await h.finished(LANDED);
+    await ok(h, "qa", landed, ...RETURNED);
+    const offered = await ok(h, "qa", landed);
+    expect(offered).toContain(`ofs qa ${landed} --replaces 1 --fix`);
+    expect(offered).toContain(`--criteria <file> --caused-by ${landed}`);
+    const nothing = await h.finished();
+    await ok(h, "qa", nothing, ...RETURNED);
+    const listed = await ok(h, "qa", nothing);
+    expect(listed).toContain("the log records no landing");
+    expect(listed).not.toContain("--fix");
+  });
+
   it("is exactly one new task with the findings in its request, linked both ways", async () => {
     const h = await qaHome(temp, "qa-fix");
     const id = await h.finished(LANDED);

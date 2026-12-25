@@ -84,11 +84,50 @@ const whoText = ({
     ? `${answererText(by, delegate)} via ${channel}`
     : actorText(actor);
 
+/** What was written over the first record of the check: the checker's marks, or a correction. */
+const writtenOver = ({ replaces, compared }: PayloadMap["qa.recorded"]) =>
+  replaces === undefined
+    ? ""
+    : compared === true
+      ? " (compared with the review)"
+      : " (corrected)";
+
+const INDEPENDENT = {
+  "different-family": "another model family than the author's",
+  "different-model": "another model than the author's, of the same family",
+  "same-model-new-session": "the author's model, in a new conversation",
+};
+
+/** Who made the check, and how independent it was; nothing for one somebody recorded. */
+function checkerLines({ checker }: QaCheck): string[] {
+  if (checker === undefined) return [];
+  const { task, adapter, model, independence, reviewed } = checker;
+  const again = reviewed
+    ? "it had reviewed the task too"
+    : "it had not reviewed the task";
+  return [
+    `  checked by ${adapter}/${model} in task ${task}: ${INDEPENDENT[independence]}; ${again}`,
+  ];
+}
+
+const VERDICTS = {
+  real: "a real problem",
+  "false-alarm": "a false alarm",
+  unclear: "unclear",
+};
+
+/** What the checker found of the findings the reviewer had blocked on. */
+const reviewedLines = ({ reviewed = [] }: QaCheck): string[] =>
+  reviewed.flatMap(({ what, verdict, shown }) => [
+    `  - the review had blocked on: ${indented(what, "    ")}`,
+    `    ${VERDICTS[verdict]}: ${indented(shown, "    ")}`,
+  ]);
+
 /** `cycle 1 returned by sam (person) via cli, 2 findings`. */
 export function qaText(check: PayloadMap["qa.recorded"]): string {
-  const { cycle, result, findings, replaces, fix } = check;
+  const { cycle, result, findings, fix } = check;
   return [
-    `cycle ${cycle} ${result} by ${whoText(check)}${replaces === undefined ? "" : " (corrected)"}`,
+    `cycle ${cycle} ${result} by ${whoText(check)}${writtenOver(check)}`,
     ...(findings.length === 0 ? [] : [count(findings.length, "finding")]),
     ...(fix === undefined ? [] : [`task ${fix} started for it`]),
   ].join(", ");
@@ -103,8 +142,10 @@ export function qaLines(check: QaCheck): string[] {
   ];
   return [
     `${qaText(check)}, at ${check.at}${more.length === 0 ? "" : ` (${more.join(", ")})`}`,
+    ...checkerLines(check),
     ...(note === undefined ? [] : [`  note: ${indented(note, "    ")}`]),
     ...findings.flatMap(findingLines),
+    ...reviewedLines(check),
   ];
 }
 
@@ -121,8 +162,10 @@ export function qaLine(
   return `  checked after the merge: ${which}${qaText(last)}, at ${last.at}${what} (all of it: ofs qa ${taskId})\n`;
 }
 
-/** A check's line in the text log; undefined for every other event. */
+/** A check's line in the text log, or that of what it was asked; undefined for every other event. */
 export function describeQaEvent(e: OfsEvent): string | undefined {
+  if (e.type === "qa.asked")
+    return `asked to check the merged change of task ${e.payload.task}: commit ${e.payload.commit.slice(0, 12)}, before it ${e.payload.before.slice(0, 12)}`;
   if (e.type !== "qa.recorded") return undefined;
   const whats = e.payload.findings.map(({ what }) => quote(what)).join("; ");
   return `checked after the merge: ${qaText(e.payload)}${whats === "" ? "" : `: ${whats}`}`;

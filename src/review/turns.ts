@@ -18,7 +18,7 @@ import {
 type Assigned = PayloadMap["review.assigned"];
 
 /** A model on its agent, as the log names a reviewer. */
-type ReviewerRef = Pick<Assigned, "adapter" | "model">;
+export type ReviewerRef = Pick<Assigned, "adapter" | "model">;
 
 /** The limit a reviewer's agent is at; undefined while the task may ask it. */
 export type LimitOfReviewer = (candidate: ReviewerRef) => LimitWait | undefined;
@@ -30,6 +30,24 @@ interface Read extends ReviewerStanding {
 
 const keyOf = ({ adapter, model }: ReviewerRef): string =>
   JSON.stringify([adapter, model]);
+
+/** The candidates without those of an entry that names one of `reviewers`, itself or as its escalation. */
+export function notReviewers(
+  candidates: readonly ReviewerCandidate[],
+  mappings: readonly (RoleMapping | undefined)[],
+  reviewers: readonly ReviewerRef[],
+): ReviewerCandidate[] {
+  const out = new Set(
+    reviewers.flatMap((ref) => mappings.flatMap((map) => entryOf(map, ref))),
+  );
+  return candidates.filter((c) => !out.has(keyOf(c)));
+}
+
+/** Whether the model on its agent is one of `reviewers`. */
+export const isAmong = (
+  reviewers: readonly ReviewerRef[],
+  one: ReviewerRef,
+): boolean => reviewers.some((ref) => keyOf(ref) === keyOf(one));
 
 /** The models of the role's entry that names this one: its own and its escalation's. */
 function entryOf(
@@ -57,11 +75,12 @@ export function reviewerStanding(input: {
   stage: string;
   mapping: RoleMapping | undefined;
   limitOf: LimitOfReviewer;
+  /** Whose turns are counted: reviews, or checks of merged changes. */
+  type: "review.assigned" | "qa.assigned";
 }): Read {
-  const { store, events, stage, mapping, limitOf } = input;
+  const { store, events, stage, mapping, limitOf, type } = input;
   const last = new Map<string, { seq: number; time: string }>();
-  for (const e of store.factoryEventsOf(["review.assigned"]))
-    if (e.type === "review.assigned") last.set(keyOf(e.payload), e);
+  for (const e of store.factoryEventsOf([type])) last.set(keyOf(e.payload), e);
   const before = events.findLast(
     (e) => e.type === "review.assigned" && e.stage === stage,
   );

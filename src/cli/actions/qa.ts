@@ -4,8 +4,9 @@ import { resolve } from "node:path";
 import { z } from "zod";
 import { TASK_ID_PATTERN } from "../../exec/ids.js";
 import { qaLines, qaText } from "../../exec/qa.js";
+import type { QaCheck } from "../../exec/qa.js";
 import { runtimeProcessAlive } from "../../runtime/api.js";
-import type { InterventionActor } from "../../runtime/intervene.js";
+import { type InterventionActor, madeBy } from "../../runtime/intervene.js";
 import { howToRecord } from "../../runtime/landed-task.js";
 import { readQa, recordQa, type RecordedQa } from "../../runtime/qa.js";
 import type { Runtime } from "../../runtime/runtime.js";
@@ -120,7 +121,19 @@ function givenOf(
   return fromFile(resolve(runtime.cwd, flags.from), flags.from, result);
 }
 
-/** The new task, or how to start one. */
+/** Whether a runner is on to take the task; without one, how to start one. */
+const runnerLines = (runtime: Runtime, taskId: string): string[] =>
+  runtimeProcessAlive(runtime)
+    ? []
+    : [
+        `  no runner is running; start one with: ofs start (or run it here with: ofs resume ${taskId})`,
+      ];
+
+/** Whether a task can still be started for what the check found. */
+const mayFix = ({ result, fix }: QaCheck): boolean =>
+  result === "returned" && fix === undefined;
+
+/** The new task, or how to start one; nothing for a check that needs none. */
 function fixLines(
   runtime: Runtime,
   { task, check, landed, fix }: RecordedQa,
@@ -128,13 +141,9 @@ function fixLines(
   if (fix !== undefined)
     return [
       `  queued ${taskName(fix.id, fix.ticket, fix.name)} for it`,
-      ...(runtimeProcessAlive(runtime)
-        ? []
-        : [
-            `  no runner is running; start one with: ofs start (or run it here with: ofs resume ${fix.id})`,
-          ]),
+      ...runnerLines(runtime, fix.id),
     ];
-  if (check.result !== "returned" || check.fix !== undefined) return [];
+  if (!mayFix(check)) return [];
   if (!landed)
     return [
       `  no task can be started for it yet, since the log records no landing; ${howToRecord(task.id)}`,
@@ -162,7 +171,8 @@ function printRecorded(
 
 function printChecks(
   io: CliIO,
-  { task, checks }: ReturnType<typeof readQa>,
+  runtime: Runtime,
+  { task, checks, landed }: ReturnType<typeof readQa>,
   asJson: boolean,
 ): void {
   if (asJson) {
@@ -174,10 +184,50 @@ function printChecks(
     checks.length === 0
       ? `${name}: no check after the merge is recorded\n`
       : `${name}, checked after the merge:\n${checks
-          .flatMap(qaLines)
+          .flatMap((check) => [
+            ...qaLines(check),
+            ...fixLines(runtime, { task, check, landed }),
+          ])
           .map((line) => `  ${line}\n`)
           .join("")}`,
   );
+}
+
+/** The factory a name that is no task id is looked for in: the one of the current directory. */
+const factoryFor = (runtime: Runtime, named: string) =>
+  TASK_ID_PATTERN.test(named) ? undefined : factoryHere(runtime, named);
+
+/** `ofs qa check <task>`: queues the task of an agent that checks the merged change. */
+export function qaCheckAction(
+  context: CliContext,
+  named: string,
+  flags: Pick<QaFlags, "commit" | "as" | "json">,
+): Promise<void> {
+  const { io } = context;
+  return withRuntime(context, async (runtime) => {
+    const { startCheck } = await import("../../runtime/qa-check.js");
+    const actor: InterventionActor = {
+      interactive: context.options.interactive ?? process.stdin.isTTY === true,
+    };
+    if (flags.as !== undefined) actor.delegate = flags.as;
+    const started = await startCheck(runtime, named, {
+      who: madeBy(runtime, actor, "start a check"),
+      within: await factoryFor(runtime, named),
+      commit: flags.commit,
+    });
+    const { task, checks, commit, before } = started;
+    if (flags.json === true) {
+      json(io, { task: task.id, checks: checks.id, commit, before });
+      return EXIT.ok;
+    }
+    const lines = [
+      `queued ${taskName(task.id, task.ticket, task.name)} in ${task.factory.name}: it checks ${taskName(checks.id, checks.ticket, checks.name)} at commit ${commit.slice(0, 12)}`,
+      ...runnerLines(runtime, task.id),
+      `  the checked task is unchanged (${checks.status}); what is found is listed by: ofs qa ${checks.id}`,
+    ];
+    io.stdout(`${lines.join("\n")}\n`);
+    return EXIT.ok;
+  });
 }
 
 export function qaAction(
@@ -189,9 +239,7 @@ export function qaAction(
   const { io } = context;
   return withRuntime(context, async (runtime) => {
     // An id, a ticket key, a commit or a number, of the factory the current directory chooses.
-    const within = TASK_ID_PATTERN.test(taskId)
-      ? undefined
-      : await factoryHere(runtime, taskId);
+    const within = await factoryFor(runtime, taskId);
     const lists =
       result === undefined &&
       flags.from === undefined &&
@@ -199,7 +247,8 @@ export function qaAction(
       flags.as === undefined &&
       saying(flags).length === 0;
     if (lists) {
-      printChecks(io, readQa(runtime, taskId, within), flags.json === true);
+      const read = readQa(runtime, taskId, within);
+      printChecks(io, runtime, read, flags.json === true);
       return EXIT.ok;
     }
     const read = givenOf(runtime, result, flags);

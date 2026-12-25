@@ -799,8 +799,124 @@ Two things are said by whoever records the check, and never guessed:
 The record changes nothing about the task, which has ended. A fix is a task of its own: `ofs qa
 --fix` or `ofs run --caused-by <task>` starts it, and the two are linked both ways.
 
-No number is made of the record yet, and no agent of the runtime writes it by itself. It is not
+No number is made of the record yet. It is not
 among the [published events](published-events.md#what-is-left-out) yet, so a plugin does not see it.
+
+## An agent that checks after the merge
+
+`ofs qa check <task>` ([`cli.md`](cli.md#ofs-qa-check-task---commit-sha---as-delegate---json)) has a
+second strong agent, which did not review the change, try to break it after it was merged, and
+records what it finds on the task that made the change. That task stays completed and is not opened
+again, and nothing waits for the check. No factory has it until its blueprint has the stage. Copy
+this one:
+
+```yaml
+    qa:
+      worker: qa
+      prompt: |
+        Use the merged change as its user would, and try to break it.
+      outputs: Whether the change holds, and each failure with what shows it.
+      x-ofs:
+        checkMerged: true
+      to: end
+```
+
+and a worker for it, `workers/qa/worker.md`:
+
+```markdown
+---
+description: Tries to break a change after it was merged.
+x-role: qa
+---
+You check merged changes by using them, and say only what you have seen.
+```
+
+`ofs validate` holds the stage to this form (`x-ofs/invalid-check-merged`): one leaf stage of the root
+scope an agent works, without a gate, with one edge, to `end`. No other edge and no `start` leads to it,
+and `ofs run --stage` and the MCP server refuse it. So no other task enters it, and other tasks run
+as they do without it. This repository's own factory has it, with a prompt of its own
+([`factory/stages/qa.md`](../factory/stages/qa.md)).
+
+**What is checked.** The merged code, at the commit the task landed, in a workspace of the check's own.
+The agent is given the task's request, its criteria, that commit and the one before it. It is not
+given the review, the implementer's account, what a person answered at a gate or the text of the pull
+request, and is told not to look for them: the log and the forge hold them, and nothing stops an
+agent that looks. It changes no file of the repository, as in every
+[read-only stage](execution.md): what it tries out goes into its scratch folder. The commit before is
+the landed commit's first parent, so of a change that landed as several commits without a merge
+commit only the last one is told apart.
+
+**What it returns**, in two steps of one conversation.
+
+1. Before it has seen the review: `accepted`, `returned` or `not-checked`. A finding that returns a
+   change shows its failure: how to make it happen, what came out, and what the same steps do on the
+   commit before. One that lacks any of these is refused, and the agent is told what is missing. When
+   the steps pass on the commit before, the finding's cause is `reproduced`, with that commit. What
+   the agent suspects and cannot show goes into the note of the check and returns nothing. This
+   answer is recorded at once (`qa.recorded`).
+2. Then it is shown what the reviewer had found. It marks each of its own findings as `blocked`,
+   `noted` or `silent`, and looks at up to three findings the reviewer blocked on: a real problem, a
+   false alarm, or unclear. The marks are written on the same check. There is no place in this answer
+   for a result or a finding, so the first answer stays. The step is left out when nobody reviewed the
+   task, or when neither side has a finding to look at.
+
+A check that a person corrected between the two steps is left as the person wrote it.
+
+**Who checks.** The role `qa` of the machine config names the candidates, in the form of the role
+`reviewer` ([`config.md`](config.md)); without it, the reviewer's are used. The choice is
+[the reviewer's](#the-most-independent-reviewer), with the strongest models as at high risk, and with every entry left
+out that reviewed the task. When no entry with a stronger model (`escalation`) is left, the others check on
+their standard models. When all of them had reviewed it, only the last one is left out. With one
+candidate only, that one checks in a new conversation, also when it reviewed the task. A machine with two
+agents and one reviewer gets another checker only by naming it: write the second agent under
+`roles.qa`, or as one of the reviewer's `candidates`. The record says who it was, how independent of the
+change's author, and whether that model had reviewed the task too. When its agent is at a usage limit
+the check waits for it.
+
+**A return starts nothing.** `ofs qa <task>` lists the checks, each finding with how it was shown and
+what the reviewer had said of it, and the command that starts a fix.
+
+**What it costs.** One more task for each check: a workspace with the factory's setup, and one
+conversation of a strong model with two turns, more when an answer is refused. Trying things out takes
+most of it, so the length of the first turn is what to limit (`x-ofs.turn.maxSeconds`). It adds nothing
+to the time of the task it checks, and takes a place among the tasks that run at once. What a check
+cost is on its own task (`ofs show`) and in the spend report, as for every task. How much that is on
+average has not been measured yet. A check is not counted in "Done autonomously"
+([`ui/metrics.md`](ui/metrics.md)).
+
+### The loop that checks what landed
+
+An automation can start the checks by itself. It is off until somebody writes `enabled: true`, as every
+[loop](improve.md#loops-that-start-tasks):
+
+```yaml
+---
+displayName: QA after merge
+enabled: false
+triggers:
+  - provider: schedule
+    event: cron_fired
+    schedule:
+      cron: "*/10 * * * *"
+x-ofs:
+  loop: qa
+  poll:
+    landed:
+      oneIn: 5     # default 5
+      days: 14     # default 14
+    maxOpen: 1
+---
+Checks what landed.
+```
+
+With `landed` in place of `run`, a poll reads the factory's log and lists the finished tasks whose change
+landed within so many days: every one of high risk, and one in `oneIn` of the others. The task's id
+decides which, so the same task is always in or out. The risk is what the task's last review was made
+at, or the tier it was declared with when it had none. `maxOpen: 1` makes it one check at a time; the
+others wait their turn, also past `days`. A task an agent was ever asked to check, whoever asked, is not
+listed again, and neither is a check itself or a task that landed nothing. A check that cannot start,
+for example because the landed commit was not fetched to this machine, is tried again at each poll while
+the landing is within `days`, and not after that: `ofs qa check` still starts it. A poll with `landed` in a factory without the stage is an error (`automations/landed-without-stage`).
 
 ## Measuring reviewers: `ofs bench reviewers`
 

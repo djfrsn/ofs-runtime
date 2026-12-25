@@ -1,10 +1,13 @@
 import type { QaFlags } from "../actions/qa.js";
 import type { CliCommand } from "../context.js";
 
-/** `ofs qa <task> [accepted|returned|not-checked] [--found "<what>" ...] [--from F] [--fix] [--json]` */
+/**
+ * `ofs qa <task> [accepted|returned|not-checked] [--found "<what>" ...] [--from F] [--fix] [--json]`,
+ * `ofs qa check <task> [--commit <sha>] [--as <delegate>] [--json]`.
+ */
 export const qaCommand: CliCommand = {
   register(program, context) {
-    program
+    const qa = program
       .command("qa")
       .description(
         "Record what was found in a task's change after it was merged, or list what was recorded (the task does not change)",
@@ -71,5 +74,27 @@ export const qaCommand: CliCommand = {
           await qaAction(context, taskId, result, opts);
         },
       );
+
+    qa.command("check")
+      .description(
+        "Queue one task in which an agent, another one than the reviewer where the machine has one to choose, tries to break the change after the merge; what it finds is recorded for the finished task, which does not change",
+      )
+      .argument(
+        "<task>",
+        "task id, a ticket key only one task carries, or the merged commit or pull request (number or address) the task landed",
+      )
+      .option(
+        "--commit <sha>",
+        "the commit to check (default: the one the task landed)",
+      )
+      .option(
+        "--as <delegate>",
+        "start it as a delegate this machine declares (docs/cli.md)",
+      )
+      .option("--json", "print the task and both commits as JSON")
+      .action(async (taskId: string, opts: QaFlags) => {
+        const { qaCheckAction } = await import("../actions/qa.js");
+        await qaCheckAction(context, taskId, opts);
+      });
   },
 };

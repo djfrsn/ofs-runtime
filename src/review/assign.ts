@@ -16,7 +16,11 @@ import { newEvent } from "../exec/events.js";
 import type { LimitWait } from "../exec/agent-limits.js";
 import type { Store } from "../exec/store.js";
 import type { EffectiveWorker } from "../model/types.js";
-import { eligibleReviewers } from "./eligible.js";
+import {
+  eligibleCheckers,
+  eligibleReviewers,
+  type Reviewed,
+} from "./eligible.js";
 import { workerRole, type RoleMapping } from "./roles.js";
 import {
   chooseReviewer,
@@ -26,6 +30,7 @@ import {
 } from "./select.js";
 import {
   choiceRecord,
+  isAmong,
   reviewerStanding,
   type LimitOfReviewer,
 } from "./turns.js";
@@ -69,6 +74,8 @@ export interface AssignAsk {
   authorModel: AuthorModel;
   declared: DeclaredLevel | undefined;
   limitInTheWay: LimitInTheWay | undefined;
+  /** Set for the check of a merged change: who had reviewed it, and what their role maps to. */
+  check?: Reviewed;
 }
 
 /**
@@ -105,20 +112,22 @@ const limitOfReviewer =
   ({ adapter, model }) =>
     limitInTheWay?.({ ...reviewWorker, harness: { type: adapter, model } });
 
-/** Chooses the reviewer; throws `NoAgentError` when none may work on the task. */
+/** Chooses the reviewer, or who checks a merged change; throws `NoAgentError` when none may work on the task. */
 export function assignReviewer(ask: AssignAsk): NewEvent[] {
   const { store, taskId, reviewWorker, mapping, tier, authorModel } = ask;
   const out: NewEvent[] = [];
-  const { candidates, passing } = eligibleReviewers(
-    reviewWorker,
-    mapping,
-    tier,
-    ask.rule,
-  );
+  const { check, rule } = ask;
+  const type = check === undefined ? "review.assigned" : "qa.assigned";
+  const { candidates, passing } =
+    check === undefined
+      ? eligibleReviewers(reviewWorker, mapping, tier, rule)
+      : eligibleCheckers(reviewWorker, mapping, rule, check);
   const limitOf = limitOfReviewer(ask);
   // With one reviewer there is nothing to choose, to read or to say.
   const standing =
-    candidates.length > 1 ? reviewerStanding({ ...ask, limitOf }) : undefined;
+    candidates.length > 1
+      ? reviewerStanding({ ...ask, limitOf, type })
+      : undefined;
   const choice = chooseReviewer(candidates, authorModel, standing);
   const c = choice.candidate;
   const context = { ...ask.context, adapter: c.adapter, model: c.model };
@@ -148,7 +157,15 @@ export function assignReviewer(ask: AssignAsk): NewEvent[] {
       choiceRecord(candidates, authorModel, choice, read),
     );
   }
-  out.push(newEvent("review.assigned", assigned, context));
+  out.push(
+    check === undefined
+      ? newEvent("review.assigned", assigned, context)
+      : newEvent(
+          "qa.assigned",
+          { ...assigned, reviewed: isAmong(check.reviewers, c) },
+          context,
+        ),
+  );
   return out;
 }
 

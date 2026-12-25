@@ -11,7 +11,8 @@
  * command loads no module more for them; what the executor does with them is `exec/proposal.ts`.
  *
  * So are the settings of the stage that proposes an improvement (docs/improve.md),
- * `x-ofs.proposeChange`, which only `ofs improve` starts a task at.
+ * `x-ofs.proposeChange`, which only `ofs improve` starts a task at, and of the stage that checks
+ * a merged change (docs/review.md), `x-ofs.checkMerged`, which only `ofs qa check` does.
  */
 import { z } from "zod";
 import type {
@@ -189,9 +190,15 @@ export function changeGate(stage: Stage): string | undefined {
   return strings([gate ?? null])[0];
 }
 
-/** Whether the stage proposes, criteria or an improvement: its turn changes no file. */
-export const proposes = (stage: Stage): boolean =>
-  proposesCriteria(stage) || changeGate(stage) !== undefined;
+/** Whether the stage checks a change after it was merged (`x-ofs.checkMerged: true`). */
+export const checksMerged = (stage: Stage): boolean =>
+  xofs(stage.ext)["checkMerged"] === true;
+
+/** Whether the runtime gives the stage a task of its own that makes no change: its turn changes no file. */
+export const writesNothing = (stage: Stage): boolean =>
+  proposesCriteria(stage) ||
+  changeGate(stage) !== undefined ||
+  checksMerged(stage);
 
 /**
  * Whether only a person answers the gate: it says `x-ofs.answeredBy: person`, or it is that of a
@@ -200,14 +207,18 @@ export const proposes = (stage: Stage): boolean =>
 export const personsGate = (stage: Stage, gate: Gate): boolean =>
   xofs(gate.ext)["answeredBy"] === "person" || changeGate(stage) === gate.name;
 
+type Blueprint = Pick<EffectiveFactory, "blueprint">;
+
+const rootStage = ({ blueprint }: Blueprint, is: (stage: Stage) => boolean) =>
+  Object.values(blueprint?.root.stages ?? {}).find(is);
+
 /** The stage of the root scope that proposes an improvement, where only `ofs improve` starts. */
-export function changeStage(
-  factory: Pick<EffectiveFactory, "blueprint">,
-): Stage | undefined {
-  return Object.values(factory.blueprint?.root.stages ?? {}).find(
-    (stage) => changeGate(stage) !== undefined,
-  );
-}
+export const changeStage = (factory: Blueprint): Stage | undefined =>
+  rootStage(factory, (stage) => changeGate(stage) !== undefined);
+
+/** The stage of the root scope that checks merged changes, where only `ofs qa check` starts. */
+export const mergedCheckStage = (factory: Blueprint): Stage | undefined =>
+  rootStage(factory, checksMerged);
 
 /** What is wrong with the setting on one stage of the root scope; undefined when nothing is. */
 function stageProblem(stage: Stage): string | undefined {
@@ -304,36 +315,90 @@ function everyStage(scope: Scope): Stage[] {
   );
 }
 
+/** The keys of `x-ofs` a stage that checks merged changes may have beside the setting itself. */
+const CHECK_KEYS = ["maxAttempts", "maxVisits", "turn", "session", "ui"];
+
+/** What is wrong with a stage that checks merged changes; undefined when nothing is. */
+function mergedCheckProblem(stage: Stage): string | undefined {
+  const x = xofs(stage.ext);
+  if (stage.kind !== "leaf" || x["run"] !== undefined)
+    return "is for a leaf stage an agent works";
+  const other = Object.keys(x).filter(
+    (key) => key !== "checkMerged" && !CHECK_KEYS.includes(key),
+  );
+  if (other.length > 0)
+    return `does not go with x-ofs.${other.join(", x-ofs.")}: the runtime gives the stage what it returns, and it changes no file`;
+  if (stage.gates.length > 0)
+    return "is for a stage without gates: a check waits for nobody";
+  const [on, ...more] = stage.to;
+  if (on?.to !== "end" || more.length > 0)
+    return "needs exactly one edge, to end";
+  return undefined;
+}
+
+/** A stage the runtime gives a task of its own: its setting, and the one command that starts there. */
+interface OwnStage {
+  setting: string;
+  has: (stage: Stage) => boolean;
+  problem: (stage: Stage) => string | undefined;
+  command: string;
+  code: "x-ofs/invalid-propose-change" | "x-ofs/invalid-check-merged";
+}
+
+const OWN_STAGES: readonly OwnStage[] = [
+  {
+    setting: "proposeChange",
+    has: (stage) => changeGate(stage) !== undefined,
+    problem: (stage) => changeProblem(stage, changeGate(stage) ?? ""),
+    command: "ofs improve",
+    code: "x-ofs/invalid-propose-change",
+  },
+  {
+    setting: "checkMerged",
+    has: checksMerged,
+    problem: mergedCheckProblem,
+    command: "ofs qa check",
+    code: "x-ofs/invalid-check-merged",
+  },
+];
+
 /**
- * What `ofs validate` reports of `x-ofs.proposeChange`: one stage of the root scope at most, that
- * no other task can reach, whose edges do what its answers say.
+ * What `ofs validate` reports of `x-ofs.proposeChange` and `x-ofs.checkMerged`: each on one stage
+ * of the root scope at most, that no other task can reach, whose edges do what its result says.
  */
-export function checkChangeProposal(
+export const checkOwnStages = (
   effective: EffectiveFactory,
   file = "factory.yaml",
+): Diagnostic[] =>
+  OWN_STAGES.flatMap((own) => ownStageProblems(own, effective, file));
+
+function ownStageProblems(
+  { setting, has, problem, command, code }: OwnStage,
+  effective: EffectiveFactory,
+  file: string,
 ): Diagnostic[] {
   const root = effective.blueprint?.root;
   if (root === undefined) return [];
-  const proposing = everyStage(root).filter((s) => changeGate(s) !== undefined);
-  const problems = proposing.flatMap((stage): string[] => {
+  const set = everyStage(root).filter(has);
+  const problems = set.flatMap((stage): string[] => {
     if (root.stages[stage.name] !== stage)
       return ["is for a stage of the root scope"];
-    const own = changeProblem(stage, changeGate(stage) ?? "");
+    const own = problem(stage);
     const others = Object.values(root.stages).filter((s) => s !== stage);
     const reached = [...root.start, ...others.flatMap((s) => s.to)].some(
       (edge) => edge.to === stage.name,
     );
     const entered = reached
-      ? "must be entered by nothing but ofs improve: remove the edge that leads to the stage"
+      ? `must be entered by nothing but ${command}: remove the edge that leads to the stage`
       : undefined;
     return [own, entered].filter((p) => p !== undefined);
   });
-  if (proposing.length > 1)
-    problems.push(`is on ${proposing.length} stages: one is the most`);
-  return problems.map((problem) =>
+  if (set.length > 1)
+    problems.push(`is on ${set.length} stages: one is the most`);
+  return problems.map((said) =>
     diag(
-      "x-ofs/invalid-propose-change",
-      `x-ofs.proposeChange (stage ${proposing.map((s) => s.name).join(", ")}) ${problem}`,
+      code,
+      `x-ofs.${setting} (stage ${set.map((s) => s.name).join(", ")}) ${said}`,
       { file, pointer: "/blueprint" },
     ),
   );
