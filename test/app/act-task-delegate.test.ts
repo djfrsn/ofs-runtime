@@ -206,6 +206,48 @@ describe("a delegate at the page and the same delegate at the command line", () 
     },
   );
 
+  it("retry: a cancelled task is retried by the same right as a failed one, and without it is not", async () => {
+    const page = await scratchTask("same-stopped", "cancelled");
+    const terminal = await scratchTask("same-stopped", "cancelled");
+    const r = await room(page.home, AGENT);
+    const give = (commands: DelegableCommand[]) => {
+      for (const { home, factory } of [page, terminal])
+        declare(home, { [BOT]: { commands: [{ factory, commands }] } });
+    };
+    give(["say", "cancel", "resolve"]);
+    const missing = `no rule of delegate "${BOT}" gives it retry in factory ${page.factory}`;
+    const refused = await fromPage(r, "retry", page);
+    expect(refused.status).toBe(403);
+    expect(refusal(refused).error).toContain(missing);
+    expect(await rightTo(r, "retry", page)).toEqual({
+      may: false,
+      reason: refusal(refused).error,
+    });
+    const run = await fromTerminal("retry", terminal);
+    expect(run.code).toBe(2);
+    expect(run.err).toContain(missing);
+    for (const s of [page, terminal])
+      expect(await written("retry", s)).toEqual([]);
+
+    give(["retry"]);
+    expect(await rightTo(r, "retry", page)).toEqual({ may: true });
+    expect((await fromPage(r, "retry", page)).status).toBe(200);
+    const allowed = await fromTerminal("retry", terminal);
+    expect(allowed.code, allowed.err).toBe(0);
+    for (const s of [page, terminal]) {
+      expect(await written("retry", s)).toEqual([
+        expect.objectContaining({
+          delegate: BOT,
+          note: "the network was down",
+        }),
+      ]);
+      expect(await countedOf(s)).toEqual({
+        handKinds: { retried: 1 },
+        mindKinds: { cancelled: 1 },
+      });
+    }
+  });
+
   it("a command that comes too late is refused with the delegate's own command, and nothing is written twice", async () => {
     const s = await scratchTask("same-late", "gate");
     declare(s.home, {

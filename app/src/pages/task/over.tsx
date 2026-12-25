@@ -43,25 +43,14 @@ function Retry(props: {
   readonly acting: TaskActing;
 }) {
   const { stage, id, status } = props.task;
-  const text = stage === undefined ? "Retry" : `Retry from ${stage}`;
-  const icon = <RecordIcon name="play" />;
-  // `ofs retry` takes a failed task only: for a cancelled one the button is drawn, and off.
-  if (status !== "failed")
-    return (
-      <NotBuiltButton
-        look="primary"
-        icon={icon}
-        text={text}
-        about="retry a task that was cancelled"
-      />
-    );
   return (
     <RetryButton
       task={id}
       acting={props.acting}
       look="primary"
-      icon={icon}
-      text={text}
+      icon={<RecordIcon name="play" />}
+      text={stage === undefined ? "Retry" : `Retry from ${stage}`}
+      cancelled={status === "cancelled"}
     />
   );
 }

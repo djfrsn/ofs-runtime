@@ -14,7 +14,15 @@ import {
 } from "../../../../src/app/act.ts";
 import { minutesAgo } from "../../data/made-up.ts";
 import type { MadeUpAct } from "../bench.ts";
-import { FAILED, HELD, type Made, made, RUNNING, STATES } from "./seed.ts";
+import {
+  CANCELLED,
+  FAILED,
+  HELD,
+  type Made,
+  made,
+  RUNNING,
+  STATES,
+} from "./seed.ts";
 
 export const PERSON: Session = {
   acts: { kind: "person", name: "sam" },
@@ -102,6 +110,13 @@ const RETRIED: View = {
   status: "running",
   statusSince: minutesAgo(0),
 };
+/** The cancelled task once it is retried: it goes on in the visit it was cancelled in. */
+const { finishedAt: _stopped, ...UNCANCELLED } = CANCELLED;
+const TAKEN_UP: View = {
+  ...UNCANCELLED,
+  status: "running",
+  statusSince: minutesAgo(0),
+};
 /** The failed task once it is marked resolved. */
 const SETTLED: View = {
   ...FAILED,
@@ -116,7 +131,7 @@ const SETTLED: View = {
 };
 
 const NOT_FAILED: Refused = {
-  error: `task ${FAILED.id} is running; only a failed task can be retried`,
+  error: `only a failed or cancelled task can be retried (task ${FAILED.id} is running)`,
   command: `ofs retry ${FAILED.id}`,
 };
 const NOT_GIVEN: Refused = {
@@ -181,6 +196,26 @@ export const COMMAND_STATES = {
     DELEGATE,
     COMMANDS_ONLY,
     taken(RETRIED),
+  ),
+  cancelled: commanding(
+    STATES.cancelled,
+    CANCELLED,
+    PERSON,
+    ALL,
+    taken(TAKEN_UP),
+  ),
+  cancelledDelegate: commanding(
+    STATES.cancelled,
+    CANCELLED,
+    DELEGATE,
+    ACCEPT_ONLY,
+  ),
+  cancelledGiven: commanding(
+    STATES.cancelled,
+    CANCELLED,
+    DELEGATE,
+    COMMANDS_ONLY,
+    taken(TAKEN_UP),
   ),
   // Somebody retried it first: the server says so, and from then on that the task runs.
   failedTooLate: commanding(STATES.failed, FAILED, PERSON, ALL, {

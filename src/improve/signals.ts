@@ -31,7 +31,7 @@ export interface SignalEvent {
 export type LogSignalKind =
   /** `edge.chosen` with `kickback: true`: a person or a delegate sent the work back. */
   | "kickback"
-  /** `task.retried`: a person or a delegate retried a failed task. */
+  /** `task.retried`: a person or a delegate retried a failed or cancelled task. */
   | "retried"
   /** `task.cancelled`: a person or a delegate cancelled a task. */
   | "cancelled"
