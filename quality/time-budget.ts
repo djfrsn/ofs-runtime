@@ -197,8 +197,8 @@ function checkouts(
  * file, it is the one that places the most files of the report. A file whose rest after it is none
  * of `files`, or that two folders place equally well, keeps its whole path.
  */
-function namer(
-  report: Report,
+export function namer(
+  report: { readonly testResults: readonly { readonly name: string }[] },
   root: string,
   files: ReadonlySet<string>,
 ): (name: string) => string {
