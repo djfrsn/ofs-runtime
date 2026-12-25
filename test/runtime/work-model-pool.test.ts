@@ -36,7 +36,7 @@ const poolOf = (home: string, units: number): WorkPool =>
   WorkPool.open(
     { OFS_HOME: home },
     {
-      settings: { units, size: "fixed", weights: "declared" },
+      settings: { units, weights: "declared" },
       timing: { pollMs: 5 },
     },
   );
@@ -143,7 +143,7 @@ describe("the work pool, the model's events on the database", () => {
     const home = temp("pool");
     let now = 1_000_000;
     const timing: WorkTiming = { pollMs: 5, staleMs: 60_000, now: () => now };
-    const fixed = { units: 4, size: "fixed", weights: "learn" } as const;
+    const fixed = { units: 4, weights: "learn" } as const;
     const open = () =>
       WorkPool.open({ OFS_HOME: home }, { settings: fixed, timing });
     const read = () => readWorkPool({ OFS_HOME: home }, { now, history: true });
@@ -180,7 +180,7 @@ describe("the work pool, the model's events on the database", () => {
     };
     const pool = WorkPool.open(
       { OFS_HOME: home },
-      { settings: { units: 4, size: "fixed", weights: "learn" }, timing },
+      { settings: { units: 4, weights: "learn" }, timing },
     );
     const holder = await pool.enter(ask("holder", 3));
     const heavy = pool.enter(ask("heavy", "all"));

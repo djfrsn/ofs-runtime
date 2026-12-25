@@ -1,6 +1,6 @@
 /**
- * The work pool in one process: waiting and granting, the measured history, the learned weight
- * and size, and the time a task waited. The cases across processes are in `work-exec.test.ts`.
+ * The work pool in one process: waiting and granting, the measured history, the learned
+ * weight, and the time a task waited. The cases across processes are in `work-exec.test.ts`.
  */
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ import { readWorkPool } from "../../src/runtime/work-status.js";
 import { useTemp } from "./helpers.js";
 
 const temp = useTemp();
-const settings: WorkSettings = { units: 4, size: "fixed", weights: "learn" };
+const settings: WorkSettings = { units: 4, weights: "learn" };
 const quick: WorkTiming = { pollMs: 5 };
 
 function ask(
@@ -176,49 +176,6 @@ describe("what the work pool learns", () => {
       held.done({ wallMs: 4000, cpuMs: 11_500, exitCode: 0 });
     }
     pool.close();
-  });
-
-  it("moves its size by what full-pool runs measured, when asked to learn", async () => {
-    const home = temp("pool");
-    const learn: WorkSettings = {
-      units: 8,
-      size: "learn",
-      weights: "declared",
-    };
-    // The pool's clock is the test's: how full the pool was beside a run is read from when
-    // runs were granted and ended, and on a slow machine the real milliseconds between two
-    // grants are as long as the time the commands here run beside each other.
-    let now = Date.now();
-    // A machine with 4 real cores: a run takes its best time times the crowding past 4. The pool
-    // is told so, since it keeps its size above a quarter of the cores, 8 where there are 32.
-    const pool = open(home, { pollMs: 5, now: () => now, cores: 4 }, learn);
-    const runAt = async (): Promise<void> => {
-      const size = readWorkPool({ OFS_HOME: home }).size;
-      const held = await Promise.all(
-        Array.from({ length: size }, () => pool.enter(ask("job", 1))),
-      );
-      const wallMs =
-        2000 * Math.max(1, size / 4) * (1 + 0.05 * Math.max(0, size - 4));
-      // They run beside each other for all of their time, and end together.
-      now += wallMs;
-      for (const h of held) h.done({ wallMs, cpuMs: 2000, exitCode: 0 });
-      now += 1000;
-    };
-    // A first round alone, so the command's best time is known.
-    (await pool.enter(ask("job", 1))).done({
-      wallMs: 2000,
-      cpuMs: 2000,
-      exitCode: 0,
-    });
-    now += 1000;
-    for (let round = 0; round < 40; round += 1) await runAt();
-    pool.close();
-    const status = readWorkPool({ OFS_HOME: home });
-    // The size in force may be one on trial again; the sentence names the best one found.
-    const best = /^size (\d+): at \d+ the same commands /.exec(status.reason);
-    expect(best, status.reason).not.toBeNull();
-    expect(Number(best?.[1])).toBeLessThan(8);
-    expect(status.size).toBeLessThanOrEqual(8);
   });
 });
 

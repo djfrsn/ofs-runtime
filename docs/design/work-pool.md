@@ -127,8 +127,8 @@ through `ofs exec --`. This repository's own prompts say it for `npx vitest run`
 
 ## 4. Learning
 
-In the order it is safe to turn on. Steps 1 and 2 are on by default; step 3 is behind
-`limits.work.size: learn`; step 4 is a knob a factory may use.
+In the order it is safe to turn on. Steps 1 and 2 are on by default; step 3 was built, never
+turned on and removed; step 4 is a knob a factory may use.
 
 **Step 1: measure every run (always on).** For each command that held units: its key, wall
 time, processor time of its whole process tree (user and system), the units it held, the mean
@@ -144,7 +144,7 @@ calling process only; measured, a child that burned 1.5 s moved it by 1 ms). On 
 the command is run by a shell that prints `times` to a pipe after it: the kernel's own sum over
 every descendant that was waited for, at no cost and with no sampling. A process that detached
 itself is not in it. A command killed at its timeout reports none. **Windows reports none**, so
-on Windows weights stay as declared and the size stays fixed. This step is always safe: it
+on Windows weights stay as declared. This step is always safe: it
 changes nothing.
 
 **Step 2: the learned weight raises the declared one (`limits.work.weights: learn`, the
@@ -164,22 +164,10 @@ overloaded machine are too low; the high percentile and the ten-run window are t
 `weights: declared` turns learning off. A command that changes (the suite grows) is followed
 within ten runs, and its old figures are gone after 14 days.
 
-**Step 3: the learned size (`limits.work.size: learn`, off by default).** What to maximise is
-work finished per second across everything that waits. For a size `s` the score is
-`s × mean(best wall time of the key / wall time of the run)` over the runs that ran while the
-pool was at least 80% in use: units times how much of each unit is real progress. The rule is a
-hill climb a person can follow: after 12 such runs at the current size, try one step up (a tenth
-of the size, at least 1) for 12 runs, then one step down; move only when the score is more than
-3% better; then rest for 60 runs. Never below a quarter of the cores, never above twice the
-cores. `ofs pool` says why the size is what it is: `size 22: at 26 the same commands took 31%
-longer`. Where it stops being safe: it needs the same commands repeated and a full pool to learn
-anything; a shared machine is noisy (this one runs an unrelated process at half a core all day,
-and the measurements here were taken at a load of 50 to 80), so one trial can mislead, which is
-why a move needs 3% and why the default is `fixed`. An exploration costs at most a tenth of the
-pool for 12 runs. The bench is its test, and it has not passed it: from 16 it left the too-small
-size within five rounds and then moved between 23 and 47 while the machine's load rose from 17
-to 93 (`../work-pool.md`). Why it does not settle is not established; it stays off until the
-bench shows it finding the best size from both sides.
+**Step 3: the learned size.** A hill climb over the pool's size, by what commands measured at a
+full pool, was built behind a setting that was off by default. Its bench never showed it finding
+the best size from both sides, nobody turned it on, and it was removed
+([`../removed.md`](../removed.md)).
 
 **Step 4: a strategy inside a command.** The runtime cannot change what an arbitrary command
 does inside, unless the factory gives it a knob. The knob is `OFS_UNITS`: a factory writes

@@ -23,8 +23,6 @@ export const WORK_TABLES = `
     granted_at INTEGER NOT NULL, ended_at INTEGER NOT NULL, wall_ms INTEGER NOT NULL,
     cpu_ms INTEGER, exit_code INTEGER);
   CREATE INDEX IF NOT EXISTS work_runs_key ON work_runs (key, id);
-  CREATE TABLE IF NOT EXISTS work_best (
-    key TEXT PRIMARY KEY, wall_ms INTEGER NOT NULL, at INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS work_state (name TEXT PRIMARY KEY, value TEXT NOT NULL);
   ${QUEUE_TABLES}
 `;
@@ -226,29 +224,6 @@ export function insertRun(db: DatabaseSync, run: Omit<RunRow, "id">): void {
   );
 }
 
-/**
- * The shortest wall time a successful run of each key had, since it was last forgotten: what a
- * run beside others is compared with. Kept apart from the runs, which are only the newest.
- */
-export function bestWalls(db: DatabaseSync): Map<string, number> {
-  const rows = z
-    .array(z.object({ key: z.coerce.string(), wall_ms: z.coerce.number() }))
-    .parse(db.prepare("SELECT key, wall_ms FROM work_best").all());
-  return new Map(rows.map((row) => [row.key, row.wall_ms]));
-}
-
-/** Notes a successful run's wall time when it is its key's shortest, or the old one has aged out. */
-export function noteBest(
-  db: DatabaseSync,
-  run: { key: string; wallMs: number; endedAt: number },
-): void {
-  db.prepare(
-    `INSERT INTO work_best (key, wall_ms, at) VALUES (?, ?, ?)
-     ON CONFLICT (key) DO UPDATE SET wall_ms = excluded.wall_ms, at = excluded.at
-       WHERE excluded.wall_ms < wall_ms OR at < ?`,
-  ).run(run.key, Math.round(run.wallMs), run.endedAt, run.endedAt - KEEP_MS);
-}
-
 /** Keeps the history inside its bounds: the age, the runs of `key`, and the number of keys. */
 export function pruneRuns(db: DatabaseSync, key: string, now: number): void {
   db.prepare("DELETE FROM work_runs WHERE ended_at < ?").run(now - KEEP_MS);
@@ -260,9 +235,6 @@ export function pruneRuns(db: DatabaseSync, key: string, now: number): void {
     `DELETE FROM work_runs WHERE key IN
        (SELECT key FROM work_runs GROUP BY key ORDER BY MAX(id) DESC LIMIT -1 OFFSET ?)`,
   ).run(KEEP_KEYS);
-  db.exec(
-    "DELETE FROM work_best WHERE key NOT IN (SELECT DISTINCT key FROM work_runs)",
-  );
 }
 
 /** A kept value read through its schema; undefined when none is kept or it does not fit. */

@@ -10,7 +10,6 @@
  */
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { ofsHome } from "../exec/home.js";
@@ -20,8 +19,6 @@ import { urgentTasks } from "./slots.js";
 import { chargedWeight, lookAt, reap, type PoolRule } from "./work-core.js";
 import {
   allEntries,
-  bestWalls,
-  noteBest,
   noteWentBefore,
   deleteEntry,
   insertRun,
@@ -36,14 +33,7 @@ import {
   type RunRow,
 } from "./work-db.js";
 import { turnTaken, unitsOf } from "./work-rule.js";
-import {
-  inForce,
-  keepLearner,
-  keepSettings,
-  samplesSince,
-  type WorkSettings,
-} from "./work-settings.js";
-import { nextSize, sizeBounds, startSize } from "./work-size.js";
+import { inForce, keepSettings, type WorkSettings } from "./work-settings.js";
 
 export interface WorkTiming {
   /** A row whose heartbeat is older than this is stale. Default 60 s. */
@@ -53,8 +43,6 @@ export interface WorkTiming {
   /** How long a waiter may be passed by later ones that fit. Default 60 s. */
   passMs?: number;
   now?: () => number;
-  /** The cores a learned size is kept in proportion to. Default this machine's. */
-  cores?: number;
 }
 
 /** How long a waiter may be passed by later ones, unless a test says otherwise. */
@@ -112,7 +100,6 @@ export class WorkPool {
   private readonly pollMs: number;
   private readonly passMs: number;
   private readonly now: () => number;
-  private readonly cores: number;
 
   private readonly db: DatabaseSync;
 
@@ -122,7 +109,6 @@ export class WorkPool {
     this.pollMs = timing.pollMs ?? 250;
     this.passMs = timing.passMs ?? PASS_MS;
     this.now = timing.now ?? Date.now;
-    this.cores = timing.cores ?? availableParallelism();
   }
 
   /**
@@ -352,9 +338,7 @@ export class WorkPool {
               exitCode: cost.exitCode ?? undefined,
             };
             insertRun(this.db, run);
-            if (cost.exitCode === 0) noteBest(this.db, run);
             pruneRuns(this.db, ask.key, this.now());
-            this.learn();
           });
         } catch {
           // The measurement could not be kept: the units are given back without it. If that
@@ -372,22 +356,6 @@ export class WorkPool {
     } catch {
       // closed: the row goes stale
     }
-  }
-
-  /** One step of the learned size, after a run ended. Inside a transaction. */
-  private learn(): void {
-    const { settings, learner } = inForce(this.db);
-    if (settings.size !== "learn") return;
-    const all = runsAfter(this.db);
-    const lastRun = all.at(-1)?.id ?? 0;
-    const state = learner ?? startSize(settings.units, lastRun);
-    const next = nextSize(
-      state,
-      samplesSince(all, bestWalls(this.db), state),
-      sizeBounds(this.cores),
-    );
-    if (next !== state || learner === undefined)
-      keepLearner(this.db, next, settings.units);
   }
 }
 

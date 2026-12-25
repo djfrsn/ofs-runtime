@@ -61,11 +61,7 @@ export interface PoolResponse {
   /** False on Windows: no processor time is measured there, so weights stay as declared. */
   cpuMeasured: boolean;
   /** `limits.work` as it is in force. */
-  settings: {
-    units: number;
-    size: "fixed" | "learn";
-    weights: "learn" | "declared";
-  };
+  settings: { units: number; weights: "learn" | "declared" };
   holders: PoolCommandView[];
   waiters: PoolCommandView[];
   /** The measured commands, newest first; only with `?history=1`. */

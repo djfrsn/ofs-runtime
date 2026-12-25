@@ -27,7 +27,6 @@ import {
   inForce,
   type WorkSettings,
 } from "./work-settings.js";
-import { sizeReason } from "./work-size.js";
 
 /** A command in the pool. */
 export interface PoolCommand {
@@ -203,12 +202,7 @@ export function readWorkPool(
       size: force.size,
       settings: force.settings,
       cpuMeasured,
-      reason:
-        force.learner === undefined
-          ? force.settings.size === "learn"
-            ? `size ${force.size}: learning, no run measured yet`
-            : fixedReason(force.settings)
-          : sizeReason(force.learner),
+      reason: fixedReason(force.settings),
       inUse: holders.reduce((sum, h) => sum + h.units, 0),
       holders,
       waiters: rows.filter((r) => r.granted === undefined).map(command),

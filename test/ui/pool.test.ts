@@ -62,7 +62,7 @@ describe("GET /api/pool", () => {
     const work = WorkPool.open(
       { OFS_HOME: home },
       {
-        settings: { units: 4, size: "fixed", weights: "declared" },
+        settings: { units: 4, weights: "declared" },
         timing: { pollMs: 5 },
       },
     );
@@ -118,7 +118,7 @@ describe("GET /api/pool", () => {
     const work = WorkPool.open(
       { OFS_HOME: home },
       {
-        settings: { units: 4, size: "fixed", weights: "declared" },
+        settings: { units: 4, weights: "declared" },
         timing: { pollMs: 5, staleMs: 600_000, now: () => now },
       },
     );

@@ -1,16 +1,14 @@
 /**
  * Measures what size of the work pool finishes a batch of processor-bound commands soonest on
- * this machine (docs/work-pool.md), and whether the pool's own learner finds that size.
+ * this machine (docs/work-pool.md).
  *
  *   node scripts/work-pool-bench.mjs [--jobs 32] [--sizes 1,2,4,8] [--iterations 4e8]
- *                                    [--learn <start size>] [--rounds 24] [--entry <main.js>]
+ *                                    [--entry <main.js>]
  *
  * Each job is `ofs exec -- node -e <a loop of --iterations steps>`: one process that keeps one
  * core busy for a fixed amount of work, as one test file does. For each size, all jobs are
  * started at once on a scratch home whose pool has that many units, and the time until the last
- * one ends is reported, with the machine's load before and after. With `--learn`, the pool is
- * set to learn its size from the start size, the same batch is run `--rounds` times, and the
- * size after each round is printed.
+ * one ends is reported, with the machine's load before and after.
  *
  * It fails nothing, and no check may rest on it: a wall-clock time depends on what else the
  * machine runs. It needs the built modules (`npm run build`, or `--entry` for another build),
@@ -34,8 +32,6 @@ const cores = availableParallelism();
 const entry = arg("entry", join(root, "dist", "cli", "main.js"));
 const jobs = Number(arg("jobs", "32"));
 const iterations = Number(arg("iterations", "4e8"));
-const rounds = Number(arg("rounds", "24"));
-const learnFrom = arg("learn", undefined);
 const sizes = arg("sizes", defaultSizes().join(","))
   .split(",")
   .map(Number)
@@ -103,14 +99,6 @@ async function batch(home) {
   };
 }
 
-function pool(home) {
-  const r = spawnSync(process.execPath, [entry, "pool", "--json"], {
-    env: { ...process.env, OFS_HOME: home },
-    encoding: "utf8",
-  });
-  return JSON.parse(r.stdout);
-}
-
 /** Milliseconds `node <args>` takes. */
 function time(args) {
   const started = performance.now();
@@ -147,11 +135,7 @@ async function fixedSizes() {
   );
   const results = [];
   for (const size of sizes) {
-    const home = await homeWith({
-      units: size,
-      size: "fixed",
-      weights: "declared",
-    });
+    const home = await homeWith({ units: size, weights: "declared" });
     const before = load();
     const { totalMs, meanMs } = await batch(home);
     rmSync(home, { recursive: true, force: true });
@@ -166,31 +150,10 @@ async function fixedSizes() {
   );
 }
 
-async function learning(from) {
-  const home = await homeWith({
-    units: from,
-    size: "learn",
-    weights: "declared",
-  });
-  process.stdout.write(
-    `\nlearning from size ${from}, ${rounds} rounds of ${jobs} jobs:\n  round  size after   total   load\n`,
-  );
-  for (let round = 1; round <= rounds; round += 1) {
-    const { totalMs } = await batch(home);
-    const status = pool(home);
-    process.stdout.write(
-      `  ${String(round).padStart(5)}  ${String(status.size).padStart(10)}  ${seconds(totalMs).padStart(6)}   ${load()}\n`,
-    );
-  }
-  process.stdout.write(`  ${pool(home).reason}\n`);
-  rmSync(home, { recursive: true, force: true });
-}
-
 const cost = alone();
 process.stdout.write(
   `work pool bench: ${cores} cores, load ${load()} at the start\n` +
     `  one job alone, without the pool: ${seconds(cost.jobMs)}\n` +
     `  node -e 0: ${cost.bareMs.toFixed(0)} ms; ofs exec -- node -e 0: ${cost.execMs.toFixed(0)} ms (the pool's own cost: ${(cost.execMs - cost.bareMs).toFixed(0)} ms)\n`,
 );
-if (learnFrom === undefined) await fixedSizes();
-else await learning(Number(learnFrom));
+await fixedSizes();
