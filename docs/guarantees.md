@@ -287,10 +287,11 @@ characters) is recorded as not readable, with the reason, and the exit code deci
 have. Only the answer may be on standard output: a script started through npm needs
 `npm run --silent`. A key the format does not have is left out of the record.
 
-A factory that does not declare `findings` pays nothing: no event and no field. This repository's
-own factory ([`factory/factory.yaml`](../factory/factory.yaml)) does not call the checker on a task,
-for any kind. The daily run on the forge measures its budgets with its other guarantees, and opens an
-issue for a broken one, which that factory polls ([`stress.md`](stress.md#on-a-schedule)). A budget
+A factory that does not declare `findings` pays nothing: no event and no field.
+
+This repository's own factory ([`factory/factory.yaml`](../factory/factory.yaml)) calls the checker
+after each landing, for the budgets only
+([below](#this-repositorys-own-factory)), and on no task but one that mends a broken budget. A budget
 needs a machine to itself to be a verdict, and a task shares the machine with others. To measure
 alone in the work pool is possible, but holding the whole pool cost 301 seconds of waiting in one
 round, too much to pay on every round of every task
@@ -415,7 +416,48 @@ without it (`git remote set-head origin main` sets it) starts tasks from its own
 not hold the landing yet. The command has the
 cleaned environment of [`config.md`](config.md#what-a-command-the-runtime-runs-sees-and-why), so a
 fetch that needs a variable, such as an SSH agent's, needs it in `commands.env.pass`. Its state is
-one file, `after-landing/<factory>.json` under `OFS_HOME`.
+one file, `after-landing/<factory>.json` under `OFS_HOME`. In a blueprint that delivers before any
+review, the stage `broken` needs a gate: the runtime starts no task at a stage from which a delivery
+is reached with neither a review nor a gate in between.
+
+### This repository's own factory
+
+This repository's factory has the automation
+([`after-landing`](../factory/automations/after-landing/automation.md),
+[`factory/landed/list.mjs`](../factory/landed/list.mjs)) for its own
+[`guarantees.yaml`](../guarantees.yaml). It differs from the example in this:
+
+- **Only budgets** (`--kind budget`), and without `--base`: a budget has a limit of its own, and the
+  number before would double the time the pool is held. The stress scenarios run on the forge once a
+  day ([`stress.md`](stress.md#on-a-schedule)). That run measures the budgets too and opens an issue
+  for a broken one, so a budget that is broken in both places can get two tasks.
+- **Once for each commit that landed**, every minute that `ofs start` runs and something has landed.
+  A look that is stopped in the middle of a commit begins that commit again. When nothing has
+  landed it measures nothing, and lists only a breakage that no task was started for yet.
+- **The install and the build come first**, as `ofs exec --weight 3`. Then
+  `ofs exec --weight all -- node guarantees/check.mjs --json --kind budget` holds the whole
+  [work pool](work-pool.md), for the measure only.
+- **The task** has the ticket key `X-keep-<guarantee>`. It starts at `broken`, goes to `implement`,
+  and after each visit there to `mended`, which builds the change and measures that one budget, again
+  with the whole pool. From there it goes the way of every task of this factory: review, delivery,
+  the `ship` gate and the landing. No other task comes to the two stages; one that a person starts at
+  `broken` (`ofs run --stage broken`) fails there.
+- **A gate on `broken`**, `gone`, opens when `guarantees.yaml` holds no such budget any more or cannot be read: `mended`
+  could then measure nothing, so a person answers `go-on` or `stop`. It is also what lets a task start
+  there (the rule above), because the draft pull request of this factory is opened before the review.
+
+**What "alone" covers.** Nothing that holds units of the work pool of this `OFS_HOME` runs beside the
+measure: no check of a stage, no command stage with a weight, no `ofs exec`. It does not cover what is not in that
+pool: the agents themselves and the commands they start without `ofs exec`, commands of weight 0,
+other polls, `ofs start` itself, and every other program on the machine. So a budget can still read
+as broken because of something else; so the request says to change nothing, and to give the number,
+when the budget is kept before any change.
+
+**What it costs the others.** Once the measure has waited 60 seconds, only a command of
+[a task that goes first](work-pool.md#a-task-that-goes-first) passes it. The other tasks' commands
+then wait until what was running has ended and the measure is done, once for each commit that landed.
+An `ofs start` that is asked to stop waits for a look that is running, as for any poll
+([`cli.md`](cli.md#ofs-stop---now)), and this one can take long; `ofs stop --now` does not wait.
 
 ### Another check after a landing
 
@@ -434,7 +476,7 @@ a key for each thing that is to become a task.
 ## Not built
 
 - Starting a task from a finding in the runtime: it records findings and starts nothing by them. An
-  automation does it ([After a landing](#after-a-landing)); this repository's own workflow does it
+  automation does it ([After a landing](#after-a-landing)); this repository's daily workflow does it
   from outside, and opens an issue that its factory polls ([`stress.md`](stress.md#on-a-schedule)).
 - A start at the moment of a landing: the runtime has no such trigger, so a command looks every
   minute. Nor is it told the checkout, nor given a place for its state.
