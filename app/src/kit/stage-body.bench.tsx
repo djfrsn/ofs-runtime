@@ -19,6 +19,9 @@ import { StageList } from "./stage-list.tsx";
 /** The number of the pull request, as it is said. */
 const PULL = `#${132}`;
 
+/** In the page a press closes the stage; here the row stays, to be looked at. */
+const nothing = () => undefined;
+
 const STAGE_BODY_STATES: readonly BenchState[] = [
   {
     name: "a delivery",
@@ -182,6 +185,20 @@ const STAGE_BODY_STATES: readonly BenchState[] = [
         <StageNote icon="cross" fail>
           The command did not merge the pull request: <b>ship</b> is open again.
         </StageNote>
+      </StageList>
+    ),
+  },
+  {
+    name: "a stage that was opened",
+    draw: (surface) => (
+      <StageList label={`An opened stage, on ${surface}`}>
+        <RuntimeRow
+          name="deliver"
+          tile="deliver"
+          words="Completed in 44s"
+          end="done"
+          onClose={nothing}
+        />
       </StageList>
     ),
   },

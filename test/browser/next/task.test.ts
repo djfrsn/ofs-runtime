@@ -90,7 +90,12 @@ const STATES: [state: string, words: RegExp][] = [
   ["resumed", /Running for 1m/],
   ["complete", /Completed in 58m/],
   ["long-names", /a-task-with-a-name-that-does-not-fit/],
-  ["fields-absent", /Not available: the factory's files cannot be read/],
+  ["fields-absent", /Unit tests\s+: passed/],
+  ["path-sent-back", /Completed in 12m · then Note change/],
+  ["path-scoping", /4 more stages\s+· at Scoping/],
+  ["path-again", /Review\s+: ahead/],
+  ["path-blocked", /Ask for help\s+: is here/],
+  ["path-failed", /Note change\s+: failed here/],
   ["no-such-task", /There is no task t-none/],
   ["loading", /Loading the task/],
   ["named-loading", /Loading the task/],
@@ -222,8 +227,9 @@ describe("the design's sizes, in a window 1332 wide", () => {
       expect(facts.length).toBeGreaterThan(6);
       for (const { height } of facts)
         expect(Math.floor(height)).toBeOneOf([33, 34]);
-      const steps = await find(".ofs-path > li");
-      expect(new Set(steps.map(({ height }) => height))).toEqual(new Set([27]));
+      const steps = await find(".ofs-path-step");
+      expect(steps.length).toBeGreaterThan(1);
+      expect(new Set(steps.map(({ height }) => height))).toEqual(new Set([28]));
     });
   });
 

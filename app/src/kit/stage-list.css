@@ -97,6 +97,53 @@
   line-height: var(--ofs-line-single);
 }
 
+/* A stage that is open: its row is a button, in the look of the row. */
+.ofs-stage-opened {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--ofs-size-disclosure-gap);
+}
+
+.ofs-stage-opened > button {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+
+.ofs-stage-opened > button:focus-visible {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-stage-arrow {
+  display: flex;
+  flex: none;
+  color: var(--ofs-ink-500);
+}
+
+.ofs-stage-opened
+  > button:is(:hover, [data-force="hover"] *)
+  > .ofs-stage-arrow {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-stage-arrow > .kit-icon {
+  width: var(--ofs-size-stage-arrow);
+  height: var(--ofs-size-stage-arrow);
+  rotate: 90deg;
+}
+
+.ofs-stage-place {
+  scroll-margin-top: var(--ofs-space-4);
+}
+
 .ofs-stage-tile {
   display: flex;
   width: var(--ofs-size-stage-tile);
@@ -578,6 +625,32 @@ button.ofs-stage-gate-row:is(:hover, [data-force="hover"] *) > .ofs-stage-end {
       -1 *
       (var(--ofs-size-stage-tile) + var(--ofs-size-disclosure-gap))
     );
+  }
+
+  /* An open stage has its arrow before the tile: what wraps stands under the name there too. */
+  .ofs-stage-opened > button {
+    padding-inline-start: calc(
+      var(--ofs-size-stage-arrow) +
+      var(--ofs-size-stage-tile) +
+      2 *
+      var(--ofs-size-disclosure-gap)
+    );
+  }
+
+  .ofs-stage-opened > button > .ofs-stage-arrow {
+    margin-inline-start: calc(
+      -1 *
+      (
+        var(--ofs-size-stage-arrow) +
+        var(--ofs-size-stage-tile) +
+        2 *
+        var(--ofs-size-disclosure-gap)
+      )
+    );
+  }
+
+  .ofs-stage-opened > button > :is(.ofs-stage-tile, .ofs-body-tile) {
+    margin-inline-start: 0;
   }
 
   :is(

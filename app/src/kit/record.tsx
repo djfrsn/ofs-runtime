@@ -171,6 +171,8 @@ export const Strip = (props: {
 /** A card of the column beside what happened. With `title` it has a heading and room of its own. */
 export function SideCard(props: {
   readonly title?: string;
+  /** At the end of the title's line: the way to more of it. */
+  readonly way?: ReactNode;
   readonly children: ReactNode;
 }) {
   const id = useId();
@@ -178,9 +180,12 @@ export function SideCard(props: {
     return <div className="ofs-side-card">{props.children}</div>;
   return (
     <section className="ofs-side-card" data-titled aria-labelledby={id}>
-      <h2 id={id} className="ofs-side-title">
-        {props.title}
-      </h2>
+      <div className="ofs-side-head">
+        <h2 id={id} className="ofs-side-title">
+          {props.title}
+        </h2>
+        {props.way}
+      </div>
       {props.children}
     </section>
   );
@@ -304,69 +309,6 @@ export const FactRows = (props: { readonly rows: readonly FactRow[] }) => (
       </div>
     ))}
   </dl>
-);
-
-/** Where a step of a path stands: passed, where the record is now (and how), or not reached. */
-export type PathState =
-  | "done"
-  | "wait"
-  | "run"
-  | "fail"
-  | "held"
-  | "ahead"
-  | "closed"
-  | "preapproved"
-  | "stopped"
-  | "hand";
-
-const PATH_WORDS = {
-  done: "passed",
-  wait: "waits on a person here",
-  run: "is here",
-  fail: "failed here",
-  held: "is held here",
-  ahead: "not reached",
-  closed: "passed without being opened",
-  preapproved: "passed, answered ahead by a person's approval",
-  stopped: "stopped here",
-  hand: "reached by a person, outside the factory",
-} satisfies Record<PathState, string>;
-
-export interface PathStep {
-  readonly id: string;
-  readonly name: string;
-  /** Its identifier, where that is not its name: the title of it. */
-  readonly known?: string | undefined;
-  /** How deep it is nested: 0 at the outside. */
-  readonly depth: number;
-  readonly state: PathState;
-  /** What is said of it in passing, after its name: "not opened". */
-  readonly note?: string | undefined;
-}
-
-/**
- * The steps a record can take, in their order, each with where the record stands to it. Where a
- * person took it past a step, a line under them says what that mark means.
- */
-export const PathList = (props: { readonly steps: readonly PathStep[] }) => (
-  <>
-    <ol className="ofs-path">
-      {props.steps.map(({ id, name, known, depth, state, note }) => (
-        <li key={id} data-state={state} data-depth={Math.min(depth, 3)}>
-          <span className="ofs-path-dot" />
-          {known === undefined ? name : <span title={known}>{name}</span>}
-          <span className="kit-spoken">: {PATH_WORDS[state]}</span>
-          {note !== undefined && <span className="ofs-path-note">{note}</span>}
-        </li>
-      ))}
-    </ol>
-    {props.steps.some(({ state }) => state === "hand") && (
-      <p className="ofs-path-foot">
-        <span aria-hidden="true" />
-        Finished by a person, outside the factory
-      </p>
-    )}
-  </>
 );
 
 /**

@@ -44,8 +44,8 @@ export const ReviewCard = (props: {
   /** How many findings stand in the way, and how many there are with them. */
   readonly blockers: number;
   readonly findings: number;
-  /** Open at first, for the workbench. */
-  readonly open?: boolean;
+  /** Open at first. */
+  readonly open?: boolean | undefined;
   readonly children: ReactNode;
 }) => {
   const { verdict, risk, by, blockers, findings } = props;

@@ -67,7 +67,7 @@ const MAP = {
 } satisfies MapData;
 
 /** A visit the runtime worked itself: no worker, no turn, no cost. */
-const own = (name: string, from: number, to?: number, other = {}) => {
+export const own = (name: string, from: number, to?: number, other = {}) => {
   const {
     worker: _,
     adapter: __,
@@ -111,6 +111,7 @@ export const TESTED: Omit<CourseVisitView, "n" | "seq"> = {
         durationMs: 38_000,
       }),
     ],
+    committed: false,
   },
 };
 
@@ -352,6 +353,7 @@ export const waiting = (
   command: {
     command: "node factory/land/queue.mjs",
     runs: RUNS,
+    committed: false,
     wait: {
       at: minutesAgo(2),
       intervalSeconds: 120,

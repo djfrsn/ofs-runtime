@@ -85,7 +85,7 @@ it("the page of a task says of a gate its command kept closed that it was not op
       );
     expect(await edge(".ofs-gate-line")).toBe("dashed");
     expect(
-      await edge('.ofs-path > li[data-state="closed"] > .ofs-path-dot'),
+      await edge('.ofs-path > li[data-state="closed"] .ofs-path-dot'),
     ).toBe("dashed");
     await page.screenshot({ path: join(SHOTS, "next-closed-gate.png") });
     expect(changing).toEqual([]);

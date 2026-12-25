@@ -249,10 +249,11 @@ interface BodyProps {
   readonly visit: CoursePart;
   readonly delivery: DeliveryData;
   readonly task: TaskData;
+  readonly onClose?: (() => void) | undefined;
 }
 
 /** The delivery's own row: a look at the target that stopped it is not its failure. */
-function Row({ visit, delivery }: BodyProps) {
+function Row({ visit, delivery, onClose }: BodyProps) {
   const stopped = stoppedAt(delivery);
   const failed = delivery.failed !== undefined;
   const halted = stopped !== undefined && !failed;
@@ -267,11 +268,15 @@ function Row({ visit, delivery }: BodyProps) {
             Update from{" "}
             <code>{stopped.base ?? delivery.base ?? "the target"}</code> ·{" "}
             {stopped.outcome}
+            {visit.followedBy !== undefined && ` · ${visit.followedBy}`}
           </>
         ) : (
-          deliveryWords(delivery, visit.row?.words ?? "")
+          [deliveryWords(delivery, visit.row?.words ?? ""), visit.followedBy]
+            .filter(Boolean)
+            .join(" · ")
         )
       }
+      onClose={onClose}
       end={failed ? "fail" : halted ? "stopped" : bodyEnd(visit.row?.end)}
     />
   );

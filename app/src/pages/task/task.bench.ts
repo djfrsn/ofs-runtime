@@ -13,6 +13,7 @@ import { EVIDENCE_STATES } from "./seed-evidence.ts";
 import { GUARANTEE_STATES } from "./seed-guarantees.ts";
 import { MATCH_STATES } from "./seed-match.ts";
 import { MESSAGE_STATES } from "./seed-messages.ts";
+import { PATH_STATES } from "./seed-path.ts";
 import { PULL_STATES } from "./seed-pulls.ts";
 import { STEP_IN_STATES } from "./seed-stepin.ts";
 import { STOPPED_STATES } from "./seed-stopped.ts";
@@ -231,6 +232,7 @@ export const BENCH: PageBench = new Map([
   ...CHANGE_STATES,
   ...MADE_STATES,
   ...COURSE_STATES,
+  ...PATH_STATES,
   ...PULL_STATES,
   ...GUARANTEE_STATES,
   ...VISIT_STATES,

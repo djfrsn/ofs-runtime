@@ -67,7 +67,6 @@ test.each([
     "finished-by-hand",
     "It counts as finished, with help.The task failed: the check unit-tests failed 3 times.",
   ],
-  ["finished-by-hand", "Finished by a person, outside the factory"],
   [
     "merged-by-hand",
     "sam merged it by hand. It counts as finished, with help.",
@@ -167,13 +166,10 @@ test("what was left is drawn as text, never as markup", async () => {
   expect(main()).toContain("</b> **");
 });
 
-test("only the end of the path is a person's: the stage that failed stays failed", () => {
-  const steps = pathOf(taskOf("finished-by-hand"), MAP.blueprint);
-  expect(steps.at(-1)).toMatchObject({ name: "End", state: "hand" });
-  expect(steps.filter(({ state }) => state === "hand")).toHaveLength(1);
-  expect(steps.some(({ state }) => state === "fail")).toBe(true);
-  const merged = pathOf(taskOf("merged-by-hand"), MAP.blueprint);
-  expect(merged.at(-1)?.state).toBe("done");
+test("the path of a task a person finished still ends at the stage that failed", () => {
+  const steps = pathOf(taskOf("finished-by-hand"), MAP);
+  expect(steps.at(-1)?.state).toBe("fail");
+  expect(steps.filter(({ state }) => state === "fail")).toHaveLength(1);
 });
 
 test("a server of an older version, and one that says what the page does not know, show the rest of the task", () => {

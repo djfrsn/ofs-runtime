@@ -280,6 +280,7 @@ interface CommandProps {
   readonly command: CommandData;
   readonly task: TaskData;
   readonly now: string;
+  readonly onClose?: (() => void) | undefined;
 }
 
 /** A command that was started several times: from when, how the last time ended, and each of them. */
@@ -337,7 +338,11 @@ function Ended(props: CommandProps) {
       <RuntimeRow
         name={visit.stage}
         tile={runs.length > 1 ? "wait" : "command"}
-        words={commandWords(command, visit.row?.words ?? "", reopened)}
+        words={joined(
+          commandWords(command, visit.row?.words ?? "", reopened) || undefined,
+          visit.followedBy,
+        )}
+        onClose={props.onClose}
         end={bad ? "fail" : reopened ? "stopped" : bodyEnd(visit.row?.end)}
       />
       <Times {...props} />

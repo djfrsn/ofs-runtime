@@ -100,21 +100,73 @@ export const StageRow = (props: {
   readonly look?: StageLook | undefined;
   /** How risky the change is, where the stage's own card does not say it. */
   readonly risk?: ShownRisk | undefined;
+  /** The stage was opened: a press on its row closes it. */
+  readonly onClose?: (() => void) | undefined;
 }) => {
-  const { name, words, end } = props;
+  const { name, words, end, onClose } = props;
   const icon = endIcon(end);
-  return (
-    <li className="ofs-stage-row" data-end={end}>
+  const risk = props.risk !== undefined && <RiskMark risk={props.risk} />;
+  const before = (
+    <>
       <StageTile look={props.look} />
       <StageName id={name} className="ofs-stage-name" />
       <span className="ofs-stage-words">{words}</span>
-      {props.risk !== undefined && <RiskMark risk={props.risk} />}
+    </>
+  );
+  const after = (
+    <>
       {end === "run" && <StateMark state="run" live />}
       {icon !== undefined && <RecordIcon name={icon} />}
       <span className="kit-spoken">: {END_WORD[end]}</span>
-    </li>
+    </>
+  );
+  if (onClose === undefined)
+    return (
+      <li className="ofs-stage-row" data-end={end}>
+        {before}
+        {risk}
+        {after}
+      </li>
+    );
+  return (
+    <StageOpened beside={risk}>
+      <button
+        type="button"
+        className="ofs-stage-row"
+        data-end={end}
+        aria-expanded="true"
+        onClick={onClose}
+      >
+        <StageArrow />
+        {before}
+        {after}
+      </button>
+    </StageOpened>
   );
 };
+
+/** The arrow at the start of a stage's row that is open. */
+export const StageArrow = () => (
+  <span className="ofs-stage-arrow">
+    <RecordIcon name="more" />
+  </span>
+);
+
+/** The row of a stage that is open, which is a button; `beside` is what a button cannot hold. */
+export const StageOpened = (props: {
+  readonly beside?: ReactNode;
+  readonly children: ReactNode;
+}) => (
+  <li className="ofs-stage-opened">
+    {props.children}
+    {props.beside}
+  </li>
+);
+
+/** Where the rows of a stage begin, for what goes to it. It draws nothing. */
+export const StagePlace = (props: { readonly id: string }) => (
+  <li id={props.id} className="ofs-stage-place" aria-hidden="true" />
+);
 
 /**
  * The workers a stage ran, under its row. With `more` the line opens the stage in place: what is

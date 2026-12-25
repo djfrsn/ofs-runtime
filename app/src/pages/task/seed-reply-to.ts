@@ -28,10 +28,12 @@ export function messagesOf(
   };
 }
 
-/** The same on a server of an older version, which has no read of a task's messages. */
+/** The same on a server of an older version: no read of a task's messages, none of the steps ahead. */
 export const older = ({ at, answers }: Made): Made => ({
   at,
   answers: new Map(
-    [...answers].filter(([path]) => !path.endsWith("/messages")),
+    [...answers].filter(
+      ([path]) => !path.endsWith("/messages") && !path.endsWith("/steps-ahead"),
+    ),
   ),
 });

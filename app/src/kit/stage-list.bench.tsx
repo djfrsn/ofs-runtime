@@ -26,6 +26,9 @@ Two things I care about:
 - A build that fails says so in the morning.`;
 const NOTE = { text: NOTE_TEXT, drawn: <Markdown text={NOTE_TEXT} inCard /> };
 
+/** In the page a press closes the stage; here the row stays, to be looked at. */
+const nothing = () => undefined;
+
 const STAGE_LIST_STATES: readonly BenchState[] = [
   {
     name: "every row",
@@ -137,6 +140,20 @@ const STAGE_LIST_STATES: readonly BenchState[] = [
       <StageList label={`From outside, on ${surface}`}>
         <EventLine icon="cross" text="CI failed on main" fail from="ci-watch" />
         <EventLine icon="clock" text="A review is asked for" from="reviews" />
+      </StageList>
+    ),
+  },
+  {
+    name: "a stage that was opened",
+    draw: (surface) => (
+      <StageList label={`An opened stage, on ${surface}`}>
+        <StageRow
+          name="implement"
+          words="Completed in 4m 2s · then Note change"
+          end="done"
+          onClose={nothing}
+        />
+        <StageRow name="review" words="Running for 8m" end="run" />
       </StageList>
     ),
   },

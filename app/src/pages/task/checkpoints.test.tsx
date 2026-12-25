@@ -47,11 +47,17 @@ const lines = () =>
   [...document.querySelectorAll(".ofs-gate-line, .ofs-checkpoint-line")].map(
     (line) => line.textContent,
   );
-const path = () =>
-  [...document.querySelectorAll(".ofs-path > li")].map((step) => [
-    step.getAttribute("data-state"),
-    step.textContent,
-  ]);
+/** The steps of the path, with those one line folds opened. */
+const path = () => {
+  const rest = screen.queryByRole("button", {
+    name: /more stages/,
+    expanded: false,
+  });
+  if (rest !== null) fireEvent.click(rest);
+  return [...document.querySelectorAll(".ofs-path > li[data-state]")].map(
+    (step) => [step.getAttribute("data-state"), step.textContent],
+  );
+};
 
 test("a task that stopped at a checkpoint shows what ran and what is ahead, in place of the gate's card", async () => {
   await open("at-checkpoint");

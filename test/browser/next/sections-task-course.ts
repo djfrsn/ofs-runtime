@@ -15,6 +15,7 @@ export const SECTIONS: DrawnSection[] = [
       "a delivery",
       "a conflict that was sent back",
       "a command, and one that waits",
+      "a stage that was opened",
       "long text",
     ],
   },

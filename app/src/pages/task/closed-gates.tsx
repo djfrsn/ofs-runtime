@@ -90,7 +90,3 @@ export const closedGateRows =
         { kind: "closed", id: `closed/${place}/${gate.gate}`, gate } as const,
       ],
     }));
-
-/** The gates of the path that stayed closed and were not opened later, as `stage/gate`. */
-export const closedKeys = (gates: readonly ClosedGateData[]) =>
-  new Set(gates.map(({ stage, gate }) => `${stage ?? ""}/${gate}`));

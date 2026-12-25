@@ -6,26 +6,26 @@ import {
   FactNote,
   type FactRow,
   FactRows,
-  PathList,
   SideCard,
   SideTabs,
 } from "../../kit/record.tsx";
 import { Text } from "../../kit/text.tsx";
 import { looksFinishedFacts } from "./looks-finished.tsx";
-import { pathMarksOf } from "./checkpoint-read.ts";
 import {
   checkpointFacts,
   gatesAnswered,
   useCheckpoints,
 } from "./checkpoints.tsx";
-import { closedKeys, useClosedGates } from "./closed-gates.tsx";
 import { useCourseFacts } from "./course-facts.tsx";
 import { guaranteeFacts } from "./guarantees.tsx";
-import { firstStage, isStarting, pathOf } from "./path.ts";
+import { firstStage, isStarting } from "./path.ts";
+import { PathCard } from "./path-card.tsx";
 import { Artifacts, PullFact } from "./pull-live.tsx";
 import { sideOf, type TaskSide, useTaskPlace } from "./place.ts";
 import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
 import { EndPills, short } from "./state.tsx";
+import type { ShownStages } from "./shown-stages.ts";
+import type { SmallSteps } from "./small-steps.ts";
 import { settledFacts, steppedInFacts } from "./stepped-in.tsx";
 import {
   ago,
@@ -297,12 +297,13 @@ export function Side(props: {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
   readonly now: string;
+  readonly small: SmallSteps;
+  readonly stages: ShownStages;
 }) {
   const { task, blueprint, now } = props;
   // An address that leads to anything that is opened from the list opens the list.
   const [place, go] = useTaskPlace(task.factory.id, task.id);
   const course = useCourseFacts(task, now);
-  const closed = useClosedGates(task);
   const checkpoints = useCheckpoints(task);
   return (
     <>
@@ -336,23 +337,12 @@ export function Side(props: {
           ]}
         />
       </SideCard>
-      <SideCard title="Path through the blueprint">
-        {blueprint === null ? (
-          <Text
-            look="note"
-            text="Not available: the factory's files cannot be read, or do not validate."
-          />
-        ) : (
-          <PathList
-            steps={pathOf(
-              task,
-              blueprint,
-              closedKeys(closed),
-              pathMarksOf(checkpoints),
-            )}
-          />
-        )}
-      </SideCard>
+      <PathCard
+        task={task}
+        blueprint={blueprint}
+        small={props.small}
+        stages={props.stages}
+      />
       {task.status === "completed" && (
         <SideCard title="Scorers">
           <Text

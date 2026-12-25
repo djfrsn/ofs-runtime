@@ -125,6 +125,8 @@ const CommandRun = z.object({
 const CommandBody = z.object({
   command: z.string(),
   runs: z.array(CommandRun),
+  /** Absent from a server that does not say it. */
+  committed: z.boolean().optional().catch(undefined),
   wait: z
     .object({
       at: z.string(),

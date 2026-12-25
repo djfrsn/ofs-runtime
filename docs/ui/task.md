@@ -47,7 +47,7 @@ On the left, from top to bottom:
   gate that waits is a card in its place: what it asks, what the stage gave it (as Markdown), a note of
   whoever is looking at it, and **Your answer**. What holds the task is a card too. Then come how the
   task ended (the reason of a failure, "Cancelled"), and how it was settled (below). A stage the task has not started is no row here: the path beside it
-  has it. A queued task has a card "Nothing has run yet" instead, and one that is starting a card with
+  has it when it is ahead. A small step has no row either ([below](#small-steps)). A queued task has a card "Nothing has run yet" instead, and one that is starting a card with
   the stage it starts at. A completed task has one line over the list: how long it took,
   and how many stages, gates and workers.
 - **What became of the application's guarantees**, right after the visit that checked them
@@ -72,14 +72,7 @@ On the right: a card of **facts** (status, who started it, the stage under its s
 under way or the attempts of the last visit, and the visits, with their limits, the gates that were
 answered while the task runs, how often people stepped in and who ("3 · sam"; notes are counted apart), when it was finished or resolved and the commit, the worker and its model, the branch, the pull request, the digest
 of the factory's files with "changed since" when they changed, the cost, the **agent time**, when it started and ended),
-and **the path through the blueprint**: every stage and gate in the blueprint's order, nested scopes
-indented (a gate that has the name of its stage is no row of its own, and the stage's row is the one
-that waits), with a green dot for what is passed, a yellow square with a ring where the task waits or is
-held, a blue one where it runs, a red one where it failed, and a hollow one for what is ahead. Of a task
-a person landed the end has a grey dot, and a line under the path says what that means; which stages
-the person did is not recorded, so no other dot changes. When
-the factory's files cannot be read or do not validate the path says "Not available", and the stages
-that are not started are left out.
+and **the path through the blueprint** ([below](#the-path-through-the-blueprint)).
 
 **Agent time**, after "Cost so far", is how long the task's agent turns took together, judge turns
 included: `38m`, and from an hour on `1.4h`. How long a task that ended took
@@ -187,7 +180,7 @@ under them.
 in the task's events; such a gate has no row of an answer, because nobody answered it. A checkpoint
 the task went past has the line **Passed checkpoint**. Beside the task, Metadata has **Run to** (how
 far the task runs, and at which gate that was said) and **Checkpoints** (those it came to), and the
-path has each checkpoint after its stage and marks a gate that was approved ahead. All of it is
+path has the checkpoints of the stages on it ([below](#the-path-through-the-blueprint)) and marks a gate that was approved ahead. All of it is
 only there for a factory that declares checkpoints, except the mark and the line of a gate approved
 ahead, which `--to next` and `--to pull-request` can cause in any factory.
 
@@ -768,8 +761,8 @@ count of its tests, which the forge does not give.
 ### One line for each list
 
 The checks, the description, a review, its findings and criteria, a stage's workers, the runs of a
-step, the criteria in what happened, a note or another step-in, the sections of a visit and the
-commits fold in one way (`LineFold`). The closed line says what is inside. The whole line opens and
+step, the criteria in what happened, a note or another step-in, the sections of a visit, the
+commits and a path of more than four stages fold in one way (`LineFold`). The closed line says what is inside. The whole line opens and
 closes it, so do Enter and Space, and a link on it leads where it says. Its arrow points right while
 it is closed and down while it is open. All are closed when the page opens, but the stage an address
 names; an opened review has the findings that block open. What is open and higher than 360 px has a
@@ -872,13 +865,57 @@ gives an answered gate) and `startedBy` (as in the overview). Each visit of a st
 `rejected`, `cut`), and what the log says of that end (the check and its exit code, the reason, the
 limit and the last activity, the summary of the accepted output).
 
+## The path through the blueprint
+
+The card lists what is true of this task (`path.ts`), not the whole blueprint: **Open blueprint** in
+its header leads there. It has no row for the start, the end, or a stage that only holds others.
+
+- **A task that ended** has the stages it went through, in the order it was last at them. One it
+  visited more than once stands once, with how often (`×2`). A failed or cancelled task ends at the
+  stage where it stopped, also when a person finished the work afterwards.
+- **A task that runs or waits** has those, the stage it is at, and the stages ahead when nothing
+  goes wrong ([the steps ahead](#the-steps-ahead)). Where that list ends early the path does too, and a server
+  that does not answer it names none. So a stage only blocked work goes to is on the path once the
+  task went there. A stage that ran and is ahead again stands once, among those ahead.
+- **A gate** stands after its stage once it was asked, approved ahead or passed without being
+  opened; one that has the name of its stage is no row, and the stage's row is the one that waits.
+- **A checkpoint** stands after its stage: one the task stopped at or passed, and one ahead while its
+  stage is on the path. One of a stage that holds others stands after the last step listed of those,
+  and one of a [small step](#small-steps) after the step that is folded into. One whose stage is not on
+  the path, as beyond the end of the steps ahead, is not listed.
+
+The dot is green for what is passed, a yellow square where the task waits or is
+held, blue where it runs, red where it failed, grey where it was cancelled, and hollow for what is
+ahead.
+
+**Of more than four stages** the first and the last are listed, and one line between them opens the
+rest: "5 more stages · at Scoping". It says where the task is, or how it ended. Gates and
+checkpoints are not counted.
+
+**A press on a step** the task has been at opens its stage in the timeline, every visit of it, and
+scrolls to the first; from another view it goes to the timeline first. A second press closes them
+and takes them off the timeline, and a third brings them back. An opened stage has an arrow at its
+row; a press on that row closes and takes off that visit alone, and the focus goes to the step, or to
+the line that folds it. Every
+stage is in the timeline until it is taken off. What was opened or taken off is the open page's, and
+is not kept when the page is loaded again. A step the task has not been at is no button.
+
+### Small steps
+
+A step without an agent that succeeded at its first run, in under a second, and made nothing has no
+row, on the path or in the timeline: the row of the step before it says so ("Completed in 4m 2s ·
+then Note change"). It made something when a commit was made in its visit (`committed` of the
+command in `GET /api/task/<id>/course`), or when it left a document, findings or a gate. One that
+failed has its own row, and so has the step the task is at, the first step of a task, and one of which the
+server does not say whether it committed.
+
 ## Gates that did not open
 
 The page also reads `/api/task/<id>/closed-gates`: the gates the task was evaluated at and that
 stayed closed (`gate.evaluated` with `open: false`), oldest first, each with its stage, how it was
 decided (`openIf` or `model`), the command and its exit code or the worker's reason, and when. Each
 is a line among the stages at the time it was decided, with an edge of dashes and the words **Not
-opened**, and a ring of dashes with "not opened" at its step of the path: neither can be taken for a
+opened**, and a ring of dashes with "not opened" at its step of the path, after its stage: neither can be taken for a
 person's answer. A server without the route, or one that does not answer it, is read as naming none,
 and the page is the page it was.
 

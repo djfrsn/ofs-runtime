@@ -89,8 +89,10 @@ export function Row(props: {
   readonly now: string;
   /** Nothing happened since. */
   readonly newest: boolean;
+  /** The row is of a stage that was opened: what closes that. */
+  readonly onClose?: (() => void) | undefined;
 }) {
-  const { entry, task, now } = props;
+  const { entry, task, now, onClose } = props;
   switch (entry.kind) {
     case "worked":
       return <Worked entry={entry} task={task} />;
@@ -102,14 +104,22 @@ export function Row(props: {
           end={entry.end}
           look={stageLook(entry.name)}
           risk={entry.risk}
+          onClose={onClose}
         />
       );
     case "workers":
-      return <Workers entry={entry} task={task} />;
+      return <Workers entry={entry} task={task} open={onClose !== undefined} />;
     case "criteria":
       return <CriteriaEntry entry={entry} task={task} now={now} />;
     case "course":
-      return <CourseBody visit={entry.visit} task={task} now={now} />;
+      return (
+        <CourseBody
+          visit={entry.visit}
+          task={task}
+          now={now}
+          onClose={onClose}
+        />
+      );
     case "guarantees":
       return <GuaranteesEntry run={entry.run} task={task} now={now} />;
     case "resolved":

@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { LineFold } from "./line-fold.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 import "./stage-body.css";
+import { StageArrow, StageOpened } from "./stage-list.tsx";
 import { Tooltip } from "./tooltip.tsx";
 import { StageName } from "./stage-name.tsx";
 
@@ -43,19 +44,44 @@ export const RuntimeRow = (props: {
   readonly words: ReactNode;
   readonly end: BodyEnd;
   readonly tile: keyof typeof TILE;
-}) => (
-  <li className="ofs-body-row" data-end={props.end}>
-    <span className="ofs-body-tile" data-tile={props.tile}>
-      <RecordIcon name={TILE[props.tile]} />
-    </span>
-    <StageName id={props.name} className="ofs-body-name" />
-    <RuntimeChip />
-    <span className="ofs-body-words">{props.words}</span>
-    {props.end === "done" && <RecordIcon name="done" />}
-    {props.end === "fail" && <RecordIcon name="cross" />}
-    <span className="kit-spoken">: {END_WORD[props.end]}</span>
-  </li>
-);
+  /** The stage was opened: a press on its row closes it. */
+  readonly onClose?: (() => void) | undefined;
+}) => {
+  const { end, onClose } = props;
+  const row = (
+    <>
+      <span className="ofs-body-tile" data-tile={props.tile}>
+        <RecordIcon name={TILE[props.tile]} />
+      </span>
+      <StageName id={props.name} className="ofs-body-name" />
+      <RuntimeChip />
+      <span className="ofs-body-words">{props.words}</span>
+      {end === "done" && <RecordIcon name="done" />}
+      {end === "fail" && <RecordIcon name="cross" />}
+      <span className="kit-spoken">: {END_WORD[end]}</span>
+    </>
+  );
+  if (onClose === undefined)
+    return (
+      <li className="ofs-body-row" data-end={end}>
+        {row}
+      </li>
+    );
+  return (
+    <StageOpened>
+      <button
+        type="button"
+        className="ofs-body-row"
+        data-end={end}
+        aria-expanded="true"
+        onClick={onClose}
+      >
+        <StageArrow />
+        {row}
+      </button>
+    </StageOpened>
+  );
+};
 
 /** The steps of a stage, oldest first, on the rule under its tile. */
 export const StageSteps = (props: {

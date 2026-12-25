@@ -1,13 +1,16 @@
 /** The gates of a task that did not open, as its page reads and draws them. */
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
-import {
-  closedGateRows,
-  closedKeys,
-  readClosedGates,
-} from "./closed-gates.tsx";
+import { closedGateRows, readClosedGates } from "./closed-gates.tsx";
 import { pathOf } from "./path.ts";
 import { readTaskAnswer } from "./reads.ts";
 import { entriesOf, gateRows, visitRows } from "./rows.ts";
@@ -68,7 +71,7 @@ test("a closed gate is a row at the time it was decided, and a step of the path 
     "closed",
     "deliver",
   ]);
-  const path = pathOf(task, MAP.blueprint, closedKeys(closed));
+  const path = pathOf(task, { ...MAP, closed });
   expect(
     path
       .filter(({ state }) => state === "closed")
@@ -77,10 +80,14 @@ test("a closed gate is a row at the time it was decided, and a step of the path 
     ["approve-plan", "not opened"],
     ["ship", "not opened"],
   ]);
-  // Without the read, the same gates are steps the task has not reached.
-  expect(
-    pathOf(task, MAP.blueprint).filter(({ state }) => state === "closed"),
-  ).toEqual([]);
+  // Without the read, nothing says of the same gates that they were passed: they are no steps.
+  expect(pathOf(task, MAP).map(({ name }) => name)).toEqual([
+    "Plan",
+    "Implement",
+    "Unit tests",
+    "Review",
+    "Deliver",
+  ]);
 });
 
 test("the page says of each closed gate that it was not opened, and what decided", async () => {
@@ -96,6 +103,7 @@ test("the page says of each closed gate that it was not opened, and what decided
   expect(list.textContent).toContain(
     "shipafter ReviewNot opened· test -f needs-a-person exited 1",
   );
+  fireEvent.click(screen.getByRole("button", { name: /^3 more stages/ }));
   expect(screen.getByRole("main").textContent).toContain(
     "ship: passed without being openednot opened",
   );

@@ -10,7 +10,6 @@ import {
   FactRows,
   Notice,
   OverCard,
-  PathList,
   NothingYet,
   PlainPill,
   QuietLine,
@@ -22,6 +21,8 @@ import {
   SideCard,
   SideTabs,
 } from "./record.tsx";
+import { Link } from "./link.tsx";
+import { PathList, type PathStep } from "./path-list.tsx";
 import type { Rename } from "./record-name.tsx";
 import { LONG, TASKS, UNBROKEN } from "./samples.ts";
 import { Text } from "./text.tsx";
@@ -80,6 +81,39 @@ const Renaming = (props: { readonly rename: Rename }) => (
     facts="Started by sam in a terminal · 18m ago"
   />
 );
+
+/** A path of more than four stages, whose steps open and close; each has its name in the address. */
+function PathToOpen({ name }: { readonly name: string }) {
+  const [open, setOpen] = useHeld<string>("intake");
+  const at = (id: string, state: PathStep["state"], times = 1): PathStep => ({
+    id: `${name}/${id}`.replaceAll(" ", "-"),
+    name: id,
+    state,
+    times,
+    open: open === id,
+    ...(state !== "ahead" && {
+      onPress: () => setOpen(open === id ? "" : id),
+    }),
+  });
+  return (
+    <SideCard
+      title={name}
+      way={<Link small text="Open blueprint" to={TASKS} />}
+    >
+      <PathList
+        where="at review"
+        steps={[
+          at("intake", "done", 2),
+          at("plan", "done"),
+          at("implement", "done", 2),
+          at("review", "run"),
+          at("deliver", "ahead"),
+          at("publish", "ahead"),
+        ]}
+      />
+    </SideCard>
+  );
+}
 
 const RECORD_STATES: readonly BenchState[] = [
   {
@@ -160,39 +194,43 @@ const RECORD_STATES: readonly BenchState[] = [
       <SideCard title={`Path, on ${surface}`}>
         <PathList
           steps={[
-            { id: "a", name: "Start", depth: 0, state: "done" },
-            { id: "b", name: "build", depth: 0, state: "done" },
-            { id: "c", name: "implement", depth: 1, state: "run" },
-            { id: "d", name: "review", depth: 1, state: "wait" },
-            { id: "e", name: "check", depth: 1, state: "fail" },
-            { id: "f", name: "hold", depth: 1, state: "held" },
+            { id: "a", name: "intake", state: "done" },
+            { id: "b", name: "build", state: "done" },
+            { id: "c", name: "implement", state: "run" },
+            { id: "d", after: true, name: "review", state: "wait" },
+            { id: "e", after: true, name: "check", state: "fail" },
+            { id: "f", after: true, name: "hold", state: "held" },
             {
               id: "h",
+              after: true,
               name: "scoping",
-              depth: 1,
               state: "closed",
               note: "not opened",
             },
             {
               id: "i",
+              after: true,
               name: "spec-review",
-              depth: 1,
               state: "preapproved",
               note: "pre-approved",
             },
             {
               id: "j",
+              after: true,
               name: "ready-for-review",
-              depth: 1,
               state: "stopped",
               note: "stopped here",
             },
-            { id: "k", name: "End", depth: 0, state: "hand" },
-            { id: "g", name: UNBROKEN, depth: 0, state: "ahead" },
+            { id: "k", after: true, name: "publish", state: "cancelled" },
+            { id: "g", name: UNBROKEN, state: "ahead" },
           ]}
         />
       </SideCard>
     ),
+  },
+  {
+    name: "path, folded, with steps that open",
+    draw: (surface) => <PathToOpen name={`Folded path, on ${surface}`} />,
   },
   {
     name: "notice: failed",

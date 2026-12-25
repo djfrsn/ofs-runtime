@@ -13,6 +13,7 @@ import {
   minutesAgo,
 } from "../../data/made-up.ts";
 import { messagesPath } from "./messages.ts";
+import { aheadOf } from "./seed-ahead.ts";
 import { messagesOf, older } from "./seed-reply-to.ts";
 import type { MapData } from "./reads.ts";
 import { MAP } from "./seed-map.ts";
@@ -20,7 +21,7 @@ import { MAP } from "./seed-map.ts";
 const SHOP = { id: madeUpId("storefront", 0), name: "storefront" };
 
 /** The path of the made-up factory's map, and of a task. */
-const MAP_PATH = `/api/factory/${SHOP.id}`;
+export const MAP_PATH = `/api/factory/${SHOP.id}`;
 export const taskPath = (id: string) => `/api/task/${id}`;
 
 /** A visit that began and ended that many minutes ago. */
@@ -464,6 +465,7 @@ export const made = (
   answers: new Map<string, object>([
     [taskPath(view.id), answer(view)],
     [messagesPath(view.id), messagesOf(view, messages)],
+    [`${taskPath(view.id)}/steps-ahead`, aheadOf(view, map)],
     [MAP_PATH, map],
   ]),
 });

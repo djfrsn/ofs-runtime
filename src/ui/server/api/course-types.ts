@@ -123,6 +123,8 @@ export interface CourseCommandRunView {
 export interface CourseCommandView {
   command: string;
   runs: CourseCommandRunView[];
+  /** A commit was made in the visit: of what the command left in the worktrees, or by the command. */
+  committed: boolean;
   /** The last run asked to be run again: the visit waits. Absent once a later run began. */
   wait?: {
     at: string;
@@ -143,6 +145,8 @@ export interface CourseVisitView {
   /** The sequence number of its `stage.started`. */
   seq: number;
   startedAt: string;
+  /** The commit the work was at when it began; absent where the log does not say. */
+  startCommit?: string;
   delivery?: CourseDeliveryView;
   review?: CourseReviewView;
   command?: CourseCommandView;

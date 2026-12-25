@@ -230,8 +230,17 @@
   padding: var(--ofs-pad-side-card);
 }
 
-.ofs-side-title {
+.ofs-side-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
   margin: 0 0 var(--ofs-size-count-gap);
+  gap: var(--ofs-space-1) var(--ofs-space-2);
+}
+
+.ofs-side-title {
+  margin: 0;
   color: var(--ofs-ink-800);
   font: var(--ofs-text-label);
   line-height: var(--ofs-line-single);
@@ -307,39 +316,59 @@
   color: var(--ofs-ink-quiet);
 }
 
-/* A path: a dot for each step, and the step the record is at with a ring in its state's colour. */
+/* A path: a dot for each step, in the colour of where the record stands to it. */
 .ofs-path {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.ofs-path > li {
+/* The fill of a step that can be pressed reaches past its words on both sides. */
+.ofs-path-step {
   display: flex;
+  box-sizing: border-box;
+  width: calc(100% + 2 * var(--ofs-size-path-reach));
+  min-height: var(--ofs-size-hit);
+  flex-wrap: wrap;
   align-items: center;
-  padding: var(--ofs-pad-path-row);
+  margin: 0 calc(-1 * var(--ofs-size-path-reach));
+  padding: 0 var(--ofs-size-path-reach);
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  background: transparent;
   color: var(--ofs-ink-900);
   font: var(--ofs-text-mono-note);
   font-size: var(--ofs-text-note-size);
-  gap: var(--ofs-size-disclosure-gap);
+  gap: 0 var(--ofs-size-path-gap);
   line-height: var(--ofs-line-single);
   overflow-wrap: anywhere;
+  text-align: start;
 }
 
-.ofs-path > li[data-depth="1"] {
-  padding-inline-start: var(--ofs-space-4);
+.ofs-path-step > span[title] {
+  min-width: 0;
 }
 
-.ofs-path > li[data-depth="2"] {
-  padding-inline-start: var(--ofs-space-8);
+button.ofs-path-step {
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
 }
 
-.ofs-path > li[data-depth="3"] {
-  padding-inline-start: calc(3 * var(--ofs-space-4));
+button.ofs-path-step:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
 }
 
-.ofs-path > li[data-state="ahead"] {
-  color: var(--ofs-ink-quiet);
+button.ofs-path-step[aria-expanded="true"] {
+  background: var(--ofs-accent-wash);
+}
+
+button.ofs-path-step:focus-visible,
+[data-force="focus"] button.ofs-path-step {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-path-times {
+  color: var(--ofs-ink-500);
 }
 
 .ofs-path-dot {
@@ -351,41 +380,47 @@
   background: var(--ofs-status-ok);
 }
 
-[data-state="ahead"] > .ofs-path-dot {
-  border: var(--ofs-border-width) solid var(--ofs-line-group);
+/* On a fill the green of a mark is too light. */
+button.ofs-path-step:is(:hover, [data-force="hover"] *, [aria-expanded="true"])
+> .ofs-path-dot {
+  background: var(--ofs-status-ok-ink);
+}
+
+[data-state="ahead"] > .ofs-path-step > .ofs-path-dot {
+  border: var(--ofs-border-width) solid var(--ofs-ink-400);
   background: transparent;
 }
 
-[data-state="wait"] > .ofs-path-dot {
+[data-state="wait"] > .ofs-path-step > .ofs-path-dot {
   border-radius: var(--ofs-radius-2xs);
   background: var(--ofs-status-warn);
-  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-status-warn-bg);
 }
 
-[data-state="run"] > .ofs-path-dot {
+[data-state="run"] > .ofs-path-step > .ofs-path-dot {
   background: var(--ofs-status-run);
-  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-surface-muted);
 }
 
-[data-state="fail"] > .ofs-path-dot {
+[data-state="fail"] > .ofs-path-step > .ofs-path-dot {
   background: var(--ofs-status-fail-mark);
-  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-status-fail-bg);
+}
+
+[data-state="cancelled"] > .ofs-path-step > .ofs-path-dot {
+  background: var(--ofs-ink-500);
 }
 
 /* A gate the task went past and that did not open: a ring of dashes, and its name quieter. */
-.ofs-path > li[data-state="closed"] {
+[data-state="closed"] > .ofs-path-step {
   color: var(--ofs-ink-quiet);
 }
 
-[data-state="closed"] > .ofs-path-dot {
+[data-state="closed"] > .ofs-path-step > .ofs-path-dot {
   border: var(--ofs-border-selected) dashed var(--ofs-line-wire);
   background: transparent;
 }
 
-[data-state="stopped"] > .ofs-path-dot {
+[data-state="stopped"] > .ofs-path-step > .ofs-path-dot {
   border-radius: var(--ofs-radius-2xs);
   background: var(--ofs-status-checkpoint);
-  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-status-checkpoint-bg);
 }
 
 .ofs-path-note {
@@ -394,52 +429,35 @@
   white-space: nowrap;
 }
 
-[data-state="preapproved"] > .ofs-path-dot {
+[data-state="preapproved"] > .ofs-path-step > .ofs-path-dot {
   border: var(--ofs-border-selected) dashed var(--ofs-line-gate);
   background: transparent;
 }
 
 /* What a person's own answer did stands at the end of the row, in the colour of what it is. */
-:is([data-state="preapproved"], [data-state="stopped"]) > .ofs-path-note {
+:is([data-state="preapproved"], [data-state="stopped"])
+  > .ofs-path-step
+  > .ofs-path-note {
   margin-inline-start: auto;
   color: var(--ofs-status-warn-ink);
   font-family: var(--ofs-font-sans);
 }
 
-[data-state="stopped"] > .ofs-path-note {
+[data-state="stopped"] > .ofs-path-step > .ofs-path-note {
   color: var(--ofs-status-checkpoint);
 }
 
-[data-state="held"] > .ofs-path-dot {
+[data-state="held"] > .ofs-path-step > .ofs-path-dot {
   border-radius: var(--ofs-radius-2xs);
   background: var(--ofs-status-held);
-  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-status-held-tile);
 }
 
-/* A step a person took the record to. */
-[data-state="hand"] > .ofs-path-dot {
-  background: var(--ofs-ink-500);
-  box-shadow: 0 0 0 var(--ofs-size-ring) var(--ofs-surface-muted);
-}
-
-.ofs-path-foot {
-  display: flex;
-  align-items: center;
-  padding: var(--ofs-space-2) 0 0;
-  border-top: var(--ofs-border-width) solid var(--ofs-line-row);
-  margin: var(--ofs-space-2) 0 0;
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-micro);
-  gap: var(--ofs-space-2);
-  line-height: var(--ofs-line-single);
-}
-
-.ofs-path-foot > span {
-  width: var(--ofs-size-dot);
-  height: var(--ofs-size-dot);
-  flex: none;
-  border-radius: var(--ofs-radius-pill);
-  background: var(--ofs-ink-500);
+/* The steps the line opens are steps of the same list: they stand where the others do, and what
+   holds them reaches as far as their fill does. */
+.ofs-path > .ofs-path-rest > .ofs-line-fold,
+.ofs-path > .ofs-path-rest .ofs-line-fold-body[id] {
+  margin: 0 calc(-1 * var(--ofs-size-path-reach));
+  padding: 0 var(--ofs-size-path-reach);
 }
 
 /* What stops the record, over both columns. */

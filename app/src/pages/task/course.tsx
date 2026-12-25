@@ -31,8 +31,10 @@ export function CourseBody(props: {
   readonly visit: CoursePart;
   readonly task: TaskData;
   readonly now: string;
+  /** The visit was opened: what closes it. */
+  readonly onClose?: (() => void) | undefined;
 }) {
-  const { visit, task, now } = props;
+  const { visit, task, now, onClose } = props;
   if (visit.part === "round")
     return (
       <RoundLine
@@ -41,7 +43,14 @@ export function CourseBody(props: {
       />
     );
   if (visit.delivery !== undefined)
-    return <DeliveryBody visit={visit} delivery={visit.delivery} task={task} />;
+    return (
+      <DeliveryBody
+        visit={visit}
+        delivery={visit.delivery}
+        task={task}
+        onClose={onClose}
+      />
+    );
   if (visit.command !== undefined)
     return (
       <CommandBody
@@ -49,9 +58,17 @@ export function CourseBody(props: {
         command={visit.command}
         task={task}
         now={now}
+        onClose={onClose}
       />
     );
   if (visit.review !== undefined)
-    return <ReviewBody visit={visit} review={visit.review} task={task} />;
+    return (
+      <ReviewBody
+        visit={visit}
+        review={visit.review}
+        task={task}
+        open={onClose !== undefined}
+      />
+    );
   return null;
 }

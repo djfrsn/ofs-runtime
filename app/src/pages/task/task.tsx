@@ -21,7 +21,7 @@ import {
   SideCard,
   Strip,
 } from "../../kit/record.tsx";
-import { StageList, StageStrip } from "../../kit/stage-list.tsx";
+import { StageList, StagePlace, StageStrip } from "../../kit/stage-list.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
 import { Text } from "../../kit/text.tsx";
 import { pageAddress } from "../../shell/address.ts";
@@ -53,7 +53,8 @@ import {
   isOnItsWay,
 } from "./messages.ts";
 import { Over } from "./over.tsx";
-import { isStarting } from "./path.ts";
+import { stepsAheadQuery } from "./ahead-read.ts";
+import { isStarting, scopesOf } from "./path.ts";
 import {
   type BlueprintData,
   blueprintQuery,
@@ -71,7 +72,18 @@ import {
   tookWords,
   visitRows,
 } from "./rows.ts";
+import {
+  type ShownStages,
+  useShownStages,
+  visitPlaceId,
+} from "./shown-stages.ts";
 import { Side } from "./side.tsx";
+import {
+  foldSmall,
+  type SmallSteps,
+  smallStepsOf,
+  visitOf,
+} from "./small-steps.ts";
 import { DetailSlot, SummarySlot, taskViews } from "./slots.tsx";
 import { StartedChip, startedWords } from "./started.tsx";
 import { Starting } from "./starting.tsx";
@@ -122,24 +134,73 @@ function Request({ task }: { readonly task: TaskData }) {
   );
 }
 
+/** The steps of the task that are no row of their own, on its path and in its timeline. */
+function useSmallSteps(
+  task: TaskData,
+  blueprint: BlueprintData | null,
+  course: CourseData,
+): SmallSteps {
+  const closed = useClosedGates(task);
+  return useMemo(
+    () => smallStepsOf(task, course, closed, scopesOf(task, blueprint)),
+    [task, blueprint, course, closed],
+  );
+}
+
 /** What happened to the task, oldest first; its messages that are on their way are among it. */
 function useEntries(props: {
   readonly task: TaskData;
+  readonly small: SmallSteps;
   readonly course: CourseData;
   readonly evidence: EvidenceData | null;
   readonly messages: MessagesData;
   readonly now: string;
 }): readonly Entry[] {
-  const { task, course, evidence, messages, now } = props;
+  const { task, small, course, evidence, messages, now } = props;
   const closed = useClosedGates(task);
   const checkpoints = useCheckpoints(task);
   return useMemo(
     () =>
-      entriesOf(task, now, [
-        ...sourcesOf(course, evidence, messages, checkpoints),
-        closedGateRows(closed),
-      ]),
-    [task, course, evidence, messages, now, closed, checkpoints],
+      foldSmall(
+        entriesOf(task, now, [
+          ...sourcesOf(course, evidence, messages, checkpoints),
+          closedGateRows(closed),
+        ]),
+        task,
+        small,
+      ),
+    [task, small, course, evidence, messages, now, closed, checkpoints],
+  );
+}
+
+/** One row; of a visit that was opened from the path it is open, and its first says where it is. */
+function Listed(props: {
+  readonly entry: Entry;
+  readonly task: TaskData;
+  readonly now: string;
+  readonly entries: readonly Entry[];
+  readonly stages: ShownStages;
+}) {
+  const { entry, task, now, entries, stages } = props;
+  const n = visitOf(entry);
+  const newest = entry === entries.at(-1);
+  if (n === undefined || !stages.isOpen(n))
+    return <Row entry={entry} task={task} now={now} newest={newest} />;
+  const stage = task.stageVisits[n - 1]?.stage ?? "";
+  const isFirst = entries.find((one) => visitOf(one) === n) === entry;
+  return (
+    <>
+      {isFirst && <StagePlace id={visitPlaceId(n)} />}
+      <Row
+        // What is in it opens with it, whatever was closed in it before.
+        key="open"
+        entry={entry}
+        task={task}
+        now={now}
+        newest={newest}
+        onClose={() => stages.close(n, `path/${stage}`)}
+      />
+    </>
   );
 }
 
@@ -148,8 +209,9 @@ function Happened(props: {
   readonly blueprint: BlueprintData | null;
   readonly entries: readonly Entry[];
   readonly now: string;
+  readonly stages: ShownStages;
 }) {
-  const { task, blueprint, entries, now } = props;
+  const { task, blueprint, entries, now, stages } = props;
   const starting = isStarting(task);
   if (task.status === "queued" && entries.length === 0)
     return (
@@ -166,14 +228,17 @@ function Happened(props: {
     <StageList label="What happened, stage by stage">
       {starting && <Starting task={task} blueprint={blueprint} />}
       {entries
-        .filter((entry) => !isOnItsWay(entry))
+        .filter(
+          (entry) => !isOnItsWay(entry) && !stages.isOff(visitOf(entry) ?? 0),
+        )
         .map((entry) => (
-          <Row
+          <Listed
             key={entry.id}
             entry={entry}
             task={task}
             now={now}
-            newest={entry === entries.at(-1)}
+            entries={entries}
+            stages={stages}
           />
         ))}
     </StageList>
@@ -195,10 +260,17 @@ function Whole(props: {
   readonly messages: MessagesData;
   readonly now: string;
 }) {
-  const { task, blueprint, evidence, messages, now } = props;
-  const entries = useEntries(props);
+  const { task, blueprint, course, evidence, messages, now } = props;
+  const small = useSmallSteps(task, blueprint, course);
+  const entries = useEntries({ ...props, small });
   const views = taskViews(task);
   const shown = useViews(task, evidence, now);
+  const isTimeline = shown.value === "Timeline" && shown.inPlace === undefined;
+  const toTimeline = () => {
+    // Drawn at once, so that what is looked for in it is there.
+    if (!isTimeline) flushSync(() => shown.onChange("Timeline"));
+  };
+  const stages = useShownStages(task, { shown: isTimeline, show: toTimeline });
   const queued = task.status === "queued";
   return (
     <>
@@ -221,7 +293,15 @@ function Whole(props: {
           (task.status === "running" || task.status === "waiting_gate") &&
           (task.holds?.length ?? 0) === 0
         }
-        side={<Side task={task} blueprint={blueprint} now={now} />}
+        side={
+          <Side
+            task={task}
+            blueprint={blueprint}
+            now={now}
+            small={small}
+            stages={stages}
+          />
+        }
       >
         <TaskHead
           // What is written in its name is of its task: the page of another one starts without it.
@@ -264,6 +344,7 @@ function Whole(props: {
                       blueprint={blueprint}
                       entries={entries}
                       now={now}
+                      stages={stages}
                     />
                     {task.status === "completed" && (
                       <SideCard title="Summary">
@@ -288,11 +369,7 @@ function Whole(props: {
           messages={messages}
           entries={entries}
           now={now}
-          toTimeline={() => {
-            // Drawn at once, so that what is looked for in it is there.
-            if (shown.value !== "Timeline" || shown.inPlace !== undefined)
-              flushSync(() => shown.onChange("Timeline"));
-          }}
+          toTimeline={toTimeline}
         />
       </Record>
     </>
@@ -336,11 +413,12 @@ function useReads(factory: string, id: string) {
   const map = useQuery(blueprintQuery(ask, factory));
   const course = useQuery(courseQuery(ask, factory, id));
   const evidence = useQuery(evidenceQuery(ask, factory, id));
-  // These two never fail: a server without the route is one that names none.
+  // These never fail: a server without the route is one that names none.
   const closed = useQuery(closedGatesQuery(ask, factory, id));
   const checkpoints = useQuery(checkpointsQuery(ask, factory, id));
   const messages = useQuery(messagesQuery(ask, factory, id));
-  const late = [course, evidence, closed, checkpoints, messages].some(
+  const ahead = useQuery(stepsAheadQuery(ask, factory, id));
+  const late = [course, evidence, closed, checkpoints, messages, ahead].some(
     (read) => read.data === undefined && !read.isError,
   );
   const waiting =

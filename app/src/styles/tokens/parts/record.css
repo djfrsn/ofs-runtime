@@ -34,8 +34,10 @@
   --ofs-pad-side-tab: 12px 2px 10px;
   --ofs-pad-side-rows: 6px 16px 10px;
   --ofs-pad-side-card: 14px 16px;
-  --ofs-pad-path-row: 5px 0;
-  --ofs-size-path-dot: 10px;
+  /* A step of a path: its dot, the room after it, and how far its fill reaches past its words. */
+  --ofs-size-path-dot: 9px;
+  --ofs-size-path-gap: 9px;
+  --ofs-size-path-reach: 6px;
   /* What stops a record, over both columns: its tile, and the room in it. */
   --ofs-size-notice-tile: 28px;
   --ofs-pad-notice-settled: 16px 20px;

@@ -1,8 +1,15 @@
-/** The path of a task through its factory's blueprint: each stage and gate, and where the task is. */
-import type { PathState, PathStep } from "../../kit/record.tsx";
+/**
+ * The path of a task: the stages it went through, the one it is at, and those ahead of it when
+ * nothing goes wrong. A stage of the blueprint that is none of these is not on it.
+ */
+import type { PathState, PathStep } from "../../kit/path-list.tsx";
 import { stageName } from "../../kit/stage-words.ts";
-import type { PathMarks } from "./checkpoint-read.ts";
+import { type StepsAheadData, NO_STEPS } from "./ahead-read.ts";
+import { isLastStop, type PathMarks } from "./checkpoint-read.ts";
+import { holdersOf, lastInside, placeCheckpoints } from "./path-places.ts";
+import type { ClosedGateData } from "./closed-gates.tsx";
 import type { BlueprintData, TaskData } from "./reads.ts";
+import type { SmallSteps } from "./small-steps.ts";
 
 const NO_MARKS: PathMarks = { preApproved: new Set(), checkpoints: [] };
 
@@ -26,6 +33,18 @@ export function firstStage(blueprint: BlueprintData | null) {
   return blueprint.stages.find((stage) => stage.name === name);
 }
 
+/** The stages that hold other stages, as far as the blueprint and the task's place say. */
+export const scopesOf = (
+  task: TaskData,
+  blueprint: BlueprintData | null,
+): ReadonlySet<string> =>
+  new Set([
+    ...(blueprint?.stages ?? [])
+      .filter(({ kind }) => kind === "scope")
+      .map(({ name }) => name),
+    ...task.position.scopes,
+  ]);
+
 /** How the stage the task is at is drawn, by the task's status. */
 function hereState(task: TaskData): PathState {
   if (
@@ -40,137 +59,222 @@ function hereState(task: TaskData): PathState {
     case "waiting_gate":
       return "wait";
     case "cancelled":
-      return "ahead";
-    case "completed":
-      return "done";
+      return "cancelled";
     default:
       return "run";
   }
 }
 
-/**
- * Every step of the blueprint in its order, nested scopes under their stage, each gate after the
- * stage it belongs to, between a start and an end. A gate that has its stage's name is no row of
- * its own: the same word twice says nothing, and the stage's row waits when that gate is open. A stage the task visited is passed; the one it
- * is at has the task's state; a scope it is inside of has it too when the task failed there.
- */
-export function pathOf(
-  task: TaskData,
-  blueprint: BlueprintData,
-  /** The gates that were evaluated and did not open, as `stage/gate`. */
-  closed: ReadonlySet<string> = new Set(),
+/** A step of the path, with the visits of it that can be opened, by their number from 1. */
+export interface TaskStep extends PathStep {
+  readonly visits: readonly number[];
+}
+
+/** What the path is made of, beyond the task itself. */
+export interface PathReads {
+  readonly blueprint: BlueprintData | null;
+  readonly ahead?: StepsAheadData;
+  /** The gates that were evaluated and did not open. */
+  readonly closed?: readonly ClosedGateData[];
   /** The gates approved ahead, and the factory's checkpoints with what the task did at each. */
-  marks: PathMarks = NO_MARKS,
-): PathStep[] {
-  const stages = new Map(blueprint.stages.map((stage) => [stage.name, stage]));
-  const scopes = new Map(blueprint.scopes.map((scope) => [scope.name, scope]));
-  const visited = new Set(task.stageVisits.map(({ stage }) => stage));
-  const open = new Set(task.openGates.map((g) => `${g.stage}/${g.gate}`));
-  // A gate that was asked again is what its last answer made of it.
-  const answered = new Map(
-    (task.answeredGates ?? []).map((g): [string, PathState] => [
-      `${g.stage}/${g.gate}`,
-      marks.preApproved.has(g.id) ? "preapproved" : "done",
-    ]),
-  );
-  // A task that has ended well is at no stage, and neither is one of which none has begun.
-  const before =
-    task.status === "completed" || task.status === "queued" || isStarting(task);
-  const at = before ? undefined : task.position.stage;
+  readonly marks?: PathMarks;
+  readonly small?: SmallSteps;
+}
+
+/** The visits of each stage that has a row, in the order the task was last at them. */
+function visitsOf(
+  task: TaskData,
+  scopes: ReadonlySet<string>,
+  small: SmallSteps,
+): ReadonlyMap<string, readonly number[]> {
+  const visits = new Map<string, readonly number[]>();
+  for (const [at, { stage }] of task.stageVisits.entries()) {
+    if (scopes.has(stage) || small.has(at + 1)) continue;
+    const before = visits.get(stage) ?? [];
+    visits.delete(stage);
+    visits.set(stage, [...before, at + 1]);
+  }
+  return visits;
+}
+
+/** The stage the task is at, or was when it stopped. One that has ended well is at none. */
+function placeOf(
+  task: TaskData,
+  scopes: ReadonlySet<string>,
+  visited: readonly string[],
+): string | undefined {
+  if (task.status === "completed" || task.status === "queued") return undefined;
+  const { stage } = task.position;
+  // Between the stages of a scope and what comes after it, the last of them.
+  return stage === undefined || scopes.has(stage) ? visited.at(-1) : stage;
+}
+
+interface GateMark {
+  readonly stage: string;
+  readonly gate: string;
+  readonly state: PathState;
+}
+
+/** What the last word on each gate of the task was, in the order it was said. */
+function gateMarks(
+  task: TaskData,
+  closed: readonly ClosedGateData[],
+  { preApproved }: PathMarks,
+): readonly GateMark[] {
+  const said = [
+    ...closed.map(({ stage = "", gate, at }) => ({
+      at,
+      stage,
+      gate,
+      state: "closed" as const,
+    })),
+    ...(task.answeredGates ?? []).map(({ id, stage, gate, openedAt }) => ({
+      at: openedAt,
+      stage,
+      gate,
+      state: preApproved.has(id) ? ("preapproved" as const) : ("done" as const),
+    })),
+    ...task.openGates.map(({ stage, gate, openedAt }) => ({
+      at: openedAt,
+      stage,
+      gate,
+      state: "wait" as const,
+    })),
+  ]
+    .toSorted((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0))
+    // The same word twice says nothing: a gate of its stage's name is no row, and that stage waits.
+    // Nor is the gate the runtime opens where an answer sent the task: its checkpoint says it.
+    .filter(({ stage, gate }) => gate !== stage && !isLastStop(gate));
+  const last = new Map<string, GateMark>();
+  for (const one of said) {
+    const key = `${one.stage}/${one.gate}`;
+    last.delete(key);
+    last.set(key, one);
+  }
+  return [...last.values()];
+}
+
+/** The stages ahead of a task that has not ended. */
+const nextOf = (
+  { status }: TaskData,
+  { steps }: StepsAheadData = NO_STEPS,
+): readonly string[] =>
+  ENDED.has(status) ? [] : steps.map(({ stage }) => stage);
+
+/**
+ * The steps in their order: what the task went through (a stage it came back to stands where it was
+ * last), the stage it is at, and the stages ahead. After each stage it went through come its gates
+ * that were asked or stayed closed, and after any stage the factory's checkpoints there. A stage
+ * that ran and is ahead again is ahead, without the gates of the last time.
+ */
+export function pathOf(task: TaskData, reads: PathReads): TaskStep[] {
+  const { blueprint, closed = [], marks = NO_MARKS } = reads;
+  const { small = new Map<number, number>() } = reads;
+  const scopes = scopesOf(task, blueprint);
+  const visits = visitsOf(task, scopes, small);
+  const visited = [...visits.keys()];
+  const at = placeOf(task, scopes, visited);
+  const isOver = ENDED.has(task.status);
+  const next = nextOf(task, reads.ahead).filter((stage) => stage !== at);
+  const ran = visited.filter((stage) => stage !== at && !next.includes(stage));
+  if (at !== undefined) ran.push(at);
+
+  const holders = holdersOf(blueprint);
+  const gates = new Map<string | undefined, GateMark[]>();
+  for (const one of gateMarks(task, closed, marks)) {
+    const { stage } = one;
+    // A gate of a scope stands after the last stage in it.
+    const after =
+      visits.has(stage) || stage === at
+        ? stage
+        : (lastInside(stage, ran, holders) ?? ran.at(-1));
+    gates.set(after, [...(gates.get(after) ?? []), one]);
+  }
+  const checkpoints = placeCheckpoints(marks.checkpoints, {
+    ran,
+    next,
+    holders,
+    foldedInto: new Map(
+      [...small].map(([n, into]) => [
+        task.stageVisits[n - 1]?.stage ?? "",
+        task.stageVisits[into - 1]?.stage ?? "",
+      ]),
+    ),
+  });
   const here = hereState(task);
-  const inside = new Set(
-    task.status === "completed" ? [] : task.position.scopes,
-  );
-  const steps: PathStep[] = [];
-  const seen = new Set<string>();
+  // The stage is done while what waits has a row of its own.
+  const waitsApart =
+    gates.get(at)?.some(({ state }) => state === "wait") === true ||
+    checkpoints.get(at ?? "")?.some(({ did }) => did === "stopped") === true;
 
-  /** Whether the task visited a stage of that scope, or of a scope inside it. */
-  const entered = (scope: string): boolean =>
-    (scopes.get(scope)?.stages ?? []).some(
-      (name) => visited.has(name) || entered(name),
-    );
-
-  function stageState(name: string): PathState {
-    const gateOpen = [...open].some((key) => key.startsWith(`${name}/`));
-    // The stage is done while its gate waits in a row of its own; a gate of its name has none.
-    const ownRow = !open.has(`${name}/${name}`);
-    if (name === at)
-      return gateOpen && here === "wait" && ownRow ? "done" : here;
-    if (inside.has(name))
-      return here === "fail" || here === "ahead" ? here : "done";
-    return visited.has(name) || entered(name) ? "done" : "ahead";
-  }
-
-  const gateState = (key: string): PathState =>
-    open.has(key)
-      ? "wait"
-      : (answered.get(key) ?? (closed.has(key) ? "closed" : "ahead"));
-
+  const stageStep = (name: string, state: PathState): TaskStep => {
+    const those = visits.get(name) ?? [];
+    return {
+      id: `path/${name}`,
+      name: stageName(name),
+      known: name,
+      state,
+      times: those.length,
+      visits: those,
+    };
+  };
+  const gateStep = ({ stage, gate, state }: GateMark): TaskStep => ({
+    id: `path/${stage}/${gate}`,
+    name: gate,
+    after: true,
+    state,
+    note: GATE_NOTES.get(state),
+    visits: [],
+  });
   /** Where nothing said how far the task runs, a checkpoint is behind it once its stage is. */
-  function checkpointState({
-    stage,
-    did,
-  }: PathMarks["checkpoints"][number]): Pick<PathStep, "state" | "note"> {
-    if (did === "stopped") return { state: "stopped", note: "stopped here" };
-    const behind =
-      did === "passed" || (stage !== at && stageState(stage) === "done");
-    return { state: behind ? "done" : "ahead", note: "checkpoint" };
-  }
+  const checkpointSteps = (name: string, isBehind: boolean): TaskStep[] =>
+    (checkpoints.get(name) ?? [])
+      .map((mark): TaskStep => {
+        const stopped = mark.did === "stopped";
+        const passed = mark.did === "passed" || isBehind;
+        return {
+          id: `path/checkpoint/${mark.name}`,
+          name: mark.name,
+          after: true,
+          state: stopped ? "stopped" : passed ? "done" : "ahead",
+          note: stopped ? "stopped here" : "checkpoint",
+          visits: [],
+        };
+      })
+      .filter(({ state }) => !isOver || state !== "ahead");
 
-  function walk(scope: string, depth: number): void {
-    for (const name of scopes.get(scope)?.stages ?? []) {
-      if (seen.has(name)) continue;
-      seen.add(name);
-      const stage = stages.get(name);
-      steps.push({
-        id: `stage/${name}`,
-        name: stageName(name),
-        known: name,
-        depth,
-        state: stageState(name),
-      });
-      if (stage?.kind === "scope") walk(name, depth + 1);
-      for (const gate of stage?.gates ?? []) {
-        if (gate.name === name) continue;
-        const key = `${name}/${gate.name}`;
-        const state = gateState(key);
-        steps.push({
-          id: `gate/${key}`,
-          name: gate.name,
-          depth,
-          state,
-          note: GATE_NOTES.get(state),
-        });
-      }
-      for (const mark of marks.checkpoints)
-        if (mark.stage === name)
-          steps.push({
-            id: `checkpoint/${mark.name}`,
-            name: mark.name,
-            depth,
-            ...checkpointState(mark),
-          });
-    }
-  }
-  walk("root", 0);
-  const start = isStarting(task)
-    ? "run"
-    : task.status === "queued"
-      ? "ahead"
-      : "done";
   return [
-    { id: "start", name: "Start", depth: 0, state: start },
-    ...steps,
-    {
-      id: "end",
-      name: "End",
-      depth: 0,
-      state:
-        task.status === "completed"
-          ? "done"
-          : task.finishedByHand === undefined
-            ? "ahead"
-            : "hand",
-    },
+    ...ran.flatMap((name) => {
+      const state =
+        name !== at ? "done" : here === "wait" && waitsApart ? "done" : here;
+      return [
+        stageStep(name, state),
+        ...(gates.get(name) ?? []).map(gateStep),
+        ...checkpointSteps(name, name !== at),
+      ];
+    }),
+    ...next.flatMap((name) => [
+      stageStep(name, "ahead"),
+      ...checkpointSteps(name, false),
+    ]),
   ];
+}
+
+const HERE_WORDS = new Map<PathState, string>([
+  ["run", "at"],
+  ["wait", "at"],
+  ["stopped", "at"],
+  ["fail", "failed at"],
+  ["cancelled", "cancelled at"],
+]);
+
+/** Where the task is, for the line that folds its path: `at Scoping`. */
+export function whereOf(
+  task: TaskData,
+  steps: readonly TaskStep[],
+): string | undefined {
+  if (task.status === "completed" || task.status === "queued")
+    return task.status;
+  const here = steps.findLast(({ state }) => HERE_WORDS.has(state));
+  return here && `${HERE_WORDS.get(here.state)} ${here.name}`;
 }

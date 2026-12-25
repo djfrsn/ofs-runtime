@@ -23,9 +23,8 @@ import { criterionProof } from "../../../review/places.js";
 import type { UiContext } from "../context.js";
 import { readEventBody } from "../event-body.js";
 import type { Route } from "../routes.js";
+import { COMMAND, type Fold, madeCommit } from "./course-command.js";
 import type {
-  CourseCommandRunView,
-  CourseCommandView,
   CourseDeliveryView,
   CourseFindingView,
   CoursePullRequestView,
@@ -58,6 +57,8 @@ const COURSE_EVENT_TYPES: readonly string[] = [
   "command.started",
   "command.ended",
   "command.retry_scheduled",
+  "workspace.committed",
+  "stage.ended",
 ];
 
 /** Most files of a sync that are listed; the count says how many there were. */
@@ -72,12 +73,6 @@ export function startsVisit(
 ): event is VisitEvent & { stage: string } {
   return event.type === "stage.started" && event.stage !== undefined;
 }
-
-type Fold<View> = (
-  view: View,
-  event: VisitEvent,
-  payload: PayloadFields,
-) => void;
 
 // ---------------------------------------------------------------------------
 // Delivery
@@ -370,77 +365,25 @@ function reviewOf(
 }
 
 // ---------------------------------------------------------------------------
-// Command
-// ---------------------------------------------------------------------------
-
-/** The run a `command.ended` ends: the one it numbers, else the last; made when the log has no start of it. */
-function endedRun(
-  command: CourseCommandView,
-  event: VisitEvent,
-  payload: PayloadFields,
-): CourseCommandRunView {
-  const number = finiteOf(payload["run"]);
-  const known =
-    number === undefined
-      ? command.runs.at(-1)
-      : command.runs.findLast((run) => run.run === number);
-  if (known !== undefined) return known;
-  const made: CourseCommandRunView = {
-    run: number ?? command.runs.length + 1,
-    startedAt: event.time,
-  };
-  command.runs.push(made);
-  return made;
-}
-
-const COMMAND = new Map<string, Fold<CourseCommandView>>([
-  [
-    "command.started",
-    (command, event, payload) => {
-      command.command = textOf(payload["command"]) ?? command.command;
-      command.runs.push({
-        run: finiteOf(payload["run"]) ?? command.runs.length + 1,
-        startedAt: event.time,
-      });
-      // The next run began: the visit no longer waits for it.
-      delete command.wait;
-    },
-  ],
-  [
-    "command.ended",
-    (command, event, payload) => {
-      const run = endedRun(command, event, payload);
-      run.endedAt = event.time;
-      if (Object.hasOwn(payload, "exitCode"))
-        run.exitCode = finiteOf(payload["exitCode"]) ?? null;
-      setIf(run, "result", textOf(payload["result"]));
-      setIf(run, "timedOut", flagOf(payload["timedOut"]));
-      setIf(run, "durationMs", finiteOf(payload["durationMs"]));
-      setIf(run, "reason", textOf(payload["reason"]));
-      setIf(run, "event", event.id);
-      if (run.result !== "retry") delete command.wait;
-    },
-  ],
-  [
-    "command.retry_scheduled",
-    (command, event, payload) => {
-      const wait: NonNullable<CourseCommandView["wait"]> = {
-        at: event.time,
-        intervalSeconds: finiteOf(payload["intervalSeconds"]) ?? 0,
-        dueAt: textOf(payload["dueAt"]) ?? "",
-        firstStartedAt: textOf(payload["firstStartedAt"]) ?? "",
-      };
-      setIf(wait, "maxRuns", finiteOf(payload["maxRuns"]));
-      setIf(wait, "timeoutSeconds", finiteOf(payload["timeoutSeconds"]));
-      setIf(wait, "note", textOf(payload["note"]));
-      command.wait = wait;
-    },
-  ],
-]);
-
-// ---------------------------------------------------------------------------
 // The fold
 // ---------------------------------------------------------------------------
+
+function startedVisit(
+  n: number,
+  event: VisitEvent & { stage: string },
+  seq: number,
+): CourseVisitView {
+  const payload = fieldsOf(event.payload);
+  const visit: CourseVisitView = {
+    n,
+    stage: event.stage,
+    visit: finiteOf(payload["visit"]) ?? 1,
+    seq,
+    startedAt: event.time,
+  };
+  setIf(visit, "startCommit", textOf(payload["headCommit"]));
+  return visit;
+}
 
 /**
  * Folds one event into `visits` (mutates it). Events must come in log order, each with its
@@ -455,17 +398,17 @@ export function foldCourse(
   const payload = fieldsOf(event.payload);
   if (event.type === "stage.started") {
     if (startsVisit(event))
-      visits.push({
-        n: visits.length + 1,
-        stage: event.stage,
-        visit: finiteOf(payload["visit"]) ?? 1,
-        seq,
-        startedAt: event.time,
-      });
+      visits.push(startedVisit(visits.length + 1, event, seq));
     return;
   }
   const visit = visits.findLast((one) => one.stage === event.stage);
   if (visit === undefined) return;
+  if (event.type === "workspace.committed" || event.type === "stage.ended") {
+    // Of an agent's visit its own answer lists the commits: here, whether a command made one.
+    if (visit.command !== undefined && madeCommit(visit, event, payload))
+      visit.command.committed = true;
+    return;
+  }
   const delivery = DELIVERY.get(event.type);
   const command = COMMAND.get(event.type);
   const review = REVIEW.get(event.type);
@@ -473,7 +416,7 @@ export function foldCourse(
     visit.delivery ??= { syncs: [], artifacts: [] };
     delivery(visit.delivery, event, payload);
   } else if (command !== undefined) {
-    visit.command ??= { command: "", runs: [] };
+    visit.command ??= { command: "", runs: [], committed: false };
     command(visit.command, event, payload);
   } else if (review !== undefined && ofReview(event, payload)) {
     review(reviewOf(visits, visit), event, payload);

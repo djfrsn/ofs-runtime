@@ -239,6 +239,13 @@ export const PAIR_RULES: readonly PairRule[] = [
     on: ["surface-canvas", "surface-node"],
   },
   { use: "mark", colours: ["accent"], on: ["accent-wash"] },
+  // A step of a task's path, whose stage is open: how often it ran, and its dot in each state.
+  { use: "text", colours: ["ink-500", "ink-400"], on: ["accent-wash"] },
+  {
+    use: "mark",
+    colours: ["status-ok-ink", "status-run", "status-fail-mark"],
+    on: ["accent-wash"],
+  },
   // The dashes around a message that waits for its worker.
   {
     use: "mark",

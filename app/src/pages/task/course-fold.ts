@@ -17,6 +17,8 @@ export type CoursePart = CourseVisitData & {
   readonly part?: "round";
   /** What the visit's own row said, which the body draws in its place. */
   readonly row?: { readonly end: StageEnd; readonly words: string };
+  /** The small steps after it that have no row of their own: `then Label` (`small-steps.ts`). */
+  readonly followedBy?: string;
   /** When the visit began, in words, for the line over a review. */
   readonly when?: string;
   /** The gate that is open again after this command ended. */

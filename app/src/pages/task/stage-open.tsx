@@ -176,9 +176,12 @@ function Glance(props: {
 export function Workers(props: {
   readonly entry: Extract<Entry, { kind: "workers" }>;
   readonly task: TaskData;
+  /** The stage was opened from the path. */
+  readonly open: boolean;
 }) {
   const { entry, task } = props;
-  const open = useSaid("open") === String(entry.n);
+  const said = useSaid("open") === String(entry.n);
+  const open = props.open || said;
   // The attempts say more than the one line of the worker, where there are any to show.
   return (
     <StageWorkers

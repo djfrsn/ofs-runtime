@@ -6,7 +6,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
-import { courseRows } from "./course.tsx";
+import { CourseBody, courseRows } from "./course.tsx";
 import { deliveryWords } from "./course-delivery.tsx";
 import { reviewWords } from "./course-fold.ts";
 import { commandWords, runWords } from "./course-wait.tsx";
@@ -150,6 +150,22 @@ test("a review after a conflict is of its resolution, and a command before a reo
   expect(
     parts("landing").find((part) => part.stage === "land")?.reopened,
   ).toBeUndefined();
+});
+
+test("a delivery that a conflict stopped names the small step after it too", () => {
+  const { task, now, course } = made("conflict");
+  const visit = course.visits.find((one) => one.delivery !== undefined);
+  if (visit === undefined) throw new Error("no delivery");
+  render(
+    <CourseBody
+      visit={{ ...visit, followedBy: "then Note change" }}
+      task={task}
+      now={now}
+    />,
+  );
+  expect(document.querySelector(".ofs-body-words")?.textContent).toBe(
+    "Update from main · conflict · then Note change",
+  );
 });
 
 test("the words of a delivery, a review and a command", () => {

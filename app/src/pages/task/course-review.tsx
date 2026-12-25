@@ -48,6 +48,8 @@ interface ReviewProps {
   readonly visit: CoursePart;
   readonly review: ReviewData;
   readonly task: TaskData;
+  /** Its card is open at first. */
+  readonly open?: boolean;
 }
 
 /** How far the reviewer is from who wrote the change; a kind this page does not know is left out. */
@@ -96,11 +98,12 @@ const isBlocker = ({ blocks }: Finding) =>
 const baseName = (file: string) => file.slice(file.lastIndexOf("/") + 1);
 
 /** The card of a review that was made: its verdict, its findings, its criteria. */
-function Made({ review, task }: Omit<ReviewProps, "visit">) {
+function Made({ review, task, open }: Omit<ReviewProps, "visit">) {
   const { findings, criteria, verdict } = review;
   const met = criteria.filter((one) => one.met).length;
   return (
     <ReviewCard
+      open={open}
       verdict={
         verdict && {
           text: verdict,
@@ -146,7 +149,8 @@ function Made({ review, task }: Omit<ReviewProps, "visit">) {
   );
 }
 
-export function ReviewBody({ visit, review, task }: ReviewProps) {
+export function ReviewBody(props: ReviewProps) {
+  const { visit, review } = props;
   // The mark of a low risk stands on the stage's row and says all there is: there is no card.
   if (review.skipped !== undefined)
     return riskOf(review) === undefined ? (
@@ -157,7 +161,7 @@ export function ReviewBody({ visit, review, task }: ReviewProps) {
     return visit.resolution ? SEEN : null;
   return (
     <>
-      <Made review={review} task={task} />
+      <Made {...props} />
       {visit.resolution && SEEN}
     </>
   );

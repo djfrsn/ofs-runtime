@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { resolveCommand, shellWord } from "./commands.ts";
-import { pathOf } from "./path.ts";
 import { readTaskAnswer } from "./reads.ts";
 import {
   entriesOf,
@@ -14,7 +13,6 @@ import {
   visitRows,
 } from "./rows.ts";
 import { STATES, taskPath } from "./seed.ts";
-import { MAP } from "./seed-map.ts";
 import { BENCH } from "./task.bench.ts";
 import { durationText, knownAs, nameOf } from "./words.ts";
 
@@ -75,7 +73,8 @@ test.each([
   ["complete", "Completed in 58m· 5 stages · 2 gates · 5 workers"],
   ["unchanged", "Completed: nothing to changeThe work is on main as 8c1d0e4."],
   ["long-names", "a-task-with-a-name-that-does-not-fit"],
-  ["fields-absent", "Not available: the factory's files cannot be read"],
+  // Its server says neither the blueprint nor what is ahead: the path is what ran.
+  ["fields-absent", "Unit tests: passed"],
   ["no-such-task", "There is no task t-none."],
   ["loading", "Loading the task"],
 ])("%s says: %s", async (state, words) => {
@@ -89,7 +88,7 @@ test("a stage the task has not started is in the overview and not among what hap
     name: "What happened, stage by stage",
   }).textContent;
   expect(listed).not.toMatch(/Deliver:|not started/i);
-  expect(main()).toContain("Deliver: not reached");
+  expect(main()).toContain("Deliver: ahead");
 });
 
 test.each([...BENCH.keys()])("%s says task and never run", async (state) => {
@@ -242,35 +241,6 @@ test("what happened takes rows from more than one source, each at its own time",
   expect(new Set(entries.map(({ id }) => id)).size).toBe(entries.length);
 });
 
-test("the path is the blueprint in its order, with the task's place in it", () => {
-  const states = (state: keyof typeof STATES) =>
-    pathOf(taskOf(state).task, MAP.blueprint).map(
-      ({ name, depth, state: at }) => `${"  ".repeat(depth)}${name} ${at}`,
-    );
-  expect(states("waiting")).toEqual([
-    "Start done",
-    "Plan done",
-    "approve-plan done",
-    "Build done",
-    "  Implement done",
-    "  Unit tests done",
-    "Review done",
-    "ship wait",
-    "Deliver ahead",
-    "End ahead",
-  ]);
-  expect(states("failed").slice(3, 6)).toEqual([
-    "Build fail",
-    "  Implement done",
-    "  Unit tests fail",
-  ]);
-  expect(states("running").slice(3, 5)).toEqual([
-    "Build done",
-    "  Implement run",
-  ]);
-  expect(states("complete").at(-1)).toBe("End done");
-});
-
 test("a duration has its two largest parts, and no part that is nothing", () => {
   expect(
     [45_000, 242_000, 720_000, 4_320_000, 3_600_000, -5].map(durationText),
@@ -304,41 +274,4 @@ test("a task goes by its name, else by its key, else by the first line of its re
     `X-gift · ${task.id}`,
   ]);
   expect(words({})).toEqual([request, `${request} · ${task.id}`]);
-});
-
-test("a gate that has its stage's name is no second row of the path: the stage's row waits", () => {
-  const { task } = taskOf("waiting");
-  const blueprint = {
-    scopes: [{ name: "root", stages: ["criteria", "implement", "ship"] }],
-    stages: MAP.blueprint.stages.slice(0, 3).map((stage, at) => ({
-      ...stage,
-      kind: "leaf" as const,
-      name: ["criteria", "implement", "ship"][at] ?? "",
-      gates: [{ name: ["criteria", "review", "ship"][at] ?? "" }],
-    })),
-  };
-  const visit = task.stageVisits[0];
-  const gate = task.openGates[0];
-  if (visit === undefined || gate === undefined) throw new Error("no gate");
-  const at = {
-    ...task,
-    position: { scopes: [], stage: "ship" },
-    stageVisits: ["criteria", "implement", "ship"].map((stage) => ({
-      ...visit,
-      stage,
-    })),
-    answeredGates: [],
-    openGates: [{ ...gate, stage: "ship", gate: "ship" }],
-  };
-  expect(
-    pathOf(at, blueprint).map(({ name, state }) => `${name} ${state}`),
-  ).toEqual([
-    "Start done",
-    "Criteria done",
-    "Implement done",
-    // A gate of another name keeps its row, as on the board.
-    "review ahead",
-    "Ship wait",
-    "End ahead",
-  ]);
 });
