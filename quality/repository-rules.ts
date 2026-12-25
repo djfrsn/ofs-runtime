@@ -35,6 +35,7 @@ export const REPOSITORY_RULES = {
   "test/quality/launches.test.ts": "how many programs a task starts",
   "test/quality/projects.test.ts": "every test runs once, on one runner",
   "test/quality/repository-rules.test.ts": "this list is whole",
+  "test/quality/setup-action.test.ts": "the setup of a CI job is written once",
   "test/quality/time-ci.test.ts": "CI runs every part of the check",
   "test/review/examples.test.ts": "every factory shipped here is valid",
   "test/runner-env.test.ts": "every variable of the runtime is known",

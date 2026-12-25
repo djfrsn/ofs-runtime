@@ -56,17 +56,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            app/package-lock.json
-      # Root prepare builds the page and would install app again on a fresh checkout.
-      - run: npm ci
-        working-directory: app
-      - run: npm ci
+      - uses: ./.github/actions/setup
       # One step for each part, so that one failure does not hide the next.
       - name: Type check
         if: always()
@@ -98,17 +88,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            app/package-lock.json
-      # Root prepare builds the page and would install app again on a fresh checkout.
-      - run: npm ci
-        working-directory: app
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - name: Root tests
         run: npx vitest run --coverage --coverage.thresholds.lines=0 --coverage.thresholds.functions=0 --coverage.thresholds.branches=0 --coverage.thresholds.statements=0 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=blob --reporter=json --outputFile.json=vitest-report.json
         timeout-minutes: 4
@@ -146,13 +126,9 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            app/package-lock.json
+          install: false
       # The time check reads the pins with the root's packages; nothing is built for it.
       - run: npm ci --ignore-scripts
       - name: Fetch the reports of the shards
@@ -225,17 +201,7 @@ jobs:
       - name: Keep line endings as committed
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            app/package-lock.json
-      # Root prepare builds the page and would install app again on a fresh checkout.
-      - run: npm ci
-        working-directory: app
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - name: Type check
         if: always()
         run: npm run typecheck
@@ -271,17 +237,7 @@ jobs:
       - name: Keep line endings as committed
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            app/package-lock.json
-      # Root prepare builds the page and would install app again on a fresh checkout.
-      - run: npm ci
-        working-directory: app
-      - run: npm ci
+      - uses: ./.github/actions/setup
       # The tests make their repositories and homes in the temp folder. The runner's own is on
       # the system drive under the user's profile; a folder on the workspace drive is faster
       # (docs/quality.md). The profile's folder has an 8.3 short name in its path (RUNNER~1), and
@@ -330,13 +286,9 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            app/package-lock.json
+          install: false
       # The time check reads the pins with the root's packages; nothing is built for it.
       - run: npm ci --ignore-scripts
       - name: Fetch the reports of the shards

@@ -38,6 +38,12 @@ itself skipped would count as passed, so both run whatever became of their parts
 `test/quality/time-ci.test.ts` holds the workflow to this, and to running every part that
 `npm run check` chains: a part added to the script and not to `linux-checks` fails there.
 
+**The setup is written once.** Node, npm's cache and the two installs are the action
+`.github/actions/setup`, which every job that checks the repository out uses next, in every
+workflow: another version of Node is a change of that file alone. A job that installs in another
+way passes `install: false` and has a step of its own. `test/quality/setup-action.test.ts` holds
+this (decision `D-ci-setup-1`; `D-ci-setup-2` says why the two report jobs are not one workflow).
+
 **The files are dealt by time.** With `--shard`, Vitest deals files by a hash of their paths and
 counts files, not time. `test/helpers/shards-by-time.ts` deals them by what each took on CI, the
 longest first, each to the runner with the least so far, as the browser suite's are. The times

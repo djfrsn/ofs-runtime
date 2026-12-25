@@ -1,0 +1,32 @@
+name: Setup
+description: >-
+  Node with npm's cache, and the packages of the root and of app/. A job checks the repository out
+  first: this file is read from the checkout.
+
+# The one place that names CI's version of Node: test/quality/setup-action.test.ts.
+inputs:
+  install:
+    description: >-
+      "true" installs the packages of app/ and then the root's. "false" is for a job that installs
+      in another way, in a step of its own.
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: |
+          package-lock.json
+          app/package-lock.json
+    # Root prepare builds the page and would install app again on a fresh checkout.
+    # An action has to name its shell: these are the ones a job's step has by default.
+    - if: inputs.install == 'true'
+      run: npm ci
+      working-directory: app
+      shell: ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}
+    - if: inputs.install == 'true'
+      run: npm ci
+      shell: ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}

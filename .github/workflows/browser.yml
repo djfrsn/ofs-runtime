@@ -33,16 +33,7 @@ jobs:
     timeout-minutes: 29
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            app/package-lock.json
-      - run: npm ci
-        working-directory: app
-      - run: npm ci
+      - uses: ./.github/actions/setup
       # Playwright's own Chromium on CI (a developer's machine uses its installed Chrome; see
       # docs/ui.md). The lockfile pins Playwright. Its browser manifest pins the shell and FFmpeg.
       - name: Cache Playwright headless shell and FFmpeg
@@ -83,13 +74,9 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            app/package-lock.json
+          install: false
       # The time check reads the pins with the root's packages; nothing is built for it.
       - run: npm ci --ignore-scripts
       - name: Fetch the reports of the shards
