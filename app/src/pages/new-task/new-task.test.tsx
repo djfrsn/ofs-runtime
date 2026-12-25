@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { madeUpCard, madeUpOverview } from "../../data/made-up.ts";
 import { pageAddress, readAddress } from "../../shell/address.ts";
 import { BUILT_PAGES } from "../registry.ts";
 import { seededServer } from "../../shell/seed.ts";
@@ -23,8 +24,7 @@ afterEach(() => {
 
 const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-async function open(state: string) {
-  const server = seededServer(`new-task/${state}`);
+async function open(state: string, server = seededServer(`new-task/${state}`)) {
   if (server === undefined) throw new Error(`no state ${state}`);
   render(<Shell services={server.services} />);
   // The page's own code is loaded in real time, which no fake timer passes.
@@ -269,6 +269,8 @@ test("a problem in a field and a read-only server each turn the button off and s
 
   await open("read-only");
   type("Request", "Fix the login");
+  // The ticket is still there, as it was left.
+  type("Ticket", "");
   expect(button("Start task").getAttribute("aria-disabled")).toBe("true");
   expect(main().textContent).toContain("--read-only");
   expect(command()).toContain("ofs run 'Fix the login'");
@@ -332,4 +334,116 @@ test("the page has an address of its own under its factory", () => {
   });
   const entry = BUILT_PAGES.find(({ id }) => id === "new-task");
   expect(entry?.places).toBeUndefined();
+});
+
+const ENTERED = {
+  Request: "Add a gift message",
+  Ticket: "X-gift",
+  Name: "Gift message",
+  Criteria: "1. Printed on the slip",
+};
+const enter = () => {
+  for (const [name, text] of Object.entries(ENTERED)) type(name, text);
+};
+const entered = () =>
+  Object.fromEntries(
+    Object.keys(ENTERED).map((name) => [
+      name,
+      within(main()).queryByLabelText<HTMLTextAreaElement>(name)?.value,
+    ]),
+  );
+const NOTHING = {
+  Request: "",
+  Ticket: undefined,
+  Name: undefined,
+  Criteria: undefined,
+};
+
+test("the request has the focus when the page opens", async () => {
+  await open("empty");
+  expect(document.activeElement).toBe(field("Request"));
+});
+
+test("what was typed is there after a reload, and after the page was left and opened again", async () => {
+  const { services, sent } = await open("starts");
+  enter();
+  await pass();
+  cleanup();
+  await open("starts");
+  expect(entered()).toEqual(ENTERED);
+  cleanup();
+
+  render(<Shell services={services} />);
+  await pass();
+  const here = services.addresses.current();
+  act(() => services.addresses.go(here.replace("new-task", "tasks")));
+  await pass();
+  expect(within(main()).queryByLabelText("Request")).toBeNull();
+  act(() => services.addresses.go(here));
+  await pass();
+  expect(entered()).toEqual(ENTERED);
+  // Keeping it is the browser's alone.
+  expect(sent).toEqual([]);
+});
+
+test("another factory's form is empty, and each keeps its own", async () => {
+  const overview = madeUpOverview({
+    factories: [madeUpCard("storefront", 0), madeUpCard("docs-site", 1)],
+    registered: 2,
+  });
+  const two = new Map([["two", { name: "Two factories", overview }]]);
+  const { services } = await open(
+    "two",
+    seededServer("new-task/two", { "new-task": two }),
+  );
+  const { addresses } = services;
+  enter();
+  const here = addresses.current();
+  const other = here.replace("storefront-00000001", "docs-site-00000002");
+  expect(other).not.toBe(here);
+  act(() => addresses.go(other));
+  await pass();
+  expect(entered()).toEqual(NOTHING);
+  type("Request", "Of the other");
+  act(() => addresses.go(here));
+  await pass();
+  expect(entered()).toEqual(ENTERED);
+});
+
+test("a task that was started leaves nothing in the form; one that was refused leaves all of it", async () => {
+  for (const [state, left] of [
+    ["starts", NOTHING],
+    ["start-refused", ENTERED],
+  ] as const) {
+    const server = await open(state);
+    enter();
+    fireEvent.click(button("Start task"));
+    await pass();
+    expect(server.sent, state).toHaveLength(1);
+    cleanup();
+    await open(state);
+    expect(entered(), state).toEqual(left);
+    cleanup();
+  }
+});
+
+test("with a storage that throws, the form is typed in, sent and opened again as before", async () => {
+  const storage = vi
+    .spyOn(window, "localStorage", "get")
+    .mockImplementation(() => {
+      throw new Error("the storage is blocked");
+    });
+  const server = await open("starts");
+  enter();
+  await pass();
+  expect(entered()).toEqual(ENTERED);
+  fireEvent.click(button("Start task"));
+  await pass();
+  expect(server.sent).toHaveLength(1);
+  expect(server.services.addresses.current()).toContain("/tasks/t-made01");
+  cleanup();
+  await open("starts");
+  expect(entered()).toEqual(NOTHING);
+  expect(storage).toHaveBeenCalled();
+  storage.mockRestore();
 });

@@ -11,6 +11,8 @@ import { join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { checkView } from "../../src/app/view.js";
+import { rootRunId } from "../../src/exec/ids.js";
+import { Store } from "../../src/exec/store.js";
 import {
   CONTRIBUTION_LIMITS,
   contributionsAnswer,
@@ -280,6 +282,40 @@ describe("reading", () => {
     expect(sizes[""]).toBeLessThan(6 * 1024);
     for (const size of Object.values(sizes))
       expect(size).toBeLessThan(CONTRIBUTION_LIMITS.viewBytes);
+  });
+});
+
+describe("the live stream, when a page reads what plugins added", () => {
+  it("does not take the read for a change of the plugins' records", async () => {
+    const own = await makeFixture();
+    const running = await serve(own, { pollMs: 20 });
+    const { stream, req } = listening(running.server.port);
+    try {
+      await vi.waitFor(() => expect(stream.text).toContain("event: hello"));
+      const { id } = own.manifest.factories.storefront;
+      await http(running.server.port, `/api/contributions?factory=${id}`);
+      const entry = running.home.factories().find((one) => one.id === id);
+      const task = own.manifest.tasks["queued"];
+      if (entry === undefined || task === undefined)
+        throw new Error("the fixture has no queued task");
+      const log = Store.open(
+        { name: entry.name, root: entry.path },
+        { env: own.env },
+      );
+      log.append(
+        task,
+        [{ type: "error", payload: { during: "a test", message: "one" } }],
+        { runId: rootRunId(task) },
+      );
+      log.close();
+      // The check of the logs that finds this event has looked at the plugins' records before it.
+      await vi.waitFor(() => expect(stream.text).toContain("event: append"));
+      expect(stream.text).not.toContain("event: plugins");
+    } finally {
+      req.destroy();
+      await running.close();
+      own.cleanup();
+    }
   });
 });
 

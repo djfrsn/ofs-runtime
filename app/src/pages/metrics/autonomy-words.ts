@@ -40,7 +40,7 @@ interface Kind {
 export const NEEDED_KINDS: readonly Kind[] = [
   {
     id: "retried",
-    name: "Retried a failed task",
+    name: "Retried a task",
     short: "retried",
     of: ["retried"],
   },

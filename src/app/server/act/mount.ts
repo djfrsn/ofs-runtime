@@ -45,7 +45,7 @@ import { ActRefused, refusal } from "./refused.js";
 import { registerFor } from "./register.js";
 import { actOnRunner, type RunnerStart } from "./runner.js";
 import { startFor } from "./start.js";
-import { actOnTask } from "./task.js";
+import { actOnTask, renameFor } from "./task.js";
 
 /** Every address under this is an act: nothing under it is read. */
 const ACT_ROUTES = "/api/act/*";
@@ -141,8 +141,11 @@ export function mountAct(
     app.post(`${TASK_ACT_PATH}/${kind}`, async (c) => {
       const body = bodyIn(TaskAct, withAct(await c.req.text(), kind));
       try {
+        const identity = c.get("identity");
         return c.json(
-          await actOnTask(env, actsOf(c.get("identity"), false), body),
+          await (body.act === "rename"
+            ? renameFor(env, starterOf(identity, false), body)
+            : actOnTask(env, actsOf(identity, false), body)),
         );
       } catch (error) {
         if (error instanceof ActRefused) return refusal(error);

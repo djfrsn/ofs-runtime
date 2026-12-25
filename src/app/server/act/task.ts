@@ -1,11 +1,11 @@
 /**
  * A person's commands for a task, given from the page: `POST /api/act/task/<cancel | retry |
- * resolve | confirm | refuse | accept | say>` does what `ofs cancel`, `ofs retry`, `ofs resolve`
- * (with `--confirm` and `--refuse` for the two answers to a near match), `ofs accept` and `ofs say`
- * do, each through the function its command calls, so the log holds one kind of each. For a page
+ * resolve | confirm | refuse | accept | say | rename>` does what `ofs cancel`, `ofs retry`, `ofs resolve`
+ * (with `--confirm` and `--refuse` for the two answers to a near match), `ofs accept`, `ofs say` and
+ * `ofs rename` do, each through the function its command calls, so the log holds one kind of each. For a page
  * that acts as a delegate that is the function of the command with `--as`, which holds the delegate
  * to the machine config. The event says where it came from: channel `control-room`, no interactive
- * terminal.
+ * terminal. A rename is no person's command alone: it is given as whoever may start a task.
  *
  * Nothing here continues the task: a runner takes it on, and without one it waits for `ofs start`.
  * One thing does run here. Cancelling a task that no live runner holds runs the factory's
@@ -15,6 +15,7 @@
 import type { Acted, Acts, TaskAct } from "../../act.js";
 import { UnknownTaskError } from "../../../exec/errors.js";
 import { InterventionError } from "../../../exec/interventions.js";
+import { renameProblem } from "../../../exec/task-name.js";
 import { DelegateError } from "../../../runtime/delegate.js";
 import { acceptFactoryChangeAsDelegate } from "../../../runtime/delegate-accept.js";
 import {
@@ -32,12 +33,14 @@ import {
   sendMessage,
 } from "../../../runtime/human.js";
 import { LookupError } from "../../../runtime/records.js";
+import { renameTask } from "../../../runtime/rename.js";
 import { answerNearMatch, resolveTask } from "../../../runtime/resolve.js";
 import {
   FactoryNotRunnableError,
   openRuntime,
   type Runtime,
 } from "../../../runtime/runtime.js";
+import type { Starter } from "../access.js";
 import { ActRefused, pathless, shell } from "./refused.js";
 
 /** The command that does the same from a terminal, given `--as` a delegate where one is named. */
@@ -57,6 +60,9 @@ function commandOf(act: TaskAct, delegate?: string): string {
     if (act.commit !== undefined) words.push("--commit", act.commit);
     words.push("--note", act.note);
   }
+  // A name that begins with a dash would be read as an option.
+  if (act.act === "rename")
+    words.push(...(act.name.startsWith("-") ? ["--"] : []), act.name);
   if (act.act === "say") {
     if (act.to !== undefined) words.push("--to", act.to);
     // Words that begin with a dash would be read as an option.
@@ -66,6 +72,10 @@ function commandOf(act: TaskAct, delegate?: string): string {
   return shell(words);
 }
 
+/** An act that is a person's command, or a delegate's who was given it. */
+type Command = Exclude<TaskAct, { act: "rename" }>;
+type Rename = Extract<TaskAct, { act: "rename" }>;
+
 type Summary = Awaited<ReturnType<typeof cancelTask>>;
 
 const FROM_THE_PAGE = { channel: "control-room", interactive: false } as const;
@@ -73,7 +83,7 @@ const FROM_THE_PAGE = { channel: "control-room", interactive: false } as const;
 /** The command of `act`, given as the person `name`. */
 async function asPerson(
   runtime: Runtime,
-  act: TaskAct,
+  act: Command,
   name: string,
 ): Promise<Summary> {
   const who = { ...FROM_THE_PAGE, name };
@@ -116,7 +126,7 @@ async function asPerson(
 /** The command of `act`, given `--as` the delegate; refused where the machine config gives it none. */
 async function asDelegate(
   runtime: Runtime,
-  act: TaskAct,
+  act: Command,
   delegate: string,
 ): Promise<Summary> {
   const who = { ...FROM_THE_PAGE, via: "control-room", delegate } as const;
@@ -165,7 +175,7 @@ function refusalOf(error: unknown, command: string, home: string): ActRefused {
     return new ActRefused(403, said, command);
   if (error instanceof LookupError || error instanceof UnknownTaskError)
     return new ActRefused(404, said, command);
-  // The task is not in a state that takes the command: it ended, or it did not fail.
+  // The task is not in a state that takes the command: it ended, or it has not.
   if (error instanceof InterventionError)
     return new ActRefused(409, said, command);
   if (error instanceof FactoryNotRunnableError)
@@ -177,11 +187,16 @@ function refusalOf(error: unknown, command: string, home: string): ActRefused {
   );
 }
 
+const acted = (runtime: Runtime, task: Summary): Acted => ({
+  task: { id: task.id, factory: task.factory.id, status: task.status },
+  runnerAlive: runtime.machine.runtimeProcess()?.alive ?? false,
+});
+
 /** Gives the command of `act` as `acts`, on the machine whose environment is `env`. */
 export async function actOnTask(
   env: NodeJS.ProcessEnv,
   acts: Acts,
-  act: TaskAct,
+  act: Command,
 ): Promise<Acted> {
   if (acts.kind === "none")
     throw new ActRefused(403, acts.reason, commandOf(act));
@@ -190,14 +205,36 @@ export async function actOnTask(
     const task = await (acts.kind === "person"
       ? asPerson(runtime, act, acts.name)
       : asDelegate(runtime, act, acts.name));
-    return {
-      task: { id: task.id, factory: task.factory.id, status: task.status },
-      runnerAlive: runtime.machine.runtimeProcess()?.alive ?? false,
-    };
+    return acted(runtime, task);
   } catch (error) {
     // A command no rule gives the delegate is refused with `--as` too: what is left is a person's.
     const personal = acts.kind === "person" || error instanceof DelegateError;
     const command = commandOf(act, personal ? undefined : acts.name);
+    throw refusalOf(error, command, runtime.home);
+  } finally {
+    await runtime.close();
+  }
+}
+
+/** Renames a task as `starter`, on the machine whose environment is `env`. */
+export async function renameFor(
+  env: NodeJS.ProcessEnv,
+  starter: Starter | { reason: string },
+  act: Rename,
+): Promise<Acted> {
+  const command = commandOf(act);
+  if ("reason" in starter) throw new ActRefused(403, starter.reason, command);
+  const problem = renameProblem(act.name);
+  // Said under the name on the page: without the `name:` a command line puts before it.
+  if (problem !== undefined) throw new ActRefused(422, problem, command);
+  const runtime = openRuntime({ env, onNotice: () => {} });
+  try {
+    const { task } = renameTask(runtime, act.task, act.name, {
+      actor: { ...starter, via: "control-room" },
+      interactive: false,
+    });
+    return acted(runtime, task);
+  } catch (error) {
     throw refusalOf(error, command, runtime.home);
   } finally {
     await runtime.close();

@@ -6,7 +6,7 @@
     {
       "name": "ofs",
       "source": "./plugin",
-      "description": "Hand work to your software factory and check on its tasks and gates. Start and read only: gates are answered by you, in your own terminal."
+      "description": "Hand work to your software factory and check on its tasks and gates. Start, rename and read only: gates are answered by you, in your own terminal."
     }
   ]
 }

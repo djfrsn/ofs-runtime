@@ -57,6 +57,7 @@ export const SECTIONS: DrawnSection[] = [
       `${of}, disabled`,
       `${of}, error`,
       `${of}, long text`,
+      `${of}, keeps its draft`,
     ]),
   },
   {
@@ -360,6 +361,7 @@ export const SECTIONS: DrawnSection[] = [
       ...FORCED,
       "More than fit",
       "Narrow",
+      "A button that works",
       "Empty",
       "Long text",
       "States without a form of their own",
@@ -370,6 +372,8 @@ export const SECTIONS: DrawnSection[] = [
     surfaces: PAPER,
     states: [
       "Every state",
+      "Links to the lists",
+      ...FORCED,
       "In two columns",
       "All zero",
       "Not available",
@@ -441,6 +445,7 @@ export const SECTIONS: DrawnSection[] = [
     states: [
       ...touched("box"),
       "box, empty",
+      "box, keeps its draft",
       "box, with what is not built drawn off",
       "box, with files",
       "box, long text",

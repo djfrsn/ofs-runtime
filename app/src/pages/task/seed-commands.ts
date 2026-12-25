@@ -14,7 +14,15 @@ import {
 } from "../../../../src/app/act.ts";
 import { minutesAgo } from "../../data/made-up.ts";
 import type { MadeUpAct } from "../bench.ts";
-import { FAILED, HELD, type Made, made, RUNNING, STATES } from "./seed.ts";
+import {
+  CANCELLED,
+  FAILED,
+  HELD,
+  type Made,
+  made,
+  RUNNING,
+  STATES,
+} from "./seed.ts";
 
 export const PERSON: Session = {
   acts: { kind: "person", name: "sam" },
@@ -33,7 +41,7 @@ const noRuleFor = (command: string, action: string): Right => ({
   reason: `refusing to ${action} as foreman-bot: no rule of delegate "foreman-bot" gives it ${command} in factory storefront. The rule that would allow it, which a person declares in config.yaml (docs/config.md): delegates.foreman-bot.commands: [{ factory: storefront, commands: [${command}] }].`,
 });
 const NO_RESOLVE = noRuleFor("resolve", "resolve a task");
-/** A delegate the machine config gives nothing for this factory's tasks. */
+/** A delegate the machine config gives nothing for this factory's tasks: it may start and rename. */
 export const NO_RULE: TaskRights = {
   cancel: noRuleFor("cancel", "cancel a task"),
   retry: noRuleFor("retry", "retry a task"),
@@ -41,6 +49,7 @@ export const NO_RULE: TaskRights = {
   confirm: NO_RESOLVE,
   refuse: NO_RESOLVE,
   say: noRuleFor("say", "write to a task"),
+  rename: { may: true },
   accept: {
     may: false,
     reason:
@@ -101,6 +110,13 @@ const RETRIED: View = {
   status: "running",
   statusSince: minutesAgo(0),
 };
+/** The cancelled task once it is retried: it goes on in the visit it was cancelled in. */
+const { finishedAt: _stopped, ...UNCANCELLED } = CANCELLED;
+const TAKEN_UP: View = {
+  ...UNCANCELLED,
+  status: "running",
+  statusSince: minutesAgo(0),
+};
 /** The failed task once it is marked resolved. */
 const SETTLED: View = {
   ...FAILED,
@@ -115,7 +131,7 @@ const SETTLED: View = {
 };
 
 const NOT_FAILED: Refused = {
-  error: `task ${FAILED.id} is running; only a failed task can be retried`,
+  error: `only a failed or cancelled task can be retried (task ${FAILED.id} is running)`,
   command: `ofs retry ${FAILED.id}`,
 };
 const NOT_GIVEN: Refused = {
@@ -131,7 +147,20 @@ const RUN_STOPPED: View = {
   finishedAt: minutesAgo(0),
 };
 
+/** The running task once it has another name. */
+const RENAMED: View = { ...RUNNING, name: "Search index, rebuilt" };
+/** What the runtime says of a name that is too long. */
+const NOT_A_NAME: Refused = {
+  error: "a name is at most 100 characters, and this one has 104",
+  command: `ofs rename ${RUNNING.id} 'Search index'`,
+};
+
 export const COMMAND_STATES = {
+  renamed: commanding(STATES.running, RUNNING, PERSON, ALL, taken(RENAMED)),
+  renameRefused: commanding(STATES.running, RUNNING, PERSON, ALL, {
+    status: 422,
+    says: NOT_A_NAME,
+  }),
   running: commanding(STATES.running, RUNNING, PERSON, ALL, taken(RUN_STOPPED)),
   runningDelegate: commanding(STATES.running, RUNNING, DELEGATE, ACCEPT_ONLY),
   runningGiven: commanding(
@@ -167,6 +196,26 @@ export const COMMAND_STATES = {
     DELEGATE,
     COMMANDS_ONLY,
     taken(RETRIED),
+  ),
+  cancelled: commanding(
+    STATES.cancelled,
+    CANCELLED,
+    PERSON,
+    ALL,
+    taken(TAKEN_UP),
+  ),
+  cancelledDelegate: commanding(
+    STATES.cancelled,
+    CANCELLED,
+    DELEGATE,
+    ACCEPT_ONLY,
+  ),
+  cancelledGiven: commanding(
+    STATES.cancelled,
+    CANCELLED,
+    DELEGATE,
+    COMMANDS_ONLY,
+    taken(TAKEN_UP),
   ),
   // Somebody retried it first: the server says so, and from then on that the task runs.
   failedTooLate: commanding(STATES.failed, FAILED, PERSON, ALL, {

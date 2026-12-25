@@ -568,7 +568,9 @@ delivering stage without passing a review stage or a gate
 ([`delivery.md`](delivery.md#where-a-task-may-start)); the message names the stage.
 
 **`--criteria <file>`** gives the request its **acceptance criteria**: what must be true when the
-work is done, best written as given/when/then. The file is plain text in one of three forms:
+work is done, best written as outcomes someone can observe (given/when/then), not as instructions,
+which go in the request ([`review.md`](review.md#how-a-criterion-is-written)). Any wording is taken.
+The file is plain text in one of three forms:
 
 - **a list with marks**, when its first line starts with `-`, `*` or `+`: each such line starts a
   criterion, and a line further in than the first is a part of the criterion it stands under;
@@ -1829,9 +1831,34 @@ task t-k3m9qa in web-factory is cancelled
   finally note-the-end: printf '%s %s\n' "$OFS_TASK_ID" "$OFS_TASK_STATUS" >> ended.log
 ```
 
+### `ofs rename <task> "<name>"`
+
+Changes a task's friendly name, the label `ofs run --name` gives. It works for a task in any
+state, one that ended included. An empty name takes the name away, and the task is shown by its
+ticket or its request again.
+
+```console
+$ ofs rename t-k3m9qa "Fix the sign-in"
+task t-k3m9qa "Fix the sign-in" in web-factory has its new name
+$ ofs rename t-k3m9qa ""
+task t-k3m9qa in web-factory has no name any more
+```
+
+- `<task>` is a task id, or a ticket key of the factory the current directory chooses.
+- The name is held to what `--name` is held to at the start: one line of at most 100 characters.
+  Any other is refused with exit code 2, and nothing is recorded. Put `--` before a name that
+  begins with a dash.
+- **Anyone who may start a task may rename one**, a person or an agent. There is no `--as` and no
+  setting for it. The log says who did it (`task.renamed`, [`events.md`](events.md)).
+- The task's ticket, its branch and its work do not change.
+- Given the name the task already has, it says so and records nothing.
+
+The page of a task has the same command behind the pencil beside its name, and the MCP server as
+`rename_task` ([`mcp.md`](mcp.md)).
+
 ### `ofs retry <task> [--note "..."] [--as <delegate>] [--no-run] [--json]`
 
-Makes a failed task runnable again from the step that failed, then continues it here unless
+Makes a failed or cancelled task runnable again from the step it ended at, then continues it here unless
 `--no-run` or a runner is alive. A person's command, or with `--as` that of a delegate they gave
 it to
 ([below](#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)).
@@ -1841,8 +1868,21 @@ A task that failed because its command stage reached the limit of
 and with **fresh** limits: the runs made and the due time of that visit are dropped. A task that
 failed at the visit limit of a stage gets one more round of the whole loop: each stage of it may be
 entered once past its limit, until the task is back at the stage that ended it
-([`execution.md`](execution.md#visits)). A task that
-had already reached an end and is retried runs the `x-ofs.finally` steps again when it ends
+([`execution.md`](execution.md#visits)).
+
+A cancelled task goes on in the stage it was cancelled in, on its branch and in its workspace, and one
+that was cancelled before its first stage starts from its start. The cancel and the retry use up none of the
+task's own tries: the attempt that was cut is asked again under its number, in the same visit. A gate
+that was open waits for its answer again, an answer given before the cancel stands, and a gate whose
+answer cancelled the task (`x-ofs.cancel`) opens again for a new one. Both acts stay in the log.
+
+Refused, with exit 2 and the reason: a task that neither failed nor was cancelled, and a cancelled
+task whose change already landed. The log says that it landed when the task is resolved with a commit,
+when a merge of its pull request is recorded since its last retry, or when a stage's latest outputs
+say `result: merged`. A worktree that `ofs clean` removed is no reason to refuse: it is made again from the
+task's branch, for a failed task and a cancelled one.
+
+A task that had already reached an end and is retried runs the `x-ofs.finally` steps again when it ends
 again; each run is logged with the end it belongs to.
 
 ### `ofs accept <task> [--as D] [--no-run] [--json]`, `ofs accept --all [--factory F] [--json]`
@@ -1921,7 +1961,7 @@ the state and the log of each task are kept (ofs show, ofs log)
 ### `ofs mcp`
 
 The MCP server over stdio, for the user's own coding agent (see [`mcp.md`](mcp.md)). Its tools
-start tasks and read factories, tasks, gates and logs; none answers a gate, cancels or retries a
+start tasks, rename them, and read factories, tasks, gates and logs; none answers a gate, cancels or retries a
 task, registers a factory or changes this config. Stdout carries protocol messages only; logs go
 to stderr. It exits when the client closes its stdin.
 

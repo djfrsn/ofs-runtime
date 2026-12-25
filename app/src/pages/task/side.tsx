@@ -1,5 +1,4 @@
 /** Beside what happened to a task: the facts about it, and its path through the blueprint. */
-import { useState } from "react";
 import { hoursText, timeText } from "../../kit/format.ts";
 import { Link } from "../../kit/link.tsx";
 import {
@@ -18,7 +17,7 @@ import { useCourseFacts } from "./course-facts.tsx";
 import { guaranteeFacts } from "./guarantees.tsx";
 import { firstStage, isStarting, pathOf } from "./path.ts";
 import { Artifacts, PullStateFact } from "./pull-live.tsx";
-import { useTaskPlace } from "./place.ts";
+import { sideOf, type TaskSide, useTaskPlace } from "./place.ts";
 import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
 import { EndPills, short } from "./state.tsx";
 import { settledFacts, steppedInFacts } from "./stepped-in.tsx";
@@ -282,15 +281,6 @@ function factsOf(
   ];
 }
 
-/** The views that are opened from the list of artifacts. */
-const IN_ARTIFACTS: ReadonlySet<string> = new Set([
-  "documents",
-  "review",
-  "sheet",
-  "commits",
-  "files",
-]);
-
 export function Side(props: {
   readonly task: TaskData;
   readonly blueprint: BlueprintData | null;
@@ -298,10 +288,7 @@ export function Side(props: {
 }) {
   const { task, blueprint, now } = props;
   // An address that leads to anything that is opened from the list opens the list.
-  const [place] = useTaskPlace(task.factory.id, task.id);
-  const [shown, setShown] = useState(
-    IN_ARTIFACTS.has(place.view) ? "artifacts" : "metadata",
-  );
+  const [place, go] = useTaskPlace(task.factory.id, task.id);
   const course = useCourseFacts(task, now);
   const closed = useClosedGates(task);
   return (
@@ -309,8 +296,11 @@ export function Side(props: {
       <SideCard>
         <SideTabs
           label="About this task"
-          shown={shown}
-          onShow={setShown}
+          shown={sideOf(place)}
+          onShow={(side: TaskSide) => {
+            if (side !== sideOf(place))
+              go({ view: place.view, doc: place.doc, side });
+          }}
           tabs={[
             {
               id: "artifacts",

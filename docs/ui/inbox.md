@@ -90,6 +90,9 @@ a step of the way back), so a reload shows it again; **Answer** on the card hide
 the one of the task's page without its criteria and without **Send back to…**, and it is sent the
 same way, `POST /api/act/answer` ([Acting from the page](../ui.md#acting-from-the-page)).
 
+A note that was not sent is kept in the browser for its gate, and is there after a reload and in the
+form on the task's page ([a field that keeps its draft](new-task.md#a-field-that-keeps-its-draft)).
+
 What the form lets a session do is what the server says of that session at that gate
 (`GET /api/session/gate/<gate id>`), asked when the form is shown:
 

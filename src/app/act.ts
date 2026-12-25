@@ -18,7 +18,7 @@ export const START_PATH = "/api/act/start";
 export const TASK_RIGHTS_PATH = "/api/session/task";
 /** Where a person's commands for a task are sent: this, a slash and one of `TASK_ACTS`. */
 export const TASK_ACT_PATH = "/api/act/task";
-/** What `ofs cancel`, `ofs retry`, `ofs resolve` with its two answers, `ofs accept` and `ofs say` do. */
+/** What `ofs cancel`, `ofs retry`, `ofs resolve` with its two answers, `ofs accept`, `ofs say` and `ofs rename` do. */
 export const TASK_ACTS = [
   "cancel",
   "retry",
@@ -27,6 +27,7 @@ export const TASK_ACTS = [
   "refuse",
   "accept",
   "say",
+  "rename",
 ] as const;
 /** Where the page reads the runner of this machine (`src/ui/server/api/runner-types.ts`). */
 export const RUNNER_PATH = "/api/runner";
@@ -175,8 +176,8 @@ export type Started = z.infer<typeof Started>;
 /**
  * What the session may do with one task: a right for each of `TASK_ACTS`. A person may do all of
  * them, a delegate those the machine config gives it for the task's factory, by the rule its
- * command with `--as` is held to. Whether the task is in a state that takes the command is the
- * runtime's to say when it is given.
+ * command with `--as` is held to. `rename` is no person's alone: whoever may start a task may.
+ * Whether the task is in a state that takes the command is the runtime's to say when it is given.
  */
 export const TaskRights = z.record(z.enum(TASK_ACTS), Right);
 export type TaskRights = z.infer<typeof TaskRights>;
@@ -192,6 +193,7 @@ export const rightsWith = (
   refuse: right("refuse"),
   accept: right("accept"),
   say: right("say"),
+  rename: right("rename"),
 });
 
 const task = line(64);
@@ -235,6 +237,12 @@ export const TaskAct = z.discriminatedUnion("act", [
     to: line(200).optional(),
     /** The person's exact words. The runtime refuses blank ones. */
     text: z.string().max(100_000),
+  }),
+  z.strictObject({
+    act: z.literal("rename"),
+    task,
+    /** The new name; a blank one takes the name away. The runtime says what a name may be. */
+    name: z.string().max(1000),
   }),
 ]);
 export type TaskAct = z.infer<typeof TaskAct>;

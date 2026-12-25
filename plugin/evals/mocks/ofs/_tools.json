@@ -54,7 +54,7 @@
             "type": "array"
           },
           "criteria": {
-            "description": "The acceptance criteria of the request, one statement per entry, when the user gives them or the factory requires them (x-ofs.request.criteria: required): what must be true when the work is done, best written as given/when/then. They are recorded with the task as AC1, AC2, ... in this order, given to the implementing stages, and validated one by one by a review.",
+            "description": "The acceptance criteria of the request, one statement per entry, when the user gives them or the factory requires them (x-ofs.request.criteria: required): what must be true when the work is done. Best written as outcomes someone can observe (given/when/then), not as instructions, which go in the request. They are recorded with the task as AC1, AC2, ... in this order, given to the implementing stages, and validated one by one by a review.",
             "items": {
               "minLength": 1,
               "type": "string"
@@ -107,6 +107,38 @@
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "rename_task",
+      "description": "Change the name of a task, the label people see, in any state of the task; an empty name takes it away. It changes nothing the task does, and neither its ticket nor its branch.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Task id, e.g. t-k3m9qa, or a ticket key that exactly one task of the registered factories carries, e.g. 0.2.5-2 (these tools take no factory, so a key two factories use names neither task)"
+          },
+          "name": {
+            "type": "string",
+            "description": "The new name, one line of at most 100 characters. An empty one takes the name away, and the task is known by its ticket or its request again."
+          }
+        },
+        "required": [
+          "task",
+          "name"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
         "openWorldHint": false
       },
       "execution": {

@@ -11,6 +11,7 @@ import type {
   NearMatchDetail,
   NearMatchView,
 } from "./api/near-match-types.js";
+import type { ListedCounts } from "./api/overview-counts-types.js";
 import type { StepInDetail, StepInRow } from "./api/step-ins-types.js";
 
 export type TaskStatus =
@@ -152,10 +153,16 @@ export interface FactoryCardView {
   id: string;
   name: string;
   repositories: string[];
+  /** By status alone: a held task is under its status, a failed one that a person landed too. */
   counts: Record<TaskStatus, number>;
+  /** The same tasks as the Tasks page lists them; absent from an older server. */
+  listed?: ListedCounts;
   openGates: number;
   cost: { today: CostView; week: CostView };
-  /** Tasks that completed in the last 7 calendar days, today included, and are still completed. */
+  /**
+   * Tasks that ended in the last 7 calendar days, today included, and that the Tasks page lists as
+   * complete: completed, or failed or cancelled and then landed by a person.
+   */
   completedWeek?: number;
   /**
    * What stops this machine from running the factory: 0 when nothing does. Absent when that is not
@@ -310,7 +317,8 @@ export interface InboxCountResponse {
  */
 export interface TaskHoldView {
   /**
-   * `gate-reopened`: a gate's row held an answer the log does not (decision 254).
+   * `gate-reopened`: a gate's row held an answer the log does not (decision 254), or its answer
+   * cancelled the task, which was then retried (D-retry-cancelled-1).
    * `factory-changed`: the factory's files changed since the task started (decision 257).
    */
   kind: string;
@@ -1797,4 +1805,10 @@ export interface FrameFactoryView {
 export interface FrameFactoriesResponse {
   now: string;
   factories: FrameFactoryView[];
+}
+
+/** `GET /api/frame/proposals?factory=<id>`: how many proposals of a factory await an answer. */
+export interface FrameProposalsResponse {
+  now: string;
+  open: number;
 }

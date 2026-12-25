@@ -4,6 +4,9 @@
  * changes nothing (`../pull-forge.ts`), and only for an address the task's own log holds. The
  * request names a task and nothing else, so a page cannot have another repository read.
  *
+ * No answer waits for the forge. It has what the task's log knows and the last reading, with when
+ * that was read; where the forge is asked meanwhile, it says to ask again in a moment.
+ *
  * How soon to ask again is decided here, once, for every page: soon while something can change by
  * itself, seldom for an open pull request whose checks have all ended, never for one that is over.
  */
@@ -30,8 +33,13 @@ const EVENT_TYPES = [
   "output.accepted",
 ];
 
-/** While something is under way, and while nothing is that could still begin or change. */
-const SOON_MS = 10_000;
+/** While the forge is being asked: how late its answer may come to a page. */
+const ASKING_MS = 250;
+/**
+ * While something is under way, and while nothing is that could still begin or change: a page
+ * that is left open has the forge asked five times a minute at most.
+ */
+const SOON_MS = 12_000;
 const SELDOM_MS = 60_000;
 /** How long after a push a commit without a check is one whose checks are still to come. */
 const CHECKS_COME_MS = 10 * 60_000;
@@ -140,21 +148,17 @@ function viewOf(
   return view;
 }
 
-async function answerFor(
-  ctx: UiContext,
-  log: LoggedPulls,
-): Promise<TaskPullRequestsResponse> {
+function answerFor(ctx: UiContext, log: LoggedPulls): TaskPullRequestsResponse {
   const { pushedAt = 0 } = log;
   const last = log.pulls.size - 1;
-  const reads = await Promise.all(
-    [...log.pulls].map(async (pull, at) => {
-      const newest = at === last;
-      const read = await pullRead(ctx, pull[0], newest ? pushedAt : 0);
-      const view = viewOf(pull, read, log, newest);
-      const going = read.reading?.unreadGoing === true;
-      return { view, wait: againMs(view, going, ctx.now() - pushedAt) };
-    }),
-  );
+  const reads = [...log.pulls].map((pull, at) => {
+    const newest = at === last;
+    const read = pullRead(ctx, pull[0], newest ? pushedAt : 0);
+    const view = viewOf(pull, read, log, newest);
+    const going = read.reading?.unreadGoing === true;
+    const wait = againMs(view, going, ctx.now() - pushedAt);
+    return { view, wait: read.asking ? ASKING_MS : wait };
+  });
   const answer: TaskPullRequestsResponse = {
     now: ctx.nowIso(),
     pulls: reads.map(({ view }) => view),

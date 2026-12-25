@@ -145,21 +145,25 @@ function OtherCommit({ reading }: { readonly reading: ReadingData }) {
   );
 }
 
-/** That the change landed, where the forge's own word for it is another. */
+/**
+ * That the change landed, where the forge's own word for it is another or was not read. Who pushed
+ * it the log does not say: only a pull request the forge calls closed was landed past the forge.
+ */
 function Landed({ live }: { readonly live: LivePull }) {
   if (pullWord(live) !== "Landed") return null;
   const commit = live.pull?.landed?.commit;
+  const unread = live.pull?.reading === undefined;
   return (
     <PullNote tone="plain">
-      The runtime landed this change with its own push
+      {unread
+        ? "The task's log says that this change landed"
+        : "The runtime landed this change with its own push"}
       {commit !== undefined && (
         <>
           , as <Commit of={commit} />
         </>
       )}
-      {live.pull?.reading === undefined
-        ? "."
-        : ". The forge calls the pull request closed, not merged."}
+      {unread ? "." : ". The forge calls the pull request closed, not merged."}
     </PullNote>
   );
 }
@@ -175,6 +179,36 @@ function useNow({ answered }: LivePull): number {
   return answered.now + since - (since % 1000);
 }
 
+/** The longest a reading is shown while a page goes on asking, with a check under way and without. */
+const OLD_GOING_MS = 25_000;
+const OLD_MS = 75_000;
+
+const GOING: ReadonlySet<CheckData["state"]> = new Set([
+  "running",
+  "queued",
+  "expected",
+]);
+
+/** `read 5m ago` of a reading that may no longer hold and is not known to have failed since. */
+function useOld(live: LivePull): string | undefined {
+  const now = useNow(live);
+  const reading = live.pull?.reading;
+  if (reading === undefined || live.problem !== undefined) return undefined;
+  const going = reading.checks.some(({ state }) => GOING.has(state));
+  if (!going && (reading.state === "merged" || reading.state === "closed"))
+    return undefined;
+  const age = now - Date.parse(reading.readAt);
+  return age > (going ? OLD_GOING_MS : OLD_MS)
+    ? `read ${agoWords(age)}`
+    : undefined;
+}
+
+/** After a fact: when it was read, where that is too long ago to be taken for how it stands. */
+function OldNote({ live }: { readonly live: LivePull }) {
+  const old = useOld(live);
+  return old === undefined ? null : <FactNote text={` · ${old}`} />;
+}
+
 function Read(props: {
   readonly live: LivePull;
   readonly reading: ReadingData;
@@ -183,7 +217,8 @@ function Read(props: {
   const { live, reading, title } = props;
   const now = useNow(live);
   const readAt = Date.parse(reading.readAt);
-  const stale = live.problem !== undefined;
+  const old = useOld(live);
+  const stale = live.problem !== undefined || old !== undefined;
   const age = agoWords(now - readAt);
   return (
     <PullChecks
@@ -221,7 +256,9 @@ export function PullLive(props: {
     return live.problem === undefined ? (
       <>
         <PullWords />
-        <PullChecks title={title} tally="Reading them from the forge" />
+        <PullChecks title={title} tally="Reading them from the forge">
+          <Landed live={live} />
+        </PullChecks>
       </>
     ) : (
       <PullChecks title={title} tally="not read">
@@ -265,7 +302,10 @@ export function PullStateFact(props: {
   const live = useLivePull(props.task, props.delivery.url);
   const word = pullWord(live) ?? (props.delivery.draft ? "Draft" : undefined);
   return word === undefined ? null : (
-    <FactNote text={` · ${word.toLowerCase()}`} />
+    <>
+      <FactNote text={` · ${word.toLowerCase()}`} />
+      <OldNote live={live} />
+    </>
   );
 }
 
@@ -284,6 +324,7 @@ export function ChecksFact(props: {
     <>
       {factWords(reading)}
       {live.problem !== undefined && <FactNote text=" · not up to date" />}
+      <OldNote live={live} />
     </>
   );
 }
@@ -295,6 +336,7 @@ function PullArtifact(props: {
 }) {
   const { task, delivery } = props;
   const live = useLivePull(task, delivery.url);
+  const old = useOld(live);
   const reading = live.pull?.reading;
   const checks =
     reading !== undefined
@@ -312,6 +354,7 @@ function PullArtifact(props: {
         ...(reading !== undefined && live.problem !== undefined
           ? ["not up to date"]
           : []),
+        ...(old === undefined ? [] : [old]),
       ].join(" · ")}
       url={delivery.url}
     />

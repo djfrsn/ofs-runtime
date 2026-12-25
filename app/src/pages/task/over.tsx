@@ -4,17 +4,11 @@ import { Button } from "../../kit/button.tsx";
 import { NotBuiltButton } from "../../kit/gate-card.tsx";
 import { Notice } from "../../kit/record.tsx";
 import { RecordIcon } from "../../kit/record-icon.tsx";
-import {
-  ActButton,
-  type Asked,
-  type TaskActing,
-  TaskActRefused,
-  useTaskAct,
-} from "./act.tsx";
-import { retryCommand } from "./commands.ts";
+import { type TaskActing, TaskActRefused, useTaskAct } from "./act.tsx";
 import { LooksFinishedOver } from "./looks-finished.tsx";
 import { ResolveForm } from "./resolve-form.tsx";
 import { attemptsAllowed, type BlueprintData, type TaskData } from "./reads.ts";
+import { RetryButton } from "./retry.tsx";
 import { Settled } from "./settled.tsx";
 import { shortCommit } from "./stepped-in.tsx";
 import { sentence } from "./words.ts";
@@ -43,48 +37,20 @@ const Kept = ({ branch }: { readonly branch: string | undefined }) =>
     </>
   );
 
-/** What a delegate is asked before a retry. A person's goes at once. */
-const RETRY_ASK: Asked = {
-  title: "Retry this task?",
-  description: "It goes on from the step that failed.",
-  words: {
-    label: "Note (optional)",
-    hint: "Kept in the task's log with the retry.",
-    missing: undefined,
-    // The most the server reads (`src/app/act.ts`).
-    most: 100_000,
-    act: (note) => ({ act: "retry", note }),
-  },
-};
-
 /** The board's button that runs the task again from where it stopped. */
 function Retry(props: {
   readonly task: TaskData;
   readonly acting: TaskActing;
 }) {
   const { stage, id, status } = props.task;
-  const text = stage === undefined ? "Retry" : `Retry from ${stage}`;
-  const icon = <RecordIcon name="play" />;
-  // `ofs retry` takes a failed task only: for a cancelled one the button is drawn, and off.
-  if (status !== "failed")
-    return (
-      <NotBuiltButton
-        look="primary"
-        icon={icon}
-        text={text}
-        about="retry a task that was cancelled"
-      />
-    );
   return (
-    <ActButton
+    <RetryButton
+      task={id}
       acting={props.acting}
-      act={{ act: "retry" }}
       look="primary"
-      icon={icon}
-      text={text}
-      title="Retry the task"
-      command={retryCommand(id)}
-      ask={props.acting.delegate === undefined ? undefined : RETRY_ASK}
+      icon={<RecordIcon name="play" />}
+      text={stage === undefined ? "Retry" : `Retry from ${stage}`}
+      cancelled={status === "cancelled"}
     />
   );
 }

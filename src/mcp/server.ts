@@ -1,6 +1,6 @@
 /**
  * The MCP server (`ofs mcp`): lets the user's own coding agent start tasks in a factory and read
- * their state. Start and read only. It has no tool that answers a gate, cancels or retries a
+ * their state, and rename one. It has no tool that answers a gate, cancels or retries a
  * task, registers a factory or changes the machine config; a gate is answered only by the human,
  * with `ofs answer` in their own terminal. See docs/mcp.md.
  *
@@ -14,6 +14,11 @@ import type { Runtime } from "../runtime/runtime.js";
 import { packageVersion } from "../runtime/version.js";
 import type { AutoStartOptions } from "./autostart.js";
 import { errorText, isExpectedError } from "./errors.js";
+import {
+  renameSchema,
+  type RenameTaskResult,
+  renameTaskTool,
+} from "./rename-tool.js";
 import {
   getTaskLogTool,
   getTaskTool,
@@ -46,6 +51,9 @@ export const TOOL_DESCRIPTIONS = {
     "and what happens next. The factory is the one named by `factory`, else the one chosen by `cwd` (inside a factory folder, " +
     "or the factory that drives the git repository checked out at `cwd`); always pass your working directory as `cwd`. " +
     "If no runner is running, one is started in the background unless the machine config turns that off; the result says which.",
+  rename_task:
+    "Change the name of a task, the label people see, in any state of the task; an empty name takes it away. It changes nothing " +
+    "the task does, and neither its ticket nor its branch.",
   get_task:
     "Read one task: status and what it means, position (scope, phase, stage), the open gate if any (question, what was presented, " +
     "allowed answers, and the command the human runs), accepted outputs so far, the failure reason, and the cost the agents reported. Read only.",
@@ -68,7 +76,9 @@ export interface McpServerOptions {
   log?: (line: string) => void;
 }
 
-function ok(value: ToolResult): CallToolResult {
+type Answer = ToolResult | RenameTaskResult;
+
+function ok(value: Answer): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(value) }] };
 }
 
@@ -88,7 +98,7 @@ export function createMcpServer(options: McpServerOptions): McpServer {
 
   const call = async (
     name: ToolName,
-    fn: () => ToolResult | Promise<ToolResult>,
+    fn: () => Answer | Promise<Answer>,
   ): Promise<CallToolResult> => {
     try {
       return ok(await fn());
@@ -131,6 +141,20 @@ export function createMcpServer(options: McpServerOptions): McpServer {
       },
     },
     (args) => call("start_task", () => startTaskTool(ctx, args)),
+  );
+  server.registerTool(
+    "rename_task",
+    {
+      description: TOOL_DESCRIPTIONS.rename_task,
+      inputSchema: renameSchema,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    (args) => call("rename_task", () => renameTaskTool(ctx, args)),
   );
   server.registerTool(
     "get_task",

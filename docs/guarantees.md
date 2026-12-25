@@ -384,7 +384,7 @@ runner was stopped, starts at the next. Later landings on the broken branch give
 once it was mended and breaks again, that is another key and another task. For a guarantee with
 `pin: base` each commit that makes it worse than its tolerance allows is a breakage of its own, and
 is listed until the number is back at the pin it broke. No second task starts when the first ends
-without mending: `ofs retry` goes on with a failed one, and after a cancelled or completed one a
+without mending: `ofs retry` goes on with a failed or cancelled one, and after a completed one a
 person starts another.
 
 **The mend is held against the commit before the breakage.** The task starts from a commit that

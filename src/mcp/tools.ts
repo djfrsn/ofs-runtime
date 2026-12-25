@@ -1,7 +1,7 @@
 /**
- * The MCP tools: start a task and read state. Nothing here answers a gate, cancels or retries a
- * task, registers a factory or changes the machine config; those act for the human and are
- * only in the CLI (`src/runtime/human.ts`), which this module does not import.
+ * The MCP tools but `rename_task` (`rename-tool.ts`): start a task and read state. None answers a
+ * gate, cancels or retries a task, registers a factory or changes the machine config; those act for
+ * the human and are only in the CLI (`src/runtime/human.ts`), which this module does not import.
  */
 import { z } from "zod";
 import { taskTicket } from "../deliver/state.js";
@@ -76,7 +76,7 @@ function repoText(r: RepoRef): string {
 // Schemas
 // ---------------------------------------------------------------------------
 
-const taskId = z
+export const taskId = z
   .string()
   .min(1)
   .describe(
@@ -123,7 +123,7 @@ export const schemas = {
       .array(z.string().min(1))
       .optional()
       .describe(
-        "The acceptance criteria of the request, one statement per entry, when the user gives them or the factory requires them (x-ofs.request.criteria: required): what must be true when the work is done, best written as given/when/then. They are recorded with the task as AC1, AC2, ... in this order, given to the implementing stages, and validated one by one by a review.",
+        "The acceptance criteria of the request, one statement per entry, when the user gives them or the factory requires them (x-ofs.request.criteria: required): what must be true when the work is done. Best written as outcomes someone can observe (given/when/then), not as instructions, which go in the request. They are recorded with the task as AC1, AC2, ... in this order, given to the implementing stages, and validated one by one by a review.",
       ),
     name: z
       .string()

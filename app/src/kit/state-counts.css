@@ -1,4 +1,5 @@
 @import "./kit.css";
+@import "../styles/tokens/parts/state-counts.css";
 
 /*
  * One line as high as its face makes it. Each count has the same room on both sides and a quiet
@@ -10,8 +11,15 @@
   flex-wrap: wrap;
   margin: 0 0 0 calc(-1 * var(--ofs-size-fact-gap));
   padding: 0;
-  /* A count that begins a further line has no line before it either. */
-  clip-path: inset(0 0 0 var(--ofs-size-fact-gap));
+  /*
+   * A count that begins a further line has no line before it either. Only that line is cut: the
+   * focus ring of a count reaches past the others.
+   */
+  clip-path: inset(
+    calc(-1 * var(--ofs-space-3)) calc(-1 * var(--ofs-space-2))
+      calc(-1 * var(--ofs-space-3))
+      calc(var(--ofs-size-fact-gap) - var(--ofs-space-2))
+  );
   color: var(--ofs-ink-500);
   font: var(--ofs-text-secondary);
   font-variant-numeric: var(--ofs-numeric-in-place);
@@ -23,11 +31,51 @@
 .ofs-counts-one {
   display: inline-flex;
   min-width: 0;
+  min-height: var(--ofs-size-count-line);
   align-items: center;
   padding: 0 var(--ofs-size-fact-gap);
   border-inline-start: var(--ofs-border-width) solid var(--ofs-line-row);
-  gap: var(--ofs-size-count-gap);
   white-space: nowrap;
+}
+
+/* As high as a hand needs, and for what stands around it no higher than its line. */
+.ofs-counts-in {
+  display: inline-flex;
+  min-width: var(--ofs-size-hit);
+  min-height: var(--ofs-size-hit);
+  box-sizing: border-box;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-sm);
+  margin: calc(-1 * var(--ofs-space-2)) 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: inherit;
+  gap: var(--ofs-size-count-gap);
+  text-decoration: none;
+}
+
+.ofs-counts-label {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: var(--ofs-space-1);
+  transition: text-decoration-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+a.ofs-counts-in:is(:hover, [data-force="hover"] *) > .ofs-counts-label {
+  text-decoration-color: currentcolor;
+}
+
+/* Pressed is instant: it does not wait for the line of the hover. */
+a.ofs-counts-in:is(:active, [data-force="pressed"] *) {
+  color: var(--ofs-ink-900);
+}
+
+a.ofs-counts-in:is(:active, [data-force="pressed"] *) > .ofs-counts-label {
+  text-decoration-color: currentcolor;
+  transition: none;
 }
 
 .ofs-counts-one:first-child {
@@ -53,8 +101,8 @@
 }
 
 /* A state that nothing counts yet. */
-.ofs-counts-one[data-off="true"],
-.ofs-counts-one[data-off="true"] > .ofs-counts-count {
+.ofs-counts-in[aria-disabled="true"],
+.ofs-counts-in[aria-disabled="true"] > .ofs-counts-count {
   color: var(--ofs-ink-disabled);
 }
 

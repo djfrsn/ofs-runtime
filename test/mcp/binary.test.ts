@@ -53,6 +53,7 @@ describe("ofs mcp (built binary, stdio)", () => {
         "list_factories",
         "list_gates",
         "list_tasks",
+        "rename_task",
         "start_task",
       ]);
       const result = CallToolResultSchema.parse(

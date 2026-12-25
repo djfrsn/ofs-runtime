@@ -11,7 +11,7 @@
  */
 import { join } from "node:path";
 import { type Merged, mergeEach } from "../deliver/merge-tree.js";
-import { taskLabels } from "../deliver/state.js";
+import { LABEL_LOG_TYPES, taskLabels } from "../deliver/state.js";
 import { type Git, SHA } from "../deliver/sync-git.js";
 import type { PreparedRepo } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
@@ -149,7 +149,7 @@ function openPlaces(store: Store): OpenPlaces {
   const places: Place[] = [];
   for (const task of store.listTasks().filter(isOpen)) {
     const events = store.eventsOf(task.id, [
-      "task.created",
+      ...LABEL_LOG_TYPES,
       "workspace.prepared",
       "deliver.pull_request",
       "deliver.synced",
