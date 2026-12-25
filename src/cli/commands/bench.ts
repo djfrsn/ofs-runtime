@@ -19,7 +19,7 @@ export function createBenchCommand(deps?: MeasureDeps): CliCommand {
       const bench = program
         .command("bench")
         .description(
-          "Run a benchmark suite: every configuration x task x trial in clean worktrees; outcomes from code checks",
+          "Run a benchmark suite: every configuration x task x trial in a fresh copy; outcomes from code checks",
         )
         .argument("<suite>", "suite slug or name")
         .option(
@@ -35,7 +35,10 @@ export function createBenchCommand(deps?: MeasureDeps): CliCommand {
           "--out <file.md>",
           "also write the Markdown report to this file",
         )
-        .option("--keep-workspaces", "keep the trial worktrees for inspection")
+        .option(
+          "--keep-workspaces",
+          "keep the copies each trial worked in, for inspection",
+        )
         .option(
           "--factory <name-or-dir>",
           "the factory (default: the factory of the current directory)",

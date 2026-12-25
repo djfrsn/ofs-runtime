@@ -204,7 +204,21 @@ export function checkAutomationXOfs(
   return validateXOfs("poll", value["poll"], file, pointer("", KEY, "poll"));
 }
 
-/** `x-ofs` in a benchmark task file (outcome checks, scripted gate answers). */
+/** `x-ofs` in a benchmark suite's `suite.yaml` (the time limit of a trial). */
+export function checkBenchmarkSuiteXOfs(
+  data: JsonObject,
+  file: string,
+): Diagnostic[] {
+  const value = data[KEY];
+  if (value === undefined) return [];
+  const at = pointer("", KEY);
+  return [
+    ...validateXOfs("benchmarkSuite", value, file, at),
+    ...refuseFinally(value, "a benchmark suite", file, at),
+  ];
+}
+
+/** `x-ofs` in a benchmark task file (outcome checks, exam files, names, scripted gate answers). */
 export function checkBenchmarkTaskXOfs(
   data: JsonObject,
   file: string,

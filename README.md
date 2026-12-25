@@ -441,9 +441,10 @@ Try it with [`examples/review-factory`](examples/review-factory), and the postin
   `unvalidated` until you have compared the judge with labels a person wrote
   (`ofs score agreement`).
 - **Benchmarks** (`ofs bench`) run each configuration (for example two models) on tasks pinned to
-  commit SHAs, each trial in a clean worktree. The outcome comes from check commands; the judge's
-  opinion is reported separately. A configuration the provider refused (an unusable model id, for
-  example) is reported as not run with the reason instead of as failed tasks.
+  commit SHAs, each trial in a repository of its own that holds nothing later. The outcome comes
+  from check commands, run on the agent's change in a fresh copy; the judge's opinion is reported
+  separately. A configuration the provider refused (an unusable model id, for example) is reported
+  as not run with the reason instead of as failed tasks.
   [`examples/bench`](examples/bench) is a small reproducible fixture.
 
 Details: [`docs/measure.md`](docs/measure.md). A real comparison of four agent and model

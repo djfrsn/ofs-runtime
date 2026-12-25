@@ -71,7 +71,7 @@ async function withFactory(
   }
 }
 
-/** Runs a benchmark suite: every configuration x task x trial in clean worktrees. */
+/** Runs a benchmark suite: every configuration x task x trial in a fresh copy. */
 export async function benchRunAction(
   context: CliContext,
   deps: MeasureDeps | undefined,
@@ -95,8 +95,8 @@ export async function benchRunAction(
         factory: f.factory,
         suite,
         store,
-        driverFor: (c) =>
-          f.createDriver({ kind: "trial", configuration: c.name }),
+        driverFor: ({ name }, hiddenFiles) =>
+          f.createDriver({ kind: "trial", configuration: name, hiddenFiles }),
         judgeDriver: judge,
         checkouts: f.checkouts,
         trials,
@@ -111,6 +111,7 @@ export async function benchRunAction(
       // The runtime's environment is the parent of the cleaned one, never an extra that
       // would win over it (decision 239).
       if (f.commands) run.commands = f.commands;
+      if (f.trialIsolation) run.isolation = f.trialIsolation;
       if (opts.keepWorkspaces) run.keepWorkspaces = true;
       const { report, files } = await runBenchmark(run);
       print(io, report, opts);

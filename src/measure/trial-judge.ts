@@ -16,7 +16,6 @@ import {
 import type { JudgeResult, TrialRecord } from "./report.js";
 import { judgeWorker, type ScorerLabel } from "./scorers.js";
 import type { BenchSuite, BenchTask } from "./suite.js";
-import type { TrialWorkspace } from "./trial-workspace.js";
 
 /** The correctness judge of a benchmark trial: did the change meet the task's success criteria? */
 
@@ -60,7 +59,8 @@ function lastReply(store: Store, taskId: string): string {
 /** The built-in correctness judge of one trial that did work: never validated, reported apart from the checks. */
 export async function judgeCorrectness(
   ctx: CorrectnessContext,
-  workspace: TrialWorkspace,
+  /** The agent's change, as a diff. */
+  diff: string,
   taskId: string,
   record: TrialRecord,
   result: Json,
@@ -100,7 +100,7 @@ export async function judgeCorrectness(
     "",
     "### Change against the starting commit",
     "```diff",
-    await workspace.diff(),
+    diff,
     "```",
     "### Result the agent returned",
     "```json",

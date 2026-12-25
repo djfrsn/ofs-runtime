@@ -59,7 +59,7 @@ function ruleMatches(
   if (rule.kinds && !rule.kinds.includes(query.kind)) return false;
   if (rule.location && rule.location !== location) return false;
   if (!commandOrToolMatches(rule, query)) return false;
-  if (rule.under && !namesUnder(query, rule.under)) return false;
+  if (rule.under && !namesUnder(query, rule.under, rule.except)) return false;
   return pathsMatch(rule, query);
 }
 

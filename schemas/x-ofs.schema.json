@@ -1198,6 +1198,17 @@
         }
       ]
     },
+    "benchmarkSuite": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "x-ofs in a benchmark suite's manifest (benchmarks/<suite>/suite.yaml).",
+      "properties": {
+        "timeLimitSeconds": {
+          "$ref": "#/$defs/positiveInteger",
+          "description": "How long the agent of one trial may work (default 3600). A trial that runs out of time is graded as failed. The factory's setup, the checks and the judge are not in it."
+        }
+      }
+    },
     "benchmarkTask": {
       "type": "object",
       "additionalProperties": false,
@@ -1208,7 +1219,20 @@
           "items": {
             "$ref": "#/$defs/check"
           },
-          "description": "Commands the runtime runs in the trial workspace after the run. Their exit codes decide the outcome (pass when all exit 0). Without checks the outcome is judge-only."
+          "description": "Commands the runtime runs on the agent's change, in a fresh copy of the starting commit, after the agent ended. Their exit codes decide the outcome (pass when all exit 0). Without checks the outcome is judge-only."
+        },
+        "examFiles": {
+          "type": "string",
+          "pattern": "^(?!/)(?!(?:.*/)?\\.\\.?(?:/|$))[^\\\\:]+$",
+          "description": "A folder of the suite (relative to benchmarks/<suite>/) with files the checks need and the agent is not shown, laid out as in the folder the checks run in. They are put in place after the agent's change, over whatever it did to them."
+        },
+        "names": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "description": "The names the task's tests use (functions, commands, files, formats). Every configuration's agent gets the list with the request."
         },
         "gateAnswers": {
           "type": "object",

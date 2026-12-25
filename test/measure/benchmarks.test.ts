@@ -359,7 +359,7 @@ describe("benchmark set-up", () => {
     bench.close();
   });
 
-  it("keeps the trial worktree when asked", async () => {
+  it("keeps both copies of a trial when asked, and none is a worktree of the checkout", async () => {
     const factory = await loadBenchFactory();
     const bench = openBenchStore(factory);
     const { report } = await runBenchmark({
@@ -374,20 +374,15 @@ describe("benchmark set-up", () => {
       checkouts: { [FIXTURE_KEY]: repo.dir },
     });
     expect(trial(report, "sonnet", "fix-median").outcome).toBe("pass");
-    expect(worktrees(repo.dir)).toHaveLength(2);
+    const kept = join(bench.paths.dir, "trials", report.runId, "trial-1");
+    for (const copy of ["agent", "exam"])
+      expect(
+        existsSync(join(kept, copy, "ofs-bench-fixture", ".git", "HEAD")),
+        copy,
+      ).toBe(true);
+    expect(worktrees(repo.dir)).toHaveLength(1);
     expect(existsSync(`${bench.paths.dir}/runs`)).toBe(false);
     bench.close();
-    // Tidy the checkout for the other tests.
-    execFileSync(
-      "git",
-      [
-        "worktree",
-        "remove",
-        "--force",
-        defined(worktrees(repo.dir)[1]).slice("worktree ".length),
-      ],
-      { cwd: repo.dir },
-    );
   });
 });
 
@@ -425,8 +420,10 @@ describe("trial repository state", () => {
       git("add", "extra");
       expect(await workspace.finalState()).toEqual(state(commit, true));
       git("rm", "-q", "-f", "extra");
-      const next = defined(repo.shas["add-word-count"]);
-      git("checkout", "--detach", "-q", next);
+      git("config", "user.name", "t");
+      git("config", "user.email", "t@localhost");
+      git("commit", "-q", "--allow-empty", "-m", "work");
+      const next = git("rev-parse", "HEAD");
       expect(await workspace.finalState()).toEqual(state(next, true));
       // HEAD is readable even when status fails on a damaged private index.
       const index = join(home.home, "broken-index");
@@ -438,7 +435,7 @@ describe("trial repository state", () => {
         vi.unstubAllEnvs();
       }
     } finally {
-      await workspace.remove();
+      workspace.remove();
     }
     expect(await workspace.finalState()).toEqual(state(null, false));
   });

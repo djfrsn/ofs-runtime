@@ -9,12 +9,14 @@ import { join } from "node:path";
 import type { FactoryPaths } from "../exec/home.js";
 import { benchRunDir } from "./paths.js";
 import type { BenchTarget, WorkerOverride } from "./suite.js";
+import type { TrialFacts } from "./trial-facts.js";
 import type { FinalRepoState } from "./trial-workspace.js";
 
 /** Benchmark reports: the record of every trial and a comparison of the configurations. */
 
 /**
- * - `pass` / `fail`: the task's code checks (exit codes) decided.
+ * - `pass` / `fail`: the task's code checks (exit codes) decided. Also a `fail`: a trial stopped at
+ *   its time limit, and one whose change the factory's setup does not succeed on.
  * - `judge-only`: the task has no code checks; only the (unvalidated) judge verdict exists.
  * - `needs_human`: a gate opened that the task file has no scripted answer for.
  * - `error`: the trial could not be set up, the run broke (driver error, ...), or the agent
@@ -75,7 +77,7 @@ export interface UsageTotals {
   costUsd?: number;
 }
 
-export interface TrialRecord {
+export interface TrialRecord extends TrialFacts {
   configuration: string;
   task: string;
   /** 1-based. */
@@ -93,7 +95,7 @@ export interface TrialRecord {
   runStatus?: string;
   checks: CheckResult[];
   judge: JudgeResult;
-  /** The agent run only (not the checks or the judge). */
+  /** The agent run only (not the setup, the checks or the judge). */
   durationMs?: number;
   /** Agent turns (judge turns excluded). */
   turns: number;
@@ -119,7 +121,7 @@ export interface ConfigurationSummary {
   notRun: number;
   /** Set when no trial of this configuration ran and at least one was an error: why it did not run. */
   notRunReason?: string;
-  /** pass / (pass + fail): trials decided by code checks only. Null when none was. */
+  /** pass / (pass + fail), so without the trials that never started. Null when there is neither. */
   codePassRate: number | null;
   /** Judge verdicts: passed of judged. Unvalidated. */
   judge: {
@@ -357,8 +359,30 @@ function trialCost(t: TrialRecord): string {
   return t.usage.costUsd !== undefined ? t.usage.costUsd.toFixed(4) : "n/a";
 }
 
+/** The setup in the agent's copy: its time, or `-` where none ran. */
+function setupText(t: TrialRecord): string {
+  return t.setup?.durationMs === undefined ? "-" : seconds(t.setup.durationMs);
+}
+
+/** What a reader of the outcome has to know beside it. */
+function notesText(t: TrialRecord): string {
+  const notes: string[] = [];
+  if (t.timedOut === true) notes.push(t.reason ?? "out of time");
+  if (t.exam?.touched !== undefined)
+    notes.push(
+      `the change touched files of the exam, whose own version counted: ${t.exam.touched.join(", ")}`,
+    );
+  for (const { step } of t.setup?.passedOver ?? [])
+    notes.push(`setup step ${step} failed and was passed over`);
+  if (t.ownPages !== undefined)
+    notes.push(
+      `the agent opened the repository's own pages: ${t.ownPages.join(", ")}`,
+    );
+  return notes.join("; ") || "-";
+}
+
 function trialRow(t: TrialRecord): string {
-  return `| ${cell(t.configuration)} | ${t.trial} | ${cell(outcomeText(t))} | ${cell(checksText(t))} | ${cell(judgeText(t))} | ${t.ran ? seconds(t.durationMs) : "-"} | ${usageText(t)} | ${trialCost(t)} |`;
+  return `| ${cell(t.configuration)} | ${t.trial} | ${cell(outcomeText(t))} | ${cell(checksText(t))} | ${cell(judgeText(t))} | ${t.ran ? seconds(t.durationMs) : "-"} | ${usageText(t)} | ${trialCost(t)} | ${setupText(t)} | ${cell(notesText(t))} |`;
 }
 
 function taskLines(
@@ -372,8 +396,8 @@ function taskLines(
       "",
     );
   lines.push(
-    "| Configuration | Trial | Outcome | Checks | Judge | Duration | Tokens in / out | Cost (USD) |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Configuration | Trial | Outcome | Checks | Judge | Duration | Tokens in / out | Cost (USD) | Setup | Notes |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...trials.filter((x) => x.task === task.slug).map(trialRow),
     "",
   );

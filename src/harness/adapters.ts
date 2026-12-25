@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { z } from "zod";
 import type { Diagnostic, JsonObject } from "../model/types.js";
+import type { AdapterLaunch } from "./launch.js";
 import { DEFAULT_BILLING_KEYS, HARNESS_LIST_VARIABLE } from "./env.js";
 import type { SavedOutputLayout } from "./permissions-saved.js";
 
@@ -54,6 +55,8 @@ export interface AdapterConfig {
   /** Executable. Resolved through `PATH` unless absolute. */
   command: string;
   args: string[];
+  /** How its processes are started, for the agents of a benchmark trial (`sandbox.ts`). Set by the runtime. */
+  launch?: AdapterLaunch;
   /** Extra environment variables for the adapter process (values are never logged). */
   env: Record<string, string>;
   /**

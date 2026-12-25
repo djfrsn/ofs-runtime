@@ -139,8 +139,10 @@ const CONFIGURATION_REASON =
 /**
  * Turns the trials of a configuration that never ran into errors that did not run, so they stay
  * out of the pass rates. A configuration where one trial did real work keeps its failures.
+ * Gives the trials it changed.
  */
-export function markNotRun(records: TrialRecord[]): void {
+export function markNotRun(records: TrialRecord[]): TrialRecord[] {
+  const changed: TrialRecord[] = [];
   const names = unique(records.map((r) => r.configuration));
   for (const name of names) {
     // Trials whose run finished and whose turns were counted; a trial already marked here or in
@@ -153,12 +155,17 @@ export function markNotRun(records: TrialRecord[]): void {
       (r) => didNothing(r.work) && atOnce(r.work),
     );
     for (const record of measured) {
+      // Stopped at its time limit: that is why it failed, whatever its turns did.
+      if (record.timedOut === true) continue;
       const reason =
         providerError(record.work) ??
         (configurationFailed ? CONFIGURATION_REASON : undefined);
-      if (reason !== undefined) recordNotRun(record, reason);
+      if (reason === undefined) continue;
+      recordNotRun(record, reason);
+      changed.push(record);
     }
   }
+  return changed;
 }
 
 /** Records a trial that ran but measured nothing as an error that did not run. */

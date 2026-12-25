@@ -17,6 +17,7 @@ import type {
   EffectiveFactory,
   SessionTable,
 } from "../model/types.js";
+import type { AdapterLaunch } from "../harness/launch.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import type { SourceRead } from "../registry/factory-source.js";
 import type { GitWorktreeWorkspaces } from "../registry/worktrees.js";
@@ -84,6 +85,16 @@ export interface FactoryRuntimeParts {
   workspaces: GitWorktreeWorkspaces;
 }
 
+/** How the agents of a driver are kept from folders of the machine. */
+export interface DriverApart {
+  /** Folders whose files they are refused, whatever the policy allows. */
+  keepOut: readonly string[];
+  /** Folders inside those that they are not refused. */
+  except?: readonly string[];
+  /** How their processes are started. */
+  launch?: AdapterLaunch;
+}
+
 /** A registered factory, validated and ready to run tasks. */
 export class FactoryRuntime {
   private readonly listeners = new Set<(info: StepInfo) => void>();
@@ -91,9 +102,10 @@ export class FactoryRuntime {
   /**
    * Builds another agent driver with this factory's adapters and permission policy, on the given
    * session table (scorers and benchmarks use their own, so they never touch the factory's
-   * sessions). The caller closes it. Set by the runtime.
+   * sessions). The caller closes it. Set by the runtime. `apart`: what the agents of a
+   * benchmark trial are kept from.
    */
-  createDriver?: (sessions: SessionTable) => AgentDriver;
+  createDriver?: (sessions: SessionTable, apart?: DriverApart) => AgentDriver;
   readonly entry: RegisteredFactory;
   readonly effective: EffectiveFactory;
   readonly store: Store;

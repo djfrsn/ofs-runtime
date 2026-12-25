@@ -40,6 +40,8 @@ export interface PermissionRule {
    * Used by the default policy for `$OFS_HOME`; not accepted in an override.
    */
   under?: string[] | undefined;
+  /** Folders inside those of `under` that the rule leaves alone; not accepted in an override either. */
+  except?: string[] | undefined;
   /**
    * The rule reads the whole command line, the text in it too (`permissions-text.ts`). Used by the
    * default policy for the runtime's home and the variables that name it, which a script in any

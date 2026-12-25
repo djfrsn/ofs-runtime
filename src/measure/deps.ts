@@ -2,6 +2,7 @@ import type { AgentDriver, EffectiveFactory } from "../model/types.js";
 import type { Actor } from "../exec/actor.js";
 import type { CommandEnvRule } from "../exec/command-env.js";
 import type { Store } from "../exec/store.js";
+import type { TrialIsolation } from "./trial-facts.js";
 import type { JudgeCandidate } from "./judge-model.js";
 
 /**
@@ -13,7 +14,12 @@ type DriverPurpose =
   /** Scorer judges and the benchmark correctness judge. */
   | { kind: "judge" }
   /** The agents of one benchmark configuration. */
-  | { kind: "trial"; configuration: string };
+  | {
+      kind: "trial";
+      configuration: string;
+      /** A task of the suite has files its agents must not be able to read. */
+      hiddenFiles: boolean;
+    };
 
 export interface MeasureFactory {
   factory: EffectiveFactory;
@@ -21,6 +27,8 @@ export interface MeasureFactory {
   store: Store;
   /** A new driver (for example `AcpAgentDriver` with the machine's adapters and permission policy). The caller closes it. */
   createDriver(purpose: DriverPurpose): AgentDriver;
+  /** How the agents of a suite with hidden files are kept from them. Absent: such a suite starts none. */
+  trialIsolation?(): TrialIsolation;
   /** `owner/name` -> absolute path of the local checkout, from the machine config. */
   checkouts: Readonly<Record<string, string>>;
   /** Harness type that `model: <id>` selects. Default `claude-code`. */

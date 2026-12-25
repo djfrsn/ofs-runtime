@@ -1,50 +1,43 @@
-import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { promisify } from "node:util";
+import { basename, dirname, join } from "node:path";
 import { describeError } from "../harness/errors.js";
 import type {
   PreparedWorkspace,
   WorkspaceProvider,
 } from "../exec/workspace.js";
 import type { StartingRef } from "./suite.js";
+import { git, gitOk } from "./trial-git.js";
 
 /**
- * A clean workspace for one benchmark trial, made from `startingRepoRefs`: a detached git worktree
- * at the pinned commit, created from the local checkout mapped for the repository. One ref: the
- * worktree is the workspace. Several: one worktree per repository in a folder named after it. No
- * refs: an empty directory.
+ * One copy of what a benchmark trial starts from, made from `startingRepoRefs`: a folder with a
+ * repository of its own for each of them, named after it, as a real task's workspace folder has.
+ * A trial has two: the one its agent works in, and the one its change is graded in.
+ *
+ * Each repository holds the history up to the pinned commit and nothing else: no branch, tag, note
+ * or remote, and no object store shared with the checkout it was made from. One ref: the work is
+ * done in that repository. Several: in the folder that holds them. No refs: in the empty folder.
  */
-
-const run = promisify(execFile);
 
 /** A setup problem of one trial (unmapped repository, missing commit, ...): the trial does not run. */
 export class TrialSetupError extends Error {}
 
-async function git(cwd: string, args: string[]): Promise<string> {
-  const { stdout } = await run("git", args, {
-    cwd,
-    maxBuffer: 32 * 1024 * 1024,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-  });
-  return stdout;
-}
-
-async function gitOk(cwd: string, args: string[]): Promise<boolean> {
-  try {
-    await git(cwd, args);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export interface TrialRepo {
+interface TrialRepo {
   ref: StartingRef;
-  /** The local checkout the worktree was made from. */
+  /** The local checkout the copy was made from. */
   checkout: string;
-  /** The worktree. */
+  /** The copy. */
   dir: string;
+}
+
+/** One folder of a copy whose change is measured (`trial-change.ts`). */
+export interface TrialPart {
+  /** The folder's name: also the name of its patch. */
+  name: string;
+  /** `owner/name`, for a reader. */
+  key: string;
+  dir: string;
+  /** What it started from; absent for a folder that started empty and is no repository. */
+  start?: { checkout: string; commit: string };
 }
 
 export interface FinalRepoState {
@@ -56,86 +49,97 @@ export interface FinalRepoState {
   changed: boolean;
 }
 
+/** The checkout of `ref` on this machine, checked to be a repository that holds the commit. */
+async function checkoutOf(
+  ref: StartingRef,
+  checkouts: Readonly<Record<string, string>>,
+): Promise<string> {
+  const checkout = checkouts[ref.key];
+  if (checkout === undefined)
+    throw new TrialSetupError(
+      `repository ${ref.key} is not mapped to a local checkout`,
+    );
+  if (!existsSync(checkout) || !statSync(checkout).isDirectory())
+    throw new TrialSetupError(`the checkout of ${ref.key} is not a directory`);
+  if (!(await gitOk(checkout, ["rev-parse", "--git-dir"])))
+    throw new TrialSetupError(
+      `the checkout of ${ref.key} is not a git repository`,
+    );
+  if (!(await gitOk(checkout, ["cat-file", "-e", `${ref.commit}^{commit}`])))
+    throw new TrialSetupError(
+      `commit ${ref.commit} of ${ref.key} is not in its local checkout (fetch it first)`,
+    );
+  return checkout;
+}
+
+/** A new repository in `dir` with what `commit` can reach, checked out there and on no branch. */
+async function copyRepository(
+  checkout: string,
+  commit: string,
+  dir: string,
+): Promise<void> {
+  // An empty template: a machine's own may bring hooks.
+  await git(dirname(dir), [
+    "init",
+    "--quiet",
+    "--template=",
+    "--object-format=sha1",
+    dir,
+  ]);
+  // A fetch copies the objects the commit reaches, where a local clone would link or share the
+  // whole store. It leaves no `FETCH_HEAD`, which would name the checkout.
+  await git(dir, [
+    "fetch",
+    "--quiet",
+    "--no-tags",
+    "--no-write-fetch-head",
+    "--update-shallow",
+    "--upload-pack=git -c uploadpack.allowAnySHA1InWant=true upload-pack",
+    checkout,
+    commit,
+  ]);
+  await git(dir, ["checkout", "--quiet", "--detach", commit]);
+}
+
 export class TrialWorkspace implements WorkspaceProvider {
+  /** The folder of the copy: where the factory's setup steps run, as in a task's workspace folder. */
+  readonly dir: string;
+  /** Where the agent and the checks work. */
   readonly cwd: string;
   readonly repos: TrialRepo[];
 
-  private constructor(cwd: string, repos: TrialRepo[]) {
-    this.cwd = cwd;
+  private constructor(dir: string, repos: TrialRepo[]) {
+    this.dir = dir;
     this.repos = repos;
+    const [only] = repos;
+    this.cwd = repos.length === 1 && only !== undefined ? only.dir : dir;
   }
 
-  /** Checks the checkout map and the commits, then creates the worktrees in `dir` (which must not exist). */
+  /** Checks the checkout map and the commits, then makes the copy in `dir` (which must not exist). */
   static async create(
     dir: string,
     refs: readonly StartingRef[],
     checkouts: Readonly<Record<string, string>>,
   ): Promise<TrialWorkspace> {
-    const plans: Array<{ ref: StartingRef; checkout: string }> = [];
+    const names = new Set<string>();
+    const repos: TrialRepo[] = [];
     for (const ref of refs) {
-      const checkout = checkouts[ref.key];
-      if (checkout === undefined)
-        throw new TrialSetupError(
-          `repository ${ref.key} is not mapped to a local checkout`,
-        );
-      if (!existsSync(checkout) || !statSync(checkout).isDirectory()) {
-        throw new TrialSetupError(
-          `the checkout of ${ref.key} is not a directory`,
-        );
-      }
-      if (!(await gitOk(checkout, ["rev-parse", "--git-dir"])))
-        throw new TrialSetupError(
-          `the checkout of ${ref.key} is not a git repository`,
-        );
-      if (
-        !(await gitOk(checkout, ["cat-file", "-e", `${ref.commit}^{commit}`]))
-      ) {
-        throw new TrialSetupError(
-          `commit ${ref.commit} of ${ref.key} is not in its local checkout (fetch it first)`,
-        );
-      }
-      plans.push({ ref, checkout });
+      const checkout = await checkoutOf(ref, checkouts);
+      const name = names.has(ref.name)
+        ? `${ref.owner.replace(/\//g, "-")}-${ref.name}`
+        : ref.name;
+      names.add(name);
+      repos.push({ ref, checkout, dir: join(dir, name) });
     }
     if (existsSync(dir))
       throw new TrialSetupError("the trial workspace already exists");
-    const repos: TrialRepo[] = [];
     const workspace = new TrialWorkspace(dir, repos);
     try {
-      if (plans.length === 0) {
-        mkdirSync(dir, { recursive: true });
-      } else if (plans.length === 1 && plans[0] !== undefined) {
-        const plan = plans[0];
-        await git(plan.checkout, [
-          "worktree",
-          "add",
-          "--detach",
-          "--quiet",
-          dir,
-          plan.ref.commit,
-        ]);
-        repos.push({ ...plan, dir });
-      } else {
-        mkdirSync(dir, { recursive: true });
-        const names = new Set<string>();
-        for (const plan of plans) {
-          let name = plan.ref.name;
-          if (names.has(name))
-            name = `${plan.ref.owner.replace(/\//g, "-")}-${plan.ref.name}`;
-          names.add(name);
-          const target = join(dir, name);
-          await git(plan.checkout, [
-            "worktree",
-            "add",
-            "--detach",
-            "--quiet",
-            target,
-            plan.ref.commit,
-          ]);
-          repos.push({ ...plan, dir: target });
-        }
-      }
+      mkdirSync(dir, { recursive: true });
+      for (const repo of repos)
+        await copyRepository(repo.checkout, repo.ref.commit, repo.dir);
     } catch (error) {
-      await workspace.remove();
+      workspace.remove();
       throw new TrialSetupError(
         `could not create the trial workspace: ${describeError(error).split("\n")[0] ?? ""}`,
       );
@@ -159,43 +163,21 @@ export class TrialWorkspace implements WorkspaceProvider {
     return out;
   }
 
-  /** The change against the starting commits, new files included (for the judge). */
-  async diff(maxChars = 40_000): Promise<string> {
-    const parts: string[] = [];
-    for (const r of this.repos) {
-      try {
-        await git(r.dir, ["add", "--all", "--intent-to-add"]);
-        const diff = await git(r.dir, [
-          "-c",
-          "core.quotepath=off",
-          "diff",
-          "--no-color",
-          "--no-ext-diff",
-          r.ref.commit,
-        ]);
-        parts.push(
-          `# ${r.ref.key}\n${diff.trim() === "" ? "(no changes)" : diff}`,
-        );
-      } catch (error) {
-        parts.push(
-          `# ${r.ref.key}\n(diff unavailable: ${describeError(error).split("\n")[0] ?? ""})`,
-        );
-      }
-    }
-    const text = parts.join("\n");
-    return text.length > maxChars
-      ? `${text.slice(0, maxChars)}\n[... diff cut at ${maxChars} characters ...]`
-      : text;
+  /** The folders whose change the trial is measured by: each repository, or the one empty folder. */
+  parts(): TrialPart[] {
+    if (this.repos.length === 0)
+      return [{ name: "workspace", key: "workspace", dir: this.cwd }];
+    return this.repos.map(({ ref, checkout, dir }) => ({
+      name: basename(dir),
+      key: ref.key,
+      dir,
+      start: { checkout, commit: ref.commit },
+    }));
   }
 
-  /** Removes the worktrees from their checkouts and deletes the directory. */
-  async remove(): Promise<void> {
-    for (const r of this.repos) {
-      await gitOk(r.checkout, ["worktree", "remove", "--force", r.dir]);
-    }
-    rmSync(this.cwd, { recursive: true, force: true });
-    for (const checkout of new Set(this.repos.map((r) => r.checkout)))
-      await gitOk(checkout, ["worktree", "prune"]);
+  /** Deletes the copy. */
+  remove(): void {
+    rmSync(this.dir, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 

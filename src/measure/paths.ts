@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 import type { EffectiveFactory } from "../model/types.js";
 import { factoryPaths, type FactoryPaths } from "../exec/home.js";
 import { areaPaths, Store, type StoreOptions } from "../exec/store.js";
@@ -9,8 +9,9 @@ import { areaPaths, Store, type StoreOptions } from "../exec/store.js";
  *   factories/<id>/scorers/<slug>/agreement.json   human-label agreement of a scorer
  *   factories/<id>/scorers/<slug>/labels.json      a person's labels, given one at a time
  *   factories/<id>/bench/state.db                   benchmark trials (a store of their own)
- *   factories/<id>/bench/workspaces/<task>          trial workspaces (removed after each trial)
+ *   factories/<id>/bench/trials/<run-id>/trial-<n>  the two copies of a trial (removed after it)
  *   factories/<id>/bench/runs/<run-id>/report.json  a benchmark run's report (and report.md)
+ *   factories/<id>/bench/runs/<run-id>/trials/trial-<n>/  what each trial keeps
  */
 
 /** The store area that holds benchmark trials. */
@@ -57,6 +58,38 @@ export function benchPaths(
 export function benchRunDir(bench: FactoryPaths, runId: string): string {
   return join(bench.dir, "runs", safe(runId, "benchmark run id", RUN_ID));
 }
+
+/**
+ * Where a trial works. Not among the workspaces of the store's tasks: the permission policy lets an
+ * agent read those of other tasks, and one trial must not read another's.
+ */
+export function trialDir(
+  bench: FactoryPaths,
+  runId: string,
+  index: number,
+): string {
+  return join(
+    trialsFolder(bench),
+    safe(runId, "benchmark run id", RUN_ID),
+    trialName(index),
+  );
+}
+
+/** The folder of the copy that `cwd`, a folder in it, belongs to; `trials` holds every run's trials. */
+export function trialCopyOf(trials: string, cwd: string): string {
+  const [run = "", trial = "", copy = ""] = relative(trials, cwd).split(sep);
+  return run === ".." || copy === "" ? cwd : join(trials, run, trial, copy);
+}
+
+/** The folder of the trials' copies, of every run. */
+export const trialsFolder = (bench: FactoryPaths): string =>
+  join(bench.dir, "trials");
+
+/** What the files of the `index`th trial of a run are kept under, in the run's folder. */
+export const trialFolder = (index: number): string =>
+  `trials/${trialName(index)}`;
+
+const trialName = (index: number): string => `trial-${index}`;
 
 export function isBenchRunId(value: string): boolean {
   return RUN_ID.test(value);

@@ -4,6 +4,11 @@ import type { ForgeFetch } from "../identity/forge.js";
 import type { Identities } from "../identity/tokens.js";
 import { machineIdentities } from "../identity/machine.js";
 import type { MachineConfig } from "../registry/config.js";
+import type { AdapterConfig } from "../harness/adapters.js";
+import { keepingOut } from "../harness/factory-policy.js";
+import type { PermissionPolicy } from "../harness/permissions.js";
+import { launchedBy } from "../harness/sandbox.js";
+import type { DriverApart } from "./factory-runtime.js";
 import type { WorkTiming } from "./work-pool.js";
 
 export { factoryDefaults } from "../exec/config.js";
@@ -13,6 +18,21 @@ export { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 export { reviewPolicyFor } from "../review/policy.js";
 export { rolesReader } from "./live-roles.js";
 export { checkOnMachine } from "./machine-check.js";
+
+/** What a driver is built from, for agents that are kept from folders of the machine. */
+export function keptApart<
+  T extends {
+    adapters: Record<string, AdapterConfig>;
+    policy: PermissionPolicy;
+  },
+>(context: T, apart: DriverApart | undefined): T {
+  if (apart === undefined) return context;
+  return {
+    ...context,
+    adapters: launchedBy(context.adapters, apart.launch),
+    policy: keepingOut(context.policy, apart.keepOut, apart.except),
+  };
+}
 
 /** `limits.work` as the machine's config has it; `units` left out is one a core. */
 interface ConfiguredWork {

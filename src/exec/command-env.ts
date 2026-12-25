@@ -1,7 +1,7 @@
 /**
  * The environment of a command the runtime runs for a factory: a stage's `x-ofs.checks`, a gate's
  * `x-ofs.openIf`, a proof command (`src/proof/collect.ts`) and the checks of a benchmark task
- * (`src/measure/trial.ts`).
+ * (`src/measure/trial-exam.ts`).
  *
  * Their output is written to the event log, stored as a blob and put into the agent's next
  * prompt, so they are not given the runtime's own environment: a check that prints a credential

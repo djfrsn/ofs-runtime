@@ -2123,9 +2123,11 @@ that lists them, as it is everywhere else.
 
 ### `ofs bench <suite> [--configuration <name> ...] [--task <slug> ...] [--trials N] [--json] [--out <file.md>] [--keep-workspaces] [--factory F]`
 
-Runs a benchmark suite of the factory: every configuration on every task, each trial in a clean
-worktree at the task's pinned commits. The outcome comes from the task's check commands; the
-judge's verdict is reported separately. Prints a comparison of the configurations and stores it.
+Runs a benchmark suite of the factory: every configuration on every task, each trial in a
+copy of its own of the task's pinned commits. The outcome comes from the task's check commands, run
+on the agent's change in a second copy; the judge's verdict is reported separately.
+`--keep-workspaces` leaves both copies in place. Prints a comparison of the configurations and
+stores it.
 Benchmark trials never appear in `ofs tasks` or `ofs gates`.
 
 A configuration that could not run — the provider or the configuration refused every turn, so

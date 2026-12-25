@@ -611,7 +611,7 @@ key file, and of the folders it is held against, is resolved first, so a path th
 were elsewhere but leads into one of those folders is refused like any other (decision 329).
 
 **Proof commands** (`src/proof/collect.ts`, [`proof.md`](proof.md)) and the **checks of a
-benchmark task** (`ofs bench`, `src/measure/trial.ts`) are under the same rule (decision
+benchmark task** (`ofs bench`, `src/measure/trial-exam.ts`) are under the same rule (decision
 238). A proof command also gets its own `OFS_PROOF_*` and `OFS_EVIDENCE_DIR` variables, runs
 with `OFS_AGENT_SESSION=1` and without `OFS_HUMAN_NON_INTERACTIVE`, and never gets the agents'
 model credentials (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,

@@ -252,6 +252,11 @@ export const SAYS_WORK = {
       ...quiet(`attempt ${num(p["attempt"]) ?? 1}`, str(p["reason"])),
     ),
   "check.ran": (p) => checkRan(p, ""),
+  "bench.setup.ran": (p) =>
+    commandEnded(
+      p,
+      `Benchmark setup step ${str(p["step"]) ?? ""} (${str(p["copy"]) ?? ""} copy)`,
+    ),
   "bench.check.ran": (p) => checkRan(p, "Benchmark check "),
   "bench.trial.ended": (p) =>
     plain(

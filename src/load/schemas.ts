@@ -25,6 +25,7 @@ export type XOfsKind =
   | "edge"
   | "mcpServer"
   | "scorer"
+  | "benchmarkSuite"
   | "benchmarkTask"
   | "worker"
   | "poll";

@@ -642,8 +642,9 @@ Written after a task's run, into that task's log (only the judge turns of
 | `score.rejected` | `scorer` (name), `slug`, `target` (`{ kind: worker / stage / task, name? }`), `attempt`, `reason` | the judge gave no `ofs-result` block or a label the scorer does not define; it is asked again |
 | `score.recorded` | `scorer`, `slug`, `target`, `label`, `score`, `passingScore`, `passed`, `reason`, `validated`, `rubricDigest`, `attempts` | a verdict. `validated` is false until the scorer has an agreement record for this `rubricDigest` that meets its thresholds. A scorer's score also has `independence` (the judge's model against the one that did the work: `different-family`, `different-model` or `same-model-new-session`) and `code` (`given: true` with the `commits` the judge was given, or `given: false` with a `reason`); a benchmark trial's and an older one have neither. The built-in benchmark judge uses slug `correctness` and digest `built-in` |
 | `score.failed` | `scorer`, `slug`, `target`, `attempts`, `reason` | no valid label within the bound |
-| `bench.check.ran` | `name`, `command`, `passed`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, a blob) | a benchmark task's outcome check ran in the trial workspace (benchmark store only) |
-| `bench.trial.ended` | `runId`, `suite`, `configuration`, `task`, `trial`, `outcome`, `reason?` | a benchmark trial ended (benchmark store only) |
+| `bench.setup.ran` | `copy` (`agent`: before the agent starts; `exam`: where its change is graded), `step`, `command`, `result`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, a blob), `reason?` | a step of the factory's `x-ofs.setup` ran in a copy of a benchmark trial (benchmark store only) |
+| `bench.check.ran` | `name`, `command`, `passed`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, a blob) | a benchmark task's outcome check ran on the agent's change in a fresh copy (benchmark store only) |
+| `bench.trial.ended` | `runId`, `suite`, `configuration`, `task`, `trial`, `outcome`, `reason?`, `examTouched?` (files of the exam the change touched), `ownPages?` (pages of the task's repositories the agent opened) | a benchmark trial ended (benchmark store only) |
 
 | Type | Whose [`actor`](#who-caused-an-event) |
 | --- | --- |

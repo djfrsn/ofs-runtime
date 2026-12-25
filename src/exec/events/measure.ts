@@ -2,9 +2,11 @@
 import type { Actor } from "../actor.js";
 import type {
   BenchCheckPayload,
+  FinallyOutcome,
   ReviewIndependence,
   ScoredCode,
   ScoreTarget,
+  TextRef,
 } from "../event-payloads.js";
 
 export interface MeasurePayloadMap {
@@ -49,7 +51,20 @@ export interface MeasurePayloadMap {
     reason: string;
     actor?: Actor;
   };
-  /** A benchmark task's code check (outcome), run in the trial workspace after the run. */
+  /** A step of the factory's `x-ofs.setup`, run in one of the two copies of a benchmark trial. */
+  "bench.setup.ran": {
+    /** `agent`: the copy the agent works in, before it starts. `exam`: the copy its change is graded in. */
+    copy: "agent" | "exam";
+    step: string;
+    command: string;
+    result: FinallyOutcome;
+    exitCode: number | null;
+    timedOut: boolean;
+    durationMs: number;
+    output: TextRef;
+    reason?: string;
+  };
+  /** A benchmark task's code check (outcome), run on the agent's change in a second, fresh copy. */
   "bench.check.ran": BenchCheckPayload;
   /** The end of a benchmark trial (only in the benchmark store). */
   "bench.trial.ended": {
@@ -60,5 +75,9 @@ export interface MeasurePayloadMap {
     trial: number;
     outcome: string;
     reason?: string;
+    /** Files of the exam the agent's change touched; the exam's own version was used. */
+    examTouched?: string[];
+    /** Pages of the task's own repositories the agent opened on the web. */
+    ownPages?: string[];
   };
 }

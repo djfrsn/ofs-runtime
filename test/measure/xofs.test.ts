@@ -79,4 +79,39 @@ describe("x-ofs on scorers and benchmark tasks", () => {
       ["x-ofs/duplicate-check-name", TASK, "/x-ofs/checks/1/name"],
     ]);
   });
+
+  it("checks the time limit of a suite, and the exam files and names of a task", async () => {
+    const SUITE = "benchmarks/smoke/suite.yaml";
+    expect(
+      await codes((f) =>
+        f
+          .set(SUITE, ["x-ofs"], { timeLimitSeconds: 900 })
+          .set(TASK, ["x-ofs"], {
+            checks: [{ name: "tests", run: "npm test" }],
+            examFiles: "exams/health",
+            names: ["GET /health"],
+          }),
+      ),
+    ).toEqual([]);
+    expect(
+      await codes((f) =>
+        f.set(SUITE, ["x-ofs"], { timeLimitSeconds: 0, limit: 3 }),
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        ["schema/unknown-property", SUITE, "/x-ofs/limit"],
+        [expect.any(String), SUITE, "/x-ofs/timeLimitSeconds"],
+      ]),
+    );
+    for (const examFiles of ["/exam", "../exam", "a/../../exam", "a\\b"])
+      expect(
+        await codes((f) => f.set(TASK, ["x-ofs"], { examFiles, names: [] })),
+        examFiles,
+      ).toEqual(
+        expect.arrayContaining([
+          ["schema/pattern", TASK, "/x-ofs/examFiles"],
+          [expect.any(String), TASK, "/x-ofs/names"],
+        ]),
+      );
+  });
 });

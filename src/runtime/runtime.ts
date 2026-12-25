@@ -41,6 +41,7 @@ import type { Titles } from "./title.js";
 // Types only: the class is loaded when a factory is built, as the executor is (373).
 import type {
   BuildUse,
+  DriverApart,
   FactoryRuntime,
   FactoryRuntimeOptions,
   LoadedFactory,
@@ -431,13 +432,13 @@ export class Runtime {
     };
     if (this.options.onHarnessEvent)
       context.onEvent = this.options.onHarnessEvent;
-    const createDriver = (sessions: SessionTable): AgentDriver => {
-      if (this.options.driverFactory)
-        return this.options.driverFactory({ ...context, sessions });
+    const createDriver = (sessions: SessionTable, apart?: DriverApart) => {
+      const own = assembly.keptApart({ ...context, sessions }, apart);
+      if (this.options.driverFactory) return this.options.driverFactory(own);
       const driverOptions: AcpAgentDriverOptions = {
-        adapters,
+        adapters: own.adapters,
         sessions,
-        policy: context.policy,
+        policy: own.policy,
         env: this.env,
         // Turns that belong to no stage (a judge, an improvement proposal) carry no limits
         // of their own: the factory's defaults are the driver's (docs/harness.md).

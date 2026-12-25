@@ -4,6 +4,7 @@ import { type DocumentKind, validateDocument } from "./schemas.js";
 import {
   checkAllXOfs,
   checkAutomationXOfs,
+  checkBenchmarkSuiteXOfs,
   checkBenchmarkTaskXOfs,
   checkMcpServersXOfs,
   checkScorerXOfs,
@@ -16,7 +17,7 @@ export interface SchemaCheckResult {
   invalidFiles: Set<string>;
 }
 
-/** Validates every parsed document of the tree, and every `x-ofs` value in factory.yaml, workers, scorers and benchmark tasks. */
+/** Validates every parsed document of the tree, and every `x-ofs` value in factory.yaml, workers, scorers, benchmark suites and benchmark tasks. */
 export function checkSchemas(tree: FactoryTree): SchemaCheckResult {
   const diagnostics: Diagnostic[] = [];
   const invalidFiles = new Set<string>();
@@ -54,6 +55,9 @@ export function checkSchemas(tree: FactoryTree): SchemaCheckResult {
   }
   for (const suite of Object.values(tree.benchmarks)) {
     run("benchmark-suite", suite.suite);
+    diagnostics.push(
+      ...checkBenchmarkSuiteXOfs(suite.suite.data, suite.suite.file),
+    );
     for (const task of Object.values(suite.tasks)) {
       run("benchmark-task", task);
       diagnostics.push(...checkBenchmarkTaskXOfs(task.data, task.file));

@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { join } from "node:path";
+import { z } from "zod";
 import type {
   EffectiveFactory,
   Json,
@@ -36,11 +39,17 @@ export interface BenchTask {
   successCriteria: string;
   tags: string[];
   refs: StartingRef[];
-  /** `x-ofs.checks`: run in the trial workspace after the run; exit codes decide the outcome. */
+  /** `x-ofs.checks`: run on the agent's change in a fresh copy; exit codes decide the outcome. */
   checks: CheckSpec[];
+  /** `x-ofs.examFiles`: the suite's folder with the files the checks need and the agent is not shown. */
+  examFiles?: string;
+  /** `x-ofs.names`: the names the task's tests use, given to the agent with the request. */
+  names: string[];
   /** `x-ofs.gateAnswers`, keyed by gate name or `<stage>/<gate>`. */
   gateAnswers: Record<string, GateScript | string>;
   file: string;
+  /** sha256 of what the task's file holds. */
+  version: string;
 }
 
 export interface WorkerOverride {
@@ -68,9 +77,21 @@ export interface BenchSuite {
   target: BenchTarget;
   configurations: BenchConfiguration[];
   tasks: BenchTask[];
+  /** `x-ofs.timeLimitSeconds`: how long the agent of one trial may work. */
+  timeLimitSeconds: number;
+  /** The suite's folder on this machine. */
+  dir: string;
+  /** sha256 of what the suite's manifest holds. */
+  version: string;
   /** `correctnessScorer.model`, else `scorerDefaults.model`. */
   judgeModel?: string;
 }
+
+/** The time limit of a trial whose suite names none: 60 minutes. */
+const DEFAULT_TIME_LIMIT_SECONDS = 3600;
+
+const versionOf = (data: JsonObject): string =>
+  createHash("sha256").update(JSON.stringify(data)).digest("hex");
 
 const SHORTHAND = /^([^\s/:@]+):([^\s:@]+)@([0-9a-fA-F]{40})$/;
 
@@ -118,11 +139,15 @@ function parseStartingRef(value: Json): StartingRef {
 }
 
 /** The parts of a task that come from its `x-ofs`. */
-type TaskXOfs = Pick<BenchTask, "checks" | "gateAnswers">;
+type TaskXOfs = Pick<
+  BenchTask,
+  "checks" | "examFiles" | "names" | "gateAnswers"
+>;
 
 function taskXOfs(data: JsonObject, file: string): TaskXOfs {
   const x = data["x-ofs"];
-  if (x === undefined || x === null) return { checks: [], gateAnswers: {} };
+  if (x === undefined || x === null)
+    return { checks: [], names: [], gateAnswers: {} };
   if (!isObject(x)) throw new MeasureError(`${file}: x-ofs must be a mapping`);
   const checks = objectList(x["checks"]).map((c, i): CheckSpec => {
     if (!isString(c["run"]) || c["run"].trim() === "")
@@ -149,7 +174,9 @@ function taskXOfs(data: JsonObject, file: string): TaskXOfs {
       }
     }
   }
-  return { checks, gateAnswers };
+  const own: TaskXOfs = { checks, names: stringList(x["names"]), gateAnswers };
+  if (isString(x["examFiles"])) own.examFiles = x["examFiles"];
+  return own;
 }
 
 function buildTask(
@@ -169,7 +196,20 @@ function buildTask(
     ).map(parseStartingRef),
     ...taskXOfs(d, file.file),
     file: file.file,
+    version: versionOf(d),
   };
+}
+
+/** `x-ofs` of a suite's manifest; its shape was checked when the factory was loaded. */
+const SuiteXOfs = z.object({
+  "x-ofs": z.object({ timeLimitSeconds: z.number().positive() }),
+});
+
+function timeLimit(data: JsonObject): number {
+  const given = SuiteXOfs.safeParse(data);
+  return given.success
+    ? given.data["x-ofs"].timeLimitSeconds
+    : DEFAULT_TIME_LIMIT_SECONDS;
 }
 
 /** A suite by slug or name. */
@@ -221,6 +261,9 @@ export function loadSuite(
     target,
     configurations,
     tasks,
+    timeLimitSeconds: timeLimit(d),
+    dir: join(factory.loaded.root, "benchmarks", loaded.slug),
+    version: versionOf(d),
   };
   if (isString(d["description"])) suite.description = d["description"];
   const cs = isObject(d["correctnessScorer"]) ? d["correctnessScorer"] : {};

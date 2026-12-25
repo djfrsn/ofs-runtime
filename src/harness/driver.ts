@@ -28,6 +28,7 @@ import {
   type PromptOptions,
 } from "./acp-client.js";
 import type { AdapterConfig } from "./adapters.js";
+import { launchOf } from "./launch.js";
 import { readingGitEnv, scratchEnv } from "../exec/scratch.js";
 import { buildAgentEnv, stripFor } from "./env.js";
 import { describeError, HarnessError } from "./errors.js";
@@ -178,8 +179,7 @@ export class AcpAgentDriver implements AgentDriver {
     const own = scratch === undefined ? {} : scratchEnv(scratch);
     const options: AcpProcessOptions = {
       name,
-      command: adapter.command,
-      args: adapter.args,
+      ...launchOf(adapter, { cwd, scratch }),
       env: buildAgentEnv(this.parentEnv, {
         strip: stripFor(adapter, this.parentEnv),
         // What the machine's config gives the adapter wins, a temporary folder too.

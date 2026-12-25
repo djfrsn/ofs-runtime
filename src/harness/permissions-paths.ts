@@ -125,10 +125,16 @@ const LOOKS = new Set(["read", "search", "execute"]);
  * Whether a path of the query is inside one of `folders` and not inside the workspace or the
  * task's scratch folder, nor a file of another task in a request that may name one. For a command
  * only absolute paths count, and every spelling of a folder written anywhere in the command: the
- * shell's current folder is not known here, so a relative `..` is not resolved.
+ * shell's current folder is not known here, so a relative `..` is not resolved. A path inside one
+ * of `except` is none.
  */
-export function namesUnder(query: PermissionQuery, folders: string[]): boolean {
+export function namesUnder(
+  query: PermissionQuery,
+  folders: string[],
+  except: string[] = [],
+): boolean {
   const roots = folders.map((f) => canonicalPath(f));
+  const left = except.map((f) => canonicalPath(f));
   const workspace = canonicalPath(query.workspace);
   const named =
     query.kind === "execute"
@@ -141,6 +147,7 @@ export function namesUnder(query: PermissionQuery, folders: string[]): boolean {
       !within(target, workspace) &&
       !inScratch(target, query.scratch) &&
       roots.some((root) => within(target, root)) &&
+      !left.some((folder) => within(target, folder)) &&
       !(LOOKS.has(query.kind) && mayRead(file, query))
     );
   });

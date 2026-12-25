@@ -16,8 +16,15 @@ marked **Choice**.
 | `score.ts` | `scoreTask` |
 | `agreement.ts` | Human-label agreement, Cohen's kappa, the validation status |
 | `suite.ts` | Suites, tasks, configurations, the worker-target blueprint |
-| `trial-workspace.ts` | A detached git worktree per trial at the pinned commit |
 | `trial.ts`, `benchmarks.ts` | One trial; `runBenchmark` |
+| `trial-workspace.ts`, `trial-git.ts` | A copy of the starting commits, each a repository of its own |
+| `trial-setup.ts` | The factory's setup in a copy |
+| `trial-request.ts` | What the agent is told; the repository's own pages among its tool calls |
+| `trial-drive.ts` | The agent's run: scripted gate answers, the time limit |
+| `trial-change.ts` | The agent's change as patches, and patches put into a copy |
+| `trial-exam.ts` | The exam's files, and the grade of a change in a fresh copy |
+| `trial-judge.ts` | The correctness judge |
+| `trial-talk.ts`, `trial-facts.ts`, `trial-keep.ts` | What a trial keeps: the conversation, how it was run, the files |
 | `no-work.ts` | A trial or a configuration that measured nothing because the provider refused |
 | `report.ts` | The report (JSON and Markdown) |
 | `paths.ts` | Where measurements live |
@@ -220,16 +227,23 @@ that the control room, which compares records only, says the same.
 or `ofs bench <suite> [--configuration <name>...] [--task <slug>...] [--trials N] [--json] [--out <file.md>]`.
 
 For each configuration (one implicit `default` configuration when the suite declares none) x
-each task x N trials (default 1), in order:
+each task x N trials (default 1), one after another:
 
-1. **Workspace.** From `startingRepoRefs`: a detached git worktree at the pinned 40-hex
-   commit, made from the local checkout the machine config maps for `owner/name`. Several refs
-   give one worktree per repository in a folder named after it; no refs give an empty
-   directory. An unmapped repository, a checkout that is not a git repository, or a commit
-   that is not in the checkout makes that trial an `error` that did not run; the run goes on.
-   The worktree is removed (`git worktree remove --force`) after the trial, and the trial's
-   [scratch folder](execution.md#the-scratch-folder-of-a-task) with it, unless
-   `--keep-workspaces`.
+1. **The agent's copy.** From `startingRepoRefs`: for each ref a git repository of its own, in a
+   folder named after it, with the pinned 40-hex commit checked out and on no branch. It is made
+   from the local checkout the machine config maps for `owner/name`, and holds what the commit
+   can reach and nothing else: no later commit, no branch, tag, note or remote, and no object
+   store shared with the checkout. With one ref the agent works in that repository, with several
+   in the folder that holds them, without refs in an empty folder. An unmapped repository, a
+   checkout that is not a git repository, or a commit that is not in the checkout makes that
+   trial an `error` that did not run; the run goes on.
+   Then the factory's own
+   [setup steps](execution.md#steps-that-run-once-before-the-first-stage-x-ofssetup) run in the
+   copy, as they do for a real task, before the agent starts. Their time is recorded apart from the
+   agent's. A setup that fails makes the trial an `error` that did not run. **Choice:** when the
+   task does not start from every repository of the factory that is not `deferred`, a step may need one that
+   is not there. A step that fails in such a copy is passed over and the next one runs; the record
+   and the report name it (`setup.passedOver`), and in the second copy the same step may fail too.
 2. **Configuration.** A copy of the effective factory with the configuration's per-worker
    overrides, by the rules of the worker cascade: `model: <id>` selects `<id>` on the default
    harness type and replaces the harness; `harness` overrides the inherited harness field by
@@ -248,22 +262,24 @@ each task x N trials (default 1), in order:
    `benchmark-script` on channel `benchmark` (a `gate.answered` event like any other). A
    string answer is the choice when the gate declares `x-ofs.answers`, else the text. A gate
    with no scripted answer ends the trial as `needs_human` and the trial's task is cancelled.
-4. **Outcome, in code.** The task's `x-ofs.checks` run in the trial workspace after the run
-   (also after a run that failed, since the workspace is what counts). All exit 0: `pass`;
-   any other: `fail`. Without checks the outcome is `judge-only`. What the agent claims
-   counts for nothing. A trial that measured nothing because the provider or the configuration
-   refused is an error that did not run instead (see below); its checks do not decide anything.
+4. **Outcome, in code.** The agent's change is graded [in a second copy](#how-a-change-is-graded)
+   by the task's `x-ofs.checks` (also after a run that failed, since the change is what counts).
+   All exit 0: `pass`; any other: `fail`. Without checks the outcome is `judge-only`. What the
+   agent claims counts for nothing. A trial that measured nothing because the provider or the
+   configuration refused is an error that did not run instead (see below); its checks do not
+   decide anything.
 5. **Judge, separately.** The built-in correctness judge (labels `pass` / `fail`) reads the
    task, its `successCriteria`, the check results, the diff against the starting commit, the
    returned result and the agent's last reply. Its model is the suite's
    `correctnessScorer.model`, else `scorerDefaults.model`; without one, or without a judge
    driver, the verdict is "not run". It never changes the outcome and is always unvalidated.
 
-Each trial records: outcome and reason, check results, judge verdict, duration of the agent
-run, agent turns, tokens and cost where the adapter reports them (judge usage is kept apart),
-starting and final commits and whether the tree changed, scripted gate answers, errors.
+After the trial its two copies are deleted, and its
+[scratch folder](execution.md#the-scratch-folder-of-a-task) with them. With `--keep-workspaces`
+they stay in `$OFS_HOME/factories/<id>/bench/trials/<run-id>/trial-<n>/`, as `agent/`, `exam/` and
+`scratch/`.
 
-`x-ofs` on a benchmark task (validated by the loader):
+`x-ofs` on a benchmark task (validated by the loader), every key optional:
 
 ```yaml
 x-ofs:
@@ -271,18 +287,148 @@ x-ofs:
     - name: tests
       run: node --test tasks/fix-median/median.test.mjs
       timeoutSeconds: 120
+  examFiles: exams/fix-median       # a folder of the suite: files the agent is not shown
+  names:                            # the names the tests use; the agent is given them
+    - median(values) in src/stats.mjs
   gateAnswers:
     plan_approval: approve          # a choice (the gate has x-ofs.answers)
     review/risky_change:            # <stage>/<gate>
       text: Proceed; the migration is reversible.
 ```
 
+And on the suite (`suite.yaml`):
+
+```yaml
+x-ofs:
+  timeLimitSeconds: 1800            # how long the agent of one trial may work; default 3600
+```
+
+### How a change is graded
+
+The checks never run where the agent worked. The runtime reads the agent's change, the difference
+to the starting commit, and grades it in a second copy, made like the first one:
+
+1. The change is put into the fresh copy.
+2. The factory's setup runs there. When it fails here, after it succeeded on the starting commit,
+   the trial is a `fail` that says so.
+3. The files of `x-ofs.examFiles` are put in place. The folder is relative to
+   `benchmarks/<suite>/` and is laid out as seen from the folder the checks run in. Each file
+   replaces whatever the change has there, a link or a folder too.
+4. The checks run.
+
+So a test tool the agent broke in an ignored folder, a file it left outside its repository and its
+git settings do not reach the grade. The change is every file that differs from the starting commit,
+committed or not. Left out are files git ignores, unless the agent has them tracked, and files that
+are exactly as the setup left them. When the change touches a file of the exam, the exam's own
+version counts and the trial names the file (`exam.touched`).
+
+The exam's files are read before the first trial starts; a folder that is missing or empty, holds
+anything but plain files, or belongs to a task without checks stops the command there. Keep
+nothing else of the exam in the repository or in the task's prompt: the prompt goes to the agent.
+
+### What the agent is told
+
+The task's prompt is the request. A task with checks or names adds a section to it, in the same
+words for every configuration: tests that the agent cannot see will check its work after it has
+ended, and the list of `names`, when there is one. The checks and the exam's files are not
+mentioned. Give in `names` what a correct solution could not guess: a function, a command, a file,
+a format.
+
+### What the agent can reach
+
+- **In a suite with hidden files** (a task of it has `examFiles`, selected for the run or not) the
+  agents and everything they start work in a sandbox where these folders are not there: the
+  factory's folder, the mapped checkouts, the whole git repository each of them is in with all its
+  working trees, and the runtime's state folder with what earlier trials kept. The exceptions are
+  the agent's own copy, its scratch folder and, to read only, the packages the runtime itself is
+  made of. It does not depend on whether an agent asks for permission. The sandbox is bubblewrap (`bwrap`) on Linux and
+  `sandbox-exec` on macOS; the macOS one is tested as a profile and has not been run. What a worker
+  needs from a hidden folder, such as a server of its `mcpServers` that is started from there, does
+  not work in such a suite.
+- **Without a working sandbox** (Windows, a Linux without `bwrap` or without user namespaces) no agent
+  starts on any task of such a suite: its trials are errors that did not run, with the reason.
+- **A suite without hidden files has no sandbox**, and its workers use the factory's folder as before.
+  The permission policy refuses the checkouts and their repositories, but not the factory's folder in
+  them, to an agent that asks. One that does not ask, as Codex and OpenCode were seen
+  ([harness.md](harness.md#what-each-adapter-asks-about)), can read a checkout it knows or finds. The
+  record of a trial says which it was (`isolation`).
+- **What the sandbox leaves open.** Everything else is as in a real task: the network, the rest of
+  the disk and the person's home. A copy of the repository or of the exam that the machine config
+  does not name is not hidden, and neither are conversations an agent program keeps in the home.
+  A folder that the person's home itself lies in is not hidden; its git store is.
+- **The web** is as open as in a real task. A trial whose agent opened a page of a repository the
+  task starts from (an address on its forge, a git remote, a `gh` or `glab` command that names it)
+  is marked with those pages in the record and in the report. It is not failed: read what it
+  opened. Only what a tool call's title or command names is seen, so a search result or an address
+  a script puts together is not.
+
+### No other memory
+
+Every trial has a conversation of its own: a new task, a session table no other run shares, and a
+folder no agent has worked in, so what an adapter keeps by folder (Claude Code's
+`~/.claude/projects/<folder>`) is not there yet. What an adapter still reads from the person's home:
+
+- **Claude Code:** its own sign-in, and the policy settings an organization manages on the machine,
+  which no client can switch off. The person's settings, hooks, plugins and `CLAUDE.md` are off
+  (`settingSources: []`). A `sessionMeta` in the machine config that replaces the preset's may turn
+  them on again.
+- **Codex and OpenCode:** their configuration folder, with whatever settings and instructions the
+  person keeps there. The runtime has no setting that switches these off.
+
+The runtime does not give a trial another home. The sign-in is in the home, so an agent
+elsewhere would need a copy of it, and the runtime never copies or moves a sign-in. When a
+comparison must be free of the person's instructions for such an agent, take them out for the run.
+
+### The time limit
+
+The agent of a trial may work 60 minutes, or the suite's `x-ofs.timeLimitSeconds`. The setup, the
+checks and the judge are not in it. At the limit the agent is stopped, its task is cancelled and the
+trial is a `fail` whose reason says that it ran out of time (`timedOut`). The exam still runs on
+what is there, for the record; it does not change the outcome, and the judge does not run. A trial
+whose agent never started is an `error` with `ran: false`: it is in no pass rate, and the report
+counts it among the other outcomes and gives the reason.
+
+### What a trial keeps
+
+In `$OFS_HOME/factories/<id>/bench/runs/<run-id>/trials/trial-<n>/`, for every trial, also one that
+broke, ran out of time or never started:
+
+| File | What is in it |
+| --- | --- |
+| `patches/<folder>.patch` | The agent's change of each repository, against its starting commit; empty when it changed nothing. None when the agent never started |
+| `conversation.json` | Every turn of the agent: the prompt, the tool calls, the reply, what it cost, or why it broke. Without a turn, why there is none |
+| `exam.txt` | What the setup and the checks wrote in the second copy (the last million characters of each check), or why no check ran |
+| `trial.json` | The trial's record, as in `report.json`. Written when the trial ends, and again at the end of the run when the whole configuration turns out [not to have run](#a-configuration-that-could-not-run) |
+
+The record holds the outcome and its reason, the check results, the judge's verdict, the agent's
+turns, tokens and cost where the adapter reports them (the judge's are apart), the scripted gate
+answers and the errors, and:
+
+- `durationMs`, the agent's run alone; `setup` and `exam.setup`, the time of the setup in each copy,
+  or why it did not run.
+- `models`: the model asked for and the one the adapter says it ran; for a trial without a turn, the
+  models it would have asked for, or none when the configuration itself could not be applied.
+- `isolation`: how the agent was kept from the exam.
+- `versions`: the sha256 of the suite's file and of the task with its exam files, the digest of the
+  factory as declared, and the version of the runtime.
+- `limits`: the time limits of the agent and of each check.
+- `machine`: platform, processors, memory, and the load and free memory when the trial began and
+  when its agent ended.
+- `repos`: the starting and final commits and whether the agent changed anything.
+
+**Grading a kept change again.** `gradeChange` (`trial-exam.ts`) needs only the patches, the
+starting commits and the suite, and runs no agent. No command does it yet.
+
+**A run that is stopped halfway** has kept the files of the trials that ended and has no report.
+The copies of the trial it was in stay in `bench/trials/<run-id>/` until somebody deletes them.
+Running the suite again is a new run with folders of its own; nothing is taken up.
+
 ### A configuration that could not run
 
 An agent whose model id the account cannot use, or whose provider refuses the request, often
 answers the turn instead of failing it: the reply is the provider's error (`{"error": {"code":
 "model_not_found", ...}}`, an HTTP status line), the runtime finds no `ofs-result` block, asks
-again to the attempt bound, and the checks then run on a worktree nobody touched. Counting that
+again to the attempt bound, and the checks then run on a change that is empty. Counting that
 as a failed attempt of the task would say "this model failed the tasks", which is not what
 happened. **Choice:** such a trial is an **error of the configuration that did not run**, not a
 `fail`: outcome `error` with `ran: false`, reported as `error, not run (<reason>)`, kept out of
@@ -328,9 +474,9 @@ was an error), and names it on stderr; the report says it in the configuration t
 ### Isolation
 
 **Choice:** trials are tasks in a separate store area, `$OFS_HOME/factories/<id>/bench/`
-(its own `state.db`, blobs and workspaces; `Store.open(factory, { area: 'bench' })`). They
+(its own `state.db` and blobs; `Store.open(factory, { area: 'bench' })`). They
 never appear in the factory's task list or gate inbox. Their logs hold the usual events plus
-`bench.check.ran`, the judge's `score.*` events and `bench.trial.ended`.
+`bench.setup.ran`, `bench.check.ran`, the judge's `score.*` events and `bench.trial.ended`.
 
 ### The report
 
@@ -342,7 +488,8 @@ printed. `ofs bench report <run-id>` prints it again.
   duration of the runs, tokens in / out and cost (summed over the trials that reported them;
   "not reported" otherwise; "(k of n trials)" when only some did), and the other outcomes.
 - Per task: one row per configuration and trial with outcome, checks, judge verdict,
-  duration, tokens and cost.
+  duration, tokens and cost, the time of the setup, and notes: out of time, files of the exam the
+  change touched, pages of the repository the agent opened.
 - Anything that did not run says so with the reason: `not run (filtered: ...)` for filtered
   configurations or tasks, `error, not run (...)` for setup errors and for a configuration the
   provider refused (above). A configuration where nothing ran shows `not run` instead of a pass
@@ -391,5 +538,6 @@ run; edit the suite's `configurations` to models your agent offers.
 the runtime's own deps are assembled then too (`src/cli/measure-deps.ts`, decision 371).
 `src/runtime/measure.ts` implements it from the machine config and the registry: the factory is chosen as every other command chooses it, the repository -> checkout
 map comes from `config.yaml`, and judges and trials get their own agent drivers with the
-factory's adapters and permission policy. Tests pass their own `MeasureDeps` to
+factory's adapters and permission policy (a trial's with one rule more and, with hidden files, in
+[a sandbox](#what-the-agent-can-reach); `src/runtime/trial-apart.ts`). Tests pass their own `MeasureDeps` to
 `createScoreCommand(deps)` and `createBenchCommand(deps)`.

@@ -38,6 +38,8 @@
  *   @model-error           fail the turn like an agent whose model does not exist
  *   @echo            reply with the full prompt text received
  *   @env             reply with the sorted names (never values) of environment variables
+ *   @read <path>...  reply with each file's text, read without asking (`mock-read.ts`)
+ *   @serve           start the session's stdio MCP servers, reply with what each says (`mock-read.ts`)
  *   @pid             reply with the agent's process id
  *   @history         reply with the prompts of earlier turns in this session
  *   @meta            reply with the `_meta` and MCP server names of session/new or session/load
@@ -64,6 +66,7 @@ import {
   ndJsonStream,
   RequestError,
   type AgentContext,
+  type McpServer,
   type SessionUpdate,
 } from "@agentclientprotocol/sdk";
 import {
@@ -88,6 +91,7 @@ import {
 } from "./mock-steer.ts";
 import { ticks } from "./mock-ticks.ts";
 import { askTool } from "./mock-tool.ts";
+import { readUnasked, serverLines } from "./mock-read.ts";
 import { heldUntil } from "./mock-until.ts";
 
 /** A session as the mock agent saves it in its state folder. */
@@ -108,6 +112,8 @@ if (process.env["MOCK_EXIT"] !== undefined)
 
 const stateDir = process.env["MOCK_STATE_DIR"] ?? "";
 const sessions = new Map<string, MockSession>();
+/** The MCP servers each session was opened with, for `@serve`. */
+const started = new Map<string, McpServer[]>();
 startChild(process.env["MOCK_CHILD"]);
 keepFolder(process.env["MOCK_FOLDER"]);
 const cancels = new Map<string, () => void>();
@@ -274,6 +280,7 @@ const app = agent({ name: "mock-agent" })
       cost: 0,
     };
     sessions.set(session.id, session);
+    started.set(session.id, params.mcpServers);
     save(session);
     const answer = {
       sessionId: session.id,
@@ -387,6 +394,16 @@ const app = agent({ name: "mock-agent" })
         await say(client, session.id, JSON.stringify(names));
         break;
       }
+      case "@read":
+        await say(client, session.id, readUnasked(rest));
+        break;
+      case "@serve":
+        await say(
+          client,
+          session.id,
+          serverLines(started.get(session.id) ?? []),
+        );
+        break;
       case "@pid":
         await say(client, session.id, String(process.pid));
         break;

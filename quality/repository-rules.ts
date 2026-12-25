@@ -52,6 +52,7 @@ export const NOT_A_RULE = {
   "test/guarantees/base.test.ts": "lists the folders it made itself",
   "test/guarantees/check.test.ts": "lists the folders it made itself",
   "test/helpers/leftovers.test.ts": "lists the folders it made itself",
+  "test/measure/trial-fair.test.ts": "lists the folders it made itself",
   "test/plugins/doctor.test.ts": "lists the folders it made itself",
   "test/quality/clock.test.ts": "of test/numbers alone, and takes 20 seconds",
   "test/quality/delivery-check.test.ts": "of the quick check itself",

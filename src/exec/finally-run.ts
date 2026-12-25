@@ -231,7 +231,7 @@ async function runStep(run: StepRun): Promise<FinallyStepReport> {
 }
 
 /** What `execStep` runs: one step, in a folder, with its whole environment built. */
-interface StepExec {
+export interface StepExec {
   store: Store;
   step: FinallyStep;
   /** The task's workspace folder: where a step runs unless it names a `cwd`. */
@@ -242,7 +242,7 @@ interface StepExec {
 }
 
 /** How one run of a step went: its command's result, its output kept as a blob, and why it failed. */
-interface StepRan {
+export interface StepRan {
   result: CommandResult;
   outcome: FinallyOutcome;
   durationMs: number;
@@ -255,9 +255,10 @@ interface StepRan {
 
 /**
  * Runs one step of `x-ofs.finally` or `x-ofs.setup` and keeps its output. Logs nothing: each list
- * records its steps in its own events.
+ * records its steps in its own events, and so does a benchmark trial
+ * (`src/measure/trial-setup.ts`).
  */
-async function execStep(exec: StepExec): Promise<StepRan> {
+export async function execStep(exec: StepExec): Promise<StepRan> {
   const { store, step, dir } = exec;
   const began = store.now();
   const options: CommandOptions = {
@@ -433,7 +434,7 @@ function setupPayload(
 }
 
 /** The task's failure reason: the step, what happened, and the tail of its output. */
-function setupFailureReason(step: FinallyStep, ran: StepRan): string {
+export function setupFailureReason(step: FinallyStep, ran: StepRan): string {
   const name = JSON.stringify(step.name);
   const what =
     ran.outcome === "timeout"

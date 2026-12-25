@@ -12,6 +12,7 @@ import {
   applyPolicyOverride,
   defaultPermissionPolicy,
   type PermissionPolicy,
+  type PermissionRule,
 } from "./permissions.js";
 
 /** The `permissions` of a factory's `x-ofs` block (checked by `applyPolicyOverride`). */
@@ -22,6 +23,27 @@ export interface FactoryPolicy {
   policy: PermissionPolicy;
   /** What `applyPolicyOverride` found in the machine's override and in the factory's. */
   diagnostics: Diagnostic[];
+}
+
+/**
+ * The policy with a last rule that refuses every request naming a path inside one of `folders`, and
+ * not in one of `except`.
+ */
+export function keepingOut(
+  policy: PermissionPolicy,
+  folders: readonly string[],
+  except: readonly string[] = [],
+): PermissionPolicy {
+  if (folders.length === 0) return policy;
+  const rule: PermissionRule = {
+    action: "deny",
+    under: [...folders],
+    except: [...except],
+    wholeLine: true,
+    reason:
+      "a benchmark's agent works from its own copy: this folder of the machine is not part of its task",
+  };
+  return { ...policy, rules: [...policy.rules, rule] };
 }
 
 /** The policy of a factory on this machine, with what was wrong with either override. */
