@@ -160,7 +160,7 @@ export interface TaskDetail extends TaskSummary {
    */
   thread?: ThreadEntry[];
   /**
-   * What was done to the task from outside the factory (`ofs take`, `ofs note`), oldest first.
+   * What was done to the task from outside the factory (`ofs note`), oldest first.
    * Absent for a task with nothing recorded.
    */
   interventions?: Intervention[];

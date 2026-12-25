@@ -3096,37 +3096,15 @@ field (`ofs show`, `ofs tasks`):
 What a person or an agent does to a task from outside the factory belongs in the task's record.
 The runtime notices some pushes and merges by itself
 ([`delivery.md`](delivery.md#what-the-runtime-notices)); anything else is recorded by whoever did
-it, with `ofs take` or `ofs note`. A push or a merge it noticed as well counts once in the numbers, so
-telling it is never wrong. Each of the two appends one event, `task.intervened`
+it, with `ofs note`. A push or a merge it noticed as well counts once in the numbers, so
+telling it is never wrong. It appends one event, `task.intervened`
 ([`events.md`](events.md#what-was-done-to-a-task-from-outside)), and changes nothing about the task.
-What was found in its change after the merge is recorded with a third, `ofs qa`.
+What was found in its change after the merge is recorded with another command, `ofs qa`.
 
-### `ofs take <task> --branch <name> [--commit <sha>] [--text "<why>"] [--as <delegate>] [--json]`
+### `ofs note <task> ["<text>"] [--kind <kind>] [--branch <name>] [--commit <sha>] [--as <delegate>] [--json]`
 
-Records that the task's work was taken to another branch by hand. It records only: it makes no
-branch, moves nothing and does not look whether the branch exists.
-
-```console
-$ ofs take t-k3m9qa --branch rescue/search --text "finished there by hand"
-recorded for task t-k3m9qa in web-factory: work taken to branch rescue/search at commit 9f1c2b4e7a08 in example-org/web
-  the task is unchanged (failed); see it with: ofs show t-k3m9qa
-```
-
-- `--commit` is the commit that was taken, full or abbreviated. It must be in one of the task's
-  repositories, looked for as [`ofs resolve --commit`](#ofs-resolve-task---note-text---commit-sha---as-delegate---json)
-  does. The full id is recorded, with the repository.
-- Without `--commit` it is the last commit of the task's branch. The command is refused when no
-  commit of the task's own is found there, and when the task has commits in several repositories:
-  the message then lists them.
-- `--text` says why. It may be left out.
-- It is **refused for a task a worker is running**, because the worker can still change the work.
-  Record the take when the task waits at a gate or has ended. A task that no runner holds is not
-  being run, whatever its status.
-
-### `ofs note <task> "<text>" [--kind <kind>] [--as <delegate>] [--json]`
-
-Records anything else that was done, in words, for a task in any status, one that runs included.
-The words are required. No agent is sent them: to write to an agent, use
+Records what was done, in words, for a task in any status, one that runs included.
+The words are required, except for a [take](#a-take). No agent is sent them: to write to an agent, use
 [`ofs say`](#ofs-say-task---to-worker-words---as-delegate---json).
 
 ```sh
@@ -3141,9 +3119,37 @@ ofs note X-search "reran the Windows check by hand" --kind rerun
 | `rerun` | A failed check was run again on the forge |
 | `config` | The machine's config was changed while the task was open |
 | `worktree` | Its worktree was edited between turns |
+| `take` | Its work was taken to another branch by hand ([below](#a-take)) |
 
-`take` is a kind too, and only `ofs take` records it, since it names a commit and a branch. Any
-other word is refused, and the message names the kinds.
+Any other word is refused, and the message names the kinds.
+
+#### A take
+
+`--kind take` names the branch the work was taken to, with `--branch`. It records only: it makes no
+branch, moves nothing and does not look whether the branch exists.
+
+```console
+$ ofs note t-k3m9qa "finished there by hand" --kind take --branch rescue/search
+recorded for task t-k3m9qa in web-factory: work taken to branch rescue/search at commit 9f1c2b4e7a08 in example-org/web
+  the task is unchanged (failed); see it with: ofs show t-k3m9qa
+```
+
+- `--commit` is the commit that was taken, full or abbreviated. It must be in one of the task's
+  repositories, looked for as [`ofs resolve --commit`](#ofs-resolve-task---note-text---commit-sha---as-delegate---json)
+  does. The full id is recorded, with the repository.
+- Without `--commit` it is the last commit of the task's branch. The command is refused when no
+  commit of the task's own is found there, and when the task has commits in several repositories:
+  the message then lists them.
+- The words say why. They may be left out.
+- It is **refused for a task a worker is running**, because the worker can still change the work.
+  Record the take when the task waits at a gate or has ended. A task that no runner holds is not
+  being run, whatever its status.
+- `--branch` and `--commit` are refused with any other kind.
+
+### `ofs take`
+
+The old spelling of `ofs note --kind take`, for one version: `ofs take <task> --branch <name>
+[--commit <sha>] [--text "<why>"]` records the same and says what to write.
 
 ### `ofs qa <task> [accepted | returned | not-checked] [--found "<what>"] [--from <file>] [--fix] [--json]`
 
@@ -3255,7 +3261,7 @@ as that delegate's; the name must be declared under `delegates` in the machine c
 in a turn of a task is nobody's delegate, so there `--as` is refused; without it the record is made.
 
 `<task>` is a task id, or a ticket key of the factory the current directory chooses. `ofs show`
-lists what `ofs take` and `ofs note` recorded under `done from outside the factory`, and `ofs show --json` as
+lists what `ofs note` recorded under `done from outside the factory`, and `ofs show --json` as
 `interventions`; `ofs log` has a line for each. `--json` prints the task's id and the record. Run
 twice, a command records twice. A refusal exits with 2 and records nothing.
 

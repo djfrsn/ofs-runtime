@@ -953,7 +953,7 @@ The target that stands is read from the log alone: the last `gate.answered` with
 Module: [`task.ts`](../src/exec/events/task.ts).
 
 One event for each act of a person or an agent on a task from outside the factory, written by
-[`ofs take` and `ofs note`](cli.md#recording-what-was-done-from-outside), or by the runtime for a
+[`ofs note`](cli.md#recording-what-was-done-from-outside), or by the runtime for a
 push or a merge it noticed by itself
 ([`delivery.md`](delivery.md#what-the-runtime-notices)). An act that nobody recorded and the
 runtime cannot see is not in the log.

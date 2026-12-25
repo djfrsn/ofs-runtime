@@ -338,7 +338,7 @@ export interface IntervenedBy {
 }
 
 /**
- * Something was done to the task from outside the factory: told with `ofs take` or `ofs note`, or
+ * Something was done to the task from outside the factory: told with `ofs note`, or
  * `noticed` by the runtime. A record only: no state of the task comes from it. `text` is what was
  * done and why.
  */

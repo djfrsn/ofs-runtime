@@ -1,6 +1,6 @@
 /**
  * `ofs qa`: what was found in a task's change after it was merged. A person or an agent records
- * it, or a delegate this machine declares, as `ofs take` and `ofs note` are recorded
+ * it, or a delegate this machine declares, as `ofs note` is recorded
  * (`intervene.ts`), and a factory's own QA agent calls the same function. The task that was
  * checked does not change and never runs again: a fix is a task of its own (`cause.ts`).
  */

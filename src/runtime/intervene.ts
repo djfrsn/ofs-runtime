@@ -1,6 +1,6 @@
 /**
- * `ofs take` and `ofs note`: a person or an agent records what they did to a task from outside
- * the factory. Neither changes the task, so neither goes through the human channel
+ * `ofs note`: a person or an agent records what they did to a task from outside the factory, in
+ * words or as a take. Neither changes the task, so neither goes through the human channel
  * (`human.ts`): a refusal would leave the act without a record. An agent is recorded as one. A
  * delegate must be a name this machine declares, so that the log names no delegate a person does
  * not have; which gates and factories its rules cover is not looked at.
