@@ -4,6 +4,7 @@
  * every answer is looked at. The fixture has what holds such folders on disk: proposals on a branch
  * and as a patch, each with the commands of its benchmark, checkouts, worktrees and a state home.
  */
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { LabelWalkResponse } from "../../src/ui/server/api/label-walk-types.js";
@@ -13,6 +14,7 @@ import type {
   TaskResponse,
 } from "../../src/ui/server/api-types.js";
 import type { TaskCourseResponse } from "../../src/ui/server/api/course-types.js";
+import type { TaskPullRequestsResponse } from "../../src/ui/server/api/pull-requests-types.js";
 import type { FactoryFilesResponse } from "../../src/ui/server/api/files-types.js";
 import { VISIT_KINDS } from "../../src/ui/server/api/visit-fold.js";
 import type {
@@ -122,6 +124,16 @@ async function look<T = unknown>(
 async function pathsIn(...paths: string[]): Promise<string[]> {
   const looked = await Promise.all(paths.map((path) => look(path)));
   return looked.flatMap(({ found }) => found);
+}
+
+/** What is found in the answer about a task's pull requests once the forge was heard, or not found. */
+async function pathsOfPulls(path: string): Promise<string[]> {
+  for (;;) {
+    const { answer, found } = await look<TaskPullRequestsResponse>(path);
+    const read = answer.pulls.every((one) => one.reading ?? one.failed);
+    if (read || found.length > 0) return found;
+    await sleep(20);
+  }
 }
 
 /** What `find` finds for each of `list`, all of them beside each other. */
@@ -255,12 +267,12 @@ describe("no answer names a folder of this machine", () => {
       const parts = await pathsIn(
         `${at}/events`,
         `${at}/closed-gates`,
-        `${at}/pull-requests`,
         `${at}/messages`,
         `${at}/commits`,
         `${at}/evidence`,
         `${at}/verify`,
       );
+      const pulls = await pathsOfPulls(`${at}/pull-requests`);
       const course = await look<TaskCourseResponse>(`${at}/course`);
       const inVisits = await inEach(course.answer.visits, async ({ n }) => {
         visits += 1;
@@ -278,7 +290,7 @@ describe("no answer names a folder of this machine", () => {
         );
         return [...activity.found, ...events.found, ...others];
       });
-      return [...whole.found, ...parts, ...course.found, ...inVisits];
+      return [...whole.found, ...parts, ...pulls, ...course.found, ...inVisits];
     });
     found.push(...ofTasks);
     // What this is about is in the fixture: a workspace with the worktree of a repository in it.

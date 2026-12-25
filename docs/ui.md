@@ -474,17 +474,26 @@ against its target: how many files, the lines put in and taken away, and at most
 with their lines. It is the one read a page
 makes of something outside this machine without being asked to.
 
-- **When.** Only while the page of a task that has a pull request is open and its tab is seen: about
-  every 10 seconds while a check is under way or still to come, once a minute while the pull request
-  is open and every check has ended, and not again once it is merged or closed and its checks have
-  ended. The server decides the wait (`againMs`); nothing is read for a page nobody looks at. An
-  answer serves every tab for 9 seconds, and "too many requests" for a minute. It is kept in the
-  server's memory and written nowhere.
+- **When.** Only while the page of a task that has a pull request is open and its tab is seen: every
+  12 seconds while a check is under way or still to come, so five times a minute, once a minute
+  while the pull request is open and every check has ended, and not again once it is merged or
+  closed and its checks have ended: what was read then is answered for as long as the server runs,
+  unless the task pushes again. The server decides the wait (`againMs`); nothing is read for a page
+  nobody looks at. A reading serves every tab for 9 seconds, and "too many requests" for a minute.
+  It is kept in the server's memory and written nowhere.
+- **Nobody waits for it.** An answer is given at once. It has the number and the address of the pull
+  request and whether the change landed, which the task's log knows, and the last reading, if there
+  is one, with when it was read (`readAt`). Where that reading is too old, the forge is asked behind
+  the answer, and the page asks the server again every quarter of a second (`againMs`) until it has
+  the new one. Until then the page says how old an old reading is, and the time of a check
+  that was running then stands still.
 - **As whom.** One `gh api graphql` query for a pull request, as whoever `gh` is signed in as on the
   machine of the server, never as an identity a factory delivers with: the server mints no token and
   reads no key. `gh` starts without a shell, in the environment the runtime gives its commands (a
   `GH_TOKEN` reaches it only where `commands.env.pass` names it), and is ended after 15 seconds. The
-  query changes nothing. In a hosted control room everyone who may open it sees what that sign-in
+  query changes nothing. The step a check is at or failed at is asked for only of checks that are
+  under way or failed: at most 20 and 10 of each check suite, in the first 10 suites of the commit;
+  a check beyond those shows the name of its workflow. In a hosted control room everyone who may open it sees what that sign-in
   may read of the task's pull requests.
 - **Of what.** The request names a task. The address of the pull request comes from the task's own
   log and must be `https://<host>/<owner>/<name>/pull/<number>`, so a page cannot have another
