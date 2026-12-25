@@ -4,7 +4,8 @@
  * `x-ofs.proposeCriteria` (docs/review.md); the stage that proposes an improvement,
  * `x-ofs.proposeChange` (docs/improve.md); the stage that checks a merged change,
  * `x-ofs.checkMerged` (docs/review.md); and `x-ofs.decisions`, a turn whose outputs carry
- * the decisions the request did not settle. Part of the registry of diagnostic codes; see
+ * the decisions the request did not settle. And the one code of every setting that was removed
+ * (docs/removed.md). Part of the registry of diagnostic codes; see
  * `codes.ts`.
  */
 import type { CodeInfo } from "./code-info.js";
@@ -30,6 +31,14 @@ export const READ_ONLY_CODES = {
     severity: "warning",
     summary:
       "`x-ofs.readOnly` next to `x-ofs.review` or `x-ofs.deliver`: such a stage's turn may not change files whatever the setting says, so it has no effect there.",
+    postExpansion: true,
+  },
+  "x-ofs/removed-setting": {
+    section: "x-ofs",
+    by: "code",
+    severity: "warning",
+    summary:
+      "A setting that was removed and does nothing now ([removed.md](removed.md)). It is accepted for one version.",
     postExpansion: true,
   },
   "x-ofs/decisions-misplaced": {

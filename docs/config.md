@@ -252,6 +252,11 @@ set to the new model, or, on another adapter, a new session is given the earlier
 ([`harness.md`](harness.md#sessions)). `turn.started` and `turn.completed` name the model of each
 turn. A level a task asked for with `ofs run --effort` still wins.
 
+**A key that was removed** ([`removed.md`](removed.md)) is accepted for one version, with any
+value, and does nothing. `ofs start`, `ofs doctor` and the commands that work with tasks say so
+once on standard error:
+`warning: <file>: <key> does nothing now: <what holds in its place>; remove it`.
+
 **An invalid file stops nothing that runs.** While the file cannot be parsed, breaks a rule, or
 maps a role in a way this machine cannot run (a role a factory needs is missing, or its adapter is
 not one the process knows), a process that read a valid config before goes on with that one. It

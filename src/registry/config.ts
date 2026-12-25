@@ -45,6 +45,7 @@ import {
 import { delegatesSchema } from "./delegates.js";
 import { editFile, editOf } from "./config-edit.js";
 import { replaceFile } from "./config-file.js";
+import { removedKeys } from "./removed-keys.js";
 
 /** A configuration problem: the file cannot be read, parsed or validated. */
 export class MachineConfigError extends Error {}
@@ -368,6 +369,11 @@ export class ConfigReader {
     try {
       this.last = readConfig(this.env);
       this.problem("file", undefined);
+      for (const key of removedKeys(this.last)) {
+        if (!this.said.has(key))
+          this.onNotice(`warning: ${configPath(this.env)}: ${key}`);
+        this.said.set(key, key);
+      }
     } catch (error) {
       if (this.last === undefined) throw error;
       this.problem(
