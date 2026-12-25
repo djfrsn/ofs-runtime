@@ -562,6 +562,12 @@ whole suite themselves 0 times.
   hold) cost a second clean gate of 98 s on the same commit. The wording is to be checked before
   the gate runs, not after.
 
+Another output of the reporter that was wrong, on 2026-12-25: at the `ship` gate of task `t-h6u8yd`
+(gate `g-x5z355`) the whole note was one made-up address in another organisation. `deliver` had given
+the right one and the prompt asked for it, but nothing checked the note, so the person got a dead link
+and no summary. The task did not fail. The stage `ship` now has a check that sends such a note back
+to the agent (`factory/factory.yaml`). It has run in tests only.
+
 ## A second factory on another machine
 
 This repository's factory also runs on a second machine beside the first. That machine reads the

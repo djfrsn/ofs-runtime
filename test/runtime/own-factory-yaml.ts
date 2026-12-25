@@ -163,6 +163,14 @@ export function factoryCopy(
   settings.checks = [
     { name: "checkpoint", run: `node "${script}"`, timeoutSeconds: 120 },
   ];
+  // The check of the note asks `ofs`, which only a built runner puts on the path of a command. It is
+  // tested in `own-factory-note.test.ts`.
+  const ship = present(
+    doc.blueprint.stages["ship"]?.["x-ofs"],
+    "x-ofs of ship",
+  );
+  expect(ship.checks).toMatchObject([{ name: "note" }]);
+  ship.checks = [];
   // A landing here would install this repository and run its whole gate.
   const landing = present(
     doc.blueprint.stages["land"]?.["x-ofs"]?.run?.env,

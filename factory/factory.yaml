@@ -632,6 +632,35 @@ blueprint:
       prompt:
         file: stages/ship.md
       outputs: A note for the person who decides whether this change is merged.
+      x-ofs:
+        outputSchema:
+          type: object
+          required: [note]
+          properties:
+            note: { type: string }
+        # The note starts with the pull request as `deliver` gave it, on a line of its own, and says
+        # something after it; without a pull request it is a text with no address. A check is not
+        # given the outputs it judges, so this one reads them in the task's log, where the step
+        # before it left them. What it prints is what the agent is told. It stands here and not in a
+        # script, which would be the task's own: a task could change it, and a revert of the commit
+        # that added it would not have it.
+        checks:
+          - name: note
+            run: >-
+              node -e "const say=t=>{console.log(t);process.exit(1)};
+              const r=require('node:child_process').spawnSync('ofs log '+process.env.OFS_TASK_ID+' --json',{shell:true,encoding:'utf8',maxBuffer:2**28});
+              if(r.status!==0)say('The note was not checked, because the log of the task could not be read: '+(r.error||r.stderr));
+              const log=r.stdout.trim().split('\n').map(l=>JSON.parse(l));
+              const {note}=log.findLast(e=>e.type==='step.committed'&&e.payload.position.phase.kind==='checks').payload.position.phase.outputs;
+              const url=log.findLast(e=>e.type==='output.accepted'&&e.stage==='deliver')?.payload.outputs.pullRequest;
+              const [first,...rest]=note.split('\n');
+              if(!note.trim())say('The note is empty.');
+              if(url&&first.trim()!==url)say('The first line of the note must be the address of the pull request of this task and nothing else: '+url);
+              if(url&&!rest.join('').trim())say('The note has nothing after the address. Write the note itself below it.');
+              if(!url&&/https?:\/\//i.test(note))say('This task has no pull request, so the note must hold no address.')"
+            timeoutSeconds: 120
+            # It only reads the log.
+            weight: 0
       gates:
         ship:
           prompt: >-

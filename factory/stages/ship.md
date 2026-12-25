@@ -4,6 +4,8 @@ The work of this task is already a **pull request**: the runtime pushed the task
 opened or updated it in the `deliver` stage. Its address is that stage's `pullRequest` output,
 shown with the outputs above. Start the note with that address, on a line of its own, so the
 person at the gate opens the right pull request; write no address of your own and do not run `gh`.
+The note is checked against that address, and comes back to you when it starts with anything else or
+has nothing after it.
 
 Read what this task changed, from the task's own commits. The runtime made one commit per stage
 of this task on the task's branch, each with the message `ofs: <stage> (task <id>)`, and
