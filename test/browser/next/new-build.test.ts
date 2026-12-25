@@ -204,6 +204,8 @@ it("a file that is missing from the server's build too: one reload, then the scr
 it("a server that was away: the page that was clicked appears once it answers", async () => {
   await inTab("tasks", async ({ page }) => {
     await title(page).filter({ hasText: "Tasks" }).waitFor();
+    // The title is drawn from the address; the links need the server's first answer.
+    await inSidebar(page, "Factory definition").waitFor();
     await stop();
     await inSidebar(page, "Factory definition").click();
     const area = page.locator("main");
