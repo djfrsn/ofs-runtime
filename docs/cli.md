@@ -941,7 +941,7 @@ runner stopped: 2 runs, 0 with errors
 
 What is armed and what it did: [`ofs triggers`](#ofs-triggers-automation---factory-f---limit-n---failed---json).
 
-**`--serve`** also serves the control room ([`ofs ui`](#ofs-ui---port-n---no-open---theme-filecss---host-address---read-only)),
+**`--serve`** also serves the control room ([`ofs ui`](#ofs-ui---port-n---no-open---theme-filecss---read-only)),
 so that one command runs the tasks and shows them
 ([`ui.md`](ui.md#one-command-and-a-hosted-one)). It listens on `127.0.0.1` (and `[::1]`) at port
 7419, or at `--port <n>` (`0` picks a free one), prints the address and opens no browser. The
@@ -2214,7 +2214,7 @@ evidence sheet of task t-k3m9qa: /path/to/.ofs/factories/web-factory-3f9a1c2e/ev
 ```
 
 
-### `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--host <address>] [--read-only]`
+### `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--read-only]`
 
 The control room, on this machine, over every registered factory of `$OFS_HOME`
 (see [`ui.md`](ui.md)). It starts a server on `127.0.0.1` (and `[::1]` when the machine has it)
@@ -2231,13 +2231,9 @@ and may only start tasks, as `ofs run` lets an agent do.
 **`--read-only`** turns that off: the server changes nothing and loads no code that could, and the
 page shows the command for every action.
 
-**`--host <address>`** accepts this machine's own addresses (`127.0.0.1`, `::1`,
-`localhost`), which it listens on anyway. Any other address is an error (exit 2): `ofs ui` has no
-access control. [`ofs start --serve --host`](#ofs-start---drain---serve---port-n---host-address)
-serves the control room on a network, behind an access token.
-
-**`--next`**, which asked for the control room before it was the default, is accepted and changes
-nothing. **`--classic`**, which served the page before it, is an error (exit 2): that page was removed.
+It listens on this machine's own addresses only, because `ofs ui` has no access control.
+[`ofs start --serve --host`](#ofs-start---drain---serve---port-n---host-address) serves the control
+room on a network, behind an access token.
 
 **`--theme <file.css>`** gives the page your own colours. The page shows them until the reader
 chooses the page's own on the Factory settings page, which that browser then remembers. The file
@@ -2264,12 +2260,6 @@ ofs control room: http://127.0.0.1:7419/
 $ ofs ui --no-open --read-only
 ofs control room: http://127.0.0.1:7419/
   read-only; Ctrl-C stops it
-
-$ ofs ui --classic
-error: --classic: the classic page was removed; ofs ui serves the control room
-
-$ ofs ui --host 0.0.0.0
-error: --host 0.0.0.0: ofs ui listens only on this machine (127.0.0.1 and ::1); ofs start --serve --host serves it on a network, behind an access token
 
 $ ofs ui --theme missing.css
 error: --theme missing.css: cannot be read

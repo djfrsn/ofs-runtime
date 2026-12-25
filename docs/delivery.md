@@ -1488,7 +1488,7 @@ land:
   outputs: '{ "result": "merged", "commit": "..." }, or behind, failed or delivered with the reason.'
   x-ofs:
     maxVisits: 4
-    atVisitLimit: { gate: true, accept: end }
+    atVisitLimit: { accept: end }
     run:
       shell: sh
       command: node factory/land/queue.mjs

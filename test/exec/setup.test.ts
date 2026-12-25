@@ -7,9 +7,12 @@
  * file of the task's workspace, so a test reads which ran and in what order. The store's clock is
  * injected, so the durations the log shows are fixed.
  */
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { parse } from "yaml";
+import { z } from "zod";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply, scriptTable } from "../../src/exec/fake-agent.js";
@@ -21,6 +24,7 @@ import { Store } from "../../src/exec/store.js";
 import { verifyTaskState } from "../../src/exec/verify.js";
 import { checkFinally } from "../../src/load/xofs-finally.js";
 import type { EffectiveFactory, JsonObject } from "../../src/model/types.js";
+import { GitWorktreeWorkspaces } from "../../src/registry/worktrees.js";
 import { makeFactory, useTempHome } from "./helpers.js";
 
 const ctx = useTempHome();
@@ -320,6 +324,75 @@ describe("a setup that does not pass, and what the log shows", () => {
       `setup build: failed (exit 2) in ${((durations[1] ?? 0) / 1000).toFixed(1)}s`,
     );
     store.close();
+  });
+});
+
+/** What the test reads of the example in docs/execution.md. */
+const Example = z.object({
+  repositories: z.array(z.object({ owner: z.string(), name: z.string() })),
+  blueprint: z.object({
+    "x-ofs": z.object({ setup: z.array(z.record(z.string(), z.json())) }),
+  }),
+});
+
+/** A repository with a lock file, and a folder with an `npm` that needs one and no network. */
+function repositoryAndNpm() {
+  const repo = join(ctx.home, "a-checkout");
+  mkdirSync(repo);
+  writeFileSync(join(repo, "package-lock.json"), "{}\n");
+  const git = (...args: string[]) =>
+    execFileSync(
+      "git",
+      ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args],
+      { cwd: repo, stdio: "pipe" },
+    );
+  git("init", "-q", "-b", "main");
+  git("add", ".");
+  git("-c", "commit.gpgsign=false", "commit", "-q", "-m", "initial");
+  const bin = join(ctx.home, "bin");
+  mkdirSync(bin);
+  writeFileSync(
+    join(bin, "npm"),
+    '#!/bin/sh\ntest -f package-lock.json && echo "$*" > npm-ran\n',
+    { mode: 0o755 },
+  );
+  return { repo, bin };
+}
+
+describe("the example of a setup step in docs/execution.md", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("runs in the factory's one repository, used as written", async () => {
+    const doc = readFileSync(
+      new URL("../../docs/execution.md", import.meta.url),
+      "utf8",
+    );
+    const section = doc.split("### Steps that run once before the first")[1];
+    const yaml = /```yaml\r?\n(.*?)```/s.exec(section ?? "")?.[1] ?? "";
+    const { repositories, blueprint } = Example.parse(parse(yaml));
+    expect(repositories).toHaveLength(1);
+
+    const { repo, bin } = repositoryAndNpm();
+    vi.stubEnv("PATH", [bin, process.env["PATH"]].join(delimiter));
+    const effective = factory("setup-example", blueprint["x-ofs"].setup);
+    effective.repositories = repositories;
+    const store = Store.open(effective);
+    const run = new Executor({
+      factory: effective,
+      store,
+      driver: agent(store),
+      workspaces: new GitWorktreeWorkspaces({ checkoutFor: () => repo }),
+    });
+    const task = run.createTask("Do it.");
+    await run.run(task.id);
+
+    expect(setupRan(store.events(task.id))).toEqual(["install:success"]);
+    const ran = join(
+      taskWorkspacePath(store.paths, task.id),
+      repositories[0]?.name ?? "",
+      "npm-ran",
+    );
+    expect(readFileSync(ran, "utf8")).toBe("ci --no-audit --no-fund\n");
   });
 });
 

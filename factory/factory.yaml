@@ -29,13 +29,12 @@ x-ofs:
   request:
     criteria: proposed
   defaults:
-    maxAttempts: 3
     # Six, since 2026-12-19: three tasks on what keeps people in control each ended at four with
     # a new and real finding in every review (docs/dogfood.md).
     maxVisits: 6
   risk:
-    # Reviewed by default. Changes to what keeps people in control are high risk.
-    default: medium
+    # What no rule names is medium, the default, and is reviewed. Changes to what keeps people in
+    # control are high risk.
     rules:
       - tier: high
         paths:
@@ -141,7 +140,6 @@ blueprint:
         # so accepted work reaches the gate as a pull request like every other change; the
         # description then carries the review that did not approve it (decision 352).
         atVisitLimit:
-          gate: true
           accept: deliver
         checks:
           # The quick scoped check first, then the whole gate on the implementer's own
@@ -737,7 +735,6 @@ blueprint:
         # the runtime try again, or stop.
         maxVisits: 4
         atVisitLimit:
-          gate: true
           accept: merge
         run:
           shell: sh

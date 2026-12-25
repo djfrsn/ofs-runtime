@@ -46,7 +46,9 @@ const loopStages = (variant: Variant) =>
     implement: {
       worker: "builder",
       outputs: "A summary.",
-      x: { maxVisits: 2, atVisitLimit: { gate: true, accept: "ship" } },
+      // The target alone opens the gate: every test of this loop, `accept` and `stop` too, is one
+      // of the short form. `visit-limit.test.ts` has the same answers with `gate: true`.
+      x: { maxVisits: 2, atVisitLimit: { accept: "ship" } },
       to: "review",
     },
     review: {

@@ -12,6 +12,7 @@ import type {
 import { walkRawStages } from "./blueprint-walk.js";
 import { diag } from "./codes.js";
 import { indexedObjects, isObject, isString, pointer } from "./json.js";
+import { AUTOMATION_KEYS } from "./rules/watch.js";
 import { checkJsonSchema, validateXOfs } from "./schemas.js";
 import { checkTurn } from "./turn-settings.js";
 import { checkEdgeList } from "./xofs-edge.js";
@@ -192,16 +193,29 @@ export function checkWorkerXOfs(data: JsonObject, file: string): Diagnostic[] {
 
 /**
  * `x-ofs.poll` in an automation's frontmatter (docs/execution.md); its rules are in
- * `rules/automations.ts`. Only `poll` is checked: the other keys of an automation's `x-ofs` were
- * accepted before poll triggers existed, and still are.
+ * `rules/automations.ts`. A key the runtime does not read there (`AUTOMATION_KEYS`) is a warning:
+ * such keys were accepted before poll triggers existed, and a factory that holds one still runs.
  */
 export function checkAutomationXOfs(
   data: JsonObject,
   file: string,
 ): Diagnostic[] {
   const value = data[KEY];
-  if (!isObject(value) || value["poll"] === undefined) return [];
-  return validateXOfs("poll", value["poll"], file, pointer("", KEY, "poll"));
+  if (!isObject(value)) return [];
+  const unread = Object.keys(value)
+    .filter((key) => !AUTOMATION_KEYS.some((read) => read === key))
+    .map((key) =>
+      diag(
+        "automations/unknown-setting",
+        `x-ofs.${key} of an automation does nothing: this runtime reads only ${AUTOMATION_KEYS.join(" and ")} there; correct the name, or remove it`,
+        { file, pointer: pointer("", KEY, key) },
+      ),
+    );
+  if (value["poll"] === undefined) return unread;
+  return [
+    ...validateXOfs("poll", value["poll"], file, pointer("", KEY, "poll")),
+    ...unread,
+  ];
 }
 
 /** `x-ofs` in a benchmark suite's `suite.yaml` (the time limit of a trial). */

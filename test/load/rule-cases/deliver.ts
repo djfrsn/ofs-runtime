@@ -24,6 +24,19 @@ function publishing(f: Fixture, documents: unknown): Fixture {
 
 export const DELIVER_CASES: Case[] = [
   {
+    name: "readOnly: next to a delivery, true or false, and next to a review",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(allRoles(f))
+        .set(F, [...CODE, "x-ofs"], { readOnly: true, review: true })
+        .set(F, [...STAGES, "wrapup", "x-ofs"], {
+          readOnly: false,
+          deliver: true,
+        }),
+    expect: [["x-ofs/read-only-without-effect", F]],
+    warningsOnly: true,
+  },
+  {
     // What the diagnostic says, and what is valid: `when-delivered.test.ts`.
     name: "when: delivered of a delivering stage compared with a value it never has",
     base: "full",

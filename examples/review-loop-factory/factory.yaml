@@ -92,7 +92,6 @@ blueprint:
         # leaves, and `accept` takes the forward edge named here (docs/execution.md).
         maxVisits: 3
         atVisitLimit:
-          gate: true
           accept: end
         run:
           shell: sh
@@ -209,7 +208,6 @@ blueprint:
         # too, and `accept` ends the task with the pull request as the last delivery left it.
         maxVisits: 12
         atVisitLimit:
-          gate: true
           accept: end
         proofPlan:
           gate: approve-plan

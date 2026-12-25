@@ -1,7 +1,8 @@
 /**
- * `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--host <address>] [--read-only]`: the
- * control room, on this machine, over every registered factory (docs/ui.md). `--next` is accepted
- * and changes nothing; `--classic`, which served the page before it, ends with a usage error.
+ * `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--read-only]`: the control room, on this
+ * machine, over every registered factory (docs/ui.md). Three flags of old scripts are not in the
+ * help: `--next` and a loopback `--host` change nothing and the command says so; any other
+ * `--host`, and `--classic`, end with a usage error that names what to use instead.
  *
  * The work is in `../actions/ui.ts`, which this file imports when the command runs. Like
  * `mcp.ts`, neither imports `../shared.js` or `../exit.js` (they reach the human-only module):
@@ -29,17 +30,22 @@ export const uiCommand: CliCommand = {
         "--theme <file.css>",
         "your own theme: a CSS file served at /theme.css, read again on every reload (at most 256 KiB); it sets colours only",
       )
-      .option(
-        "--host <address>",
-        "the address to listen on; only this machine's own (127.0.0.1, ::1, localhost)",
-      )
       .option("--read-only", "change nothing: the page's acting routes are off")
       .addOption(
         program
           .createOption("--classic", "refused: the classic page was removed")
           .hideHelp(),
       )
-      .option("--next", "the default now; accepted so that scripts go on")
+      .addOption(
+        program
+          .createOption("--next", "does nothing: the default now")
+          .hideHelp(),
+      )
+      .addOption(
+        program
+          .createOption("--host <address>", "only this machine's own address")
+          .hideHelp(),
+      )
       .action(async (opts: UiOptions) => {
         const { uiAction } = await import("../actions/ui.js");
         await uiAction(context, opts);

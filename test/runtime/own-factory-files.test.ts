@@ -174,7 +174,7 @@ describe("factory/", () => {
     const { land, deliver } = ownFactoryStages();
     expect(land?.["x-ofs"]).toMatchObject({
       maxVisits: 4,
-      atVisitLimit: { gate: true },
+      atVisitLimit: { accept: "merge" },
       run: { env: { LAND_RECHECK: expect.stringMatching(/recheck\.mjs$/) } },
     });
     expect(land?.to).toMatchObject([

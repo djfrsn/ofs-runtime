@@ -330,7 +330,6 @@ more round, `stop` fails the task.
 x-ofs:
   maxVisits: 3
   atVisitLimit:
-    gate: true
     accept: report
 ```
 

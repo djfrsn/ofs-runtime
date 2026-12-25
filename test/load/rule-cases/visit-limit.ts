@@ -22,6 +22,24 @@ export const VISIT_LIMIT_CASES: Case[] = [
     expect: [],
   },
   {
+    name: "atVisitLimit: an accept target alone opens the gate",
+    base: "full",
+    mutate: (f) => f.set(F, AT_LIMIT, { accept: "check" }),
+    expect: [],
+  },
+  {
+    name: "atVisitLimit: an accept target alone is held to the same rules",
+    base: "full",
+    mutate: (f) => f.set(F, AT_LIMIT, { accept: "wrapup" }),
+    expect: [["x-ofs/at-visit-limit-accept-unknown", F]],
+  },
+  {
+    name: "atVisitLimit: neither a gate nor an accept target",
+    base: "full",
+    mutate: (f) => f.set(F, AT_LIMIT, {}),
+    expect: [["schema/min-properties", F]],
+  },
+  {
     name: "atVisitLimit: the default, written out",
     base: "full",
     mutate: (f) => f.set(F, AT_LIMIT, { gate: false }),
@@ -34,7 +52,7 @@ export const VISIT_LIMIT_CASES: Case[] = [
     expect: [["x-ofs/at-visit-limit-gate-accept", F]],
   },
   {
-    name: "atVisitLimit: an accept target without a gate",
+    name: "atVisitLimit: an accept target beside gate: false",
     base: "full",
     mutate: (f) => f.set(F, AT_LIMIT, { gate: false, accept: "check" }),
     expect: [["x-ofs/at-visit-limit-gate-accept", F]],

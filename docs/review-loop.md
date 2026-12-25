@@ -167,7 +167,7 @@ pull request, a new commit, the description written again — and then to the wa
 for a review of that new commit ([above](#review-state-with-several-reviewers-and-after-a-fix)).
 
 The wait carries `x-ofs.maxVisits: 3` with
-`x-ofs.atVisitLimit: { gate: true, accept: end }`
+`x-ofs.atVisitLimit: { accept: end }`
 ([execution.md](execution.md#the-gate-at-a-visit-limit)): after three rounds the edge into the wait
 is held before it is taken, and the runtime opens its own `visit-limit` gate on the stage the edge
 leaves, with `accept`, `again` and `stop`. A long exchange with reviewers therefore **asks a
@@ -182,9 +182,8 @@ The wait's limit is the one that is meant to be reached. `deliver`, `plan_fix` a
 once a round as well, and the default limit of a stage is 5, so with the defaults a person who
 answered `again` twice would have found the task failed at `deliver`, with the fix made and not
 pushed. The example therefore sets `x-ofs.maxVisits: 12` on those three. `plan_fix` is also entered
-once more for every `revise`, and it carries its own `x-ofs.atVisitLimit: { gate: true, accept:
-end }`: a plan sent back again and again asks a person too. `deliver` and `fix` have no edge a
-person could sensibly accept in their place, so the twelfth round is where the task does fail — after
+once more for every `revise`, and it carries its own `x-ofs.atVisitLimit: { accept: end }`:
+a plan sent back again and again asks a person too. `deliver` and `fix` have no edge a person could sensibly accept in their place, so the twelfth round is where the task does fail — after
 a person has said `again` nine times.
 
 ## A factory's own review that cannot end

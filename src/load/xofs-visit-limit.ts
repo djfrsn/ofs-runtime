@@ -27,21 +27,21 @@ function setting(ext: Record<string, Json>): Record<string, Json> | undefined {
   return isObject(atLimit) ? atLimit : undefined;
 }
 
-/** `gate: true` without `accept`, and `accept` without `gate: true`. */
+/** `gate: true` without `accept`, and `accept` beside `gate: false`. `accept` alone opens the gate. */
 function gateAndAccept(
   atLimit: Record<string, Json>,
   stage: string,
   at: string,
   file: string,
 ): Diagnostic[] {
-  // A `gate` that is not a boolean is the schema's to report, and says nothing about the pair.
+  // No `gate` agrees with any `accept`; one that is not a boolean is the schema's to report.
   if (atLimit["gate"] !== true && atLimit["gate"] !== false) return [];
   const gate = atLimit["gate"];
   const accept = isString(atLimit["accept"]) ? atLimit["accept"] : undefined;
   if (gate === (accept !== undefined)) return [];
   const message = gate
     ? `x-ofs.atVisitLimit of stage ${JSON.stringify(stage)} opens a gate but names no accept target: the gate offers the answer \`accept\`, which takes the forward edge of this stage, so name a stage of the same scope or \`end\``
-    : `x-ofs.atVisitLimit of stage ${JSON.stringify(stage)} names an accept target but does not open a gate: add \`gate: true\`, or remove \`accept\``;
+    : `x-ofs.atVisitLimit of stage ${JSON.stringify(stage)} names an accept target and says \`gate: false\`: remove \`gate\` to have the gate opened, or remove \`accept\` to have the task fail`;
   return [
     diag("x-ofs/at-visit-limit-gate-accept", message, {
       file,

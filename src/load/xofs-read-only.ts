@@ -16,6 +16,7 @@ import type {
   EffectiveFactory,
   Json,
   JsonObject,
+  Scope,
   Stage,
 } from "../model/types.js";
 import { diag } from "./codes.js";
@@ -51,6 +52,39 @@ export function checkStageReadOnly(
       ),
     );
   }
+  return out;
+}
+
+/**
+ * `x-ofs.readOnly` beside `x-ofs.review` or `x-ofs.deliver`, true or false: such a stage's turn is
+ * held to its outputs by that setting (`readOnlyStage` in `exec/config.ts`). On the expanded graph,
+ * so that a stage a shared blueprint supplies is reported too.
+ */
+export function checkReadOnlyEffect(
+  effective: EffectiveFactory,
+  file = "factory.yaml",
+): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  const walk = (scope: Scope, at: string): void => {
+    for (const stage of Object.values(scope.stages)) {
+      const stageAt = pointer(at, "stages", stage.name);
+      if (stage.kind === "scope") {
+        walk(stage.scope, stageAt);
+        continue;
+      }
+      const x = xofs(stage.ext);
+      const beside = ["review", "deliver"].find((key) => x[key]);
+      if (x["readOnly"] === undefined || beside === undefined) continue;
+      out.push(
+        diag(
+          "x-ofs/read-only-without-effect",
+          `x-ofs.readOnly of stage ${JSON.stringify(stage.name)} has no effect next to x-ofs.${beside}: the turn of such a stage may not change files whatever readOnly says; remove it`,
+          { file, pointer: pointer(stageAt, KEY, "readOnly") },
+        ),
+      );
+    }
+  };
+  if (effective.blueprint) walk(effective.blueprint.root, "/blueprint");
   return out;
 }
 

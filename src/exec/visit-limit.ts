@@ -58,7 +58,8 @@ function ordinal(n: number): string {
 }
 
 /**
- * `x-ofs.atVisitLimit` of a stage. `ofs validate` refuses a `gate: true` without an `accept`
+ * `x-ofs.atVisitLimit` of a stage. An `accept` target without `gate` opens the gate
+ * (D-options-small-1). `ofs validate` refuses a `gate: true` without an `accept`
  * target and an `accept` target the limited stage's scope does not hold; this reader still
  * refuses to guess at a value that reaches the executor.
  */
@@ -72,12 +73,14 @@ export function atVisitLimit(stage: Stage): VisitLimitSettings {
       `${where}: x-ofs.atVisitLimit must be a mapping of gate and accept`,
     );
   }
-  const gate = z.boolean().safeParse(given.data["gate"]);
+  const accept = z.string().min(1).safeParse(given.data["accept"]);
+  const gate = z
+    .boolean()
+    .safeParse(given.data["gate"] ?? (accept.success ? true : undefined));
   if (!gate.success)
     throw new ConfigError(
-      `${where}: x-ofs.atVisitLimit.gate must be a boolean`,
+      `${where}: x-ofs.atVisitLimit needs an accept target, or a gate that is a boolean`,
     );
-  const accept = z.string().min(1).safeParse(given.data["accept"]);
   if (gate.data && !accept.success) {
     throw new ConfigError(
       `${where}: x-ofs.atVisitLimit.gate needs an accept target (a stage of the same scope, or end)`,

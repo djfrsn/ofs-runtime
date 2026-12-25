@@ -208,6 +208,13 @@ export const FACTORY_CODES = {
     summary:
       "An automation with `x-ofs.poll` has a schedule `cron` this runtime cannot read: not five fields of numbers, `*`, lists, ranges and steps, and not `@hourly`, `@daily` or `@weekly`; or one no date matches.",
   },
+  "automations/unknown-setting": {
+    section: "x-ofs",
+    by: "code",
+    severity: "warning",
+    summary:
+      "The `x-ofs` of an automation holds a key other than `poll` and `loop`, the ones this runtime reads: it does nothing.",
+  },
   "automations/schedule-cron-unreadable": {
     section: "§5.4",
     by: "code",

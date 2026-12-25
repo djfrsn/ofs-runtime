@@ -21,7 +21,15 @@ import { FINALLY_CASES } from "./rule-cases/finally.js";
 import { POST_REVIEW_CASES } from "./rule-cases/post-review.js";
 import { RESOURCE_CASES } from "./rule-cases/resources.js";
 import { SCHEMA_CASES } from "./rule-cases/schema.js";
-import { type Case, ROOT } from "./rule-cases/support.js";
+import {
+  allRoles,
+  type Case,
+  CODE,
+  F,
+  NIGHTLY,
+  ROOT,
+  STAGES,
+} from "./rule-cases/support.js";
 import { VISIT_LIMIT_CASES } from "./rule-cases/visit-limit.js";
 import { UI_CASES } from "./rule-cases/ui.js";
 import { XOFS_CASES } from "./rule-cases/xofs.js";
@@ -76,6 +84,39 @@ describe("validateFactory fixture cases", () => {
       fixtures.giveBack(fixture);
     });
   }
+});
+
+describe("a setting that does nothing", () => {
+  it("is named in its warning, with the file and the place", async () => {
+    const fixture = fixtures.take("full");
+    allRoles(fixture)
+      .set(NIGHTLY, ["x-ofs"], { pol: { run: "./list.sh" } })
+      .set(F, [...CODE, "x-ofs"], { readOnly: true, review: true })
+      .set(F, ["repositories", 2, "deferred"], true)
+      .set(F, [...STAGES, "wrapup", "x-ofs"], {
+        readOnly: true,
+        deliver: true,
+      });
+    const { diagnostics, effective } = await validateFactory(fixture.root);
+    fixtures.giveBack(fixture);
+    expect(effective).toBeDefined();
+    const found = diagnostics.map((d) => [d.file, d.pointer, d.message]);
+    expect(found).toHaveLength(3);
+    for (const [file, at, words] of [
+      [NIGHTLY, "/x-ofs/pol", "x-ofs.pol of an automation does nothing"],
+      [
+        F,
+        "/blueprint/stages/deliver/stages/code/x-ofs/readOnly",
+        "has no effect next to x-ofs.review",
+      ],
+      [
+        F,
+        "/blueprint/stages/wrapup/x-ofs/readOnly",
+        "has no effect next to x-ofs.deliver",
+      ],
+    ] as const)
+      expect(found).toContainEqual([file, at, expect.stringContaining(words)]);
+  });
 });
 
 // ----- graph rules that inline factories cannot reach (the schema rejects them first) -----

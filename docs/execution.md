@@ -448,9 +448,9 @@ plan_fix:
 (`x-ofs/read-only-on-scope-stage`) and beside `x-ofs.run`
 (`x-ofs/read-only-with-run`): neither runs a turn, so the setting would hold
 nothing back. A review stage's and a delivering stage's turns are held to the same
-rule by their own settings, so `readOnly` beside one of them changes nothing and is
-accepted. [`examples/review-loop-factory`](../examples/review-loop-factory) uses it
-for the stage that plans a fix from a review ([review-loop.md](review-loop.md)).
+rule by their own settings, so `readOnly` beside one of them changes nothing, and
+`ofs validate` warns of it (`x-ofs/read-only-without-effect`).
+[`examples/review-loop-factory`](../examples/review-loop-factory) uses it for the stage that plans a fix from a review ([review-loop.md](review-loop.md)).
 
 **The permission rules of the turn's kind** ([harness.md](harness.md#permission-policy)).
 The driver decides each permission request by the turn in flight: an edge, gate
@@ -1365,17 +1365,23 @@ every agent of the factory would otherwise do itself in its first minute, such a
 dependencies:
 
 ```yaml
+repositories:
+  - { owner: example-org, name: web-app }
 blueprint:
   worker: foreman
   x-ofs:
     setup:
       - name: install
         shell: sh
+        cwd: web-app        # the repository's name: its worktree in the workspace folder
         command: npm ci --no-audit --no-fund
         timeoutSeconds: 900
   start: { to: implement }
   stages: ...
 ```
+
+A step starts in the task's workspace folder, which holds a worktree for each repository, named
+after it. Without `cwd` this one would run in the folder above the repository and find no lock file.
 
 **Declared as `x-ofs.finally` is.** The same keys, the same validation (with codes of its own,
 `x-ofs/setup-*`, whose messages name the step), the same place (the blueprint and nowhere
@@ -1598,18 +1604,17 @@ implement:
   x-ofs:
     maxVisits: 4
     atVisitLimit:
-      gate: true
       accept: ship
 ```
 
-`x-ofs.atVisitLimit` is a mapping of `gate` and `accept`, and it is the whole
-setting: left out, or `{ gate: false }`, is today's behaviour, and a `gate: true`
-needs an `accept` target as an `accept` target needs `gate: true`
-(decision 337; `x-ofs/at-visit-limit-gate-accept`). `accept` is a stage of
+Naming the `accept` target opens the gate. Left out, or `{ gate: false }`, the task fails at the
+limit. `gate: true` beside `accept` means the same as `accept` alone; `gate: true` without
+`accept`, and `accept` beside `gate: false`, are refused
+(decision 337, D-options-small-1; `x-ofs/at-visit-limit-gate-accept`). `accept` is a stage of
 the limited stage's own scope, or `end`, and never that stage itself
 (`x-ofs/at-visit-limit-accept-unknown`, `x-ofs/at-visit-limit-accept-self`).
 
-With `gate: true`, an edge that would enter the stage one more time than
+With the gate, an edge that would enter the stage one more time than
 `maxVisits` allows ([what counts](#visits)) is **held before it is taken** (decision 338): no
 `edge.chosen` is written, and the runtime opens a gate named **`visit-limit`** on
 the stage the edge **leaves**, with the answers `accept`, `again` and `stop`. It
@@ -1890,8 +1895,8 @@ range, a date that never comes) is an error of `ofs validate`
 (`automations/poll-without-command`) and one without a schedule trigger
 (`automations/poll-without-schedule`); see [validation.md](validation.md). The cron code is
 reported also for a cron the spec's own pattern refuses (four fields), beside the schema's
-error. Only `poll` and `loop` of an automation's `x-ofs` are checked: other keys there are accepted
-as before.
+error. The runtime reads `poll` and `loop` in an automation's `x-ofs`: any other key does nothing, and
+`ofs validate` warns of it (`automations/unknown-setting`).
 
 **When it runs.** On the runtime's clock, the same clock the event times and the waits of
 [a command stage](#running-a-command-again-later) use, which a test replaces. The first time

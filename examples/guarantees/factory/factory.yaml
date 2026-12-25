@@ -38,7 +38,6 @@ blueprint:
         # `accept` lets the change go on as it is, `again` allows one more round.
         maxVisits: 3
         atVisitLimit:
-          gate: true
           accept: report
       to: guarantees
 

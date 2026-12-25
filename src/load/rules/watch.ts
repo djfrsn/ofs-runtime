@@ -10,6 +10,18 @@ import { diag } from "../codes.js";
 import { isObject, isString, stringList } from "../json.js";
 import type { RuleContext } from "./context.js";
 
+/** Every key the runtime reads in an automation's `x-ofs`; `ofs validate` warns of any other. */
+export const AUTOMATION_KEYS = ["poll", "loop"] as const;
+
+/** The value of one of those keys. The loader reads them through this, so a new one is listed above. */
+export function automationSetting(
+  data: JsonObject,
+  key: (typeof AUTOMATION_KEYS)[number],
+): Json | undefined {
+  const x = data["x-ofs"];
+  return isObject(x) ? x[key] : undefined;
+}
+
 /** The kinds of loop an automation can say it is. */
 const LOOPS = ["self-improvement", "qa"] as const;
 export type Loop = (typeof LOOPS)[number];
@@ -34,8 +46,7 @@ export type Watch = (
 
 /** The loop the automation says it is; undefined for none, or one there is not. */
 export function loopOf(data: JsonObject): Loop | undefined {
-  const x = data["x-ofs"];
-  const said = isObject(x) ? x["loop"] : undefined;
+  const said = automationSetting(data, "loop");
   return LOOPS.find((loop) => loop === said);
 }
 
@@ -123,17 +134,17 @@ export function loopProblems(
   { tree, hasBlueprint }: Pick<RuleContext, "tree" | "hasBlueprint">,
 ): Diagnostic[] {
   const out: Diagnostic[] = [];
-  const x = data["x-ofs"];
-  if (!isObject(x)) return out;
-  if (x["loop"] !== undefined && loopOf(data) === undefined)
+  const loop = automationSetting(data, "loop");
+  if (loop !== undefined && loopOf(data) === undefined)
     out.push(
       diag(
         "automations/unknown-loop",
-        `no loop is named ${JSON.stringify(x["loop"])}; allowed: ${LOOPS.join(", ")}`,
+        `no loop is named ${JSON.stringify(loop)}; allowed: ${LOOPS.join(", ")}`,
         { file, pointer: "/x-ofs/loop" },
       ),
     );
-  const watch = isObject(x["poll"]) ? watchOf(x["poll"]) : undefined;
+  const poll = automationSetting(data, "poll");
+  const watch = isObject(poll) ? watchOf(poll) : undefined;
   if (watch?.at !== undefined && !hasBlueprint)
     out.push(
       diag(

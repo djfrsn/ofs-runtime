@@ -267,10 +267,25 @@ export const RESOURCE_CASES: Case[] = [
     ],
   },
   {
-    name: "an automation's other x-ofs keys are accepted as before",
+    name: "a loop without a poll: its one key is read, so nothing is warned of",
     base: "full",
-    mutate: (f) => f.set(NIGHTLY, ["x-ofs"], { owner: "team" }),
+    mutate: (f) => f.set(NIGHTLY, ["x-ofs"], { loop: "self-improvement" }),
     expect: [],
+  },
+  {
+    name: "an automation whose poll is misspelled is warned of and still valid",
+    base: "full",
+    mutate: (f) => f.set(NIGHTLY, ["x-ofs"], { pol: { run: "./list.sh" } }),
+    expect: [["automations/unknown-setting", NIGHTLY]],
+    warningsOnly: true,
+  },
+  {
+    name: "a poll trigger with an unknown key beside it",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["x-ofs"], { poll: { run: "./list.sh" }, owner: "team" }),
+    expect: [["automations/unknown-setting", NIGHTLY]],
+    warningsOnly: true,
   },
   {
     name: "an automation without x-ofs.poll is warned of a cron no schedule fires by",

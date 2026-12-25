@@ -128,12 +128,22 @@ describe("ofs ui --classic", () => {
 });
 
 describe("the options of ofs ui", () => {
-  it("serves on loopback by any of its names, and takes --next as nothing", async () => {
-    for (const more of [
-      ["--next"],
-      ["--host", "127.0.0.1"],
-      ["--next", "--host", "localhost"],
-    ]) {
+  it("lists none of the three flags of old scripts in its help", async () => {
+    const { out } = await ui(["--help"], scratchEnv());
+    expect(out).toContain("--read-only");
+    expect(out).not.toMatch(/--(host|next|classic)/);
+  });
+
+  it("opens the page for --next and a loopback --host, and says that each does nothing", async () => {
+    const next =
+      "note: --next does nothing: ofs ui serves the control room without it\n";
+    const host =
+      "note: --host does nothing: ofs ui always listens on this machine only; ofs start --serve --host serves it on a network\n";
+    for (const [more, notes] of [
+      [["--next"], next],
+      [["--host", "127.0.0.1"], host],
+      [["--next", "--host", "localhost"], next + host],
+    ] as const) {
       const result = await ui(
         ["--port", "0", "--no-open", ...more],
         scratchEnv(),
@@ -142,7 +152,7 @@ describe("the options of ofs ui", () => {
           expect((await http(port, "/api/overview")).status).toBe(200);
         },
       );
-      expect(result.code).toBe(0);
+      expect([result.code, result.err]).toEqual([0, notes]);
       expect(result.out).toMatch(
         /^ofs control room: http:\/\/127\.0\.0\.1:\d+\/\n {2}answers gates as sam; Ctrl-C stops it\n/,
       );

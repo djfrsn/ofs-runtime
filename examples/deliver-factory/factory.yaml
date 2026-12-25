@@ -44,7 +44,6 @@ blueprint:
         # there allows one more round, the review of it included.
         maxVisits: 3
         atVisitLimit:
-          gate: true
           accept: deliver
         checks:
           - name: tests

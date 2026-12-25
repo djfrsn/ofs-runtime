@@ -460,18 +460,16 @@
         "atVisitLimit": {
           "type": "object",
           "additionalProperties": false,
-          "required": [
-            "gate"
-          ],
+          "minProperties": 1,
           "properties": {
             "gate": {
               "type": "boolean",
-              "description": "true: an edge that would enter this stage past maxVisits opens the runtime's visit-limit gate (answers accept, again, stop) instead of failing the task. So does the return of a delivery (x-ofs.deliver.rework) past it, and a round past maxTargetRounds, both without accept. false (the default): the task fails."
+              "description": "Left out beside accept, it is true. true: an edge that would enter this stage past maxVisits opens the runtime's visit-limit gate (answers accept, again, stop) instead of failing the task. So does the return of a delivery (x-ofs.deliver.rework) past it, and a round past maxTargetRounds, both without accept. false, or no atVisitLimit at all: the task fails."
             },
             "accept": {
               "type": "string",
               "minLength": 1,
-              "description": "The forward edge the answer accept takes: a stage of this stage's scope, or end. Required with gate: true."
+              "description": "The forward edge the answer accept takes: a stage of this stage's scope, or end. Naming it opens the gate; gate: true needs it, and gate: false refuses it."
             }
           },
           "description": "What happens when an edge would enter this stage past maxVisits (docs/execution.md)."
@@ -497,7 +495,7 @@
         },
         "readOnly": {
           "type": "boolean",
-          "description": "true: this leaf stage's turn may not change files, as a review stage's turn may not. It writes the stage's outputs and a later stage makes the change. Not combinable with run or nested stages (docs/execution.md)."
+          "description": "true: this leaf stage's turn may not change files, as a review stage's turn may not. It writes the stage's outputs and a later stage makes the change. Not combinable with run or nested stages; beside review or deliver it has no effect, and ofs validate warns (docs/execution.md)."
         },
         "decisions": {
           "type": "boolean",
@@ -1135,7 +1133,7 @@
     "poll": {
       "type": "object",
       "additionalProperties": false,
-      "description": "x-ofs.poll in an automation's frontmatter: a poll trigger. when the automation's schedule trigger is due, `ofs start` runs `run`, or looks for what `watch` names in the factory's own log, and each new item starts one task (docs/execution.md). It has exactly one of the two. Of the other keys of an automation's x-ofs only `loop` is checked (docs/improve.md).",
+      "description": "x-ofs.poll in an automation's frontmatter: a poll trigger. when the automation's schedule trigger is due, `ofs start` runs `run`, or looks for what `watch` names in the factory's own log, and each new item starts one task (docs/execution.md). It has exactly one of the two. The one other key of an automation's x-ofs is `loop` (docs/improve.md): any further one does nothing, and ofs validate warns of it.",
       "properties": {
         "run": {
           "type": "string",

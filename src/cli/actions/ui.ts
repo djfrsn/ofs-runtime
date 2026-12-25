@@ -20,6 +20,7 @@ export interface UiOptions {
   port?: string;
   open?: boolean;
   theme?: string;
+  /** An address to listen on. Only a loopback one is taken, and it changes nothing. */
   host?: string;
   /** Asked for the page before the control room, which was removed: a usage error says so. */
   classic?: boolean;
@@ -64,6 +65,15 @@ function checkOptions(opts: UiOptions): void {
     throw new Error(
       `--host ${opts.host}: ofs ui listens only on this machine (127.0.0.1 and ::1); ofs start --serve --host serves it on a network, behind an access token`,
     );
+}
+
+/** One line for each flag that was given, is accepted and changes nothing. */
+function withoutEffect(opts: UiOptions): string {
+  const next =
+    "note: --next does nothing: ofs ui serves the control room without it\n";
+  const host =
+    "note: --host does nothing: ofs ui always listens on this machine only; ofs start --serve --host serves it on a network\n";
+  return `${opts.next === true ? next : ""}${opts.host === undefined ? "" : host}`;
 }
 
 /** What was started, and what the command says it does. */
@@ -122,6 +132,8 @@ export async function uiAction(
   const home = openReadHome({ env });
   try {
     const { server, does } = await startControlRoom(opts, home);
+    const notes = withoutEffect(opts);
+    if (notes !== "") io.stderr(notes);
     io.stdout(`ofs control room: ${server.url}\n  ${does}; Ctrl-C stops it\n`);
     if (opts.open !== false) openFile(server.url, env);
     await stopped();

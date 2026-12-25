@@ -27,8 +27,7 @@ session that names no delegate) or `read-only`.
 It loads nothing from another site, and needs no network but for what it shows of a pull request:
 without one that card says so and the rest is whole. If port 7419 is taken, it stops and says
 to choose another with `--port`. Ctrl-C stops it. `ofs start --serve` serves the same page with
-the runner ([One command, and a hosted one](#one-command-and-a-hosted-one)). `--next`, which asked
-for this page before it was the default, is accepted and changes nothing.
+the runner ([One command, and a hosted one](#one-command-and-a-hosted-one)).
 
 `npm run build` builds the page, installing the dependencies of [`app/`](../app) first when they are
 missing, so a git clone or `npm install github:…` builds it on `npm install`.
@@ -433,7 +432,7 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
 `--read-only`. What it does:
 
 - **Listens on loopback only**: `127.0.0.1`, and `[::1]` when the machine has it. `ofs ui`
-  listens on no other address: `--host <address>` refuses every one that is not this machine's own.
+  listens on no other address.
   The one way to another address is `ofs start --serve --host`, which does not start without
   access control ([One command, and a hosted one](#one-command-and-a-hosted-one)).
 - **Refuses any other Host** with 403: only `127.0.0.1:<port>`, `localhost:<port>` and

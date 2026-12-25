@@ -20,7 +20,7 @@ export const LIMIT_CODES = {
     by: "code",
     severity: "error",
     summary:
-      "`x-ofs.atVisitLimit`: `gate: true` needs an `accept` target, and an `accept` target needs `gate: true`. The gate offers the answer `accept`, so the forward edge it takes has to be named.",
+      "`x-ofs.atVisitLimit`: `gate: true` without an `accept` target, or an `accept` target beside `gate: false`. The gate offers the answer `accept`, so the forward edge it takes has to be named; naming it is enough to open the gate.",
   },
   "x-ofs/at-visit-limit-accept-unknown": {
     section: "x-ofs",

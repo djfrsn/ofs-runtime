@@ -22,6 +22,14 @@ export const READ_ONLY_CODES = {
     summary:
       "`x-ofs.readOnly` next to `x-ofs.run`: a command stage runs no turn, and a command is the factory author's own.",
   },
+  "x-ofs/read-only-without-effect": {
+    section: "x-ofs",
+    by: "code",
+    severity: "warning",
+    summary:
+      "`x-ofs.readOnly` next to `x-ofs.review` or `x-ofs.deliver`: such a stage's turn may not change files whatever the setting says, so it has no effect there.",
+    postExpansion: true,
+  },
   "x-ofs/decisions-misplaced": {
     section: "x-ofs",
     by: "code",

@@ -14,7 +14,7 @@ import type { Diagnostic, JsonObject } from "../../model/types.js";
 import { diag } from "../codes.js";
 import { indexedObjects, isObject, isString, pointer } from "../json.js";
 import type { RuleContext } from "./context.js";
-import { loopProblems, sourceProblems } from "./watch.js";
+import { automationSetting, loopProblems, sourceProblems } from "./watch.js";
 
 export function checkAutomation(
   automation: JsonObject,
@@ -88,8 +88,7 @@ export function checkAutomation(
 
 /** The `x-ofs.poll` object of an automation, when it has one. */
 export function pollOf(data: JsonObject): JsonObject | undefined {
-  const x = data["x-ofs"];
-  const poll = isObject(x) ? x["poll"] : undefined;
+  const poll = automationSetting(data, "poll");
   return isObject(poll) ? poll : undefined;
 }
 
