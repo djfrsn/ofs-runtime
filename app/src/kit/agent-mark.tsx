@@ -35,7 +35,10 @@ const MAKERS = new Map<string, MarkName>([
   ["codex", "openai"],
 ]);
 /** Short letters that are not the first two of the name. */
-const LETTERS = new Map([["opencode", "oc"]]);
+const LETTERS = new Map([
+  ["opencode", "oc"],
+  ["antigravity", "ag"],
+]);
 
 /** Who made a model: its agent says it, or else how the id begins; undefined where neither does. */
 function makerOf(model: string, adapter: string | undefined) {

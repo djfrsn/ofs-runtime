@@ -50,7 +50,15 @@ const SECRETS = {
 };
 
 /** The programs a doctor that checked more would start. Each writes a file when it is run. */
-const PROGRAMS = ["claude", "codex", "codex-acp", "opencode", "gh", "git"];
+const PROGRAMS = [
+  "claude",
+  "codex",
+  "codex-acp",
+  "opencode",
+  "agy",
+  "gh",
+  "git",
+];
 
 let dir: string;
 let home: string;
@@ -201,7 +209,12 @@ describe("GET /api/doctor over a home written for it", () => {
     });
     expect(answer.limits).toEqual({ parallelRuns: 3 });
     const agents = new Map(answer.agents.map((agent) => [agent.type, agent]));
-    expect([...agents.keys()]).toEqual(["claude-code", "codex", "opencode"]);
+    expect([...agents.keys()]).toEqual([
+      "antigravity",
+      "claude-code",
+      "codex",
+      "opencode",
+    ]);
     expect(agents.get("claude-code")).toMatchObject({
       program: true,
       chosen: true,

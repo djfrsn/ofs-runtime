@@ -85,6 +85,7 @@ stops. "Open" means it is not defended, on purpose, and why.
 | An agent's document reaches the control room from its frame | Defended | A sandboxed frame with no origin: no cookie, no storage, no way to the page above it; a browser test tries each way ([`ui.md`](ui.md)) |
 | An agent's document sends what it holds to the network | Open | It can fetch nothing, but a script can still send packets over a peer connection, which no browser policy refuses. Accepted: the pages are the person's own agents' (the owner, 2026-12-24) |
 | An agent that does not ask before a tool call (Codex and OpenCode in the test runs) | Open | Only that agent's own sandbox or settings limit it. Said in the README's known limits |
+| A hook in the repository approves a call of Antigravity before it asks | Guarded | No turn of it starts beside such a file, a request to write one is refused, and a turn in which one appears is cut ([`harness.md`](harness.md#what-of-a-repository-it-does-not-run-beside)) |
 | Malware, a hostile browser extension, another user with a shell | Open | Out of reach of a tool that runs as you |
 | A hostile plugin | Open | A plugin is code the person chose to install |
 

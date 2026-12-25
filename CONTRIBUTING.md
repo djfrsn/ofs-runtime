@@ -141,7 +141,7 @@ fail when a page is registered by a line in a shared file.
   and from the network reaching in. A change that adds a guard names which of these it stops; a
   guard that stops none of them and stops an agent's ordinary work is a defect.
 - **One signed-in agent is enough.** A person who is signed in to one supported agent (Claude
-  Code, Codex or OpenCode) and to nothing else must be able to register a factory, start the
+  Code, Codex, OpenCode or Antigravity) and to nothing else must be able to register a factory, start the
   runner and take a task from the request to its end, review included, with the defaults. A
   second agent, another provider's key, `gh`, a GitHub sign-in or App and anything fetched from
   a network may be used when a factory or the machine config names it; no default needs one,

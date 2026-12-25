@@ -39,7 +39,7 @@ import {
 } from "./one-harness-kit.js";
 
 describe.concurrent("a machine with one agent only", () => {
-  it("the built-in harnesses are the three the smoke test runs on", () => {
+  it("the built-in harnesses are those the smoke test runs on", () => {
     expect(Object.keys(builtinAdapters()).toSorted()).toEqual(AGENTS);
   });
 
@@ -136,8 +136,24 @@ describe.concurrent("a machine with one agent only", () => {
     const typo = await cli(["doctor", "--offline"], opts);
     expect(typo.code).toBe(1);
     expect(typo.out).toContain(
-      "harness: codx (OFS_DEFAULT_HARNESS names it): not an adapter of this machine, which has claude-code, codex, opencode",
+      "harness: codx (OFS_DEFAULT_HARNESS names it): not an adapter of this machine, which has claude-code, codex, opencode, antigravity",
     );
+
+    // An agent that is named and not installed fails too, and no other agent does.
+    writeFileSync(join(home, ".env"), "OFS_DEFAULT_HARNESS=antigravity\n");
+    const absent = await cli(["doctor", "--offline", "--json"], opts);
+    expect(absent.code).toBe(1);
+    expect(
+      parseJson(doctorSchema, absent.out).checks.filter(
+        (c) => c.status === "fail",
+      ),
+    ).toEqual([
+      {
+        status: "fail",
+        check: "adapter antigravity",
+        detail: "agy not found on PATH",
+      },
+    ]);
 
     // A home an older version registered in names claude-code in its config: the hint says so.
     const older = { ...opts, home: temp("home") };

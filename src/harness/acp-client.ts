@@ -32,6 +32,7 @@ import type { StartedAgent } from "./agent-watch.js";
 import { checkInitializeCapabilities } from "./capabilities.js";
 import type { AdapterCapabilities } from "./adapters.js";
 import { describeError, HarnessError } from "./errors.js";
+import { promptOn } from "./refusals.js";
 import {
   DEFAULT_STALL_SECONDS,
   type TurnCut,
@@ -92,6 +93,8 @@ export interface PromptOptions {
   signal?: AbortSignal;
   /** Limits of this turn. Default: the built-in stall limit and no hard limit on wall time. */
   limits?: TurnLimits;
+  /** What to send when the agent ended its turn too early (`refusals.ts`); nothing when it did not. */
+  goOn?: () => string | undefined;
 }
 
 /** The `initialize` answer of an agent that takes a message during a turn. */
@@ -473,12 +476,20 @@ export class AcpAgentProcess {
     const activity: Activity = { at: Date.now() };
     this.activity.set(sessionId, activity);
     const watch = watchTurn(limits, activity);
-    const request = this.connection.agent.request("session/prompt", {
-      sessionId,
-      prompt,
-    });
-    request.catch(() => undefined);
     let stop: Interruption | undefined;
+    const request = promptOn(
+      (blocks) =>
+        this.connection.agent.request("session/prompt", {
+          sessionId,
+          prompt: blocks,
+        }),
+      prompt,
+      ({ stopReason }) =>
+        stop === undefined && stopReason === "end_turn"
+          ? options.goOn?.()
+          : undefined,
+    );
+    request.catch(() => undefined);
     let onAbort: (() => void) | undefined;
     const interrupted = new Promise<"interrupted">((resolve) => {
       void watch.cut.then((cut) => {

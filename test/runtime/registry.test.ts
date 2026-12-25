@@ -60,7 +60,7 @@ describe("machine config", () => {
     config.checkouts["acme-test/widget"] = join(home, "src", "widget");
     config.checkouts["gitlab:acme-test/group/tool"] = join(home, "src", "tool");
     config.adapters = {
-      gemini: { command: "gemini", args: ["--experimental-acp"] },
+      "example-agent": { command: "example-agent", args: ["--acp"] },
       "claude-code": { stripEnv: false },
     };
     config.defaultHarness = "codex";

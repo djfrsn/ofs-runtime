@@ -374,6 +374,10 @@ folder no agent has worked in, so what an adapter keeps by folder (Claude Code's
   them on again.
 - **Codex and OpenCode:** their configuration folder, with whatever settings and instructions the
   person keeps there. The runtime has no setting that switches these off.
+- **Antigravity:** its sign-in and a configuration folder of its own, `~/.gemini/ofs-runtime`, not
+  the one of the person's own `agy`; an administrator's settings stay on
+  ([harness.md](harness.md#what-of-your-own-settings-reaches-it)). No benchmark trial has run on it,
+  with or without the sandbox.
 
 The runtime does not give a trial another home. The sign-in is in the home, so an agent
 elsewhere would need a copy of it, and the runtime never copies or moves a sign-in. When a

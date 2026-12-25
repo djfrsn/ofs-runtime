@@ -36,7 +36,6 @@ import type { HarnessEventListener } from "./events.js";
 import {
   defaultPermissionPolicy,
   type PermissionPolicy,
-  type PermissionQuery,
 } from "./permissions.js";
 import { permissionAnswer } from "./permissions-answer.js";
 import { canonicalPath } from "./permissions-paths.js";
@@ -48,24 +47,23 @@ import { freshAnswers } from "./session-retry.js";
 import type { LiveSession, SessionForTurn } from "./session-live.js";
 import { MemorySessionTable } from "./session-table.js";
 import {
-  askedSettings,
   composeFirstPrompt,
   modelEnvOf,
   reasoningEnvOf,
   sessionMeta,
   toAcpMcpServers,
 } from "./session-setup.js";
+import { namesRepositoryFile, RepositoryGuard } from "./repository-guard.js";
 import { TurnSteering } from "./steering.js";
+import { permissionQuery } from "./tool-call.js";
 import { type PreviousCost, turnUsage, usageEvent } from "./turn-usage.js";
 import {
+  askedSettings,
   ConfigWatch,
   levelKey,
   type ConfigureBase,
   noteConfigUpdate,
   reportOpened,
-  toolCommand,
-  toolName,
-  toolPaths,
   TurnCollector,
 } from "./turn.js";
 
@@ -348,30 +346,22 @@ export class AcpAgentDriver implements AgentDriver {
     params: RequestPermissionRequest,
   ): RequestPermissionResponse {
     const tool = params.toolCall;
-    const kind = tool.kind ?? "other";
-    const title = tool.title ?? "";
-    const command = toolCommand(tool);
-    const name = toolName(tool);
-    const query: PermissionQuery = {
-      kind,
-      title,
-      paths: toolPaths(tool),
-      workspace: cwd,
-    };
-    if (name !== undefined) query.toolName = name;
-    if (command !== undefined) query.command = command;
+    const query = permissionQuery(tool, cwd);
+    const { kind, title, command } = query;
     const adapter = this.adapterFor(request)[1];
     const saved = savedOutputFolder(adapter.savedOutput, {
       id: params.sessionId,
       cwd,
       env: { ...this.parentEnv, ...adapter.env },
     });
-    const decision = decideTurnPermission(
-      this.policy,
-      query,
-      { ...request, tmpdir: adapter.env?.["TMPDIR"] },
-      saved,
-    );
+    const decision =
+      namesRepositoryFile(adapter.ways, query) ??
+      decideTurnPermission(
+        this.policy,
+        query,
+        { ...request, tmpdir: adapter.env?.["TMPDIR"] },
+        saved,
+      );
     const answer = permissionAnswer(decision, params.options);
     collector.recordPermission(tool, answer);
     this.emit?.({
@@ -396,6 +386,8 @@ export class AcpAgentDriver implements AgentDriver {
       );
     const [name, adapter] = this.adapterFor(request);
     const cwd = canonicalPath(request.cwd);
+    const guard = new RepositoryGuard(name, adapter.ways, cwd);
+    guard.check();
     const opened = await this.openSession(request, name, adapter, cwd);
     const { live } = opened;
     const proc = live.process;
@@ -416,6 +408,7 @@ export class AcpAgentDriver implements AgentDriver {
         if (noteConfig(n.update))
           reportOpened(request, { ...opened, action: "reuse" });
         collector.onUpdate(n.update);
+        guard.onUpdate(n.update);
       },
       onPermission: (p) => this.answerPermission(request, cwd, collector, p),
     });
@@ -433,8 +426,10 @@ export class AcpAgentDriver implements AgentDriver {
     try {
       const promptOptions: PromptOptions = {
         limits: request.limits ?? this.turnLimits,
+        signal: guard.signal(request.signal),
+        goOn: () =>
+          adapter.ways?.endsOnRefusal ? collector.goOn() : undefined,
       };
-      if (request.signal) promptOptions.signal = request.signal;
       const answered = proc.prompt(
         live.sessionId,
         [{ type: "text", text }],
@@ -444,7 +439,7 @@ export class AcpAgentDriver implements AgentDriver {
       response = await answered;
     } catch (error) {
       if (proc.exited) this.live.delete(request.sessionKey);
-      throw error;
+      throw guard.found ?? error;
     } finally {
       await steering.end();
       // Between turns only a change of the session's settings is kept (the level the next turn reports).

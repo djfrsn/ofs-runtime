@@ -507,7 +507,8 @@ compared with the author's adapter and model, and the most independent one wins:
 | `same-model-new-session` | The author's own model, in a new session that has not seen the work. The weakest; still better than self-review in the same conversation. |
 
 Ties go to the first listed. The family is `anthropic` for `claude-code`, `openai` for `codex`,
-the provider prefix of an `opencode` model (`openai/gpt-5.6-luna` is `openai`), and the adapter
+the provider prefix of an `opencode` model (`openai/gpt-5.6-luna` is `openai`), `google` for a
+Gemini model on `antigravity` and `anthropic` for a Claude model on it, and the adapter
 name otherwise. A mapping can set `family:` when that guess is wrong (for example a proxy that
 routes to another provider). Models are compared by id (for `opencode` without the provider
 prefix).

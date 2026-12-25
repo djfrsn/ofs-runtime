@@ -42,8 +42,10 @@ export function workerRole(
 
 /**
  * The model family (provider) of an adapter and model: `claude-code` is `anthropic`, `codex` is
- * `openai`, `opencode` is the provider prefix of `provider/model`; any other adapter is its own
- * family. A mapping's `family` overrides this.
+ * `openai`, `opencode` is the provider prefix of `provider/model`; `antigravity` runs the models of
+ * two companies, so its family is `anthropic` for a Claude model and `google` for a Gemini model or
+ * none (its own default is one). Any other adapter is its own family. A mapping's `family`
+ * overrides this.
  */
 export function deriveFamily(adapter: string, model: string): string {
   if (adapter === "claude-code") return "anthropic";
@@ -51,6 +53,10 @@ export function deriveFamily(adapter: string, model: string): string {
   if (adapter === "opencode") {
     const slash = model.indexOf("/");
     return slash > 0 ? model.slice(0, slash) : "opencode";
+  }
+  if (adapter === "antigravity") {
+    if (model.startsWith("claude-")) return "anthropic";
+    if (model === "" || model.startsWith("gemini-")) return "google";
   }
   return adapter;
 }

@@ -1,10 +1,11 @@
 /**
- * The machine's part of `ofs validate` (step 6 of docs/validation.md), for the one capability it
- * checks: a worker that can run on an adapter which never asks for permission is warned about
- * (`harness/permissions-not-enforced`), once per worker, and the factory is still valid. Every
+ * The machine's part of `ofs validate` (step 6 of docs/validation.md), for what it checks of the
+ * agents: a worker that can run on an adapter which never asks for permission
+ * (`harness/permissions-not-enforced`) or whose program is not here (`harness/program-missing`) is
+ * warned about, and the factory is still valid. Every
  * case writes its own scratch `OFS_HOME`; no agent and no model is involved.
  */
-import { writeFileSync } from "node:fs";
+import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { stringify } from "yaml";
@@ -14,6 +15,7 @@ import { cli, useTemp, writeFactory } from "../runtime/helpers.js";
 const temp = useTemp();
 
 const NOT_ENFORCED = "harness/permissions-not-enforced";
+const MISSING = "harness/program-missing";
 
 /** What the tests read of `ofs validate --json`. */
 const ValidateJson = z.looseObject({
@@ -41,12 +43,27 @@ function factoryWith(extra: string): string {
   });
 }
 
+/** A `PATH` that holds `programs` and nothing else. */
+function pathWith(programs: readonly string[]): string {
+  const bin = temp("bin");
+  for (const name of programs) {
+    writeFileSync(join(bin, name), "");
+    chmodSync(join(bin, name), 0o755);
+  }
+  return bin;
+}
+
 /** `ofs validate --json` of a factory on a machine with this config (no config file when undefined). */
-async function validate(dir: string, config?: unknown): Promise<Validated> {
+async function validate(
+  dir: string,
+  config?: unknown,
+  programs = ["codex-acp"],
+): Promise<Validated> {
   const home = temp("home");
   if (config !== undefined)
     writeFileSync(join(home, "config.yaml"), stringify(config));
-  const run = await cli(["validate", dir, "--json"], { home });
+  const env = { PATH: pathWith(programs) };
+  const run = await cli(["validate", dir, "--json"], { home, env });
   expect(run.err).toBe("");
   return { ...ValidateJson.parse(JSON.parse(run.out)), code: run.code };
 }
@@ -134,5 +151,57 @@ describe("ofs validate warns about a worker the permission policy cannot reach",
     expect(warningLines(result, "adapter `codex`")).toEqual([
       [NOT_ENFORCED, "warning", "workers/implementer/worker.md", true],
     ]);
+  });
+});
+
+describe("ofs validate warns about a worker whose program is not on this machine", () => {
+  const missing = (result: Validated) =>
+    result.diagnostics.filter((d) => d.code === MISSING);
+
+  it("says that agy is missing for a worker that names antigravity, and nothing once it is there", async () => {
+    const dir = factoryWith("harness:\n  type: antigravity\n");
+    const result = await validate(dir, undefined, []);
+    expect([result.code, result.valid, result.errors]).toEqual([0, true, 0]);
+    expect(missing(result)).toMatchObject([
+      {
+        severity: "warning",
+        file: "workers/implementer/worker.md",
+        message:
+          "Worker `implementer` can run on adapter `antigravity`, whose program `agy` is not on this machine. Install it, or give the worker another agent.",
+      },
+    ]);
+    expect(missing(await validate(dir, undefined, ["agy"]))).toEqual([]);
+  });
+
+  it("says so for a role this machine maps to antigravity, and for a review candidate", async () => {
+    const mapped = { adapter: "antigravity", model: "gemini-4-neon" };
+    for (const reviewer of [
+      mapped,
+      { adapter: "claude-code", model: "sonnet", candidates: [mapped] },
+    ]) {
+      const result = await validate(
+        factoryWith("x-role: reviewer\n"),
+        { roles: { reviewer } },
+        [],
+      );
+      expect(result.code).toBe(0);
+      expect(missing(result).map((d) => d.message)).toEqual([
+        expect.stringContaining("`agy`"),
+      ]);
+    }
+  });
+
+  it("says nothing of it for a factory on another agent", async () => {
+    for (const type of ["claude-code", "codex"]) {
+      const result = await validate(factoryWith(`harness:\n  type: ${type}\n`));
+      expect(missing(result), type).toEqual([]);
+    }
+  });
+
+  it("names the program and never a path of the machine", async () => {
+    const result = await validate(factoryWith("harness:\n  type: own\n"), {
+      adapters: { own: { command: join(temp("nowhere"), "own-agent") } },
+    });
+    expect(missing(result)[0]?.message).toContain("program `own-agent` is");
   });
 });

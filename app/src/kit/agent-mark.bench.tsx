@@ -3,13 +3,21 @@ import { AgentBox, AgentMark, ModelMark } from "./agent-mark.tsx";
 import { Setting } from "./settings.tsx";
 import { PlainMono } from "./worker-parts.tsx";
 
-const AGENTS = ["claude-code", "codex", "opencode", "made-up-harness"];
+const AGENTS = [
+  "claude-code",
+  "codex",
+  "opencode",
+  "antigravity",
+  "made-up-harness",
+];
 
 const MODELS = [
   { adapter: "claude-code", model: "opus" },
   { adapter: "codex", model: "gpt-made-up" },
   { adapter: "opencode", model: "anthropic/claude-made-up" },
   { adapter: "opencode", model: "example/qwen-coder" },
+  { adapter: "antigravity", model: "gemini-made-up" },
+  { adapter: "antigravity", model: "claude-made-up" },
 ];
 
 const AGENT_MARK_STATES: readonly BenchState[] = [

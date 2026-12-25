@@ -56,7 +56,7 @@ const DEMO_APP = join(ROOT, "examples", "demo-app");
 export const CLAUDE_CODE = "claude-code";
 
 /** Programs a machine with Claude Code only does not have. */
-const OTHER_PROGRAMS = ["gh", "codex", "codex-acp", "opencode"];
+const OTHER_PROGRAMS = ["gh", "codex", "codex-acp", "opencode", "agy"];
 
 /**
  * Names removed from the environment of the smoke test: the other providers' keys, the API keys
@@ -135,6 +135,8 @@ const ENV_LINE = {
   codex: 'export CODEX_API_KEY="made-up-for-the-test"',
   // OpenCode is for a model a person serves: the switch, and the model's name.
   opencode: "OFS_USE_OPENCODE=1\nOFS_OPENCODE_MODEL=local/made-up-model",
+  // Signed in by its own login, which no variable shows.
+  antigravity: "OFS_HARNESSES=antigravity",
 } satisfies Record<string, string>;
 
 /** The model of each stage of the sample on one agent: the flagship makes the change, a cost-efficient model does the rest. */
@@ -142,10 +144,21 @@ export const MODELS = {
   "claude-code": ["sonnet", "opus", "sonnet", "sonnet"],
   codex: ["gpt-6.1-terra", "gpt-6.3-astra", "gpt-6.3-astra", "gpt-6.1-terra"],
   opencode: Array.from({ length: 4 }, () => "local/made-up-model"),
+  antigravity: [
+    "gemini-4-hydrogen",
+    "gemini-4-carbon",
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
+  ],
 } satisfies Record<string, string[]>;
 
 export type Agent = keyof typeof ENV_LINE;
-export const AGENTS: Agent[] = ["claude-code", "codex", "opencode"];
+export const AGENTS: Agent[] = [
+  "antigravity",
+  "claude-code",
+  "codex",
+  "opencode",
+];
 
 /** The name of the variable in an agent's line. */
 export function variableOf(agent: Agent): string {

@@ -13,6 +13,7 @@
  * | --- | --- | --- |
  * | Anthropic | https://platform.claude.com/docs/en/about-claude/pricing | 2026-12-19, `claude-haiku-5-5` 2026-12-25 |
  * | OpenAI | https://developers.openai.com/api/docs/pricing | 2026-12-20 |
+ * | Google | https://aistudio.google.com/docs/pricing | 2026-12-25 |
  *
  * An entry may leave `cacheWrite` out (a provider that bills a cache write at the ordinary input
  * price): the input price is then used for cache writes.
@@ -135,6 +136,13 @@ export const DEFAULT_MODEL_PRICES = {
   "gpt-6.2-sol": { input: 2, cachedInput: 0.1, cacheWrite: 2.5, output: 10 },
   "gpt-6.2-astra": { input: 8, cachedInput: 0.4, cacheWrite: 10, output: 40 },
   "gpt-6.3-astra": { input: 8, cachedInput: 0.4, cacheWrite: 10, output: 40 },
+  // Google, read 2026-12-25: the standard paid tier; thinking is part of the output. The page
+  // gives a cache write the input price until 2027-01-12, and 1.25 times it on the Gemini 4
+  // models from that day on.
+  "gemini-4-carbon": { input: 4, cachedInput: 0.2, output: 20 },
+  "gemini-4-neon": { input: 3, cachedInput: 0.15, output: 15 },
+  "gemini-4-hydrogen": { input: 1.5, cachedInput: 0.075, output: 7.5 },
+  "gemini-helium": { input: 1.5, cachedInput: 0.075, output: 7.5 },
 } satisfies Readonly<Record<string, ModelPrice>>;
 
 /** The prices in force on this machine: the defaults, with the config's entries over them. */

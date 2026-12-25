@@ -1,4 +1,4 @@
-/** `@tool <kind> <command-or-path>` of the scripted agent in `mock-agent.ts`. */
+/** `@tool` and `@tool-ends <kind> <command-or-path>` of the scripted agent in `mock-agent.ts`. */
 import { randomUUID } from "node:crypto";
 import type {
   AgentContext,
@@ -20,15 +20,21 @@ const kindSchema = z.enum([
   "other",
 ]);
 
-/** Reports a tool call, asks permission for it, and replies ALLOWED or DENIED. */
+/**
+ * Reports a tool call, asks permission for it, and replies ALLOWED or DENIED; `endsOnRefusal`: a
+ * refusal is followed by nothing.
+ */
 export async function askTool(
   client: AgentContext,
   sessionId: string,
   [kind = "other", ...target]: string[],
+  endsOnRefusal = false,
 ): Promise<void> {
   const update = (u: SessionUpdate) =>
     client.notify("session/update", { sessionId, update: u });
-  const arg = target.join(" ");
+  const words = target.join(" ");
+  // Only `@tool-ends` has line breaks: in the path of a `@tool` on Windows, `\n` starts a name.
+  const arg = endsOnRefusal ? words.replaceAll("\\n", "\n") : words;
   const toolCallId = randomUUID();
   const rawInput = kind === "execute" ? { command: arg } : { file_path: arg };
   const call: ToolCall = {
@@ -55,6 +61,7 @@ export async function askTool(
     toolCallId,
     status: allowed ? "completed" : "failed",
   });
+  if (endsOnRefusal && !allowed) return;
   await update({
     sessionUpdate: "agent_message_chunk",
     content: { type: "text", text: allowed ? "ALLOWED" : `DENIED(${chosen})` },

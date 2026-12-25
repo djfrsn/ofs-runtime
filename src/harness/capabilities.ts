@@ -4,6 +4,7 @@
  * factory with an error diagnostic. At session start, `checkInitializeCapabilities` compares
  * an adapter's declared capabilities with what the agent's `initialize` reports.
  */
+import { basename } from "node:path";
 import type { AgentCapabilities } from "@agentclientprotocol/sdk";
 import { z } from "zod";
 import type {
@@ -13,7 +14,11 @@ import type {
   Json,
   JsonObject,
 } from "../model/types.js";
-import type { AdapterCapabilities, AdapterConfig } from "./adapters.js";
+import {
+  type AdapterCapabilities,
+  type AdapterConfig,
+  locateAdapter,
+} from "./adapters.js";
 
 /**
  * Adapters a worker can run on besides the one in its own `harness.type`, by worker id: the ones
@@ -31,7 +36,7 @@ export interface CapabilityCheckOptions {
    */
   acknowledgeLocalRunner?: boolean;
   /**
-   * More adapters a worker can run on. Only the permission warning looks at them, because a turn
+   * More adapters a worker can run on. Only the two warnings look at them, because a turn
    * may really run on one of them; the error checks are about the harness the worker has.
    */
   alsoRunsOn?: AdaptersByWorker;
@@ -186,6 +191,37 @@ export function permissionDiagnostics(
     });
   }
   return out;
+}
+
+/**
+ * One warning per worker and adapter it can run on whose program is not on this machine. A warning:
+ * the files are as valid as before, and `ofs doctor` says what of it stops a registered factory. Says
+ * the program's name and never a path of the machine.
+ */
+export function programDiagnostics(
+  factory: Pick<EffectiveFactory, "workers">,
+  adapters: Record<string, AdapterConfig>,
+  env: NodeJS.ProcessEnv,
+  alsoRunsOn: AdaptersByWorker,
+): Diagnostic[] {
+  return Object.values(factory.workers).flatMap((worker) =>
+    [
+      ...new Set([worker.harness.type, ...(alsoRunsOn[worker.id] ?? [])]),
+    ].flatMap((name): Diagnostic[] => {
+      const adapter = adapters[name];
+      if (!adapter || locateAdapter(adapter, env).found) return [];
+      return [
+        {
+          ...diag(
+            "harness/program-missing",
+            `Worker \`${worker.id}\` can run on adapter \`${name}\`, whose program \`${basename(adapter.command)}\` is not on this machine. Install it, or give the worker another agent.`,
+            worker,
+          ),
+          severity: "warning",
+        },
+      ];
+    }),
+  );
 }
 
 /** Checks every effective worker against its adapter. Returns error diagnostics for anything the runtime cannot honour. */

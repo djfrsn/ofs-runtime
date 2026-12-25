@@ -21,6 +21,8 @@
  *                   `<level>` and announces it, the update sent just before the answer, which
  *                   still holds the level it was asked for (`mock-config.ts`); MOCK_AFTER_NEW:
  *                   the same as it answers `session/new`
+ *   MOCK_ECHO       `1` to repeat each answer to a change of an option as a `config_option_update`,
+ *                   sent as the next change is asked for (`mock-config.ts`)
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled;
@@ -46,6 +48,7 @@
  *   @config          reply with the current config option values
  *   @effort <level> [later|crash]  switch its own reasoning level and report it, `later` between turns, `crash` then die (`mock-effort.ts`)
  *   @tool <kind> <command-or-path>   ask permission for a tool call, then reply ALLOWED or DENIED
+ *   @tool-ends <kind> <command-or-path>  the same, but a refusal ends the turn with no reply (`\n` for a line break)
  *   @tick <count> <gapMs>      send <count> session updates (a different kind each time) <gapMs> apart until finished or cancelled
  *   @calls <step>...           tool calls over time: `+a` reports call `a` as pending, `-a` as completed, `!a` as failed, a number waits that many ms
  *   @tool-hang <title>         report an `execute` tool call as pending, then wait for ever (a command that hangs)
@@ -71,6 +74,7 @@ import {
 } from "@agentclientprotocol/sdk";
 import {
   configOptions,
+  echoed,
   keepsItsModel,
   LOADED_KEY,
   mockCapabilities,
@@ -335,6 +339,8 @@ const app = agent({ name: "mock-agent" })
   .onRequest("session/set_config_option", async ({ params, client }) => {
     const session = sessions.get(params.sessionId);
     if (!session) throw RequestError.resourceNotFound(params.sessionId);
+    const echo = echoed(session.config);
+    if (echo) await update(client, session.id, echo);
     const option = configOptions(session.config).find(
       (o) => o.id === params.configId,
     );
@@ -425,6 +431,9 @@ const app = agent({ name: "mock-agent" })
         break;
       case "@tool":
         await askTool(client, session.id, rest);
+        break;
+      case "@tool-ends":
+        await askTool(client, session.id, rest, true);
         break;
       case "@tick":
         stopReason = await ticks(client, session.id, rest, cancels);

@@ -40,7 +40,13 @@ has severity `error`.
      `session/request_permission` (the `codex` preset; [harness.md](harness.md#what-each-adapter-asks-about)).
      It needs no config file, because the presets are part of this runtime; with one, an adapter
      override that says the agent asks is honoured, and the adapters a role's escalation and
-     candidates name count too. The other capability checks are errors about what this machine
+     candidates name count too.
+   - **An agent's program is not here**: `harness/program-missing`, a warning, for every worker and
+     every adapter it can run on, by the same rule, whose program is not on this machine's `PATH`.
+     `ofs doctor` names each missing program too: it fails on the one a worker of a registered
+     factory runs on, and warns about any other, such as a review candidate's.
+
+     The other capability checks are errors about what this machine
      refuses to run and stay out of `ofs validate`, which answers whether the files are a valid
      factory (289); `ofs doctor` and every run report all of them
      ([harness.md](harness.md#capability-checks)).

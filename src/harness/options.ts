@@ -54,6 +54,17 @@ export function currentValue(
   return String(option.currentValue);
 }
 
+const valuesOf = (options: SessionConfigOption[]) =>
+  JSON.stringify(options.map((o) => [o.id, o.currentValue]));
+
+/** Whether two reports of a session's options hold the same value for each option. */
+export function sameValues(
+  one: SessionConfigOption[],
+  other: SessionConfigOption[] | undefined,
+): boolean {
+  return other !== undefined && valuesOf(one) === valuesOf(other);
+}
+
 /**
  * The level the agent reports on its `reasoningVia` option: `selected` when it is the
  * `reasoningLevel` the worker carried (its own, its role's or `--effort`), else `default`, the

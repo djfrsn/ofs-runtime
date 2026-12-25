@@ -50,9 +50,9 @@ adapters:
     # `harness/permissions-not-enforced` for every worker that can run on it, a role's review
     # candidates included. A machine that has configured Codex to ask says so here.
     capabilities: { permissionRequests: true }
-  gemini:
-    command: gemini
-    args: [--experimental-acp]
+  example-agent:             # any other agent that speaks ACP
+    command: example-agent
+    args: [--acp]
     capabilities: { loadSession: true, permissionRequests: true, mcp: { stdio: true } }
 
 # The harness type that a worker's `model: <id>` shorthand selects. Optional: left out, the
@@ -279,6 +279,7 @@ The choice, first match wins:
 | `claude-code` | `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`; `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` only on a machine whose `adapters.claude-code.stripEnv` keeps them | `OFS_CLAUDE_CODE_MODEL`, optional |
 | `codex` | `CODEX_API_KEY`; `OPENAI_API_KEY` only when `adapters.codex.stripEnv` keeps it | `OFS_CODEX_MODEL`, optional |
 | `opencode` | `OFS_USE_OPENCODE=1`, a variable of the runtime's own | `OFS_OPENCODE_MODEL`, **required** |
+| `antigravity` | None: name it in `OFS_HARNESSES` or `OFS_DEFAULT_HARNESS` | `OFS_ANTIGRAVITY_MODEL`, optional |
 
 - Only the names are looked at: whether a variable is set, never what it holds. A variable the
   adapter's `stripEnv` removes before the agent starts does not count
@@ -295,6 +296,9 @@ The choice, first match wins:
   default model, so `OFS_OPENCODE_MODEL` names the one to use (`ofs models opencode` lists what
   it offers) and `ofs doctor` fails without it, and it reviews another agent's change only when
   it is the only other agent set up.
+- **Antigravity** is chosen only by name. It uses its own sign-in, which no variable shows, and a
+  `GEMINI_API_KEY` in the environment does not set it up by itself
+  ([`harness.md`](harness.md#antigravity)).
 - A worker that names a model and no role keeps that model on the chosen agent. An agent that
   does not offer it fails the turn where the session is set up, before a prompt is sent, and
   lists the models it offers (`Agent codex rejected model sonnet. It offers: ...`); the runtime
@@ -321,14 +325,16 @@ release updates it as models appear and are retired, and an entry under `roles` 
 | `claude-code` | `opus` | `sonnet` | `sonnet` |
 | `codex` | `gpt-6.3-astra` | `gpt-6.3-astra` | `gpt-6.1-terra` |
 | `opencode` | `OFS_OPENCODE_MODEL` | `OFS_OPENCODE_MODEL` | `OFS_OPENCODE_MODEL` |
+| `antigravity` | `gemini-4-carbon` | `gemini-4-neon` | `gemini-4-hydrogen` |
 
 Claude Code's are its own short names, which it moves to the current model of each tier. Codex's
 are ids of the built-in price table, because Codex reports no cost. Codex reviews on
 `gpt-6.3-astra` and not on its cost-efficient model: it is the only Codex model this repository
 has a review result for ([the dogfood record](history/dogfood-2026-12.md), "Reviewers compared": every planted bug
 caught, no false alarm); `gpt-6.1-terra` has not been measured as a reviewer. Claude Code reviews
-on `sonnet`, which that comparison measured too. `OFS_CLAUDE_CODE_MODEL` or `OFS_CODEX_MODEL`,
-when set, is the model of every role on that agent.
+on `sonnet`, which that comparison measured too. Antigravity's are ids it offered on 2026-12-25 that
+have a built-in price; none was measured here in any role. `OFS_CLAUDE_CODE_MODEL`,
+`OFS_CODEX_MODEL` or `OFS_ANTIGRAVITY_MODEL`, when set, is the model of every role on that agent.
 
 Which agent and model each role gets, by what is set up:
 
@@ -340,7 +346,9 @@ Which agent and model each role gets, by what is set up:
 | Claude Code and Codex | `claude-code` `opus` | `codex` `gpt-6.3-astra` | `claude-code` `sonnet` |
 | Claude Code and OpenCode | `claude-code` `opus` | `opencode`, your model | `claude-code` `sonnet` |
 | Codex and OpenCode | `codex` `gpt-6.3-astra` | `opencode`, your model | `codex` `gpt-6.1-terra` |
-| All three | `claude-code` `opus` | `codex` `gpt-6.3-astra` | `claude-code` `sonnet` |
+| Antigravity | `antigravity` `gemini-4-carbon` | `antigravity` `gemini-4-neon` | `antigravity` `gemini-4-hydrogen` |
+| Claude Code and Antigravity | `claude-code` `opus` | `antigravity` `gemini-4-neon` | `claude-code` `sonnet` |
+| Claude Code, Codex and OpenCode | `claude-code` `opus` | `codex` `gpt-6.3-astra` | `claude-code` `sonnet` |
 
 With `OFS_DEFAULT_HARNESS=codex` and Claude Code set up too, the two change places: `codex`
 `gpt-6.3-astra` makes the change and `claude-code` `sonnet` reviews it. Where a person maps
@@ -378,6 +386,7 @@ CODEX_API_KEY=...               # Codex
 OFS_USE_OPENCODE=1              # OpenCode, with the model you serve:
 OFS_OPENCODE_MODEL=...          #   a name from `ofs models opencode`
 OFS_HARNESSES=claude-code,codex # agents signed in with their own logins: the first makes the change
+OFS_HARNESSES=antigravity       # Antigravity alone, signed in with its own login
 OFS_DEFAULT_HARNESS=codex       # to choose among several, whatever their order
 ANTHROPIC_API_KEY=...           # an API key as the only credential: kept for the agent, billed by use
 ```
@@ -474,7 +483,7 @@ created on it, or `ofs register`, copies it).
 ## Token prices and the estimated cost of a turn
 
 Some adapters report what a turn cost and some only report its tokens
-(`claude-code` reports a cost, `codex` does not). A turn whose adapter reported
+(`claude-code` reports a cost, `codex` and `antigravity` do not). A turn whose adapter reported
 no cost is **not reported**, never zero — but when the runtime knows what that
 turn's model charges, it records an **estimate** beside the tokens, in a field of
 its own, so an estimate can never be read as a reported cost
@@ -494,6 +503,7 @@ page:
 | --- | --- | --- | --- |
 | Anthropic | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-12-19; `claude-haiku-5-5` 2026-12-25 | `claude-fable-5`, `claude-haiku-4-5`, `claude-haiku-5-5` (a prompt of up to 100,000 tokens; a longer one costs five times as much) |
 | OpenAI | <https://developers.openai.com/api/docs/pricing> | 2026-12-19 | `gpt-5.6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra` |
+| Google | <https://aistudio.google.com/docs/pricing> | 2026-12-25 | `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-helium` |
 
 A model whose price is not on its provider's page has **no** default:
 `gpt-6.3-sol` ([benchmarks.md](benchmarks.md)) is not on the OpenAI page, and

@@ -91,9 +91,6 @@
     "src/harness/session-setup.ts": {
       "anti-slop(no-runtime-typeof)": 3
     },
-    "src/harness/turn.ts": {
-      "eslint(no-underscore-dangle)": 1
-    },
     "src/improve/loosen.ts": {
       "anti-slop(no-known-value-widening)": 1,
       "anti-slop(no-unknown-returns)": 1,

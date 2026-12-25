@@ -215,9 +215,10 @@ describe("whether an agent takes a message during a turn", () => {
     expect(offered).toEqual(["both"]);
   });
 
-  it("is declared by the three presets, and is no setting of the machine config", () => {
+  it("is declared by the presets that were seen to take one, and is no setting of the machine config", () => {
+    // Antigravity has no `_session/steering` (docs/harness.md, "Antigravity").
     for (const [name, adapter] of Object.entries(builtinAdapters()))
-      expect(adapter.capabilities.steering, name).toBe(true);
+      expect(adapter.capabilities.steering, name).toBe(name !== "antigravity");
     const { adapters, diagnostics } = resolveAdapters({
       "claude-code": { args: ["other.js"] },
       own: { command: "own-agent" },

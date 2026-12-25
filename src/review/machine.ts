@@ -1,11 +1,14 @@
 /**
  * The checks against this machine's config: the roles, for `ofs validate`, `ofs register`,
  * `ofs doctor` and the check before a run (the last two go through the runtime assembly), and
- * `ofs validate`'s one capability check (`validateOnMachine`).
+ * `ofs validate`'s two checks of the agents (`validateOnMachine`).
  */
 import { existsSync } from "node:fs";
 import { resolveAdapters } from "../harness/adapters.js";
-import { permissionDiagnostics } from "../harness/capabilities.js";
+import {
+  permissionDiagnostics,
+  programDiagnostics,
+} from "../harness/capabilities.js";
 import { identityDiagnostics } from "../identity/uses.js";
 import type { Diagnostic, EffectiveFactory } from "../model/types.js";
 import {
@@ -38,7 +41,10 @@ export function roleDiagnostics(
  *   one, so an adapter override that says Codex asks, and the adapters a role's candidates name,
  *   both count.
  *
- * Only this one capability check runs here. The others are errors about what the runtime refuses
+ * - `harness/program-missing` for every worker that can run on an adapter whose program is not on
+ *   this machine, by the same rule. A warning, as the one before.
+ *
+ * Only these two checks of the agents run here. The others are errors about what the runtime refuses
  * to run, and `ofs validate` answers "are these files a valid factory" — an error that depends on
  * the machine would make the same files valid here and invalid there (289).
  */
@@ -50,6 +56,7 @@ export function validateOnMachine(
   const { adapters } = resolveAdapters(config?.adapters);
   const roles = config ? machineRoles(config, effective) : {};
   const mapped = applyRoles(effective, roles, adapters);
+  const alsoRunsOn = workerRoleAdapters(effective, roles);
   return [
     ...(config
       ? [
@@ -57,8 +64,7 @@ export function validateOnMachine(
           ...identityDiagnostics(effective, config.identities, configPath(env)),
         ]
       : []),
-    ...permissionDiagnostics(mapped.effective, adapters, {
-      alsoRunsOn: workerRoleAdapters(effective, roles),
-    }),
+    ...permissionDiagnostics(mapped.effective, adapters, { alsoRunsOn }),
+    ...programDiagnostics(mapped.effective, adapters, env, alsoRunsOn),
   ];
 }

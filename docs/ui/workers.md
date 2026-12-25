@@ -83,7 +83,7 @@ An agent and a model have a mark before their name, here, on
 | Claude's | the agent `claude-code` |
 | Anthropic's | Anthropic's models: those of `claude-code`, and an id that begins with `anthropic/` or `claude-` |
 | OpenAI's | the agent `codex`, its models, and an id that begins with `openai/` or `gpt-` |
-| A plain tile with two letters | any other: `oc` for `opencode`, else the first two letters of the name |
+| A plain tile with two letters | any other: `oc` for `opencode`, `ag` for `antigravity`, `ge` for a Gemini model, else the first two letters of the name |
 
 The marks are trademarks of their owners and only name what they stand before. A screen reader is
 given the name alone. Claude's mark keeps its own colour, a step darker on the light side of the

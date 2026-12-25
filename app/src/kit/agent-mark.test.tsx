@@ -30,6 +30,7 @@ test("an agent has its own mark, and one without has two letters", () => {
     ["claude-code", "claude"],
     ["codex", "openai"],
     ["opencode", "oc"],
+    ["antigravity", "ag"],
     ["qwen-code", "qw"],
     ["Q", "q"],
   ] as const;
@@ -48,6 +49,9 @@ test("a model has its maker's mark where the agent or the id says who that is", 
     [undefined, "claude-made-up", "anthropic"],
     [undefined, "gpt-made-up", "openai"],
     ["opencode", "example/qwen-coder", "qw"],
+    // Antigravity runs the models of two makers.
+    ["antigravity", "claude-made-up", "anthropic"],
+    ["antigravity", "gemini-made-up", "ge"],
     // The words are in the id, and who made it is not said.
     ["opencode", "example/not-claude-code", "no"],
     [undefined, "opus", "op"],

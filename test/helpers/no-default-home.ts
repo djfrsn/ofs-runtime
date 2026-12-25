@@ -52,6 +52,7 @@ export const HARNESS_VARIABLES: readonly string[] = [
   "OFS_CLAUDE_CODE_MODEL",
   "OFS_CODEX_MODEL",
   "OFS_OPENCODE_MODEL",
+  "OFS_ANTIGRAVITY_MODEL",
 ];
 for (const name of HARNESS_VARIABLES) delete process.env[name];
 

@@ -6,6 +6,7 @@
  */
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   readdirSync,
@@ -14,7 +15,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { loadFactory } from "../../src/load/index.js";
@@ -54,9 +55,13 @@ const LandingRun = z.looseObject({
   }),
 });
 
-/** `ofs validate factory/ --json` on a machine whose `$OFS_HOME` is `home`. */
+/** `ofs validate factory/ --json` on a machine whose `$OFS_HOME` is `home` and that has Codex's program. */
 async function validate(home: string) {
-  const r = await cli(["validate", FACTORY, "--json"], { home });
+  const bin = temp("bin");
+  writeFileSync(join(bin, "codex-acp"), "");
+  chmodSync(join(bin, "codex-acp"), 0o755);
+  const env = { PATH: [bin, process.env["PATH"] ?? ""].join(delimiter) };
+  const r = await cli(["validate", FACTORY, "--json"], { home, env });
   return { out: r.out, ...parseJson(ValidateReport, r.out) };
 }
 

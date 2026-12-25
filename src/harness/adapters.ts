@@ -1,7 +1,7 @@
 /**
  * Adapter configuration. An adapter is plain data: how to start an ACP agent and what it
- * can do. The runtime ships presets for `claude-code`, `codex` and `opencode`; the machine
- * config can add adapters or override preset fields, so any ACP agent works by config alone.
+ * can do. The runtime ships presets for `claude-code`, `codex`, `opencode` and `antigravity`; the
+ * machine config can add adapters or override preset fields, so any ACP agent works by config alone.
  * `locateAdapter` answers whether that agent is installed on this machine.
  */
 import { accessSync, constants, existsSync } from "node:fs";
@@ -9,6 +9,8 @@ import { createRequire } from "node:module";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { z } from "zod";
 import type { Diagnostic, JsonObject } from "../model/types.js";
+import type { AgentWays } from "./agent-ways.js";
+import { antigravityAdapter } from "./antigravity.js";
 import type { AdapterLaunch } from "./launch.js";
 import { DEFAULT_BILLING_KEYS, HARNESS_LIST_VARIABLE } from "./env.js";
 import type { SavedOutputLayout } from "./permissions-saved.js";
@@ -75,6 +77,8 @@ export interface AdapterConfig {
    * (the Claude adapter's mechanism); `prompt` prepends it to the first prompt of a new session.
    */
   systemPrompt: "meta" | "prompt";
+  /** Where the agent goes its own way in the protocol. Set by a preset, not by the machine config. */
+  ways?: AgentWays;
   /** Merged into `_meta` of every `session/new` and `session/load`. */
   sessionMeta: JsonObject;
   /** Session mode (config option `mode`) to select after a session is opened, e.g. one in which the agent asks for permission. */
@@ -209,6 +213,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
       systemPrompt: "prompt",
       sessionMeta: {},
     },
+    antigravity: antigravityAdapter(),
   };
 }
 
@@ -341,7 +346,7 @@ const adapterOverrideSchema = z
     command: z.string().min(1).optional(),
     args: z.array(z.string()).optional(),
     env: z.record(z.string(), z.string()).optional(),
-    /** `true`: the default billing keys; `false`: strip nothing; a list: exactly these names. */
+    /** `true`: the default billing keys and the preset's own; `false`: strip nothing; a list: exactly these names. */
     stripEnv: z.union([z.boolean(), z.array(z.string())]).optional(),
     capabilities: capabilitiesSchema.optional(),
     modelVia: settingRouteSchema.optional(),
@@ -390,7 +395,7 @@ function mergeAdapter(
       over.stripEnv === undefined
         ? base.stripEnv
         : over.stripEnv === true
-          ? [...DEFAULT_BILLING_KEYS]
+          ? [...new Set([...DEFAULT_BILLING_KEYS, ...base.stripEnv])]
           : over.stripEnv === false
             ? []
             : over.stripEnv,
@@ -413,6 +418,7 @@ function mergeAdapter(
     systemPrompt: over.systemPrompt ?? base.systemPrompt,
     sessionMeta: over.sessionMeta ?? base.sessionMeta,
   };
+  if (base.ways !== undefined) merged.ways = base.ways;
   const mode = over.mode ?? base.mode;
   if (mode !== undefined) merged.mode = mode;
   if (base.savedOutput !== undefined) merged.savedOutput = base.savedOutput;

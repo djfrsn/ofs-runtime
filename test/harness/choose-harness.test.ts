@@ -198,6 +198,30 @@ describe("OFS_HARNESSES", () => {
     ).toEqual(["codex", "claude-code"]);
   });
 
+  it("is how antigravity is chosen: a Gemini key in the environment chooses nothing", () => {
+    expect(choose({ GEMINI_API_KEY: "x", GOOGLE_API_KEY: "x" }).setUp).toEqual([
+      "claude-code",
+    ]);
+    const both = choose({ OFS_HARNESSES: "claude-code,antigravity" });
+    expect(both.setUp).toEqual(["claude-code", "antigravity"]);
+    expect(defaultRole(both, "reviewer", "claude-code")).toEqual({
+      adapter: "antigravity",
+      model: "gemini-4-neon",
+    });
+    expect(
+      choose({
+        OFS_DEFAULT_HARNESS: "antigravity",
+        OFS_ANTIGRAVITY_MODEL: "gemini-helium",
+      }).models,
+    ).toEqual({
+      antigravity: {
+        implementer: "gemini-helium",
+        reviewer: "gemini-helium",
+        other: "gemini-helium",
+      },
+    });
+  });
+
   it("passes over a listed agent whose program is missing, and fails on a name that is no adapter", () => {
     const choice = chooseHarness(
       undefined,
@@ -302,7 +326,11 @@ describe("the default of a role", () => {
           ).toBeDefined();
       }
     }
-    expect([...defaultModels().keys()]).toEqual(["claude-code", "codex"]);
+    expect([...defaultModels().keys()]).toEqual([
+      "claude-code",
+      "codex",
+      "antigravity",
+    ]);
   });
 });
 

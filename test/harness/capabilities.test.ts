@@ -40,14 +40,14 @@ describe("checkCapabilities", () => {
   });
 
   it("rejects an unknown harness type", () => {
-    const [d] = check({}, { type: "gemini" });
+    const [d] = check({}, { type: "example-agent" });
     expect(d).toMatchObject({
       code: "harness/unknown-type",
       severity: "error",
       file: "workers/coder/worker.md",
       pointer: "/harness/type",
     });
-    expect(d?.message).toContain("claude-code, codex, opencode");
+    expect(d?.message).toContain("antigravity, claude-code, codex, opencode");
   });
 
   it("rejects hooks, because the runtime cannot enforce them", () => {

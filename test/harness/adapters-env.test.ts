@@ -40,7 +40,7 @@ describe("adapter presets", () => {
     ]);
   });
 
-  it("says that codex asks for no permission, and that the other two do", () => {
+  it("says that codex asks for no permission, and that the others do", () => {
     const presets = builtinAdapters();
     // Codex runs in its own default mode (no `mode`, no `sessionMeta`) and has never sent
     // `session/request_permission` in a real turn, so the runtime's policy decides nothing.
@@ -49,6 +49,7 @@ describe("adapter presets", () => {
     expect(presets["codex"]?.sessionMeta).toEqual({});
     expect(presets["claude-code"]?.capabilities.permissionRequests).toBe(true);
     expect(presets["opencode"]?.capabilities.permissionRequests).toBe(true);
+    expect(presets["antigravity"]?.capabilities.permissionRequests).toBe(true);
   });
 });
 
@@ -56,6 +57,7 @@ describe("resolveAdapters", () => {
   it("returns the presets without overrides", () => {
     const { adapters, diagnostics } = resolveAdapters(undefined);
     expect(Object.keys(adapters).toSorted()).toEqual([
+      "antigravity",
       "claude-code",
       "codex",
       "opencode",
@@ -79,9 +81,9 @@ describe("resolveAdapters", () => {
 
   it("adds a new adapter by config alone", () => {
     const { adapters, diagnostics } = resolveAdapters({
-      gemini: {
-        command: "gemini",
-        args: ["--experimental-acp"],
+      "example-agent": {
+        command: "example-agent",
+        args: ["--acp"],
         capabilities: {
           loadSession: true,
           permissionRequests: true,
@@ -90,9 +92,9 @@ describe("resolveAdapters", () => {
       },
     });
     expect(diagnostics).toEqual([]);
-    expect(adapters["gemini"]).toMatchObject({
-      command: "gemini",
-      args: ["--experimental-acp"],
+    expect(adapters["example-agent"]).toMatchObject({
+      command: "example-agent",
+      args: ["--acp"],
       stripEnv: [...DEFAULT_BILLING_KEYS],
       capabilities: {
         loadSession: true,

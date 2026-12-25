@@ -7,7 +7,7 @@ A runtime for the [Open Factory Spec](https://github.com/warpdotdev/open-factory
 An OFS *software factory* is a folder of plain files: `factory.yaml`, a few workers (prompts
 with a model), and a *blueprint* of stages, transitions and human gates. `ofs-runtime` reads
 that folder and runs the blueprint, stage by stage, through coding agents such as Claude Code,
-Codex or OpenCode. The process is enforced in code, not by asking a model to follow it:
+Codex, OpenCode or Antigravity. The process is enforced in code, not by asking a model to follow it:
 
 - **Stages and transitions.** The runtime decides which stage runs next. An agent only does the
   work of its stage, or picks one of the edges the blueprint offers.
@@ -53,9 +53,10 @@ The runtime is generic: it holds no workflow of its own. The factory files decid
 ## Requirements
 
 - Node.js 24 or later, npm, git.
-- One coding agent that is set up on this machine: Claude Code, Codex or OpenCode. Claude Code
+- One coding agent that is set up on this machine: Claude Code, Codex, OpenCode or
+  Antigravity. Claude Code
   works out of the box when you are signed in to it: its ACP adapter is a dependency of this
-  package. See [Agents](#agents) for the programs of Codex and OpenCode.
+  package. See [Agents](#agents) for the programs of the others.
 - Nothing else. One agent is the only credential a factory needs with every default: no second
   agent, no other key, no GitHub sign-in and no `gh`. A task then ends as commits on a local
   branch. Each of the others is asked for only by a factory or a machine config that names it:
@@ -96,7 +97,7 @@ somewhere else, and `ofs doctor` prints the folder in use as its first line. See
 This runs the sample factory in `examples/sample-factory` (plan, approve, implement, review,
 report) on a tiny demo project. It spends a few short turns on the agent this machine is set up
 for ([Requirements](#requirements)): on a Claude sign-in, Opus for the change and Sonnet for the rest; the
-table in [`docs/config.md`](docs/config.md#the-model-of-a-role-nobody-mapped) has the others. The factory's files are the same for all three.
+table in [`docs/config.md`](docs/config.md#the-model-of-a-role-nobody-mapped) has the others. The factory's files are the same for all of them.
 
 **1. Make the demo project a git repository of its own.** From the `ofs-runtime` folder:
 
@@ -203,6 +204,7 @@ machine is set up for ([`docs/config.md`](docs/config.md#which-agent-the-runtime
 | `claude-code` | `@agentclientprotocol/claude-agent-acp` 0.118.1 (bundled, with Claude Code 2.1.347) | Haiku 4.5, Opus 5.5 | **Tested.** On 0.118.1: the adapter test (a bug fix with a check, session resume, a denied command). The rest of this row was run on 0.66.0 and not again: A bug fix with a check, session resume, a denied command, a gate and its answer (entered by the test or the test operator, not by a person), a benchmark. Permission requests go through the runtime's policy. |
 | `codex` | `codex-acp` 1.1.7 with Codex CLI 0.156.1 (install it yourself) | `gpt-5.6-luna` | **Partly tested.** The whole-runtime run passed twice (fix, check, gate, an answer entered by the test, report). Codex ran in its own sandbox and sent no permission request, so the runtime's policy was not exercised; the preset says so (`permissionRequests: false`), and `ofs validate` and `ofs doctor` warn for every worker that can run on it. Session resume and reasoning levels: not tested. |
 | `opencode` | `opencode acp` 1.18.30 (install it yourself) | one free hosted model | **Partly tested.** Same run as Codex, passed twice. It sent no permission request either: its own permission settings applied. Session resume: not tested. |
+| `antigravity` | `agy acp` 1.6.4 (install it yourself) | `gemini-4-hydrogen` | **Partly tested.** A read, an edit, refused commands, a cancel, a time limit, session resume and commands left in the background, each in a short turn; no whole-runtime run. Permission requests go through the runtime's policy. It runs no turn in a folder with hooks or plugins for it ([what it does and does not](docs/harness.md#antigravity)). |
 | anything else | any ACP agent, added under `adapters:` in the machine config | none | **Untested.** |
 
 All of these runs were on macOS. The table says what was run, not what should work.
@@ -515,7 +517,8 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   source at them yourself.
 - **Permissions depend on the agent asking.** Claude asks the runtime before each tool call.
   Codex and OpenCode asked nothing in the test runs, so only their own sandbox or settings
-  limited them.
+  limited them. Antigravity asks too; a hook in the repository could answer for the runtime, so it
+  runs no turn beside one.
 - **The human-only guard is not a security boundary.** It stops a well-behaved agent and
   accidents. The permission rules behind it match a command's text and the paths it names: a
   script file or a variable gets past them ([`docs/harness.md`](docs/harness.md#permission-policy)

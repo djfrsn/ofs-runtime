@@ -71,7 +71,14 @@ describe("roles in the factory, models per machine", () => {
     expect(deriveFamily("opencode", "anthropic/claude-sonnet")).toBe(
       "anthropic",
     );
-    expect(deriveFamily("gemini", "pro")).toBe("gemini");
+    expect(deriveFamily("example-agent", "pro")).toBe("example-agent");
+  });
+
+  it("derives the family of antigravity from the model, since it runs those of two companies", () => {
+    expect(deriveFamily("antigravity", "gemini-4-neon")).toBe("google");
+    expect(deriveFamily("antigravity", "")).toBe("google");
+    expect(deriveFamily("antigravity", "claude-sonnet-5-5")).toBe("anthropic");
+    expect(deriveFamily("antigravity", "other-model")).toBe("antigravity");
   });
 
   for (const [name, roles] of Object.entries(MACHINES)) {

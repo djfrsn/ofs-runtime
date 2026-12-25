@@ -43,8 +43,8 @@ const TOKENS = {
 
 describe("the price table", () => {
   it("prices only the models whose provider publishes a price", () => {
-    // Taken from the provider pages named at the head of prices.ts, read 2026-12-19 and
-    // 2026-12-20.
+    // Taken from the provider pages named at the head of prices.ts, read 2026-12-19,
+    // 2026-12-20 and 2026-12-25.
     expect(DEFAULT_MODEL_PRICES["claude-haiku-4-5"]).toEqual({
       input: 1,
       cachedInput: 0.1,
@@ -57,6 +57,17 @@ describe("the price table", () => {
       cacheWrite: 0.25,
       output: 1.2,
     });
+    expect(DEFAULT_MODEL_PRICES["gemini-4-carbon"]).toEqual({
+      input: 4,
+      cachedInput: 0.2,
+      output: 20,
+    });
+    // Antigravity offers these too, and Google's page has no price of them.
+    for (const model of [
+      "gemini-pro-orchestrator",
+      "gemini-pro-orchestrator-neon",
+    ])
+      expect(priceOf(DEFAULTS, "antigravity", model)).toBeUndefined();
     // The reviewer model of this repository's own factory has a default.
     expect(priceOf(DEFAULTS, "codex", "gpt-6.2-sol")?.output).toBe(10);
     // Named in docs/benchmarks.md, not on the OpenAI price page: no default, no estimate.
@@ -191,6 +202,29 @@ describe("what a turn's usage records", () => {
     // Pricing every input token as fresh would cost more: the split is what makes it an estimate
     // and not an upper bound.
     expect(usage?.estimatedCostUsd).toBeLessThan((1900 * 0.2 + 20 * 1.2) / 1e6);
+  });
+
+  it("estimates a turn of antigravity on a Gemini model, whose output holds the thinking", () => {
+    const reported = {
+      inputTokens: 15009,
+      outputTokens: 258,
+      cachedReadTokens: 10410,
+      cachedWriteTokens: 0,
+      thoughtTokens: 120,
+      totalTokens: 25677,
+    };
+    const on = (model: string) =>
+      turnUsage(input({ adapter: "antigravity", reported, model }));
+    expect(on("gemini-4-hydrogen")?.estimatedCostUsd).toBeCloseTo(
+      (15009 * 1.5 + 10410 * 0.075 + 258 * 7.5) / 1e6,
+      9,
+    );
+    expect(on("gemini-pro-orchestrator")).toEqual({
+      inputTokens: 25419,
+      outputTokens: 258,
+      cachedReadTokens: 10410,
+      cachedWriteTokens: 0,
+    });
   });
 
   it("leaves a turn with tokens and no price as not reported", () => {

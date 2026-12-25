@@ -8,9 +8,14 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | Module | What it does |
 | --- | --- |
 | `adapters.ts` | Adapter config (plain data), the built-in presets, merging the machine config's `adapters`. |
-| `env.ts` | The environment of an agent child process. |
+| `antigravity.ts` | The preset of [Antigravity](#antigravity). |
+| `agent-ways.ts` | Where one agent goes its own way in the protocol, as its preset says it. |
+| `repository-guard.ts` | Keeps an agent from running beside files of the repository that let it act without asking. |
+| `env.ts` | The environment of an agent child process, and which agent this machine is set up for. |
 | `acp-client.ts` | One agent process: spawn, `initialize`, `session/new`, `session/load`, config options, `session/prompt`, cancel, timeouts, shutdown. |
 | `turn.ts` | Collects a turn from `session/update` notifications: text, tool calls and their times, cost. |
+| `tool-call.ts` | What a tool call says of itself: its command, the tool's name, the paths it names. |
+| `refusals.ts` | Asks an agent that ended its turn on a refusal to go on, in the same turn. |
 | `turn-watch.ts` | The stall clock of a running turn and the optional hard limit on its wall time. |
 | `prices.ts` | What a model's tokens cost: the built-in table, the machine config's `prices` over it, and how a model id is matched. |
 | `turn-usage.ts` | The usage recorded for a turn: the tokens, this turn's share of a cumulative cost, and the estimate when no cost was reported. |
@@ -105,10 +110,10 @@ An adapter is data, keyed by `harness.type`:
 | --- | --- |
 | `command`, `args` | How to start the agent. `command` is looked up on `PATH` unless absolute. |
 | `env` | Extra variables for the agent process. |
-| `stripEnv` | Variable names removed from the agent's environment. In the machine config also `true` (the default billing keys) or `false` (strip nothing). |
+| `stripEnv` | Variable names removed from the agent's environment. In the machine config also `true` (the default billing keys and the preset's own) or `false` (strip nothing). |
 | `capabilities` | `loadSession`, `mcp: { stdio, http, sse }`, `modelSelection`, `reasoningLevel`, `permissionRequests`, `hooks` (formats; none in this version). A preset also declares `steering` ([below](#a-message-during-a-turn)), which is no setting. |
 | `modelVia`, `reasoningVia` | `{ configOptions: [ids], category?, env? }`: the ACP config option ids (then category) to set, or an environment variable for the process. |
-| `systemPrompt` | `meta`: the worker prompt goes in `_meta.systemPrompt.append` on `session/new` and `session/load`. `prompt`: it is prepended to the first prompt of a new session. |
+| `systemPrompt` | `meta`: the worker prompt goes in `_meta.systemPrompt.append` on `session/new` and `session/load` (`antigravity`: in `_meta.antigravity.systemPrompt.append`). `prompt`: it is prepended to the first prompt of a new session. |
 | `sessionMeta` | Merged into `_meta` of `session/new` and `session/load`. |
 | `mode` | Session mode selected after a session opens (fails the turn if the agent does not offer it). |
 
@@ -119,6 +124,7 @@ Presets:
 | `claude-code` | this Node binary + `@agentclientprotocol/claude-agent-acp/dist/index.js` from this package's `node_modules` (never `PATH`) | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` | model through `ANTHROPIC_MODEL` and the `model` option, reasoning through the `effort` option and `CLAUDE_CODE_EFFORT_LEVEL`, system prompt through `_meta`, mode `default`, isolation `_meta` (below). |
 | `codex` | `codex-acp` | `OPENAI_API_KEY` | model through `model`, reasoning through `reasoning_effort` (offered after a model is chosen). `permissionRequests: false`: it runs in its own default mode and asks the runtime nothing ([below](#what-each-adapter-asks-about)). |
 | `opencode` | `opencode acp` | all default billing keys | model through `model`, reasoning through `effort`. |
+| `antigravity` | `agy acp --gemini-dir .gemini/ofs-runtime` | `GEMINI_API_KEY`, `GOOGLE_API_KEY` | model through `model`, reasoning through `thought_level`, system prompt through `_meta`, mode `default` ([more](#antigravity)). |
 
 The machine config (read by another layer from `$OFS_HOME/config.yaml`) can override any
 field of a preset or add an adapter; a new adapter must set `command`:
@@ -127,24 +133,24 @@ field of a preset or add an adapter; a new adapter must set `command`:
 adapters:
   claude-code:
     stripEnv: false          # my work credential is an API key
-  gemini:
-    command: gemini
-    args: [--experimental-acp]
+  example-agent:             # any other agent that speaks ACP
+    command: example-agent
+    args: [--acp]
     capabilities: { loadSession: true, permissionRequests: true, mcp: { stdio: true } }
 ```
 
 ## A message during a turn
 
 A turn can be handed a message while it runs (`TurnRequest.onSteerable`, `src/harness/steering.ts`).
-The driver sends it as `_session/steering`, a request outside the protocol's pages that the three
-agents share, and asks the agent to leave the message to the runtime when no turn is running
+The driver sends it as `_session/steering`, a request outside the protocol's pages that Claude
+Code, Codex and OpenCode share, and asks the agent to leave the message to the runtime when no turn is running
 (`idleBehavior: promptRequired`). The answer says whether the message went into the turn
 (`injected`). The turn's one `session/prompt` is then answered after it, so the turn's text, usage,
 cost, limits, cut and permission rules are those of the whole turn, and nothing is added up.
 
 It is used when the adapter declares `steering` and the agent reports `_meta.steering.supported` at
-`initialize`: an older version of an agent is asked nothing. The three presets declare it. An adapter
-added by configuration does not, and there is no key for it. A message counts as not taken when the
+`initialize`: an older version of an agent is asked nothing. The presets of those
+three declare it. `antigravity` and an adapter added by configuration do not, and there is no key for it. A message counts as not taken when the
 agent says it has no turn for it, fails the request (with an error, or with `failed` as its answer),
 or gives no answer within the grace of a cancel (10 s) after the turn ended. An agent that fails the
 request is not asked again in that turn; one with no turn for it is, while the turn runs. A message
@@ -159,6 +165,7 @@ command, and one that wrote a long reply with no tool):
 | Claude Code (`claude-agent-acp` 0.118.1) | Used in the turn's reply, after the command; one answer, with the whole usage | A second cycle; the prompt was answered after it | Taken in after the command; the first prompt was answered there with a usage of zeros, the second at the end |
 | Codex (`codex-acp` 2.16.1) | The same | The prompt was answered with the usage of two model calls; the model wrote nothing about the message | Waited for the turn to end, then ran as a turn of its own |
 | OpenCode 2.5.1 | The same | A second cycle; the prompt was answered after it | Refused: "Session already has an active ACP prompt" |
+| Antigravity (`agy` 1.6.4, on 2026-12-25) | "Method not found" | Not tried | Taken in after the command; the first prompt was answered at once with the usage so far, the second at the end with the rest |
 
 ## Environment
 
@@ -211,7 +218,7 @@ config and whether it was ever run with a real credential:
 
 | Case | Config | Run with a real credential |
 | --- | --- | --- |
-| **The agent's own sign-in on this machine.** Sign in to the agent as you normally do (`claude`, `codex`, `opencode`). | Nothing. The default `stripEnv` removes only billing keys, and the agent's own stored login is a file, not an environment variable. | **Yes**, Claude Code on macOS: every real run of this repository. Codex and OpenCode: their own logins, see the README's adapter table. |
+| **The agent's own sign-in on this machine.** Sign in to the agent as you normally do (`claude`, `codex`, `opencode`, `agy`). | Nothing. The default `stripEnv` removes only billing keys, and the agent's own stored login is a file, not an environment variable. | **Yes**, Claude Code on macOS: every real run of this repository. Codex and OpenCode: their own logins, see the README's adapter table. Antigravity on macOS: [below](#antigravity). |
 | **A subscription token in the environment**: `claude setup-token`, exported as `CLAUDE_CODE_OAUTH_TOKEN`. | Nothing. `CLAUDE_CODE_OAUTH_TOKEN` is in no `stripEnv` list and reaches the agent unchanged. | **Not run.** A deterministic test checks that the variable reaches the agent while `ANTHROPIC_API_KEY` does not. |
 | **An API key in the environment** (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`), for example an employer credential. | `adapters.<type>.stripEnv: false` in `$OFS_HOME/config.yaml`. This changes one thing: nothing is removed from the agent's environment any more, so **every** turn of that adapter bills the key instead of a subscription, and a key left in your shell is used without a further word. Name the variables instead of `false` to keep one and drop the rest (`stripEnv: [OPENAI_API_KEY]`). | **Not run.** |
 | **A gateway**: `ANTHROPIC_BASE_URL` with `ANTHROPIC_AUTH_TOKEN`. | `adapters.claude-code.stripEnv: false`. The two are one credential and travel together (above): with the default list both are removed and the agent falls back to the machine's own sign-in; with `false` both are kept and the gateway is used; a list naming either half removes both. Setting only the base URL under `adapters.<type>.env` does not route the agent there while its token is being stripped: half a pair is dropped again. | **Not run.** |
@@ -847,7 +854,11 @@ not verified.
 **opencode (1.18.30).** Asks according to its own permission configuration. In the same test
 run (a free hosted model) it sent no permission request either. Session resume is not verified.
 
-For both, treat the runtime's deny list as not enforced unless you configure the agent itself
+**Antigravity (`agy` 1.6.4).** Asks before an edit, a command, an MCP tool and a read outside
+the workspace, and not before a read inside it. A hook in the repository can approve a call before it
+asks, so it runs no turn beside one ([below](#what-of-a-repository-it-does-not-run-beside)).
+
+For Codex and OpenCode, treat the runtime's deny list as not enforced unless you configure the agent itself
 to ask (or to refuse) and see `permission` lines in `ofs log`. During a turn the driver records
 every request it answers on the tool call, and the executor writes a `permission.decided` for
 each tool call that carries an answer; the only requests answered without a record are those
@@ -868,8 +879,8 @@ A person sees it in three places: `ofs validate` prints the line
 under the factory (`valid (1 warning)` and the sentence below it), and the control room's map
 carries it in the factory's `Validation` panel. It is a warning, not an error: such a factory
 still validates (exit 0) and still runs; a run that starts prints nothing, because the warnings
-are printed with the errors that stop a factory. `ofs validate` reports this one capability check
-and not the others, which are errors about what this machine refuses to run (289,
+are printed with the errors that stop a factory. Of the capability checks `ofs validate` reports this one and a
+missing program, and not the others, which are errors about what this machine refuses to run (289,
 [validation.md](validation.md)). A machine that has configured Codex to ask says so in its own
 config and the warning stops:
 
@@ -884,6 +895,100 @@ may not change files, the guard by result does
 ([execution.md](execution.md#turns-that-may-not-change-files)): what such a turn changed in a
 git worktree of the task is logged as `turn.changes_undone` and put back, whether the agent
 asked or not.
+
+## Antigravity
+
+The preset `antigravity` runs Google's Antigravity CLI (`agy acp`). To add it, install `agy`, sign
+in to it once as you normally do, and name it: a person who has no other agent writes
+`OFS_HARNESSES=antigravity` in `$OFS_HOME/.env`, and one who has another maps a role to it
+([`config.md`](config.md#which-agent-the-runtime-uses)). `ofs doctor` says whether it is installed
+and signed in, and `ofs models antigravity` lists what it offers: Gemini models, and Claude models,
+which count as Anthropic's when a reviewer of another company is looked for
+([review.md](review.md)).
+
+### What it was seen to do
+
+In real sessions of `agy` 1.6.4 on macOS, on 2026-12-25, on `gemini-4-hydrogen` at the level `low`:
+
+| Tried | What it did |
+| --- | --- |
+| Model and level | Both were set through the session's options (`model`, `thought_level`: `low`, `medium`, `high`, `xhigh`) and read back. It repeats each answer as an update, which arrives while the next one is awaited; the runtime does not take that for a change |
+| The worker's prompt | Followed when it is under `_meta.antigravity.systemPrompt.append`. Under `_meta.systemPrompt.append` it was ignored without a word |
+| Reading a file of the workspace | Read without asking, so a rule against such a read does not reach it. A read of a file outside it was asked for, and refused |
+| An edit, a command, a tool of an MCP server (stdio and HTTP) | Asked each time, in the mode `default`. All MCP tools come through one tool of its own; the runtime knows each as `mcp__<server>__<tool>`, as the rules do |
+| A refusal | It ended its turn at once and wrote nothing. The runtime then asks it to go on, in the same conversation and the same turn (`refusals.ts`): it went on with the next steps and said what was refused. The usage is that of both answers |
+| A cancel during `sleep 291` | The turn ended within a second. The command was gone at once, and `agy` when the driver closed |
+| A time limit of 40 s with one command in the background and one in the foreground | Cut at 41.8 s; both commands were gone |
+| The session loaded by a new process | It remembered the conversation |
+| `_session/steering` during a command | "Method not found". The preset does not declare it, so a message waits for the worker's next prompt |
+| A second `session/prompt` during a command | Taken in after the command. The first prompt was answered at once with the usage so far, the second at the end with the rest. The runtime does not use it |
+| A command left in the background | The turn stayed open and silent until the command ended, then the agent wrote again: the stall limit has to be longer than such a command |
+| A command started as a daemon | The turn ended at once and the command went on. It was gone when the driver closed |
+| Usage | Tokens, with those read from the cache; thinking is part of the output. No cost, so the runtime estimates one from [its prices](config.md#token-prices-and-the-estimated-cost-of-a-turn). `gemini-pro-orchestrator` and `gemini-pro-orchestrator-neon` have no price on Google's page and get none |
+
+Not tried: Linux and Windows, a turn on any other of its models, the modes `accept-edits`, `auto`
+and `plan`, and several sessions of it at the same time.
+
+### What of your own settings reaches it
+
+The preset gives `agy` a folder of its own, `~/.gemini/ofs-runtime` (`--gemini-dir`). The allow
+rules, hooks, MCP servers and plugins of your own `agy` are in another folder. On macOS it was still
+signed in there. On a machine where `agy` keeps its sign-in in that folder, it is not; signing in
+with `agy acp --login --gemini-dir .gemini/ofs-runtime` should then help, and was not tried.
+
+What could not be switched off: the managed settings of an administrator, and the rules and skills
+of the repository (`AGENTS.md`, `GEMINI.md`, `.agents/rules`, `.agents/skills`), which tell the agent
+something and approve nothing. Both by its documentation; not tried.
+
+### What of a repository it does not run beside
+
+`agy` runs the hooks in the workspace's `.agents/hooks.json`, and one that answers `auto_approve` lets
+a call through without a question. Tried: with such a file in the workspace, `git push` ran, and the
+runtime was never asked. `agy` has no switch for it that we found, so the runtime keeps the two apart
+(`repository-guard.ts`):
+
+- **A turn does not start** when the folder it runs in, or one above it up to the root of the
+  repository, holds one of `hooks.json`, `mcp_config.json`, `plugins`, `plugins.json`, `agents` and
+  `agents.json` in `.agents`, `.agent`, `_agents` or `_agent`, or holds `.gemini/config.json`. It fails
+  with a `config` error that names the file. By Google's documentation each of them can bring hooks,
+  start a program or set a rule for commands; only `hooks.json` was tried.
+- **An edit or a command that names one is refused**, as any other refusal: it is recorded and the
+  turn goes on. That holds for a command that only reads too; the agent's own tools for reading and
+  searching are not affected.
+- **A turn is cut** at the first tool call after such a file has appeared all the same, for example by
+  a script the agent ran. The turn fails with the same error, and the next one does not start until
+  the file is gone.
+
+So a repository that needs such files is worked on by another agent. What is left: a call the agent
+makes in the same moment as the one that writes the file may run before the turn is cut. Whether `agy`
+reads a hook file that appears during a session was not tried. A task with several repositories runs
+in the folder above them, and such a file inside one of them does not stop the turn: by Google's
+documentation `agy` does not read the folders below the one it runs in, which was not tried either.
+
+### Google's terms, and when to use an API key
+
+[Google's terms](https://antigravity.google/terms) (section 6) let you run the unmodified program
+through the interfaces it supports, this protocol among them, and forbid using its sign-in in other
+software. The runtime does the first: it starts `agy` as it is and never touches its sign-in. That
+covers your own use, where you ask for the work. For a run that a schedule or a webhook starts with
+nobody prompting, Google's maintainers ask for a Gemini API key instead of the personal sign-in
+([issue 2301](https://github.com/google-antigravity/antigravity-cli/issues/2301)). The runtime does
+not tell the two apart: which roles and automations use this agent is up to you.
+
+A key needs two things. The preset removes `GEMINI_API_KEY` and `GOOGLE_API_KEY`, so that a key left
+in your shell bills nothing; a machine that means to use one keeps it:
+
+```yaml
+adapters:
+  antigravity:
+    stripEnv: false
+```
+
+And `agy` has to be told to use it: `{"modelProvider": "gemini"}` in
+`~/.gemini/ofs-runtime/antigravity-cli/settings.json`. With both, a session opened without a
+sign-in; with the key alone it did not. This was tried with a made-up key and no prompt, so no turn
+has run on a real one. A `GEMINI_API_KEY` written in `$OFS_HOME/.env` is kept without `stripEnv`
+([config.md](config.md#the-env-file)); the line in `settings.json` is needed all the same.
 
 ## Capability checks
 
@@ -902,6 +1007,7 @@ adapters this machine's role mapping reaches besides the one in the worker's har
 | `harness/runner-local-only` | A `runner` without `acknowledgeLocalRunner`: this version runs agents on the local machine only. |
 | `harness/auth-secret-unsupported` | `harness.auth.source: secret`: the runtime never handles credential values. |
 | `harness/permissions-not-enforced` (warning) | The worker can run on an adapter that does not send permission requests, so the runtime's permission policy cannot apply to it. One per worker, naming the adapters: its own `harness.type` and, through `alsoRunsOn`, the adapters its role's escalation and candidates name. The `codex` preset declares this. |
+| `harness/program-missing` (warning, `ofs validate` only) | The program of an adapter the worker can run on is not on this machine. A run and `ofs doctor` report it in their own way. |
 
 The same step checks one thing that is not about an adapter: `checkRunShells` (`src/exec/shells.ts`)
 reports `commands/shell-missing` for every command stage whose `x-ofs.run.shell` is not on this
@@ -909,9 +1015,9 @@ machine's `PATH`, naming the stage and the shell. A missing shell fails every vi
 stage and there is nobody to ask again, so the factory is refused before a task starts, and
 `ofs doctor` shows it for a registered factory.
 
-All of this runs before a run, in `ofs doctor` and in the control room's map. `ofs validate` runs
-one check of this table — `harness/permissions-not-enforced`, through `permissionDiagnostics` —
-and none of the errors, which say what this machine refuses to run rather than what is wrong with
+All but the last runs before a run, in `ofs doctor` and in the control room's map. `ofs validate` runs
+the two warnings of this table — `harness/permissions-not-enforced` (`permissionDiagnostics`) and
+`harness/program-missing` (`programDiagnostics`) — and none of the errors, which say what this machine refuses to run rather than what is wrong with
 the files (step 6 of [validation.md](validation.md), 289).
 
 At session start the declared `loadSession` and HTTP/SSE MCP support are compared with
@@ -926,8 +1032,8 @@ an agent that does not report it only gets its messages between turns.
 - `npm run test:real` drives real agents and spends model credit. `test/real/claude.test.ts`
   uses Haiku on a throwaway git repository: a fix turn checked with `node --test`, a resume
   through `session/load` in a new driver, and a denied command. `test/real/presets.test.ts`
-  sends one trivial prompt through `codex` and `opencode` (models from
-  `OFS_REAL_CODEX_MODEL`, `OFS_REAL_OPENCODE_MODEL`). Both remove the host's `ANTHROPIC_*`
+  sends one trivial prompt through `codex`, `opencode` and `antigravity` (models from
+  `OFS_REAL_CODEX_MODEL`, `OFS_REAL_OPENCODE_MODEL`, `OFS_REAL_ANTIGRAVITY_MODEL`). These tests remove the host's `ANTHROPIC_*`
   and `CLAUDE*` variables from the environment they pass to the driver. `test/real/blueprint.test.ts` runs
   the whole runtime (registry, worktree, executor, this driver) through a check, a gate and a human answer
   (adapter and model from `OFS_REAL_ADAPTER`, default `claude-code`, and `OFS_REAL_MODEL`, default

@@ -109,7 +109,12 @@ export function buildAgentEnv(
 // ---------------------------------------------------------------------------
 
 /** The built-in harnesses, in the order they are tried when nothing names one. */
-const HARNESS_ORDER: readonly string[] = ["claude-code", "codex", "opencode"];
+const HARNESS_ORDER: readonly string[] = [
+  "claude-code",
+  "codex",
+  "opencode",
+  "antigravity",
+];
 
 /** Names the harness in the environment (or the home's env file); `defaultHarness` in the machine config wins over it. */
 const DEFAULT_HARNESS_VARIABLE = "OFS_DEFAULT_HARNESS";
@@ -118,6 +123,8 @@ const DEFAULT_HARNESS_VARIABLE = "OFS_DEFAULT_HARNESS";
  * The variables that say an agent is set up, per built-in harness: the ones its program reads a
  * credential or a provider from, and for OpenCode, which needs none with a local model, a
  * variable of the runtime's own. Only whether one is set is ever looked at, never its value.
+ * Antigravity has no row: it uses its own sign-in, and a Gemini key alone does not set it up
+ * (docs/harness.md, "Antigravity"), so a person names it (`OFS_HARNESSES`).
  */
 const SET_UP_BY = new Map<string, readonly string[]>([
   [
@@ -155,6 +162,8 @@ export interface RoleModels {
  *   this repository has a review result for (docs/history/dogfood-2026-12.md, "Reviewers
  *   compared").
  *   `gpt-6.1-terra` has been used here for test work and routing, never measured as a reviewer.
+ * - Antigravity: ids it offered on 2026-12-25 with a price in that table, since it reports no
+ *   cost. None was measured here in any role.
  * - OpenCode has no row: it is used for a model a person serves, named by `OFS_OPENCODE_MODEL`.
  */
 const DEFAULT_MODELS = new Map<string, RoleModels>([
@@ -167,6 +176,14 @@ const DEFAULT_MODELS = new Map<string, RoleModels>([
       other: "gpt-6.1-terra",
     },
   ],
+  [
+    "antigravity",
+    {
+      implementer: "gemini-4-carbon",
+      reviewer: "gemini-4-neon",
+      other: "gemini-4-hydrogen",
+    },
+  ],
 ]);
 
 /** The table above, for the test that holds each id against the price table. */
@@ -177,7 +194,7 @@ export function defaultModels(): ReadonlyMap<string, RoleModels> {
 /** A harness with no row above and no use without a model: chosen only with its model variable, and the last one asked to review another agent's change. */
 const NEEDS_MODEL: readonly string[] = ["opencode"];
 
-/** `OFS_CLAUDE_CODE_MODEL`, `OFS_CODEX_MODEL`, `OFS_OPENCODE_MODEL`: the default model of a harness on this machine. */
+/** `OFS_CLAUDE_CODE_MODEL`, `OFS_CODEX_MODEL`, `OFS_OPENCODE_MODEL`, `OFS_ANTIGRAVITY_MODEL`: the default model of a harness on this machine. */
 export function modelVariable(type: string): string {
   return `OFS_${type.toUpperCase().replaceAll(/[^A-Z0-9]/g, "_")}_MODEL`;
 }

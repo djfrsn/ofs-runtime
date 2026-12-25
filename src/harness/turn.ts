@@ -6,11 +6,10 @@ import type {
   SessionConfigOption,
   SessionModeState,
   SessionUpdate,
-  ToolCall,
   ToolCallUpdate,
 } from "@agentclientprotocol/sdk";
-import { z } from "zod";
 import type {
+  EffectiveWorker,
   OpenedSession,
   ToolCallRecord,
   TurnRequest,
@@ -20,14 +19,21 @@ import type { AcpAgentProcess, SessionHandlers } from "./acp-client.js";
 import type { AdapterConfig } from "./adapters.js";
 import type { HarnessEventListener } from "./events.js";
 import type { RecordedAnswer } from "./permissions-answer.js";
-import { commandPaths } from "./permissions-paths.js";
 import type { LiveSession, SessionForTurn } from "./session-live.js";
-import { currentValue, findOption, levelAfter, levelOf } from "./options.js";
+import {
+  currentValue,
+  findOption,
+  levelAfter,
+  levelOf,
+  sameValues,
+} from "./options.js";
+import { goOnPrompt, type Refusal } from "./refusals.js";
 import {
   configureSession,
   type ConfigureContext,
   type SessionSettings,
 } from "./session-setup.js";
+import { statedCommand, toolCommand, type ToolInfo } from "./tool-call.js";
 
 /** What configuring a session reads that does not depend on the session itself. */
 export type ConfigureBase = Omit<
@@ -69,13 +75,18 @@ export function reportOpened(
   live.recorded = levelKey(live);
 }
 
+/** The model and reasoning level a session is configured for, as one value to compare. */
+export function askedSettings(worker: EffectiveWorker): string {
+  const { model, reasoningLevel } = worker.harness;
+  return JSON.stringify([model, reasoningLevel ?? null]);
+}
+
 /**
  * The config options of a session as the agent last gave them while the driver loads and
- * configures it, in the order they arrive: a `config_option_update` it sends (during
- * `session/load`, or while it answers a selection, as `session/set_mode` answers with none) or
- * the answer to `session/set_config_option`, whichever came last. The level and model the
- * session is recorded with are read from these, so an update the agent sent while it was being
- * configured is not lost (decision 405).
+ * configures it: a `config_option_update` it sends (during `session/load`, or while it answers a
+ * selection, as `session/set_mode` answers with none) or the answer to `session/set_config_option`,
+ * whichever came last. The level and model the session is recorded with are read from these, so an
+ * update the agent sent while it was being configured is not lost (decision 405).
  */
 export class ConfigWatch {
   private latest: SessionConfigOption[] | undefined;
@@ -126,13 +137,19 @@ export class ConfigWatch {
   readonly handlers: SessionHandlers = {
     onUpdate: ({ update }) => {
       if (update.sessionUpdate !== "config_option_update") return;
+      const repeats =
+        this.adapter.ways?.echoesAnswers === true &&
+        sameValues(update.configOptions, this.latest);
+      if (!repeats) this.updates += 1;
       this.latest = update.configOptions;
-      this.updates += 1;
     },
     onPermission: () => ({ outcome: { outcome: "cancelled" } }),
   };
 
-  /** How many `config_option_update`s the agent has sent so far. */
+  /**
+   * How many `config_option_update`s the agent has sent so far, without those in which one that
+   * `echoesAnswers` only repeats what it said.
+   */
   private updates = 0;
 
   /**
@@ -239,69 +256,6 @@ export function noteConfigUpdate(
   return true;
 }
 
-type ToolInfo = Partial<ToolCall> | ToolCallUpdate;
-
-/** A field that is ignored (read as absent) when it does not have the expected form. */
-const ignoredUnless = <T extends z.ZodType>(schema: T) =>
-  schema.optional().catch(undefined);
-
-/** The fields of a tool call's `rawInput` the runtime reads; any other field is ignored. */
-const toolInputSchema = z.object({
-  command: ignoredUnless(z.union([z.string(), z.array(z.string())])),
-  file_path: ignoredUnless(z.string()),
-  path: ignoredUnless(z.string()),
-  notebook_path: ignoredUnless(z.string()),
-});
-
-type ToolInput = z.output<typeof toolInputSchema>;
-
-/** Claude's `_meta.claudeCode.toolName`; anything else in `_meta` is ignored. */
-const claudeMetaSchema = z.object({
-  claudeCode: ignoredUnless(z.object({ toolName: ignoredUnless(z.string()) })),
-});
-
-/** The tool call's `rawInput` when it is an object; undefined otherwise. */
-function rawInput(tool: ToolInfo): ToolInput | undefined {
-  const parsed = toolInputSchema.safeParse(tool.rawInput);
-  return parsed.success ? parsed.data : undefined;
-}
-
-/** The command line a tool call states itself: `rawInput.command`, as a string or as argv. */
-function statedCommand(tool: ToolInfo): string | undefined {
-  const command = rawInput(tool)?.command;
-  if (command === undefined) return undefined;
-  return Array.isArray(command) ? command.join(" ") : command;
-}
-
-/** The command line of an `execute` tool call: `rawInput.command` (string or argv), else the title. */
-export function toolCommand(tool: ToolInfo): string | undefined {
-  const command = statedCommand(tool);
-  if (command !== undefined) return command;
-  if (tool.kind === "execute" && tool.title) return tool.title;
-  return undefined;
-}
-
-/** The agent's own tool name when it reports one (Claude: `_meta.claudeCode.toolName`). */
-export function toolName(tool: ToolInfo): string | undefined {
-  const meta = claudeMetaSchema.safeParse(tool._meta);
-  const name = meta.success ? meta.data.claudeCode?.toolName : undefined;
-  if (name !== undefined) return name;
-  return tool.name ?? undefined;
-}
-
-/** Paths a tool call names: its locations, path-like input fields and, for commands, path-like words. */
-export function toolPaths(tool: ToolInfo): string[] {
-  const paths = (tool.locations ?? []).map((l) => l.path);
-  const raw = rawInput(tool);
-  for (const value of [raw?.file_path, raw?.path, raw?.notebook_path]) {
-    if (value) paths.push(value);
-  }
-  const command = toolCommand(tool);
-  if (command !== undefined && tool.kind === "execute")
-    paths.push(...commandPaths(command));
-  return [...new Set(paths)];
-}
-
 /** The statuses of a tool call that end it (ACP `ToolCallStatus`). */
 const FINAL_STATUS: ReadonlySet<string> = new Set(["completed", "failed"]);
 
@@ -326,6 +280,8 @@ export class TurnCollector {
   /** Calls whose command came from the call itself (`rawInput.command`), not from a title. */
   private readonly statedCommands = new Set<string>();
   private reportedCost: number | undefined;
+  /** What was refused since the agent last wrote text. */
+  private refused: Refusal[] = [];
   private readonly sessionKey: string;
   private readonly emit: HarnessEventListener | undefined;
   private readonly now: () => number;
@@ -439,6 +395,7 @@ export class TurnCollector {
           this.closeSegment();
         if (id !== undefined) this.lastMessageId = id;
         this.current += update.content.text;
+        if (update.content.text.trim() !== "") this.refused = [];
         this.emit?.({
           type: "text",
           sessionKey: this.sessionKey,
@@ -483,8 +440,20 @@ export class TurnCollector {
     delete record.permissionRule;
     if (answer.rule !== undefined) record.permissionRule = answer.rule;
     record.permissionAt = this.time();
+    if (answer.decision === "denied")
+      this.refused.push({
+        what: record.command ?? record.title,
+        reason: answer.reason,
+      });
     this.report();
     return record;
+  }
+
+  /** What to send an agent that ended its turn on a refusal; nothing when it wrote anything since. */
+  goOn(): string | undefined {
+    const refused = this.refused;
+    this.refused = [];
+    return refused.length === 0 ? undefined : goOnPrompt(refused);
   }
 
   result(): CollectedTurn {

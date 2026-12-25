@@ -1,8 +1,8 @@
 /**
- * One trivial real prompt through the `codex` and `opencode` presets, to see whether each
+ * One trivial real prompt through the `codex`, `opencode` and `antigravity` presets, to see whether each
  * works on this machine (works / needs sign-in / protocol error). Spends a little model credit.
- * Run with `npm run test:real`; never in CI. Choose cheap models with OFS_REAL_CODEX_MODEL and
- * OFS_REAL_OPENCODE_MODEL (empty: the agent's default). Never signs in.
+ * Run with `npm run test:real`; never in CI. Choose cheap models with OFS_REAL_CODEX_MODEL,
+ * OFS_REAL_OPENCODE_MODEL and OFS_REAL_ANTIGRAVITY_MODEL (empty: the agent's default). Never signs in.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { resolveAdapters } from "../../src/harness/adapters.js";
@@ -15,6 +15,7 @@ import { buggyRepo, cleanHostEnv, logEvent } from "./support.js";
 const cases: [string, string][] = [
   ["codex", process.env["OFS_REAL_CODEX_MODEL"] ?? ""],
   ["opencode", process.env["OFS_REAL_OPENCODE_MODEL"] ?? ""],
+  ["antigravity", process.env["OFS_REAL_ANTIGRAVITY_MODEL"] ?? ""],
 ];
 
 let cleanup: (() => void) | undefined;

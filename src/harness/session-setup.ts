@@ -15,6 +15,7 @@ import type {
 } from "../model/types.js";
 import type { AcpAgentProcess } from "./acp-client.js";
 import type { AdapterConfig } from "./adapters.js";
+import { promptMeta } from "./agent-ways.js";
 import { mcpTransport } from "./capabilities.js";
 import { HarnessError } from "./errors.js";
 import type { HarnessEventListener } from "./events.js";
@@ -33,12 +34,6 @@ function mergeMeta(base: JsonObject, over: JsonObject): JsonObject {
       isObject(current) && isObject(value) ? mergeMeta(current, value) : value;
   }
   return out;
-}
-
-/** The model and reasoning level a session is configured for, as one value to compare. */
-export function askedSettings(worker: EffectiveWorker): string {
-  const { model, reasoningLevel } = worker.harness;
-  return JSON.stringify([model, reasoningLevel ?? null]);
 }
 
 /** The environment variable that carries the worker's model, for adapters that take it that way. */
@@ -74,7 +69,7 @@ export function sessionMeta(
   if (textOnly && adapter.textOnlyMeta)
     return mergeMeta(meta, { ...adapter.textOnlyMeta, systemPrompt });
   if (adapter.systemPrompt === "meta" && worker.prompt.trim()) {
-    meta = mergeMeta(meta, { systemPrompt: { append: worker.prompt } });
+    meta = mergeMeta(meta, promptMeta(adapter.ways, worker.prompt));
   }
   return Object.keys(meta).length > 0 ? meta : undefined;
 }

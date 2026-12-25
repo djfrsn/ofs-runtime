@@ -20,6 +20,7 @@ const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const NOT_GIVEN = [
   "OFS_ACCESS_TOKEN_SHA256",
   "OFS_ACTOR",
+  "OFS_ANTIGRAVITY_MODEL",
   "OFS_CLAUDE_CODE_MODEL",
   "OFS_CODEX_MODEL",
   "OFS_DEFAULT_HARNESS",

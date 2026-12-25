@@ -60,6 +60,21 @@ describe("a level the agent announces right after an answer", () => {
     expect(result.reasoning).toEqual({ level: "low", source: "default" });
   });
 
+  // Antigravity repeats each answer as an update, which arrives after the next change is asked for.
+  it("is not taken from an update that repeats an earlier answer", async () => {
+    const result = await makeDriver(
+      { MOCK_ECHO: "1" },
+      {},
+      { ways: { echoesAnswers: true } },
+    ).runTurn(
+      turn(work.dir, "@config", {
+        worker: worker({}, { model: "mock-large", reasoningLevel: "high" }),
+      }),
+    );
+    expect(result.model).toBe("mock-large");
+    expect(result.reasoning).toEqual({ level: "high", source: "selected" });
+  });
+
   // The update comes with the `session/new` answer, before the driver has claimed the session.
   // The adapter asks for the mode the agent opens on, so no later answer carries the level.
   it("is not lost when it comes before the driver claims the new session", async () => {

@@ -127,6 +127,18 @@ export function changeAfter(
   };
 }
 
+/**
+ * `MOCK_ECHO=1`: an agent that repeats each answer to a change of an option as an update, which
+ * arrives while the next answer is awaited. The update to send as a change is asked for.
+ */
+export function echoed(config: MockConfig): SessionUpdate | undefined {
+  if (process.env["MOCK_ECHO"] !== "1") return undefined;
+  return {
+    sessionUpdate: "config_option_update",
+    configOptions: configOptions(config),
+  };
+}
+
 /** Switches a session's mode; the update to send for the level it changed with it, if any. */
 export function switchMode(
   config: MockConfig,
