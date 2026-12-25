@@ -316,7 +316,9 @@ test("the rail has the Dashboard and an icon for each factory, marked where gate
   expect(marked()).toEqual(["storefront"]);
   fireEvent.focus(screen.getByRole("link", { name: "storefront" }));
   await pass();
-  expect(screen.getByRole("tooltip").textContent).toBe("storefront, 1 waiting");
+  expect(screen.getByRole("tooltip").textContent).toMatch(
+    /^storefront, 1 waiting \(.*1\)$/,
+  );
   fireEvent.click(screen.getByRole("button", { name: "Expand the sidebar" }));
   expect(marked()).toEqual([]);
   cleanup();

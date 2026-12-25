@@ -149,6 +149,44 @@ keeps both (`localStorage`), nothing of them is sent to the server, and a small 
 page's own origin (`/first-paint.js`, no inline script: the policy is as it was) puts them on the
 root before the first frame, so a page that is opened again never shows in other colours first.
 
+### Keyboard shortcuts
+
+| Keys | Goes to |
+| --- | --- |
+| ⌘D | Dashboard |
+| ⌘1 to ⌘9 | the Tasks page of the first to ninth factory, in the order the sidebar lists them |
+| ⌘S | Factory settings of the factory that is open |
+| ⌘B | Blueprint of the factory that is open |
+| ⌘I | Inbox of the factory that is open |
+| ⌘[ and ⌘] | back and forward a page |
+| n | New task, for the factory that is open |
+| / | the search field of the page, where it has one |
+| ? | the list of these shortcuts |
+
+Ctrl does the same as ⌘, on every system; the page writes ⌘ on a Mac and Ctrl elsewhere. The
+tooltip of a link of the sidebar that has a shortcut says it, and so does its `aria-keyshortcuts`.
+
+**The factory that is open** is the one whose page is shown. On a page of no factory (the Dashboard,
+All tasks) it is the one shown last in this browser, which keeps it in its `localStorage`, and else
+the first in the sidebar.
+
+**While you type in a field** n, / and ? are written, and on a Mac Ctrl with a letter or a bracket
+stays with the field, where it moves and deletes. ⌘ works there, and so does Ctrl on another system.
+In a menu or a list of choices the single keys are the list's.
+
+A letter counts by the character it gives and a digit by its key in the row over the letters, so
+other keyboard layouts work; the digits of a number pad do not count. Nothing happens, and the
+browser does what it does with the keys, when Shift or Alt is held too (but for ?), while a dialog or
+a popover is open (a toast is neither), and for a number with no factory. The shortcuts that lead to
+the Dashboard or to a page of a factory do nothing until the server has said which factories there are.
+
+A key that is held down does its work once. When a shortcut took the press, its repeats do nothing
+and are kept from the browser, so holding ⌘S does not open the browser's own window to save the page.
+
+A page that takes a key for itself keeps it. The shortcuts cannot be changed or switched off, and
+the [first-run pages](first-run.md), outside the frame, have none. One table in
+`app/src/shell/shortcuts.ts` holds them.
+
 ### Adding a page
 
 Each page that is built has a document of its own, in [`docs/ui/`](ui): the page whose folder is

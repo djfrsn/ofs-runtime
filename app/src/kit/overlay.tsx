@@ -36,8 +36,13 @@ export function Popover(props: {
 }
 
 export function Dialog(props: {
-  /** The button that opens it; the focus returns there. */
-  readonly trigger: ReactElement;
+  /** The button that opens it; the focus returns there. Without one `shown` says when it is open. */
+  readonly trigger?: ReactElement;
+  /** For a dialog no button opens; the focus returns to where it was. */
+  readonly shown?: {
+    readonly open: boolean;
+    readonly onChange: (open: boolean) => void;
+  };
   readonly title: string;
   /** What is decided here and what happens next. */
   readonly description?: string;
@@ -47,15 +52,17 @@ export function Dialog(props: {
   /** Shows it from the start in this element, and not over the page, for the workbench. */
   readonly stage?: RefObject<HTMLElement | null>;
 }) {
-  const { trigger, title, description, children, actions, stage } = props;
+  const { trigger, shown, title, description, children, actions, stage } =
+    props;
   const staged = stage !== undefined;
   return (
     <BaseDialog.Root
       modal={!staged}
+      {...(shown && { open: shown.open, onOpenChange: shown.onChange })}
       {...(staged && { open: true })}
       disablePointerDismissal={staged}
     >
-      <BaseDialog.Trigger render={trigger} />
+      {trigger !== undefined && <BaseDialog.Trigger render={trigger} />}
       <BaseDialog.Portal container={stage}>
         <BaseDialog.Backdrop className="kit-backdrop" />
         <BaseDialog.Popup className="kit-dialog" initialFocus={!staged}>
