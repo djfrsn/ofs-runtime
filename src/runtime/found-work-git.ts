@@ -3,6 +3,7 @@
  * "Resolved by the runtime"): the commits the target got, the tasks a commit's message names, and
  * the commit at which the work was in the target.
  */
+import { mergeEach } from "../deliver/merge-tree.js";
 import type { Git } from "../deliver/sync-git.js";
 import { DEFAULT_TASK_TAG } from "../deliver/tracker.js";
 
@@ -128,23 +129,12 @@ export async function landedAt(
   commits: readonly TargetCommit[],
 ): Promise<string | undefined> {
   if (commits.length === 0) return undefined;
-  const merged = await git(
-    ["merge-tree", "--write-tree", "--stdin", "--no-messages", "--name-only"],
-    commits.map(({ id }) => `${id} ${head}\n`).join(""),
+  const merges = await mergeEach(
+    git,
+    commits.map(({ id }) => [id, head]),
   );
-  if (merged.code !== 0)
-    throw new Error(
-      `git merge-tree exited with ${merged.code ?? "no code"} (it needs git 2.39 or later)`,
-    );
-  // For each merge: 1 when it is clean, its tree, the files in conflict, and an empty field.
-  const fields = merged.stdout.split("\0");
-  let at = 0;
-  for (const { id, tree } of commits) {
-    if (fields[at] === "1" && fields[at + 1] === tree) return id;
-    const end = fields.indexOf("", at);
-    if (end === -1)
-      throw new Error("git merge-tree did not answer for every commit");
-    at = end + 1;
-  }
-  return undefined;
+  return commits.find(({ tree }, i) => {
+    const merged = merges[i];
+    return merged?.clean === true && merged.tree === tree;
+  })?.id;
 }
