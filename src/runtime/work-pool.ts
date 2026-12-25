@@ -53,6 +53,8 @@ export interface WorkTiming {
   /** How long a waiter may be passed by later ones that fit. Default 60 s. */
   passMs?: number;
   now?: () => number;
+  /** The cores a learned size is kept in proportion to. Default this machine's. */
+  cores?: number;
 }
 
 /** How long a waiter may be passed by later ones, unless a test says otherwise. */
@@ -110,6 +112,7 @@ export class WorkPool {
   private readonly pollMs: number;
   private readonly passMs: number;
   private readonly now: () => number;
+  private readonly cores: number;
 
   private readonly db: DatabaseSync;
 
@@ -119,6 +122,7 @@ export class WorkPool {
     this.pollMs = timing.pollMs ?? 250;
     this.passMs = timing.passMs ?? PASS_MS;
     this.now = timing.now ?? Date.now;
+    this.cores = timing.cores ?? availableParallelism();
   }
 
   /**
@@ -380,7 +384,7 @@ export class WorkPool {
     const next = nextSize(
       state,
       samplesSince(all, bestWalls(this.db), state),
-      sizeBounds(availableParallelism()),
+      sizeBounds(this.cores),
     );
     if (next !== state || learner === undefined)
       keepLearner(this.db, next, settings.units);
