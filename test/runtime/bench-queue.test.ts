@@ -1,13 +1,14 @@
 /** Queued benchmark runs (docs/measure.md), from `ofs bench` to the report, with an agent the test plays. */
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { newEvent } from "../../src/exec/events.js";
 import { HarnessError } from "../../src/harness/errors.js";
 import { openBenchStore } from "../../src/measure/paths.js";
 import { AgentLimit } from "../../src/model/agent-limit.js";
 import { updateConfig } from "../../src/registry/config.js";
 import { registerFactory } from "../../src/registry/registry.js";
+import { Runtime } from "../../src/runtime/runtime.js";
 import { benchHome, put, writeSuite } from "./bench-kit.js";
 import { gitIn, useTemp, writeFactory } from "./helpers.js";
 
@@ -390,6 +391,15 @@ describe("a run behind one that waits for places", () => {
     });
     await bench.queue();
     await bench.queue("--factory", "other");
+    // The first is read slowly, as on a busy machine: the second leaves it its place all the same.
+    const { source } = Runtime.prototype;
+    const read = vi.spyOn(Runtime.prototype, "source");
+    onTestFinished(() => read.mockRestore());
+    read.mockImplementation(async function (this: Runtime, ...asked) {
+      if (asked[0].id === bench.entry.id && asked[2]?.at !== undefined)
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+      return source.apply(this, asked);
+    });
     const runner = bench.start();
     await soon(() => expect(bench.turns).toHaveLength(3));
     const names = bench.turns.map(({ name }) => name).toSorted();

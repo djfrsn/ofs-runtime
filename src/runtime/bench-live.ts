@@ -142,20 +142,22 @@ export class LiveRun {
 
   /**
    * Starts the trials there are places for, or what else the run needs next. False when it waits
-   * for places. Without `places` an earlier run waits for them: this one starts no trial, and still
-   * takes up the trials a killed runner left and writes its report.
+   * for places, also while its factory is still being read: else a later run that was read sooner
+   * would take them all. Without `places` an earlier run waits for them: this one starts no trial,
+   * and still takes up the trials a killed runner left and writes its report.
    */
   start(state: BenchRunState, places: Places | undefined): boolean {
-    if (this.pending !== undefined || this.heldUntil > Date.now()) return true;
+    if (this.heldUntil > Date.now()) return true;
     const lost = state.attempts.filter(
       ({ ended, index }) => ended === undefined && !this.trials.has(index),
     );
     const open = state.trials.filter((trial) => trial.state === "waiting");
     const last = state.status === "cancelling" || open.length === 0;
+    if (this.pending !== undefined) return this.ready !== undefined || last;
     if (places === undefined && lost.length === 0 && !last) return true;
     if (this.ready === undefined) {
       this.pend(this.prepareOrEnd(state));
-      return true;
+      return last;
     }
     if (lost.length > 0) {
       this.pend(this.recover(this.ready, lost));

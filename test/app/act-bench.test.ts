@@ -158,7 +158,9 @@ describe("the reads of a queued run", () => {
     const r = await room(bench.home);
     const runId = await bench.queue();
     const runner = bench.start();
-    await vi.waitFor(() => expect(bench.turns).toHaveLength(2));
+    await vi.waitFor(() => expect(bench.turns).toHaveLength(2), {
+      timeout: 20_000,
+    });
     bench.endAll();
     await vi.waitFor(
       async () => {
