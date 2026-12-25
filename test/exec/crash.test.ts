@@ -1,8 +1,10 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { SimulatedCrash } from "../../src/exec/errors.js";
 import type { OfsEvent } from "../../src/exec/events.js";
-import { Executor } from "../../src/exec/executor.js";
+import { Executor, type ExecutorOptions } from "../../src/exec/executor.js";
 import { FakeAgent, reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { normalizeEvents } from "../../src/exec/log.js";
 import { rebuildTaskState } from "../../src/exec/rebuild.js";
@@ -14,6 +16,29 @@ import {
   type ScriptedAnswer,
 } from "./helpers.js";
 import { sampleFactory, sampleScript } from "./sample.js";
+
+/**
+ * The checks and the `openIf` of the sample factory look at a file. The run nobody kills has the
+ * shell do it, and so has the first that is resumed. In the other scenarios, which start one for
+ * each of them again, this process looks: they are compared with the run nobody kills, so an answer
+ * the shell would not give fails them.
+ */
+const LOOKS = new Map([
+  ["test -f change.txt", (cwd: string) => existsSync(join(cwd, "change.txt"))],
+  [
+    "grep -q ready change.txt",
+    (cwd: string) =>
+      readFileSync(join(cwd, "change.txt"), "utf8").includes("ready"),
+  ],
+  ["test -f hold.flag", (cwd: string) => existsSync(join(cwd, "hold.flag"))],
+]);
+const looking: Pick<ExecutorOptions, "runCommand"> = {
+  runCommand: async (command, { cwd }) => {
+    const look = LOOKS.get(command);
+    if (look === undefined) throw new Error(`no look for: ${command}`);
+    return { exitCode: look(cwd) ? 0 : 1, timedOut: false, output: "" };
+  },
+};
 
 const ctx = useTempHome();
 
@@ -119,7 +144,11 @@ function startedTurns(events: OfsEvent[]): number {
   return events.filter((e) => e.type === "turn.started").length;
 }
 
-async function runScenario(name: string, crash: Scenario) {
+async function runScenario(
+  name: string,
+  crash: Scenario,
+  commands: Pick<ExecutorOptions, "runCommand"> = looking,
+) {
   const factory = sampleFactory(ctx.home, name);
   let offset = 0;
   const open = () => Store.open(factory, { now: () => Date.now() + offset });
@@ -134,6 +163,7 @@ async function runScenario(name: string, crash: Scenario) {
         crashing && crash.onCall !== undefined ? [crash.onCall] : [],
     });
     const executor = new Executor({
+      ...commands,
       factory,
       store,
       driver: {
@@ -180,8 +210,7 @@ async function runScenario(name: string, crash: Scenario) {
 }
 
 /**
- * Runs `scenario` for 1 to `count`, several at a time: each has a factory and a store of its own,
- * and half of its time it waits for the commands of its checks.
+ * Runs `scenario` for 1 to `count`, several at a time: each has a factory and a store of its own.
  */
 async function each(
   count: number,
@@ -200,7 +229,7 @@ async function each(
 
 describe("crash at every step", () => {
   it("continues from the last committed step and ends with the same log", async () => {
-    const baseline = await runScenario("baseline", {});
+    const baseline = await runScenario("baseline", {}, {});
     expect(baseline.outcome.status).toBe("completed");
     expect(baseline.rebuilt).toEqual(baseline.stored);
     const expected = baseline.comparable;
@@ -211,7 +240,13 @@ describe("crash at every step", () => {
     expect(startedTurns(baseline.events)).toBe(totalCalls);
 
     await each(totalSteps, async (n) => {
-      const run = await runScenario(`after-step-${n}`, { afterStep: n });
+      // The first is resumed before any check, and has the shell run them all.
+      const commands = n === 1 ? {} : looking;
+      const run = await runScenario(
+        `after-step-${n}`,
+        { afterStep: n },
+        commands,
+      );
       expect(run.crashed, `crash after step ${n}`).toBe(true);
       expect(run.outcome.status, `crash after step ${n}`).toBe("completed");
       expect(run.comparable, `crash after step ${n}`).toEqual(expected);

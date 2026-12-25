@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { headCommit } from "../../src/exec/workspace.js";
 import {
+  hasLooseCommit,
   isPlainRef,
   readRef,
   repositoryAt,
@@ -144,6 +145,23 @@ describe("refs read from git's files are what git says", () => {
     const dir = branched();
     gitIn(dir, "init", "-q", "--separate-git-dir", join(temp("meta"), "git"));
     expectSameAsGit(dir);
+  });
+
+  it("and a commit with a file of its own is there; a packed one, a tag and a tree are not said to be", () => {
+    const dir = branched();
+    const linked = join(temp("linked"), "side");
+    gitIn(dir, "worktree", "add", "-q", linked, "ofs/side");
+    gitIn(dir, "tag", "-a", "-m", "a tag", "v1");
+    const id = (name: string) => gitIn(dir, "rev-parse", name);
+    for (const at of [dir, linked]) {
+      expect(hasLooseCommit(at, id("main"))).toBe(true);
+      expect(hasLooseCommit(at, id("v1"))).toBe(false);
+      expect(hasLooseCommit(at, id("main^{tree}"))).toBe(false);
+      expect(hasLooseCommit(at, "d".repeat(40))).toBe(false);
+    }
+    gitIn(dir, "repack", "-q", "-a", "-d");
+    expect(hasLooseCommit(dir, id("main"))).toBe(false);
+    expect(hasLooseCommit(temp("plain"), id("main"))).toBe(false);
   });
 
   it("outside a repository, where there is none to find", async () => {

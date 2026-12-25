@@ -19,6 +19,7 @@ import {
   statSync,
 } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { inflateSync } from "node:zlib";
 
 /** The repository a folder is in. */
 export interface Repository {
@@ -186,6 +187,23 @@ function refIn(
   }
   const id = /^[0-9a-f]{40}(?=\s|$)/.exec(text)?.[0];
   return id === undefined || /^0+$/.test(id) ? undefined : { id };
+}
+
+/**
+ * Whether the repository `dir` is in has the commit `id` in a file of its own, as git writes a new
+ * one. False says nothing, so ask git: the commit may be in a pack, or in another repository's
+ * objects.
+ */
+export function hasLooseCommit(dir: string, id: string): boolean {
+  const repo = repositoryAt(dir);
+  if (repo === undefined || repo === "none") return false;
+  const file = join(repo.commonDir, "objects", id.slice(0, 2), id.slice(2));
+  try {
+    // An object starts with its kind, its size and a zero byte.
+    return /^commit \d+\0/.test(inflateSync(readFileSync(file)).toString());
+  } catch {
+    return false;
+  }
 }
 
 /**

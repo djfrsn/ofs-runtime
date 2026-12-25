@@ -20,7 +20,7 @@
  * For a command that does its work, `LOADS` names the areas it may load. A new file of an area the
  * command loads already changes nothing here; an area or a package it did not load fails, by name.
  */
-import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { execFile } from "node:child_process";
 import {
   existsSync,
   readdirSync,
@@ -136,10 +136,15 @@ const SOURCES = readdirSync(join(REPO, "src"), {
 
 const temp = useTemp();
 
-interface Run {
+interface Ended {
+  /** Its exit code, or null when a signal killed it. */
   status: number | null;
+  signal: NodeJS.Signals | null;
   stdout: string;
   stderr: string;
+}
+
+interface Run extends Omit<Ended, "signal"> {
   /** Modules loaded that are not Node's built-ins. */
   modules: number;
   /** What those modules are of, in the names `LOADS` uses. */
@@ -187,20 +192,46 @@ function notAllowed(
  * kills a process while it starts, which measures nothing and says nothing about the code (the
  * counts below are the same on every machine). A second kill is reported as what it is.
  */
-function spawnNode(
+async function spawnNode(
   args: string[],
   options: { cwd: string; env: NodeJS.ProcessEnv },
-): SpawnSyncReturns<string> {
+): Promise<Ended> {
   const once = () =>
-    spawnSync(process.execPath, args, { ...options, encoding: "utf8" });
-  const first = once();
+    new Promise<Ended>((resolve) => {
+      const child = execFile(
+        process.execPath,
+        args,
+        options,
+        (_, stdout, stderr) => {
+          const { exitCode: status, signalCode: signal } = child;
+          resolve({ status, signal, stdout, stderr });
+        },
+      );
+    });
+  const first = await once();
   return first.signal === null ? first : once();
 }
 
+/** What `ofs --version` and `ofs --help` did on each entry: they read no home, so one run does. */
+const declaring = new Map<string, Promise<Run>>();
+
+/** `run` of an entry with arguments for which it only declares its commands. */
+function runDeclaring(entry: string, args: string[]): Promise<Run> {
+  const key = [entry, ...args].join(" ");
+  const ran = declaring.get(key) ?? run(entry, args, temp("home"));
+  declaring.set(key, ran);
+  return ran;
+}
+
 /** Runs an entry of the test build under the counting hook, in `home`. */
-function run(entry: string, args: string[], home: string, cwd = REPO): Run {
+async function run(
+  entry: string,
+  args: string[],
+  home: string,
+  cwd = REPO,
+): Promise<Run> {
   const list = join(temp("modules"), "modules.txt");
-  const r = spawnNode(["--import", COUNTER, entry, ...args], {
+  const r = await spawnNode(["--import", COUNTER, entry, ...args], {
     cwd,
     env: personEnv({
       OFS_HOME: home,
@@ -231,7 +262,7 @@ interface TaskHome {
 }
 
 /** A home with one registered factory, its checkout and two queued tasks. */
-function homeWithTasks(): TaskHome {
+async function homeWithTasks(): Promise<TaskHome> {
   const home = temp("home");
   const factory = writeFactory(temp("factory"), {
     name: "startup-factory",
@@ -244,12 +275,14 @@ function homeWithTasks(): TaskHome {
   const env = personEnv({ OFS_HOME: home });
   const ofs = (args: string[], cwd = REPO) =>
     spawnNode([bundle(), ...args], { cwd, env });
-  expect(ofs(["register", factory]).status).toBe(0);
-  expect(ofs(["checkout", "acme-test/startup", repo]).status).toBe(0);
-  const first = ofs(["run", "startup task 1", "--detach"], repo);
+  const checkout = `acme-test/startup=${repo}`;
+  const registered = await ofs(["register", factory, "--checkout", checkout]);
+  expect(registered.status, registered.stderr).toBe(0);
+  const first = await ofs(["run", "startup task 1", "--detach"], repo);
   expect(first.status).toBe(0);
   const task = taskIdFrom(first.stdout);
-  expect(ofs(["run", "startup task 2", "--detach"], repo).status).toBe(0);
+  const second = await ofs(["run", "startup task 2", "--detach"], repo);
+  expect(second.status).toBe(0);
   return { home, repo, factory, task };
 }
 
@@ -266,11 +299,10 @@ function eagerEntry(file: string): string {
 }
 
 describe("startup: the modules a command loads", () => {
-  it("registering every command imports no implementation", () => {
-    const home = temp("home");
+  it("registering every command imports no implementation", async () => {
     const ceiling = commandFiles() + CEILING.besidesCommands;
     for (const args of [["--version"], ["--help"], ["tasks", "--help"]]) {
-      const r = run(unbundled(), args, home);
+      const r = await runDeclaring(unbundled(), args);
       expect([args.join(" "), r.status]).toEqual([args.join(" "), 0]);
       expect(
         r.modules,
@@ -279,19 +311,20 @@ describe("startup: the modules a command loads", () => {
     }
   });
 
-  it("the check fails when a command's implementation is imported at registration", () => {
+  it("the check fails when a command's implementation is imported at registration", async () => {
     const home = temp("home");
     // What a command file that imported its own work at registration would cost: the ceiling
     // above is not met, and the count says by how much.
-    const eager = run(eagerEntry("cli/actions/tasks"), ["--version"], home);
+    const entry = eagerEntry("cli/actions/tasks");
+    const eager = await run(entry, ["--version"], home);
     expect(eager.status).toBe(0);
     expect(eager.modules).toBeGreaterThan(
       commandFiles() + CEILING.besidesCommands,
     );
   });
 
-  it("each command loads its own areas and packages and no other", () => {
-    const { home, repo, factory, task } = homeWithTasks();
+  it("each command loads its own areas and packages and no other", async () => {
+    const { home, repo, factory, task } = await homeWithTasks();
     // `share` is the generous ceiling on the total: so many modules, packages included, for each
     // file of `src/`. It grows with the runtime, so a new file needs no change here either.
     const commands: {
@@ -339,11 +372,13 @@ describe("startup: the modules a command loads", () => {
         statuses: [0, 1],
       },
     ];
-    const declared = run(unbundled(), ["--version"], home).areas;
+    const declared = (await runDeclaring(unbundled(), ["--version"])).areas;
     for (const { command, args = [], output, share, statuses } of commands) {
       const label = `ofs ${[command, ...args].join(" ")}`;
-      const built = run(unbundled(), [command, ...args], home, repo);
-      const bundled = run(bundle(), [command, ...args], home, repo);
+      const [built, bundled] = await Promise.all([
+        run(unbundled(), [command, ...args], home, repo),
+        run(bundle(), [command, ...args], home, repo),
+      ]);
       expect(statuses ?? [0], label).toContain(built.status);
       expect(bundled.status, `bundled ${label}`).toBe(built.status);
       expect(built.stdout, label).toContain(output);
@@ -361,21 +396,19 @@ describe("startup: the modules a command loads", () => {
     );
   });
 
-  it("a command that starts to load another area fails, and the command and the area are named", () => {
+  it("a command that starts to load another area fails, and the command and the area are named", async () => {
     const home = temp("home");
-    const declared = run(unbundled(), ["--version"], home).areas;
-    const tasksWith = (file: string) =>
-      notAllowed(
-        "tasks",
-        run(eagerEntry(file), ["tasks"], home).areas,
-        declared,
-      );
+    const declared = (await runDeclaring(unbundled(), ["--version"])).areas;
+    const tasksWith = async (file: string) => {
+      const { areas } = await run(eagerEntry(file), ["tasks"], home);
+      return notAllowed("tasks", areas, declared);
+    };
     // An area it loaded nothing of.
-    expect(tasksWith("measure/scorers")).toContain(
+    expect(await tasksWith("measure/scorers")).toContain(
       "ofs tasks loads measure, which it did not before",
     );
     // The harness, of which it loads the settings only: the file that does its work, and its package.
-    expect(tasksWith("harness/acp-client")).toEqual(
+    expect(await tasksWith("harness/acp-client")).toEqual(
       expect.arrayContaining([
         "ofs tasks loads @agentclientprotocol/sdk, which it did not before",
         "ofs tasks loads harness/acp-client, which it did not before",
@@ -398,11 +431,10 @@ describe("startup: the modules a command loads", () => {
     expect(notAllowed("show", areasOf(added))).toEqual([]);
   });
 
-  it("the bundle is one file and prints the same version and help", () => {
-    const home = temp("home");
+  it("the bundle is one file and prints the same version and help", async () => {
     for (const args of [["--version"], ["--help"]]) {
-      const bundled = run(bundle(), args, home);
-      const built = run(unbundled(), args, home);
+      const bundled = await runDeclaring(bundle(), args);
+      const built = await runDeclaring(unbundled(), args);
       expect(bundled.status).toBe(0);
       expect(bundled.stdout).toBe(built.stdout);
       expect(

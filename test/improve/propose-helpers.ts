@@ -3,8 +3,8 @@
  * tasks that each failed a check once, the scripted agent's work, and a proposal as a version
  * before the stage `propose` left one: a record, and a branch or a patch with the change.
  */
-import { cpSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { expect } from "vitest";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { benchCommands } from "../../src/improve/bench-commands.js";
@@ -13,6 +13,7 @@ import { writeProposal } from "../../src/improve/record-write.js";
 import type { ProposalRecord } from "../../src/improve/records.js";
 import { readConfig } from "../../src/registry/config.js";
 import { openReadHome } from "../../src/runtime/read.js";
+import { copyTemplate, settleTemplate } from "../helpers/home-copy.js";
 import { nodeCheck } from "../helpers/node-check.js";
 import { copyGitFixture } from "../helpers/repo-template.js";
 import {
@@ -103,10 +104,65 @@ export interface Setup {
   tasks: string[];
 }
 
-/** A registered factory (in `repo/factory`, committed, or a plain folder) and three tasks with a failed check each. */
+interface SetupOptions {
+  git?: boolean;
+  suite?: boolean;
+}
+
+/** A setup that is copied and not used itself. */
+interface Template {
+  dir: string;
+  setup: Setup;
+}
+const templates = new Map<string, Promise<Template>>();
+
+const FOLDER = "setup";
+
+async function makeTemplate(
+  dir: string,
+  options: SetupOptions,
+): Promise<Template> {
+  const under = (name: string) => {
+    const path = join(dir, FOLDER, name);
+    mkdirSync(path, { recursive: true });
+    return path;
+  };
+  const setup = await makeSetup(under, options);
+  settleTemplate(dir, FOLDER);
+  return { dir, setup };
+}
+
+/**
+ * A registered factory (in `repo/factory`, committed, or a plain folder) and three tasks with a
+ * failed check each. The tasks are run once for each kind of factory; a test gets a copy.
+ */
 export async function setupIn(
   temp: ReturnType<typeof useTemp>,
-  options: { git?: boolean; suite?: boolean } = {},
+  options: SetupOptions = {},
+): Promise<Setup> {
+  const dir = temp("improve");
+  const key = JSON.stringify(options);
+  // Beside the test's folder, with a name as long, and not removed with it.
+  const made =
+    templates.get(key) ?? makeTemplate(mkdtempSync(dir.slice(0, -6)), options);
+  templates.set(key, made);
+  const template = await made;
+  copyTemplate(template.dir, dir, FOLDER);
+  const { home, repo, factory, tasks } = template.setup;
+  const moved = (path: string) =>
+    path.replace(basename(template.dir), basename(dir));
+  const setup: Setup = {
+    home: moved(home),
+    factory: moved(factory),
+    tasks: [...tasks],
+  };
+  if (repo !== undefined) setup.repo = moved(repo);
+  return setup;
+}
+
+async function makeSetup(
+  temp: (name: string) => string,
+  options: SetupOptions,
 ): Promise<Setup> {
   const home = temp("home");
   let repo: string | undefined;

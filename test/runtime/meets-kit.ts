@@ -3,7 +3,7 @@
  * worktree in which it has changed nothing, and the work a test then puts there. `main` of the
  * checkout is the target, as `origin` was never fetched.
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { expect } from "vitest";
 import { z } from "zod";
@@ -19,12 +19,13 @@ import {
   gitIn,
   parseJson,
   personEnv,
+  present,
   taskIdFrom,
   useTemp,
   writeFactory,
 } from "./helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
 /** `lines.txt`: twelve lines, with those that `changed` names in place of their own. */
 export const lines = (changed: Record<number, string> = {}): string =>
@@ -85,14 +86,45 @@ export interface Open {
   report: (commit?: string, cwd?: string) => Promise<Report>;
 }
 
-/** `count` open tasks of a factory that drives `repos`; the first is the checkout. */
-export async function openTasks(
-  count: number,
-  repos: readonly string[] = ["app"],
-): Promise<Open> {
-  const home = temp("home");
+/** A factory's home, its checkouts and its files, in one folder. */
+interface Machine {
+  root: string;
+  home: string;
+  checkout: string;
+  factory: Registered["factory"];
+  /** The tasks started so far, by any test. */
+  ids: string[];
+  /** The folder as it was with no task, with one, and so on. */
+  copies: string[];
+}
+type Registered = Awaited<ReturnType<typeof registerFactory>>;
+
+/**
+ * One for each set of repositories. Starting a task is most of what these tests do, and each starts
+ * the same ones: so a task is started once, and a test gets the folder as it was with its number of
+ * them, at the same path (as `keptStart` does). The tests run one after another.
+ */
+const machines = new Map<string, Machine>();
+
+const COPY = { recursive: true, preserveTimestamps: true } as const;
+
+/** Keeps the folder as it is with the tasks started so far. */
+function keep(machine: Machine): void {
+  const copy = join(temp("kept"), "copy");
+  cpSync(machine.root, copy, COPY);
+  machine.copies.push(copy);
+}
+
+/** A machine whose factory drives `repos`, with no task. */
+async function newMachine(repos: readonly string[]): Promise<Machine> {
+  const root = temp("machine");
+  const under = (name: string) => {
+    mkdirSync(join(root, name));
+    return join(root, name);
+  };
+  const home = under("home");
+  const folder = under("repo");
   const env = personEnv({ OFS_HOME: home });
-  const folder = temp("repo");
   const checkouts: Record<string, string> = {};
   for (const name of repos) {
     const dir = copyRepo(join(folder, name), {
@@ -104,22 +136,41 @@ export async function openTasks(
     addOrigin(dir, `git@github.com:acme-test/${name}.git`);
     checkouts[`acme-test/${name}`] = dir;
   }
-  const checkout = join(folder, "app");
-  const factory = writeFactory(temp("factory"), {
+  const files = writeFactory(under("factory"), {
     name: "meets-factory",
     repositories: repos.map((name) => ({ owner: "acme-test", name })),
   });
-  const registered = await registerFactory(factory, { env, checkouts });
+  const { factory } = await registerFactory(files, { env, checkouts });
+  const checkout = join(folder, "app");
+  const machine = { root, home, checkout, factory, ids: [], copies: [] };
+  keep(machine);
+  return machine;
+}
+
+/** `count` open tasks of a factory that drives `repos`; the first is the checkout. */
+export async function openTasks(
+  count: number,
+  repos: readonly string[] = ["app"],
+): Promise<Open> {
+  const key = repos.join(" ");
+  const machine = machines.get(key) ?? (await newMachine(repos));
+  machines.set(key, machine);
+  const { root, home, checkout, copies } = machine;
+  const env = personEnv({ OFS_HOME: home });
   const { factory: driverFactory } = fakeDrivers();
   const ofs = (args: string[], cwd = checkout) =>
     cli(args, { home, cwd, driverFactory });
-  const ids: string[] = [];
-  for (let n = 0; n < count; n += 1) {
+  const known = Math.min(count, machine.ids.length);
+  remove(root);
+  cpSync(present(copies[known], "a copy"), root, COPY);
+  for (let n = known; n < count; n += 1) {
     const ran = await ofs(["run", `change ${n}`, "--ticket", `K-${n}`]);
     expect(ran.code, ran.err).toBe(0);
-    ids.push(taskIdFrom(ran.out));
+    machine.ids.push(taskIdFrom(ran.out));
+    keep(machine);
   }
-  const spaces = join(home, "factories", registered.factory.id, "workspaces");
+  const ids = machine.ids.slice(0, count);
+  const spaces = join(home, "factories", machine.factory.id, "workspaces");
   return {
     checkout,
     ids,
@@ -138,7 +189,7 @@ export async function openTasks(
         durationMs: 1,
       });
       runtime
-        .store(registered.factory)
+        .store(machine.factory)
         .append(id, [event], { runId: rootRunId(id) });
       await runtime.close();
     },

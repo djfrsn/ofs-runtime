@@ -451,7 +451,7 @@ set the speed. So:
   environment of commands the runtime runs, agent adapters, the packed package, `test/browser/`.
 - A test that needs a repository holding some files does not run `git init`, `add` and `commit`
   itself: `copyRepo` and `copyRemote` in `test/helpers/repo-template.ts` build it with git once
-  per test process and copy it. A test builds its own only when the history is what it tests
+  per run and copy it. A test builds its own only when the history is what it tests
   (several commits, branches, a merge). For repeated setup with the same history, use
   `copyGitFixture` with a unique scenario name that includes every option affecting setup.
   The commits and refs are real. Each test may change its own copy.
@@ -503,6 +503,9 @@ set the speed. So:
   before renaming the factory folders.
   For the large case, the fixture builder adds the bulk factory and 5,000-event task only
   to the private copy. The standard histories are built once across sizes.
+  `test/helpers/home-copy.ts` does the copying. The tests of older proposals use it as well:
+  `setupIn` (`test/improve/propose-helpers.ts`) runs its three tasks once per test file and kind of
+  factory, and gives each test a copy.
 
 A test does not start a program it has just written when the same program can be written once
 for the whole run: a macOS machine assesses a program the first time it starts at a path it has
@@ -560,12 +563,13 @@ PowerShell, while no suite runs:
 What the runtime itself starts is most of what a run of the suite starts, and nearly all of it is `git`.
 A launch costs about
 72 ms on Windows and 12 ms elsewhere. So the runtime reads where a repository is, `HEAD`,
-`MERGE_HEAD` and a branch from git's files (`src/registry/git-files.ts`, 732); what that took away is in
+`MERGE_HEAD` and a branch from git's files (`src/registry/git-files.ts`, 732), and the commit a new
+task starts from when it has a file of its own there (D-start-point-1); what that took away is in
 [the history](history/quality-2026-12.md#launches-of-programs-2026-12-24).
 
 What is pinned is one small task: `test/quality/launches.test.ts` runs a task through a blueprint
 of two stages and a gate on a fixture repository, answers the gate, shows the task, and counts
-what `src/` started: 10 programs, 9 of them `git`.
+what `src/` started: 9 programs, 8 of them `git`.
 
 The pin is `quality/pins/launches.json`. **It may fall and not rise**: over it, the test fails and
 prints every launch with its call sites, innermost first. To lower it, take a launch away (read it

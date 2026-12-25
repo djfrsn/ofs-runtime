@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { MAX_ASSESSED_DIFF_BYTES } from "../../src/autonomy/policy.js";
+import type { OfsEvent } from "../../src/exec/events.js";
 import { reply } from "../../src/exec/fake-agent.js";
 import { TurnCut } from "../../src/model/turn-cut.js";
 import { reviewResult } from "../review/helpers.js";
@@ -44,40 +45,61 @@ async function assess(script: AgentScript, autonomy = AUTONOMY) {
   };
 }
 
+const runs = new Map<string, ReturnType<typeof assess>>();
+
+/** The one run with these votes, for the tests that only read what it left. */
+function assessedOnce(votes: ("person" | "no-person")[]) {
+  const key = votes.join(" ");
+  const run = runs.get(key) ?? assess({ votes });
+  runs.set(key, run);
+  return run;
+}
+const DISSENT: ("person" | "no-person")[] = ["no-person", "person"];
+const agreed = () => assessedOnce(["no-person"]);
+
+/** Runs a task to its gate, ships it, and returns its events. */
+async function shipped(
+  autonomy: typeof AUTONOMY | null,
+  votes: AgentScript["votes"] = [],
+) {
+  const setup = await setUp(temp, { autonomy });
+  const by = agents({ votes });
+  const { taskId, gateId } = await runToGate(setup, by);
+  const before = await logEvents(setup.home, taskId);
+  expect(ofType(before, "gate.answered")).toEqual([]);
+  const answer = await cli(["answer", gateId, "ship"], {
+    home: setup.home,
+    driverFactory: by.driver.factory,
+  });
+  expect(answer.code, answer.err).toBe(0);
+  return logEvents(setup.home, taskId);
+}
+let unjudged: ReturnType<typeof shipped> | undefined;
+/** The one run without a policy, whose script has no vote to give. */
+const withoutPolicy = () => (unjudged ??= shipped(null));
+
+/** The events a task has whether or not its gate has a policy. */
+const routeOf = (events: OfsEvent[]) =>
+  events
+    .filter(
+      (e) =>
+        !e.type.startsWith("autonomy.") &&
+        !("kind" in e.payload && e.payload.kind === "judge"),
+    )
+    .map((e) => e.type);
+
 describe.concurrent("shadow mode changes nothing (AC1)", () => {
   it.each([["no-person" as const], ["person" as const]])(
     "a policy that says %s leaves the same route as no policy",
     async (vote) => {
-      const work = async (autonomy: typeof AUTONOMY | null) => {
-        const setup = await setUp(temp, { autonomy });
-        const by = agents({ votes: [vote] });
-        const { taskId, gateId } = await runToGate(setup, by);
-        const before = await logEvents(setup.home, taskId);
-        expect(ofType(before, "gate.answered")).toEqual([]);
-        const answer = await cli(["answer", gateId, "ship"], {
-          home: setup.home,
-          driverFactory: by.driver.factory,
-        });
-        expect(answer.code, answer.err).toBe(0);
-        const events = await logEvents(setup.home, taskId);
-        return events
-          .filter(
-            (e) =>
-              !e.type.startsWith("autonomy.") &&
-              !("kind" in e.payload && e.payload.kind === "judge"),
-          )
-          .map((e) => e.type);
-      };
-      const withPolicy = await work(AUTONOMY);
-      expect(withPolicy).toEqual(await work(null));
+      const withPolicy = routeOf(await shipped(AUTONOMY, [vote]));
+      expect(withPolicy).toEqual(routeOf(await withoutPolicy()));
       expect(withPolicy).toContain("task.completed");
     },
   );
 
   it("a gate without a policy is evaluated as before", async () => {
-    const setup = await setUp(temp, { autonomy: null });
-    const { taskId } = await runToGate(setup, agents());
-    const events = await logEvents(setup.home, taskId);
+    const events = await withoutPolicy();
     expect(ofType(events, "autonomy.assessed")).toEqual([]);
     expect(ofType(events, "gate.evaluated")[0]?.payload.how).toBe(
       "unconditional",
@@ -176,7 +198,7 @@ describe.concurrent("steps 1 and 2 decide without the judge", () => {
 
 describe.concurrent("the judge", () => {
   it("AC4: each vote is a conversation of its own, on the scorer's model and the default adapter, with the whole evidence and no agent's words", async () => {
-    const { judged, assessed, repo } = await assess({});
+    const { judged, assessed, repo } = await agreed();
     expect(judged).toHaveLength(3);
     expect(new Set(judged.map((turn) => turn.sessionKey)).size).toBe(3);
     for (const turn of judged) {
@@ -199,7 +221,7 @@ describe.concurrent("the judge", () => {
   });
 
   it("AC4: the diff is taken from the base commit the log recorded", async () => {
-    const { home, taskId, assessed, judged } = await assess({});
+    const { home, taskId, assessed, judged } = await agreed();
     const [prepared] = ofType(
       await logEvents(home, taskId),
       "workspace.prepared",
@@ -226,7 +248,7 @@ describe.concurrent("the judge", () => {
   });
 
   it("AC5: three votes that agree need no person", async () => {
-    const { assessed } = await assess({});
+    const { assessed } = await agreed();
     expect(assessed.result).toBe("no-person");
     expect(assessed.decided).toMatchObject({
       step: "judge",
@@ -234,12 +256,19 @@ describe.concurrent("the judge", () => {
     });
   });
 
+  it("AC5: a dissenting vote means a person, and no more votes are asked for", async () => {
+    const { assessed, judged } = await assessedOnce(DISSENT);
+    expect(assessed.result).toBe("person");
+    expect(assessed.decided).toMatchObject({
+      step: "judge",
+      rule: "vote 2",
+      reason: "scripted person",
+    });
+    expect(judged).toHaveLength(2);
+    expect(assessed.votes).toHaveLength(2);
+  });
+
   it.each([
-    [
-      "a dissenting vote",
-      ["no-person", "person"],
-      { rule: "vote 2", reason: "scripted person" },
-    ],
     [
       "a label it was not given",
       [{ result: { label: "maybe", reason: "?" } }],
@@ -307,9 +336,7 @@ describe.concurrent("the judge", () => {
 
 describe.concurrent("the log and ofs show", () => {
   it("AC6: the assessment names the gate, mode, result, step, facts, votes and policy", async () => {
-    const { home, taskId, gateId, assessed } = await assess({
-      votes: ["no-person", "person"],
-    });
+    const { home, taskId, gateId, assessed } = await assessedOnce(DISSENT);
     expect(assessed).toMatchObject({
       gateId,
       gate: "ship",
@@ -366,7 +393,7 @@ describe.concurrent("the log and ofs show", () => {
   });
 
   it("the judge's turns count as the visit's agent turns in --times", async () => {
-    const { home, taskId } = await assess({});
+    const { home, taskId } = await agreed();
     const times = JSON.parse(
       (await cli(["show", taskId, "--times", "--json"], { home })).out,
     );

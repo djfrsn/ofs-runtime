@@ -2,9 +2,9 @@
  * This repository's own factory after a landing that broke a budget (docs/guarantees.md, "This
  * repository's own factory"): the automation `after-landing` starts one task at `broken`, which
  * comes to `mended` after each visit of `implement` and then goes the way of every task. A task a
- * person starts comes to neither stage, and one told to start at `broken` fails there. The checker,
- * `npm` and `ofs exec` are the real ones on a small repository; a fake `gh` is the forge, and the
- * test moves the clock.
+ * person starts comes to neither stage, and one told to start at `broken` fails there. The checker
+ * and `ofs exec` are the real ones on a small repository, and in the first test `npm` is too; a fake
+ * `gh` is the forge, and the test moves the clock.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
@@ -89,9 +89,15 @@ const SEED = {
   "guarantees.yaml": BUDGETS,
 };
 
-/** A folder with an `ofs` that is the built CLI, as the runtime puts one on a command's PATH. */
-function ofsFolder(): string {
+/**
+ * A folder with an `ofs` that is the built CLI, as the runtime puts one on a command's PATH. With
+ * `installs` false it has an `npm` that does nothing as well: each commit that is measured is
+ * installed twice first, which one test has the real `npm` do.
+ */
+function ofsFolder(installs: boolean): string {
   const dir = temp("bin");
+  if (!installs)
+    writeFileSync(join(dir, "npm"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   const run = `"${process.execPath}" "${built.entry()}"`;
   writeFileSync(join(dir, "ofs"), `#!/bin/sh\nexec ${run} "$@"\n`, {
     mode: 0o755,
@@ -116,8 +122,11 @@ const turns = (files: (visit: number) => Record<string, string>) =>
     ...ownFactoryRules(PR_URL, files),
   ]);
 
-/** A machine with the factory as it ships, and one task that a person started and that ended. */
-async function machine() {
+/**
+ * A machine with the factory as it ships, and one task that a person started and that ended: from
+ * it a look knows where the checkout is.
+ */
+async function machine({ installs }: { installs: boolean }) {
   const home = temp("home");
   // The early checks as the factory has them: with them the runtime looks for a review or a gate
   // between the stage a task starts at and the draft pull request.
@@ -145,7 +154,7 @@ async function machine() {
   ]);
   const env = {
     ...gh.env,
-    PATH: `${ofsFolder()}${delimiter}${gh.env["PATH"] ?? process.env["PATH"] ?? ""}`,
+    PATH: `${ofsFolder(installs)}${delimiter}${gh.env["PATH"] ?? process.env["PATH"] ?? ""}`,
   };
   let now = Date.parse("2026-12-24T10:01:00Z");
   const ofs = async (args: string[], drivers = turns(() => ({}))) => {
@@ -207,7 +216,7 @@ describe.skipIf(process.platform === "win32")(
   "factory/ after a landing",
   () => {
     it("starts one task for a broken budget, measures it after each visit, and no task of a person", async () => {
-      const m = await machine();
+      const m = await machine({ installs: true });
       expect(m.task(m.byPerson)?.status).toBe("completed");
       expect(m.stages(m.byPerson)).toEqual([
         "implement",
@@ -255,7 +264,7 @@ describe.skipIf(process.platform === "win32")(
     });
 
     it("asks a person when main has no such budget to measure, and fails a task a person starts at broken", async () => {
-      const m = await machine();
+      const m = await machine({ installs: false });
       expect(await m.poll()).toMatchObject({ result: "ok", items: 0 });
       const commit = m.push({ speed: "60" });
       // What landed on top cannot be read, so the breakage before it still stands.

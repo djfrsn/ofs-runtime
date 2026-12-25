@@ -1,21 +1,28 @@
 /**
- * Git repositories built once per test process and copied per test.
+ * Git repositories built once per run and copied per test.
  *
  * A test that needs "a repository with one commit holding these files" used to run `git init`,
  * `add`, `commit` (and `remote add`, `push`) itself, in every test. Now the first call with a set
- * of files builds the repository with git, and each call copies it: a copy is a real repository
- * with real objects, not a stand-in, and a test changes its own copy as it likes. The rule for
- * when a test builds a repository itself is in docs/quality.md.
+ * of files, in any test process of the run, builds the repository with git, and each call copies
+ * it: a copy is a real repository with real objects, not a stand-in, and a test changes its own
+ * copy as it likes. The rule for when a test builds a repository itself is in docs/quality.md.
+ *
+ * A named scenario (`copyGitFixture`) is built once per test process: another file may build
+ * something else by that name. So is every fixture when there is no run folder
+ * (`OFS_FIXTURE_RUN`).
  *
  * The folders live under the run's temporary folder and go with it (`global-setup.ts`): a listener
  * for the end of the process is never called in a worker of Vitest.
  */
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -66,9 +73,32 @@ function build(key: string, seed: (dir: string) => void): string {
   return dir;
 }
 
+/**
+ * `build` for a fixture `key` says everything of, so that one another test process of the run built
+ * is taken. It is put in its place whole, by a rename, and nothing writes to it after that. When two
+ * processes build the same at once, the first to finish is kept.
+ */
+function buildForRun(key: string, seed: (dir: string) => void): string {
+  const run = process.env["OFS_FIXTURE_RUN"];
+  if (run === undefined) return build(key, seed);
+  const name = createHash("sha256").update(key).digest("hex");
+  const place = join(run, "repo-templates", name);
+  if (existsSync(place)) return place;
+  const dir = build(key, seed);
+  built.delete(key);
+  mkdirSync(dirname(place), { recursive: true });
+  try {
+    renameSync(dir, place);
+  } catch (error) {
+    if (!existsSync(place)) throw error;
+    rmSync(dir, { recursive: true, force: true });
+  }
+  return place;
+}
+
 /** A repository on `main` with one commit, `initial`, holding `files`. */
 function checkout(files: Record<string, string>): string {
-  return build(`checkout\0${JSON.stringify(files)}`, (dir) => {
+  return buildForRun(`checkout\0${JSON.stringify(files)}`, (dir) => {
     git(dir, "init", "-q", "-b", "main");
     writeFiles(dir, files);
     git(dir, "add", ".");
@@ -93,7 +123,7 @@ export function copyRemote(dir: string, files: Record<string, string>): string {
 }
 
 function remote(files: Record<string, string>): string {
-  return build(`remote\0${JSON.stringify(files)}`, (bare) => {
+  return buildForRun(`remote\0${JSON.stringify(files)}`, (bare) => {
     const work = checkout(files);
     git(bare, "init", "--bare", "-q", "-b", "main");
     git(work, "push", "-q", bare, "main");
@@ -106,7 +136,7 @@ export function copyCheckout(
   files: Record<string, string>,
   origin: string,
 ): string {
-  const source = build(`clone\0${JSON.stringify(files)}`, (seed) => {
+  const source = buildForRun(`clone\0${JSON.stringify(files)}`, (seed) => {
     git(dirname(seed), "clone", "-q", "--no-hardlinks", remote(files), seed);
     // Keep Git's branch tracking configuration and refs, without retaining a path to the seed.
     git(seed, "config", "--local", "--remove-section", "remote.origin");

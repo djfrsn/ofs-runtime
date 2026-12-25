@@ -22,6 +22,7 @@ import {
   pushedMeanwhile,
   reads,
   REFUSE_MAIN,
+  shortPauses,
   stands,
   two,
   watchUpdates,
@@ -70,9 +71,11 @@ describe("a pull request whose change lands directly", BESIDE, () => {
     at,
   }) => {
     const { gh, land, asked } = pullOf(at, [stands("OPEN")]);
-    const ran = await land();
+    const { env, pauses } = shortPauses(at.dir, gh);
+    const ran = await land(env);
     expect(ran.outputs?.result, ran.err).toBe("merged");
     expect(ran.outputs?.note).toBeUndefined();
+    expect(pauses()).toEqual([1000, 2000, 4000]);
     expect(asked().slice(-2)).toEqual(["view", "close"]);
     expect(asked()).not.toContain("comment");
     const words = gh.calls().at(-1)?.args[4];

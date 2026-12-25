@@ -309,7 +309,9 @@ of up to 2), changes of size and the starvation check, and the greedy and the ur
 pool of 2; only
 the full run exhausts the other cases of four commands and pools of 4 units. In the cases of
 known times a holder may end at any moment, before the shortest of its earlier runs or after it
-outlasted them all, so each estimate is wrong in both directions in some order of events. Every fault the
+outlasted them all, so each estimate is wrong in both directions in some order of events. In the
+pool of 3 two of the commands have the same weight, so two cases that only swap their times are
+explored once and counted twice. Every fault the
 check found shows in the gate's bounds. The random walk and the learned-weight check below run
 in the gate in full.
 

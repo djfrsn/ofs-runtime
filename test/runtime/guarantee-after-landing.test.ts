@@ -6,7 +6,7 @@
  * on a machine.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -82,7 +82,7 @@ const APPLICATION = {
 
 /**
  * With this file the look installs the application in each worktree before it measures. One test
- * has it: `npm ci` is most of a look's time. It names no package, so that it asks no network.
+ * has it, for its first task: `npm ci` is most of a look's time. It names no package, so that it asks no network.
  */
 const LOCKED = {
   "package-lock.json":
@@ -234,7 +234,9 @@ describe.concurrent("the automation after-landing", () => {
     const idle = agent({});
     const again = { result: "ok", items: 1, new: 0, started: [] };
     expect(await app.poll(idle)).toMatchObject(again);
-    // Nor when another change lands on the broken branch.
+    // Nor when another change lands on the broken branch. It takes the lock file out: the looks so
+    // far have installed the application, and the later ones need not.
+    rmSync(join(app.checkout, "package-lock.json"));
     app.push("README.md", "More words.\n");
     expect(await app.poll(idle)).toMatchObject(again);
     expect(app.tasks()).toEqual([app.task, taskId]);
@@ -248,7 +250,7 @@ describe.concurrent("the automation after-landing", () => {
     expect(started.map(({ key }) => key)).toEqual([`speed@${anew}`]);
   });
 
-  it("starts nothing and calls no model for a change that keeps every guarantee", async () => {
+  it("starts nothing and calls no model for a change that keeps every guarantee, then says what it could not measure in the poll's record, and claims no breakage by it", async () => {
     const app = await landed({ speed: "42" });
     expect(app.asked).toBe(false);
     const idle = agent({});
@@ -258,12 +260,7 @@ describe.concurrent("the automation after-landing", () => {
     expect(app.tasks()).toEqual([app.task]);
     expect(idle.calls()).toEqual([]);
     expect(app.worktrees()).not.toContain("after-landing");
-  });
 
-  it("says what it could not measure in the poll's record, and claims no breakage by it", async () => {
-    const app = await landed({ speed: "42" });
-    const idle = agent({});
-    await app.poll(idle);
     const unread = app.push("guarantees.yaml", "version: 7\n");
     const failed = await app.poll(idle);
     expect(failed).toMatchObject({ result: "failed", exitCode: 1, items: 0 });

@@ -13,6 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { type FakeGh, fakeGh, type GhReply } from "../helpers/fake-gh.js";
 import { refOf } from "../helpers/repo-again.js";
 import { CHECK, git, type Landing } from "./direct-repos.js";
@@ -74,6 +75,39 @@ export function watchUpdates(origin: string, rule = ""): () => string[][] {
           .split("\n")
           .map((line) => line.replaceAll("refs/heads/", "").split(" "))
       : [];
+}
+
+interface ShortPauses {
+  /** The settings of a landing whose pauses between looks end at once. */
+  env: NodeJS.ProcessEnv;
+  /** How long it would have paused each time, in milliseconds. */
+  pauses: () => number[];
+}
+
+/**
+ * A module loaded before the landing's own: it writes each pause down in place of waiting. The fake
+ * `gh` is loaded by the same variable, so its part stays.
+ */
+export function shortPauses(dir: string, gh: FakeGh): ShortPauses {
+  const log = join(dir, "pauses.log");
+  const module = join(dir, "short-pauses.mjs");
+  writeFileSync(
+    module,
+    `import { appendFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import timers from "node:timers/promises";
+timers.setTimeout = async (ms, value) => {
+  appendFileSync(${JSON.stringify(log)}, ms + "\\n");
+  return value;
+};
+syncBuiltinESMExports();
+`,
+  );
+  const preload = `--import=${pathToFileURL(module).href}`;
+  return {
+    env: { NODE_OPTIONS: `${gh.env["NODE_OPTIONS"] ?? ""} ${preload}`.trim() },
+    pauses: () => readFileSync(log, "utf8").trim().split("\n").map(Number),
+  };
 }
 
 export const REFUSE_MAIN = 'if [ "$1" = refs/heads/main ]; then exit 1; fi';

@@ -93,6 +93,29 @@ export function run(cases: readonly Bounds[], live = false): Total {
   return total;
 }
 
+/**
+ * The total of these cases and of their mirrors, in which two requesters of one weight have each
+ * other's times. The pool knows a requester by its task and its arrival only, so a mirror has the
+ * same states and steps under other names: each pair is explored once and counted twice.
+ */
+export const mirrored = (one: Total): Total => ({
+  cases: 2 * one.cases,
+  states: 2 * one.states,
+  steps: 2 * one.steps,
+  failures: one.failures,
+});
+
+export function sumOf(totals: readonly Total[]): Total {
+  const sum: Total = { cases: 0, states: 0, steps: 0, failures: [] };
+  for (const { cases, states, steps, failures } of totals) {
+    sum.cases += cases;
+    sum.states += states;
+    sum.steps += steps;
+    sum.failures.push(...failures);
+  }
+  return sum;
+}
+
 const started = Date.now();
 export const note = (name: string, total: Total): void => {
   if (process.env["OFS_MODEL_COUNTS"] !== undefined)

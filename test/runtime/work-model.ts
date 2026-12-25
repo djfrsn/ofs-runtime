@@ -289,8 +289,18 @@ interface Found {
   units: number | undefined;
 }
 
-/** What the pool's code says to a look of `r`. */
+/** What the looks at a state found, by requester. */
+const looksAt = lastKept((): (Found | undefined)[] => []);
+
+/**
+ * What the pool's code says to a look of `r`. The explorer asks it of a state for the grants that
+ * are enabled there and again for the step of the look, so the answer is kept.
+ */
 export function lookOf(state: State, bounds: Bounds, r: number): Found {
+  return (looksAt(state, bounds)[r] ??= askPool(state, bounds, r));
+}
+
+function askPool(state: State, bounds: Bounds, r: number): Found {
   const id = idOf(r);
   const rule = ruleOf(state, bounds);
   let found = lookAt(poolRows(state, bounds), id, rule);

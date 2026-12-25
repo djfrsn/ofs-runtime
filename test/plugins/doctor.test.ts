@@ -208,11 +208,39 @@ const PID = 'writeFileSync("pid", String(process.pid));';
 /** Goes on when its input is closed, so only a kill ends it. */
 const STAYS = "setInterval(() => undefined, 1000);";
 
+/** Plugins that each go wrong, by id, with what the doctor says of them. */
+type Broken = Record<string, { code: string; reason: string }>;
+
+const UNKNOWN = {
+  code: rawPlugin(NOTHING, 'send({ id: 1, method: "tasks.cancel" });'),
+  reason: 'called "tasks.cancel", which is no operation of the host',
+};
+
+async function enabledAll(
+  home: string,
+  broken: Broken,
+): Promise<Map<string, string>> {
+  const folders = new Map<string, string>();
+  for (const [id, { code }] of Object.entries(broken)) {
+    const folder = writePlugin(temp("p"), id, code);
+    folders.set(id, await enabled(home, id, folder));
+  }
+  return folders;
+}
+
+function expectReasons(
+  reports: z.infer<typeof reportSchema>,
+  broken: Broken,
+): void {
+  for (const [at, [id, { reason }]] of Object.entries(broken).entries())
+    expect(reports[at]?.factories[0]?.error, id).toContain(reason);
+}
+
 describe("a plugin that fails", BESIDE, () => {
   it("is reported with the reason and ended, and the others are still checked", async () => {
     const home = await homeWithFactory();
     const good = writePlugin(temp("p"), "example.z-good", rawPlugin(NOTHING));
-    const broken = Object.entries({
+    const broken = {
       "example.beyond": {
         code: rawPlugin({ ...NOTHING, events: ["task.ended"] }),
         reason: "declared more than its permissions cover: events need tasks",
@@ -226,47 +254,18 @@ describe("a plugin that fails", BESIDE, () => {
         reason:
           'wrote something on standard output that is no protocol message: "Hello!"',
       },
-      "example.hang": {
-        code: `import { writeFileSync } from "node:fs";\n${PID}\n${STAYS}`,
-        reason: "did not answer initialize within 4000 ms",
-      },
-      "example.large": {
-        code: rawPlugin(
-          NOTHING,
-          `${PID}\n${STAYS}\nprocess.stdout.write("x".repeat(200_000));`,
-        ),
-        reason: "sent a message over the limit of 100000 bytes",
-      },
-      "example.unknown": {
-        code: rawPlugin(NOTHING, 'send({ id: 1, method: "tasks.cancel" });'),
-        reason: 'called "tasks.cancel", which is no operation of the host',
-      },
-    });
-    const folders = new Map<string, string>();
-    for (const [id, { code }] of broken) {
-      const folder = writePlugin(temp("p"), id, code);
-      folders.set(id, await enabled(home, id, folder));
-    }
+      "example.unknown": UNKNOWN,
+    };
+    const folders = await enabledAll(home, broken);
     await enabled(home, "example.z-good", good);
 
-    const { code, reports } = await doctorOf(home, {
-      requestMs: 4_000,
-      graceMs: 2_000,
-      messageBytes: 100_000,
-    });
+    const { code, reports } = await doctorOf(home);
     expect(code).toBe(1);
     expect(reports.map(({ id, ok }) => [id, ok])).toEqual([
-      ...broken.map(([id]) => [id, false]),
+      ...Object.keys(broken).map((id) => [id, false]),
       ["example.z-good", true],
     ]);
-    for (const [at, [id, { reason }]] of broken.entries())
-      expect(reports[at]?.factories[0]?.error, id).toContain(reason);
-    // The doctor has returned, so the two that would have stayed were killed.
-    for (const id of ["example.hang", "example.large"]) {
-      const folder = folders.get(id) ?? "";
-      const pid = Number(readFileSync(join(folder, "pid"), "utf8"));
-      expect(await gone(pid), id).toBe(true);
-    }
+    expectReasons(reports, broken);
 
     // For a person: the end of its standard error, with nothing a terminal acts on.
     const text = await cli(["plugin", "doctor", "example.crash"], { home });
@@ -280,6 +279,42 @@ describe("a plugin that fails", BESIDE, () => {
     const fixed = await cli(["plugin", "doctor", "example.crash"], { home });
     expect(fixed.code).toBe(0);
     expect(fixed.out).toMatch(/last error: \S+Z: ended with exit code 3/);
+  });
+
+  it("is killed when it would stay, and the others are still checked", async () => {
+    const home = await homeWithFactory();
+    const broken = {
+      "example.hang": {
+        code: `import { writeFileSync } from "node:fs";\n${PID}\n${STAYS}`,
+        reason: "did not answer initialize within 4000 ms",
+      },
+      "example.large": {
+        code: rawPlugin(
+          NOTHING,
+          `${PID}\n${STAYS}\nprocess.stdout.write("x".repeat(200_000));`,
+        ),
+        reason: "sent a message over the limit of 100000 bytes",
+      },
+      "example.unknown": UNKNOWN,
+    };
+    const folders = await enabledAll(home, broken);
+    // None of them ends in time by itself, so a short grace takes nothing from the test.
+    const { code, reports } = await doctorOf(home, {
+      requestMs: 4_000,
+      graceMs: 100,
+      messageBytes: 100_000,
+    });
+    expect(code).toBe(1);
+    expect(reports.map(({ id, ok }) => [id, ok])).toEqual(
+      Object.keys(broken).map((id) => [id, false]),
+    );
+    expectReasons(reports, broken);
+    // The doctor has returned, so the two that would have stayed were killed.
+    for (const id of ["example.hang", "example.large"]) {
+      const folder = folders.get(id) ?? "";
+      const pid = Number(readFileSync(join(folder, "pid"), "utf8"));
+      expect(await gone(pid), id).toBe(true);
+    }
   });
 });
 

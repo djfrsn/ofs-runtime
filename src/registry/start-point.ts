@@ -4,6 +4,7 @@
  * (docs/delivery.md). Kept out of `worktrees.ts` so both files stay small.
  */
 import type { TaskOnto } from "../deliver/stack-types.js";
+import { hasLooseCommit, readRef } from "./git-files.js";
 import { git, gitOk } from "./git.js";
 import { WorkspaceError } from "./manifest.js";
 
@@ -15,6 +16,17 @@ async function commitOf(
   const result = await git(checkout, ["rev-parse", "--verify", "--quiet", ref]);
   const sha = result.stdout.trim();
   return result.code === 0 && /^[0-9a-f]{40,64}$/.test(sha) ? sha : undefined;
+}
+
+/**
+ * The tip of `origin/HEAD`, else of `HEAD`, when git's files say which commit it is and that the
+ * checkout has it (`git-files.ts`). Undefined: ask git.
+ */
+function tipInFiles(checkout: string): string | undefined {
+  const remote = readRef(checkout, "refs/remotes/origin/HEAD");
+  if (remote === undefined) return undefined;
+  const id = remote.id ?? readRef(checkout, "HEAD")?.id;
+  return id !== undefined && hasLooseCommit(checkout, id) ? id : undefined;
 }
 
 /**
@@ -34,6 +46,8 @@ export async function startPoint(
       `the checkout at ${checkout} has no branch ${onto.branch} of task ${onto.task}, so this task cannot start on top of it`,
     );
   }
+  const read = tipInFiles(checkout);
+  if (read !== undefined) return read;
   // rev-parse stops at an unknown revision. Read HEAD first so a missing origin/HEAD
   // leaves the local tip in stdout. When both resolve, the remote tip is last.
   const local = "HEAD^{commit}";

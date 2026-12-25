@@ -327,6 +327,8 @@ export interface ExecutorOptions {
    * (`live-turn.ts`). Default `LIVE_TURN_WRITE_MS`; 0 writes every change, which tests use.
    */
   liveTurnMs?: number | undefined;
+  /** Runs a check's and an `openIf`'s command. Default: this machine's shell (`commands.ts`). */
+  runCommand?: typeof runCommand;
   /** Called after each committed step. Tests throw `SimulatedCrash` here to kill the run. */
   onStep?: (info: StepInfo) => void;
   /**
@@ -3446,7 +3448,7 @@ export class Executor {
         signal: rs.signal,
       },
       (held) =>
-        runCommand(check.run, {
+        (this.options.runCommand ?? runCommand)(check.run, {
           cwd: rs.workspace.cwd,
           timeoutMs: check.timeoutSeconds * 1000,
           env: unitsEnv(env, held),
@@ -3766,7 +3768,7 @@ export class Executor {
     let evaluated: PayloadMap["gate.evaluated"];
 
     if (gs.openIf) {
-      const run = await runCommand(gs.openIf.run, {
+      const run = await (this.options.runCommand ?? runCommand)(gs.openIf.run, {
         cwd: rs.workspace.cwd,
         timeoutMs: gs.openIf.timeoutSeconds * 1000,
         env: await this.commandEnv(rs, stage),

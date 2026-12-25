@@ -2,7 +2,7 @@
  * Git worktree workspaces: the default branch tip as the base, several repositories side by
  * side, recovery when a task's folder is gone, and the user's checkout left alone.
  */
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -44,6 +44,27 @@ describe("git worktree workspaces", () => {
     expect(await startPoint(dir)).toBe(main);
     gitIn(dir, "update-ref", "-d", "refs/remotes/origin/HEAD");
     await expect(startPoint(dir)).rejects.toThrow("no commit to start");
+  });
+
+  it("starts from a commit the checkout has, also when it is packed, behind a tag or gone", async () => {
+    const dir = makeRepo(
+      join(temp("objects"), "app"),
+      "https://github.com/example/app.git",
+    );
+    const first = gitIn(dir, "rev-parse", "HEAD");
+    gitIn(dir, "commit", "-q", "--allow-empty", "-m", "second");
+    const second = gitIn(dir, "rev-parse", "HEAD");
+    const origin = "refs/remotes/origin/HEAD";
+    gitIn(dir, "tag", "-a", "-m", "the first", "v1", first);
+    gitIn(dir, "update-ref", origin, gitIn(dir, "rev-parse", "v1"));
+    expect(await startPoint(dir)).toBe(first);
+    gitIn(dir, "update-ref", origin, second);
+    gitIn(dir, "repack", "-q", "-a", "-d");
+    expect(await startPoint(dir)).toBe(second);
+    // A ref file that names a commit the checkout has not: the local tip is taken, as git does.
+    const file = join(dir, ".git", ...origin.split("/"));
+    writeFileSync(file, `${"d".repeat(40)}\n`);
+    expect(await startPoint(dir)).toBe(second);
   });
 
   it("cuts the task branch from the default branch tip, not the checkout’s current branch", async () => {
