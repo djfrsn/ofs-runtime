@@ -2107,8 +2107,10 @@ to stderr. It exits when the client closes its stdin.
 ### `ofs score [task] [--task <task>] [--scorer <name>] [--factory F] [--ignore-sampling] [--force] [--json]`
 
 Runs the factory's scorers (LLM judges) on a finished task and records each result in the event
-log. Every score is marked `unvalidated` until the scorer has an agreement record. See
-[`measure.md`](measure.md).
+log. Every score is marked `unvalidated` until the scorer has an agreement record. Under
+each it says which model judged and whether that is another company's than the one that did the
+work, another model of the same company or the same model, and, when the judge could not be given
+the code, why. See [`measure.md`](measure.md#what-the-judge-reads).
 
 `ofs score agreement <scorer> --labels <file>` compares the judge's labels with labels a person
 wrote (a YAML or JSON file mapping task ids to labels) and stores the agreement rate.

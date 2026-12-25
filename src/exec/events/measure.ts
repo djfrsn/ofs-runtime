@@ -1,6 +1,11 @@
 /** Payloads of the events of scorers and benchmarks (`docs/events.md`). */
 import type { Actor } from "../actor.js";
-import type { BenchCheckPayload, ScoreTarget } from "../event-payloads.js";
+import type {
+  BenchCheckPayload,
+  ReviewIndependence,
+  ScoredCode,
+  ScoreTarget,
+} from "../event-payloads.js";
 
 export interface MeasurePayloadMap {
   // --- measure: scorers and benchmarks (written after a task's run; never change task state) ---
@@ -23,8 +28,14 @@ export interface MeasurePayloadMap {
     passed: boolean;
     reason: string;
     validated: boolean;
-    /** sha256 of the rubric (Markdown body) and the labels. */
+    /** sha256 of the rubric (Markdown body), the labels and the version of what the judge reads. */
     rubricDigest: string;
+    /**
+     * The judge's model (the envelope's) against the one that did the work. Absent for a benchmark
+     * trial and in a log from before it was recorded; so is `code`.
+     */
+    independence?: ReviewIndependence;
+    code?: ScoredCode;
     /** Judge turns it took (1 + re-asks). */
     attempts: number;
     actor?: Actor;

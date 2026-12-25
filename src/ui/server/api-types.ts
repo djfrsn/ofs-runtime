@@ -1403,6 +1403,13 @@ export interface ScoreVerdictView {
   /** The judge's own words. */
   reason: string;
   at: string;
+  /**
+   * The judge's model against the one that did the work: `different-family` (another company's),
+   * `different-model` (the same company's) or `same-model-new-session`. Absent in an older score.
+   */
+  independence?: string;
+  /** Whether the judge was given the change and the code, and why not. Absent in an older score. */
+  code?: { given: boolean; reason?: string };
   /** The first line of the task's request, for the factory `?factory=` names, when the task is on record. */
   title?: string;
 }

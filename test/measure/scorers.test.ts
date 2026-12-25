@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Executor } from "../../src/exec/executor.js";
@@ -104,7 +105,18 @@ describe("scorers", () => {
     });
   });
 
-  it("refuses unfinished tasks and reports a missing judge model", async () => {
+  it("keeps the digest of the rubric and the labels as it was, which the record of an autonomy policy rests on", async () => {
+    const factory = await scorerFactory();
+    const text = JSON.stringify({
+      rubric: "Rubric of whole-task.",
+      labels: twoLabels.map((l) => ({ ...l, description: null })),
+    });
+    const { textDigest, rubricDigest } = findScorer(factory, "whole-task");
+    expect(textDigest).toBe(createHash("sha256").update(text).digest("hex"));
+    expect(rubricDigest).not.toBe(textDigest);
+  });
+
+  it("refuses unfinished tasks, and judges with the model that did the work where neither the scorer nor the machine names one", async () => {
     const factory = await scorerFactory();
     const store = Store.open(factory);
     const executor = new Executor({
@@ -140,10 +152,14 @@ describe("scorers", () => {
       driver: new FakeAgent(judgeScript),
       scorer: "change-quality",
     });
-    expect(results.map((r) => [r.status, r.reason])).toEqual([
+    expect(results.map((r) => [r.status, r.judge])).toEqual([
       [
-        "no-model",
-        "no judge model: set `model` on the scorer or `scorerDefaults.model` in factory.yaml",
+        "scored",
+        {
+          adapter: "claude-code",
+          model: "claude-haiku-4-5",
+          independence: "same-model-new-session",
+        },
       ],
     ]);
     store.close();
@@ -275,6 +291,8 @@ describe("scoring a task", () => {
       reason: "tests ran and pass",
       validated: false,
       rubricDigest: findScorer(factory, "change-quality").rubricDigest,
+      independence: "same-model-new-session",
+      code: { given: false, reason: "the task has no repository" },
     });
     expect(recorded?.model).toBe("claude-haiku-4-5");
     expect(recorded?.worker).toBe("scorer:change-quality");

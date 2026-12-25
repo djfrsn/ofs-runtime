@@ -9,7 +9,10 @@ marked **Choice**.
 | --- | --- |
 | `scorers.ts` | The effective scorer (`scorerDefaults` -> scorer), the rubric digest, sampling, the judge worker |
 | `judge.ts` | The judge turn loop (label validation, bounded re-asks) and its events |
-| `evidence.ts` | What a judge reads: the turns, outputs, checks and gate answers of the target |
+| `evidence.ts` | What a scorer's judge reads: the request, the acceptance criteria, the change, what the target's agents said, and the checks |
+| `code.ts` | The change of a task, and the copy of its code a scorer's judge works in |
+| `judge-model.ts` | Which model judges for a scorer that names none |
+| `judge-reads.ts` | The version of what a scorer's judge reads, a part of the rubric digest |
 | `score.ts` | `scoreTask` |
 | `agreement.ts` | Human-label agreement, Cohen's kappa, the validation status |
 | `suite.ts` | Suites, tasks, configurations, the worker-target blueprint |
@@ -26,13 +29,32 @@ marked **Choice**.
 
 The chain is `factory.yaml` `scorerDefaults` -> `scorers/<slug>/scorer.md`. An omitted field
 inherits; `null` on `model` or `runner` inherits; `secrets` and `mcpServers` replace the
-inherited value. A scorer never inherits `model` from `workerDefaults`: with no `model` on the
-scorer and none in `scorerDefaults`, scoring reports `no-model` and judges nothing.
+inherited value. A scorer never inherits `model` from `workerDefaults`.
 
-The judge runs on a synthetic worker `scorer:<slug>` whose harness is the scorer's `model` on
-the default harness type (`claude-code` unless the runtime assembly says otherwise), with the
-scorer's `secrets` and `mcpServers`. Its system prompt is fixed: it classifies evidence with
-one label and must not change anything.
+The judge runs on a synthetic worker `scorer:<slug>` with the scorer's `secrets` and
+`mcpServers`. Its system prompt is fixed: it judges the work itself, takes what an agent says of
+its own work as a claim to check, answers with one label and must not change anything.
+
+### Which model judges
+
+A scorer that names a `model`, itself or through `scorerDefaults`, is judged by that model on the
+default harness type (`claude-code` unless the runtime assembly says otherwise).
+
+For a scorer that names none, the runtime takes the most independent model this machine has set up
+for a role, by the rule a reviewer is chosen by ([`review.md`](review.md)): first a model of
+another company than the one that did the work, then another model of the same company, then the
+same model. The models are those of the machine's role mappings, with their candidates and
+escalations and at the reasoning level set there, and the defaults of the roles nobody mapped. Of
+two equally independent ones the first is taken, and the reviewer's come first. The model that did
+the work is always one of them, so there is always a judge, also on a machine with one sign-in.
+The runtime does not try beforehand whether a model answers: one that is set up and does not work
+fails the scoring.
+
+The model that did the work is the one of the target's turn that made its last commit, else of its
+last turn; for a target that only reviewed or reported, the one that did the task's work. The
+score records which of the three the judge was (`independence`: `different-family`,
+`different-model` or `same-model-new-session`), also for a scorer that names its model;
+`ofs score` prints it, and the control room's read of the scorers passes it on.
 
 `x-ofs` on a scorer (validated by the loader):
 
@@ -58,10 +80,8 @@ it instead of the argument, for the one key this command reads as its own subcom
   listed worker that had a turn in the task; `stages: [s]` for each listed stage the task
   entered (a nested scope stage includes the stages inside it); `scopeMode: task` one score
   for the whole task. A scorer whose targets the task never touched gives no result.
-- Evidence comes from the task's event log and transcript: the target's turns (the runtime's
-  prompt and the agent's reply, long texts cut in the middle), accepted and rejected outputs,
-  check results with output, gate questions and human answers, and the task's status. Never
-  environment values (the runtime does not log them), never earlier scores or judge turns.
+- The evidence is the work itself, what its agents said of it and the checks
+  ([below](#what-the-judge-reads)).
 - The judge gets the rubric (the scorer's Markdown body), the labels with their scores and
   descriptions, the evidence, and must end with
   ````text
@@ -75,8 +95,8 @@ it instead of the argument, for the one key this command reads as its own subcom
   exited on a re-ask) records those turns and `score.failed` before the error goes on, so their
   replies, cost and reasoning effort stay in the log (decision 408). The judge's session
   is recorded as it opens (`session.configured`), with the effort its agent reported.
-- The judge works in an empty scratch directory (it is a tool-using agent; it never gets a
-  workspace it could change) and in a new conversation key per judgement, so a re-score never
+- The judge works in a copy of the code ([below](#the-copy-of-the-code)), or in an empty
+  directory when there is none, and in a new conversation key per judgement, so a re-score never
   sees an earlier verdict.
 - The label's score decides pass (`score >= passingScore`). The result is `score.recorded` in
   the task's log, with the rubric digest and `validated`.
@@ -88,6 +108,47 @@ it instead of the argument, for the one key this command reads as its own subcom
 **Choice:** sampling applies to automatic scoring (no scorer named). Naming a scorer
 (`--scorer`) is an explicit request and scores regardless; `--ignore-sampling` scores every
 scorer regardless.
+
+### What the judge reads
+
+- The task's request and its acceptance criteria.
+- **The change**: the diff of the whole task, from where its branch began to its last commit,
+  measured and cut as a review's is ([`review.md`](review.md)); the text says what was cut.
+- **The code**: the files as they were at that commit.
+- What the target's agents replied and the outputs they gave, long texts cut in the middle.
+- Every check of the target, with its result and output.
+
+**No other verdict on the work is given**, because a judge that knows the work was approved or
+shipped leans towards a pass. Left out are the gates with their questions and answers, what was
+said in the stages that review, deliver or run a command, the turns that chose the next stage,
+earlier scores and the task's final status. What an agent said after the work was decided on is
+left out too: whatever follows the first gate answer, review or delivery after the turn that made
+the last commit, such as a closing report. In a task without a commit it is whatever follows the
+last gate answer, review or delivery, also when that was work. The runtime's prompts to the agents
+are left out whole, because they repeat reviews and gate answers. Environment values are never
+given; the runtime does not log them.
+
+- This holds for every target. A scorer whose workers or stages only review or deliver, or only
+  report after that point, is given the request, the criteria, the change, the code and the
+  target's checks, and nothing they said: it scores the work and cannot score a review.
+- **Limit:** the words of the agents that did the work are not searched. One that writes "the
+  review approved this" in a reply before that point is read as it wrote it.
+
+#### The copy of the code
+
+The judge works in a folder of its own under the factory's state folder, `judge/code-<pid>-…`:
+plain files written out of git's objects, with no `.git` and nothing registered in the repository.
+Several repositories are side by side in it. A judge's turn may only read and search inside that
+folder ([`harness.md`](harness.md)): changes, commands and every path outside it, also through a
+link, are refused. The runtime can refuse only what an agent asks for; an adapter that does not
+ask is held by its own sandbox alone. The copy is removed after the score, also when the judge
+fails. One that a killed `ofs score` left is removed by the next one of that factory.
+
+The commits come from the task's log. They are looked for in the task's worktree, then in the
+checkout this machine maps for the repository. A task that has no repository, or whose commits are
+in neither, is judged on the rest: the judge is told that the code cannot be read, and the score
+says why (`code: { given: false, reason }`), as `ofs score` does. Otherwise the score names the
+commits (`code: { given: true, commits }`).
 
 ### Unvalidated until validated
 
@@ -122,7 +183,7 @@ error. Kappa is reported, not used as a threshold.
 
 The control room's Scorers page has a **label walk** for each scorer
 ([`ui/scorers.md`](ui/scorers.md#the-label-walk)): it shows one scored sample with what the judge
-was shown, takes the person's label, and only then says what the judge said. Each label is written
+was shown except the change and the code, takes the person's label, and only then says what the judge said. Each label is written
 at once to `$OFS_HOME/factories/<id>/scorers/<slug>/labels.json`:
 
 ```json
@@ -147,9 +208,11 @@ starts the labels again: a file for another digest reads as empty. Only a person
 (`labelSample` in `src/runtime/label.ts` refuses inside an agent's session), and there is no
 command for one label: at a terminal, `ofs score agreement --labels <file>` takes them all.
 
-The rubric digest is the sha256 of the Markdown body and the labels (value, score,
-description). Editing either invalidates the record (the status says so) and old judge
-labels no longer count: score again and label again.
+The rubric digest is a sha256 of the Markdown body, the labels (value, score, description) and the
+version of what the judge reads (`JUDGE_READS`). Editing the scorer, or a runtime that gives its
+judges something else to read, invalidates the record (the status says so) and old judge labels no
+longer count: score again and label again. The record also names that version (`judgeReads`), so
+that the control room, which compares records only, says the same.
 
 ## Benchmarks
 

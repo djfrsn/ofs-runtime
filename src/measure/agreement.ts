@@ -11,6 +11,7 @@ import { z } from "zod";
 import type { FactoryPaths } from "../exec/home.js";
 import { describeError } from "../harness/errors.js";
 import type { Store } from "../exec/store.js";
+import { JUDGE_READS } from "./judge-reads.js";
 import { agreementFile } from "./paths.js";
 import {
   MeasureError,
@@ -37,6 +38,8 @@ export interface AgreementRecord {
   slug: string;
   /** The rubric the judge labels were made under. Editing the rubric or labels invalidates the record. */
   rubricDigest: string;
+  /** What the judge read (`judge-reads.ts`); absent in a record from before it read the change. */
+  judgeReads?: number;
   n: number;
   /** Share of pairs where the judge chose the human's label, in [0, 1]. Null when n is 0. */
   agreement: number | null;
@@ -174,6 +177,7 @@ export function computeAgreement(input: {
     scorer: scorer.name,
     slug: scorer.slug,
     rubricDigest: scorer.rubricDigest,
+    judgeReads: JUDGE_READS,
     n,
     agreement,
     kappa: cohensKappa(pairs, values),
@@ -229,6 +233,13 @@ export function scorerValidation(
       validated: false,
       reason: "no agreement record (run `ofs score agreement`)",
     };
+  if (record.judgeReads !== JUDGE_READS) {
+    return {
+      validated: false,
+      reason: "what the judge reads changed since the agreement record",
+      record,
+    };
+  }
   if (record.rubricDigest !== scorer.rubricDigest) {
     return {
       validated: false,

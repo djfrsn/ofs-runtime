@@ -8,6 +8,7 @@ import type {
 } from "../model/types.js";
 import { DEFAULT_MAX_ATTEMPTS } from "../exec/config.js";
 import { isObject, isString, objectList, stringList } from "../load/json.js";
+import { JUDGE_READS } from "./judge-reads.js";
 
 /**
  * Effective scorers (SPEC §4 chain 2 and §5.7): `factory.yaml` `scorerDefaults` -> `scorers/<slug>/scorer.md`.
@@ -55,7 +56,12 @@ export interface EffectiveScorer {
   mcpServers: JsonObject;
   /** The Markdown body. */
   rubric: string;
-  /** sha256 of the rubric and the labels: editing either invalidates an agreement record. */
+  /** sha256 of the rubric and the labels alone. */
+  textDigest: string;
+  /**
+   * sha256 of `textDigest` and the version of what the judge reads (`judge-reads.ts`): a change of
+   * the rubric, the labels or what is read invalidates an agreement record.
+   */
   rubricDigest: string;
   validation: ValidationThresholds;
   /** Re-asks after an invalid judge answer (`x-ofs.maxAttempts`, else the factory default). */
@@ -69,8 +75,11 @@ function xofs(data: JsonObject): JsonObject {
   return isObject(value) ? value : {};
 }
 
+const sha256 = (text: string): string =>
+  createHash("sha256").update(text).digest("hex");
+
 /** Digest of what a judge's labels mean: the rubric text and the label set. */
-function rubricDigest(rubric: string, labels: ScorerLabel[]): string {
+function textDigest(rubric: string, labels: ScorerLabel[]): string {
   const canonical = JSON.stringify({
     rubric: rubric.replace(/\r\n/g, "\n").trim(),
     labels: labels.map((l) => ({
@@ -79,7 +88,7 @@ function rubricDigest(rubric: string, labels: ScorerLabel[]): string {
       description: l.description ?? null,
     })),
   });
-  return createHash("sha256").update(canonical).digest("hex");
+  return sha256(canonical);
 }
 
 function factoryMaxAttempts(factory: EffectiveFactory): number {
@@ -148,6 +157,7 @@ function buildScorer(
   const defaults = scorerDefaults(factory);
   const labels = scorerLabels(data);
   const x = xofs(data);
+  const text = textDigest(file.body, labels);
   const scorer: EffectiveScorer = {
     slug,
     name: isString(data["name"]) ? data["name"] : slug,
@@ -165,7 +175,8 @@ function buildScorer(
         ? defaults["mcpServers"]
         : {},
     rubric: file.body,
-    rubricDigest: rubricDigest(file.body, labels),
+    textDigest: text,
+    rubricDigest: sha256(`${text}\njudge reads ${JUDGE_READS}`),
     validation: validationThresholds(x),
     maxAttempts:
       typeof x["maxAttempts"] === "number"
@@ -235,11 +246,23 @@ const JUDGE_SYSTEM_PROMPT = [
   "do not edit files, run commands or browse. Be strict and specific, and give a one or two sentence reason.",
 ].join("\n");
 
+/** The system prompt of a scorer's judge, which has a copy of the code unless its message says not. */
+export const SCORER_SYSTEM_PROMPT = [
+  "You are an evaluator. You read the evidence in each message and classify it with exactly one",
+  "label from the list you are given, following the rubric. Judge the work itself: read the change,",
+  "and open and search the files of your working folder, which is a copy of the code made for you",
+  "unless the message says that there is none. What an agent says of its own work is a claim to check.",
+  "Do not edit files, run commands or browse. Be strict and specific, and give a one or two sentence reason.",
+].join("\n");
+
 /** What a judge's synthetic worker is made from. */
 export interface JudgeWorkerInput {
   id: string;
   model: string;
   harnessType: string;
+  reasoningLevel?: string | undefined;
+  /** The system prompt; default: everything the judge needs is in its message. */
+  prompt?: string;
   secrets?: string[];
   mcpServers?: JsonObject;
   runner?: string;
@@ -251,7 +274,7 @@ export function judgeWorker(input: JudgeWorkerInput): EffectiveWorker {
     id: input.id,
     local: false,
     role: "judge",
-    prompt: JUDGE_SYSTEM_PROMPT,
+    prompt: input.prompt ?? JUDGE_SYSTEM_PROMPT,
     harness: { type: input.harnessType, model: input.model },
     secrets: input.secrets ?? [],
     mcpServers: input.mcpServers ?? {},
@@ -259,6 +282,8 @@ export function judgeWorker(input: JudgeWorkerInput): EffectiveWorker {
     hooks: [],
     ext: {},
   };
+  if (input.reasoningLevel !== undefined)
+    worker.harness.reasoningLevel = input.reasoningLevel;
   if (input.runner !== undefined) worker.runner = input.runner;
   return worker;
 }

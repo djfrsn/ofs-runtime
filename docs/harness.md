@@ -590,7 +590,7 @@ policy:
   runtime resolved it, and `~/.ofs` too when `OFS_HOME` points elsewhere), unless the path is
   inside the session's folder (decision 241) or the task's own scratch folder, or is
   [a file of another task](#the-files-of-other-tasks) that a stage's turn reads. The runtime puts the task's workspace inside
-  the home (`factories/<id>/workspaces/<task>/<repository>`), and a judge's empty folder and the
+  the home (`factories/<id>/workspaces/<task>/<repository>`), and a judge's folder and the
   factory folder of a proposal's worktree too; the rest of a proposal's worktree is not the
   session's folder and is refused. What counts as naming a path: for a file tool, every path it
   reports, links resolved; for a command, every absolute or `~/` word, and every place the
@@ -767,7 +767,7 @@ whole task, and one worker can staff both a scope and a stage.
 | `stage` of a read-only stage (`readOnly: true`, [execution.md](execution.md#turns-that-may-not-change-files)) | the same | `edit`, `delete`, `move`: "this stage is declared read-only (x-ofs.readOnly): its turn writes the stage's outputs, and a later stage makes the change" |
 | `edge` | `read` and `search` with every path inside the workspace, if the policy allows them too | everything else: "a turn that picks the next stage only reads: it does not change files, run commands or use other tools" |
 | `gate` | the same | everything else: "a turn that decides whether a gate opens only reads: …" |
-| `judge` | the same (its workspace is an empty folder) | everything else: "a judge's turn only reads: …" |
+| `judge` | the same (its workspace is an empty folder, or a [copy of the code](measure.md#the-copy-of-the-code) for a scorer's judge) | everything else: "a judge's turn only reads: …" |
 | `title` ([cli.md](cli.md#a-title-written-by-a-model)) | nothing | everything: "a turn that writes a task's title uses no tools". The `claude-code` preset also opens its session without tools and with the runtime's prompt in place of the agent's own, whose length is most of what the turn would cost |
 
 These rules only deny, and they are not rules of the policy: **no override can loosen them** —

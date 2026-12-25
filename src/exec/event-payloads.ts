@@ -403,3 +403,8 @@ export interface TurnTimesPayload {
   /** How many of the turn's `toolCalls` have a start and an end, and so are in `toolMs`. */
   toolCallsTimed?: number;
 }
+
+/** Whether a judge was given the change and a copy of the code: at which commits, or why not. */
+export type ScoredCode =
+  | { given: true; commits: string[] }
+  | { given: false; reason: string };

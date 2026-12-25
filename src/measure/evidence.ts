@@ -6,18 +6,22 @@ import type {
   TextRef,
 } from "../exec/events.js";
 import { BlueprintIndex } from "../exec/graph.js";
-import { answerSource } from "../exec/run-to.js";
 import type { Store, TaskRecord } from "../exec/store.js";
+import { readReviewContext } from "../review/evidence.js";
+import { reviewStagesOf } from "../review/rounds.js";
 
 /**
- * The evidence a scorer's judge reads, built from the task's event log and transcript: the turns,
- * outputs, check results and gate answers of one worker, one stage, or the whole task. Never
- * environment values (the runtime does not log them), and never earlier scores or judge turns.
+ * The evidence a scorer's judge reads: the request, the acceptance criteria, the change
+ * (`code.ts`), and from the task's event log what the agents of one worker, one stage or the whole
+ * task said, with the check results. Never environment values (the runtime does not log them), and
+ * no other verdict on the work: no gate and its answer, no review, no earlier score, no routing
+ * decision, nothing of a delivery and not how the task ended (docs/measure.md, "What the judge
+ * reads").
  */
 
 /** Per text: keep the head and tail of anything longer. */
 const EVIDENCE_TEXT_LIMIT = 6000;
-/** The whole evidence is cut at this many characters. */
+/** What the agents said and the checks gave is cut at this many characters together. */
 const EVIDENCE_TOTAL_LIMIT = 80_000;
 
 export function clip(text: string, limit: number): string {
@@ -101,33 +105,140 @@ export function targetApplies(
   );
 }
 
-/** The lines of one agent turn of the target: what the runtime asked and what the agent replied. */
+/**
+ * The stages whose results say what became of the work and are not the work: the reviews, the
+ * deliveries and the stages that ran a command (a landing, say). The log alone tells them.
+ */
+function verdictStages(events: readonly OfsEvent[]): Set<string> {
+  const out = new Set(reviewStagesOf(events));
+  for (const e of events) {
+    if (e.stage === undefined) continue;
+    const delivers =
+      e.type.startsWith("deliver.") ||
+      (e.type === "turn.started" && e.payload.deliver === true);
+    if (delivers || e.type === "command.started") out.add(e.stage);
+  }
+  return out;
+}
+
+/** A finished turn of a stage: a judge's, a title's and the routing decisions' are none. */
+const isStageTurn = (e: OfsEvent): e is EventOf<"turn.completed"> =>
+  e.type === "turn.completed" && e.payload.kind === "stage";
+
+/**
+ * The last commit of the work and the turn that made it: the last one of its stage before it. The
+ * runtime commits a stage's work when the stage is done, after the gates of the stage.
+ */
+function lastCommit(events: readonly OfsEvent[]) {
+  const commit = events.findLast((e) => e.type === "workspace.committed");
+  if (commit === undefined) return undefined;
+  const turn = events
+    .filter(isStageTurn)
+    .findLast((e) => e.stage === commit.stage && e.seq < commit.seq);
+  return { commit, turn };
+}
+
+/**
+ * Where the work ended: the first answer at a gate, review or delivery after the turn that made the
+ * last commit. What an agent says after it (a closing report) tells what was decided. Without a
+ * commit of the runtime nothing tells work from a report, so it is the last of them.
+ */
+function workEnd(
+  events: readonly OfsEvent[],
+  verdicts: ReadonlySet<string>,
+): number {
+  const decides = (e: OfsEvent) =>
+    e.type === "gate.answered" ||
+    (e.stage !== undefined && verdicts.has(e.stage));
+  const last = lastCommit(events);
+  const from = (last?.turn ?? last?.commit)?.seq;
+  const end =
+    from === undefined
+      ? events.findLast(decides)
+      : events.find((e) => e.seq > from && decides(e));
+  return end?.seq ?? Number.POSITIVE_INFINITY;
+}
+
+/** The events of the target a judge is told of, and the stages whose name would tell a verdict. */
+interface Told {
+  events: OfsEvent[];
+  verdicts: ReadonlySet<string>;
+}
+
+/**
+ * The target's events without the other verdicts on the work, whatever the target is; the checks
+ * all stay. Of a worker or a stage that only reviewed or reported, no word is left.
+ */
+function toldEvents(
+  factory: EffectiveFactory,
+  events: readonly OfsEvent[],
+  target: ScoreTarget,
+): Told {
+  const own = events.filter(matcher(factory, target));
+  const verdicts = verdictStages(events);
+  const end = workEnd(events, verdicts);
+  const isWork = (e: OfsEvent) =>
+    e.seq < end && (e.stage === undefined || !verdicts.has(e.stage));
+  return {
+    events: own.filter((e) => e.type === "check.ran" || isWork(e)),
+    verdicts,
+  };
+}
+
+/** The agent that did the work of a target, as its turns ran. */
+export interface DoneBy {
+  adapter: string;
+  model: string;
+}
+
+/**
+ * The adapter and model that did the target's work: of the last turn before its last commit, else
+ * of its last turn; for a target that only reviewed or reported, those of the whole task's work.
+ * Undefined when no agent worked on the task.
+ */
+export function doneBy(
+  factory: EffectiveFactory,
+  events: readonly OfsEvent[],
+  target: ScoreTarget,
+): DoneBy | undefined {
+  const told = toldEvents(factory, events, target).events;
+  const ran = lastCommit(told)?.turn ?? told.findLast(isStageTurn);
+  if (ran === undefined && target.kind !== "task")
+    return doneBy(factory, events, { kind: "task" });
+  return ran?.adapter === undefined || ran.model === undefined
+    ? undefined
+    : { adapter: ran.adapter, model: ran.model };
+}
+
+/**
+ * The lines of one agent turn of the target: what the agent replied. What the runtime asked is left
+ * out, because a prompt repeats the outputs of reviews and the answers at gates.
+ */
 function turnLines(
   store: Store,
   e: EventOf<"turn.completed">,
   turn: number,
 ): string[] {
-  const about = [
-    e.payload.kind,
-    e.stage && `stage \`${e.stage}\``,
-    e.payload.gate && `gate \`${e.payload.gate}\``,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const stage = e.stage === undefined ? "" : `stage \`${e.stage}\` `;
   return [
-    `### Turn ${turn}: ${about} by worker \`${e.worker ?? "?"}\` (attempt ${e.payload.attempt})`,
-    "Runtime to agent:",
-    ...fence(clip(read(store, e.payload.prompt), EVIDENCE_TEXT_LIMIT / 2)),
-    "Agent reply:",
+    `### Turn ${turn}: ${stage}by worker \`${e.worker ?? "?"}\` (attempt ${e.payload.attempt})`,
     ...fence(clip(read(store, e.payload.reply), EVIDENCE_TEXT_LIMIT)),
     "",
   ];
 }
 
-function checkLines(store: Store, e: EventOf<"check.ran">): string[] {
+function checkLines(
+  store: Store,
+  e: EventOf<"check.ran">,
+  verdicts: ReadonlySet<string>,
+): string[] {
   const p = e.payload;
+  const stage =
+    e.stage === undefined || verdicts.has(e.stage)
+      ? ""
+      : ` of stage \`${e.stage}\``;
   return [
-    `### Check \`${p.name}\` of stage \`${e.stage ?? "?"}\`: ${p.passed ? "passed" : `failed (exit ${p.exitCode ?? "none"}${p.timedOut ? ", timed out" : ""})`}`,
+    `### Check \`${p.name}\`${stage}: ${p.passed ? "passed" : `failed (exit ${p.exitCode ?? "none"}${p.timedOut ? ", timed out" : ""})`}`,
     `Command: \`${p.command}\``,
     ...fence(clip(read(store, p.output), EVIDENCE_TEXT_LIMIT / 2)),
     "",
@@ -146,18 +257,12 @@ function benchCheckLines(
   ];
 }
 
-function gateAnsweredLine(e: EventOf<"gate.answered">): string {
-  const answer = [
-    e.payload.choice && `choice "${e.payload.choice}"`,
-    e.payload.text !== undefined && `text ${JSON.stringify(e.payload.text)}`,
-  ]
-    .filter(Boolean)
-    .join(", ");
-  return `- Gate \`${e.payload.gate}\` answered by ${answerSource(e.payload)} (${e.payload.channel}): ${answer}`;
-}
-
 /** The lines of an event of the target other than an agent turn; none for the events judges do not read. */
-function eventLines(store: Store, e: OfsEvent): string[] {
+function eventLines(
+  store: Store,
+  e: OfsEvent,
+  verdicts: ReadonlySet<string>,
+): string[] {
   switch (e.type) {
     case "output.rejected":
       return [
@@ -165,23 +270,32 @@ function eventLines(store: Store, e: OfsEvent): string[] {
       ];
     case "output.accepted":
       return [
-        `### Outputs accepted for stage \`${e.stage ?? "?"}\` (visit ${e.payload.visit})`,
+        `### Outputs of stage \`${e.stage ?? "?"}\` (visit ${e.payload.visit})`,
         ...fence(JSON.stringify(e.payload.outputs, null, 2), "json"),
         "",
       ];
     case "check.ran":
-      return checkLines(store, e);
+      return checkLines(store, e, verdicts);
     case "bench.check.ran":
       return benchCheckLines(store, e);
-    case "gate.opened":
-      return [
-        `- Gate \`${e.payload.gate}\` of stage \`${e.stage ?? "?"}\` opened: ${e.payload.question ?? e.payload.prompt}`,
-      ];
-    case "gate.answered":
-      return [gateAnsweredLine(e)];
     default:
       return [];
   }
+}
+
+/** The acceptance criteria in force, without who set them or when. */
+function criteriaLines(events: readonly OfsEvent[], request: string): string[] {
+  const { criteria, criteriaSource } = readReviewContext(events, request);
+  return [
+    "### Acceptance criteria",
+    ...(criteriaSource === "request"
+      ? ["None were given: the change is to do what the request asks."]
+      : criteria.map(
+          (c) =>
+            `- \`${c.id ?? "?"}\` ${c.text.trim().split("\n").join("\n  ")}`,
+        )),
+    "",
+  ];
 }
 
 export function buildEvidence(input: {
@@ -189,10 +303,12 @@ export function buildEvidence(input: {
   store: Store;
   task: TaskRecord;
   target: ScoreTarget;
+  /** The change as the judge is shown it, or that it cannot be (`code.ts`). */
+  change?: string;
 }): string {
   const { store, task, target } = input;
-  const events = store.events(task.id);
-  const belongs = matcher(input.factory, target);
+  const all = store.events(task.id);
+  const { events, verdicts } = toldEvents(input.factory, all, target);
   const what =
     target.kind === "task"
       ? "the whole task"
@@ -203,23 +319,28 @@ export function buildEvidence(input: {
     "### Task request",
     ...fence(clip(task.request, EVIDENCE_TEXT_LIMIT)),
     "",
+    ...criteriaLines(all, task.request),
   ];
+  // The change has a limit of its own and says itself what was cut, so it is not cut again here.
+  if (input.change !== undefined) lines.push(input.change, "");
+  const account: string[] = [];
   let turn = 0;
   for (const e of events) {
-    if (!belongs(e)) continue;
-    if (e.type === "turn.completed") {
-      // Judge turns are never evidence, nor is the one that wrote the task's title.
-      if (e.payload.kind === "judge" || e.payload.kind === "title") continue;
+    if (isStageTurn(e)) {
       turn += 1;
-      lines.push(...turnLines(store, e, turn));
-    } else {
-      lines.push(...eventLines(store, e));
-    }
+      account.push(...turnLines(store, e, turn));
+    } else account.push(...eventLines(store, e, verdicts));
   }
   if (turn === 0)
-    lines.push("(No agent turns of this target were recorded.)", "");
+    account.push(
+      "(There are no words of an agent to give for this target.)",
+      "",
+    );
   lines.push(
-    `### Task status: ${task.status}${task.failureReason ? ` (${task.failureReason})` : ""}`,
+    "### What the agents said, and the checks",
+    "An agent's words are claims. A check's result is what the runtime saw.",
+    "",
+    clip(account.join("\n"), EVIDENCE_TOTAL_LIMIT),
   );
-  return clip(lines.join("\n"), EVIDENCE_TOTAL_LIMIT);
+  return lines.join("\n");
 }

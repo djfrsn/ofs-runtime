@@ -161,3 +161,29 @@ describe("scorer agreement", () => {
     store.close();
   });
 });
+
+describe("a scorer validated before the judge read the change", () => {
+  useTempHome();
+
+  it("is not validated now", async () => {
+    const factory = await loadBenchFactory();
+    const store = Store.open(factory);
+    const scorer = findScorer(factory, "change-quality");
+    const now = {
+      ...computeAgreement({ store, scorer, human: {} }),
+      n: 20,
+      agreement: 1,
+      validated: true,
+    };
+    writeAgreement(store.paths, now);
+    expect(scorerValidation(store.paths, scorer).validated).toBe(true);
+    // Such a record names the digest of the rubric and the labels alone, and no `judgeReads`.
+    const { judgeReads: _reads, ...before } = now;
+    writeAgreement(store.paths, { ...before, rubricDigest: scorer.textDigest });
+    expect(scorerValidation(store.paths, scorer)).toMatchObject({
+      validated: false,
+      reason: "what the judge reads changed since the agreement record",
+    });
+    store.close();
+  });
+});

@@ -3,6 +3,7 @@
  * record gives it, and the cost-against-pass-rate points of a benchmark run.
  */
 import { describe, expect, it } from "vitest";
+import { JUDGE_READS } from "../../src/measure/judge-reads.js";
 import type { Json } from "../../src/model/types.js";
 import {
   COST_NOT_REPORTED,
@@ -98,6 +99,20 @@ describe("a scorer’s verdicts", () => {
         at: "2026-03-01T09:00:00.000Z",
       },
     ]);
+  });
+
+  it("passes on whose model judged and whether the code was read, where the score says so", () => {
+    const code = { given: false, reason: "the task has no repository" };
+    const tallies = tallyScores([
+      recorded(
+        "2026-03-01T09:00:00.000Z",
+        verdict({ independence: "different-family", code }),
+      ),
+    ]);
+    expect(tallies.get("docs-quality")?.last[0]).toMatchObject({
+      independence: "different-family",
+      code,
+    });
   });
 
   it("keeps at most ten verdicts, the ten newest", () => {
@@ -230,6 +245,7 @@ const record = {
   schemaVersion: 1,
   slug: "docs-quality",
   rubricDigest: "digest-1",
+  judgeReads: JUDGE_READS,
   n: 20,
   agreement: 0.9,
   kappa: 0.78,
@@ -249,6 +265,7 @@ describe("the agreement record", () => {
       validated: true,
       computedAt: "2026-03-02T09:00:00.000Z",
       rubricDigest: "digest-1",
+      judgeReads: JUDGE_READS,
     });
   });
 
@@ -280,6 +297,11 @@ describe("the agreement record", () => {
     const stale = scorerState(readAgreementNumbers(record), latest("digest-2"));
     expect(stale.validated).toBe(false);
     expect(stale.reason).toMatch(/rubric or the labels changed/);
+    // A record from before the judge read the change, with verdicts as old as it is.
+    const { judgeReads: _reads, ...old } = record;
+    const before = scorerState(readAgreementNumbers(old), latest("digest-1"));
+    expect(before.validated).toBe(false);
+    expect(before.reason).toMatch(/what the judge reads changed/);
     // Below the thresholds.
     const low = scorerState(
       readAgreementNumbers({ ...record, n: 4, agreement: 0.5 }),

@@ -67,7 +67,7 @@ const inline = (text: string): TextRef => ({
   text,
 });
 const turn = (
-  kind: "stage" | "gate" | "judge",
+  kind: "stage" | "gate" | "judge" | "title",
   reply: TextRef,
   gate?: string,
 ) => {
@@ -116,6 +116,7 @@ store.append(
   [
     turn("gate", inline("open it"), "ship"),
     turn("judge", inline("JUDGE-REPLY")),
+    turn("title", inline("TITLE-REPLY")),
     newEvent("check.ran", {
       visit: 1,
       attempt: 1,
@@ -217,9 +218,10 @@ describe("what belongs to a target", () => {
       "You are judging worker `foreman` of task t-evid01.",
     );
     expect(evidence).toContain(
-      "(No agent turns of this target were recorded.)",
+      "(There are no words of an agent to give for this target.)",
     );
-    expect(evidence).toContain("### Task status: failed (check failed)");
+    // How the task ended is a verdict on the work, and not for a judge.
+    expect(evidence).not.toContain("failed");
   });
 });
 
@@ -233,7 +235,7 @@ describe("the evidence of a stage", () => {
 
   it("holds the stage turns of the stages inside the scope, never a judge's or a gate decision's", () => {
     expect(evidence).toContain(
-      "### Turn 1: stage, stage `code` by worker `coder` (attempt 1)",
+      "### Turn 1: stage `code` by worker `coder` (attempt 1)",
     );
     expect(evidence).not.toContain("JUDGE-REPLY");
     expect(evidence).not.toContain("open it");
@@ -243,7 +245,7 @@ describe("the evidence of a stage", () => {
     expect(evidence).toContain("HEAD-OF-REPLY\n[...]\nTAIL-OF-REPLY");
   });
 
-  it("says how each check, benchmark check, rejected result and gate went", () => {
+  it("says how each check, benchmark check and rejected result went, and nothing of a gate", () => {
     expect(evidence).toContain(
       "### Check `unit` of stage `test`: failed (exit none, timed out)",
     );
@@ -254,17 +256,12 @@ describe("the evidence of a stage", () => {
     expect(evidence).toContain(
       "- Result of stage `test` rejected (attempt 1): missing summary",
     );
-    expect(evidence).toContain(
-      "- Gate `ship` of stage `test` opened: Ship it?",
-    );
-    expect(evidence).toContain(
-      '- Gate `ship` answered by dana (cli): choice "yes", text "looks fine"',
-    );
+    expect(evidence).not.toMatch(/\bgate\b|Ship it|dana|looks fine/i);
   });
 });
 
 describe("the evidence of the whole task", () => {
-  it("holds every turn but the judge's, numbered in log order", () => {
+  it("holds the turns of the stages, and no gate decision's, judge's or title's", () => {
     const evidence = buildEvidence({
       factory,
       store,
@@ -274,9 +271,10 @@ describe("the evidence of the whole task", () => {
     expect(evidence).toContain(
       "You are judging the whole task of task t-evid01.",
     );
-    expect(evidence).toContain(
-      "### Turn 2: gate, stage `test`, gate `ship` by worker `tester` (attempt 1)",
-    );
+    expect(evidence).toContain("### Turn 1: stage `code` by worker `coder`");
+    expect(evidence).not.toContain("### Turn 2");
+    expect(evidence).not.toContain("open it");
+    expect(evidence).not.toContain("TITLE-REPLY");
     expect(evidence).not.toContain("JUDGE-REPLY");
   });
 });

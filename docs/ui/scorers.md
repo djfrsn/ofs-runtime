@@ -48,7 +48,8 @@ which samples make a walk is in [`measure.md`](../measure.md#labelling-one-sampl
 - The sample: which of the walk it is, the first line of the task's request, the checks the judge
   was told of with their results, and under **Everything the judge read** the whole evidence as
   text. The board's table of files with their coverage is of one made-up scorer; the page shows
-  what this scorer's judge was sent.
+  what this scorer's judge was sent, except the change and the code
+  ([`measure.md`](../measure.md#what-the-judge-reads)).
 - The question: the scorer's description as the question, and its labels, each with what the
   scorer's file says it means and the key that chooses it. The digits 1 to 9 answer from anywhere
   on the page but a field; a click does too. Until the answer, a note says that the verdict and

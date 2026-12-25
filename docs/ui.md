@@ -267,7 +267,7 @@ computes a number of its own.
 | Tasks at a stage (Blueprint) | Tasks whose status is `queued`, `running`, `waiting_gate` or `waiting_retry` (a command stage waiting to be run again, [`execution.md`](execution.md#running-a-command-again-later)) and whose latest `stage.started` names that stage. A task that has started no stage is at none. |
 | Entries into a stage (Blueprint) | `stage.started` events for that stage, over every task of the factory. The ten most recent are kept with their task and visit number. |
 | Scorer pass rate (Scorers) | `score.recorded` events of that scorer with `passed` true, over all of them. A scorer with no verdict in the log has no pass rate: "not reported", never 0%. |
-| Scorer state (Scorers) | Validated only when the agreement record's `n` and `agreement` meet the thresholds it stores (the same test `meetsThresholds` makes, not the record's own `validated` flag) and its `rubricDigest` is the one the scorer's latest `score.recorded` names. A record or a latest score that names no rubric validates nothing; a scorer with no score at all is judged on its record alone. Anything else is unvalidated, with the reason. |
+| Scorer state (Scorers) | Validated only when the agreement record's `n` and `agreement` meet the thresholds it stores (the same test `meetsThresholds` makes, not the record's own `validated` flag) and its `rubricDigest` is the one the scorer's latest `score.recorded` names. A record or a latest score that names no rubric validates nothing, nor does a record made when judges read something else (`judgeReads`, [measure.md](measure.md#unvalidated-until-validated)); a scorer with no score at all is judged on its record alone. Anything else is unvalidated, with the reason. |
 | Judge verdicts and cost (Benchmarks) | Verdicts are the judge labels of the run's trials; the cost is summed over the judge turns whose adapter reported one, which need not be the same trials. A verdict whose turn reported no cost is still a verdict, and a judge turn that gave no label still counts what it spent. |
 | Cost against pass rate (Benchmarks) | One point per configuration of the shown run: the cost summed over the trials that reported one, against `pass / (pass + fail)`. A configuration that reported no cost, or that no code check decided, is listed under the chart instead of drawn at zero. |
 
@@ -755,7 +755,7 @@ are labelled, writes the agreement record through the function `ofs score agreem
 judge's verdict of that sample is said: its label, score and reason, whether the two agree, how
 many are labelled and the record if one was written. The read beside it,
 `GET /api/label-walk?factory=<id>&scorer=<slug>[&key=<sample>]`, gives the scorer's labels, how far
-the walk is, the samples that wait and one of them with what the judge was shown, and never the
+the walk is, the samples that wait and one of them with what the judge was shown except the change and the code, and never the
 verdict of a sample the person has not labelled. A sample that is not there is 404, a label the
 scorer does not define 422; the command of a refusal is `ofs score agreement`, which takes the
 same labels from a file.

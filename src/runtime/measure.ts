@@ -1,6 +1,15 @@
 /** Connects `ofs score` and `ofs bench` (`src/measure`) to the runtime assembly. */
+import { resolveAdapters } from "../harness/adapters.js";
+import { defaultRole } from "../harness/env.js";
 import { MemorySessionTable } from "../harness/session-table.js";
 import type { MeasureDeps, MeasureFactory } from "../measure/deps.js";
+import {
+  judgeCandidates,
+  type JudgeCandidate,
+} from "../measure/judge-model.js";
+import type { EffectiveFactory } from "../model/types.js";
+import type { MachineConfig } from "../registry/config.js";
+import { machineRoles } from "../review/roles.js";
 import { commandActor } from "./actor.js";
 import { chooseFactory } from "./api.js";
 import { openRuntime, type RuntimeOptions } from "./runtime.js";
@@ -16,6 +25,21 @@ function checkoutMap(
     if (!(bare in out)) out[bare] = path;
   }
   return out;
+}
+
+/**
+ * The models the machine has for its roles, for a scorer that names none: the config's mappings and
+ * the defaults of the roles nobody mapped, the reviewer's too in a factory that has no reviewer.
+ */
+function judgesOf(
+  config: MachineConfig,
+  factory: EffectiveFactory,
+): JudgeCandidate[] {
+  const { adapters } = resolveAdapters(config.adapters);
+  const roles = machineRoles(config, factory);
+  const author = roles["implementer"]?.adapter ?? config.harness.type;
+  roles["reviewer"] ??= defaultRole(config.harness, "reviewer", author);
+  return judgeCandidates(roles, (adapter) => adapter in adapters);
 }
 
 /**
@@ -40,6 +64,7 @@ export function runtimeMeasureDeps(options: RuntimeOptions = {}): MeasureDeps {
           createDriver: () => createDriver(new MemorySessionTable()),
           checkouts: checkoutMap(config.checkouts),
           defaultHarnessType: config.defaultHarness,
+          judges: judgesOf(config, prepared.effective),
           env: runtime.env,
           // A benchmark's commands get the cleaned environment a run's commands get (239).
           commands: { parent: runtime.env, pass: config.commands.env.pass },

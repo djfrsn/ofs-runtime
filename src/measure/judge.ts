@@ -115,8 +115,10 @@ export interface JudgeRequest {
   labels: string[];
   /** Re-asks after an invalid answer. */
   maxAttempts: number;
-  /** A scratch directory is created under this folder for the judge's working directory, then removed. */
+  /** Without a `cwd`, an empty directory is created under this folder for the judge, then removed. */
   scratchDir: string;
+  /** The judge works in this folder instead, which the caller made and removes. */
+  cwd?: string | undefined;
   meta?: TurnRequest["meta"];
   /** Limits and abort signal of each turn; without them the driver's own defaults hold. */
   limits?: TurnRequest["limits"] | undefined;
@@ -169,7 +171,7 @@ async function judgeTurn(
 export async function runJudge(request: JudgeRequest): Promise<JudgeOutcome> {
   mkdirSync(request.scratchDir, { recursive: true });
   // A judge is a tool-using agent: give it an empty directory, never a workspace it could change.
-  const cwd = mkdtempSync(join(request.scratchDir, "judge-"));
+  const cwd = request.cwd ?? mkdtempSync(join(request.scratchDir, "judge-"));
   const turns: JudgeTurn[] = [];
   try {
     let prompt = request.prompt;
@@ -198,7 +200,8 @@ export async function runJudge(request: JudgeRequest): Promise<JudgeOutcome> {
       turns,
     };
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    if (request.cwd === undefined)
+      rmSync(cwd, { recursive: true, force: true });
   }
 }
 

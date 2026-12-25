@@ -77,7 +77,7 @@ function policyDigest(policy: Omit<Policy, "digest">, gate: Gate): string {
   const canonical = JSON.stringify({
     answers,
     rework,
-    rubric: policy.scorer?.rubricDigest ?? null,
+    rubric: policy.scorer?.textDigest ?? null,
     model: policy.scorer?.model ?? null,
     require: policy.require,
     never: policy.never.map((rule) => [

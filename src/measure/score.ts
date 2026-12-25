@@ -1,12 +1,24 @@
 import { join } from "node:path";
 import type { AgentDriver, EffectiveFactory } from "../model/types.js";
 import type { Actor } from "../exec/actor.js";
-import type { OfsEvent, PayloadMap, ScoreTarget } from "../exec/events.js";
+import type {
+  EventOf,
+  OfsEvent,
+  ReviewIndependence,
+  ScoredCode,
+  ScoreTarget,
+} from "../exec/events.js";
 import { shortId } from "../exec/ids.js";
 import type { Store } from "../exec/store.js";
 import { DEFAULT_HARNESS_TYPE } from "../resolve/effective.js";
 import { scorerValidation, type ValidationStatus } from "./agreement.js";
-import { buildEvidence, targetApplies } from "./evidence.js";
+import { openCode, type JudgeCode } from "./code.js";
+import { buildEvidence, doneBy, targetApplies } from "./evidence.js";
+import {
+  chooseJudge,
+  type ChosenJudge,
+  type JudgeCandidate,
+} from "./judge-model.js";
 import {
   judgePrompt,
   noteJudgeSession,
@@ -21,6 +33,7 @@ import {
   judgeWorker,
   labelScore,
   MeasureError,
+  SCORER_SYSTEM_PROMPT,
   type EffectiveScorer,
   type JudgeWorkerInput,
 } from "./scorers.js";
@@ -41,16 +54,15 @@ export interface ScoreTaskOptions {
   force?: boolean;
   /** Harness type that a scorer's `model` selects. Default `claude-code`. */
   defaultHarnessType?: string;
+  /** The models that may judge for a scorer that names none; the one that did the work always may. */
+  judges?: readonly JudgeCandidate[];
+  /** `owner/name` -> local checkout: where the commits are once a task's worktree is removed. */
+  checkouts?: Readonly<Record<string, string>>;
   /** Who asked for the score, for the events that record it. */
   actor?: Actor | undefined;
 }
 
-type ScoreStatus =
-  | "scored"
-  | "failed"
-  | "not-sampled"
-  | "already-scored"
-  | "no-model";
+type ScoreStatus = "scored" | "failed" | "not-sampled" | "already-scored";
 
 export interface ScoreResult {
   scorer: string;
@@ -62,6 +74,10 @@ export interface ScoreResult {
   passingScore: number;
   passed?: boolean;
   reason?: string;
+  /** Who judged, and how far from the model that did the work; absent when a score does not say. */
+  judge?: { adapter: string; model: string; independence: ReviewIndependence };
+  /** Whether the judge was given the change and the code; absent when a score does not say. */
+  code?: ScoredCode;
   /** Recorded with the score: false until the scorer has an agreement record that passes. */
   validated: boolean;
   validation: ValidationStatus;
@@ -128,33 +144,13 @@ export async function scoreTask(
       }
       const p = earlierScore(events, scorer, target);
       if (p !== undefined && !options.force) {
-        results.push({
-          ...base,
-          target,
-          status: "already-scored",
-          label: p.label,
-          score: p.score,
-          passed: p.passed,
-          reason: p.reason,
-          validated: p.validated,
-        });
-        continue;
-      }
-      if (scorer.model === undefined) {
-        results.push({
-          ...base,
-          target,
-          status: "no-model",
-          reason:
-            "no judge model: set `model` on the scorer or `scorerDefaults.model` in factory.yaml",
-        });
+        results.push({ ...base, ...asScored(p), target });
         continue;
       }
       results.push(
         await judgeTarget({
           options,
           scorer,
-          model: scorer.model,
           target,
           harnessType,
           base,
@@ -165,12 +161,25 @@ export async function scoreTask(
   return results;
 }
 
+/** What an earlier score says, as a result. */
+function asScored(e: EventOf<"score.recorded">) {
+  const { label, score, passed, reason, validated } = e.payload;
+  const { independence, code } = e.payload;
+  const { adapter, model } = e;
+  const status = "already-scored" as const;
+  const out: Pick<ScoreResult, "judge" | "code"> = {};
+  if (independence && adapter !== undefined && model !== undefined)
+    out.judge = { adapter, model, independence };
+  if (code !== undefined) out.code = code;
+  return { status, label, score, passed, reason, validated, ...out };
+}
+
 /** The latest score of this scorer and target under the scorer's current rubric. */
 function earlierScore(
   events: readonly OfsEvent[],
   scorer: EffectiveScorer,
   target: ScoreTarget,
-): PayloadMap["score.recorded"] | undefined {
+): EventOf<"score.recorded"> | undefined {
   const earlier = events.findLast(
     (e) =>
       e.type === "score.recorded" &&
@@ -179,26 +188,70 @@ function earlierScore(
       e.payload.target.kind === target.kind &&
       e.payload.target.name === target.name,
   );
-  return earlier?.type === "score.recorded" ? earlier.payload : undefined;
+  return earlier?.type === "score.recorded" ? earlier : undefined;
 }
 
-async function judgeTarget(input: {
+/** The judge of one target: the model the scorer names, else the most independent the machine has. */
+function judgeOf(
+  { factory, store, taskId, judges = [] }: ScoreTaskOptions,
+  scorer: EffectiveScorer,
+  target: ScoreTarget,
+  harnessType: string,
+): ChosenJudge {
+  // Where no agent took a turn in the target, the factory's own worker stands for who did the work.
+  const worker =
+    factory.workers[target.kind === "worker" ? (target.name ?? "") : ""] ??
+    factory.workers[factory.foreman];
+  const { type: adapter = harnessType, model = "" } = worker?.harness ?? {};
+  return chooseJudge({
+    named:
+      scorer.model === undefined
+        ? undefined
+        : { adapter: harnessType, model: scorer.model },
+    candidates: judges,
+    doneBy: doneBy(factory, store.events(taskId), target) ?? { adapter, model },
+  });
+}
+
+interface Judging {
   options: ScoreTaskOptions;
   scorer: EffectiveScorer;
-  /** The scorer's judge model. */
-  model: string;
   target: ScoreTarget;
   harnessType: string;
   base: Omit<ScoreResult, "target" | "status">;
-}): Promise<ScoreResult> {
+}
+
+/** Judges one target with a copy of the task's code, which is removed whatever the judge does. */
+async function judgeTarget(input: Judging): Promise<ScoreResult> {
+  const { store, taskId, checkouts = {} } = input.options;
+  const events = store.events(taskId);
+  const code = await openCode(
+    { paths: store.paths, taskId, events, checkouts },
+    join(store.paths.dir, "judge"),
+  );
+  try {
+    return await judgeWith(input, code);
+  } finally {
+    code.remove();
+  }
+}
+
+async function judgeWith(
+  input: Judging,
+  code: JudgeCode,
+): Promise<ScoreResult> {
   const { options, scorer, target, base } = input;
   const { store, taskId } = options;
   const task = store.getTask(taskId);
   if (!task) throw new MeasureError(`no task ${taskId}`);
+  const chosen = judgeOf(options, scorer, target, input.harnessType);
+  const { adapter, model, independence, reasoningLevel } = chosen;
   const workerInput: JudgeWorkerInput = {
     id: `scorer:${scorer.slug}`,
-    model: input.model,
-    harnessType: input.harnessType,
+    model,
+    harnessType: adapter,
+    reasoningLevel,
+    prompt: SCORER_SYSTEM_PROMPT,
     secrets: scorer.secrets,
     mcpServers: scorer.mcpServers,
   };
@@ -210,12 +263,13 @@ async function judgeTarget(input: {
     store,
     task,
     target,
+    change: code.text,
   });
   const context = {
     runId: `${taskId}/score`,
     worker: worker.id,
-    adapter: worker.harness.type,
-    model: worker.harness.model,
+    adapter,
+    model,
   };
   const id = { scorer: scorer.name, slug: scorer.slug };
   const { actor } = options;
@@ -234,6 +288,7 @@ async function judgeTarget(input: {
     labels: scorer.labels.map((l) => l.value),
     maxAttempts: scorer.maxAttempts,
     scratchDir: join(store.paths.dir, "judge"),
+    cwd: code.cwd,
     onTurnStarted: noteJudgeTurnStarted(store, { taskId, sessionKey, context }),
     onSession: noteJudgeSession(store, { taskId, sessionKey, context }),
     onLost: (lost) => recordJudgement(store, { ...judged, outcome: lost }),
@@ -260,6 +315,8 @@ async function judgeTarget(input: {
       reason: outcome.verdict.reason,
       validated: base.validated,
       rubricDigest: scorer.rubricDigest,
+      independence,
+      code: code.scored,
     },
   });
   return {
@@ -270,5 +327,7 @@ async function judgeTarget(input: {
     score,
     passed,
     reason: outcome.verdict.reason,
+    judge: { adapter, model, independence },
+    code: code.scored,
   };
 }

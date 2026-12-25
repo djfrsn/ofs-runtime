@@ -9,6 +9,7 @@
  *
  * Definitions: docs/measure.md (scorers, validation, benchmarks) and docs/ui.md ("Measure").
  */
+import { JUDGE_READS } from "../measure/judge-reads.js";
 import type { NumbersEvent } from "./facts.js";
 import { fieldsOf, finiteOf, mappingOf, textOf } from "./payload.js";
 
@@ -32,6 +33,10 @@ interface ScoreVerdict {
   /** The judge's reason, in its own words. Shown as text. */
   reason: string;
   at: string;
+  /** How far the judge's model was from the one that did the work; absent when not recorded. */
+  independence?: string;
+  /** Whether the judge was given the code, and why not; absent when not recorded. */
+  code?: { given: boolean; reason?: string };
 }
 
 /** One scorer of one factory: how often its judge passed, and its latest verdicts. */
@@ -61,6 +66,22 @@ export function emptyScorerTally(slug: string): ScorerTally {
   return { slug, name: slug, verdicts: 0, passed: 0, passRate: null, last: [] };
 }
 
+/** What a score says of its judge, of the fields it has. */
+function judgeFacts(
+  p: ReturnType<typeof fieldsOf>,
+): Pick<ScoreVerdict, "independence" | "code"> {
+  const out: Pick<ScoreVerdict, "independence" | "code"> = {};
+  const independence = textOf(p["independence"]);
+  if (independence !== undefined) out.independence = independence;
+  const code = fieldsOf(p["code"]);
+  const given = code["given"];
+  if (given !== true && given !== false) return out;
+  out.code = { given };
+  const reason = textOf(code["reason"]);
+  if (reason !== undefined) out.code.reason = reason;
+  return out;
+}
+
 /** Folds one event into the tallies, keyed by scorer slug. Events must come in log order. */
 export function foldScore(
   tallies: Map<string, ScorerTally>,
@@ -87,6 +108,7 @@ export function foldScore(
     passed: p["passed"] === true,
     reason: textOf(p["reason"]) ?? "",
     at: event.time,
+    ...judgeFacts(p),
   });
   if (tally.last.length > LAST_VERDICTS) tally.last.length = LAST_VERDICTS;
   tallies.set(slug, tally);
@@ -123,6 +145,8 @@ export interface AgreementNumbers {
   validated: boolean;
   /** The rubric the judge labels behind the record were made under. */
   rubricDigest?: string;
+  /** Which version of what a judge reads those labels were made on; absent before it was recorded. */
+  judgeReads?: number;
 }
 
 /** Reads a stored agreement record. Undefined when the file held nothing that reads as one. */
@@ -144,6 +168,8 @@ export function readAgreementNumbers(
   if (at !== undefined) out.computedAt = at;
   const digest = textOf(r["rubricDigest"]);
   if (digest !== undefined) out.rubricDigest = digest;
+  const reads = finiteOf(r["judgeReads"]);
+  if (reads !== undefined) out.judgeReads = reads;
   return out;
 }
 
@@ -173,6 +199,9 @@ const percent = (value: number | null): string =>
  * the rubric the person labelled, so it leaves the scorer unvalidated. Only a scorer with **no**
  * verdict in the log at all is judged on the record alone: there is nothing then for the record to
  * disagree with.
+ *
+ * A record made when the judge read something else (`src/measure/judge-reads.ts`) validates nothing
+ * either, also when the latest verdict is as old as the record.
  */
 export function scorerState(
   record: AgreementNumbers | undefined,
@@ -190,6 +219,13 @@ export function scorerState(
       validated: false,
       reason:
         "the agreement record does not say which rubric it was computed under: score again and label again",
+    };
+  }
+  if (record.judgeReads !== JUDGE_READS) {
+    return {
+      validated: false,
+      reason:
+        "what the judge reads changed since the agreement record: score again and label again",
     };
   }
   if (verdicts.verdicts > 0 && verdicts.rubricDigest === undefined) {

@@ -1,4 +1,5 @@
 /** The work of `ofs score`; `src/cli/commands/score.ts` declares the command. */
+import type { ReviewIndependence } from "../../exec/events.js";
 import {
   computeAgreement,
   findScorer,
@@ -35,6 +36,26 @@ export interface ScoreAgreementFlags {
   json?: boolean;
 }
 
+/** The judge's model against the one that did the work, in words. */
+const JUDGED_BY = {
+  "different-family": "another company's model than the one that did the work",
+  "different-model":
+    "another model of the same company as the one that did the work",
+  "same-model-new-session": "the same model that did the work",
+} satisfies Record<ReviewIndependence, string>;
+
+/** Who judged, and whether the code was there to read; nothing for a score that does not say. */
+function judgeLines({ judge, code }: ScoreResult): string {
+  const lines: string[] = [];
+  if (judge !== undefined)
+    lines.push(
+      `judge: ${judge.adapter}/${judge.model}, ${JUDGED_BY[judge.independence]}`,
+    );
+  if (code?.given === false)
+    lines.push(`the code was not read: ${code.reason}`);
+  return lines.map((line) => `\n  ${line}`).join("");
+}
+
 const pct = (v: number | null): string =>
   v === null ? "n/a" : `${Math.round(v * 100)}%`;
 
@@ -48,12 +69,11 @@ function scoreLine(r: ScoreResult): string {
         r.status === "already-scored"
           ? " (already scored under this rubric; --force to score again)"
           : "";
-      return `${head}: ${r.label} (score ${r.score}, ${r.passed ? "pass" : "fail"}, passing score ${r.passingScore}) [${marker}]${again}${r.reason ? `\n  reason: ${r.reason}` : ""}`;
+      return `${head}: ${r.label} (score ${r.score}, ${r.passed ? "pass" : "fail"}, passing score ${r.passingScore}) [${marker}]${again}${r.reason ? `\n  reason: ${r.reason}` : ""}${judgeLines(r)}`;
     }
     case "not-sampled":
       return `${head}: not sampled (${r.reason ?? ""})`;
     case "failed":
-    case "no-model":
       return `${head}: no score: ${r.reason ?? ""}`;
   }
 }
@@ -137,7 +157,9 @@ export async function scoreAction(
           taskId,
           driver,
           actor: f.actor,
+          checkouts: f.checkouts,
         };
+        if (f.judges !== undefined) scoring.judges = f.judges;
         if (opts.scorer !== undefined) scoring.scorer = opts.scorer;
         if (opts.ignoreSampling) scoring.ignoreSampling = true;
         if (opts.force) scoring.force = true;
@@ -151,11 +173,7 @@ export async function scoreAction(
           io.stdout(`${label}:\n`);
           for (const r of results) io.stdout(`${scoreLine(r)}\n`);
         }
-        setExitCode(
-          results.some((r) => r.status === "failed" || r.status === "no-model")
-            ? 1
-            : 0,
-        );
+        setExitCode(results.some((r) => r.status === "failed") ? 1 : 0);
       } finally {
         await driver.close();
       }

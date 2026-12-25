@@ -2,6 +2,7 @@ import type { AgentDriver, EffectiveFactory } from "../model/types.js";
 import type { Actor } from "../exec/actor.js";
 import type { CommandEnvRule } from "../exec/command-env.js";
 import type { Store } from "../exec/store.js";
+import type { JudgeCandidate } from "./judge-model.js";
 
 /**
  * What `ofs score` and `ofs bench` need from the runtime assembly (machine config, registry, the
@@ -24,6 +25,8 @@ export interface MeasureFactory {
   checkouts: Readonly<Record<string, string>>;
   /** Harness type that `model: <id>` selects. Default `claude-code`. */
   defaultHarnessType?: string;
+  /** The models this machine has set up for its roles: one judges for a scorer that names none. */
+  judges?: readonly JudgeCandidate[];
   /** The runtime's environment: it decides `$OFS_HOME`. Commands never get it whole. */
   env?: NodeJS.ProcessEnv;
   /**
