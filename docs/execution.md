@@ -1121,6 +1121,24 @@ completed turn, which is all of them for a session that has had none
 (decision 265). A re-ask after a failed check therefore carries no document
 again.
 
+**The files.** The text does not show a drawing, so a stage's agents can also open the
+document itself. Before each turn of a stage, a re-ask included, the runtime puts the newest
+version of every document of the task into `documents/` of
+[the task's scratch folder](#the-scratch-folder-of-a-task), under its name in the task
+(`src/documents/copies.ts`), and where the prompt gives a document's text it names that file
+(D-document-files-1). A task without documents gets no such folder.
+
+- They are **copies**. What an agent writes to one changes no document of the task, and
+  the next turn of a stage finds the document's own content again. A file that holds it already is
+  left alone, and so are other files in the folder. To change a document a stage attaches a new
+  version (`x-ofs.documents`). A runner that is killed while it writes a copy can leave its draft
+  there, a file named `.<document>.<random id>`; the next turn does not need it (D-document-files-3).
+- **No link is followed.** A link at `documents` or at a document's name is removed and a copy
+  put in its place. A file at `documents` or a folder at a document's name stays, and the
+  document is not written (D-document-files-2).
+- **A document that cannot be written stops no turn.** `document.not_written` says which and why
+  ([events.md](events.md#documents)), and a prompt that gives its text names no file for it.
+
 ### Running a command again later
 
 A command stage can ask to be run again instead of ending the stage. A **wait**
@@ -2506,6 +2524,8 @@ removed it.
   so a later stage, a later round and a retry find what an earlier turn left.
   [`ofs clean`](cli.md#ofs-clean-task----finished---force---json) removes it with the task's last
   worktree, and keeps it while a worktree is kept. A benchmark trial's goes with the trial's worktree.
+- **What the runtime puts there.** Copies of the task's documents, in `documents/`
+  ([above](#documents-of-a-task)); nothing for a task without any.
 - **What it holds is not the task's work.** It is in no worktree, so nothing in it is committed, and
   the guard by result does not look at it.
 - **Its size** has no limit. `ofs show` says what one task's folder holds, and `ofs doctor` what they

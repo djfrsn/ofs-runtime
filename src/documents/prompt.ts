@@ -29,6 +29,8 @@ export interface PromptDocument {
   by: DocumentSource;
   /** The text a reader sees. */
   text: string;
+  /** The path of its copy in the task's scratch folder (`copies.ts`), when it is there. */
+  file?: string | undefined;
 }
 
 const HEADING = "## Documents attached to this task";
@@ -95,7 +97,7 @@ export function documentsPromptSection(
     lines.push(
       `### ${document.title}`,
       "",
-      `Name \`${document.name}\`, version ${document.version}, ${KIND_WORDS[document.kind]}, attached by ${by(document.by)}.`,
+      `Name \`${document.name}\`, version ${document.version}, ${KIND_WORDS[document.kind]}, attached by ${by(document.by)}.${document.file === undefined ? "" : ` The file itself: \`${document.file}\`.`}`,
       "",
       body,
       "",
@@ -124,12 +126,13 @@ function textOf(store: Store, version: DocumentVersion): string {
 
 /**
  * The section for the next prompt of one conversation: the documents of
- * `documentsForSession`, each with its text.
+ * `documentsForSession`, each with its text and the path of its copy in `files`, by name.
  */
 export function sessionDocumentsSection(
   store: Store,
   taskId: string,
   sessionKey: string,
+  files: ReadonlyMap<string, string> = new Map(),
 ): string {
   const versions = sessionDocuments(store, taskId, sessionKey);
   return documentsPromptSection(
@@ -141,6 +144,7 @@ export function sessionDocumentsSection(
       version: version.version,
       by: version.by,
       text: textOf(store, version),
+      file: files.get(version.name),
     })),
   );
 }

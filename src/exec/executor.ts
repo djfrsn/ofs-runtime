@@ -23,7 +23,8 @@ import {
   documentsProblem,
   type DocumentCandidate,
 } from "../documents/attach.js";
-import { sessionDocumentsSection, withDocuments } from "../documents/prompt.js";
+import { documentsForTurn } from "../documents/copies.js";
+import { withDocuments } from "../documents/prompt.js";
 import { collectStageDocuments } from "../documents/stage.js";
 import { noteActor, type Actor } from "./actor.js";
 import { buildCommandEnv, type CommandEnvRule } from "./command-env.js";
@@ -512,7 +513,11 @@ interface TurnAsk {
   deliver?: boolean;
   /** A read-only stage's turn (`x-ofs.readOnly`): it may not change files (docs/execution.md). */
   readOnly?: boolean;
+  /** Written to the log with `turn.started`: what the runtime could not prepare for the turn. */
+  notes?: NewEvent[];
 }
+
+const notesOf = (ask: TurnAsk): NewEvent[] => ask.notes ?? [];
 
 /** A turn's result, its transcript row and events, and what the guard undid (docs/execution.md). */
 interface AskedTurn {
@@ -2361,14 +2366,11 @@ export class Executor {
     );
     const sessionKey = this.stageKey(rs.task.id, stage, phase.visit, settings);
     // The task's documents are material of the task, like its request: carried by the first
-    // prompt of a session, and once more when one was attached while the session was open.
-    const documents = sessionDocumentsSection(
-      this.store,
-      rs.task.id,
-      sessionKey,
-    );
+    // prompt of a session, and once more when one was attached while the session was open. Their
+    // copies in the scratch folder are put right before every turn, whatever its prompt carries.
+    const documents = this.turnDocuments(rs, sessionKey, phase.visit, ctx);
     const prompt = phase.followUp
-      ? withDocuments(this.store.readText(phase.followUp), documents)
+      ? withDocuments(this.store.readText(phase.followUp), documents.section)
       : stagePrompt({
           request: rs.task.request,
           repair: phase.repair ? this.store.readText(phase.repair) : undefined,
@@ -2380,7 +2382,7 @@ export class Executor {
           ),
           outputSchema: settings.outputSchema,
           requestable,
-          documents,
+          documents: documents.section,
           criteria: storedCriteriaSection(this.store, rs.task.id),
           decisions: this.decisionsPrompt(rs.task.id, settings),
         }) +
@@ -2405,6 +2407,7 @@ export class Executor {
       review: settings.review !== undefined,
       deliver: settings.deliver !== undefined,
       readOnly: settings.readOnly === true,
+      notes: documents.notes,
     });
     const refused = { phase, stage, settings, events: asked.events };
     const reject = (reason: string): Commit | Promise<Commit> =>
@@ -4024,6 +4027,18 @@ export class Executor {
   // Turns
   // -------------------------------------------------------------------------
 
+  /** The task's documents for a stage's next turn: the files its agent can open and the prompt's section. */
+  private turnDocuments(
+    rs: RunState,
+    sessionKey: string,
+    visit: number,
+    context: EventContext,
+  ) {
+    const turn = { taskId: rs.task.id, sessionKey, visit };
+    const { scratch } = rs.workspace;
+    return documentsForTurn(this.store, turn, scratch, context);
+  }
+
   /** The request of one turn, as the driver gets it. */
   private turnRequest(
     rs: RunState,
@@ -4093,7 +4108,7 @@ export class Executor {
       visit: meta.visit,
     };
     const trees = await guardBefore(guard, guarded);
-    // The only event written before its step ends, in its own transaction: without it a turn of
+    // Written before the step ends, in a transaction of its own: without it a turn of
     // twenty minutes leaves no trace until it returns (docs/events.md).
     const started: PayloadMap["turn.started"] = defined({
       kind,
@@ -4106,7 +4121,7 @@ export class Executor {
     });
     const appended = this.store.append(
       rs.task.id,
-      [newEvent("turn.started", started)],
+      [newEvent("turn.started", started), ...notesOf(asking)],
       context,
     );
     // The turn is recorded while it runs, so that `ofs show <task> --times` made in another

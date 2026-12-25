@@ -51,6 +51,15 @@ interface DocumentRefusedPayload {
   reason: string;
 }
 
+/** A document whose copy for the task's agents could not be written (`document.not_written`). */
+interface DocumentNotWrittenPayload {
+  visit: number;
+  /** The document's name in the task. */
+  name: string;
+  /** What the system said. */
+  reason: string;
+}
+
 /** The events of a task's documents (docs/execution.md): a spec, a design or a mock-up. */
 export interface DocumentPayloadMap {
   /** One document attached, by the person who started the task or by a stage; text in a blob. */
@@ -59,6 +68,8 @@ export interface DocumentPayloadMap {
   "document.not_found": DocumentNotFoundPayload;
   /** A file a command stage listed broke a rule: left out, the task goes on (1026). */
   "document.refused": DocumentRefusedPayload;
+  /** A document has no copy of its own content in the scratch folder; the turn goes on without. */
+  "document.not_written": DocumentNotWrittenPayload;
 }
 
 /** Largest text one document may hold. */

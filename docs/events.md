@@ -29,7 +29,7 @@ document: there every new section would meet the next one.
   `turn.completed` among them, come together at its end. The exceptions are:
 
   - `turn.started`, appended on its own before the turn the step waits for (see
-    below);
+    below), with a `document.not_written` for each document its agent has no file of;
 
   - `session.configured`, appended on its own as the turn's session
     is opened, loaded or found with a changed level;
@@ -455,6 +455,7 @@ text, and the event holds what the list needs. No cache table is written from th
 | `document.attached` | `name` (unique in the task), `title` (the HTML `<title>`, the first Markdown heading, or the name), `kind` (`html` / `markdown` / `text`), `size` (bytes of the text), `sha256` (the blob is `blobs/<sha256>`), `version` (1, then 2, 3, … for the same name), `by` (`{ kind: "person" }` or `{ kind: "stage", stage, visit }`) | one per document: with `task.created` for `ofs run --attach` and the MCP tool `start_task`, or in the step that ends a stage with `x-ofs.documents`, after its commit and before `stage.ended` |
 | `document.not_found` | `visit`, `paths` (the entries of `x-ofs.documents` that were not there, as the stage wrote them) | a stage completed and a file it listed was not there. Not an error: the stage may have had nothing to write (decision 263) |
 | `document.refused` | `visit`, `path` (the entry of `x-ofs.documents`, as the stage wrote it), `reason` (the rule it broke, in a sentence) | one per file a **command stage** listed that could not be attached: too large, of another kind, outside the folder, unreadable, or over the total of the task. The stage ends and the task goes on (1026); on a stage an agent works the same file fails the attempt, and `output.rejected` says why |
+| `document.not_written` | `visit`, `name` (the document's, in the task), `reason` (what went wrong) | one per document whose copy could not be put into the task's scratch folder before a turn of a stage ([execution.md](execution.md#documents-of-a-task)). Appended with that turn's `turn.started`; the turn runs without the file, and a turn that is asked again says it again if it is still so |
 
 | Type | Whose [`actor`](#who-caused-an-event) |
 | --- | --- |

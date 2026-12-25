@@ -97,8 +97,8 @@ one `…PayloadMap`, and its name in that join.
 What belongs to the event goes beside the others of its area too, so that changes to different areas
 merge without meeting:
 
-- its words on the page of a task: an entry in `app/src/pages/task/event-words-flow.ts` or
-  `event-words-work.ts`, next to the area's other entries;
+- its words on the page of a task: an entry in `app/src/pages/task/event-words-flow.ts`,
+  `event-words-work.ts` or `event-words-document.ts`, next to the area's other entries;
 - the test of those words: `app/src/pages/task/event-words-<area>.test.ts`, a new file when the area
   has none. Do not add the event to the made-up visit of `seed-visit-events.ts` for that: the tests
   of the page read its rows;

@@ -15,7 +15,6 @@ import {
   plural,
   quiet,
   shortCommit,
-  sizeText,
   str,
   text,
   textRef,
@@ -297,36 +296,6 @@ export const SAYS_WORK = {
       "warning",
       { fail: "Closing steps were not started" },
       ...quiet(list(p["steps"]).map(String).join(", "), str(p["reason"])),
-    ),
-  "document.attached": (p) =>
-    plain(
-      "file",
-      "Document ",
-      { code: str(p["name"]) ?? "" },
-      " attached",
-      ...quiet(
-        num(p["version"]) === undefined
-          ? undefined
-          : `version ${num(p["version"])}`,
-        str(p["kind"]),
-        num(p["size"]) === undefined
-          ? undefined
-          : sizeText(num(p["size"]) ?? 0),
-      ),
-    ),
-  "document.not_found": (p) =>
-    plain(
-      "file",
-      "Listed as a document and not there",
-      ...quiet(list(p["paths"]).map(String).join(", ")),
-    ),
-  "document.refused": (p) =>
-    failed(
-      "warning",
-      { fail: "Document not attached" },
-      " ",
-      { code: str(p["path"]) ?? "" },
-      ...quiet(str(p["reason"])),
     ),
   "deliver.started": (p) =>
     plain(
