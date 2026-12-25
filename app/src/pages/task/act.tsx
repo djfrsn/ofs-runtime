@@ -101,10 +101,12 @@ export function useTaskAct(
   const giving = useMutation({
     mutationFn: (act: Given) =>
       sendTaskAct({ ask, send, client }, task.id, act),
-    onSuccess: ({ runnerAlive }, given) => {
-      const { act } = given;
+    // Named at the click: the page may show another task when the server answers.
+    onMutate: (given) =>
+      taskDraft(task, given.act, given.act === "say" ? given.to : undefined),
+    onSuccess: ({ runnerAlive }, { act }, draft) => {
       // Here and not in `taken`: that one is not called when the page has gone on meanwhile.
-      clearDraft(taskDraft(task, act, act === "say" ? given.to : undefined));
+      clearDraft(draft);
       // A task that goes on needs a runner; one that was ended or settled does not.
       if (!runnerAlive && (act === "retry" || act === "accept"))
         toast({

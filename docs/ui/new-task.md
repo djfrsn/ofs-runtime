@@ -133,5 +133,6 @@ clearDraft(`gate:${factory}:${gate}:note`);
   for a token or a key has it. **Never a file**: `RequestFiles` keeps nothing.
 
 The fields that have it: the four of New task; on a task's page the message to a worker, the note of a
-gate's answer, the reason of a cancel, the note of a retry and of **Mark resolved**; and the note in the Inbox.
+gate's answer, the reason of a cancel, the note of a retry and of **Mark resolved**; the note in the Inbox; and the note of a retry from a row of the
+Dashboard, which is the one of the task's page.
 The workbench has a state for it in its sections `field` and `composer`.

@@ -4,7 +4,12 @@ import type { TaskData } from "./reads.ts";
 
 /** Of the words that go with a command for the task; those of a message are for one worker. */
 export const taskDraft = (
-  { id, factory }: Pick<TaskData, "id" | "factory">,
+  {
+    id,
+    factory,
+  }: Pick<TaskData, "id"> & {
+    readonly factory: Pick<TaskData["factory"], "id">;
+  },
   act: TaskCommand["act"],
   worker?: string,
 ) =>

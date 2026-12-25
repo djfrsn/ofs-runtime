@@ -52,7 +52,7 @@ and stops an agent's ordinary work is a defect (see [Rules for a change](#rules-
 
 The control room keeps the unsent text of its forms (a request, a message, a note) in the browser's
 local storage until it is sent, emptied, or 30 days old (which is looked at when such a form is next
-opened); nothing of it leaves the browser before the person sends it. A password field cannot be kept
+opened), and at most 50 such texts; nothing of it leaves the browser before the person sends it. A password field cannot be kept
 this way, and no field for a credential is.
 
 ## Who is trusted, and how far

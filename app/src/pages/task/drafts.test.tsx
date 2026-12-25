@@ -23,8 +23,11 @@ afterEach(() => {
 
 const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-/** The page of a state, on a server that has a second task `t-other1`, like `t-run1` in all but its id. */
-async function open(state: string) {
+/**
+ * The page of a state, on a server that has a second task `t-other1`, like `t-run1` in all but its
+ * id. What is sent waits for `until`.
+ */
+async function open(state: string, until: Promise<void> = Promise.resolve()) {
   const server = seededServer(`task/${state}`);
   if (server === undefined) throw new Error(`no state ${state}`);
   const ask = async (path: string) => {
@@ -35,7 +38,11 @@ async function open(state: string) {
     const text = (await answer.text()).replaceAll("t-run1", "t-other1");
     return new Response(text, { status: answer.status });
   };
-  render(<Shell services={{ ...server.services, ask }} />);
+  const send: typeof server.services.send = async (...sent) => {
+    await until;
+    return server.services.send(...sent);
+  };
+  render(<Shell services={{ ...server.services, ask, send }} />);
   // The page's own code is loaded in real time, which no fake timer passes.
   await act(() => import("./task.tsx"));
   await pass();
@@ -119,4 +126,34 @@ test("a message half written on one task is not in the box of another, and is th
   expect(message().value).toBe("");
   await go("t-run1");
   expect(message().value).toBe("of the first task");
+});
+
+test("a cancel the server takes while another task is shown clears its own reason, not the other's", async () => {
+  const waiting: (() => void)[] = [];
+  const answered = new Promise<void>((go) => void waiting.push(go));
+  const addresses = await open("running-delegate-given", answered);
+  const first = addresses.current();
+  const go = async (id: string) => {
+    act(() => addresses.go(first.replace("t-run1", id)));
+    await pass();
+  };
+  const reason = async (text: string) => {
+    fireEvent.click(named("Cancel task"));
+    await pass();
+    writeIn(/^Reason/, text);
+    await pass();
+  };
+  await go("t-other1");
+  await reason("of the other");
+  fireEvent.click(inDialog(/^Not now/));
+  await go("t-run1");
+  await reason("it repeats t-run2");
+  fireEvent.click(inDialog(/^Cancel task/));
+  await go("t-other1");
+  expect(localStorage).toHaveLength(2);
+  for (const answer of waiting) answer();
+  await pass();
+  expect(Object.keys(localStorage)).toEqual([
+    "ofs-app-draft:task:storefront-00000001:t-other1:cancel",
+  ]);
 });
