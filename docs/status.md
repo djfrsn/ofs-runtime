@@ -155,8 +155,8 @@ tasks, one trial each: not a ranking.
 
 | Milestone | Eval | Result |
 | --- | --- | --- |
-| M6b Control room | The fixture home; unit tests of every number; HTTP tests of the server; tests in a real browser; the maintainer's own use on real tasks; a walk by a first-time user (`test/ui`, `test/numbers`, `test/browser`, [`dogfood.md`](dogfood.md)) | **Passed, with limits.** 190 deterministic tests and 59 browser tests. Real use on twelve tasks; a first-time walk answered 8 of 8 questions. Every gate in the record was answered by the foreman agent, none by a person. |
-| M6c Improve | Deterministic tests of signals, patterns, the loosening check and the proposal run with the fake agent; the report on a real log; one real proposal (`test/improve`, [`dogfood.md`](dogfood.md)) | **Passed mechanically; the one real proposal was weak.** 85 deterministic tests. The report found the two patterns a person had already seen, after three faults were fixed. One proposal (0.28 USD) kept to the rules and overstates what the log shows; it is not merged. |
+| M6b Control room | The fixture home; unit tests of every number; HTTP tests of the server; tests in a real browser; the maintainer's own use on real tasks; a walk by a first-time user (`test/ui`, `test/numbers`, `test/browser`, [the dogfood record](history/dogfood-2026-12.md#2026-12-17-the-first-record)) | **Passed, with limits.** 190 deterministic tests and 59 browser tests. Real use on twelve tasks; a first-time walk answered 8 of 8 questions. Every gate in the record was answered by the foreman agent, none by a person. |
+| M6c Improve | Deterministic tests of signals, patterns, the loosening check and the proposal run with the fake agent; the report on a real log; one real proposal (`test/improve`, [the dogfood record](history/dogfood-2026-12.md#the-improvement-loop-on-this-log)) | **Passed mechanically; the one real proposal was weak.** 85 deterministic tests. The report found the two patterns a person had already seen, after three faults were fixed. One proposal (0.28 USD) kept to the rules and overstates what the log shows; it is not merged. |
 
 **M6b in detail.**
 
@@ -216,7 +216,7 @@ tasks, one trial each: not a ranking.
 
 ## v0.2.2: command stages, the quality gate, the rebuilt page, Windows in CI
 
-The first patch of the path from a ticket to a pull request ([`roadmap.md`](roadmap.md), patch
+The first patch of the path from a ticket to a pull request ([the plan](history/roadmap-2026-12.md#022-command-stages-and-edges-decided-by-output), patch
 0.2.2), and everything else `main` took in after `v0.2.1`.
 
 | Part | Eval | Result |
@@ -242,7 +242,7 @@ The first patch of the path from a ticket to a pull request ([`roadmap.md`](road
 
 **Real use.** Five more tasks on this repository through its own factory, on 2026-12-19: four
 completed and one failed at the visit limit with two small findings left and was merged by hand;
-157.04 USD reported ([`dogfood.md`](dogfood.md)). Every gate was answered by the foreman agent on
+157.04 USD reported ([the dogfood record](history/dogfood-2026-12.md#later-tasks-2026-12-19)). Every gate was answered by the foreman agent on
 the owner's standing instruction, none by a person.
 
 **Not run for 0.2.2.**
@@ -254,7 +254,7 @@ the owner's standing instruction, none by a person.
 
 ## v0.2.3: waits and end steps, two guards, attached documents, turns that may not write
 
-The second patch of the path from a ticket to a pull request ([`roadmap.md`](roadmap.md), patch
+The second patch of the path from a ticket to a pull request ([the plan](history/roadmap-2026-12.md#023-waits-retries-and-finally), patch
 0.2.3), and what `main` took in beside it.
 
 | Part | Eval | Result |
@@ -275,7 +275,7 @@ The second patch of the path from a ticket to a pull request ([`roadmap.md`](roa
 
 **Real use.** Two more tasks on this repository through its own factory, on 2026-12-19: both
 failed at the visit limit with one to three small findings left and were merged by hand; 316.85
-USD reported ([`dogfood.md`](dogfood.md)). Both ran before the review was told where it stands.
+USD reported ([the dogfood record](history/dogfood-2026-12.md)). Both ran before the review was told where it stands.
 
 **Not run for 0.2.3.**
 
@@ -287,7 +287,7 @@ USD reported ([`dogfood.md`](dogfood.md)). Both ran before the review was told w
 
 ## v0.2.4: delivery by the runtime
 
-The third patch of the path from a ticket to a pull request ([`roadmap.md`](roadmap.md), patch
+The third patch of the path from a ticket to a pull request ([the plan](history/roadmap-2026-12.md#024-delivery-by-the-runtime), patch
 0.2.4; [`delivery.md`](delivery.md)). It was built as three tasks on this repository's own
 factory.
 
@@ -307,7 +307,7 @@ factory.
 
 **Real use.** Four tasks on this repository through its own factory, on 2026-12-19: three ended
 at the gate after one or two reviews and one failed at the limit of four visits and was merged by
-hand; 273.07 USD reported ([`dogfood.md`](dogfood.md)). The three real deliveries ran on a
+hand; 273.07 USD reported ([the dogfood record](history/dogfood-2026-12.md)). The three real deliveries ran on a
 scratch home with the implementer on `gpt-6.1-terra` and the reviewer on Sonnet.
 
 **Not run for 0.2.4.**
@@ -321,7 +321,7 @@ scratch home with the implementer on `gpt-6.1-terra` and the reviewer on Sonnet.
 
 ## v0.2.5: the review loop, identities, and what a pull request carries
 
-The fourth patch of the path from a ticket to a pull request ([`roadmap.md`](roadmap.md), patch
+The fourth patch of the path from a ticket to a pull request ([the plan](history/roadmap-2026-12.md#025-the-review-loop-and-the-validation-level), patch
 0.2.5). Five parts, each with deterministic tests in CI on Linux and Windows: named GitHub
 identities; this repository's own factory delivering a pull request, with a `ship` gate that
 decides against the base from the task's log; a factory's review posted on the pull request; the
@@ -333,7 +333,7 @@ one quiet machine: `ofs --version` 26 ms, `ofs tasks` 108 ms), a cancel from ano
 that stops the work in flight, and TypeScript 7.1.
 
 How it was built, what it cost and what went wrong on the way is in
-[`dogfood.md`](dogfood.md): the work of several tasks was taken by hand from their worktrees.
+[the dogfood record](history/dogfood-2026-12.md#025-and-the-tasks-beside-it-twelve-tasks-and-four-hours-lost-to-a-loop): the work of several tasks was taken by hand from their worktrees.
 
 **Not run for 0.2.5:** this repository's own factory has not delivered a pull request to this
 repository; no task has run under `ofs start` with a real agent since the cancel change; the
@@ -343,7 +343,7 @@ under them.
 
 ### One real run of each GitHub feature, before the tag
 
-Patch 0.2.5 ([`roadmap.md`](roadmap.md)) was built with deterministic tests only. On 2026-12-20
+Patch 0.2.5 ([the plan](history/roadmap-2026-12.md#025-the-review-loop-and-the-validation-level)) was built with deterministic tests only. On 2026-12-20
 (UTC) each of its four GitHub features was run once for real, on `main` at `f988caa`, against a
 private scratch repository with no branch protection and no ruleset. Every task ran on a scratch
 home, on copies of the example factories pointed at that repository, with `node --test` as the
@@ -413,7 +413,7 @@ Two patches of the roadmap in one tag; 0.2.6 has no tag of its own.
   every turn in the record; a faster CI in four jobs; `docs/principles.md`.
 
 **Real runs.** Six tasks went through this repository's factory under the new review and were
-approved and merged ([`dogfood.md`](dogfood.md), batches 3 to 5), one of them after its target
+approved and merged ([the dogfood record](history/dogfood-2026-12.md#batches-3-to-5-six-tasks-under-the-review-against-criteria-2026-12-21), batches 3 to 5), one of them after its target
 moved twice.
 
 **Not run for 0.2.7:** no poll trigger has polled for real; the runtime's own conflict path in
@@ -424,7 +424,7 @@ on six, all of this repository.
 ## v0.2.8: setup steps, models newer than the agent, and a factory fed by its issues
 
 Work of 2026-12-21 and 22, after `v0.2.7`. The record of the runs is in
-[`dogfood.md`](dogfood.md).
+[the history](history/dogfood-2026-12.md).
 
 - **Setup steps.** `blueprint.x-ofs.setup` lists commands the runtime runs once per task, after
   the worktree is made and before the first stage; a step that fails ends the task with the
@@ -454,7 +454,7 @@ one item; the delivery sync's own conflict path, as before.
 
 ## v0.3.0: a control room that acts, a factory that lands its own work, and plugins
 
-Work of 2026-12-22 to 24, after `v0.2.8`. The record of the runs is in [`dogfood.md`](dogfood.md).
+Work of 2026-12-22 to 24, after `v0.2.8`. The record of the runs is in [the history](history/dogfood-2026-12.md).
 
 - **The new control room.** `ofs ui` serves it, and `ofs start --serve` serves it beside the
   runner. It answers gates, starts, cancels and retries tasks, writes to a running worker and
@@ -514,5 +514,5 @@ any real-model run on Linux or Windows.
 See "Known limits" in the [README](../README.md), and [`roadmap.md`](roadmap.md) for everything
 known to be missing, weak or unverified, with a proposed order. In short: local execution only; no
 network policy, hooks or secret injection for agents (factories that declare them are rejected);
-only poll triggers are fired; pull requests on GitHub only; on Windows only the deterministic
+only schedules are fired, as a poll or as the start of one task; pull requests on GitHub only; on Windows only the deterministic
 tests have run (CI).

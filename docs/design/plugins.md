@@ -1,6 +1,6 @@
 # OFS runtime plugins and post-delivery outcomes
 
-**Status: proposed; the first part is built.** Version 0.1 of 2026-12-19, with the sections "Direction", "Other approaches" and "Speed" added on 2026-12-21. Built is what [`../plugins.md`](../plugins.md) describes: install from a folder or a tarball, link, enable, disable, uninstall, doctor, the SDK, and the operations `initialize`, `register` and `shutdown`. Where the two differ, that document says what the code does. Every other command, contract and screen below is a proposal. The interface is version 0: it will change while the project's own features are built on it.
+**Status: the first version is built; the rest is proposed.** Version 0.1 of 2026-12-19, with the sections "Direction", "Other approaches" and "Speed" added on 2026-12-21. Built is what [`../plugins.md`](../plugins.md) describes: install from a folder or a tarball, link, enable, disable, uninstall, doctor, the SDK, settings and credentials, deliveries of the published events, jobs, records, views, measures and signals. Where the two differ, that document says what the code does. Every other command, contract and screen below is a proposal. The interface is version 0: it will change while the project's own features are built on it.
 
 **Goal.** Install a private plugin on a work machine and have its logic, metrics, task history and improvement evidence appear in the stock OFS runtime. Develop the shared runtime on a personal machine using public fixtures. Neither machine needs the other's plugins, credentials or data.
 

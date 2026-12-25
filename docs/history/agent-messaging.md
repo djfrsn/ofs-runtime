@@ -1,5 +1,11 @@
 # Agent messaging: a design proposal
 
+> **History.** A proposal of 2026-12-18 that the owner decided against, moved here from
+> `docs/design/` on 2026-12-25 as it stood. It describes the code after `v0.2.1`. What was built
+> of the narrower idea, a person who writes to a running worker, is in
+> [`execution.md`](../execution.md#a-persons-message-to-a-running-task); what is left of it is in the
+> [roadmap](../roadmap.md).
+
 **Status: not planned.** The owner read this proposal and decided against messages between
 agents for now, design A included. What is taken from it is narrower: a thread per agent run that
 a person writes into, in the [roadmap](../roadmap.md) under "follow-ups". The findings about the

@@ -1,6 +1,6 @@
 # Results of the proof (slice 0)
 
-What slice 0 of [the plan](ui-transition.md) found: which libraries run under the control room's
+What slice 0 of [the plan of the rebuild](../history/ui-transition.md) found: which libraries run under the control room's
 Content-Security-Policy, what each needed for that, what the new server costs in memory, and how
 large the built page is. The proof page is now at `/workbench/proof` of `ofs ui`; its tests
 are in `test/browser/next/proof.test.ts`. In the tables `ofs ui --next` is what `ofs ui` starts now,

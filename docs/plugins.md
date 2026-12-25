@@ -170,11 +170,12 @@ shows how a plugin keeps a state, though its process ends after a delivery and r
   that is `failed` and not resolved, say that the task waits (`wait.gate`, `wait.failed`).
   `gate.answered` and every other `task.ended` say that it does not (`wait.done`). A later wait of
   the same task takes the same record.
-- **One view**, `example.notifier/waiting`, a page of its own. The host keeps its declaration and does
-  not take a body. The body it is meant to have, a table of what waits, oldest first, with the
-  minutes it has waited, is made by a function of the example that its tests hold against the
-  [contribution contract](design/contributions.md) and that nothing else calls. Until the host shows
-  views, `ofs plugin records example.notifier --factory <f>` lists the records, newest first and
+- **One view**, `example.notifier/waiting`, a page of its own. The example declares it and sends no
+  body, so no page shows it, though the host takes one ([below](#what-a-plugin-may-answer)). The body
+  it is meant to have, a table of what waits, oldest first, with the minutes it has waited, is made by
+  a function of the example that its tests hold against the
+  [contribution contract](design/contributions.md) and that nothing else calls. In its place
+  `ofs plugin records example.notifier --factory <f>` lists the records, newest first and
   without how long. It stops at 50, done ones included, and then says which `--limit` shows them all,
   the longest wait among them.
 

@@ -1,5 +1,5 @@
 /**
- * The control room's server (`ofs ui`, `ofs start --serve`), on Hono (docs/design/ui-transition.md):
+ * The control room's server (`ofs ui`, `ofs start --serve`), on Hono (docs/ui.md, "Security model"):
  *
  * - It listens on loopback only (`loopback.ts`), unless it is given one other address or name and
  *   an access that is not the open one (`network.ts`, which refuses anything else).

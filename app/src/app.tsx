@@ -1,5 +1,5 @@
 /**
- * The proof page (`/workbench/proof`, slice 0 of docs/design/ui-transition.md): each library the new
+ * The proof page (`/workbench/proof`, docs/design/proof-results.md): each library the new
  * control room is to be built on, used once under the server's policy. Its colours and type are the
  * design's tokens; it is no part of the control room, which is `shell/shell.tsx`.
  */

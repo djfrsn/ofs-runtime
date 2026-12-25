@@ -34,7 +34,7 @@ const LABELS = [
   { value: "person", score: 0 },
 ];
 
-/** The policy of the roadmap's example, without the fact that needs a proof plan. */
+/** The policy of the example in docs/autonomy.md, without the fact that needs a proof plan. */
 export const AUTONOMY: JsonObject = {
   mode: "shadow",
   require: ["checks-passed-first-run", "review-approved", "no-rework"],

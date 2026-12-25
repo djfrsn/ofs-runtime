@@ -5,7 +5,7 @@
  *
  * The factory is copied and its commands are changed in the copy: the checkpoint and delivery gate
  * become cheap commands, and the setup, which installs dependencies, runs nothing. The checkpoint does what an agent of this repository could do to steer the
- * `ship` gate (E6, docs/roadmap.md): it commits the work itself and moves
+ * `ship` gate (docs/execution.md, `OFS_TASK_BASE`): it commits the work itself and moves
  * `refs/remotes/origin/HEAD` in the task's worktree to that commit, so a gate that read
  * `git merge-base HEAD origin/HEAD` would see an empty diff and never open. The gate reads
  * `OFS_TASK_BASE` instead — the base the runtime's own log holds — and opens.

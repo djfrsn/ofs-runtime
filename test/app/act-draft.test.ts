@@ -1,6 +1,6 @@
 /**
- * Drafting and publishing a factory file from the control room (docs/ui.md, "Acting from the
- * page"; docs/design/ui-transition.md, section 11.10). Every repository here is a scratch one
+ * Drafting and publishing a factory file from the control room (docs/ui.md, "A factory file
+ * drafted on the page"). Every repository here is a scratch one
  * whose remote is a bare repository in a temporary folder, and `gh` is the tests' fake: nothing
  * is pushed anywhere else, and no pull request is opened anywhere.
  */

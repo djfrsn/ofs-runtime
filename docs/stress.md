@@ -166,7 +166,7 @@ depend on the speed of the machine. Lower them when the workflow has shown a wee
 
 | Guarantee | Measured | Limit | Why this limit |
 | --- | --- | --- | --- |
-| `start-time` | 41 to 44 ms | 250 ms | Before the entry was bundled it was 336 ms ([`quality.md`](quality.md)); this must be seen |
+| `start-time` | 41 to 44 ms | 250 ms | Before the entry was bundled it was 336 ms ([measured then](history/quality-2026-12.md)); this must be seen |
 | `list-start-time` | 142 to 173 ms | 700 ms | 684 ms was the median when every command loaded every module |
 | `task-time` | 1.1 to 1.3 s | 5 s | Ten processes started one after another, on slower cores |
 | `idle-memory` | 164 to 165 MB | 260 MB | Half as much again |

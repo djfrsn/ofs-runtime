@@ -10,7 +10,7 @@ const CELL_CHARS = 100;
 
 const DONE = "wait.done";
 
-/** What the plugin declares. The host takes these four fields and no body yet. */
+/** What the plugin declares. The body is a record of its own, which this example does not send. */
 export const VIEW = {
   id: "example.notifier/waiting",
   attach: "page",

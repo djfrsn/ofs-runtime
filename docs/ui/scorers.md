@@ -10,7 +10,7 @@ reads `GET /api/measure?factory=<id>`, and changes one thing: a person's labels,
 not of the board's ninety days, and say so; from a server that gives no weeks they are of all time
 and say that. From top to bottom:
 
-- The head: the title, what the page is, and **New scorer** (off).
+- The head: the title, what the page is, and **New scorer**, which leads to [the form](#a-new-scorer).
 - The filters with their funnel, and the range, drawn off.
 - Four numbers, each with an "i" that says what it counts: **Overall pass rate**, **Tasks
   evaluated**, **Lowest pass rate** with its scorer, and **Validated**, how many of the scorers are.
@@ -72,7 +72,6 @@ Drawn switched off, with "Not built yet":
 
 | Control | Where | Why |
 | --- | --- | --- |
-| **New scorer** | The head | The control room writes no file; the board's page for it is not built |
 | **Repo**, **Automation**, **Worker**, the range | Over the numbers | The read has one factory, no filter and twelve weeks |
 | **Open scorers/ in editor**, **Open in editor** | The foot of the list; a scorer; its file | The page opens nothing on the reader's machine |
 | **All-time scorer cost**, **Daily cost** | A scorer | The cost of an observer's turns is not summed by scorer |

@@ -8,7 +8,7 @@ import type { OpenStorage } from "../theme/mode.ts";
 
 const KEY = "ofs-app-rail";
 
-/** In pixels; docs/design/ui-transition.md, question 9. */
+/** In pixels; docs/design/language.md, "The frame". */
 const NARROW = 1100;
 
 function remembered(open: OpenStorage): boolean {

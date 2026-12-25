@@ -12,7 +12,7 @@ else of the delivery is an agent's: the agents' permission policy denies `git pu
 `gh pr` (and `glab mr`) subcommand that opens or changes a pull request, `gh api` with a writing
 method and every `gh stack` subcommand included, while reading one stays allowed ([`harness.md`](harness.md)); a test says so.
 
-This is patch 0.2.4 ([`roadmap.md`](roadmap.md)). It delivers **one repository per task**, writes
+This is patch 0.2.4 ([its plan](history/roadmap-2026-12.md#024-delivery-by-the-runtime)). It delivers **one repository per task**, writes
 the description of decision 251 (the ticket, the approach, the key functions and the test plan
 built from the log), and puts the pull request of a task that was started on top of another task
 into a stack with its parents' ([below](#a-task-on-top-of-another-task)). Patch 0.2.5 adds the
@@ -61,8 +61,8 @@ blueprint:
 - beside `x-ofs.outputSchema` (`x-ofs/deliver-with-output-schema`): the runtime sets the outputs
   of a delivering stage,
 - in a factory whose task workspace holds several repositories
-  (`x-ofs/deliver-several-repositories`): this part delivers one repository per task, and the
-  part of 0.2.4 that builds stacks delivers a change that spans several.
+  (`x-ofs/deliver-several-repositories`): a delivery is of one repository. A
+  change that spans several is not delivered ([the roadmap](roadmap.md#named-in-a-released-patch-and-not-built)).
 
 **The stage's outputs** are the runtime's, as a review stage's are (decision 301):
 
@@ -260,8 +260,7 @@ declares for it and whether that source answers, and prints no token
 - **Never forced.** A push the remote refuses as not fast-forward fails the stage's attempt with a
   message that says the remote moved and names the branch. Take the remote's commits into the
   branch (`git fetch` and merge) and let the stage run again. The force push with lease at a gate
-  of decision 234 is left for the part of 0.2.4 that needs it; this part never forces a push and
-  has no option to.
+  of decision 234 is not built: the runtime never forces a push and has no option to.
 - Hooks of the checkout do not run (`core.hooksPath` points at nothing, `--no-verify`), and git
   never asks for a password (`GIT_TERMINAL_PROMPT=0`).
 
@@ -574,7 +573,7 @@ Nothing is taken back, the stage's attempt does not fail, and the next delivery 
 names again.
 
 **What is not known.** GitHub's feature is a public preview; the route was tried by hand once,
-on 2026-12-19 ([roadmap.md](roadmap.md)), and by one real delivery the day after. Three things
+on 2026-12-19 ([the plan of 0.2.5](history/roadmap-2026-12.md#025-the-review-loop-and-the-validation-level)), and by one real delivery the day after. Three things
 are open:
 
 - **How GitHub shows the HTML**: whether a script in it would run, which styles survive, and what a
@@ -722,10 +721,10 @@ id whichever name was typed.
   is its own change, not its parent's.
 - **A parent that has not been delivered yet** (no `deliver.pull_request` in its log) is allowed:
   the child works on the parent's branch as it is now.
-- **What a child does not get: later commits of the parent.** Its branch is cut once, when its
-  workspace is prepared. A commit the parent makes after that is not in the child, and the
-  runtime does not fetch, rebase or merge it in — taking a target's commits in by a merge is
-  patch 0.2.6.
+- **Later commits of the parent** are not in the child while it works: its branch is cut once, when
+  its workspace is prepared. With `x-ofs.deliver.sync` the child's delivery merges the parent's
+  branch in while the parent's pull request is open
+  ([below](#syncing-with-the-target-branch)); without it nothing takes them in. Nothing is rebased.
 
 **Refused** as a usage error (exit 2, an error result for `start_task`), before the task exists,
 each with its own message:
@@ -2391,7 +2390,7 @@ landing. Its worktree stays until a later run of the same task makes one again.
   into the reverted task's branch would delete the work, because the target holds its revert: the
   branch must first undo the revert.
 - **Starting a task for a flaky check.** The result names the check and the jobs, and that is all.
-- Two real red commits were mended ([dogfood.md](dogfood.md#landing-on-its-own-check)), the second
+- Two real red commits were mended ([the record](history/dogfood-2026-12.md#landing-on-its-own-check-the-trials-and-the-cost)), the second
   with a proven revert. A check of the revert beside the rerun has run against local repositories
   and a fake forge only.
 - **The watch sees only checks that ran on the target's commit.** Where changes land with

@@ -1,5 +1,5 @@
 /**
- * Text an agent wrote, as Markdown (docs/design/ui-transition.md, 11.2): no raw HTML, no image,
+ * Text an agent wrote, as Markdown (docs/ui.md, "Text an agent wrote"): no raw HTML, no image,
  * and only an `http:` or `https:` address becomes a link, which opens in a new tab and shows its
  * address.
  */

@@ -3,7 +3,7 @@
  * one side, and on the other the file it writes, what the runtime says of the factory with it, and
  * the way to publish it. The draft is kept in this browser. Publishing is the runtime's: one commit
  * of the one file on a branch of its own, pushed, with a pull request; it never merges and never
- * touches the person's working copy (docs/design/ui-transition.md, section 11.10).
+ * touches the person's working copy (docs/ui.md, "A factory file drafted on the page").
  */
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";

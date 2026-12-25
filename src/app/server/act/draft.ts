@@ -1,5 +1,5 @@
 /**
- * A factory file drafted on the page (docs/design/ui-transition.md, section 11.10): the body of
+ * A factory file drafted on the page (docs/ui.md, "A factory file drafted on the page"): the body of
  * `POST /api/act/draft/check` and of `POST /api/act/draft/publish` is the fields of a new scorer.
  * The file is built here from them, at the one path the format gives it, by the builder the page
  * previews with; no request names a path or carries a file. A check validates a copy of the

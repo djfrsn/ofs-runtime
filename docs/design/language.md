@@ -6,7 +6,7 @@ The sections on tokens and components are filled in by the tasks that build them
 tasks updates this document in the same change.
 
 The design itself is a canvas kept outside this repository; this document states only what
-[`ui-transition.md`](ui-transition.md) already records of it, and rules decided here.
+[the plan of the rebuild](../history/ui-transition.md) recorded of it, and rules decided here.
 
 ## Character
 
@@ -75,7 +75,21 @@ Every name begins with `--ofs-`. The roles:
 
 A theme sets colours only. It cannot change layout, type or spacing, so no theme can break a
 page and no page can break a theme. [`cli.md`](../cli.md) says what a person's own theme file may
-hold; section 7 of [`ui-transition.md`](ui-transition.md) says how themes are tested.
+hold: the server refuses a declaration that is not a known colour token with an opaque colour, so a
+theme file carries no other CSS into the page.
+
+**How themes are tested**, so that a theme costs no run of the browser suite:
+
+- **Contrast, for every built-in theme in light and in dark, with no browser**: every pair of
+  `pairs.ts` is computed (`app/src/styles/tokens.test.ts` for the default,
+  `app/src/styles/tokens/themes/themes.test.ts` for the others, which also holds that the series of a
+  chart and the states are told apart). That is why a colour token is opaque: a wash or an overlay is
+  a token of its own with a solid value, and its contrast can be computed.
+- **The workbench in a browser, in the default theme, in light and in dark.** axe measures contrast
+  as drawn, so it catches a pair that is missing from the list; the list is then extended.
+- **A colour defect found on a page is fixed together with a case on the workbench** that would have
+  caught it.
+- The contrast of a person's own theme file is not checked.
 
 ## Motion
 
@@ -343,7 +357,8 @@ bar, and the page area under it.
 - **A page that cannot be loaded** is its title, one sentence that says what happened, and one button,
   "Reload" (`CannotLoad` of `page-missing.tsx`): no badge, no command, and nothing a person would
   have to do to the server.
-- **It only reads.** Where a person would act, it shows the command (`ofs start`).
+- **It acts in one thing**: the pill of the runner starts and stops it. For the rest, and for a reader
+  who may not, it shows the command (`ofs start`).
 
 **The pages of a factory are one list**, `navigation()` in
 [`navigation.ts`](../../app/src/shell/navigation.ts), in the order of the design. An item has an id,
@@ -351,18 +366,18 @@ a label, an icon and, where something waits there, a count, which is `99+` over 
 an address is not built yet. A page of the runtime is a line of `OWN_PAGES`, its id in `PAGES` of
 `address.ts`, a line of the list in `navigation.ts`, and an icon in the kit. A plugin's view that
 attaches to `page` is an item before Factory definition, by id, from `pluginPages` of the shell's
-services, with a mark that says which plugin it is from; nothing fills that list until the
-plugin host serves views. What the sidebar says of each factory is put together in
+services, with a mark that says which plugin it is from; the pages that the factory's plugins gave are added
+to that list (`usePluginPages`). What the sidebar says of each factory is put together in
 [`groups.ts`](../../app/src/shell/groups.ts).
 
 **The data of the frame** is read through one module, [`reads.ts`](../../app/src/data/reads.ts),
 which knows the addresses of the API it reads; a page has its own reads, built on the same `Ask`. Two
 things are asked for elsewhere: the live stream, opened in `main.tsx`, and the colours of a theme, read in
 `theme/theme.ts`. A query names in `meta.follows` the changes that make it stale, each a factory and a
-kind. A message of the live stream marks `tasks`, `task:<id>`, `gates`, `proposals` or `polls`
+kind. A message of the live stream marks `tasks`, `task:<id>`, `gates`, `proposals`, `polls` or `plugins`
 (`live.ts`), and a connection that came back or a factory that became readable marks everything (`stale.ts`).
 The first reads of a page wait for the stream to begin, so they are made once (`firstReads`). A
-query may also follow `plugin:<id>`, but no message names a plugin yet, so only what marks everything
+query may also follow `plugin:<id>`, but no message names one plugin, so only what marks everything
 refreshes it. No event tells that a runner died or a proposal was made, so the runner is also asked
 for every 30 seconds and the proposals every minute. The frame's own reads are `/api/frame` (the
 version, who is here, the tasks that changed last), `/api/frame/proposals` (how many proposals of
@@ -456,7 +471,8 @@ it: these are files every page reads, and two branches that change one must merg
 **What a page must not touch**: the frame (`app/src/shell/`), the shared reads (`app/src/data/`),
 another page's folder, and the files above that find the pages. It uses the kit and writes no size
 and no colour of its own; what the kit lacks is added to the kit, with its state on the workbench. It
-sends no request but a GET. Its id, its label and its icon are already in the navigation.
+reads with a GET, and what it changes goes through the acting routes alone
+([Acting from the page](../ui.md#acting-from-the-page)). Its id, its label and its icon are already in the navigation.
 
 ## Behaviour
 

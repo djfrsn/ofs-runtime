@@ -8,7 +8,7 @@
  * Only on the forge (`CI` is set there), where a runner has one run of the suite to itself. On a
  * machine that runs several tasks' suites at once, tests that each start `git` and `node` beside
  * each other ran out of their time: the check of a task failed 9 times of 18 on such tests in the
- * hour after they began to, against 6 of 130 before (docs/dogfood.md, 2026-12-24).
+ * hour after they began to, against 6 of 130 before (docs/history/dogfood-2026-12.md).
  */
 export const BESIDE = {
   concurrent: process.platform !== "win32" && Boolean(process.env["CI"]),

@@ -1,6 +1,6 @@
 /**
  * What the runtime tells the agent of a delivering stage: what each output is for, in the words
- * of the roadmap entry the owner set (decision 251). Added to the stage's own prompt, as the
+ * the owner set (decision 251). Added to the stage's own prompt, as the
  * proof section is, so a factory does not have to write it and every delivering stage says the
  * same thing.
  */

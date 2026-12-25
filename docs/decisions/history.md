@@ -1,0 +1,3 @@
+| D-history-1 | `docs/roadmap.md` was copied whole to `docs/history/roadmap-2026-12.md` before the built parts left it. | Its items refer to each other by name (E1, O3, 0.2.5), and so do the decisions and the code. In one piece every such name still leads to its text. |
+| D-history-2 | `docs/design/ui-transition.md` stays as a short note that says where each section went. | Rows of the decisions name the plan by that path, and those rows are not rewritten. |
+| D-history-3 | A passage that was corrected or cut, and is in no moved plan or record, is word for word in `docs/history/replaced-2026-12.md`. | Correcting a sentence in place would lose it, and a remark beside each would put the history back among the instructions. |

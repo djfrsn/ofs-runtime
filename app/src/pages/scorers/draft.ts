@@ -1,6 +1,6 @@
 /**
  * A new scorer as its form has it: what the person typed, the draft that is sent, the file it
- * builds, and where the draft is kept (docs/design/ui-transition.md, section 11.10). The draft
+ * builds, and where the draft is kept (docs/ui.md, "A factory file drafted on the page"). The draft
  * lives in this browser alone until it is published: the form's fields in the browser's storage,
  * by factory. Nothing of it is on the server, and no checkout is touched by writing it.
  */

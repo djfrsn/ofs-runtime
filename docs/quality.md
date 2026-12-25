@@ -10,8 +10,8 @@ A person runs it locally. This factory runs it after each implementation turn, a
 after clean installs on what a landing is about to push. Its delivery runs a quick check in between,
 `npm run check:delivery` ([delivery.md](delivery.md#this-factorys-delivery-check)).
 CI runs its parts side by side on pull requests and merge groups ([What CI runs](#what-ci-runs)). During implementation, use focused tests
-and leave `npm run checkpoint` to the factory. See [Verification](verification.md) for the policy,
-measurements and adoption guide. Once dependencies are installed, the gate needs no model,
+and leave `npm run checkpoint` to the factory. See [Verification](verification.md) for the policy
+and the adoption guide. Once dependencies are installed, the gate needs no model,
 network or sign-in.
 
 ### What CI runs
@@ -236,27 +236,9 @@ itself with three queued tasks. **No time fails it**, only a command that does n
 of a pull request may rest on it. `guarantees.yaml` holds its medians to a wide limit
 once a day ([`stress.md`](stress.md)).
 
-Measured with that script on macOS (Node 24.18.1), 9 runs each, the two builds one after the
-other so that both saw the same machine. It was **not a quiet machine**: the load average was
-about 54 (it is shared with other work), and a bare `node -e 0` took 25 ms (min) / 28 ms (median)
-in the "before" run and 31 / 34 ms in the "after" run — that is the floor any `ofs` run starts
-from. The same measurement before and after the change:
-
-| Command | Modules before | Modules after | Before, min / median | After, min / median |
-| --- | --- | --- | --- | --- |
-| `ofs --version` | 708 | 1 | 285 / 336 ms | 38 / 42 ms |
-| `ofs --help` | 708 | 1 | 282 / 311 ms | 38 / 44 ms |
-| `ofs tasks` (a home with 3 tasks) | 708 | 273 | 335 / 684 ms | 225 / 243 ms |
-
-The target for `ofs --version` is under 100 ms and it is met, at 42 ms, 8 ms over a bare
-`node -e 0`. **The target for `ofs tasks` is under 150 ms and it is missed by about 93 ms**
-(243 ms median, 225 ms min; the shortfall is the same under either statistic). What it still
-loads: 273 modules, of which 169 are zod and yaml, which `registry/config.ts` reads
-`$OFS_HOME/config.yaml` with — every command does that. The rest is the read path of the runtime
-(the state stores, the task records, the registry) and the runtime assembly without the executor
-and without the validator, neither of which a command that only reads loads any more
-(373). Bringing it under the target means reading the machine config without a schema
-library, which is a change of its own and not one this change made.
+The target is under 100 ms for `ofs --version` and under 150 ms for `ofs tasks`. When it was measured,
+[before and after the CLI became one file](history/quality-2026-12.md#how-long-a-command-takes-to-start),
+the first was met and the second was not.
 
 ## What the runtime costs per task
 
@@ -270,26 +252,10 @@ changes one document, so the `ship` gate stays shut and the task ends by itself.
 nothing**, and no test asserts a time (385). It does not run on Windows (its fake `gh` is a
 shell script).
 
-For a real verification [measurement](verification.md#cost-of-seven-changes), build a trusted
+For a real verification [measurement](history/verification-2026-12-20.md#cost-of-seven-changes), build a trusted
 committed checkout and run `npm run task-overhead -- --verify`. It clones HEAD, uses the real
 factory checks and two scripted review kickbacks, and can contact the npm registry. The forge
 and agent stay local. A failed check or an unexpected sequence fails the benchmark.
-
-Historical measurement before moving the gate, with one stand-in check on macOS (Node 24.18.1), 3 runs, load average about 1.4:
-
-```text
-  step                           times  median of the time before its commit
-  edge                               4      37 ms
-  stage.started                      4      57 ms
-  turn                               1       1 ms
-  stage.ended                        4     264 ms
-  gate.evaluated                     1      32 ms
-  task.completed                     1       1 ms
-  (after the last step)              1       0 ms
-  the task, first to last event  min    387 ms  median    388 ms  max    399 ms
-  the stand-in check             min     21 ms  median     22 ms  max     23 ms
-  the task without the check     min    364 ms  median    367 ms  max    377 ms
-```
 
 ## Pins: a count that may only fall
 
@@ -376,17 +342,12 @@ malformed or another suite's fails the step, so that dropping the reporter does 
 budget off.
 
 **Ten runs ask for a fix, not one.** An issue starts a paid task, and one run says as much of its
-runners as of the tests. On 2026-12-24, over 23 runs of main with nearly the same tests, `gate-linux` took 1,003 to 1,377 s
-against its pin of 1,206 and was over it in 7 of them, while the median of all 23 was 1,117 s.
-`gate-windows` took 2,338 to 3,582 s against 3,262 over 22 runs, was over in 6, and its median was
-2,876 s. Two commits that differ in two test files measured 1,114 and 1,294 s. Several issues and
-paid tasks came from a slow set of machines. So `ask` decides like this, for a suite's total and
+runners as of the tests ([the runs that showed it](history/quality-2026-12.md#why-ten-runs-ask-for-a-fix-and-not-one)).
+So `ask` decides like this, for a suite's total and
 for each file alike (`quality/time-median.ts`, 1158):
 
 - **The median of ten runs of main** is held against the pin: the present run and the nine newest
-  finished ones whose report can be read, among the last 30 runs. Asked after each run of the two
-  series above, this opens no issue; with every figure half as high again it opens one at the
-  tenth run.
+  finished ones whose report can be read, among the last 30 runs.
 - **Only runs younger than the last closed issue of the same subject count**, so that a fix is not
   judged by the runs before it. The subject is this suite's total, or this file in any suite, and a
   run is as old as its creation on the forge. With fewer than ten that count no issue is opened,
@@ -401,103 +362,27 @@ for each file alike (`quality/time-median.ts`, 1158):
   issues cannot be listed, nothing is opened and the next run on main asks again. The step
   succeeds either way.
 
-The earlier reports are the artifacts of those runs, fetched at the same time. That took 2.4 to 3.1 s
-for each suite from one Mac on 2026-12-24, and the summary of each run on main says what it took there.
+The earlier reports are the artifacts of those runs, fetched at the same time; the summary of each run
+on main says how long that took.
 Reading them is given up after 45 seconds, because the job has a ceiling of two minutes.
 
 The price: a suite that really grows gets its issue about five runs later than before, and
 after its issue is closed the same suite, or the same file, is not asked for again until ten more
 runs are in. The warning on each run is there from the first.
 
-The pins as they were set on 2026-12-23, from the last ten successful runs on main (13:14 to
-20:26 UTC) and a margin over the highest of the ten:
+**How a pin is set.** From the last ten successful runs on main (five, where a job is new). A ceiling
+is the highest of them plus a quarter, rounded up to a minute, and on Windows plus a half; a suite's
+`fileSeconds` and `totalSeconds` are the highest plus the same margin. The margin is what the
+runners' spread asks for, not a round number: the same file can take four seconds in one Windows run
+and 45 in the next, which is why a suite has one cap for any file and not a pin per file. So the
+budget does not catch a suite that grows by a tenth. It catches one that grows by half, names the
+files, and the ceiling stops the rest. The runs behind the numbers are in
+[the history](history/quality-2026-12.md#the-time-pins-2026-12-24).
 
-| Job | Highest of ten | Ceiling | Its test step, highest | Step ceiling |
-| --- | ---: | ---: | ---: | ---: |
-| `test` | 489 s | 11 min | 456 s | 10 min |
-| `browser-tests` | 1,369 s | 29 min | 1,320 s | 28 min |
-| `windows-tests` (each shard) | 703 s | 18 min | 573 s | 15 min |
-| `test-windows` | 5 s | 1 min | | |
-
-| Suite | Longest file, highest of ten | `fileSeconds` | Files added up, highest of ten | `totalSeconds` | Margin |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `gate-linux` | 25.2 s | 32 | 965 s | 1,206 | 25% |
-| `gate-windows` | 118.7 s | 179 | 2,174 s | 3,262 | 50% |
-| `browser` | 287.5 s | 360 | 1,281 s | 1,602 | 25% |
-
-The gate as it is since 2026-12-24, in parts ([What CI runs](#what-ci-runs)), from five
-complete runs of the pull request that made the change (all green). From the first job created
-to the later of the two required checks: 283, 296, 300, 303 and 328 s, against a median of 802 s (602 to
-910) over the 25 runs before it.
-
-| Job | Highest of five | Ceiling | Its test step, highest | Step ceiling |
-| --- | ---: | ---: | ---: | ---: |
-| `linux-checks` | 203 s | 5 min | | |
-| `linux-tests` (each runner) | 182 s | 5 min | 149 s | 4 min |
-| `linux-report` | 27 s | 2 min | | |
-| `test` | 4 s | 11 min, as it was | | |
-| `windows-checks` | 272 s | 7 min | | |
-| `windows-tests` (each runner) | 278 s | 18 min, as it was | 200 s | 15 min, as it was |
-| `windows-report` | 27 s | 2 min | | |
-| `test-windows` | 3 s | 1 min, as it was | | |
-
-The new ceilings are the highest of the five plus the margin, rounded up to a minute, and one
-minute more for the `linux-tests` job; the
-two report jobs have the 2 minutes of `test-browser`, which does the same work. No pin rose. The
-old ones are now loose and fall by the file's rule once five runs on main exist: `test` to 1
-minute (it runs one step), `windows-tests` to about 7 minutes with 5 for its test step.
-
-| Suite | Longest file, the runs | `fileSeconds` | Files added up, the runs | `totalSeconds` |
-| --- | ---: | ---: | ---: | ---: |
-| `gate-linux` | 25.5 to 26.8 s | 32, as it was | 923, 1,024, 1,056, 1,113 and 1,157 s | 1,206, as it was |
-| `gate-windows` | 73.8 to 99.4 s | 179, as it was | 2,464, 2,554, 2,565, 2,604 and 2,858 s | 3,262, as it was |
-
-**The Windows total means more than it did.** 3,262 s was held against each of two runners' halves, which
-added up to between 2,828 and 3,548 s in the six runs measured before the change. It is now held
-against the whole suite. The suite fits because the temp folder made its files faster: four
-runs had a fifth to spare and one an eighth, where the pin's margin was a half. A slow set of
-runners can put one run over, which is a warning and no issue. After five runs on main `fileSeconds` for Windows can
-fall from 179 to about 150. **The Linux total has no room.** It was 1,157 s in one of these runs, 96% of its pin, and
-between 674 and 1,106 s in the six runs measured before the change. Between the lowest and
-the highest of these runs the same files took a fifth longer across the board, which is the
-runner and not a file; five runs do not say whether running on three runners adds to it. When the
-median of ten runs is over the pin, the answer is a faster file, not the pin:
-`test/quality/clock.test.ts` and `test/runtime/cli-binary-agent.test.ts` are the two longest.
-
-The browser suite as it is since 2026-12-24, on four runners, from five runs of the whole suite
-started together on the branch that made the change (20 runners, none failed):
-
-| Job | Highest of five | Ceiling | Its test step, highest | Step ceiling |
-| --- | ---: | ---: | ---: | ---: |
-| `browser-tests` (each runner) | 618 s | 29 min, as it was | 490 s | 28 min, as it was |
-| `test-browser` | 19 s | 2 min | | |
-
-| Suite | Longest file, highest of five | `fileSeconds` | Files added up, lowest and highest of five | `totalSeconds` |
-| --- | ---: | ---: | ---: | ---: |
-| `browser` | 156.6 s | 196 | 1,363 s and 1,582 s | 1,602 (not lowered) |
-
-The ceilings of a runner were left: they are set from ten runs on main, which this job does not
-have yet. By the rule above they would be 13 minutes for the job and 11 for its test step. The
-total was not lowered either: the five runs differ by 16% for the same files (one runner's step
-took 306 to 490 seconds), and the highest plus a quarter is over the pin, which does not rise.
-After those five, 230 visits were taken out of the suite (what two files read of every section
-at rest is read on the visit a third already made): two runs after that added up to 1,334 and
-1,497 s. Lower the total from five reports of main.
-
-It went over the pin the same day (1,717 s over 66 files). 316 visits that opened a page's state a
-second time, in dark, were then taken out: the state is loaded once and read in both schemes. The
-three files that read every section load them in one page (566, 567). Each of
-the 20 files run alone on one Mac, before and after: 782 s and 587 s added up. That is not a
-measurement of CI's runners, so no pin was lowered from it.
-
-A ceiling is the highest of the ten plus a quarter, rounded up to a minute, and on Windows plus a
-half. The margin is what the runners' spread asks for, not a round number. Over 40 successful runs of
-that day, each run was held against the highest of the ten before it: on Linux no run was more
-than 1.09 times that for the files added up and 1.14 for the longest file, in the browser suite
-1.16 and 1.18, and on Windows 1.27 and 1.28. A quarter covers the first two; Windows gets a half.
-The same file can take four seconds in one Windows run and 45 in the next, which is why a suite
-has one cap for any file and not a pin per file. So the budget does not catch a suite that grows
-by a tenth. It catches one that grows by half, names the files, and the ceiling stops the rest.
+**Loose today:** the ceilings of `test`, `windows-tests` and `browser-tests` are those of the days before the
+suites were spread over runners. They fall once five runs on main (ten for `browser-tests`) are read.
+**The Linux total has no room**: when its median is over the pin, the answer is a faster file, not the
+pin.
 
 **Reading a warning.** The step prints each file over `fileSeconds`, slowest first, and the total
 when it is over `totalSeconds`. A file over its cap is that file's work. A total that is over with
@@ -511,8 +396,8 @@ the median of ten runs is over, makes something faster or moves what it covers d
 not raise the pin.
 
 - A permutation of formatting or of a view's state belongs in a component test of `app/`,
-  not in a browser test: see the performance study in
-  [Verification](verification.md#performance-study). The browser keeps focus, layout, the
+  not in a browser test: see the
+  [performance study](history/verification-2026-12-20.md#performance-study). The browser keeps focus, layout, the
   clipboard, streaming and accessibility.
 - A test that only needs what a command prints calls the CLI in process, and one that needs a
   repository copies the template: see [When a test starts a process](#when-a-test-starts-a-process).
@@ -666,40 +551,15 @@ PowerShell, while no suite runs:
 
 ### Launches are pinned
 
-What the runtime itself starts is most of it. Before this pin one run of the root suite started
-26,692 programs: 23,626 were `git`, and 24,316 of the 26,692 came from `src/`. A launch costs about
-72 ms on Windows and 12 ms elsewhere. Since then the runtime reads where a repository is, `HEAD`,
-`MERGE_HEAD` and a branch from git's files (`src/registry/git-files.ts`, 732).
-
-Counted over the whole root suite on one Mac, the commit before the change and the change itself:
-
-| One run of the root suite | Before | After |
-| --- | --- | --- |
-| Programs started | 26,730 | 16,705 |
-| `git` started from `src/` | 21,551 | 11,189 |
-
-That is 48% fewer launches of `git` by the runtime. The sites that start the most afterwards:
-adding a task's worktree (`registry/worktrees.ts`, 1,228, with 472 each for three reads beside
-it), the turn guard's two reads (`registry/turn-guard-git.ts`, 594 and 499), reading a
-workspace's record (492) and the start point of a branch (`registry/start-point.ts`, 483). The
-largest single site before, a workspace asking `git rev-parse HEAD` through the command runner
-(2,505), is 13.
+What the runtime itself starts is most of what a run of the suite starts, and nearly all of it is `git`.
+A launch costs about
+72 ms on Windows and 12 ms elsewhere. So the runtime reads where a repository is, `HEAD`,
+`MERGE_HEAD` and a branch from git's files (`src/registry/git-files.ts`, 732); what that took away is in
+[the history](history/quality-2026-12.md#launches-of-programs-2026-12-24).
 
 What is pinned is one small task: `test/quality/launches.test.ts` runs a task through a blueprint
 of two stages and a gate on a fixture repository, answers the gate, shows the task, and counts
-what `src/` started. It was 34 programs, 33 of them `git`; it is 10, of them 9 `git`:
-
-| Launches of `git` for the task | Before | After |
-| --- | --- | --- |
-| The repository of a folder (`workTreeRoot`, `registry/git.ts`) | 2 | 0 |
-| The factory's working tree (`registry/worktree-state.ts`) | 5 | 1 |
-| Whether the task's branch exists (`registry/worktrees.ts`) | 1 | 0 |
-| `MERGE_HEAD` before a commit (`registry/worktrees.ts`) | 2 | 0 |
-| `HEAD` after a commit (`registry/worktrees.ts`) | 1 | 0 |
-| `HEAD` at a stage's start and end (`exec/workspace.ts`) | 4 | 0 |
-| The task's worktrees, for a reader (`registry/task-worktrees.ts`) | 9 | 0 |
-| Which factory the checkout belongs to (`registry/registry.ts`, 638) | 1 | 0 |
-| The start commit, `worktree add`, and the commit itself | 8 | 8 |
+what `src/` started: 10 programs, 9 of them `git`.
 
 The pin is `quality/pins/launches.json`. **It may fall and not rise**: over it, the test fails and
 prints every launch with its call sites, innermost first. To lower it, take a launch away (read it
@@ -750,3 +610,7 @@ reads such a diff as they would read a change to the permission policy.
 `npm run test:floor` is what keeps a wide configuration honest: for each gate there is a small
 wrong file under `quality/fixtures`, and the script fails unless the gate rejects it with the
 expected reason.
+
+## What goes to the history
+
+A plan goes to [`history/`](history/README.md) when it is built or dropped, and a dated measurement, study or record when it no longer decides anything: with its text, in the change that makes it so.

@@ -1,6 +1,6 @@
 /**
  * `start_task` cannot enter a task at a delivering stage, or at a stage from which one is
- * reached without passing a review stage or a gate (roadmap E6, docs/delivery.md). The refusal
+ * reached without passing a review stage or a gate (decision 296, docs/delivery.md). The refusal
  * is a usage error that names the stage.
  */
 import { join } from "node:path";

@@ -1,7 +1,8 @@
 /**
  * What the page and its server say to each other about a factory file drafted on the page
- * (`POST /api/act/draft/check` and `POST /api/act/draft/publish`; docs/design/ui-transition.md,
- * section 11.10). A draft is fields, never a path and never the text of a file: the file is built
+ * (`POST /api/act/draft/check` and `POST /api/act/draft/publish`; docs/ui.md,
+ * "A factory file drafted on the page"). A draft is fields, never a path and never the text of a
+ * file: the file is built
  * from them by `scorerFile`, here, so the page previews exactly what the server would write, at
  * the one path the factory format gives a scorer. This module imports zod alone.
  */

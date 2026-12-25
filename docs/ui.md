@@ -39,7 +39,12 @@ The page stays live: a new event in any factory shows within about a second, wit
 
 It has the frame, a sidebar and a top bar, and the pages of [`docs/ui/`](ui): the Dashboard over every
 factory, and for each factory its Inbox, Tasks, Blueprint, Workers, Automations, Scorers,
-Self-improvement, Benchmarks, Metrics, definition and settings. A toast names
+Self-improvement, Benchmarks, Metrics, definition and settings. Each has a document:
+[Dashboard](ui/dashboard.md), [Inbox](ui/inbox.md), [Tasks](ui/tasks.md), [All tasks](ui/all-tasks.md),
+[New task](ui/new-task.md), [a task](ui/task.md), [Blueprint](ui/blueprint.md),
+[Workers](ui/workers.md), [Automations](ui/automations.md), [Scorers](ui/scorers.md),
+[Self-improvement](ui/improvement.md), [Benchmarks](ui/benchmarks.md), [Metrics](ui/metrics.md),
+[the factory's definition](ui/definition.md) and [Factory settings](ui/settings.md). A toast names
 the task of a gate that opens, or says how many opened together. [Factory settings](ui/settings.md) says what this machine is
 set up as, changes a few settings of it, and holds the page's own: its look, and whether the
 browser tells of a gate that opens. What the page can change is
@@ -209,7 +214,7 @@ the [first-run pages](first-run.md), outside the frame, have none. One table in
 
 ### Adding a page
 
-Each page that is built has a document of its own, in [`docs/ui/`](ui): the page whose folder is
+Each page that is built has a document of its own ([the list](#the-page)): the page whose folder is
 `app/src/pages/<page id>/` is described in `docs/ui/<page id>.md`, and a test (`test/docs.test.ts`)
 holds that every such folder has one.
 
@@ -492,8 +497,10 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`,
   `Cache-Control: no-store`.
 - **Treats all log text as untrusted.** The page writes it as text (React's text nodes); nothing
-  writes markup from a string (`app/quality/source-rules.ts` checks the source for every HTML sink). A URL in a log is
-  plain text: nothing is clickable or loaded. Blobs are served by SHA-256 only (64 lowercase hex
+  writes markup from a string (`app/quality/source-rules.ts` checks the source for every HTML sink). Raw
+  output, a command's output and an unknown payload are plain text, a URL in them included. What an
+  agent wrote for a reader is drawn as Markdown by one component, which says what of it may be a link
+  ([Text an agent wrote](#text-an-agent-wrote)). Blobs are served by SHA-256 only (64 lowercase hex
   characters, inside the factory's blob folder) as `text/plain`, in pages.
 - **Keeps the evidence sheet apart.** The sheet is HTML the runtime generates (`src/proof/sheet.ts`,
   docs/proof.md), never built from log text by the page. It is served from `/api/task/<id>/sheet`
@@ -543,6 +550,22 @@ What it does **not** protect against:
   open, this one included.
 - **Secrets in the log.** The page shows what the log holds. If an agent printed a secret, it is
   on the page.
+
+### Text an agent wrote
+
+Text that an agent, or a factory's file, wrote for a person to read is drawn as Markdown by one
+component, `app/src/markdown.tsx`: what a stage gave a gate, a review's findings and evidence, a
+prompt and a reply, a worker's instructions, a pull request's description. A task's request and its
+criteria are drawn by it too. The policy stops a script; what is left is a link or an image that
+sends a person, or a request, somewhere. So:
+
+- **No raw HTML and no image.** Rendering fetches nothing.
+- **Links are followed.** Only an `http:` or `https:` address becomes a link; anything else stays
+  text. It opens in a new tab with `rel="noopener noreferrer"`. The words of a link are the
+  agent's and the address may not match them, so the address is the link's `title`. In a pull
+  request's description, which came from outside this machine, only `https:` is a link.
+- **Raw output is not Markdown.** What a tool or a command printed, and a payload the page does not
+  know, stay plain text. So does a task's document, a Markdown one too: it is shown as it was written.
 
 ### The one read of the forge
 
@@ -733,7 +756,7 @@ and the task's cause as `causedBy`. No page draws them yet, but for the row of t
 task's log.
 
 **A factory file drafted on the page** has two acts, behind the same checks
-([`ui-transition.md`](design/ui-transition.md), section 11.10). Both take `factory` and `scorer`,
+as every other. Both take `factory` and `scorer`,
 the fields of a new scorer; neither takes a path or the text of a file. The server builds
 `scorers/<slug>/scorer.md` from the fields with the function the page previews with
 (`scorerFile`, `src/app/act-draft.ts`). `POST /api/act/draft/check` validates a copy of the
@@ -751,6 +774,10 @@ branch and its index are not touched. The answer names the branch, the commit, t
 and the pull request, and no folder of the machine. **The owner decides** whether this stays: it
 is the one act that runs `git push` and `gh` in the server's process and writes refs into the
 factory's repository (`docs/decisions/acting-elsewhere.md`, 12 and 17).
+A person needs no command line to add a scorer this way: the draft touches no checkout, and it is
+published as a pull request, never as a direct write. Once the merged file is where the factory is
+read from, the factory has changed, so tasks that started before it are held until a person accepts
+the change ([`execution.md`](execution.md#the-factory-a-task-runs-under)).
 
 **A label for a scorer's sample** is `POST /api/act/label`, behind the same checks: `factory`,
 `scorer` (its slug), `key` (the sample, `<task>/<target>`) and `label` (one the scorer defines).
@@ -914,7 +941,7 @@ task in flight.
 
 | Rule | Written in | Held by |
 | --- | --- | --- |
-| Listens on loopback only, unless told one address and given access control | [Security model](#security-model); [`ui-transition.md`](design/ui-transition.md), section 10 | `test/ui/server.test.ts` ("binding"); `test/runtime/serve-host.test.ts` ("stays on loopback…", "starts on another address…") |
+| Listens on loopback only, unless told one address and given access control | [Security model](#security-model) | `test/ui/server.test.ts` ("binding"); `test/runtime/serve-host.test.ts` ("stays on loopback…", "starts on another address…") |
 | Answers only to its own `Host` | the same | `test/ui/server.test.ts` ("refuses with 403 any Host…"); `serve.test.ts` ("keeps every rule…"); `test/app/access.test.ts` ("answers only to the name…") |
 | One policy on every response, errors included; no CORS header; no cookie | the same | `test/ui/server.test.ts` ("sends the security headers…"); `test/app/server.test.ts`; `serve.test.ts` ("keeps every rule…"); `access.test.ts` (the 401 and the 403) |
 | Two narrower policies for framed content | the same | `test/ui/documents.test.ts`, `test/ui/inbox.test.ts` |
@@ -953,8 +980,8 @@ Rules a server on a network needs that are written nowhere yet. They are **propo
   was asked for), as a list the person who starts the server gives.
 - **Requests from another site, once there is sign-in.** The acting routes check `Origin` and a
   token in a header, which a page of another site cannot read or send. Sign-in brings a cookie,
-  which a browser sends with requests from any page, and with it the `SameSite` rule that section
-  10 of the plan names.
+  which a browser sends with requests from any page. It then has to be `HttpOnly` and
+  `SameSite=Strict`.
 - **Acting from a hosted control room.** Refused today: it needs a person behind the request.
 
 ## The fixture home

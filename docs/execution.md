@@ -976,8 +976,8 @@ the full commit id the repository the command runs in was prepared at, as the
 task's own log holds it (`workspace.prepared`, decision 235;
 `src/exec/task-base.ts`). A condition over "what this task changed" is written
 against it — `git diff "$OFS_TASK_BASE" HEAD` — and never against a ref of the
-worktree such as `origin/HEAD`, which the task's agent can move (E6,
-[roadmap.md](roadmap.md)).
+worktree such as `origin/HEAD`, which the task's agent can move (E6 of
+[the old roadmap](history/roadmap-2026-12.md#enforcement-where-the-code-does-less-than-the-documents-say)).
 
 - **Which repository.** The folder the command runs in: the task's workspace, or
   the folder a command stage's `cwd` names under it. A task with several

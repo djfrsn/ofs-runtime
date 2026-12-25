@@ -1,6 +1,6 @@
 /**
  * A factory file drafted in the control room: validating the factory with it, and publishing it
- * (docs/design/ui-transition.md, section 11.10). Neither touches the person's working copy.
+ * (docs/ui.md, "A factory file drafted on the page"). Neither touches the person's working copy.
  * A check validates a copy of the factory's folder, made in the home, with the file added, and
  * removes the copy.
  * Publishing makes a branch from the repository's target branch in a worktree of the runtime's

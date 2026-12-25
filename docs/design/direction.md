@@ -4,8 +4,9 @@ Status: the owner's decisions of 2026-12-22, with what follows from them. A row 
 marked *proposed* is the author's design and not yet the owner's word. This document is the first one to read before
 designing or building the control room, the plugin host or anything that serves more than one
 person. Where an older design document disagrees with it
-([`ui-transition.md`](ui-transition.md), [`plugins.md`](plugins.md)), this one holds, and the
-older one says so at its top. Nothing here is built unless it says so.
+([`plugins.md`](plugins.md)), this one holds, and the
+older one says so at its top. The table under
+[Order of work](#order-of-work) says which parts are built.
 
 It bears on every part of [`principles.md`](../principles.md); the sections name the ones they
 lean on.
@@ -123,16 +124,16 @@ designed yet.
 
 *Proposed*; the owner has seen it as a page and not yet confirmed it.
 
-| | Work | Depends on |
-| --- | --- | --- |
-| 1 | The decided words in the command line, the MCP tools and the documents, with aliases; `--name`; one pass over the names of the `x-ofs` settings | |
-| 2 | Who did it, on every event | 1 |
-| 3 | The proof of [`ui-transition.md`](ui-transition.md) (every library under the server's security rules), extended by: one command for the runner and the server; the hosted mode refusing to start without sign-in. Done: [`proof-results.md`](proof-results.md), [`ui.md`](../ui.md#one-command-and-a-hosted-one) | |
-| 4 | Work sources as one interface, and the claim; then two accounts on a scratch repository | |
-| 5 | Tokens and components to [`language.md`](language.md) and [`contributions.md`](contributions.md); then the shell; then the pages, as `ui-transition.md` orders them | 3 |
-| 6 | Sign-in and roles on the hosted mode | 3 |
-| 7 | The validation factory | 6 |
-| 8 | The plugin host, beside the pages | the published events |
+| | Work | Depends on | State |
+| --- | --- | --- | --- |
+| 1 | The decided words in the command line, the MCP tools and the documents, with aliases; `--name`; one pass over the names of the `x-ofs` settings | | Built: the words, the aliases and `--name` |
+| 2 | Who did it, on every event | 1 | Built ([`events.md`](../events.md)) |
+| 3 | The proof (every library under the server's security rules), extended by: one command for the runner and the server; the hosted mode refusing to start without sign-in | | Done: [`proof-results.md`](proof-results.md), [`ui.md`](../ui.md#one-command-and-a-hosted-one) |
+| 4 | Work sources as one interface, and the claim; then two accounts on a scratch repository | | Built ([above](#several-runtimes-on-one-repository)); two accounts were not run |
+| 5 | Tokens and components to [`language.md`](language.md) and [`contributions.md`](contributions.md); then the shell; then the pages | 3 | Built ([`ui.md`](../ui.md)) |
+| 6 | Sign-in and roles on the hosted mode | 3 | Not built |
+| 7 | The validation factory | 6 | Not built |
+| 8 | The plugin host, beside the pages | the published events | Built ([`plugins.md`](../plugins.md)) |
 
 The roadmap patches 0.3-a (run to a checkpoint) and 0.3-b (answering gates in the control
-room) follow the pages, as before; 0.3-b no longer needs a PIN.
+room, without a PIN) are built, in `v0.3.0`.

@@ -183,7 +183,7 @@ prices:
 | `checkouts` | `{}` | Repository key (`owner/name` or `forge:owner/name`) to the absolute path of its checkout. |
 | `adapters` | none | Passed to `resolveAdapters`: override any field of a preset, or add an adapter (a new one must set `command`). |
 | `defaultHarness` | chosen from the environment | Harness type of the `model:` shorthand and of a role this file does not map. Wins over every variable; left out, see [Which agent the runtime uses](#which-agent-the-runtime-uses). |
-| `sources` | `[]` | Component sources (`{ git, ref?, path? }` or `{ path }`). Kept for the resolver; not used yet. |
+| `sources` | `[]` | Component sources (`{ git, ref?, path? }` or `{ path }`) for `extends`, looked in after the factory's own `x-ofs.sources`. |
 | `limits.parallelRuns` | `2` | Machine-wide limit on running tasks (see below). |
 | `limits.factories` | `{}` | Per-factory share of that limit, keyed by factory name or id. |
 | `limits.work.units` | one a core | The size of the machine's work pool: the work units that heavy commands of every factory share ([`work-pool.md`](work-pool.md)). A stage's check and a command stage's command take their declared `weight` of it (default 1), and so does any command run with `ofs exec`. A whole number, at least 1. |
@@ -325,7 +325,7 @@ release updates it as models appear and are retired, and an entry under `roles` 
 Claude Code's are its own short names, which it moves to the current model of each tier. Codex's
 are ids of the built-in price table, because Codex reports no cost. Codex reviews on
 `gpt-6.3-astra` and not on its cost-efficient model: it is the only Codex model this repository
-has a review result for ([`dogfood.md`](dogfood.md), "Reviewers compared": every planted bug
+has a review result for ([the dogfood record](history/dogfood-2026-12.md), "Reviewers compared": every planted bug
 caught, no false alarm); `gpt-6.1-terra` has not been measured as a reviewer. Claude Code reviews
 on `sonnet`, which that comparison measured too. `OFS_CLAUDE_CODE_MODEL` or `OFS_CODEX_MODEL`,
 when set, is the model of every role on that agent.

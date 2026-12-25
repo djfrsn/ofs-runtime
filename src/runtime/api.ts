@@ -324,7 +324,7 @@ function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
         `${options.entryStage} is not a stage of ${prepared.entry.name}; stages: ${stages.join(", ")}`,
       );
     }
-    // A task cannot be steered past the review or the gate that guards a delivery (roadmap E6).
+    // A task cannot be steered past the review or the gate that guards a delivery (decision 296).
     const refused = deliveryEntryRefusal(
       prepared.effective,
       options.entryStage,

@@ -1,7 +1,7 @@
 /**
- * What a task cannot be steered past (roadmap E6): where a task may be started.
+ * What a task cannot be steered past (decision 296): where a task may be started.
  *
- * The rule (decision 296): a task may not enter at a stage that declares `x-ofs.deliver`,
+ * The rule: a task may not enter at a stage that declares `x-ofs.deliver`,
  * and not at a stage from which a delivering stage can be reached along the blueprint's edges
  * without passing a stage that declares `x-ofs.review` or a stage that carries at least one gate.
  * The entry stage itself counts as such a guard, so entering at the review stage before a

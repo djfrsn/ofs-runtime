@@ -1,5 +1,5 @@
 // Keeps one record for each task, which says whether the task waits on a person. The host delivers
-// the events and keeps the records; it does not show the view yet.
+// the events and keeps the records. No page shows the view: this example sends no body for it.
 import { definePlugin } from "ofs-runtime/plugin-sdk";
 import { VIEW, waitOf } from "./waits.js";
 

@@ -34,15 +34,15 @@ wait may need a higher limit to be seen:
 - **A way to tell news from history.** A plugin enabled for the first time is delivered the factory's
   events from the first, and a notifier must not ring for each of them.
 
-And to show and keep the list as it should be:
+And to keep the list as it should be:
 
-- **A place for a view's body.** The host takes the declaration of the view and no body, and no page
-  shows it. `waitingView` in [`src/waits.js`](src/waits.js) makes the body from the records: what
-  waits, oldest first, with the minutes it has waited. Only the tests call it.
 - **A published event for a retry.** There is none, so a failed task that was retried is still
   recorded as failed until its next gate opens or it ends again.
 
-Two things the host has since are not used here yet: a [setting](../../../docs/plugins.md#settings)
+Three things the host has are not used here yet. It takes [the body of a view](../../../docs/plugins.md#what-a-plugin-may-answer)
+and shows it: `waitingView` in [`src/waits.js`](src/waits.js) makes the body from the records (what
+waits, oldest first, with the minutes it has waited), but only the tests call it, so no page shows
+the view. A [setting](../../../docs/plugins.md#settings)
 could name the command to run, and [reading its own records](../../../docs/plugins.md#reading-its-own-records)
 would tell whether a task that completed had waited before. Today such a task gets a `wait.done`
 record too.

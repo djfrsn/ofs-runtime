@@ -1,7 +1,8 @@
 # Verifying the OFS execution protocol
 
-**Proposed implementation plan.** The first question is whether a delayed runner can
-commit work after another runner takes over. Start there, then cover the rest of the
+**Proposed implementation plan. Section 1 is built; sections 2 to 6 are not.** The first question
+was whether a delayed runner can
+commit work after another runner takes over: section 1 has its tests. The rest covers the
 durable execution protocol. Each section below describes a separately reviewable change
 and the evidence needed to accept it. No new verification results are claimed here.
 

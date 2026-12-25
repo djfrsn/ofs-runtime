@@ -152,7 +152,8 @@ export interface RoleModels {
  * - Claude Code: its own short names, which it moves to the current model of each tier.
  * - Codex: ids of the built-in price table (`prices.ts`), since Codex reports no cost. The
  *   reviewer is `gpt-6.3-astra` and not the cost-efficient model: it is the only Codex model
- *   this repository has a review result for (docs/dogfood.md, "Reviewers compared").
+ *   this repository has a review result for (docs/history/dogfood-2026-12.md, "Reviewers
+ *   compared").
  *   `gpt-6.1-terra` has been used here for test work and routing, never measured as a reviewer.
  * - OpenCode has no row: it is used for a model a person serves, named by `OFS_OPENCODE_MODEL`.
  */

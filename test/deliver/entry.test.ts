@@ -1,5 +1,5 @@
 /**
- * Where a task may be started when the factory delivers (roadmap E6, docs/delivery.md): not at a
+ * Where a task may be started when the factory delivers (decision 296, docs/delivery.md): not at a
  * delivering stage, and not at a stage from which a delivering stage is reached without passing
  * a review stage or a gate.
  */

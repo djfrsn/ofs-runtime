@@ -9,9 +9,9 @@ places of the control room's pages that show them ([What is built](#what-is-buil
 each group of them a tab on Metrics ([`../plugins.md`](../plugins.md#measures)); and signals, evidence
 in the improvement report ([`../plugins.md`](../plugins.md#signals)). It says how
 a plugin adds to the control room. It replaces the slot lists of
-[`plugins.md`](plugins.md) (section 7) and [`ui-transition.md`](ui-transition.md)
-(section 14). While the version is 0 it is changed whenever a real plugin shows it is not
-enough.
+[`plugins.md`](plugins.md) (section 7) and of
+[the plan of the rebuild](../history/ui-transition.md#14-plugins). While the version is 0
+it is changed whenever a real plugin shows it is not enough.
 
 It bears on Small and Extensible (few places, one set of components), Safe (no plugin code in
 the page, and no action but a declared one), Robust (the page reads stored data and never calls a

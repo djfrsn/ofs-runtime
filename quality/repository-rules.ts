@@ -22,6 +22,7 @@ export const REPOSITORY_RULES = {
   "test/cli/packed.test.ts": "the package imports only what it declares",
   "test/cli/startup.test.ts": "which areas of src/ each command loads",
   "test/docs.test.ts": "the documents' links, titles and lists",
+  "test/docs-history.test.ts": "the history is indexed and mentions lead there",
   "test/guarantees/docs.test.ts": "what guarantees/ imports and its document",
   "test/hermetic-env.test.ts": "no test reads an agent's marker",
   "test/improve/imports.test.ts": "what src/improve may import",

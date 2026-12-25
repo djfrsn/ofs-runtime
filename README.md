@@ -360,11 +360,12 @@ one set of routes that ask for the page's own origin and a token of the session;
 the state stores read-only. There is no login: any process on this computer can use it while it
 runs. **`ofs ui --read-only`** changes nothing and shows the commands instead. See [`docs/ui.md`](docs/ui.md). This
 repository was changed through its own factory while the page was built;
-[`docs/dogfood.md`](docs/dogfood.md) is
-the record, with the costs and what went wrong. A task of that factory
-([`factory/`](factory/factory.yaml)) implements, has the diff reviewed on another model, lets the
-runtime open the **pull request**, and then waits at its `ship` gate: answering `ship` means a
-person merges that pull request, and `rework` sends the task back and updates the same one. The
+[`docs/dogfood.md`](docs/dogfood.md) says how it runs, and the
+[history](docs/history/dogfood-2026-12.md) has the tasks, with the costs and what went wrong. A
+task of that factory ([`factory/`](factory/factory.yaml)) implements, has the diff reviewed on
+another model, lets the runtime open the **pull request**, and then waits at its `ship` gate:
+after `ship` the runtime checks the change on main's newest commit and pushes it, and `rework`
+sends the task back and updates the same pull request. The
 gate decides whether to open from the base the runtime's own log holds, so a task cannot steer
 past it by moving a ref in its worktree.
 
@@ -568,17 +569,18 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |
 | [`docs/complaints.md`](docs/complaints.md) | `ofs complaints`: what slowed agents down, how it is grouped and what that misses, dismissing a group and starting its fix |
 | [`docs/plugins.md`](docs/plugins.md) | Plugins: writing, installing, enabling and checking one, the protocol, and what is not built yet |
-| [`docs/dogfood.md`](docs/dogfood.md) | The record of this repository changed through its own factory: tasks, costs, interventions, frictions |
+| [`docs/dogfood.md`](docs/dogfood.md) | This repository changed through its own factory: the rules in force, how many tasks at once, failed tasks with cause and fix |
 | [`docs/principles.md`](docs/principles.md) | What the project is trying to be, in three parts, and what every feature is designed and reviewed against |
 | [`docs/security.md`](docs/security.md) | The level of security the project needs, as a threat model: what is protected, from whom, how far, and what is left open on purpose |
 | [`docs/quality.md`](docs/quality.md) | The quality gate: what `npm run check` rejects, and the pins that may only fall |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
-| [`docs/roadmap.md`](docs/roadmap.md) | What remains, and a proposed order for 0.2.x and 0.3 |
+| [`docs/roadmap.md`](docs/roadmap.md) | What remains, and a proposed order |
 | [`docs/design/direction.md`](docs/design/direction.md) | Where the project is going, decided 2026-12-22: the three shapes it runs in, who may act, the words, and the order of work. Read first |
-| [`docs/design/contributions.md`](docs/design/contributions.md) | How a plugin adds to the control room: views from registered components (the schema and the renderer are built; the plugin host stores what a plugin declares and shows no view yet), and records the host draws (not built) |
+| [`docs/design/contributions.md`](docs/design/contributions.md) | How a plugin adds to the control room: views from registered components (built), and records the host draws |
 | [`docs/design/language.md`](docs/design/language.md) | The control room's design language: the rules a page or a plugin's view is built and reviewed by |
 | [`docs/design/plugins.md`](docs/design/plugins.md) | The design of runtime plugins, of which [`docs/plugins.md`](docs/plugins.md) is built: an extension host fed by events, and outcomes that arrive after delivery |
-| [`docs/design/agent-messaging.md`](docs/design/agent-messaging.md) | A proposal for messages between agents, not planned; what the agent adapters do with a client's tools |
+| [`docs/history/`](docs/history/README.md) | What is no longer an instruction: plans that are built or dropped, dated studies, the record of past tasks. Its index says what is where |
+| [`HUMANS.md`](HUMANS.md) | For a person who works on this: what you do by hand, starting with play testing the factory |
 
 ## Development
 
