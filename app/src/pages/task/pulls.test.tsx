@@ -199,8 +199,10 @@ test("before the forge has answered: the number, the address and that it landed,
   expect(pill()).toBe("Landed");
   expect(checks()).toContain("Reading them from the forge");
   expect(checks()).toContain(
-    "The runtime landed this change with its own push, as 5e8b7f1.",
+    "The task's log says that this change landed, as 5e8b7f1.",
   );
+  // The forge may have merged it: that is not known yet.
+  expect(checks()).not.toContain("its own push");
   expect(main()).toContain("CIReading…");
 });
 

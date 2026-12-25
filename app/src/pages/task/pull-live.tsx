@@ -145,21 +145,25 @@ function OtherCommit({ reading }: { readonly reading: ReadingData }) {
   );
 }
 
-/** That the change landed, where the forge's own word for it is another. */
+/**
+ * That the change landed, where the forge's own word for it is another or was not read. Who pushed
+ * it the log does not say: only a pull request the forge calls closed was landed past the forge.
+ */
 function Landed({ live }: { readonly live: LivePull }) {
   if (pullWord(live) !== "Landed") return null;
   const commit = live.pull?.landed?.commit;
+  const unread = live.pull?.reading === undefined;
   return (
     <PullNote tone="plain">
-      The runtime landed this change with its own push
+      {unread
+        ? "The task's log says that this change landed"
+        : "The runtime landed this change with its own push"}
       {commit !== undefined && (
         <>
           , as <Commit of={commit} />
         </>
       )}
-      {live.pull?.reading === undefined
-        ? "."
-        : ". The forge calls the pull request closed, not merged."}
+      {unread ? "." : ". The forge calls the pull request closed, not merged."}
     </PullNote>
   );
 }

@@ -479,8 +479,9 @@ makes of something outside this machine without being asked to.
   while the pull request is open and every check has ended, and not again once it is merged or
   closed and its checks have ended: what was read then is answered for as long as the server runs,
   unless the task pushes again. The server decides the wait (`againMs`); nothing is read for a page
-  nobody looks at. A reading serves every tab for 9 seconds, and "too many requests" for a minute.
-  It is kept in the server's memory and written nowhere.
+  nobody looks at. A reading serves every tab for 9 seconds from when the forge gave it, however
+  long that took, and "too many requests" for a minute. It is kept in the server's memory and
+  written nowhere.
 - **Nobody waits for it.** An answer is given at once. It has the number and the address of the pull
   request and whether the change landed, which the task's log knows, and the last reading, if there
   is one, with when it was read (`readAt`). Where that reading is too old, the forge is asked behind

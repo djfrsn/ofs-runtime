@@ -103,6 +103,8 @@ export interface GhReply {
   exitCode?: number;
   /** Writes this file into the folder the call names with `--dir`, as `gh run download` does. */
   download?: { name: string; text: string };
+  /** Answers only once there is a file of this path: the call lasts until a test writes it. */
+  until?: string;
   /** Never answers: the call lasts until it is ended. */
   hangs?: boolean;
   /**
@@ -161,6 +163,8 @@ if (reply === undefined) {
   process.exit(9);
 }
 if (reply.hangs) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
+while (reply.until && !existsSync(reply.until))
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
 if (reply.download) {
   const { mkdirSync, writeFileSync } = require("node:fs");
   const dir = args[args.indexOf("--dir") + 1];

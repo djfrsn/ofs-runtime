@@ -33,7 +33,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["checks-unread", /gh is not signed in/],
   ["checks-stale", /may have changed since/],
   ["checks-kept", /read 5m ago/],
-  ["pull-logged", /Reading them from the forge[\s\S]*landed this change/],
+  ["pull-logged", /Reading them from the forge[\s\S]*this change landed/],
   ["checks-many", /8 more passed[\s\S]*2 skipped/],
   ["pull-merged", /Merged/],
   ["pull-closed", /Closed/],

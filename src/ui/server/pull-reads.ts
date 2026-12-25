@@ -10,7 +10,10 @@ import type { UiContext } from "./context.js";
 import { hasEnded } from "./pull-checks.js";
 import { type ForgeReading, readForge } from "./pull-forge.js";
 
-/** How long an answer serves the next request, in ms: under the shortest wait of a page. */
+/**
+ * How long an answer serves the next request, in ms, from when the forge gave it: under the
+ * shortest wait of a page. A read may take longer than this, and is not old when it ends.
+ */
 const KEEP_MS = 9_000;
 /** The same for "too many requests", which asking again makes no better. */
 const KEEP_LIMITED_MS = 59_000;
@@ -29,6 +32,8 @@ export interface PullRead {
 interface Kept extends PullRead {
   /** When the newest read began, by the server's clock. */
   readonly at: number;
+  /** When it ended; while one is under way, when the one before it did. */
+  readonly ended?: number;
 }
 
 const kept = new WeakMap<UiContext, Map<string, Kept>>();
@@ -50,7 +55,7 @@ function serves(one: Kept, now: number, notBefore: number): boolean {
   if (one.failed === undefined && one.at < notBefore) return false;
   const keep =
     one.failed?.reason === "rate-limited" ? KEEP_LIMITED_MS : KEEP_MS;
-  return isFinal(one) || now - one.at < keep;
+  return isFinal(one) || now - (one.ended ?? one.at) < keep;
 }
 
 /** What is kept once the forge answered; a read that failed leaves the last good reading. */
@@ -63,9 +68,11 @@ async function readAfter(
   const answer = await readForge(ctx, url).catch(
     () => ({ failed: "unexpected" }) as const,
   );
-  if (!("failed" in answer)) return { at, reading: answer, asking: false };
+  const ended = ctx.now();
+  if (!("failed" in answer))
+    return { at, ended, reading: answer, asking: false };
   const failed = { reason: answer.failed, at: new Date(at).toISOString() };
-  return { at, ...(reading && { reading }), failed, asking: false };
+  return { at, ended, ...(reading && { reading }), failed, asking: false };
 }
 
 /**

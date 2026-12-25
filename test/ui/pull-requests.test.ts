@@ -3,6 +3,8 @@
  * read, which commit it is of, when it is read again, that no answer waits for the forge, and how
  * often the forge is asked.
  */
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { http } from "./helpers.js";
 import {
@@ -364,6 +366,25 @@ describe("how often a page that is left open has the forge asked", () => {
   it("is five times a minute at most while a check is under way", async () => {
     expect(await inMinute({ checks: [job("a", RUNNING)] })).toBe(5);
   });
+
+  it.each([
+    ["answered", forge({ checks: [job("a")] }), 60_000],
+    ["failed", refused("error connecting to api.github.com"), 12_000],
+  ])(
+    "waits its time after a read that %s later than an answer is kept",
+    async (_, reply, wait) => {
+      const home = await pullHome([]);
+      const until = join(home.dir, "answer-now");
+      home.gh.script([{ ...reply, until }]);
+      expect((await home.look()).againMs).toBe(ASKING_MS);
+      home.later(15_000);
+      writeFileSync(until, "");
+      expect((await home.ask()).againMs).toBe(wait);
+      home.later(8_000);
+      expect((await home.look()).againMs).toBe(wait);
+      expect(home.gh.calls()).toHaveLength(1);
+    },
+  );
 
   it("is once a minute when every check of an open one has ended", async () => {
     expect(await inMinute({ checks: [job("a")] })).toBe(1);
