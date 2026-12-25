@@ -58,6 +58,7 @@
  *   @hang            ignore cancellation and never answer
  *   @crash           exit with code 3
  *   @auth            reply like an agent that is not signed in
+ *   @refuse <file> <json>, @quota <json>  a refused turn, else @history; the windows of its usage limit (`mock-limit.ts`)
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -86,6 +87,7 @@ import {
 } from "./mock-config.ts";
 import { keepFolder, startChild } from "./mock-folder.ts";
 import { changeEffort } from "./mock-effort.ts";
+import { refuseWhile, reportQuota } from "./mock-limit.ts";
 import {
   cancelOwnTurn,
   steerable,
@@ -97,6 +99,7 @@ import { ticks } from "./mock-ticks.ts";
 import { askTool } from "./mock-tool.ts";
 import { readUnasked, serverLines } from "./mock-read.ts";
 import { heldUntil } from "./mock-until.ts";
+import { reportedUsage } from "./mock-usage.ts";
 
 /** A session as the mock agent saves it in its state folder. */
 const mockSessionSchema = z.object({
@@ -243,22 +246,6 @@ async function sleepUntilCancelled(
   } finally {
     cancels.delete(sessionId);
   }
-}
-
-/**
- * The usage a turn reports. `@tokens-only` reports tokens with a cached split and no cost at all,
- * as `codex` does; every other turn reports the small totals the cost tests expect.
- */
-function reportedUsage(tokensOnly: boolean) {
-  return tokensOnly
-    ? {
-        inputTokens: 1000,
-        outputTokens: 20,
-        cachedReadTokens: 800,
-        cachedWriteTokens: 100,
-        totalTokens: 1920,
-      }
-    : { inputTokens: 10, outputTokens: 5, totalTokens: 15 };
 }
 
 const app = agent({ name: "mock-agent" })
@@ -412,6 +399,16 @@ const app = agent({ name: "mock-agent" })
         break;
       case "@pid":
         await say(client, session.id, String(process.pid));
+        break;
+      case "@quota":
+        await reportQuota(client, rest);
+        break;
+      case "@refuse":
+        await say(
+          client,
+          session.id,
+          refuseWhile(session.cwd, rest, JSON.stringify(earlier)),
+        );
         break;
       case "@history":
         await say(client, session.id, JSON.stringify(earlier));

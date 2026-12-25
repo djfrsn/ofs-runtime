@@ -142,6 +142,28 @@ test("the tasks that hold no slot are said only when there are some, and by thei
   );
 });
 
+test("the usage limits that tasks wait for are said beside their number, each once", () => {
+  const limit = "claude-code has reached its weekly limit until Thu, 11:00 PST";
+  const listed = {
+    waiting: [],
+    answered: [],
+    running: [],
+    retrying: ["t-1", "t-2"],
+    limits: [limit],
+    queued: 0,
+    blocked: 0,
+    held: 0,
+    failed: 0,
+  };
+  const { factories } = some([2, 1]);
+  const both = madeUpOverview({
+    factories: factories.map((one) => ({ ...one, listed })),
+  });
+  expect(noSlotWords(read(both))).toBe(
+    `3 more tasks wait to be run again and hold no slot. ${limit}.`,
+  );
+});
+
 test("a healthy factory's card begins with its tile, in a tint that stays", () => {
   const tintOf = () =>
     card().querySelector(".kit-tile")?.getAttribute("data-tint");

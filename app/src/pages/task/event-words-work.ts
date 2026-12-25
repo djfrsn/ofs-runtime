@@ -192,6 +192,14 @@ export const SAYS_WORK = {
       ),
     ),
   "turn.completed": turnCompleted,
+  "turn.limited": (p) =>
+    plain(
+      "clock",
+      p["refused"] === true
+        ? "Waiting: the agent refused the turn for its usage limit"
+        : "Waiting: the turn was not asked, its agent is at its usage limit",
+      ...quiet(str(p["harness"]), str(p["what"])),
+    ),
   "turn.corrected": (p) =>
     plain(
       "info",

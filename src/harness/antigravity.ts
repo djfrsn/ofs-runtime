@@ -60,6 +60,7 @@ export function antigravityAdapter(): AdapterConfig {
     sessionMeta: {},
     // The mode in which it asks before an edit, a command and an MCP tool.
     mode: "default",
+    limits: "antigravity",
     ways: {
       metaName: "antigravity",
       endsOnRefusal: true,

@@ -25,7 +25,7 @@ export function listAction(
       );
     for (const f of factories) {
       context.io.stdout(
-        `${f.name} (${f.id})\n  path: ${f.path}\n  source: ${sourceSettingText(f.source)}\n  tasks: ${f.tasks.running} running, ${f.tasks.queued} queued, ${f.tasks.waiting_gate} waiting at a gate, ${f.tasks.waiting_retry} waiting to run a command again; open gates: ${f.openGates}\n`,
+        `${f.name} (${f.id})\n  path: ${f.path}\n  source: ${sourceSettingText(f.source)}\n  tasks: ${f.tasks.running} running, ${f.tasks.queued} queued, ${f.tasks.waiting_gate} waiting at a gate, ${f.tasks.waiting_retry} waiting to run a command again or for a usage limit; open gates: ${f.openGates}\n`,
       );
     }
     return EXIT.ok;

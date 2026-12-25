@@ -1,0 +1,119 @@
+/**
+ * The agent driver behind the limits its agents have reached (docs/execution.md, "An agent at its
+ * usage limit"). A turn whose agent is at one is not asked: it throws `AgentLimitError`, and the
+ * task waits. When the time has come the turn of one task goes through, and what the agent makes
+ * of it decides for all: taken, the wait is over; refused, everybody waits on.
+ */
+import { AgentLimit, agentLimitOf } from "../model/agent-limit.js";
+import type {
+  AgentDriver,
+  EffectiveWorker,
+  TurnRequest,
+  TurnResult,
+} from "../model/types.js";
+import type { LimitWait } from "./agent-limits.js";
+import { isSimulatedCrash } from "./errors.js";
+import { askedForByPerson, localTime } from "./limit-wait.js";
+import type { Store } from "./store.js";
+
+/** The turn a limit is in the way of. */
+type LimitedTurn = Pick<
+  TurnRequest,
+  "kind" | "sessionKey" | "taskId" | "worker"
+>;
+
+/** The turn's agent is at its limit: refused by the agent, or not asked because others were. */
+export class AgentLimitError extends Error {
+  readonly turn: LimitedTurn;
+  readonly wait: LimitWait;
+  /** What the agent said, when it was this turn that it refused. */
+  readonly refusal: Error | undefined;
+  /** For `agentLimitOf`, as on the driver's own error. */
+  readonly limit: AgentLimit;
+
+  constructor(turn: LimitedTurn, wait: LimitWait, refusal?: Error) {
+    const { type } = turn.worker.harness;
+    const until =
+      wait.resetsAt === undefined ? "" : ` until ${localTime(wait.resetsAt)}`;
+    super(`${type} has reached its ${wait.what}${until}`, { cause: refusal });
+    this.name = "AgentLimitError";
+    this.turn = turn;
+    this.wait = wait;
+    this.refusal = refusal;
+    this.limit = new AgentLimit(wait.what, wait.resetsAt);
+  }
+}
+
+/** How a turn got to its agent: nothing stood in its way, or it finds out whether a limit is over. */
+type Admitted = "free" | "try";
+
+export class LimitedDriver implements AgentDriver {
+  private readonly inner: AgentDriver;
+  private readonly store: Store;
+
+  constructor(inner: AgentDriver, store: Store) {
+    this.inner = inner;
+    this.store = store;
+  }
+
+  limitKey(worker: EffectiveWorker): string {
+    return this.inner.limitKey?.(worker) ?? worker.harness.type;
+  }
+
+  /**
+   * Whether the turn may be asked now; throws `AgentLimitError` when its task has to wait. A title
+   * is not worth the try: it is not written while a limit stands.
+   */
+  admit(turn: LimitedTurn): Admitted {
+    const { agentLimits } = this.store;
+    const agent = this.limitKey(turn.worker);
+    const wait = agentLimits.standing(agent);
+    if (wait === undefined) return "free";
+    if (turn.kind !== "title") {
+      if (askedForByPerson(this.store, turn.taskId, wait.since)) return "try";
+      const may = agentLimits.take(agent, turn.taskId);
+      if (may !== "wait") return may;
+    }
+    throw new AgentLimitError(turn, wait);
+  }
+
+  async runTurn(request: TurnRequest): Promise<TurnResult> {
+    const { agentLimits } = this.store;
+    const agent = this.limitKey(request.worker);
+    let finding = this.admit(request) === "try";
+    const taken = () => {
+      if (finding) agentLimits.over(agent);
+      finding = false;
+    };
+    const { onToolCalls } = request;
+    try {
+      const result = await this.inner.runTurn({
+        ...request,
+        // A tool call is an answer of the model: the others need not wait for the turn's end.
+        onToolCalls: (calls) => {
+          taken();
+          onToolCalls?.(calls);
+        },
+      });
+      taken();
+      return result;
+    } catch (error) {
+      const limit = agentLimitOf(error);
+      if (limit !== undefined && error instanceof Error) {
+        const wait = agentLimits.reached(agent, limit, request.taskId);
+        throw new AgentLimitError(request, wait, error);
+      }
+      if (finding && !isSimulatedCrash(error))
+        agentLimits.release(agent, request.taskId);
+      throw error;
+    }
+  }
+
+  async closeTask(taskId: string): Promise<void> {
+    await this.inner.closeTask?.(taskId);
+  }
+
+  close(): Promise<void> {
+    return this.inner.close();
+  }
+}

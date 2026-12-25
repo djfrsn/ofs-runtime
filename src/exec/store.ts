@@ -31,6 +31,7 @@ import {
   type TaskStatusValue,
   type TextRef,
 } from "./events.js";
+import { AgentLimits } from "./agent-limits.js";
 import { AUTOMATION_TABLES, AutomationState } from "./automation-state.js";
 import {
   factoryPaths,
@@ -414,6 +415,8 @@ export class Store {
   readonly sessions: SessionTable;
   /** The schedules and the requests to run an automation now (`automation-state.ts`). */
   readonly automations: AutomationState;
+  /** The agents of this machine that are at a usage limit (`agent-limits.ts`). */
+  readonly agentLimits: AgentLimits;
   readonly now: () => number;
   /** True when opened with `openReadOnly`: every write method throws. */
   readonly readOnly: boolean;
@@ -435,6 +438,8 @@ export class Store {
     this.now = now;
     this.readOnly = readOnly;
     this.automations = new AutomationState(db, () => this.assertWritable());
+    const machine = join(paths.home, "runtime.db");
+    this.agentLimits = new AgentLimits(machine, { now, readOnly });
     this.sessions = {
       get: (key) => this.getSession(key),
       put: (record) => this.putSession(record),
@@ -536,6 +541,7 @@ export class Store {
   }
 
   close(): void {
+    this.agentLimits.close();
     if (this.db.isOpen) this.db.close();
   }
 

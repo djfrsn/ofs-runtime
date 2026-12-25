@@ -14,8 +14,10 @@ export interface ListedCounts {
   /** At a gate that is answered, until a runner takes them; under the same tab as `waiting`. */
   answered: string[];
   running: string[];
-  /** Between two runs of a command; under the same tab as `running`. */
+  /** Between two runs of a command, or until a usage limit resets; under the same tab as `running`. */
   retrying: string[];
+  /** Of those, what the ones that wait for a usage limit say, each line once: which limit, until when. */
+  limits: string[];
   queued: number;
   /** At an open gate their worker asked for, because it needs a decision. */
   blocked: number;

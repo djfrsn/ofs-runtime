@@ -193,7 +193,11 @@ function readPieces(
     if (row.type === "turn.started") begin(row);
     else if (row.type === "turn.completed") complete(row);
     else if (row.type === "permission.decided") ended?.decided.push(row);
-    else pieces.push({ kind: kindOf(row.type), row });
+    else {
+      // Its own row says why the turn ended without an answer.
+      if (row.type === "turn.limited") complete(row);
+      pieces.push({ kind: kindOf(row.type), row });
+    }
   }
   for (const { view, calls } of turns) view.calls = calls.length;
   return { pieces, turns, live: turns.some(({ view }) => view.running) };

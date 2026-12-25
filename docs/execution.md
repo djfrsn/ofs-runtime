@@ -39,7 +39,8 @@ choice the spec does not make is marked **Choice**.
 
 - A task is one run of the blueprint for one request. Statuses: `queued`,
   `running`, `waiting_gate`, `waiting_retry` (a command stage asked to be run
-  again later, see [Running a command again later](#running-a-command-again-later)),
+  again later, see [Running a command again later](#running-a-command-again-later),
+  or its agent is [at its usage limit](#an-agent-at-its-usage-limit)),
   `completed`, `failed`, `cancelled`.
 - Task ids look like `t-k3m9qa`, gate ids like `g-x7cw2p`: six characters from
   an alphabet without look-alikes (no `0 o 1 l i`). They are random, checked for
@@ -2227,8 +2228,58 @@ that is the first push, and the new holder's is then the one refused.
 - `SimulatedCrash` (thrown by the fake agent or a test's `onStep` hook) makes
   `run` exit as a killed process would: nothing is written and the lease is
   kept.
+- A turn refused because the agent has reached a usage limit is none of these
+  errors: the task waits (the next section).
 - A git lock file the runtime cannot tell to be dead fails the task instead
-  (the next section).
+  ([Git locks](#git-locks)).
+
+### An agent at its usage limit
+
+An agent that has used up its plan, or was asked too often, refuses every turn until
+its limit resets. How the driver tells that from another failure is in
+[harness.md](harness.md#usage-limits); an agent whose refusal it does not understand
+fails as in the section above.
+
+**The task waits.** Its status becomes `waiting_retry`, as for a command stage that is
+run again later: it holds no run slot and no lease, and nothing of it runs. The position stays, so
+no attempt and no visit is used, and the turn is asked again later under its number, in the
+conversation it had. `turn.limited` records it ([events.md](events.md)). `ofs show`,
+`ofs tasks`, the task's page and the Dashboard say one line: which agent has reached
+which limit, and until when, in the local time of the machine.
+
+**One wait for all.** The limit belongs to the agent and its sign-in, not to a task, so
+it is one row of `agent_limits` in `$OFS_HOME/runtime.db`, for every factory of the
+machine. While it stands:
+
+- A task whose next turn needs that agent is not asked; it waits too, with a `turn.limited`
+  that says `refused: false`. So do the turns of a reviewer, of the foreman and of
+  a gate's judge.
+- Work for another agent goes on, and so do checks, commands and landings.
+- One minute after the time the agent gave, **one** task tries. As soon as the agent
+  calls a tool or answers, the row is gone and the others follow. When it refuses again, all
+  wait for the new time.
+- When the agent gave no time, one task tries after 5 minutes, then after 10, 20, 40
+  and then every 60. A time in the past or more than 35 days away counts as none.
+- A try whose runner died keeps the others waiting for 10 minutes; then another task
+  tries.
+
+The row outlives the runner: one that starts in the middle of a wait waits until the
+same time. `ofs start --drain` ends while tasks only wait.
+
+**A person can end it.** `ofs retry <task>` has the task ask at once, whatever limit
+stands. Taken, the others follow. Refused, the task waits again, and all of them until the time
+the agent now gives; when it gives none, the time they had stays. A retry from before the limit
+was met does not count: that task waits like the others. `ofs cancel` works as on any task.
+
+A model role with nothing to wait for does without: the title of a task is not written
+(`title.failed`), and a benchmark's trial fails with what the agent said.
+
+**Whose limit.** Two sign-ins of one agent are told apart by the folder variable the agent keeps
+them under (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_DATA_HOME`; none is known for
+Antigravity), and for OpenCode by the provider in the model's name. The runtime reads no
+sign-in to find out, so two accounts used one after the other in one folder count as one. A
+limit of one model counts for the agent: its other models wait with it. Antigravity has two
+quotas, so its Gemini models and its Claude and GPT models wait apart.
 
 ### Git locks
 

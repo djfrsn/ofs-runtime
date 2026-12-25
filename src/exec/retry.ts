@@ -8,6 +8,7 @@
  * of a wait resumes at that time and not a full interval after its own start (decision 274).
  */
 import type { RetrySpec } from "./config.js";
+import { goesOnAt, limitWaitOf, limitWords } from "./limit-wait.js";
 import type { RetryState } from "./position.js";
 import type { Store, TaskRecord } from "./store.js";
 
@@ -142,16 +143,33 @@ export const RETRY_DUE_EVENTS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * What a task that waits for the next run of its command stage waits for, in the command's own
- * words ("landing: in the merge queue"): the note of its newest `command.retry_scheduled`
- * (830). From the log, and only for a task that waits: one read of one event type.
- * Undefined when the task does not wait or the command said nothing.
+ * What a task that waits to go on waits for: the limit its agent has reached (`limitWords`), or
+ * the next run of its command stage, in the command's own words ("landing: in the merge queue"):
+ * the note of its newest `command.retry_scheduled` (830). From the log, and only for a task that
+ * waits. Undefined when the task does not wait or the command said nothing.
  */
 export function waitingText(
   store: Store,
   task: TaskRecord,
 ): string | undefined {
   if (task.status !== "waiting_retry") return undefined;
+  const limited = limitWaitOf(store, task);
+  if (limited !== undefined) return limitWords(store, limited);
   return store.eventsOf(task.id, ["command.retry_scheduled"]).at(-1)?.payload
     .note;
+}
+
+/** What the records of a task say of its wait: when it goes on, and what it waits for. */
+interface WaitFields {
+  retryDueAt?: string;
+  waiting?: string;
+}
+
+export function waitFields(store: Store, task: TaskRecord): WaitFields {
+  const out: WaitFields = {};
+  const due = goesOnAt(store, task);
+  if (due !== undefined) out.retryDueAt = new Date(due).toISOString();
+  const waiting = waitingText(store, task);
+  if (waiting !== undefined) out.waiting = waiting;
+  return out;
 }

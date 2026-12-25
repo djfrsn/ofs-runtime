@@ -26,12 +26,9 @@ import {
   type JudgeRequest,
 } from "../measure/judge.js";
 import { judgeWorker, type EffectiveScorer } from "../measure/scorers.js";
-import {
-  turnCutOf,
-  type AgentDriver,
-  type TurnLimits,
-  type TurnResult,
-} from "../model/types.js";
+import { agentLimitOf } from "../model/agent-limit.js";
+import { turnCutOf } from "../model/turn-cut.js";
+import type { AgentDriver, TurnLimits, TurnResult } from "../model/types.js";
 import { DEFAULT_HARNESS_TYPE } from "../resolve/effective.js";
 import { autonomyEvidence } from "./evidence.js";
 import type { Policy } from "./policy.js";
@@ -155,6 +152,7 @@ function recordTurn(
     row.usage = result.usage;
     completed.usage = result.usage;
   }
+  if (result.limits !== undefined) completed.limits = result.limits;
   if (result.stopReason !== undefined) {
     row.stopReason = result.stopReason;
     completed.stopReason = result.stopReason;
@@ -174,7 +172,12 @@ interface Answer {
   result?: TurnResult;
 }
 
-/** One judge turn; an abort and a crash go on as they are, any other failure is an answer without a label. */
+/** A failure that is no answer: a crash, and, while the gate is opening, a limit the task waits for. */
+const endsTheStep = ({ opening }: JudgeSetup, error: unknown): boolean =>
+  isSimulatedCrash(error) ||
+  (opening !== undefined && agentLimitOf(error) !== undefined);
+
+/** One judge turn; an abort and what ends the step go on as they are, any other failure is an answer without a label. */
 async function askJudge(
   ask: JudgeSetup,
   request: JudgeRequest,
@@ -184,7 +187,7 @@ async function askJudge(
     outcome = await runJudge(request);
   } catch (error) {
     if (ask.signal?.aborted === true) throw ask.signal.reason;
-    if (isSimulatedCrash(error)) throw error;
+    if (endsTheStep(ask, error)) throw error;
     return { reason: turnFailure(error) };
   }
   if (ask.signal?.aborted === true) throw ask.signal.reason;

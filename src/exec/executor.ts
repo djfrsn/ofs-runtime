@@ -15,12 +15,8 @@ import type {
   TurnRequest,
   TurnResult,
 } from "../model/types.js";
-import {
-  turnCutOf,
-  turnLimits,
-  type TurnCut,
-  type TurnLimits,
-} from "../model/types.js";
+import { turnCutOf, type TurnCut } from "../model/turn-cut.js";
+import { turnLimits, type TurnLimits } from "../model/types.js";
 import { assessOpening } from "../autonomy/gate.js";
 import {
   documentEvents,
@@ -46,6 +42,8 @@ import {
   type OutputsFile,
 } from "./command-stage.js";
 import { LiveTurnWriter } from "./live-turn.js";
+import { AgentLimitError, LimitedDriver } from "./limited-driver.js";
+import { beginWait, limitStep } from "./limit-steps.js";
 import { isObject } from "../load/json.js";
 import { storedCriteriaSection } from "./criteria.js";
 import type * as Recording from "./decisions.js";
@@ -298,6 +296,11 @@ export interface ExecutorOptions {
   factory: EffectiveFactory;
   store: Store;
   driver: AgentDriver;
+  /**
+   * `false`: a turn refused for a usage limit fails like any other. For a benchmark's trial, which
+   * nobody comes back to. Default: the task waits (docs/execution.md).
+   */
+  waitForLimits?: boolean;
   /** Default: a plain folder per task under `$OFS_HOME/factories/<id>/workspaces/`. */
   workspaces?: WorkspaceProvider;
   /** A runner holds a task's lease for this long without a heartbeat. Default 60 s. */
@@ -735,7 +738,10 @@ export class Executor {
     this.options = options;
     this.factory = options.factory;
     this.store = options.store;
-    this.driver = options.driver;
+    this.driver =
+      options.waitForLimits === false
+        ? options.driver
+        : new LimitedDriver(options.driver, options.store);
     this.workspaces = options.workspaces ?? new DirectoryWorkspaces();
     this.graph = BlueprintIndex.of(options.factory);
     this.checkpoints = checkpointsOf(options.factory);
@@ -1540,9 +1546,14 @@ export class Executor {
 
   /**
    * Computes the next step from a committed position. Returns undefined while a gate is open,
-   * and while a command stage waits for the time its next run is due.
+   * while a command stage waits for the time its next run is due, and while the agent of the
+   * next turn is at its usage limit.
    */
   private async step(rs: RunState, pos: Position): Promise<Commit | undefined> {
+    const limit = limitStep(this.store, rs.task);
+    if (limit === "wait") return undefined;
+    if (limit === "over")
+      return { step: "limit.over", position: pos, events: [] };
     try {
       const phase = pos.phase;
       this.roles.beforeStep(rs.task.id, phase.kind);
@@ -1572,6 +1583,11 @@ export class Executor {
     } catch (error) {
       if (error instanceof ConfigError)
         return this.fail(pos, pos, error.message, []);
+      if (error instanceof AgentLimitError) {
+        const stage = "stage" in pos.phase ? pos.phase.stage : undefined;
+        const wait = beginWait(error, this.scopeContext(pos, stage));
+        return { ...wait, position: pos };
+      }
       throw error;
     }
   }
@@ -4039,6 +4055,15 @@ export class Executor {
     return request;
   }
 
+  /**
+   * Throws when the run was stopped or the turn's agent is at a usage limit. Before anything of
+   * the turn is written: one that is not asked leaves no trace of having begun.
+   */
+  private mayAsk(rs: RunState, request: TurnRequest): void {
+    if (rs.signal.aborted) throw rs.signal.reason;
+    if (this.driver instanceof LimitedDriver) this.driver.admit(request);
+  }
+
   private async turn(rs: RunState, asking: TurnAsk): Promise<AskedTurn> {
     // What a person wrote to this worker since its last prompt goes in front of this one. It
     // counts as delivered with the step's commit: a turn that is asked again carries it again.
@@ -4055,7 +4080,7 @@ export class Executor {
     const cleanMeta: TurnRequest["meta"] = defined(meta);
     const replay = replayContext(earlier);
     const request = this.turnRequest(rs, ask, cleanMeta, replay);
-    if (rs.signal.aborted) throw rs.signal.reason;
+    this.mayAsk(rs, request);
     // A turn that may not change files: its worktrees before it, to compare after it.
     const guard = this.turnGuard(rs);
     const guarded = {
@@ -4161,6 +4186,7 @@ export class Executor {
       toolCalls: result.toolCalls.length,
       usage: result.usage,
       stopReason: result.stopReason,
+      limits: result.limits,
       durationMs,
       ...toolTime(result.toolCalls),
     });

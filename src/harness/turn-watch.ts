@@ -10,7 +10,7 @@
  */
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import type { PausableLimits } from "../exec/work.js";
-import { TurnCut } from "../model/types.js";
+import { TurnCut } from "../model/turn-cut.js";
 
 /** The last thing an agent sent in a turn. The process updates it in place; the watch reads it. */
 export interface Activity {

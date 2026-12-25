@@ -229,6 +229,7 @@ async function runAndCheck(run: TrialRun): Promise<void> {
     store,
     driver: talk,
     workspaces: workspace,
+    waitForLimits: false,
   };
   if (ctx.env) options.env = ctx.env;
   if (ctx.commands) options.commands = ctx.commands;

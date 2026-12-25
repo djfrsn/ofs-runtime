@@ -29,7 +29,7 @@ import {
 import type { TaskCause } from "../exec/events/task.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { gateHolds } from "../exec/gate-check.js";
-import { waitingText } from "../exec/retry.js";
+import { waitFields } from "../exec/retry.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
 import {
@@ -126,9 +126,9 @@ export interface TaskSummary {
    * changes. Absent for a task created before it was recorded.
    */
   factorySource?: FactorySourceRecord;
-  /** `waiting_retry`: when the next run of the waiting command stage is due. */
+  /** `waiting_retry`: when it goes on: the next run of its command, or the next try of its agent. */
   retryDueAt?: string;
-  /** `waiting_retry`: what the command stage says it waits for (`waitingText`). */
+  /** `waiting_retry`: what it waits for (`waitingText`). */
   waiting?: string;
   /**
    * What a person recorded when they finished a failed or cancelled task by hand
@@ -153,9 +153,7 @@ export interface TaskSummary {
   effort?: TaskEffort;
   /** The landed task that caused what this one is to mend (`ofs run --caused-by`); else absent. */
   causedBy?: TaskCause;
-  /**
-   * The stack the task's pull request is in, read from its log. Absent when it is in none.
-   */
+  /** The stack the task's pull request is in, read from its log. Absent when it is in none. */
   stack?: TaskStack;
   /**
    * The documents the last delivery published on the pull request, and the ones it left out
@@ -247,9 +245,7 @@ export function taskSummary(
   const holds = taskHolds(store, task, state);
   if (holds.length > 0) out.holds = holds;
   if (state.digest !== undefined) out.factoryDigest = state.digest;
-  if (task.retryDueAt !== undefined) out.retryDueAt = iso(task.retryDueAt);
-  const waiting = waitingText(store, task);
-  if (waiting !== undefined) out.waiting = waiting;
+  Object.assign(out, waitFields(store, task));
   if (task.resolved !== undefined) out.resolved = task.resolved;
   // From the log, not from a column: there is no cache of a delivery (decision 295). One read
   // answers all of them: the ticket key and the name, the pull request, the task this one is on

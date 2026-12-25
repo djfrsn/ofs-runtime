@@ -24,6 +24,7 @@ import type { RiskTier, TaskCriterion, TaskTrigger } from "../exec/events.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { gateNoteView } from "../exec/gate-note.js";
 import { taskWorkspacePath } from "../exec/home.js";
+import { waitFields } from "../exec/retry.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import {
@@ -80,8 +81,9 @@ export interface RunSummary {
   repositories: TaskWorktree[];
   /** What keeps the task where it is until a person acts (`TaskSummary.holds`). */
   holds?: TaskHold[];
-  /** `waiting_retry`: when the next run of the waiting command stage is due. */
+  /** `waiting_retry`: when the task goes on, and what it waits for (`TaskSummary`). */
   retryDueAt?: string;
+  waiting?: string;
 }
 
 function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
@@ -118,9 +120,7 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
   const task = store.getTask(out.taskId);
   const holds = task === undefined ? [] : taskHolds(store, task);
   if (holds.length > 0) summary.holds = holds;
-  const due = task?.retryDueAt;
-  if (due !== undefined) summary.retryDueAt = new Date(due).toISOString();
-  return summary;
+  return task ? Object.assign(summary, waitFields(store, task)) : summary;
 }
 
 /** Every stage name of the blueprint, nested scopes included, in declaration order. */

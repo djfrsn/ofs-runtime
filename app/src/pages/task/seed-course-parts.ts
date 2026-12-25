@@ -374,6 +374,17 @@ export const REVIEWED_EARLY = {
   startedAt: early(REVIEWED.startedAt),
 };
 
+export const LIMITED = base("t-limit1", {
+  status: "waiting_retry",
+  stage: "implement",
+  statusSince: minutesAgo(26),
+  waiting:
+    "claude-code has reached its weekly limit until Thu, Dec 24, 11:00 PST; goes on by itself then",
+  retryDueAt: new Date(Date.parse(minutesAgo(0)) + 8 * 3_600_000).toISOString(),
+  visits: { implement: 1 },
+  stageVisits: [visit("implement", 52, undefined, { turns: 1 })],
+});
+
 export const LANDING = base("t-land1", {
   status: "waiting_retry",
   stage: "land",

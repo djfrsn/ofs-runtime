@@ -50,6 +50,8 @@ const Card = Factory.extend({
       answered: z.array(z.string()),
       running: z.array(z.string()),
       retrying: z.array(z.string()),
+      // Which usage limits tasks wait for, in words. Absent from a server that knows of none.
+      limits: z.array(z.string()).optional(),
       queued: z.number(),
       // Absent from a server that counts them among those that wait.
       blocked: z.number().optional(),

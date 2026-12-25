@@ -151,9 +151,9 @@ export interface AgentTask {
   ticket?: string;
   /** The friendly label of the task (`ofs run --name`, `start_task`'s `name`). Absent without one. */
   name?: string;
-  /** `waiting_retry`: when the next run of the waiting command stage is due. */
+  /** `waiting_retry`: when it goes on: the next run of its command, or the next try of its agent. */
   retryDueAt?: string;
-  /** `waiting_retry`: what the waiting command stage says it waits for, in its own words. */
+  /** `waiting_retry`: what it waits for: the words of its command, or the usage limit of its agent. */
   waiting?: string;
   /**
    * What a person recorded when they finished this failed or cancelled task by hand
@@ -233,7 +233,7 @@ export function statusMeaning(status: TaskSummary["status"]): string {
     case "waiting_gate":
       return "Stopped at a gate: it waits for the human to answer in their terminal.";
     case "waiting_retry":
-      return "A command stage asked to be run again later: it waits for the time of its next run, and no runner has to do anything.";
+      return "A command stage asked to be run again later, or the task's agent has reached its usage limit (`waiting` says which): it goes on by itself when the time comes, and nobody has to do anything.";
     case "completed":
       return "Finished.";
     case "failed":

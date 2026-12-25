@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { MAX_ASSESSED_DIFF_BYTES } from "../../src/autonomy/policy.js";
 import { reply } from "../../src/exec/fake-agent.js";
-import { TurnCut } from "../../src/model/types.js";
+import { TurnCut } from "../../src/model/turn-cut.js";
 import { reviewResult } from "../review/helpers.js";
 import { cli, useTemp } from "../runtime/helpers.js";
 import {

@@ -164,7 +164,7 @@ export function reportOutcome(io: CliIO, outcome: RunSummary): number {
       return EXIT.failed;
     case "waiting_retry":
       io.stdout(
-        `${task} waits to run its command again${outcome.retryDueAt === undefined ? "" : `, due at ${outcome.retryDueAt}`}\n  continue it here with: ofs resume ${outcome.taskId}\n`,
+        `${task} waits${outcome.waiting === undefined ? "" : `: ${outcome.waiting}`}${outcome.retryDueAt === undefined ? "" : `, due at ${outcome.retryDueAt}`}\n  continue it here with: ofs resume ${outcome.taskId}\n`,
       );
       return EXIT.ok;
     default:

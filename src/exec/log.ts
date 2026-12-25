@@ -20,6 +20,7 @@ import { describeHoldEvent } from "./hold-log.js";
 import { describeRenameEvent, startNameText } from "./rename-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
 import { causedByText, describeInterventionEvent } from "./intervened.js";
+import { describeLimitedEvent } from "./limit-wait.js";
 import { describeMeasureEvent } from "./measure-log.js";
 import { describeMessageEvent } from "./message-log.js";
 import { describePermissionEvent } from "./refusals.js";
@@ -68,6 +69,7 @@ const RUNTIME_ONLY = new Set([
   "session.configured",
   "turn.corrected",
   "slot.waited",
+  "turn.limited",
 ]);
 
 /** Human-readable rendering, one line per event, indented by scope depth. */
@@ -411,6 +413,7 @@ const DESCRIBERS = [
   describeSessionConfigured,
   describeMessageEvent,
   describeSlotEvent,
+  describeLimitedEvent,
 ];
 
 function lastLine(text: string): string {

@@ -337,7 +337,8 @@ Registered factories with their path, where new tasks read the factory from (`so
 working tree`, or `source: branch origin/main, …`; field `source` with `--json`, present for a
 branch; [`config.md`](config.md#where-a-factory-is-read-from)), running and queued tasks, tasks
 waiting at a gate, tasks waiting to run a command again
-([`execution.md`](execution.md#running-a-command-again-later)), and open gates.
+([`execution.md`](execution.md#running-a-command-again-later)) or for a usage limit of their agent
+([`execution.md`](execution.md#an-agent-at-its-usage-limit)), and open gates.
 
 ### `ofs doctor [--no-sessions] [--offline] [--json]`
 
@@ -1582,7 +1583,8 @@ passed in the agent's environment for a model without a reasoning option reads `
 what the task asked for. With `--json` the field `reportedEffort` lists every completed turn in
 log order (`event`, `seq`, `kind`, `stage?`, `visit?`, `gate?`, `session` (the conversation key
 without the task's prefix), `attempt`, `adapter?`, `model?`, `recordedModel?`, `reasoning?` as
-`{ level, source }`, and `effort` in words), and the MCP tool `get_task` carries the count in
+`{ level, source }`, `effort` in words, and `limits?`, the windows of the agent's usage limit as it
+last reported them: which, the share used and when it resets), and the MCP tool `get_task` carries the count in
 words in its own `reportedEffort` and the per-turn lines in `turnEffort` (decision 407).
 A level is printed on one line: white space and control characters in it become one space;
 the JSON keeps it as the agent sent it. A turn whose model was corrected later
@@ -1801,9 +1803,13 @@ note, who recorded it and when (field `resolved`; `ofs resolve <task>`). The sta
 unchanged. A failed or cancelled task with [a near match](#a-near-match) that waits for an answer shows
 it there, with the lines that differ and the commands that answer it (field `nearMatch`).
 
-A task that is `waiting_retry` also shows the time the next run of its command stage is due,
-and, when the command said so, what it waits for: a line such as
-`waiting: landing: in the merge queue, position 2, checks running` (field `waiting`; [execution.md](execution.md#running-a-command-again-later)). `ofs tasks` prints
+A task that is `waiting_retry` also shows when it goes on (`goes on at:`, field `retryDueAt`): at the next
+run of its command stage, or at the next try of an agent at its usage limit. And it shows what it waits
+for (field `waiting`), when the command said so
+(`waiting: landing: in the merge queue, position 2, checks running`; [execution.md](execution.md#running-a-command-again-later)),
+and always for a limit
+(`waiting: claude-code has reached its weekly limit until Thu, Dec 24, 11:00 PST; goes on by itself then`;
+[execution.md](execution.md#an-agent-at-its-usage-limit)). `ofs tasks` prints
 the same line under such a task. A
 task whose `x-ofs.finally` steps did not all succeed shows one line per step with the end it
 followed, what happened (`fail`, `timeout`, `not-started`, `started` for a step the process
@@ -2017,8 +2023,11 @@ task's own tries: the attempt that was cut is asked again under its number, in t
 that was open waits for its answer again, an answer given before the cancel stands, and a gate whose
 answer cancelled the task (`x-ofs.cancel`) opens again for a new one. Both acts stay in the log.
 
-Refused, with exit 2 and the reason: a task that neither failed nor was cancelled, and a cancelled
-task whose change already landed. The log says that it landed when the task is resolved with a commit,
+A task that waits because its agent is [at its usage limit](execution.md#an-agent-at-its-usage-limit) asks
+the agent at once, in the same attempt. Refused again, it waits as before.
+
+Refused, with exit 2 and the reason: a task that neither failed nor was cancelled nor waits for a
+usage limit, and a cancelled task whose change already landed. The log says that it landed when the task is resolved with a commit,
 when a merge of its pull request is recorded since its last retry, or when a stage's latest outputs
 say `result: merged`. Refused as well is a task that fixes a group of complaints while another fix of that
 group has not ended ([`complaints.md`](complaints.md#fixing-a-group)). A worktree that `ofs clean` removed is no reason to refuse: it is made again from the

@@ -14,7 +14,8 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   tasks are queued. **Change** shows how to open the config file, where
   `limits.parallelRuns` sets how many tasks run at once. A second line says how many tasks wait to be
   run again and hold no slot ("2 more tasks wait to be run again and hold no slot."), when there are
-  any, or, when no runner is alive, **Start runner**; while one is alive **Stop runner** stands
+  any, and which [usage limits](../execution.md#an-agent-at-its-usage-limit) some of them wait for, and
+  until when, or, when no runner is alive, **Start runner**; while one is alive **Stop runner** stands
   after **Change** ([Starting and stopping the runner](#starting-and-stopping-the-runner)); at its end it says whether the page is live
   ("Live · updated just now"), which the top bar says only while it is not.
 - **Inbox**, with how many wait, across every factory: a row for each open gate, failed task and held
@@ -151,7 +152,8 @@ Three things of the design are not there, or not as the design has them:
 - A picture of the factory in its tile. A factory has none.
 - The words of the line under the runner. The design says that tasks wait on CI or on a review; the
   overview says how many tasks of each factory wait to be run again (`waiting_retry`), which is what
-  holds no slot, and not what each waits for. The line says that, and is absent when there are none.
+  holds no slot, and which usage limits they wait for (`listed.limits`), and of a command not what it
+  waits for. The line says that, and is absent when there are none.
 
 ## Starting and stopping the runner
 

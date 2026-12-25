@@ -15,6 +15,7 @@ import {
   DEFAULT_TURN_SETTINGS,
   turnLimits,
   type AgentDriver,
+  type EffectiveWorker,
   type SessionTable,
   type TurnLimits,
   type TurnRequest,
@@ -28,11 +29,13 @@ import {
   type PromptOptions,
 } from "./acp-client.js";
 import type { AdapterConfig } from "./adapters.js";
+import type { AcpAgentDriverOptions } from "./driver-options.js";
 import { launchOf } from "./launch.js";
 import { readingGitEnv, scratchEnv } from "../exec/scratch.js";
 import { buildAgentEnv, stripFor } from "./env.js";
 import { describeError, HarnessError } from "./errors.js";
 import type { HarnessEventListener } from "./events.js";
+import { limitError, limitKeyOf, repliedLimit } from "./limits.js";
 import {
   defaultPermissionPolicy,
   type PermissionPolicy,
@@ -41,10 +44,15 @@ import { permissionAnswer } from "./permissions-answer.js";
 import { canonicalPath } from "./permissions-paths.js";
 import { savedOutputFolder } from "./permissions-saved.js";
 import { decideTurnPermission } from "./permissions-turn.js";
-import { resolvePrices, type PriceTable, type PricesConfig } from "./prices.js";
+import { resolvePrices, type PriceTable } from "./prices.js";
 import { AgentProcessPool } from "./process-pool.js";
 import { freshAnswers } from "./session-retry.js";
-import type { LiveSession, SessionForTurn } from "./session-live.js";
+import {
+  type LiveSession,
+  noteReported,
+  type SessionForTurn,
+  unanswered,
+} from "./session-live.js";
 import { MemorySessionTable } from "./session-table.js";
 import {
   composeFirstPrompt,
@@ -67,34 +75,7 @@ import {
   TurnCollector,
 } from "./turn.js";
 
-export interface AcpAgentDriverOptions {
-  /** Adapter table (see `resolveAdapters`). */
-  adapters: Record<string, AdapterConfig>;
-  /** Where sessions are recorded between turns and runs. Default: in memory. */
-  sessions?: SessionTable;
-  /** Permission policy for every agent. Default: `defaultPermissionPolicy()`. */
-  policy?: PermissionPolicy;
-  /** The parent environment the agent environment is derived from. Default: `process.env`. */
-  env?: NodeJS.ProcessEnv;
-  /**
-   * Limits for turns whose request carries none (the factory default; see `TurnRequest.limits`).
-   * Default: the built-in stall limit and no limit on a turn's wall time.
-   */
-  turnLimits?: TurnLimits;
-  /** Timeout for `initialize`, `session/new`, `session/load` and config requests. Default 120 s. */
-  requestTimeoutMs?: number;
-  /** Wait after `session/cancel` before the agent process is killed. Default 10 s. */
-  cancelGraceMs?: number;
-  /** Transcript events: text chunks, tool calls, permission decisions, session and config changes. */
-  onEvent?: HarnessEventListener;
-  /**
-   * The machine config's `prices` section, over the built-in token prices: the estimate of a turn
-   * whose adapter reports tokens but no cost (`prices.ts`). Omitted: the built-in prices alone.
-   */
-  prices?: PricesConfig | undefined;
-  /** The total a session last reported, from the task's log; asked when a session is loaded. */
-  previousCost?: PreviousCost;
-}
+export type { AcpAgentDriverOptions };
 
 export class AcpAgentDriver implements AgentDriver {
   private readonly adapters: Record<string, AdapterConfig>;
@@ -137,6 +118,10 @@ export class AcpAgentDriver implements AgentDriver {
       })
       .catch(() => undefined);
     return next;
+  }
+
+  limitKey({ harness }: EffectiveWorker): string {
+    return limitKeyOf(harness, this.adapters[harness.type], this.parentEnv);
   }
 
   async close(): Promise<void> {
@@ -215,6 +200,8 @@ export class AcpAgentDriver implements AgentDriver {
     // A worker whose model or level changed since the last turn has its session loaded again and
     // configured for them, as a new process does.
     const asked = askedSettings(request.worker);
+    const record = this.table.get(request.sessionKey);
+    const fresh = unanswered(record);
     const live = this.live.get(request.sessionKey);
     if (
       live &&
@@ -231,7 +218,7 @@ export class AcpAgentDriver implements AgentDriver {
         sessionId: live.sessionId,
         action: "reuse",
       });
-      return { live, action: "reuse", resumed: true, fresh: false };
+      return { live, action: "reuse", resumed: true, fresh };
     }
     this.live.delete(request.sessionKey);
 
@@ -249,7 +236,6 @@ export class AcpAgentDriver implements AgentDriver {
     };
     if (this.emit) base.emit = this.emit;
 
-    const record = this.table.get(request.sessionKey);
     if (
       record &&
       record.adapter === name &&
@@ -290,7 +276,7 @@ export class AcpAgentDriver implements AgentDriver {
           sessionId: record.sessionId,
           action: "load",
         });
-        return { live: session, action: "load", resumed: true, fresh: false };
+        return { live: session, action: "load", resumed: true, fresh };
       } catch (error) {
         // The handlers are dropped, and the session itself is left to the process: no tidying up
         // is attempted here, because `session/close` can take the process with it and the turn
@@ -377,6 +363,25 @@ export class AcpAgentDriver implements AgentDriver {
     return answer.response;
   }
 
+  private record(sessionKey: string, live: LiveSession): void {
+    const { adapter, sessionId, cwd, turns } = live;
+    this.table.put({ sessionKey, adapter, sessionId, cwd, turns });
+  }
+
+  /**
+   * Throws for a turn refused for a usage limit. Its session is recorded though no turn completed:
+   * the task goes on in this conversation after the limit.
+   */
+  private throwLimit(
+    limited: HarnessError | undefined,
+    sessionKey: string,
+    live: LiveSession,
+  ): void {
+    if (limited === undefined) return;
+    this.record(sessionKey, live);
+    throw limited;
+  }
+
   private async turn(request: TurnRequest): Promise<TurnResult> {
     if (this.closed)
       throw new HarnessError(
@@ -439,6 +444,8 @@ export class AcpAgentDriver implements AgentDriver {
       response = await answered;
     } catch (error) {
       if (proc.exited) this.live.delete(request.sessionKey);
+      const limited = limitError(error, adapter.limits, proc.limits);
+      this.throwLimit(limited, request.sessionKey, live);
       throw guard.found ?? error;
     } finally {
       await steering.end();
@@ -452,15 +459,11 @@ export class AcpAgentDriver implements AgentDriver {
     const collected = collector.result();
     if (collected.toolCalls.length === 0 && isAuthText(collected.text))
       throw authError(name);
+    const limited = repliedLimit(name, adapter.limits, collected.text);
+    this.throwLimit(limited, request.sessionKey, live);
 
     live.turns += 1;
-    this.table.put({
-      sessionKey: request.sessionKey,
-      adapter: name,
-      sessionId: live.sessionId,
-      cwd,
-      turns: live.turns,
-    });
+    this.record(request.sessionKey, live);
 
     const result: TurnResult = {
       text: collected.text,
@@ -469,8 +472,7 @@ export class AcpAgentDriver implements AgentDriver {
       stopReason: response.stopReason,
       sessionId: live.sessionId,
     };
-    if (live.model !== undefined) result.model = live.model;
-    if (live.reasoning !== undefined) result.reasoning = live.reasoning;
+    noteReported(result, live);
     live.recorded = levelKey(live); // the turn's result records it
     const usage = turnUsage({
       reported: response.usage,

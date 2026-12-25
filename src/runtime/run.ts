@@ -13,6 +13,7 @@ import {
   FINALLY_LOG_TYPES,
   type FinallyStep,
 } from "../exec/finally-steps.js";
+import { limitWaitOf, limitWords, waitLeft } from "../exec/limit-wait.js";
 import {
   TERMINAL_STATUSES,
   type GateRecord,
@@ -66,8 +67,9 @@ export interface RunHooks {
   onWait?: (message: string) => void;
   /**
    * Called once when the run has to wait for the time the next run of a command stage is due
-   * (`x-ofs.run.retry`), with that time. The CLI writes it to standard error: the wait can last
-   * days, and the task's own output on standard output stays what it was.
+   * (`x-ofs.run.retry`) or the agent's usage limit is over, with that time. The CLI writes it to
+   * standard error: the wait can last days, and the task's own output on standard output stays
+   * what it was.
    */
   onRetryWait?: (message: string) => void;
   /** Called once when another process runs the task and this one follows its log. */
@@ -157,19 +159,7 @@ export function runnable(
   ) {
     return false;
   }
-  return retryDueIn(store, task) === undefined;
-}
-
-/**
- * Milliseconds until the next run of a waiting command stage, or undefined when the task waits
- * for none (it is not `waiting_retry`, or the time has come). Counted on the store's clock, so a
- * test clock decides.
- */
-function retryDueIn(store: Store, task: TaskRecord): number | undefined {
-  if (task.status !== "waiting_retry" || task.retryDueAt === undefined)
-    return undefined;
-  const left = task.retryDueAt - store.now();
-  return left > 0 ? left : undefined;
+  return waitLeft(store, task) === undefined;
 }
 
 /** Waits for a free slot (machine limit and factory share), after the tasks that go first. */
@@ -234,8 +224,9 @@ export async function runTask(
   if (!store.getTask(taskId)) throw new UnknownTaskError(taskId);
   for (;;) {
     seq = emitNew(store, taskId, seq, hooks.onEvent);
-    // A command stage that waits to be run again holds no run slot: this process waits for the
-    // recorded time with nothing acquired, and says so once (docs/cli.md).
+    // A command stage that waits to be run again holds no run slot, and neither does a task whose
+    // agent is at its usage limit: this process waits for the recorded time with nothing
+    // acquired, and says so once (docs/cli.md).
     if (await waitForRetry(runtime, store, taskId, hooks, told)) {
       told = true;
       continue;
@@ -280,24 +271,33 @@ export async function runTask(
       slot.release();
     }
     seq = emitNew(store, taskId, seq, hooks.onEvent);
-    // A run that ended in a wait for the next run of a command stage is not the end of this
-    // call: the loop waits for that time (holding nothing) and runs the command then.
+    // A run that ended in such a wait is not the end of this call: the loop waits for that time
+    // (holding nothing) and goes on then.
     if (!leaseHeld(store, taskId) && !waitsForRetry(store, taskId))
       return outcome(store, entry, taskId, followed);
   }
 }
 
-/** Whether the task waits for the next run of a command stage whose time has not come. */
+/** Whether the task waits for a time that has not come. */
 function waitsForRetry(store: Store, taskId: string): boolean {
   const task = store.getTask(taskId);
-  return task !== undefined && retryDueIn(store, task) !== undefined;
+  return task !== undefined && waitLeft(store, task) !== undefined;
+}
+
+/** What `ofs run` says once when its task waits: for a limit of its agent, or for a command's next run. */
+function waitMessage(store: Store, task: TaskRecord, left: number): string {
+  const limited = limitWaitOf(store, task);
+  if (limited !== undefined)
+    return `task ${task.id} waits: ${limitWords(store, limited)}`;
+  const due = new Date(store.now() + left).toISOString();
+  return `task ${task.id} waits for the next run of its command stage, due at ${due} (in ${Math.ceil(left / 1000)}s)`;
 }
 
 /**
- * Waits one poll interval while the task waits for the next run of a command stage, and returns
- * true when it did (the caller looks again). No run slot and no lease is held meanwhile, so
- * other tasks of the factory keep running and `ofs cancel` takes effect at once (decision
- * 275).
+ * Waits one poll interval while the task waits for the next run of a command stage or for its
+ * agent's usage limit, and returns true when it did (the caller looks again). No run slot and no
+ * lease is held meanwhile, so other tasks of the factory keep running and `ofs cancel` takes
+ * effect at once (decision 275).
  */
 async function waitForRetry(
   runtime: Runtime,
@@ -308,13 +308,9 @@ async function waitForRetry(
 ): Promise<boolean> {
   const task = store.getTask(taskId);
   if (!task) return false;
-  const left = retryDueIn(store, task);
+  const left = waitLeft(store, task);
   if (left === undefined || hooks.signal?.aborted) return false;
-  if (!told && task.retryDueAt !== undefined) {
-    hooks.onRetryWait?.(
-      `task ${taskId} waits for the next run of its command stage, due at ${new Date(task.retryDueAt).toISOString()} (in ${Math.ceil(left / 1000)}s)`,
-    );
-  }
+  if (!told) hooks.onRetryWait?.(waitMessage(store, task, left));
   await sleep(Math.min(runtime.pollMs, left), hooks.signal).done;
   return true;
 }

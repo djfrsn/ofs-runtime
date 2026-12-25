@@ -163,6 +163,7 @@ const TASK_SECTION: DrawnSection = {
     "Artifacts: a review of two rounds and a skipped one",
     "Artifacts: screenshots without a sheet, which is asked for",
     "Artifacts: a review that is asked for and is not there",
+    "Its agent is at a usage limit",
     "Delivered: a pull request",
     "A delivery that failed",
     "A conflict, sent back and resolved",

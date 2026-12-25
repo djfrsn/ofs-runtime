@@ -9,6 +9,7 @@ import {
   FAILED,
   LANDING,
   LAND_FAILED,
+  LIMITED,
   LONG_TASK,
   LOOP,
   RAN,
@@ -29,6 +30,7 @@ const long = delivered("t-pull9", 11);
 
 /** Each state with its id in the address of the workbench. */
 export const COURSE_STATES: readonly (readonly [string, PageState])[] = [
+  ["limited", state("Its agent is at a usage limit", LIMITED, [undefined])],
   [
     "delivered",
     state(

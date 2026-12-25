@@ -1,7 +1,8 @@
 /**
- * The ACP session a turn runs in, as `AcpAgentDriver` keeps it between turns. Types only: the
- * driver imports them with `import type`, so this module is never loaded at run time.
+ * The ACP session a turn runs in, as `AcpAgentDriver` keeps it between turns, and what is read
+ * from it or from its record.
  */
+import type { SessionRecord, TurnResult } from "../model/types.js";
 import type { AcpAgentProcess } from "./acp-client.js";
 import type { SessionSettings } from "./session-setup.js";
 
@@ -40,4 +41,16 @@ export interface SessionForTurn {
   resumed: boolean;
   /** True when this turn opens a new conversation (system prompt and replay go into the prompt). */
   fresh: boolean;
+}
+
+/** A session whose first turn was refused for a limit: the agent may not have kept that prompt. */
+export const unanswered = (record: SessionRecord | undefined): boolean =>
+  record?.turns === 0;
+
+/** What the agent said of itself: the model, its level, the windows of its limits. */
+export function noteReported(result: TurnResult, live: LiveSession): void {
+  const { model, reasoning, process } = live;
+  if (model !== undefined) result.model = model;
+  if (reasoning !== undefined) result.reasoning = reasoning;
+  if (process.limits.length > 0) result.limits = process.limits;
 }

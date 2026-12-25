@@ -191,9 +191,7 @@ describe("a task waiting to run its command again", () => {
     // `ofs show` says the status and when the next run of the command is due.
     const shown = await cli(["show", taskId], { ...set.opts, cwd: set.repo });
     expect(shown.out).toContain("status: waiting_retry");
-    expect(shown.out).toMatch(
-      /next run of its command stage: \d{4}-\d{2}-\d{2}T/,
-    );
+    expect(shown.out).toMatch(/goes on at: \d{4}-\d{2}-\d{2}T/);
     const asJson = await cli(["show", taskId, "--json"], {
       ...set.opts,
       cwd: set.repo,

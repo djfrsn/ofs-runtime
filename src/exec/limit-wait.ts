@@ -1,0 +1,116 @@
+/**
+ * A task that waits because its agent has reached a usage limit (docs/execution.md, "An agent at
+ * its usage limit"): which limit it waits for, how long still, and what it says meanwhile. The
+ * task's log says that it waits (`turn.limited`), the row all tasks share says until when.
+ */
+import type { OfsEvent, PayloadMap } from "./events.js";
+import type { Store, TaskRecord } from "./store.js";
+
+type Limited = PayloadMap["turn.limited"];
+
+/** What the task's last `turn.limited` recorded, while the task waits for that and not for a command. */
+export function limitWaitOf(
+  store: Store,
+  task: TaskRecord,
+): Limited | undefined {
+  if (task.status !== "waiting_retry") return undefined;
+  const last = store
+    .eventsOf(task.id, ["turn.limited", "command.retry_scheduled"])
+    .at(-1);
+  return last?.type === "turn.limited" ? last.payload : undefined;
+}
+
+/**
+ * Clock ms at which a waiting task goes on: the due time of its command stage, or of the limit its
+ * agent is at. Undefined when nothing is left to wait for.
+ */
+export function goesOnAt(store: Store, task: TaskRecord): number | undefined {
+  if (task.status !== "waiting_retry") return undefined;
+  const limited = limitWaitOf(store, task);
+  if (limited === undefined) return task.retryDueAt;
+  return store.agentLimits.standing(limited.agent)?.dueAt;
+}
+
+/** While the time has come and another task is trying: how soon to look again. */
+const LOOK_AGAIN_MS = 1000;
+
+/** Milliseconds until a waiting task may go on, or undefined when it may. */
+export function waitLeft(store: Store, task: TaskRecord): number | undefined {
+  const due = goesOnAt(store, task);
+  if (due === undefined) return undefined;
+  const left = due - store.now();
+  if (left > 0) return left;
+  const limited = limitWaitOf(store, task);
+  if (limited === undefined) return undefined;
+  return store.agentLimits.look(limited.agent, task.id) === "wait"
+    ? LOOK_AGAIN_MS
+    : undefined;
+}
+
+/**
+ * The tasks a runner starts of those that could go on: of the ones that wait for one agent that is
+ * still at its limit, only the first, because the others would only find that one trying.
+ */
+export function oneTryEach<
+  Ready extends { readonly store: Store; readonly task: TaskRecord },
+>(ready: readonly Ready[]): readonly Ready[] {
+  const tried = new Set<string>();
+  return ready.filter(({ store, task }) => {
+    const agent = limitWaitOf(store, task)?.agent;
+    if (agent === undefined || !store.agentLimits.standing(agent)) return true;
+    if (tried.has(agent)) return false;
+    tried.add(agent);
+    return true;
+  });
+}
+
+/** `Thu, Dec 24, 11:00 PST`: a time as the clock of this machine shows it. */
+export const localTime = (ms: number): string =>
+  new Date(ms).toLocaleString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZoneName: "short",
+  });
+
+/** The one line of a task that waits for a limit: which agent's, which one, and until when. */
+export function limitWords(store: Store, limited: Limited): string {
+  const standing = store.agentLimits.standing(limited.agent);
+  const { harness } = limited;
+  if (standing === undefined)
+    return `${harness} takes turns again after its ${limited.what}; goes on as soon as a runner starts it`;
+  const reached = `${harness} has reached its ${standing.what}`;
+  if (standing.dueAt <= store.now())
+    return standing.trying
+      ? `${reached}; one task is trying whether it is over`
+      : `${reached}; it is time to try again, which one task does as soon as a runner starts it`;
+  if (standing.resetsAt !== undefined)
+    return `${reached} until ${localTime(standing.resetsAt)}; goes on by itself then`;
+  return `${reached}, and until when is not known; one task tries again at ${localTime(standing.dueAt)}`;
+}
+
+/** The line of `ofs log` for a turn that was refused, or not asked, because of a limit. */
+export function describeLimitedEvent(e: OfsEvent): string | undefined {
+  if (e.type !== "turn.limited") return undefined;
+  const { kind, harness, what, refused, dueAt } = e.payload;
+  return `turn ${kind} ${refused ? "refused" : "not asked"}: ${harness} has reached its ${what}; next try ${dueAt}`;
+}
+
+/**
+ * Whether a person had the task tried again (`ofs retry`) after the limit was met at `since`, and it
+ * has asked no agent yet: its next turn then asks at once. A retry from before the limit was about
+ * something else. A title is no turn of the task's own.
+ */
+export function askedForByPerson(
+  store: Store,
+  taskId: string,
+  since: number,
+): boolean {
+  const last = store
+    .eventsOf(taskId, ["task.retried", "turn.limited", "turn.completed"])
+    .findLast((e) => e.type !== "turn.completed" || e.payload.kind !== "title");
+  return last?.type === "task.retried" && Date.parse(last.time) > since;
+}

@@ -32,10 +32,12 @@ import type { StartedAgent } from "./agent-watch.js";
 import { checkInitializeCapabilities } from "./capabilities.js";
 import type { AdapterCapabilities } from "./adapters.js";
 import { describeError, HarnessError } from "./errors.js";
+import { QUOTA_STATUS, quotaWindows } from "./limits.js";
+import type { TurnCut } from "../model/turn-cut.js";
 import { promptOn } from "./refusals.js";
 import {
   DEFAULT_STALL_SECONDS,
-  type TurnCut,
+  type LimitWindow,
   type TurnLimits,
 } from "../model/types.js";
 import {
@@ -144,6 +146,8 @@ export class AcpAgentProcess {
   authMethods: AuthMethod[] = [];
   /** The agent says it takes a message during a turn (`steer`). */
   canSteer = false;
+  /** The windows of the agent's usage limit as it last sent them (`quota/status_update`). */
+  limits: LimitWindow[] = [];
 
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly cleared: Promise<void>;
@@ -201,6 +205,9 @@ export class AcpAgentProcess {
         if (handlers) handlers.onUpdate(params);
         else if (params.update.sessionUpdate === "config_option_update")
           this.unclaimed.set(params.sessionId, params);
+      })
+      .onNotification(QUOTA_STATUS, quotaWindows, ({ params }) => {
+        this.limits = params;
       })
       .onRequest("session/request_permission", async ({ params }) => {
         this.note(

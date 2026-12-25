@@ -14,6 +14,16 @@ test.each([
   expect(said("command.ended", payload)).toBe(words);
 });
 
+test.each([
+  [true, "Waiting: the agent refused the turn for its usage limit"],
+  [false, "Waiting: the turn was not asked, its agent is at its usage limit"],
+])("a turn at a usage limit (refused: %j) is told as %j", (refused, words) => {
+  const limit = { harness: "claude-code", what: "weekly limit" };
+  expect(said("turn.limited", { ...limit, refused })).toBe(
+    `${words} · claude-code · weekly limit`,
+  );
+});
+
 test("the words of a request, a check and a turn", () => {
   expect(
     said("permission.decided", {

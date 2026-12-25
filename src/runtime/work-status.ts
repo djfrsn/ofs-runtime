@@ -245,9 +245,9 @@ export function poolWaits(home: string): Map<string, string> {
 }
 
 /**
- * What a task waits for, in words, for its `waiting` field: a command stage that waits for its
- * next run says what its command said (`waitingText`), and a task whose check or command waits
- * for the machine's work pool says for how many units.
+ * What a task waits for, in words, for its `waiting` field: the usage limit of its agent, or what
+ * the command that is run again later said (`waitingText`), and a task whose check or command
+ * waits for the machine's work pool says for how many units.
  */
 export function taskWaiting(
   store: Store,

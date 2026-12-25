@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { FakeAgent } from "../../src/exec/fake-agent.js";
 import { Store } from "../../src/exec/store.js";
 import { rebuildTaskState } from "../../src/exec/rebuild.js";
+import { HarnessError } from "../../src/harness/errors.js";
+import { AgentLimit } from "../../src/model/agent-limit.js";
 import type { EffectiveFactory } from "../../src/model/types.js";
 import {
   openBenchStore,
@@ -315,6 +317,25 @@ describe("benchmark set-up", () => {
     factory: EffectiveFactory,
     extra: Partial<RunBenchmarkOptions> = {},
   ) => runFixtureSuite(repo.dir, factory, extra);
+
+  it("lets a trial whose agent is at its usage limit fail: nobody comes back to one that waits", async () => {
+    const factory = await loadBenchFactory();
+    const limit = new AgentLimit("weekly limit", Date.now() + 3_600_000);
+    const { report, bench } = await run(factory, {
+      configurations: ["sonnet"],
+      tasks: ["fix-median"],
+      driverFor: () =>
+        new FakeAgent(() => {
+          const said = "You've hit your weekly limit";
+          throw new HarnessError("usage-limit", "claude-code", said, { limit });
+        }),
+    });
+    expect(trial(report, "sonnet", "fix-median")).toMatchObject({
+      outcome: "error",
+      reason: "You've hit your weekly limit",
+    });
+    expect(bench.agentLimits.standing("claude-code")).toBeUndefined();
+  });
 
   it("rejects unknown configuration and task names before running anything", async () => {
     const factory = await loadBenchFactory();

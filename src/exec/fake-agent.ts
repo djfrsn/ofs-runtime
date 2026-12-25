@@ -46,6 +46,8 @@ export interface FakeReply {
    */
   asks?: FakeAsk[];
   usage?: TurnResult["usage"];
+  /** The windows of its usage limit the agent reports. */
+  limits?: TurnResult["limits"];
   /**
    * The reasoning level the agent reports for this turn's session, over the one
    * `FakeAgentOptions.reasoningDefault` gives: a level that changed between two turns.
@@ -144,6 +146,7 @@ export class FakeAgent implements AgentDriver {
       stopReason: reply.stopReason ?? "end_turn",
     };
     if (reply.usage) result.usage = reply.usage;
+    if (reply.limits) result.limits = reply.limits;
     const reasoning = fakeReasoning(
       reply,
       request,

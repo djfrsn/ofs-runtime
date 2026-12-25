@@ -19,7 +19,7 @@ export type TaskStatus =
   | "queued"
   | "running"
   | "waiting_gate"
-  /** A command stage asked to be run again later; `retryDueAt` is the time of the next run. */
+  /** Goes on by itself at `retryDueAt`: its command is run again, or its agent's usage limit resets. */
   | "waiting_retry"
   | "completed"
   | "failed"
@@ -358,9 +358,9 @@ export interface TaskRowView extends StepInRow, WithPull {
   createdAt: string;
   /** When the task entered its current status (from the log). */
   statusSince?: string;
-  /** `waiting_retry`: when the next run of the waiting command stage is due (from the log). */
+  /** `waiting_retry`: when it goes on. */
   retryDueAt?: string;
-  /** `waiting_retry`: what the command stage says it waits for ("landing: in the merge queue"). */
+  /** `waiting_retry`: what for: its command's words ("landing: in the merge queue"), or the limit. */
   waiting?: string;
   /** Time of the task's terminal event; absent while it has not finished. */
   finishedAt?: string;

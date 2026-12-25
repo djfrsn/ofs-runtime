@@ -14,6 +14,7 @@ import {
   type PayloadMap,
 } from "../exec/events.js";
 import { rootRunId, shortId } from "../exec/ids.js";
+import { AgentLimitError, LimitedDriver } from "../exec/limited-driver.js";
 import { TERMINAL_STATUSES, type NewTurn, type Store } from "../exec/store.js";
 import { wantsTitle } from "../exec/title-log.js";
 import { reportedContext } from "../exec/turn-cost.js";
@@ -94,7 +95,8 @@ function recordTurn(
   durationMs: number,
 ): void {
   const { sessionKey, attempt, prompt } = turn;
-  const { text, toolCalls, resumed, sessionId, usage, stopReason } = result;
+  const { text, toolCalls, resumed, sessionId, usage, stopReason, limits } =
+    result;
   const row: NewTurn = {
     taskId,
     sessionKey,
@@ -119,6 +121,7 @@ function recordTurn(
       durationMs,
     };
     if (usage !== undefined) completed.usage = usage;
+    if (limits !== undefined) completed.limits = limits;
     if (stopReason !== undefined) completed.stopReason = stopReason;
     store.insertTurn(row);
     store.append(taskId, [newEvent("turn.completed", completed)], context);
@@ -189,6 +192,7 @@ async function writeOne(writing: Writing): Promise<void> {
   for (;;) {
     let reason: string;
     let next: TitleTurn | undefined;
+    let asked = turn.attempt;
     const attempt = turn.attempt + 1;
     try {
       const { answer, model } = await askOnce(writing, turn);
@@ -210,6 +214,9 @@ async function writeOne(writing: Writing): Promise<void> {
     } catch (error) {
       if (signal.aborted) return;
       reason = describeError(error);
+      // Its agent was at a usage limit already, so this turn was not asked.
+      if (error instanceof AgentLimitError && error.refusal === undefined)
+        asked -= 1;
       if (mayBeOfTheModel(error) && fallback !== undefined)
         next = first(attempt, fallback);
     }
@@ -217,7 +224,7 @@ async function writeOne(writing: Writing): Promise<void> {
     if (next === undefined || turn.attempt >= ATTEMPTS)
       return settleTitle(
         writing,
-        newEvent("title.failed", { reason, attempts: turn.attempt }),
+        newEvent("title.failed", { reason, attempts: asked }),
       );
     turn = next;
   }
@@ -367,7 +374,8 @@ export class Titles {
     rmSync(cwd, { recursive: true, force: true });
     mkdirSync(cwd);
     // Its own driver: the sessions are of no use to the task, and the process ends with the title.
-    const driver = createDriver(new MemorySessionTable());
+    const own = createDriver(new MemorySessionTable());
+    const driver = new LimitedDriver(own, store);
     const { request } = task;
     try {
       await writeOne({ store, taskId, request, agent, driver, cwd, signal });

@@ -17,7 +17,12 @@
  * live here, beside each other, because every reader of a turn's cost reads its effort too, and
  * the read path of `ofs tasks` is kept to few modules (`docs/quality.md`).
  */
-import type { OpenedSession, TurnKind, TurnResult } from "../model/types.js";
+import type {
+  LimitWindow,
+  OpenedSession,
+  TurnKind,
+  TurnResult,
+} from "../model/types.js";
 import {
   newEvent,
   type EventContext,
@@ -233,6 +238,8 @@ export interface TurnEffort {
   reasoning?: Reasoning;
   /** `medium (default)`, `high (selected)` or `not reported`. */
   effort: string;
+  /** The windows of the agent's usage limit as it last reported them; absent: not reported. */
+  limits?: LimitWindow[];
 }
 
 function turnEffort(
@@ -255,6 +262,7 @@ function turnEffort(
   if (model !== undefined) out.model = model;
   if (e.model !== undefined && e.model !== model) out.recordedModel = e.model;
   if (e.reasoning !== undefined) out.reasoning = e.reasoning;
+  if (e.payload.limits !== undefined) out.limits = e.payload.limits;
   return out;
 }
 

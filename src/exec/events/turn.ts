@@ -2,7 +2,7 @@
  * Payloads of the events of agent turns: sessions, permissions, and the outputs and checks a
  * stage's turns end with (`docs/events.md`).
  */
-import type { TurnKind } from "../../model/types.js";
+import type { LimitWindow, TurnKind } from "../../model/types.js";
 import type { Actor } from "../actor.js";
 import type {
   CheckRanPayload,
@@ -32,7 +32,31 @@ export interface TurnPayloadMap {
     toolCalls: number;
     usage?: Usage;
     stopReason?: string;
+    /** The windows of the agent's usage limit as it last reported them; absent when it reports none. */
+    limits?: LimitWindow[];
   } & TurnTimesPayload;
+  /**
+   * The turn's agent has reached a usage limit, so the task waits and uses no attempt
+   * (docs/execution.md, "An agent at its usage limit"). It ends the turn that `turn.started` began.
+   */
+  "turn.limited": {
+    kind: TurnKind;
+    sessionKey: string;
+    /** The agent's name in the factory: `claude-code`. */
+    harness: string;
+    /** Whose limit it is, the same for every turn that counts against it (`AgentDriver.limitKey`). */
+    agent: string;
+    /** Which limit, in words: `weekly limit`. */
+    what: string;
+    /** ISO time at which the agent said it resets; absent when it did not say. */
+    resetsAt?: string;
+    /** ISO time of the next try, as it was then; the row all tasks share says it now. */
+    dueAt: string;
+    /** True: the agent refused this turn. False: it was not asked, because it had refused another. */
+    refused: boolean;
+    /** What the agent said when it refused. */
+    message?: string;
+  };
   /**
    * A later record of the model a completed turn ran on (`ofs correct-models`). The turn's own
    * event stays as it is; a reader of the turn's model for a number takes the last correction.

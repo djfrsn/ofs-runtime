@@ -389,8 +389,7 @@ function printTask(io: CliIO, record: Shown, asJson: boolean): number {
   io.stdout(delegatedLines(t));
   io.stdout(qaLine(t.id, t.qa));
   if (t.waiting !== undefined) io.stdout(`  waiting: ${t.waiting}\n`);
-  if (t.retryDueAt !== undefined)
-    io.stdout(`  next run of its command stage: ${t.retryDueAt}\n`);
+  if (t.retryDueAt !== undefined) io.stdout(`  goes on at: ${t.retryDueAt}\n`);
   // A failed cleanup is not silent: every `x-ofs.finally` step that did not succeed.
   for (const step of t.finallyProblems)
     io.stdout(

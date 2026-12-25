@@ -177,6 +177,23 @@ describe("the visits of a task", () => {
   });
 });
 
+describe("a turn its agent refused for a usage limit", () => {
+  it("ended then, and the turn asked after the wait is another one", () => {
+    const { turns } = detailOf([
+      event(1, "turn.started", "implement", { kind: "stage", attempt: 1 }),
+      event(2, "turn.limited", "implement", { kind: "stage", refused: true }),
+      // A turn that was not asked never started.
+      event(3, "turn.limited", "implement", { kind: "stage", refused: false }),
+      event(40, "turn.started", "implement", { kind: "stage", attempt: 1 }),
+    ]);
+    const turn = { kind: "stage", attempt: 1 };
+    expect(turns).toEqual([
+      { ...turn, startedAt: at(1), endedAt: at(2), stopReason: "usage limit" },
+      { ...turn, startedAt: at(40) },
+    ]);
+  });
+});
+
 /** The events of one visit: a check that fails and then passes, permissions, a commit, three turns. */
 const visitEvents: VisitEvent[] = [
   { ...event(0, "stage.started", "implement", { visit: 1 }), worker: "w" },

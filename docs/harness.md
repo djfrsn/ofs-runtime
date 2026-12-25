@@ -506,9 +506,46 @@ Failures are `HarnessError` with a `code`: `spawn-failed`, `agent-exited` (with 
 message tells the user to sign in to that agent themselves), `capability-mismatch`
 (unknown harness type, or declared capabilities the agent's `initialize` does not report),
 `timeout` (a setup request, or a turn cut by one of its limits — then the error also carries
-`cut`), `cancelled` (the request's `AbortSignal`), `config`, `protocol`. On a cut or an abort the
+`cut`), `cancelled` (the request's `AbortSignal`), `config`, `usage-limit` (below; the error also
+carries `limit`), `protocol`. On a cut or an abort the
 driver sends `session/cancel`, answers further permission requests of that session with
 `cancelled`, waits `cancelGraceMs` and kills the process if the agent does not stop.
+
+## Usage limits
+
+A turn an agent refuses because a usage or rate limit is reached is `usage-limit`, and its task waits
+([execution.md](execution.md#an-agent-at-its-usage-limit)). One module knows how each preset says it
+(`src/harness/limits.ts`): what the protocol says comes first, the agent's sentence second.
+
+| Agent | A limit is | When it resets |
+| --- | --- | --- |
+| `claude-code` | the error code -32003; else `errorKind: rate_limit`, or without a kind the sentence "You've hit your … limit" | `resetsAt` of the error's data, else the sentence: `resets Dec 24 at 11am (America/Los_Angeles)` |
+| `codex` | the error code -32003; else the sentence "You've hit your usage limit" | `resetsAt` of the error's data, else the sentence: `try again at …`, `try again in 2 hours` |
+| `opencode` | an `errorName` that is a limit of the account (`provider.quota`, `provider.rate-limit` and three more) | `retryAfterMs` of the error's data |
+| `antigravity` | a turn that ends as if it was done, with "⚠ Individual quota reached." or "⚠ Third-party quota reached." at the beginning of its last line | the same line: `Resets in 124h22m23s` |
+
+The row of `antigravity` is from
+[public](https://github.com/can1357/oh-my-pi/issues/20247)
+[reports](https://github.com/google-antigravity/antigravity-cli/issues/2116) of `agy` and was not tried
+here: no quota was used up for it. Its "Resource has been exhausted" is a failure, because
+accounts with quota left get it too.
+
+Everything else is a failure as before: a message that names a limit of something else (tokens, a
+file's size), a sentence this does not know, and every refusal of an adapter that is not one of the
+presets. A time without a zone is read on this machine's clock, a date without a year as the nearest
+such date, and a time without a day as the next such time, or as the one that passed within the last
+hour; a sentence without a time it can read gives none.
+
+A refused turn keeps its session: it is recorded although no turn completed, and the turn asked after the
+wait goes on in it, with its whole first prompt when the refused turn was the first.
+
+**What an agent reports of its limits.** Claude Code and Codex send `quota/status_update` with their
+windows; the driver keeps the last one of each agent process, and each turn's result carries it
+(`limits`: for each window `id`, and where the agent says them `label`, `window` as an ISO 8601
+duration, `usedPercent` and `resetsAt`). It is recorded on `turn.completed`
+([events.md](events.md)). OpenCode sends nothing of the kind through the protocol, and Antigravity is
+not known to, so their turns have no `limits`; the runtime does not look for them elsewhere, and never reads a sign-in, a token or a
+file of an agent's own for it.
 
 ## Permission policy
 

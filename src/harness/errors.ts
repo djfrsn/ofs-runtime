@@ -1,4 +1,5 @@
-import type { TurnCut } from "../model/types.js";
+import type { AgentLimit } from "../model/agent-limit.js";
+import type { TurnCut } from "../model/turn-cut.js";
 
 /** Error codes the harness layer reports to the executor. */
 import { z } from "zod";
@@ -18,6 +19,8 @@ export type HarnessErrorCode =
   | "cancelled"
   /** The worker's model or reasoning level could not be selected. */
   | "config"
+  /** The agent refused the turn because its usage or rate limit is reached (`limit`). */
+  | "usage-limit"
   /** The agent answered with an error or something the runtime cannot use. */
   | "protocol";
 
@@ -27,18 +30,21 @@ export class HarnessError extends Error {
   readonly adapter: string;
   /** Set on a turn the driver cut: which limit cut it and what the agent last sent (`turnCutOf`). */
   readonly cut: TurnCut | undefined;
+  /** Set on a turn the agent refused for its usage limit (`agentLimitOf`). */
+  readonly limit: AgentLimit | undefined;
 
   constructor(
     code: HarnessErrorCode,
     adapter: string,
     message: string,
-    options?: { cause?: unknown; cut?: TurnCut },
+    options?: { cause?: unknown; cut?: TurnCut; limit?: AgentLimit },
   ) {
     super(message, options);
     this.name = "HarnessError";
     this.code = code;
     this.adapter = adapter;
     this.cut = options?.cut;
+    this.limit = options?.limit;
   }
 }
 

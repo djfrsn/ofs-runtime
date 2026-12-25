@@ -27,6 +27,7 @@ import {
   REPORT,
   started,
 } from "../runtime/factory-source-helpers.js";
+import { PATIENT } from "../runtime/found-work-kit.js";
 import {
   cli,
   personEnv,
@@ -105,7 +106,7 @@ describe("how many tasks run at once", () => {
         request: "first",
         factory: "one-factory",
       });
-      await expect.poll(() => turns).toBe(1);
+      await expect.poll(() => turns, { timeout: PATIENT }).toBe(1);
       let waits = "";
       const second = startTask(runtime, {
         request: "second",
@@ -114,7 +115,9 @@ describe("how many tasks run at once", () => {
           waits = line;
         },
       });
-      await expect.poll(() => waits).toContain("limit 1 at a time");
+      await expect
+        .poll(() => waits, { timeout: PATIENT })
+        .toContain("limit 1 at a time");
       expect(turns).toBe(1);
       said(await r.act(PARALLEL_TASKS_PATH, { parallelRuns: 2 }));
       // It runs to its gate while the first still holds its slot.

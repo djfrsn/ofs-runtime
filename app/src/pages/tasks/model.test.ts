@@ -194,6 +194,14 @@ test("each state has its mark and its words", () => {
     place: { text: "Wait for ci", detail: "wait-for-ci" },
   });
   expect(rowOf("t-retry").pill?.detail).toMatch(
+    /^Goes on at .+: landing: 2 checks of the pull request are not done$/,
+  );
+  const due = task({
+    status: "waiting_retry",
+    retryDueAt: "2026-07-25T11:00Z",
+  });
+  const [unsaid] = listOf({ ...EACH, tasks: [due] });
+  expect(unsaid?.row.pill?.detail).toMatch(
     /^Its stage's command runs again at /,
   );
   expect(rowOf("t-queued")).toMatchObject({
@@ -301,6 +309,9 @@ test("a task that was running when the runner stopped says that no runner has it
   expect(one?.row.pill?.detail).toBe(
     "Its stage's command asked to be run again later",
   );
+  const waiting = "claude-code has reached its weekly limit until Thu, 11:00";
+  const [limited] = listOf({ ...EACH, tasks: [{ ...waits, waiting }] });
+  expect(limited?.row.pill?.detail).toBe(waiting);
 });
 
 test("a server that says less leaves the row's places empty", () => {

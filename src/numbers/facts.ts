@@ -64,13 +64,14 @@ export const FACT_EVENT_TYPES: readonly string[] = [
   ...SEND_BACK_EVENT_TYPES,
   "turn.started",
   "turn.completed",
+  "turn.limited",
   "autonomy.voted",
 ];
 
 /**
  * A turn the runtime asked for and has not recorded the answer of: the task's **latest**
- * `turn.started`, unless a `turn.completed` for the same session key came after it, or the
- * `autonomy.voted` of a judge turn that failed and so has no `turn.completed`.
+ * `turn.started`, unless a `turn.completed` or `turn.limited` for the same session key came after
+ * it, or the `autonomy.voted` of a judge turn that failed and so has no `turn.completed`.
  *
  * Only the latest one can be running. A task's turns are asked one at a time — one runner holds
  * the task's lease; a scorer's judge turns run only on a task that has completed or failed, and
@@ -268,6 +269,7 @@ export function foldTaskFacts(
       addTurnTime(facts.agentTime, turnTimeOf(fieldsOf(event.payload)));
       closeTurn(facts, event);
       break;
+    case "turn.limited":
     case "autonomy.voted":
       closeTurn(facts, event);
       break;

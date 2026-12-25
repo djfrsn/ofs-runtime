@@ -64,8 +64,9 @@ function deliveryFacts(task: TaskData, course: CourseData): FactRow[] {
 /** The rows of the facts card that the task's course gives. */
 export function useCourseFacts(task: TaskData, now: string): FactRow[] {
   const { ask } = useServices();
-  const course =
-    useQuery(courseQuery(ask, task.factory.id, task.id)).data ?? NO_COURSE;
+  const { data: course = NO_COURSE, isPending } = useQuery(
+    courseQuery(ask, task.factory.id, task.id),
+  );
   const at = useClock(now);
   const rows = deliveryFacts(task, course);
   const reviews = course.visits.filter(({ review }) => review !== undefined);
@@ -75,6 +76,10 @@ export function useCourseFacts(task: TaskData, now: string): FactRow[] {
     task.status === "waiting_retry"
       ? course.visits.at(-1)?.command?.wait
       : undefined;
+  // Without a command that is run again, the task waits for its agent's usage limit, and says so.
+  const forLimit = task.status === "waiting_retry" && !isPending && !wait;
+  if (forLimit && task.waiting !== undefined)
+    rows.push({ label: "Waiting for", value: task.waiting });
   if (wait !== undefined) {
     rows.push({
       label: "Runs again",

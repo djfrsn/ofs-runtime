@@ -9,6 +9,7 @@ import {
   TASK_STATUSES,
 } from "../../../numbers/index.js";
 import { factoryState } from "../../../exec/factory-digest.js";
+import { goesOnAt } from "../../../exec/limit-wait.js";
 import { taskWaiting } from "../../../runtime/work-status.js";
 import type { TaskRecord } from "../../../exec/store.js";
 import { taskHolds } from "../../../runtime/records.js";
@@ -51,8 +52,8 @@ export function taskRow(
   if (facts.name !== undefined) row.name = facts.name;
   if (facts.stage !== undefined) row.stage = facts.stage;
   if (facts.statusSince !== undefined) row.statusSince = facts.statusSince;
-  if (task.retryDueAt !== undefined)
-    row.retryDueAt = new Date(task.retryDueAt).toISOString();
+  const due = goesOnAt(store, task);
+  if (due !== undefined) row.retryDueAt = new Date(due).toISOString();
   const waiting = taskWaiting(store, task);
   if (waiting !== undefined) row.waiting = waiting;
   // A finished task's terminal event is the one that set its current status.

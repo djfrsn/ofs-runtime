@@ -8,14 +8,14 @@ import { Executor, MAX_TURN_CUTS } from "../../src/exec/executor.js";
 import { FakeAgent, reply, scriptTable } from "../../src/exec/fake-agent.js";
 import { Store } from "../../src/exec/store.js";
 import { HarnessError } from "../../src/harness/errors.js";
-import {
-  TurnCut,
-  type AgentDriver,
-  type EffectiveFactory,
-  type JsonObject,
-  type TurnKind,
-  type TurnRequest,
-  type TurnResult,
+import { TurnCut } from "../../src/model/turn-cut.js";
+import type {
+  AgentDriver,
+  EffectiveFactory,
+  JsonObject,
+  TurnKind,
+  TurnRequest,
+  TurnResult,
 } from "../../src/model/types.js";
 import {
   makeFactory,

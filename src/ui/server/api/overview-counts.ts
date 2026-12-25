@@ -2,6 +2,7 @@
  * The counts of a factory's card, counted as the Tasks page lists its tasks (`tabOf` in
  * `app/src/pages/tasks/model.ts`), so that a count and the list its link leads to agree.
  */
+import { limitWaitOf, limitWords } from "../../../exec/limit-wait.js";
 import type { Store, TaskRecord } from "../../../exec/store.js";
 import { inRange, type TimeRange } from "../../../numbers/index.js";
 import { taskHolds } from "../../../runtime/records.js";
@@ -15,6 +16,7 @@ export const NONE_LISTED: ListedCounts = {
   answered: [],
   running: [],
   retrying: [],
+  limits: [],
   queued: 0,
   blocked: 0,
   held: 0,
@@ -61,6 +63,10 @@ export function listedCounts(
       .map(({ id }) => id)
       .filter((id) => !held.has(id));
   const atGate = idsOf("waiting_gate");
+  const limits = store
+    .listTasks({ status: "waiting_retry" })
+    .flatMap((task) => limitWaitOf(store, task) ?? [])
+    .map((limited) => limitWords(store, limited));
   return {
     waiting: atGate.filter(
       (id) => tasks.atOpenGate.has(id) && !tasks.blocked.has(id),
@@ -68,6 +74,7 @@ export function listedCounts(
     answered: atGate.filter((id) => !tasks.atOpenGate.has(id)),
     running: idsOf("running"),
     retrying: idsOf("waiting_retry"),
+    limits: [...new Set(limits)],
     queued: idsOf("queued").length,
     blocked: atGate.filter((id) => tasks.blocked.has(id)).length,
     held: held.size,

@@ -13,6 +13,7 @@ import {
   factorySource,
   factoryState,
 } from "../exec/factory-digest.js";
+import { oneTryEach } from "../exec/limit-wait.js";
 import {
   TERMINAL_STATUSES,
   type Store,
@@ -77,10 +78,10 @@ function leased(store: Store, taskId: string): boolean {
 
 /**
  * Tasks a runner should run now, in creation order: queued, answered and interrupted
- * ones, those whose waiting command stage is due (`x-ofs.run.retry`), and finished ones whose
- * `x-ofs.finally` steps a dead process left unfinished. A task waiting for a due time that has
- * not come is not one: `runnable` says so, and the loop looks again at the next poll. A finished
- * task found to owe nothing is `settled`: nothing more is read for it until that can change.
+ * ones, those whose wait for a command stage (`x-ofs.run.retry`) or a limit is over, and finished
+ * ones whose `x-ofs.finally` steps a dead process left unfinished. A task waiting for a due time
+ * that has not come is not one: `runnable` says so, and the loop looks again at the next poll. A
+ * finished task found to owe nothing is `settled`: nothing more is read for it until that can change.
  */
 async function runnableTasks(
   runtime: Runtime,
@@ -316,7 +317,7 @@ interface SlotLoop {
  * every factory, and starts each that gets one. Returns how many still wait for one.
  */
 function giveSlots(ready: readonly Ready[], loop: SlotLoop): number {
-  const asks = ready.map(({ entry, store, task }) => ({
+  const asks = oneTryEach(ready).map(({ entry, store, task }) => ({
     entry,
     task,
     request: slotRequestOf(entry, store, task.id, loop.limits),

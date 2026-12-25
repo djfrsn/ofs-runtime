@@ -368,12 +368,21 @@ const foldTurnCompleted: Fold = (detail, event, payload) => {
   setIf(detail, "model", event.model);
 };
 
+/** The agent refused the turn for its usage limit: it is asked again, as another turn, later. */
+const foldTurnLimited: Fold = (detail, event) => {
+  const turn = detail.turns.findLast(({ endedAt }) => endedAt === undefined);
+  if (turn === undefined) return;
+  turn.endedAt = event.time;
+  turn.stopReason = "usage limit";
+};
+
 const DETAIL = new Map<string, Fold>([
   ["check.ran", foldCheck],
   ["permission.decided", foldPermission],
   ["workspace.committed", foldCommit],
   ["turn.started", foldTurnStarted],
   ["turn.completed", foldTurnCompleted],
+  ["turn.limited", foldTurnLimited],
 ]);
 
 /**

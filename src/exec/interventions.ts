@@ -5,6 +5,7 @@ import type { DelegatedFields } from "./event-payloads.js";
 import { newEvent, type NewEvent, type PayloadMap } from "./events.js";
 import { rootRunId } from "./ids.js";
 import { mergedStages, recordedMerge } from "./landed.js";
+import { limitWaitOf } from "./limit-wait.js";
 import type { Phase, Position } from "./position.js";
 import type { TaskResolution } from "./resolution.js";
 import { TERMINAL_STATUSES, type Store } from "./store.js";
@@ -69,6 +70,9 @@ export function cancelTask(
  * No bound stopped a cancelled task, so its limits stay where they were: it goes on in the same
  * visit, with the attempt that was cut asked again (1020). At a gate that waits for
  * an answer it waits there again.
+ *
+ * A task that waits for its agent's usage limit stands where it stood, with its attempts: its turn
+ * is asked at once, whatever the limit says (`askedForByPerson`).
  */
 export function retryTask(
   store: Store,
@@ -79,9 +83,10 @@ export function retryTask(
     const task = store.getTask(taskId);
     if (!task) throw new UnknownTaskError(taskId);
     const { status } = task;
-    if (status !== "failed" && status !== "cancelled")
+    const limited = limitWaitOf(store, task) !== undefined;
+    if (status !== "failed" && status !== "cancelled" && !limited)
       throw new InterventionError(
-        `only a failed or cancelled task can be retried (task ${taskId} is ${status})`,
+        `only a failed or cancelled task can be retried, or one that waits for its agent's usage limit (task ${taskId} is ${status})`,
       );
     const landed =
       status === "cancelled"
@@ -96,7 +101,10 @@ export function retryTask(
       throw new InterventionError(
         `task ${taskId} fixes the complaints ${fix.group}, and another fix of them is running (${fix.taskId}); retry it when that one has ended`,
       );
-    const position = retryPosition(store.getPosition(taskId), status);
+    const position = retryPosition(
+      store.getPosition(taskId),
+      status === "failed",
+    );
     const payload: PayloadMap["task.retried"] = {
       by: who.by,
       channel: who.channel ?? "api",
@@ -182,21 +190,19 @@ function waitAgain(
   return events;
 }
 
-function retryPosition(
-  position: Position,
-  ended: "failed" | "cancelled",
-): Position {
+/** Where a retried task goes on. `failed`: a bound stopped it, and that bound starts again. */
+function retryPosition(position: Position, failed: boolean): Position {
   const phase: Phase = structuredClone(position.phase);
   switch (phase.kind) {
     case "edges":
     case "turn":
     case "gates":
     case "checks":
-      if (ended === "failed") phase.attempt = 1;
+      if (failed) phase.attempt = 1;
       break;
     case "enter":
       // Stopped at the gate of a delivery's return: that gate opens again for a new decision.
-      if (ended === "failed" && phase.held === undefined) phase.force = true;
+      if (failed && phase.held === undefined) phase.force = true;
       break;
     case "wait":
       break;

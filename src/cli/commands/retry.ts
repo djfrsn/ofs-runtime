@@ -7,7 +7,7 @@ export const retryCommand: CliCommand = {
     program
       .command("retry")
       .description(
-        "Retry a failed or cancelled task from the step it ended at, then continue it here (unless a runner runs it)",
+        "Retry a failed or cancelled task from the step it ended at, or try the agent of one that waits for its usage limit; then continue it here (unless a runner runs it)",
       )
       .argument("<task>", "task id, or a ticket key only one task carries")
       .option("--note <text>", "a note for the log")

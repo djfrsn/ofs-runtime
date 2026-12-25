@@ -116,19 +116,25 @@ const NotRunning = () => (
 );
 
 /**
- * A task whose command stage waits to be run again holds no slot meanwhile (docs/cli.md), so the
- * slots in use are fewer than the tasks under way: the line says how many those are.
+ * A task whose command stage waits to be run again, or whose agent has reached its usage limit,
+ * holds no slot meanwhile (docs/cli.md), so the slots in use are fewer than the tasks under way:
+ * the line says how many those are, and which limits some of them wait for.
  */
 export function noSlotWords({ factories }: DashboardData): string {
+  const limits = new Set(
+    factories.flatMap(({ listed }) => listed?.limits ?? []),
+  );
   const waiting = factories.reduce(
     (sum, { counts }) => sum + counts.waiting_retry,
     0,
   );
   if (waiting === 0) return "";
   const many = waiting.toLocaleString("en-US");
-  return waiting === 1
-    ? "1 more task waits to be run again and holds no slot."
-    : `${many} more tasks wait to be run again and hold no slot.`;
+  const count =
+    waiting === 1
+      ? "1 more task waits to be run again and holds no slot."
+      : `${many} more tasks wait to be run again and hold no slot.`;
+  return [count, ...[...limits].map((limit) => `${limit}.`)].join(" ");
 }
 
 function Runner({ data }: { readonly data: DashboardData }) {

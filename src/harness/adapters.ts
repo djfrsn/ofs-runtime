@@ -13,6 +13,7 @@ import type { AgentWays } from "./agent-ways.js";
 import { antigravityAdapter } from "./antigravity.js";
 import type { AdapterLaunch } from "./launch.js";
 import { DEFAULT_BILLING_KEYS, HARNESS_LIST_VARIABLE } from "./env.js";
+import type { LimitDialect } from "./limits.js";
 import type { SavedOutputLayout } from "./permissions-saved.js";
 
 interface McpTransportSupport {
@@ -94,6 +95,8 @@ export interface AdapterConfig {
    * Set by a preset, not by the machine config.
    */
   textOnlyMeta?: JsonObject;
+  /** How the agent reports its usage limit (`limits.ts`). Set by a preset, not by the machine config. */
+  limits?: LimitDialect;
 }
 
 /** Tools whose use the Claude adapter is told to always ask about (`permissions.ask` rules). */
@@ -166,6 +169,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
       mode: "default",
       savedOutput: "claude-code",
       textOnlyMeta: { claudeCode: { options: { tools: [] } } },
+      limits: "claude-code",
     },
     codex: {
       command: "codex-acp",
@@ -193,6 +197,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
       },
       systemPrompt: "prompt",
       sessionMeta: {},
+      limits: "codex",
     },
     opencode: {
       command: "opencode",
@@ -212,6 +217,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
       reasoningVia: { configOptions: ["effort"], category: "thought_level" },
       systemPrompt: "prompt",
       sessionMeta: {},
+      limits: "opencode",
     },
     antigravity: antigravityAdapter(),
   };
@@ -239,13 +245,10 @@ function commandPath(
   return undefined;
 }
 
-/**
- * Whether an adapter's agent is installed here: its command, and for a Node entry script
- * (the Claude preset) that the script exists. `what` describes the result either way.
- */
-/** Whether an adapter's agent can be started here, and a sentence that says why or why not. */
+/** Whether an adapter's agent is installed here: its command, and the script of a Node entry. */
 interface AdapterLocation {
   found: boolean;
+  /** Describes the result either way. */
   what: string;
 }
 
@@ -423,6 +426,7 @@ function mergeAdapter(
   if (mode !== undefined) merged.mode = mode;
   if (base.savedOutput !== undefined) merged.savedOutput = base.savedOutput;
   if (base.textOnlyMeta !== undefined) merged.textOnlyMeta = base.textOnlyMeta;
+  if (base.limits !== undefined) merged.limits = base.limits;
   if (over.stripEnv !== undefined) merged.stripEnvSet = true;
   return merged;
 }

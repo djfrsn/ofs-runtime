@@ -88,6 +88,7 @@ test.each([
   ["review-loop", "Review round3"],
   ["landing", "Runs againin 1m · every 2m"],
   ["landing", "Times outin 1h 3"],
+  ["limited", "Waiting forclaude-code has reached its weekly limit until Thu"],
   ["landing-failed", "the gate ship was opened again"],
   ["landing-failed", "The landing failed: the merge queue dropped"],
 ])("%s: the page says “%s”", async (state, words) => {

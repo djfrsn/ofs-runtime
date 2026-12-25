@@ -296,6 +296,7 @@ function applyDurations(fold: Fold, event: OfsEvent, at: number): void {
       };
       break;
     case "error":
+    case "turn.limited":
     case "work.stopped":
     case "runner.stopped":
       closeOpenTurn(fold, at);

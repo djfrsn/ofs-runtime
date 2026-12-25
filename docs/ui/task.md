@@ -712,7 +712,8 @@ did (`src/ui/server/api/course-types.ts`); it is read before the page is drawn. 
   times out, how often it ran, the last of its runs. Landing is on no board; it is drawn in the
   grammar of the board `RunWaitStage`. When a landing failed and the ship gate is open again, a note
   after the command points to the gate, and the reason is in what the gate presents.
-- The card of facts gains Target branch, CI, Merge, Review round, "Runs again" and "Times out".
+- The card of facts gains Target branch, CI, Merge, Review round, "Runs again" and "Times out". A task
+  whose agent is at its usage limit has "Waiting for" there: which limit, and until when.
 
 Drawn switched off with "Not built yet", because the runtime does not store it: who a change
 conflicted with, "What the reviewer sees", the checks of the last run of a wait, the table of a

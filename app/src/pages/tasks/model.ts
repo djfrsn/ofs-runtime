@@ -152,19 +152,24 @@ function cancelledOf(task: TaskData): Said {
   };
 }
 
+/** When a waiting task goes on, and what it waits for: its command's words, or its agent's limit. */
+function waitWords({ retryDueAt, waiting }: TaskData): string {
+  if (retryDueAt === undefined)
+    return waiting ?? "Its stage's command asked to be run again later";
+  const at = timeText(retryDueAt);
+  return waiting === undefined
+    ? `Its stage's command runs again at ${at}`
+    : `Goes on at ${at}: ${waiting}`;
+}
+
 function runningOf(task: TaskData, runtimeAlive: boolean): Said {
-  const { status, retryDueAt } = task;
+  const { status } = task;
   const place = placeOf(task);
   const said = { mark: "running", state: "Running", place } as const;
   if (status === "waiting_retry")
     return {
       ...said,
-      pill: plain(
-        "Waiting to run again",
-        retryDueAt === undefined
-          ? "Its stage's command asked to be run again later"
-          : `Its stage's command runs again at ${timeText(retryDueAt)}`,
-      ),
+      pill: plain("Waiting to run again", waitWords(task)),
     };
   if (runtimeAlive) return said;
   return {

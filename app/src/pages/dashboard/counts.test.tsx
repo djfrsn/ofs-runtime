@@ -134,6 +134,7 @@ test("a zero beside others of its tab leads nowhere: no address lists none of th
       answered: ["t-1"],
       running: [],
       retrying: [],
+      limits: [],
       queued: 0,
       blocked: 0,
       held: 0,

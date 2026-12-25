@@ -13,6 +13,7 @@ import { isTitleEvent } from "../../src/exec/title-log.js";
 import { buildEvidence } from "../../src/measure/evidence.js";
 import { startName, type StartName } from "../../src/exec/task-name.js";
 import { HarnessError } from "../../src/harness/errors.js";
+import { AgentLimit } from "../../src/model/agent-limit.js";
 import type { TurnRequest } from "../../src/model/types.js";
 import {
   updateConfig,
@@ -281,6 +282,30 @@ describe("a model that is slow, fails or answers badly", () => {
     expect(log.out).toContain(
       "no title written, the name stays: it took too long",
     );
+  });
+
+  it("is not made while its agent is at a usage limit, and is not asked for then", async () => {
+    const limit = new AgentLimit("weekly limit", Date.now() + 3_600_000);
+    const s = await setUp(() => {
+      throw new HarnessError("usage-limit", "claude-code", "no", { limit });
+    });
+    const failures = (id: string) =>
+      s.store
+        .eventsOf(id, ["title.failed"])
+        .map(({ payload }) => [payload.attempts, payload.reason]);
+    const said = expect.stringMatching(
+      /^claude-code has reached its weekly limit until /,
+    );
+    const refused = s.create();
+    s.runtime.writeTitle(s.entry, refused);
+    await s.runtime.titlesWritten();
+    expect(failures(refused)).toEqual([[1, said]]);
+    const later = s.create();
+    s.runtime.writeTitle(s.entry, later);
+    await s.runtime.titlesWritten();
+    expect(failures(later)).toEqual([[0, said]]);
+    expect(s.titleTurns()).toHaveLength(1);
+    expect(s.nameOf(later)).toBe(DERIVED);
   });
 
   it("is replaced by the workers' own model when the account does not have it", async () => {
