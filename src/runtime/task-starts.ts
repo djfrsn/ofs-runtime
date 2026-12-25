@@ -12,7 +12,7 @@
  */
 import { actorText, type Actor, RUNTIME_ACTOR } from "../exec/actor.js";
 import type { AutomationAsk } from "../exec/automation-state.js";
-import type { PollKeep, PollRecord } from "../exec/poll-types.js";
+import { POLL_KEEP, type PollRecord } from "../exec/poll-types.js";
 import type { Store } from "../exec/store.js";
 import {
   dueAfter,
@@ -40,12 +40,6 @@ export interface At {
 
 /** Another runner took the time or the request first. */
 class TakenError extends Error {}
-
-/** The poll log's lifetimes, as the machine config sets them. */
-export function keepOf(runtime: Runtime): PollKeep {
-  const { keepDays, keepPolls } = runtime.config().triggers;
-  return { days: keepDays, polls: keepPolls };
-}
 
 /**
  * Why the automation is not run for whoever asked, or undefined when it is: one that its file
@@ -137,7 +131,7 @@ export function refuseRun(
   try {
     at.store.transaction(() => {
       take(at, name, why, now);
-      at.store.recordPoll(record, { keep: keepOf(at.runtime) });
+      at.store.recordPoll(record, { keep: POLL_KEEP });
     });
   } catch (error) {
     if (error instanceof TakenError) return undefined;
@@ -218,7 +212,7 @@ export async function startAutomation(
   start.onCreated = (taskId) => {
     take(at, name, why, now);
     record.started = [{ key: start.trigger?.key ?? "", taskId }];
-    store.recordPoll(record, { keep: keepOf(runtime) });
+    store.recordPoll(record, { keep: POLL_KEEP });
   };
   try {
     const { task } = await startTask(runtime, start);

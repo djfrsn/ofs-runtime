@@ -45,7 +45,6 @@ interface ConfiguredWork {
   limits: {
     work: {
       units?: number | undefined;
-      size: "fixed" | "learn";
       weights: "learn" | "declared";
     };
   };

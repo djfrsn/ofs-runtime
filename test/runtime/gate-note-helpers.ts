@@ -45,8 +45,6 @@ export interface Gated {
   run: Run;
   /** Declares `delegates` in this home's `config.yaml`, as a person would. */
   declare: (delegates: Record<string, DelegateMapping>) => void;
-  /** Sets `gateNotes.staleMinutes` in this home's `config.yaml`. */
-  staleAfter: (minutes: number) => void;
 }
 
 /** Throwaway directories of the test file that is running (`useTemp()`). */
@@ -90,10 +88,6 @@ export async function atShipGate(
     declare: (delegates) =>
       updateConfig(personEnv({ OFS_HOME: home }), (config) => {
         config.delegates = delegates;
-      }),
-    staleAfter: (minutes) =>
-      updateConfig(personEnv({ OFS_HOME: home }), (config) => {
-        config.gateNotes.staleMinutes = minutes;
       }),
   };
 }

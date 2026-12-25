@@ -488,7 +488,7 @@ high. Past records are not rewritten. The log alone shows which turns can be aff
 session's total before it. That total is the sum of the `costUsd` of the session's earlier turns,
 counted anew from each turn that followed a load. The spend report counts such a turn with its own
 share and says how many it read so ([ui/metrics.md](ui/metrics.md#spend-and-efficiency)), and
-`ofs correct-models` counts as it does; every other cost number adds up what was recorded. A load from before `session.configured` was an event cannot
+`scripts/correct-models.mjs` counts as it does; every other cost number adds up what was recorded. A load from before `session.configured` was an event cannot
 be told from the log, and its turn counts as recorded there too.
 
 An agent that reports tokens but no cost (`codex`) gets `usage.estimatedCostUsd` instead, with

@@ -4,13 +4,16 @@
  * (docs/design/work-pool.md).
  */
 import { z } from "zod";
+import { removedKey } from "./removed-keys.js";
 
 const workSchema = z
   .object({
     /** Work units of the pool. Left out: one a core. */
     units: z.number().int().min(1).optional(),
-    /** `fixed`: the size is `units`. `learn`: the runtime moves it by what commands measure. */
-    size: z.enum(["fixed", "learn"]).default("fixed"),
+    size: removedKey(
+      "limits.work.size",
+      "the size of the pool is limits.work.units, or one unit a core",
+    ),
     /** `learn`: a command is charged the width it measured. `declared`: what the factory says. */
     weights: z.enum(["learn", "declared"]).default("learn"),
   })
@@ -19,13 +22,12 @@ const workSchema = z
 type Work = z.infer<typeof workSchema>;
 
 /** `limits.work` as written to the file. */
-type WrittenWork = Partial<Work>;
+type WrittenWork = Partial<Omit<Work, "size">>;
 
 /** `limits.work` as written: only what differs from its defaults; undefined when nothing does. */
 function writtenWork(work: Work): WrittenWork | undefined {
   const out: WrittenWork = {};
   if (work.units !== undefined) out.units = work.units;
-  if (work.size !== "fixed") out.size = work.size;
   if (work.weights !== "learn") out.weights = work.weights;
   return Object.keys(out).length > 0 ? out : undefined;
 }

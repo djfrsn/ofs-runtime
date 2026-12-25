@@ -347,7 +347,7 @@ waiting at a gate, tasks waiting to run a command again
 ([`execution.md`](execution.md#running-a-command-again-later)) or for a usage limit of their agent
 ([`execution.md`](execution.md#an-agent-at-its-usage-limit)), and open gates.
 
-### `ofs doctor [--no-sessions] [--offline] [--json]`
+### `ofs doctor [--offline] [--json]`
 
 Its first line is the folder this machine's state is in and how that was chosen: the `OFS_HOME`
 variable, or the default (`~/.ofs`; see [`config.md`](config.md)). Then it checks the Node
@@ -440,8 +440,8 @@ does not stop the others; an adapter whose program was not found is left out, be
 above it already says so. When the adapter that fails is the harness the runtime chose with no
 variable of yours naming it (the default, or a `defaultHarness` line in the config) and another
 agent's program is installed here, the line adds that one signed-in agent is enough and the line
-that makes that agent the one used: `OFS_DEFAULT_HARNESS=<agent>` in `$OFS_HOME/.env`. `--no-sessions` skips the whole check, for a machine with no network.
-`--offline` skips it too, and with it every other check that leaves this machine (the table
+that makes that agent the one used: `OFS_DEFAULT_HARNESS=<agent>` in `$OFS_HOME/.env`. `--offline`, for a machine with no network,
+skips the whole check, and with it every other check that leaves this machine (the table
 above).
 
 After the checks, the line `scratch folders` says how many tasks have a scratch folder on this home
@@ -469,7 +469,7 @@ all checks passed
 
 With `--json`: `{ ok, home: { path, from }, sessions: [{ adapter, ok, models?, error?, used }],
 checks: [{ status, check, detail }], scratch: { tasks, bytes, unread }, commandEnv: [name] }`. `sessions` is empty with
-`--no-sessions` and with `--offline`.
+`--offline`.
 
 A line **`default branch checks`** says whether CI is green on the default branch, one line for
 each repository of a registered factory that has a checkout here with a remote on a forge. The
@@ -992,7 +992,7 @@ The server runs in a process of its own, which the runner starts and watches
 runner and its tasks go on, and the runner starts the server again on the same port: after 1
 second, then 2, 4, 8, 16, and every 30 seconds from then on, for as long as the runner lives. A
 server that has served for 30 seconds starts the waits over. Each stop is a line of the runner's
-output, and [`ofs doctor`](#ofs-doctor---no-sessions---offline---json) says how often the server
+output, and [`ofs doctor`](#ofs-doctor---offline---json) says how often the server
 was started again and why it last stopped. The server's process ends when the runner stops, and
 by itself when the runner is gone (killed, for one): it does not stay
 behind holding the port.
@@ -1398,7 +1398,7 @@ the human channel, as `ofs answer` does; with `--as` it does not, and it is refu
 session the runtime itself started. The MCP server and every other agent-facing interface can
 **read** a note and cannot write one: only this command does.
 
-A note **older** than `gateNotes.staleMinutes` ([`config.md`](config.md), default 30 minutes) is
+A note **older** than 30 minutes is
 shown as stale by every reader. Staleness is computed when the note is read, from the event's time
 and the reader's clock, on the elapsed time and not on the age a reader prints; nothing of it is
 written to the log or the store (`391`). A reader that keeps an answer and shows it for a
@@ -1537,8 +1537,8 @@ Two commands need a word about it. **`ofs resolve`** carries two things in one a
 336), and a key is not a shape a factory folder can be told from, so `--note` — required for a
 task and meaningless for a factory — is what says the argument is a task:
 `ofs resolve 0.2.5-2 --note "finished by hand"`. **`ofs score`** has subcommands called `list`,
-`agreement`, `repeat` and `last`, which the argument parser reads first, so those four keys name their
-task through the flag instead: `ofs score --task agreement`.
+`agreement`, `repeat` and `last`, which the argument parser reads first, so a task with one of those four
+keys is named by its id: `ofs score t-a1b2c3`.
 
 ### `ofs show <task> [--json] [--times] [--wide]`
 
@@ -1623,7 +1623,7 @@ last reported them: which, the share used and when it resets), and the MCP tool 
 words in its own `reportedEffort` and the per-turn lines in `turnEffort` (decision 407).
 A level is printed on one line: white space and control characters in it become one space;
 the JSON keeps it as the agent sent it. A turn whose model was corrected later
-([`ofs correct-models`](#ofs-correct-models-file---add---factory-factory---json)) is listed with
+([below](#correcting-the-model-of-past-turns)) is listed with
 the corrected model and the one its event names, `claude-code/claude-opus-5 (recorded as opus)`;
 in the JSON `model` is the first and `recordedModel` the second.
 
@@ -2149,7 +2149,7 @@ start tasks, rename them, and read factories, tasks, gates and logs; none answer
 task, registers a factory or changes this config. Stdout carries protocol messages only; logs go
 to stderr. It exits when the client closes its stdin.
 
-### `ofs score [task] [--task <task>] [--scorer <name>] [--factory F] [--ignore-sampling] [--force] [--json]`
+### `ofs score <task> [--scorer <name>] [--factory F] [--force] [--json]`
 
 Runs the factory's scorers (LLM judges) on a finished task and records each result in the event
 log. The grade of a scorer that is not validated is recorded and not printed, with `--json` too: in
@@ -2161,8 +2161,7 @@ the code, why. See [`measure.md`](measure.md#what-the-judge-reads).
 
 The task is named by its id or by a ticket key only one task of the factory carries
 ([above](#naming-a-task-by-its-ticket-key)). A key this command reads as a subcommand of its own —
-`list`, `agreement`, `repeat` or `last` — is passed as **`--task`**, which names the task instead of the
-argument: `ofs score --task agreement`. A key several of the factory's tasks carry is a usage error
+`list`, `agreement`, `repeat` or `last` — names no task here; use the task's id. A key several of the factory's tasks carry is a usage error
 (exit 2) that lists them, as it is everywhere else.
 
 ### `ofs score list [--factory F] [--json]`
@@ -3098,37 +3097,15 @@ field (`ofs show`, `ofs tasks`):
 What a person or an agent does to a task from outside the factory belongs in the task's record.
 The runtime notices some pushes and merges by itself
 ([`delivery.md`](delivery.md#what-the-runtime-notices)); anything else is recorded by whoever did
-it, with `ofs take` or `ofs note`. A push or a merge it noticed as well counts once in the numbers, so
-telling it is never wrong. Each of the two appends one event, `task.intervened`
+it, with `ofs note`. A push or a merge it noticed as well counts once in the numbers, so
+telling it is never wrong. It appends one event, `task.intervened`
 ([`events.md`](events.md#what-was-done-to-a-task-from-outside)), and changes nothing about the task.
-What was found in its change after the merge is recorded with a third, `ofs qa`.
+What was found in its change after the merge is recorded with another command, `ofs qa`.
 
-### `ofs take <task> --branch <name> [--commit <sha>] [--text "<why>"] [--as <delegate>] [--json]`
+### `ofs note <task> ["<text>"] [--kind <kind>] [--branch <name>] [--commit <sha>] [--as <delegate>] [--json]`
 
-Records that the task's work was taken to another branch by hand. It records only: it makes no
-branch, moves nothing and does not look whether the branch exists.
-
-```console
-$ ofs take t-k3m9qa --branch rescue/search --text "finished there by hand"
-recorded for task t-k3m9qa in web-factory: work taken to branch rescue/search at commit 9f1c2b4e7a08 in example-org/web
-  the task is unchanged (failed); see it with: ofs show t-k3m9qa
-```
-
-- `--commit` is the commit that was taken, full or abbreviated. It must be in one of the task's
-  repositories, looked for as [`ofs resolve --commit`](#ofs-resolve-task---note-text---commit-sha---as-delegate---json)
-  does. The full id is recorded, with the repository.
-- Without `--commit` it is the last commit of the task's branch. The command is refused when no
-  commit of the task's own is found there, and when the task has commits in several repositories:
-  the message then lists them.
-- `--text` says why. It may be left out.
-- It is **refused for a task a worker is running**, because the worker can still change the work.
-  Record the take when the task waits at a gate or has ended. A task that no runner holds is not
-  being run, whatever its status.
-
-### `ofs note <task> "<text>" [--kind <kind>] [--as <delegate>] [--json]`
-
-Records anything else that was done, in words, for a task in any status, one that runs included.
-The words are required. No agent is sent them: to write to an agent, use
+Records what was done, in words, for a task in any status, one that runs included.
+The words are required, except for a [take](#a-take). No agent is sent them: to write to an agent, use
 [`ofs say`](#ofs-say-task---to-worker-words---as-delegate---json).
 
 ```sh
@@ -3143,9 +3120,37 @@ ofs note X-search "reran the Windows check by hand" --kind rerun
 | `rerun` | A failed check was run again on the forge |
 | `config` | The machine's config was changed while the task was open |
 | `worktree` | Its worktree was edited between turns |
+| `take` | Its work was taken to another branch by hand ([below](#a-take)) |
 
-`take` is a kind too, and only `ofs take` records it, since it names a commit and a branch. Any
-other word is refused, and the message names the kinds.
+Any other word is refused, and the message names the kinds.
+
+#### A take
+
+`--kind take` names the branch the work was taken to, with `--branch`. It records only: it makes no
+branch, moves nothing and does not look whether the branch exists.
+
+```console
+$ ofs note t-k3m9qa "finished there by hand" --kind take --branch rescue/search
+recorded for task t-k3m9qa in web-factory: work taken to branch rescue/search at commit 9f1c2b4e7a08 in example-org/web
+  the task is unchanged (failed); see it with: ofs show t-k3m9qa
+```
+
+- `--commit` is the commit that was taken, full or abbreviated. It must be in one of the task's
+  repositories, looked for as [`ofs resolve --commit`](#ofs-resolve-task---note-text---commit-sha---as-delegate---json)
+  does. The full id is recorded, with the repository.
+- Without `--commit` it is the last commit of the task's branch. The command is refused when no
+  commit of the task's own is found there, and when the task has commits in several repositories:
+  the message then lists them.
+- The words say why. They may be left out.
+- It is **refused for a task a worker is running**, because the worker can still change the work.
+  Record the take when the task waits at a gate or has ended. A task that no runner holds is not
+  being run, whatever its status.
+- `--branch` and `--commit` are refused with any other kind.
+
+### `ofs take`
+
+The old spelling of `ofs note --kind take`, for one version: `ofs take <task> --branch <name>
+[--commit <sha>] [--text "<why>"]` records the same and says what to write.
 
 ### `ofs qa <task> [accepted | returned | not-checked] [--found "<what>"] [--from <file>] [--fix] [--json]`
 
@@ -3257,37 +3262,41 @@ as that delegate's; the name must be declared under `delegates` in the machine c
 in a turn of a task is nobody's delegate, so there `--as` is refused; without it the record is made.
 
 `<task>` is a task id, or a ticket key of the factory the current directory chooses. `ofs show`
-lists what `ofs take` and `ofs note` recorded under `done from outside the factory`, and `ofs show --json` as
+lists what `ofs note` recorded under `done from outside the factory`, and `ofs show --json` as
 `interventions`; `ofs log` has a line for each. `--json` prints the task's id and the record. Run
 twice, a command records twice. A refusal exits with 2 and records nothing.
 
 ## Correcting the model of past turns
 
-### `ofs correct-models <file> [--add] [--factory <factory>] [--json]`
+A script of this repository, since it is rarely needed. In a checkout, after `npm run build`:
+
+```sh
+node scripts/correct-models.mjs <file> [--add] [--factory <factory>] [--json]
+```
 
 A turn's event names the model its adapter reported, or else the one the worker asked for, which
-can be an alias (`opus`) that says no version. When the version is known from somewhere else, this
-command adds it to the log. The file has one line for each agent session:
+can be an alias (`opus`) that says no version. When the version is known from somewhere else, the
+script adds it to the log. The file has one line for each agent session:
 
 ```
 <session id>, <model>, <where that is known from>
 ```
 
 The third part is free words and may hold commas; empty lines are passed over. Without `--add` the
-command only says what would change: how many turns of how many tasks, and the cost that moves, by
+script only says what would change: how many turns of how many tasks, and the cost that moves, by
 model, as the spend report counts it.
 
 ```console
-$ ofs correct-models models.txt
+$ node scripts/correct-models.mjs models.txt
 would correct 4 turns of 2 tasks in web-factory; cost that moves: $5.4500 reported
   opus -> claude-opus-5: 2 turns, $5.0000 reported
   sonnet -> claude-sonnet-5: 1 turn, $0.4000 reported
   haiku -> claude-haiku-4-5-20251001: 1 turn, $0.0500 reported
-nothing was added; add it with: ofs correct-models models.txt --add
+nothing was added; add it with: node scripts/correct-models.mjs models.txt --add
 ```
 
 With `--add` each of those turns gets a `turn.corrected` event ([`events.md`](events.md)) with the
-model, the third part of the line and who ran the command; anyone may, a person or an agent. No
+model, the third part of the line and who ran the script; anyone may, a person or an agent. No
 event is changed or removed: `ofs log` shows the turn as it was recorded and the correction. The
 corrected model is read by the spend report, by the numbers of Metrics that are split by model, by
 the line `ofs show` has for each turn (`reportedEffort` with `--json`) and by the stage visits of
@@ -3306,8 +3315,7 @@ its line.
 `--factory` chooses the factory as for `ofs run`. `--json` prints `factory`, `added`, `turns`,
 `tasks`, `cost` and `models` (`from`, `to`, `turns`, `cost` each).
 
-**From Claude Code's transcripts.** In a checkout of this repository,
-`scripts/claude-code-models.mjs` writes such a file for the sessions of a factory whose turns name
+**From Claude Code's transcripts.** `scripts/claude-code-models.mjs` writes such a file for the sessions of a factory whose turns name
 an alias (a name without a digit):
 
 ```sh
@@ -3319,3 +3327,8 @@ folder `projects` of its config) and writes only the output file. A session whos
 models gets no line and is listed with both. Also listed, without a line, are a session that has no
 transcript or whose messages name no model, and a conversation with turns under an alias for which
 the factory's records do not name one session.
+
+### `ofs correct-models`
+
+The old spelling of the script, for one version: it takes the same arguments, does the same and says
+what to write.

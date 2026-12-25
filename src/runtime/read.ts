@@ -35,7 +35,6 @@ import {
   factoryRef,
   gateSummary,
   locateTask,
-  noteStaleMinutes,
   noTaskNamed,
   storedLabels,
   storedTicket,
@@ -125,13 +124,10 @@ export function listTasks(
 export function getTask(
   runtime: StoreSource,
   named: string,
-  options: Omit<TaskDetailOptions, "noteStaleMinutes"> = {},
+  options: TaskDetailOptions = {},
 ): TaskDetail {
   const { entry, store, task } = locateTask(runtime, named);
-  return taskDetail(entry, store, task, {
-    ...options,
-    noteStaleMinutes: () => noteStaleMinutes(runtime),
-  });
+  return taskDetail(entry, store, task, options);
 }
 
 /**
@@ -140,7 +136,6 @@ export function getTask(
  */
 export function listOpenGates(runtime: StoreSource): GateSummary[] {
   const out: GateSummary[] = [];
-  const stale = () => noteStaleMinutes(runtime);
   for (const { entry, store } of allStores(runtime)) {
     for (const gate of answerableGates(store)) {
       const now = store.now();
@@ -150,7 +145,7 @@ export function listOpenGates(runtime: StoreSource): GateSummary[] {
           gate,
           now,
           storedLabels(store, gate.taskId),
-          gateNoteView(store, gate, now, stale),
+          gateNoteView(store, gate, now),
         ),
       );
     }

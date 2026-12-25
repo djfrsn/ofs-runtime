@@ -38,13 +38,12 @@ import {
 import { pricesSchema } from "../harness/prices.js";
 import { ROLE_NAME } from "../review/roles.js";
 import { actorSettingSchema } from "../exec/actor.js";
-import {
-  DEFAULT_NOTE_STALE_MINUTES,
-  gateNotesSchema,
-} from "../exec/gate-note-types.js";
+import { gateNotesSchema } from "../exec/gate-note-types.js";
 import { delegatesSchema } from "./delegates.js";
 import { editFile, editOf } from "./config-edit.js";
 import { replaceFile } from "./config-file.js";
+import { POLL_KEEP } from "../exec/poll-types.js";
+import { removedKey, removedKeys } from "./removed-keys.js";
 
 /** A configuration problem: the file cannot be read, parsed or validated. */
 export class MachineConfigError extends Error {}
@@ -126,18 +125,17 @@ const mcpSchema = z
   })
   .strict();
 
-/** Days a poll's record is kept by default (`triggers.keepDays`, docs/config.md). */
-const DEFAULT_POLL_KEEP_DAYS = 30;
-/** Polls of each automation kept by default whatever their age (`triggers.keepPolls`). */
-const DEFAULT_POLL_KEEP_POLLS = 50;
-
-/** How long a factory's poll log keeps a poll's record (docs/execution.md, "Poll triggers"). */
+/** How long a poll's record was kept: both keys were removed, and `POLL_KEEP` holds. */
 const triggersSchema = z
   .object({
-    /** Days a poll's record is kept. */
-    keepDays: z.number().int().min(1).default(DEFAULT_POLL_KEEP_DAYS),
-    /** Polls of each automation kept whatever their age. */
-    keepPolls: z.number().int().min(1).default(DEFAULT_POLL_KEEP_POLLS),
+    keepDays: removedKey(
+      "triggers.keepDays",
+      `a poll's record is kept ${POLL_KEEP.days} days`,
+    ),
+    keepPolls: removedKey(
+      "triggers.keepPolls",
+      `the last ${POLL_KEEP.polls} polls of each automation are kept whatever their age`,
+    ),
   })
   .strict();
 
@@ -211,12 +209,10 @@ const configSchema = z
     acknowledgeLocalRunners: z.boolean().default(false),
     /** The MCP server (`ofs mcp`). */
     mcp: mcpSchema.prefault({}),
-    /** Notes on open gates (`ofs gate note`, docs/cli.md). */
-    gateNotes: gateNotesSchema.prefault({}),
-    /** How long the poll log of a factory keeps a poll's record (docs/config.md). */
-    triggers: triggersSchema.prefault({}),
+    gateNotes: gateNotesSchema,
     /** Failed tasks the runner resolves by itself (docs/config.md). */
     resolve: resolveSchema.prefault({}),
+    triggers: triggersSchema.optional(),
     /** Role -> adapter and model on this machine, for workers that declare `x-role` (docs/review.md). */
     roles: z
       .record(
@@ -368,6 +364,11 @@ export class ConfigReader {
     try {
       this.last = readConfig(this.env);
       this.problem("file", undefined);
+      for (const key of removedKeys(this.last)) {
+        if (!this.said.has(key))
+          this.onNotice(`warning: ${configPath(this.env)}: ${key}`);
+        this.said.set(key, key);
+      }
     } catch (error) {
       if (this.last === undefined) throw error;
       this.problem(
@@ -404,13 +405,6 @@ type WrittenConfig = Partial<
 /** Adds to `out` the settings of the runtime's own behaviour that differ from their defaults. */
 function writeChangedSettings(config: FileConfig, out: WrittenConfig): void {
   if (!config.mcp.autoStart) out.mcp = { autoStart: false };
-  if (config.gateNotes.staleMinutes !== DEFAULT_NOTE_STALE_MINUTES)
-    out.gateNotes = config.gateNotes;
-  if (
-    config.triggers.keepDays !== DEFAULT_POLL_KEEP_DAYS ||
-    config.triggers.keepPolls !== DEFAULT_POLL_KEEP_POLLS
-  )
-    out.triggers = config.triggers;
   if (!isDeepStrictEqual(config.resolve, resolveSchema.parse({})))
     out.resolve = config.resolve;
 }

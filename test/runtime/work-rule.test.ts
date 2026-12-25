@@ -1,6 +1,7 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  ConfigReader,
   configPath,
   defaultConfig,
   readConfig,
@@ -17,15 +18,7 @@ import {
   turnTaken,
   type Entry,
 } from "../../src/runtime/work-rule.js";
-import {
-  nextSize,
-  REST_RUNS,
-  sizeBounds,
-  sizeReason,
-  startSize,
-  TRIAL_SAMPLES,
-  type SizeState,
-} from "../../src/runtime/work-size.js";
+import { settingsOf } from "../../src/runtime/work-settings.js";
 
 let seq = 0;
 function waiter(
@@ -314,91 +307,41 @@ describe("what the shell's times say", () => {
   });
 });
 
-/** 12 real cores: past 12 the units share the same 12, and each one more costs 3% in switching. */
-const twelve = (size: number): number =>
-  Math.min(1, 12 / size) * (1 - 0.03 * Math.max(0, size - 12));
-
-describe("the learned size of the pool", () => {
-  const bounds = sizeBounds(16);
-
-  /** Runs the learner on a machine where a run makes `progress(size)` of its best time. */
-  function climb(
-    from: number,
-    progress: (size: number) => number,
-    rounds = 40,
-  ): SizeState {
-    let state = startSize(from, 0);
-    let lastRun = 0;
-    for (let round = 0; round < rounds; round += 1) {
-      const count = state.phase === "rest" ? REST_RUNS : TRIAL_SAMPLES;
-      lastRun += count;
-      const samples = Array.from({ length: count }, () => progress(state.size));
-      state = nextSize(state, { samples, runs: count, lastRun }, bounds);
-    }
-    return state;
-  }
-
-  it("waits for a trial's worth of runs at a full pool", () => {
-    const state = startSize(16, 0);
-    const few = { samples: [1, 1, 1], runs: 3, lastRun: 3 };
-    expect(nextSize(state, few, bounds)).toBe(state);
-  });
-
-  it("ends a rest by the runs' numbers when only the last few runs are kept", () => {
-    const resting: SizeState = { ...startSize(16, 100), phase: "rest" };
-    const kept = { samples: [], runs: 20 };
-    expect(nextSize(resting, { ...kept, lastRun: 130 }, bounds)).toBe(resting);
-    expect(
-      nextSize(resting, { ...kept, lastRun: 100 + REST_RUNS }, bounds),
-    ).toMatchObject({ phase: "base", sinceRun: 100 + REST_RUNS });
-  });
-
-  it("moves toward the size where more units stop being more work done", () => {
-    const score = (size: number): number => size * twelve(size);
-    const found = climb(16, twelve);
-    expect(found.best).toBeLessThan(16);
-    expect(found.best).toBeGreaterThanOrEqual(12);
-    // It stops near the best there is, not always at it: a move needs more than 3%.
-    expect(score(found.best)).toBeGreaterThan(score(12) * 0.95);
-    // From below it climbs to the same place.
-    expect(score(climb(6, twelve).best)).toBeGreaterThan(score(12) * 0.95);
-  });
-
-  it("grows while units are free progress, up to its bound", () => {
-    expect(climb(16, () => 1).best).toBe(bounds.max);
-  });
-
-  it("stays where a step either way is within the noise", () => {
-    expect(climb(16, (size) => 16 / size).best).toBe(16);
-  });
-
-  it("says why the size is what it is", () => {
-    const found = climb(
-      16,
-      (size) => Math.min(1, 12 / size) * (size > 12 ? 0.9 : 1),
-    );
-    expect(sizeReason(found)).toMatch(/^size \d+: at \d+ the same commands /);
-    expect(sizeReason(startSize(16, 0))).toBe(
-      "size 16: not compared with another size yet",
-    );
-  });
-});
-
 describe("limits.work in the machine config", () => {
-  it("is one unit a core, a fixed size and learned weights when nothing is written", () => {
-    expect(defaultConfig().limits.work).toEqual({
-      size: "fixed",
-      weights: "learn",
-    });
+  it("is one unit a core and learned weights when nothing is written", () => {
+    expect(defaultConfig().limits.work).toEqual({ weights: "learn" });
   });
 
   it("is kept as written, and a size that is no whole number from 1 is refused", () => {
     const env = { OFS_HOME: temp("home") };
     const config = defaultConfig();
-    config.limits.work = { units: 12, size: "learn", weights: "declared" };
+    config.limits.work = { units: 12, weights: "declared" };
     writeConfig(config, env);
     expect(readConfig(env).limits.work).toEqual(config.limits.work);
     writeFileSync(configPath(env), "limits: { work: { units: 0 } }\n");
     expect(() => readConfig(env)).toThrow(/limits\.work\.units/);
+  });
+
+  it("reads a file that still has the removed size, and says once that it does nothing", () => {
+    const env = { OFS_HOME: temp("home") };
+    for (const size of ["learn", "fixed"]) {
+      writeFileSync(
+        configPath(env),
+        `limits: { work: { units: 12, size: ${size} } }\n`,
+      );
+      const said: string[] = [];
+      const reader = new ConfigReader(env, (line) => said.push(line));
+      expect(settingsOf(reader.read().limits.work)).toEqual({
+        units: 12,
+        weights: "learn",
+      });
+      reader.read();
+      expect(said).toEqual([
+        `warning: ${configPath(env)}: limits.work.size does nothing now: the size of the pool is limits.work.units, or one unit a core; remove it`,
+      ]);
+    }
+    // A command that writes the whole file leaves the key out.
+    writeConfig(readConfig(env), env);
+    expect(readFileSync(configPath(env), "utf8")).not.toContain("size");
   });
 });

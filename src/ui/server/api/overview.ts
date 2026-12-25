@@ -14,7 +14,6 @@ import type { RegisteredFactory } from "../../../registry/config.js";
 import {
   answerableGates,
   gateSummary,
-  noteStaleMinutes,
   taskHolds,
   type GateSummary,
 } from "../../../runtime/records.js";
@@ -261,7 +260,6 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
     }),
   );
   const now = ctx.now();
-  const stale = () => noteStaleMinutes(home);
   const ranges = standardRanges(now, ctx.offsetMinutes());
   const gates: GateView[] = [];
   const failed: FailedTaskView[] = [];
@@ -282,13 +280,7 @@ async function overview(ctx: UiContext): Promise<OverviewResponse> {
     const open = answerableGates(store);
     for (const g of open) {
       const view = gateView(
-        gateSummary(
-          entry,
-          g,
-          now,
-          undefined,
-          gateNoteView(store, g, now, stale),
-        ),
+        gateSummary(entry, g, now, undefined, gateNoteView(store, g, now)),
         store.getTask(g.taskId)?.request ?? "",
         index.task(g.taskId),
       );

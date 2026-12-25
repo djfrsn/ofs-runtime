@@ -319,7 +319,7 @@ async function busyPool() {
   const pool = WorkPool.open(
     { OFS_HOME: home },
     {
-      settings: { units: 6, size: "fixed", weights: "declared" },
+      settings: { units: 6, weights: "declared" },
       timing: { pollMs: 5, staleMs: 3_600_000, now: () => clock.now },
     },
   );

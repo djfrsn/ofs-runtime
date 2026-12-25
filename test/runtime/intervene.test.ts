@@ -1,7 +1,6 @@
 /**
- * `ofs take` and `ofs note`: what was done to a task from outside the factory is one
- * `task.intervened` in its log and changes nothing else. What is checked here: the event of each
- * command, who may record and how the event names them, what is refused, a task a worker is
+ * `ofs note`: what was done to a task from outside the factory is one `task.intervened` in its log
+ * and changes nothing else. What is checked here: the event of a take and of any other note, who may record and how the event names them, what is refused, a task a worker is
  * running, and every reader.
  */
 import { join } from "node:path";
@@ -149,14 +148,21 @@ const shown = async (s: Scratch) => {
 
 const alex = { kind: "person", name: "alex", via: "cli" };
 
-describe("ofs take", BESIDE, () => {
+describe("ofs note --kind take", BESIDE, () => {
   it("records the last commit of a failed task and the branch, and changes nothing else", async () => {
     const s = await failed();
     const before = await shown(s);
     expect(before.status).toBe("failed");
     const count = (await events(s)).length;
 
-    const taken = await s.run(["take", s.id, "--branch", "rescue/x"]);
+    const taken = await s.run([
+      "note",
+      s.id,
+      "--kind",
+      "take",
+      "--branch",
+      "rescue/x",
+    ]);
     expect(taken.code, taken.err).toBe(0);
     expect(taken.out).toContain(
       `work taken to branch rescue/x at commit ${s.head.slice(0, 12)} in ${REPO}`,
@@ -184,8 +190,8 @@ describe("ofs take", BESIDE, () => {
 
   it("takes a commit by its abbreviated id, and a task at a gate and a cancelled one", async () => {
     const s = await gated();
-    const args = ["take", "X-take", "--branch", "rescue/x"];
-    const named = [...args, "--commit", s.head.slice(0, 8), "--text", "why"];
+    const args = ["note", "X-take", "--kind", "take", "--branch", "rescue/x"];
+    const named = [...args, "--commit", s.head.slice(0, 8), "why"];
     const atGate = await s.run(named);
     expect(atGate.code, atGate.err).toBe(0);
     expect((await shown(s)).status).toBe("waiting_gate");
@@ -205,11 +211,27 @@ describe("ofs take", BESIDE, () => {
     expect((await shown(s)).status).toBe("cancelled");
   });
 
+  it("records the same by the old spelling `ofs take`, which says what to write", async () => {
+    const s = await gated();
+    const words = ["--branch", "rescue/x", "--commit", s.head.slice(0, 8)];
+    const old = await s.run(["take", s.id, ...words, "--text", "why"]);
+    expect(old.code, old.err).toBe(0);
+    expect(old.err).toBe(
+      'note: `ofs take` is an old spelling, gone in the next version; write `ofs note <task> ["<why>"] --kind take --branch <name> [--commit <sha>]`\n',
+    );
+    await s.run(["note", s.id, "why", "--kind", "take", ...words]);
+    const [first, second] = await interventions(s);
+    expect(first).toMatchObject({ kind: "take", commit: s.head, text: "why" });
+    expect(second).toEqual(first);
+  });
+
   it("refuses a commit that is nowhere and a branch that is no name, and records nothing", async () => {
     const s = await gated();
     const nowhere = await s.run([
-      "take",
+      "note",
       s.id,
+      "--kind",
+      "take",
       "--branch",
       "rescue/x",
       "--commit",
@@ -217,7 +239,14 @@ describe("ofs take", BESIDE, () => {
     ]);
     expect(nowhere.code).toBe(2);
     expect(nowhere.err).toContain("is in none of the repositories");
-    const blank = await s.run(["take", s.id, "--branch", "two words"]);
+    const blank = await s.run([
+      "note",
+      s.id,
+      "--kind",
+      "take",
+      "--branch",
+      "two words",
+    ]);
     expect(blank.code).toBe(2);
     expect(blank.err).toContain('--branch "two words" is not a branch name');
     expect(await interventions(s)).toEqual([]);
@@ -233,7 +262,14 @@ describe("ofs take", BESIDE, () => {
       cli(args, { home, driverFactory: drivers(() => Promise.resolve()) });
     const started = await run(["run", "work", "--factory", "plain"]);
     const id = taskIdFrom(started.out);
-    const refused = await run(["take", id, "--branch", "rescue/x"]);
+    const refused = await run([
+      "note",
+      id,
+      "--kind",
+      "take",
+      "--branch",
+      "rescue/x",
+    ]);
     expect(refused.code).toBe(2);
     expect(refused.err).toContain("no commit of its own was found");
     expect(refused.err).toContain(`ofs note ${id}`);
@@ -247,7 +283,7 @@ describe("a task a worker is running", BESIDE, () => {
     const s = await gated(async (run) => {
       if (during.length > 0) return;
       during.push(
-        await run(["take", "X-take", "--branch", "rescue/x"]),
+        await run(["note", "X-take", "--kind", "take", "--branch", "rescue/x"]),
         await run(["note", "X-take", "raised the limit", "--kind", "config"]),
       );
     });
@@ -286,7 +322,7 @@ describe("ofs note", BESIDE, () => {
     expect((await shown(s)).status).toBe("failed");
   });
 
-  it("records each kind, and refuses take, any other word and blank words", async () => {
+  it("records each kind, and refuses a take without a branch, any other word and no words", async () => {
     const s = await gated();
     const kinds = ["push", "merge", "rerun", "config", "worktree", "note"];
     for (const kind of kinds)
@@ -300,17 +336,22 @@ describe("ofs note", BESIDE, () => {
     );
     const take = await s.run(["note", s.id, WORDS, "--kind", "take"]);
     expect(take.code).toBe(2);
-    expect(take.err).toContain("ofs take <task> --branch <name>");
-    const blank = await s.run(["note", s.id, "  "]);
-    expect(blank.code).toBe(2);
-    expect(blank.err).toContain("a note needs words");
+    expect(take.err).toContain("--kind take --branch <name>");
+    const stray = await s.run(["note", s.id, WORDS, "--branch", "rescue/x"]);
+    expect(stray.code).toBe(2);
+    expect(stray.err).toContain("they need --kind take");
+    for (const words of [["  "], []]) {
+      const blank = await s.run(["note", s.id, ...words]);
+      expect(blank.code).toBe(2);
+      expect(blank.err).toContain("a note needs words");
+    }
     expect(await interventions(s)).toHaveLength(kinds.length);
   });
 });
 
-/** Both commands, for what holds of either. */
+/** A take and a note of words, for what holds of either. */
 const commands = (id: string) => [
-  ["take", id, "--branch", "rescue/x"],
+  ["note", id, "--kind", "take", "--branch", "rescue/x"],
   ["note", id, "looked at it"],
 ];
 
@@ -378,7 +419,7 @@ describe("the readers of an intervention", BESIDE, () => {
   it("ofs show, ofs log, the MCP server and the control room's API give it", async () => {
     const s = await failed();
     const text = "finished there\nby hand";
-    await s.run(["take", s.id, "--branch", "rescue/x", "--text", text]);
+    await s.run(["note", s.id, "--kind", "take", "--branch", "rescue/x", text]);
     await s.run([
       "note",
       s.id,
@@ -437,9 +478,9 @@ describe("the readers of an intervention", BESIDE, () => {
     }
   });
 
-  it("ofs --help lists both commands", async () => {
+  it("ofs --help lists the command, and not its old spelling", async () => {
     const help = (await cli(["--help"], { home: temp("home") })).out;
-    expect(help).toMatch(/^ +take /m);
+    expect(help).not.toMatch(/^ +take /m);
     expect(help).toMatch(/^ +note /m);
   });
 });

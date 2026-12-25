@@ -43,8 +43,6 @@ describe("machine config", () => {
       commands: { env: { pass: [] } },
       acknowledgeLocalRunners: false,
       mcp: { autoStart: true },
-      gateNotes: { staleMinutes: 30 },
-      triggers: { keepDays: 30, keepPolls: 50 },
     });
   });
 
@@ -71,8 +69,6 @@ describe("machine config", () => {
       rules: [{ action: "deny", commands: ["\\bnpm\\s+publish\\b"] }],
     };
     config.acknowledgeLocalRunners = true;
-    config.gateNotes = { staleMinutes: 45 };
-    config.triggers = { keepDays: 7, keepPolls: 20 };
     // Token prices: a corrected model and one adapter's own name for it (docs/config.md).
     config.prices = {
       models: {
@@ -100,7 +96,6 @@ describe("machine config", () => {
         "checkouts:",
         "  not a key: /abs",
         "limits: { parallelRuns: 0 }",
-        "triggers: { keepDays: 0, keepPolls: 2.5 }",
         "surprise: 1",
         "",
       ].join("\n"),
@@ -116,7 +111,6 @@ describe("machine config", () => {
     expect(message).toContain("factories.0.path: must be an absolute path");
     expect(message).toContain("checkouts.not a key");
     expect(message).toContain("limits.parallelRuns");
-    expect(message).toMatch(/triggers\.keepDays[^]*triggers\.keepPolls/);
     expect(message).toContain("surprise");
   });
 

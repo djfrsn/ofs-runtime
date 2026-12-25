@@ -30,7 +30,6 @@ import {
   factoryRef,
   gateSummary,
   locateTask,
-  noteStaleMinutes,
   storedLabels,
   taskHolds,
   taskNamed,
@@ -82,20 +81,12 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
   const now = store.now();
   // The gate a run stops at names the task's ticket key and name, as `ofs gates` does.
   const labels = storedLabels(store, out.taskId);
-  // Asked for only when a gate carries a note: the machine config is read from disk each time.
-  const stale = () => noteStaleMinutes(runtime);
   const summary: RunSummary = {
     factory: factoryRef(out.factory),
     taskId: out.taskId,
     status: out.status,
     openGates: out.openGates.map((g) =>
-      gateSummary(
-        out.factory,
-        g,
-        now,
-        labels,
-        gateNoteView(store, g, now, stale),
-      ),
+      gateSummary(out.factory, g, now, labels, gateNoteView(store, g, now)),
     ),
     followed: out.followed,
     // Where the result is, with each branch as the task's log records it (decision 404).

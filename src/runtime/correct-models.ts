@@ -1,5 +1,5 @@
 /**
- * Corrections of the model past turns ran on (`ofs correct-models`, docs/cli.md): a file names
+ * Corrections of the model past turns ran on (`scripts/correct-models.mjs`, docs/cli.md): a file names
  * agent sessions and the model version each ran on, and every completed turn of such a session
  * that stands under another model gets a `turn.corrected` event. No event is changed.
  *

@@ -1,7 +1,7 @@
 import type { DoctorFlags } from "../actions/doctor.js";
 import type { CliCommand } from "../context.js";
 
-/** `ofs doctor [--no-sessions] [--json]`: checks this machine without sending a prompt to any model. */
+/** `ofs doctor [--offline] [--json]`: checks this machine without sending a prompt to any model. */
 export const doctorCommand: CliCommand = {
   register(program, context) {
     program
@@ -9,9 +9,13 @@ export const doctorCommand: CliCommand = {
       .description(
         "Check the state folder, Node, git, the adapters, their sign-in and every registered factory (sends no prompt to any model)",
       )
-      .option(
-        "--no-sessions",
-        "skip the sign-in check, which opens one session per adapter (for a machine with no network)",
+      .addOption(
+        program
+          .createOption(
+            "--no-sessions",
+            "old spelling: skips the sign-in check alone",
+          )
+          .hideHelp(),
       )
       .option(
         "--offline",

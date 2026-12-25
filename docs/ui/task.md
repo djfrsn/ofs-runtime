@@ -53,7 +53,7 @@ On the left, from top to bottom:
   ([below](#the-guarantees)).
 - **When somebody stepped in** from outside the factory: a card at its time among the stages, with
   what was done, who did it, when, and the words they left. A take, a push, a merge, a rerun, a change
-  of the machine's config, a change in the worktree and a note come from `ofs take` and `ofs note`; a
+  of the machine's config, a change in the worktree and a note come from `ofs note`; a
   retry and a cancel from their commands. A delegate reads "by foreman-bot for sam" where the log has
   the person. It is one line with the first of the words, and opens to all of them. A resolved task ends with **Marked resolved** (the commit and the note), or with **Found
   the work on** the branch when the runner found it, and by what. Only what somebody recorded is here:

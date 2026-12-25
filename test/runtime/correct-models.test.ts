@@ -1,6 +1,7 @@
 /**
- * `ofs correct-models`: a file says which model version agent sessions ran on, and the command adds
- * a correction to the log for each of their turns. What is checked here: that nothing is written
+ * What `scripts/correct-models.mjs` does, here by its old spelling `ofs correct-models` (the script
+ * itself: `test/scripts/claude-code-models.test.ts`). A file says which model version agent sessions
+ * ran on, and a correction is added to the log for each of their turns. What is checked here: that nothing is written
  * without `--add`, that a second run adds nothing, what is refused, that no event changes, and
  * every reader of a turn's model.
  */
@@ -86,6 +87,9 @@ describe("ofs correct-models", () => {
       "  haiku -> claude-haiku-4-5-20251001: 1 turn, $0.0500 reported\n",
     );
     expect(run.out).toContain("nothing was added");
+    expect(run.err).toBe(
+      "note: `ofs correct-models` is an old spelling, gone in the next version; write `node scripts/correct-models.mjs <file>`\n",
+    );
     expect(bodies()).toEqual(before);
   });
 

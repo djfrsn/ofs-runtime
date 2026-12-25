@@ -83,16 +83,10 @@ export const VISIT_LIMIT_CASES: Case[] = [
     expect: [["schema/type", F]],
   },
   {
-    name: "maxTargetRounds: a bound of the rounds the target causes",
+    name: "maxTargetRounds: removed, so accepted and reported",
     base: "full",
     mutate: (f) => f.set(F, [...CODE, "x-ofs", "maxTargetRounds"], 1),
-    expect: [],
-  },
-  {
-    name: "maxTargetRounds: below 1",
-    base: "full",
-    mutate: (f) => f.set(F, [...CODE, "x-ofs", "maxTargetRounds"], 0),
-    expect: [["schema/minimum", F]],
+    expect: [["x-ofs/removed-setting", F]],
   },
   {
     name: "targetMoved: an edge the target's new commits send the task back along",

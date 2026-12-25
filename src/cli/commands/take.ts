@@ -1,14 +1,12 @@
 import type { TakeFlags } from "../actions/intervene.js";
 import type { CliCommand } from "../context.js";
 
-/** `ofs take <task> --branch <name> [--commit <sha>] [--text "<why>"] [--as <delegate>] [--json]` */
+/** `ofs take`: the old spelling of `ofs note <task> --kind take` (docs/removed.md), not in the help. */
 export const takeCommand: CliCommand = {
   register(program, context) {
     program
-      .command("take")
-      .description(
-        "Record that a task's work was taken to another branch by hand (it makes no branch and moves nothing)",
-      )
+      .command("take", { hidden: true })
+      .description("Old spelling of ofs note <task> --kind take")
       .argument("<task>", "task id, or a ticket key only one task carries")
       .requiredOption("--branch <name>", "the branch the work was taken to")
       .option(

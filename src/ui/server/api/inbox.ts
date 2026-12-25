@@ -19,7 +19,6 @@ import { gateNoteView } from "../../../exec/gate-note.js";
 import {
   answerableGates,
   gateSummary,
-  noteStaleMinutes,
   type GateSummary,
 } from "../../../runtime/records.js";
 import type {
@@ -136,7 +135,6 @@ function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
   )
     throw new HttpError(404, "no such factory");
   const now = ctx.now();
-  const stale = () => noteStaleMinutes(ctx.home);
   const open: InboxGateView[] = [];
   const all: HistoryGateView[] = [];
   const nearMatches: WaitingNearMatchView[] = [];
@@ -158,7 +156,7 @@ function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
             gate,
             now,
             undefined,
-            gateNoteView(store, gate, now, stale),
+            gateNoteView(store, gate, now),
           ),
           startedBy(gate),
         ),

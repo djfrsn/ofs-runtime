@@ -1,7 +1,6 @@
 /**
- * Writing the record of what was done to a task from outside the factory (`ofs take`,
- * `ofs note`). One event each, and nothing about the task changes. Reading them back is
- * `intervened.ts`.
+ * Writing the record of what was done to a task from outside the factory (`ofs note`). One event
+ * each, and nothing about the task changes. Reading them back is `intervened.ts`.
  */
 import { UnknownTaskError } from "./errors.js";
 import {
@@ -17,10 +16,10 @@ import type { Intervention } from "./intervened.js";
 import { InterventionError } from "./interventions.js";
 import { TERMINAL_STATUSES, type Store } from "./store.js";
 
-/** What `ofs note` may record: a take needs the commit and the branch `ofs take` asks for. */
+/** The kinds that are words alone: a take has a commit and a branch too (`writeTake`). */
 type NoteKind = Exclude<InterventionKind, "take">;
 
-/** The kind `ofs note --kind` names, or the usage error that names the kinds there are. */
+/** The kind of a note of words alone that `ofs note --kind` names, or the usage error that names the kinds there are. */
 export function noteKind(named: string): NoteKind {
   const kind = INTERVENTION_KINDS.find((one) => one === named);
   if (kind === undefined)
@@ -29,7 +28,7 @@ export function noteKind(named: string): NoteKind {
     );
   if (kind === "take")
     throw new InterventionError(
-      "a take names a commit and a branch: record it with ofs take <task> --branch <name>",
+      "a take names a branch: ofs note <task> --kind take --branch <name>",
     );
   return kind;
 }

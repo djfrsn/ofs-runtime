@@ -6,8 +6,10 @@
  * Every clock here is injected (`gate-note-helpers.ts`), so nothing depends on time passing while
  * the suite runs. Nothing calls a model.
  */
+import { appendFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { configPath } from "../../src/registry/config.js";
 import {
   AGENT_SHELL,
   atShipGate,
@@ -323,15 +325,15 @@ describe("the note of a gate over time", () => {
       true,
     );
 
-    // Nothing of the staleness was written: the same event, read with another limit.
-    g.staleAfter(60);
-    const wider = await g.run(["inbox", "--json"], { now: BASE + 31 * MINUTE });
-    const gates = parseJson(z.array(gateJson), wider.out);
-    expect(gates[0]?.note).toMatchObject({
-      text: "verifying the branch",
-      ageSeconds: 31 * 60,
-      stale: false,
-    });
+    // The removed key changes nothing, and is named.
+    const file = configPath({ OFS_HOME: g.home });
+    appendFileSync(file, "gateNotes: { staleMinutes: 60 }\n");
+    const still = await g.run(["inbox", "--json"], { now: BASE + 31 * MINUTE });
+    expect(parseJson(z.array(gateJson), still.out)[0]?.note?.stale).toBe(true);
+    expect(still.err).toBe(
+      `warning: ${file}: gateNotes.staleMinutes does nothing now: a note on a gate is stale after 30 minutes; remove it\n`,
+    );
+    // Nothing of the staleness was written.
     const [written] = await payloads(g, "gate.noted");
     expect(written).toMatchObject({ text: "verifying the branch" });
     expect(Object.keys(present(written, "the note event"))).not.toContain(

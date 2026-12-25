@@ -138,7 +138,7 @@ value of a variable, no credential and no folder of this machine. Its Landing ta
 reads `GET /api/factory/<id>/source`: the commit the factory is read at and its limits on a turn
 ([`ui/settings.md`](ui/settings.md#what-the-server-says)).
 
-The same read gives the checks of [`ofs doctor`](cli.md#ofs-doctor---no-sessions---offline---json),
+The same read gives the checks of [`ofs doctor`](cli.md#ofs-doctor---offline---json),
 in the order the command prints them (`checks`): the `name` of each, its `state` (`ok`, `warn` or
 `fail`), a `message` of one line, and the `fix` where the doctor says what to do.
 

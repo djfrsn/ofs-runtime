@@ -27,7 +27,6 @@ import { assertHuman } from "./human.js";
 import {
   gateSummary,
   locateGate,
-  noteStaleMinutes,
   storedLabels,
   type GateSummary,
 } from "./records.js";
@@ -52,20 +51,14 @@ type Found = ReturnType<typeof locateGate>;
  * still what this command did; the readers show the newest. `written` is absent for `--clear`.
  *
  * The task's ticket key is read from its log (403); nothing else is read again here — not the
- * gate, which a note does not change (`391`), and not the machine config, whose staleness limit the caller read *before* it wrote: a config file
- * being edited at that moment would otherwise fail a command whose note is already in the log,
- * and running it again would append a second note.
+ * gate, which a note does not change (`391`), and not the machine config: a config file being
+ * edited at that moment would otherwise fail a command whose note is already in the log, and
+ * running it again would append a second note.
  */
-function summaryOf(
-  found: Found,
-  written?: { note: GateNote; staleMinutes: number },
-): GateSummary {
+function summaryOf(found: Found, written?: GateNote): GateSummary {
   const { entry, gate, store } = found;
   const now = store.now();
-  const view =
-    written === undefined
-      ? undefined
-      : noteView(written.note, now, () => written.staleMinutes);
+  const view = written === undefined ? undefined : noteView(written, now);
   // The gate names its task's ticket key beside its id, as every other reader does (403).
   return gateSummary(entry, gate, now, storedLabels(store, gate.taskId), view);
 }
@@ -126,10 +119,8 @@ export function noteGate(
   guardChannel(runtime, actor, action);
   const found = locateGate(runtime, gateId);
   const input = noteInput(runtime, found, actor, action);
-  // Read before the write: after it, nothing this command does may fail (see `summaryOf`).
-  const staleMinutes = noteStaleMinutes(runtime);
   const note = writeGateNote(found.store, gateId, text, input);
-  return summaryOf(found, { note, staleMinutes });
+  return summaryOf(found, note);
 }
 
 /** Withdraws the note of an open gate (`--clear`). Refuses a gate that carries none. */

@@ -29,7 +29,7 @@ import type { TaskCriterion } from "../exec/events.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-log.js";
 import { taskFindings, type TaskFindings } from "../exec/findings.js";
 import { taskWorkspacePath } from "../exec/home.js";
-import { gateNoteView, type StaleMinutes } from "../exec/gate-note.js";
+import { gateNoteView } from "../exec/gate-note.js";
 import type { DelegatedCommand } from "../exec/delegated.js";
 import {
   delegatedCommands,
@@ -160,7 +160,7 @@ export interface TaskDetail extends TaskSummary {
    */
   thread?: ThreadEntry[];
   /**
-   * What was done to the task from outside the factory (`ofs take`, `ofs note`), oldest first.
+   * What was done to the task from outside the factory (`ofs note`), oldest first.
    * Absent for a task with nothing recorded.
    */
   interventions?: Intervention[];
@@ -276,8 +276,6 @@ export interface TaskDetailOptions {
    * completed turn's event and every decided request's.
    */
   reportedEffort?: boolean;
-  /** The machine's limit for a gate's note; the default of `gate-note-types.ts` without it. */
-  noteStaleMinutes?: StaleMinutes;
   /**
    * The reader's clock in ms, for gate ages and the staleness of a gate's note. The store's own
    * clock without it; a server that answers several endpoints from one clock passes that clock,
@@ -359,7 +357,6 @@ export function taskDetail(
   options: TaskDetailOptions = {},
 ): TaskDetail {
   const position = store.getPosition(task.id);
-  const stale = options.noteStaleMinutes;
   const now = options.now ?? store.now();
   const summary = taskSummary(entry, task, store);
   // Each gate names the task's key and name beside its id, as `ofs gates` does (403). Only
@@ -367,7 +364,7 @@ export function taskDetail(
   const answers = store.eventsOf(task.id, ["gate.answered"]);
   const gates = store.listGates({ taskId: task.id }).map((g) => {
     if (g.status === "open") {
-      const note = gateNoteView(store, g, now, stale);
+      const note = gateNoteView(store, g, now);
       return gateSummary(entry, g, now, summary, note);
     }
     const answered = gateSummary(entry, g, now, summary);

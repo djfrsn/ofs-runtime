@@ -3,13 +3,20 @@
  * opens one session per adapter and sends no prompt. The adapters are the scripted ACP agent of
  * `test/harness/fixtures/mock-agent.ts`; no real agent and no model are involved.
  */
-import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { runCli } from "../../src/cli/program.js";
 import { Store } from "../../src/exec/store.js";
 import {
+  configPath,
   defaultConfig,
   readConfig,
   writeConfig,
@@ -110,7 +117,7 @@ describe("ofs doctor: where the state lives", () => {
     const db = join(home, "factories", id, "state.db");
     tamper(db, ["UPDATE schema_version SET version = 1000000"]);
 
-    const text = await cli(["doctor", "--no-sessions"], { home });
+    const text = await cli(["doctor", "--offline"], { home });
     expect(text.code).toBe(1);
     expect(text.err).toBe("");
     expect(text.out).toContain("is newer than this runtime");
@@ -134,20 +141,26 @@ describe("ofs doctor: where the state lives", () => {
     expect(existsSync(db)).toBe(false);
   });
 
-  it("shows how long a poll's record is kept: the defaults, then the machine's values", async () => {
+  it("shows how long a poll's record is kept, also in a file that still has the removed keys", async () => {
     const home = machine();
-    const line = async () =>
-      (await cli(["doctor", "--no-sessions"], { home })).out
-        .split("\n")
-        .find((l) => l.includes("poll log:"));
-    expect(await line()).toBe(
-      "ok    poll log: a poll's record is kept 30 days, and the last 50 polls of each automation whatever their age (triggers.keepDays, triggers.keepPolls)",
+    const env = { OFS_HOME: home };
+    const doctor = () => cli(["doctor", "--no-sessions"], { home });
+    const kept =
+      "ok    poll log: a poll's record is kept 30 days, and the last 50 polls of each automation whatever their age\n";
+    const before = await doctor();
+    expect(before.out).toContain(kept);
+    expect(before.err).not.toContain("does nothing now");
+    writeFileSync(
+      configPath(env),
+      `${readFileSync(configPath(env), "utf8")}triggers: { keepDays: 1, keepPolls: 200 }\n`,
     );
-    const config = readConfig({ OFS_HOME: home });
-    config.triggers = { keepDays: 1, keepPolls: 200 };
-    writeConfig(config, { OFS_HOME: home });
-    expect(await line()).toContain(
-      "kept 1 day, and the last 200 polls of each automation",
+    const after = await doctor();
+    expect(after.out).toContain(kept);
+    expect(after.err).toContain(
+      "triggers.keepDays does nothing now: a poll's record is kept 30 days; remove it\n",
+    );
+    expect(after.err).toContain(
+      "triggers.keepPolls does nothing now: the last 50 polls of each automation are kept whatever their age; remove it\n",
     );
   });
 
@@ -241,12 +254,15 @@ describe("ofs doctor: the sign-in check", () => {
     expect(run.out).toContain("all checks passed");
   });
 
-  it("skips it with --no-sessions and opens no session at all", async () => {
+  it("skips it with the old spelling --no-sessions, which says what to write", async () => {
     const stateDir = temp("state");
     const home = machine({ stateDir });
     await registerFactory(home, "mock-signed-out");
     const run = await cli(["doctor", "--no-sessions", "--json"], { home });
     expect(run.code).toBe(0);
+    expect(run.err).toBe(
+      "note: `ofs doctor --no-sessions` is an old spelling, gone in the next version; write `ofs doctor --offline`\n",
+    );
     const report = parseJson(reportSchema, run.out);
     expect(report.sessions).toEqual([]);
     expect(report.checks.find((c) => c.check === "sign-in")?.["detail"]).toBe(

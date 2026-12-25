@@ -28,7 +28,6 @@ export const AUTONOMY_CASES: Case[] = [
     base: "full",
     mutate: (f) =>
       policy(f, {
-        mode: "shadow",
         require: [
           "checks-passed-first-run",
           "criteria-proven",
@@ -45,10 +44,19 @@ export const AUTONOMY_CASES: Case[] = [
     expect: [],
   },
   {
+    name: "autonomy: the removed mode is accepted and reported",
+    base: "full",
+    mutate: (f) => policy(f, { mode: "shadow" }),
+    expect: [["x-ofs/removed-setting", F]],
+  },
+  {
     name: "autonomy: mode enforce does not exist yet",
     base: "full",
     mutate: (f) => policy(f, { mode: "enforce" }),
-    expect: [["schema/enum", F]],
+    expect: [
+      ["schema/enum", F],
+      ["x-ofs/removed-setting", F],
+    ],
   },
   {
     name: "autonomy: a never rule with no condition",

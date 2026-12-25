@@ -124,6 +124,22 @@ it("a finished task of a new factory is judged when a person asks, not before, a
     passed: false,
     code: { given: true },
   });
+
+  // Its samplingRate is 0, and still a person who names only the task has it scored. The scripted
+  // label is none of the factory's other scorer, so that one fails and the exit code is 1.
+  const all = await cli(["score", taskId, "--force"], options);
+  expect(all.out).toContain("quality on task: graded");
+  expect(all.out).toContain("Review quality on stage review: no score");
+  expect(all.out).not.toContain("not sampled");
+  expect(all.err).toBe("");
+
+  // The old spelling does the same and says what to write.
+  const old = await cli(["score", taskId, "--ignore-sampling"], options);
+  expect(old.out).toContain("already scored under this rubric");
+  expect(old.out).not.toContain("not sampled");
+  expect(old.err).toBe(
+    `note: \`ofs score --ignore-sampling\` is an old spelling, gone in the next version; write \`ofs score <task>\`\n`,
+  );
 });
 
 const Doctor = z.object({

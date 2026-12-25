@@ -27,7 +27,7 @@ choice the spec does not make is marked **Choice**.
 | `edge-gate.ts` | The gate answers such an edge reads, taken from the log alone (decision 254), and the texts of the answers that led the task to a stage, for its worker's prompt |
 | `edge-log.ts` | How an edge was chosen, and what let a stage be entered, in one phrase each, for the text log |
 | `visit-entry.ts` | Whether a stage may be entered once more, from the log: `maxVisits`, the rounds the target caused, and the one more round an `again` or a retry allows |
-| `target-round.ts` | The rounds only the moved target caused: which entries the limit does not count, and `x-ofs.maxTargetRounds` |
+| `target-round.ts` | The rounds only the moved target caused: which entries the limit does not count, and how many there may be |
 | `visit-limit.ts`, `visit-limit-types.ts` | `x-ofs.atVisitLimit`: the gate the runtime opens at a stage's visit limit, what it shows, what each answer does, the round one `again` or a retry allows, and which stages are in the loop it covers |
 | `run-to.ts`, `run-to-ahead.ts`, `run-to-stop.ts`, `run-to-types.ts` | How far an answer lets a task run: the target as the log says it, whether it is still ahead of the gate, and where the executor stops and which gates it answers ([below](#running-to-a-checkpoint)) |
 | `workspace.ts` | `WorkspaceProvider` and the plain-folder provider |
@@ -1539,8 +1539,8 @@ a stage the task entered earlier, such as a review that asks for changes, or a d
 another reason. What follows counts again. A failed check always counts, also when the target's
 new commits broke it, and so does a target that shares no history with the branch.
 
-`x-ofs.maxTargetRounds` of a stage (default 3, at least 1) is how many of these rounds may start at
-it in one task. One conflict is ordinary where several tasks land beside each other, and two happen;
+At most 3 of these rounds may start at a stage in one task. One conflict is ordinary where several
+tasks land beside each other, and two happen;
 at a fourth the task keeps losing the same race, and another round of the same kind does not change
 that (1107). Past the bound a stage with `atVisitLimit` asks a person (below). In a
 stage without it the entry counts toward `maxVisits` like any other, so the bound never fails a task
@@ -1616,7 +1616,7 @@ two cases:
   failed check, or the conflict with its files) and shows the last 4000 characters of what the
   delivery reported. `again` enters the stage with the repair the delivery wrote, and `stop` fails
   the task; `ofs retry` then opens the gate again.
-- **The bound of rounds the target caused** (`x-ofs.maxTargetRounds`): one more such round, by a
+- **The bound of rounds the target caused** (3 at a stage): one more such round, by a
   delivery's return or by an edge marked `targetMoved`, also when `maxVisits` is not reached. The
   bound stays, so the next conflict asks again.
 
@@ -1949,8 +1949,7 @@ it; a store written by an earlier version has none, and reads as one without pol
 automation are kept whatever their age, so a trigger that polls rarely keeps its recent history.
 When the runtime records a poll it removes, in the same transaction, the records of that
 automation that are both older than the kept days and not among its last kept polls; no command
-has to be run. The machine config sets both (`triggers.keepDays`, `triggers.keepPolls`,
-[config.md](config.md)) and `ofs doctor` shows the values in force. Nothing else is removed: no
+has to be run. Neither number is a setting, and `ofs doctor` names both. Nothing else is removed: no
 task, no event, no key. Which keys have started a task does not depend on these records: it is
 read from the tasks, so a key whose poll's record is gone still starts no second task.
 

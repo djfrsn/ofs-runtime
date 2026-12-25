@@ -38,7 +38,6 @@ describe("docs/cli.md and docs/config.md", () => {
       "limits.factories",
       "permissions",
       "acknowledgeLocalRunners",
-      "gateNotes.staleMinutes",
       "resolve.auto",
       "resolve.fetchMinutes",
     ]) {

@@ -241,7 +241,7 @@ describe("ofs score: naming the task", () => {
   const deps = (factory: EffectiveFactory): CliDeps =>
     cliDeps(repo.dir, factory, "solid", []);
 
-  it("takes a ticket key, takes --task for the key of its own subcommand, and refuses a shared key", async () => {
+  it("takes a ticket key, refuses a shared key, and takes the old spelling --task and says what to write", async () => {
     const factory = await loadBenchFactory();
     const store = Store.open(factory);
     const executor = new Executor({
@@ -249,8 +249,8 @@ describe("ofs score: naming the task", () => {
       store,
       driver: new FakeAgent(() => reply.done({ summary: "fixed" })),
     });
-    // `agreement` is a valid ticket key and is also this command's subcommand, so only `--task`
-    // can name that task (decision 403).
+    // `agreement` is a valid ticket key and is also this command's subcommand, so the argument
+    // cannot name that task by it: its id does (decision 403).
     const collides = executor.createTask("Fix tasks/fix-median/.", {
       ticket: "agreement",
     });
@@ -273,10 +273,16 @@ describe("ofs score: naming the task", () => {
     expect(byKey.stderr).toContain(keyed.id);
     expect(byKey.stderr).toContain(shared.id);
 
-    // The key of the subcommand, through the flag: the task is scored.
+    // The key of the subcommand, through the old flag: the task is scored, and its id is said.
     const flagged = await cli(d.deps, ["score", "--task", "agreement"]);
     expect(flagged.code, flagged.stderr).toBe(0);
     expect(flagged.stdout).toContain("Change quality on worker implementer");
+    expect(flagged.stderr).toBe(
+      `note: \`ofs score --task\` is an old spelling, gone in the next version; write \`ofs score ${collides.id}\`\n`,
+    );
+    const byId = await cli(d.deps, ["score", collides.id]);
+    expect(byId).toMatchObject({ code: 0, stderr: "" });
+    expect(byId.stdout).toContain("already scored under this rubric");
 
     // No task at all is a usage error, not a crash.
     const none = await cli(d.deps, ["score"]);

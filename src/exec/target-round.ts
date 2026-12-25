@@ -1,34 +1,20 @@
 /**
  * A round the target caused (docs/execution.md, "What counts toward the limit"): the task goes
  * back only because the branch it delivers to moved and conflicts with the work. `x-ofs.maxVisits`
- * does not count such a round; `x-ofs.maxTargetRounds` bounds how many a stage may start. All of
+ * does not count such a round, and `MAX_TARGET_ROUNDS` bounds how many a stage may start. All of
  * it is read from the task's log, so a restart sees the same rounds.
  */
-import { z } from "zod";
-import type { Edge, Stage } from "../model/types.js";
-import { ConfigError, xofs } from "./config.js";
+import type { Edge } from "../model/types.js";
+import { xofs } from "./config.js";
 import { isBehind } from "./edge-gate.js";
 import type { EventType, OfsEvent } from "./events.js";
 
 /**
- * `x-ofs.maxTargetRounds` when a stage does not say. One conflict is ordinary where several tasks
- * land beside each other, and two happen; at a fourth the task keeps losing the same race, which
- * another round of the same kind does not change.
+ * How many rounds the target caused may start at one stage in a task. One conflict is ordinary
+ * where several tasks land beside each other, and two happen; at a fourth the task keeps losing
+ * the same race, which another round of the same kind does not change.
  */
-const DEFAULT_MAX_TARGET_ROUNDS = 3;
-
-/** How many rounds the target caused may start at this stage. */
-export function maxTargetRounds(stage: Stage): number {
-  const where = `stage ${stage.name}`;
-  const value = xofs(stage.ext, where)["maxTargetRounds"];
-  if (value === undefined || value === null) return DEFAULT_MAX_TARGET_ROUNDS;
-  const parsed = z.int().min(1).safeParse(value);
-  if (!parsed.success)
-    throw new ConfigError(
-      `${where}: x-ofs.maxTargetRounds must be an integer >= 1`,
-    );
-  return parsed.data;
-}
+export const MAX_TARGET_ROUNDS = 3;
 
 /** Whether the factory says that this edge is taken only because the target moved. */
 export function edgeTargetMoved(edge: Edge): boolean {

@@ -1,5 +1,6 @@
-/** The work of `ofs take` and `ofs note`; `src/cli/commands/take.ts` and `note.ts` declare them. */
+/** The work of `ofs note` and of its old spelling `ofs take`; `src/cli/commands` declares them. */
 import { interventionText } from "../../exec/intervened.js";
+import { InterventionError } from "../../exec/interventions.js";
 import {
   recordNote,
   recordTake,
@@ -8,6 +9,7 @@ import {
 } from "../../runtime/intervene.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
+import { oldSpelling } from "../old-spelling.js";
 import { json, taskName, withRuntime } from "../shared.js";
 import { taskIdOf } from "../task-ref.js";
 
@@ -25,6 +27,9 @@ export interface TakeFlags extends InterventionFlags {
 
 export interface NoteFlags extends InterventionFlags {
   kind?: string;
+  /** Of `--kind take`: the branch the work was taken to, and the commit that was taken. */
+  branch?: string;
+  commit?: string;
 }
 
 function actorOf(
@@ -57,6 +62,11 @@ export function takeAction(
   taskId: string,
   flags: TakeFlags,
 ): Promise<void> {
+  oldSpelling(
+    context.io,
+    "ofs take",
+    'ofs note <task> ["<why>"] --kind take --branch <name> [--commit <sha>]',
+  );
   return withRuntime(context, async (runtime) => {
     // A task id, or a ticket key of the factory the current directory chooses (403).
     const named = await taskIdOf(runtime, taskId, runtime);
@@ -72,14 +82,29 @@ export function takeAction(
 export function noteAction(
   context: CliContext,
   taskId: string,
-  text: string,
+  text: string | undefined,
   flags: NoteFlags,
 ): Promise<void> {
+  const { kind, branch, commit } = flags;
   return withRuntime(context, async (runtime) => {
     const named = await taskIdOf(runtime, taskId, runtime);
-    const note: Parameters<typeof recordNote>[2] = { text };
-    if (flags.kind !== undefined) note.kind = flags.kind;
     const actor = actorOf(context, flags);
+    if (kind === "take" && branch !== undefined) {
+      const take: Parameters<typeof recordTake>[2] = { branch };
+      if (commit !== undefined) take.commit = commit;
+      if (text !== undefined) take.text = text;
+      return report(
+        context,
+        await recordTake(runtime, named, take, actor),
+        flags,
+      );
+    }
+    if (kind !== "take" && (branch ?? commit) !== undefined)
+      throw new InterventionError(
+        "--branch and --commit say what was taken: they need --kind take",
+      );
+    const note: Parameters<typeof recordNote>[2] = { text: text ?? "" };
+    if (kind !== undefined) note.kind = kind;
     return report(context, recordNote(runtime, named, note, actor), flags);
   });
 }

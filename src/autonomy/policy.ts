@@ -27,7 +27,8 @@ const NeverRuleSchema = z.strictObject({
 export type NeverRule = z.infer<typeof NeverRuleSchema>;
 
 const Settings = z.strictObject({
-  mode: z.literal("shadow").default("shadow"),
+  /** Removed (docs/removed.md): accepted for one version and not read. */
+  mode: z.literal("shadow").optional(),
   require: z
     .array(
       z.enum([
@@ -68,8 +69,7 @@ export interface Policy extends AutonomySettings {
 
 /**
  * Everything that decides a result or its label: the scorer's text, labels and model, the lists,
- * the number of votes, and the gate's answers with those that ask for changes. The mode is left
- * out, because it says what is done with a result, not what it is.
+ * the number of votes, and the gate's answers with those that ask for changes.
  */
 function policyDigest(policy: Omit<Policy, "digest">, gate: Gate): string {
   const x = gate.ext["x-ofs"];

@@ -15,6 +15,7 @@ import {
 } from "../deliver/doctor.js";
 import { DELIVER_PERMISSIONS } from "../deliver/identity.js";
 import { buildCommandEnv } from "../exec/command-env.js";
+import { POLL_KEEP } from "../exec/poll-types.js";
 import {
   locateAdapter,
   otherAgentHint,
@@ -450,11 +451,10 @@ export async function checkConfigured(
       checks,
       host.env,
     );
-  const { keepDays, keepPolls } = config.triggers;
   add(
     "ok",
     "poll log",
-    `a poll's record is kept ${keepDays} day${keepDays === 1 ? "" : "s"}, and the last ${keepPolls} poll${keepPolls === 1 ? "" : "s"} of each automation whatever their age (triggers.keepDays, triggers.keepPolls)`,
+    `a poll's record is kept ${POLL_KEEP.days} days, and the last ${POLL_KEEP.polls} polls of each automation whatever their age`,
   );
   const used = new Set<string>();
   const checkouts = new Set<string>();

@@ -33,7 +33,7 @@ the time until the last job ends.
 
 Up to the number of cores the time halves as the size doubles; past it there is no gain. Each
 row is one batch, so the rows past 30 say no more than that: twenty further batches at a size
-of 44 (the learner's run below) took 5.0 to 5.6 s, about a tenth longer than the one at 30. So
+of 44 took 5.0 to 5.6 s, about a tenth longer than the one at 30. So
 the default of `limits.work.units` is the number of cores the machine reports. The bench's jobs are pure processor work. A command that also waits on a disk or a
 child would carry a larger pool, and one that is wider than its weight says a smaller one; the
 weights are where that is said, not the size.
@@ -133,7 +133,7 @@ kept runs of the same command (the same key, at most 20).
   changes, or a command of such a task takes units, while one that was let through overruns, the
   heavy one may need the lent units after all. It then waits for them: until the commands of that
   task have ended or, after a change of size, until the overrunning one has. The size changes only
-  when `limits.work` does, or with `size: learn`, which is not the default.
+  when `limits.work` does.
 - A command that has not yet waited 60 s may be passed as ever, by any that fits.
 - **A command of a task that goes first is never passed this way** (526). The units that
   come free still add up for it.
@@ -237,27 +237,6 @@ it ends, and on Windows nothing is measured and weights stay as declared. And a 
 measures narrow: at load 79 a 1.5 s busy loop got 0.33 s of processor, a fifth of a core. That
 is why the percentile is high, why the declaration is a floor, and why a width learned on an
 overloaded machine should not be trusted downward.
-
-## The learned size is not the default
-
-`limits.work.size: learn` moves the size a step at a time by what full-pool runs measure
-(`src/runtime/work-size.ts`). The bench is its test: `--learn <size>` runs the same batch again
-and again and prints the size after each round.
-
-| Start | Rounds of 60 jobs | Sizes it held | Load during | What it shows |
-| ---: | ---: | --- | --- | --- |
-| 16 | 40 | 20, 24, 26 by round 5; then between 23 and 47; 35 at the end | 17 rising to 93 | It leaves a size that is plainly too small within five rounds. It does not settle: its batches took 4.9 to 9.8 s where a fixed 30 took 4.8 s. |
-| 20 | 20 | 22 and 18 tried in round 1, then 20 | 22 to 40 | This run met a defect, fixed since: the rest after a climb was counted in kept runs, of which one command has at most 20, so it never ended. |
-| 44 | 20 | 48 and 40 tried, then 44 | 28 to 50 | The same defect; and the trial at 40 read 41% slower than 44 while its batch took 5.6 s against 5.3 s. |
-
-The learner has not been shown to find the bench's best size, so the default stays `fixed`, and
-the measuring and the learned weights (which need no exploring) are what is on. Why it does not
-settle is not established. Three things were seen and none was isolated: the machine's load from
-other work went from 17 to 93 during the runs; a trial of 12 runs starts while commands granted
-under the size before it still hold their units, so its first runs are more crowded than its
-size says; and with 60 jobs of two seconds a base and two trials all fall inside one burst. What
-it would take to turn it on: the bench finding 30 from both sides on a quiet machine, and again
-on a busy one.
 
 ## What is recorded
 
@@ -400,4 +379,4 @@ states asking, releasing and cancelling again in its own words), a weight that c
 two asks of one command, earlier runs that change while a command waits, more than one silence in a run of events (a waiter that goes silent
 loses its age when its row is written again), starvation while the size changes, more tasks than
 the 200 whose turns are remembered, a task that becomes urgent or stops being it while a command
-of it waits (its run slot is given or taken away), the run slots, and the learned size.
+of it waits (its run slot is given or taken away), and the run slots.
