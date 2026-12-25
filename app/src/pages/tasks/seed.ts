@@ -9,12 +9,12 @@ import { LONG, UNBROKEN } from "../../kit/samples.ts";
 import { tasksPath } from "./reads.ts";
 
 /** The first factory of the made-up server, whose tasks every state lists. */
-const FACTORY = { id: madeUpId("storefront", 0), name: "storefront" };
+export const FACTORY = { id: madeUpId("storefront", 0), name: "storefront" };
 
 const HOUR = 60;
 const DAY = 24 * HOUR;
 
-const task = (
+export const task = (
   id: string,
   minutes: number,
   other: Partial<TaskRowView> = {},
@@ -43,7 +43,7 @@ const HELD = {
 };
 
 /** One row of each kind the list can show, in the order of the design. */
-const EACH: TaskRowView[] = [
+export const EACH: TaskRowView[] = [
   task("gate", 12, {
     name: "checkout-limits",
     ticket: "X-checkout",
@@ -149,7 +149,7 @@ const EACH: TaskRowView[] = [
   }),
 ];
 
-const answerOf = (
+export const answerOf = (
   tasks: TaskRowView[],
   other: Partial<TasksResponse> = {},
 ): TasksResponse => ({

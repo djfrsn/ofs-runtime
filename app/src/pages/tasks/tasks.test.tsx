@@ -94,6 +94,13 @@ test.each([
   ["fields-absent", "Limit the items of one checkout"],
   ["complete", "By the factory2"],
   ["by-hand", "Finished by hand2"],
+  ["board", "gate"],
+  ["board-none", "Empty stages fold to a strip."],
+  ["board-finished", "More in the list"],
+  ["board-lost-stage", "Translate"],
+  ["board-no-blueprint", "The blueprint cannot be read."],
+  ["board-crowded", "Implement242"],
+  ["board-long-names", "sent back 2,000×"],
   ["loading", "Loading the tasks"],
   ["unavailable", "The control room's server does not answer"],
 ])("the state %s says %j, and React reports nothing", async (state, words) => {
@@ -106,7 +113,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(17);
+  expect(BENCH.size).toBe(24);
 });
 
 test("the page is named Tasks, says whose tasks it lists, and has what a person can do beside its title", async () => {
@@ -290,20 +297,12 @@ test("the stage, the trigger and the order are chosen from menus and kept in the
   expect(names()).toHaveLength(11);
 });
 
-test("what the board has and the control room cannot do yet is drawn, and off", async () => {
+test("what the design has and the control room cannot do yet is drawn, and off", async () => {
   await open("one-of-each");
-  for (const name of [/^Worker/, "Board"])
-    expect(
-      screen.getByRole("button", { name }).getAttribute("aria-disabled"),
-    ).toBe("true");
-  fireEvent.click(screen.getByRole("button", { name: "Board" }));
+  expect(filter(/^Worker/).getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(filter(/^Worker/));
   await pass();
   expect(screen.queryByRole("menu")).toBeNull();
-  expect(
-    screen.getByRole("button", { name: "List" }).getAttribute("aria-pressed"),
-  ).toBe("true");
-  fireEvent.click(screen.getByRole("button", { name: "List" }));
   expect(names()).toHaveLength(11);
 });
 

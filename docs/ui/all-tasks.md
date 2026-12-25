@@ -23,8 +23,9 @@ other: the list has the tasks of the rest, and one row over it says how many fac
 opens to say why for each, from the `problems` of `/api/overview`.
 
 No board of the design shows this page, so it has nothing the Tasks page does not have. What is drawn
-there and not built yet (**Blocked**, **Archived**, **Background tasks**, **Tests**, **Worker** and
-**Board**) is so here too.
+there and not built yet (**Blocked**, **Archived**, **Background tasks**, **Tests** and **Worker**) is
+so here too. **Board** is off here alone: its columns are the stages of one factory's blueprint, and
+the tasks here are of many. What the browser remembers of it, and `view=` in the address, do nothing here.
 
 The states are on the workbench, at `/workbench/shell?state=all-tasks/<id>`: `many-factories`,
 `one-factory`, `nothing-waiting`, `one-unreadable`, `one-chosen`, `no-task`, `long-names`, `loading`

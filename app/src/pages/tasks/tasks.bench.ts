@@ -12,6 +12,14 @@ import {
   ONE_OF_EACH,
   RUNNER_STOPPED,
 } from "./seed.ts";
+import {
+  CROWDED,
+  LONG_BOARD,
+  LOST,
+  MANY_FINISHED,
+  NONE_STANDING,
+  STANDING,
+} from "./seed-board.ts";
 import { WITH_GUARANTEES } from "./seed-guarantees.ts";
 
 export const BENCH: PageBench = new Map([
@@ -86,6 +94,65 @@ export const BENCH: PageBench = new Map([
   [
     "fields-absent",
     { name: "A server that does not say everything", answers: FIELDS_ABSENT },
+  ],
+  [
+    "board",
+    {
+      name: "The board",
+      at: "tasks?view=board",
+      answers: STANDING,
+    },
+  ],
+  [
+    "board-none",
+    {
+      name: "The board, every stage empty",
+      at: "tasks?view=board",
+      answers: NONE_STANDING,
+    },
+  ],
+  [
+    "board-finished",
+    {
+      name: "The board, remembered with the finished tasks",
+      answers: MANY_FINISHED,
+      kept: new Map([
+        ["ofs-app-tasks-view", "board"],
+        ["ofs-app-tasks-finished", "true"],
+      ]),
+    },
+  ],
+  [
+    "board-lost-stage",
+    {
+      name: "The board, a stage the blueprint no longer has",
+      at: "tasks?view=board",
+      answers: LOST,
+    },
+  ],
+  [
+    "board-no-blueprint",
+    {
+      name: "The board, no blueprint to read",
+      at: "tasks?view=board",
+      answers: ONE_OF_EACH,
+    },
+  ],
+  [
+    "board-crowded",
+    {
+      name: "The board, 240 tasks at one stage",
+      at: "tasks?view=board",
+      answers: CROWDED,
+    },
+  ],
+  [
+    "board-long-names",
+    {
+      name: "The board, long names",
+      at: "tasks?view=board",
+      answers: LONG_BOARD,
+    },
   ],
   ["loading", { name: "Loading", server: "not yet" }],
   ["unavailable", { name: "Unavailable", server: "no" }],

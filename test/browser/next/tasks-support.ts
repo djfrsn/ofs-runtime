@@ -11,3 +11,7 @@ export const boxesOf = (page: Page, selector: string) =>
       return { x, y, width, height };
     })`,
   );
+
+/** Where a box ends, down and across. */
+export const endOf = ({ y, height }: Box) => y + height;
+export const rightOf = ({ x, width }: Box) => x + width;

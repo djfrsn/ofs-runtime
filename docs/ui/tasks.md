@@ -3,8 +3,8 @@
 A page of the control room ([`ui.md`](../ui.md#the-page)), in
 [`app/src/pages/tasks/`](../../app/src/pages/tasks).
 
-**Tasks** is at `/<factory>/tasks`: every task of one factory as a list. It asks the
-server one thing, `/api/tasks?factory=<id>`, and counts, narrows and orders the answer itself, so a
+**Tasks** is at `/<factory>/tasks`: every task of one factory as a list, or as
+[a board](#the-board). It asks the server one thing, `/api/tasks?factory=<id>` (the board one more), and counts, narrows and orders the answer itself, so a
 tab, a filter or a letter typed asks for nothing. From top to bottom it has:
 
 - **Its title**, and beside it **Gate history**, a link to the answered gates of the factory
@@ -19,7 +19,8 @@ tab, a filter or a letter typed asks for nothing. From top to bottom it has:
   key, the first line of the request, the id, the stage by its name and its identifier, and the state), **Stage**, **Trigger**
   (**Manual** for a person, **Agent** for an agent, or the automation whose poll trigger started the
   task), and at the far end **Sort**:
-  **Newest** (when the task was created), **Oldest**, **Last finished**, **Highest cost**.
+  **Newest** (when the task was created), **Oldest**, **Last finished**, **Highest cost**. After it
+  **List** and **Board**, how the tasks are shown.
 - **The list**: a row for each task, a link to the task. It begins with the mark of its state, then the
   task's name (its ticket key when it has no name, the first line of its request when it has neither). At the end of the row stand, where they
   apply: how often it was sent back, its state in words (**Waiting on you**, **Held**, **Waiting to run
@@ -76,6 +77,49 @@ task whose id begins so. Something in quotation marks is one phrase, found only 
 `"review loop"` does not find `review-loop`. The rule is one function, `searchFor` in
 [`search.ts`](../../app/src/pages/tasks/search.ts); **All tasks** uses it too.
 
+## The board
+
+**Board** in the bar shows the unfinished tasks in columns by the stage they are in, and **List** the
+list again. This browser remembers the choice, for every factory, and the board's switch with it
+(`ofs-app-tasks-view` and `ofs-app-tasks-finished` in its storage). An address with `view=board` or
+`view=list` says how the tasks are shown at that visit, through every tab and filter, and changes
+nothing that is remembered; choosing in the bar does, and takes `view` out of the address. Where the
+browser blocks storage, the choice is kept in the address instead.
+
+- **The columns** are first **Not started**, the tasks that have been at no stage; then the stages of
+  the blueprint, in the order it declares them. A scope is no column: the stages in it are, where the
+  work happens. (A task stands at a scope only until the first stage in it begins, and the scope has a
+  column for as long.) Last come the stages a task is in that the blueprint no longer has, by name, so
+  that no task is missing. A task that was retried, or whose gate was answered, waits for a slot at
+  its stage and stands there.
+- **A column** has the stage's name (made from its identifier, which is the name's title), how many tasks are in it, and
+  one line under it where that is so: **gate** where a task waits for a person's answer, **waits for a
+  free slot** under **Not started**. One with no task folds to a narrow strip.
+- **A card** is a link to its task and says what the row says: the mark, the name, the state in words
+  (**Running** and **Complete** too), how it was started, how often it was sent back and how long ago
+  it was created. One that waits on a person is yellow. A name has four lines at most. What the row
+  says while it is pointed at, the card says too; there are the cost and the whole name.
+- **Show finished tasks**, a switch in the bar that the list does not have, adds a last column,
+  **Finished**: twenty cards at most, then a link to the list with the same filters: **All** with
+  their number **in the list** under a tab of finished tasks, and **More in the list** elsewhere, as
+  the list has the unfinished ones too. The tabs **Complete**, **Failed** and **Cancelled**, and a link that
+  chose its tasks one by one, have that column without the switch.
+
+The tabs, the search and the filters work as on the list, and **Sort** orders the cards in each
+column, the finished ones too. No card moves or goes while the pointer or the keyboard is at the
+board. It scrolls sideways by itself, and the page does not; the keyboard comes to it as **Tasks by stage**, and then to each card.
+
+The order of the stages is in no answer the list reads, so the board also asks for the blueprint,
+`/api/factory/<id>`, which a task's page reads too. Where that cannot be read, or the blueprint does not
+validate, the board says so and has the stages the tasks were in, by name.
+
+Every card is in the document. Measured in Chrome on the built page: 247 cards, one column with 242
+of them, are drawn 384 ms after the address was opened; from the list of 5,000 tasks the board of the
+1,428 unfinished ones is drawn 176 ms after the click, and a letter typed there 33 ms after it.
+
+A column is 256 wide with 10 inside each edge, so its cards are 236; a strip is 40 wide and at least
+240 high; 10 is between two of them. The line over them stands 12 under the bar and 12 over them.
+
 The same list over every factory of the machine is a page of its own, [All tasks](all-tasks.md).
 
 Only the rows near what is seen are in the document, so the list stays fast with thousands of tasks.
@@ -105,7 +149,6 @@ with the tooltip "Not built yet":
 | **Background tasks** | The tabs | Tasks the runtime starts for itself. It starts none |
 | **Tests** | The tabs | Tasks that only test. The runtime does not tell them apart |
 | **Worker** | The bar | Narrow the list by the machine that ran the task. One runner on one machine runs them all |
-| **Board** | The bar, beside **List** | The tasks as columns by state |
 | **Take the blueprint tour** | A factory with no task | A walk through the Blueprint, which is not built |
 
 For the row the answer of `/api/tasks` says two things more, each optional, so that an older server's
@@ -140,6 +183,16 @@ These things of the design are not there, or not as the design has them:
   decided against the second sentence, so the line is one, and everything under it stands 19 pixels
   higher than in the design.
 
-The address of the old page's board (`view=board`) and its filter by factory (`factory=`) are read as
-the list of the factory in the address. An old address of the tasks that names no factory leads to
+Of the board:
+
+- A **Blocked** card, as in the list; the words **Merge conflict** and the like, for the same reason.
+- "holds no slot" under a stage that only waits. Neither answer says that of a stage, only that a task
+  waits to be run again now.
+- The line over it is shorter, in the owner's words.
+- **Stage** and **Sort** are in the bar, as on the list. The search gives way to them, down to 240
+  wide; in a window narrower than about 1400 **List** and **Board** go to a second line.
+- What a plugin says of a task, its guarantees and how often people stepped in are on its row only.
+
+The filter by factory of an old address (`factory=`) is not read: the list is that of the factory in
+the address. An old address of the tasks that names no factory leads to
 [All tasks](all-tasks.md).

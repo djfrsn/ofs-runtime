@@ -3,6 +3,7 @@
  * it. And the buttons that stand beside the title of the page it is on.
  */
 import type { ReactNode } from "react";
+import { Switch } from "./choice.tsx";
 import { Icon, type IconName } from "./icon.tsx";
 import "./list-bar.css";
 import { Menu, type MenuChoice } from "./menu.tsx";
@@ -94,6 +95,21 @@ export function FilterMenu(props: {
     />
   );
 }
+
+/** What the list also shows while it is on, in a control as high as those beside it. */
+export const FilterSwitch = (props: {
+  readonly label: string;
+  readonly checked: boolean;
+  readonly onChange: (checked: boolean) => void;
+}) => (
+  <span className="ofs-filter-switch">
+    <Switch
+      label={props.label}
+      checked={props.checked}
+      onChange={(event) => props.onChange(event.currentTarget.checked)}
+    />
+  </span>
+);
 
 interface Segment {
   readonly value: string;

@@ -8,6 +8,7 @@ import { Button } from "./button.tsx";
 import { Icon } from "./icon.tsx";
 import {
   FilterMenu,
+  FilterSwitch,
   ListBar,
   ListPage,
   PageActions,
@@ -26,17 +27,19 @@ const STAGES = [
 
 const VIEWS = [
   { value: "list", label: "List", icon: "list" },
-  { value: "board", label: "Board", icon: "dashboard", notBuilt: true },
+  { value: "board", label: "Board", icon: "dashboard" },
 ] as const;
 
 function Bar(props: {
   readonly stage?: string;
   readonly text?: string;
   readonly note?: string;
+  readonly finished?: boolean;
 }) {
   const [text, setText] = useHeld(props.text ?? "");
   const [stage, setStage] = useHeld(props.stage ?? "");
   const [view, setView] = useHeld("list");
+  const [finished, setFinished] = useHeld(props.finished ?? false);
   return (
     <ListBar
       note={props.note ?? ""}
@@ -58,6 +61,13 @@ function Bar(props: {
         onChoose={setStage}
         notBuilt
       />
+      {props.finished !== undefined && (
+        <FilterSwitch
+          label="Show finished tasks"
+          checked={finished}
+          onChange={setFinished}
+        />
+      )}
     </ListBar>
   );
 }
@@ -102,6 +112,8 @@ const LIST_BAR_STATES: readonly BenchState[] = [
     name: "bar, with a note",
     draw: () => <Bar note="2 changes are shown when you move away" />,
   },
+  ...touched("bar, a switch that is off", () => <Bar finished={false} />),
+  { name: "bar, a switch that is on", draw: () => <Bar finished /> },
   {
     name: "bar, long text",
     draw: () => <Bar stage={UNBROKEN} text={LONG} note={LONG} />,

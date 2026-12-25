@@ -377,11 +377,14 @@ const ORDERS = {
   cost: (a, b) => spent(b) - spent(a) || newest(a, b),
 } satisfies Record<Sort, (a: Listed, b: Listed) => number>;
 
-/** The rows the filters leave, in their order. */
-export function rowsFor(list: readonly Listed[], filters: Filters): LongRow[] {
+/** The tasks the filters leave, in their order. */
+export function tasksFor(list: readonly Listed[], filters: Filters): Listed[] {
   const found = searchFor(filters.q);
   return list
     .filter((one) => passes(one, filters) && found(one.words))
-    .toSorted(ORDERS[filters.sort])
-    .map(({ row }) => row);
+    .toSorted(ORDERS[filters.sort]);
 }
+
+/** The same as the rows of the list. */
+export const rowsFor = (list: readonly Listed[], filters: Filters): LongRow[] =>
+  tasksFor(list, filters).map(({ row }) => row);

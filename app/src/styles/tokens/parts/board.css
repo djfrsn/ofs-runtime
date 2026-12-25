@@ -1,0 +1,42 @@
+/* Layer 3, for one part: what `kit/board.css` alone uses, the columns of a list and their cards. */
+:root {
+  --ofs-text-board-name:
+    600 0.78125rem / normal var(--ofs-font-mono); /* 12.5px */
+  --ofs-text-board-strip: 400 0.75rem / normal var(--ofs-font-mono); /* 12px */
+  --ofs-text-board-card:
+    400 0.84375rem / 1.4815 var(--ofs-font-sans); /* 13.5px on 20px */
+  /* From the line over the columns to them, and between two columns. */
+  --ofs-size-board-under: 12px;
+  /* A page with a list has its list 14px under the bar; this line stands 12px under it. */
+  --ofs-size-board-lift: -2px;
+  --ofs-size-board-gap: 10px;
+  /* In a page with a list the columns run on to the edges of the page area (`pad-page`). */
+  --ofs-size-board-reach-start: 33px;
+  --ofs-size-board-reach-end: 31px;
+  /* A card is 236px wide. */
+  --ofs-size-board-column: 256px;
+  --ofs-pad-board-column: 10px;
+  --ofs-pad-board-head: 2px 4px 4px;
+  --ofs-pad-board-count: 0 7px;
+  --ofs-size-board-note-gap: 2px;
+  /* A column with nothing in it: narrow, its name down its side. */
+  --ofs-size-board-strip: 40px;
+  --ofs-size-board-strip-height: 240px;
+  --ofs-size-board-strip-name: 320px;
+  --ofs-pad-board-strip: 12px 0;
+  --ofs-pad-board-card: 10px 12px;
+  /* The mark is level with the first line of the name; the facts begin where the name does. */
+  --ofs-size-board-card-line: 1.25rem;
+  --ofs-pad-board-facts: 26px;
+  --ofs-size-board-facts-gap: 6px;
+  --ofs-lines-board-name: 4;
+  --ofs-pad-board-pill: 3px 9px;
+  --ofs-pad-board-chip: 2px 7px;
+  --ofs-pad-board-more: 4px;
+  /* The edge of a card that waits on a person, at rest and under the pointer. */
+  --ofs-board-waits-line: light-dark(#f2d675, var(--ofs-yellow-500));
+  --ofs-board-waits-line-hover: light-dark(
+    var(--ofs-yellow-400),
+    var(--ofs-yellow-400)
+  );
+}

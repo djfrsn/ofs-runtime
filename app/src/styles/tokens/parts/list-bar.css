@@ -2,4 +2,9 @@
 :root {
   /* A head of the page's own (`ListPage head`) begins this far under where the frame's would. */
   --ofs-size-list-head-drop: 2px;
+  /* A switch in the bar: its box, its track and its knob. */
+  --ofs-pad-filter-switch: 0 10px;
+  --ofs-size-filter-switch: 26px;
+  --ofs-size-filter-switch-height: 16px;
+  --ofs-size-filter-switch-knob: 12px;
 }

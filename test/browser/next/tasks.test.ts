@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
 import { inEachScheme, settled } from "./support.js";
-import { type Box, boxesOf } from "./tasks-support.js";
+import { type Box, boxesOf, endOf, rightOf } from "./tasks-support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
@@ -39,6 +39,13 @@ const STATES: [state: string, words: RegExp][] = [
   ["complete", /By the factory\s*2/],
   ["guarantees", /Guarantee broke/],
   ["by-hand", /Finished by hand ·\s*4f1c2d9/],
+  ["board", /waits for a free slot/],
+  ["board-none", /Empty stages fold to a strip\./],
+  ["board-finished", /More in the list/],
+  ["board-lost-stage", /Translate/],
+  ["board-no-blueprint", /The blueprint cannot be read\./],
+  ["board-crowded", /task-240/],
+  ["board-long-names", /sent back 2,000×/],
   ["loading", /Loading the tasks/],
   ["unavailable", /The control room's server does not answer/],
 ];
@@ -143,9 +150,7 @@ async function firstOf(found: Promise<Box[]>): Promise<Box> {
   return box;
 }
 
-const endOf = ({ y, height }: Box) => y + height;
 const middle = ({ x, width }: Box) => Math.round(x + width / 2);
-const rightOf = ({ x, width }: Box) => x + width;
 
 describe("the design's sizes, in a window 1332 by 1011", () => {
   /** The state in that window, and the boxes a selector names there. */
@@ -244,6 +249,40 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
     });
   });
 
+  it("a column is 256 wide with cards of 236, and a strip 40 by 240 stands 10 beside it", async () => {
+    await at1332("board", async (find) => {
+      const [title, about, columns, cards, strips] = await Promise.all([
+        firstOf(find("main h1")),
+        firstOf(find(".ofs-board-about")),
+        find(".ofs-board-column"),
+        find(".ofs-board-card"),
+        find(".ofs-board-strip"),
+      ]);
+      expect(columns).toHaveLength(6);
+      expect(strips.map(({ width, height }) => [width, height])).toEqual([
+        [40, 240],
+        [40, 240],
+        [40, 240],
+      ]);
+      const [first, second, , implement] = columns;
+      const [strip] = strips;
+      if (!first || !second || !implement || !strip)
+        throw new Error("they are drawn");
+      expect([first.x, first.y - endOf(about)]).toEqual([title.x, 12]);
+      expect(new Set(columns.map(({ width }) => width))).toEqual(
+        new Set([256]),
+      );
+      expect(second.x - rightOf(first)).toBe(10);
+      expect(strip.x - rightOf(implement)).toBe(10);
+      expect(new Set(cards.map(({ width }) => width))).toEqual(new Set([236]));
+      expect((cards[0]?.x ?? 0) - first.x).toBe(10);
+      const control = await firstOf(find(".ofs-filter-switch"));
+      const track = await firstOf(find(".ofs-filter-switch .kit-switch"));
+      expect(control.height).toBe(32);
+      expect([track.width, track.height]).toEqual([26, 16]);
+    });
+  });
+
   it("a factory with no task has its picture 320 wide in the middle, 80 under the tabs", async () => {
     await at1332("no-task", async (find) => {
       const [tabs, picture, title, actions] = await Promise.all([
@@ -262,7 +301,7 @@ describe("the design's sizes, in a window 1332 by 1011", () => {
   });
 });
 
-it.each(["one-of-each", "no-match", "chosen", "no-task"])(
+it.each(["one-of-each", "no-match", "chosen", "no-task", "board-finished"])(
   "in the state %s every link and button has the hand for a pointer, in what New task shows too",
   async (state) => {
     await on(`/workbench/shell?state=tasks/${state}`, async (page) => {

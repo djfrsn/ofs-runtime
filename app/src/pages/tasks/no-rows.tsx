@@ -31,8 +31,10 @@ const NONE_BY = {
 export function NoRows(props: {
   readonly filters: Filters;
   readonly set: (change: Partial<Filters>) => void;
+  /** The board is without the finished tasks: one of those may match. */
+  readonly unfinished: boolean;
 }) {
-  const { filters, set } = props;
+  const { filters, set, unfinished } = props;
   if (!narrowed(filters))
     return (
       <Empty
@@ -42,8 +44,12 @@ export function NoRows(props: {
     );
   return (
     <Empty
-      what="No task matches the search and the filters."
-      next="Search for less, or show every task of this tab."
+      what={`No ${unfinished ? "unfinished " : ""}task matches the search and the filters.`}
+      next={
+        unfinished
+          ? "Search for less, or turn on Show finished tasks."
+          : "Search for less, or show every task of this tab."
+      }
       action={
         <Button
           onClick={() =>

@@ -1,5 +1,5 @@
 /**
- * The Tasks page: every task of one factory as a list, under tabs by state, narrowed by stage, by
+ * The Tasks page: every task of one factory as a list or a board, under tabs by state, narrowed by stage, by
  * how it was started and by a text, and ordered. It reads and changes nothing. Where a person would
  * act it shows the command, or a control that is off until the control room can do it.
  */
@@ -24,6 +24,14 @@ import { useServices } from "../../shell/services.ts";
 import type { PageProps } from "../registry.ts";
 import { Bar } from "./bar.tsx";
 import {
+  cardsFor,
+  inPlace,
+  type Placed,
+  saysNone,
+  showsFinished,
+  listsFinished,
+} from "./columns.ts";
+import {
   type Filters,
   filtersSearch,
   NO_FILTERS,
@@ -42,7 +50,10 @@ import {
 import { type TasksData, tasksQuery } from "./reads.ts";
 import { Finishers, HAND_NOTE } from "./finishers.tsx";
 import { NoRows } from "./no-rows.tsx";
+import { StageBoard, useBlueprint } from "./stages.tsx";
 import { useStill } from "./still.ts";
+import { type Shown, useView } from "./use-view.ts";
+import { viewIn, withView } from "./view.ts";
 
 const TAB_LABELS = {
   all: "All tasks",
@@ -108,8 +119,10 @@ function useFilters({ factory, every }: Scope) {
   }, [search, every]);
   const set = (change: Partial<Filters>) => {
     const next = { ...filters, ...change };
+    // A view the address asked for is not a filter, and stays.
     const to =
-      pageAddress(factory, every ? "all-tasks" : "tasks") + filtersSearch(next);
+      pageAddress(factory, every ? "all-tasks" : "tasks") +
+      withView(filtersSearch(next), viewIn(search));
     // A text that is typed leaves one way back, not one for each letter.
     if (change.q === undefined) addresses.go(to);
     else addresses.replace(to);
@@ -171,20 +184,29 @@ function NewTask(props: { readonly label: string; readonly command: string }) {
   );
 }
 
-function Listing(props: Scope & { readonly data: TasksData }) {
-  const { factory, every, data } = props;
+function Listing(
+  props: Scope & { readonly data: TasksData; readonly shown: Shown },
+) {
+  const { factory, every, data, shown } = props;
   const { filters, search, set } = useFilters({ factory, every });
   const list = useMemo(() => listOf(data, every), [data, every]);
   const counts = useMemo(
     () => ({ tabs: countsOf(list), finishers: finishersOf(list) }),
     [list],
   );
-  const found = useMemo(() => rowsFor(list, filters), [list, filters]);
-  const still = useStill(found, search);
+  const board = shown.view === "board";
+  const finished = showsFinished(filters, shown.finished);
+  const found = useMemo(
+    (): Placed[] =>
+      board ? cardsFor(list, filters, finished) : rowsFor(list, filters),
+    [list, filters, board, finished],
+  );
+  const asked = `${search} ${shown.view} ${finished}`;
+  const still = useStill(found, asked, inPlace);
   const { waiting, held, hold } = still;
   // What plugins say of a task, in its row: one request for the list, none without a plugin. It
   // is asked of one factory, so the list of every factory has the task's factory there.
-  const lines = useTaskLines(every ? "" : factory);
+  const lines = useTaskLines(every || board ? "" : factory);
   const rows = useMemo(() => {
     const names = factoryNames(data);
     const owners = new Map(
@@ -203,9 +225,9 @@ function Listing(props: Scope & { readonly data: TasksData }) {
   }, [still.rows, lines, data, every]);
   // A count that gets a digit moves the tabs after it: while the reader is at the tabs or at the
   // list, the counts wait with the rows.
-  const [shown, setShown] = useState(counts);
-  if (!held && shown !== counts) setShown(counts);
-  const said = held ? shown : counts;
+  const [told, setTold] = useState(counts);
+  if (!held && told !== counts) setTold(counts);
+  const said = held ? told : counts;
   const tabs = (
     <div {...hold}>
       <StateTabs
@@ -249,6 +271,7 @@ function Listing(props: Scope & { readonly data: TasksData }) {
         />
       </ListPage>
     );
+  const none = board ? saysNone(still.rows, filters) : rows.length === 0;
   return (
     <ListPage
       tabs={tabs}
@@ -260,6 +283,7 @@ function Listing(props: Scope & { readonly data: TasksData }) {
           set={set}
           note={changesNote(waiting)}
           every={every}
+          shown={shown}
         />
       }
       {...(filters.tab === "completed" && {
@@ -277,11 +301,27 @@ function Listing(props: Scope & { readonly data: TasksData }) {
     >
       <Stack gap="small">
         {filters.ids.length > 0 && <Chosen ids={filters.ids} set={set} />}
-        {rows.length === 0 ? (
-          <NoRows filters={filters} set={set} />
+        {none ? (
+          <NoRows filters={filters} set={set} unfinished={board && !finished} />
         ) : (
           <div {...hold}>
-            <LongRows label="Tasks" rows={rows} now={data.now} />
+            {board ? (
+              <StageBoard
+                factory={factory}
+                data={data}
+                cards={still.rows}
+                finished={finished}
+                listsFinished={listsFinished(filters)}
+                list={{
+                  kind: "inside",
+                  path:
+                    pageAddress(factory, "tasks") +
+                    withView(filtersSearch(filters), "list"),
+                }}
+              />
+            ) : (
+              <LongRows label="Tasks" rows={rows} now={data.now} />
+            )}
           </div>
         )}
       </Stack>
@@ -304,6 +344,9 @@ export function TaskList({ factory, every }: Scope) {
   const { data, isError, dataUpdatedAt } = useQuery(
     tasksQuery(ask, every ? undefined : factory),
   );
+  const shown = useView(factory, every);
+  // Asked for beside the tasks, and not after them.
+  useBlueprint(factory, shown.view === "board");
   if (data === undefined && isError)
     return (
       <Unavailable
@@ -332,6 +375,7 @@ export function TaskList({ factory, every }: Scope) {
               set={() => {}}
               note=""
               every={every}
+              shown={shown}
             />
           }
         >
@@ -347,7 +391,7 @@ export function TaskList({ factory, every }: Scope) {
           : { kind: "ready" }
       }
     >
-      <Listing factory={factory} every={every} data={data} />
+      <Listing factory={factory} every={every} data={data} shown={shown} />
     </Content>
   );
 }

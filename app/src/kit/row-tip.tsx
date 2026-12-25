@@ -60,7 +60,12 @@ function Words({ of }: { readonly of: Pointed }) {
   const [cut, setCut] = useState(false);
   useLayoutEffect(() => {
     const drawn = name.current;
-    setCut(drawn !== null && drawn.scrollWidth > drawn.clientWidth);
+    // Cut at its side in a row of one line, or at its foot after the last line it may have.
+    setCut(
+      drawn !== null &&
+        (drawn.scrollWidth > drawn.clientWidth ||
+          drawn.scrollHeight > drawn.clientHeight),
+    );
   }, [name, text]);
   return (
     <>

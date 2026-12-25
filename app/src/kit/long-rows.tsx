@@ -76,7 +76,11 @@ export interface LongRow {
   readonly tip?: (() => RowTipWords) | undefined;
 }
 
-function Since(props: { readonly at: string | null; readonly now: string }) {
+/** How long ago it began, at the end of what is said of it. */
+export function RowSince(props: {
+  readonly at: string | null;
+  readonly now: string;
+}) {
   const { at, now } = props;
   if (at === null) return <span className="ofs-long-age">not recorded</span>;
   return (
@@ -86,7 +90,11 @@ function Since(props: { readonly at: string | null; readonly now: string }) {
   );
 }
 
-function Pill({ pill }: { readonly pill: NonNullable<LongRow["pill"]> }) {
+/** The state in words. A list and a board of the same things say it alike. */
+export function RowPill(props: {
+  readonly pill: NonNullable<LongRow["pill"]>;
+}) {
+  const { pill } = props;
   const { state, word, detail, code } = pill;
   if (state === "hand")
     return (
@@ -110,6 +118,13 @@ function Pill({ pill }: { readonly pill: NonNullable<LongRow["pill"]> }) {
     </span>
   );
 }
+
+export const SentBack = ({ times }: { readonly times: number }) => (
+  <span className="ofs-long-back">
+    <Icon name="back" />
+    {`sent back ${times.toLocaleString("en-US")}×`}
+  </span>
+);
 
 function RowLink(props: {
   readonly row: LongRow;
@@ -143,12 +158,7 @@ function RowLink(props: {
         <span className="kit-spoken">, {state}</span>
       </span>{" "}
       <span className="ofs-long-facts">
-        {back !== undefined && (
-          <span className="ofs-long-back">
-            <Icon name="back" />
-            {`sent back ${back.toLocaleString("en-US")}×`}
-          </span>
-        )}{" "}
+        {back !== undefined && <SentBack times={back} />}{" "}
         {stepIns !== undefined && (
           <>
             <span className="ofs-long-back">
@@ -163,7 +173,7 @@ function RowLink(props: {
             <GuaranteePill {...guarantees} icon="target" />{" "}
           </>
         )}
-        {pill !== undefined && <Pill pill={pill} />}{" "}
+        {pill !== undefined && <RowPill pill={pill} />}{" "}
         {place !== undefined && <Badge mono {...place} />}{" "}
         {start !== undefined && (
           <Chip text={start.text} detail={start.detail} />
@@ -172,7 +182,7 @@ function RowLink(props: {
           <span className="ofs-long-added">{added} </span>
         )}
         <span className="ofs-long-cost">{cost}</span>{" "}
-        <Since at={at} now={props.now} />
+        <RowSince at={at} now={props.now} />
       </span>
     </RowTipLink>
   );

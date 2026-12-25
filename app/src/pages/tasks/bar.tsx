@@ -1,6 +1,7 @@
 /** The bar over the list of tasks: the search, what the list is narrowed by, and its order. */
 import {
   FilterMenu,
+  FilterSwitch,
   ListBar,
   SearchField,
   Segments,
@@ -8,6 +9,8 @@ import {
 import { type Filters, SORTS, type Sort } from "./filters.ts";
 import { automationsOf, factoryNames, type Listed } from "./model.ts";
 import type { TasksData } from "./reads.ts";
+import type { Shown } from "./use-view.ts";
+import { VIEWS } from "./view.ts";
 
 const SORT_LABELS = {
   newest: "Newest",
@@ -32,10 +35,12 @@ const withChosen = (
     ? choices
     : [...choices, { value: chosen, label: chosen.replace(/^by:/, "") }];
 
-const VIEWS = [
-  { value: "list", label: "List", icon: "list" },
-  { value: "board", label: "Board", icon: "dashboard", notBuilt: true },
-] as const;
+/** A board has the stages of one blueprint: the list of every factory has none yet. */
+const viewsOf = (every: boolean) =>
+  [
+    { value: "list", label: "List", icon: "list" },
+    { value: "board", label: "Board", icon: "dashboard", notBuilt: every },
+  ] as const;
 
 export function Bar(props: {
   readonly data: TasksData;
@@ -45,8 +50,9 @@ export function Bar(props: {
   readonly note: string;
   /** The list is of every factory: it is narrowed by factory too. */
   readonly every: boolean;
+  readonly shown: Shown;
 }) {
-  const { data, list, filters, set, note, every } = props;
+  const { data, list, filters, set, note, every, shown } = props;
   const stages = data.stages.map((value) => ({ value, label: value }));
   const triggers = [
     { value: "manual", label: "Manual" },
@@ -71,9 +77,11 @@ export function Bar(props: {
           />
           <Segments
             label="View"
-            items={VIEWS}
-            value="list"
-            onChange={() => {}}
+            items={viewsOf(every)}
+            value={shown.view}
+            onChange={(view) =>
+              shown.setView(VIEWS.find((id) => id === view) ?? "list")
+            }
           />
         </>
       }
@@ -119,6 +127,13 @@ export function Bar(props: {
         onChoose={() => {}}
         notBuilt
       />
+      {shown.view === "board" && (
+        <FilterSwitch
+          label="Show finished tasks"
+          checked={shown.finished}
+          onChange={shown.setFinished}
+        />
+      )}
     </ListBar>
   );
 }

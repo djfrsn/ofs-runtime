@@ -136,6 +136,59 @@
   cursor: default;
 }
 
+/* A switch of the bar: smaller than one of a form, in the box of a filter. */
+.ofs-filter-switch {
+  display: inline-flex;
+  box-sizing: border-box;
+  height: var(--ofs-size-filter);
+  flex: none;
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-md);
+  background: var(--ofs-surface-card);
+}
+
+/* A bar with a switch is fuller: the search gives way before anything goes to a second line, and
+   the way the list is looked at stays at the end there too. */
+.ofs-list-bar:has(> .ofs-filter-switch) > .ofs-search {
+  max-width: var(--ofs-size-search);
+  flex: 1 1 var(--ofs-size-search-least);
+}
+
+.ofs-list-bar:has(> .ofs-filter-switch) > .ofs-segments {
+  margin-inline-start: auto;
+}
+
+/* The whole box answers a click. */
+.ofs-filter-switch > .kit-choice {
+  min-height: 0;
+  padding: var(--ofs-pad-filter-switch);
+  color: var(--ofs-ink-800);
+  cursor: pointer;
+  font: var(--ofs-text-secondary);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+  white-space: nowrap;
+}
+
+.ofs-filter-switch .kit-switch {
+  width: var(--ofs-size-filter-switch);
+  height: var(--ofs-size-filter-switch-height);
+  cursor: inherit;
+}
+
+.ofs-filter-switch .kit-switch::before {
+  width: var(--ofs-size-filter-switch-knob);
+  height: var(--ofs-size-filter-switch-knob);
+  box-shadow: none;
+}
+
+.ofs-filter-switch .kit-switch:checked::before {
+  translate: calc(
+    var(--ofs-size-filter-switch) -
+    var(--ofs-size-filter-switch-height)
+  );
+}
+
 .ofs-segments {
   display: inline-flex;
   flex: none;

@@ -1,0 +1,256 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/board.css";
+
+.ofs-board-about {
+  margin: 0 0 var(--ofs-size-board-under);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-list-page .ofs-board-about:first-child {
+  margin-block-start: var(--ofs-size-board-lift);
+}
+
+/* It scrolls sideways alone: its columns are as high as their cards, and the page scrolls down. */
+.ofs-board {
+  /* The words for a reader that hears stand in the cards out of the flow: they scroll with them. */
+  position: relative;
+  display: flex;
+  overflow: auto hidden;
+  align-items: flex-start;
+  padding-block-end: var(--ofs-space-2);
+  gap: var(--ofs-size-board-gap);
+}
+
+/* What scrolls cuts a ring around it: it is drawn inside. */
+.ofs-board:focus-visible {
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-list-page .ofs-board {
+  padding-inline: var(--ofs-size-board-reach-start)
+    var(--ofs-size-board-reach-end);
+  margin-inline: calc(-1 * var(--ofs-size-board-reach-start))
+    calc(-1 * var(--ofs-size-board-reach-end));
+  scroll-padding-inline: var(--ofs-size-board-reach-start)
+    var(--ofs-size-board-reach-end);
+}
+
+.ofs-board-column {
+  display: flex;
+  box-sizing: border-box;
+  width: var(--ofs-size-board-column);
+  flex: none;
+  flex-direction: column;
+  padding: var(--ofs-pad-board-column);
+  border-radius: var(--ofs-radius-xl);
+  background: var(--ofs-surface-sidebar);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-board-head {
+  padding: var(--ofs-pad-board-head);
+}
+
+.ofs-board-head-line {
+  display: flex;
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-board-name {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-board-name);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofs-board-count {
+  flex: none;
+  padding: var(--ofs-pad-board-count);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-pill);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-board-note {
+  margin: var(--ofs-size-board-note-gap) 0 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-board-strip {
+  display: flex;
+  box-sizing: border-box;
+  width: var(--ofs-size-board-strip);
+  min-height: var(--ofs-size-board-strip-height);
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--ofs-pad-board-strip);
+  border: var(--ofs-border-width) dashed var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-xl);
+  color: var(--ofs-ink-400);
+  font: var(--ofs-text-micro);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-board-strip-name {
+  overflow: hidden;
+  max-height: var(--ofs-size-board-strip-name);
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-board-strip);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+.ofs-board-cards {
+  display: grid;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  gap: var(--ofs-space-2);
+  list-style: none;
+}
+
+.ofs-board-cards > li {
+  min-width: 0;
+}
+
+.ofs-board-card {
+  display: block;
+  padding: var(--ofs-pad-board-card);
+  border: var(--ofs-border-width) solid var(--ofs-line-hairline);
+  border-radius: var(--ofs-radius-lg);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-quiet);
+  cursor: pointer;
+  text-decoration: none;
+  transition: border-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+/* What waits on a person is seen before it is read. */
+.ofs-board-card[data-mark="waiting"] {
+  border-color: var(--ofs-board-waits-line);
+  background: var(--ofs-status-warn-row);
+}
+
+.ofs-board-card:is(:hover, [data-force="hover"] *) {
+  border-color: var(--ofs-line-group);
+}
+
+.ofs-board-card[data-mark="waiting"]:is(:hover, [data-force="hover"] *) {
+  border-color: var(--ofs-board-waits-line-hover);
+}
+
+.ofs-board-card:is(:active, [data-force="pressed"] *) {
+  background: var(--ofs-surface-active);
+  color: var(--ofs-ink-400);
+}
+
+.ofs-board-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-board-card-head > .kit-mark-place {
+  height: var(--ofs-size-board-card-line);
+}
+
+.ofs-board-card-name {
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 0;
+  -webkit-box-orient: vertical;
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-board-card);
+  -webkit-line-clamp: var(--ofs-lines-board-name);
+  overflow-wrap: anywhere;
+}
+
+.ofs-board-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-inline-start: var(--ofs-pad-board-facts);
+  margin: var(--ofs-space-2) 0 0;
+  gap: var(--ofs-size-board-facts-gap) var(--ofs-space-2);
+}
+
+/* The card says it when it is pointed at: no title of the browser's comes up beside that. */
+.ofs-board-facts > * {
+  pointer-events: none;
+}
+
+.ofs-board-facts > .kit-pill {
+  box-sizing: border-box;
+  padding: var(--ofs-pad-board-pill);
+  border: var(--ofs-border-width) solid transparent;
+  font-size: var(--ofs-size-row-pill-type);
+  line-height: var(--ofs-line-single);
+}
+
+/* A word that is no state of its own colour: on the card's fill, with an edge. */
+.ofs-board-facts > .ofs-long-plain {
+  border-color: var(--ofs-line-hairline);
+  background: var(--ofs-surface-card);
+  color: var(--ofs-ink-500);
+}
+
+.ofs-board-facts > .kit-chip {
+  box-sizing: border-box;
+  height: auto;
+  padding: var(--ofs-pad-board-chip);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-board-facts > .ofs-long-back,
+.ofs-board-facts > .ofs-long-age {
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+}
+
+.ofs-board-facts > .ofs-long-back > .kit-icon {
+  width: var(--ofs-size-icon-micro);
+  height: var(--ofs-size-icon-micro);
+}
+
+.ofs-board-facts > .ofs-long-age {
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+.ofs-board-more {
+  padding: var(--ofs-pad-board-more);
+  border-radius: var(--ofs-radius-sm);
+  /* The blue of a link has too little contrast on a column. */
+  color: var(--ofs-ink-700);
+  font: var(--ofs-text-label);
+  text-decoration: underline;
+  text-underline-offset: var(--ofs-space-1);
+}
+
+.ofs-board-more:hover {
+  color: var(--ofs-ink-900);
+}
+
+/* On a phone the page area keeps less room at its sides. */
+@container style(--ofs-phone: 1) {
+  .ofs-list-page .ofs-board {
+    padding-inline: var(--ofs-space-4);
+    margin-inline: calc(-1 * var(--ofs-space-4));
+    scroll-padding-inline: var(--ofs-space-4);
+  }
+}
