@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { readConfig, writeConfig } from "../../src/registry/config.js";
+import { commitAgain, refOf } from "./repo-again.js";
 import { copyCheckout, copyRemote } from "./repo-template.js";
 import { fakeGh, type FakeGh, type GhReply } from "./fake-gh.js";
 
@@ -45,20 +46,10 @@ export function makeRemote(
 }
 
 /**
- * A clone of the remote as this machine's checkout. A clone is what a person has, and it is what
- * sets `refs/remotes/origin/HEAD`, from which the runtime takes the default target branch.
+ * Independent copies of a bare remote and its initial clone, with Git's branch tracking. A clone
+ * is what a person has, and it is what sets `refs/remotes/origin/HEAD`, from which the runtime
+ * takes the default target branch.
  */
-export function cloneCheckout(
-  dir: string,
-  remote: string,
-  name = "demo-app",
-): string {
-  const checkout = join(dir, name);
-  git(dir, "clone", "-q", remote, checkout);
-  return checkout;
-}
-
-/** Independent copies of a bare remote and its initial clone, with Git's branch tracking. */
 export function makeDeliveryRepos(
   remoteDir: string,
   checkoutDir: string,
@@ -70,20 +61,24 @@ export function makeDeliveryRepos(
   return { remote, checkout };
 }
 
-/** A commit on a branch of the remote, as another person's push would leave it. */
-export function commitOnRemote(
+/**
+ * Another person's clone of `remote`, which was made with the files `seed`, with a commit of
+ * `files` on what its `main` is at now. It is not on the remote yet: `putOn` puts it there.
+ */
+export function otherClone(
   dir: string,
   remote: string,
-  branch: string,
+  seed: Record<string, string>,
+  files: Record<string, string>,
 ): string {
-  const work = join(dir, `other-${branch.replace(/\W+/g, "-")}`);
-  git(dir, "clone", "-q", remote, work);
-  git(work, "checkout", "-q", "-b", branch);
-  writeFileSync(join(work, "other.txt"), "from somebody else\n");
-  git(work, "add", ".");
-  git(work, "commit", "-q", "-m", "other work");
-  git(work, "push", "-q", "origin", branch);
-  return git(work, "rev-parse", "HEAD");
+  const work = copyCheckout(join(dir, "work"), seed, remote);
+  // The copy is the clone git would make now, unless `main` moved since the remote was made.
+  if (refOf(work) !== refOf(remote, "refs/heads/main")) {
+    git(work, "fetch", "-q", "origin", "main");
+    git(work, "reset", "-q", "--hard", "FETCH_HEAD");
+  }
+  commitAgain(work, files, "somebody else's change");
+  return work;
 }
 
 /** The `review` stage of a factory that has its change reviewed before it delivers. */

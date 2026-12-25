@@ -5,7 +5,7 @@
  * network and no real GitHub CLI.
  */
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, type TestContext } from "vitest";
 import { BESIDE } from "../helpers/beside.js";
 import { writeDeliverFactory } from "../helpers/delivery.js";
 import {
@@ -21,6 +21,7 @@ import {
 } from "../helpers/fake-gh.js";
 import { runStack, setupStack, stackLog } from "../helpers/stack.js";
 import { cli, gateIdFrom, present, taskIdFrom, useTemp } from "./helpers.js";
+import { keptStart } from "./kept-start.js";
 
 // The tests run beside each other: most of their time is spent waiting for programs.
 const temp = useTemp("file");
@@ -29,6 +30,25 @@ const PR_12 = "https://github.com/example/demo-app/pull/12";
 
 /** The replies of one delivery of a task that stands on its own. */
 const ALONE = [NO_OPEN_PR, createsPr(PR_11), NO_OTHER_STACK];
+
+/** A task that was delivered, in a factory whose delivering stage gets one attempt. */
+const PARENT = keptStart(temp, async (within) => {
+  const s = await setupStack(within, {
+    name: "onto-delivered",
+    maxAttempts: 1,
+    replies: ALONE,
+  });
+  return { s, first: await runStack(s, ["run", "Parent."], "one.js") };
+});
+
+/** That parent, untouched, for one test. */
+async function deliveredParent({
+  onTestFinished,
+}: Pick<TestContext, "onTestFinished">) {
+  const { s, first } = await PARENT(onTestFinished);
+  expect(s.registered.code, s.registered.out + s.registered.err).toBe(0);
+  return { s, first, parent: taskIdFrom(first.out) };
+}
 
 describe("--onto is refused", BESIDE, () => {
   it("names each reason, creates no task and touches no remote", async () => {
@@ -165,14 +185,8 @@ describe("a parent that has not been delivered yet", BESIDE, () => {
 });
 
 describe("the gh stack extension", BESIDE, () => {
-  it("fails the attempt after the pull request is open, and the next attempt links it", async () => {
-    const s = await setupStack(temp, {
-      name: "onto-extension",
-      maxAttempts: 1,
-      replies: ALONE,
-    });
-    const first = await runStack(s, ["run", "Parent."], "one.js");
-    const parent = taskIdFrom(first.out);
+  it("fails the attempt after the pull request is open, and the next attempt links it", async (context) => {
+    const { s, parent } = await deliveredParent(context);
 
     // The extension is missing: the pull request is opened, the attempt fails, and the stage's
     // one re-ask finds the pull request it opened and updates it rather than opening a second.
@@ -265,13 +279,8 @@ describe(
   "a parent whose pull request merged after the child's was opened",
   BESIDE,
   () => {
-    it("retargets the child's pull request to the default base and links nothing", async () => {
-      const s = await setupStack(temp, {
-        name: "onto-retarget",
-        replies: ALONE,
-      });
-      const first = await runStack(s, ["run", "Parent."], "one.js");
-      const parent = taskIdFrom(first.out);
+    it("retargets the child's pull request to the default base and links nothing", async (context) => {
+      const { s, parent } = await deliveredParent(context);
       const parentBranch = `ofs/${parent}`;
 
       // The first visit of the delivering stage stacks on the open parent; `verify` sends the task

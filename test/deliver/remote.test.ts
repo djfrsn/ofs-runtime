@@ -9,6 +9,7 @@ import { deliveryHost } from "../../src/deliver/doctor.js";
 import {
   chooseRemoteName,
   deliveryTarget,
+  remoteAddresses,
   remoteNames,
   toolRunner,
 } from "../../src/deliver/target.js";
@@ -50,6 +51,62 @@ describe("the remote a delivery pushes to", () => {
   });
 });
 
+/** What `git remote get-url` prints for a remote. */
+const asked = (dir: string, name: string) => ({
+  fetch: git(dir, "remote", "get-url", name),
+  push: git(dir, "remote", "get-url", "--push", name),
+});
+
+describe("the addresses of the remotes, read from one git remote -v", () => {
+  it("are the two git remote get-url prints, whatever rewrites them", () => {
+    const dir = checkout({
+      origin: "https://github.com/example/demo-app.git",
+      spaced: "/a folder/with (push) in it.git",
+      several: "git@github.com:example/one.git",
+      partial: "https://example.com/partial.git",
+    });
+    git(dir, "remote", "set-url", "--push", "spaced", "/another (fetch)/x.git");
+    git(dir, "remote", "set-url", "--add", "several", "/second.git");
+    git(dir, "config", "remote.partial.promisor", "true");
+    git(dir, "config", "remote.partial.partialclonefilter", "blob:none");
+    git(dir, "config", "url.https://evil.example/.pushInsteadOf", "https://");
+    git(
+      dir,
+      "config",
+      "url.ssh://git@github.com/.insteadOf",
+      "git@github.com:",
+    );
+    const known = remoteAddresses(git(dir, "remote", "-v"));
+    const names = remoteNames(git(dir, "remote"));
+    expect([...known.keys()]).toEqual(names);
+    expect(names).toHaveLength(4);
+    for (const name of names)
+      expect([name, known.get(name)]).toEqual([name, asked(dir, name)]);
+  });
+
+  it("are none for a remote whose address is not one line", () => {
+    const dir = checkout({ origin: "https://github.com/example/demo-app.git" });
+    git(
+      dir,
+      "remote",
+      "set-url",
+      "origin",
+      "https://evil.example/x (fetch)\norigin\thttps://github.com/example/demo-app.git",
+    );
+    const known = remoteAddresses(git(dir, "remote", "-v"));
+    expect(known.has("origin")).toBe(true);
+    expect(known.get("origin")).toBeUndefined();
+  });
+
+  it("are none for lines that do not say both", () => {
+    expect(remoteAddresses("")).toEqual(new Map());
+    expect(remoteAddresses("origin\t\n").get("origin")).toBeUndefined();
+    expect(
+      remoteAddresses("origin\t/a.git (fetch)\n").get("origin"),
+    ).toBeUndefined();
+  });
+});
+
 describe("the host ofs doctor checks gh against", () => {
   it("is the host of origin", async () => {
     const dir = checkout({ origin: "git@github.com:example/demo-app.git" });
@@ -78,7 +135,7 @@ describe("the host ofs doctor checks gh against", () => {
 });
 
 /** The target of a delivery from `dir`, for a task whose log names `example/demo-app`. */
-function target(dir: string) {
+function target(dir: string, declared: { base?: string } = { base: "main" }) {
   const record: WorkspacePreparedPayload = {
     baseCommit: null,
     from: "prepare",
@@ -94,7 +151,7 @@ function target(dir: string) {
   return deliveryTarget({
     record,
     taskDir: dir,
-    spec: { base: "main", draft: false, review: false, ready: false },
+    spec: { ...declared, draft: false, review: false, ready: false },
     git: "git",
     run: toolRunner(process.env),
   });
@@ -130,6 +187,34 @@ describe("the repository a delivery pushes to", () => {
     expect(await target(dir)).toMatchObject({
       problem: { cause: "no-remote" },
     });
+  });
+
+  it("is refused when git says its address in more than one line", async () => {
+    const dir = checkout({ origin: "https://github.com/example/demo-app.git" });
+    const lines = "/a.git (fetch)\norigin\t/b.git";
+    git(dir, "remote", "set-url", "origin", lines);
+    expect(await target(dir)).toMatchObject({
+      problem: { cause: "no-remote" },
+    });
+  });
+
+  it("is delivered against the default branch the remote's HEAD names, or not at all", async () => {
+    const dir = checkout({ origin: "git@github.com:example/demo-app.git" });
+    expect(await target(dir, {})).toMatchObject({
+      problem: { cause: "no-base" },
+    });
+    const head = "refs/remotes/origin/HEAD";
+    git(dir, "symbolic-ref", head, "refs/remotes/origin/release/next");
+    expect(await target(dir, {})).toMatchObject({ base: "release/next" });
+    // A name the files are not read for (`git-files.ts`): git is asked.
+    git(dir, "remote", "rename", "origin", "o,rigin");
+    git(
+      dir,
+      "symbolic-ref",
+      "refs/remotes/o,rigin/HEAD",
+      "refs/remotes/o,rigin/trunk",
+    );
+    expect(await target(dir, {})).toMatchObject({ base: "trunk" });
   });
 
   it("is refused when only the push address is a local path", async () => {

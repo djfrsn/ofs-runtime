@@ -11,7 +11,7 @@ import type { EffectiveFactory, Scope, Stage } from "../model/types.js";
 import { PROGRAM_TIMEOUT_MS, programPath, runProgram } from "./programs.js";
 import { rawDeliver, deliverSettings } from "./settings.js";
 import { ghStackInList, INSTALL_GH_STACK } from "./stack.js";
-import { chooseRemoteName, remoteNames } from "./target.js";
+import { chooseRemoteName, remoteAddresses } from "./target.js";
 
 /** The extension a stack is made with, as a check names it. */
 const GH_STACK_EXTENSION = "the gh stack extension (github/gh-stack)";
@@ -54,13 +54,12 @@ export function declaresDelivery(factory: EffectiveFactory): boolean {
 export async function deliveryRemote(
   checkout: string,
 ): Promise<RemoteRepo | undefined> {
-  const list = await git(checkout, ["remote"]);
+  const list = await git(checkout, ["remote", "-v"]);
   if (list.code !== 0) return undefined;
-  const chosen = chooseRemoteName(remoteNames(list.stdout));
-  if (chosen === undefined) return undefined;
-  const url = await git(checkout, ["remote", "get-url", chosen]);
-  if (url.code !== 0) return undefined;
-  return parseRemoteUrl(url.stdout.trim());
+  const known = remoteAddresses(list.stdout);
+  const chosen = chooseRemoteName([...known.keys()]);
+  const address = chosen === undefined ? undefined : known.get(chosen)?.fetch;
+  return address === undefined ? undefined : parseRemoteUrl(address);
 }
 
 /** The host of that repository; undefined where `deliveryRemote` is. */

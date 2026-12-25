@@ -5,6 +5,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { readRef } from "../registry/git-files.js";
 import {
   describeRemote,
   parseCheckoutKey,
@@ -20,7 +21,6 @@ import {
   PROGRAM_TIMEOUT_MS,
   programPath,
   runProgram,
-  tail,
   withoutCredentials,
   type ProgramResult,
 } from "./programs.js";
@@ -197,16 +197,66 @@ export function remoteNames(output: string): string[] {
     .filter((s) => s !== "");
 }
 
-/** The remote of the task's checkout, or why the delivery cannot tell which one it is. */
+/** The two addresses of a remote; undefined for a remote with no URL. */
+export interface RemoteAddresses {
+  /** What `git remote get-url <name>` prints. */
+  fetch: string;
+  /** What `git remote get-url --push <name>` prints. */
+  push: string;
+}
+
+/** A line of `git remote -v`: a name, an address and which of the two it is. */
+const ADDRESS = /^(.*?)\t(.*) \((fetch|push)\)(?: \[[^\]]*\])?$/;
+
+/**
+ * Every remote with its addresses, from the output of `git remote -v`: the names in the order of
+ * `git remote`, and of each the first address git fetches from and the first it pushes to, with
+ * `insteadOf`, `pushurl` and `pushInsteadOf` applied as `git remote get-url` applies them. A remote
+ * whose lines are not one address to fetch from and then those to push to is given none: an address
+ * that holds a line break could otherwise pass for another.
+ */
+export function remoteAddresses(
+  output: string,
+): Map<string, RemoteAddresses | undefined> {
+  const lines = new Map<string, { kind?: string; address: string }[]>();
+  for (const line of output.split(/\r?\n/)) {
+    if (line === "") continue;
+    const [, name = line.split("\t")[0] ?? "", address = "", kind] =
+      ADDRESS.exec(line) ?? [];
+    const known = lines.get(name) ?? [];
+    known.push(kind === undefined ? { address } : { kind, address });
+    lines.set(name, known);
+  }
+  return new Map(
+    [...lines].map(([name, [first, ...rest]]) => {
+      const [push] = rest;
+      const read =
+        first?.kind === "fetch" &&
+        push !== undefined &&
+        rest.every((l) => l.kind === "push");
+      return [
+        name,
+        read ? { fetch: first.address, push: push.address } : undefined,
+      ];
+    }),
+  );
+}
+
+/**
+ * The remote of the task's checkout and its addresses, or why the delivery cannot tell which one
+ * it is. One `git remote -v` answers both.
+ */
 async function chooseRemote(
   git: string,
   dir: string,
   run: RunTool,
-): Promise<Step<{ remote: string }>> {
-  const list = await run(git, ["-C", dir, "remote"], dir);
-  const names = list.code === 0 ? remoteNames(list.stdout) : [];
+): Promise<Step<{ remote: string; addresses: RemoteAddresses | undefined }>> {
+  const list = await run(git, ["-C", dir, "remote", "-v"], dir);
+  const known = remoteAddresses(list.code === 0 ? list.stdout : "");
+  const names = [...known.keys()];
   const chosen = chooseRemoteName(names);
-  if (chosen !== undefined) return { remote: chosen };
+  if (chosen !== undefined)
+    return { remote: chosen, addresses: known.get(chosen) };
   if (names.length === 0) {
     return stop(
       "no-remote",
@@ -230,36 +280,27 @@ async function chooseRemote(
  * (`remote.<name>.pushurl`, `url.<base>.pushInsteadOf`). An agent can write the checkout's git
  * configuration, so a check of the fetch address alone would let a push go somewhere else.
  */
-async function remoteHost(
-  git: string,
-  dir: string,
+function remoteHost(
   remote: string,
+  addresses: RemoteAddresses | undefined,
   repository: string,
-  run: RunTool,
-): Promise<Step<{ host?: string; repo?: string }>> {
-  const addresses: (RemoteRepo | undefined)[] = [];
-  for (const which of [[], ["--push"]]) {
-    const url = await run(
-      git,
-      ["-C", dir, "remote", "get-url", ...which, remote],
-      dir,
+): Step<{ host?: string; repo?: string }> {
+  if (addresses === undefined) {
+    return stop(
+      "no-remote",
+      `the remote ${remote} of the task's checkout has no URL that git can say in one line`,
     );
-    if (url.code !== 0) {
-      return stop(
-        "no-remote",
-        `the remote ${remote} of the task's checkout has no URL (${tail(url.stderr)})`,
-      );
-    }
-    const parsed = parseRemoteUrl(url.stdout.trim());
+  }
+  const fetched = parseRemoteUrl(addresses.fetch);
+  const pushed = parseRemoteUrl(addresses.push);
+  for (const parsed of [fetched, pushed]) {
     if (parsed !== undefined && !remoteIsRepository(repository, parsed)) {
       return stop(
         "no-remote",
-        `the remote ${remote} of the task's checkout ${which.length > 0 ? "pushes to" : "is"} ${describeRemote(parsed)}, but the task's log says its repository is ${repository}; the runtime pushes only to the repository the task was prepared for`,
+        `the remote ${remote} of the task's checkout ${parsed === fetched ? "is" : "pushes to"} ${describeRemote(parsed)}, but the task's log says its repository is ${repository}; the runtime pushes only to the repository the task was prepared for`,
       );
     }
-    addresses.push(parsed);
   }
-  const [fetched, pushed] = addresses;
   if ((fetched === undefined) !== (pushed === undefined)) {
     return stop(
       "no-remote",
@@ -282,14 +323,14 @@ async function targetBranch(
   run: RunTool,
 ): Promise<Step<{ base: string }>> {
   if (spec.base !== undefined) return { base: spec.base };
-  const head = await run(
-    git,
-    ["-C", dir, "symbolic-ref", "--short", `refs/remotes/${remote}/HEAD`],
-    dir,
-  );
-  const ref = head.stdout.trim();
-  const prefix = `${remote}/`;
-  if (head.code === 0 && ref.startsWith(prefix) && ref.length > prefix.length)
+  const name = `refs/remotes/${remote}/HEAD`;
+  const known = readRef(dir, name);
+  const ref =
+    known === undefined
+      ? (await run(git, ["-C", dir, "symbolic-ref", name], dir)).stdout.trim()
+      : (known.target ?? "");
+  const prefix = `refs/remotes/${remote}/`;
+  if (ref.startsWith(prefix) && ref.length > prefix.length)
     return { base: ref.slice(prefix.length) };
   return stop(
     "no-base",
@@ -310,8 +351,8 @@ export async function deliveryTarget(input: {
   if (stopped(tree)) return tree;
   const chosen = await chooseRemote(git, tree.dir, run);
   if (stopped(chosen)) return chosen;
-  const { remote } = chosen;
-  const host = await remoteHost(git, tree.dir, remote, tree.repository, run);
+  const { remote, addresses } = chosen;
+  const host = remoteHost(remote, addresses, tree.repository);
   if (stopped(host)) return host;
   const branch = await targetBranch(git, tree.dir, remote, spec, run);
   if (stopped(branch)) return branch;

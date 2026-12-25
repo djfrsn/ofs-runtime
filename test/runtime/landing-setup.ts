@@ -5,7 +5,8 @@
  * remote, the scripted agent, a fake `gh` that plays the forge, and a clock the test moves.
  *
  * Every `run` of a task opens a runtime of its own and closes it again, so each step of a test
- * is a process that starts in the middle of the landing and reads where it is from the log.
+ * is a process that starts in the middle of the landing and reads where it is from the log. That is
+ * also why a test can take up a task another call brought to its answered `ship` gate (`shipped`).
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -16,10 +17,9 @@ import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import {
-  cloneCheckout,
-  git,
-  makeRemote,
+  makeDeliveryRepos,
   mapRoles,
+  otherClone,
   setupGh,
 } from "../helpers/delivery.js";
 import {
@@ -29,6 +29,7 @@ import {
   type FakeGh,
   type GhReply,
 } from "../helpers/fake-gh.js";
+import { putOn } from "../helpers/repo-again.js";
 import { QUEUE_SCRIPT } from "../factory/queue-forge.js";
 import {
   cli,
@@ -36,6 +37,7 @@ import {
   gateIdFrom,
   personEnv,
   taskIdFrom,
+  type CliRun,
 } from "./helpers.js";
 
 /** The pull request the fake forge opens; `queue-forge.ts` answers the script's reads for it. */
@@ -133,7 +135,7 @@ blueprint:
       x-ofs:
         checks:
           - name: check
-            run: node -e "process.exit(0)"
+            run: exit 0
         deliver:
           rework: implement
           sync: true
@@ -228,6 +230,8 @@ function rules(script: Script): FakeRule[] {
 }
 
 export interface Setup {
+  /** Where this is now, for a `takeUp` with a script of its own. */
+  now: () => Begun;
   home: string;
   remote: string;
   gh: FakeGh;
@@ -256,11 +260,30 @@ export interface Setup {
   tasks: () => Promise<string>;
 }
 
-export async function setup(
+/** What the remote holds before anybody works. */
+const SEED = { "README.md": "# demo\n", "shared.txt": "base\n" };
+
+/** The folders of one factory, and what was done in them so far. */
+export interface Begun {
+  home: string;
+  factory: string;
+  remote: string;
+  checkout: string;
+  gh: FakeGh;
+  /** The commands that set it up: a test expects of each that it succeeded. */
+  commands: CliRun[];
+  /** The stages the agents were asked for a turn of before a test took it up. */
+  turns: string[];
+}
+
+/** The forge's answers to the delivery's calls. */
+const DELIVERY = [...noPrThen(7, PR_URL), createsPr(PR_URL), editsPr(PR_URL)];
+
+/** A registered factory with this landing, its remote and checkout, and the fake `gh`. */
+async function begin(
   temp: (prefix: string) => string,
-  script: Script,
-  landing: Landing = {},
-): Promise<Setup> {
+  landing: Landing,
+): Promise<Begun> {
   const home = temp("home");
   const factory = temp("factory");
   write(join(factory, "factory.yaml"), factoryYaml(landing));
@@ -276,19 +299,34 @@ export async function setup(
     join(factory, "workers/reviewer/worker.md"),
     "---\ndescription: Reviews changes.\nx-role: reviewer\n---\nYou review changes.\n",
   );
-  const remote = makeRemote(temp("remote"), {
-    "README.md": "# demo\n",
-    "shared.txt": "base\n",
-  });
-  const checkout = cloneCheckout(temp("checkout"), remote);
+  const { remote, checkout } = makeDeliveryRepos(
+    temp("remote"),
+    temp("checkout"),
+    SEED,
+  );
   mapRoles(home);
   const registered = await cli(
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],
     { home },
   );
-  expect(registered.code, registered.out + registered.err).toBe(0);
-  const delivery = [...noPrThen(7, PR_URL), createsPr(PR_URL), editsPr(PR_URL)];
-  const gh = setupGh(temp("gh"), home, delivery);
+  const gh = setupGh(temp("gh"), home, DELIVERY);
+  const commands = [registered];
+  return { home, factory, remote, checkout, gh, commands, turns: [] };
+}
+
+/**
+ * What a test does with a factory that was set up, played by `script`: right after `begin`, or
+ * from where another `Setup` was when it was asked for `now`.
+ */
+export function takeUp(
+  temp: (prefix: string) => string,
+  begun: Begun,
+  script: Script,
+): Setup {
+  const { home, factory, remote, checkout, gh } = begun;
+  for (const done of begun.commands)
+    expect(done.code, done.out + done.err).toBe(0);
+  const ran = [...begun.commands];
   const drivers = fakeDrivers(rules(script));
   const clock = { now: Date.parse("2026-12-23T12:00:00Z") };
   const options = {
@@ -327,7 +365,12 @@ export async function setup(
       const result = await used.build.executor.run(taskId);
       return { status: result.status, failureReason: result.failureReason };
     });
+  const turns = () => [
+    ...begun.turns,
+    ...drivers.calls().map((c) => c.meta.stage ?? ""),
+  ];
   return {
+    now: () => ({ ...begun, commands: [...ran], turns: turns() }),
     home,
     remote,
     gh,
@@ -336,6 +379,7 @@ export async function setup(
     start: async () => {
       const queued = await cli(["run", "Add the feature.", "--detach"], opts);
       expect(queued.code, queued.out + queued.err).toBe(0);
+      ran.push(queued);
       const taskId = taskIdFrom(queued.out);
       await run(taskId);
       return taskId;
@@ -347,18 +391,11 @@ export async function setup(
         opts,
       );
       expect(answered.code, answered.out + answered.err).toBe(0);
+      ran.push(answered);
     },
-    forge: (replies) => gh.script([...delivery.slice(1), ...replies]),
-    moveMain: (files) => {
-      const work = join(temp("other"), "work");
-      git(temp("clone"), "clone", "-q", remote, work);
-      for (const [path, text] of Object.entries(files))
-        write(join(work, path), text);
-      git(work, "add", ".");
-      git(work, "commit", "-q", "-m", "somebody else's change");
-      git(work, "push", "-q", "origin", "main");
-      return git(work, "rev-parse", "HEAD");
-    },
+    forge: (replies) => gh.script([...DELIVERY.slice(1), ...replies]),
+    moveMain: (files) =>
+      putOn(remote, otherClone(temp("other"), remote, SEED, files)),
     events: (taskId) => {
       const store = Store.open(
         { name: NAME, root: factory },
@@ -370,7 +407,7 @@ export async function setup(
         store.close();
       }
     },
-    turns: () => drivers.calls().map((c) => c.meta.stage ?? ""),
+    turns,
     retry: async (taskId) => {
       const retried = await cli(["retry", taskId, "--no-run"], opts);
       expect(retried.code, retried.out + retried.err).toBe(0);
@@ -380,4 +417,13 @@ export async function setup(
     show: async (taskId) => (await cli(["show", taskId], opts)).out,
     tasks: async () => (await cli(["tasks"], opts)).out,
   };
+}
+
+/** A registered factory with this landing, played by `script`. */
+export async function setup(
+  temp: (prefix: string) => string,
+  script: Script,
+  landing: Landing = {},
+): Promise<Setup> {
+  return takeUp(temp, await begin(temp, landing), script);
 }

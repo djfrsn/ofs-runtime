@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { BESIDE } from "../helpers/beside.js";
-import { setupGh } from "../helpers/delivery.js";
-import type { GhReply } from "../helpers/fake-gh.js";
+import { passFakeGh } from "../helpers/delivery.js";
+import { fakeGh, type GhReply } from "../helpers/fake-gh.js";
 import type { JsonObject } from "../../src/model/types.js";
 import {
   cli,
@@ -81,8 +81,8 @@ const RED = head("FAILURE", [
   run("lint", "SUCCESS"),
 ]);
 
-/** A registered factory whose repository's checkout has a remote on a forge, and the fake `gh`. */
-async function setup(replies: GhReply[], options: { found?: boolean } = {}) {
+/** A registered factory whose repository's checkout has a remote on a forge. */
+async function register() {
   const home = temp("home");
   const checkout = makeRepo(
     join(temp("checkout"), "demo-app"),
@@ -96,8 +96,22 @@ async function setup(replies: GhReply[], options: { found?: boolean } = {}) {
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],
     { home },
   );
+  passFakeGh(home, fakeGh(temp("gh"), []));
+  return { home, checkout, registered };
+}
+
+/** One such factory for every test that only asks the doctor, which changes nothing there. */
+let forDoctor: ReturnType<typeof register> | undefined;
+
+/** The factory, `own` or the one the doctor's tests share, and a fake `gh` of the test's own. */
+async function setup(
+  replies: GhReply[],
+  options: { found?: boolean; own?: boolean } = {},
+) {
+  const made = options.own === true ? register() : (forDoctor ??= register());
+  const { home, checkout, registered } = await made;
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupGh(temp("gh"), home, replies, options);
+  const gh = fakeGh(temp("gh"), replies, options);
   const opts = {
     home,
     cwd: checkout,
@@ -121,8 +135,10 @@ const reportSchema = z.object({
  */
 async function doctorLine(s: Setup, ...flags: string[]) {
   const args = ["doctor", "--no-sessions", ...flags];
-  const text = await cli(args, s.opts);
-  const json = await cli([...args, "--json"], s.opts);
+  const [text, json] = await Promise.all([
+    cli(args, s.opts),
+    cli([...args, "--json"], s.opts),
+  ]);
   const { checks } = parseJson(reportSchema, json.out);
   const lines = checks.filter((c) => c.check === "default branch checks");
   expect(lines).toHaveLength(1);
@@ -268,7 +284,7 @@ describe("ofs doctor: the default branch's checks", BESIDE, () => {
     ["unavailable", [], false],
     ["failing", [SIGNED_IN, FAILS], true],
   ])("does not hold up a task when they are %s", async (_, replies, found) => {
-    const s = await setup(replies, { found });
+    const s = await setup(replies, { found, own: true });
     await doctorLine(s);
     const before = s.gh.calls().length;
     const started = await cli(["run", "make the change"], s.opts);
