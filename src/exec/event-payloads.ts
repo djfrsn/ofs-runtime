@@ -25,7 +25,7 @@ export interface TextRef {
 
 /** `check.ran`: one run of a check command of a stage. */
 export interface CheckRanPayload {
-  /** Clean candidate at the start of a guarded delivery check. */
+  /** The commit a delivering stage's check began on; absent when something was uncommitted. */
   checkedCommit?: string;
   visit: number;
   attempt: number;
@@ -36,6 +36,11 @@ export interface CheckRanPayload {
   timedOut: boolean;
   durationMs: number;
   output: TextRef;
+  /**
+   * Nothing was run: the `check.ran` of this id passed on this very commit, and the delivery after
+   * it failed. The other fields are that run's, with no time of its own (docs/delivery.md).
+   */
+  passedBefore?: string;
 }
 
 /** `output.accepted`: the outputs a stage's visit ended with. */

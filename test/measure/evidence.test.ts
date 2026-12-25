@@ -128,6 +128,19 @@ store.append(
       durationMs: 1,
       output: inline("slow"),
     }),
+    // An earlier pass counted again: nothing ran, so a judge is not told of a run.
+    newEvent("check.ran", {
+      visit: 1,
+      attempt: 2,
+      name: "counted-again",
+      command: "npm test",
+      passed: true,
+      exitCode: 0,
+      timedOut: false,
+      durationMs: 0,
+      output: inline(""),
+      passedBefore: "e-earlier",
+    }),
     newEvent("bench.check.ran", {
       name: "file",
       command: "test -f x",
@@ -253,6 +266,7 @@ describe("the evidence of a stage", () => {
       "### Benchmark check `file`: failed (exit none)",
     );
     expect(evidence).toContain("### Benchmark check `other`: passed");
+    expect(evidence).not.toContain("counted-again");
     expect(evidence).toContain(
       "- Result of stage `test` rejected (attempt 1): missing summary",
     );

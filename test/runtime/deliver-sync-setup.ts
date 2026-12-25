@@ -84,9 +84,7 @@ blueprint:
           - name: check
             run: node ${JSON.stringify(check)}
         deliver:
-          rework: implement
-          sync: true
-          base: main
+${limits.plain === true ? "" : "          rework: implement\n          sync: true\n"}          base: main
       to: verify
     verify:
       worker: foreman
@@ -128,6 +126,8 @@ interface Limits {
   /** `x-ofs.maxVisits` of the stage. */
   review?: number;
   deliver?: number;
+  /** The delivery neither syncs nor sends a failed check to `implement`. */
+  plain?: boolean;
 }
 
 export interface Script {

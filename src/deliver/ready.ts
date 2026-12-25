@@ -9,6 +9,7 @@
 import { z } from "zod";
 import type { OfsEvent } from "../exec/events.js";
 import { reviewStagesOf } from "../review/rounds.js";
+import { lastingFix } from "./lasting.js";
 import { repoArgs } from "./pr.js";
 import { tail } from "./programs.js";
 import type { DeliveryTarget, RunTool, Step } from "./target.js";
@@ -59,10 +60,12 @@ export async function markReady(input: {
     target.dir,
   );
   if (result.code !== 0) {
+    const fix = lastingFix(result);
     return {
       problem: {
         cause: "gh-failed",
-        reason: `gh pr ready ${number} failed, so the pull request is still a draft: ${tail(`${result.stdout}\n${result.stderr}`)}`,
+        reason: `gh pr ready ${number} failed, so the pull request is still a draft: ${tail(`${result.stdout}\n${result.stderr}`)}${fix === undefined ? "" : `; ${fix}`}`,
+        lasts: fix !== undefined,
       },
     };
   }

@@ -99,6 +99,9 @@ function runnerAction(context: CliContext, opts: StartFlags): Promise<void> {
       };
       process.once("SIGTERM", stop);
       process.once("SIGINT", stop);
+      // Nobody reads what the runner says: it stops as at the first Ctrl-C.
+      if (io.closed?.aborted) stop();
+      io.closed?.addEventListener("abort", stop, { once: true });
       try {
         const config = runtime.config();
         io.stdout(
@@ -123,6 +126,7 @@ function runnerAction(context: CliContext, opts: StartFlags): Promise<void> {
       } finally {
         process.off("SIGTERM", stop);
         process.off("SIGINT", stop);
+        io.closed?.removeEventListener("abort", stop);
       }
     },
     { handleSignals: false },

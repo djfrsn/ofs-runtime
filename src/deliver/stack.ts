@@ -11,6 +11,7 @@
  */
 import { z } from "zod";
 import type { OfsEvent } from "../exec/events.js";
+import { lastingFix } from "./lasting.js";
 import { repoArgs } from "./pr.js";
 import { tail, withoutCredentials } from "./programs.js";
 import { taskDelivery, taskOnto } from "./state.js";
@@ -111,12 +112,14 @@ async function pullRequestState(input: {
   );
   const output = `${result.stdout}\n${result.stderr}`;
   if (result.code !== 0) {
+    const fix = lastingFix(result);
     return {
       problem: {
         cause: "gh-failed",
+        lasts: fix !== undefined,
         // The base of the pull request depends on the answer, so a delivery that cannot read it
         // fails the attempt rather than opening the change against the default branch.
-        reason: `gh pr view ${number} could not say whether the pull request of the task this one is on top of is open, and that decides which branch this pull request goes against: ${tail(output)}`,
+        reason: `gh pr view ${number} could not say whether the pull request of the task this one is on top of is open, and that decides which branch this pull request goes against: ${tail(output)}${fix === undefined ? "" : `; ${fix}`}`,
       },
     };
   }
@@ -244,6 +247,8 @@ export interface StackOutcome {
   failed?: DeliverStackFailedPayload;
   /** The stage's attempt fails with this reason; the pull request stays open. */
   problem?: string;
+  /** A new try cannot change that problem (`lasting.ts`). */
+  lasts?: boolean;
 }
 
 /** The stack events and the reason of a failed link, as one outcome. */
@@ -251,9 +256,10 @@ function stackFailure(
   at: { visit: number; attempt: number },
   urls: string[],
   failed: Pick<DeliverStackFailedPayload, "cause" | "reason">,
+  lasts = true,
 ): StackOutcome {
   const payload: DeliverStackFailedPayload = { ...at, ...failed, urls };
-  return { failed: payload, problem: failed.reason };
+  return { failed: payload, problem: failed.reason, lasts };
 }
 
 /**
@@ -322,10 +328,11 @@ export async function linkStack(input: {
   );
   const output = `${result.stdout}\n${result.stderr}`;
   if (result.code !== 0) {
-    return stackFailure(at, urls, {
-      cause: "stack-failed",
+    const failed = {
+      cause: "stack-failed" as const,
       reason: `gh stack link could not put the pull request ${pr.url} into a stack with ${below.url}: ${tail(output)}. The pull request is open and nothing was taken back; fix what the message says (sign gh in, or turn stacks on for the repository) and let the stage run again, or link the stack by hand`,
-    });
+    };
+    return stackFailure(at, urls, failed, lastingFix(result) !== undefined);
   }
   const linked: DeliverStackLinkedPayload = {
     ...at,

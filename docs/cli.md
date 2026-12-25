@@ -15,6 +15,11 @@ and without colour; commands that a script or an agent reads also take `--json`.
 | 1 | A task failed or was cancelled, a run stopped with an error (for example an agent that is not signed in), a `doctor` check failed, `ofs validate` found errors in the factory, `ofs view check` refused a view, or `ofs verify` found a difference between a task's rows and its log. This is the code for "the check found a problem". |
 | 2 | Usage or configuration error: bad arguments, an unknown or ambiguous id or factory, an invalid factory or config, a factory this machine cannot run, a gate answer that is not allowed, a human-only command inside an agent session, another `ofs start` running. |
 
+When the reader of its output has gone (`ofs log <task> | head -1`), `ofs` drops the rest of the
+output without a word, finishes what it was asked to do and ends with the code above, where most
+tools are ended by the signal `SIGPIPE` in the middle of their work (a shell then shows 141);
+`ofs start`, which would go on for ever, stops as at the first Ctrl-C with the next line it writes.
+
 ## Choosing the factory
 
 Commands that act on one factory take `--factory <name | id | path>`. Without it, the
@@ -406,8 +411,19 @@ factory's workers or this machine's role mapping would use. Each opens one sessi
 `ofs models` does — the agent's own program, no prompt, nothing spent — and reports either
 that the sign-in is there and was not tried with a model, or the agent's own error, shortened to
 one line. The first is no promise that a turn will work: an agent can open a session and list its
-models with a sign-in that has expired, and only a turn, which is paid for, would show it.
-`ofs doctor` makes none. When the first task fails on its sign-in, sign in to that agent again.
+models with a sign-in that has expired. So an agent that can say when its sign-in ends is asked.
+Of the four built-in agents that is Claude Code: the runtime runs `claude auth status --json`
+through the adapter and reads no file with a credential in it.
+
+| What the agent says | The line |
+| --- | --- |
+| the latest end of its own sign-in (`loginExpiresAt`) is past | `fail`: the sign-in has expired, that end, and `run: claude auth login`; no session is opened; `warn` when no registered factory uses the agent |
+| that end is to come | `ok` with the date, and that whether the sign-in still works is not known: it can be ended before |
+| nobody is signed in, though a session opened | `warn`: a provider of your own may need no sign-in |
+| nothing on it: no date, a token or key of the environment, a Claude Code before 2.1.318, or another agent (Codex, OpenCode, Antigravity) | `ok`, and that whether it has expired is not known |
+
+Only a turn, which is paid for, would show more, and `ofs doctor` makes none. When the first task
+fails on its sign-in, sign in to that agent again.
 Each adapter has the setup request timeout of the harness (120 s) and one adapter's failure
 does not stop the others; an adapter whose program was not found is left out, because the check
 above it already says so. When the adapter that fails is the harness the runtime chose with no
@@ -436,7 +452,7 @@ ok    home: /path/to/.ofs (the default; set OFS_HOME to put it elsewhere)
 ok    node: v24.8.0
 ok    git: git version 2.51.0
 ...
-ok    sign-in claude-code: the sign-in is there, as far as opening a session shows (6 models offered), and was not tried with a model: an expired one can look the same
+ok    sign-in claude-code: the sign-in is there, as far as opening a session shows (6 models offered), and was not tried with a model: whether it has expired is not known, and an expired one can look the same
 all checks passed
 ```
 

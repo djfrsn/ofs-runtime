@@ -28,6 +28,7 @@ import { deliverDir, describe, logEvents, writeBodyFile } from "./body.js";
 import { actingIdentity, gitEnvironment, unknownIdentity } from "./identity.js";
 import { DeliverOutputs } from "./compose.js";
 import { deliveryTitle } from "./escape.js";
+import { causeLasts } from "./lasting.js";
 import { lookBeforePush, type BeforePush } from "./fresh.js";
 import {
   createPullRequest,
@@ -36,6 +37,7 @@ import {
   mergedByOthers,
 } from "./pr.js";
 import type { Nothing } from "./nothing.js";
+import type { DeliveryOutcome } from "./outcome.js";
 import { markReady } from "./ready.js";
 import {
   linkStack,
@@ -63,25 +65,10 @@ import {
   type Step,
 } from "./target.js";
 import type {
-  DeliverNothingPayload,
   DeliverPullRequestPayload,
   DeliverPushedPayload,
   DeliverStartedPayload,
 } from "./types.js";
-
-export interface DeliveryOutcome {
-  events: NewEvent[];
-  /** Set when the delivery did not finish: the stage's attempt fails with this reason. */
-  failed?: { reason: string };
-  /**
-   * The URL of the pull request this delivery opened or updated. The runtime adds it to the
-   * delivering stage's outputs, so a later stage reads it from the log and not from `gh`
-   * (docs/delivery.md).
-   */
-  pullRequest?: string;
-  /** Set when there was nothing to deliver: no pull request, and no failure either. */
-  nothing?: DeliverNothingPayload;
-}
 
 /** What one delivery needs from the executor. */
 export interface DeliveryAsk {
@@ -415,7 +402,10 @@ function failure(
         context,
       ),
     ],
-    failed: { reason },
+    failed: {
+      reason,
+      lasts: problem.lasts === true || causeLasts(problem.cause),
+    },
   };
 }
 
@@ -487,7 +477,7 @@ function stackedOutcome(
       newEvent("deliver.artifact_skipped", p, context),
     ),
   ];
-  const { linked, skipped, failed, problem } = result.stack;
+  const { linked, skipped, failed, problem, lasts } = result.stack;
   if (skipped !== undefined)
     events.push(newEvent("deliver.stack_skipped", skipped, context));
   if (linked !== undefined)
@@ -495,6 +485,7 @@ function stackedOutcome(
   if (failed !== undefined)
     events.push(newEvent("deliver.stack_failed", failed, context));
   const outcome: DeliveryOutcome = { events, pullRequest: result.pr.url };
-  if (problem !== undefined) outcome.failed = { reason: problem };
+  if (problem !== undefined)
+    outcome.failed = { reason: problem, lasts: lasts === true };
   return outcome;
 }

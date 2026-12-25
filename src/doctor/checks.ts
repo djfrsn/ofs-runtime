@@ -330,8 +330,8 @@ function shortenAgentError(host: DoctorHost, error: unknown): string {
  * One adapter's sign-in: `listAdapterModels` starts the agent as a run does and opens a session
  * with no prompt, so nothing is spent. The agent's own error is reported as it comes. A session
  * that opens does not show that the sign-in still works: an agent may open one, and list its
- * models, with a sign-in that has expired, and no agent here says that one is good without a paid
- * turn. So the line says no more than that (D-doctor-gaps-2).
+ * models, with a sign-in that has expired. So one that can say when its sign-in ends is asked, and
+ * of every other the line says that it is not known (D-first-trouble-2).
  */
 async function checkOneSession(
   host: DoctorHost,
@@ -344,14 +344,35 @@ async function checkOneSession(
   const label = `sign-in ${type}`;
   // Loaded here: a doctor that opens no session needs none of it (373).
   const { listAdapterModels } = await import("../harness/models.js");
+  const { askSignIn } = await import("./sign-in.js");
+  // Asked first: with an expired sign-in the session may not open, and its error need not say why.
+  const fact = await askSignIn(adapter, host.env);
+  const again = adapter.ways?.signIn?.again;
+  if (fact.state === "expired") {
+    const text = `the sign-in has expired: by the agent's own word it lasted until ${fact.until} at the latest`;
+    add(
+      used ? "fail" : "warn",
+      label,
+      `${text}; run: ${again}${used ? at.hint : " (no registered factory uses it)"}`,
+    );
+    return { adapter: type, ok: false, error: text, used };
+  }
   try {
     const found = await listAdapterModels(type, adapter, { env: host.env });
     const count = found.models.length;
-    add(
-      "ok",
-      label,
-      `the sign-in is there, as far as opening a session shows (${count} model${count === 1 ? "" : "s"} offered), and was not tried with a model: an expired one can look the same`,
-    );
+    const opens = `(${count} model${count === 1 ? "" : "s"} offered)`;
+    if (fact.state === "none")
+      add(
+        "warn",
+        label,
+        `a session opens ${opens}, and the agent says that nobody is signed in, so a turn fails unless your own provider needs no sign-in; run: ${again}`,
+      );
+    else
+      add(
+        "ok",
+        label,
+        `the sign-in is there, as far as opening a session shows ${opens}, and was not tried with a model: ${fact.state === "lasts" ? `the agent expects it to last until ${fact.until} at the latest, and whether it still works is not known` : "whether it has expired is not known, and an expired one can look the same"}`,
+      );
     return { adapter: type, ok: true, models: count, used };
   } catch (error) {
     const text = shortenAgentError(host, error);

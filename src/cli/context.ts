@@ -7,6 +7,8 @@ import type { RuntimeOptions } from "../runtime/runtime.js";
 export interface CliIO {
   stdout(text: string): void;
   stderr(text: string): void;
+  /** Aborted once nobody reads standard output any more; absent for a caller that always does. */
+  closed?: AbortSignal;
 }
 
 /** What an in-process caller (tests) can set for one CLI invocation. */

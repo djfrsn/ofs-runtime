@@ -216,11 +216,14 @@ export async function serveStdio(options: StdioServerOptions): Promise<void> {
   const end = () => void server.close();
   stdin.once("end", end);
   stdin.once("close", end);
+  // A client that is gone reads no answer, whatever its end of the input does.
+  stdout.once("error", end);
   await server.connect(transport);
   try {
     await closed;
   } finally {
     stdin.off("end", end);
     stdin.off("close", end);
+    stdout.off("error", end);
   }
 }

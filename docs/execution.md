@@ -741,7 +741,8 @@ log, on a command stage; a file that is not there is logged and is no error.
 **Delivery** ([`delivery.md`](delivery.md)). A stage with `x-ofs.deliver` is delivered by the
 runtime in the same step, last: the task's branch is pushed and the pull request is opened, or the
 one that is open is updated. A delivery that cannot be finished fails the attempt like a failed
-check, with a message that names the cause and what to do. It comes after the checks, the commit,
+check, with a message that names the cause and what to do, and the task at once when a new try
+[cannot change the error](delivery.md#what-is-tried-again). It comes after the checks, the commit,
 the evidence and the documents because it is the one step of a stage that reaches outside this
 machine: everything that can still reject the attempt has happened by then. The stage's own turn
 supplies only the words of the description and may not change files, so what is delivered is the

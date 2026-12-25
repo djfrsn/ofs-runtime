@@ -77,7 +77,9 @@ function checkRan(p: Payload, of: string): EventRow {
         : { fail: p["timedOut"] === true ? "timed out" : "failed" },
       ...quiet(
         passed || p["timedOut"] === true ? undefined : exit(p),
-        took(p["durationMs"]),
+        str(p["passedBefore"]) === undefined
+          ? took(p["durationMs"])
+          : "before on this commit, not run again",
       ),
     ),
     texts: text("Show output", "payload.output", p["output"]),

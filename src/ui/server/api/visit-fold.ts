@@ -235,6 +235,8 @@ type Fold = (
 ) => void;
 
 const foldCheck: Fold = (detail, event, payload) => {
+  // An earlier pass that was counted again ran nothing (docs/events.md).
+  if (payload["passedBefore"] !== undefined) return;
   const name = textOf(payload["name"]) ?? "(unnamed check)";
   const passed = payload["passed"] === true;
   let check: VisitCheckView | undefined = detail.checks.find(

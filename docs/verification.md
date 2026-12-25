@@ -113,8 +113,9 @@ The page's gate builds its own output. Linux browser tests consume the validated
 
 A stage rejection formerly restarted both installs and the gate. Review and ship kickbacks
 repeated them on each implementation visit. Three configured re-asks allow four attempts per
-visit. The current policy pays for another full gate on a new delivery attempt, including a
-forge retry. Before a crash the old factory could commit the installation step and resume
+visit. The current policy pays for another full gate on a new delivery attempt, but not after an
+error of the forge on a commit the gate passed on
+([delivery.md](delivery.md#what-is-tried-again)). Before a crash the old factory could commit the installation step and resume
 at `check` with altered dependencies. Now an interrupted final command starts from the clean
 installs. The last check and completion share a durable step. A crash after a remote effect
 can repeat verification on recovery. Cancellation and a lost runner do not produce a pass.

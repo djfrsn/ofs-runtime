@@ -278,7 +278,7 @@ function describeOutputEvent(
     case "output.accepted":
       return `outputs accepted (attempt ${e.payload.attempt}): ${JSON.stringify(e.payload.outputs)}`;
     case "check.ran":
-      return `check ${e.payload.name}: ${e.payload.passed ? "passed" : e.payload.timedOut ? "timed out" : `failed (exit ${e.payload.exitCode ?? "none"})`}`;
+      return `check ${e.payload.name}: ${e.payload.passedBefore !== undefined ? "passed before on this commit, not run again" : e.payload.passed ? "passed" : e.payload.timedOut ? "timed out" : `failed (exit ${e.payload.exitCode ?? "none"})`}`;
     default:
       return undefined;
   }

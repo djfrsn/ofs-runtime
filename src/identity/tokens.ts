@@ -31,16 +31,22 @@ import { keyFileProblem, type KeyFilePlaces } from "./key-file.js";
 /** How long before the expiry the forge gave a cached token is dropped. */
 const TOKEN_MARGIN_MS = 60_000;
 
+/** The answers of a forge that stay the same. A 403 is not one: it may be a rate limit. */
+const REFUSED: readonly number[] = [400, 401, 404, 422];
+
 /**
  * Why a step cannot act as the identity it names. `unknown`: this machine declares no such name.
  * `failed`: the name is declared and its source did not answer.
  */
 export class IdentityError extends Error {
   readonly kind: "unknown" | "failed";
+  /** Asking again cannot change it: something on this machine or at the forge has to be mended. */
+  readonly lasts: boolean;
 
-  constructor(kind: "unknown" | "failed", message: string) {
+  constructor(kind: "unknown" | "failed", message: string, lasts = false) {
     super(message);
     this.kind = kind;
+    this.lasts = lasts;
   }
 }
 
@@ -213,6 +219,7 @@ export class Identities {
       throw new IdentityError(
         "failed",
         `identity ${name} reads its token from the environment variable ${variable}, and the runtime's environment does not have it (or it is empty)`,
+        true,
       );
     }
     return value;
@@ -231,6 +238,7 @@ export class Identities {
       throw new IdentityError(
         "failed",
         `identity ${name} reads its token from the program ${program}, which is not on the PATH of this runtime`,
+        true,
       );
     }
     const result = await runProgram(file, args, {
@@ -263,7 +271,7 @@ export class Identities {
   ): Promise<{ token: string; expiresAtMs: number; secrets: string[] }> {
     const problem = this.keyProblem(source);
     if (problem !== undefined)
-      throw new IdentityError("failed", `identity ${name}: ${problem}`);
+      throw new IdentityError("failed", `identity ${name}: ${problem}`, true);
     const jwt = appJwt({
       appId: source.appId,
       key: privateKeyOf(readFileSync(source.keyFile, "utf8")),
@@ -290,6 +298,7 @@ export class Identities {
       throw new IdentityError(
         "failed",
         `identity ${name}: the forge answered ${answer.status} to the request for an installation token of app ${source.appId} on installation ${source.installationId} for ${scope.repository} (the answer itself is not reported, because it may hold the token)`,
+        REFUSED.includes(answer.status),
       );
     }
     return { ...got, secrets: [got.token, jwt] };

@@ -4,6 +4,7 @@ import { isObject, isString } from "../load/json.js";
 import { commands } from "./commands/index.js";
 import type { CliIO, CliOptions } from "./context.js";
 import { EXIT } from "./exit.js";
+import { processIO } from "./output.js";
 
 /**
  * The version in `package.json`, narrowed by the repository's own JSON guards and not by a schema
@@ -22,18 +23,13 @@ function packageVersion(): string {
   return "0.0.0";
 }
 
-const processIO: CliIO = {
-  stdout: (text) => void process.stdout.write(text),
-  stderr: (text) => void process.stderr.write(text),
-};
-
 /**
  * Runs the CLI with `argv` (without the node and script entries) and returns the exit code:
  * 0 success (a task completed or waits at a gate), 1 a task or check failed, 2 usage or configuration error.
  */
 export async function runCli(
   argv: readonly string[],
-  io: CliIO = processIO,
+  io: CliIO = processIO(),
   options: CliOptions = {},
 ): Promise<number> {
   let exitCode = 0;

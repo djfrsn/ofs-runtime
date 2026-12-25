@@ -112,7 +112,9 @@ import {
   type RunSpec,
   type StageSettings,
 } from "./config.js";
-import { stageDelivery, type DeliveryOutcome } from "../deliver/deliver.js";
+import { stageDelivery } from "../deliver/deliver.js";
+import type { DeliveryOutcome } from "../deliver/outcome.js";
+import { passedBefore } from "./check-again.js";
 import { postStageReview } from "../review/post-step.js";
 import type { Identities } from "../identity/tokens.js";
 import { deliveredOutputs } from "../deliver/outputs.js";
@@ -3482,6 +3484,20 @@ export class Executor {
     if ("step" in ready) return ready;
     const { candidate } = ready;
     const checkContext = this.stageContext(rs.task.id, pos, stage, phase.visit);
+    // The commit the check says something of: none beside changes that are in no commit.
+    const checkedCommit =
+      settings.deliver === undefined
+        ? undefined
+        : (candidate ?? (await this.cleanHead(rs)));
+    const counted = this.checkedAlready(rs, phase, checkedCommit);
+    if (counted !== undefined)
+      return this.afterCheck(rs, pos, phase, [
+        newEvent(
+          "check.ran",
+          { ...counted, attempt: phase.attempt },
+          checkContext,
+        ),
+      ]);
     const env = await this.commandEnv(rs, stage);
     // The check waits for its units of the machine's work pool before its clock starts.
     const pooled = await runPooled(
@@ -3517,7 +3533,7 @@ export class Executor {
     const ran = newEvent(
       "check.ran",
       defined({
-        checkedCommit: candidate,
+        checkedCommit,
         visit: phase.visit,
         attempt: phase.attempt,
         name: check.name,
@@ -3559,6 +3575,50 @@ export class Executor {
         ? this.reject(rs, pos, rejection)
         : this.rework(rs, pos, rejection, target);
     }
+    return this.afterCheck(rs, pos, phase, ranEvents);
+  }
+
+  /**
+   * The pass a check of a delivering stage already has on the commit the worktree is cleanly at,
+   * when only the delivery after it failed (`check-again.ts`). Undefined: the check is run.
+   */
+  private checkedAlready(
+    rs: RunState,
+    phase: ChecksPhase,
+    head: string | undefined,
+  ): PayloadMap["check.ran"] | undefined {
+    const { stage, visit, index } = phase;
+    const { checks, deliver } = this.settings(this.leaf(stage));
+    const check = checks[index];
+    // One that declares findings records them with each run, so it is run.
+    if (deliver === undefined || check === undefined || check.findings)
+      return undefined;
+    const { name, run: command } = check;
+    const at = { stage, visit, name, command };
+    const ran = passedBefore(this.store.events(rs.task.id), at);
+    if (ran === undefined || ran.payload.checkedCommit !== head)
+      return undefined;
+    const before = ran.payload.passedBefore ?? ran.id;
+    return { ...ran.payload, durationMs: 0, passedBefore: before };
+  }
+
+  /** The commit of the task's one worktree, when nothing in it is uncommitted. */
+  private async cleanHead(rs: RunState): Promise<string | undefined> {
+    const { provider, workspace } = this.turnGuard(rs);
+    const trees = await provider.snapshot?.(workspace);
+    const tree = trees?.length === 1 ? trees[0] : undefined;
+    return tree?.tree === undefined ? (tree?.head ?? undefined) : undefined;
+  }
+
+  /** After a check that passed: the next one, or the end of the stage. */
+  private async afterCheck(
+    rs: RunState,
+    pos: Position,
+    phase: ChecksPhase,
+    ranEvents: NewEvent[],
+  ): Promise<Commit> {
+    const stage = this.leaf(phase.stage);
+    const settings = this.settings(stage);
     if (phase.index + 1 < settings.checks.length) {
       return {
         step: "check",
@@ -3567,7 +3627,7 @@ export class Executor {
       };
     }
     // Written while the last check ran: the last look before the result is accepted.
-    const last = { ...look, events: ranEvents };
+    const last = { phase, stage, settings, events: ranEvents };
     const written = this.messageTurn(rs, pos, last);
     if (written !== undefined) return written;
     return this.completeStage(rs, pos, {
@@ -3655,19 +3715,31 @@ export class Executor {
     if (look.held !== undefined) return look.held;
     if (delivered.failed !== undefined) {
       const leaf = this.leaf(stage.name);
+      const { reason, lasts } = delivered.failed;
+      const all = [
+        ...events,
+        ...committed,
+        ...evidence.events,
+        ...documents.events,
+        ...look.events,
+        ...delivered.events,
+      ];
+      const at = { stage: stage.name, visit, attempt, requested };
+      // The work is finished and only its way out is barred: `ofs retry` goes on from here, with
+      // these outputs and no new turn (docs/delivery.md, "What is tried again").
+      if (lasts)
+        return this.fail(
+          pos,
+          withPhase(pos, { kind: "checks", ...at, index: 0, outputs }),
+          `${reason}. A new try cannot change this, so it was not tried again. When it is mended, ofs retry ${rs.task.id} goes on with the finished work`,
+          all,
+        );
       return this.reject(rs, pos, {
-        phase: { stage: stage.name, visit, attempt, requested },
+        phase: at,
         stage: leaf,
         settings: this.settings(leaf),
-        reason: delivered.failed.reason,
-        events: [
-          ...events,
-          ...committed,
-          ...evidence.events,
-          ...documents.events,
-          ...look.events,
-          ...delivered.events,
-        ],
+        reason,
+        events: all,
       });
     }
     // What the stage ends with: its turn's words, and what the runtime adds: the pull request a

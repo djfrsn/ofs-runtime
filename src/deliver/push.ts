@@ -6,6 +6,7 @@
  */
 import type { NewEvent } from "../exec/events.js";
 import { readRef } from "../registry/git-files.js";
+import { lastingFix } from "./lasting.js";
 import { tail } from "./programs.js";
 import type { DeliveryTarget, RunTool, Step } from "./target.js";
 
@@ -106,10 +107,12 @@ export async function pushTaskBranch(
       },
     };
   }
+  const fix = lastingFix(pushed);
   return {
     problem: {
       cause: "push-failed",
-      reason: `the push of ${target.branch} to ${target.remote} failed: ${tail(output)}`,
+      reason: `the push of ${target.branch} to ${target.remote} failed: ${tail(output)}${fix === undefined ? "" : `; ${fix}`}`,
+      lasts: fix !== undefined,
     },
   };
 }

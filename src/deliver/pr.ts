@@ -12,7 +12,8 @@ import { z } from "zod";
 import type { NewEvent, OfsEvent } from "../exec/events.js";
 import { mayHaveLanded } from "../exec/intervention-landing.js";
 import { mergeNoticed, type MergedAs } from "../exec/intervention-noticed.js";
-import { tail, withoutCredentials } from "./programs.js";
+import { lastingFix } from "./lasting.js";
+import { tail, withoutCredentials, type ProgramResult } from "./programs.js";
 import { taskDelivery } from "./state.js";
 import type { DeliveryTarget, RunTool, Step } from "./target.js";
 import type { DeliverCause } from "./types.js";
@@ -64,6 +65,8 @@ const LIST_LIMIT = 30;
 
 /** How `gh` failed, read from its own message: a reader sees the cause, not a stack of text. */
 function ghCause(output: string): DeliverCause {
+  // A right the token does not have: to sign in again gives the same one.
+  if (/not accessible by/i.test(output)) return "repository-unreachable";
   if (
     /not logged in|authentication|gh auth login|HTTP 401|bad credentials|token/i.test(
       output,
@@ -82,19 +85,27 @@ function ghCause(output: string): DeliverCause {
 /** A failed `gh` command as a step's problem, with what a person does about it. */
 function ghProblem<T extends object>(
   what: string,
-  output: string,
+  result: ProgramResult,
   host: string | undefined,
 ): Step<T> {
+  const output = `${result.stdout}\n${result.stderr}`;
   const cause = ghCause(output);
+  const fix = lastingFix(result);
   const hostArg = host === undefined ? "" : ` --hostname ${host}`;
   const advice =
     cause === "not-signed-in"
       ? `; sign gh in for the runtime's environment: gh auth login${hostArg}`
-      : cause === "repository-unreachable"
-        ? "; check that the remote of the task's checkout is a repository this sign-in can reach"
-        : "";
+      : fix !== undefined
+        ? `; ${fix}`
+        : cause === "repository-unreachable"
+          ? "; check that the remote of the task's checkout is a repository this sign-in can reach"
+          : "";
   return {
-    problem: { cause, reason: `${what} failed: ${tail(output)}${advice}` },
+    problem: {
+      cause,
+      reason: `${what} failed: ${tail(output)}${advice}`,
+      lasts: fix !== undefined,
+    },
   };
 }
 
@@ -132,12 +143,7 @@ export async function findPullRequest(
     ],
     target.dir,
   );
-  if (result.code !== 0)
-    return ghProblem(
-      "gh pr list",
-      `${result.stdout}\n${result.stderr}`,
-      target.host,
-    );
+  if (result.code !== 0) return ghProblem("gh pr list", result, target.host);
   let parsed: z.output<typeof PrList>;
   try {
     parsed = PrList.parse(JSON.parse(result.stdout.trim() || "[]"));
@@ -222,7 +228,7 @@ export async function createPullRequest(input: {
     target.dir,
   );
   const output = `${result.stdout}\n${result.stderr}`;
-  if (result.code !== 0) return ghProblem("gh pr create", output, target.host);
+  if (result.code !== 0) return ghProblem("gh pr create", result, target.host);
   const url = withoutCredentials(output)
     .split(/\s+/)
     .map((word) => word.trim())
@@ -293,11 +299,7 @@ export async function editPullRequest(input: {
     updated.keptBase = found.base;
   }
   if (result.code !== 0) {
-    return ghProblem(
-      `gh pr edit ${found.number}`,
-      `${result.stdout}\n${result.stderr}`,
-      target.host,
-    );
+    return ghProblem(`gh pr edit ${found.number}`, result, target.host);
   }
   return updated;
 }

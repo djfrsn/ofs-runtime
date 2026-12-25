@@ -1,4 +1,5 @@
 import type { EffectiveFactory, Stage } from "../model/types.js";
+import { isCheckRun } from "../exec/check-runs.js";
 import type {
   EventOf,
   OfsEvent,
@@ -180,7 +181,9 @@ function toldEvents(
   const isWork = (e: OfsEvent) =>
     e.seq < end && (e.stage === undefined || !verdicts.has(e.stage));
   return {
-    events: own.filter((e) => e.type === "check.ran" || isWork(e)),
+    events: own.filter((e) =>
+      e.type === "check.ran" ? isCheckRun(e) : isWork(e),
+    ),
     verdicts,
   };
 }

@@ -197,7 +197,10 @@ const ReviewSkipped = z
     reason: z.unknown().optional(),
   })
   .catch({});
-const CheckRan = z.object({ passed: z.unknown().optional() });
+const CheckRan = z.object({
+  passed: z.unknown().optional(),
+  passedBefore: z.unknown().optional(),
+});
 
 /** The payload of the latest event of a type (the latest visit); undefined when there is none. */
 function latestPayload<T>(
@@ -416,11 +419,13 @@ export function renderTextSummary(
     lines.push(
       `  runtime commit ${c.commit.slice(0, 12)} in ${c.repository} (stage ${c.stage ?? "?"}, ${c.pathCount} file${c.pathCount === 1 ? "" : "s"})`,
     );
-  const checks = events.filter((e) => e.type === "check.ran");
+  // An earlier pass that was counted again ran nothing (docs/events.md).
+  const checks = events
+    .filter((e) => e.type === "check.ran")
+    .map((e) => CheckRan.safeParse(e.payload).data)
+    .filter((check) => check?.passedBefore === undefined);
   if (checks.length > 0) {
-    const passed = checks.filter(
-      (e) => CheckRan.safeParse(e.payload).data?.passed === true,
-    ).length;
+    const passed = checks.filter((check) => check?.passed === true).length;
     lines.push(`  checks run: ${checks.length}, passed: ${passed}`);
   }
   // The review policy's decision, when the task had a review stage (latest visit).

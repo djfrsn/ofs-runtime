@@ -20,6 +20,7 @@
  * task. Scores and their judge turns are written after a task's run and are left out; the judge
  * turns of a gate's policy (docs/autonomy.md) are asked while it runs, name the visit, and count.
  */
+import { isCheckRun } from "./check-runs.js";
 import type { EventOf, OfsEvent } from "./events.js";
 import { taskSyncTimes } from "../deliver/state.js";
 import type { SyncTime } from "../deliver/sync-types.js";
@@ -305,7 +306,7 @@ function applyDurations(fold: Fold, event: OfsEvent, at: number): void {
       addTurn(fold, event, at);
       break;
     case "check.ran":
-      row.checks += 1;
+      row.checks += isCheckRun(event) ? 1 : 0;
       row.checksMs += event.payload.durationMs;
       break;
     case "command.ended":
@@ -357,7 +358,7 @@ function sumRows(rows: readonly TimesRow[]): TimesRow {
 function checkTimes(events: readonly OfsEvent[]): CheckTime[] {
   const groups = new Map<string, CheckTime>();
   for (const event of events) {
-    if (event.type !== "check.ran") continue;
+    if (!isCheckRun(event)) continue;
     const stage = event.stage ?? "?";
     const {
       name,

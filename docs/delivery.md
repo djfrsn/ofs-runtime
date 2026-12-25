@@ -217,9 +217,10 @@ checkout of this machine ([`config.md`](config.md#what-a-command-the-runtime-run
 **An identity this machine does not declare** is an on-machine error, the way an unmapped role is
 ([`review.md`](review.md)): `ofs validate` on this machine reports it as `identity/unmapped`,
 `ofs doctor` reports it for each registered factory that uses it, and a delivery that meets it
-**fails the stage's attempt before anything is pushed** (`unknown-identity`), with a message that
+**fails the task before anything is pushed** (`unknown-identity`), with a message that
 names the identity and the file to declare it in. A declared identity whose source does not answer
-fails the attempt the same way (`identity-failed`), also before the push. The factory itself still
+fails the attempt (`identity-failed`), also before the push, and the task at once when a new try
+[cannot change it](#what-is-tried-again). The factory itself still
 runs: the identity is needed by the delivery and by nothing else (decision 326).
 
 `ofs doctor` names each identity a registered factory uses, the kind of source this machine
@@ -257,9 +258,9 @@ declares for it and whether that source answers, and prints no token
   whose name holds a tab (637). Of several addresses to push to, only the first is
   looked at. `gh` is given the repository outright (`--repo host/owner/name`) for the same
   reason (decision 299).
-- **Never forced.** A push the remote refuses as not fast-forward fails the stage's attempt with a
+- **Never forced.** A push the remote refuses as not fast-forward fails the task with a
   message that says the remote moved and names the branch. Take the remote's commits into the
-  branch (`git fetch` and merge) and let the stage run again. The force push with lease at a gate
+  branch (`git fetch` and merge) and let the stage run again (`ofs retry`). The force push with lease at a gate
   of decision 234 is not built: the runtime never forces a push and has no option to.
 - Hooks of the checkout do not run (`core.hooksPath` points at nothing, `--no-verify`), and git
   never asks for a password (`GIT_TERMINAL_PROMPT=0`).
@@ -654,8 +655,9 @@ shows that pull request instead. What the numbers count is in [`numbers.md`](num
 
 ## When it cannot be done
 
-The attempt fails and the stage is asked again (within `x-ofs.maxAttempts`), with a message that
-names the cause and what to do. `deliver.failed` carries the cause as one word:
+The attempt fails with a message that names the cause and what to do. Then the stage is asked again
+within `x-ofs.maxAttempts`, or, when a new try cannot change the error, the task fails at once
+([What is tried again](#what-is-tried-again)). `deliver.failed` carries the cause as one word:
 
 | Cause | What happened |
 | --- | --- |
@@ -688,6 +690,28 @@ pull request that is open (decision 314). Its causes:
 | --- | --- |
 | `stack-extension-missing` | The `gh stack` extension is not installed; the message gives `gh extension install github/gh-stack` |
 | `stack-failed` | `gh stack link` failed: not signed in, stacks turned off for the repository, or an error of the service; or an address the log holds is not a pull request's, and the command was not run (decision 319) |
+
+### What is tried again
+
+| Error | What follows |
+| --- | --- |
+| **It stays**: `gh-missing`, `git-missing`, `no-worktree`, `no-remote`, `no-base`, `remote-moved`, `unknown-identity`, `stack-extension-missing`, an address that is not a pull request's; an identity whose variable, program or key file is not there or that the forge refuses (400, 401, 404, 422); and what `git` or `gh` says of a sign-in that is missing or refused, a missing right (403), a repository that is not found, a rule of the remote (a protected branch, a hook), a request the forge calls wrong (400, 410, 422), or a `gh` that is too old or does not know an argument | The task fails at once, with the error and what to do |
+| **It passes**: a rate limit (also as a 403), a 5xx, 408 or 429, a time-out, no network, a host name that is not found | The stage is asked again, within `x-ofs.maxAttempts` |
+| **In neither list**, and `bad-outputs`, `bad-key-functions` and `log-text`, which the agent can put right | The same |
+
+An output that fits both lists passes. A `git` or `gh` that was killed for its time or did not start
+is tried again too.
+
+**After an error that stays**, `ofs retry` goes on with the delivery itself: the stage's outputs are
+kept, and no turn is made unless a person's message waits. On a stage with `rework` a commit made by
+hand in the task's worktree, as after `remote-moved`, is not the one that was approved, so the work
+goes to the stage `rework` names first.
+
+**A check is not run again for a commit it passed on.** When a delivery failed after the checks, the
+next try (also the one of `ofs retry`) looks for the check's newest run in the visit. If that run
+passed, with the same command, in a worktree without uncommitted changes, at the commit the clean
+worktree is at now, and the target the stage synced with is the same, nothing is run: `check.ran` is recorded with `passedBefore`, the id of that
+run, and is left out where runs are counted. A check that declares `findings` is run each time.
 
 ## The crash rule
 
@@ -792,13 +816,13 @@ gh stack link <url of the bottom pull request> … <url of this task's pull requ
 
 **The extension** is looked for only when a delivery needs it, with `gh extension list`, which
 names `github/gh-stack` whatever the command is called. A delivery that needs it and does not
-find it **fails the attempt after the pull request is open**, with a message that gives
+find it **fails the task after the pull request is open**, with a message that gives
 
 ```sh
 gh extension install github/gh-stack
 ```
 
-and the next attempt links the stack without opening anything again (it finds the pull request it
+and `ofs retry` then links the stack without opening anything again (it finds the pull request it
 opened and updates it). `ofs doctor` checks for the extension for each registered factory whose
 log holds a task started with `--onto` — one row of the log answers that, so the check costs the
 same on a log of any size (decision 313). Without stacks nothing needs the extension, and a
@@ -807,7 +831,8 @@ plain delivery calls neither `gh stack` nor `gh extension`.
 **A failed `gh stack link`** — not installed, not signed in, stacks turned off for the repository,
 an error of the service — never takes the pull request back and is never followed by another
 `gh stack` command. `deliver.stack_failed` says what failed, the attempt fails, and the message
-says the pull request is open and what to do. The pull request stays in the log, so the next
+says the pull request is open and what to do. When a new try cannot change the error the task fails
+at once ([What is tried again](#what-is-tried-again)). The pull request stays in the log, so the next
 attempt updates it instead of opening a second one (decision 314).
 
 ## Where a task may start
@@ -877,7 +902,8 @@ Generated files should be ignored. Git cleanliness does not certify installed de
 The rejected delivery neither pushes nor closes the stage as successful. The repair stage
 gets the failure and command output with its usual instructions on a new, counted visit.
 Its ordinary outgoing edges apply. Route repairs through review. Missing prior work fails
-the task. Rejected reporter output and forge errors still use normal attempt limits.
+the task. Rejected reporter output and forge errors still use normal attempt limits, but for the
+errors [a new try cannot change](#what-is-tried-again).
 
 **At the visit limit of the repair stage** the task fails like at a direct entry, and `ofs retry`
 allows one more round of the loop ([execution.md](execution.md#visits)). When the stage carries
@@ -1251,8 +1277,8 @@ run of its failed jobs.
   before it adds or merges it (`gh pr ready`). A pull request that a person turned into a draft
   after it was opened is left alone, and the forge then refuses it, as before. With
   `LAND_BY: person` nothing takes it out of draft: the person who merges it does.
-- An early delivery that fails (no sign-in, a remote that moved) fails its attempts and then the
-  task before the review, not after it.
+- An early delivery that fails (no sign-in, a remote that moved) fails the task before the review,
+  not after it.
 - `ofs run --stage implement` is refused, because a delivery follows that stage without a review
   or a gate in between ([Where a task may start](#where-a-task-may-start)). A task that starts at
   the blueprint's own start is not affected.

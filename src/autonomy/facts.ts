@@ -3,6 +3,7 @@
  * Their details are the runtime's own words; a judge reads them, so no agent's text is in them.
  */
 import { z } from "zod";
+import { isCheckRun } from "../exec/check-runs.js";
 import type { OfsEvent } from "../exec/events.js";
 import { proofSummary } from "../proof/summary.js";
 import { reviewStagesOf } from "../review/rounds.js";
@@ -12,13 +13,16 @@ type Finding = Omit<AutonomyFact, "name">;
 
 /** Every check of the task passed the first time it ran: at least one ran and none failed. */
 function checksPassed(events: readonly OfsEvent[]): Finding {
-  const runs = events.filter((e) => e.type === "check.ran");
+  const runs = events.filter(isCheckRun);
   if (runs.length === 0)
     return { holds: false, detail: "the log holds no check run" };
   const failed = runs.filter((e) => !e.payload.passed);
   const [first] = failed;
   if (first === undefined)
-    return { holds: true, detail: `${runs.length} check runs, none failed` };
+    return {
+      holds: true,
+      detail: `${runs.length} check run${runs.length === 1 ? "" : "s"}, none failed`,
+    };
   return {
     holds: false,
     detail: `${failed.length} of ${runs.length} check runs failed, the first one in stage ${first.stage ?? "?"}`,

@@ -42,6 +42,7 @@ function identityProblem(error: unknown): DeliverProblem {
     return {
       cause: error.kind === "unknown" ? "unknown-identity" : "identity-failed",
       reason: error.message,
+      lasts: error.lasts,
     };
   }
   throw error;

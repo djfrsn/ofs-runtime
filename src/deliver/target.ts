@@ -37,6 +37,8 @@ export type RunTool = (
 export interface DeliverProblem {
   cause: DeliverCause;
   reason: string;
+  /** A new try cannot change it (`lasting.ts`): the task stops at once. */
+  lasts?: boolean;
 }
 
 /** A step of a delivery that produced `T`, or the problem that stopped it. */

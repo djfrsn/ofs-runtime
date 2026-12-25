@@ -24,7 +24,18 @@ export interface AgentWays {
    * attends (`attended.ts`), unless one of these keys reaches it: then the person pays by key.
    */
   attendedUnlessKey?: readonly string[];
+  /**
+   * The agent can be asked for its own sign-in: `ask` goes after the adapter's arguments and is
+   * answered in JSON (`src/doctor/sign-in.ts`), and `again` is what a person runs to sign in.
+   */
+  signIn?: { ask: readonly string[]; again: string };
 }
+
+/** After `--cli` the adapter runs the very Claude Code its sessions use. */
+export const CLAUDE_SIGN_IN: NonNullable<AgentWays["signIn"]> = {
+  ask: ["--cli", "auth", "status", "--json"],
+  again: "claude auth login",
+};
 
 /** The part of `_meta` that brings a worker's system prompt to the agent. */
 export function promptMeta(

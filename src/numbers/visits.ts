@@ -125,8 +125,9 @@ function foldStageTurn(
   if (event.worker !== undefined) current.worker = event.worker;
 }
 
-/** One run of a check in the visit. */
+/** One run of a check in the visit; an earlier pass of it that was counted again is none. */
 function foldCheck(current: StageVisit, payload: PayloadFields): void {
+  if (payload["passedBefore"] !== undefined) return;
   const name = str(payload["name"]) ?? "(unnamed check)";
   const passed = payload["passed"] === true;
   const seen = current.checks.find((c) => c.name === name);

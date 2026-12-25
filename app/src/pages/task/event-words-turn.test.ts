@@ -48,6 +48,16 @@ test("the words of a request, a check and a turn", () => {
       durationMs: 41_000,
     }),
   ).toBe("npm test failed · exit 1 · 41s");
+  // A pass that a new try of the delivery counts again: no time of its own.
+  expect(
+    said("check.ran", {
+      name: "npm test",
+      passed: true,
+      exitCode: 0,
+      durationMs: 0,
+      passedBefore: "e-1",
+    }),
+  ).toBe("npm test passed · before on this commit, not run again");
   expect(
     rowOf(event("check.ran", { name: "npm test", passed: false }))?.tone,
   ).toBe("fail");

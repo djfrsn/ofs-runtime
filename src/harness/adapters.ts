@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { z } from "zod";
 import type { Diagnostic, JsonObject } from "../model/types.js";
-import type { AgentWays } from "./agent-ways.js";
+import { CLAUDE_SIGN_IN, type AgentWays } from "./agent-ways.js";
 import { antigravityAdapter } from "./antigravity.js";
 import type { AdapterLaunch } from "./launch.js";
 import { DEFAULT_BILLING_KEYS, HARNESS_LIST_VARIABLE } from "./env.js";
@@ -170,6 +170,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
       savedOutput: "claude-code",
       textOnlyMeta: { claudeCode: { options: { tools: [] } } },
       limits: "claude-code",
+      ways: { signIn: CLAUDE_SIGN_IN },
     },
     codex: {
       command: "codex-acp",
