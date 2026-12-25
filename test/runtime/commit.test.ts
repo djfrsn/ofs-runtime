@@ -22,6 +22,7 @@ import {
   type FactoryFiles,
   parseJson,
   present,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -137,7 +138,7 @@ describe("the runtime commits the work of a stage", () => {
       ["answer", gateIdFrom(run.out), "approve"],
       opts,
     );
-    expect(answered.out).toContain(`task ${taskId} completed`);
+    expect(answered.out).toMatch(saysOf(taskId, "completed"));
     expect(answered.out).toContain(
       `see the result: git -C ${repo} log --oneline`,
     );
@@ -195,7 +196,7 @@ describe("the runtime commits the work of a stage", () => {
     });
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     expect(
       (await events(home, taskId)).filter(
         (e) => e.type === "workspace.committed",

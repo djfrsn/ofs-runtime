@@ -154,7 +154,7 @@ describe("a parent that has not been delivered yet", BESIDE, () => {
       "two.js",
     );
     const child = present(
-      /task (t-[a-z0-9]+) waits at a gate/.exec(second.out)?.[1],
+      /task (t-[a-z0-9]+) ".+" waits at a gate/.exec(second.out)?.[1],
       "the child task id",
     );
     const answered = await runStack(
@@ -205,7 +205,7 @@ describe("the gh stack extension", BESIDE, () => {
       "two.js",
     );
     const child = present(
-      /task (t-[a-z0-9]+) failed/.exec(second.out)?.[1],
+      /task (t-[a-z0-9]+) ".+" failed/.exec(second.out)?.[1],
       "the child task id",
     );
     const text = second.out + second.err;
@@ -303,7 +303,7 @@ describe(
         { deliverTwice: true },
       );
       const child = present(
-        /task (t-[a-z0-9]+) completed/.exec(second.out)?.[1],
+        /task (t-[a-z0-9]+) ".+" completed/.exec(second.out)?.[1],
         "the child task id",
       );
 

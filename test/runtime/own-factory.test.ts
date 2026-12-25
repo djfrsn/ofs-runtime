@@ -51,6 +51,7 @@ import {
   present,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp("file");
@@ -257,7 +258,7 @@ describe.concurrent("a task of factory/", () => {
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
     const branch = `ofs/${taskId}`;
-    expect(run.out).toContain(`task ${taskId} waits at a gate`);
+    expect(run.out).toMatch(saysOf(taskId, "waits at a gate"));
     expect(run.out).toContain(
       "question: Read the note, the review and the pull request",
     );
@@ -318,7 +319,7 @@ describe.concurrent("a task of factory/", () => {
       cwd: s.home,
     });
     expect(shipped.err).toBe("");
-    expect(shipped.out).toContain(`task ${taskId} completed`);
+    expect(shipped.out).toMatch(saysOf(taskId, "completed"));
     // One pull request for the whole task, two deliveries of it.
     expect(prCalls(s.gh.calls()).filter((c) => c === "pr create")).toHaveLength(
       1,
@@ -333,7 +334,7 @@ describe.concurrent("a task of factory/", () => {
     const run = await s.run("Write a note.");
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     const events = logOf(s, taskId);
     // The gate was evaluated and did not open, so no gate was opened and nobody was asked.
     expect(gateDecisions(events)).toEqual([{ how: "openIf", open: false }]);

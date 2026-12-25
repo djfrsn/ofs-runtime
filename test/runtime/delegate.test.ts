@@ -37,6 +37,7 @@ import {
   useTemp,
   writeFactory,
   type CliRun,
+  saysOf,
 } from "./helpers.js";
 import { tamper, Verification } from "./verify-helpers.js";
 
@@ -316,7 +317,7 @@ describe("a delegate's answer, from an agent's shell", () => {
       `answered gate ship (${g.gateId}) of task ${g.taskId} in ${g.factory} as foreman-bot (delegate)`,
     );
     // The task left the gate on the event in the log (decision 254) and ran on.
-    expect(answered.out).toContain(`task ${g.taskId} completed`);
+    expect(answered.out).toMatch(saysOf(g.taskId, "completed"));
 
     expect(await payloads(g, "gate.answered")).toMatchObject([
       {

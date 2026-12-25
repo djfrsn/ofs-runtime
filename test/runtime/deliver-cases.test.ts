@@ -37,6 +37,7 @@ import {
   present,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 
 // The tests run beside each other: most of their time is spent waiting for programs.
@@ -227,7 +228,7 @@ describe("a delivery that is not the first", BESIDE, () => {
     const { s, run } = await deliveredTwice();
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
 
     // One create for two visits of the delivering stage; the second one edited.
     const subcommands = s.gh.calls().map((c) => c.args.slice(0, 2).join(" "));

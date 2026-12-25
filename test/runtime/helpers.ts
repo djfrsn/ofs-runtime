@@ -328,6 +328,10 @@ export function taskIdFrom(text: string): string {
   return id;
 }
 
+/** A line that says `what` of the task, after its name when it has one: `task t-1 "Fix it" completed`. */
+export const saysOf = (taskId: string, what: string): RegExp =>
+  new RegExp(`task ${taskId}(?: ".*")? ${what.replace(/[()/.]/g, "\\$&")}`);
+
 /** The value, for a step of a test that needs it; throws naming `what` when it is missing. */
 export function present<T>(value: T | null | undefined, what: string): T {
   if (value === undefined || value === null)

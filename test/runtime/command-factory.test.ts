@@ -24,6 +24,7 @@ import {
   makeRepo,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -147,7 +148,7 @@ describe("examples/command-factory", () => {
     const run = await cli(["run", "Add a greeting."], opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
 
     const events = logOf(home, factory, taskId);
     const ofMeasure = events.filter((e) => e.stage === "measure");
@@ -241,7 +242,7 @@ describe("examples/command-factory", () => {
     );
     const run = await cli(["run", "Add a greeting."], opts);
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     const shown = await cli(["show", taskId], { home });
     expect(shown.out).toContain(
       "documents not attached:\n    chart.html (stage measure visit 1): no such file was there when the command ended\n",

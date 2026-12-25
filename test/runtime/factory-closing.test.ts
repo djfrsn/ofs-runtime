@@ -32,6 +32,7 @@ import {
   taskIdFrom,
   useTemp,
   type CliRun,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -204,7 +205,7 @@ describe("a changed factory, when only closing work is left", () => {
 
     const answered = await h.run("answer", h.gateId, "ship");
     expect(answered.code, answered.err).toBe(0);
-    expect(answered.out).toContain(`task ${h.taskId} completed`);
+    expect(answered.out).toMatch(saysOf(h.taskId, "completed"));
 
     const events = eventsOf(h, h.taskId);
     expect(events.filter((e) => e.type === "factory.changed")).toEqual([]);

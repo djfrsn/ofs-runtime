@@ -22,7 +22,7 @@ a task's log into them is in [`src/published/project.ts`](../src/published/proje
 | `factory.name` | The factory's name |
 | `task.id` | The task's id |
 | `task.ticket` | Optional. The ticket key the task was started with |
-| `task.name` | Optional. The friendly name the task was started with |
+| `task.name` | Optional. The friendly name the task was given at its start. Left out for a name the runtime derived from the request, which is text of the request |
 
 An optional field is left out when there is nothing to say; it is never `null`.
 

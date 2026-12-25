@@ -6,15 +6,16 @@ import { describe, expect, it } from "vitest";
 import { pollItems } from "../../src/runtime/poll-items.js";
 
 describe("poll items", () => {
-  it("reads key, request, ticket and criteria, and leaves out blank lines", () => {
+  it("reads key, request, title, ticket and criteria, and leaves out blank lines", () => {
     const out = pollItems(
-      '{"key":"a","request":"Do a.","ticket":"OFS-1","criteria":["a works"],"extra":1}\n\n  \r\n{"key":"b","request":"Do b."}\n',
+      '{"key":"a","request":"Do a.","title":"A","ticket":"OFS-1","criteria":["a works"],"extra":1}\n\n  \r\n{"key":"b","request":"Do b."}\n',
     );
     expect(out).toEqual({
       items: [
         {
           key: "a",
           request: "Do a.",
+          title: "A",
           ticket: "OFS-1",
           criteria: ["a works"],
         },
@@ -23,6 +24,15 @@ describe("poll items", () => {
     });
     expect(pollItems("")).toEqual({ items: [] });
   });
+
+  it.each(["null", "5"])(
+    "leaves out the title %s and keeps the item",
+    (title) => {
+      expect(pollItems(`{"key":"k","request":"r","title":${title}}\n`)).toEqual(
+        { items: [{ key: "k", request: "r" }] },
+      );
+    },
+  );
 
   it.each([
     ["not json", "it is not JSON"],

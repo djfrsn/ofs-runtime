@@ -22,6 +22,7 @@ import {
   useTemp,
   writeFactory,
   type CliRun,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -102,7 +103,7 @@ describe("ofs accept --as", () => {
       const accepted = await acceptAs(h);
       expect(accepted.code, accepted.err).toBe(0);
       expect(accepted.out).toContain("accepted by foreman-bot (delegate)");
-      expect(accepted.out).toContain(`task ${h.taskId} completed`);
+      expect(accepted.out).toMatch(saysOf(h.taskId, "completed"));
       expect(await acceptances(h)).toMatchObject([
         {
           by: "delegate",

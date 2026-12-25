@@ -179,4 +179,36 @@ describe("examples/poll-factory", () => {
     });
     expect(store(home, factory, (s) => s.listTasks())).toHaveLength(2);
   });
+
+  it("names each task after its item's title, unchanged, or else after the item's own request", async () => {
+    const { home, factory, drivers } = await setup();
+    // Longer than a name a person may type: the title of an issue is kept whole.
+    const title = `Fix \`login\`: ${"it fails ".repeat(20)}now`;
+    const titles = [title, undefined, " ", "two\nlines", "x".repeat(257)];
+    const lines = titles.map((one, at) =>
+      JSON.stringify({ key: `k-${at}`, request: `Do ${at}.`, title: one }),
+    );
+    writeFileSync(join(factory, "inbox", "issues.jsonl"), lines.join("\n"));
+    for (const at of ["2026-03-04T10:01:00Z", "2026-03-04T10:15:20Z"])
+      await cli(["start", "--drain"], {
+        home,
+        driverFactory: drivers.factory,
+        runtime: { now: () => Date.parse(at), pollMs: 1 },
+      });
+    const names = store(home, factory, (s) =>
+      s
+        .listTasks()
+        .flatMap(({ id }) => s.eventsOf(id, ["task.created"]))
+        .map((e) => (e.type === "task.created" ? e.payload : undefined))
+        .map((created) => [created?.name, created?.nameFrom]),
+    );
+    // Never after the automation's text, which every task of the trigger begins with.
+    expect(names).toEqual([
+      [title, "given"],
+      ["Do 1", "derived"],
+      ["Do 2", "derived"],
+      ["Do 3", "derived"],
+      ["Do 4", "derived"],
+    ]);
+  });
 });

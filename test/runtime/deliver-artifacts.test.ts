@@ -234,7 +234,7 @@ describe("pull request artifacts", BESIDE, () => {
     const run = await cli(["run", "Add a greeting.", ...s.attach], s.opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toContain(`task ${taskId} "Add a greeting" completed`);
     // The task has documents and a review, and the stage asked for no artifact: no `gh api` ran.
     expect(s.gh.calls().map((c) => c.args.slice(0, 2).join(" "))).toEqual([
       "pr list",
@@ -249,7 +249,7 @@ describe("pull request artifacts", BESIDE, () => {
     const { s, run } = await deliveredTwice();
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toContain(`task ${taskId} "Add a greeting" completed`);
     // Three documents, in this order, each on the pull request the delivery opened.
     // The second delivery and what it published are the last three calls, in a test below.
     const calls = apiCalls(s.gh.calls()).slice(0, -3);
@@ -344,7 +344,7 @@ describe(
       const { s, run } = await deliveredTwice();
       expect(run.err).toBe("");
       const taskId = taskIdFrom(run.out);
-      expect(run.out).toContain(`task ${taskId} completed`);
+      expect(run.out).toContain(`task ${taskId} "Add a greeting" completed`);
 
       // Two deliveries, the same three names each time, and nothing else was published.
       const calls = apiCalls(s.gh.calls());
@@ -414,7 +414,7 @@ describe(
       expect(run.err).toBe("");
       const taskId = taskIdFrom(run.out);
       // The pull request is the delivery: the task completed and the stage never failed.
-      expect(run.out).toContain(`task ${taskId} completed`);
+      expect(run.out).toContain(`task ${taskId} "Add a greeting" completed`);
       expect(run.code).toBe(0);
       const events = logOf(s.home, s.factory, taskId);
       expect(events.some((e) => e.type === "deliver.failed")).toBe(false);
@@ -459,7 +459,7 @@ describe("what publishing artifacts asks of the machine", BESIDE, () => {
     const run = await cli(["run", "Add a greeting.", "--attach", doc], s.opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toContain(`task ${taskId} "Add a greeting" completed`);
 
     const calls = ghCalls(s.gh.calls());
     expect(calls.map((c) => c.args.slice(0, 2).join(" "))).toEqual([

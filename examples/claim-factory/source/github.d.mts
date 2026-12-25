@@ -13,6 +13,7 @@ export interface Issue {
 export interface Item {
   key: string;
   ticket: string;
+  title: string;
   request: string;
   criteria?: string[];
 }

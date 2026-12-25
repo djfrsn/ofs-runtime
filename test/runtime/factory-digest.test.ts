@@ -24,6 +24,7 @@ import {
   useTemp,
   writeFactory,
   type CliRun,
+  saysOf,
 } from "./helpers.js";
 import { readValue, tamper, Verification } from "./verify-helpers.js";
 
@@ -175,7 +176,7 @@ describe("a factory file edited while a task waits at a gate", () => {
     expect(accepted.out).toContain(
       `task ${w.taskId} in ${w.name} runs under the factory's files as they are now`,
     );
-    expect(accepted.out).toContain(`task ${w.taskId} completed`);
+    expect(accepted.out).toMatch(saysOf(w.taskId, "completed"));
     expect(count(w, "factory.accepted")).toBe(1);
     expect(
       readValue(
@@ -204,7 +205,7 @@ describe("a factory file edited while a task waits at a gate", () => {
       expect(accepted.out).toContain(`  ${t.taskId}  waiting_gate  `);
       const answered = await t.run(["answer", t.gateId, "approve"]);
       expect(answered.code, answered.err).toBe(0);
-      expect(answered.out).toContain(`task ${t.taskId} completed`);
+      expect(answered.out).toMatch(saysOf(t.taskId, "completed"));
       expect(count(t, "factory.changed")).toBe(0);
     }
     const none = await w.run(["accept", "--all", "--factory", w.name]);
@@ -254,7 +255,7 @@ describe("an unchanged factory", () => {
     const w = first(await waiting("unchanged"));
     const answered = await w.run(["answer", w.gateId, "approve"]);
     expect(answered.code, answered.err).toBe(0);
-    expect(answered.out).toContain(`task ${w.taskId} completed`);
+    expect(answered.out).toMatch(saysOf(w.taskId, "completed"));
     expect(
       Number(
         readValue(
@@ -304,7 +305,7 @@ describe("a task created before the digest existed", () => {
 
     const answered = await w.run(["answer", w.gateId, "approve"]);
     expect(answered.code, answered.err).toBe(0);
-    expect(answered.out).toContain(`task ${w.taskId} completed`);
+    expect(answered.out).toMatch(saysOf(w.taskId, "completed"));
     expect(count(w, "factory.digest_recorded")).toBe(1);
     expect(
       readValue(

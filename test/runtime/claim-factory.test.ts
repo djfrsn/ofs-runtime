@@ -68,6 +68,7 @@ describe("examples/claim-factory", () => {
       {
         key: "issue-7",
         ticket: "I-7",
+        title: "Refresh the list",
         request:
           "Refresh the list\n\nThe list is stale.\n\nFrom issue 7: https://example.test/issues/7",
         criteria: ["Given a poll, then the list shows it."],

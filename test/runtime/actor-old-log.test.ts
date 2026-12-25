@@ -21,6 +21,8 @@ function forgetActors(s: Scratch): void {
   tamper(stateDbOf(s), [
     "DROP TRIGGER events_no_update",
     "UPDATE events SET body = json_remove(body, '$.payload.actor')",
+    // That version derived no name from the request either (D-task-title-2).
+    "UPDATE events SET body = json_remove(body, '$.payload.name', '$.payload.nameFrom') WHERE type = 'task.created'",
     "UPDATE tasks SET resolved = json_remove(resolved, '$.actor') WHERE resolved IS NOT NULL",
   ]);
 }

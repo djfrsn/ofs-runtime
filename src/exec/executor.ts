@@ -782,6 +782,8 @@ export class Executor {
       ticket?: string;
       /** The task's friendly name; checked against `task-name.ts` before this is called. */
       name?: string;
+      /** Where that name came from; recorded beside it. */
+      nameFrom?: PayloadMap["task.created"]["nameFrom"];
       /**
        * The reasoning level the task asks for, per role (`ofs run --effort`); checked against
        * the rules of `effort.ts` before this is called.
@@ -847,6 +849,7 @@ export class Executor {
       if (options.risk !== undefined) created.risk = options.risk;
       if (options.ticket !== undefined) created.ticket = options.ticket;
       if (options.name !== undefined) created.name = options.name;
+      if (options.nameFrom !== undefined) created.nameFrom = options.nameFrom;
       if (options.effort !== undefined) created.effort = options.effort;
       if (options.criteria !== undefined && options.criteria.length > 0)
         created.criteria = [...options.criteria];

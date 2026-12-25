@@ -26,7 +26,9 @@ const listed = (files: readonly string[]) =>
 
 const short = (commit: string) => commit.slice(0, 12);
 
-const label = ({ name, ticket }: MeetsTask) => name ?? ticket;
+/** The task's ticket key and its name, those it has; empty for a task with neither. */
+const label = ({ name, ticket }: MeetsTask) =>
+  [ticket, name].filter(Boolean).join(" ");
 
 /** What is said of a task in one repository, a line each. */
 function placeLines(
@@ -40,7 +42,7 @@ function placeLines(
   const named = (id: string) => {
     const other = tasks.find((task) => task.id === id);
     const called = other && label(other);
-    return called === undefined ? id : `${id} (${called})`;
+    return called ? `${id} (${called})` : id;
   };
   const at =
     target === undefined ? "" : `${target.branch} (${short(target.commit)})`;

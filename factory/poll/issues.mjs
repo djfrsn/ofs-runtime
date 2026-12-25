@@ -74,6 +74,7 @@ export function itemsOf(issues) {
     const item = {
       key: `issue-${issue.number}`,
       ticket: `I-${issue.number}`,
+      title: issue.title,
       request: parts.join("\n\n"),
     };
     if (criteria.length > 0) item.criteria = criteria;

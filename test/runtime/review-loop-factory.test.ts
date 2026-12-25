@@ -18,7 +18,14 @@ import {
   setupLoop,
   type LoopSetup,
 } from "../helpers/review-loop.js";
-import { cli, gateIdFrom, present, taskIdFrom, useTemp } from "./helpers.js";
+import {
+  cli,
+  gateIdFrom,
+  present,
+  taskIdFrom,
+  useTemp,
+  saysOf,
+} from "./helpers.js";
 
 const temp = useTemp();
 
@@ -62,7 +69,7 @@ describe("examples/review-loop-factory", () => {
       expect(run.out).toContain("node --test greet.test.mjs");
 
       const answered = await cli(["answer", gate, "approve"], s.opts);
-      expect(answered.out, answered.err).toContain(`task ${taskId} completed`);
+      expect(answered.out, answered.err).toMatch(saysOf(taskId, "completed"));
     } finally {
       s.clock.stop();
     }

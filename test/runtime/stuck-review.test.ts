@@ -25,6 +25,7 @@ import {
   taskIdFrom,
   useTemp,
   type CliRun,
+  saysOf,
 } from "./helpers.js";
 
 // The tests run beside each other: most of their time is spent waiting for programs.
@@ -205,7 +206,7 @@ describe("a review that asks again on the same commit", BESIDE, () => {
       "--text",
       text,
     ]);
-    expect(done.out, done.err).toContain(`task ${s.taskId} completed`);
+    expect(done.out, done.err).toMatch(saysOf(s.taskId, "completed"));
     expect(s.prompt("implement", 3)).toContain(text);
     expect(s.entered().slice(TO_THE_GATE.length)).toEqual([
       "implement 3",
@@ -222,7 +223,7 @@ describe("a review that asks again on the same commit", BESIDE, () => {
   ])("`$answer` at the gate goes on to: $after", async ({ answer, after }) => {
     const s = await start(STUCK);
     const done = await s.run(["answer", gateIdFrom(s.first.out), answer]);
-    expect(done.out, done.err).toContain(`task ${s.taskId} completed`);
+    expect(done.out, done.err).toMatch(saysOf(s.taskId, "completed"));
     expect(s.entered()).toEqual([...TO_THE_GATE, ...after]);
   });
 });
@@ -230,7 +231,7 @@ describe("a review that asks again on the same commit", BESIDE, () => {
 describe("a round that is no deadlock", BESIDE, () => {
   it("goes on when nothing changed and the review then approves", async () => {
     const s = await start({ changes: [true, false], approves: [false, true] });
-    expect(s.first.out).toContain(`task ${s.taskId} completed`);
+    expect(s.first.out).toMatch(saysOf(s.taskId, "completed"));
     expect(s.entered()).toEqual([
       "implement 1",
       "review 1",
@@ -246,7 +247,7 @@ describe("a round that is no deadlock", BESIDE, () => {
       changes: [true, true, true],
       approves: [false, false, true],
     });
-    expect(s.first.out).toContain(`task ${s.taskId} completed`);
+    expect(s.first.out).toMatch(saysOf(s.taskId, "completed"));
     expect(s.entered()).toEqual([
       "implement 1",
       "review 1",

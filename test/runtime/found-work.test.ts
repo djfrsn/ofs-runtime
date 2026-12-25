@@ -95,9 +95,11 @@ describe("a failed task whose work is in its target when the runner starts", () 
     await s.start();
     const shown = await s.ofs(["tasks"]);
     expect(shown.out).toMatch(
-      new RegExp(`${cancelled} +cancelled \\(resolved\\)`),
+      new RegExp(`${cancelled}  second +cancelled \\(resolved\\)`),
     );
-    expect(shown.out).toMatch(new RegExp(`${s.taskId} +failed \\(resolved\\)`));
+    expect(shown.out).toMatch(
+      new RegExp(`${s.taskId}  .+  failed \\(resolved\\)`),
+    );
   });
 
   it("is resolved with the commit that held the work, when a later one changed its lines", async () => {

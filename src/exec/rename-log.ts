@@ -1,6 +1,17 @@
-/** The text log's line for a new name of the task. Part of `log.ts`, kept apart so that file stays small. */
+/** What the text log says of a task's name. Part of `log.ts`, kept apart so that file stays small. */
 import { doneByText } from "./answerer.js";
-import type { OfsEvent } from "./events.js";
+import type { OfsEvent, PayloadMap } from "./events.js";
+
+const NAME_FROM = { given: "given", derived: "derived from the request" };
+
+/** The name on the line of a created task, and where it came from; empty when neither is recorded. */
+export const startNameText = ({
+  name,
+  nameFrom,
+}: PayloadMap["task.created"]): string =>
+  name === undefined || nameFrom === undefined
+    ? ""
+    : ` (name ${JSON.stringify(name)}, ${NAME_FROM[nameFrom]})`;
 
 export function describeRenameEvent(e: OfsEvent): string | undefined {
   if (e.type !== "task.renamed") return undefined;

@@ -16,6 +16,7 @@ import {
   makeRepo,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "../runtime/helpers.js";
 import { gitIn } from "./helpers.js";
 
@@ -122,7 +123,7 @@ describe("ofs evidence", () => {
     );
     expect(answered.out).toContain("proof c1 (test): passed");
     expect(answered.out).toContain("proof c2 (command): passed");
-    expect(answered.out).toContain(`task ${taskId} completed`);
+    expect(answered.out).toMatch(saysOf(taskId, "completed"));
 
     const sheet = await cli(["evidence", taskId, "--no-open"], { home });
     expect(sheet.code).toBe(0);

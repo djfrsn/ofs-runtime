@@ -29,6 +29,7 @@ import {
   taskIdFrom,
   useTemp,
   type CliRun,
+  saysOf,
 } from "./helpers.js";
 
 // The tests run beside each other: most of their time is spent waiting for programs.
@@ -262,7 +263,7 @@ describe("the description of a delivered pull request", BESIDE, () => {
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
     // The confirmation names the task's ticket key beside its id (decision 403).
-    expect(run.out).toContain(`task ${taskId} (ticket OFS-13) completed`);
+    expect(run.out).toMatch(saysOf(taskId, "(ticket OFS-13) completed"));
     const body = bodyOf(s.gh);
     expect(headings(body)).toEqual([
       "## Summary",
@@ -367,7 +368,7 @@ describe("an output the runtime does not accept", BESIDE, () => {
     const { s, run } = await refusedTwice();
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     const events = logOf(s.home, s.factory, taskId);
     const failed = present(
       events.find((e) => e.type === "deliver.failed"),
@@ -400,7 +401,7 @@ describe("an output the runtime does not accept", BESIDE, () => {
     const run = await cli(["run", "Add a greeting."], s.opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     const rejected = logOf(s.home, s.factory, taskId).filter(
       (e) => e.type === "output.rejected",
     );
