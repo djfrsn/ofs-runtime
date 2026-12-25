@@ -57,6 +57,7 @@ export const SECTIONS: DrawnSection[] = [
       `${of}, disabled`,
       `${of}, error`,
       `${of}, long text`,
+      `${of}, keeps its draft`,
     ]),
   },
   {
@@ -444,6 +445,7 @@ export const SECTIONS: DrawnSection[] = [
     states: [
       ...touched("box"),
       "box, empty",
+      "box, keeps its draft",
       "box, with what is not built drawn off",
       "box, with files",
       "box, long text",

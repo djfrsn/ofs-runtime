@@ -4,7 +4,8 @@
  * the app has an address for (its own list of pages) and every one the sidebar leads to is loaded
  * fresh, of every factory of the fixture home, and so is a task in each state and a worker: a page
  * that is added is in that list, so it is in this test without a line here. The focus is nowhere, or in the page area, which draws no ring for it; it is never put on
- * a control, least of all one that is off.
+ * a control, least of all one that is off. New task alone, which is there to be typed in, puts it in
+ * its request, whose box draws a line and no ring (D-drafts-4).
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -22,7 +23,7 @@ const READ = `(() => {
     .filter((one) => getComputedStyle(one).outlineStyle !== "none")
     .map((one) => one.tagName.toLowerCase() + "." + one.className + " " + (one.textContent ?? "").slice(0, 40));
   return {
-    focus: at === null || at === document.body ? "nowhere" : at.id === "page" ? "page area" : at.outerHTML.slice(0, 120),
+    focus: at === null || at === document.body ? "nowhere" : at.id === "page" ? "page area" : at.matches(".kit-request-text") ? "request" : at.outerHTML.slice(0, 120),
     ringed,
   };
 })()`;
@@ -79,7 +80,7 @@ async function tabStops(page: Page, presses: number): Promise<string[]> {
 }
 
 describe("a page that was just loaded", () => {
-  it("draws no focus ring and has put the focus on no control, whichever page it is", async () => {
+  it("draws no focus ring and has put the focus on no control but the request of New task, whichever page it is", async () => {
     const { home, base } = served();
     const port = Number(new URL(base).port);
     const addresses = new Set<string>(["/"]);
@@ -123,10 +124,10 @@ describe("a page that was just loaded", () => {
         await page.goto(base + address);
         await drawn(page);
         const read = await page.evaluate<Read>(READ);
-        if (
-          read.ringed.length > 0 ||
-          !["nowhere", "page area"].includes(read.focus)
-        )
+        const at = address.endsWith("/new-task")
+          ? ["request"]
+          : ["nowhere", "page area"];
+        if (read.ringed.length > 0 || !at.includes(read.focus))
           found[address] = read;
       }
     });

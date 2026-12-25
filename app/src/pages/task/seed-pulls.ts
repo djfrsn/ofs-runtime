@@ -80,8 +80,10 @@ const answered = (
   ...(againMs !== undefined && { againMs }),
 });
 
-const SOON = 10_000;
+const SOON = 12_000;
 const SELDOM = 60_000;
+/** While the forge is being asked. */
+const ASKING = 250;
 
 /** As the design has it: two passed, one under way. */
 export const SOME_PASSED = answered(
@@ -216,6 +218,24 @@ export const PULL_STATES: readonly (readonly [string, PageState])[] = [
       },
       SOON,
     ),
+  ),
+  one(
+    "checks-kept",
+    "Checks: read some minutes ago, and being read again",
+    answered(
+      {
+        reading: reading(
+          [check("test", "running", "Run the tests", [434, 0]), BUILD, LINT],
+          { readAt: secondsAgo(300) },
+        ),
+      },
+      ASKING,
+    ),
+  ),
+  one(
+    "pull-logged",
+    "A landed change before the forge has answered",
+    answered({ landed: { commit: LANDED } }, ASKING),
   ),
   one(
     "checks-many",

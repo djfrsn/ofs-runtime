@@ -172,7 +172,7 @@ They take plain data, and each stands on the window or on a card.
 | `Banner` | What stops the thing a card is of, with the way to where it is put right. `fix` for something of this machine, `fail` for something that is wrong. One that leads on as a whole ends with an arrow in a place a hand can press, and is higher for it; one with a link at its end is as high as its line | For news (`Toast`), or for a fault of the control room (`ErrorNotice`) |
 | `Disclosure` | A row that opens in place to say more, for what few readers need, in a dashed outline, with a note at its end | For what a person must know, or for a choice |
 | `Timeline` | What happened, oldest first, each row with its time and its state's word; a row from a plugin names it. A long list scrolls in place, and a row that arrives is added at the end | For things that are compared or sorted: a `Table` |
-| `Record` | The page of one thing that has a history (a task): `RecordHead` (the way back, the name, its state and how it began), `RequestBubble` (`RequestCard` for what an automation asked), `PlainPill` (a state with an edge and no fill), `NothingYet`, `QuietLine` and `Strip` (before anything happened), `SideCard` with `SideTabs`, `FactRows` and `PathList` (each step a dot in its state), `Notice` (what stopped it, over both columns, with what can be done) and `OverCard` (a form that opens under the notice). Two columns, which become one where there is no room | For a list of things: a `Table` or a `LinkList`. For a few facts in a card of another page: `KeyValue` |
+| `Record` | The page of one thing that has a history (a task): `RecordHead` (the way back, the name with the pencil that changes it in its place (`RecordName`), its state and how it began), `RequestBubble` (`RequestCard` for what an automation asked), `PlainPill` (a state with an edge and no fill), `NothingYet`, `QuietLine` and `Strip` (before anything happened), `SideCard` with `SideTabs`, `FactRows` and `PathList` (each step a dot in its state), `Notice` (what stopped it, over both columns, with what can be done) and `OverCard` (a form that opens under the notice). Two columns, which become one where there is no room | For a list of things: a `Table` or a `LinkList`. For a few facts in a card of another page: `KeyValue` |
 | `StageList` | What happened to a record, stage by stage: `WorkedFor`, `StageRow` (a tile with the icon and the hue of the stage's kind, the name, what became of it), `StageWorkers` with a `WorkerLine` or the `AttemptLine`s of the visit, `SettledLine` (what a person settled afterwards), `StartingLine` and `StartingCard` (before the first stage), `GateLine` (a gate that was answered), `EventLine` (what belongs to no stage; one from a plugin names it), `StageStrip` (the one line over a completed record). The lines that will open a stage are switched off | For events with their times, oldest first: a `Timeline` |
 | `GateCard` | A gate that waits, among what happened: its name, the stage it follows, how long it has waited; `GateText`, `GateOutput` (what the stage gave, as written) and `AnswerCards` (one card for each answer), `GateActions` (the row at the form's end) over a quiet `Command` and a `LockedNote`. `HoldCard` is what holds a record. | For a form that is sent: the controls. The control room sends none |
 | `Chart` | How numbers relate: bars, stacked bars, a line over time, a distribution. It always has a sentence and a table with the same numbers. At most five series are drawn; the table has all of them | For one or two numbers (`Stat`), or where the exact value matters more than the course (`Table`) |
@@ -264,6 +264,8 @@ Rules they share:
 - **A pressed control answers in the same frame**: its look has no transition while it is pressed.
 - **A field answers a pointer with its edge**, `line-strong`, and keeps its fill: a grey fill means
   disabled. A button answers with its fill.
+- **What a person typed outlives a reload**: a text input for words that take a while to write has `keep`,
+  which names its draft ([a field that keeps its draft](../ui/new-task.md#a-field-that-keeps-its-draft)).
 - **A run's word is in ink** and its colour is on the mark beside it: the colour is too light to be
   read as text.
 - **What can be pressed has the pointer of a hand**; a control that is off keeps the arrow.
@@ -352,14 +354,15 @@ which knows the addresses of the API it reads; a page has its own reads, built o
 things are asked for elsewhere: the live stream, opened in `main.tsx`, and the colours of a theme, read in
 `theme/theme.ts`. A query names in `meta.follows` the changes that make it stale, each a factory and a
 kind. A message of the live stream marks `tasks`, `task:<id>`, `gates`, `proposals` or `polls`
-(`live.ts`), and a new connection or a factory that became readable marks everything (`stale.ts`). A
+(`live.ts`), and a connection that came back or a factory that became readable marks everything (`stale.ts`).
+The first reads of a page wait for the stream to begin, so they are made once (`firstReads`). A
 query may also follow `plugin:<id>`, but no message names a plugin yet, so only what marks everything
 refreshes it. No event tells that a runner died or a proposal was made, so the runner is also asked
 for every 30 seconds and the proposals every minute. The frame's own reads are `/api/frame` (the
-version, who is here, the tasks that changed last) and `/api/frame/factories` (the branch and the
-state of each factory). Both are asked for only once the overview has answered. The second loads
-every factory's files, so it is asked for again only when the stream connects or a factory becomes
-readable, and otherwise every five minutes.
+version, who is here, the tasks that changed last), `/api/frame/proposals` (how many proposals of
+the factory await an answer) and `/api/frame/factories` (the branch and the state of each factory).
+All are asked for only once the overview has answered. The last loads every factory's files, so it
+is asked for again only when the stream connects again or a factory becomes readable, and otherwise every five minutes.
 
 ### A window of a phone
 

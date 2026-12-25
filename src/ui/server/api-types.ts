@@ -1806,3 +1806,9 @@ export interface FrameFactoriesResponse {
   now: string;
   factories: FrameFactoryView[];
 }
+
+/** `GET /api/frame/proposals?factory=<id>`: how many proposals of a factory await an answer. */
+export interface FrameProposalsResponse {
+  now: string;
+  open: number;
+}

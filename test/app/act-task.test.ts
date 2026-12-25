@@ -1,11 +1,12 @@
 /**
  * A person's commands for a task, given from the control room (docs/ui.md, "Acting from the page"):
- * `POST /api/act/task/<cancel | retry | resolve | accept>` writes what the command writes, as
+ * `POST /api/act/task/<cancel | retry | resolve | accept | rename>` writes what the command writes, as
  * whoever started the server, and is refused where the command line would refuse the same process.
  */
 import { describe, expect, it } from "vitest";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
 import {
   ACT_TOKEN_HEADER,
   Acted,
@@ -267,6 +268,8 @@ describe("accepting a change of the factory, and what every command is held to",
         reason: expect.stringContaining("no rule of delegate"),
       })),
       accept: { may: true },
+      // A rename needs no rule: whoever may start a task may rename one.
+      rename: { may: true },
     });
     await taken(agent, "accept", { task: d.taskId });
     expect(await eventsOf(d, "factory.accepted")).toEqual([
@@ -277,6 +280,88 @@ describe("accepting a change of the factory, and what every command is held to",
         actor: { kind: "delegate", name: "foreman-bot", via: "control-room" },
       }),
     ]);
+  });
+});
+
+/** The name the page of the task and the list of tasks give. */
+const nameOf = async (r: Room, s: Scratch) => {
+  const page = await r.get(`/api/task/${s.taskId}`);
+  const list = await r.get("/api/tasks");
+  const Named = z.looseObject({ name: z.string().optional() });
+  const { task: one } = z
+    .looseObject({ task: Named })
+    .parse(JSON.parse(page.body));
+  const [row] = z
+    .looseObject({ tasks: z.array(Named) })
+    .parse(JSON.parse(list.body)).tasks;
+  return [one.name, row?.name];
+};
+
+describe("a new name, from the page", () => {
+  it.each(["gate", "failed"] as const)(
+    "is recorded once for a task that is at %s, given by its reads at once, and taken away by an empty one",
+    async (how) => {
+      const s = await task(`rename-${how}`, how);
+      const r = await room(s.home);
+      expect(await nameOf(r, s)).toEqual([undefined, undefined]);
+      const before = (await logOf(s.home, s.taskId)).length;
+      const done = await taken(r, "rename", {
+        task: s.taskId,
+        name: " Fix login ",
+      });
+      expect(done.task.id).toBe(s.taskId);
+      expect(await nameOf(r, s)).toEqual(["Fix login", "Fix login"]);
+      await taken(r, "rename", { task: s.taskId, name: "" });
+      expect(await nameOf(r, s)).toEqual([undefined, undefined]);
+      expect(await eventsOf(s, "task.renamed")).toEqual([
+        { ...FROM_THE_PAGE, name: "Fix login" },
+        FROM_THE_PAGE,
+      ]);
+      expect(await logOf(s.home, s.taskId)).toHaveLength(before + 2);
+    },
+  );
+
+  it("is refused by the rule of a name at the start, in its words, with the command that does the same", async () => {
+    const s = await task("rename-refused", "gate");
+    const r = await room(s.home);
+    const long = await give(r, "rename", {
+      task: s.taskId,
+      name: "x".repeat(101),
+    });
+    expect(long.status).toBe(422);
+    expect(refusal(long)).toEqual({
+      error: "a name is at most 100 characters, and this one has 101",
+      command: `ofs rename ${s.taskId} ${"x".repeat(101)}`,
+    });
+    const dash = await give(r, "rename", { task: "t-none", name: "-x y" });
+    expect(dash.status).toBe(404);
+    expect(refusal(dash).command).toBe("ofs rename t-none -- '-x y'");
+    expect(await eventsOf(s, "task.renamed")).toEqual([]);
+  });
+
+  it("is an agent's to give where it may start a task, and nobody's on a server that only reads", async () => {
+    const s = await task("rename-agent", "gate");
+    const agent = await room(s.home, { CLAUDECODE: "1", OFS_ACTOR: "" });
+    const rights = await rightsOf(agent, s.taskId);
+    expect([rights.rename.may, rights.cancel.may]).toEqual([true, false]);
+    await taken(agent, "rename", { task: s.taskId, name: "Fix login" });
+    expect(await eventsOf(s, "task.renamed")).toEqual([
+      expect.objectContaining({
+        name: "Fix login",
+        by: "agent",
+        actor: expect.objectContaining({ kind: "agent", via: "control-room" }),
+      }),
+    ]);
+    const readOnly = await room(s.home, PERSON, { readOnly: true });
+    expect((await rightsOf(readOnly, s.taskId)).rename.may).toBe(false);
+    const sent = await give(
+      readOnly,
+      "rename",
+      { task: s.taskId, name: "x" },
+      "x",
+    );
+    expect(sent.status).toBe(403);
+    expect(await eventsOf(s, "task.renamed")).toHaveLength(1);
   });
 });
 

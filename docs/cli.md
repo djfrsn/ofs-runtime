@@ -1829,6 +1829,31 @@ task t-k3m9qa in web-factory is cancelled
   finally note-the-end: printf '%s %s\n' "$OFS_TASK_ID" "$OFS_TASK_STATUS" >> ended.log
 ```
 
+### `ofs rename <task> "<name>"`
+
+Changes a task's friendly name, the label `ofs run --name` gives. It works for a task in any
+state, one that ended included. An empty name takes the name away, and the task is shown by its
+ticket or its request again.
+
+```console
+$ ofs rename t-k3m9qa "Fix the sign-in"
+task t-k3m9qa "Fix the sign-in" in web-factory has its new name
+$ ofs rename t-k3m9qa ""
+task t-k3m9qa in web-factory has no name any more
+```
+
+- `<task>` is a task id, or a ticket key of the factory the current directory chooses.
+- The name is held to what `--name` is held to at the start: one line of at most 100 characters.
+  Any other is refused with exit code 2, and nothing is recorded. Put `--` before a name that
+  begins with a dash.
+- **Anyone who may start a task may rename one**, a person or an agent. There is no `--as` and no
+  setting for it. The log says who did it (`task.renamed`, [`events.md`](events.md)).
+- The task's ticket, its branch and its work do not change.
+- Given the name the task already has, it says so and records nothing.
+
+The page of a task has the same command behind the pencil beside its name, and the MCP server as
+`rename_task` ([`mcp.md`](mcp.md)).
+
 ### `ofs retry <task> [--note "..."] [--as <delegate>] [--no-run] [--json]`
 
 Makes a failed or cancelled task runnable again from the step it ended at, then continues it here unless
@@ -1934,7 +1959,7 @@ the state and the log of each task are kept (ofs show, ofs log)
 ### `ofs mcp`
 
 The MCP server over stdio, for the user's own coding agent (see [`mcp.md`](mcp.md)). Its tools
-start tasks and read factories, tasks, gates and logs; none answers a gate, cancels or retries a
+start tasks, rename them, and read factories, tasks, gates and logs; none answers a gate, cancels or retries a
 task, registers a factory or changes this config. Stdout carries protocol messages only; logs go
 to stderr. It exits when the client closes its stdin.
 

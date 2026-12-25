@@ -340,15 +340,20 @@ describe.each(["light", "dark"] as const)("opened in place (%s)", (scheme) => {
         expect(await command.innerText()).toBe("ofs answer g-ship1 approve");
         await page.getByRole("radio", { name: "reject" }).check();
         expect(await command.innerText()).toBe("ofs answer g-ship1 reject");
-        // By keyboard: from the way back, the next stop is the button that will rename the task.
+        // By keyboard: from the way back, the next stop is the pencil, which has the command here.
         await page.locator(".ofs-record-page-back").focus();
         await page.keyboard.press("Tab");
-        await page.getByRole("tooltip", { name: "Not built yet" }).waitFor();
+        await page.keyboard.press("Enter");
+        const rename = page.getByRole("dialog", { name: "Rename the task" });
+        await rename.getByText("ofs rename t-wait1 '…'").waitFor();
+        await page.keyboard.press("Escape");
+        await rename.waitFor({ state: "detached" });
         // Every control that is off is in the focus order, says that it is off, and is no link.
         const off = await page.evaluate<number>(
           "document.querySelectorAll('main button[aria-disabled=\"true\"]').length",
         );
-        expect(off).toBeGreaterThan(7);
+        // The pencil is no longer one of them.
+        expect(off).toBeGreaterThan(6);
       },
       { colorScheme: scheme },
     );
@@ -404,7 +409,7 @@ describe("over the fixture home", () => {
     const id = taskId(served(), "waiting");
     await on(`/${factory("storefront")}/tasks/${id}`, async (page) => {
       await page.setViewportSize({ width: 1332, height: 1600 });
-      // Live, the frame says nothing of its stream: the page is read again once the stream answers.
+      // Live, the frame says nothing of its stream.
       const stream = page.waitForResponse((answer) =>
         answer.url().endsWith("/api/live"),
       );

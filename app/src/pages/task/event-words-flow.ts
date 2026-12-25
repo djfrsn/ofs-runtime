@@ -56,6 +56,10 @@ export const SAYS_FLOW = {
     plain("play", "Task retried", ...quiet(who(p), str(p["note"]))),
   "task.resolved": (p) =>
     plain("check", "Task marked resolved", ...quiet(who(p), str(p["note"]))),
+  "task.renamed": (p) =>
+    str(p["name"]) === undefined
+      ? plain("edit", "The task's name was taken away", ...quiet(who(p)))
+      : plain("edit", "Task renamed: ", str(p["name"]) ?? "", ...quiet(who(p))),
   "task.near_match": (p) => {
     const refused = p["kind"] === "refused";
     return plain(

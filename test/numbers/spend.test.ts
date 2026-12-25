@@ -74,6 +74,16 @@ describe("foldTaskSpend", () => {
     });
   });
 
+  it("has the newest name of a renamed task, and none once it was taken away", () => {
+    const created = event("task.created", at(3), { request: "r", name: "old" });
+    const renamed = event("task.renamed", at(4), { name: "new" });
+    const taken = event("task.renamed", at(5), {});
+    expect(task("t", [created, renamed]).spend.name).toBe("new");
+    expect(task("t", [created, renamed, taken]).spend).not.toHaveProperty(
+      "name",
+    );
+  });
+
   it("counts a merge only where an accepted output says so", () => {
     const merged = task("t", [
       event("output.accepted", at(3), { outputs: { result: "queued" } }),
@@ -124,6 +134,7 @@ describe("foldTaskSpend", () => {
   it("reads only the events it names, and each number has a definition", () => {
     expect(SPEND_EVENT_TYPES).toEqual([
       "task.created",
+      "task.renamed",
       "session.configured",
       "session.started",
       "session.resumed",

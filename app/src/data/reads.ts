@@ -39,9 +39,7 @@ const Overview = z.object({
 export type OverviewData = z.infer<typeof Overview>;
 export type OpenGate = z.infer<typeof Gate>;
 
-const Improvement = z.object({
-  proposals: z.array(z.object({ state: z.string() })),
-});
+const Proposals = z.object({ open: z.number() });
 
 const TaskOwner = z.object({
   task: z.object({ factory: Factory }),
@@ -112,9 +110,8 @@ export const proposalsQuery = (ask: Ask, factory: string) =>
   queryOptions({
     queryKey: ["proposals", factory],
     queryFn: async () => {
-      const path = `/api/improve?factory=${encodeURIComponent(factory)}`;
-      const { proposals } = await read(ask, path, Improvement);
-      return proposals.filter(({ state }) => state === "open").length;
+      const path = `/api/frame/proposals?factory=${encodeURIComponent(factory)}`;
+      return (await read(ask, path, Proposals)).open;
     },
     meta: { follows: [{ factory, kind: "proposals" }] },
     refetchInterval: PROPOSALS_MS,

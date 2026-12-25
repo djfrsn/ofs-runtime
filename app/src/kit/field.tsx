@@ -1,5 +1,6 @@
 /** A line of text a person types, and several lines, each with its label, hint and error. */
-import { type ComponentPropsWithRef, type ReactNode, useId } from "react";
+import { type ComponentPropsWithoutRef, type ReactNode, useId } from "react";
+import { useDraft } from "./draft.ts";
 import "./field.css";
 
 export interface FieldText {
@@ -57,16 +58,35 @@ function Frame(props: {
   );
 }
 
-type InputProps = Omit<ComponentPropsWithRef<"input">, "className" | "id">;
+type InputProps = Omit<
+  ComponentPropsWithoutRef<"input">,
+  "className" | "id" | "type"
+>;
 
-export function TextField(props: FieldText & InputProps) {
-  const { label, hint, error, ...rest } = props;
+/**
+ * `keep` names the draft of the field: what is typed is kept in this browser under that name until
+ * it is sent (`clearDraft`). A field of another type than text, a password above all, cannot have it.
+ */
+type Kept =
+  | {
+      readonly keep?: string | undefined;
+      readonly type?: "text" | "search" | "url" | "tel";
+    }
+  | {
+      readonly keep?: undefined;
+      readonly type?: ComponentPropsWithoutRef<"input">["type"];
+    };
+
+export function TextField(props: FieldText & InputProps & Kept) {
+  const { label, hint, error, keep, onChange, ...rest } = props;
   const id = useId();
+  const draft = useDraft<HTMLInputElement>(keep, onChange);
   return (
     <Frame id={id} text={{ label, hint, error }}>
       <input
         type="text"
         {...rest}
+        {...draft}
         {...describedBy(`${id}-note`, { hint, error })}
         id={id}
         className="kit-input"
@@ -75,15 +95,23 @@ export function TextField(props: FieldText & InputProps) {
   );
 }
 
-type AreaProps = Omit<ComponentPropsWithRef<"textarea">, "className" | "id">;
+type AreaProps = Omit<
+  ComponentPropsWithoutRef<"textarea">,
+  "className" | "id"
+> & {
+  /** Names its draft, as `keep` of a `TextField` does. */
+  readonly keep?: string | undefined;
+};
 
 export function TextArea(props: FieldText & AreaProps) {
-  const { label, hint, error, ...rest } = props;
+  const { label, hint, error, keep, onChange, ...rest } = props;
   const id = useId();
+  const draft = useDraft<HTMLTextAreaElement>(keep, onChange);
   return (
     <Frame id={id} text={{ label, hint, error }}>
       <textarea
         {...rest}
+        {...draft}
         {...describedBy(`${id}-note`, { hint, error })}
         id={id}
         className="kit-input"

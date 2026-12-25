@@ -130,6 +130,7 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
         ["list_tasks", { status: "waiting_gate", choice: "approve" }],
         ["list_gates", { gate: gate.gateId, answer: "approve" }],
         ["get_task_log", { task: taskId, answer: "approve" }],
+        ["rename_task", { task: taskId, name: "approve", choice: "approve" }],
         [
           "start_task",
           {

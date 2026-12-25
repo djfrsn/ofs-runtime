@@ -22,7 +22,7 @@ import type { TurnTime } from "../model/agent-time.js";
 import { turnTimeOf } from "./agent-time.js";
 import { CORRECTION_TYPE, correctionOf } from "./corrections.js";
 import type { NumbersEvent } from "./facts.js";
-import { fieldsOf, finiteOf, numberOf, textOf } from "./payload.js";
+import { fieldsOf, finiteOf, numberOf, takeName, textOf } from "./payload.js";
 import {
   emptySendBacks,
   foldSendBack,
@@ -33,6 +33,7 @@ import {
 /** Event types `foldTaskSpend` reads. Readers may fetch only these. */
 export const SPEND_EVENT_TYPES: readonly string[] = [
   "task.created",
+  "task.renamed",
   "session.configured",
   "session.started",
   "session.resumed",
@@ -84,6 +85,7 @@ export interface TaskSpend {
   taskId: string;
   /** The first line of the request, at most 200 characters. */
   title?: string;
+  /** The newest: `ofs run --name`, or `ofs rename` after it. */
   name?: string;
   ticket?: string;
   /** The automation whose poll trigger started the task; absent for a task somebody started. */
@@ -120,8 +122,7 @@ function foldCreated(task: TaskSpend, event: NumbersEvent): void {
   const payload = fieldsOf(event.payload);
   const request = textOf(payload["request"]);
   if (request !== undefined) task.title = titleOf(request);
-  const name = textOf(payload["name"]);
-  if (name !== undefined) task.name = name;
+  takeName(task, payload);
   const ticket = textOf(payload["ticket"]);
   if (ticket !== undefined) task.ticket = ticket;
   const automation = textOf(fieldsOf(payload["trigger"])["automation"]);
@@ -210,6 +211,9 @@ export function foldTaskSpend(task: TaskSpend, event: NumbersEvent): TaskSpend {
   switch (event.type) {
     case "task.created":
       foldCreated(task, event);
+      break;
+    case "task.renamed":
+      takeName(task, event.payload);
       break;
     case "turn.completed":
       foldTurn(task, event);

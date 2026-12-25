@@ -197,12 +197,21 @@ it (404 or 409), which is a toast over the task as it now is. What was written i
 **Cancel task** or **Retry from** is still there when it is opened again after **Not now**, or after
 a command that was refused or could not be sent. The page of another task starts without it.
 
+**The name of the task** is changed where it stands. The pencil after it opens the name for
+writing: **Enter** saves it (`ofs rename <task> "<name>"`), **Escape** leaves it as it was, and an
+empty name takes it away, so the task is called by its ticket or its request again, which the empty
+field shows. Once the server has taken it, the title, the way to the task in the top bar, the sidebar
+and the list of tasks have the new name with no reload. A name the server refuses (more than 100
+characters) stays in the field with the reason under it. Whoever may start a task from this control
+room may rename one, in any state of the task, and no rule of a delegate is needed; for a session
+that may not, the pencil opens the command to copy, with the reason. The ticket does not change: it
+names the branch.
+
 What the design has and the control room cannot do yet is drawn where it belongs, switched off, with
 the tooltip "Not built yet":
 
 | Control | Where | What it will do |
 | --- | --- | --- |
-| The pencil | After the task's name | Rename the task |
 | A screenshot of a task that has no evidence sheet | The group **Screenshots** of the tab **Artifacts**, the first tab of the card of facts | Open the picture. Where the task has an evidence sheet, the picture leads to [the sheet that holds it](#the-review-the-evidence-sheet-and-the-screenshots) |
 | The mark before a changed file | The view of the [files a task changed](#the-commits-and-the-changed-files) | Open the lines of that file |
 | **Open full output** | A gate that waits | All of what the stage gave the gate |
@@ -417,6 +426,11 @@ the screenshot has no picture and no "Matches"; the flag says the file and the b
 how long after the proof it changed.
 
 ## The documents
+
+The card beside the task has two tabs, **Artifacts** and **Metadata**, and the address says which is
+open: `?side=artifacts` or `?side=metadata`, beside `?view=`. The tab a view opens with adds nothing:
+Metadata, and Artifacts for what is opened from its list. So a reload, the way back and a copied
+address keep the tab.
 
 The documents of a task are a group of the tab **Artifacts** beside it, under its pull request
 (`documents` of the task's answer). Each is a line: its name (an HTML page's title), what it is, and
@@ -685,6 +699,12 @@ here or a delegate is at it, and **Go to the question**, which opens the timelin
 open gate into view and puts the focus in its form. The box keeps its size, its place and the words
 typed in it, and cannot be reached until the gate is answered. A task that is held has no such layer. `ofs say`
 takes a message at a gate as before; on the page, the note of the question is the place for words.
+
+Words that were not sent are kept in the browser, for this task and this worker, and are there after a
+reload ([a field that keeps its draft](new-task.md#a-field-that-keeps-its-draft)). When the task goes on
+to another worker while they stand in the box they stay in it, for that worker. The same holds, each
+for its task or its gate, for the note of a gate's answer, the reason of a cancel, and the note of a retry
+and of **Mark resolved**; each goes when the server has taken what it was for.
 
 No message interrupts a turn, and the line at the foot of the box says when one reaches the worker:
 with its next prompt, after a turn under way; if the task gives it one, where the task waits at a

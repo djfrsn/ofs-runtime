@@ -102,14 +102,6 @@ describe("over the fixture home", () => {
       },
       {
         before: async (page) => {
-          // The stream's first word has everything read again (data/live.ts): with a stream that
-          // says nothing, what is asked is what the page itself asks.
-          await page.route("**/api/live", (route) =>
-            route.fulfill({
-              contentType: "text/event-stream",
-              body: ": quiet\n\n",
-            }),
-          );
           page.on("request", (request) => {
             const { pathname, search } = new URL(request.url());
             if (pathname === "/api/inbox") asked.push(pathname + search);

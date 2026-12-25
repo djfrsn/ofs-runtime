@@ -13,10 +13,12 @@ import {
   sendAnswer,
   sessionQuery,
 } from "../../data/acts.ts";
+import { clearDraft } from "../../kit/draft.ts";
 import { useToast } from "../../kit/toast.tsx";
 import { useServices } from "../../shell/services.ts";
 import type { OpenGateData, TaskData } from "./reads.ts";
 import { START_COMMAND } from "./commands.ts";
+import { gateDraft } from "./drafts.ts";
 
 export interface GateAnswer {
   /** Undefined until the server has said what the session may do here. */
@@ -40,6 +42,7 @@ export function useGateAnswer(gate: OpenGateData, task: TaskData): GateAnswer {
   const answer = useMutation({
     mutationFn: (body: AnswerBody) => sendAnswer({ ask, send, client }, body),
     onSuccess: ({ runnerAlive }) => {
+      clearDraft(gateDraft(factory, gate.id));
       if (!runnerAlive)
         toast({
           state: "warn",

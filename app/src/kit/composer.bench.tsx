@@ -29,14 +29,16 @@ const box = (
     readonly value?: string;
     readonly marks?: readonly string[];
     readonly off?: boolean;
+    readonly keep?: string;
   } = {},
 ) => {
-  const { value = "", marks = [], off = false } = other;
+  const { value = "", marks = [], off = false, keep } = other;
   return (
     <Composer
       label="Request"
       placeholder="Describe your idea"
       defaultValue={value}
+      keep={keep}
       marks={
         marks.length > 0 &&
         marks.map((text) => (
@@ -57,6 +59,10 @@ const box = (
 const COMPOSER_STATES: readonly BenchState[] = [
   ...touched("box", () => box({ value: "Add a gift message to the order" })),
   { name: "box, empty", draw: () => box() },
+  {
+    name: "box, keeps its draft",
+    draw: (surface) => box({ keep: `workbench:box:${surface}` }),
+  },
   {
     name: "box, with what is not built drawn off",
     draw: () => box({ off: true }),

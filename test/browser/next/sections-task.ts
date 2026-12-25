@@ -18,6 +18,9 @@ const RECORD_SECTIONS: DrawnSection[] = [
     surfaces: PAPER,
     states: [
       "head",
+      "head, renaming",
+      "head, renaming: saving",
+      "head, renaming: refused",
       "head, with an act",
       "head, long text",
       "request",
@@ -82,6 +85,8 @@ const TASK_SECTION: DrawnSection = {
     "Running",
     "Running: a person may cancel",
     "Running: a delegate may cancel and write",
+    "Running: a person renames it",
+    "Running: a name the server refuses",
     "Running on, after a gate",
     "Queued: the runner is offline",
     "Starting: no stage has begun",
