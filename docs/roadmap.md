@@ -58,9 +58,7 @@ other items are taken from the document named. "The first record" is the record 
   (decision 48; the README says "flagged", which is true). A reviewer runs in the author's worktree
   (`src/exec/executor.ts`, the turn's `cwd`); whether it can read the author's own agent transcript
   files was not checked. The risk tests do not cover a model tier below a declared tier
-  (`test/review/risk.test.ts`): the code was not seen to be wrong there, only untested. A malformed
-  `%` in a blob address gives 500 (`src/ui/server/api/blobs.ts`, `decodeURIComponent`). Source:
-  code.
+  (`test/review/risk.test.ts`): the code was not seen to be wrong there, only untested. Source: code.
 - **E9. Permissions depend on the agent asking.** Codex and OpenCode sent no permission request in
   any run, so only their own sandbox limited them. The `codex` preset now says so
   (`permissionRequests: false`), so `ofs validate` and `ofs doctor` warn with

@@ -142,6 +142,12 @@ describe("the card of the pull request", () => {
       await settled(page);
       expect(await words.innerText()).toContain("<script>alert(1)</script>");
       expect(await words.locator("script").count()).toBe(0);
+      // Markdown is drawn as elements, and a link of it opens apart.
+      expect(await words.locator("strong").textContent()).toBe("night");
+      expect(await words.getByRole("listitem").count()).toBe(2);
+      const link = words.getByRole("link");
+      expect(await link.getAttribute("rel")).toBe("noopener noreferrer");
+      expect(await link.getAttribute("target")).toBe("_blank");
       expect(await axeFinds(page)).toEqual([]);
       expect(await wider(page)).toEqual([]);
       await page.keyboard.press("Enter");

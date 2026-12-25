@@ -1,6 +1,6 @@
 /**
  * What a factory's automations start by themselves, as a person reads them (`ofs triggers`, the
- * control room's `/api/factory/<id>/triggers`; docs/execution.md, "Poll triggers" and "Schedules
+ * control room's `/api/factory/<id>/automations`; docs/execution.md, "Poll triggers" and "Schedules
  * that start a task"): what each one is, the last time it ran and when it is next due. It reads
  * only: the factory's files offline, as the map reads them (a branch from the commit last fetched,
  * never fetched or copied here), and its state store opened read-only through `ReadHome`. It never

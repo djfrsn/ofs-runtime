@@ -62,21 +62,6 @@ export const SECTIONS: DrawnSection[] = [
     ]),
   },
   {
-    id: "select",
-    surfaces: PAPER,
-    once: "open",
-    states: [
-      "open",
-      ...touched("select"),
-      "nothing chosen",
-      "disabled",
-      "error",
-      "long text",
-      "empty",
-    ],
-    late: { part: "[role=option]", count: 4 },
-  },
-  {
     id: "choice",
     surfaces: EVERY,
     states: [
@@ -208,12 +193,6 @@ export const SECTIONS: DrawnSection[] = [
     id: "menu",
     surfaces: ["window", "sidebar"],
     states: ["few", "many", "long text"],
-  },
-  {
-    id: "command-list",
-    surfaces: ["window"],
-    states: ["closed", "open, long text", "open, nothing found"],
-    late: { part: ".kit-command-list", count: 2 },
   },
   {
     id: "card",

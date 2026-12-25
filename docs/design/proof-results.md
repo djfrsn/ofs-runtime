@@ -2,8 +2,9 @@
 
 What slice 0 of [the plan of the rebuild](../history/ui-transition.md) found: which libraries run under the control room's
 Content-Security-Policy, what each needed for that, what the new server costs in memory, and how
-large the built page is. The proof page is now at `/workbench/proof` of `ofs ui`; its tests
-are in `test/browser/next/proof.test.ts`. In the tables `ofs ui --next` is what `ofs ui` starts now,
+large the built page is. The proof page was removed once the pages of the control room used the
+libraries themselves, and with it cmdk and Base UI's select, which no page uses (decision
+`D-unused-1`); the browser suite holds the rest to the policy on the pages and in the workbench. In the tables `ofs ui --next` is what `ofs ui` starts now,
 and `ofs ui` the page before it, which was removed. The figures below are those of slice 0.
 
 **No library was dropped, and the policy was not changed.** The header is the one today's page has
@@ -15,7 +16,7 @@ setting or another way of use, and slices that use them must keep to it.
 | Library | Result | What it needed |
 | --- | --- | --- |
 | Base UI 1.10.0: dialog, popover, toast | runs | Nothing. It places a popup by setting styles through the DOM, which the policy allows |
-| Base UI: select | runs, with a setting | It adds a `<style>` element to hide a scroll bar. `CSPProvider` with `disableStyleElements` turns that off for every component (the scroll area and the password field add one too), and the one rule is in `app/src/styles.css`. Its list is put inside `<main>`, because axe reports a list outside every landmark |
+| Base UI: select | runs, with a setting | It adds a `<style>` element to hide a scroll bar. `CSPProvider` with `disableStyleElements` turns that off for every component (the scroll area and the password field add one too), and the one rule was in the proof page's stylesheet. Its list was put inside `<main>`, because axe reports a list outside every landmark |
 | cmdk 1.1.1 | runs, one part left out | `Command.Dialog` is left out: it is Radix's dialog, whose scroll lock adds a `<style>` element. The plain `Command` inside Base UI's dialog does the same work |
 | Recharts 3.11.3 | runs | Nothing for the policy. The two rules of the plan hold through its own options and are asserted: bars with a hatched pattern, a line with a dash array, and a missing value as a gap (`connectNulls` off). It colours the legend's words like the series; a rule in the stylesheet gives them the text's colour |
 | Shiki 4.8.0 | runs, not with its defaults | Its default engine is WebAssembly, and its default output is markup with `style` attributes; the policy refuses both. Used instead: the JavaScript engine, the CSS variable theme with the colours in the stylesheet, and the tokens drawn by React. Six grammars are loaded: YAML, JSON, diff, shell, Markdown, TypeScript |

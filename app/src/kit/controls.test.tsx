@@ -1,5 +1,5 @@
 /**
- * What the controls do and say, without a browser: button, field, select, switch, checkbox, radio,
+ * What the controls do and say, without a browser: button, field, switch, checkbox, radio,
  * option cards, tabs. Their look, their motion and the keys the browser itself handles (Tab, Space
  * on a checkbox, the arrows of radio buttons) are in `test/browser/next/controls.test.ts`.
  */
@@ -10,7 +10,6 @@ import { Button, IconButton } from "./button.tsx";
 import { Checkbox, OptionCards, RadioGroup, Switch } from "./choice.tsx";
 import { TextArea, TextField } from "./field.tsx";
 import { Icon } from "./icon.tsx";
-import { Select } from "./select.tsx";
 import { Tabs } from "./tabs.tsx";
 
 test("a button is a button, and does not submit unless it says so", () => {
@@ -80,42 +79,6 @@ test.each([
     expect(field.hasAttribute("aria-describedby")).toBe(false);
   },
 );
-
-const EFFORTS = [
-  { value: "high", label: "High" },
-  { value: "low", label: "Low" },
-];
-
-test("a select shows its choice and gives the next one", async () => {
-  const change = vi.fn<(value: string) => void>();
-  render(
-    <Select
-      label="Effort"
-      options={EFFORTS}
-      value={null}
-      onChange={change}
-      error="Choose one."
-    />,
-  );
-  const control = screen.getByRole("combobox", { name: "Effort" });
-  expect(control.textContent).toBe("Choose one");
-  expect(control.getAttribute("aria-invalid")).toBe("true");
-  fireEvent.click(control);
-  const low = await screen.findByRole("option", { name: "Low" });
-  fireEvent.pointerDown(low);
-  fireEvent.click(low);
-  expect(change).toHaveBeenCalledExactlyOnceWith("low");
-  // The policy refuses a <style> element; the component turns Base UI's off by itself.
-  expect(document.querySelector("style")).toBeNull();
-});
-
-test("a select with nothing to choose says so", async () => {
-  render(
-    <Select label="Effort" options={[]} value={null} onChange={() => {}} />,
-  );
-  fireEvent.click(screen.getByRole("combobox"));
-  expect(await screen.findByText("There is nothing to choose.")).toBeTruthy();
-});
 
 function Turns() {
   const [on, setOn] = useState(false);

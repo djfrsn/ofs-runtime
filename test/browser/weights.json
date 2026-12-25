@@ -28,7 +28,6 @@
   "test/browser/next/metrics.test.ts": 36,
   "test/browser/next/new-task.test.ts": 37,
   "test/browser/next/no-ring.test.ts": 32,
-  "test/browser/next/proof.test.ts": 8,
   "test/browser/next/runner-act.test.ts": 17,
   "test/browser/next/scorers-label.test.ts": 3,
   "test/browser/next/scorers-new.test.ts": 2,

@@ -100,7 +100,6 @@ describe("the arrow of what opens in place", () => {
 
 describe("the arrow of what opens over the page", () => {
   it.each([
-    ["select", "nothing chosen", "button .kit-icon"],
     ["list-bar", "bar, narrowed", "button[aria-haspopup] .kit-icon"],
     ["composer", "pick, not known", "button .kit-icon"],
   ])("%s, %s: down", async (id, name, part) => {

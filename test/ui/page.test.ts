@@ -287,7 +287,6 @@ describe("no request reads another path", () => {
         "/api/../../secret.css",
         "/api/live/../../package.json",
         "/api/task/..%2f..%2fpackage.json",
-        "/api/blob/..%2f..%2f/package.json",
         "/favicon.ico/../package.json",
         "/./package.json",
         "/package.json",

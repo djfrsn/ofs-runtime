@@ -1,6 +1,7 @@
 /**
- * The control room's trigger routes (docs/ui.md): a factory's poll triggers and one trigger's
- * polls, the same data `ofs triggers` prints, answered to a GET from a home opened read-only.
+ * What the control room says of a trigger that fired (docs/ui/automations.md): while a runner is
+ * on, its last poll and when it is next due, then its polls, and the task it started named so in
+ * the overview and the list of tasks. The routes over a log alone are in `automations.test.ts`.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,10 +10,12 @@ import { registerFactory } from "../../src/registry/registry.js";
 import { MachineState } from "../../src/runtime/machine.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import type {
-  FactoryTriggersResponse,
+  AutomationPollsResponse,
+  AutomationsResponse,
+} from "../../src/ui/server/api/automations-types.js";
+import type {
   OverviewResponse,
   TasksResponse,
-  TriggerPollsResponse,
 } from "../../src/ui/server/api-types.js";
 import { homeEnv } from "../mcp/helpers.js";
 import {
@@ -22,7 +25,7 @@ import {
   useTemp,
   writeFactory,
 } from "../runtime/helpers.js";
-import { http, json, PAGE_ROOT, startUiServer } from "./helpers.js";
+import { json, PAGE_ROOT, startUiServer } from "./helpers.js";
 
 const temp = useTemp();
 
@@ -30,7 +33,7 @@ const LIST = `import { readFileSync } from "node:fs";
 process.stdout.write(readFileSync(new URL("items.jsonl", import.meta.url), "utf8"));
 `;
 
-describe("GET /api/factory/<id>/triggers (AC6)", () => {
+describe("a trigger that fired, while a runner is on", () => {
   it("answers with each trigger's last poll and next due time, and one trigger's polls newest first", async () => {
     const home = temp("home");
     const repo = makeRepo(
@@ -86,17 +89,17 @@ describe("GET /api/factory/<id>/triggers (AC6)", () => {
     try {
       const port = server.port;
       const id = entry.factory.id;
-      const list = await json<FactoryTriggersResponse>(
+      const list = await json<AutomationsResponse>(
         port,
-        `/api/factory/${id}/triggers`,
+        `/api/factory/${id}/automations`,
       );
       expect(list).toMatchObject({
         now: "2026-03-04T10:10:30.000Z",
         polling: true,
         factory: { id, name: "trigger-factory" },
-        triggers: [
+        automations: [
           {
-            automation: "inbox",
+            name: "inbox",
             schedule: ["*/5 * * * *"],
             nextDue: "2026-03-04T10:15:00.000Z",
             lastPoll: {
@@ -109,16 +112,16 @@ describe("GET /api/factory/<id>/triggers (AC6)", () => {
         ],
       });
 
-      const polls = await json<TriggerPollsResponse>(
+      const polls = await json<AutomationPollsResponse>(
         port,
-        `/api/factory/${id}/triggers/inbox?limit=5`,
+        `/api/factory/${id}/automations/inbox?limit=5`,
       );
       expect(polls.total).toBe(2);
       expect(polls.polls.map((p) => p.at)).toEqual([
         "2026-03-04T10:10:30.000Z",
         "2026-03-04T10:05:30.000Z",
       ]);
-      expect(polls.polls[1]?.started).toEqual([
+      expect(polls.polls[1]?.started).toMatchObject([
         { key: "a", taskId: expect.stringMatching(/^t-/) },
       ]);
 
@@ -135,16 +138,6 @@ describe("GET /api/factory/<id>/triggers (AC6)", () => {
       expect(overview.factories[0]?.lastTaskAt).toBe(
         "2026-03-04T10:05:30.000Z",
       );
-
-      const missing = await http(port, `/api/factory/${id}/triggers/nope`);
-      expect(missing.status).toBe(404);
-      expect(missing.body).toContain(
-        "nope is no automation; the automations: inbox",
-      );
-      const post = await http(port, `/api/factory/${id}/triggers`, {
-        method: "POST",
-      });
-      expect(post.status).not.toBe(200);
     } finally {
       await server.close();
       read.close();

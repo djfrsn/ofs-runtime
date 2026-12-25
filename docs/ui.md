@@ -245,8 +245,8 @@ page](design/language.md#adding-a-page) how a page is added to it.
 The page is [`app/`](../app), built into `dist/app/page`, and its server is `src/app/server/`. The
 server mounts the API handlers of `src/ui/server/api/` and keeps every rule of the [security model](#security-model)
 below; besides, it serves the page's fonts (`.woff2`) and answers any address of the page, however
-deep, with the page. For those who build it there are the workbench (`/workbench`) and the page that
-uses each library once (`/workbench/proof`). What the libraries needed to run under the policy, and what the server costs in memory, is in
+deep, with the page. For those who build it there is the workbench (`/workbench`).
+What the libraries needed to run under the policy, and what the server costs in memory, is in
 [Results of the proof](design/proof-results.md). `npm run ui-memory` measures the memory again.
 
 ## The numbers
@@ -370,10 +370,8 @@ is not registered is a 404. No page shows it yet.
 
 ### The polls of a trigger
 
-`GET /api/factory/<id>/triggers` gives what the runner fires of the factory by itself (its poll triggers and its schedules) as `ofs triggers --factory` prints
-them ([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---failed---json)), and
-`GET /api/factory/<id>/triggers/<automation>` (`?limit=`, default 20) one trigger's polls newest
-first. Both read the poll log from the store opened read-only and never run a poll.
+The Automations page reads them, by the two routes [its document](ui/automations.md) describes. Both
+read the poll log from the store opened read-only and never run a poll.
 
 A poll that started no task writes no event. So while a page is connected, the server reads the
 number of the newest poll in each factory's poll log each time it looks for new events (every half
@@ -982,7 +980,7 @@ task in flight.
 | A draft is validated on a copy and published as one commit of one file at a path the format defines, on a branch of the runtime's own, by a person alone; the working copy is not touched, nothing is merged or forced. It is the one act that runs `git` and `gh` in the server's process (**the owner decides**) | the same | `test/app/act-draft.test.ts`; `test/browser/next/scorers-new.test.ts` |
 | GET only, outside `/api/act/` | [Security model](#security-model) | `test/ui/server.test.ts` ("answers only GET…"); `serve.test.ts` ("keeps every rule…") |
 | Text of a log is never markup | the same | the page's own check (`app/quality/source-rules.ts`, `app/src/page-source.test.ts`) |
-| Every library of the page runs under the policy | [`proof-results.md`](design/proof-results.md) | `test/browser/next/proof.test.ts` (`npm run test:browser`), on the same server function; by hand once on `ofs start --serve` |
+| Every library of the page runs under the policy | [`proof-results.md`](design/proof-results.md) | the browser suite (`npm run test:browser`), on the same server function: the helpers that open a page or a section of the workbench (`shell-support.ts`, `support.ts`) end by checking that the policy was not violated, and `test/browser/next/workbench.test.ts` holds the header and both fonts; by hand once on `ofs start --serve` |
 | The runtime never stores or logs a credential value, and the server reads one only from a request, to hash it | [`CONTRIBUTING.md`](../CONTRIBUTING.md), bent as said above | `serve-host.test.ts` ("…keeps the token nowhere"); `access.test.ts` ("refuses a value that is not a digest, without repeating it") |
 | A hosted server refuses to start open | [`direction.md`](design/direction.md#decisions), "Serving" | `serve-host.test.ts` ("refuses to start open, before anything is opened"; `ofs restart` the same); `access.test.ts` ("does not start open…"); `serve-supervised.test.ts` (the server's process, started by hand, refuses as the runner does) |
 | Nothing in the server ends the runner or a task; the server ends with the runner | this section | `serve-supervised.test.ts` (killed in a request; failing at every start; a home that cannot be written; the runner's stop); `test/runtime/stop-process.test.ts` (a runner that is killed takes its server with it) |

@@ -1,6 +1,6 @@
 /**
  * The control room's HTTP server over the fixture home: routes, the read-only surface (GET only,
- * 405 with Allow), the Host check, blob ids and paths, security headers, no CORS, loopback only,
+ * 405 with Allow), the Host check, a text kept as a blob, security headers, no CORS, loopback only,
  * and the live stream.
  */
 import { readdirSync } from "node:fs";
@@ -11,7 +11,7 @@ import { connect } from "node:net";
 import { z } from "zod";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { rootRunId } from "../../src/exec/ids.js";
-import { Store } from "../../src/exec/store.js";
+import { INLINE_TEXT_LIMIT, Store } from "../../src/exec/store.js";
 import type {
   EventsPageResponse,
   OverviewResponse,
@@ -457,61 +457,48 @@ describe("read-only surface", () => {
   });
 });
 
-describe("blobs", () => {
-  const docsBlobs = () => {
-    const dir = join(
-      fixture.manifest.home,
-      "factories",
-      fixture.manifest.factories.docs.id,
-      "blobs",
+describe("a text kept as a blob", () => {
+  it("is served as plain text, in pages", async () => {
+    const id = task("docsWaiting");
+    const { events } = await json<EventsPageResponse>(
+      port,
+      `/api/task/${id}/events`,
     );
-    return { dir, names: readdirSync(dir) };
-  };
-
-  it("serves a blob by its SHA-256 as plain text, in pages", async () => {
-    const { names } = docsBlobs();
-    const sha = itemAt(names, 0);
-    const id = fixture.manifest.factories.docs.id;
-    const whole = await http(port, `/api/blob/${id}/${sha}`);
+    const long = z.object({
+      prompt: z.object({ size: z.number().min(INLINE_TEXT_LIMIT + 1) }),
+    });
+    const turn = events.find(({ payload }) => long.safeParse(payload).success);
+    if (turn === undefined) throw new Error("no turn with a long prompt");
+    const { size } = long.parse(turn.payload).prompt;
+    const at = `/api/task/${id}/text/${turn.id}?path=payload.prompt`;
+    const whole = await http(port, at);
     expect(whole.status).toBe(200);
     expect(whole.headers["content-type"]).toBe("text/plain; charset=utf-8");
-    const total = Number(whole.headers["x-total-size"]);
-    expect(total).toBeGreaterThan(2048);
-    const first = await http(port, `/api/blob/${id}/${sha}?limit=1000`);
+    expect(whole.headers["x-total-size"]).toBe(String(size));
+    const first = await http(port, `${at}&limit=1000`);
     expect(first.body.length).toBeLessThanOrEqual(1000);
     const next = Number(first.headers["x-next-offset"]);
-    const second = await http(port, `/api/blob/${id}/${sha}?offset=${next}`);
+    const second = await http(port, `${at}&offset=${next}`);
     expect(first.body + second.body).toBe(whole.body);
   });
+});
 
-  it("refuses ids that are not 64 lowercase hex characters, and paths that leave the blob folder", async () => {
-    const id = fixture.manifest.factories.docs.id;
-    const sha = itemAt(docsBlobs().names, 0);
-    for (const bad of [
-      "..%2f..%2fstate.db",
-      "..",
-      sha.toUpperCase(),
-      sha.slice(1),
-      `${sha}0`,
-      "g".repeat(64),
-      `${sha.slice(0, 63)}%2f`,
+describe("the routes no page asked for", () => {
+  it("answer as a route that never was", async () => {
+    const { id } = fixture.manifest.factories.docs;
+    const blobs = join(fixture.manifest.home, "factories", id, "blobs");
+    const unknown = await http(port, "/api/nothing");
+    expect(unknown.status).toBe(404);
+    for (const path of [
+      "/api/inbox/count",
+      "/api/factory",
+      `/api/factory/${id}/triggers`,
+      `/api/factory/${id}/triggers/inbox`,
+      `/api/blob/${id}/${itemAt(readdirSync(blobs), 0)}`,
     ]) {
-      expect(
-        (await http(port, `/api/blob/${id}/${bad}`)).status,
-        bad,
-      ).toBeGreaterThanOrEqual(400);
-      expect(
-        (await http(port, `/api/blob/${id}/${bad}`)).status,
-        bad,
-      ).toBeLessThan(500);
+      const reply = await http(port, path);
+      expect([reply.status, reply.body], path).toEqual([404, unknown.body]);
     }
-    expect((await http(port, `/api/blob/${id}/${"0".repeat(64)}`)).status).toBe(
-      404,
-    );
-    expect((await http(port, `/api/blob/../${sha}`)).status).toBe(404);
-    expect((await http(port, `/api/blob/nope-00000000/${sha}`)).status).toBe(
-      404,
-    );
   });
 });
 

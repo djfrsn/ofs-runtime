@@ -17,7 +17,6 @@ import { stringify } from "yaml";
 import { registerFactory } from "../../src/registry/registry.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import type {
-  InboxCountResponse,
   InboxResponse,
   MeasureResponse,
   OverviewResponse,
@@ -34,7 +33,6 @@ async function overviewOf(home: string): Promise<{
   overview: OverviewResponse;
   tasks: TasksResponse;
   inbox: InboxResponse;
-  count: InboxCountResponse;
   measure: MeasureResponse;
 }> {
   const reader = new ReadHome({ env: { ...process.env, OFS_HOME: home } });
@@ -48,7 +46,6 @@ async function overviewOf(home: string): Promise<{
       overview: await json<OverviewResponse>(server.port, "/api/overview"),
       tasks: await json<TasksResponse>(server.port, "/api/tasks"),
       inbox: await json<InboxResponse>(server.port, "/api/inbox"),
-      count: await json<InboxCountResponse>(server.port, "/api/inbox/count"),
       measure: await json<MeasureResponse>(server.port, "/api/measure"),
     };
   } finally {
@@ -62,7 +59,7 @@ describe("an empty or fresh home", () => {
     const root = mkdtempSync(join(tmpdir(), "ofs-ui-empty-"));
     dirs.push(root);
     const home = join(root, "home");
-    const { overview, tasks, inbox, count, measure } = await overviewOf(home);
+    const { overview, tasks, inbox, measure } = await overviewOf(home);
     expect(overview.registered).toBe(0);
     expect(overview.factories).toEqual([]);
     expect(overview.problems).toEqual([]);
@@ -71,7 +68,6 @@ describe("an empty or fresh home", () => {
     expect(inbox.answered).toEqual([]);
     expect(inbox.answeredTotal).toBe(0);
     expect(inbox.answeredNext).toBeUndefined();
-    expect(count.open).toBe(0);
     // Nothing has been measured: no scorer, no run, and no run to show.
     expect(measure.scorers).toEqual([]);
     expect(measure.runs).toEqual([]);

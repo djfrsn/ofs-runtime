@@ -21,8 +21,8 @@ const ESCAPE =
 const opened = (part: string, text = "") =>
   `[...document.querySelectorAll('${part}')].find((e) => e.closest('.bench-stage') === null && e.textContent.includes('${text}'))`;
 
-const press = async (page: Page, name: string, role: "button" | "combobox") => {
-  await state(page, name).getByRole(role).focus();
+const press = async (page: Page, name: string) => {
+  await state(page, name).getByRole("button").focus();
   await page.keyboard.press("Enter");
 };
 
@@ -42,22 +42,15 @@ const CLOSINGS: Closing[] = [
   {
     name: "a dialog and its backdrop",
     section: "dialog",
-    open: (page) => press(page, "closed", "button"),
+    open: (page) => press(page, "closed"),
     parts: [opened(".kit-backdrop"), opened(".kit-dialog")],
     close: ESCAPE,
   },
   {
     name: "a popover",
     section: "popover",
-    open: (page) => press(page, "closed", "button"),
+    open: (page) => press(page, "closed"),
     parts: [opened(".kit-popover", "Filter the tasks")],
-    close: ESCAPE,
-  },
-  {
-    name: "the list of a select",
-    section: "select",
-    open: (page) => press(page, "select, rest", "combobox"),
-    parts: [inState("select, rest", ".kit-select-list")],
     close: ESCAPE,
   },
   {
@@ -73,7 +66,7 @@ const CLOSINGS: Closing[] = [
   {
     name: "a toast",
     section: "toast",
-    open: (page) => press(page, "arrives", "button"),
+    open: (page) => press(page, "arrives"),
     parts: [TOAST],
     close: `${TOAST}.querySelector('button').click()`,
   },
@@ -117,7 +110,6 @@ const fadesOf = (page: Page, { parts, close }: Closing) =>
     let left = 300;
     const read = () => {
       parts.forEach((part, at) => {
-        // Base UI keeps the list of a select, hidden, for the next time.
         if (!part.isConnected || !part.checkVisibility()) return void (fades[at].gone = true);
         const { opacity, pointerEvents } = getComputedStyle(part);
         const moves = part.getAnimations();

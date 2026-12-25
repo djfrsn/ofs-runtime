@@ -6,7 +6,6 @@
 import { createHash } from "node:crypto";
 import {
   copyFileSync,
-  existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -148,13 +147,6 @@ describe("the control room writes nothing", () => {
       const { tasks } = await json<TasksResponse>(port, "/api/tasks");
       const read = await Promise.all(tasks.map((t) => readTask(port, t.id)));
       reads = read.reduce((sum, n) => sum + n, 0);
-      for (const f of Object.values(fixture.manifest.factories)) {
-        const dir = join(home, "factories", f.id, "blobs");
-        for (const sha of existsSync(dir) ? readdirSync(dir) : [])
-          expect((await http(port, `/api/blob/${f.id}/${sha}`)).status).toBe(
-            200,
-          );
-      }
       // The live stream polls the stores too.
       await live(ui, 3);
     } finally {

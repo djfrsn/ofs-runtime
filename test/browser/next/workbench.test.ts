@@ -203,6 +203,29 @@ describe("the tokens as drawn", () => {
   });
 });
 
+describe("what the server sends the page", () => {
+  it("the strict policy, with no exception", async () => {
+    const reply = await fetch(s.base);
+    const policy = reply.headers.get("content-security-policy") ?? "";
+    expect(policy).toContain("script-src 'self'; style-src 'self';");
+    expect(policy).not.toContain("unsafe");
+    expect(policy).not.toContain("nonce");
+    await reply.text();
+  });
+
+  it("both fonts, which are the package's own", async () => {
+    await onWorkbench(async (page) => {
+      const families = await page.evaluate<string[]>(
+        "document.fonts.ready.then((fonts) => [...fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replaceAll('\"', '')))",
+      );
+      expect([...new Set(families)].toSorted()).toEqual([
+        "Inter Variable",
+        "JetBrains Mono Variable",
+      ]);
+    });
+  });
+});
+
 describe("motion", () => {
   const DURATIONS = [
     "duration-hover",

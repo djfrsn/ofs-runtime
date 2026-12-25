@@ -321,17 +321,6 @@ export interface InboxResponse {
   answeredNext?: number;
 }
 
-/** Just the number of open gates, for the navigation. */
-export interface InboxCountResponse {
-  now: string;
-  /** Open gates of every factory: the number beside **Inbox** in the navigation. */
-  open: number;
-  /** Failed tasks of every factory. */
-  failed: number;
-  /** `open + failed`: the "Needs you" count of the overview, which the document title carries. */
-  needsYou: number;
-}
-
 /**
  * Something that keeps a task where it is until a person acts, read from its log
  * (`TaskSummary.holds` of the runtime's API).
@@ -1139,73 +1128,6 @@ export interface FactoryLiveResponse {
   positions: MapTaskPositionView[];
   /** Recent entries into the stage named by `?stage=`, newest first; empty without it. */
   visits: MapVisitView[];
-}
-
-/** One poll of a poll trigger, as the poll log keeps it (`ofs triggers`, docs/cli.md). */
-export interface PollView {
-  automation: string;
-  at: string;
-  result: "ok" | "failed";
-  reason?: string;
-  exitCode: number | null;
-  items: number;
-  new: number;
-  started: Array<{ key: string; taskId: string }>;
-  held: string[];
-  refused: Array<{ key: string; reason: string }>;
-  output?: string;
-  /** `task`: no poll, but the start of the one task of an automation that has none. */
-  ran?: "task";
-  /** Who asked for it; absent when its schedule fired it. */
-  asked?: ActorView;
-}
-
-/** One automation: what it does, the last time it ran and when it is next due. */
-export interface TriggerView {
-  automation: string;
-  does: "poll" | "task";
-  /** `ofs start` fires it by itself: it is on and has a schedule. */
-  fires: boolean;
-  schedule: string[];
-  /** The loop its file says it is; absent for an automation that is none. */
-  loop?: string;
-  /** Why a loop starts nothing now: its scorer is not validated. */
-  waiting?: string;
-  /** The command, its limits: a poll's only. */
-  run?: string;
-  maxItems?: number;
-  timeoutSeconds?: number;
-  stage?: string;
-  /** A request to run it now that no runner has taken yet. */
-  asked?: { at: string; by?: ActorView };
-  lastPoll?: PollView;
-  /** Absent when no `ofs start` process polls. */
-  nextDue?: string;
-  /** How many of its newest kept polls failed in a row; 0 when its last poll did not fail. */
-  failedInRow: number;
-  /** Every kept poll failed, so the run of failures is at least `failedInRow`. */
-  failedInRowAtLeast: boolean;
-}
-
-/** `GET /api/factory/<id>/triggers`: what the runner fires of the factory by itself. */
-export interface FactoryTriggersResponse {
-  now: string;
-  /** Whether an `ofs start` process runs: only then does a trigger fire. */
-  polling: boolean;
-  factory: { id: string; name: string };
-  triggers: TriggerView[];
-  /** Why the triggers could not be read. */
-  problem?: string;
-}
-
-/** `GET /api/factory/<id>/triggers/<automation>`: that trigger's last polls, newest first. */
-export interface TriggerPollsResponse {
-  now: string;
-  polling: boolean;
-  factory: { id: string; name: string };
-  trigger: TriggerView;
-  polls: PollView[];
-  total: number;
 }
 
 // ---------------------------------------------------------------------------

@@ -27,6 +27,16 @@ function themeLink(): Plugin {
   };
 }
 
+/**
+ * Keeps the library code that `test` matches out of the chunks of the kit's own parts, split by
+ * which pages load it.
+ */
+const apart = (name: string, test: RegExp) => ({
+  name,
+  test,
+  entriesAware: true,
+});
+
 // The page is served by its own server (`src/app/server`) from one origin, under a strict
 // Content-Security-Policy: every file it needs is built here and nothing is loaded from elsewhere.
 export default defineConfig({
@@ -60,12 +70,25 @@ export default defineConfig({
     modulePreload: { polyfill: false },
     // Names the server accepts: lower case, digits and dashes, one extension
     // (`/assets/app-<hash>.js`). The hash is base 36, so it has no upper case, `_` or `-` of its own.
+    // `c` is a chunk: its name is short, since each file that imports it repeats it.
     rolldownOptions: {
       output: {
         hashCharacters: "base36",
         entryFileNames: "assets/app-[hash].js",
-        chunkFileNames: "assets/chunk-[hash].js",
+        chunkFileNames: "assets/c-[hash].js",
         assetFileNames: "assets/file-[hash][extname]",
+        codeSplitting: {
+          // The first group that matches a module takes it, with what it imports.
+          groups: [
+            apart(
+              "overlays",
+              /\/node_modules\/@base-ui\/react\/(dialog|popover|toast)\//,
+            ),
+            apart("popups", /\/node_modules\/@base-ui\/react\/utils\/popups\//),
+            apart("base-ui", /\/node_modules\/@base-ui\//),
+            apart("charts", /\/node_modules\/recharts\//),
+          ],
+        },
       },
     },
   },

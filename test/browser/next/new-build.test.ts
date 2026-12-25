@@ -25,7 +25,7 @@ import { framed, pathOf } from "./shell-support.js";
 const BUILT = resolve("dist/app/page");
 
 /** The files a build names by what is in them. */
-const NAMED = /\b(app|chunk|file)-(?=[a-z0-9]+\.(?:js|css|woff2)\b)/g;
+const NAMED = /\b(app|c|file)-(?=[a-z0-9]+\.(?:js|css|woff2)\b)/g;
 
 /** The page as a newer build has it: it does the same, and each of those files has another name. */
 function buildAnew(from: string, to: string): void {

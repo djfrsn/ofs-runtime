@@ -44,7 +44,7 @@ import {
 import { nearMatchDetail } from "./near-matches.js";
 import { gateView, startOf } from "./overview.js";
 import { stepInDetail } from "./step-ins.js";
-import { sendBlob, sendPage, SHA256 } from "./blobs.js";
+import { sendBlob, sendPage } from "./blobs.js";
 import { readEventBody } from "../event-body.js";
 import type { Json } from "../../../model/types.js";
 import { slimEvent, valueAt } from "../slim.js";
@@ -273,12 +273,12 @@ function eventsPage(
 }
 
 function rawEvent(ctx: UiContext, taskId: string, eventId: string) {
-  const { entry, store } = findTask(ctx, taskId);
+  const { store } = findTask(ctx, taskId);
   if (!EVENT_ID.test(eventId)) throw new HttpError(400, "not an event id");
   const row = store.rawEvent(eventId);
   if (!row || row.taskId !== taskId)
     throw new HttpError(404, "no such event in this task");
-  return { entry, row };
+  return { store, row };
 }
 
 export const routes: Route[] = [
@@ -311,7 +311,7 @@ export const routes: Route[] = [
   {
     pattern: /^\/api\/task\/(?<task>[^/]+)\/text\/(?<event>[^/]+)$/,
     handle: ({ ctx, params, url, res }) => {
-      const { entry, row } = rawEvent(
+      const { store, row } = rawEvent(
         ctx,
         params["task"] ?? "",
         params["event"] ?? "",
@@ -344,9 +344,8 @@ export const routes: Route[] = [
         blob === undefined
           ? undefined
           : /^blobs\/([0-9a-f]{64})$/.exec(blob)?.[1];
-      if (sha === undefined || !SHA256.test(sha))
-        throw new HttpError(404, "no text at that path");
-      sendBlob(ctx, res, entry.id, sha, url);
+      if (sha === undefined) throw new HttpError(404, "no text at that path");
+      sendBlob(res, store.blobDir, sha, url);
       return undefined;
     },
   },

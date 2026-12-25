@@ -63,13 +63,6 @@ const ANIMATED: AnimatedPart[] = [
     moves: ["kit-input border-top-color"],
   },
   {
-    name: "a select under the pointer",
-    section: "select",
-    act: forced("select, rest", "hover"),
-    duration: "duration-hover",
-    moves: ["kit-select border-top-color"],
-  },
-  {
     name: "a switch that is turned",
     section: "choice",
     act: `${inState("switch off, rest", "input")}.click()`,
@@ -126,13 +119,6 @@ const ANIMATED: AnimatedPart[] = [
     moves: ["kit-popover opacity"],
   },
   {
-    name: "the list of a select",
-    section: "select",
-    act: `${inState("select, rest", "button")}.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))`,
-    duration: "duration-popup",
-    moves: ["kit-select-list opacity"],
-  },
-  {
     name: "a dialog",
     section: "dialog",
     act: `${inState("closed", "button")}.click()`,
@@ -168,9 +154,6 @@ describe("what an act moves", () => {
     "$name takes $duration and the one easing, and has ended by then",
     async ({ section, act, duration, moves }) => {
       await onSection(section, async (page) => {
-        // The list the workbench holds open would close, and so move, when another opens.
-        if (section === "select") await page.keyboard.press("Escape");
-        await expect.poll(() => page.getByRole("listbox").count()).toBe(0);
         await settled(page);
         const seen = await movesOf(page, act);
         expect([...new Set(seen.map((m) => `${m.part} ${m.what}`))]).toEqual(

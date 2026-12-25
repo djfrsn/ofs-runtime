@@ -208,6 +208,8 @@ test.each([
   ["a.graphql", "query { a(b: 1) }"],
   ["a.razor", "@code { return; }"],
   ["Makefile", "all: # why"],
+  ["a.json", '{ "verdict": "approved", "of": 2 }'],
+  ["a.sh", 'npm run check && echo "ok"'],
 ])("%s has colours", async (name, line) => {
   const language = languageOf(name);
   if (language === undefined) throw new Error(`${name} has no language`);
@@ -215,6 +217,14 @@ test.each([
   const pieces = highlight([line], language)?.[0] ?? [];
   expect(pieces.map(({ text }) => text).join("")).toBe(line);
   expect(pieces.some(({ token }) => token !== undefined)).toBe(true);
+});
+
+test("a line of a diff has the colour of what it does", () => {
+  const lines = highlight(["@@ -1 +1 @@", "-const a = 1;", "+let a;"], "diff");
+  expect(lines?.slice(1).map(([piece]) => piece?.token)).toEqual([
+    "removed",
+    "added",
+  ]);
 });
 
 test("a very long line is plain, and the lines after it keep their colours", () => {

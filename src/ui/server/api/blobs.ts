@@ -1,17 +1,14 @@
 /**
- * `GET /api/blob/<factory-id>/<sha256>?offset=&limit=`: a blob of the factory's blob folder, by
- * its SHA-256 only, as `text/plain; charset=utf-8` (never HTML), one page of bytes at a time
- * (cut on UTF-8 character boundaries). `X-Total-Size` gives the size, `X-Next-Offset` the next
- * page's offset when there is one.
+ * A text of an event as `text/plain; charset=utf-8` (never HTML), whole in the log or a blob of the
+ * factory, one page of bytes at a time (`?offset=&limit=`, cut on UTF-8 character boundaries).
+ * `X-Total-Size` gives the size, `X-Next-Offset` the next page's offset when there is one. The
+ * route is `GET /api/task/<id>/text/<event>` (`task.ts`).
  */
 import { closeSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import type { ServerResponse } from "node:http";
-import type { UiContext } from "../context.js";
 import { HttpError, intParam, sendText } from "../http.js";
-import type { Route } from "../routes.js";
 
-export const SHA256 = /^[0-9a-f]{64}$/;
 const DEFAULT_PAGE = 64 * 1024;
 const MAX_PAGE = 1024 * 1024;
 
@@ -63,22 +60,13 @@ export function sendPage(
   sendText(res, 200, body, Object.fromEntries(headers));
 }
 
-/** Reads a blob of a registered factory by SHA-256; 404 when the factory or the file is not there. */
+/** Sends a page of the blob `sha` of the folder `dir`; 404 when the file is not there. */
 export function sendBlob(
-  ctx: UiContext,
   res: ServerResponse,
-  factoryId: string,
+  dir: string,
   sha: string,
   url: URL,
 ): void {
-  if (!SHA256.test(sha))
-    throw new HttpError(
-      400,
-      "a blob is named by its SHA-256 (64 lowercase hex characters)",
-    );
-  const entry = ctx.home.factories().find((f) => f.id === factoryId);
-  if (!entry) throw new HttpError(404, "no such factory");
-  const dir = ctx.home.store(entry).blobDir;
   let file: string;
   let size: number;
   try {
@@ -107,19 +95,3 @@ export function sendBlob(
     closeSync(fd);
   }
 }
-
-export const routes: Route[] = [
-  {
-    pattern: /^\/api\/blob\/(?<factory>[^/]+)\/(?<sha>[^/]+)$/,
-    handle: ({ ctx, params, res, url }) => {
-      sendBlob(
-        ctx,
-        res,
-        decodeURIComponent(params["factory"] ?? ""),
-        decodeURIComponent(params["sha"] ?? ""),
-        url,
-      );
-      return undefined;
-    },
-  },
-];

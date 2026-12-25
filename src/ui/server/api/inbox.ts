@@ -2,8 +2,7 @@
  * The inbox: `GET /api/inbox?answered=&offset=` (every open gate of every factory with what a
  * person needs to answer it, oldest first, the near matches that wait for an answer, and a page of answered gates, most recent first; of one
  * factory with `factory=`, and the answered ones narrowed by `gate=`, `by=`, `started=` and
- * `days=`, `inbox-history.ts`),
- * `GET /api/inbox/count` (open gates only, for the navigation), and
+ * `days=`, `inbox-history.ts`), and
  * `GET /api/task/<id>/sheet` (the task's evidence sheet as its own HTML document).
  *
  * The sheet is the HTML `src/proof/sheet.ts` makes from the task's events. It is served under its
@@ -25,7 +24,6 @@ import {
 } from "../../../runtime/records.js";
 import type {
   AnsweredGateView,
-  InboxCountResponse,
   InboxGateView,
   TaskStartView,
 } from "../api-types.js";
@@ -199,25 +197,8 @@ function inbox(ctx: UiContext, url: URL): InboxHistoryResponse {
   return response;
 }
 
-/**
- * What needs a person, in two numbers: the open gates (the navigation's badge) and the failed
- * tasks. Their sum is the "Needs you" count of the overview, which the page also carries in the
- * document title, so one small request answers both.
- */
-function inboxCount(ctx: UiContext): InboxCountResponse {
-  let open = 0;
-  let failed = 0;
-  for (const entry of ctx.home.factories()) {
-    const store = ctx.home.store(entry);
-    open += answerableGates(store).length;
-    failed += store.listTasks({ status: "failed" }).length;
-  }
-  return { now: ctx.nowIso(), open, failed, needsYou: open + failed };
-}
-
 export const routes: Route[] = [
   { pattern: /^\/api\/inbox$/, handle: ({ ctx, url }) => inbox(ctx, url) },
-  { pattern: /^\/api\/inbox\/count$/, handle: ({ ctx }) => inboxCount(ctx) },
   {
     pattern: /^\/api\/task\/(?<task>[^/]+)\/sheet$/,
     handle: ({ ctx, params, res }) => {

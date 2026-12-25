@@ -25,7 +25,6 @@ describe("how it is drawn", () => {
   it.each([
     { section: "field", of: "field", part: "input" },
     { section: "field", of: "textarea", part: "textarea" },
-    { section: "select", of: "select", part: ".kit-select" },
   ])(
     "a $of answers the pointer with its edge, and only a disabled one is grey",
     async ({ section, of, part }) => {
@@ -39,8 +38,7 @@ describe("how it is drawn", () => {
         }
         const rest = state(page, `${of}, rest`).locator(part);
         expect(await style(rest, "border-top-color")).not.toBe(strong);
-        const off = of === "select" ? "disabled" : `${of}, disabled`;
-        const disabled = state(page, off).locator(part);
+        const disabled = state(page, `${of}, disabled`).locator(part);
         expect(await style(disabled, "background-color")).toBe(
           await colour(page, "surface-muted"),
         );
@@ -173,24 +171,6 @@ describe("how it is drawn", () => {
 });
 
 describe("nothing shifts", () => {
-  it("a select that opens moves neither its field nor what is in it", async () => {
-    await onSection("select", async (page) => {
-      const field = state(page, "select, rest").locator(".kit-field");
-      const parts = [
-        field,
-        field.locator(".kit-field-label"),
-        field.getByRole("combobox"),
-        field.locator(".kit-field-note"),
-      ];
-      const boxes = () => Promise.all(parts.map((part) => part.boundingBox()));
-      const before = await boxes();
-      await field.getByRole("combobox").focus();
-      await page.keyboard.press("Enter");
-      await field.getByRole("listbox").waitFor();
-      expect(await boxes()).toEqual(before);
-    });
-  });
-
   it("a tooltip that shows moves nothing beside its control", async () => {
     await onSection("tooltip", async (page) => {
       const place = state(page, "closed");

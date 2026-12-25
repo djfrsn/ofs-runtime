@@ -37,9 +37,6 @@ const ringOf = (page: Page) =>
     "(() => { const s = getComputedStyle(document.activeElement); return s.outlineWidth + ' ' + s.outlineStyle; })()",
   );
 
-const focusedText = (page: Page) =>
-  page.evaluate<string>("document.activeElement.textContent");
-
 describe("each control", () => {
   it.each(["button", "field", "choice", "tabs", "tooltip", "command"])(
     "%s: is reached, with the ring of the token and 28 pixels to hit",
@@ -97,35 +94,6 @@ describe("what is chosen", () => {
         await page.keyboard.press("ArrowLeft");
         await tabs.getByText("What the stage did.").waitFor();
       }
-    });
-  });
-
-  it("a select opens, moves, chooses, and Escape changes nothing", async () => {
-    await onSection("select", async (page) => {
-      const control = state(page, "select, rest").getByRole("combobox");
-      await control.focus();
-      expect(await ringOf(page)).toBe("2px solid");
-      await page.keyboard.press("Enter");
-      const list = state(page, "select, rest").getByRole("listbox");
-      await list.getByRole("option", { name: "Low" }).waitFor();
-      // The chosen one is marked and has the focus first; the next is the one under it.
-      await list.locator("[data-highlighted]", { hasText: "High" }).waitFor();
-      await expect.poll(() => focusedText(page)).toBe("High");
-      // Base UI follows the arrow keys from the frame after it has moved the focus.
-      await page.evaluate(
-        "new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))",
-      );
-      await page.keyboard.press("ArrowDown");
-      await expect.poll(() => focusedText(page)).toBe("Low");
-      expect(await ringOf(page)).toBe("2px solid");
-      await page.keyboard.press("Enter");
-      await list.waitFor({ state: "detached" });
-      expect(await control.textContent()).toBe("Low");
-      await page.keyboard.press("Enter");
-      await list.waitFor();
-      await page.keyboard.press("Escape");
-      await list.waitFor({ state: "detached" });
-      expect(await control.textContent()).toBe("Low");
     });
   });
 });
