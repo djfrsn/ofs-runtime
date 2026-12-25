@@ -1,7 +1,8 @@
 /**
  * Every section of the workbench (`/workbench?section=<id>`) in a real browser, in light: every
  * state of every component of the kit is there on each of its surfaces, axe finds nothing and
- * nothing is wider than the page (`every-state.ts`; `sections-dark.test.ts` is the same in dark).
+ * nothing is wider than the page (`every-state.ts`; `sections-dark.test.ts` and
+ * `sections-dark-second.test.ts` are the same in dark, half of the sections each).
  * On the same visit, at rest: each control is large enough to hit, and only what is live moves by
  * itself (`sections-moves.test.ts` holds that nothing does under reduced motion). Every test ends
  * by checking that the server's policy was not violated.
@@ -24,7 +25,7 @@ const MOVING = `document.getAnimations().map((a) => [
   a.effect.target.matches('.kit-live[data-state=run]'),
 ])`;
 
-everyState(onSection, "light", {
+everyState(onSection, "light", SECTIONS, {
   says: ", each control is at least 28 pixels, and only the mark of what is live moves, with the steady pulse",
   first: async (page, { id, live: expected = false }) => {
     const live = await page.evaluate<number>(
