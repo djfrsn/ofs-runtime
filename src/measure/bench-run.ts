@@ -40,6 +40,8 @@ export interface BenchRunState {
   /** When its first trial started. */
   startedAt?: string;
   endedAt?: string;
+  /** When a person cancelled it, and who, where the log says. */
+  cancelled?: { at: string; by?: Actor };
   /** Why it ended as it did. */
   reason?: string;
   /** Why it does not go on at the moment. */
@@ -139,6 +141,13 @@ function waitingIn(
   return undefined;
 }
 
+function cancelledIn(events: readonly OfsEvent[]): BenchRunState["cancelled"] {
+  const event = events.find((e) => e.type === "bench.run.cancelled");
+  if (event?.type !== "bench.run.cancelled") return undefined;
+  const { actor } = event.payload;
+  return { at: event.time, ...(actor !== undefined && { by: actor }) };
+}
+
 /** The run with this id; undefined when nobody queued one. */
 export function readBenchRun(
   store: Store,
@@ -153,15 +162,16 @@ export function readBenchRun(
   const trials = cellsOf(plan).map((cell) =>
     trialState(cell, latest.get(cellKey(cell))),
   );
-  const cancelled = events.some((e) => e.type === "bench.run.cancelled");
+  const cancelled = cancelledIn(events);
   const run: BenchRunState = {
     runId,
     plan,
-    status: cancelled
-      ? "cancelling"
-      : attempts.length === 0
-        ? "queued"
-        : "running",
+    status:
+      cancelled !== undefined
+        ? "cancelling"
+        : attempts.length === 0
+          ? "queued"
+          : "running",
     now: events.some((e) => e.type === "bench.run.hurried"),
     queuedAt: queued.time,
     trials,
@@ -170,6 +180,7 @@ export function readBenchRun(
     costUnknown: attempts.filter(({ ended }) => ended?.costUnknown).length,
   };
   if (actor !== undefined) run.queuedBy = actor;
+  if (cancelled !== undefined) run.cancelled = cancelled;
   if (attempts[0] !== undefined) run.startedAt = attempts[0].startedAt;
   const ended = events.findLast((e) => e.type === "bench.run.ended");
   if (ended?.type === "bench.run.ended") {
@@ -179,7 +190,7 @@ export function readBenchRun(
     return run;
   }
   const waiting = waitingIn(events);
-  if (waiting !== undefined && !cancelled) run.waiting = waiting;
+  if (waiting !== undefined && cancelled === undefined) run.waiting = waiting;
   const limit = limitIn(events);
   if (limit !== undefined) run.limit = limit;
   return run;

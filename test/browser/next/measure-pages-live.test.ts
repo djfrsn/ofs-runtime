@@ -311,7 +311,7 @@ describe("costs that change over the live stream", () => {
 });
 
 describe("planning a benchmark run", () => {
-  it("from the suite's Run to the form: the fixture's own tasks and configurations, an estimate from the run it has, the command, and nothing sent", async () => {
+  it("from the suite's Run to the form: the fixture's own tasks and configurations, an estimate from the run it has, and nothing sent until it is queued", async () => {
     const docs = factory("docs-site");
     await on(`/${docs}/benchmarks/smoke`, async (page) => {
       await page.getByRole("link", { name: "Run", exact: true }).click();
@@ -319,20 +319,13 @@ describe("planning a benchmark run", () => {
       await page.getByRole("heading", { name: "Estimate" }).waitFor();
       await settled(page);
       const words = await mainText(page);
-      expect(words).toMatch(/\d+ of \d+ selected · pinned to commits/);
-      expect(words).toContain(`ofs bench smoke --factory ${docs}`);
+      expect(words).toMatch(/\d+ of \d+ chosen/);
       // What the estimate's read gave is what the card says: never a figure of its own.
-      expect(words).toMatch(
-        /Cost\s+(No estimate|≥ \$\d+\.\d\d local estimate)/,
-      );
+      expect(words).toMatch(/Estimate\s+(No estimate|[≈≥] \$\d+\.\d\d)/);
       expect(await axeFinds(page)).toEqual([]);
       await page
         .getByRole("button", { name: "One more: Trials per task" })
         .click();
-      expect(await mainText(page)).toContain("--trials 2");
-      const queue = page.getByRole("button", { name: /Queue benchmark run/ });
-      expect(await queue.getAttribute("aria-disabled")).toBe("true");
-      await queue.click({ force: true });
       await page.screenshot({
         path: join(SHOTS, "next-benchmarks-new-run.png"),
         fullPage: true,

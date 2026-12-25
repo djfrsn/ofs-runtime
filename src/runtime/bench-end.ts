@@ -18,6 +18,7 @@ function endOf(
     outcome,
     ran,
   };
+  if (record.timedOut === true) ended.timedOut = true;
   if (record.cut === true) ended.cut = true;
   if (record.reason !== undefined) ended.reason = record.reason;
   if (record.durationMs !== undefined) ended.durationMs = record.durationMs;

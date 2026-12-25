@@ -13,12 +13,13 @@ import { newEvent, type PayloadMap } from "../exec/events.js";
 import { shortId } from "../exec/ids.js";
 import type { Store } from "../exec/store.js";
 import { taskNameProblem } from "../exec/task-name.js";
-import { LEAST_TRIALS, tasksOfRun } from "../measure/bench-plan.js";
+import { tasksOfRun } from "../measure/bench-plan.js";
 import {
   hasEnded,
   readBenchRun,
   type BenchRunState,
 } from "../measure/bench-run.js";
+import { LEAST_TRIALS } from "../measure/comparison.js";
 import { BenchWork } from "../measure/bench-work.js";
 import { openBenchStore } from "../measure/paths.js";
 import { MeasureError } from "../measure/scorers.js";

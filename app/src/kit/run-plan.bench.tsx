@@ -3,10 +3,16 @@ import {
   type BenchState,
   useHeld,
 } from "../workbench/bench.tsx";
+import { Button } from "./button.tsx";
 import { Section } from "./card.tsx";
 import { Link } from "./link.tsx";
-import { Off } from "./off.tsx";
-import { Estimate, PlanFoot, PlanRows, Stepper } from "./run-plan.tsx";
+import {
+  Estimate,
+  PlanActs,
+  PlanFoot,
+  PlanRows,
+  Stepper,
+} from "./run-plan.tsx";
 import { LONG } from "./samples.ts";
 
 const TASKS = [
@@ -23,6 +29,13 @@ const TASKS = [
     end: "markdown-app @ a71d0b4",
   },
   { value: "long", label: LONG, detail: LONG, end: LONG },
+  {
+    value: "unchecked",
+    label: "Keep the draft of a comment",
+    detail: "Original by a person",
+    end: "markdown-app @ 5d1e8a0",
+    off: "faults: 1 of 4 faults was not noticed",
+  },
 ];
 
 function Picked(props: { readonly on: string }) {
@@ -34,7 +47,7 @@ function Picked(props: { readonly on: string }) {
       title="Tasks"
       name={`Tasks, on the ${props.on}`}
       look="rows"
-      beside="2 of 3 selected"
+      beside="2 of 4 chosen"
     >
       <PlanRows
         items={TASKS}
@@ -46,12 +59,7 @@ function Picked(props: { readonly on: string }) {
         }}
       />
       <PlanFoot>
-        <Off
-          text="Add configuration"
-          about="a configuration"
-          look="link"
-          icon="add"
-        />
+        <Button look="link">Show 16 more</Button>
       </PlanFoot>
     </Section>
   );
@@ -70,14 +78,6 @@ function Counted(props: { readonly from: number }) {
   );
 }
 
-const act = (
-  <Off
-    text="Queue benchmark run"
-    about="the command below queues the run"
-    look="primary"
-    size="full"
-  />
-);
 const out = <Link text="Cancel" to={{ kind: "inside", path: "/" }} small />;
 
 const STATES: readonly BenchState[] = [
@@ -90,19 +90,21 @@ const STATES: readonly BenchState[] = [
     draw: () => (
       <Estimate
         title="Estimate"
-        figures={[
-          { value: "36", unit: "trials" },
-          { value: "~2h 10m", unit: "on this machine" },
-        ]}
+        figure={{
+          value: "≈ $40.00",
+          from: "From what these configurations cost before",
+        }}
         lines={[
-          { label: "Cost", value: "≥ $40.00 local estimate", strong: true },
-          { label: "Formula", value: "6 tasks × 3 configs × 2" },
+          {
+            label: "careful",
+            mono: true,
+            detail: "$1.50 a trial, from 12 past trials",
+            value: "≈ $27.00",
+          },
+          { label: "Trials", value: "36" },
+          { label: "Run time, 4 side by side", value: "~2h 10m" },
         ]}
-        note="Cost is a local estimate from earlier runs and reads as a lower bound."
-        out={out}
-      >
-        {act}
-      </Estimate>
+      />
     ),
   },
   {
@@ -110,19 +112,21 @@ const STATES: readonly BenchState[] = [
     draw: () => (
       <Estimate
         title="Estimate"
-        figures={[
-          { value: "0", unit: "trials" },
-          { value: "—", unit: "no time estimate" },
-        ]}
+        figure={{ value: "No estimate", from: LONG }}
         lines={[
-          { label: "Cost", value: "No estimate", strong: true },
-          { label: "Formula", value: LONG },
+          { label: LONG, mono: true, detail: LONG, value: "Not known" },
+          { label: "Trials", value: "0" },
         ]}
         note={LONG}
-        out={out}
-      >
-        {act}
-      </Estimate>
+      />
+    ),
+  },
+  {
+    name: "What starts it",
+    draw: () => (
+      <PlanActs out={out}>
+        <Button look="primary">Queue benchmark run</Button>
+      </PlanActs>
     ),
   },
 ];

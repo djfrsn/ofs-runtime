@@ -364,9 +364,9 @@ button.ofs-activity-face {
   background: var(--ofs-surface-hover);
 }
 
+/* Under the words of its row; a text that stands in no row begins where its box does. */
 .ofs-activity-quote,
-.ofs-activity-shows,
-.ofs-activity-text {
+.ofs-activity-rows :is(.ofs-activity-shows, .ofs-activity-text) {
   margin: 0 0 0 var(--ofs-size-activity-under);
 }
 
@@ -388,7 +388,7 @@ button.ofs-activity-face {
 
 .ofs-activity-show {
   display: inline-flex;
-  height: var(--ofs-size-activity-show);
+  min-height: var(--ofs-size-activity-show);
   box-sizing: border-box;
   align-items: center;
   margin: 0;

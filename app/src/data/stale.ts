@@ -13,6 +13,8 @@ type LiveKind =
   | "polls"
   /** What plugins handed the host for a factory: their views, their records, how they stand. */
   | "plugins"
+  /** Its benchmark runs and the checks of its benchmark tasks, which have a store of their own. */
+  | "bench"
   /** Which factories there are and what their files say: marked only with everything. */
   | "factories"
   | `task:${string}`

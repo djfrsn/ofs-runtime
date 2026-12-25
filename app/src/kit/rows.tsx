@@ -6,6 +6,7 @@
  */
 import { Fragment, type ReactNode, useState } from "react";
 import { Icon } from "./icon.tsx";
+import { Link } from "./link.tsx";
 import { StatusPill } from "./pill.tsx";
 import "./card.css";
 import "./rows.css";
@@ -49,6 +50,8 @@ interface RowsCell {
     readonly known?: string;
     readonly mono?: boolean;
   };
+  /** Under all of that: the way to what the row is of. */
+  readonly way?: { readonly text: string; readonly to: string };
 }
 
 export interface RowsRow {
@@ -60,9 +63,32 @@ export interface RowsRow {
   readonly more?: ReactNode;
 }
 
+const Way = (props: {
+  readonly way: NonNullable<RowsCell["way"]>;
+  readonly of: string;
+}) => (
+  <span className="ofs-rows-under">
+    <Link
+      text={props.way.text}
+      to={{ kind: "inside", path: props.way.to }}
+      detail={`${props.way.text}: ${props.of}`}
+      small
+    />
+  </span>
+);
+
+const Under = (props: NonNullable<RowsCell["under"]>) => (
+  <span className="ofs-rows-under">
+    {props.label !== undefined && `${props.label} `}
+    <span data-mono={props.mono || undefined} title={props.known}>
+      {props.text}
+    </span>
+  </span>
+);
+
 function Cell({ cell, to }: { readonly cell: RowsCell; readonly to?: string }) {
-  const { text, before, why, mono, strong, series, state, bare, under, of } =
-    cell;
+  const { text, before, why, mono, strong, series } = cell;
+  const { state, bare, under, of, way } = cell;
   if (text === undefined)
     return (
       <span className="ofs-rows-none" title={why ?? "Not recorded"}>
@@ -106,14 +132,8 @@ function Cell({ cell, to }: { readonly cell: RowsCell; readonly to?: string }) {
           </a>
         )}
       </span>
-      {under !== undefined && (
-        <span className="ofs-rows-under">
-          {under.label !== undefined && `${under.label} `}
-          <span data-mono={under.mono || undefined} title={under.known}>
-            {under.text}
-          </span>
-        </span>
-      )}
+      {under !== undefined && <Under {...under} />}
+      {way !== undefined && <Way way={way} of={text} />}
     </>
   );
 }
@@ -149,6 +169,7 @@ export function Rows(props: {
       aria-label={label}
       data-look={look}
       data-whole={props.whole || undefined}
+      data-single={columns.length === 1 || undefined}
     >
       <colgroup>
         {opens && <col className="ofs-rows-opens" />}

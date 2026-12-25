@@ -73,6 +73,8 @@ export interface BenchRunPayloadMap {
     outcome: string;
     /** False when nothing was measured. */
     ran: boolean;
+    /** Its agent was stopped at the time limit of a trial. */
+    timedOut?: true;
     cut?: true;
     reason?: string;
     durationMs?: number;

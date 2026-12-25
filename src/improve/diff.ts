@@ -141,7 +141,8 @@ function nameIn(line: string): string | undefined {
 function readHead(file: DiffFile, line: string): void {
   if (line.startsWith("new file mode")) file.change = "added";
   else if (line.startsWith("deleted file mode")) file.change = "removed";
-  else if (line.startsWith("Binary files ")) file.binary = true;
+  else if (line.startsWith("Binary files ") || line === "GIT binary patch")
+    file.binary = true;
   else if (line.startsWith("rename from "))
     file.from = unquoted(line.slice("rename from ".length));
   else if (line.startsWith("rename to "))

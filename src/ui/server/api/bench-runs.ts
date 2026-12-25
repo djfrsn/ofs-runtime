@@ -7,6 +7,7 @@
  *                                     state and time, the cost so far and an estimate of what is left
  */
 import { readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { factoryPaths, type FactoryPaths } from "../../../exec/home.js";
 import {
@@ -173,15 +174,34 @@ function reportedCost(report: BenchReport): number | null {
   return reported.reduce((sum, { cost }) => sum + (cost.usd ?? 0), 0);
 }
 
-/** A sentence of a run's log without the folders of this machine it may name. */
-export const withoutFolders = (
-  ctx: UiContext,
+/**
+ * A text of a run or a trial without the folders of this machine that are known: the state folder,
+ * the factory, the mapped checkouts and the person's home. Another path an agent wrote stays.
+ */
+export function withoutFolders(
+  { home }: UiContext,
   entry: RegisteredFactory,
   text: string,
-) =>
-  text
-    .replaceAll(ctx.home.home, "$OFS_HOME")
-    .replaceAll(entry.path, "<factory>");
+): string {
+  const named: Array<[folder: string, name: string]> = [
+    [home.home, "$OFS_HOME"],
+    [entry.path, "<factory>"],
+    ...Object.values(home.config().checkouts).map(
+      (folder): [string, string] => [folder, "<checkout>"],
+    ),
+    [home.env["HOME"] ?? homedir(), "$HOME"],
+  ];
+  return (
+    named
+      // One in another is named first; the root of a disk is in every path.
+      .toSorted(([a], [b]) => b.length - a.length)
+      .filter(([folder]) => folder.length > 1)
+      .reduce(
+        (told, [folder, name]) => told.replaceAll(folder, () => name),
+        text,
+      )
+  );
+}
 
 /** The row of a queued run, from its plan and its log: it needs no report. */
 function queuedRow(
@@ -252,6 +272,7 @@ function trialView(
   view.endedAt = ended.at;
   view.outcome = ended.outcome;
   view.ran = ended.ran;
+  if (ended.timedOut === true) view.outOfTime = true;
   if (ended.durationMs !== undefined) view.durationMs = ended.durationMs;
   if (ended.costUsd !== undefined) view.costUsd = ended.costUsd;
   if (ended.reason !== undefined) view.reason = told(ended.reason);
@@ -296,6 +317,7 @@ function benchRun(ctx: UiContext, url: URL): BenchRunResponse {
   if (run.queuedBy !== undefined) answer.queuedBy = run.queuedBy;
   if (startedAt !== undefined) answer.startedAt = startedAt;
   if (endedAt !== undefined) answer.endedAt = endedAt;
+  if (run.cancelled !== undefined) answer.cancelled = run.cancelled;
   if (run.reason !== undefined) answer.reason = told(run.reason);
   if (run.waiting !== undefined) answer.waiting = told(run.waiting.reason);
   return answer;

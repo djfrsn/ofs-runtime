@@ -22,11 +22,24 @@ export function passShare(trials: readonly TrialData[]): number | null {
 export const gradedOf = (trials: readonly TrialData[]) =>
   trials.filter(({ judge }) => judge === "graded").length;
 
+const trialsIn = (run: RunData, name: string, slug: string) =>
+  run.cells.find((cell) => cell.configuration === name && cell.task === slug)
+    ?.trials ?? [];
+
+/** The trial a cell of the table by task opens: the first that did not pass, else the first. */
+export function cellTrial(
+  run: RunData,
+  name: string,
+  slug: string,
+): number | undefined {
+  const trials = trialsIn(run, name, slug);
+  const [first] = trials;
+  return (trials.find(({ outcome }) => outcome !== "pass") ?? first)?.trial;
+}
+
 /** A row for each task, a column for each configuration: the share of the cell's trials that passed. */
 export function heatRows(run: RunData): HeatRow[] {
-  const trialsAt = (name: string, slug: string) =>
-    run.cells.find((cell) => cell.configuration === name && cell.task === slug)
-      ?.trials ?? [];
+  const trialsAt = (name: string, slug: string) => trialsIn(run, name, slug);
   return run.tasks.map(({ slug }) => ({
     label: slug,
     values: run.configurations.map(({ name }) =>
@@ -55,13 +68,23 @@ export function durationWords(
   to: string | undefined,
 ): string | undefined {
   const seconds = secondsBetween(from, to);
-  if (seconds === null || seconds < 0) return undefined;
-  const minutes = Math.round(seconds / 60);
-  if (minutes === 0) return `${Math.round(seconds)}s`;
+  return seconds === null || seconds < 0
+    ? undefined
+    : minutesWords(seconds * 1000);
+}
+
+/** The same of a length of time; `Not known` where none was recorded. */
+export function minutesWords(ms: number | undefined): string {
+  if (ms === undefined) return "Not known";
+  const minutes = Math.round(ms / 60_000);
+  if (minutes === 0) return `${Math.round(ms / 1000)}s`;
   const hours = Math.floor(minutes / 60);
   const rest = `${minutes % 60}m`;
   return hours === 0 ? rest : `${hours}h ${rest.padStart(3, "0")}`;
 }
+
+export const countWords = (count: number, one: string) =>
+  `${count} ${count === 1 ? one : `${one}s`}`;
 
 export interface Counted {
   readonly trials: number;
@@ -109,6 +132,7 @@ const TRIAL_COLUMNS = [
   "cost_usd",
   "judge",
   "timed_out",
+  "out_of_time",
 ];
 
 /**
@@ -130,6 +154,7 @@ export function trialsCsv(run: RunData): string {
       trial.costUsd,
       trial.judge,
       trial.timedOut === true ? true : undefined,
+      trial.outOfTime === true ? true : undefined,
     ]),
   );
   return [TRIAL_COLUMNS, ...lines]

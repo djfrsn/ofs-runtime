@@ -42,6 +42,7 @@ const configuration = z.object({
     note: z.string(),
   }),
   time: z.string().exactOptional(),
+  outOfTime: z.number().exactOptional(),
   judge: z
     .enum(["Same model", "Same company", "Other company"])
     .exactOptional(),

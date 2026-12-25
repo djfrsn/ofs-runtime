@@ -5,8 +5,8 @@ import {
   costWords,
   type EarlierData,
   estimateOf,
-  formulaWords,
   noteWords,
+  pastWords,
 } from "./estimate.ts";
 
 const cell = (
@@ -45,14 +45,13 @@ test("the cost sums only what earlier trials reported, and says how many pairs i
   const all = estimateOf(plan(["one", "two"], ["a", "b"], 2), EARLIER);
   expect(all.costUsd).toBeCloseTo(3);
   expect(all.unpriced).toBe(2);
-  expect(costWords(all)).toBe("≥ $3.00 local estimate");
+  expect(costWords(all)).toBe("≥ $3.00");
   expect(noteWords(all, 1)).toContain(
     "leaves out 2 of 4 pairs of a task and a configuration",
   );
   const none = estimateOf(plan(["two"], ["a"]), EARLIER);
   expect(none.costUsd).toBeNull();
   expect(costWords(none)).toBe("No estimate");
-  expect(noteWords(none, 1)).toContain("No estimate of the cost");
 });
 
 test("a time is given only when every pair ran before", () => {
@@ -72,7 +71,7 @@ test("without an earlier run, and without an answer, nothing is estimated", () =
     const estimated = estimateOf(plan(["one"], ["a"]), earlier);
     expect(estimated).toMatchObject({ costUsd: null, durationMs: null });
     expect(noteWords(estimated, 0)).toContain(
-      "No estimate: this suite has not run on this machine",
+      "This suite has not run on this machine",
     );
   }
   expect(noteWords(estimateOf(plan([], []), EARLIER), 1)).toBe(
@@ -87,10 +86,18 @@ test("a time is said as the board says one", () => {
   expect(aboutTime(100)).toBe("~1s");
 });
 
-test("the formula counts in the board's words", () => {
-  expect(formulaWords(plan(["one", "two"], ["a"], 2))).toBe(
-    "2 tasks × 1 config × 2",
-  );
+test("each configuration has its own part: the mean of a trial, what it is from, and a bound where a task has no cost", () => {
+  const [a, b] = estimateOf(
+    plan(["one", "two"], ["a", "c"], 3),
+    EARLIER,
+  ).configurations;
+  if (a === undefined || b === undefined) throw new Error("no parts");
+  expect(costWords(a)).toBe("≥ $1.50");
+  expect(pastWords(a)).toBe("$0.50 a trial, from 2 past trials");
+  expect(pastWords(b)).toBe("No past trial of these tasks reported a cost");
+  const whole = estimateOf(plan(["one"], ["a", "b"], 3), EARLIER);
+  expect(costWords(whole)).toBe("≈ $4.50");
+  expect(noteWords(whole, 1)).toBeUndefined();
 });
 
 test("the command names only what narrows the suite, and quotes what a shell would split", () => {
@@ -104,4 +111,16 @@ test("the command names only what narrows the suite, and quotes what a shell wou
   expect(
     commandOf("shop-1", "smoke", plan(["one", "two"], ["it's b"], 3), all),
   ).toBe("ofs bench smoke --factory shop-1 --configuration 'it'\\''s b'");
+  const asked = { name: "two models", branch: "shorter", now: true };
+  expect(
+    commandOf(
+      "shop-1",
+      "smoke",
+      plan(["one", "two"], ["a", "b"], 3),
+      all,
+      asked,
+    ),
+  ).toBe(
+    "ofs bench smoke --factory shop-1 --name 'two models' --branch shorter --now",
+  );
 });

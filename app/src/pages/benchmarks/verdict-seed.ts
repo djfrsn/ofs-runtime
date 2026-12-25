@@ -4,6 +4,7 @@
  */
 import type { BenchVerdict } from "../../../../src/measure/verdict-types.ts";
 import type {
+  BenchCellView,
   BenchRunView,
   BenchTrialView,
   MeasureResponse,
@@ -22,7 +23,7 @@ import {
 } from "./verdict-said.ts";
 
 /** Twenty tasks: as many as a comparison has at least. */
-const TASKS: readonly { slug: string; title: string }[] = [
+export const TASKS: readonly { slug: string; title: string }[] = [
   { slug: "push-opt-in", title: "Ask for push notifications once" },
   { slug: "scroll-restore", title: "Keep the scroll position on back" },
   { slug: "export", title: "Export the order list as a file" },
@@ -59,6 +60,13 @@ interface Plan {
   counted?: string;
   /** Its mean grade, where a scorer graded the trials. */
   grade?: number;
+  /** What each of its trials cost, and how long it worked. */
+  usd: number;
+  minutes: number;
+  /** Only the last tasks reported a cost. */
+  costLost?: true;
+  /** How many of its failed trials ran out of time: the first ones. */
+  outOfTime?: number;
 }
 
 const LAST = TASKS.length - 1;
@@ -75,10 +83,10 @@ const trialsAt = ({ passed, counted }: Plan, task: number) => ({
 });
 
 const trialOf = (
-  one: { at: number; passed: number; counted: number },
-  costUsd: number | null,
+  { usd, minutes, costLost }: Plan,
+  one: { task: number; at: number; passed: number; counted: number },
 ): BenchTrialView => {
-  const { at, passed, counted } = one;
+  const { task, at, passed, counted } = one;
   const trial = { trial: at + 1 };
   if (at >= counted)
     return {
@@ -93,10 +101,18 @@ const trialOf = (
     ...trial,
     outcome: at < passed ? "pass" : "fail",
     ran: true,
-    durationMs: 1_300_000,
-    costUsd,
+    durationMs: minutes * 60_000,
+    costUsd: costLost && task <= 15 ? null : usd,
   };
 };
+
+/** Marks the first failed trials of a plan as out of time. */
+function runOut(cells: readonly BenchCellView[], count: number): void {
+  const failed = cells
+    .flatMap(({ trials }) => trials)
+    .filter(({ outcome }) => outcome === "fail");
+  for (const trial of failed.slice(0, count)) trial.outOfTime = true;
+}
 
 /** A run of this plan, and what its report says follows from it. */
 function judged(
@@ -106,26 +122,18 @@ function judged(
   daysAgo: number,
 ): BenchRunView {
   const perTask = said.trials.planned / plans.length / TASKS.length;
-  const costOf = (name: string) =>
-    said.configurations.find((one) => one.name === name)?.cost;
-  const cells = plans.flatMap((plan) =>
-    TASKS.map(({ slug }, task) => {
-      const cost = costOf(plan.name);
-      // Of a cost that is known for some trials only, the last tasks have it.
-      const known = cost?.known === true || task > 15;
-      return {
-        configuration: plan.name,
-        task: slug,
-        trials: Array.from({ length: perTask }, (_, at) =>
-          trialOf(
-            { at, ...trialsAt(plan, task) },
-            known ? (cost?.usd ?? null) : null,
-          ),
-        ),
-      };
-    }),
-  );
-  const configurations = plans.map(({ name, overrides }) => {
+  const cells = plans.flatMap((plan) => {
+    const own = TASKS.map(({ slug }, task) => ({
+      configuration: plan.name,
+      task: slug,
+      trials: Array.from({ length: perTask }, (_, at) =>
+        trialOf(plan, { task, at, ...trialsAt(plan, task) }),
+      ),
+    }));
+    runOut(own, plan.outOfTime ?? 0);
+    return own;
+  });
+  const configurations = plans.map(({ name, overrides, minutes }) => {
     const trials = cells
       .filter((cell) => cell.configuration === name)
       .flatMap((cell) => cell.trials);
@@ -142,7 +150,7 @@ function judged(
       codePassRate: pass / ran.length,
       costUsd: costs.reduce((sum, usd) => sum + usd, 0),
       costReported: costs.length,
-      meanDurationMs: 1_300_000,
+      meanDurationMs: minutes * 60_000,
     };
   });
   const verdict: BenchVerdict = {
@@ -182,16 +190,22 @@ const CAREFUL: Plan = {
   name: "high-quality",
   overrides: "implementer: model-large",
   passed: "33332333333233333330",
+  usd: 4.1,
+  minutes: 25,
 };
 const BALANCED: Plan = {
   name: "balanced",
   overrides: "implementer: claude-code model-medium",
   passed: "33303333001320230200",
+  usd: 1.9,
+  minutes: 22,
 };
 const FAST: Plan = {
   name: "fast",
   overrides: "implementer: opencode model-small",
   passed: "13023210201013032100",
+  usd: 0.55,
+  minutes: 19,
 };
 /** The two as close as a run cannot tell apart. */
 const AHEAD: Plan = { ...CAREFUL, passed: "33333233333333333000" };
@@ -207,6 +221,7 @@ const winner = judged(
       grade: 0.64,
       passed: "13022210201013032100",
       counted: "33332333323333333333",
+      outOfTime: 2,
     },
   ],
   WINNER,
@@ -226,12 +241,18 @@ const tryOut = judged(
       ...BALANCED,
       passed: "11101111001110110100",
       counted: "11111111111111111111",
+      minutes: 25,
     },
   ],
   TRY_OUT,
   4,
 );
-const unknownCost = judged("b-unknown", [AHEAD, BEHIND, FAST], UNKNOWN_COST, 5);
+const unknownCost = judged(
+  "b-unknown",
+  [AHEAD, { ...BEHIND, costLost: true }, FAST],
+  UNKNOWN_COST,
+  5,
+);
 const long = judged(
   "b-long",
   [{ ...AHEAD, name: `configuration-${UNBROKEN}` }, BEHIND],

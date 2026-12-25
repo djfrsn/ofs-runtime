@@ -1,6 +1,6 @@
 /** What follows from a benchmark run (docs/measure.md, "The verdict"), over made-up reports. */
 import { expect, it } from "vitest";
-import type { BenchReport } from "../../src/measure/report.js";
+import type { BenchReport, TrialRecord } from "../../src/measure/report.js";
 import { renderMarkdown } from "../../src/measure/report.js";
 import {
   drawTasks,
@@ -70,8 +70,29 @@ it("AC2: names no best one when the lead could go the other way, and says how mu
   expect(found.text).toBe(
     `large passed 50 of 60 trials and middle 48 of 60. large could still be up to ${Math.round(found.lead.high * 100)} points better, or middle up to ${Math.round(-found.lead.low * 100)} points.`,
   );
-  expect(renderMarkdown(judged(reportOf(CLOSE)))).not.toContain(
-    "Highest quality",
+});
+
+it("without a clear winner no sentence and no line of the report names a best configuration", () => {
+  // The one that is ahead is the cheapest too, and then the other one is.
+  for (const costUsd of [1, 5]) {
+    const report = judged(
+      reportOf(
+        CLOSE.map((plan) =>
+          plan.name === "large" ? { ...plan, costUsd } : plan,
+        ),
+      ),
+    );
+    const said = `${JSON.stringify(report.verdict)}${renderMarkdown(report)}`;
+    expect(report.verdict?.recommendation?.efficient.text).toBe(
+      "The cheapest of those the run cannot tell apart: large and middle.",
+    );
+    expect(said).not.toMatch(/best|highest quality|worse/i);
+  }
+});
+
+it("the Overall of the winner stands in the report without its cost", () => {
+  expect(renderMarkdown(judged(reportOf(CLEAR)))).toContain(
+    "**Highest quality**: `large` (Overall 0.87). 52 of 60",
   );
 });
 
@@ -125,7 +146,7 @@ it("AC4: without one the cheapest that was not shown to be worse is the most eff
   expect(found.efficient).toEqual({
     name: "middle",
     value: "0.80 · $2.00",
-    text: "The cheapest configuration that was not shown to be worse than large: 3 points lower, for 40% of the cost.",
+    text: "The cheapest of those the run cannot tell apart: large and middle.",
   });
   expect(found.trades).toEqual([]);
   expect(found.cheapest.name).toBe("small");
@@ -182,8 +203,7 @@ it("a trial that was cut and run again is one trial, by its last attempt", () =>
     outcome: "not-run",
     ran: false,
     cut: true,
-    costUnknown: true,
-    usage: {},
+    usage: { costUsd: 0 },
   } as const;
   const whole = verdictOf(report);
   for (const trials of [
@@ -191,6 +211,43 @@ it("a trial that was cut and run again is one trial, by its last attempt", () =>
     [...report.trials, cut],
   ])
     expect(verdictOf({ ...report, trials })).toEqual(whole);
+});
+
+it("AC9: an earlier attempt whose cost is not known makes the cost of its configuration a lower bound", () => {
+  const report = reportOf(CLEAR);
+  const cut: TrialRecord = {
+    ...trialAt(report, "middle", "task-1"),
+    outcome: "not-run",
+    ran: false,
+    cut: true,
+    costUnknown: true,
+    // What it reported before its runner was killed.
+    usage: { costUsd: 3 },
+  };
+  const costs = (earlier: TrialRecord) =>
+    verdictOf({
+      ...report,
+      trials: [earlier, ...report.trials],
+    }).configurations.map(({ cost }) => cost);
+  const note = "Not known for 1 earlier attempt";
+  const least = { usd: 2.35, known: false, text: "≥ $2.35", note };
+  expect(costs(cut)[1]).toEqual(least);
+  expect(costs(cut).map(({ known }) => known)).toEqual([true, false, true]);
+  // Cut at a usage limit: no runner was lost, and it reported no cost either.
+  const { costUnknown: _lost, ...limited } = { ...cut, usage: {} };
+  expect(costs(limited)[1]).toMatchObject({ known: false, note });
+});
+
+it("each configuration says how many of its trials ran out of time", () => {
+  const report = reportOf(CLEAR);
+  for (const task of ["task-19", "task-20"])
+    trialAt(report, "large", task).timedOut = true;
+  expect(
+    verdictOf(report).configurations.map(({ outOfTime }) => outOfTime),
+  ).toEqual([2, 0, 0]);
+  expect(renderMarkdown(judged(report))).toMatch(
+    /Time a trial \| Out of time \|\n(?:.*\n)\| large \|.*\| 24m \| 2 \|/,
+  );
 });
 
 it("a trial that broke off or had no check is left out, and said so", () => {
@@ -399,13 +456,13 @@ it("AC9: what is known to cost at least more does not stand in the way of the ch
   expect(found.efficient).toEqual({
     name: "middle",
     value: "0.80 · $2.00",
-    text: "The cheapest configuration that was not shown to be worse than large: 3 points lower.",
+    text: "The cheapest of those the run cannot tell apart: large and middle.",
   });
   expect(found.cheapest.name).toBe("middle");
   expect(found.unknownCost).toContain("large");
 });
 
-it("AC9: a clear winner of unknown cost is still the most efficient, and no part of its cost is named", () => {
+it("a clear winner of unknown cost is still the most efficient, and a cheaper one says how many points lower it is", () => {
   const report = reportOf(CLEAR);
   trialAt(report, "large", "task-1").costUnknown = true;
   const found = recommended(report);
@@ -413,7 +470,11 @@ it("AC9: a clear winner of unknown cost is still the most efficient, and no part
     name: "large",
     text: "Every other configuration was shown to be worse.",
   });
-  expect(found.trades).toEqual([]);
+  // What part of the cost it is nobody knows, so none is named.
+  expect(found.trades).toEqual([
+    "middle: 32 points lower",
+    "small: 35 points lower",
+  ]);
 });
 
 it("AC10: a task that failed in every configuration is marked to be checked and counts as failed", () => {

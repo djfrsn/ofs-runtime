@@ -92,6 +92,20 @@ const PLAN: Drawn = {
     "A count at its most",
     "An estimate",
     "No estimate",
+    "What starts it",
+  ],
+};
+
+/** The trials of a run: its figures, and a cell for each. */
+const TRIALS: Drawn = {
+  id: "trial-table",
+  surfaces: PAPER,
+  states: [
+    "A run that goes on",
+    "A run that is over, long text",
+    "A cell for each trial",
+    "A block for each task",
+    "Trials, long names",
   ],
 };
 
@@ -113,7 +127,19 @@ const BENCHMARKS: Drawn = {
     "A result of seven configurations",
     "A result with long names",
     "A run whose report cannot be read",
-    "A run that is going on",
+    "A run that is going on, not in the queue",
+    "A run that waits",
+    "A run that goes on",
+    "A run that is put first",
+    "A run that goes on, for a delegate",
+    "A run that is being cancelled",
+    "A run that was cancelled",
+    "The trials of a run",
+    "The trials of one configuration",
+    "A trial that failed",
+    "A trial that never started",
+    "A trial that is running",
+    "A trial with long names",
     "A run of another factory",
     "A run with a clear winner",
     "A run with no clear winner",
@@ -124,6 +150,9 @@ const BENCHMARKS: Drawn = {
     "A new run, with what earlier trials took",
     "A new run, with part of it never run",
     "A new run of a suite that never ran",
+    "A new run of enough tasks",
+    "A new run whose plan the runtime refuses",
+    "A new run, for a delegate",
     "A new run, long names",
     "A new run of a suite the factory does not have",
     "An answer that cannot be read",
@@ -132,4 +161,4 @@ const BENCHMARKS: Drawn = {
   ],
 };
 
-export const SECTIONS: DrawnSection[] = [...KIT, PLAN, BENCHMARKS];
+export const SECTIONS: DrawnSection[] = [...KIT, PLAN, TRIALS, BENCHMARKS];

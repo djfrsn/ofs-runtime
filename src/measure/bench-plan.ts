@@ -3,13 +3,10 @@ import { MeasureError } from "./scorers.js";
 import type { TaskToCheck } from "./task-check.js";
 import type { Store } from "../exec/store.js";
 import { leftOutLines } from "./left-out.js";
-import { taskStates, whyLeftOut } from "./task-state.js";
+import { LEAST_TASKS, LEAST_TRIALS, whyLeftOut } from "./comparison.js";
+import { taskStates } from "./task-state.js";
 
 /** How large a benchmark run has to be, and which tasks it takes, for every way in that starts one. */
-
-/** Fewer tasks or trials than these cannot tell a better configuration from chance. */
-export const LEAST_TASKS = 20;
-export const LEAST_TRIALS = 3;
 
 const counted = (count: number, one: string): string =>
   `${count} ${one}${count === 1 ? "" : "s"}`;

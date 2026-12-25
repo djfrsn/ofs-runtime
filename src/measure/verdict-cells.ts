@@ -17,6 +17,10 @@ export interface Measured {
   tasks: TaskTrials[];
   /** The trials of it that ran, whether or not they count. */
   ran: TrialRecord[];
+  /** The attempts that were cut before those: no trial counts them, and they were paid for. */
+  earlier: TrialRecord[];
+  /** Trials of it that ran out of time; each counts as failed. */
+  outOfTime: number;
 }
 
 /** The trials that do not simply count, by what a reader is told of them. */
@@ -95,6 +99,7 @@ export function measuredRun(report: BenchReport): MeasuredRun {
     const at = cellKey(trial);
     if (trial.cut !== true || !last.has(at)) last.set(at, trial);
   }
+  const cut = report.trials.filter((one) => last.get(cellKey(one)) !== one);
   const tally: Tally = {
     outOfTime: 0,
     atGate: 0,
@@ -107,6 +112,7 @@ export function measuredRun(report: BenchReport): MeasuredRun {
     .filter(({ selected }) => selected)
     .map(({ name }): Measured => {
       const ran: TrialRecord[] = [];
+      const before = tally.outOfTime;
       const sums = tasks.map(({ slug }): TaskTrials => {
         const passed = { sum: 0, of: 0 };
         const grades = { sum: 0, of: 0 };
@@ -127,7 +133,13 @@ export function measuredRun(report: BenchReport): MeasuredRun {
         }
         return { passed, grades };
       });
-      return { name, tasks: sums, ran };
+      return {
+        name,
+        tasks: sums,
+        ran,
+        earlier: cut.filter(({ configuration }) => configuration === name),
+        outOfTime: tally.outOfTime - before,
+      };
     });
   const { outOfTime, neverStarted } = tally;
   return {

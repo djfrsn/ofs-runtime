@@ -87,14 +87,13 @@ const notSaid = (unsure: readonly Rated[]): VerdictPick => ({
   text: `Not said: what ${listed(unsure.map(nameOf))} ${unsure.length === 1 ? "costs is not known for all of its trials, and it" : "cost is not known for all of their trials, and one of them"} could be the cheapest.`,
 });
 
-function efficientOf(best: Rated, notWorse: readonly Rated[]): VerdictPick {
+/** Without a clear winner: no word of it says which one is best, since the run does not. */
+function efficientOf(notWorse: readonly Rated[]): VerdictPick {
   const { cheapest, unsure } = cheapestOf(notWorse);
   if (cheapest === undefined || unsure.length > 0) return notSaid(unsure);
   return pick(
     cheapest,
-    cheapest === best
-      ? "The cheapest configuration that was not shown to be worse. It has the best Overall too."
-      : `The cheapest configuration that was not shown to be worse than ${nameOf(best)}: ${tradeText(cheapest, best)}.`,
+    `The cheapest of those the run cannot tell apart: ${listed(notWorse.map(nameOf))}.`,
   );
 }
 
@@ -153,7 +152,7 @@ export function recommend(
     return {
       ...rest,
       text: `${lead.of} passed ${passedOf(best)} trials and ${lead.over} ${passedOf(shown.other)}. ${couldBe(lead)}`,
-      efficient: efficientOf(best, [best, ...open.map(({ other }) => other)]),
+      efficient: efficientOf([best, ...open.map(({ other }) => other)]),
       trades: [],
     };
   const { correctness } = best.shown;
@@ -168,7 +167,8 @@ export function recommend(
     efficient: pick(best, "Every other configuration was shown to be worse."),
     trades: ranked
       .slice(1)
-      .filter((one) => known(one) && known(best) && usdOf(one) < usdOf(best))
+      // What the winner cost at least is enough: one that cost less than that is cheaper.
+      .filter((one) => known(one) && usdOf(one) < usdOf(best))
       .map((one) => `${nameOf(one)}: ${tradeText(one, best)}`),
   };
 }

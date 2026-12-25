@@ -1,6 +1,6 @@
 /**
- * The lines of one file a task changed (`GET /api/task/<id>/file-change`), a part at a time, as the
- * list of files draws them.
+ * The lines of one file a task changed (`GET /api/task/<id>/file-change`), or a trial of a benchmark
+ * (`GET /api/bench-trial/file-change`), a part at a time, as the list of files draws them.
  */
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -23,12 +23,12 @@ const Place = z.object({
   lines: z.array(Line),
 });
 
-/** What every answer but `gone` says: the file, and the two commits it is compared between. */
+/** What every answer but `gone` says: the file, and the two commits it is compared between; a trial's change is a patch and names none. */
 const compared = {
   from: text,
   change: z.enum(["changed", "added", "removed", "renamed"]),
-  base: z.string(),
-  head: z.string(),
+  base: text,
+  head: text,
   removed: z.number(),
 };
 
@@ -58,12 +58,16 @@ type LinesAnswer = Extract<FileAnswer, { state: "lines" }>;
 
 /** The file that is asked for. */
 export interface AskedFile {
-  readonly task: string;
+  /** The read that has its lines, without the names below: `fileChangeOf` a task. */
+  readonly read: string;
   readonly repository: string;
   readonly path: string;
   /** What the counts of the list are of: with another, the lines are read again. */
   readonly at: string;
 }
+
+/** The read of the lines of a file a task changed. */
+export const fileChangeOf = (task: string) => under(task, "file-change");
 
 /** The places of the parts read so far; one that goes on in the next part is one place. */
 function hunksOf(parts: readonly LinesAnswer[]): ChangeHunk[] {
@@ -93,23 +97,24 @@ function partsOf(pages: readonly (FileAnswer | null)[]): LinesAnswer[] {
   );
   const [begin] = parts;
   return parts.filter(
-    ({ base, head }) => base === begin?.base && head === begin.head,
+    ({ base, head }) => base === begin?.base && head === begin?.head,
   );
 }
 
 /**
- * What the task changed in the file, read once it is `open`. `first` is its first part: undefined while it is read, null
- * where the task's change has no such file. The rest is read when it is asked for.
+ * What was changed in the file, read once it is `open`. `first` is its first part: undefined while it is read, null
+ * where the change has no such file. The rest is read when it is asked for.
  */
 export function useFileChange(asked: AskedFile, open: boolean) {
   const { ask } = useServices();
-  const { task, repository, path, at } = asked;
+  const { read: from, repository, path, at } = asked;
   const read = useInfiniteQuery({
-    queryKey: ["task", task, "file-change", repository, path, at],
+    queryKey: ["file-change", from, repository, path, at],
     queryFn: ({ pageParam }) => {
       const search = new URLSearchParams({ repository, path });
       if (pageParam > 0) search.set("from", String(pageParam));
-      return readOr(ask, under(task, `file-change?${search}`), Answer);
+      const joint = from.includes("?") ? "&" : "?";
+      return readOr(ask, `${from}${joint}${search}`, Answer);
     },
     initialPageParam: 0,
     getNextPageParam: (last) =>

@@ -280,7 +280,7 @@
     overflow-x: auto;
   }
 
-  .ofs-rows {
+  .ofs-rows:not([data-single]) {
     min-width: var(--ofs-size-rows-least);
   }
 

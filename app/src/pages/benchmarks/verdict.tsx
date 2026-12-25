@@ -27,9 +27,10 @@ import { Rows, type RowsColumn, type RowsRow } from "../../kit/rows.tsx";
 import { Scatter } from "../../kit/scatter.tsx";
 import { Text } from "../../kit/text.tsx";
 import { useNarrow } from "../../shell/places.ts";
-import { countsOf, durationWords } from "./figures.ts";
+import { cellTrial, countsOf, durationWords } from "./figures.ts";
 import { boxOf, markOf, seriesOf } from "./marks.tsx";
 import type { RunData, SuiteData } from "./reads.ts";
+import { type RunPlace, trialAddress, trialsAddress } from "./trials.tsx";
 import type { VerdictConfigurationData, VerdictData } from "./verdict-reads.ts";
 
 interface VerdictProps {
@@ -37,6 +38,7 @@ interface VerdictProps {
   readonly verdict: VerdictData;
   /** The suite as the factory's files have it now, when they have it. */
   readonly suite: SuiteData | undefined;
+  readonly place: RunPlace;
 }
 
 /** A configuration as the run has it: with what it overrides. */
@@ -155,11 +157,12 @@ function Picks({ run, verdict, suite }: VerdictProps) {
 /** The columns of the table; Quality only where a validated scorer graded the trials. */
 const columnsOf = (graded: boolean): RowsColumn[] => [
   { id: "name", label: "Configuration" },
-  { id: "correct", label: "Correctness", share: graded ? 22 : 28 },
-  ...(graded ? [{ id: "quality", label: "Quality", share: 18 }] : []),
-  { id: "overall", label: "Overall", share: graded ? 18 : 12, sorted: true },
-  { id: "cost", label: "Cost", share: 13 },
-  { id: "time", label: "Time", share: 9 },
+  { id: "correct", label: "Correctness", share: graded ? 18 : 26 },
+  ...(graded ? [{ id: "quality", label: "Quality", share: 16 }] : []),
+  { id: "overall", label: "Overall", share: graded ? 16 : 11, sorted: true },
+  { id: "cost", label: "Cost", share: 11 },
+  { id: "time", label: "Time", share: 8 },
+  { id: "late", label: "Out of time", share: 14 },
 ];
 
 const NO_TRIAL = "No trial of it counts";
@@ -170,10 +173,11 @@ const scoreCell = (score: VerdictConfigurationData["overall"] | undefined) =>
     : { text: scoreWords(score.value), under: { text: score.text } };
 
 function configurationRow(
-  { run, suite }: VerdictProps,
+  { run, suite, place }: VerdictProps,
   one: VerdictConfigurationData,
 ): RowsRow {
   const { name, correctness, quality, overall, cost, time } = one;
+  const { outOfTime } = one;
   const ran = inRun(run, name);
   const overrides = ran?.overrides ?? "";
   return {
@@ -185,6 +189,7 @@ function configurationRow(
         mono: true,
         strong: true,
         under: { text: overrides === "" ? "As the factory is" : overrides },
+        way: { text: "Open its trials", to: trialsAddress(place, name) },
       },
       correct: scoreCell(correctness),
       quality: scoreCell(quality),
@@ -200,6 +205,13 @@ function configurationRow(
         time === undefined
           ? { text: undefined }
           : { text: time, under: { text: "A trial" } },
+      late:
+        outOfTime === undefined
+          ? { text: undefined, why: "Not recorded in this report" }
+          : {
+              text: String(outOfTime),
+              under: { text: outOfTime === 1 ? "Trial" : "Trials" },
+            },
     },
   };
 }
@@ -301,27 +313,48 @@ function Chart({ run, verdict }: VerdictProps) {
 
 const CHECK = "Check this task";
 
+/** Where each cell of a task's row leads: to a trial of it. */
+const trialsTo = (
+  { run, place }: VerdictProps,
+  { slug, cells }: VerdictData["tasks"][number],
+) =>
+  cells.map(({ configuration }) => {
+    const trial = cellTrial(run, configuration, slug);
+    return trial === undefined
+      ? undefined
+      : trialAddress(place, { configuration, task: slug, trial });
+  });
+
 /** A row for each task: how many of its trials passed under each configuration. */
-const passedRows = ({ tasks }: VerdictData): HeatRow[] =>
-  tasks.map(({ slug, title, check, cells }) => ({
-    id: slug,
-    label: title === "" ? slug : title,
-    warn: check && CHECK,
-    values: cells.map(({ passed, counted }) =>
-      counted === 0 ? null : passed / counted,
-    ),
-    words: cells.map(({ passed, counted }) => `${passed} of ${counted}`),
-  }));
+const passedRows = (props: VerdictProps): HeatRow[] =>
+  props.verdict.tasks.map((task) => {
+    const { slug, title, check, cells } = task;
+    return {
+      id: slug,
+      label: title === "" ? slug : title,
+      warn: check && CHECK,
+      values: cells.map(({ passed, counted }) =>
+        counted === 0 ? null : passed / counted,
+      ),
+      words: cells.map(({ passed, counted }) => `${passed} of ${counted}`),
+      to: trialsTo(props, task),
+    };
+  });
 
-const gradeRows = ({ tasks }: VerdictData): HeatRow[] =>
-  tasks.map(({ slug, title, check, cells }) => ({
-    id: slug,
-    label: title === "" ? slug : title,
-    warn: check && CHECK,
-    values: cells.map(({ grade }) => grade ?? null),
-  }));
+const gradeRows = (props: VerdictProps): HeatRow[] =>
+  props.verdict.tasks.map((task) => {
+    const { slug, title, check, cells } = task;
+    return {
+      id: slug,
+      label: title === "" ? slug : title,
+      warn: check && CHECK,
+      values: cells.map(({ grade }) => grade ?? null),
+      to: trialsTo(props, task),
+    };
+  });
 
-function ByTask({ verdict }: { readonly verdict: VerdictData }) {
+function ByTask(props: VerdictProps) {
+  const { verdict } = props;
   const narrow = useNarrow();
   const { check, quality, configurations } = verdict;
   const columns = configurations.map(({ name }) => name);
@@ -334,7 +367,7 @@ function ByTask({ verdict }: { readonly verdict: VerdictData }) {
         named="title"
         as="decimal"
         columns={columns}
-        rows={passedRows(verdict)}
+        rows={passedRows(props)}
         empty="This run has no task or no configuration"
       />
     </Card>
@@ -360,7 +393,7 @@ function ByTask({ verdict }: { readonly verdict: VerdictData }) {
                   label: "Judge",
                   values: configurations.map(({ judge }) => judge),
                 }}
-                rows={gradeRows(verdict)}
+                rows={gradeRows(props)}
                 empty="This run has no task or no configuration"
               />
             </Card>
@@ -388,6 +421,6 @@ export const VerdictResult = (props: VerdictProps) => (
       <Configurations {...props} />
       <Chart {...props} />
     </Stack>
-    <ByTask verdict={props.verdict} />
+    <ByTask {...props} />
   </>
 );

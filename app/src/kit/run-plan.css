@@ -15,6 +15,15 @@
   background: var(--ofs-surface-hover);
 }
 
+.ofs-plan-row[data-off] {
+  background: none;
+  cursor: default;
+}
+
+.ofs-plan-row[data-off] > .ofs-plan-words {
+  color: var(--ofs-ink-500);
+}
+
 .ofs-plan-row:has(:focus-visible) {
   outline: var(--ofs-focus-ring);
   outline-offset: calc(-1 * var(--ofs-focus-offset));
@@ -95,7 +104,7 @@
   place-items: center;
 }
 
-/* What the plan comes to: two figures, lines under them, what to do, and a note. */
+/* What the plan comes to: its cost, the lines that make it, and a note. */
 .ofs-plan-estimate {
   display: grid;
   padding: var(--ofs-pad-plan-card);
@@ -108,26 +117,14 @@
   font: var(--ofs-text-card-title);
 }
 
-.ofs-plan-figures {
-  display: grid;
-  margin: 0;
-  gap: var(--ofs-space-3);
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
 .ofs-plan-figure {
-  display: flex;
-  min-width: 0;
-  flex-direction: column-reverse;
-}
-
-.ofs-plan-figure > dt {
+  margin: 0;
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-micro);
 }
 
-.ofs-plan-figure > dd {
-  margin: 0;
+.ofs-plan-figure > strong {
+  display: block;
   color: var(--ofs-ink-900);
   font: var(--ofs-text-plan-figure);
   font-variant-numeric: var(--ofs-numeric-in-place);
@@ -144,34 +141,42 @@
   min-height: var(--ofs-size-plan-line);
   align-items: center;
   justify-content: space-between;
+  padding: var(--ofs-space-1) 0;
   border-top: var(--ofs-border-width) solid var(--ofs-line-quiet);
   gap: var(--ofs-space-3);
 }
 
 .ofs-plan-line > dt {
+  min-width: 0;
   color: var(--ofs-ink-500);
   font: var(--ofs-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.ofs-plan-line > dt[data-mono] {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-mono-note);
 }
 
 .ofs-plan-line > dd {
-  min-width: 0;
+  flex: none;
   margin: 0;
-  color: var(--ofs-ink-700);
+  color: var(--ofs-ink-900);
   font: var(--ofs-text-secondary);
   font-variant-numeric: var(--ofs-numeric-in-place);
-  overflow-wrap: anywhere;
   text-align: right;
 }
 
-.ofs-plan-line > dd[data-strong="true"] {
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-body);
-  font-weight: var(--ofs-text-card-title-weight);
+.ofs-plan-line > dt > .ofs-plan-detail {
+  display: block;
+  font: var(--ofs-text-micro);
 }
 
+/* What starts it: a choice, a button as wide as the card, and the way out. */
 .ofs-plan-acts {
   display: grid;
-  gap: var(--ofs-space-1);
+  padding: var(--ofs-pad-plan-card);
+  gap: var(--ofs-space-3);
 }
 
 .ofs-plan-out {
@@ -201,8 +206,9 @@
     row-gap: var(--ofs-space-1);
   }
 
-  .ofs-plan-end {
+  .ofs-plan-row > :is(.ofs-plan-end, .kit-pill) {
     grid-column: 2;
+    justify-self: start;
     text-align: start;
   }
 }

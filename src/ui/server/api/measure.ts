@@ -92,6 +92,7 @@ function trialView(trial: BenchReportTrial): BenchTrialView {
   if (trial.reason !== undefined) view.reason = trial.reason;
   if (judge !== undefined) view.judge = judge;
   if (trial.checks.some((check) => check.timedOut)) view.timedOut = true;
+  if (trial.timedOut) view.outOfTime = true;
   return view;
 }
 

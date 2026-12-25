@@ -3,7 +3,7 @@
  * scripted agent; no model), in a real browser on the real server over its scratch home: the page
  * shows the change line by line and the signals behind it, a person's click dismisses it, and a
  * server that only reads gives the command. What was written is read from the proposal's record.
- * Beside `act.test.ts`, these are the only browser tests whose page sends anything but a GET.
+ * Its page sends more than a GET, as those of `act.test.ts` and `act-bench.test.ts` do.
  */
 import { join } from "node:path";
 import type { Page } from "playwright";

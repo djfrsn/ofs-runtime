@@ -32,6 +32,19 @@ import {
   VERDICT_UNKNOWN_COST,
   VERDICT_WINNER,
 } from "./verdict-seed.ts";
+import { SESSION_PATH } from "../../../../src/app/act.ts";
+import type { MadeUpAct } from "../bench.ts";
+import { benchSourcePath } from "./bench-reads.ts";
+import {
+  DELEGATE,
+  LOGGED,
+  PERSON,
+  PLAN_LIST,
+  QUEUES,
+  REFUSES,
+  SOURCE,
+} from "./run-seed.ts";
+import { LONG_TRIAL, TRIAL_ANSWERS, TRIAL_AT } from "./trial-seed.ts";
 
 /** A state of the list, or with `run` of the result of that run. */
 const state = (
@@ -55,10 +68,61 @@ function plan(
   const slug = answer.suites?.[0]?.slug ?? PLANNED;
   const answers = new Map<string, object>([
     [measurePath(SHOP.id, null), answer],
+    [SESSION_PATH, PERSON],
+    [benchSourcePath(SHOP.id), SOURCE],
   ]);
   if (earlier !== undefined) answers.set(estimatePath(SHOP.id, slug), earlier);
   return { name, at: `benchmarks/${encodeURIComponent(slug)}/new`, answers };
 }
+
+/** The form over a suite of enough tasks, and what the server does with the plan. */
+function queues(name: string, act?: MadeUpAct, session = PERSON): PageState {
+  const { list, answers } = LOGGED.going;
+  const form = plan(name, PLAN_LIST, EARLIER);
+  return {
+    ...form,
+    answers: new Map<string, object>([
+      // The page of the run that is queued, once it is.
+      [measurePath(SHOP.id, "b-r5going"), list],
+      ...answers,
+      ...(form.answers ?? []),
+      [SESSION_PATH, session],
+    ]),
+    ...(act !== undefined && { act }),
+  };
+}
+
+/** A run as its log has it. */
+function logged(
+  name: string,
+  { list, answers, act }: (typeof LOGGED)["queued"] & { act?: MadeUpAct },
+  session = PERSON,
+): PageState {
+  return {
+    name,
+    at: "benchmarks/checkout/b-r5going",
+    answers: new Map<string, object>([
+      [measurePath(SHOP.id, "b-r5going"), list],
+      ...answers,
+      [SESSION_PATH, session],
+    ]),
+    ...(act !== undefined && { act }),
+  };
+}
+
+/** What stands under the run with a clear winner: its trials, or one of them. */
+const underRun = (
+  name: string,
+  under: string,
+  answers: ReadonlyMap<string, object> = TRIAL_ANSWERS,
+): PageState => ({
+  name,
+  at: `benchmarks/checkout/b-winner/${under}`,
+  answers: new Map<string, object>([
+    [measurePath(SHOP.id, "b-winner"), VERDICT_WINNER],
+    ...answers,
+  ]),
+});
 
 export const BENCH: PageBench = new Map([
   ["runs", state("Runs", LIST)],
@@ -99,7 +163,31 @@ export const BENCH: PageBench = new Map([
   ],
   [
     "result-going-on",
-    state("A run that is going on", ONE_RUNNING, "b-r5going"),
+    state("A run that is going on, not in the queue", ONE_RUNNING, "b-r5going"),
+  ],
+  ["run-queued", logged("A run that waits", LOGGED.queued)],
+  ["run-going", logged("A run that goes on", LOGGED.going)],
+  ["run-hurried", logged("A run that is put first", LOGGED.hurried)],
+  [
+    "run-delegate",
+    logged("A run that goes on, for a delegate", LOGGED.going, DELEGATE),
+  ],
+  [
+    "run-cancelling",
+    logged("A run that is being cancelled", LOGGED.cancelling),
+  ],
+  ["run-cancelled", logged("A run that was cancelled", LOGGED.cancelled)],
+  ["trials", underRun("The trials of a run", "trials")],
+  [
+    "trials-of-one",
+    underRun("The trials of one configuration", "balanced/trials"),
+  ],
+  ["trial-failed", underRun("A trial that failed", TRIAL_AT.failed)],
+  ["trial-never", underRun("A trial that never started", TRIAL_AT.never)],
+  ["trial-running", underRun("A trial that is running", TRIAL_AT.running)],
+  [
+    "trial-long-names",
+    underRun("A trial with long names", TRIAL_AT.failed, LONG_TRIAL),
   ],
   [
     "result-elsewhere",
@@ -142,6 +230,15 @@ export const BENCH: PageBench = new Map([
   [
     "new-run-no-estimate",
     plan("A new run of a suite that never ran", LIST, EARLIER_NONE),
+  ],
+  ["new-run-twenty", queues("A new run of enough tasks", QUEUES)],
+  [
+    "new-run-refused",
+    queues("A new run whose plan the runtime refuses", REFUSES),
+  ],
+  [
+    "new-run-delegate",
+    queues("A new run, for a delegate", undefined, DELEGATE),
   ],
   [
     "new-run-long-names",

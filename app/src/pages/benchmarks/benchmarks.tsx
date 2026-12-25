@@ -1,8 +1,9 @@
 /**
  * Benchmarks: one suite of this factory at a time, with its runs, its tasks and its
  * configurations. `/<factory>/benchmarks/<suite>` chooses the suite and
- * `/<factory>/benchmarks/<suite>/<run>` opens what one run found. It reads and changes nothing: a
- * run is started in a terminal, and the page shows the command.
+ * `/<factory>/benchmarks/<suite>/<run>` opens one run: how it goes on, or what it found. Under it
+ * are its trials (`trials.tsx`) and each trial (`trial.tsx`), and beside it the form that queues one
+ * (`new-run.tsx`).
  */
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
@@ -30,10 +31,11 @@ import {
   type SuiteData,
 } from "./reads.ts";
 import { standingOf } from "./run-state.ts";
-import { NEW, NewRun, PlanLink } from "./new-run.tsx";
+import { NewRun } from "./new-run.tsx";
+import { NEW, PlanLink } from "./plan-link.tsx";
 import { RunPopover } from "./run-popover.tsx";
 import { suiteName, useSuiteNames } from "./suite-names.ts";
-import { RunResult } from "./run.tsx";
+import { underOf, UnderRun } from "./under-run.tsx";
 
 const TITLE = "Benchmarks";
 
@@ -51,16 +53,17 @@ export function crumbs({ factory, rest = HERE }: PageProps): readonly Crumb[] {
   if (suite === undefined) return [{ label: TITLE }];
   const name = suiteName(factory, suite);
   if (run === undefined) return [{ label: TITLE, to: page }, { label: name }];
-  if (run === NEW)
-    return [
-      { label: TITLE, to: page },
-      { label: name, to: placeOf(factory, "benchmarks", suite) },
-      { label: "New run" },
-    ];
-  return [
+  const over = [
     { label: TITLE, to: page },
     { label: name, to: placeOf(factory, "benchmarks", suite) },
-    { label: run },
+  ];
+  if (run === NEW) return [...over, { label: "New run" }];
+  const under = underOf(rest);
+  if (under === undefined) return [...over, { label: run }];
+  return [
+    ...over,
+    { label: run, to: placeOf(factory, "benchmarks", suite, run) },
+    { label: under.kind === "trial" ? `Trial ${under.trial}` : "Trials" },
   ];
 }
 
@@ -184,7 +187,7 @@ function chosenOf(data: BenchmarksData, asked: string | undefined) {
 }
 
 const QUEUE =
-  "A benchmark is queued from a terminal and run by the runner. A cost is what the adapters reported: read it as a lower bound.";
+  "The runner runs a queued benchmark where the tasks leave room. A cost is what the adapters reported: read it as a lower bound.";
 
 /** What a cell of an override is when none names it: the factory's own. */
 const part = (words: string) =>
@@ -327,7 +330,7 @@ const EditSuite = () => (
 const ABOUT =
   "Tasks pinned to commits, run through each configuration and decided by each task's own checks.";
 
-/** With the notice of how a run is started and what a cost is, as every tab of the board has it. */
+/** With the notice of how a run is run and what a cost is, as every tab of the board has it. */
 const Noted = (props: { readonly children: ReactNode }) => (
   <Stack gap="snug">
     <Notice text={QUEUE} />
@@ -484,7 +487,11 @@ export function Page({ factory, rest = HERE }: PageProps) {
           suite={known.suites?.find(({ slug }) => slug === suite)}
         />
       ) : (
-        <RunResult factory={factory} suite={suite} asked={run} data={known} />
+        <UnderRun
+          place={{ factory, suite, run }}
+          data={known}
+          under={underOf(rest)}
+        />
       )}
     </Content>
   );

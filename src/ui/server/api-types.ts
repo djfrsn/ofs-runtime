@@ -1473,6 +1473,8 @@ export interface BenchTrialView {
   judge?: string;
   /** True when a check of the trial ran into its time limit; absent otherwise. */
   timedOut?: boolean;
+  /** True when the agent was stopped at the time limit of a trial; absent otherwise. */
+  outOfTime?: true;
 }
 
 /** One cell of the configuration-by-task table: every trial of that pair, in order. */

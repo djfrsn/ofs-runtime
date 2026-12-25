@@ -30,7 +30,10 @@ export interface CallWords {
   readonly took: string | undefined;
 }
 
-function wordsOf(call: CallData): Word[] {
+/** What the words are made of: a call of a task's turn, or of a benchmark trial's. */
+type CallSaid = Omit<CallData, "turn" | "n" | "event">;
+
+function wordsOf(call: CallSaid): Word[] {
   const file = OF_FILE.exec(call.title)?.groups;
   if (call.kind !== "execute" && file !== undefined)
     return [
@@ -43,7 +46,7 @@ function wordsOf(call: CallData): Word[] {
   return [{ text: call.title }];
 }
 
-export function callWords(call: CallData): CallWords {
+export function callWords(call: CallSaid): CallWords {
   const denied = call.decision === "denied";
   const { at, endedAt } = call;
   const ms =

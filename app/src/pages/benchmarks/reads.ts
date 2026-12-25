@@ -1,8 +1,8 @@
 /**
  * What the Benchmarks page reads: `/api/measure` with the factory's files (`?factory=<id>`), and of
  * it the runs and the suites of that factory; with `&run=<id>` the run that is opened. One request.
- * No event says that a benchmark run ended, so it is asked for again when the page is opened and
- * when anything of the factory changes.
+ * It is asked for again when a benchmark run or a check of a benchmark task goes on, and when
+ * anything of the factory changes. A run that has not ended is read by `bench-reads.ts`.
  */
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
@@ -28,6 +28,22 @@ const RunRow = z.object({
   // Absent where the server is of a version that does not say.
   endedAt: z.string().optional(),
   costUsd: z.number().nullable().optional(),
+});
+
+const Author = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("person") }),
+  z.object({ kind: z.literal("model"), model: z.string() }),
+]);
+
+const Standing = z.object({
+  checks: z.array(
+    z.object({
+      check: z.enum(["names", "exam", "faults", "request", "trial"]),
+      state: z.enum(["passed", "failed", "open", "decide"]),
+      text: z.string(),
+    }),
+  ),
+  triedBy: z.array(z.string()),
 });
 
 const Suite = z.object({
@@ -58,6 +74,9 @@ const Suite = z.object({
       title: z.string(),
       checks: z.number(),
       refs: z.array(z.object({ repository: z.string(), commit: z.string() })),
+      author: Author.optional().catch(undefined),
+      // How it stands on its checks. Absent from a server that does not say.
+      state: Standing.optional(),
     }),
   ),
   command: z.string(),
@@ -74,6 +93,8 @@ const Trial = z.object({
   judge: z.string().optional(),
   // True when a check of the trial ran into its time limit.
   timedOut: z.boolean().optional(),
+  // True when its agent was stopped at the time limit of a trial.
+  outOfTime: z.boolean().optional(),
 });
 
 const Configuration = z.object({
@@ -212,5 +233,10 @@ export const benchmarksQuery = (
       if (!reply.ok) throw new Error(`${path} answered ${reply.status}`);
       return benchmarksOf(Answer.parse(await reply.json()), factory, run);
     },
-    meta: { follows: [{ factory, kind: "tasks" }] },
+    meta: {
+      follows: [
+        { factory, kind: "tasks" },
+        { factory, kind: "bench" },
+      ],
+    },
   });

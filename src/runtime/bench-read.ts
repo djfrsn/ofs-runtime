@@ -3,7 +3,8 @@
  * control room. Each factory's benchmark store is opened read-only, so nothing here writes.
  */
 import { existsSync } from "node:fs";
-import { estimateOf, type BenchEstimate } from "../measure/bench-estimate.js";
+import { estimateOf } from "../measure/bench-estimate.js";
+import type { BenchEstimate } from "../measure/bench-estimate-types.js";
 import {
   queuedAfter,
   readBenchRun,

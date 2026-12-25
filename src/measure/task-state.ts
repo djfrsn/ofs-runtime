@@ -195,26 +195,3 @@ export function taskStates(
     return state;
   });
 }
-
-const SHORT = {
-  names: "names",
-  exam: "exam",
-  faults: "faults",
-  request: "request",
-  trial: "try-out",
-} satisfies Record<TaskCheckName, string>;
-
-/**
- * Why a comparison of these configurations leaves the task out; undefined when it takes it. A
- * configuration that is compared may not be the one that tried the task out.
- */
-export function whyLeftOut(
-  { checks, triedBy }: TaskState,
-  compared: readonly string[],
-): string | undefined {
-  const missing = checks.find(({ state }) => state !== "passed");
-  if (missing !== undefined) return `${SHORT[missing.check]}: ${missing.text}`;
-  return triedBy.some((configuration) => !compared.includes(configuration))
-    ? undefined
-    : `${SHORT.trial}: only by ${triedBy.join(", ")}, which this run compares`;
-}

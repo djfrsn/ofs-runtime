@@ -193,7 +193,7 @@ test("a place that came in two parts keeps its lines when the row is drawn again
   const ask = async (path: string) =>
     Response.json(path.includes("from=1") ? second : first);
   const client = new QueryClient();
-  const asked = { task: "t-1", repository: "app", path: "a.ts", at: "b" };
+  const asked = { read: "/lines", repository: "app", path: "a.ts", at: "b" };
   const { result, rerender } = renderHook(() => useFileChange(asked, true), {
     wrapper: ({ children }) => (
       <QueryClientProvider client={client}>

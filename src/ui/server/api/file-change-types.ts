@@ -71,3 +71,11 @@ export type TaskFileChangeResponse =
   | FileBinaryView
   | FileTooLargeView
   | FileGoneView;
+
+/** Without the two commits: a trial's change is a patch, whose end is no commit. */
+type Unpinned<Of> = Of extends { base: string }
+  ? Omit<Of, "base" | "head">
+  : Of;
+
+/** The answer of `GET /api/bench-trial/file-change` (`bench-trial.ts`). */
+export type TrialFileChangeResponse = Unpinned<TaskFileChangeResponse>;

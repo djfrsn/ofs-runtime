@@ -3,6 +3,7 @@
  * darker the higher it is. The fill only helps the eye along; the number says it. It is a table, so
  * it is read as one.
  */
+import type { ReactNode } from "react";
 import { type DataState, InPlace, READY } from "./data-state.tsx";
 import { numberText } from "./format.ts";
 import "./heatmap.css";
@@ -18,6 +19,8 @@ export interface HeatRow {
   readonly marked?: readonly boolean[];
   /** One for each column: what the cell says in place of the number, `3 of 3`; the fill stays. */
   readonly words?: readonly string[];
+  /** One for each column: what the cell opens. */
+  readonly to?: readonly (string | undefined)[];
   /** Something is wrong with the row: a sign before its label, and this, which is read out. */
   readonly warn?: string | undefined;
 }
@@ -44,13 +47,26 @@ function Cell(props: {
   readonly as: "percent" | "decimal";
   readonly marked: boolean;
   readonly words: string | undefined;
+  readonly to: string | undefined;
 }) {
-  const { share, marked, words } = props;
+  const { share, marked, words, to } = props;
+  const opens = (text: ReactNode) =>
+    to === undefined ? (
+      text
+    ) : (
+      <a className="ofs-heat-link" href={to}>
+        {text}
+      </a>
+    );
   if (share === null)
     return (
       <td className="ofs-heat-cell">
-        <span aria-hidden="true">–</span>
-        <span className="kit-spoken">not recorded</span>
+        {opens(
+          <>
+            <span aria-hidden="true">–</span>
+            <span className="kit-spoken">not recorded</span>
+          </>,
+        )}
       </td>
     );
   return (
@@ -58,12 +74,16 @@ function Cell(props: {
       className="ofs-heat-cell"
       data-step={props.as === "decimal" ? scoreStepOf(share) : stepOf(share)}
     >
-      {words ?? (props.as === "decimal" ? decimal(share) : percent(share))}
-      {marked && (
+      {opens(
         <>
-          <span aria-hidden="true">*</span>
-          <span className="kit-spoken"> with a note</span>
-        </>
+          {words ?? (props.as === "decimal" ? decimal(share) : percent(share))}
+          {marked && (
+            <>
+              <span aria-hidden="true">*</span>
+              <span className="kit-spoken"> with a note</span>
+            </>
+          )}
+        </>,
       )}
     </td>
   );
@@ -158,6 +178,7 @@ export function Heatmap(props: {
                       as={as}
                       marked={row.marked?.[at] === true}
                       words={row.words?.[at]}
+                      to={row.to?.[at]}
                     />
                   ))}
                 </tr>

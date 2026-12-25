@@ -6,15 +6,60 @@
  * of the newest poll in each poll log is read too, and a new one is sent as `polls`:
  * `{ factoryId }`. A turn's events are written when it ends, so what its runner records meanwhile
  * is sent as `turn`: `{ factoryId, taskId }`. What plugins handed the host is kept beside the log and written a moment after
- * an event, so a change of that store's files is sent as `plugins`: `{ factoryId }`. A comment line
- * every 15 s keeps the connection open.
+ * an event, so a change of that store's files is sent as `plugins`: `{ factoryId }`. Benchmarks have
+ * a store of their own: when its files change it is looked into, and a new event of a run or of a
+ * task's check is sent as `bench`: `{ factoryId }`. A comment line every 15 s keeps the connection open.
  */
 import { statSync } from "node:fs";
 import type { ServerResponse } from "node:http";
+import type { EventType } from "../../exec/events.js";
 import { extensionStoreFile } from "../../plugins/extension-store.js";
+import type { RegisteredFactory } from "../../registry/config.js";
+import { benchFolder, withStore } from "../../runtime/bench-read.js";
 import type { LiveAppend, LivePolls, LiveTurnChange } from "./api-types.js";
 import type { UiContext } from "./context.js";
 import { startStream } from "./http.js";
+
+/** What changes the page of a benchmark run or of a suite; not every event of each trial's own task. */
+const BENCH_EVENTS = [
+  "bench.run.queued",
+  "bench.run.hurried",
+  "bench.run.cancelled",
+  "bench.run.trial.started",
+  "bench.run.trial.ended",
+  "bench.run.trial.judged",
+  "bench.run.waiting",
+  "bench.run.ended",
+  "bench.task.checked",
+  "bench.task.read",
+  "bench.task.decided",
+] as const satisfies readonly EventType[];
+
+/** A factory's benchmark store at the last check: its files, and the end of its log. */
+interface BenchLook {
+  mark: string;
+  seq: number;
+}
+
+interface BenchSeen {
+  readonly look: BenchLook;
+  /** Something a page shows of it is new. */
+  readonly news: boolean;
+}
+
+/**
+ * What changes when a store is written: two looks at the folder, no read. An empty write-ahead log is
+ * as none: reading the store makes one, and that is no change.
+ */
+const markOf = (file: string): string =>
+  [file, `${file}-wal`]
+    .map((path) => {
+      const found = statSync(path, { throwIfNoEntry: false });
+      return found === undefined || found.size === 0
+        ? ""
+        : `${found.size}:${found.mtimeMs}`;
+    })
+    .join(" ");
 
 export class LiveHub {
   private readonly clients = new Set<ServerResponse>();
@@ -24,6 +69,7 @@ export class LiveHub {
   private readonly turns = new Map<string, ReadonlyMap<string, number>>();
   /** For each factory: the size and the time of its extension store's files at the last check. */
   private readonly extensions = new Map<string, string>();
+  private readonly benches = new Map<string, BenchLook>();
   private timer: NodeJS.Timeout | undefined;
   private ping: NodeJS.Timeout | undefined;
 
@@ -65,22 +111,48 @@ export class LiveHub {
       this.turns.set(entry.id, store.liveTurnTimes());
       this.extensions.set(entry.id, this.extensionMark(entry.id));
     }
+    // Of every factory: one that never ran a task has no log of its own, and may have benchmarks.
+    for (const entry of this.ctx.home.registered())
+      this.benches.set(entry.id, this.lookAtBench(entry).look);
   }
 
-  /**
-   * What changes when a plugin's records or its deliveries do: two looks at the folder, no read. An
-   * empty write-ahead log is as none: reading the store makes one, and that is no change.
-   */
   private extensionMark(factoryId: string): string {
-    const file = extensionStoreFile(factoryId, this.ctx.home.env);
-    return [file, `${file}-wal`]
-      .map((path) => {
-        const found = statSync(path, { throwIfNoEntry: false });
-        return found === undefined || found.size === 0
-          ? ""
-          : `${found.size}:${found.mtimeMs}`;
-      })
-      .join(" ");
+    return markOf(extensionStoreFile(factoryId, this.ctx.home.env));
+  }
+
+  /** The store as it is now, and whether something a page shows of it is new since `last`. */
+  private lookAtBench(entry: RegisteredFactory, last?: BenchLook): BenchSeen {
+    const { env } = this.ctx.home;
+    // Before the read, so that what is written during it is looked at again.
+    const mark = markOf(benchFolder(entry, env).stateDb);
+    if (last?.mark === mark) return { look: last, news: false };
+    const afterSeq = last?.seq ?? 0;
+    try {
+      const read = withStore(entry, env, (store) => ({
+        seq: store.maxSeq(),
+        news:
+          last !== undefined &&
+          store.rawEvents({ afterSeq, types: BENCH_EVENTS, limit: 1 }).length >
+            0,
+      }));
+      return {
+        look: { mark, seq: read?.seq ?? afterSeq },
+        news: read?.news ?? false,
+      };
+    } catch {
+      // Busy or unreadable: without its mark the next poll tries again, and the other factories go on.
+      return { look: { mark: "unread", seq: afterSeq }, news: false };
+    }
+  }
+
+  /** Tells the pages when a benchmark run of the factory, or a check of a task, went on. */
+  private announceBench(entry: RegisteredFactory): void {
+    const last = this.benches.get(entry.id);
+    const { look, news } = this.lookAtBench(entry, last);
+    this.benches.set(entry.id, look);
+    if (!news) return;
+    const message: LivePolls = { factoryId: entry.id };
+    this.send(`event: bench\ndata: ${JSON.stringify(message)}\n\n`);
   }
 
   /** Tells the pages when what plugins handed the host for the factory has changed. */
@@ -140,6 +212,7 @@ export class LiveHub {
   /** One check of every factory's log. Exposed for tests. */
   poll(): void {
     try {
+      for (const entry of this.ctx.home.registered()) this.announceBench(entry);
       for (const entry of this.ctx.home.factories()) {
         const store = this.ctx.home.store(entry);
         this.announcePolls(entry.id, store.maxPollSeq());

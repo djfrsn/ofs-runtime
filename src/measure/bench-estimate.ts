@@ -4,6 +4,10 @@ import { z } from "zod";
 import type { Json } from "../model/types.js";
 import type { Store } from "../exec/store.js";
 import { queuedAfter, readBenchRun, type BenchRunState } from "./bench-run.js";
+import type {
+  BenchEstimate,
+  ConfigurationEstimate,
+} from "./bench-estimate-types.js";
 import { isBenchRunId } from "./paths.js";
 
 /**
@@ -11,28 +15,6 @@ import { isBenchRunId } from "./paths.js";
  * configuration did. Nothing says how many tokens a trial will use, so a configuration that never
  * ran has no number: it comes on top. Reads only.
  */
-
-/** What a configuration's trials that are left will take and cost. */
-interface ConfigurationEstimate {
-  configuration: string;
-  /** Trials that have not ended. */
-  left: number;
-  /** Earlier trials the numbers are the mean of; 0 for a configuration that never ran. */
-  earlier: number;
-  /** For all that are left; null when no earlier trial reported one. */
-  costUsd: number | null;
-  durationMs: number | null;
-}
-
-export interface BenchEstimate {
-  configurations: ConfigurationEstimate[];
-  /** The sum of the configurations that have a number; null when none has. */
-  costUsd: number | null;
-  /** Agent time, not the time on the clock: trials run side by side. */
-  durationMs: number | null;
-  /** The configurations with trials left and no known cost, which come on top of `costUsd`. */
-  onTop: string[];
-}
 
 interface EarlierTrial {
   configuration: string;

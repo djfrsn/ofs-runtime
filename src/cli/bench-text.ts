@@ -1,5 +1,5 @@
 /** The lines `ofs bench` and `ofs improve compare` print of a queued benchmark run. */
-import type { BenchEstimate } from "../measure/bench-estimate.js";
+import type { BenchEstimate } from "../measure/bench-estimate-types.js";
 import type { BenchRunState } from "../measure/bench-run.js";
 import { leftOutLines } from "../measure/left-out.js";
 import type { BenchRunDetail } from "../runtime/bench-read.js";

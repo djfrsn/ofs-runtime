@@ -466,10 +466,18 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   benchmark store, read-only: `GET /api/bench-run?run=<run-id>` has its plan, how it stands, each
   trial with its state and time, the cost so far and an estimate of what is left
   ([`measure.md`](measure.md#a-queued-run)). How each task of a suite stands on its
-  [checks](measure.md#checking-a-task) is read from it too.
+  [checks](measure.md#checking-a-task) is read from it too. `GET /api/bench-trial` and the routes under
+  it give one trial from [the files it keeps](measure.md#what-a-trial-keeps), by its cell; a request
+  names a file or a turn only by what the trial kept, and the judge's grade is in no answer. The
+  agent of a later trial could [read all of it here too](measure.md#what-the-agent-can-reach). In these
+  texts, which an agent and its commands wrote, the state folder, the factory's folder, the mapped checkouts and the person's home are replaced by a name; the lines of a
+  changed file are as the agent left them.
+  `GET /api/bench-source?factory=<id>` lists the branches of the factory's repository, with git
+  commands that only read and fetch nothing; a request from another site is refused.
 - **Reads a factory's files only to draw its blueprint and to check it**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
-  nothing is written. No absolute path of this machine is ever in a response.
+  nothing is written. No absolute path of this machine is ever in a response, but for what an agent or a
+  command wrote into a text a trial kept, of which only the folders named above are replaced.
 - **Sends a factory's own files as text, by the names of a listing**
   ([the file route](ui/definition.md#the-file-route)). The listing is what the loader reads to
   build the factory and the prompt files its blueprint names. A request names a file by its name
@@ -880,7 +888,7 @@ functions the command calls, which make the person-only check again, and runs no
 `ofs start` ([`measure.md`](measure.md#a-queued-run)). The answer is the run's id, how it stands,
 whether it goes first, and `runnerAlive`. A run that is too small, or a factory, suite or branch that
 cannot be used, is a 422 with the reason; an unknown factory or run a 404; a run that is over a 409;
-each with the command. No page sends them yet.
+each with the command. The [Benchmarks](ui/benchmarks.md#planning-a-run) page sends them.
 
 **A person's commands for the runner** are `POST /api/act/runner/start`, `.../drain` and
 `.../stop`, behind the same checks, with an empty body (`{}`). They are a person's only: a delegate

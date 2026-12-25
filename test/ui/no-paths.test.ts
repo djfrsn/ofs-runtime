@@ -153,7 +153,10 @@ async function pathsOfMeasureForms(): Promise<string[]> {
   expect(docs).toBeDefined();
   // What the earlier trials of a suite took, for a suite that ran and one that did not.
   const estimates = await inEach(["smoke", "never-run"], (suite) =>
-    pathsIn(`/api/bench-estimate?factory=${docs?.id}&suite=${suite}`),
+    pathsIn(
+      `/api/bench-estimate?factory=${docs?.id}&suite=${suite}`,
+      `/api/bench-source?factory=${docs?.id}`,
+    ),
   );
   // The label walk of each scorer: a sample is evidence a judge read.
   const walks = await inEach(["docs-quality", "clarity"], async (scorer) => {

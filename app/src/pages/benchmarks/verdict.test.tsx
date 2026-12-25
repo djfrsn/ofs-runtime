@@ -55,7 +55,7 @@ test("AC2, AC4: with no clear winner none is named best, the line shows how far 
   });
   expect(line.textContent).toBe("balanced betterSamehigh-quality better");
   expect(group("Most efficient")).toContain(
-    "balanced0.77 · $1.90The cheapest configuration that was not shown to be worse than high-quality",
+    "balanced0.77 · $1.90The cheapest of those the run cannot tell apart: high-quality and balanced.",
   );
 });
 
@@ -72,7 +72,7 @@ test("AC6: without a validated scorer Overall is said to be correctness alone, a
     "Overall is correctness alone: the judge that graded the trials is not validated, so its grades are not shown.",
   );
   expect(rowsOf(/^Configurations$/)[0]).toBe(
-    "ConfigurationCorrectnessOverall ↓CostTime",
+    "ConfigurationCorrectnessOverall ↓CostTimeOut of time",
   );
   expect(screen.getAllByRole("table")).toHaveLength(3);
   expect(main().textContent).not.toContain("Judge");
@@ -148,4 +148,17 @@ test("nothing that does nothing yet is drawn", async () => {
   await open("verdict-winner");
   expect(within(main()).queryByRole("button", { name: /Open/ })).toBeNull();
   expect(main().querySelector('[aria-disabled="true"]')).toBeNull();
+});
+
+test("AC8: with no clear winner no word of the page names a best configuration", async () => {
+  await open("verdict-no-winner");
+  expect(main().textContent).toContain("No clear winner");
+  expect(main().textContent).not.toMatch(/\bbest\b|highest overall/i);
+});
+
+test("each configuration says how many of its trials ran out of time", async () => {
+  await open("verdict-winner");
+  const rows = rowsOf(/^Configurations$/);
+  expect(rows[1]).toMatch(/0Trials$/);
+  expect(rows[3]).toMatch(/2Trials$/);
 });

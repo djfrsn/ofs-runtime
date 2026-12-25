@@ -55,6 +55,7 @@ const HEATMAP_STATES: readonly BenchState[] = [
             label: "Write a hello page",
             values: [1, 0.67],
             words: ["3 of 3", "2 of 3"],
+            to: ["/workbench", "/workbench"],
           },
           {
             label: "Export the order list as a file",

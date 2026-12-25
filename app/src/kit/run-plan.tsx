@@ -1,9 +1,11 @@
 /**
  * The parts of a form that plans a run of many trials, as the design's board has it: rows to take
- * or leave, a count with a step down and a step up, and a card with what the plan comes to.
+ * or leave, a count with a step down and a step up, a card with what the plan comes to,
+ * and one with what starts it.
  */
 import { type ReactNode, useId } from "react";
 import { Icon } from "./icon.tsx";
+import { StatusPill } from "./pill.tsx";
 import "./choice.css";
 import "./run-plan.css";
 
@@ -14,7 +16,12 @@ export interface PlanItem {
   readonly detail?: string | undefined;
   /** At the row's end, in the face of identifiers: where it is from. */
   readonly end?: string | undefined;
+  /** Why it cannot be taken: its box is off, and this stands under its words. */
+  readonly off?: string | undefined;
 }
+
+/** What is to be done about a row that cannot be taken. */
+const OFF = "Check this task";
 
 /**
  * One row for each item, with a box that takes it into the plan. The rows are siblings, so that a
@@ -26,11 +33,16 @@ export const PlanRows = (props: {
   readonly onToggle: (value: string) => void;
 }) =>
   props.items.map((item) => (
-    <label key={item.value} className="ofs-plan-row">
+    <label
+      key={item.value}
+      className="ofs-plan-row"
+      data-off={item.off === undefined ? undefined : true}
+    >
       <input
         type="checkbox"
         className="kit-check"
-        checked={props.chosen.has(item.value)}
+        checked={item.off === undefined && props.chosen.has(item.value)}
+        disabled={item.off !== undefined}
         onChange={() => props.onToggle(item.value)}
       />
       <span className="ofs-plan-words">
@@ -38,7 +50,11 @@ export const PlanRows = (props: {
         {item.detail !== undefined && (
           <span className="ofs-plan-detail">{item.detail}</span>
         )}
+        {item.off !== undefined && (
+          <span className="ofs-plan-detail">{item.off}</span>
+        )}
       </span>
+      {item.off !== undefined && <StatusPill state="warn" word={OFF} bare />}
       {item.end !== undefined && (
         <span className="ofs-plan-end">{item.end}</span>
       )}
@@ -87,31 +103,25 @@ export function Stepper(props: {
   );
 }
 
-export interface PlanFigure {
-  readonly value: string;
-  /** Under the value: what it counts. */
-  readonly unit: string;
-}
-
 export interface PlanLine {
   readonly label: string;
+  /** The label is an identifier: the name of a configuration. */
+  readonly mono?: boolean;
+  /** A quiet line under the label: what the value is worked out from. */
+  readonly detail?: string;
   readonly value: string;
-  /** The line the card is read for. */
-  readonly strong?: boolean;
 }
 
-/** What the plan comes to, and the controls that act on it. */
+/** What the plan comes to: its cost first, then line by line what that is made of. */
 export function Estimate(props: {
   readonly title: string;
-  readonly figures: readonly [PlanFigure, PlanFigure];
+  /** What the card is read for, and what it is from. */
+  readonly figure: { readonly value: string; readonly from: string };
   readonly lines: readonly PlanLine[];
-  /** What starts it. */
-  readonly children: ReactNode;
-  /** The way out, under that. */
-  readonly out: ReactNode;
   /** How the figures are to be read. */
-  readonly note: string;
+  readonly note?: string | undefined;
 }) {
+  const { title, figure, lines, note } = props;
   const id = useId();
   return (
     <div
@@ -120,29 +130,38 @@ export function Estimate(props: {
       aria-labelledby={id}
     >
       <h2 id={id} className="ofs-plan-title">
-        {props.title}
+        {title}
       </h2>
-      <dl className="ofs-plan-figures">
-        {props.figures.map((figure) => (
-          <div key={figure.unit} className="ofs-plan-figure">
-            <dt>{figure.unit}</dt>
-            <dd>{figure.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <p className="ofs-plan-figure">
+        <strong>{figure.value}</strong>
+        {figure.from}
+      </p>
       <dl className="ofs-plan-lines">
-        {props.lines.map((line) => (
-          <div key={line.label} className="ofs-plan-line">
-            <dt>{line.label}</dt>
-            <dd data-strong={line.strong === true}>{line.value}</dd>
+        {lines.map(({ label, mono, detail, value }) => (
+          <div key={label} className="ofs-plan-line">
+            <dt data-mono={mono}>
+              {label}
+              {detail !== undefined && (
+                <span className="ofs-plan-detail">{detail}</span>
+              )}
+            </dt>
+            <dd>{value}</dd>
           </div>
         ))}
       </dl>
-      <div className="ofs-plan-acts">
-        {props.children}
-        <div className="ofs-plan-out">{props.out}</div>
-      </div>
-      <p className="ofs-plan-note">{props.note}</p>
+      {note !== undefined && <p className="ofs-plan-note">{note}</p>}
     </div>
   );
 }
+
+/** Under what a plan comes to: how it starts, what starts it, and the way out. */
+export const PlanActs = (props: {
+  readonly children: ReactNode;
+  /** The way out, under that. */
+  readonly out: ReactNode;
+}) => (
+  <div className="kit-box ofs-plan-acts">
+    {props.children}
+    <div className="ofs-plan-out">{props.out}</div>
+  </div>
+);

@@ -1,6 +1,6 @@
 /**
  * What `src/measure/verdict.ts` says of each run of `verdict-seed.ts`: its words and its ranges, as
- * a report has them.
+ * a report has them. `test/ui/verdict-fixtures.test.ts` holds them to it.
  */
 import type { BenchVerdict } from "../../../../src/measure/verdict-types.ts";
 import { UNBROKEN } from "../../kit/samples.ts";
@@ -36,6 +36,7 @@ export const WINNER: Said = {
         range: { low: 0.823917, high: 0.95775 },
       },
       cost: { usd: 4.1, known: true, text: "$4.10", note: "A trial" },
+      outOfTime: 0,
       time: "25m",
       quality: {
         value: 0.8955,
@@ -59,6 +60,7 @@ export const WINNER: Said = {
         range: { low: 0.558833, high: 0.77225 },
       },
       cost: { usd: 1.9, known: true, text: "$1.90", note: "A trial" },
+      outOfTime: 0,
       time: "22m",
       quality: {
         value: 0.769,
@@ -82,6 +84,7 @@ export const WINNER: Said = {
         range: { low: 0.433983, high: 0.601724 },
       },
       cost: { usd: 0.55, known: true, text: "$0.55", note: "A trial" },
+      outOfTime: 2,
       time: "19m",
       quality: {
         value: 0.620862,
@@ -137,6 +140,7 @@ export const NO_WINNER: Said = {
         range: { low: 0.666667, high: 0.983333 },
       },
       cost: { usd: 4.1, known: true, text: "$4.10", note: "A trial" },
+      outOfTime: 0,
       time: "25m",
     },
     {
@@ -154,6 +158,7 @@ export const NO_WINNER: Said = {
         range: { low: 0.583333, high: 0.916667 },
       },
       cost: { usd: 1.9, known: true, text: "$1.90", note: "A trial" },
+      outOfTime: 0,
       time: "22m",
     },
   ],
@@ -168,7 +173,7 @@ export const NO_WINNER: Said = {
     efficient: {
       name: "balanced",
       value: "0.77 · $1.90",
-      text: "The cheapest configuration that was not shown to be worse than high-quality: 7 points lower, for 46% of the cost.",
+      text: "The cheapest of those the run cannot tell apart: high-quality and balanced.",
     },
     trades: [],
   },
@@ -198,6 +203,7 @@ export const NO_QUALITY: Said = {
         range: { low: 0.8, high: 1 },
       },
       cost: { usd: 4.1, known: true, text: "$4.10", note: "A trial" },
+      outOfTime: 0,
       time: "25m",
     },
     {
@@ -215,6 +221,7 @@ export const NO_QUALITY: Said = {
         range: { low: 0.366667, high: 0.766667 },
       },
       cost: { usd: 1.9, known: true, text: "$1.90", note: "A trial" },
+      outOfTime: 0,
       time: "22m",
     },
     {
@@ -232,6 +239,7 @@ export const NO_QUALITY: Said = {
         range: { low: 0.25, high: 0.583333 },
       },
       cost: { usd: 0.55, known: true, text: "$0.55", note: "A trial" },
+      outOfTime: 0,
       time: "19m",
     },
   ],
@@ -271,6 +279,7 @@ export const TRY_OUT: Said = {
       correctness: { value: 0.65, text: "13 of 20" },
       overall: { value: 0.65, text: "13 of 20" },
       cost: { usd: 1.9, known: true, text: "$1.90", note: "A trial" },
+      outOfTime: 0,
       time: "25m",
     },
   ],
@@ -301,6 +310,7 @@ export const UNKNOWN_COST: Said = {
         range: { low: 0.666667, high: 0.983333 },
       },
       cost: { usd: 4.1, known: true, text: "$4.10", note: "A trial" },
+      outOfTime: 0,
       time: "25m",
     },
     {
@@ -323,6 +333,7 @@ export const UNKNOWN_COST: Said = {
         text: "≥ $0.38",
         note: "Known for 12 of 60 trials",
       },
+      outOfTime: 0,
       time: "22m",
     },
     {
@@ -340,6 +351,7 @@ export const UNKNOWN_COST: Said = {
         range: { low: 0.25, high: 0.583333 },
       },
       cost: { usd: 0.55, known: true, text: "$0.55", note: "A trial" },
+      outOfTime: 0,
       time: "19m",
     },
   ],
@@ -381,6 +393,7 @@ export const LONG: Said = {
         range: { low: 0.666667, high: 0.983333 },
       },
       cost: { usd: 4.1, known: true, text: "$4.10", note: "A trial" },
+      outOfTime: 0,
       time: "25m",
     },
     {
@@ -398,6 +411,7 @@ export const LONG: Said = {
         range: { low: 0.583333, high: 0.916667 },
       },
       cost: { usd: 1.9, known: true, text: "$1.90", note: "A trial" },
+      outOfTime: 0,
       time: "22m",
     },
   ],
@@ -417,7 +431,7 @@ export const LONG: Said = {
     efficient: {
       name: "balanced",
       value: "0.77 · $1.90",
-      text: `The cheapest configuration that was not shown to be worse than configuration-${UNBROKEN}: 7 points lower, for 46% of the cost.`,
+      text: `The cheapest of those the run cannot tell apart: configuration-${UNBROKEN} and balanced.`,
     },
     trades: [],
   },

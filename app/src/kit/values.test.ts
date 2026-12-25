@@ -67,6 +67,7 @@ const MEASURED = new Set([
   "table.tsx",
   "timeline.tsx",
   "trend.tsx",
+  "trial-table.tsx",
   "week-plot.tsx",
 ]);
 

@@ -252,7 +252,8 @@ function foldersOf(
   return checkout === undefined ? folders : [...folders, checkout];
 }
 
-function placeOf({ header, continues, lines }: DiffHunk): FilePlaceView {
+/** One part of a file as the page is given it; a line over `MOST_TEXT` is cut. */
+export function placeOf({ header, continues, lines }: DiffHunk): FilePlaceView {
   const place: FilePlaceView = {
     lines: lines.map((line) => {
       const view: FileLineView = { kind: line.kind, text: line.text };

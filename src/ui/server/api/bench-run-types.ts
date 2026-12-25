@@ -4,7 +4,7 @@ import type {
   BenchPlan,
   BenchRunStatus,
 } from "../../../exec/events/benchmark.js";
-import type { BenchEstimate } from "../../../measure/bench-estimate.js";
+import type { BenchEstimate } from "../../../measure/bench-estimate-types.js";
 import type { FactoryRefView } from "../api-types.js";
 
 /** One trial of the plan, with its last attempt when there is one. */
@@ -20,6 +20,8 @@ export interface BenchRunTrialView {
   outcome?: string;
   /** False when nothing was measured. */
   ran?: boolean;
+  /** Its agent was stopped at the time limit; absent also in a log of an earlier version. */
+  outOfTime?: true;
   durationMs?: number;
   costUsd?: number;
   /** What an attempt of it cost was lost with a killed runner. */
@@ -40,6 +42,8 @@ export interface BenchRunResponse {
   queuedBy?: Actor;
   startedAt?: string;
   endedAt?: string;
+  /** When a person cancelled it, and who. */
+  cancelled?: { at: string; by?: Actor };
   /** Why it ended as it did. */
   reason?: string;
   /** Why it does not go on at the moment. */

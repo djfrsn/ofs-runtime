@@ -56,6 +56,8 @@ export default defineConfig({
         "../src/app/view-parts.ts",
         "../src/app/place.ts",
         "../src/app/act.ts",
+        "../src/app/act-bench.ts",
+        "../src/measure/comparison.ts",
         "../src/load/json.ts",
       ],
     },

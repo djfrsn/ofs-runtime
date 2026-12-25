@@ -20,6 +20,7 @@ import { CommitList } from "./commit-list.tsx";
 import { TaskFile } from "./editor.tsx";
 import { plural } from "./event-parts.ts";
 import { ChangedFile } from "./file-change.tsx";
+import { fileChangeOf } from "./file-change-reads.ts";
 import { taskPlaceAddress, useTaskPlace } from "./place.ts";
 import { type ChangesData, useLivePull } from "./pull-reads.ts";
 import type { TaskData } from "./reads.ts";
@@ -136,7 +137,12 @@ function Files({ task, commits, forge }: Shown) {
         {files.files.map(({ repository, path }) => (
           <ChangedFile
             key={`${repository} ${path}`}
-            asked={{ task: task.id, repository, path, at: newest }}
+            asked={{
+              read: fileChangeOf(task.id),
+              repository,
+              path,
+              at: newest,
+            }}
             name={<TaskFile task={task} file={path} parted />}
           />
         ))}
@@ -162,7 +168,7 @@ function Files({ task, commits, forge }: Shown) {
       {forge.list.map(({ path, added, removed, change }) => (
         <ChangedFile
           key={path}
-          asked={{ task: task.id, repository, path, at }}
+          asked={{ read: fileChangeOf(task.id), repository, path, at }}
           name={<TaskFile task={task} file={path} listed={listed} parted />}
           kind={change}
           lines={{ added, removed }}

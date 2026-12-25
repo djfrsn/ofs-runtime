@@ -82,6 +82,18 @@ const STATES: [page: string, state: string, words: RegExp][] = [
   ["benchmarks", "result-long-names", /Completed trials\s+36 \/ 36/],
   ["benchmarks", "result-unreadable", /Run b-x4hn8s cannot be shown/],
   ["benchmarks", "result-going-on", /This run is running/],
+  ["benchmarks", "run-queued", /Waiting: no place is free/],
+  ["benchmarks", "run-going", /39 of 120[\s\S]*Cost so far/],
+  ["benchmarks", "run-hurried", /39 of 120/],
+  ["benchmarks", "run-delegate", /only a person starts, hurries or cancels/],
+  ["benchmarks", "run-cancelling", /5 running trials finish/],
+  ["benchmarks", "run-cancelled", /112 trials did not run/],
+  ["benchmarks", "trials", /Trials[\s\S]*high-quality[\s\S]*fast/],
+  ["benchmarks", "trials-of-one", /Trials of balanced/],
+  ["benchmarks", "trial-failed", /The check unit-tests failed/],
+  ["benchmarks", "trial-never", /cancelled by sam before this trial started/],
+  ["benchmarks", "trial-running", /kept when it ends/],
+  ["benchmarks", "trial-long-names", /Passed, with/],
   ["benchmarks", "result-elsewhere", /No benchmark run of this factory/],
   [
     "benchmarks",
@@ -105,13 +117,12 @@ const STATES: [page: string, state: string, words: RegExp][] = [
     /Not said: what balanced costs is not known for all of its trials/,
   ],
   ["benchmarks", "verdict-long-names", /No clear winner/],
-  [
-    "benchmarks",
-    "new-run",
-    /≥ \$2\.52 local estimate[\s\S]*ofs bench checkout/,
-  ],
+  ["benchmarks", "new-run", /≈ \$7\.56[\s\S]*Queue benchmark run/],
   ["benchmarks", "new-run-partly", /leaves out 11 of 12 pairs/],
-  ["benchmarks", "new-run-no-estimate", /Cost\s+No estimate/],
+  ["benchmarks", "new-run-no-estimate", /Estimate\s+No estimate/],
+  ["benchmarks", "new-run-twenty", /20 of 22 chosen/],
+  ["benchmarks", "new-run-refused", /20 of 22 chosen/],
+  ["benchmarks", "new-run-delegate", /foreman-bot is a delegate/],
   ["benchmarks", "new-run-long-names", /New benchmark run/],
   ["benchmarks", "new-run-no-suite", /declares no suite checkout/],
   ["benchmarks", "cannot-be-read", /about the benchmarks cannot be read/],
@@ -160,13 +171,6 @@ describe("every state of the Benchmarks and the Scorers pages", () => {
 /** What is behind a button of the pages: a popover, by its title, and the command in it. */
 const POPOVERS = [
   ["benchmarks", "no-suite", "Run", "Run this suite", "ofs bench <suite>"],
-  [
-    "benchmarks",
-    "result",
-    "Re-run",
-    "Run the suite again",
-    "ofs bench checkout",
-  ],
 ] as const;
 
 /** A tab of a page, and what is under it. */
@@ -284,16 +288,16 @@ it("Export CSV hands out a file of the trials shown, made in the page", async ()
     expect(download.suggestedFilename()).toBe("b-p7wd2c.csv");
     const lines = readFileSync(await download.path(), "utf8").split("\r\n");
     expect(lines[0]).toBe(
-      "run,suite,configuration,task,trial,outcome,ran,reason,duration_ms,cost_usd,judge,timed_out",
+      "run,suite,configuration,task,trial,outcome,ran,reason,duration_ms,cost_usd,judge,timed_out,out_of_time",
     );
     // Thirty-six trials, and the file ends with a line break.
     expect(lines).toHaveLength(38);
     expect(lines[1]).toBe(
-      "b-p7wd2c,checkout,high-quality,push-opt-in,1,pass,true,,412000,0.31,graded,",
+      "b-p7wd2c,checkout,high-quality,push-opt-in,1,pass,true,,412000,0.31,graded,,",
     );
     // A trial that did not run has no time and no cost: empty cells, not zeros.
     expect(lines).toContain(
-      "b-p7wd2c,checkout,balanced,push-opt-in,1,error,false,the adapter reported an error on every turn,,,,",
+      "b-p7wd2c,checkout,balanced,push-opt-in,1,error,false,the adapter reported an error on every turn,,,,,",
     );
     // A font may still be on its way; nothing is asked of the server's API for the file.
     expect(asked.filter((url) => url.includes("/api/"))).toEqual([]);

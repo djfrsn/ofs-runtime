@@ -24,15 +24,17 @@ const score = (one: VerdictScore | null | undefined): string =>
     ? "-"
     : [scoreText(one.value), one.text].filter((s) => s !== "").join(": ");
 
-function recommended({ recommendation, why }: BenchVerdict): string[] {
+function recommended(verdict: BenchVerdict): string[] {
+  const { recommendation, why, configurations } = verdict;
   if (recommendation === undefined)
     return [`**No recommendation.** ${cell(why ?? "")}`];
   const { winner, text, efficient, trades, cheapest, unknownCost } =
     recommendation;
+  const overall = configurations.find(({ name }) => name === winner)?.overall;
   return [
     winner === undefined
       ? `**No clear winner.** ${cell(text)}`
-      : `**Highest quality**: \`${cell(winner)}\` (Overall ${cell(efficient.value ?? "")}). ${cell(text)}`,
+      : `**Highest quality**: \`${cell(winner)}\` (Overall ${overall ? scoreText(overall.value) : "not known"}). ${cell(text)}`,
     "",
     `- Most efficient: ${cell(named(efficient))}`,
     ...trades.map((trade) => `  - ${cell(trade)}`),
@@ -104,6 +106,7 @@ export function verdictLines(verdict: BenchVerdict | undefined): string[] {
         "Overall",
         "Cost",
         "Time a trial",
+        "Out of time",
       ],
       configurations.map((one) => [
         one.name,
@@ -112,6 +115,7 @@ export function verdictLines(verdict: BenchVerdict | undefined): string[] {
         score(one.overall),
         `${one.cost.text} (${one.cost.note.toLowerCase()})`,
         one.time ?? "-",
+        one.outOfTime === undefined ? "-" : String(one.outOfTime),
       ]),
     ),
     "",

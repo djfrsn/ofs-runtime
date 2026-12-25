@@ -678,6 +678,12 @@ a format.
   the disk and the person's home. A copy of the repository or of the exam that the machine config
   does not name is not hidden.
   A folder that the person's home itself lies in is not hidden; its git store is.
+- **The control room, while it is on**, answers any process of this machine, so also an agent in the
+  sandbox, which leaves the machine's ports open. There an agent could read all that earlier trials
+  kept, those of its own task too: the change, the conversation, what the setup and the checks wrote,
+  the notes and the result. The score of a trial whose agent copied an earlier answer would be too
+  high. Nothing prevents it and nothing marks such a trial. The tool calls of its conversation are the
+  place to look. With the control room off while a run goes on, this way is closed.
 - **The web** is as open as in a real task. A trial whose agent opened a page of a repository the
   task starts from (an address on its forge, a git remote, a `gh` or `glab` command that names it)
   is marked with those pages in the record and in the report. It is not failed: read what it
@@ -842,7 +848,7 @@ of an earlier version has none and reads as before.
 - **Correctness**: the share of its trials whose checks passed. A trial that ran out of time, or
   stopped at a gate nobody answered, counts as 0. One that never started, broke off with an error or
   has no check is left out, and the report says how many count ("178 of 180") and why the others do
-  not. The code pass rate in the tables leaves out a trial that stopped at a gate, so it can be
+  not. Each configuration says how many of its trials ran out of time. The code pass rate in the tables leaves out a trial that stopped at a gate, so it can be
   higher.
 - **Quality**: the mean grade of a scorer, only when the scorer is validated and graded trials of
   every configuration. No run has one yet: the built-in judge is never validated.
@@ -858,12 +864,13 @@ configuration and the difference of two. The seed is fixed, so a report gives th
 - **Highest quality**: the best Overall, when the range of its lead over every other configuration
   stays above 0. Otherwise there is **no clear winner**, and the report says how much better each of
   the two could still be.
-- **Most efficient**: the cheapest configuration that was not shown to be worse than the best. With a
-  clear winner that is the winner, and each cheaper one says what it gives up: "19 points lower, for
-  46% of the cost".
+- **Most efficient**: with a clear winner, the winner; each cheaper one says what it gives up: "19
+  points lower, for 46% of the cost". Without one, the cheapest of those the run cannot tell apart, and
+  no sentence says which of them is best.
 - **Lowest cost option**: the cheapest with at least half of its trials right, or none.
-- A cost that some trials did not report is a lower bound. Where the true cost could change which
-  one is cheapest, none is named and the report says why.
+- The cost of a configuration is what a trial of it cost on average, with the attempts that were cut
+  before it. A cost that a trial or such an attempt did not report makes it a lower bound. Where the
+  true cost could change which one is cheapest, none is named and the report says why.
 
 **A task that failed in every configuration** is marked "Check this task": the fault may be in the
 task. It counts as failed all the same.

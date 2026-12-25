@@ -24,6 +24,8 @@ import { routes as runUntilRoutes } from "./api/run-until.js";
 import { routes as messageRoutes } from "./api/messages.js";
 import { routes as benchEstimateRoutes } from "./api/bench-estimate.js";
 import { routes as benchRunRoutes } from "./api/bench-runs.js";
+import { routes as benchSourceRoutes } from "./api/bench-source.js";
+import { routes as benchTrialRoutes } from "./api/bench-trial.js";
 import { routes as labelWalkRoutes } from "./api/label-walk.js";
 import { routes as evidenceRoutes } from "./api/evidence.js";
 import { routes as courseRoutes } from "./api/course.js";
@@ -91,6 +93,8 @@ const ROUTES: readonly Route[] = [
   ...messageRoutes,
   ...benchEstimateRoutes,
   ...benchRunRoutes,
+  ...benchSourceRoutes,
+  ...benchTrialRoutes,
   ...labelWalkRoutes,
   ...evidenceRoutes,
   ...courseRoutes,

@@ -20,15 +20,18 @@ export interface VerdictScore {
   text: string;
 }
 
-/** What a trial of a configuration cost on average, over its trials that ran. */
+/**
+ * What a trial of a configuration cost on average, over its trials that ran; the attempts that were
+ * cut before them are in it.
+ */
 export interface VerdictCost {
   /** A lower bound when it is not `known`; null when no trial ran. */
   usd: number | null;
-  /** Every trial that ran reported what it cost. */
+  /** Every trial that ran, and every attempt before it, reported what it cost. */
   known: boolean;
   /** `$5.20`, `≥ $0.48` or `Not known`. */
   text: string;
-  /** What the number is of: `A trial`, or how many trials reported a cost. */
+  /** What the number is of: `A trial`, or for how many trials or earlier attempts it is not whole. */
   note: string;
 }
 
@@ -46,6 +49,8 @@ export interface VerdictConfiguration {
   quality?: VerdictScore;
   overall: VerdictScore | null;
   cost: VerdictCost;
+  /** Trials of it that ran out of time; absent in a report of an earlier version. */
+  outOfTime?: number;
   /** The mean time of the agent's run, `24m`; absent when no trial has one. */
   time?: string;
   /** With `quality`, when the report says which models ran. */

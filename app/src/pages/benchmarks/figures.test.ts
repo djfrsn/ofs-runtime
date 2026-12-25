@@ -111,10 +111,10 @@ test("seconds between two times; null when one is missing or no time", () => {
 
 test("the file has a line for each trial; what was not recorded is an empty cell", () => {
   expect(trialsCsv(run()).split("\r\n")).toEqual([
-    "run,suite,configuration,task,trial,outcome,ran,reason,duration_ms,cost_usd,judge,timed_out",
-    "b-one,checkout,careful,export,1,pass,true,,1500,0.25,,",
-    "b-one,checkout,careful,export,2,fail,true,check failed,1500,0.25,,",
-    "b-one,checkout,fast,export,1,error,false,,1500,,,",
+    "run,suite,configuration,task,trial,outcome,ran,reason,duration_ms,cost_usd,judge,timed_out,out_of_time",
+    "b-one,checkout,careful,export,1,pass,true,,1500,0.25,,,",
+    "b-one,checkout,careful,export,2,fail,true,check failed,1500,0.25,,,",
+    "b-one,checkout,fast,export,1,error,false,,1500,,,,",
     "",
   ]);
 });
@@ -128,7 +128,7 @@ test("a cell with a comma, a quote or a line break is quoted, and its quotes dou
     },
   ];
   expect(trialsCsv(run({ cells })).split("\r\n")[1]).toBe(
-    'b-one,checkout,"the ""fast"" one","a,b",1,fail,true,"first line\nsecond",1500,0.25,,',
+    'b-one,checkout,"the ""fast"" one","a,b",1,fail,true,"first line\nsecond",1500,0.25,,,',
   );
 });
 
@@ -143,7 +143,7 @@ test("a text that a spreadsheet would run as a formula is made text; a number is
     },
   ];
   expect(trialsCsv(run({ cells })).split("\r\n")[1]).toBe(
-    "b-one,checkout,'=HYPERLINK(1),'@task,1,fail,true,'-1+1,1500,-0.5,'+ok,",
+    "b-one,checkout,'=HYPERLINK(1),'@task,1,fail,true,'-1+1,1500,-0.5,'+ok,,",
   );
 });
 
@@ -218,7 +218,7 @@ test("a trial whose check ran into its time limit marks its cell and its line of
   expect(timedOutOf(trialsOf(late, "careful"))).toBe(1);
   expect(timedOutOf(trialsOf(late, "fast"))).toBe(0);
   expect(trialsCsv(late).split("\r\n")[2]).toBe(
-    "b-one,checkout,careful,export,2,fail,true,,1500,0.25,,true",
+    "b-one,checkout,careful,export,2,fail,true,,1500,0.25,,true,",
   );
 });
 

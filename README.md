@@ -360,7 +360,8 @@ it is open. Its pages:
 - **Metrics**: how tasks ended, what they needed and what they cost. A cost that was not reported
   is never shown as zero.
 - **Scorers**, **Benchmarks** and **Self-improvement**: what `ofs score`, `ofs bench` and
-  `ofs improve` recorded.
+  `ofs improve` recorded. A person starts, follows and cancels a benchmark run there, and opens any
+  of its trials.
 
 It listens on `127.0.0.1` only, answers only requests for its own address, and loads nothing from
 another site. It acts as whoever started it, with the rights the command line gives them, through

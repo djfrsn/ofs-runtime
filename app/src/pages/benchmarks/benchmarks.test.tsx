@@ -71,7 +71,9 @@ test("the runs of the suite are listed, each leading to its result", async () =>
   expect(
     screen.getByRole("link", { name: "b-k3m9qa" }).getAttribute("href"),
   ).toBe(`/${SHOP.id}/benchmarks/checkout/b-k3m9qa`);
-  expect(words()).toContain("A benchmark is queued from a terminal");
+  expect(words()).toContain(
+    "The runner runs a queued benchmark where the tasks leave room.",
+  );
   expect(words()).toContain(
     "Succeeded: the run wrote its report. Failed: a configuration measured nothing, or the report cannot be read.",
   );

@@ -1,4 +1,4 @@
-/** A changed file of a task in the list: its row, and what the row opens to. */
+/** A changed file of a task, or of a trial of a benchmark, in the list: its row, and what the row opens to. */
 import { type ReactNode, useRef, useState } from "react";
 import { type FileKind, FileRow, type Lines } from "../../kit/commits.tsx";
 import { LoadingWord } from "../../kit/data-state.tsx";
@@ -119,6 +119,7 @@ function RemovedFile(props: {
 function Opened(props: {
   readonly path: string;
   readonly read: ReturnType<typeof useFileChange>;
+  readonly none: string;
   readonly onClose: () => void;
 }) {
   const { path, read } = props;
@@ -135,7 +136,7 @@ function Opened(props: {
         <LoadingWord label="Reading the change" />
       </FileSaid>
     );
-  if (first === null) return <FileSaid>{NOT_THERE}</FileSaid>;
+  if (first === null) return <FileSaid>{props.none}</FileSaid>;
   if (first.state === "gone" || first.state === "too-large")
     return <FileSaid>{first.why}</FileSaid>;
   if (first.state === "binary")
@@ -154,6 +155,8 @@ export function ChangedFile(props: {
   readonly name: ReactNode;
   readonly kind?: FileKind | undefined;
   readonly lines?: Lines | undefined;
+  /** What is said when the change has no such file; the words of a task without it. */
+  readonly none?: string;
 }) {
   const { asked, name, kind, lines } = props;
   const [open, setOpen] = useState(false);
@@ -173,6 +176,7 @@ export function ChangedFile(props: {
       <Opened
         path={asked.path}
         read={read}
+        none={props.none ?? NOT_THERE}
         onClose={() => {
           setOpen(false);
           turn.current?.focus();
