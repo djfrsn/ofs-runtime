@@ -153,8 +153,13 @@ export function buildCommandEnv(
   // (`src/runtime/human.ts`).
   const marker = parent[AGENT_SESSION_MARKER];
   if (marker !== undefined) env[AGENT_SESSION_MARKER] = marker;
-  for (const [name, value] of Object.entries(extra))
-    if (value !== undefined) env[name] = value;
+  for (const [name, value] of Object.entries(extra)) {
+    if (value === undefined) continue;
+    // One spelling of a name on Windows: `Temp` beside `TEMP` would be a second answer.
+    const given = fold ? keyOf(env, name.toUpperCase(), fold) : undefined;
+    if (given !== undefined) delete env[given];
+    env[name] = value;
+  }
   addOwn(env, ofsHome(parent), fold);
   return env;
 }

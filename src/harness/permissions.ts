@@ -22,8 +22,9 @@ export interface PermissionRule {
   /** ACP tool kinds (`read`, `edit`, `delete`, `move`, `search`, `execute`, `think`, `fetch`, `switch_mode`, `other`). Omitted: any kind. */
   kinds?: string[] | undefined;
   /**
-   * `inside`: every path the request names is inside the workspace (a request that names
-   * no path counts as inside). `outside`: at least one path is outside. Omitted: anywhere.
+   * `inside`: every path the request names is inside the workspace, the task's scratch folder or
+   * the machine's temporary folder (a request that names no path counts as inside). `outside`: at
+   * least one path is outside. Omitted: anywhere.
    */
   location?: PathLocation | undefined;
   /** Regular expressions (JavaScript syntax) searched in the command line. Rules with `commands` match only requests that carry a command. */
@@ -34,7 +35,7 @@ export interface PermissionRule {
   paths?: string[] | undefined;
   /**
    * Absolute folders. Matches when a path the request names is inside one of them and not inside
-   * the workspace (links resolved on both sides). A word with a shell expansion never matches.
+   * the workspace or the task's scratch folder (links resolved on both sides). A word with a shell expansion never matches.
    * Used by the default policy for `$OFS_HOME`; not accepted in an override.
    */
   under?: string[] | undefined;
@@ -64,6 +65,10 @@ export interface PermissionQuery {
   paths: string[];
   /** The task workspace (the session's `cwd`). */
   workspace: string;
+  /** The task's scratch folder; it counts as inside the workspace (`permissions-scratch.ts`). */
+  scratch?: string;
+  /** The machine's temporary folders, for a turn that has a scratch folder; they count as inside too. */
+  temporary?: string[];
 }
 
 export interface PermissionDecision {

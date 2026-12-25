@@ -8,7 +8,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { fakeGh, type GhReply } from "../helpers/fake-gh.js";
+import type { GhReply } from "../helpers/fake-gh.js";
+import { shellGh } from "../helpers/fake-gh-shell.js";
 import {
   adds,
   callsOf,
@@ -29,7 +30,7 @@ afterEach(() => {
 
 /** One look of the landing at the forge that answers with `replies`. */
 function look(replies: readonly GhReply[]) {
-  const gh = fakeGh(dir, replies);
+  const gh = shellGh(dir, replies);
   const file = join(dir, "outputs.json");
   writeFileSync(file, "");
   const ran = spawnSync(process.execPath, [QUEUE_SCRIPT], {

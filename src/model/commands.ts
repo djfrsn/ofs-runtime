@@ -9,6 +9,9 @@
  * and `commandClass` keeps only the program's base name.
  */
 
+/** Between the reason of a refusal and the task's folder; what counts reasons cuts there. */
+export const SCRATCH_HINT = "; the task's scratch folder is ";
+
 const PATH_TOKEN = /(^|[\s(=:,'"`[])((?:~|[A-Za-z]:)?[/\\][^\s'"`(),;\]]*)/g;
 
 /**

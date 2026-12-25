@@ -13,9 +13,28 @@ import type {
   Stage,
 } from "../../src/model/types.js";
 import { isSimulatedCrash } from "../../src/exec/errors.js";
+import type { OfsEvent } from "../../src/exec/events.js";
 import type { Executor, RunOutcome } from "../../src/exec/executor.js";
 import { answerGate, type GateAnswerInput } from "../../src/exec/gates.js";
 import { Store } from "../../src/exec/store.js";
+
+/**
+ * The prompt of each completed turn, by the event's place in `events`, without the path of the
+ * task's scratch folder: two runs of one scenario work in different homes, so their prompts differ
+ * in that path, and with it in digest and size.
+ */
+export function promptsWithoutScratch(
+  events: readonly OfsEvent[],
+  store: Store,
+): (string | undefined)[] {
+  return events.map((e) =>
+    e.type === "turn.completed"
+      ? store
+          .readText(e.payload.prompt)
+          .replace(/scratch folder, `[^`]+`/, "scratch folder")
+      : undefined,
+  );
+}
 
 /** The temp `OFS_HOME` of the running test. */
 interface TempHome {

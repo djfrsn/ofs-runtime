@@ -555,10 +555,10 @@ set the speed. So:
   The commits and refs are real. Each test may change its own copy.
 - A worktree or a commit that test after test makes on such a copy is made with git the first
   time and put into the next copy as files after that: `worktreeAgain`, `commitAgain` and `putOn` in
-  `test/helpers/repo-again.ts`. `refOf` and `headRef` there read which commit a ref names and
-  which branch `HEAD` is on, without `git rev-parse` or `git symbolic-ref`. A step that
-  another test already checks (a landing that only moves the base, say) is setup too, and its result
-  is put in place instead of running it.
+  `test/helpers/repo-again.ts`, and `pushAgain` there for a push by a clone that has to know of it.
+  `refOf` and `headRef` there read which commit a ref names and which branch `HEAD` is on, without
+  `git rev-parse` or `git symbolic-ref`. A step that another test already checks (a landing that
+  only moves the base, say) is setup too, and its result is put in place instead of running it.
 - Tests of one file whose first steps are the same task (run to a gate, or delivered) take it up
   from `keptStart` (`test/runtime/kept-start.ts`): the runtime runs these steps once, and each test
   gets the folders as they were then, at the same path. Tests that only read what a run left share
@@ -608,7 +608,9 @@ not seen, and a copy of `node` made per test (the old fake `gh`) cost the machin
 `syspolicyd` 10 to 20 CPU seconds per test file and slowed every file beside it five times over.
 `test/helpers/fake-gh.ts` copies `node` as `gh` once per version of `node`, into
 `node_modules/.cache/ofs-fake-gh`, and later runs start the same file (D-delivery-tests-2; a copy, never a
-hard link: a link is the machine's own `node`, and decision 386 says what that cost). The counter's last
+hard link: a link is the machine's own `node`, and decision 386 says what that cost). `shellGh` in
+`test/helpers/fake-gh-shell.ts` is the same fake as a shell script, which starts several times faster:
+use it in a test that calls `gh` often (D-fake-gh-1; on Windows it is the copy). The counter's last
 column says how many seconds ago the started program was written when that is under a minute.
 
 CI spreads the root suite over fresh runners, six on Windows and three on Linux

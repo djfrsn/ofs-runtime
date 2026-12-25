@@ -44,6 +44,16 @@ interface Opened {
   reducedMotion?: "reduce";
 }
 
+/**
+ * Waits until the page is drawn with the colours' values, which it reads after its first drawing:
+ * on a slow runner a load takes longer than the second `expectShown` polls for.
+ */
+const loaded = (page: Page) =>
+  page
+    .locator('[data-token="accent"] > .bench-value')
+    .filter({ hasText: /./ })
+    .waitFor();
+
 /** Opens the workbench, runs `body` on it, and checks that nothing broke the policy. */
 async function onWorkbench(
   body: (page: Page) => Promise<void>,
@@ -55,6 +65,7 @@ async function onWorkbench(
       await w.page.emulateMedia({ reducedMotion });
     await w.page.goto(`${s.base}/workbench`);
     await w.page.getByRole("heading", { name: "Motion" }).waitFor();
+    await loaded(w.page);
     await body(w.page);
     await expectClean(w);
   } finally {
@@ -182,6 +193,7 @@ describe("the tokens as drawn", () => {
       await page.getByRole("button", { name: "dark" }).click();
       await expectShown(page, "accent", "#6ea1ff");
       await page.reload();
+      await loaded(page);
       await expectShown(page, "accent", "#6ea1ff");
       await page.getByRole("button", { name: "system" }).click();
       await expectShown(page, "accent", "#1c68f7");
@@ -279,6 +291,7 @@ describe("a person's theme", () => {
     try {
       const w = await watchedPage(themed);
       await w.page.goto(`${themed.base}/workbench`);
+      await loaded(w.page);
       await expectShown(w.page, "accent", "#0f766e");
       await expectShown(w.page, "ink-900", "#000000");
       await w.page.getByRole("button", { name: "dark" }).click();

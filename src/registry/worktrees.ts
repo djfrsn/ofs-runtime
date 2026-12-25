@@ -16,6 +16,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { taskWorkspacePath } from "../exec/home.js";
+import { SCRATCH_FOLDER } from "../exec/scratch.js";
 import type {
   CommitRequest,
   PreparedWorkspace,
@@ -146,11 +147,16 @@ function dup(list: string[], i: number): boolean {
   return list.filter((n) => n === list[i]).length > 1;
 }
 
-/** Folder names: the repository name, or `owner-name` (then `forge-owner-name`) when names collide. */
+/**
+ * Folder names: the repository name, or `owner-name` (then `forge-owner-name`) when names collide
+ * with each other or with the task's scratch folder.
+ */
 function folderNames(repos: readonly RepoRef[]): string[] {
   const names = repos.map((r) => clean(r.name));
   const second = names.map((n, i) =>
-    dup(names, i) ? clean(`${repos[i]?.owner}-${repos[i]?.name}`) : n,
+    n === SCRATCH_FOLDER || dup(names, i)
+      ? clean(`${repos[i]?.owner}-${repos[i]?.name}`)
+      : n,
   );
   return second.map((n, i) =>
     dup(second, i)

@@ -5,6 +5,7 @@
  */
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { SimulatedCrash } from "../../src/exec/errors.js";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { Executor } from "../../src/exec/executor.js";
@@ -14,7 +15,7 @@ import { rebuildTaskState } from "../../src/exec/rebuild.js";
 import { Store } from "../../src/exec/store.js";
 import type { JsonObject } from "../../src/model/types.js";
 import { GitWorktreeWorkspaces } from "../../src/registry/worktrees.js";
-import { drive } from "../exec/helpers.js";
+import { drive, promptsWithoutScratch } from "../exec/helpers.js";
 import {
   BASE_FILES,
   gitIn,
@@ -51,22 +52,31 @@ const PLAN: JsonObject = {
   ],
 };
 
+const NumberedEvent = z.looseObject({
+  n: z.number(),
+  payload: z.looseObject({}),
+});
+
 /**
  * Everything that must survive a crash: runner bookkeeping, error records, commit SHAs and
  * durations aside. `turn.started` is left out with them: a crash mid-turn leaves one without its
  * `turn.completed`, and the turn is asked again, which writes a second one.
  */
-function comparable(events: OfsEvent[]): string {
-  const kept = normalizeEvents(
-    events.filter(
-      (e) =>
-        !e.type.startsWith("runner.") &&
-        e.type !== "error" &&
-        e.type !== "turn.started",
-    ),
-  ).map((e) => {
-    const { n: _n, ...rest } = e as { n: number };
-    return rest;
+function comparable(events: OfsEvent[], store: Store): string {
+  const survived = events.filter(
+    (e) =>
+      !e.type.startsWith("runner.") &&
+      e.type !== "error" &&
+      e.type !== "turn.started",
+  );
+  // A prompt is compared as its text, not by digest and size.
+  const prompts = promptsWithoutScratch(survived, store);
+  const kept = normalizeEvents(survived).map((e, at) => {
+    const { n: _n, payload, ...rest } = NumberedEvent.parse(e);
+    const prompt = prompts[at];
+    return prompt === undefined
+      ? { ...rest, payload }
+      : { ...rest, payload: { ...payload, prompt } };
   });
   const shas = new Map<string, string>();
   return JSON.stringify(kept)
@@ -148,7 +158,7 @@ describe("crash-resume around evidence collection", () => {
     expect(baseline.outcome.status, baseline.outcome.failureReason).toBe(
       "completed",
     );
-    const expected = comparable(baseline.events);
+    const expected = comparable(baseline.events, baseline.store);
     expect(
       ofType(baseline.events, "proof.evidence.collected").map(
         (e) => e.payload.status,
@@ -160,7 +170,10 @@ describe("crash-resume around evidence collection", () => {
       const run = await scenario({ afterStep: n });
       expect(run.crashed, `crash after step ${n}`).toBe(true);
       expect(run.outcome.status, `crash after step ${n}`).toBe("completed");
-      expect(comparable(run.events), `crash after step ${n}`).toEqual(expected);
+      expect(
+        comparable(run.events, run.store),
+        `crash after step ${n}`,
+      ).toEqual(expected);
       expect(run.rebuilt, `crash after step ${n}`).toEqual(run.stored);
       run.store.close();
     }
@@ -168,7 +181,10 @@ describe("crash-resume around evidence collection", () => {
       const run = await scenario({ afterTurn: k });
       expect(run.crashed, `crash after turn ${k}`).toBe(true);
       expect(run.outcome.status, `crash after turn ${k}`).toBe("completed");
-      expect(comparable(run.events), `crash after turn ${k}`).toEqual(expected);
+      expect(
+        comparable(run.events, run.store),
+        `crash after turn ${k}`,
+      ).toEqual(expected);
       run.store.close();
     }
   }, 120_000);

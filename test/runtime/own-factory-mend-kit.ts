@@ -4,7 +4,7 @@
  * fake check, a remote that somebody's landing broke, a fake `gh` as the forge, and the scripted
  * agent.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "vitest";
@@ -14,13 +14,11 @@ import type { OfsEvent } from "../../src/exec/events.js";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
-import {
-  git,
-  makeDeliveryRepos,
-  mapRoles,
-  setupGh,
-} from "../helpers/delivery.js";
+import { git, makeDeliveryRepos, mapRoles } from "../helpers/delivery.js";
 import { createsPr, editsPr, noPrThen } from "../helpers/fake-gh.js";
+import { commitAgain, putOn, refOf } from "../helpers/repo-again.js";
+import { copyCheckout } from "../helpers/repo-template.js";
+import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import { commitAt, mainIs, redAgain } from "../factory/mend-forge.js";
 import {
   FACTORY,
@@ -196,14 +194,10 @@ process.exit(existsSync("needs.txt") && !existsSync("broken.txt") ? 1 : 0);`,
  * main's newest. The machine's checkout has not fetched them.
  */
 function breakMain(remote: string, buried: boolean, file: string) {
-  const other = join(temp("other"), "work");
-  git(temp("clone"), "clone", "-q", remote, other);
+  const other = copyCheckout(join(temp("other"), "work"), SEED, remote);
   const push = (path: string, text: string, message: string) => {
-    writeFileSync(join(other, path), text);
-    git(other, "add", ".");
-    git(other, "commit", "-q", "-m", message);
-    git(other, "push", "-q", "origin", "main");
-    return git(remote, "rev-parse", "main");
+    commitAgain(other, { [path]: text }, message);
+    return putOn(remote, other);
   };
   const red = push(file, "x\n", "Greet louder");
   return { red, tip: buried ? push("other.txt", "o\n", "Add a file") : red };
@@ -271,11 +265,13 @@ export async function mended(
     SEED,
     "ofs-runtime",
   );
-  const green = git(remote, "rev-parse", "main");
+  const green = refOf(remote, "refs/heads/main");
   const { red, tip } = breakMain(remote, buried, breaks);
   // The landing writes the commit as whoever the checkout names.
-  git(checkout, "config", "user.name", "ofs-test");
-  git(checkout, "config", "user.email", "ofs-test@example.invalid");
+  appendFileSync(
+    join(checkout, ".git", "config"),
+    "[user]\n\tname = ofs-test\n\temail = ofs-test@example.invalid\n",
+  );
 
   const checks = join(temp("ran"), "checks.log");
   writeFileSync(checks, "");
@@ -288,7 +284,7 @@ export async function mended(
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
   const forge = forgeOf(green, red, tip, proven === "land");
-  const gh = setupGh(temp("gh"), home, forge);
+  const gh = setupShellGh(temp("gh"), home, forge);
   const drivers = fakeDrivers(mendingRules());
   let now = Date.parse("2026-12-23T10:01:00Z");
   const opts = {

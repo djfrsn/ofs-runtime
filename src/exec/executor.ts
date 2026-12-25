@@ -241,6 +241,7 @@ import {
   type WorkspaceRequest,
 } from "./workspace.js";
 import type { LockAsk, LockTimes } from "../registry/git-lock-types.js";
+import { openScratch, withScratchNote } from "./scratch.js";
 import { prepareWorkspace } from "./workspace-record.js";
 import {
   guardAfter,
@@ -2756,6 +2757,7 @@ export class Executor {
       stage.name,
       phase.visit,
     );
+    const { scratch } = rs.workspace;
     const env = commandEnv(spec, {
       taskId: rs.task.id,
       stage: stage.name,
@@ -2763,6 +2765,7 @@ export class Executor {
       outputsFile: file.path,
       visitStartedAt: visitStartedAt(log, stage.name, phase.visit),
       outputs: this.store.outputs(rs.task.id),
+      scratch: scratch === undefined ? undefined : openScratch(scratch),
     });
     if ("failed" in env)
       return { failed: `stage ${stage.name}: ${env.failed}` };
@@ -3996,6 +3999,10 @@ export class Executor {
     if (ask.deliver) request.deliver = true;
     if (ask.readOnly) request.readOnly = true;
     if (replay !== undefined) request.replayContext = replay;
+    // Set for every kind of turn: one agent process serves them all, and the driver decides who
+    // may use the folder.
+    const { scratch } = rs.workspace;
+    if (scratch !== undefined) request.scratch = openScratch(scratch);
     return request;
   }
 
@@ -4005,10 +4012,14 @@ export class Executor {
     const { id } = asking.worker;
     const messages = pendingMessages(this.store, rs.task.id, id);
     const words = messages.map((m) => m.payload);
-    const ask = { ...asking, prompt: withMessages(words, asking.prompt) };
-    const { kind, sessionKey, prompt, context, meta } = ask;
-    const cleanMeta: TurnRequest["meta"] = defined(meta);
+    const { kind, sessionKey, context, meta } = asking;
     const earlier = this.store.turns(rs.task.id, sessionKey);
+    // Only a stage's turn may use the scratch folder, so only a stage's prompt names it.
+    const scratch = kind === "stage" ? rs.workspace.scratch : undefined;
+    const own = withScratchNote(asking.prompt, scratch, earlier);
+    const prompt = withMessages(words, own);
+    const ask = { ...asking, prompt };
+    const cleanMeta: TurnRequest["meta"] = defined(meta);
     const replay = replayContext(earlier);
     const request = this.turnRequest(rs, ask, cleanMeta, replay);
     if (rs.signal.aborted) throw rs.signal.reason;

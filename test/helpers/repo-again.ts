@@ -240,3 +240,10 @@ export function putOn(to: string, from: string, branch = "main"): string {
   setRef(to, `refs/heads/${branch}`, id);
   return id;
 }
+
+/** `putOn` for a clone of `to`, which then knows, as after a push, where the branch is. */
+export function pushAgain(to: string, clone: string, branch = "main"): string {
+  const id = putOn(to, clone, branch);
+  setRef(gitDirs(clone).common, `refs/remotes/origin/${branch}`, id);
+  return id;
+}

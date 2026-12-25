@@ -7,7 +7,7 @@ export const cleanCommand: CliCommand = {
     program
       .command("clean")
       .description(
-        "Remove the worktrees of finished tasks (branches, state and log are kept)",
+        "Remove the worktrees and scratch folders of finished tasks (branches, state and log are kept)",
       )
       .argument(
         "[task]",

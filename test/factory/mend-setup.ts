@@ -19,7 +19,14 @@ import { fileURLToPath } from "node:url";
 import { test } from "vitest";
 import { z } from "zod";
 import { landingPaths } from "../../factory/land/direct.mjs";
-import { fakeGh, type FakeGh } from "../helpers/fake-gh.js";
+import type { FakeGh } from "../helpers/fake-gh.js";
+import {
+  commitAgain,
+  pushAgain,
+  refOf,
+  worktreeAgain,
+} from "../helpers/repo-again.js";
+import { shellGh } from "../helpers/fake-gh-shell.js";
 import { git, type Landing, makeLanding } from "./direct-repos.js";
 import { CHECK_NAME, commitAt, redAgain } from "./mend-forge.js";
 
@@ -130,9 +137,9 @@ export interface Mending {
 function makeMending(): Mending {
   const dir = mkdtempSync(join(tmpdir(), "ofs-test-mending-"));
   const at = makeLanding(dir);
-  const gh = fakeGh(dir, []);
+  const gh = shellGh(dir, []);
   const tree = join(dir, "task");
-  git(at.work, "worktree", "add", "-q", "-b", "task", tree, "main");
+  worktreeAgain(at.work, tree, "task");
   const green = at.tip();
   const { trees } = landingPaths(at.work);
   const checks = join(dir, "checks.log");
@@ -142,14 +149,21 @@ if (fs.existsSync("broken.txt")) { console.log("greeting.test: broken"); process
   const command = `node "${at.checkFile("check.cjs", body)}"`;
 
   const land: Mending["land"] = (message, files) => {
+    const written: Record<string, string> = {};
+    const removed: string[] = [];
     for (const [name, text] of Object.entries(files)) {
-      if (text === null) git(at.work, "rm", "-q", name);
-      else writeFileSync(join(at.work, name), text);
+      if (text === null) removed.push(name);
+      else written[name] = text;
     }
-    git(at.work, "add", ".");
-    git(at.work, "commit", "-q", "-m", message);
-    git(at.work, "push", "-q", "origin", "main");
-    return at.tip();
+    if (removed.length === 0) commitAgain(at.work, written, message);
+    else {
+      git(at.work, "rm", "-q", ...removed);
+      for (const [name, text] of Object.entries(written))
+        writeFileSync(join(at.work, name), text);
+      git(at.work, "add", ".");
+      git(at.work, "commit", "-q", "-m", message);
+    }
+    return pushAgain(at.origin, at.work);
   };
   const breaks = () =>
     land("Greet louder\n\nTask: t-abc123", { "broken.txt": "x\n" });
@@ -220,7 +234,7 @@ if (fs.existsSync("broken.txt")) { console.log("greeting.test: broken"); process
       existsSync(checks)
         ? readFileSync(checks, "utf8").trim().split("\n").length
         : 0,
-    head: () => git(tree, "rev-parse", "HEAD"),
+    head: () => refOf(tree),
     leftovers: () => [
       ...git(at.work, "worktree", "list")
         .split("\n")

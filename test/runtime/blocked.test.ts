@@ -13,13 +13,9 @@ import { askedAnswers } from "../../src/exec/edge-gate.js";
 import type { EventOf, EventType, OfsEvent } from "../../src/exec/events.js";
 import { Store } from "../../src/exec/store.js";
 import { updateConfig } from "../../src/registry/config.js";
-import {
-  git,
-  makeDeliveryRepos,
-  mapRoles,
-  setupGh,
-} from "../helpers/delivery.js";
+import { git, makeDeliveryRepos, mapRoles } from "../helpers/delivery.js";
 import { createsPr, noPrThen } from "../helpers/fake-gh.js";
+import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import {
   factoryCopy,
   LANDING_SEED,
@@ -166,7 +162,7 @@ async function start(
     createsPr(url),
     { match: ["api"], stdout: "HTTP/2.0 201 Created\r\n\r\n{}\n" },
   ];
-  const gh = setupGh(
+  const gh = setupShellGh(
     temp("gh"),
     home,
     kind === OWN ? landingGh(answers) : answers,

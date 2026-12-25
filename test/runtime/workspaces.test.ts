@@ -140,6 +140,7 @@ describe("git worktree workspaces", () => {
     const cwd = present(drivers.calls()[0]?.cwd, "the first call's workspace");
     expect(readdirSync(cwd).toSorted()).toEqual([
       ".ofs-workspace.json",
+      ".scratch",
       "api",
       "change.txt",
       "web",

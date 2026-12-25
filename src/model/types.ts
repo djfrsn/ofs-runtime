@@ -323,15 +323,13 @@ export interface TurnRequest {
    */
   review?: boolean;
   /**
-   * A turn of a delivering stage (`x-ofs.deliver`): it writes the pull request's description and
-   * nothing else, so what is delivered is what was reviewed. Refused edits, deletes and moves
-   * like a review's (docs/delivery.md). Omitted for every other turn.
+   * A turn of a delivering stage (`x-ofs.deliver`): it only writes the pull request's description.
+   * Refused edits, deletes and moves like a review's (docs/delivery.md). Omitted for every other.
    */
   deliver?: boolean;
   /**
-   * A turn of a stage declared read-only (`x-ofs.readOnly`): it writes the stage's outputs and
-   * changes no file, so the driver refuses its edits, deletes and moves as it does a review's
-   * (docs/execution.md). Omitted for every other turn.
+   * A turn of a stage declared read-only (`x-ofs.readOnly`): it only writes the stage's outputs.
+   * Refused edits, deletes and moves like a review's (docs/execution.md). Omitted for every other.
    */
   readOnly?: boolean;
   /** The worker whose session runs this turn. */
@@ -343,6 +341,8 @@ export interface TurnRequest {
   sessionKey: string;
   /** Working directory for the agent (the task workspace). */
   cwd: string;
+  /** The task's scratch folder (`src/exec/scratch.ts`); omitted for a turn that has none. */
+  scratch?: string;
   /** Full prompt for this turn. */
   prompt: string;
   /**

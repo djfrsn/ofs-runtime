@@ -57,6 +57,8 @@ export interface PreparedWorkspace {
    * `OFS_TASK_BRANCH` (docs/execution.md); a provider without branches leaves it out.
    */
   branch?: string;
+  /** The task's scratch folder (`scratch.ts`). `prepareWorkspace` makes and sets it, no provider. */
+  scratch?: string;
 }
 
 /** What a provider gets to commit a stage's work. */

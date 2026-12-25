@@ -29,7 +29,6 @@ import {
   makeDeliveryRepos,
   mapRoles,
   refsOf,
-  setupGh,
 } from "../helpers/delivery.js";
 import {
   createsPr,
@@ -38,6 +37,7 @@ import {
   openPr,
   type GhReply,
 } from "../helpers/fake-gh.js";
+import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import {
   FACTORY,
   factoryCopy,
@@ -143,7 +143,7 @@ async function setup(
     { home },
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
-  const gh = setupGh(temp("gh"), home, [
+  const gh = setupShellGh(temp("gh"), home, [
     ...noPrThen(42, PR_URL, true),
     createsPr(PR_URL),
     editsPr(PR_URL),

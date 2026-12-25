@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, expect } from "vitest";
+import { afterAll, expect, onTestFinished } from "vitest";
 import { z } from "zod";
 import { reply } from "../../src/exec/fake-agent.js";
 import { updateConfig } from "../../src/registry/config.js";
@@ -35,6 +35,7 @@ import {
   useTemp,
   writeFactory,
 } from "./helpers.js";
+import { keptStart } from "./kept-start.js";
 
 /** The bound of a poll, past every test's own limit (vitest.config.ts), which is what ends one. */
 export const PATIENT = 200_000;
@@ -99,19 +100,26 @@ interface Before {
   checkout?: (dir: string) => void;
 }
 
-/**
- * A failed task of a factory with one repository; its branch has no commit of its own yet. The
- * runner fetches nothing until the test sets an interval.
- */
-export async function failedTask(before: Before = {}): Promise<Failed> {
-  const home = temp("home");
+/** A failed task as it is on disk: its folders hold each other's paths. */
+interface Made {
+  home: string;
+  checkout: string;
+  factoryId: string;
+  taskId: string;
+}
+
+async function makeFailed(
+  folder: (prefix: string) => string,
+  before: Before,
+): Promise<Made> {
+  const home = folder("home");
   const env = personEnv({ OFS_HOME: home });
   const checkout = makeRepo(
-    join(temp("repo"), "app"),
+    join(folder("repo"), "app"),
     "git@github.com:acme-test/app.git",
   );
   before.checkout?.(checkout);
-  const factory = writeFactory(temp("factory"), {
+  const factory = writeFactory(folder("factory"), {
     name: "found-factory",
     repositories: [{ owner: "acme-test", name: "app" }],
   });
@@ -124,18 +132,50 @@ export async function failedTask(before: Before = {}): Promise<Failed> {
   updateConfig(env, (config) => {
     config.resolve.fetchMinutes = 0;
   });
+  const ran = await cli(["run", "make a change"], {
+    home,
+    cwd: checkout,
+    driverFactory: failing(),
+  });
+  expect(ran.code, ran.err).toBe(1);
+  return {
+    home,
+    checkout,
+    factoryId: registered.factory.id,
+    taskId: taskIdFrom(ran.out),
+  };
+}
+
+const START = keptStart(useTemp("file"), (within) => makeFailed(within, {}));
+/** Whether the test that runs has the kept start. */
+let taken = false;
+
+/**
+ * A failed task of a factory with one repository; its branch has no commit of its own yet. The
+ * runner fetches nothing until the test sets an interval. The task is run once for a file, and each
+ * test takes it up from there; one with a change `before` it, and a second one in the same test, are
+ * run anew.
+ */
+export async function failedTask(before?: Before): Promise<Failed> {
+  if (before !== undefined || taken)
+    return failedOf(await makeFailed(temp, before ?? {}));
+  taken = true;
+  onTestFinished(() => {
+    taken = false;
+  });
+  return failedOf(await START(onTestFinished));
+}
+
+/** What a test does with a failed task. */
+function failedOf({ home, checkout, factoryId, taskId }: Made): Failed {
   const driverFactory = failing();
   const ofs = (args: string[], now = Date.now) =>
     cli(args, { home, cwd: checkout, driverFactory, runtime: { now } });
-  const ran = await ofs(["run", "make a change"]);
-  expect(ran.code, ran.err).toBe(1);
-  const taskId = taskIdFrom(ran.out);
-  const id = registered.factory.id;
   return {
-    env,
+    env: personEnv({ OFS_HOME: home }),
     taskId,
     branch: `ofs/${taskId}`,
-    worktree: join(home, "factories", id, "workspaces", taskId, "app"),
+    worktree: join(home, "factories", factoryId, "workspaces", taskId, "app"),
     checkout,
     ofs,
     start: async (now) => {

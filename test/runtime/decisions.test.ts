@@ -235,9 +235,12 @@ describe("a list of decisions the runtime does not take", BESIDE, () => {
   });
 });
 
-/** A review's first prompt without the commits of its task, which differ between two tasks. */
-const review = (w: Waiting) =>
-  w.prompts("review")[0]?.replace(/[0-9a-f]{12}\.\.[0-9a-f]{12}/, "");
+/** A stage's first prompt without the commits and the scratch folder of its task, which differ between two tasks. */
+const firstPrompt = (w: Waiting, stage: string) =>
+  w
+    .prompts(stage)[0]
+    ?.replace(/[0-9a-f]{12}\.\.[0-9a-f]{12}/, "")
+    .replace(/scratch folder, `[^`]+`/, "scratch folder");
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -249,15 +252,15 @@ describe("a stage that does not declare x-ofs.decisions", BESIDE, () => {
       implement: { decisions: true },
       extra: [implement([])],
     });
-    const prompt = present(declared.prompts("implement")[0], "its prompt");
+    const prompt = present(firstPrompt(declared, "implement"), "its prompt");
     const schema =
       /`outputs` must match this JSON Schema:\n```json\n[^`]*```\n/;
     expect(prompt).toContain(`${decisionsSection([])}\n\n`);
     expect(prompt).toMatch(schema);
-    expect(plain.prompts("implement")[0]).toBe(
+    expect(firstPrompt(plain, "implement")).toBe(
       prompt.replace(`${decisionsSection([])}\n\n`, "").replace(schema, ""),
     );
-    expect(review(plain)).toBe(review(declared));
+    expect(firstPrompt(plain, "review")).toBe(firstPrompt(declared, "review"));
 
     expect((await accepted(plain))[0]?.payload).toEqual({
       visit: 1,

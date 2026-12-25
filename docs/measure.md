@@ -164,7 +164,8 @@ each task x N trials (default 1), in order:
    give one worktree per repository in a folder named after it; no refs give an empty
    directory. An unmapped repository, a checkout that is not a git repository, or a commit
    that is not in the checkout makes that trial an `error` that did not run; the run goes on.
-   The worktree is removed (`git worktree remove --force`) after the trial unless
+   The worktree is removed (`git worktree remove --force`) after the trial, and the trial's
+   [scratch folder](execution.md#the-scratch-folder-of-a-task) with it, unless
    `--keep-workspaces`.
 2. **Configuration.** A copy of the effective factory with the configuration's per-worker
    overrides, by the rules of the worker cascade: `model: <id>` selects `<id>` on the default

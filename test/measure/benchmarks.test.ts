@@ -152,8 +152,9 @@ describe("benchmarks on the fixture repository", () => {
     }
     bench.close();
 
-    // Worktrees were removed from the checkout.
+    // Worktrees were removed from the checkout, and the trials' scratch folders with them.
     expect(worktrees(repo.dir)).toHaveLength(1);
+    expect(readdirSync(`${bench.paths.dir}/scratch`)).toEqual([]);
     expect(readdirSync(repo.dir)).toContain("tasks");
   });
 });
