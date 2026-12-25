@@ -8,7 +8,7 @@
  * `{ medianMs, modules }`: what `guarantees.yaml` reads.
  *
  * It fails nothing. A wall-clock time depends on the machine's load, so no check may rest on it
- * (docs/quality.md); the module counts are what `test/cli/startup.test.ts` pins. Run this on a
+ * (docs/quality.md); the modules are what `test/cli/startup.test.ts` holds. Run this on a
  * quiet machine and report the numbers with the load average it prints.
  *
  * Without `--home` it builds a scratch home in the temp directory: a git checkout of

@@ -15,6 +15,7 @@ import type {
   RiskTier,
 } from "../exec/events.js";
 import { newEvent } from "../exec/events.js";
+import { askedAnswers } from "../exec/edge-gate.js";
 import { effortLevel, taskEffort, type TaskEffort } from "../exec/effort.js";
 import type { Store } from "../exec/store.js";
 import type { PreparedWorkspace } from "../exec/workspace.js";
@@ -32,6 +33,7 @@ import type { AdapterConfig } from "../harness/adapters.js";
 import { diffStats, renderDiff, taskDiff } from "./diff.js";
 import {
   readReviewContext,
+  withAnswers,
   withDecisions,
   type LooseEvent,
 } from "./evidence.js";
@@ -405,9 +407,12 @@ export class ReviewPolicy {
     const earlier = earlierReviews(events, stage.name, visit);
     const ask: ReviewPromptInput = {
       title: `stage \`${stage.name}\``,
-      context: withDecisions(
-        readReviewContext(events, input.request),
-        input.decisions,
+      context: withAnswers(
+        withDecisions(
+          readReviewContext(events, input.request),
+          input.decisions,
+        ),
+        askedAnswers(events),
       ),
       diff: renderDiff(diff, settings.maxDiffBytes),
       instructions: stage.prompt,

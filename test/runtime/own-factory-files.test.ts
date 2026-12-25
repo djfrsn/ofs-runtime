@@ -201,6 +201,29 @@ describe("factory/", () => {
   });
 });
 
+/** A file, by its path from `factory/`, with every run of blanks and line ends as one blank. */
+const words = (file: string): string =>
+  readFileSync(join(FACTORY, file), "utf8").replaceAll(/\s+/g, " ");
+
+// A review asked again for what a person had decided (task t-t65xtr, docs/dogfood.md). What the
+// runtime shows the reviewer is in `blocked.test.ts`.
+it("tells the implementer to name a decision of the gate blocked, and the reviewer that it settles its question", () => {
+  const implement = words("stages/implement.md");
+  expect(implement).toContain("`go-on`, the summary of that visit and of");
+  expect(implement).toContain(
+    "`Decided at the gate blocked (<gate id>): <the answer's text, or the recommended answer where the text was empty>`",
+  );
+  const review = words("stages/review.md");
+  expect(review).toContain('The section "Decisions given at a gate"');
+  expect(review).toContain("it settles the question it answers");
+  expect(review).toContain('"met by the decision at gate <id>"');
+  expect(review).toMatch(
+    /decision that contradicts the request .* severity `high` that names the gate/,
+  );
+  const record = words("../docs/dogfood.md");
+  expect(record).toMatch(/## The gate `blocked`: .*t-t65xtr/);
+});
+
 // The delivery's check is quick only because the landing runs the whole one on what lands
 // (docs/delivery.md): with another way of landing it has to be the whole one again.
 it("runs a quick check at the delivery, and the whole one before the review and wherever main is changed", () => {

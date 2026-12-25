@@ -410,7 +410,8 @@ Try it with [`examples/proof-factory`](examples/proof-factory). Details:
 - **The reviewer sees only the criteria, the diff and the runtime's evidence**, always in a new
   session. It answers each acceptance criterion as met or not met; beyond the criteria only a
   security hole, lost data or a regression sends a change back, and the runtime derives the
-  verdict. It never sees the author's conversation or summary.
+  verdict. It never sees the author's conversation or summary; a question an agent asked at a gate
+  in the middle of its work is shown with its answer.
 - **Risk tiers** are computed from factory rules (paths touched, diff size, whether tests
   changed) and a tier you declare with `ofs run --risk`. Low: machine checks only. Medium: the
   reviewer. High: an escalation model, chosen for independence among the entries that have one
