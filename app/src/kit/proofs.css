@@ -104,7 +104,6 @@
   line-height: var(--ofs-line-single);
 }
 
-.ofs-proofs-name > code:first-child,
 .ofs-proofs-chosen > code {
   color: var(--ofs-ink-quiet);
   font-weight: var(--ofs-text-body-weight);
@@ -122,6 +121,16 @@
 
 [data-replaced] > .ofs-proofs-chosen {
   color: var(--ofs-ink-quiet);
+}
+
+/* The criterion on a line, and under it what kind of proof it has. */
+.ofs-proofs-name > span {
+  flex: 1 0 100%;
+}
+
+.ofs-proofs-name > code {
+  color: var(--ofs-ink-quiet);
+  font-weight: var(--ofs-text-body-weight);
 }
 
 /* What was collected stands under the name, from the edge of the row. */

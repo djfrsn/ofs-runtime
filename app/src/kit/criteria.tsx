@@ -1,79 +1,147 @@
 /**
- * The acceptance criteria of a task: a card with a row for each, saying whether it is met and by
- * what, and a line of what happened that opens to the same card in place.
+ * The acceptance criteria of a task: a card with a row for each, saying whether it is met and
+ * opening to what shows it, and a line of what happened that opens to the same card in place.
  */
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import "./criteria.css";
 import { AgentText } from "./agent-text.tsx";
 import { RecordIcon, type RecordIconName } from "./record-icon.tsx";
 
 /**
- * What is so of one criterion: a review found it `met` or `unmet`, nothing has judged it yet
- * (`open`), it is `proposed` and not in force, or an answer `removed` it.
+ * What is so of one criterion: a review found it `met` or `unmet`, nothing shows it either way
+ * (`unproven`), nothing has judged it yet (`open`), it is `proposed` and not in force, or an answer
+ * `removed` it.
  */
-export type CriterionMark = "met" | "unmet" | "open" | "proposed" | "removed";
+export type CriterionMark =
+  | "met"
+  | "unmet"
+  | "unproven"
+  | "open"
+  | "proposed"
+  | "removed";
 
 const MARK_ICON = {
   met: "done",
   unmet: "cross",
+  unproven: undefined,
   open: undefined,
   proposed: "clock",
   removed: "cross",
 } satisfies Record<CriterionMark, RecordIconName | undefined>;
 
+/** The word of a mark; the row shows it where a person has to look, and else only says it. */
 const MARK_WORD = {
-  met: "met",
-  unmet: "not met",
-  open: "not judged yet",
-  proposed: "proposed, not in force",
-  removed: "removed",
+  met: "Met",
+  unmet: "Not met",
+  unproven: "Not proven",
+  open: "Not judged yet",
+  proposed: "Proposed, not in force",
+  removed: "Removed",
 } satisfies Record<CriterionMark, string>;
 
-/** One criterion: its mark, its id and words, and under them what is known of it. */
-export function CriterionRow(props: {
+const WORD_SHOWN: readonly CriterionMark[] = ["unmet", "unproven", "removed"];
+
+function Mark({ mark }: { readonly mark: CriterionMark }) {
+  const icon = MARK_ICON[mark];
+  return icon === undefined ? (
+    <span className="ofs-acceptance-ring" />
+  ) : (
+    <RecordIcon name={icon} />
+  );
+}
+
+interface CriterionProps {
+  /** Its title, for who was told only the id. */
   readonly id: string;
-  /** Its words: Markdown the page has read. */
+  /** Its first line, as inline text: the name of its row. */
+  readonly line: ReactNode;
+  /** All of its words: Markdown the page has read. */
   readonly text: ReactNode;
+  /** Its first line is all of it. */
+  readonly whole: boolean;
   readonly mark: CriterionMark;
-  /** What shows it, or what happened to it: quiet, and Markdown where an agent wrote it. */
+  /** What shows it, or what happened to it: quiet. */
   readonly under?: string | undefined;
-  /** What a review said of it: the words before, and the Markdown it wrote. */
-  readonly said?:
-    | { readonly words: string; readonly text: ReactNode }
-    | undefined;
+  /** What a review found, as Markdown the page has read. */
+  readonly found?: ReactNode;
+  /** The ways to the files and lines that show it, each with a key. */
+  readonly places?: readonly ReactElement[] | undefined;
   /** A word that something about its proof needs a look. */
   readonly flag?: string | undefined;
-  /** A link at the end of its first line. */
-  readonly end?: ReactNode;
-}) {
-  const { mark, under, said, flag } = props;
-  const icon = MARK_ICON[mark];
+}
+
+/** What an opened row has under its first line. */
+function CriterionBody(props: CriterionProps) {
+  const { whole, under, found, places = [] } = props;
   return (
-    <li className="ofs-acceptance-row" data-mark={mark}>
-      {icon === undefined ? (
-        <span className="ofs-acceptance-open-mark" />
-      ) : (
-        <RecordIcon name={icon} />
+    <div className="ofs-acceptance-body">
+      {!whole && <AgentText>{props.text}</AgentText>}
+      {!whole && found !== undefined && (
+        <p className="ofs-acceptance-label">Proof</p>
       )}
-      <div className="ofs-acceptance-text">
-        <code className="ofs-acceptance-id">{props.id}</code>
-        <AgentText>{props.text}</AgentText>
-        <span className="kit-spoken">: {MARK_WORD[mark]}</span>
-      </div>
-      <span className="ofs-acceptance-end">{props.end}</span>
-      {(under ?? said ?? flag) !== undefined && (
-        <div className="ofs-acceptance-under">
-          {said !== undefined && (
-            <div className="ofs-acceptance-said">
-              {said.words} <AgentText>{said.text}</AgentText>
-            </div>
-          )}
-          {under}
+      {found !== undefined && <AgentText>{found}</AgentText>}
+      {places.length > 0 && (
+        <ul className="ofs-acceptance-places" aria-label="Where it is seen">
+          {places.map((place) => (
+            <li key={place.key}>{place}</li>
+          ))}
+        </ul>
+      )}
+      {under !== undefined && <p className="ofs-acceptance-under">{under}</p>}
+    </div>
+  );
+}
+
+/**
+ * One criterion. One that was judged is its mark and its first line, and opens to the whole of it
+ * and what shows it; what is not met or not proven is open from the start. One nothing has judged
+ * has nothing to open: its words stand there whole.
+ */
+export function CriterionRow(props: CriterionProps) {
+  const { id, mark, under, flag } = props;
+  const word = MARK_WORD[mark];
+  if (mark === "open" || mark === "proposed")
+    return (
+      <li className="ofs-acceptance-row" data-mark={mark} title={id}>
+        <div className="ofs-acceptance-plain">
+          <Mark mark={mark} />
+          <span className="kit-spoken">{word}: </span>
+          <div>
+            <AgentText>{props.text}</AgentText>
+            {under !== undefined && (
+              <p className="ofs-acceptance-under">{under}</p>
+            )}
+          </div>
+        </div>
+      </li>
+    );
+  return (
+    <li className="ofs-acceptance-row" data-mark={mark} title={id}>
+      <details open={mark === "unmet" || mark === "unproven"}>
+        <summary>
+          <RecordIcon name="more" />
+          <Mark mark={mark} />
+          <span className="ofs-acceptance-line">{props.line}</span>
           {flag !== undefined && (
             <span className="ofs-acceptance-flag">{flag}</span>
           )}
-        </div>
-      )}
+          <span
+            className={
+              WORD_SHOWN.includes(mark) ? "ofs-acceptance-word" : "kit-spoken"
+            }
+          >
+            {word}
+          </span>
+        </summary>
+        <CriterionBody {...props} />
+      </details>
     </li>
   );
 }
@@ -86,6 +154,8 @@ export function CriteriaCard(props: {
   readonly tone?: "ok" | "fail" | "wait" | undefined;
   /** Where the list is from, at the end of the head; cut when it is long. */
   readonly source?: string | undefined;
+  /** A link that ends the head. */
+  readonly end?: ReactNode;
   /** What stands in place of the rows of a task that has none. */
   readonly none?: string | undefined;
   /** The depth of its heading in the page. */
@@ -108,6 +178,7 @@ export function CriteriaCard(props: {
             {source}
           </span>
         )}
+        {props.end}
       </div>
       {none === undefined ? (
         <ul className="ofs-acceptance-rows">{props.children}</ul>

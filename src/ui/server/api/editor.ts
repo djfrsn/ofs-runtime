@@ -1,9 +1,9 @@
 /**
  * Opening a file a task names in the person's code editor.
  *
- * - `GET /api/task/<id>/editor`: the files the task's records name (the findings of its reviews and
- *   the files it changed), each with why it cannot be opened, where it cannot, and then its address
- *   on the forge when the change is there.
+ * - `GET /api/task/<id>/editor`: the files the task's records name (the findings of its reviews, the
+ *   places they name for the criteria, and the files it changed), each with why it cannot be opened,
+ *   where it cannot, and then its address on the forge when the change is there.
  * - `GET /api/task/<id>/editor/open?file=<name>&line=<n>`: this server hands the file to VS Code,
  *   by the address the editor registers with the system (`vscode://file/<path>:<line>`), and
  *   answers with nothing (204).
@@ -23,7 +23,7 @@ import type { UiContext } from "../context.js";
 import { HttpError, intParam, refuseOtherSites, sendNothing } from "../http.js";
 import { lastReading } from "../pull-reads.js";
 import type { Route } from "../routes.js";
-import { reviewFindings, reviewVerdict } from "./course.js";
+import { criterionAnswers, reviewFindings, reviewVerdict } from "./course.js";
 import type { EditorFileView, TaskEditorResponse } from "./editor-types.js";
 import { inside } from "./improve.js";
 import { findTask } from "./task.js";
@@ -81,6 +81,8 @@ function foldRecord(
     if (reviewVerdict(outputs) === undefined) return;
     for (const { file } of reviewFindings(outputs))
       if (file !== "") note(records, file);
+    for (const { places = [] } of criterionAnswers(outputs))
+      for (const { file } of places) note(records, file);
   } else if (event.type === "deliver.pushed")
     for (const path of records.waiting.splice(0)) records.pushed.add(path);
   else records.pull = event.payload.url;

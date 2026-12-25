@@ -17,10 +17,16 @@ interface CriterionView {
   readonly mark: CriterionMark;
   /** What shows it and what happened to it, each a part of one line. */
   readonly under: readonly string[];
-  /** What the last review said of it: its answer in words, and the Markdown of its evidence. */
-  readonly said?: { readonly words: string; readonly text: string } | undefined;
+  /** What the last review found, as Markdown; "" where it wrote nothing. */
+  readonly found?: string | undefined;
+  /** The files and lines the review named for it, the test first. */
+  readonly places?: readonly Place[] | undefined;
   readonly flag?: string | undefined;
 }
+
+type Place = NonNullable<
+  NonNullable<CriterionData["review"]>["places"]
+>[number];
 
 export interface CriteriaView {
   readonly tally?: string | undefined;
@@ -30,6 +36,15 @@ export interface CriteriaView {
   readonly none?: string | undefined;
   readonly rows: readonly CriterionView[];
 }
+
+/** What a criterion is called on its closed row, and wherever else the page names it: its first line. */
+export const firstLine = (text: string): string =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    // A fence or a rule is a line of the Markdown, and not of its words.
+    .find((line) => line !== "" && !/^(?:```|~~~|-{3,}$)/.test(line)) ??
+  text.trim();
 
 type History = EvidenceData["history"][number];
 type Step = History["steps"][number];
@@ -81,52 +96,69 @@ function proofWords({ proof }: CriterionData): string | undefined {
   return `${words} ${proof.type === null ? "no proof" : `the ${proof.type}`}`;
 }
 
+/** What is so of a criterion, by its last review and its proof. */
+function markOf({ review, proof }: CriterionData): CriterionMark {
+  if (proof?.status === "failed") return "unmet";
+  if (review?.met === false)
+    return review.shown === false ? "unproven" : "unmet";
+  if (review?.met === true || proof?.status === "passed") return "met";
+  return proof?.status === "unproven" ? "unproven" : "open";
+}
+
+/** Each place once, in the order the review named them. */
+const eachOnce = (places: readonly Place[] = []) =>
+  places.filter(
+    ({ file, line }, at) =>
+      places.findIndex((one) => one.file === file && one.line === line) === at,
+  );
+
 function inForce(
   one: CriterionData,
   history: History | undefined,
   now: string,
 ): CriterionView {
   const { review, proof } = one;
-  const failed = proof?.status === "failed" || review?.met === false;
-  const shown = proof?.status === "passed" || review?.met === true;
-  const under = [proofWords(one), changeWords(history, now)].filter(
+  const found = review?.evidence.trim();
+  const places = eachOnce(review?.places);
+  // Else its row would open to nothing.
+  const silent =
+    found === "" && places.length === 0
+      ? "The review wrote nothing about it"
+      : undefined;
+  const under = [silent, proofWords(one), changeWords(history, now)].filter(
     (part) => part !== undefined,
   );
   return {
     id: one.id,
     text: one.text,
-    mark: failed ? "unmet" : shown ? "met" : "open",
+    mark: markOf(one),
     under,
-    said: review && {
-      words: `${review.met ? "Met" : "Not met"}, says the review:`,
-      text: review.evidence,
-    },
+    found,
+    places,
     flag: (proof?.tamper.length ?? 0) > 0 ? "flagged proof" : undefined,
   };
 }
 
-/** How many of the list are shown to hold, and by what. */
-function tallyOf(evidence: EvidenceData): Pick<CriteriaView, "tally" | "tone"> {
-  const { criteria, plan, review } = evidence;
-  const of = criteria.length;
-  if (plan !== null) {
-    const proven = criteria.filter(
-      ({ proof }) => proof?.status === "passed",
-    ).length;
-    const failed = criteria.some(({ proof }) => proof?.status === "failed");
+/** What does not hold, or is not shown to, stands over the rest: a person has to look at it. */
+const FIRST: readonly CriterionMark[] = ["unmet", "unproven"];
+
+/** How many of the rows are met, by the marks they have, so the count and the rows are one. */
+function tallyOf(
+  marks: readonly CriterionMark[],
+  { review }: EvidenceData,
+): Pick<CriteriaView, "tally" | "tone"> {
+  if (marks.some((mark) => mark !== "open")) {
+    const met = marks.filter((mark) => mark === "met").length;
+    const bad = marks.some((mark) => FIRST.includes(mark));
     return {
-      tally: `${proven} of ${of} proven`,
-      tone: failed ? "fail" : proven === of ? "ok" : undefined,
+      tally: `${met} of ${marks.length} met`,
+      tone: bad ? "fail" : met === marks.length ? "ok" : undefined,
     };
-  }
-  if (criteria.some((one) => one.review !== undefined)) {
-    const met = criteria.filter((one) => one.review?.met === true).length;
-    return { tally: `${met} of ${of} met`, tone: met === of ? "ok" : "fail" };
   }
   // A review there was, and none of its answers is of this list: the list changed after it.
   if (review !== undefined && !review.skipped)
-    return { tally: "not reviewed since they changed" };
-  return { tally: "not reviewed yet" };
+    return { tally: "Not reviewed since they changed" };
+  return { tally: "Not reviewed yet" };
 }
 
 function sourceOf(evidence: EvidenceData, now: string): string | undefined {
@@ -192,11 +224,18 @@ export function criteriaView(
         under: [changeWords(one, now) ?? "Removed"],
       }),
     );
+  const rows = evidence.criteria.map((one) =>
+    inForce(one, byId.get(one.id), now),
+  );
   return {
-    ...tallyOf(evidence),
+    ...tallyOf(
+      rows.map(({ mark }) => mark),
+      evidence,
+    ),
     source: sourceOf(evidence, now),
     rows: [
-      ...evidence.criteria.map((one) => inForce(one, byId.get(one.id), now)),
+      ...FIRST.flatMap((mark) => rows.filter((row) => row.mark === mark)),
+      ...rows.filter(({ mark }) => !FIRST.includes(mark)),
       ...removed,
     ],
   };

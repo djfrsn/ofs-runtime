@@ -4,11 +4,16 @@
    * The acceptance criteria of a task: the head of their card, the row of each with its mark, and
    * the line of what happened that opens to them.
    */
-  --ofs-pad-criteria-head: 13px 16px 12px;
-  --ofs-pad-criteria-row: 13px 16px;
-  --ofs-size-criteria-mark: 16px;
-  --ofs-size-criteria-gap: 10px;
-  --ofs-size-criteria-drop: 1px;
+  --ofs-pad-criteria-head: 13px 14px 12px;
+  --ofs-pad-criteria-row: 10px 14px 8px;
+  /* From the edge to the first letter of the line: the arrow and the mark, each with its gap. */
+  --ofs-pad-criteria-body: 0 16px 14px 60px;
+  --ofs-size-criteria-row: 42px;
+  --ofs-size-criteria-text: 66ch;
+  --ofs-size-criteria-ring: 1.5px;
+  /* What stands before the line, in the middle of its first letters. */
+  --ofs-size-criteria-drop: 2px;
+  --ofs-size-criteria-arrow-drop: 3px;
   --ofs-pad-criteria-opener: 4px 0 4px 2px;
   --ofs-pad-criteria-opened: 6px 0 8px;
   --ofs-pad-criteria-flag: 2px 8px;

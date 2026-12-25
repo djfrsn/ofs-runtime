@@ -11,6 +11,7 @@ import type {
   ProofRunData,
   VerifyData,
 } from "./evidence-reads.ts";
+import { firstLine } from "./criteria-view.ts";
 import { ago, between, durationText } from "./words.ts";
 import { stageName } from "../../kit/stage-words.ts";
 
@@ -58,6 +59,19 @@ export function proofsNote(evidence: EvidenceData): string {
     `${passed} of ${plural(all, "criterion", "criteria")} proven`,
   ].join(" · ");
 }
+
+/** What the plan does not prove: a criterion by its words, where the runtime begins with its id. */
+export const notProvenWords = ({ criteria, notProven }: EvidenceData): string =>
+  notProven
+    .map((said) => {
+      const one = criteria.find(
+        ({ id }) => said === id || said.startsWith(`${id}:`),
+      );
+      return one === undefined
+        ? said
+        : `“${firstLine(one.text)}”${said.slice(one.id.length)}`;
+    })
+    .join(", ");
 
 const isBase = (run: ProofRunData) => run.label === "base";
 const isHead = (run: ProofRunData) => run.label === "head";
@@ -152,6 +166,10 @@ export const fileKind = (mediaType: string) =>
     : mediaType.startsWith("video/")
       ? "Video"
       : "File";
+
+/** The name of a kept file without the folder of its criterion, which is named by the id. */
+export const keptName = (path: string, criterion: string) =>
+  path.startsWith(`${criterion}/`) ? path.slice(criterion.length + 1) : path;
 
 const KB = 1024;
 

@@ -11,8 +11,9 @@ import {
   CriterionRow,
 } from "../../kit/criteria.tsx";
 import { Link } from "../../kit/link.tsx";
-import { Markdown } from "../../markdown.tsx";
-import { criteriaMoments, criteriaView } from "./criteria-view.ts";
+import { Markdown, MarkdownLine } from "../../markdown.tsx";
+import { criteriaMoments, criteriaView, firstLine } from "./criteria-view.ts";
+import { TaskFile } from "./editor.tsx";
 import { useServices } from "../../shell/services.ts";
 import { type EvidenceData, evidenceQuery } from "./evidence-reads.ts";
 import { sideOf, taskPlaceAddress, useTaskPlace } from "./place.ts";
@@ -30,43 +31,45 @@ function EvidenceLink({ task }: { readonly task: TaskData }) {
   return <Link text="Evidence" small to={{ kind: "inside", path }} />;
 }
 
-/** The card. With `task` each list ends in the way to the Evidence view. */
+/** The card. In what happened its head also says where the list is from, and leads to the Evidence view. */
 export function Criteria(props: {
+  readonly task: TaskData;
   readonly evidence: EvidenceData;
   readonly now: string;
-  /** The task whose Evidence view a link at the end of the head's line leads to. */
-  readonly task?: TaskData | undefined;
+  readonly inTimeline?: boolean;
   readonly level?: 2 | 3 | 4 | undefined;
 }) {
-  const { evidence, now, task } = props;
+  const { evidence, now, task, inTimeline = false } = props;
   const view = criteriaView(evidence, now);
   return (
     <CriteriaCard
       tally={view.tally}
       tone={view.tone}
-      source={view.source}
+      source={inTimeline ? view.source : undefined}
+      end={inTimeline && <EvidenceLink task={task} />}
       none={view.none}
       level={props.level}
     >
-      {view.rows.map((row, at) => (
+      {view.rows.map((row) => (
         <CriterionRow
           key={`${row.id}/${row.mark}/${row.text}`}
           id={row.id}
+          line={<MarkdownLine text={firstLine(row.text)} />}
           text={<Markdown text={row.text} inCard />}
+          whole={firstLine(row.text) === row.text.trim()}
           mark={row.mark}
           under={row.under.length === 0 ? undefined : row.under.join(" · ")}
-          said={
-            row.said && {
-              words: row.said.words,
-              text: <Markdown text={row.said.text} inCard />,
-            }
-          }
+          found={row.found ? <Markdown text={row.found} inCard /> : undefined}
+          places={row.places?.map(({ file, line }) => (
+            <TaskFile
+              key={`${file}:${line}`}
+              task={task}
+              file={file}
+              line={line}
+              short
+            />
+          ))}
           flag={row.flag}
-          end={
-            task !== undefined && at === 0 ? (
-              <EvidenceLink task={task} />
-            ) : undefined
-          }
         />
       ))}
     </CriteriaCard>
@@ -108,6 +111,7 @@ export function CriteriaEntry(props: {
         evidence={evidence}
         now={props.now}
         task={props.task}
+        inTimeline
         level={2}
       />
     </CriteriaOpener>

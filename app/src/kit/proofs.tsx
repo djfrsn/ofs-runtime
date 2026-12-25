@@ -48,15 +48,18 @@ export const ProofsCard = (props: {
 
 /** One proof: which criterion it is of, its kind or command, and under them what was collected. */
 export const ProofRow = (props: {
+  /** The criterion's id: its title, for who was told only that. */
   readonly id: string;
+  /** The criterion, in a line of words. */
+  readonly criterion: ReactNode;
   readonly name: string;
   readonly icon?: RecordIconName;
   readonly children?: ReactNode;
 }) => (
-  <li className="ofs-proofs-row">
+  <li className="ofs-proofs-row" title={props.id}>
     <RecordIcon name={props.icon ?? "check"} />
     <p className="ofs-proofs-name">
-      <code>{props.id}</code>
+      <span>{props.criterion}</span>
       <code title={props.name}>{props.name}</code>
     </p>
     <div className="ofs-proofs-under">{props.children}</div>
@@ -188,12 +191,14 @@ export const ProofOff = (props: {
 
 /**
  * A file the runtime kept: the place of its picture, which is not served here, with what kind of
- * file it is; beside it its kind, its path and what is known of it.
+ * file it is; beside it its kind, its name and what is known of it.
  */
 export const ProofFile = (props: {
   readonly kind: string;
   readonly mediaType: string;
+  /** Its whole path, as its title. */
   readonly path: string;
+  readonly name: string;
   readonly facts: string;
   readonly children?: ReactNode;
 }) => (
@@ -205,7 +210,7 @@ export const ProofFile = (props: {
     </div>
     <div>
       <span className="ofs-proofs-kind">{props.kind}</span>
-      <b title={props.path}>{props.path}</b>
+      <b title={props.path}>{props.name}</b>
       <p>{props.facts}</p>
       {props.children}
     </div>

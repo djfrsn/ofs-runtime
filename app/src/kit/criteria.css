@@ -70,111 +70,174 @@
 }
 
 .ofs-acceptance-row {
-  display: grid;
-  align-items: start;
-  padding: var(--ofs-pad-criteria-row);
   border-block-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
-  column-gap: var(--ofs-size-criteria-gap);
-  grid-template-columns: var(--ofs-size-criteria-mark) minmax(0, 1fr) auto;
-  row-gap: var(--ofs-space-1);
 }
 
-.ofs-acceptance-row > .kit-icon,
-.ofs-acceptance-open-mark {
-  width: var(--ofs-size-criteria-mark);
-  height: var(--ofs-size-criteria-mark);
+/* The line of a row: what opens it, or, of one that has nothing to open, its words. */
+.ofs-acceptance-row > details > summary,
+.ofs-acceptance-plain {
+  display: flex;
+  box-sizing: border-box;
+  min-height: var(--ofs-size-criteria-row);
+  align-items: flex-start;
+  padding: var(--ofs-pad-criteria-row);
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-body);
+  gap: var(--ofs-space-2);
+  line-height: var(--ofs-line-sentence);
+}
+
+.ofs-acceptance-plain > div {
+  min-width: 0;
+}
+
+.ofs-acceptance-row > details > summary {
+  cursor: pointer;
+  list-style: none;
+  transition: background-color var(--ofs-duration-hover) var(--ofs-ease);
+}
+
+.ofs-acceptance-row > details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ofs-acceptance-row > details > summary:is(:hover, [data-force="hover"] *) {
+  background: var(--ofs-surface-hover);
+}
+
+/* Inside the row: the card cuts what stands out of it. */
+.ofs-acceptance-row > details
+  > summary:is(:focus-visible, [data-force="focus"] *) {
+  outline: var(--ofs-focus-ring);
+  outline-offset: calc(-1 * var(--ofs-focus-offset));
+}
+
+.ofs-acceptance-row .kit-icon {
   margin-block-start: var(--ofs-size-criteria-drop);
   stroke-width: var(--ofs-size-icon-line-fine);
 }
 
-.ofs-acceptance-row[data-mark="met"] > .kit-icon {
+.ofs-acceptance-row > details > summary > .kit-icon:first-child {
+  width: var(--ofs-size-icon-small);
+  height: var(--ofs-size-icon-small);
+  margin-block-start: var(--ofs-size-criteria-arrow-drop);
+  color: var(--ofs-ink-500);
+  transition: rotate var(--ofs-duration-popup) var(--ofs-ease);
+}
+
+.ofs-acceptance-row > details[open] > summary > .kit-icon:first-child {
+  rotate: 90deg;
+}
+
+.ofs-acceptance-row[data-mark="met"] .kit-icon[data-icon="done"] {
   color: var(--ofs-status-ok);
 }
 
-.ofs-acceptance-row[data-mark="unmet"] > .kit-icon {
+.ofs-acceptance-row[data-mark="unmet"] .kit-icon[data-icon="cross"] {
   color: var(--ofs-status-fail);
 }
 
-.ofs-acceptance-row[data-mark="proposed"] > .kit-icon {
+.ofs-acceptance-row[data-mark="proposed"] .kit-icon {
   color: var(--ofs-status-warn-ink);
 }
 
-.ofs-acceptance-row:is([data-mark="removed"], [data-mark="open"]) > .kit-icon {
+.ofs-acceptance-row[data-mark="removed"] .kit-icon[data-icon="cross"] {
   color: var(--ofs-ink-chevron);
 }
 
-/* One nothing has judged yet: a ring, as a stage the record has not started. */
-.ofs-acceptance-open-mark {
+/* One nothing has judged yet: a ring. A broken one: nothing shows it either way. */
+.ofs-acceptance-ring {
   box-sizing: border-box;
-  border: var(--ofs-border-width) solid var(--ofs-line-wire);
+  width: var(--ofs-size-icon);
+  height: var(--ofs-size-icon);
+  flex: none;
+  margin-block-start: var(--ofs-size-criteria-drop);
+  border: var(--ofs-size-criteria-ring) solid var(--ofs-ink-500);
   border-radius: var(--ofs-radius-pill);
-  scale: 0.75;
+  scale: 0.8125;
 }
 
-.ofs-acceptance-text {
+.ofs-acceptance-row[data-mark="unproven"] .ofs-acceptance-ring {
+  border-color: var(--ofs-status-warn-ink);
+  border-style: dashed;
+}
+
+/* Closed, the first line of a criterion is cut where it has no room; open, it is whole. */
+.ofs-acceptance-line {
+  overflow: hidden;
   min-width: 0;
-  margin: 0;
-  color: var(--ofs-ink-900);
-  line-height: var(--ofs-line-single);
-}
-
-/* Text that begins with a paragraph begins on the line of what stands before it: the id, "Met". */
-:is(.ofs-acceptance-text, .ofs-acceptance-said) > .ofs-agent-text,
-:is(.ofs-acceptance-text, .ofs-acceptance-said)
-  > .ofs-agent-text
-  > p:first-child {
-  display: inline;
-}
-
-/* A list or a block of code first: under that line, a step from it. */
-:is(.ofs-acceptance-text, .ofs-acceptance-said)
-  > .ofs-agent-text
-  > :first-child:not(p) {
-  margin-block-start: var(--ofs-space-2);
-}
-
-.ofs-acceptance-id {
-  margin-inline-end: var(--ofs-space-2);
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-mono-micro);
-}
-
-.ofs-acceptance-row[data-mark="removed"] .ofs-acceptance-text {
-  color: var(--ofs-ink-quiet);
-  text-decoration: line-through;
-}
-
-.ofs-acceptance-row[data-mark="removed"] .ofs-acceptance-id {
-  text-decoration: none;
-}
-
-.ofs-acceptance-end {
-  font: var(--ofs-text-note);
-  line-height: var(--ofs-line-single);
+  flex: 1;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ofs-acceptance-under {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  margin: 0;
-  color: var(--ofs-ink-quiet);
-  column-gap: var(--ofs-space-2);
-  font: var(--ofs-text-note);
-  grid-column: 2 / -1;
-  line-height: var(--ofs-line-single);
-  row-gap: var(--ofs-space-1);
+.ofs-acceptance-row > details[open] > summary > .ofs-acceptance-line {
+  font-weight: var(--ofs-text-card-title-weight);
+  white-space: normal;
 }
 
-.ofs-acceptance-said {
-  min-width: 0;
-  flex: 1 0 100%;
+.ofs-acceptance-line code {
+  font-family: var(--ofs-font-mono);
+  font-size: var(--ofs-text-mono-id-size);
+}
+
+.ofs-acceptance-row[data-mark="removed"] .ofs-acceptance-line {
+  color: var(--ofs-ink-500);
+  text-decoration: line-through;
+}
+
+.ofs-acceptance-word {
+  flex: none;
+  color: var(--ofs-ink-500);
+  font: var(--ofs-text-label);
+  line-height: inherit;
+}
+
+.ofs-acceptance-row[data-mark="unmet"] .ofs-acceptance-word {
+  color: var(--ofs-status-fail-ink);
+}
+
+.ofs-acceptance-row[data-mark="unproven"] .ofs-acceptance-word {
+  color: var(--ofs-status-warn-ink);
+}
+
+/* Under the first letter of the line. */
+.ofs-acceptance-body {
+  display: grid;
+  padding: var(--ofs-pad-criteria-body);
+  color: var(--ofs-ink-800);
+  gap: var(--ofs-space-2);
+}
+
+.ofs-acceptance-body > * {
+  max-width: var(--ofs-size-criteria-text);
+  margin: 0;
+}
+
+.ofs-acceptance-label {
+  color: var(--ofs-ink-900);
+  font: var(--ofs-text-label);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-acceptance-places {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0;
+  font: var(--ofs-text-mono-id);
+  gap: var(--ofs-space-1) var(--ofs-space-4);
+  list-style: none;
+}
+
+.ofs-acceptance-under {
+  margin: 0;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-note);
 }
 
 .ofs-acceptance-flag {
   display: inline-flex;
+  flex: none;
   align-items: center;
   padding: var(--ofs-pad-criteria-flag);
   border-radius: var(--ofs-radius-pill);
@@ -187,7 +250,7 @@
 
 .ofs-acceptance-none {
   margin: 0;
-  padding: var(--ofs-pad-criteria-row);
+  padding: var(--ofs-pad-criteria-head);
   border-block-start: var(--ofs-border-width) solid var(--ofs-line-hairline);
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);

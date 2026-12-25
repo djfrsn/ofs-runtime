@@ -418,20 +418,26 @@ whom, and what answers at gates did to single criteria.
   gate whose answer changed them. The lines are found by what the log says (the proposal's time, the
   gate and time of each answer), not by the name of a stage. Opening one moves nothing over it; the
   card rises in 160 ms and leaves in 120.
-- **The card** (the board's "Acceptance criteria" card, and the first part of the **Evidence**
-  view): each criterion with its id and a mark. While a proposal waits at its gate the card lists
-  the proposed criteria and says "3 proposed, not in force until gate criteria is answered"; a
-  worker that could propose none says why. In force, the head says where the list is from. After a
-  review each criterion is met or not met with the review's evidence, both read as Markdown, and the head counts them ("2
-  of 3 met"); under a proof plan (docs/proof.md) it counts what is proven and says by which kind of
-  proof, with "flagged proof" where a test file changed after the proof. A criterion an answer
-  changed or added says at which gate, by whom and when; one that was removed stays in the list,
-  struck through. A list that changed after the last review says "not reviewed since they changed".
+- **The card** (there, and in the **Evidence** view): the head counts what is met ("5 of 7 met"),
+  and each criterion that was judged is a row of its own, a mark and its first line, cut where it has
+  no room. A row opens to the whole criterion, the sentence of the review, and the files and lines
+  the review named, each a link that opens the file at that line
+  ([A file in the editor](#a-file-in-the-editor)). What is **Not met**, and then what is **Not
+  proven** (`shown: false`: nothing shows it either way), stands first and is open; the others are
+  closed. A criterion of more than one line has its whole text in the opened row, and "Proof" over
+  what the review found. A review of before places were recorded is shown as it was written, without
+  links. The id of a criterion is not on the card: it is the title of the row, under the pointer.
+- **Before a review** the head says "Not reviewed yet", or "Not reviewed since they changed" of a
+  list that changed after the last one; each criterion stands there whole, and nothing opens. So do
+  the proposed ones while a proposal waits at its gate, under "3 proposed, not in force until gate
+  criteria is answered"; a worker that could propose none says why.
+- Under a proof plan (docs/proof.md) a proof that passed also makes a criterion met, and one that
+  failed not met. The opened row says by which kind of proof, and the row "flagged proof" where a
+  test file changed after it. A criterion an answer changed or added says at which gate, by whom and
+  when, in the opened row; one that was removed is the last, struck through.
+- In what happened the head also says where the list is from, and ends in the way to the Evidence
+  view.
 
-What differs from the board: the board's rows are one line of words; the page puts the id before
-them and lets them wrap. The board's head says "From the spec" at its end; the page says the real
-source, on a second line where it does not fit (the first row then starts 20 pixels lower). "Evidence"
-at the end of a row is on the first row only, in the timeline's card, and leads to the Evidence view.
 On the board the documents also stand under the evidence; the page has them in their own tab and among
 the **Artifacts**.
 
@@ -440,11 +446,11 @@ the **Artifacts**.
 The **Evidence** view (`?view=evidence`) is, from the top:
 
 - **Proofs**, only where the task runs under a proof plan (docs/proof.md): one row per proof,
-  named by its criterion, its kind and its command, with the run at the base and the run at the
+  named by the first line of its criterion, its kind and its command, with the run at the base and the run at the
   head, how each ended, and its output, read as text when it is opened. A proof that did not pass
   says why (failed, not proven, needs a person, not collected yet). A test file that changed after
   its proof is flagged with the file and what happened to it. A kept file (a screenshot) is a tile
-  with its path, viewport, size and media type: the picture is not drawn in the page, and "Open the
+  with its name, viewport, size and media type: the picture is not drawn in the page, and "Open the
   evidence sheet" opens the sheet that holds it in a new tab.
 - **The acceptance criteria**, the card described above.
 - **Decisions**, only where one is recorded (`x-ofs.decisions`): the id and what was chosen, what
@@ -631,8 +637,8 @@ be the good end, so the choice is left open.
 
 ## A file in the editor
 
-The file of a review's finding and each row of **Files changed** is a link that opens that file of
-the task's workspace in VS Code, a finding's at its line. The page stays where it is. The page asks
+The file of a review's finding, each place that shows a criterion and each row of **Files changed**
+is a link that opens that file of the task's workspace in VS Code, the first two at their line. The page stays where it is. The page asks
 the server (`GET /api/task/<id>/editor/open?file=…&line=…`), and the server hands
 `vscode://file/<path>:<line>` to the system's opener (`open`, `xdg-open`, `start`); its answer is
 empty, so the page never learns the path. When it did not work, a toast says why. There is nothing

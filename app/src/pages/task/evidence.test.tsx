@@ -33,11 +33,16 @@ const pass = (ms = 1000) => act(() => vi.advanceTimersByTimeAsync(ms));
 async function open(state: string) {
   const server = seededServer(`task/${state}`);
   if (server === undefined) throw new Error(`no state ${state}`);
-  render(<Shell services={server.services} />);
+  const asked: string[] = [];
+  const ask = (path: string) => {
+    asked.push(path);
+    return server.services.ask(path);
+  };
+  render(<Shell services={{ ...server.services, ask }} />);
   // The page's own code is loaded in real time, which no fake timer passes.
   await act(() => import("./task.tsx"));
   await pass();
-  return server;
+  return asked;
 }
 
 const main = () => screen.getByRole("main").textContent;
@@ -51,7 +56,10 @@ test.each([
     "evidence-proofs",
     "Red → greeneach test failed before the change and passes after it",
   ],
-  ["evidence-proofs", "AC1test · npm test -- test/index/nightly.test.ts"],
+  [
+    "evidence-proofs",
+    "Given a night with new notes, when the job has ended, then a search finds each of them.test · npm test -- test/index/nightly.test.ts",
+  ],
   ["evidence-proofs", "Failsat base 7f3e21a · 38 ms"],
   ["evidence-proofs", "Passesat 91bd0c4 · 41 ms"],
   [
@@ -65,7 +73,7 @@ test.each([
   ["evidence-proofs", "Passesviewport 1440x900 at 91bd0c4 · 2s"],
   [
     "evidence-proofs",
-    "ScreenshotAC3/search-1440x900.png1440×900 · 47 KB · image/png",
+    "Screenshotsearch-1440x900.png1440×900 · 47 KB · image/png",
   ],
   ["evidence-proofs", "Open the evidence sheet"],
   [
@@ -91,7 +99,10 @@ test.each([
     "evidence-lacking",
     "Not collected yetThe runtime has collected nothing for it under the plan.",
   ],
-  ["evidence-lacking", "Not in the planThe plan proves nothing for AC5."],
+  [
+    "evidence-lacking",
+    "Not in the planThe plan proves nothing for “The old index is deleted after a week.”.",
+  ],
   ["evidence-decisions", "Decisions3 recorded · 2 in force"],
   [
     "evidence-decisions",
@@ -146,7 +157,7 @@ test("a task under no proof plan says nothing of proofs, and one with no decisio
 test("Output opens what each run wrote, in place, as text", async () => {
   await open("evidence-proofs");
   const output = screen.getByRole("button", {
-    name: "Output of the proof of AC2",
+    name: /^Output of the proof of: Given the job fails half way/,
   });
   expect(output.getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(output);
@@ -167,7 +178,9 @@ test("Output opens what each run wrote, in place, as text", async () => {
   expect(shown.querySelectorAll("pre")).toHaveLength(2);
   // The screenshot's run kept no output: its row has no way to one.
   expect(
-    screen.queryByRole("button", { name: "Output of the proof of AC3" }),
+    screen.queryByRole("button", {
+      name: /^Output of the proof of: Given the two indexes/,
+    }),
   ).toBeNull();
   fireEvent.click(output);
   expect(shown.querySelector("pre")).toBeNull();
@@ -184,6 +197,124 @@ test("what the evidence does not serve is switched off, and the sheet opens in a
   expect(sheet.getAttribute("target")).toBe("_blank");
   expect(sheet.getAttribute("rel")).toBe("noopener noreferrer");
 });
+
+const criteriaCard = () => {
+  const found = document.querySelector<HTMLElement>(".ofs-acceptance");
+  if (found === null) throw new Error("the tab has no card of criteria");
+  return found;
+};
+const criteriaRows = () => [...criteriaCard().querySelectorAll("details")];
+/** What is read of a row: its line, and the word at its end. */
+const lineOf = (row: Element) =>
+  row.querySelector("summary")?.textContent.replaceAll(/\s+/g, " ").trim();
+
+test("seven criteria that are met are seven closed rows under “7 of 7 met”", async () => {
+  await open("evidence-met");
+  expect(criteriaCard().textContent).toMatch(/^Acceptance criteria7 of 7 met/);
+  expect(criteriaRows().map((row) => row.open)).toEqual(
+    Array.from({ length: 7 }, () => false),
+  );
+  // Its first line is read as Markdown, in the line.
+  expect(criteriaCard().querySelector("summary code")?.textContent).toBe(
+    "ofs index --check",
+  );
+});
+
+test("what is not met and what is not proven come first, open, each with its word", async () => {
+  await open("evidence-unmet");
+  expect(criteriaCard().textContent).toMatch(/^Acceptance criteria5 of 7 met/);
+  const rows = criteriaRows();
+  expect(rows.map((row) => row.open)).toEqual([
+    true,
+    true,
+    ...Array.from({ length: 5 }, () => false),
+  ]);
+  expect(rows.slice(0, 3).map(lineOf)).toEqual([
+    expect.stringMatching(/^Given the job fails half way.*Not met$/),
+    expect.stringMatching(/^Given 10,000 notes.*Not proven$/),
+    expect.stringMatching(/^Given a night with new notes.*Met$/),
+  ]);
+  expect(rows[1]?.textContent).toContain(
+    "Nothing measures it: no test has a long night.",
+  );
+});
+
+test("an opened criterion has all its words, the sentence, and links that open each file at its line", async () => {
+  const asked = await open("evidence-met");
+  const [first] = criteriaRows();
+  if (first === undefined) throw new Error("no row");
+  fireEvent.click(first.querySelector("summary") ?? first);
+  expect(first.open).toBe(true);
+  expect(lineOf(first)).toContain(
+    "Given a night with new notes, when the job has ended, then a search finds each of them.",
+  );
+  expect(first.querySelector(".ofs-agent-text")?.textContent).toBe(
+    "A test adds two notes, waits for the job and finds both.",
+  );
+  const links = within(first).getAllByRole("link");
+  expect(links.map((link) => [link.textContent, link.title])).toEqual([
+    ["nightly.test.ts:41", "Open test/index/nightly.test.ts:41 in VS Code"],
+    ["job.ts:19", "Open src/index/job.ts:19 in VS Code"],
+  ]);
+  const before = asked.length;
+  for (const link of links) expect(fireEvent.click(link)).toBe(false);
+  await pass();
+  expect(asked.slice(before)).toEqual([
+    "/api/task/t-crit10/editor/open?file=test%2Findex%2Fnightly.test.ts&line=41",
+    "/api/task/t-crit10/editor/open?file=src%2Findex%2Fjob.ts&line=19",
+  ]);
+  // The file that is gone is its name, with why.
+  expect(
+    within(criteriaCard()).queryByRole("link", { name: /bench/ }),
+  ).toBeNull();
+  expect(within(criteriaCard()).getByText("index.bench.ts:12").tabIndex).toBe(
+    0,
+  );
+});
+
+test("a task of before keeps its one row: the whole text and the proof as they were written, without links", async () => {
+  await open("evidence-one");
+  expect(criteriaCard().textContent).toMatch(/^Acceptance criteria1 of 1 met/);
+  const [row, ...more] = criteriaRows();
+  expect(more).toEqual([]);
+  expect(lineOf(row ?? criteriaCard())).toBe(
+    "Given a night with new notes, when the job has ended, then a search finds each of them. Met",
+  );
+  expect(row?.querySelectorAll("li")).toHaveLength(3);
+  expect(row?.textContent).toContain(
+    "Proof(1) Two notes are found: test/index/nightly.test.ts:41. (2) After a stop half way: :66. (3) While it swaps: :88.",
+  );
+  expect(within(criteriaCard()).queryAllByRole("link")).toEqual([]);
+});
+
+test("before a review nothing opens: each criterion stands there whole", async () => {
+  await open("evidence-not-reviewed");
+  expect(criteriaCard().textContent).toMatch(
+    /^Acceptance criteriaNot reviewed yet/,
+  );
+  expect(criteriaRows()).toEqual([]);
+  expect(criteriaCard().querySelectorAll("li")).toHaveLength(3);
+});
+
+test.each([
+  "evidence",
+  "evidence-met",
+  "evidence-unmet",
+  "evidence-one",
+  "evidence-not-reviewed",
+  "evidence-proposed",
+  "evidence-proofs",
+  "evidence-lacking",
+])(
+  "%s: no id of a criterion stands on the tab, and each is the title of its row",
+  async (state) => {
+    await open(state);
+    expect(main()).not.toMatch(/AC\d|says the review/);
+    expect(
+      criteriaCard().querySelector("ul > li")?.getAttribute("title"),
+    ).toMatch(/^AC\d$/);
+  },
+);
 
 test("Verify again asks the server once more, and the card stays as it is meanwhile", async () => {
   await open("evidence-differs");

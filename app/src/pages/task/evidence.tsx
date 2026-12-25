@@ -46,11 +46,11 @@ export function EvidenceView(props: {
     <>
       {evidence.plan === null ? (
         // A task under no proof plan: its criteria, and nothing is said of proofs.
-        <Criteria evidence={evidence} now={now} level={2} />
+        <Criteria task={task} evidence={evidence} now={now} level={2} />
       ) : (
         <EvidenceSection title="Proofs" note={proofsNote(evidence)}>
           <Proofs task={task} evidence={evidence} />
-          <Criteria evidence={evidence} now={now} level={3} />
+          <Criteria task={task} evidence={evidence} now={now} level={3} />
         </EvidenceSection>
       )}
       <Decisions evidence={evidence} />

@@ -45,7 +45,18 @@ const Proof = z.object({
 const Criterion = z.object({
   id: z.string(),
   text: z.string(),
-  review: z.object({ met: z.boolean(), evidence: z.string() }).optional(),
+  review: z
+    .object({
+      met: z.boolean(),
+      evidence: z.string(),
+      // Both are absent from a review of before they were recorded.
+      places: z
+        .array(z.object({ file: z.string(), line: z.number() }))
+        .optional()
+        .catch(undefined),
+      shown: z.literal(false).optional().catch(undefined),
+    })
+    .optional(),
   proof: Proof.optional(),
 });
 

@@ -4,6 +4,7 @@ import { LONG } from "../../kit/samples.ts";
 import type { TaskEvidenceResponse } from "../../../../src/ui/server/api/evidence-types.ts";
 import type { PageState } from "../bench.ts";
 import { PROOF_STATES } from "./seed-evidence-proofs.ts";
+import { AC, FIVE, ONE, SEVEN, withPlaces } from "./seed-evidence-rows.ts";
 import { COMPLETE, made, planGate, task, visit, WAITING } from "./seed.ts";
 
 const [SHIP_GATE] = WAITING.openGates;
@@ -21,21 +22,6 @@ const NOTHING: TaskEvidenceResponse = {
 };
 
 const FOREMAN = "role foreman (claude-code/sonnet)";
-
-const AC = [
-  {
-    id: "AC1",
-    text: "Given a night with new notes, when the job has ended, then a search finds each of them.",
-  },
-  {
-    id: "AC2",
-    text: "Given the job fails half way, when a person searches, then the index of the day before answers.",
-  },
-  {
-    id: "AC3",
-    text: "Given the two indexes are swapped, when the swap ends, then no search was refused.",
-  },
-] as const;
 
 /** A state: the task's own answers, and what the server says of its evidence. */
 function state(
@@ -239,6 +225,11 @@ const MET_EVIDENCE: TaskEvidenceResponse = {
   })),
 };
 
+/** The task whose criteria these are, reviewed with its request's list. */
+const listed = (
+  criteria: TaskEvidenceResponse["criteria"],
+): TaskEvidenceResponse => ({ ...MET_EVIDENCE, criteria, history: [] });
+
 const LONG_EVIDENCE: TaskEvidenceResponse = {
   ...MET_EVIDENCE,
   criteria: [
@@ -305,6 +296,48 @@ export const EVIDENCE_STATES: readonly (readonly [string, PageState])[] = [
       "Evidence: the criteria of a reviewed task",
       reviewed("t-crit5"),
       REVIEWED_EVIDENCE,
+      "?view=evidence",
+    ),
+  ],
+  [
+    "evidence-met",
+    withPlaces(
+      state(
+        "Evidence: seven criteria, all met",
+        done("t-crit10"),
+        listed(SEVEN),
+        "?view=evidence",
+      ),
+      "t-crit10",
+    ),
+  ],
+  [
+    "evidence-unmet",
+    withPlaces(
+      state(
+        "Evidence: one not met and one not proven",
+        reviewed("t-crit11"),
+        listed(FIVE),
+        "?view=evidence",
+      ),
+      "t-crit11",
+    ),
+  ],
+  [
+    "evidence-not-reviewed",
+    state(
+      "Evidence: criteria before the review",
+      { ...IN_FORCE, id: "t-crit12" },
+      IN_FORCE_EVIDENCE,
+      "?view=evidence",
+    ),
+  ],
+  [
+    "evidence-one",
+    state(
+      "Evidence: an earlier task, its criteria saved as one",
+      done("t-crit13"),
+      listed(ONE),
       "?view=evidence",
     ),
   ],

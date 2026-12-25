@@ -32,7 +32,7 @@ const STATES: [state: string, words: RegExp][] = [
   ],
   [
     "evidence-lacking",
-    /Not collected yet[\s\S]*The plan proves nothing for AC5/,
+    /Not collected yet[\s\S]*The plan proves nothing for “The old index is deleted/,
   ],
   ["evidence-decisions", /3 recorded · 2 in force[\s\S]*Log verified/],
   ["evidence-differs", /Log differs[\s\S]*2 differences/],
@@ -144,7 +144,7 @@ describe("the proofs", () => {
     await on("/workbench/shell?state=task/evidence-proofs", async (page) => {
       await opened(page, /Red → green/);
       const output = page.getByRole("button", {
-        name: "Output of the proof of AC2",
+        name: /^Output of the proof of: Given the job fails half way/,
       });
       // The heading and the two rows down to the one that opens.
       const over = async () =>

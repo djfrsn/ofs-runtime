@@ -101,12 +101,19 @@ export function TaskFile(props: {
   readonly line?: number;
   /** The files of the forge's list, where the name is from there. */
   readonly listed?: string;
+  /** Without its folders, which its title then has. */
+  readonly short?: boolean;
 }) {
   const { task, file, line, listed = "" } = props;
   // A finding about a whole file has the line 0.
   const at = line === 0 ? undefined : line;
   const way = useWay(task, file, at, listed);
+  const name = line === undefined ? file : `${file}:${line}`;
   return (
-    <FileName text={line === undefined ? file : `${file}:${line}`} way={way} />
+    <FileName
+      text={name}
+      short={props.short ? name.slice(name.lastIndexOf("/") + 1) : undefined}
+      way={way}
+    />
   );
 }

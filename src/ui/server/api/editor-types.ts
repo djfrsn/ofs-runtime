@@ -1,7 +1,7 @@
 /** The answer of `GET /api/task/<id>/editor`: which files of a task a person may open in their editor. */
 
 export interface EditorFileView {
-  /** The name as the task's record has it: a finding of a review, or a changed file. */
+  /** The name as the task's record has it: a finding of a review, a place that shows a criterion, or a changed file. */
   file: string;
   /** Why it cannot be opened, as the page says it. Absent of a file that can. */
   why?: string;

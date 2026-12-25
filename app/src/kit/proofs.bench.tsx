@@ -56,7 +56,11 @@ const PROOFS_STATES: readonly BenchState[] = [
             text: "each test failed before the change and passes after it",
           }}
         >
-          <ProofRow id="AC1" name="test · npx vitest run nightly.test.ts">
+          <ProofRow
+            id="AC1"
+            criterion="A search finds each note of the night."
+            name="test · npx vitest run nightly.test.ts"
+          >
             {runs}
             <ProofText
               label="base · npx vitest run nightly.test.ts"
@@ -64,7 +68,11 @@ const PROOFS_STATES: readonly BenchState[] = [
               note="This is the beginning. The whole text is in the task's log."
             />
           </ProofRow>
-          <ProofRow id="AC2" name="test · npx vitest run fallback.test.ts">
+          <ProofRow
+            id="AC2"
+            criterion="The index of the day before answers."
+            name="test · npx vitest run fallback.test.ts"
+          >
             {runs}
             <ProofFlag
               title="Test file changed after the proof · flagged, not failed"
@@ -74,11 +82,17 @@ const PROOFS_STATES: readonly BenchState[] = [
               commit <code>7f3e21a</code>.
             </ProofFlag>
           </ProofRow>
-          <ProofRow id="AC3" name="screenshot" icon="eye">
+          <ProofRow
+            id="AC3"
+            criterion="No search is refused."
+            name="screenshot"
+            icon="eye"
+          >
             <ProofFile
               kind="Screenshot"
               mediaType="image/png"
               path="AC3/search-1440x900.png"
+              name="search-1440x900.png"
               facts="1440×900 · 47 KB · image/png"
             >
               <ProofOff text="Open full size" about="the screenshot" />
@@ -98,29 +112,46 @@ const PROOFS_STATES: readonly BenchState[] = [
     draw: (surface) => (
       <EvidenceSection title={`Proofs, on ${surface}`}>
         <ProofsCard label="The proofs">
-          <ProofRow id="AC1" name="test · npx vitest run nightly.test.ts">
+          <ProofRow
+            id="AC1"
+            criterion="A search finds each note of the night."
+            name="test · npx vitest run nightly.test.ts"
+          >
             <ProofLine tone="fail" pill="Failed">
               The test passes at the base too.
             </ProofLine>
           </ProofRow>
-          <ProofRow id="AC2" name="metric">
+          <ProofRow
+            id="AC2"
+            criterion="The index of the day before answers."
+            name="metric"
+          >
             <ProofLine tone="warn" pill="Not proven">
               No run reported the metric.
             </ProofLine>
           </ProofRow>
-          <ProofRow id="AC3" name="human" icon="person">
+          <ProofRow
+            id="AC3"
+            criterion="No search is refused."
+            name="human"
+            icon="person"
+          >
             <ProofLine tone="warn" pill="Needs a person">
               A person looks at the swap.
             </ProofLine>
           </ProofRow>
-          <ProofRow id="AC4" name="command">
+          <ProofRow
+            id="AC4"
+            criterion="The job writes how long it took."
+            name="command"
+          >
             <ProofLine pill="Not collected yet">
               The runtime has collected nothing for it under the plan.
             </ProofLine>
           </ProofRow>
         </ProofsCard>
         <ProofLine tone="warn" pill="Not in the plan">
-          The plan proves nothing for AC5.
+          The plan proves nothing for “The old index is deleted.”.
         </ProofLine>
       </EvidenceSection>
     ),
@@ -206,7 +237,7 @@ const PROOFS_STATES: readonly BenchState[] = [
     draw: (surface) => (
       <EvidenceSection title={`${LONG}, on ${surface}`} note={LONG}>
         <ProofsCard label="The proofs" lead={{ title: UNBROKEN, text: LONG }}>
-          <ProofRow id={UNBROKEN} name={`${UNBROKEN} ${LONG}`}>
+          <ProofRow id={UNBROKEN} criterion={LONG} name={`${UNBROKEN} ${LONG}`}>
             <ProofRuns>
               <ProofRun
                 tone="fail"
@@ -237,6 +268,7 @@ const PROOFS_STATES: readonly BenchState[] = [
               kind="File"
               mediaType={UNBROKEN}
               path={UNBROKEN}
+              name={UNBROKEN}
               facts={LONG}
             />
           </ProofRow>

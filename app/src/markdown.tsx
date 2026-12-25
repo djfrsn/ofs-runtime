@@ -53,6 +53,19 @@ const IN_CARD = under(2);
 /** Those of a pull request's description begin at the second level, by custom. */
 const OF_PULL = under(1);
 
+/** What a line of text may have in it; of everything else only the words are kept. */
+const IN_LINE = ["code", "em", "strong"];
+
+/**
+ * One line of such a text, in the line it stands in: no paragraph, no mark of a list and no link,
+ * so it may be the name of something a person presses.
+ */
+export const MarkdownLine = ({ text }: { readonly text: string }) => (
+  <ReactMarkdown allowedElements={IN_LINE} unwrapDisallowed>
+    {text}
+  </ReactMarkdown>
+);
+
 export function Markdown(props: {
   readonly text: string;
   /** In a card with a heading of its own: the text's headings are under it. */

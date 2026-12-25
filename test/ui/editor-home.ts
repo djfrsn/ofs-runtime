@@ -70,6 +70,22 @@ export const found = (...at: [file: string, line: number][]): NewEvent => ({
   },
 });
 
+/** A review that names, for each criterion it answers as met, the files and lines that show it. */
+export const shown = (
+  ...places: { file: string; line: number }[]
+): NewEvent => ({
+  type: "output.accepted",
+  payload: {
+    visit: 1,
+    attempt: 1,
+    outputs: {
+      verdict: "approved",
+      criteria: [{ id: "AC1", met: true, evidence: "It holds.", places }],
+      findings: [],
+    },
+  },
+});
+
 interface Given {
   replies?: readonly GhReply[];
   /** The files of the workspace, from its folder; without them there is no workspace. */

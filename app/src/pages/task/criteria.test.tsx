@@ -1,6 +1,6 @@
 /** The acceptance criteria of a task as the page says them, at each moment of the task's life. */
 import { expect, test } from "vitest";
-import { criteriaMoments, criteriaView } from "./criteria-view.ts";
+import { criteriaMoments, criteriaView, firstLine } from "./criteria-view.ts";
 import type { EvidenceData } from "./evidence-reads.ts";
 
 const NOW = "2026-12-01T12:00:00.000Z";
@@ -96,7 +96,7 @@ test("approved at its gate, the list is in force and says who proposed and who a
   expect(view.source).toBe(
     `Proposed by ${FOREMAN} · approved at gate criteria by foreman (delegate) · 56m ago`,
   );
-  expect(view.tally).toBe("not reviewed yet");
+  expect(view.tally).toBe("Not reviewed yet");
   expect(view.rows.map(({ mark, under }) => [mark, under])).toEqual([
     ["open", []],
     ["open", []],
@@ -156,24 +156,24 @@ test("after a review each says met or not with the evidence, and what an answer 
   const view = criteriaView(evidence, NOW);
   expect(view.tally).toBe("1 of 2 met");
   expect(view.tone).toBe("fail");
+  // What is not met stands first; what was removed, last.
   expect(view.rows).toEqual([
-    {
-      id: "AC1",
-      text: "The limit is 200",
-      mark: "met",
-      under: ["Changed at gate ship by sam · 6m ago"],
-      said: { words: "Met, says the review:", text: "src/limit.ts:4" },
-      flag: undefined,
-    },
     {
       id: "AC3",
       text: "The log says so",
       mark: "unmet",
       under: ["Added at gate ship by sam · 6m ago"],
-      said: {
-        words: "Not met, says the review:",
-        text: "nothing writes it",
-      },
+      found: "nothing writes it",
+      places: [],
+      flag: undefined,
+    },
+    {
+      id: "AC1",
+      text: "The limit is 200",
+      mark: "met",
+      under: ["Changed at gate ship by sam · 6m ago"],
+      found: "src/limit.ts:4",
+      places: [],
       flag: undefined,
     },
     {
@@ -219,10 +219,10 @@ test("criteria given with the request stand where the task began, and a later an
     },
     NOW,
   );
-  expect(after.tally).toBe("not reviewed since they changed");
+  expect(after.tally).toBe("Not reviewed since they changed");
 });
 
-test("under a proof plan the list counts what is proven, and a changed test file is flagged", () => {
+test("under a proof plan a proof that passed counts as met, and a changed test file is flagged", () => {
   const proof = {
     type: "test",
     status: "passed" as const,
@@ -256,7 +256,7 @@ test("under a proof plan the list counts what is proven, and a changed test file
     },
     NOW,
   );
-  expect(view.tally).toBe("1 of 2 proven");
+  expect(view.tally).toBe("1 of 2 met");
   expect(view.source).toBe("From the proof plan");
   expect(view.rows[0]).toMatchObject({
     mark: "met",
@@ -264,4 +264,56 @@ test("under a proof plan the list counts what is proven, and a changed test file
     flag: "flagged proof",
   });
   expect(view.rows[1]).toMatchObject({ mark: "open" });
+});
+
+/** The rows of a list by their ids and marks, each with this review. */
+const judged = (
+  ...reviews: (EvidenceData["criteria"][number]["review"] | undefined)[]
+) => {
+  const criteria = reviews.map((review, index) => ({
+    id: `AC${index + 1}`,
+    text: `Text ${index + 1}`,
+    review,
+  }));
+  const { rows, tally, tone } = criteriaView({ ...NOTHING, criteria }, NOW);
+  return { rows, tally, tone, order: rows.map(({ id, mark }) => [id, mark]) };
+};
+const MET = { met: true, evidence: "It holds.", places: undefined };
+
+test("what is not met comes first, then what nothing shows, and the rest keeps its order", () => {
+  const view = judged(
+    MET,
+    { met: false, evidence: "No test.", shown: false },
+    MET,
+    { met: false, evidence: "It fails." },
+  );
+  expect(view.order).toEqual([
+    ["AC4", "unmet"],
+    ["AC2", "unproven"],
+    ["AC1", "met"],
+    ["AC3", "met"],
+  ]);
+  expect([view.tally, view.tone]).toEqual(["2 of 4 met", "fail"]);
+  expect([judged(MET, MET).tally, judged(MET, MET).tone]).toEqual([
+    "2 of 2 met",
+    "ok",
+  ]);
+});
+
+test("a place the review named twice is one, and a review that wrote nothing says so", () => {
+  const place = { file: "a.ts", line: 4 };
+  const { rows } = judged(
+    { ...MET, places: [place, { ...place }, { file: "a.ts", line: 9 }] },
+    { ...MET, evidence: " " },
+  );
+  expect(rows[0]?.places).toEqual([place, { file: "a.ts", line: 9 }]);
+  expect(rows[1]?.under).toEqual(["The review wrote nothing about it"]);
+});
+
+test("the first line of a criterion is its first line of words", () => {
+  expect(firstLine("The limit is 200")).toBe("The limit is 200");
+  expect(firstLine("\n- The limit is 200\n- The page says so")).toBe(
+    "- The limit is 200",
+  );
+  expect(firstLine("```gherkin\nGiven a note\n```")).toBe("Given a note");
 });

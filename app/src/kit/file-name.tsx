@@ -25,11 +25,13 @@ export type FileWay =
 export function FileName(props: {
   /** The name, with its line where one is given. */
   readonly text: string;
+  /** What is shown of the name, where its place has no room for all of it; the whole is its title. */
+  readonly short?: string | undefined;
   /** Absent while it is not known: the text alone. */
   readonly way?: FileWay | undefined;
 }) {
-  const { text, way } = props;
-  if (way === undefined) return <span title={text}>{text}</span>;
+  const { text, short = text, way } = props;
+  if (way === undefined) return <span title={text}>{short}</span>;
   if (way.kind === "editor")
     return (
       <a
@@ -41,7 +43,7 @@ export function FileName(props: {
           way.onOpen();
         }}
       >
-        {text}
+        {short}
       </a>
     );
   const forge =
@@ -51,7 +53,7 @@ export function FileName(props: {
   if (forge === undefined)
     return (
       <Tooltip title={text} text={way.why} stays>
-        <span tabIndex={0}>{text}</span>
+        <span tabIndex={0}>{short}</span>
       </Tooltip>
     );
   return (
@@ -62,7 +64,7 @@ export function FileName(props: {
         target="_blank"
         rel="noopener noreferrer"
       >
-        {text}
+        {short}
         <Icon name="outside" />
         <span className="kit-spoken">(opens in a new tab)</span>
       </a>

@@ -16,6 +16,8 @@ import {
   ProofsWay,
   ProofText,
 } from "../../kit/proofs.tsx";
+import { MarkdownLine } from "../../markdown.tsx";
+import { firstLine } from "./criteria-view.ts";
 import { under } from "./depth-reads.ts";
 import type {
   EvidenceData,
@@ -25,6 +27,8 @@ import type {
 import {
   fileFacts,
   fileKind,
+  keptName,
+  notProvenWords,
   type Proven,
   proofName,
   provenOf,
@@ -76,7 +80,7 @@ function Runs(props: { readonly task: string; readonly one: Proven }) {
               open={open}
               onOpenChange={setOpen}
               controls={id}
-              about={`the proof of ${one.id}`}
+              about={`the proof of: ${firstLine(one.text)}`}
             />
           )
         }
@@ -132,7 +136,12 @@ function Proof(props: { readonly task: string; readonly one: Proven }) {
   const { proof } = one;
   const status = statusWords(proof);
   return (
-    <ProofRow id={one.id} name={proofName(proof)} icon={iconOf(proof)}>
+    <ProofRow
+      id={one.id}
+      criterion={<MarkdownLine text={firstLine(one.text)} />}
+      name={proofName(proof)}
+      icon={iconOf(proof)}
+    >
       <Runs task={task} one={one} />
       {status !== undefined && (
         <ProofLine tone={status.tone} pill={status.pill}>
@@ -146,9 +155,10 @@ function Proof(props: { readonly task: string; readonly one: Proven }) {
           kind={fileKind(file.mediaType)}
           mediaType={file.mediaType}
           path={file.path}
+          name={keptName(file.path, one.id)}
           facts={fileFacts(file)}
         >
-          <ProofOff text="Open full size" about={file.path} />
+          <ProofOff text="Open full size" about={keptName(file.path, one.id)} />
         </ProofFile>
       ))}
     </ProofRow>
@@ -181,7 +191,7 @@ export function Proofs(props: {
       )}
       {evidence.notProven.length > 0 && (
         <ProofLine tone="warn" pill="Not in the plan">
-          The plan proves nothing for {evidence.notProven.join(", ")}.
+          The plan proves nothing for {notProvenWords(evidence)}.
         </ProofLine>
       )}
       {evidence.sheet && (

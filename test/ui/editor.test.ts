@@ -9,7 +9,13 @@ import { describe, expect, it } from "vitest";
 import { tokenAccess } from "../../src/app/server/access.js";
 import { openAddress } from "../../src/proof/open.js";
 import type { TaskEditorResponse } from "../../src/ui/server/api/editor-types.js";
-import { changed, found, prepared, useEditorHome } from "./editor-home.js";
+import {
+  changed,
+  found,
+  prepared,
+  shown,
+  useEditorHome,
+} from "./editor-home.js";
 import { http } from "./helpers.js";
 import {
   FIRST,
@@ -84,6 +90,28 @@ describe("a file of the task's workspace", () => {
     expect(home.opened).toEqual([
       `${vscode(home, "storefront", "docs", "x.md")}:7`,
       vscode(home, "storefront", "src", "a b#1.ts"),
+    ]);
+  });
+
+  it("is one a review names as the place that shows a criterion, at its line, though the task never changed it", async () => {
+    const home = await editorHome(
+      [
+        prepared("storefront"),
+        shown(
+          { file: "test/a.test.ts", line: 8 },
+          { file: "gone.ts", line: 2 },
+        ),
+      ],
+      { files: ["storefront/test/a.test.ts", "storefront/other.ts"] },
+    );
+    expect(await filesOf(home)).toEqual([
+      { file: "test/a.test.ts" },
+      { file: "gone.ts", why: MISSING },
+    ]);
+    expect((await open(home, "test/a.test.ts", "8")).status).toBe(204);
+    expect((await open(home, "other.ts", "1")).status).toBe(403);
+    expect(home.opened).toEqual([
+      `${vscode(home, "storefront", "test", "a.test.ts")}:8`,
     ]);
   });
 

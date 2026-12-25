@@ -10,8 +10,11 @@ export const SECTIONS: DrawnSection[] = [
     surfaces: ["window", "card"],
     states: [
       "card: reviewed",
+      "card: all met",
+      "card: all met, hover",
+      "card: all met, focus",
+      "card: not reviewed",
       "card: proposed",
-      "card: all proven",
       "card: none",
       "card: long text",
       "line that opens",
