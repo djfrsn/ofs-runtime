@@ -102,6 +102,7 @@ const TASK_SECTION: DrawnSection = {
     "Cancelled",
     "Failed, and marked resolved",
     "Completed",
+    "Completed with nothing to change",
     "Completed past gates that did not open",
     "Long names",
     "A server that does not say everything",
