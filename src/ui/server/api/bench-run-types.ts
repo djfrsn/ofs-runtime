@@ -22,6 +22,10 @@ export interface BenchRunTrialView {
   ran?: boolean;
   durationMs?: number;
   costUsd?: number;
+  /** What an attempt of it cost was lost with a killed runner. */
+  costUnknown?: true;
+  /** It ended, and its verdict waits for the usage limit of the judge's agent. */
+  verdictWaits?: true;
   reason?: string;
 }
 
@@ -46,6 +50,8 @@ export interface BenchRunResponse {
   cut: number;
   /** What the attempts that ended reported, the cut ones too; null when none reported a cost. */
   costUsd: number | null;
+  /** Attempts whose cost was lost with a killed runner: it comes on top of `costUsd`. */
+  costUnknown: number;
   /** What the trials that are left will take and cost; `onTop` names the configurations without a number. */
   estimate: BenchEstimate;
 }

@@ -1,5 +1,7 @@
 import type { BenchPlan, BenchRunEnd } from "../exec/events/benchmark.js";
 import type { BenchTarget, WorkerOverride } from "./suite.js";
+import { leftOutLines } from "./left-out.js";
+import { cell, closingLines } from "./report-notes.js";
 import type { TrialFacts } from "./trial-facts.js";
 import type { FinalRepoState } from "./trial-workspace.js";
 
@@ -45,6 +47,8 @@ export interface JudgeResult {
   validated: false;
   /** Why the judge did not run or gave no verdict. */
   notRun?: string;
+  /** The judge's agent was at its usage limit (`AgentDriver.limitKey`): asked again when it is over. */
+  limitedBy?: string;
   usage?: UsageTotals;
 }
 
@@ -98,6 +102,8 @@ export interface TrialRecord extends TrialFacts {
   turns: number;
   /** Agent usage; absent fields were not reported by the adapter. */
   usage: UsageTotals;
+  /** The trial's agent may have cost something, and the runner that ran it was gone before it said so. */
+  costUnknown?: true;
   repos: FinalRepoState[];
   gateAnswers: Array<{ stage: string; gate: string; answer: string }>;
   /** The gate a `needs_human` trial stopped at. */
@@ -138,6 +144,8 @@ export interface BenchRunFacts {
   state: BenchRunEnd;
   /** Trials of the plan that never ran to their end. */
   missing: number;
+  /** Tasks the comparison left out when it was queued. */
+  leftOut?: BenchPlan["leftOut"];
 }
 
 export interface BenchReport {
@@ -266,10 +274,6 @@ function cost(s: ConfigurationSummary): string {
   return `${s.cost.usd.toFixed(4)}${partial}`;
 }
 
-function cell(text: string): string {
-  return text.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
-}
-
 function targetText(t: BenchTarget): string {
   return t.kind === "worker"
     ? `worker \`${t.worker}\``
@@ -353,6 +357,7 @@ function notRunLines(summary: readonly ConfigurationSummary[]): string[] {
 }
 
 function trialCost(t: TrialRecord): string {
+  if (t.costUnknown === true) return "not known";
   if (!t.ran) return "-";
   return t.usage.costUsd !== undefined ? t.usage.costUsd.toFixed(4) : "n/a";
 }
@@ -402,33 +407,6 @@ function taskLines(
   return lines;
 }
 
-function judgeUsageLines(trials: readonly TrialRecord[]): string[] {
-  const verdicts = trials.filter((t) => t.judge.usage !== undefined);
-  if (verdicts.length === 0) return [];
-  const judgeCost = verdicts.filter(
-    (t) => t.judge.usage?.costUsd !== undefined,
-  );
-  const usd = judgeCost.reduce((a, t) => a + (t.judge.usage?.costUsd ?? 0), 0);
-  return [
-    `Judge usage (not included in the figures above): ${verdicts.length} verdict(s), cost ${judgeCost.length === 0 ? "not reported" : `${usd.toFixed(4)} USD`}.`,
-    "",
-  ];
-}
-
-function errorLines(trials: readonly TrialRecord[]): string[] {
-  const errors = trials.filter((t) => t.errors.length > 0);
-  if (errors.length === 0) return [];
-  return [
-    "## Errors",
-    "",
-    ...errors.map(
-      (t) =>
-        `- ${t.configuration} / ${t.task} #${t.trial}: ${t.errors.map(cell).join("; ")}`,
-    ),
-    "",
-  ];
-}
-
 /** What a reader has to know of the run before its figures: a try-out, or one that is incomplete. */
 function runLines({ run }: BenchReport): string[] {
   if (run === undefined) return [];
@@ -442,6 +420,13 @@ function runLines({ run }: BenchReport): string[] {
     lines.push(
       "",
       "**Try-out**: one configuration with one trial for each task. It compares nothing and names no winner.",
+    );
+  if (run.leftOut !== undefined)
+    lines.push(
+      "",
+      "Left out, because they had not passed every check of a task when the run was queued:",
+      "",
+      ...leftOutLines(run.leftOut).map((line) => `- ${cell(line)}`),
     );
   if (run.missing > 0)
     lines.push(
@@ -471,8 +456,7 @@ export function renderMarkdown(report: BenchReport): string {
     "## Tasks",
     "",
     ...report.tasks.flatMap((task) => taskLines(task, report.trials)),
-    ...judgeUsageLines(report.trials),
-    ...errorLines(report.trials),
+    ...closingLines(report.trials),
   ];
   return lines.join("\n");
 }

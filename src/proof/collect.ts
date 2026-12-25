@@ -18,8 +18,8 @@ import {
   resetCheckout,
   restoreFile,
   withCheckout,
-  type ChangedFile,
 } from "./checkout.js";
+import { faultsOf } from "./faults.js";
 import { proofRepository } from "./plan.js";
 import type { FactoryProofSettings } from "./settings.js";
 import type {
@@ -36,8 +36,6 @@ import type {
 } from "./types.js";
 
 const DEFAULT_PROOF_TIMEOUT_SECONDS = 600;
-/** At most this many changed source files are reverted by the mutation check. */
-const MUTATION_LIMIT = 20;
 
 const SETUP_FAILED = Symbol("setup failed");
 const SETUP_REASON = (where: string): string =>
@@ -492,17 +490,16 @@ class CriterionCollector {
         c.proof?.type === "test" ? c.proof.files : [],
       ),
     );
-    const changed = (
-      await changedFiles(repo.dir, repo.baseCommit, repo.headCommit)
-    )
-      .filter((f) => !named.has(f.path))
-      .toSorted((a, b) => a.path.localeCompare(b.path));
-    const tried: ChangedFile[] = changed.slice(0, MUTATION_LIMIT);
+    const { files: tried, leftOut } = await faultsOf(
+      repo.dir,
+      { base: repo.baseCommit, head: repo.headCommit },
+      (path) => named.has(path),
+    );
     const mutation: MutationResult = {
       reverted: tried.map((f) => f.path),
       killed: [],
       survived: [],
-      skipped: changed.length - tried.length,
+      skipped: leftOut,
     };
     if (tried.length > 0) {
       const done = await this.inCheckout(

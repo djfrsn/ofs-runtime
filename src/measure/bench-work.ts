@@ -31,7 +31,10 @@ import {
   type TrialContext,
 } from "./trial.js";
 import { readExamFiles, type ExamFile } from "./trial-exam.js";
+import type { TaskToCheck } from "./task-check.js";
+import { withVersion } from "./task-version.js";
 import type { TrialIsolation } from "./trial-facts.js";
+import { judgeTrialAgain } from "./trial-judge-again.js";
 import { keepRecord } from "./trial-keep.js";
 
 /**
@@ -176,6 +179,15 @@ export class BenchWork {
     this.factoryDigest = factoryDigest(options.factory);
   }
 
+  /** Each task that runs with its exam, at the version its checks are looked up by. */
+  versions(): TaskToCheck[] {
+    return this.suite.tasks
+      .filter(({ slug }) => this.tasks.includes(slug))
+      .map((task) =>
+        withVersion(this.suite.slug, task, this.exams.get(task.slug) ?? []),
+      );
+  }
+
   checkTrials(trials: number): void {
     if (!Number.isInteger(trials) || trials < 1)
       throw new MeasureError("trials must be a whole number >= 1");
@@ -203,6 +215,14 @@ export class BenchWork {
     return "driver" in ready
       ? await runTrial({ ...own, ...ready })
       : unstartedTrial({ ...own, ...ready }, ready.reason);
+  }
+
+  /**
+   * Asks the judge again about a trial that ended while the judge was at its usage limit, from what
+   * the trial kept; false while the limit still stands.
+   */
+  judgeAgain(record: TrialRecord, index: number): Promise<boolean> {
+    return judgeTrialAgain(this.contextOf(record, index), record);
   }
 
   /** The record of a trial a runner that is gone had under way. */

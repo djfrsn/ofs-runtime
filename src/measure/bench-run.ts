@@ -19,6 +19,8 @@ export interface BenchAttempt extends BenchCell {
   startedAt: string;
   /** Absent while it runs, and after a runner was killed. */
   ended?: PayloadMap["bench.run.trial.ended"] & { at: string };
+  /** The agent at whose usage limit the judge's turn was: the trial still waits for its verdict. */
+  judgeWaitsFor?: string;
 }
 
 /** One trial of the plan: its last attempt, when there is one. */
@@ -50,9 +52,12 @@ export interface BenchRunState {
   attempts: BenchAttempt[];
   /** What the attempts that ended reported; null when none reported a cost. */
   costUsd: number | null;
+  /** Attempts whose cost was lost with the runner that ran them; it is not in `costUsd`. */
+  costUnknown: number;
 }
 
-const cellKey = ({ configuration, task, trial }: BenchCell): string =>
+/** Names one trial of a plan. */
+export const cellKey = ({ configuration, task, trial }: BenchCell): string =>
   JSON.stringify([configuration, task, trial]);
 
 /** The trials of a plan, the configurations of one task and trial number beside each other. */
@@ -76,10 +81,14 @@ function attemptsOf(events: readonly OfsEvent[]): BenchAttempt[] {
         ...event.payload,
         startedAt: event.time,
       });
+    if (event.type === "bench.run.trial.judged")
+      delete attempts.get(event.payload.index)?.judgeWaitsFor;
     if (event.type !== "bench.run.trial.ended") continue;
     const attempt = attempts.get(event.payload.index);
-    if (attempt !== undefined)
-      attempt.ended = { ...event.payload, at: event.time };
+    if (attempt === undefined) continue;
+    attempt.ended = { ...event.payload, at: event.time };
+    const { judgeLimitedBy } = event.payload;
+    if (judgeLimitedBy !== undefined) attempt.judgeWaitsFor = judgeLimitedBy;
   }
   return [...attempts.values()];
 }
@@ -113,15 +122,21 @@ function limitIn(events: readonly OfsEvent[]): BenchRunState["limit"] {
   return undefined;
 }
 
-/** What the run's last word on waiting is: a trial that started since ended the wait. */
+/**
+ * What the run's last word on waiting is: a trial that started since ended the wait, and a verdict
+ * that came since ended one that was not for a trial's agent.
+ */
 function waitingIn(
   events: readonly OfsEvent[],
 ): PayloadMap["bench.run.waiting"] | undefined {
-  const last = events.findLast(
-    ({ type }) =>
-      type === "bench.run.waiting" || type === "bench.run.trial.started",
-  );
-  return last?.type === "bench.run.waiting" ? last.payload : undefined;
+  let judged = false;
+  for (const event of events.toReversed()) {
+    if (event.type === "bench.run.trial.started") return undefined;
+    if (event.type === "bench.run.trial.judged") judged = true;
+    if (event.type !== "bench.run.waiting") continue;
+    if (!judged || event.payload.agent !== undefined) return event.payload;
+  }
+  return undefined;
 }
 
 /** The run with this id; undefined when nobody queued one. */
@@ -152,6 +167,7 @@ export function readBenchRun(
     trials,
     attempts,
     costUsd: costOf(attempts),
+    costUnknown: attempts.filter(({ ended }) => ended?.costUnknown).length,
   };
   if (actor !== undefined) run.queuedBy = actor;
   if (attempts[0] !== undefined) run.startedAt = attempts[0].startedAt;

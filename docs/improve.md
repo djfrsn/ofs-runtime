@@ -541,8 +541,8 @@ factory's benchmark suites ([measure.md](measure.md#benchmarks)). It works from 
 proposal's branch and the folder of the record are read from the record ([cli.md](cli.md)). It queues a
 [benchmark run](measure.md#a-queued-run) of the factory's present commit and one of the branch's head, waits
 while `ofs start` runs them, and writes each suite's reports beside the record,
-`bench-current-<suite>.md` and `bench-proposed-<suite>.md`. A suite needs at least 20 tasks, and the factory
-must be in a git repository. Each run spends model credit; the runtime never starts one by itself.
+`bench-current-<suite>.md` and `bench-proposed-<suite>.md`. A suite needs at least 20 tasks that
+[passed their checks](measure.md#checking-a-task), and the factory must be in a git repository. Each run spends model credit; the runtime never starts one by itself.
 
 It refuses a proposal that is a task, and says why: such a proposal is a request, and the changed factory it
 would compare is on the branch of the task that makes the change.

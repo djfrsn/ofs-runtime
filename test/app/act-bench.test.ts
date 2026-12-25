@@ -13,7 +13,9 @@ import {
 } from "../../src/app/act-bench.js";
 import type { BenchRunResponse } from "../../src/ui/server/api/bench-run-types.js";
 import type { MeasureResponse } from "../../src/ui/server/api-types.js";
-import { benchHome, put } from "../runtime/bench-kit.js";
+import { benchHome } from "../runtime/bench-kit.js";
+import { put } from "../runtime/bench-suite-kit.js";
+import { areaTask, taskHome } from "../runtime/bench-task-kit.js";
 import { useTemp } from "../runtime/helpers.js";
 import {
   AGENT,
@@ -84,7 +86,7 @@ describe("a benchmark run started from the page", () => {
   ])(
     "is refused for %s, with the least size and the reason",
     async (_, home, ask) => {
-      const bench = await benchHome(temp, home);
+      const bench = await benchHome(temp, { checked: false, ...home });
       const r = await room(bench.home);
       const sent = await r.act(BENCH_START_PATH, {
         factory: bench.entry.id,
@@ -127,7 +129,11 @@ describe("a benchmark run started from the page", () => {
       // A token of another server's start opens nothing either.
       expect((await agent.act(path, body, token)).status, path).toBe(403);
     }
-    expect(await rows(person, bench.entry.id)).toHaveLength(1);
+    expect(
+      (await rows(person, bench.entry.id)).filter(
+        ({ state }) => state === "queued",
+      ),
+    ).toHaveLength(1);
     expect(bench.state(runId)).toMatchObject({ status: "queued", now: false });
   });
 
@@ -221,7 +227,7 @@ describe("the reads of a queued run", () => {
   });
 
   it("still say that a report of an earlier version cannot be read", async () => {
-    const bench = await benchHome(temp);
+    const bench = await benchHome(temp, { checked: false });
     put(
       join(
         bench.home,
@@ -235,5 +241,45 @@ describe("the reads of a queued run", () => {
     const [row] = await rows(r, bench.entry.id);
     expect(row?.problem).toContain("cannot be read");
     expect(row?.state).toBeUndefined();
+  });
+});
+
+type TaskRead = NonNullable<MeasureResponse["suites"]>[number]["tasks"][number];
+
+const states = (task: TaskRead | undefined) =>
+  task?.state?.checks.map(({ check, state }) => [check, state]);
+
+describe("the read of a suite's tasks", () => {
+  it("gives each task's checks, what a model found, and who wrote the original", async () => {
+    const home = await taskHome(temp);
+    home.add(areaTask());
+    home.reader.says = {
+      examAsks: [`a message in ${home.home}/copy`],
+      requestAsks: [],
+    };
+    const read = async () => {
+      const r = await room(home.home);
+      const sent = await r.get(`/api/measure?factory=${home.entry.id}`);
+      const { suites = [] }: MeasureResponse = JSON.parse(sent.body);
+      return suites[0]?.tasks[0];
+    };
+    const before = await read();
+    expect(before).toMatchObject({ slug: "area", author: { kind: "person" } });
+    expect(states(before)?.every(([, state]) => state === "open")).toBe(true);
+
+    const checked = await home.ofs(["bench", "check", "past"]);
+    expect(checked.code, checked.err).toBe(0);
+    const after = await read();
+    expect(states(after)).toEqual([
+      ["names", "passed"],
+      ["exam", "passed"],
+      ["faults", "passed"],
+      ["request", "decide"],
+      ["trial", "open"],
+    ]);
+    // No folder of this machine goes to the page, whatever a model wrote.
+    expect(after?.state?.gaps?.examAsks).toEqual([
+      "a message in $OFS_HOME/copy",
+    ]);
   });
 });

@@ -2,7 +2,10 @@ import type { ArtifactPayloadMap } from "../deliver/artifact-types.js";
 import type { DeliverPayloadMap } from "../deliver/types.js";
 import type { StackPayloadMap } from "../deliver/stack-types.js";
 import type { WorkStoppedPayloadMap } from "./cancel-watch.js";
-import type { BenchRunPayloadMap } from "./events/benchmark.js";
+import type {
+  BenchRunPayloadMap,
+  BenchTaskPayloadMap,
+} from "./events/benchmark.js";
 import type { CommandPayloadMap } from "./events/command.js";
 import type { GatePayloadMap } from "./events/gate.js";
 import type { GraphPayloadMap } from "./events/graph.js";
@@ -61,6 +64,7 @@ export interface PayloadMap
     GatePayloadMap,
     MeasurePayloadMap,
     BenchRunPayloadMap,
+    BenchTaskPayloadMap,
     ReviewPayloadMap,
     ProofPayloadMap,
     HoldPayloadMap,

@@ -84,6 +84,20 @@ test("a queued benchmark run says what it does, what became of its trials and ho
   expect(
     said("bench.run.trial.ended", { ...cell, outcome: "not-run", cut: true }),
   ).toContain("cut, counted as not run");
+  expect(
+    said("bench.run.trial.ended", {
+      ...cell,
+      outcome: "not-run",
+      cut: true,
+      costUnknown: true,
+    }),
+  ).toContain("its cost is not known");
+  expect(said("bench.run.trial.judged", { ...cell, graded: true })).toContain(
+    "Benchmark trial a / one #2 judged: graded, hidden",
+  );
+  expect(
+    said("bench.run.trial.judged", { ...cell, notRun: "no change kept" }),
+  ).toContain("Benchmark trial a / one #2 judged: no verdict · no change kept");
   expect(said("bench.run.hurried", {})).toContain("ahead of the tasks");
   expect(said("bench.run.waiting", { reason: "at its limit" })).toContain(
     "Benchmark run waits · at its limit",
@@ -93,4 +107,23 @@ test("a queued benchmark run says what it does, what became of its trials and ho
     expect(said("bench.run.ended", { state })).toContain(
       `Benchmark run ${state}`,
     );
+});
+
+test("a check of a benchmark task says what it found and what a person decided", () => {
+  const about = { suite: "core", task: "one", version: "0" };
+  const check = { ...about, check: "exam" };
+  expect(said("bench.task.check.started", check)).toContain("started");
+  expect(
+    said("bench.task.checked", { ...check, passed: true, problems: [] }),
+  ).toContain("passed a check");
+  const wrong = { ...check, passed: false, problems: ["it proves nothing"] };
+  expect(said("bench.task.checked", wrong)).toContain("it proves nothing");
+  const lists = { examAsks: ["a message"], requestAsks: [], model: "reader" };
+  expect(said("bench.task.read", { ...about, ...lists })).toContain(
+    "1 gap in the request",
+  );
+  for (const accepted of [true, false])
+    expect(
+      said("bench.task.decided", { ...about, accepted, reason: "too vague" }),
+    ).toContain(accepted ? "accepted" : "left out");
 });

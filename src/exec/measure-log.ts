@@ -60,14 +60,35 @@ function describeBenchRunEvent(e: OfsEvent): string | undefined {
       return `benchmark trial ${cellText(e.payload)} started as trial-${e.payload.index}`;
     case "bench.run.trial.ended":
       return `benchmark trial ${cellText(e.payload)} ${e.payload.cut ? "cut, to be run again" : `ended: ${e.payload.outcome}`}${e.payload.reason ? ` (${e.payload.reason})` : ""}`;
+    case "bench.run.trial.judged":
+      return `benchmark trial ${cellText(e.payload)} judged: ${e.payload.graded ? "graded, hidden" : `no verdict (${e.payload.notRun ?? ""})`}`;
     case "bench.run.waiting":
       return `benchmark run waits: ${e.payload.reason}`;
     case "bench.run.ended":
       return `benchmark run ${e.payload.state}${e.payload.reason ? `: ${e.payload.reason}` : ""}`;
     default:
+      return describeTaskCheck(e);
+  }
+}
+
+/** The checks a benchmark task passes before it counts in a comparison. */
+function describeTaskCheck(e: OfsEvent): string | undefined {
+  switch (e.type) {
+    case "bench.task.check.started":
+      return `benchmark task ${taskText(e.payload)}: check ${e.payload.check} started`;
+    case "bench.task.checked":
+      return `benchmark task ${taskText(e.payload)}: check ${e.payload.check} ${e.payload.passed ? "passed" : `failed: ${e.payload.problems.join("; ")}`}`;
+    case "bench.task.read":
+      return `benchmark task ${taskText(e.payload)} read by ${e.payload.model}: the exam asks for ${e.payload.examAsks.length} thing(s) the request does not say, and ${e.payload.requestAsks.length} the other way round`;
+    case "bench.task.decided":
+      return `benchmark task ${taskText(e.payload)} ${e.payload.accepted ? "accepted" : "left out"}: ${e.payload.reason}`;
+    default:
       return undefined;
   }
 }
+
+const taskText = ({ suite, task }: { suite: string; task: string }): string =>
+  `${suite}/${task}`;
 
 const cellText = (cell: BenchCell): string =>
   `${cell.configuration}/${cell.task}#${cell.trial}`;

@@ -174,12 +174,19 @@ describe("GET /api/measure?factory=<id>", () => {
           },
         ],
         tasks: [
-          { slug: "hello", title: "Write a hello page", checks: 1, refs: [] },
+          {
+            slug: "hello",
+            title: "Write a hello page",
+            checks: 1,
+            refs: [],
+            state: expect.objectContaining({ task: "hello", triedBy: [] }),
+          },
           {
             slug: "greeting",
             title: "Write a greeting for a new reader",
             checks: 1,
             refs: [],
+            state: expect.objectContaining({ task: "greeting", triedBy: [] }),
           },
         ],
         command: "ofs bench smoke",

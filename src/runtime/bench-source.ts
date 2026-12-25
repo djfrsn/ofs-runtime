@@ -12,3 +12,12 @@ export const planSource = (
   runtime.source({ ...entry, source: { branch } }, undefined, {
     at: { commit },
   });
+
+/** The files in the factory's own folder as they are now, whatever branch its tasks read it from. */
+export function folderSource(
+  runtime: Runtime,
+  entry: RegisteredFactory,
+): Promise<SourceRead> {
+  const { source: _branch, ...own } = entry;
+  return runtime.source(own, undefined, { withState: false });
+}

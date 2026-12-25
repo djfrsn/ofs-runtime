@@ -10,6 +10,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { factoryPaths, type FactoryPaths } from "../../../exec/home.js";
 import {
+  cellKey,
   hasEnded,
   type BenchRunState,
   type BenchTrialState,
@@ -173,7 +174,7 @@ function reportedCost(report: BenchReport): number | null {
 }
 
 /** A sentence of a run's log without the folders of this machine it may name. */
-const withoutFolders = (
+export const withoutFolders = (
   ctx: UiContext,
   entry: RegisteredFactory,
   text: string,
@@ -235,12 +236,17 @@ export function runRow(ctx: UiContext, run: RunFile): BenchRunRowView {
 
 function trialView(
   trial: BenchTrialState,
-  told: (text: string) => string,
+  {
+    costUnknown,
+    told,
+  }: { costUnknown: boolean; told: (text: string) => string },
 ): BenchRunTrialView {
   const { configuration, task, trial: number, state, attempt } = trial;
   const view: BenchRunTrialView = { configuration, task, trial: number, state };
   if (attempt === undefined) return view;
   view.startedAt = attempt.startedAt;
+  if (costUnknown) view.costUnknown = true;
+  if (attempt.judgeWaitsFor !== undefined) view.verdictWaits = true;
   const { ended } = attempt;
   if (ended === undefined) return view;
   view.endedAt = ended.at;
@@ -269,6 +275,9 @@ function benchRun(ctx: UiContext, url: URL): BenchRunResponse {
   const { entry, run, estimate } = found(ctx, runId);
   const told = (text: string) => withoutFolders(ctx, entry, text);
   const { plan, status, now, queuedAt, startedAt, endedAt } = run;
+  const lost = new Set(
+    run.attempts.filter((a) => a.ended?.costUnknown === true).map(cellKey),
+  );
   const answer: BenchRunResponse = {
     factory: { id: entry.id, name: entry.name },
     runId,
@@ -276,9 +285,12 @@ function benchRun(ctx: UiContext, url: URL): BenchRunResponse {
     state: status,
     now,
     queuedAt,
-    trials: run.trials.map((trial) => trialView(trial, told)),
+    trials: run.trials.map((trial) =>
+      trialView(trial, { costUnknown: lost.has(cellKey(trial)), told }),
+    ),
     cut: run.attempts.filter(({ ended }) => ended?.cut === true).length,
     costUsd: run.costUsd,
+    costUnknown: run.costUnknown,
     estimate,
   };
   if (run.queuedBy !== undefined) answer.queuedBy = run.queuedBy;

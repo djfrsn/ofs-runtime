@@ -680,17 +680,36 @@ the run's id (`b-…`) in place of a task's. There is no state row: every reader
 
 | Type | Payload | When |
 | --- | --- | --- |
-| `bench.run.queued` | `name`, `suite` (`{ slug, name, version }`, the version a sha256 of its manifest), `factory` (`{ commit, branch? }`), `configurations`, `tasks`, `trials`, `kind` (`comparison` or `try-out`) | a person queued the run: the plan it follows |
+| `bench.run.queued` | `name`, `suite` (`{ slug, name, version }`, the version a sha256 of its manifest), `factory` (`{ commit, branch? }`), `configurations`, `tasks`, `trials`, `kind` (`comparison` or `try-out`), `leftOut?` (`[{ task, reason }]`: the tasks a comparison does not take) | a person queued the run: the plan it follows |
 | `bench.run.hurried` | none but `actor` | a person put its trials ahead of the tasks that wait |
 | `bench.run.cancelled` | none but `actor` | a person cancelled it: no further trial starts |
 | `bench.run.trial.started` | `configuration`, `task`, `trial`, `index` (names its files; never used twice) | the runner starts a trial |
-| `bench.run.trial.ended` | the same, `outcome`, `ran`, `cut?` (it was stopped before its end and is run again), `reason?`, `durationMs?`, `costUsd?` | a trial ended |
+| `bench.run.trial.ended` | the same, `outcome`, `ran`, `cut?` (it was stopped before its end and is run again), `reason?`, `durationMs?`, `costUsd?`, `costUnknown?` (its runner was killed, and what it cost is lost), `judgeLimitedBy?` (the judge's agent was at its usage limit: the verdict is open) | a trial ended |
+| `bench.run.trial.judged` | `configuration`, `task`, `trial`, `index`, `graded?`, `notRun?` | the judge was asked again about an ended trial whose verdict was open. `graded` says that it gave one, and not which; `notRun` says why there is none |
 | `bench.run.waiting` | `reason`, `agent?` and `configuration?` (the agent at its usage limit, and the configuration whose trial tries again) | the run cannot go on now, and tries again by itself |
 | `bench.run.ended` | `state` (`succeeded`, `failed` or `cancelled`), `reason?` | the run is over. Its report is written, except for a run cancelled before its first trial and for a cancelled one whose factory cannot be read any more |
 
 | Type | Whose [`actor`](#who-caused-an-event) |
 | --- | --- |
 | `bench.run.queued`, `bench.run.hurried`, `bench.run.cancelled` | the person, at a terminal or in the control room |
+
+### Checks of a benchmark task
+
+What [the checks](measure.md#checking-a-task) of a suite's tasks found, in the same store and
+module, each check under an id of its own (`c-…`). `src/measure/task-state.ts` folds them. Every
+payload has `suite`, `task` and `version`, the sha256 of the task's file with its exam.
+
+| Type | Payload besides | When |
+| --- | --- | --- |
+| `bench.task.check.started` | `check` (`names`, `exam`, `faults` or `request`) | a check begins. One without a result was stopped, and is made again |
+| `bench.task.checked` | `check`, `passed`, `problems`, `faults?` (`noticed`, `through`, `notRun`, each a list of files, and `leftOut`, the number over the limit) | code decided a check |
+| `bench.task.read` | `examAsks`, `requestAsks`, `adapter`, `model` | a model listed what the exam asks for and the request does not say, and the other way round. The turn is in the same log |
+| `bench.task.decided` | `accepted`, `reason` | a person decided on that list |
+
+| Type | Whose [`actor`](#who-caused-an-event) |
+| --- | --- |
+| `bench.task.check.started`, `bench.task.checked`, `bench.task.read` | who ran `ofs bench check` |
+| `bench.task.decided` | the person, at a terminal |
 
 ### Proof
 

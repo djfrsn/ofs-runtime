@@ -19,7 +19,7 @@ export const benchFolder = (entry: RegisteredFactory, env: NodeJS.ProcessEnv) =>
   benchPaths({ name: entry.name, root: entry.path }, env);
 
 /** What `read` makes of the factory's benchmark store; undefined when there is none this version reads. */
-function withStore<T>(
+export function withStore<T>(
   entry: RegisteredFactory,
   env: NodeJS.ProcessEnv,
   read: (store: Store) => T,

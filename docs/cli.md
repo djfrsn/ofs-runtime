@@ -2219,7 +2219,8 @@ appear in `ofs tasks` or `ofs gates`. See [`measure.md`](measure.md#a-queued-run
 
 Human only: an agent's session is refused, and there is no `--as`. A run has at least 20 tasks and 3
 trials (`--trials` is 3 without the flag). A smaller one is refused, but for a **try-out**: one
-configuration and `--trials 1`, which compares nothing.
+configuration and `--trials 1`, which compares nothing. A comparison takes only tasks that
+[passed every check](measure.md#checking-a-task), and names the ones it leaves out.
 
 - `--branch` reads the factory and its suites from the head of that branch; without it, from the
   present commit. Changes that are in no commit are refused, and so is a factory in no git repository.
@@ -2239,6 +2240,11 @@ the run `failed`.
 | `ofs bench report <run-id> [--json] [--out <file.md>] [--factory F]` | The report of a run that ended |
 | `ofs bench now <run-id>` | Starts the run's trials before the tasks that wait. Human only |
 | `ofs bench cancel <run-id>` | Running trials finish, no other starts, and the results stay, marked incomplete. Human only |
+| `ofs bench candidate <task> <suite> [--factory F]` | Writes a finished task whose change landed into the suite, as [a benchmark task](measure.md#a-task-from-finished-work) |
+| `ofs bench check <suite> [--task <slug> ...] [--json] [--factory F]` | Makes the [checks](measure.md#checking-a-task) the tasks have not passed yet. It prints the number of exam runs and model calls first. Exits 1 when a check failed or could not be made |
+| `ofs bench tasks <suite> [--json] [--factory F]` | How each task stands on its checks |
+| `ofs bench accept <suite> <task...> --reason <text> [--factory F]` | Accepts a task after reading what a model found missing between its request and its exam. Human only |
+| `ofs bench leave-out <suite> <task...> --reason <text> [--factory F]` | Leaves it out of every comparison. Human only |
 
 A suite whose folder has the name of one of these commands is named by its `name`.
 
@@ -2577,7 +2583,8 @@ The reports of an earlier compare of that suite are removed first. When the run 
 it is does not succeed, the run of the proposed one is cancelled: there would be nothing to
 compare it with.
 
-The rules of `ofs bench` hold: a suite with fewer than 20 tasks is refused, and so is a proposal
+The rules of `ofs bench` hold: a suite with fewer than 20 tasks that passed their checks is refused
+(any configuration may have tried them out, since the runs compare factories), and so is a proposal
 whose factory is in no git repository. When the terminal is closed the runs go on, and their reports
 are read with `ofs bench report`; they are then not written beside the record.
 
@@ -2713,14 +2720,15 @@ in the log. A delegate may also accept a changed factory for a task, when you de
 `cancel`, `resolve <task>` and `say` a task, each when you give it that command
 ([below](#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)).
 `accept --all`, `improve` (without `--report`), `improve dismiss`, `improve compare`,
-`complaints dismiss`, `complaints fix`, `bench <suite>`, `bench now` and `bench cancel` have no delegate:
+`complaints dismiss`, `complaints fix`, `bench <suite>`, `bench now`, `bench cancel`, `bench accept`
+and `bench leave-out` have no delegate:
 they stay a person's.
 
 ### A person: `ofs answer <gate> <choice>`
 
 `ofs answer`, `accept`, `cancel`, `retry`, `resolve <task>` and `say` without `--as`, and `improve`,
 `improve dismiss`, `improve compare`, `complaints dismiss`, `complaints fix`, `bench <suite>`,
-`bench now` and `bench cancel`, refuse (exit 2):
+`bench now`, `bench cancel`, `bench accept` and `bench leave-out`, refuse (exit 2):
 
 - inside an agent session the runtime started (`OFS_AGENT_SESSION` is set);
 - inside a coding agent's shell: when one of the variables those agents set for the commands

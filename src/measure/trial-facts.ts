@@ -119,6 +119,17 @@ export function machineLoad(): MachineLoad {
   };
 }
 
+/** The version of a task: sha256 of its file and of its exam files. */
+export function taskVersion(
+  task: Pick<BenchTask, "version">,
+  exam: readonly ExamFile[],
+): string {
+  const hash = createHash("sha256").update(task.version);
+  for (const { path, mode, data } of exam)
+    hash.update(`\n${path}\n${mode}\n${data.length}\n`).update(data);
+  return hash.digest("hex");
+}
+
 /** What is known of a trial before anything of it runs. */
 export function trialFacts(about: {
   suite: Pick<BenchSuite, "version" | "timeLimitSeconds">;
@@ -127,13 +138,10 @@ export function trialFacts(about: {
   factoryDigest: string;
 }): Required<Pick<TrialFacts, "versions" | "limits" | "machine">> {
   const { suite, task, exam } = about;
-  const hash = createHash("sha256").update(task.version);
-  for (const { path, mode, data } of exam)
-    hash.update(`\n${path}\n${mode}\n${data.length}\n`).update(data);
   return {
     versions: {
       suite: suite.version,
-      task: hash.digest("hex"),
+      task: taskVersion(task, exam),
       factory: about.factoryDigest,
       runtime: packageVersion(),
     },

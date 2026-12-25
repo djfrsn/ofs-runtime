@@ -19,6 +19,10 @@ import {
 const trialText = (p: Payload) =>
   `${str(p["configuration"]) ?? "?"} / ${str(p["task"]) ?? "?"} #${num(p["trial"]) ?? 1}`;
 
+/** `core / fix-login`: a task and its suite. */
+const benchTask = (p: Payload) =>
+  `${str(p["suite"]) ?? "?"} / ${str(p["task"]) ?? "?"}`;
+
 const costText = (value: unknown) => {
   const cost = num(value);
   return cost === undefined ? undefined : moneyText(cost);
@@ -48,7 +52,51 @@ export const SAYS_BENCH = {
     plain(
       "info",
       `Benchmark trial ${trialText(p)}: ${p["cut"] === true ? "cut, counted as not run" : (str(p["outcome"]) ?? "ended")}`,
-      ...quiet(str(p["reason"]), took(p["durationMs"]), costText(p["costUsd"])),
+      ...quiet(
+        str(p["reason"]),
+        took(p["durationMs"]),
+        costText(p["costUsd"]),
+        p["costUnknown"] === true ? "its cost is not known" : undefined,
+      ),
+    ),
+  "bench.run.trial.judged": (p) =>
+    plain(
+      "info",
+      `Benchmark trial ${trialText(p)} judged: ${p["graded"] === true ? "graded, hidden" : "no verdict"}`,
+      ...quiet(str(p["notRun"])),
+    ),
+  "bench.task.check.started": (p) =>
+    plain(
+      "play",
+      `Check of ${benchTask(p)} started`,
+      ...quiet(str(p["check"])),
+    ),
+  "bench.task.checked": (p) => {
+    const what = quiet(str(p["check"]));
+    return p["passed"] === true
+      ? good("check", `Benchmark task ${benchTask(p)} passed a check`, ...what)
+      : failed(
+          "cross",
+          { fail: `Benchmark task ${benchTask(p)} failed a check` },
+          ...what,
+          ...quiet(...list(p["problems"]).map(str)),
+        );
+  },
+  "bench.task.read": (p) =>
+    plain(
+      "info",
+      `Request and exam of ${benchTask(p)} compared by a model`,
+      ...quiet(
+        str(p["model"]),
+        `${plural(list(p["examAsks"]).length, "gap")} in the request`,
+        `${plural(list(p["requestAsks"]).length, "gap")} in the exam`,
+      ),
+    ),
+  "bench.task.decided": (p) =>
+    plain(
+      "info",
+      `Benchmark task ${benchTask(p)} ${p["accepted"] === true ? "accepted" : "left out"}`,
+      ...quiet(str(p["reason"])),
     ),
   "bench.run.waiting": (p) =>
     plain("clock", "Benchmark run waits", ...quiet(str(p["reason"]))),

@@ -16,6 +16,8 @@ import type {
   BenchSuiteView,
   ScorerConfigView,
 } from "./api-types.js";
+import { suiteStates } from "../../runtime/bench-task-read.js";
+import { withoutFolders } from "./api/bench-runs.js";
 import type { UiContext } from "./context.js";
 import { effectiveFactory } from "./effective-factory.js";
 
@@ -89,7 +91,40 @@ function targetText(target: Suite["target"]): string {
   return "the whole task (scopeMode: task)";
 }
 
-function suiteView(suite: Suite): BenchSuiteView {
+type TaskView = BenchSuiteView["tasks"][number];
+
+/** How each task of the suite stands on its checks, by slug, without a folder of this machine. */
+function statesFor(
+  ctx: UiContext,
+  entry: RegisteredFactory,
+  suite: Suite,
+): Map<string, NonNullable<TaskView["state"]>> {
+  const told = (text: string) => withoutFolders(ctx, entry, text);
+  return new Map(
+    suiteStates(entry, ctx.home.env, suite).map((state) => [
+      state.task,
+      {
+        ...state,
+        checks: state.checks.map((c) => ({ ...c, text: told(c.text) })),
+        ...(state.gaps && {
+          gaps: {
+            ...state.gaps,
+            examAsks: state.gaps.examAsks.map(told),
+            requestAsks: state.gaps.requestAsks.map(told),
+          },
+        }),
+        ...(state.decision && {
+          decision: { ...state.decision, reason: told(state.decision.reason) },
+        }),
+      },
+    ]),
+  );
+}
+
+function suiteView(
+  suite: Suite,
+  states: ReturnType<typeof statesFor>,
+): BenchSuiteView {
   const view: BenchSuiteView = {
     slug: suite.slug,
     name: suite.name,
@@ -99,12 +134,18 @@ function suiteView(suite: Suite): BenchSuiteView {
       overrides: overridesText(overrides),
       parts: overrides.map(partOf),
     })),
-    tasks: suite.tasks.map(({ slug, title, checks, refs }) => ({
-      slug,
-      title,
-      checks: checks.length,
-      refs: refs.map(({ key, commit }) => ({ repository: key, commit })),
-    })),
+    tasks: suite.tasks.map(({ slug, title, checks, refs, origin }) => {
+      const task: TaskView = {
+        slug,
+        title,
+        checks: checks.length,
+        refs: refs.map(({ key, commit }) => ({ repository: key, commit })),
+      };
+      const state = states.get(slug);
+      if (state !== undefined) task.state = state;
+      if (origin?.author !== undefined) task.author = origin.author;
+      return task;
+    }),
     command: `ofs bench ${suite.slug}`,
   };
   if (suite.description !== undefined) view.description = suite.description;
@@ -143,6 +184,9 @@ export async function measureFiles(
   const slugs = Object.keys(factory.loaded.benchmarks).toSorted();
   return {
     scorers: scorersOf(factory),
-    suites: each(slugs, (slug) => suiteView(loadSuite(factory, slug))),
+    suites: each(slugs, (slug) => {
+      const suite = loadSuite(factory, slug);
+      return suiteView(suite, statesFor(ctx, entry, suite));
+    }),
   };
 }

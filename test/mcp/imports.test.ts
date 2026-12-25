@@ -46,6 +46,8 @@ const FORBIDDEN = [
   "improve/record-write.ts",
   // Dismissing a group of complaints and starting its fix (`ofs complaints`).
   "runtime/complaints.ts",
+  // Accepting a benchmark task, or leaving it out (`ofs bench accept`): the CLI only.
+  "runtime/bench-decide.ts",
   // Installing and enabling a plugin (docs/plugins.md): the CLI only.
   "plugins/store.ts",
 ];

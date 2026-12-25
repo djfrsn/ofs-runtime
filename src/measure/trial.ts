@@ -155,9 +155,13 @@ export function unstartedTrial(
   return record;
 }
 
-/** The record of a trial that a runner which is gone had under way: kept, and counted as not run. */
+/**
+ * The record of a trial that a runner which is gone had under way: kept, and counted as not run.
+ * What its agent cost went with that runner, and the record says so.
+ */
 export function cutTrial(ctx: UnstartedTrial, reason: string): TrialRecord {
   const record = newRecord(ctx);
+  record.costUnknown = true;
   recordCut(record, reason);
   keepTrial(record, { workers: {}, turns: [] }, [], keptIn(ctx));
   return record;

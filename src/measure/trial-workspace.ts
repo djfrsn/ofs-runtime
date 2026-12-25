@@ -49,6 +49,21 @@ export interface FinalRepoState {
   changed: boolean;
 }
 
+/** The folder of each repository in a copy, or of the one empty folder: also the names of the patches. */
+export function partNames(
+  refs: readonly StartingRef[],
+): Pick<TrialPart, "name" | "key">[] {
+  if (refs.length === 0) return [{ name: "workspace", key: "workspace" }];
+  const names = new Set<string>();
+  return refs.map((ref) => {
+    const name = names.has(ref.name)
+      ? `${ref.owner.replace(/\//g, "-")}-${ref.name}`
+      : ref.name;
+    names.add(name);
+    return { name, key: ref.key };
+  });
+}
+
 /** The checkout of `ref` on this machine, checked to be a repository that holds the commit. */
 async function checkoutOf(
   ref: StartingRef,
@@ -121,15 +136,11 @@ export class TrialWorkspace implements WorkspaceProvider {
     refs: readonly StartingRef[],
     checkouts: Readonly<Record<string, string>>,
   ): Promise<TrialWorkspace> {
-    const names = new Set<string>();
+    const names = partNames(refs);
     const repos: TrialRepo[] = [];
-    for (const ref of refs) {
+    for (const [i, ref] of refs.entries()) {
       const checkout = await checkoutOf(ref, checkouts);
-      const name = names.has(ref.name)
-        ? `${ref.owner.replace(/\//g, "-")}-${ref.name}`
-        : ref.name;
-      names.add(name);
-      repos.push({ ref, checkout, dir: join(dir, name) });
+      repos.push({ ref, checkout, dir: join(dir, names[i]?.name ?? ref.name) });
     }
     if (existsSync(dir))
       throw new TrialSetupError("the trial workspace already exists");

@@ -6,6 +6,7 @@
 
 import type { ChangeKind } from "../../exec/events/improvement.js";
 import type { ChangeState } from "../../improve/change-state.js";
+import type { TaskAuthor, TaskState } from "../../measure/task-state-types.js";
 import type { AgentTime } from "../../model/agent-time.js";
 import type { ScorerCost, ScorerFacts } from "../../measure/scorer-facts.js";
 import type { BenchRunStatus } from "../../exec/events/benchmark.js";
@@ -1540,6 +1541,10 @@ export interface BenchSuiteView {
     checks: number;
     /** The commit of each repository a trial of it starts from. */
     refs: Array<{ repository: string; commit: string }>;
+    /** Who wrote the change it was made from; absent when its file does not say. */
+    author?: TaskAuthor;
+    /** How it stands on its five checks: a comparison takes it once it passed all. */
+    state?: TaskState;
   }>;
   /** The command that runs it. */
   command: string;

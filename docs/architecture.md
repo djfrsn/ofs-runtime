@@ -108,6 +108,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | scorer | `x-improve` | `true`: the scorer's failing scores, once it is validated, are signals for `ofs improve`. Warp's `selfImprovement` key maps to it and stays refused. See [`improve.md`](improve.md#judges). |
 | benchmark task | `x-ofs.checks` | Commands run in the trial workspace after the run; their exit codes decide the outcome. |
 | benchmark task | `x-ofs.gateAnswers` | Scripted gate answers by gate name (or `<stage>/<gate>`); an unscripted gate ends the trial as `needs_human`. |
+| benchmark task | `x-ofs.origin`, `x-ofs.otherTests` | The work the task was made from (`change`, `task?`, `author?`), and the checks that are the repository's other tests and not the exam. See [`measure.md`](measure.md#checking-a-task). |
 
 ### Stage icons and tints
 

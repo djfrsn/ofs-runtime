@@ -2,6 +2,7 @@ import { join } from "node:path";
 import type { AgentDriver, Json } from "../model/types.js";
 import type { Actor } from "../exec/actor.js";
 import { shortId } from "../exec/ids.js";
+import { AgentLimitError, LimitedDriver } from "../exec/limited-driver.js";
 import type { Store } from "../exec/store.js";
 import { describeError } from "../harness/errors.js";
 import { clip } from "./evidence.js";
@@ -131,7 +132,8 @@ export async function judgeCorrectness(
   let outcome;
   try {
     outcome = await runJudge({
-      driver: ctx.judgeDriver,
+      // One wait for all: a judge at its limit is not asked, and one turn finds out when it is over.
+      driver: new LimitedDriver(ctx.judgeDriver, ctx.store),
       worker,
       taskId,
       sessionKey,
@@ -155,6 +157,7 @@ export async function judgeCorrectness(
     });
   } catch (error) {
     out.notRun = `judge error: ${describeError(error)}`;
+    if (error instanceof AgentLimitError) out.limitedBy = error.wait.agent;
     record.errors.push(out.notRun);
     return out;
   }

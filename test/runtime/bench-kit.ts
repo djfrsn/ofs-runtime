@@ -2,9 +2,8 @@
  * A home with one factory in git whose suite has as many tasks as a test wants, an agent that ends
  * a turn when the test lets it, and a runner the test starts and stops by hand.
  */
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { stringify } from "yaml";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import {
   FakeAgent,
   reply,
@@ -21,6 +20,7 @@ import {
   type Runtime,
 } from "../../src/runtime/runtime.js";
 import { runStartLoop } from "../../src/runtime/start.js";
+import { passChecks, writeSuite } from "./bench-suite-kit.js";
 import {
   cli,
   closeBeforeRemoval,
@@ -41,51 +41,55 @@ interface HeldTurn {
 interface Auto {
   on: boolean;
   ends?: FakeReply;
+  /** What the judge meets in place of a verdict. */
+  judgeMeets?: Error;
 }
 
-export function put(file: string, text: string): string {
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, text);
-  return file;
+interface RunnerOptions {
+  drain?: boolean;
 }
 
-const taskNames = (count: number) =>
-  Array.from({ length: count }, (_, i) => `t${String(i + 1).padStart(2, "0")}`);
-
-/** Writes suite `core` with `tasks` tasks and one configuration for each model. */
-export function writeSuite(
-  factory: string,
-  { tasks = 20, configurations = ["small", "large"] } = {},
-): void {
-  const dir = join(factory, "benchmarks", "core");
-  const names = taskNames(tasks);
-  put(
-    join(dir, "suite.yaml"),
-    stringify({
-      name: "Core",
-      worker: "implementer",
-      configurations: configurations.map((name) => ({
-        name,
-        workers: [{ worker: "implementer", model: name }],
-      })),
-      tasks: names,
-    }),
-  );
-  for (const name of names)
-    put(
-      join(dir, "tasks", `${name}.yaml`),
-      stringify({
-        title: name,
-        prompt: `Do ${name}.`,
-        successCriteria: "done",
-        "x-ofs": { checks: [{ name: "ok", run: "exit 0" }] },
-      }),
-    );
+/** A runner, as `ofs start` is one: `stop` ends it, and `lines` is what it logged. */
+function startRunner(
+  runtime: Runtime,
+  { drain, endAll }: RunnerOptions & { endAll: () => void },
+) {
+  const stop = new AbortController();
+  const lines: string[] = [];
+  const ended = runStartLoop(runtime, {
+    ...(drain !== undefined && { drain }),
+    log: (line) => lines.push(line),
+    signal: stop.signal,
+  });
+  closeBeforeRemoval(async () => {
+    stop.abort();
+    endAll();
+    await ended.catch(() => undefined);
+  });
+  return {
+    lines,
+    ended,
+    /** No new step starts; the test ends the turns that run. */
+    stop: async () => {
+      stop.abort();
+      endAll();
+      await ended;
+      await runtime.close();
+    },
+  };
 }
 
 export async function benchHome(
   temp: (prefix: string) => string,
-  { tasks = 20, configurations = ["small", "large"], places = 4 } = {},
+  {
+    places = 4,
+    checked = true,
+    ...suite
+  }: Parameters<typeof writeSuite>[1] & {
+    places?: number;
+    /** Whether the tasks have passed every check, which a comparison asks for. */
+    checked?: boolean;
+  } = {},
 ) {
   const home = temp("bench-home");
   const env = personEnv({ OFS_HOME: home });
@@ -94,7 +98,7 @@ export async function benchHome(
     name: "benched",
     repositories: [],
   });
-  writeSuite(factory, { tasks, configurations });
+  writeSuite(factory, suite);
   gitIn(repo, "init", "-q", "-b", "main");
   const commit = (message: string) => {
     gitIn(repo, "add", "-A");
@@ -103,6 +107,8 @@ export async function benchHome(
   };
   commit("the factory");
   const { factory: entry } = await registerFactory(factory, { env });
+  // Only a suite of twenty can be compared.
+  if (checked && (suite.tasks ?? 20) >= 20) await passChecks(entry, env);
   await updateConfig(env, (config) => {
     config.limits.parallelRuns = places;
   });
@@ -111,6 +117,8 @@ export async function benchHome(
   const turns: HeldTurn[] = [];
   /** The name of every turn that was ever asked. */
   const asked: string[] = [];
+  /** The trial's task of every turn the judge was asked for. */
+  const judged: string[] = [];
   /** While true, every turn ends by itself. */
   const auto: Auto = { on: false };
   /** Ends every turn that runs now. */
@@ -122,8 +130,11 @@ export async function benchHome(
 
   const done = reply.done({ summary: "done" }, { usage: { costUsd: 0.5 } });
   const answer = async (request: TurnRequest): Promise<FakeReply> => {
-    if (request.kind === "judge")
+    if (request.kind === "judge") {
+      judged.push(request.taskId);
+      if (auto.judgeMeets !== undefined) throw auto.judgeMeets;
       return { result: { label: "pass", reason: "scripted" } };
+    }
     const { stage = "?" } = request.meta;
     const task = /Do (t\d+)\./.exec(request.prompt)?.[1] ?? "?";
     const trial = stage === "benchmark";
@@ -157,33 +168,8 @@ export async function benchHome(
     return runtime;
   };
 
-  /** A runner, as `ofs start` is one: `stop` ends it, and gives what it logged. */
-  const start = (options: { drain?: boolean } = {}) => {
-    const runtime = open();
-    const stop = new AbortController();
-    const lines: string[] = [];
-    const ended = runStartLoop(runtime, {
-      ...options,
-      log: (line) => lines.push(line),
-      signal: stop.signal,
-    });
-    closeBeforeRemoval(async () => {
-      stop.abort();
-      endAll();
-      await ended.catch(() => undefined);
-    });
-    return {
-      lines,
-      ended,
-      /** No new step starts; the test ends the turns that run. */
-      stop: async () => {
-        stop.abort();
-        endAll();
-        await ended;
-        await runtime.close();
-      },
-    };
-  };
+  const start = (options: RunnerOptions = {}) =>
+    startRunner(open(), { ...options, endAll });
 
   const run = (args: string[], extra: NodeJS.ProcessEnv = {}) =>
     cli(args, { home, cwd: factory, driverFactory, env: extra });
@@ -197,6 +183,7 @@ export async function benchHome(
     commit,
     turns,
     asked,
+    judged,
     endAll,
     auto,
     open,

@@ -63,7 +63,7 @@ export function withoutSetup(factory: EffectiveFactory): EffectiveFactory {
 }
 
 /** Whether the copy lacks a repository of the factory that a real task's workspace holds. */
-function isPartial(ask: SetupAsk): boolean {
+export function isPartial(ask: Pick<SetupAsk, "factory" | "refs">): boolean {
   const held = new Set(ask.refs.map((ref) => ref.key.toLowerCase()));
   return ask.factory.repositories.some(
     ({ owner, name, deferred }) =>

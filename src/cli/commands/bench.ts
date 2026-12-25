@@ -1,5 +1,6 @@
 import type { Command } from "commander";
 import type { BenchFlags, BenchRunFlags } from "../actions/bench.js";
+import type { BenchTaskFlags } from "../actions/bench-tasks.js";
 import type { CliCommand, CliContext } from "../context.js";
 
 const collect = (value: string, all: string[]): string[] => [...all, value];
@@ -14,8 +15,18 @@ const ANY_FACTORY = [
 ] as const;
 const RUN = ["<run-id>", "run id, e.g. b-k3m9qa"] as const;
 
-/** `bench` sees the whole command line first and keeps the flags it also declares. */
+/** With the flags `bench` also declares when they stand before the subcommand's name. */
 const flagsOf = (command: Command) => command.optsWithGlobals<BenchRunFlags>();
+const taskFlags = (command: Command) =>
+  command.optsWithGlobals<BenchTaskFlags>();
+/**
+ * The tasks named after the subcommand's name and before it. `optsWithGlobals` alone gives the list
+ * of `bench` in place of the subcommand's, and `bench` has one, empty, when nobody named a task.
+ */
+const tasksNamed = (command: Command): string[] => [
+  ...(command.opts<BenchTaskFlags>().task ?? []),
+  ...(taskFlags(command).task ?? []),
+];
 
 /** The subcommands that only read. */
 function registerReads(bench: Command, context: CliContext): void {
@@ -53,9 +64,94 @@ function registerReads(bench: Command, context: CliContext): void {
     });
 }
 
+const SUITE = ["<suite>", "suite slug or name"] as const;
+
+/** The subcommands about the tasks of a suite. */
+function registerTasks(bench: Command, context: CliContext): void {
+  bench
+    .command("candidate")
+    .description(
+      "Make a benchmark task from a finished task whose change landed: its starting commit, its request, its tests as the hidden exam and the names they need",
+    )
+    .argument("<task>", "task id, ticket key, merged commit or pull request")
+    .argument("<suite>", "the suite's folder under benchmarks/")
+    .option(...FACTORY)
+    .action(
+      async (task: string, suite: string, _own: unknown, command: Command) => {
+        const { benchCandidateAction } = await import(
+          "../actions/bench-tasks.js"
+        );
+        await benchCandidateAction(context, task, suite, taskFlags(command));
+      },
+    );
+  bench
+    .command("check")
+    .description(
+      "Check the tasks of a suite on the real change each was made from; it says first how many runs of the exams and how many model calls that is",
+    )
+    .argument(...SUITE)
+    .option("--task <slug>", "only this task (repeatable)", collect, [])
+    .option("--json", "print how the tasks stand as JSON")
+    .option(...FACTORY)
+    .action(async (suite: string, _own: unknown, command: Command) => {
+      const { benchCheckAction } = await import("../actions/bench-tasks.js");
+      const flags = { ...taskFlags(command), task: tasksNamed(command) };
+      await benchCheckAction(context, suite, flags);
+    });
+  bench
+    .command("tasks")
+    .description("Show how each task of a suite stands on its checks")
+    .argument(...SUITE)
+    .option("--json", "print how the tasks stand as JSON")
+    .option(...FACTORY)
+    .action(async (suite: string, _own: unknown, command: Command) => {
+      const { benchTasksAction } = await import("../actions/bench-tasks.js");
+      await benchTasksAction(context, suite, taskFlags(command));
+    });
+  for (const [name, accepted, description] of [
+    [
+      "accept",
+      true,
+      "Accept tasks whose request a model compared with the exam (a person decides)",
+    ],
+    [
+      "leave-out",
+      false,
+      "Leave tasks out of every comparison, after a model compared the request with the exam (a person decides)",
+    ],
+  ] as const)
+    bench
+      .command(name)
+      .description(description)
+      .argument(...SUITE)
+      .argument("<task...>", "slugs of the tasks")
+      .requiredOption("--reason <text>", "why")
+      .option(...FACTORY)
+      .action(
+        async (
+          suite: string,
+          tasks: string[],
+          _own: unknown,
+          command: Command,
+        ) => {
+          const { benchDecideAction } = await import(
+            "../actions/bench-decide.js"
+          );
+          await benchDecideAction(
+            context,
+            accepted,
+            { suite, tasks },
+            command.optsWithGlobals<{ reason: string; factory?: string }>(),
+          );
+        },
+      );
+}
+
 /**
  * `ofs bench <suite>` queues a benchmark run for `ofs start`; `list`, `show`, `now`, `cancel` and
  * `report` are about the runs. Starting, hurrying and cancelling one is a person's alone.
+ * `candidate`, `check` and `tasks` are about a suite's tasks, and so are `accept` and `leave-out`,
+ * which are a person's alone too.
  */
 export const benchCommand: CliCommand = {
   register(program, context) {
@@ -93,6 +189,7 @@ export const benchCommand: CliCommand = {
         await benchQueueAction(context, suite, opts);
       });
     registerReads(bench, context);
+    registerTasks(bench, context);
     bench
       .command("now")
       .description("Start a run's trials before the tasks that wait")

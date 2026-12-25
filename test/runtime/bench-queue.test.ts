@@ -9,7 +9,8 @@ import { AgentLimit } from "../../src/model/agent-limit.js";
 import { updateConfig } from "../../src/registry/config.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { Runtime } from "../../src/runtime/runtime.js";
-import { benchHome, put, writeSuite } from "./bench-kit.js";
+import { benchHome } from "./bench-kit.js";
+import { passChecks, put, writeSuite } from "./bench-suite-kit.js";
 import { gitIn, useTemp, writeFactory } from "./helpers.js";
 
 const temp = useTemp();
@@ -399,7 +400,10 @@ describe("a run behind one that waits for places", () => {
     });
     writeSuite(other, { configurations: ["large"] });
     bench.commit("another factory");
-    await registerFactory(other, { env: bench.env });
+    const { factory: second } = await registerFactory(other, {
+      env: bench.env,
+    });
+    await passChecks(second, bench.env);
     await updateConfig(bench.env, (config) => {
       config.limits.factories = { benched: 1 };
     });

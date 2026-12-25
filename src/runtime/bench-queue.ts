@@ -13,7 +13,7 @@ import { newEvent, type PayloadMap } from "../exec/events.js";
 import { shortId } from "../exec/ids.js";
 import type { Store } from "../exec/store.js";
 import { taskNameProblem } from "../exec/task-name.js";
-import { kindOfRun, LEAST_TRIALS } from "../measure/bench-plan.js";
+import { LEAST_TRIALS, tasksOfRun } from "../measure/bench-plan.js";
 import {
   hasEnded,
   readBenchRun,
@@ -42,6 +42,11 @@ export interface BenchAsk {
   branch?: string | undefined;
   /** Its trials go ahead of the tasks that wait. */
   now?: boolean | undefined;
+  /**
+   * The run is one half of a comparison of two factories, which compares no configurations: any of
+   * them may have tried the tasks out.
+   */
+  halfOfTwo?: boolean | undefined;
 }
 
 /** The commit a run of the factory as it is now is read from. */
@@ -108,7 +113,7 @@ export async function planBenchRun(
   );
   const store = benchStoreOf(runtime, entry);
   try {
-    const { suite, configurations, tasks } = new BenchWork({
+    const work = new BenchWork({
       factory: effective,
       suite: ask.suite,
       store,
@@ -120,6 +125,7 @@ export async function planBenchRun(
       ...(ask.configurations && { configurations: ask.configurations }),
       ...(ask.tasks && { tasks: ask.tasks }),
     });
+    const { suite, configurations, tasks } = work;
     const trials = ask.trials ?? LEAST_TRIALS;
     const size = {
       configurations: [...configurations],
@@ -135,7 +141,10 @@ export async function planBenchRun(
       suite: { slug: suite.slug, name: suite.name, version: suite.version },
       factory,
       ...size,
-      kind: kindOfRun(size),
+      ...tasksOfRun(store, size, {
+        versions: work.versions(),
+        compared: ask.halfOfTwo === true ? [] : size.configurations,
+      }),
     };
   } finally {
     store.close();

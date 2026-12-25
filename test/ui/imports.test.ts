@@ -69,6 +69,7 @@ const HUMAN_ONLY = [
   "runtime/draft.ts",
   "runtime/automation-file.ts",
   "runtime/bench-queue.ts",
+  "runtime/bench-decide.ts",
   "measure/label-write.ts",
   "exec/gates.ts",
   "exec/interventions.ts",

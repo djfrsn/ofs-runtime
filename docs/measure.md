@@ -33,8 +33,12 @@ marked **Choice**.
 | `trial-exam.ts` | The exam's files, and the grade of a change in a fresh copy |
 | `trial-judge.ts` | The correctness judge |
 | `trial-talk.ts`, `trial-facts.ts`, `trial-keep.ts` | What a trial keeps: the conversation, how it was run, the files |
+| `candidate.ts`, `candidate-write.ts` | A benchmark task from a finished task, and its files in the suite |
+| `real-change.ts`, `task-names.ts` | The change a task was made from; the names its exam needs and only that change has |
+| `task-check.ts`, `task-read.ts`, `task-state.ts` | The checks code decides; the model that compares request and exam; how a task stands |
+| `trial-judge-again.ts` | The verdict a judge at its usage limit could not give |
 | `no-work.ts` | A trial or a configuration that measured nothing because the provider refused |
-| `report.ts`, `report-files.ts`, `report-grades.ts` | The report (JSON and Markdown); its two files; reading one of an earlier version without its judge's grades |
+| `report.ts`, `report-notes.ts`, `report-files.ts`, `report-grades.ts` | The report (JSON and Markdown); what it says after the tables; its two files; reading one of an earlier version without its judge's grades |
 | `paths.ts` | Where measurements live |
 | `deps.ts` | `MeasureDeps`, the seam between the CLI commands and the runtime assembly |
 
@@ -400,7 +404,9 @@ time. An agent's session, a delegate and an automation are refused on every way 
 server has no tool for it. A run has at least **20 tasks and 3 trials**; a smaller one is refused
 with that reason, since it cannot tell a better configuration from chance. The exception is a
 **try-out**: one configuration and one trial for each task, of as many tasks as you like. It compares
-nothing and names no winner, and its record and report say "try-out".
+nothing and names no winner, and its record and report say "try-out". A comparison takes only tasks
+that [passed every check](#checking-a-task) and names the ones it leaves out, with the reason; when
+fewer than 20 remain it is refused.
 
 **Where trials run.** The runner starts trials side by side, in the run slots that real tasks leave
 free; the limit of the machine (`limits.parallelRuns`) and the factory's share count both. A trial
@@ -408,8 +414,8 @@ takes a slot only when no real task waits for one it could have, so the next slo
 goes to the real task. A run that a person starts **now** (`--now`, `ofs bench now <run>`) asks
 before the tasks that wait. Nothing that runs is stopped for either. Runs are served in the order
 they were queued: while one waits for slots, a later one starts no trial, unless the first waits only
-for its own factory's share and the later one is of another factory. A later run that has nothing left
-to start still gets its report.
+for its own factory's share and the later one is of another factory. A run whose factory is still
+being read counts as one that waits. A later run that has nothing left to start still gets its report.
 
 **Compared alike.** The configurations of a run do the same task and trial number at the same time.
 The next group starts when there is a slot for each of its configurations. When none of the run's
@@ -422,8 +428,16 @@ Either way finished trials stay, and the cut one is kept as `not-run` with `cut:
 not run, and run again under a new number. A trial that had written its record before the crash
 counts as ended. When an agent is at its usage limit its trial is cut the same way and the run
 waits, as a task does: when the time has come one trial tries, and the others follow it. A run whose
-factory cannot be used is tried again after a minute. `ofs bench show` says why a run waits. A limit of
-the judge's agent cuts nothing: the trial keeps its checks and has no verdict.
+factory cannot be used is tried again after a minute. `ofs bench show` says why a run waits.
+
+A limit of the judge's agent cuts nothing: the trial keeps its checks, and its verdict is open. The
+other trials go on. When the time has come the judge is asked again, about one trial first, from what
+the trial kept; its agent does not run again. The report waits for the open verdicts. A cancelled run
+ends without them.
+
+**A cost nobody knows.** The cost of a trial is recorded at its end, so the cost of one whose runner
+was killed is lost. `ofs bench show`, the server's read of the run and the report say of how many
+trials that is, and their figures are without it.
 
 **Cancel.** `ofs bench cancel <run>`: running trials finish, nothing new starts, the results stay, and
 the report is marked incomplete with the number of trials that did not run. A run without a trial
@@ -438,6 +452,78 @@ control room's server gives it at `GET /api/bench-run?run=<run-id>`.
 trials on the suite, times its trials that are left. The time is agent time, not time on the clock.
 A configuration without an earlier trial that reported a cost has no number: it is named, and comes
 on top.
+
+### A task from finished work
+
+`ofs bench candidate <task> <suite>` writes a finished task of the factory into a suite as a benchmark
+task. It reads the task's log and git, and asks no forge and no model. The suite's folder with its
+`suite.yaml` has to be there. It works on the files in the factory's own folder; a person looks at
+them and commits them.
+
+| In the task's file | From |
+| --- | --- |
+| `startingRepoRefs` | the commit before the one that landed the change, or the task's own base when its commits were taken as they are |
+| `prompt`, `successCriteria` | the request as it was written, with the acceptance criteria. The grades of a scorer, which the request of [a proposal](improve.md) can quote, are left out, and the command says so |
+| `examFiles` | the [test files](review.md) that landed with the change, under `exams/<task id>` |
+| `checks` | the commands of the approved proof plan that run those tests. Without such a plan, the task's own checks that passed |
+| `otherTests` | with a proof plan, the task's other checks that passed: the repository's other tests |
+| `names` | the names the exam uses and only the real change has, each with where it is |
+| `origin` | the task, the real change and who wrote it: the model of the task, or a person when a person finished it |
+
+**The names** are found by their text, in no language's own way: words of the exam that the change
+added outside its tests and that stand nowhere in the starting commit, and new files the exam names.
+A trial's agent is given the list. Edit it in the file: a word can be there by chance, and one with a
+common name can be missed.
+
+The task has to have worked in one repository, and its log has to name the commit that landed the
+change: the factory landed it or noticed its merge, or a person resolved a failed task with it. A
+person's note of a merge names none.
+
+A change without a test is refused, and so is one of which the landing commit holds only a part. When
+the task's own last commit is not in its log, or gone from the checkout, the two cannot be compared,
+and the command says so. A task that is in the suite already is left alone.
+
+A command that was stopped halfway leaves the factory valid, and can be given again. The task's file
+and `suite.yaml` have to change together, so `suite.yaml` is away for that moment: a command killed
+right then leaves a suite the factory ignores, with a warning. The old `suite.yaml` is then in the
+suite's folder as `.adding/before.yaml`, and the next `ofs bench candidate` puts it back first.
+
+### Checking a task
+
+A faulty task measures nothing: a test that asks for something the request never said fails good work.
+So a task counts in a comparison only after five checks.
+
+| Check | Passes when |
+| --- | --- |
+| `names` | the agent is told every name the exam needs and only the real change has |
+| `exam` | the exam fails on the starting commit and passes on the real change, three times each; the repository's other tests pass once on the starting commit and three times on the change |
+| `faults` | the exam notices at least half of the faults made in the real change. A fault is the change without what it did to one file, at most 20 of them, as in the [mutation check](proof.md) of a proof. Tests and documents are no faults |
+| `request` | a person accepted the task, on a model's list of what the exam asks for and the request does not say, and the other way round |
+| `trial` | a try-out of the suite graded it, by a configuration the comparison does not compare |
+
+`ofs bench check <suite>` makes the first three and asks the model for its list, in this order. Before
+it starts it prints how many runs of the exam it will do at most and how many model calls. Each run is in a
+fresh copy, made and graded as [a trial's](#how-a-change-is-graded) is. A task stops at the first
+check it fails, and the message names the test, the name or the file. The model is the most
+independent one the machine has of who wrote the change. Checks take no run slot.
+
+**The person decides.** `ofs bench accept <suite> <task...> --reason <text>` or `ofs bench leave-out
+...`, also when the model found nothing. Agents are refused, there is no `--as`, and the MCP server
+and the control room have no way to it.
+
+**The version.** Each result is kept in the benchmark store with the sha256 of the task's file and its
+exam ([events](events.md#checks-of-a-benchmark-task)). A changed file or exam is another version,
+which has passed nothing. A check that passed is not made again for the same version; one that failed
+or was stopped is. A model's list is made once for a version, also when the person left the task out.
+
+`ofs bench tasks <suite>` shows how each task stands, and so does `tasks[].state` of the server's
+`GET /api/measure?factory=<id>`, beside `tasks[].author`, who wrote the original.
+
+A suite needs a configuration to try its tasks out besides the ones it compares. The runs of
+`ofs improve compare` compare factories, and there any of them will do.
+
+A task written by hand passes the same checks. It needs `origin.change`: without a real change there
+is nothing to check the exam on, and a comparison leaves the task out.
 
 ### A trial
 
@@ -507,6 +593,11 @@ x-ofs:
   examFiles: exams/fix-median       # a folder of the suite: files the agent is not shown
   names:                            # the names the tests use; the agent is given them
     - median(values) in src/stats.mjs
+  otherTests: [lint]                # checks that are not the exam: they pass on the starting commit too
+  origin:                           # the work the task was made from; no agent is told of it
+    task: t-k3m9qa
+    change: ["github.com:acme/shop@<40-hex commit>"]
+    author: { kind: model, adapter: claude-code, model: sonnet }    # or { kind: person }
   gateAnswers:
     plan_approval: approve          # a choice (the gate has x-ofs.answers)
     review/risky_change:            # <stage>/<gate>
@@ -729,6 +820,7 @@ commit of the factory, and says whether it is a try-out or incomplete.
   provider refused (above). A configuration where nothing ran shows `not run` instead of a pass
   rate, and the reason stands under the table.
 - The judge's own usage is one line under the tables, never in the configuration figures.
+- The tasks a comparison left out, with the reasons, and the trials whose cost is not known.
 
 The control room reads the same `report.json` and shows a run as a table of configuration by task,
 with a chart of cost against pass rate ([ui/benchmarks.md](ui/benchmarks.md)). Its server writes
@@ -779,4 +871,5 @@ factory's adapters and permission policy (a trial's with one rule more and, with
 
 `ofs bench` and the control room's server queue a run through `src/runtime/bench-queue.ts` and read
 it through `bench-read.ts`; `ofs start` runs it (`bench-runner.ts`, `bench-live.ts`) with the drivers
-`measure.ts` makes.
+`measure.ts` makes. `bench-tasks.ts` makes candidates and checks tasks, `bench-task-read.ts` reads how
+they stand, and `bench-decide.ts`, which no agent's way in imports, records a person's decision.

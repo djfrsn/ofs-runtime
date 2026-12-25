@@ -3,9 +3,10 @@
  * the log, and the report at its end. `bench-runner.ts` decides when it is asked.
  */
 import { rm } from "node:fs/promises";
+import type { LimitTurn } from "../exec/agent-limits.js";
 import { TERMINAL_STATUSES, type Store } from "../exec/store.js";
 import type { BenchCell } from "../exec/events/benchmark.js";
-import { newEvent, type PayloadMap } from "../exec/events.js";
+import { newEvent } from "../exec/events.js";
 import { describeError } from "../harness/errors.js";
 import {
   hasEnded,
@@ -14,14 +15,14 @@ import {
   type BenchRunState,
   type BenchTrialState,
 } from "../measure/bench-run.js";
-import { BenchWork, notRun } from "../measure/bench-work.js";
+import { BenchWork } from "../measure/bench-work.js";
 import { benchRunDir, trialDir } from "../measure/paths.js";
-import type { TrialRecord } from "../measure/report.js";
 import { trialTaskName } from "../measure/trial.js";
 import { endTask } from "../measure/trial-drive.js";
 import { keptRecord } from "../measure/trial-keep.js";
 import type { AgentDriver } from "../model/types.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
+import { eventsOfEnd, finishRun, judgedAgain } from "./bench-end.js";
 import { planSource } from "./bench-source.js";
 import type { Runtime } from "./runtime.js";
 import {
@@ -66,26 +67,6 @@ interface Ready {
 
 /** The runner that ran it is gone, or its end could not be written. */
 const LOST = "the runner stopped while the trial ran";
-
-function endOf(
-  index: number,
-  record: TrialRecord,
-): PayloadMap["bench.run.trial.ended"] {
-  const { configuration, task, trial, outcome, ran } = record;
-  const ended: PayloadMap["bench.run.trial.ended"] = {
-    configuration,
-    task,
-    trial,
-    index,
-    outcome,
-    ran,
-  };
-  if (record.cut === true) ended.cut = true;
-  if (record.reason !== undefined) ended.reason = record.reason;
-  if (record.durationMs !== undefined) ended.durationMs = record.durationMs;
-  if (record.usage.costUsd !== undefined) ended.costUsd = record.usage.costUsd;
-  return ended;
-}
 
 const sameGroup = (a: BenchCell, b: BenchCell): boolean =>
   a.task === b.task && a.trial === b.trial;
@@ -152,12 +133,16 @@ export class LiveRun {
       ({ ended, index }) => ended === undefined && !this.trials.has(index),
     );
     const open = state.trials.filter((trial) => trial.state === "waiting");
-    const last = state.status === "cancelling" || open.length === 0;
+    const unjudged = state.attempts.filter(
+      ({ judgeWaitsFor }) => judgeWaitsFor !== undefined,
+    );
+    const last =
+      state.status === "cancelling" || open.length + unjudged.length === 0;
     if (this.pending !== undefined && this.ready !== undefined) return true;
     if (places === undefined && lost.length === 0 && !last) return true;
     if (this.ready === undefined) {
       if (this.pending === undefined) this.pend(this.prepareOrEnd(state));
-      if (!last) this.standInLine(state, open, places);
+      this.standInLine(state, open, places);
       return last;
     }
     if (lost.length > 0) {
@@ -168,10 +153,64 @@ export class LiveRun {
       if (this.trials.size === 0) this.pend(this.finish(this.ready, state));
       return true;
     }
+    if (places === undefined) return true;
+    const { ready } = this;
     return (
-      places === undefined ||
-      this.startOpen(this.ready, { state, open }, places)
+      this.judgeOpen(ready, { state, unjudged }, places) &&
+      this.startOpen(ready, { state, open }, places)
     );
+  }
+
+  /**
+   * Asks the judge again about the trials that ended while it was at its usage limit. One finds out
+   * whether the limit is over, and the others follow it. Each takes a place, as a trial does.
+   */
+  private judgeOpen(
+    { work }: Ready,
+    { state, unjudged }: { state: BenchRunState; unjudged: BenchAttempt[] },
+    { asker, waits, limits }: Places,
+  ): boolean {
+    for (const attempt of unjudged) {
+      const { index, judgeWaitsFor: agent = "" } = attempt;
+      if (this.trials.has(index)) continue;
+      const turn = this.limitOf(agent);
+      if (turn === "wait") continue;
+      const asked = unjudged.some((other) => this.trials.has(other.index));
+      if (turn === "try" && asked) continue;
+      const request = this.request(attempt, state.now, limits);
+      const slot = asker.tryAcquire(request);
+      if (slot === undefined) {
+        waits.add(`${request.factoryId}/${request.taskId}`);
+        return false;
+      }
+      this.trials.set(index, this.judge(work, attempt, slot));
+    }
+    return true;
+  }
+
+  private async judge(
+    work: BenchWork,
+    attempt: BenchAttempt,
+    slot: WaitedSlot,
+  ): Promise<void> {
+    const { index, configuration, task, trial } = attempt;
+    const name = `${this.runId} ${configuration} / ${task} #${trial}`;
+    try {
+      const runDir = benchRunDir(this.store.paths, this.runId);
+      const judged = await judgedAgain(work, runDir, attempt);
+      if (judged === undefined) return;
+      this.append([newEvent("bench.run.trial.judged", judged)]);
+      this.options.log(
+        `benchmark trial ${name} judged: ${judged.notRun ?? "graded, hidden"}`,
+      );
+    } catch (error) {
+      if (!this.options.quit.aborted)
+        this.hold(`trial ${name} could not be judged: ${describeError(error)}`);
+    } finally {
+      slot.release();
+      this.trials.delete(index);
+      this.options.wake();
+    }
   }
 
   /**
@@ -179,11 +218,12 @@ export class LiveRun {
    * task takes the place meanwhile. The place itself is asked for once there is a trial to start.
    */
   private standInLine(
-    { now }: BenchRunState,
+    { now, status }: BenchRunState,
     [next]: BenchTrialState[],
     places: Places | undefined,
   ): void {
-    if (!now || next === undefined || places === undefined) return;
+    if (!now || status === "cancelling") return;
+    if (next === undefined || places === undefined) return;
     const request = this.request(next, now, places.limits);
     places.asker.tryAcquire({ ...request, limit: 0 });
     places.waits.add(`${request.factoryId}/${request.taskId}`);
@@ -217,13 +257,14 @@ export class LiveRun {
   }
 
   /** Whether the agent that cut a trial is still at its limit, and whether it is time to try. */
-  private atLimit({ limit }: BenchRunState): "free" | "wait" | "try" {
+  private atLimit({ limit }: BenchRunState): LimitTurn {
+    return limit === undefined ? "free" : this.limitOf(limit.agent);
+  }
+
+  private limitOf(agent: string): LimitTurn {
     const { agentLimits } = this.store;
-    if (limit === undefined || !agentLimits.standing(limit.agent))
-      return "free";
-    return agentLimits.look(limit.agent, this.runId) === "wait"
-      ? "wait"
-      : "try";
+    if (!agentLimits.standing(agent)) return "free";
+    return agentLimits.look(agent, this.runId) === "wait" ? "wait" : "try";
   }
 
   /**
@@ -286,7 +327,7 @@ export class LiveRun {
     const run = work
       .trial({ configuration, task, trial }, index)
       .then((record) => {
-        this.append(this.eventsOfEnd(index, record));
+        this.append(eventsOfEnd(index, record));
         const reason = record.reason === undefined ? "" : `: ${record.reason}`;
         const how = record.cut === true ? "cut" : record.outcome;
         this.options.log(`benchmark trial ${name} ${how}${reason}`);
@@ -323,14 +364,6 @@ export class LiveRun {
       ]);
       return index;
     });
-  }
-
-  private eventsOfEnd(index: number, record: TrialRecord) {
-    const ended = newEvent("bench.run.trial.ended", endOf(index, record));
-    const { limitedAgent: agent, configuration, reason = "" } = record;
-    if (agent === undefined) return [ended];
-    const waiting = { reason, agent, configuration };
-    return [ended, newEvent("bench.run.waiting", waiting)];
   }
 
   private append(events: ReturnType<typeof newEvent>[]): void {
@@ -421,7 +454,7 @@ export class LiveRun {
       const dir = trialDir(this.store.paths, this.runId, index);
       await rm(dir, { recursive: true, force: true, maxRetries: 3 });
       const record = keptRecord(runDir, index) ?? work.cut(cell, index, LOST);
-      this.append(this.eventsOfEnd(index, record));
+      this.append(eventsOfEnd(index, record));
       this.options.log(
         `benchmark trial ${this.runId} ${cell.configuration} / ${cell.task} #${cell.trial} ${record.cut === true ? `cut: ${LOST}` : "had ended"}`,
       );
@@ -439,46 +472,12 @@ export class LiveRun {
   }
 
   /** Writes the report of what ran, and says how the run ended. */
-  private async finish(
-    { work }: Ready,
-    { plan, ...state }: BenchRunState,
-  ): Promise<void> {
+  private async finish({ work }: Ready, state: BenchRunState): Promise<void> {
     const runDir = benchRunDir(this.store.paths, this.runId);
-    const ran = state.attempts.map(
-      ({ index, startedAt: _at, ended, ...cell }) =>
-        keptRecord(runDir, index) ??
-        notRun(
-          cell,
-          `the record of the trial cannot be read: it ended as ${ended?.outcome ?? "unknown"}`,
-        ),
-    );
-    const never = state.trials.filter((trial) => trial.attempt === undefined);
-    const { report, files } = work.finish(
-      [
-        ...ran,
-        ...never.map((cell) => notRun(cell, "the run was cancelled before it")),
-      ],
-      {
-        trials: plan.trials,
-        startedAt: state.startedAt ?? state.queuedAt,
-        run: {
-          name: plan.name,
-          kind: plan.kind,
-          factory: plan.factory,
-          missing: state.trials.filter((t) => t.state !== "ended").length,
-          cancelled: state.status === "cancelling",
-        },
-      },
-    );
-    const ended: PayloadMap["bench.run.ended"] = {
-      state: report.run?.state ?? "succeeded",
-    };
-    const refused = report.summary.find((s) => s.notRunReason !== undefined);
-    if (ended.state === "failed" && refused !== undefined)
-      ended.reason = `configuration ${refused.configuration} did not run: ${refused.notRunReason ?? ""}`;
+    const { ended, markdown } = finishRun(work, runDir, state);
     this.append([newEvent("bench.run.ended", ended)]);
     this.options.log(
-      `benchmark run ${this.runId} ${ended.state}; report: ${files?.markdown ?? "none"}`,
+      `benchmark run ${this.runId} ${ended.state}; report: ${markdown ?? "none"}`,
     );
     await this.closeAgents();
   }

@@ -1,6 +1,7 @@
 /** The lines `ofs bench` and `ofs improve compare` print of a queued benchmark run. */
 import type { BenchEstimate } from "../measure/bench-estimate.js";
 import type { BenchRunState } from "../measure/bench-run.js";
+import { leftOutLines } from "../measure/left-out.js";
 import type { BenchRunDetail } from "../runtime/bench-read.js";
 
 const counted = (count: number, one: string): string =>
@@ -52,10 +53,12 @@ function progress({ trials, attempts }: BenchRunState): string {
   const count = (state: string) =>
     trials.filter((trial) => trial.state === state).length;
   const cut = attempts.filter(({ ended }) => ended?.cut === true).length;
+  const unjudged = attempts.filter((a) => a.judgeWaitsFor !== undefined).length;
   return [
     `${count("ended")} of ${counted(trials.length, "trial")} ended`,
     `${count("running")} running`,
     ...(cut > 0 ? [`${cut} cut`] : []),
+    ...(unjudged > 0 ? [`${unjudged} without a verdict yet`] : []),
   ].join(", ");
 }
 
@@ -72,6 +75,15 @@ export function runText({ run, estimate }: BenchRunDetail): string {
     `  ${commitText(run)}`,
     `  ${progress(run)}${run.costUsd === null ? "" : `; $${run.costUsd.toFixed(2)} so far`}`,
   ];
+  if (run.plan.leftOut !== undefined)
+    lines.push(
+      "  left out, because they had not passed every check of a task:",
+      ...leftOutLines(run.plan.leftOut).map((line) => `    ${line}`),
+    );
+  if (run.costUnknown > 0)
+    lines.push(
+      `  cost not known: ${counted(run.costUnknown, "trial")} ran in a runner that was killed; what ${run.costUnknown === 1 ? "it" : "they"} cost comes on top`,
+    );
   if (run.now && run.endedAt === undefined)
     lines.push("  goes ahead of the tasks that wait");
   if (run.waiting !== undefined) lines.push(`  waits: ${run.waiting.reason}`);

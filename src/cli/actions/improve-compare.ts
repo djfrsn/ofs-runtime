@@ -91,11 +91,13 @@ async function queueHalves(
     const current = await planBenchRun(runtime, entry, {
       suite,
       name: `${suite}, as it is`,
+      halfOfTwo: true,
     });
     const proposed = await planBenchRun(runtime, entry, {
       suite,
       name: `${suite}, as ${proposal.id} proposes`,
       branch,
+      halfOfTwo: true,
     });
     planned.push({ suite, plans: [current, proposed] });
   }

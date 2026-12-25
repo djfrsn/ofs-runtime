@@ -15,6 +15,7 @@ import { listBenchRuns } from "../../src/runtime/bench-read.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import { runStartLoop } from "../../src/runtime/start.js";
 import { BESIDE } from "../helpers/beside.js";
+import { passChecks } from "../runtime/bench-suite-kit.js";
 import {
   cli,
   closeBeforeRemoval,
@@ -56,6 +57,15 @@ async function proposed(
   return { s, record, env, folder, written };
 }
 
+/** The proposal of a suite whose tasks passed their checks, so that it can be compared. */
+async function comparable(): Promise<Proposed> {
+  const p = await proposed({ suiteTasks: 20 });
+  const [entry] = readConfig(p.env).factories;
+  if (entry === undefined) throw new Error("no factory is registered");
+  await passChecks(entry, p.env);
+  return p;
+}
+
 /** `ofs improve compare`, run in a folder that is in no factory. */
 const compare = (
   p: Proposed,
@@ -94,12 +104,14 @@ async function runner(p: Proposed) {
 const runsOf = (p: Proposed) => {
   const [entry] = readConfig(p.env).factories;
   if (entry === undefined) throw new Error("no factory is registered");
-  return listBenchRuns(entry, p.env);
+  return listBenchRuns(entry, p.env).filter(
+    ({ plan }) => plan.kind === "comparison",
+  );
 };
 
 describe("ofs improve compare", BESIDE, () => {
   it("queues the benchmark for the factory as it is and as proposed, from any folder, and writes both reports beside the record", async () => {
-    const p = await proposed({ suiteTasks: 20 });
+    const p = await comparable();
     const before = readConfig(p.env).factories;
     const stop = await runner(p);
     const done = await compare(p);
@@ -126,7 +138,7 @@ describe("ofs improve compare", BESIDE, () => {
   });
 
   it("does not run the proposed factory when the run on the factory as it is did not complete", async () => {
-    const p = await proposed({ suiteTasks: 20 });
+    const p = await comparable();
     const comparing = compare(p);
     await vi.waitFor(() => expect(runsOf(p)).toHaveLength(2), {
       timeout: 20_000,

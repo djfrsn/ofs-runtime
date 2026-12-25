@@ -20,7 +20,7 @@ describe("the size of a run", () => {
   ])(
     "refuses a comparison of %s with the least size and the reason",
     async (_, tasks, args, says) => {
-      const bench = await benchHome(temp, { tasks });
+      const bench = await benchHome(temp, { tasks, checked: false });
       const refused = await bench.cli(["bench", "core", ...args]);
       expect(refused.code).toBe(2);
       expect(refused.err).toContain("at least 20 tasks and 3 trials");

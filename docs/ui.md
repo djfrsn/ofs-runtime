@@ -463,7 +463,8 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   ([`ui/benchmarks.md`](ui/benchmarks.md#planning-a-run)). A queued run is read from the factory's
   benchmark store, read-only: `GET /api/bench-run?run=<run-id>` has its plan, how it stands, each
   trial with its state and time, the cost so far and an estimate of what is left
-  ([`measure.md`](measure.md#a-queued-run)).
+  ([`measure.md`](measure.md#a-queued-run)). How each task of a suite stands on its
+  [checks](measure.md#checking-a-task) is read from it too.
 - **Reads a factory's files only to draw its blueprint and to check it**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response.

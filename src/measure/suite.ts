@@ -16,6 +16,7 @@ import { BlueprintIndex } from "../exec/graph.js";
 import { isObject, isString, objectList, stringList } from "../load/json.js";
 import { workerHarness } from "../resolve/workers.js";
 import { MeasureError, scorerModel } from "./scorers.js";
+import type { TaskAuthor } from "./task-state-types.js";
 
 /** A benchmark suite as the runtime runs it (SPEC §5.8, plus `x-ofs` on its tasks). */
 
@@ -32,6 +33,15 @@ export interface StartingRef {
 /** A scripted answer to a gate: a choice (for gates with `x-ofs.answers`) or free text. */
 export type GateScript = { choice?: string; text?: string };
 
+/** `x-ofs.origin`: the real work a task was made from, on which the task is checked. */
+interface TaskOrigin {
+  /** The finished task of the factory. */
+  task?: string;
+  /** For each starting repository the commit that holds the real change. */
+  change: StartingRef[];
+  author?: TaskAuthor;
+}
+
 export interface BenchTask {
   slug: string;
   title: string;
@@ -43,6 +53,9 @@ export interface BenchTask {
   checks: CheckSpec[];
   /** `x-ofs.examFiles`: the suite's folder with the files the checks need and the agent is not shown. */
   examFiles?: string;
+  /** `x-ofs.otherTests`: the checks that are the repository's other tests, and not the exam. */
+  otherTests: string[];
+  origin?: TaskOrigin;
   /** `x-ofs.names`: the names the task's tests use, given to the agent with the request. */
   names: string[];
   /** `x-ofs.gateAnswers`, keyed by gate name or `<stage>/<gate>`. */
@@ -141,13 +154,38 @@ function parseStartingRef(value: Json): StartingRef {
 /** The parts of a task that come from its `x-ofs`. */
 type TaskXOfs = Pick<
   BenchTask,
-  "checks" | "examFiles" | "names" | "gateAnswers"
+  "checks" | "otherTests" | "origin" | "examFiles" | "names" | "gateAnswers"
 >;
+
+/** `x-ofs.origin` of a task's file; its shape was checked when the factory was loaded. */
+const Origin = z.object({
+  task: z.string().optional(),
+  change: z.array(z.string()),
+  author: z
+    .discriminatedUnion("kind", [
+      z.object({ kind: z.literal("person") }),
+      z.object({
+        kind: z.literal("model"),
+        adapter: z.string(),
+        model: z.string(),
+      }),
+    ])
+    .optional(),
+});
+
+function originOf(value: Json | undefined): TaskOrigin | undefined {
+  const { data } = Origin.safeParse(value);
+  if (data === undefined) return undefined;
+  const origin: TaskOrigin = { change: data.change.map(parseStartingRef) };
+  if (data.task !== undefined) origin.task = data.task;
+  if (data.author !== undefined) origin.author = data.author;
+  return origin;
+}
 
 function taskXOfs(data: JsonObject, file: string): TaskXOfs {
   const x = data["x-ofs"];
   if (x === undefined || x === null)
-    return { checks: [], names: [], gateAnswers: {} };
+    return { checks: [], otherTests: [], names: [], gateAnswers: {} };
   if (!isObject(x)) throw new MeasureError(`${file}: x-ofs must be a mapping`);
   const checks = objectList(x["checks"]).map((c, i): CheckSpec => {
     if (!isString(c["run"]) || c["run"].trim() === "")
@@ -174,12 +212,20 @@ function taskXOfs(data: JsonObject, file: string): TaskXOfs {
       }
     }
   }
-  const own: TaskXOfs = { checks, names: stringList(x["names"]), gateAnswers };
+  const own: TaskXOfs = {
+    checks,
+    otherTests: stringList(x["otherTests"]),
+    names: stringList(x["names"]),
+    gateAnswers,
+  };
+  const origin = originOf(x["origin"]);
+  if (origin !== undefined) own.origin = origin;
   if (isString(x["examFiles"])) own.examFiles = x["examFiles"];
   return own;
 }
 
-function buildTask(
+/** One task of a suite, from what its file holds. */
+export function taskOf(
   slug: string,
   file: { file: string; data: JsonObject },
 ): BenchTask {
@@ -253,7 +299,7 @@ export function loadSuite(
   const order = stringList(d["tasks"]);
   const tasks = order.flatMap((slug) => {
     const file = loaded.tasks[slug];
-    return file ? [buildTask(slug, file)] : [];
+    return file ? [taskOf(slug, file)] : [];
   });
   const suite: BenchSuite = {
     slug: loaded.slug,
