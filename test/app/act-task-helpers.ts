@@ -1,6 +1,6 @@
 /**
  * Scratch homes for a person's commands given from the control room: one task of a small factory,
- * at its gate, failed, or held because its factory's files changed.
+ * at its gate, failed, cancelled there, or held because its factory's files changed.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -33,12 +33,12 @@ export interface Scratch {
 }
 
 /**
- * A scratch home with one task of a small factory: at its gate, held there, or failed at
- * `implement`; `failed-in-repo` is a failed one whose factory drives a real git checkout.
+ * A scratch home with one task of a small factory: at its gate, cancelled or held there, or failed
+ * at `implement`; `failed-in-repo` is a failed one whose factory drives a real git checkout.
  */
 export async function scratchTask(
   prefix: string,
-  how: "gate" | "failed" | "failed-in-repo" | "held",
+  how: "gate" | "failed" | "failed-in-repo" | "held" | "cancelled",
   edit: (yaml: string) => string = (yaml) => yaml,
 ): Promise<Scratch> {
   const home = temp(`${prefix}-home`);
@@ -79,6 +79,10 @@ export async function scratchTask(
     cli(args, { home, env: PERSON, driverFactory: drivers.factory });
   const started = await run(["run", "make a change", "--factory", factory]);
   expect(started.code, started.err).toBe(fails ? 1 : 0);
+  if (how === "cancelled") {
+    const cancelled = await run(["cancel", taskIdFrom(started.out)]);
+    expect(cancelled.code, cancelled.err).toBe(0);
+  }
   if (how === "held") {
     // The prompt of the next stage changes while the task waits: its answer holds it.
     writeFileSync(

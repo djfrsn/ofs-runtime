@@ -295,7 +295,7 @@ export const FAILED = task("t-fail1", {
   answeredGates: [planGate],
 });
 
-const CANCELLED = task("t-stop1", {
+export const CANCELLED = task("t-stop1", {
   status: "cancelled",
   stage: "implement",
   statusSince: minutesAgo(20),

@@ -7,6 +7,7 @@
 import { spawnSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -224,6 +225,14 @@ it("tells the implementer to name a decision of the gate blocked, and the review
   );
   const record = words("../docs/dogfood.md");
   expect(record).toMatch(/## The gate `blocked`: .*t-t65xtr/);
+});
+
+it("tells the implementer which required test holds the browser suite's lists of states", () => {
+  const test = "app/src/workbench/browser-lists.test.ts";
+  expect(words("stages/implement.md")).toContain(
+    `When you change a page of the control room or a \`*.bench.tsx\` or \`*.bench.ts\` file, run \`${test}\``,
+  );
+  expect(existsSync(join(FACTORY, "..", test))).toBe(true);
 });
 
 // The delivery's check is quick only because the landing runs the whole one on what lands

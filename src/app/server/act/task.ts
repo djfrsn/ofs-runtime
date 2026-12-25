@@ -175,7 +175,7 @@ function refusalOf(error: unknown, command: string, home: string): ActRefused {
     return new ActRefused(403, said, command);
   if (error instanceof LookupError || error instanceof UnknownTaskError)
     return new ActRefused(404, said, command);
-  // The task is not in a state that takes the command: it ended, or it did not fail.
+  // The task is not in a state that takes the command: it ended, or it has not.
   if (error instanceof InterventionError)
     return new ActRefused(409, said, command);
   if (error instanceof FactoryNotRunnableError)

@@ -119,7 +119,19 @@ describe("a person's commands for a task, from the page", () => {
     expect(log.at(-1)?.type).toBe("task.retried");
     const again = await give(r, "retry", { task: s.taskId });
     expect(again.status).toBe(409);
-    expect(refusal(again).error).toContain("only a failed task can be retried");
+    expect(refusal(again).error).toContain(
+      "only a failed or cancelled task can be retried",
+    );
+  });
+
+  it("retry takes a cancelled task, which waits at its gate again", async () => {
+    const s = await task("stopped", "cancelled");
+    const r = await room(s.home);
+    const done = await taken(r, "retry", { task: s.taskId });
+    expect(done.task.status).toBe("waiting_gate");
+    expect(await eventsOf(s, "task.retried")).toEqual([
+      expect.objectContaining(FROM_THE_PAGE),
+    ]);
   });
 
   it("resolve records the note, needs one, and names no folder when a commit is not found", async () => {

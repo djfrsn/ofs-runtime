@@ -228,6 +228,39 @@ Object form: `review: { author: <worker>, maxDiffBytes: <n> }`. A review stage c
 `outputSchema` (the result shape is fixed) and cannot be a scope. There is one review behaviour:
 no setting selects another.
 
+## How a criterion is written
+
+A criterion states an outcome someone can observe from outside the code: a person on a page, a
+caller of a command or an API, an operator reading the log or the forge. It is not an instruction:
+a test to write, a file to change, a command to run, a way to measure or what the summary must say
+goes in the request. An internal change is stated one level up: what stays true and what gets
+better. Given/when/then is the usual form.
+
+| | |
+| --- | --- |
+| An instruction | Add an index to the orders table and a test that the query is fast. |
+| The outcome | Given a shop with 100,000 orders, when a person opens the list of orders, then it shows within a second. |
+
+This is advice. By itself the runtime takes criteria in any wording, from a person and from a stage
+that proposes them (D-criteria-black-box-1). A factory that wants to enforce a form on what its
+stage proposes gives that stage an `x-ofs.outputSchema` with a `pattern`:
+
+```yaml
+x-ofs:
+  proposeCriteria: { gate: criteria }
+  outputSchema:
+    type: object
+    required: [criteria]
+    properties:
+      criteria:
+        type: array
+        items: { type: string, pattern: "^Given .+, when .+, then .+" }
+```
+
+A list with a text that does not match is refused like any
+[list that cannot be taken](#criteria-the-factory-proposes). Criteria a person gives are not held to
+the pattern.
+
 ## Criteria the factory proposes
 
 A review validates acceptance criteria, so somebody has to write them. A factory can have its
@@ -246,7 +279,7 @@ blueprint:
     criteria:
       worker: foreman             # any worker; its role decides the model on each machine
       prompt: Propose the acceptance criteria of this request.
-      outputs: The acceptance criteria, as a list of given/when/then sentences.
+      outputs: The acceptance criteria, as a list of outcomes.
       x-ofs:
         proposeCriteria:
           gate: criteria          # a gate of this stage; or `approval: none`
@@ -280,9 +313,13 @@ blueprint:
   [execution.md](execution.md#turns-that-may-not-change-files)) and is bounded by the stage's
   `x-ofs.turn`. The runtime adds a brief to the stage's prompt; the turn returns
   `"criteria": ["Given ..., when ..., then ...", ...]` in its outputs.
+- **How they are written.** The brief carries the rule of
+  [How a criterion is written](#how-a-criterion-is-written) as the default, and says that where the
+  stage's own prompt asks for another form or another rule, the prompt is followed. So a factory
+  overrides the default by what its prompt says.
 - **What is accepted.** A list of strings, at least one and at most the factory's
-  `x-ofs.request.maxCriteria` (else the runtime's 50), each written as given/when/then (a text
-  holds `given` or `when`, and later `then`). Each gets its id (`AC1`, ...) by the rule of a
+  `x-ofs.request.maxCriteria` (else the runtime's 50), each of at most 4000 characters. The
+  wording is checked only where the stage's `x-ofs.outputSchema` has a pattern for it. Each gets its id (`AC1`, ...) by the rule of a
   list a person gives: the number after the highest the task's log has used, so a second
   proposal never takes the ids of a rejected one. Recorded as `criteria.proposed`, whose envelope
   names the worker, adapter and model, and whose payload names the role.

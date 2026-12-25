@@ -189,7 +189,7 @@ export function CancelButton(props: {
       ask={{
         title: "Cancel this task?",
         description:
-          "It ends where it is and is not started again. Its commits stay on its branch, and its end stays in the log.",
+          "It ends where it is, and goes on only if it is retried. Its commits stay on its branch, and its end stays in the log.",
         words: {
           label: optional ? "Reason (optional)" : "Reason (required)",
           hint: "Kept in the task's log with the cancel.",

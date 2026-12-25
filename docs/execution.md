@@ -1325,7 +1325,8 @@ that did not succeed, so a failed cleanup is not silent (decision 280).
 **Each end gets its own run.** A task that ends, is retried with `ofs retry` and
 ends again runs the steps again; every run is logged with the sequence number of
 the end event it belongs to. A task cancelled with `ofs cancel` while no runtime
-process holds it runs the steps in the `ofs cancel` process.
+process holds it runs the steps in the `ofs cancel` process, which holds the task while they run: a
+task retried in that time goes on after them.
 
 **Crash rule.** An end whose steps did not all finish is completed by the next
 process that looks at the factory (`ofs start`, `ofs resume`), except a step with
@@ -1576,6 +1577,11 @@ the stage that ended it, or has left the loop. There a second round fails it as 
 a retry holds every way back to that stage, through an answered gate and through
 `x-ofs.deliver.rework` too.
 
+A **cancelled** task reached no limit, so its retry moves none (D-retry-cancelled-1). It goes on in the
+visit it was cancelled in, and the attempt that was cut is asked again under the number it had: the
+cancel and the retry use up no attempt and no visit, and give none back. Only the limits
+of a command stage that waits to be run again start afresh, as after a failure.
+
 ### The gate at a visit limit
 
 A stage can ask for a **person** at its limit instead of failing the task:
@@ -1750,7 +1756,7 @@ that is not answered ahead of time, or to its end. `next` and `pull-request` pas
   gate the approval was given at, and the runtime as its actor ([events.md](events.md#how-far-a-task-runs));
 - a question a stage asks in the middle of its work, and the `visit-limit` gate, always wait;
 - a failed check sends the stage back or fails the task as it does without a target. A task that
-  failed keeps its target: after `ofs retry` it goes on towards it.
+  failed or was cancelled keeps its target: after `ofs retry` it goes on towards it.
 
 `ofs validate` refuses a `preApprovable` answer the gate does not allow or that is a rework, and one
 on the gate that approves a proof plan or proposed criteria: a person has to read those first.
@@ -2201,14 +2207,21 @@ message, and the fetch of target branches is tried again at its interval.
 - `cancelTask(store, task, { by, channel, reason })`: any unfinished task. It
   only writes `task.cancelled`; what a runner working on the task does about it
   is under [A cancel while a runner works](#a-cancel-while-a-runner-works).
-- `retryTask(store, task, { by, channel, note })`: a failed task only. It
-  continues from the failed step: attempts start again at 1, so a stage gets
+- `retryTask(store, task, { by, channel, note })`: a failed or a cancelled task.
+  A failed one continues from the failed step: attempts start again at 1, so a stage gets
   `maxAttempts + 1` more turns (the first carries the feedback it would have got
   next), and a stage that hit its visit limit may be
   entered once more, with each other stage of its loop ([Visits](#visits)).
   Status goes back to `queued`. A stage that asks for a person
   at its limit ([above](#the-gate-at-a-visit-limit)) rarely gets this far: such a
   task waits at the gate instead of failing.
+  A cancelled one continues from the step it was cancelled in, with its limits
+  as they were ([What a retry allows](#visits)), or from its start when no stage
+  had begun. At a gate without an answer its status is `waiting_gate` again; an
+  answer given before the cancel stands, except one that itself cancelled the
+  task (`x-ofs.cancel`): `gate.reopened` takes that back. It is refused when its
+  change already landed: it is resolved with a commit, a merge is recorded for
+  it since its last retry, or a stage's latest outputs say `result: merged`.
 - `task.override` is a reserved event type; no function writes it yet.
 
 ### A cancel while a runner works

@@ -55,6 +55,9 @@ started them read only their stage times.
    does: name the shared pieces in both requests and which task owns each, or run them one after
    another. Move the main checkout only when no task is open; one at a gate, and one that is
    landing (in `land` or `merge`), count as open.
+   Write the acceptance criteria as outcomes seen from outside the code
+   (`docs/review.md`, "How a criterion is written"). Instructions (tests, files, commands, how to
+   measure) go in the request.
    Before starting a task, look whether its ticket has ended before or is named by a commit on
    main: a list of what is left goes out of date, and a task for work that has landed fails
    (`t-wj6q46`, 2026-12-24).

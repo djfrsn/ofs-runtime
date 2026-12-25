@@ -16,6 +16,8 @@ export const REPOSITORY_RULES = {
   "app/src/kit/values.test.ts": "every value of the page is a token",
   "app/src/page-source.test.ts": "the page loads nothing from elsewhere",
   "app/src/pages/registry.test.tsx": "each folder is a page, listed nowhere",
+  "app/src/workbench/browser-lists.test.ts":
+    "the browser suite's lists name every state of the workbench",
   "test/app/server.test.ts": "one module of the page's server knows the stores",
   "test/cli/packed.test.ts": "the package imports only what it declares",
   "test/cli/startup.test.ts": "which areas of src/ each command loads",

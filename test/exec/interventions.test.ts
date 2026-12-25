@@ -164,7 +164,7 @@ describe("cancel and retry", () => {
       'task retried by owner via cli: "The template was fixed."',
     );
     expect(() => retryTask(store, task.id, { by: "owner" })).toThrow(
-      /only a failed task/,
+      /only a failed or cancelled task/,
     );
     store.close();
   });

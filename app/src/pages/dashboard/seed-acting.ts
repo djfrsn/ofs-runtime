@@ -44,7 +44,7 @@ const TAKEN: MadeUpAct = {
 const TOO_LATE: MadeUpAct = {
   status: 409,
   says: {
-    error: `task ${ID} is running; only a failed task can be retried`,
+    error: `only a failed or cancelled task can be retried (task ${ID} is running)`,
     command: `ofs retry ${ID}`,
   } satisfies Refused,
   after: RETRIED,
