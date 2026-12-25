@@ -11,8 +11,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { kindsAsked } from "./activity.tsx";
-import type { ListedEventData } from "./depth-reads.ts";
-import type { Payload } from "./event-parts.ts";
+import { event, said } from "./event-said.ts";
 import {
   clockText,
   KNOWN_TYPES,
@@ -23,6 +22,8 @@ import {
 } from "./event-words.ts";
 import { readAddress, taskAddress } from "../../shell/address.ts";
 import { readTaskPlace, taskPlaceAddress } from "./place.ts";
+import { REVIEW_EVENTS } from "./seed-visit-depth.ts";
+import { EVENTS, type Listed } from "./seed-visit-events.ts";
 import { checkGlance } from "./stage-open.tsx";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -45,17 +46,6 @@ async function open(state: string) {
   return server;
 }
 
-const event = (type: string, payload: Payload = {}): ListedEventData => ({
-  id: "e-1",
-  seq: 1,
-  type,
-  time: "2026-01-15T09:46:10.000Z",
-  stage: "implement",
-  worker: "lifecycle-worker",
-  kind: "other",
-  payload,
-});
-
 /** What each row of the activity is known by, in the order they are drawn. */
 const rows = () =>
   [
@@ -66,6 +56,12 @@ const rows = () =>
 
 const head = () =>
   document.querySelector(".ofs-activity-head")?.textContent ?? "";
+
+/** How many rows events make: a turn is one, whatever events it is made of. */
+const counted = (events: readonly Listed[]) =>
+  events.filter(({ type }) => type !== "turn.started").length;
+const listed = (events: readonly Listed[]) =>
+  counted(events.filter(({ kind }) => kind !== "runtime"));
 
 /** The card of what the visit did. */
 function card(): HTMLElement {
@@ -81,14 +77,6 @@ const sections = () =>
     row.getAttribute("aria-expanded"),
   ]);
 
-/** The words of a row as one text. */
-const said = (type: string, payload: Payload = {}) =>
-  (rowOf(event(type, payload))?.words ?? [])
-    .map((word) => Object.values(word)[0])
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
-
 test("every kind of event the page knows has words, whatever it carries", () => {
   expect(KNOWN_TYPES.length).toBeGreaterThan(40);
   for (const type of KNOWN_TYPES) {
@@ -99,139 +87,6 @@ test("every kind of event the page knows has words, whatever it carries", () => 
       type,
     ).not.toBe("");
   }
-});
-
-test("the words of the kinds a visit is made of", () => {
-  expect(said("stage.started", { visit: 1, baseCommit: "9c41d07a55e1" })).toBe(
-    "Stage implement entered · visit 1 · base 9c41d07",
-  );
-  expect(
-    said("permission.decided", {
-      tool: "bash",
-      command: "npm install left-pad",
-      decision: "denied",
-    }),
-  ).toBe("Denied bash: npm install left-pad");
-  expect(
-    said("permission.decided", {
-      tool: "bash",
-      command: "npm install left-pad",
-      decision: "denied",
-      reason: "no new packages",
-    }),
-  ).toBe("Denied bash: npm install left-pad · no new packages");
-  expect(
-    said("check.ran", {
-      name: "npm test",
-      passed: false,
-      exitCode: 1,
-      durationMs: 41_000,
-    }),
-  ).toBe("npm test failed · exit 1 · 41s");
-  expect(
-    rowOf(event("check.ran", { name: "npm test", passed: false }))?.tone,
-  ).toBe("fail");
-  expect(
-    said("workspace.committed", {
-      repository: "example-org/storefront",
-      commit: "5d0b8f1c22aa90",
-      pathCount: 2,
-    }),
-  ).toBe("Committed 2 files in example-org/storefront as 5d0b8f1");
-  expect(
-    said("workspace.lock_removed", {
-      file: "/src/app/.git/worktrees/app/index.lock",
-      rule: "own",
-      ageMs: 64_000,
-      reason: "no git command runs in the task's worktree",
-    }),
-  ).toBe(
-    "Removed a git lock that a killed command left: /src/app/.git/worktrees/app/index.lock · no git command runs in the task's worktree",
-  );
-  expect(
-    said("turn.completed", {
-      kind: "stage",
-      attempt: 1,
-      toolCalls: 27,
-      usage: { inputTokens: 241_000, outputTokens: 21_000, costUsd: 0.35 },
-      durationMs: 207_000,
-    }),
-  ).toBe(
-    "Agent turn · the stage's work · attempt 1 · 27 tool calls · 241k in / 21k out · $0.35 · 3m 27s",
-  );
-  const message = {
-    to: "implementer",
-    sessionKey: "t-1:implementer",
-    text: "Keep the old name.\nIt is in the docs.",
-    by: "delegate",
-    actor: { kind: "delegate", name: "foreman", via: "cli" },
-  };
-  expect(said("message.sent", message)).toBe(
-    "Message from foreman to implementer",
-  );
-  expect(rowOf(event("message.sent", message))?.quote).toBe(message.text);
-});
-
-const found = (...statuses: string[]) => ({
-  name: "check guarantees",
-  findings: statuses.map((status) => ({ status })),
-  errors: [],
-});
-
-test("the findings of a guarantees checker are counted, or it says why there are none", () => {
-  const look = (payload: Payload) => [
-    said("findings.recorded", payload).replaceAll(" ,", ","),
-    rowOf(event("findings.recorded", payload))?.tone,
-  ];
-  expect(look(found("kept", "kept"))).toEqual([
-    "Guarantees: 2 kept · check guarantees",
-    "ok",
-  ]);
-  expect(look(found("kept", "broken", "error"))).toEqual([
-    "Guarantees: 1 kept, 1 broken, 1 with an error · check guarantees",
-    "fail",
-  ]);
-  expect(look(found("error"))[1]).toBe("plain");
-  expect(look({ ...found(), errors: ["no such file"] })).toEqual([
-    "Guarantees were not checked · check guarantees · no such file",
-    "plain",
-  ]);
-  expect(look({ ...found(), unreadable: "it is not JSON" })).toEqual([
-    "Guarantees could not be read · check guarantees · it is not JSON",
-    "plain",
-  ]);
-});
-
-test("a near match says how much of the work the commit holds, and a no who gave it", () => {
-  const commit = "0123456789abcdef0123456789abcdef01234567";
-  expect(
-    said("task.near_match", { kind: "found", commit, matching: 41, total: 42 }),
-  ).toBe("Near match found: 0123456 · 41 of 42 lines");
-  expect(
-    said("task.near_match", {
-      kind: "refused",
-      commit,
-      by: "person",
-      channel: "cli",
-      note: "another fix",
-    }),
-  ).toBe("Near match refused: 0123456 · person via cli · another fix");
-});
-
-test("a step-in has the words of its card, and a kind that is not known says which", () => {
-  const actor = { kind: "person", name: "sam" };
-  for (const [kind, title] of [
-    ["take", "Took the work over"],
-    ["push", "Pushed to the task's branch"],
-    ["merge", "Merged it by hand"],
-    ["note", "Note"],
-  ])
-    expect(said("task.intervened", { kind, by: "human", actor })).toBe(
-      `${title} · sam`,
-    );
-  expect(said("task.intervened", { kind: "newer", by: "human" })).toBe(
-    "Stepped in · newer · human",
-  );
 });
 
 test("a text an event carries by reference is offered, with its size, and never drawn from the list", () => {
@@ -311,7 +166,7 @@ test("a visit in depth: its head, what it did, and how its activity began and en
   expect(main.textContent).toContain(
     "Implement: toggle, flag and settings copy",
   );
-  expect(head()).toContain("27 events in this visit");
+  expect(head()).toContain(`${listed(EVENTS)} events in this visit`);
   // How it began, what lies between as one button, and what is newest.
   expect(rows()).toEqual([
     "event-e-implement-2",
@@ -446,7 +301,9 @@ test("the events stay when the list is switched to all of the task's and back", 
   await pass();
   await pass();
   // The events of every visit: the newest are those of the review.
-  expect(head()).toContain("35 events in this task");
+  expect(head()).toContain(
+    `${listed([...EVENTS, ...REVIEW_EVENTS])} events in this task`,
+  );
   expect(rows().at(-1)).toBe("event-e-review-9");
   expect(screen.getByRole("main").textContent).not.toMatch(/Not available/);
   fireEvent.click(
@@ -454,7 +311,7 @@ test("the events stay when the list is switched to all of the task's and back", 
   );
   await pass();
   await pass();
-  expect(head()).toContain("27 events in this visit");
+  expect(head()).toContain(`${listed(EVENTS)} events in this visit`);
   expect(rows()).toEqual(inVisit);
   expect(screen.getByRole("main").textContent).not.toMatch(/Not available/);
 });
@@ -468,7 +325,7 @@ test("the address of an event of the runtime's own switches its kind on, so its 
       .checked,
   ).toBe(true);
   // Its rows are counted with the others: a turn is one row, whatever events it is made of.
-  expect(head()).toContain("30 events in this visit");
+  expect(head()).toContain(`${counted(EVENTS)} events in this visit`);
   expect(rows()[0]).toBe("event-e-implement-1");
 });
 
@@ -477,7 +334,9 @@ test("the address of an event of no visit lists all the task's events, with its 
   expect(
     document.getElementById("call-5-7")?.getAttribute("aria-current"),
   ).toBe("true");
-  expect(head()).toContain("35 events in this task");
+  expect(head()).toContain(
+    `${listed([...EVENTS, ...REVIEW_EVENTS])} events in this task`,
+  );
   expect(screen.queryByRole("button", { name: /This visit of/ })).toBeNull();
 });
 

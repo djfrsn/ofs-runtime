@@ -81,8 +81,8 @@ queue is checked twice that way; the queue is what a pull request by hand still 
 
 The Chromium suite (`test/browser/`, `npm run test:browser`) is not part of the required `test`
 check and does not run on a pull request or in the merge queue. It runs on every push to main,
-every two hours and on request (the `browser-tests` job of `.github/workflows/browser.yml`), and a red run on main opens one issue,
-or adds a line to the open one. The owner decided this on 2026-12-23: the suite took 20 to 24
+every two hours and on request (the `browser-tests` job of `.github/workflows/browser.yml`), and a red run on main opens one issue
+that starts a task ([below](#a-red-browser-suite-starts-a-task)). The owner decided this on 2026-12-23: the suite took 20 to 24
 minutes against 8 to 11 for everything else, and tests that raced dropped seven changes from the
 queue in a day, each time with every change behind them. What it gives up: a change that breaks a
 page in the browser can reach main and is found after, so whoever changes a page runs that page's
@@ -114,11 +114,37 @@ node quality/time.ts weights reports/<run>/vitest-report.json
 
 `test-browser` runs after the four, whatever became of them: it makes one report of theirs
 (`node quality/time.ts merge`), holds it against the time pins as one suite, keeps it as
-`vitest-report-browser`, fails when a runner failed or was ended at its ceiling, and opens the
-issue once. To run one runner's share: `npx vitest run --config vitest.browser.config.ts
+`vitest-report-browser`, fails when a runner failed or was ended at its ceiling, and opens,
+comments on or closes the issue. To run one runner's share: `npx vitest run --config vitest.browser.config.ts
 --shard=3/4`. Because a file is what a runner gets, a file that grows long is split by what it
 checks (`sections.test.ts`, `sections-dark.test.ts` and `sections-moves.test.ts` were one file
-of 300 seconds).
+of 300 seconds), and one that makes the same check of every section is split by the sections: the
+check in dark is in `sections-dark.test.ts` and `sections-dark-second.test.ts`, half of the list
+each (D-dark-halves-1).
+
+#### A red browser suite starts a task
+
+The suite stops no landing, so a break has to ask for its own mending. At the end of a run on main
+`test-browser` calls `node quality/browser-red.ts`, which reads the last 100 runs of the workflow and
+does one of these (`quality/browser-issue.ts`):
+
+- **Red, and no issue open:** it opens "The browser suite is red on main" with the label `factory`,
+  so the poll starts a task ([dogfood.md](dogfood.md)). The issue names the commit it was first red
+  at, the last green run before that, the failed tests by file and name with the first lines of each
+  failure (ten at most, then a count), and the run.
+- **Red, and the issue is open:** a comment, and no second issue or task. An open issue without the
+  label gets it, with the text above.
+- **Green, and the issue is open:** it closes the issue with a comment that names the commit.
+- **Contradicted by a newer finished run:** nothing. Runs overlap, so an old one may end last, and
+  it must not ask for a fix of what is green again or close the issue of a later break.
+
+One red run may be chance. The issue tells the task to look first whether main's newest finished
+browser run is green, and to change nothing if so; it says so when the suite was red at two commits
+or more in a row. The issue stays open when the fix lands and closes with the green run that proves
+it, because runs of older commits still end red in between and would open another. The cost: when
+the task's change does not help, the issue stays open with a comment for each red run, and a person
+has to start the next task (D-browser-red-2). CI finds the issue by its exact title, among the ones
+it wrote itself. `test/quality/browser-red.test.ts` holds all of this but the workflow's own run.
 
 ## What it checks
 
@@ -152,10 +178,23 @@ The stricter compiler flags are in `tsconfig.strict.json`: `exactOptionalPropert
 imported its implementation. It is now one file: each command's work loads when that command runs
 (decision 371), and the entry `bin` points at is a single bundle (372).
 
-What the gate checks is a **count of modules**, not a time: `test/cli/startup.test.ts` runs a
-command under a loader hook (`scripts/count-modules.mjs`) and fails when the count is over its
-ceiling. A count is the same on an idle machine and on a loaded CI runner, which a wall-clock
-limit is not (374). It runs inside `npm run test:coverage`, so inside `npm run check`, on
+What the gate checks is the **modules** a command loads, not a time: `test/cli/startup.test.ts` runs
+a command under a loader hook (`scripts/count-modules.mjs`). The modules are the same on an idle
+machine and on a loaded CI runner, which a wall-clock limit is not (374).
+
+- Before any command runs, a ceiling holds the **count**: one module for each file that declares a
+  command, and 20 besides.
+- For ten commands that do their work, a list says which **areas** each may load: the folders of
+  `src/`, the packages, and by name some files that only some commands need, such as the executor
+  and the client that talks to an agent. An area that is not on a command's line fails the test,
+  which names the command and the area (`ofs tasks loads harness/acp-client, which it did not
+  before`). A new file of an area the command loads already changes nothing, so two changes that
+  each add a file do not meet in this test (D-shared-lists-1).
+- The total of each is held loosely besides, as a share of the number of files `src/` has: half as
+  many for a command that reads the machine's state, three quarters for `validate` and `resolve`,
+  as many for `doctor`.
+
+It runs inside `npm run test:coverage`, so inside `npm run check`, on
 Windows as everywhere else. Both builds of the same source are counted, because each hides what
 the other shows: the built modules (`tsc`, what the ceiling on registration is about) and the
 bundle (what a person runs). To see what a count is made of:
@@ -179,8 +218,9 @@ test reads the checkout's existing `dist/`, which the tests leave untouched.
 
 `npm run startup` (`scripts/startup-time.mjs`) reports wall-clock times for `node -e 0`,
 `ofs --version`, `ofs --help` and `ofs tasks` over several runs, on a scratch home it builds
-itself with three queued tasks. **It fails nothing**, and no check of a pull request may rest on it.
-`guarantees.yaml` holds its medians to a wide limit once a day ([`stress.md`](stress.md)).
+itself with three queued tasks. **No time fails it**, only a command that does not run, and no check
+of a pull request may rest on it. `guarantees.yaml` holds its medians to a wide limit
+once a day ([`stress.md`](stress.md)).
 
 Measured with that script on macOS (Node 24.18.1), 9 runs each, the two builds one after the
 other so that both saw the same machine. It was **not a quiet machine**: the load average was
@@ -512,11 +552,14 @@ set the speed. So:
   The commits and refs are real. Each test may change its own copy.
 - A worktree or a commit that test after test makes on such a copy is made with git the first
   time and put into the next copy as files after that: `worktreeAgain`, `commitAgain` and `putOn` in
-  `test/helpers/repo-again.ts`. Another person's clone of a test's remote, and what they push
-  from it, are `otherClone` and `pushAgain` in `test/helpers/other-clone.ts`. `refOf` and `headRef`
-  in `repo-again.ts` read which commit a ref names and which branch `HEAD` is on, without
+  `test/helpers/repo-again.ts`, and `pushAgain` there for a push by a clone that has to know of it.
+  `refOf` and `headRef` there read which commit a ref names and which branch `HEAD` is on, without
   `git rev-parse` or `git symbolic-ref`. A step that another test already checks (a landing that
   only moves the base, say) is setup too, and its result is put in place instead of running it.
+- Tests of one file whose first steps are the same task (run to a gate, or delivered) take it up
+  from `keptStart` (`test/runtime/kept-start.ts`): the runtime runs these steps once, and each test
+  gets the folders as they were then, at the same path. Tests that only read what a run left share
+  the run itself.
 - A repository that is copied must be still. `git commit` and `git push` start a detached
   `git maintenance`, which writes in `.git/objects` after the command has returned, so the tests'
   `.gitconfig` (`test/helpers/no-default-home.ts`) turns it off. A helper that gives git another
@@ -527,6 +570,8 @@ set the speed. So:
   `describe.concurrent`, and `useTemp("file")`, which removes the folders when all have ended. Each
   test then has a home, a repository and an agent of its own, and none touches the process
   (`process.env`, a stubbed global, a spy on a class, a signal); one that does stays outside.
+  An `ofs start` inside the test's process is ended by `interrupt` (`test/runtime/serve-helpers.ts`),
+  which reaches that command's own signal listener and no other.
   One that uses `expect.poll` takes `expect` from its context (`async ({ expect }) => …`): the
   imported one fails when a test beside it has just ended.
   With `describe(name, BESIDE, …)` (`test/helpers/beside.ts`) they run beside each other only on
@@ -537,8 +582,9 @@ set the speed. So:
   programs, or split in two, so that another worker or runner can take a part.
 - A test that starts the built CLI takes it from `useBuiltCli` (`test/helpers/built-cli.ts`). At
   least one test of each behaviour runs `modules`, the entry as it ships. The others may run
-  `quick`: the same sources in few files, which start sooner, and a look every 20 ms in place of
-  500. The scripted agent (`test/harness/fixtures/mock-agent.ts`) is made one file per run too.
+  `quick`: the same sources in one file, which starts sooner, and a look every 20 ms in place of
+  500. What a test only needs to be there first (a factory registered, a task queued) `prepare`
+  does with the same file inside the test's process. The scripted agent (`test/harness/fixtures/mock-agent.ts`) is made one file per run too.
 - A file with hundreds of cases on one factory takes its copies from a `FixturePool`
   (`test/helpers/fixture.ts`): what a case changed is put back, and the pool fails a case that
   changed a file it did not ask the fixture for.
@@ -557,7 +603,8 @@ A test does not start a program it has just written when the same program can be
 for the whole run: a macOS machine assesses a program the first time it starts at a path it has
 not seen, and a copy of `node` made per test (the old fake `gh`) cost the machine's
 `syspolicyd` 10 to 20 CPU seconds per test file and slowed every file beside it five times over.
-`test/helpers/fake-gh.ts` copies `node` as `gh` once per run, into the run folder (a copy, never a
+`test/helpers/fake-gh.ts` copies `node` as `gh` once per version of `node`, into
+`node_modules/.cache/ofs-fake-gh`, and later runs start the same file (D-delivery-tests-2; a copy, never a
 hard link: a link is the machine's own `node`, and decision 386 says what that cost). `shellGh` in
 `test/helpers/fake-gh-shell.ts` is the same fake as a shell script, which starts several times faster:
 use it in a test that calls `gh` often (D-fake-gh-1; on Windows it is the copy). The counter's last
@@ -602,7 +649,7 @@ largest single site before, a workspace asking `git rev-parse HEAD` through the 
 
 What is pinned is one small task: `test/quality/launches.test.ts` runs a task through a blueprint
 of two stages and a gate on a fixture repository, answers the gate, shows the task, and counts
-what `src/` started. It was 34 programs, 33 of them `git`; it is 11, of them 10 `git`:
+what `src/` started. It was 34 programs, 33 of them `git`; it is 10, of them 9 `git`:
 
 | Launches of `git` for the task | Before | After |
 | --- | --- | --- |
@@ -613,7 +660,8 @@ what `src/` started. It was 34 programs, 33 of them `git`; it is 11, of them 10 
 | `HEAD` after a commit (`registry/worktrees.ts`) | 1 | 0 |
 | `HEAD` at a stage's start and end (`exec/workspace.ts`) | 4 | 0 |
 | The task's worktrees, for a reader (`registry/task-worktrees.ts`) | 9 | 0 |
-| Remotes, the start commit, `worktree add`, and the commit itself | 9 | 9 |
+| Which factory the checkout belongs to (`registry/registry.ts`, D-delivery-tests-3) | 1 | 0 |
+| The start commit, `worktree add`, and the commit itself | 8 | 8 |
 
 The pin is `quality/pins/launches.json`. **It may fall and not rise**: over it, the test fails and
 prints every launch with its call sites, innermost first. To lower it, take a launch away (read it

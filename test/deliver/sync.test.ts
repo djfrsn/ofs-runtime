@@ -3,23 +3,41 @@
  * repositories (`sync-setup.ts`). The sync makes its merge without the worktree; the branch moves
  * to it only by `advanceToMerge`, and only from the merge's parent on a clean worktree.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { syncTarget } from "../../src/deliver/sync.js";
 import { advanceToMerge } from "../../src/deliver/sync-advance.js";
 import { git } from "../helpers/delivery.js";
-import { headRef, refOf } from "../helpers/repo-again.js";
+import { headRef, putOn, refOf } from "../helpers/repo-again.js";
+import { copyRepo } from "../helpers/repo-template.js";
 import { useTemp } from "../runtime/helpers.js";
-import { moveMain, SHARED, setup, synced, TASK } from "./sync-setup.js";
+import {
+  moveMain,
+  SHARED,
+  setup,
+  synced,
+  type SyncSetup,
+  TASK,
+} from "./sync-setup.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 
 const clean = (dir: string) => git(dir, "status", "--porcelain");
 
+/** One setup for the tests of a sync that leaves everything as it was: each checks that it did. */
+let untouched: SyncSetup | undefined;
+const still = () => (untouched ??= setup(temp, { "feature.txt": "new\n" }));
+
 describe("a sync before the delivery checks", () => {
   it("merges nothing when the target has not moved", async () => {
-    const s = setup(temp, { "feature.txt": "new\n" });
+    const s = still();
     const { payload } = await syncTarget(s.ask);
     expect(payload).toMatchObject({
       outcome: "current",
@@ -106,12 +124,7 @@ describe("a sync before the delivery checks", () => {
   it("refuses, and does not fall back to delivering, when the target shares no history with the branch", async () => {
     const s = setup(temp, { "feature.txt": "new\n" });
     // The target branch was replaced by an unrelated history.
-    const other = join(temp("unrelated"), "repo");
-    git(temp("init"), "init", "-q", "-b", "main", other);
-    writeFileSync(join(other, "x.txt"), "x\n");
-    git(other, "add", ".");
-    git(other, "commit", "-q", "-m", "x");
-    git(other, "push", "-q", "--force", s.remote, "main");
+    putOn(s.remote, copyRepo(temp("unrelated"), { "x.txt": "x\n" }));
     const { payload } = await syncTarget(s.ask);
     expect(payload.outcome).toBe("refused");
     expect(payload.reason).toContain("share no history");
@@ -121,14 +134,14 @@ describe("a sync before the delivery checks", () => {
   it("says the fetch failed, and keeps no word of git's, which can quote the remote's address", async () => {
     const s = setup(temp, { "feature.txt": "new\n" });
     // Fetching from an address nobody answers fails; pushing would still go to the real remote.
-    git(s.checkout, "remote", "set-url", "--push", "origin", s.remote);
-    git(
-      s.checkout,
-      "remote",
-      "set-url",
-      "origin",
-      "http://someone:hunter2@127.0.0.1:1/demo.git?access_token=SECRET-TOKEN",
+    const config = join(s.checkout, ".git", "config");
+    const [before = "", after = ""] = readFileSync(config, "utf8").split(
+      /^\turl = .*$/m,
     );
+    const nobody =
+      "http://someone:hunter2@127.0.0.1:1/demo.git?access_token=SECRET-TOKEN";
+    const urls = `\turl = ${nobody}\n\tpushurl = ${quoted(s.remote)}`;
+    writeFileSync(config, `${before}${urls}${after}`);
     const { payload } = await syncTarget(s.ask);
     expect(payload.outcome).toBe("failed");
     expect(payload.reason).toContain(
@@ -150,7 +163,7 @@ describe("a sync before the delivery checks", () => {
   });
 
   it("fails without touching anything when the task has no single worktree", async () => {
-    const s = setup(temp, { "feature.txt": "new\n" });
+    const s = still();
     const { payload } = await syncTarget({ ...s.ask, events: [] });
     expect(payload.outcome).toBe("failed");
     expect(payload.reason).toContain("exactly one git worktree");
@@ -203,11 +216,8 @@ describe("moving the branch to a merge the log names", () => {
   it("rejects, rather than blame files, when git fails for another reason", async () => {
     const { s, to } = await synced(temp);
     // Another git process holds the worktree's index.
-    const lock = join(
-      git(s.dir, "rev-parse", "--absolute-git-dir"),
-      "index.lock",
-    );
-    writeFileSync(lock, "");
+    const own = join(s.checkout, ".git", "worktrees", basename(s.dir));
+    writeFileSync(join(own, "index.lock"), "");
     const moved = await advanceToMerge(to);
     expect(moved.blocked).toBeUndefined();
     expect(moved.failed).toContain("could not put the merge in the worktree");
@@ -257,10 +267,10 @@ describe("moving the branch to a merge the log names", () => {
   it("moves nothing beside a filter of the checkout's own configuration, and runs none", async () => {
     const { s, to } = await synced(temp);
     const marker = join(temp("marker"), "ran");
-    driver(s.dir, "filter=evil", [
-      ["filter.evil.smudge", `touch '${marker}'; cat`],
-      ["filter.evil.required", "true"],
-    ]);
+    driver(s, "filter=evil", {
+      smudge: `touch '${marker}'; cat`,
+      required: "true",
+    });
     const moved = await advanceToMerge(to);
     expect(moved.failed).toContain('declares the filter "evil"');
     expect(refOf(s.dir)).toBe(s.head);
@@ -280,7 +290,7 @@ describe("moving the branch to a merge the log names", () => {
       global,
       `[filter "theirs"]\n\tsmudge = touch '${marker}'; cat\n\tclean = cat\n`,
     );
-    driver(s.dir, "filter=theirs", []);
+    driver(s, "filter=theirs");
     const commands = {
       parent: { ...process.env, GIT_CONFIG_GLOBAL: global },
       pass: ["GIT_CONFIG_GLOBAL"],
@@ -291,17 +301,29 @@ describe("moving the branch to a merge the log names", () => {
   });
 });
 
-/** Configuration an agent could write: a driver for every path of the checkout. */
-function driver(dir: string, attribute: string, config: [string, string][]) {
-  const common = git(
-    dir,
-    "rev-parse",
-    "--path-format=absolute",
-    "--git-common-dir",
-  );
+/** A value as git writes it in a configuration file. */
+function quoted(value: string): string {
+  return `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+}
+
+/** Configuration an agent could write: a driver (`kind=name`) for every path of the checkout. */
+function driver(
+  { checkout }: SyncSetup,
+  attribute: string,
+  settings: Record<string, string> = {},
+) {
+  const common = join(checkout, ".git");
   mkdirSync(join(common, "info"), { recursive: true });
   writeFileSync(join(common, "info", "attributes"), `* ${attribute}\n`);
-  for (const [key, value] of config) git(dir, "config", key, value);
+  const lines = Object.entries(settings).map(
+    ([key, value]) => `\t${key} = ${quoted(value)}\n`,
+  );
+  if (lines.length === 0) return;
+  const [kind = "", name = ""] = attribute.split("=");
+  appendFileSync(
+    join(common, "config"),
+    `[${kind} "${name}"]\n${lines.join("")}`,
+  );
 }
 
 describe("what the sync never does", () => {
@@ -312,9 +334,7 @@ describe("what the sync never does", () => {
     const s = setup(temp, { "shared.txt": `${ours}\n` });
     moveMain(temp, s.remote, { "shared.txt": `${theirs}\n` });
     const marker = join(temp("marker"), "ran");
-    driver(s.dir, "merge=evil", [
-      ["merge.evil.driver", `touch '${marker}'; exit 0`],
-    ]);
+    driver(s, "merge=evil", { driver: `touch '${marker}'; exit 0` });
     const { payload } = await syncTarget(s.ask);
     expect(existsSync(marker)).toBe(false);
     expect(payload).toMatchObject({
@@ -324,7 +344,7 @@ describe("what the sync never does", () => {
   });
 
   it("fetches no base that is not a branch name, and writes no ref for one", async () => {
-    const s = setup(temp, { "feature.txt": "new\n" });
+    const s = still();
     const { payload } = await syncTarget({
       ...s.ask,
       base: "main:refs/heads/planted",

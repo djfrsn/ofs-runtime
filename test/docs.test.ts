@@ -95,6 +95,34 @@ describe("the documents of docs/", () => {
   });
 });
 
+/** The modules of `src/exec/events/` that a section of `docs/events.md` links to. */
+const named = (section: string) =>
+  [...section.matchAll(/\]\(\.\.\/src\/exec\/events\/([a-z]+\.ts)\)/g)].map(
+    ([, module]) => module,
+  );
+
+/** So that two changes that add an event to different areas write in different places. */
+describe("docs/events.md", () => {
+  const EVENTS = new URL("../src/exec/events/", import.meta.url);
+  const sections = (documents.get("events.md") ?? "").split(/^#{2,4} /m);
+
+  it("describes each event of an area in a section that names the area's module, and no other", () => {
+    for (const module of readdirSync(EVENTS)) {
+      const own = sections.filter((section) => named(section).includes(module));
+      expect(own.map(named), module).toEqual(own.map(() => [module]));
+      const text = readFileSync(new URL(module, EVENTS), "utf8");
+      // The keys of the module's map; `error` has no dot, so its key has no quotes.
+      const [, map = ""] = /PayloadMap \{\n(.*?)^\}/ms.exec(text) ?? [];
+      const types = [...map.matchAll(/^ {2}"?([a-z_.]+)"?: /gm)];
+      expect(types.length, module).toBeGreaterThan(0);
+      const missing = types
+        .map(([, type]) => type)
+        .filter((type) => !own.join("").includes(`\n| \`${type}\` | `));
+      expect(missing, `${module}, in its section`).toEqual([]);
+    }
+  });
+});
+
 /** The documents a reader is sent through, outside `docs/decisions/`, whose rows are read in `docs/`. */
 describe("a link to a file of the repository", () => {
   const ROOT = new URL("../", import.meta.url);

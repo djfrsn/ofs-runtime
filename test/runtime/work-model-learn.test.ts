@@ -135,9 +135,15 @@ describe("the learned weight, every sequence of runs", () => {
     for (const length of [0, 3, 5])
       for (const declared of [0, ...DECLARED]) {
         for (const runs of sequences(unmeasured, length))
-          holds(chargedWeight(declared, runs, "learn") === declared, runs);
+          holds(
+            Object.is(chargedWeight(declared, runs, "learn"), declared),
+            runs,
+          );
         for (const runs of sequences(PLAIN, length))
-          holds(chargedWeight(declared, runs, "declared") === declared, runs);
+          holds(
+            Object.is(chargedWeight(declared, runs, "declared"), declared),
+            runs,
+          );
       }
     expect(wrong).toEqual([]);
   });
@@ -145,7 +151,7 @@ describe("the learned weight, every sequence of runs", () => {
   it("leaves weight 0 and the whole pool as they were declared", () => {
     const { holds, wrong } = holding();
     for (const runs of sequences(PLAIN, 4)) {
-      holds(chargedWeight(0, runs, "learn") === 0, 0, runs);
+      holds(Object.is(chargedWeight(0, runs, "learn"), 0), 0, runs);
       holds(chargedWeight("all", runs, "learn") === "all", "all", runs);
     }
     expect(wrong).toEqual([]);

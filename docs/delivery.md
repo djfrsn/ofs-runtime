@@ -253,7 +253,9 @@ declares for it and whether that source answers, and prints no token
   remote are held to this, the one git fetches from and the one it pushes to
   (`remote.<name>.pushurl`, `url.<base>.pushInsteadOf`), and a remote that fetches from a forge
   and pushes to a path, or the reverse, is refused: an agent can write the checkout's git
-  configuration. `gh` is given the repository outright (`--repo host/owner/name`) for the same
+  configuration. So is a remote whose address holds a line break, or
+  whose name holds a tab (D-delivery-tests-1). Of several addresses to push to, only the first is
+  looked at. `gh` is given the repository outright (`--repo host/owner/name`) for the same
   reason (decision 299).
 - **Never forced.** A push the remote refuses as not fast-forward fails the stage's attempt with a
   message that says the remote moved and names the branch. Take the remote's commits into the
@@ -1153,9 +1155,10 @@ review instead and wait for both (D-early-checks-1). Like the landing this is no
 runtime: it is three stages of [`factory/`](../factory/factory.yaml) and the script
 [`factory/land/early.mjs`](../factory/land/early.mjs), and a factory without them is as before.
 
-**The option** is one line of `factory/factory.yaml`, the stage `implement` goes to:
+**The option** is the last edge of `implement` in `factory/factory.yaml`, and the last edge of `mended`
+for a task that [mends a budget](guarantees.md#this-repositorys-own-factory):
 
-| `to:` of `implement` | Value | What happens |
+| The stage it names | Value | What happens |
 | --- | --- | --- |
 | `review` | off, the default of the option | Nothing is pushed and no pull request is opened before the delivery. The three stages are never entered |
 | `early_checks` | wait | The checks start before the review, and the task waits for the review and the checks. This repository's own factory is set to this, because its runners cost nothing |

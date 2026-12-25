@@ -2,7 +2,8 @@
 import type { PageBench } from "../bench.ts";
 import { IMPROVEMENT_STATES } from "./seed.ts";
 import { ACTING_STATES } from "./seed-acting.ts";
+import { PLUGIN_STATES } from "./seed-plugins.ts";
 
 export const BENCH: PageBench = new Map(
-  Object.entries({ ...IMPROVEMENT_STATES, ...ACTING_STATES }),
+  Object.entries({ ...IMPROVEMENT_STATES, ...ACTING_STATES, ...PLUGIN_STATES }),
 );

@@ -84,8 +84,7 @@ export interface RecordFilter {
  * kept once for each task it is of, and once when it is of none; a measure once for each task.
  */
 function placeOf(record: PluginRecord) {
-  if (record.record === "observation")
-    return { id: record.id, task: record.task };
+  if ("id" in record) return { id: record.id, task: record.task };
   if (record.record === "measure")
     return { id: `${record.measure} ${record.task}`, task: record.task };
   const { view, task } = record;

@@ -16,8 +16,8 @@ import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import { git, makeDeliveryRepos, mapRoles } from "../helpers/delivery.js";
 import { createsPr, editsPr, noPrThen } from "../helpers/fake-gh.js";
-import { commitAgain, refOf } from "../helpers/repo-again.js";
-import { otherClone, pushAgain } from "../helpers/other-clone.js";
+import { commitAgain, putOn, refOf } from "../helpers/repo-again.js";
+import { copyCheckout } from "../helpers/repo-template.js";
 import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import { commitAt, mainIs, redAgain } from "../factory/mend-forge.js";
 import {
@@ -194,10 +194,10 @@ process.exit(existsSync("needs.txt") && !existsSync("broken.txt") ? 1 : 0);`,
  * main's newest. The machine's checkout has not fetched them.
  */
 function breakMain(remote: string, buried: boolean, file: string) {
-  const other = otherClone(() => temp("other"), remote, SEED);
+  const other = copyCheckout(join(temp("other"), "work"), SEED, remote);
   const push = (path: string, text: string, message: string) => {
     commitAgain(other, { [path]: text }, message);
-    return pushAgain(remote, other);
+    return putOn(remote, other);
   };
   const red = push(file, "x\n", "Greet louder");
   return { red, tip: buried ? push("other.txt", "o\n", "Add a file") : red };

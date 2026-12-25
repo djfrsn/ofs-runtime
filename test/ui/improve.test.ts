@@ -3,9 +3,16 @@
  * one factory with its candidates, its proposals with their state, one proposal in full, and that
  * both routes answer only GET on their own loopback Host and survive a record they cannot read.
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { extensionStoreFile } from "../../src/plugins/extension-store.js";
 import { MARKUP_SCRIPT } from "../../src/ui/fixture/make-fixture-home.js";
 import type {
   ImproveProposalResponse,
@@ -167,6 +174,33 @@ describe("GET /api/improve", () => {
     expect(
       (await http(port, "/api/improve?factory=nope-00000000")).status,
     ).toBe(404);
+  });
+});
+
+describe("GET /api/improve, when the signals of plugins cannot be read", () => {
+  it("still answers the log's, and says why the plugins' are left out", async () => {
+    const file = extensionStoreFile(docsId(), {
+      OFS_HOME: fixture.manifest.home,
+    });
+    const parts = ["", "-wal", "-shm"]
+      .map((end) => `${file}${end}`)
+      .filter((part) => existsSync(part));
+    for (const part of parts) renameSync(part, `${part}.aside`);
+    writeFileSync(file, "no database".repeat(1000));
+    try {
+      const r = await report(`?factory=${docsId()}`);
+      expect(r.signals).toBe(8);
+      expect(r.pluginProblem).toMatch(
+        /^the signals of plugins cannot be read, so none is counted: ./,
+      );
+      expect(r.pluginProblem).not.toContain(fixture.dir);
+    } finally {
+      rmSync(file);
+      for (const part of parts) renameSync(`${part}.aside`, part);
+    }
+    expect(
+      (await report(`?factory=${docsId()}`)).pluginProblem,
+    ).toBeUndefined();
   });
 });
 

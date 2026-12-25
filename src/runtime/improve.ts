@@ -69,6 +69,22 @@ function pick(
   return `every candidate already has an open proposal (see: ofs improve list); name one with --pattern to propose again`;
 }
 
+/** Says what there is to choose from, and what was left out of it. */
+function sayCandidates(
+  report: FactoryImproveReport,
+  say: (line: string) => void,
+): void {
+  if (report.pluginProblem !== undefined) say(`note: ${report.pluginProblem}`);
+  const candidates = report.patterns.filter((p) => p.candidate);
+  if (candidates.length > 0) say(`candidates of ${report.factory.name}:`);
+  for (const c of candidates) {
+    const open = report.openProposals[c.id];
+    say(
+      `  ${c.id}  ${c.count} signals, ${c.taskCount} tasks  ${c.label}${open ? `  (open proposal ${open.join(", ")})` : ""}`,
+    );
+  }
+}
+
 /** Chooses a candidate and runs one proposal session. Spends the allowance: call it for a person only. */
 export async function runImprove(
   runtime: Runtime,
@@ -93,17 +109,9 @@ export async function runImprove(
   const read = await runtime.source(entry, undefined, { withState: false });
   request.root = read.root;
   const report = await improveReport(runtime, entry, runtime.env, request);
+  // Before the choice, which may refuse a pattern that is missing because signals were left out.
+  if (options.onProgress) sayCandidates(report, options.onProgress);
   const chosen = pick(report, options.pattern);
-  const candidates = report.patterns.filter((p) => p.candidate);
-  if (options.onProgress && candidates.length > 0) {
-    options.onProgress(`candidates of ${entry.name}:`);
-    for (const c of candidates) {
-      const open = report.openProposals[c.id];
-      options.onProgress(
-        `  ${c.id}  ${c.count} signals, ${c.taskCount} tasks  ${c.label}${open ? `  (open proposal ${open.join(", ")})` : ""}`,
-      );
-    }
-  }
   if (typeof chosen === "string")
     return { kind: "none", report, reason: chosen };
 

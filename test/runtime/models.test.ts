@@ -99,9 +99,25 @@ function home(stateDir: string): string {
   return dir;
 }
 
+let shared: string | undefined;
+
+/** The home of the tests that look at what the command says: it reads a home and changes nothing in it. */
+function sharedHome(): string {
+  shared ??= home(temp("state"));
+  return shared;
+}
+
+let listing: ReturnType<typeof cli> | undefined;
+
+/** `ofs models mock`, run once for the tests that each read a part of what it prints. */
+function listed(): ReturnType<typeof cli> {
+  listing ??= cli(["models", "mock"], { home: sharedHome() });
+  return listing;
+}
+
 describe.concurrent("ofs models", () => {
   it("lists the models the agent reports, marking the default", async () => {
-    const run = await cli(["models", "mock"], { home: home(temp("state")) });
+    const run = await listed();
     expect(run.err).toBe("");
     expect(run.code).toBe(0);
     expect(run.out).toContain("adapter mock: 2 models (option `model`)");
@@ -112,7 +128,7 @@ describe.concurrent("ofs models", () => {
 
   // So a person can see which levels a role's `reasoningLevel` and `ofs run --effort` may name.
   it("lists the reasoning levels the agent offers for that session", async () => {
-    const run = await cli(["models", "mock"], { home: home(temp("state")) });
+    const run = await listed();
     expect(run.code, run.err).toBe(0);
     expect(run.out).toContain(
       "reasoning levels (option `effort`, for model mock-small): low, high; now low",
@@ -122,7 +138,7 @@ describe.concurrent("ofs models", () => {
 
   it("says so when the agent offers no reasoning level option", async () => {
     const run = await cli(["models", "mock-no-levels"], {
-      home: home(temp("state")),
+      home: sharedHome(),
     });
     expect(run.code, run.err).toBe(0);
     expect(run.out).toContain("it reports no reasoning level option");
@@ -130,7 +146,7 @@ describe.concurrent("ofs models", () => {
 
   it("prints them as JSON with --json", async () => {
     const run = await cli(["models", "mock", "--json"], {
-      home: home(temp("state")),
+      home: sharedHome(),
     });
     expect(run.code).toBe(0);
     expect(JSON.parse(run.out)).toEqual({
@@ -175,7 +191,7 @@ describe.concurrent("ofs models", () => {
 
   it("says so and exits 0 when the agent reports no model list", async () => {
     const run = await cli(["models", "mock-no-models"], {
-      home: home(temp("state")),
+      home: sharedHome(),
     });
     expect(run.code).toBe(0);
     expect(run.out).toContain(
@@ -188,7 +204,7 @@ describe.concurrent("ofs models", () => {
 
   it("reports an agent that exits early", async () => {
     const run = await cli(["models", "mock-exits"], {
-      home: home(temp("state")),
+      home: sharedHome(),
     });
     expect(run.code).toBe(1);
     expect(run.err).toContain("Agent `mock-exits` stopped (exit code 7)");
@@ -196,7 +212,7 @@ describe.concurrent("ofs models", () => {
 
   it("reports an agent that is not signed in and says who signs in", async () => {
     const run = await cli(["models", "mock-signed-out"], {
-      home: home(temp("state")),
+      home: sharedHome(),
     });
     expect(run.code).toBe(1);
     expect(run.err).toContain("Agent `mock-signed-out` is not signed in.");
@@ -205,7 +221,7 @@ describe.concurrent("ofs models", () => {
 
   it("reports an agent that is not installed, naming what to do", async () => {
     const run = await cli(["models", "mock-missing"], {
-      home: home(temp("state")),
+      home: sharedHome(),
     });
     expect(run.code).toBe(1);
     expect(run.err).toContain(
@@ -215,7 +231,7 @@ describe.concurrent("ofs models", () => {
   });
 
   it("rejects an unknown adapter with the list of known ones", async () => {
-    const run = await cli(["models", "nope"], { home: home(temp("state")) });
+    const run = await cli(["models", "nope"], { home: sharedHome() });
     expect(run.code).toBe(2);
     expect(run.err).toContain("no adapter `nope`");
     expect(run.err).toContain("claude-code");
@@ -230,7 +246,7 @@ describe.concurrent("ofs models --model", () => {
   // from the session's first answer (before the model was selected) would fail here.
   it("selects the model first, so the levels are the ones that model offers", async () => {
     const run = await cli(["models", "mock", "--model", "mock-large"], {
-      home: home(temp("state")),
+      home: sharedHome(),
     });
     expect(run.code, run.err).toBe(0);
     // The marker says this model was selected for the inspection, not that the agent prefers it.
@@ -245,7 +261,7 @@ describe.concurrent("ofs models --model", () => {
   it("reports the selected model as selected, never as the agent's default, with --json", async () => {
     const run = await cli(
       ["models", "mock", "--model", "mock-large", "--json"],
-      { home: home(temp("state")) },
+      { home: sharedHome() },
     );
     expect(run.code, run.err).toBe(0);
     expect(JSON.parse(run.out)).toEqual({
@@ -271,7 +287,7 @@ describe.concurrent("ofs models --model", () => {
   });
 
   it("leaves the session on the agent's own model without it, and says so", async () => {
-    const run = await cli(["models", "mock"], { home: home(temp("state")) });
+    const run = await listed();
     expect(run.code, run.err).toBe(0);
     expect(run.out).toContain("mock-small  Mock Small  (default)");
     expect(run.out).toContain("for model mock-small): low, high;");
@@ -286,7 +302,7 @@ describe.concurrent("ofs models --model, the way the adapter selects one", () =>
   // levels read after that answer would be another model's, so the command fails as a turn does.
   it("refuses an agent that answers the request without switching", async () => {
     const run = await cli(["models", "mock-sticky", "--model", "mock-large"], {
-      home: home(temp("state")),
+      home: sharedHome(),
     });
     expect(run.code).toBe(1);
     expect(run.err).toContain(
@@ -303,7 +319,7 @@ describe.concurrent("ofs models --model, the way the adapter selects one", () =>
   it("names the id it passed, not a model, when nothing confirms one", async () => {
     const run = await cli(
       ["models", "mock-env-model", "--model", "mock-large"],
-      { home: home(temp("state")) },
+      { home: sharedHome() },
     );
     expect(run.code, run.err).toBe(0);
     expect(run.out).toContain("it takes the model from MOCK_MODEL");
@@ -312,7 +328,7 @@ describe.concurrent("ofs models --model, the way the adapter selects one", () =>
     );
     const asJson = await cli(
       ["models", "mock-env-model", "--model", "mock-large", "--json"],
-      { home: home(temp("state")) },
+      { home: sharedHome() },
     );
     const record = parseJson(
       z.looseObject({
@@ -334,7 +350,7 @@ describe.concurrent("ofs models --model, the way the adapter selects one", () =>
   it("does not call an id the agent could not use the session's model", async () => {
     const run = await cli(
       ["models", "mock-env-model", "--model", "mock-hoge"],
-      { home: home(temp("state")) },
+      { home: sharedHome() },
     );
     expect(run.code, run.err).toBe(0);
     expect(run.out).toContain("the requested mock-hoge");
@@ -349,14 +365,14 @@ describe.concurrent("ofs models --model, the way the adapter selects one", () =>
   // the id that was requested.
   it("labels the levels with the model a picker reports even when it lists no choices", async () => {
     const run = await cli(["models", "mock-one-model"], {
-      home: home(temp("state")),
+      home: sharedHome(),
     });
     expect(run.code, run.err).toBe(0);
     // Not `the agent's own`: the option carries the name, with nothing to choose from.
     expect(run.out).toContain("for model mock-small): low, high;");
     expect(run.out).not.toContain("the agent's own");
     const asJson = await cli(["models", "mock-one-model", "--json"], {
-      home: home(temp("state")),
+      home: sharedHome(),
     });
     expect(
       parseJson(z.looseObject({ default: z.string() }), asJson.out).default,
@@ -369,7 +385,7 @@ describe.concurrent("ofs models --model, the way the adapter selects one", () =>
     const run = await cli(
       ["models", "mock-env-bare", "--model", "mock-large"],
       {
-        home: home(temp("state")),
+        home: sharedHome(),
       },
     );
     expect(run.code, run.err).toBe(0);
@@ -387,7 +403,7 @@ describe.concurrent("ofs models --model, the id asked for and the model reported
   // `sonnet`, so the levels are `sonnet`'s and the request is still named beside it.
   it("reports the name the agent gives the model it was passed", async () => {
     const run = await cli(["models", "mock", "--model", "mock-large-alias"], {
-      home: home(temp("state")),
+      home: sharedHome(),
     });
     expect(run.code, run.err).toBe(0);
     // The agent reports `mock-large` for the alias, and the levels are that model's.
@@ -397,7 +413,7 @@ describe.concurrent("ofs models --model, the id asked for and the model reported
     );
     const asJson = await cli(
       ["models", "mock", "--model", "mock-large-alias", "--json"],
-      { home: home(temp("state")) },
+      { home: sharedHome() },
     );
     const record = parseJson(
       z.looseObject({
@@ -419,7 +435,7 @@ describe.concurrent("ofs models --model, the id asked for and the model reported
   it("takes an id the environment had already put the session on, under the agent's own name", async () => {
     const run = await cli(
       ["models", "mock-env-option", "--model", "mock-large-alias"],
-      { home: home(temp("state")) },
+      { home: sharedHome() },
     );
     expect(run.err).toBe("");
     expect(run.code).toBe(0);
@@ -432,7 +448,7 @@ describe.concurrent("ofs models --model, the id asked for and the model reported
   it("refuses an id the picker will not take, though the variable carried it", async () => {
     const run = await cli(
       ["models", "mock-env-option", "--model", "mock-hoge"],
-      { home: home(temp("state")) },
+      { home: sharedHome() },
     );
     expect(run.code).toBe(1);
     expect(run.err).toContain("rejected model `mock-hoge`");
@@ -447,7 +463,7 @@ describe.concurrent("ofs models --model, the id asked for and the model reported
   it("refuses when the agent keeps its own model, variable or not", async () => {
     const run = await cli(
       ["models", "mock-sticky-env", "--model", "mock-large"],
-      { home: home(temp("state")) },
+      { home: sharedHome() },
     );
     expect(run.code).toBe(1);
     expect(run.err).toContain(
@@ -459,7 +475,7 @@ describe.concurrent("ofs models --model, the id asked for and the model reported
   it("refuses when the agent offers no model option to select one with", async () => {
     const run = await cli(
       ["models", "mock-no-models", "--model", "mock-large"],
-      { home: home(temp("state")) },
+      { home: sharedHome() },
     );
     expect(run.code).toBe(1);
     expect(run.err).toContain(
@@ -469,7 +485,7 @@ describe.concurrent("ofs models --model, the id asked for and the model reported
 
   it("reports a model the agent does not offer, listing the ids it does", async () => {
     const run = await cli(["models", "mock", "--model", "mock-huge"], {
-      home: home(temp("state")),
+      home: sharedHome(),
     });
     expect(run.code).toBe(1);
     expect(run.err).toContain("rejected model `mock-huge`");

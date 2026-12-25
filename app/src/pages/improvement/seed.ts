@@ -27,7 +27,7 @@ const DAY = 24 * HOUR;
 const LONG =
   "storefront-checkout-and-payments-for-every-region-and-every-currency-with-a-name-that-does-not-fit";
 
-function pattern(
+export function pattern(
   id: string,
   label: string,
   other: Partial<ImprovePatternView> = {},
@@ -50,7 +50,7 @@ function pattern(
   };
 }
 
-function row(
+export function row(
   id: string,
   other: Partial<ImproveProposalRowView> = {},
 ): ImproveProposalRowView {

@@ -7,6 +7,7 @@ import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { taskWorkspacePath } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
+import { readRef, type RefAnswer } from "../registry/git-files.js";
 import type { LockAsk } from "../registry/git-lock-types.js";
 import {
   revParse,
@@ -76,17 +77,27 @@ export async function advanceToMerge(
     branch: repo.branch,
     signal: ask.signal,
   };
-  const head = await revParse(git, "HEAD");
-  const on = await git(["symbolic-ref", "--quiet", "HEAD"]);
-  if (on.code === 0)
-    return on.stdout.trim() === move.ref && head === move.from
-      ? begin(git, dir, move)
-      : {};
+  const { id: head, target: on } =
+    readRef(dir, "HEAD") ?? (await askedHead(git));
+  if (on !== undefined)
+    return on === move.ref && head === move.from ? begin(git, dir, move) : {};
   // HEAD is detached: only the state a stopped move left is taken up again.
   if (head !== move.to) return {};
-  const branchAt = await revParse(git, move.ref);
+  const branchAt = (
+    readRef(dir, move.ref) ?? { id: await revParse(git, move.ref) }
+  ).id;
   if (branchAt === move.from) return finish(git, move);
   return branchAt === move.to ? attach(git, move) : {};
+}
+
+/** What `HEAD` names, asked of git where its files do not say (`git-files.ts`). */
+async function askedHead(git: Git): Promise<RefAnswer> {
+  const id = await revParse(git, "HEAD");
+  const on = await git(["symbolic-ref", "--quiet", "HEAD"]);
+  const answer: RefAnswer = {};
+  if (id !== undefined) answer.id = id;
+  if (on.code === 0) answer.target = on.stdout.trim();
+  return answer;
 }
 
 /** `git` that goes on once a lock it met is free, after the locks there are now were. */

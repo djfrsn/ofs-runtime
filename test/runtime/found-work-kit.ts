@@ -5,7 +5,6 @@
  * merge moves it: by changing the ref of the checkout.
  */
 import {
-  cpSync,
   existsSync,
   mkdtempSync,
   readFileSync,
@@ -14,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, expect } from "vitest";
+import { afterAll, expect, onTestFinished } from "vitest";
 import { z } from "zod";
 import { reply } from "../../src/exec/fake-agent.js";
 import { updateConfig } from "../../src/registry/config.js";
@@ -36,18 +35,10 @@ import {
   useTemp,
   writeFactory,
 } from "./helpers.js";
+import { keptStart } from "./kept-start.js";
 
 /** The bound of a poll, past every test's own limit (vitest.config.ts), which is what ends one. */
 export const PATIENT = 200_000;
-
-/** The folders of `failedTask` that a test has now. Registered first, so it runs last. */
-let inUse: readonly string[] = [];
-const removeInUse = () => {
-  for (const dir of inUse)
-    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
-  inUse = [];
-};
-afterEach(removeInUse);
 
 export const temp = useTemp();
 /** Where the launches are counted: it outlives the tests, as the counter does. */
@@ -115,53 +106,20 @@ interface Made {
   checkout: string;
   factoryId: string;
   taskId: string;
-  folders: string[];
 }
 
-/** The first failed task of this file that no test had changed anything for, and its copy. */
-let kept: { made: Made; copies: string } | undefined;
-
-/**
- * A failed task of a factory with one repository; its branch has no commit of its own yet. The
- * runner fetches nothing until the test sets an interval. The task is run once for a file; each later
- * test gets its folders back, at the same paths, as they were when the task had failed.
- */
-export async function failedTask(before?: Before): Promise<Failed> {
-  if (before !== undefined) return failedOf(await makeFailed(before));
-  if (kept === undefined) {
-    const made = await makeFailed({});
-    const copies = join(logs, "failed-task");
-    made.folders.forEach((dir, at) => copy(dir, join(copies, String(at))));
-    kept = { made, copies };
-    return failedOf(made);
-  }
-  const { made, copies } = kept;
-  // A second one in the same test is another task.
-  if (made.folders.some((dir) => existsSync(dir)))
-    return failedOf(await makeFailed({}));
-  inUse = made.folders;
-  made.folders.forEach((dir, at) => copy(join(copies, String(at)), dir));
-  return failedOf(made);
-}
-
-/** A whole folder, with the times of its files, which git keeps too. */
-const copy = (from: string, to: string): void =>
-  cpSync(from, to, {
-    recursive: true,
-    preserveTimestamps: true,
-    verbatimSymlinks: true,
-  });
-
-async function makeFailed(before: Before): Promise<Made> {
-  const home = temp("home");
+async function makeFailed(
+  folder: (prefix: string) => string,
+  before: Before,
+): Promise<Made> {
+  const home = folder("home");
   const env = personEnv({ OFS_HOME: home });
-  const repo = temp("repo");
   const checkout = makeRepo(
-    join(repo, "app"),
+    join(folder("repo"), "app"),
     "git@github.com:acme-test/app.git",
   );
   before.checkout?.(checkout);
-  const factory = writeFactory(temp("factory"), {
+  const factory = writeFactory(folder("factory"), {
     name: "found-factory",
     repositories: [{ owner: "acme-test", name: "app" }],
   });
@@ -185,8 +143,27 @@ async function makeFailed(before: Before): Promise<Made> {
     checkout,
     factoryId: registered.factory.id,
     taskId: taskIdFrom(ran.out),
-    folders: [home, repo, factory],
   };
+}
+
+const START = keptStart(useTemp("file"), (within) => makeFailed(within, {}));
+/** Whether the test that runs has the kept start. */
+let taken = false;
+
+/**
+ * A failed task of a factory with one repository; its branch has no commit of its own yet. The
+ * runner fetches nothing until the test sets an interval. The task is run once for a file, and each
+ * test takes it up from there; one with a change `before` it, and a second one in the same test, are
+ * run anew.
+ */
+export async function failedTask(before?: Before): Promise<Failed> {
+  if (before !== undefined || taken)
+    return failedOf(await makeFailed(temp, before ?? {}));
+  taken = true;
+  onTestFinished(() => {
+    taken = false;
+  });
+  return failedOf(await START(onTestFinished));
 }
 
 /** What a test does with a failed task. */

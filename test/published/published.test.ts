@@ -5,9 +5,9 @@
  * `gh` are scripted, and nothing reaches the network.
  */
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import {
@@ -15,7 +15,11 @@ import {
   publishedEventSchema,
 } from "../../src/published/events.js";
 import { CursorError, readPublished } from "../../src/published/read.js";
-import { readConfig, updateConfig } from "../../src/registry/config.js";
+import {
+  readConfig,
+  updateConfig,
+  type RegisteredFactory,
+} from "../../src/registry/config.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
 import {
   makeDeliveryRepos,
@@ -31,10 +35,11 @@ import {
   present,
   taskIdFrom,
   useTemp,
+  type CliRun,
 } from "../runtime/helpers.js";
 import { FIXTURE_HOOK_MS, makeFixture } from "../ui/helpers.js";
 
-const temp = useTemp();
+const temp = useTemp("file");
 const { entry } = useBuiltCli("bundle", 180_000);
 const FACTORY = "published-events";
 const PR_URL = "https://github.com/example/demo-app/pull/11";
@@ -80,7 +85,6 @@ function writeGatedFactory(): string {
   const file = join(dir, "factory.yaml");
   const text = readFileSync(file, "utf8");
   const verify = "    verify:\n      worker: foreman\n";
-  expect(text).toContain(verify);
   writeFileSync(
     file,
     text.replace(
@@ -97,18 +101,52 @@ function writeGatedFactory(): string {
   return dir;
 }
 
-/** A home with the factory registered and one task waiting at the gate after its first delivery. */
-async function atFirstGate() {
+/** A command the setup ran, and what came of it. */
+interface Step {
+  command: string;
+  ran: CliRun;
+}
+
+/** What a test reads of a home: its published events, the command, and how it was made. */
+interface Home {
+  home: string;
+  env: { OFS_HOME: string };
+  factory: RegisteredFactory;
+  taskId: string;
+  db: string;
+  /** Every command that made the home as it is, in order. */
+  steps: readonly Step[];
+  run: (...args: string[]) => Promise<CliRun>;
+  read: (options?: {
+    after?: string;
+    types?: string[];
+    limit?: number;
+  }) => ReturnType<typeof readPublished>;
+}
+
+/**
+ * The story of one task, told once for the tests that read it: a home with the factory registered
+ * and one task that is delivered, waits at the gate, is approved by a delegate, is delivered
+ * again, is approved again and ends. `waiting` is a copy of the home as it was at the first gate;
+ * `before` and `nothing` were read there, from the home that then went on.
+ */
+async function tellStory() {
   const home = temp("home");
   const dir = writeGatedFactory();
   const { checkout } = makeDeliveryRepos(temp("remote"), temp("checkout"), {
     "README.md": "# demo app\n",
   });
-  const registered = await cli(
-    ["register", dir, "--checkout", `example/demo-app=${checkout}`],
-    { home },
+  const steps: Step[] = [];
+  const step = async (command: string, ran: Promise<CliRun>) => {
+    steps.push({ command, ran: await ran });
+    return await ran;
+  };
+  await step(
+    "register",
+    cli(["register", dir, "--checkout", `example/demo-app=${checkout}`], {
+      home,
+    }),
   );
-  expect(registered.code, registered.out + registered.err).toBe(0);
   const gh = setupGh(temp("gh"), home, [
     ...noPrThen(11, PR_URL),
     createsPr(PR_URL),
@@ -119,50 +157,81 @@ async function atFirstGate() {
       "foreman-bot": { gates: [{ factory: FACTORY, gate: "accept" }] },
     };
   });
-  const env = { OFS_HOME: home };
-  const factory = present(readConfig(env).factories[0], "the factory");
   const { factory: driverFactory } = fakeDrivers(RULES);
-  const run = (...args: string[]) =>
-    cli(args, { home, cwd: checkout, driverFactory, env: gh.env });
-  const started = await run(
+  const runIn =
+    (at: string) =>
+    (...args: string[]) =>
+      cli(args, { home: at, cwd: checkout, driverFactory, env: gh.env });
+  const run = runIn(home);
+  const started = await step(
     "run",
-    `${PRIVATE} of the request`,
-    "--ticket=ABC-1",
-    "--name=Greeting",
+    run(
+      "run",
+      `${PRIVATE} of the request`,
+      "--ticket=ABC-1",
+      "--name=Greeting",
+    ),
   );
-  expect(started.code, started.err).toBe(0);
-  const approve = async (from: { out: string }) => {
-    const answered = await run(
+  const approve = (from: CliRun) =>
+    step(
       "answer",
-      gateIdFrom(from.out),
-      "approve",
-      "--as=foreman-bot",
-      `--text=${PRIVATE} of the answer`,
+      run(
+        "answer",
+        gateIdFrom(from.out),
+        "approve",
+        "--as=foreman-bot",
+        `--text=${PRIVATE} of the answer`,
+      ),
     );
-    expect(answered.code, answered.out + answered.err).toBe(0);
-    return answered;
+  const factory = present(readConfig({ OFS_HOME: home }).factories[0], "one");
+  const opened = (at: string): Home => {
+    const env = { OFS_HOME: at };
+    return {
+      home: at,
+      env,
+      factory,
+      taskId: taskIdFrom(started.out),
+      db: join(at, "factories", factory.id, "state.db"),
+      steps: [...steps],
+      run: runIn(at),
+      read: (options = {}) =>
+        readPublished(factory, { limit: 100, env, ...options }),
+    };
   };
-  return {
-    home,
-    env,
-    factory,
-    run,
-    approve,
-    started,
-    taskId: taskIdFrom(started.out),
-    db: join(home, "factories", factory.id, "state.db"),
-    read: (
-      options: { after?: string; types?: string[]; limit?: number } = {},
-    ) => readPublished(factory, { limit: 100, env, ...options }),
-  };
+
+  const copy = temp("home");
+  cpSync(home, copy, { recursive: true });
+  const waiting = opened(copy);
+  const before = opened(home).read();
+  const cursor = present(before.at(-1), "the last entry").cursor;
+  const nothing = opened(home).read({ after: cursor });
+  // Gone on to its end: the second delivery, the second answer, completed.
+  await approve(await approve(started));
+  return { ended: opened(home), waiting, before, cursor, nothing };
 }
 
-type Home = Awaited<ReturnType<typeof atFirstGate>>;
+let story: Awaited<ReturnType<typeof tellStory>>;
 
-/** The task gone on to its end: the second delivery, the second answer, completed. */
-async function finish(home: Home): Promise<void> {
-  const last = await home.approve(await home.approve(home.started));
-  expect(last.out).toContain("completed");
+/** Holds that the factory has its gate and that each command which made the home succeeded. */
+function madeWell({ factory, steps }: Home): void {
+  const yaml = readFileSync(join(factory.path, "factory.yaml"), "utf8");
+  expect(yaml).toContain("        accept:\n");
+  for (const { command, ran } of steps)
+    expect(ran.code, `${command}: ${ran.out}${ran.err}`).toBe(0);
+}
+
+/** The home whose task went on to its end. */
+function endedHome(): Home {
+  const { ended } = story;
+  madeWell(ended);
+  expect(ended.steps.at(-1)?.ran.out).toContain("completed");
+  return ended;
+}
+
+/** The home whose task waits at the gate after its first delivery. */
+function waitingHome(): Home {
+  madeWell(story.waiting);
+  return story.waiting;
 }
 
 const EVERY = ["factory", "id", "task", "time", "type", "version"];
@@ -189,9 +258,12 @@ const linesOf = (out: string) =>
     .map((text) => parseJson(Line, text));
 
 describe("one task, created, delivered twice, its gate answered by a delegate, ended", () => {
-  it("is published in log order, in this form, with nothing private", async () => {
-    const home = await atFirstGate();
-    await finish(home);
+  beforeAll(async () => {
+    story = await tellStory();
+  });
+
+  it("is published in log order, in this form, with nothing private", () => {
+    const home = endedHome();
     const events = home.read().map((e) => e.event);
 
     for (const event of events) {
@@ -219,17 +291,16 @@ describe("one task, created, delivered twice, its gate answered by a delegate, e
     expect(JSON.parse(stable)).toMatchSnapshot();
   });
 
-  it("goes on from a cursor, with events appended since and in another process", async () => {
-    const home = await atFirstGate();
-    const before = home.read();
+  it("goes on from a cursor, with events appended since and in another process", () => {
+    const home = endedHome();
+    // Both read while the task waited at its first gate, before the rest of its events were.
+    const { before, cursor, nothing } = story;
     expect(before.map((e) => e.event.type)).toEqual([
       "task.created",
       "task.delivered",
     ]);
-    const cursor = present(before.at(-1), "the last entry").cursor;
-    expect(home.read({ after: cursor })).toEqual([]);
+    expect(nothing).toEqual([]);
 
-    await finish(home);
     const all = home.read();
     const since = home.read({ after: cursor });
     expect(since.map((e) => e.event.type)).toEqual([
@@ -277,9 +348,8 @@ describe("one task, created, delivered twice, its gate answered by a delegate, e
     expect(readFileSync(home.db).equals(bytes)).toBe(true);
   });
 
-  it("is filtered by type, with the same events and cursors", async () => {
-    const home = await atFirstGate();
-    await finish(home);
+  it("is filtered by type, with the same events and cursors", () => {
+    const home = endedHome();
     const types = ["task.delivered", "task.ended"];
     expect(home.read({ types })).toEqual(
       home.read().filter((e) => types.includes(e.event.type)),
@@ -298,7 +368,7 @@ describe("one task, created, delivered twice, its gate answered by a delegate, e
   });
 
   it("is printed by the command, which refuses what it cannot take", async () => {
-    const home = await atFirstGate();
+    const home = waitingHome();
     const published = (...args: string[]) =>
       home.run("events", "published", "--factory", FACTORY, ...args);
     const all = home.read();

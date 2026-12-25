@@ -67,7 +67,16 @@ class SchemaRegistry {
   readonly overrides: MessageOverrides = new Map();
 
   constructor() {
-    this.ajv = new Ajv2020({ allErrors: true, strict: false, verbose: true });
+    // Compiled in every process that loads a factory, so without what only costs time there: these
+    // are the package's own files, held to the meta-schema by `test/load/schemas.test.ts`, and the
+    // code of a validator that runs a few times gains nothing from being optimized.
+    this.ajv = new Ajv2020({
+      allErrors: true,
+      strict: false,
+      verbose: true,
+      validateSchema: false,
+      code: { optimize: false },
+    });
     const loaded: Record<string, JsonObject> = {};
     for (const name of OFS_SCHEMA_FILES) {
       const schema = readSchema(`ofs-0.2.0/${name}.schema.json`);
@@ -217,14 +226,25 @@ export function validateXOfs(
   );
 }
 
+/** Holds a factory's own schemas to the meta-schema, which is compiled once: most of a check's cost. */
+let metaSchema: Ajv2020 | undefined;
+
 /** Returns an error message if `schema` is not a usable JSON Schema 2020-12 document. */
 export function checkJsonSchema(schema: Json): string | undefined {
-  // This compiles to check the schema, then discards the validator.
-  const ajv = new Ajv2020({ strict: false, code: { optimize: false } });
+  metaSchema ??= new Ajv2020({ strict: false, code: { optimize: false } });
   try {
-    if (!ajv.validateSchema(schema as object | boolean)) {
-      return ajv.errorsText(ajv.errors, { dataVar: "outputSchema" });
+    if (!metaSchema.validateSchema(schema as object | boolean)) {
+      return metaSchema.errorsText(metaSchema.errors, {
+        dataVar: "outputSchema",
+      });
     }
+    // This compiles to check the schema, then discards the validator with its instance: one that
+    // was kept would refuse a second schema of the same id.
+    const ajv = new Ajv2020({
+      strict: false,
+      validateSchema: false,
+      code: { optimize: false },
+    });
     ajv.compile(schema as object | boolean);
     return undefined;
   } catch (err) {

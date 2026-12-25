@@ -12,7 +12,8 @@ import { SESSION_PATH } from "../../../../src/app/act.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { dismissCommand } from "./dismiss.ts";
-import { FACTORY } from "./seed.ts";
+import { Signals } from "./evidence.tsx";
+import { FACTORY, OPEN, proposal } from "./seed.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -148,6 +149,48 @@ test("each signal names its task, what it is and what the log says, and leads to
     "check failedstage implementworker implementertests: exit 1From the log: FAIL test/cart/delivery.test.ts",
   );
   expect(signals.textContent).toContain("judge not validated");
+});
+
+test("a signal a plugin gave leads to its task, is in the plugin's words, and shows its evidence", async () => {
+  await open("proposal-of-plugin");
+  const signals = card("Signals");
+  const href = (name: string | RegExp) =>
+    within(signals).getByRole("link", { name }).getAttribute("href");
+  // It is no event of the log, so there is none to open.
+  expect(href("Show the delivery date")).toBe(`/${FACTORY.id}/tasks/t-k3m9qa`);
+  expect(
+    within(signals)
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("href")?.includes("/events/")),
+  ).toEqual([]);
+  expect(signals.textContent).toContain(
+    "From the plugin example.pull-requests: The pull request was closed without being merged.",
+  );
+  expect(signals.textContent).not.toContain("From the log");
+  expect(signals.textContent).toContain(
+    "The signals of a plugin the proposal is made from.",
+  );
+  const outside = "https://example.com/storefront/pull/41";
+  expect(href(/pull\/41/)).toBe(outside);
+  expect(signals.textContent).toContain(`Evidence: ${outside}`);
+  const inside = `/${FACTORY.id}/tasks/t-p7wd2c`;
+  expect(href(inside)).toBe(inside);
+});
+
+test("from a server that sends ids alone, a plugin's signal leads to its task too", () => {
+  const { container } = render(
+    <Signals
+      factory={FACTORY.id}
+      detail={null}
+      data={proposal(OPEN, {
+        events: [{ eventId: "s-00000000000000a1", taskId: "t-k3m9qa" }],
+      })}
+    />,
+  );
+  expect(container.querySelector("a")?.getAttribute("href")).toBe(
+    `/${FACTORY.id}/tasks/t-k3m9qa`,
+  );
+  expect(container.textContent).toContain("They are no events of the log");
 });
 
 test("the checks are what the runtime checked, and the one it does not is off", async () => {

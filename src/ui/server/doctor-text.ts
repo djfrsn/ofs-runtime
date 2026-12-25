@@ -133,11 +133,20 @@ export function cleaner(
 ): (text: string) => string {
   const secret = longestFirst(credentials(config, env));
   const atHome = new RegExp(known(home), "gu");
-  const paths = longestFirst(folders(config)).map((path) => ({
-    path,
+  const paths = longestFirst(folders(config));
+  // Made for a path that a text holds: a config may name thousands, and a text holds one or two.
+  const wholes = new Map<string, RegExp>();
+  const wholeOf = (path: string): RegExp => {
+    const made = wholes.get(path);
+    if (made !== undefined) return made;
     // With all that is under it: `<path>/.ssh` would still name a folder.
-    whole: new RegExp(String.raw`${known(path)}(?:(?=[/\\])${REST})?`, "gu"),
-  }));
+    const whole = new RegExp(
+      String.raw`${known(path)}(?:(?=[/\\])${REST})?`,
+      "gu",
+    );
+    wholes.set(path, whole);
+    return whole;
+  };
   return (text) => {
     let out = text;
     for (const value of secret) out = out.replaceAll(value, "<credential>");
@@ -147,8 +156,8 @@ export function cleaner(
     if (!prose) out = out.replace(ADDRESS_QUERY, "$1");
     // By the name every document gives it: a fix may say to write a file there.
     out = out.replace(atHome, () => "$OFS_HOME");
-    for (const { path, whole } of paths)
-      if (out.includes(path)) out = out.replace(whole, asPath);
+    for (const path of paths)
+      if (out.includes(path)) out = out.replace(wholeOf(path), asPath);
     return prose ? out : withoutPaths(out);
   };
 }

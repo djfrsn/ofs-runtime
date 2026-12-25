@@ -4,7 +4,7 @@
  * the scripted ACP agent of `test/harness/fixtures/mock-agent.ts` and a small program that refuses
  * with an error of its own.
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "vitest";
 import {
@@ -136,4 +136,21 @@ export async function machine(temp: (prefix: string) => string) {
   // Windows names the variable `Path`. Git is found by the process's own.
   const withoutGh = { PATH: empty, Path: empty };
   return { dir, home, sessions, withoutGh };
+}
+
+/**
+ * A home of its own like that of `machine`, for a test that changes the config: a copy of the
+ * folder, whose factories, checkout and agents stay the ones of the first, which nobody changes.
+ * It holds the three registrations as `ofs register` wrote them.
+ */
+export function homeLike(
+  { home }: { home: string },
+  temp: (prefix: string) => string,
+): string {
+  const copy = join(temp("machine"), "state home");
+  cpSync(home, copy, { recursive: true });
+  const { factories } = readConfig({ OFS_HOME: copy });
+  for (const name of ["good", "unmapped", "gone"])
+    expect(factories.filter((entry) => entry.name === name)).toHaveLength(1);
+  return copy;
 }

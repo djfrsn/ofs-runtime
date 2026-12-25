@@ -10,10 +10,14 @@ import { expect, it } from "vitest";
 import { stringify } from "yaml";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
-import { git, makeDeliveryRepos, mapRoles } from "../helpers/delivery.js";
+import {
+  git,
+  makeDeliveryRepos,
+  mapRoles,
+  otherClone,
+} from "../helpers/delivery.js";
 import { createsPr, editsPr, noPrThen } from "../helpers/fake-gh.js";
-import { commitAgain } from "../helpers/repo-again.js";
-import { otherClone, pushAgain } from "../helpers/other-clone.js";
+import { putOn } from "../helpers/repo-again.js";
 import { setupShellGh } from "../helpers/fake-gh-shell.js";
 import {
   factoryCopy,
@@ -120,9 +124,10 @@ it("starts an implement visit with the reason when a landing is broken, and land
   const taskId = taskIdFrom(run.out);
 
   // Somebody else's change lands while the task waits for its answer.
-  const other = otherClone(() => temp("other"), remote, seed);
-  commitAgain(other, { "other.txt": "somebody else's\n" }, "Another change");
-  const moved = pushAgain(remote, other);
+  const other = otherClone(temp("other"), remote, seed, {
+    "other.txt": "somebody else's\n",
+  });
+  const moved = putOn(remote, other);
 
   const answered = await cli(["answer", gateIdFrom(run.out), "ship"], opts);
   expect(answered.out + answered.err).toContain(`task ${taskId} completed`);

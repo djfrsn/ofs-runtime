@@ -455,25 +455,28 @@ export async function selectFactory(
       `the current directory is neither inside a registered factory nor in a git checkout; pass --factory <name | id | path>.\n${candidatesText(factories)}`,
     );
   }
-  const found = await remotes(top);
   const config = readConfig(env);
   const mappedKeys: CheckoutKey[] = Object.entries(config.checkouts)
     .filter(([, dir]) => realPath(dir) === top)
     .map(([key]) => parseCheckoutKey(key))
     .filter((k): k is CheckoutKey => k !== undefined);
 
-  const matches: RegisteredFactory[] = [];
   const problems: string[] = [];
   const { factoryRepositories } = await declared();
+  const candidates: { f: RegisteredFactory; repos: RepoRef[] }[] = [];
   for (const f of factories) {
     const repos = await factoryRepositories(f, options.fetched, problems);
-    const hit = repos.some(
-      (r) =>
-        found.some((x) => remoteMatches(r, x.repo)) ||
-        mappedKeys.some((k) => keyMatches(k, r)),
-    );
-    if (hit) matches.push(f);
+    candidates.push({ f, repos });
   }
+  const mapped = ({ repos }: { repos: RepoRef[] }) =>
+    repos.some((r) => mappedKeys.some((k) => keyMatches(k, r)));
+  // The remotes can only add a factory the mapping did not find: with none left, git is not asked.
+  const settled = candidates.length === 1 && candidates.every(mapped);
+  const found = settled ? [] : await remotes(top);
+  const byRemote = (r: RepoRef) => found.some((x) => remoteMatches(r, x.repo));
+  const matches = candidates
+    .filter((c) => mapped(c) || c.repos.some(byRemote))
+    .map(({ f }) => f);
   const [onlyMatch] = matches;
   if (matches.length === 1 && onlyMatch !== undefined) return onlyMatch;
   const what =

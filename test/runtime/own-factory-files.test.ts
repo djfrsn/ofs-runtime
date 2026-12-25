@@ -22,9 +22,11 @@ import { copyRepo } from "../helpers/repo-template.js";
 import { writeRoles } from "../review/helpers.js";
 import { MIXED } from "../review/machines.js";
 import {
+  edgesOf,
   FACTORY,
   ownFactorySettings,
   ownFactoryStages,
+  readFactoryYaml,
   sparing,
 } from "./own-factory-yaml.js";
 import { cli, parseJson, present, useTemp } from "./helpers.js";
@@ -239,6 +241,44 @@ it("runs a quick check at the delivery, and the whole one before the review and 
       LAND_BY: "direct",
       LAND_CHECK: expect.stringMatching(whole),
     });
+});
+
+// A task shares the machine, so a budget measured on one is no verdict and its wait for the whole
+// pool costs minutes (docs/dogfood.md, "Budgets are not measured on a task"). Only a task that the
+// automation `after-landing` starts, to mend a broken budget, is measured.
+it("brings no task but one of the automation after-landing to a stage that measures", async () => {
+  const doc = readFactoryYaml(join(FACTORY, "factory.yaml"));
+  const names = Object.keys(doc.blueprint.stages);
+  expect(
+    names.filter((name) =>
+      JSON.stringify(doc.blueprint.stages[name]).includes("guarantees/"),
+    ),
+  ).toEqual(["mended"]);
+
+  // The one edge to `mended` needs an output of `broken`, and no edge and no start leads there.
+  const into = (target: string) =>
+    names.flatMap((from) =>
+      edgesOf(doc, from)
+        .filter(({ stage }) => stage === target)
+        .map((edge) => ({ from, ...edge })),
+    );
+  expect(into("mended")).toMatchObject([
+    {
+      from: "implement",
+      "x-ofs": { when: { output: "mend", of: "broken", equals: true } },
+    },
+  ]);
+  expect(into("broken")).toEqual([]);
+  expect(doc.blueprint["start"]).toEqual({ to: "implement" });
+  const { loaded } = await loadFactory(FACTORY);
+  const starts = Object.entries(loaded?.automations ?? {}).map(
+    ([name, { data }]) => [name, data["stage"]],
+  );
+  expect(Object.fromEntries(starts)).toEqual({
+    "after-landing": "broken",
+    issues: undefined,
+    "self-healing": "mend",
+  });
 });
 
 /** A repository whose `mend.mjs` spares every check, and whether the delivery's check asks it. */

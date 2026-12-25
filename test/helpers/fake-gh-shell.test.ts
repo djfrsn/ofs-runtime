@@ -71,6 +71,7 @@ it("gives a one-shot reply once, and again after the test scripted anew", () => 
 
 it("writes a download into the folder the call names", () => {
   const gh = shellGh(temp("gh"), [
+    { match: ["run", "download", "8"], download: { name: "b", text: "" } },
     { match: ["run", "download"], download: { name: "a.json", text: ODD } },
   ]);
   const cwd = temp("cwd");
@@ -79,4 +80,9 @@ it("writes a download into the folder the call names", () => {
   expect(call(gh, args, cwd).code).toBe(0);
   expect(readFileSync(join(cwd, "there", "new", "a.json"), "utf8")).toBe(ODD);
   expect(gh.calls()[0]?.args).toEqual(args);
+  // An empty file is a file too.
+  expect(call(gh, ["run", "download", "8", "--dir", "there"], cwd).code).toBe(
+    0,
+  );
+  expect(readFileSync(join(cwd, "there", "b"), "utf8")).toBe("");
 });

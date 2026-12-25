@@ -32,7 +32,7 @@ import {
   oneAgentEnv,
   ranOn,
   runSample,
-  SAMPLE,
+  sampleFactory,
   temp,
   variableOf,
   type Agent,
@@ -117,7 +117,7 @@ describe.concurrent("a machine with one agent only", () => {
     // No program of another agent on PATH, whatever the machine that runs the test has.
     const opts = { home, env: { PATH: temp("empty") } };
     const registered = await cli(
-      ["register", SAMPLE, "--checkout", `example/demo-app=${repo}`],
+      ["register", sampleFactory(), "--checkout", `example/demo-app=${repo}`],
       opts,
     );
     expect(registered.code, registered.out + registered.err).toBe(0);
@@ -147,7 +147,7 @@ describe.concurrent("a machine with one agent only", () => {
       "defaultHarness: claude-code\n",
     );
     await cli(
-      ["register", SAMPLE, "--checkout", `example/demo-app=${repo}`],
+      ["register", sampleFactory(), "--checkout", `example/demo-app=${repo}`],
       older,
     );
     expect((await cli(["doctor"], older)).out).toContain(

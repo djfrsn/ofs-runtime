@@ -17,8 +17,7 @@ import type { PollRecord } from "../../src/exec/poll-types.js";
 import { Store } from "../../src/exec/store.js";
 import { useBuiltCli } from "../helpers/built-cli.js";
 import { git, makeDeliveryRepos } from "../helpers/delivery.js";
-import { refOf } from "../helpers/repo-again.js";
-import { pushAgain } from "../helpers/other-clone.js";
+import { pushAgain, refOf } from "../helpers/repo-again.js";
 import {
   cli,
   fakeDrivers,

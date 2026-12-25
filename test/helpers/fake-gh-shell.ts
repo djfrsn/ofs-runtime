@@ -49,9 +49,11 @@ function condition(reply: GhReply, index: number, used: string): string {
 }
 
 function download({ name, text }: { name: string; text: string }): string {
-  return `  while [ "$1" != --dir ]; do shift; done
+  return `  while [ $# -gt 0 ] && [ "$1" != --dir ]; do shift; done
+  if [ $# -lt 2 ]; then echo "fake gh: a download without --dir" >&2; exit 9; fi
   mkdir -p "$2"
-${print(text, ` >"$2"/${quoted(name)}`)}`;
+  printf '%s' ${quoted(text)} >"$2"/${quoted(name)}
+`;
 }
 
 function answer(reply: GhReply, index: number): string {

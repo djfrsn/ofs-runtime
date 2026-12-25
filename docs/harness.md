@@ -361,8 +361,9 @@ that had already ended.
 Where `ps` is missing or does not take `-A -o` (a slim Linux image), only the agent's process group
 is ended.
 
-When an agent exits while its runner lives, by itself or because the runner closed it, the watch ends
-what is left of its process group and nothing outside it, and kills what has not ended after about
+When an agent exits while its runner lives, by itself or because the runner closed it, the watch asks
+whether anything is left in its process group, without `ps`, and is done when nothing is. Else it ends
+what is left of that group and nothing outside it, and kills what has not ended after about
 half a second.
 
 **On Windows** the watch is a small program that holds the agent in a job object

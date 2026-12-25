@@ -5,6 +5,8 @@
  * person ran. No field names a folder of the machine the server runs on.
  */
 
+import type { Place } from "../../../app/place.js";
+
 /** One line of a change: as it was and is, taken away, or put in. Text, never markup. */
 interface ImproveLineView {
   kind: "same" | "removed" | "added";
@@ -49,20 +51,26 @@ export type ImproveChangeView =
 
 /** One signal behind a proposal, as its record holds it. */
 export interface ImproveSignalView {
+  /** The id of its event; for a signal a plugin gave, which is no event, `s-` and a hash. */
   eventId: string;
   taskId: string;
   /** The first line of the task's request, when the task is still in the factory's state. */
   title?: string;
-  /** What kind of signal it is (`check-failed`, `judge-failed`, …; docs/improve.md). */
+  /** What kind of signal it is (`check-failed`, `judge-failed`, …; docs/improve.md), a plugin's with its id. */
   kind: string;
   stage?: string;
   worker?: string;
   /** What it is about: a check's name, a scorer, a class of reason. */
   detail?: string;
-  /** When the event happened. */
+  /** When it happened. */
   time: string;
-  /** Text of the log: a reason, the end of a check's output. Folders of the machine are replaced. */
+  /**
+   * Text of the log (a reason, the end of a check's output), or a plugin's own words. Folders of the
+   * machine are replaced.
+   */
   excerpt?: string;
+  /** The evidence of a signal a plugin gave, as the plugin gave it. */
+  link?: Place;
   /** True for the verdict of a scorer that is not validated. */
   unvalidated?: boolean;
 }

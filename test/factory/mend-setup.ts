@@ -20,8 +20,12 @@ import { test } from "vitest";
 import { z } from "zod";
 import { landingPaths } from "../../factory/land/direct.mjs";
 import type { FakeGh } from "../helpers/fake-gh.js";
-import { commitAgain, refOf, worktreeAgain } from "../helpers/repo-again.js";
-import { pushAgain } from "../helpers/other-clone.js";
+import {
+  commitAgain,
+  pushAgain,
+  refOf,
+  worktreeAgain,
+} from "../helpers/repo-again.js";
 import { shellGh } from "../helpers/fake-gh-shell.js";
 import { git, type Landing, makeLanding } from "./direct-repos.js";
 import { CHECK_NAME, commitAt, redAgain } from "./mend-forge.js";
