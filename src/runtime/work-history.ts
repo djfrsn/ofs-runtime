@@ -1,5 +1,5 @@
 /**
- * What the work pool learns from the runs it measured (1196, 1198). Pure:
+ * What the work pool learns from the runs it measured (1197, 1199). Pure:
  * `work-pool.ts` keeps the rows.
  */
 

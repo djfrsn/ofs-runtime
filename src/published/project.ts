@@ -108,7 +108,7 @@ function created(
   const { ticket, name, nameFrom, actor, trigger } = event.payload;
   const task: PublishedEvent["task"] = { id: event.taskId };
   if (ticket !== undefined) task.ticket = ticket;
-  // A derived name is text of the request, which is not published (1132).
+  // A derived name is text of the request, which is not published (1133).
   if (name !== undefined && nameFrom !== "derived") task.name = name;
   soFar.task = task;
   const started: PublishedOf<"task.created">["started"] = {};

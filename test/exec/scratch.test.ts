@@ -9,11 +9,14 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { CommandEnvRule } from "../../src/exec/command-env.js";
 import { commandEnv } from "../../src/exec/command-stage.js";
 import { Executor } from "../../src/exec/executor.js";
 import {
@@ -23,7 +26,7 @@ import {
   type FakeRule,
 } from "../../src/exec/fake-agent.js";
 import { retryTask } from "../../src/exec/interventions.js";
-import { openScratch } from "../../src/exec/scratch.js";
+import { openScratch, readingGitEnv } from "../../src/exec/scratch.js";
 import { Store } from "../../src/exec/store.js";
 import type { JsonObject, TurnRequest } from "../../src/model/types.js";
 import { GitWorktreeWorkspaces } from "../../src/registry/worktrees.js";
@@ -42,9 +45,17 @@ const scratchOf = (turn: TurnRequest | undefined): string => {
 /** make -> check (read-only) -> measure (a command stage) -> end; check may go back to make. */
 function start(
   rules: FakeRule[],
-  options: { plain?: true; run?: string; repo?: string } = {},
+  options: {
+    plain?: true;
+    run?: string;
+    env?: JsonObject;
+    repo?: string;
+    commands?: CommandEnvRule;
+  } = {},
 ) {
-  const run: JsonObject = { shell: SHELL, command: options.run ?? "exit 0" };
+  const { env = {}, commands = {} } = options;
+  const command = options.run ?? "exit 0";
+  const run: JsonObject = { shell: SHELL, command, env };
   const factory = makeFactory({
     name: "scratch",
     root: join(ctx.home, "checkouts", "scratch"),
@@ -68,7 +79,7 @@ function start(
   });
   const store = Store.open(factory);
   const agent = new FakeAgent(scriptTable(rules), { sessions: store.sessions });
-  const parts = { factory, store, driver: agent };
+  const parts = { factory, store, driver: agent, commands };
   let executor: Executor;
   if (options.plain) executor = new Executor(parts);
   else {
@@ -180,6 +191,7 @@ describe("the scratch folder of a task", () => {
     const first = stages[0]?.prompt;
     expect(first).toContain("It lasts until the task's workspace is removed");
     expect(first).toContain("nothing in it is committed or delivered");
+    expect(first).toContain("other tasks, beside this task's own, may be read");
   });
 
   it("is made again when an agent removed it", async () => {
@@ -260,5 +272,50 @@ describe("a command stage (AC4)", () => {
     expect(made).toMatchObject({
       env: { TMPDIR: tmpdir(), OFS_SCRATCH: scratch },
     });
+  });
+
+  it("does without git's optional locks, unless its config or the environment says otherwise", async () => {
+    const run = `node -e "require('fs').writeFileSync(process.env.OFS_OUTPUTS_FILE,JSON.stringify({locks:process.env.GIT_OPTIONAL_LOCKS}))"`;
+    const locks = async (options: Parameters<typeof start>[1]) => {
+      const asked = { ...options, plain: true as const, run };
+      const { store, executor, task } = start([onwards, done], asked);
+      expect((await executor.run(task.id)).status).toBe("completed");
+      return store.outputs(task.id)["measure"]?.outputs;
+    };
+    const set = { GIT_OPTIONAL_LOCKS: "1" };
+    const parent = { ...process.env, ...set };
+    expect(await locks({})).toEqual({ locks: "0" });
+    expect(await locks({ env: set })).toEqual({ locks: "1" });
+    expect(await locks({ commands: { parent } })).toEqual({ locks: "1" });
+  });
+});
+
+describe("git in the worktree of a task at work", () => {
+  it("a look writes no index there, and goes on beside a command that holds its lock (AC4)", () => {
+    const repo = copyRepo(join(ctx.home, "beside"), { "value.txt": "1\n" });
+    const index = join(repo, ".git", "index");
+    const git = (env: Record<string, string>, ...args: string[]) =>
+      execFileSync("git", args, {
+        cwd: repo,
+        env: { ...process.env, ...env },
+        encoding: "utf8",
+      });
+    /** Whether `git status` wrote the index, after a file got another time and kept its text. */
+    const written = (env: Record<string, string>, time: number) => {
+      utimesSync(join(repo, "value.txt"), time, time);
+      const before = statSync(index, { bigint: true });
+      git(env, "status");
+      const after = statSync(index, { bigint: true });
+      return after.ino !== before.ino || after.mtimeNs !== before.mtimeNs;
+    };
+    // Without the variable git writes it, so the next line shows what the variable does.
+    expect(written({}, 1_700_000_000)).toBe(true);
+    const env = readingGitEnv({});
+    expect(written(env, 1_700_000_100)).toBe(false);
+    writeFileSync(`${index}.lock`, "");
+    expect(git(env, "status", "--short")).toBe("");
+    expect(git(env, "log", "--format=%s")).toBe("initial\n");
+    expect(git(env, "diff", "HEAD")).toBe("");
+    expect(existsSync(`${index}.lock`)).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 /**
  * A task's friendly name (`ofs run --name`, 915): where it is shown and returned, what a
- * task without one gets from its request (1129), the names that are refused, and `ofs gates` with its older name
+ * task without one gets from its request (1130), the names that are refused, and `ofs gates` with its older name
  * `ofs inbox`. And `ofs rename`, which changes it later.
  */
 import { describe, expect, it } from "vitest";

@@ -180,7 +180,7 @@ describe.concurrent("the walkthrough stages of factory/", () => {
     // A stage after it is given its words: each caption, and what is missing.
     expect(t.prompt).toContain("The new button AC1");
     expect(t.prompt).toContain("The walkthrough could not be recorded");
-    // The recording, by its name, and no other document of the task (1187).
+    // The recording, by its name, and no other document of the task (1188).
     expect(t.published.map((call) => call.args.slice(0, 4))).toEqual([
       [
         "api",

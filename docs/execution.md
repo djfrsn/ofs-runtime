@@ -587,7 +587,7 @@ to:
 #### When the work has not changed
 
 A condition on an output can ask one more thing, `workUnchanged: true`
-(1102): that the task's work is the same as it was when the stage was
+(1103): that the task's work is the same as it was when the stage was
 last left with this value. A review loop that cannot end is then a route of the
 blueprint, and not a failure at the visit limit:
 
@@ -646,7 +646,7 @@ route in a whole factory.
 - The condition holds again at every later visit that asks on the same commit, so
   a person whose `again` changed nothing is asked again.
 - Where the log holds no commit the runtime cannot tell, and the condition never
-  holds: a task without a repository, and one with several (1103).
+  holds: a task without a repository, and one with several (1104).
 - It stands beside `output` and is about the stage the edge leaves: no `gate`, no
   `of`, no other value than `true`. An edge after one that takes the same value
   would never be reached, so the narrower edge comes first. `ofs validate`
@@ -1543,7 +1543,7 @@ Entering beyond `x-ofs.maxVisits` (default 5, factory default
 runs, so they bound review loops even when a nested scope is entered again.
 
 **What counts toward the limit.** Every entry does, with one exception: a round that only the
-**target branch** caused (1105). Such a round starts when
+**target branch** caused (1106). Such a round starts when
 
 - a delivery goes back through [`x-ofs.deliver.rework`](delivery.md#syncing-with-the-target-branch)
   because its target moved and conflicts with the work, or would overwrite files in the worktree
@@ -1562,7 +1562,7 @@ new commits broke it, and so does a target that shares no history with the branc
 `x-ofs.maxTargetRounds` of a stage (default 3, at least 1) is how many of these rounds may start at
 it in one task. One conflict is ordinary where several tasks land beside each other, and two happen;
 at a fourth the task keeps losing the same race, and another round of the same kind does not change
-that (1106). Past the bound a stage with `atVisitLimit` asks a person (below). In a
+that (1107). Past the bound a stage with `atVisitLimit` asks a person (below). In a
 stage without it the entry counts toward `maxVisits` like any other, so the bound never fails a task
 sooner than `maxVisits` alone would.
 
@@ -1571,7 +1571,7 @@ fewer, `visit.counted` says how many in `towardLimit`, and marks an entry it lea
 `targetMoved`. A log written before these fields existed counts every entry it holds.
 
 **What a retry allows.** `ofs retry` of a task that failed at a visit limit allows one more round of
-the whole loop (1108): the stage that ended the task, and each other stage of the loop,
+the whole loop (1109): the stage that ended the task, and each other stage of the loop,
 may be entered once past its limit (`afterRetry` on `visit.counted`) until the task is back at
 the stage that ended it, or has left the loop. There a second round fails it as before. The loop of
 a retry holds every way back to that stage, through an answered gate and through
@@ -1629,7 +1629,7 @@ The three answers:
 | `again` | Takes the edge that was held and allows **one more round** (below): the limited stage is entered once more, `visit.counted` records that extra visit (`atLimitGate: true`), and `ofs log` shows *visit implement #5 of 4, allowed at the visit-limit gate*. The limit itself is unchanged, so reaching it again opens the gate again |
 | `stop` | The task fails with the reason it fails with today, plus *after the visit-limit gate*. `ofs retry` continues from the step the gate replaced: the edge is chosen again and, with the limit still reached, the gate opens again for a new decision |
 
-**When nobody may accept** (1107). The gate has only the answers `again` and `stop` in
+**When nobody may accept** (1108). The gate has only the answers `again` and `stop` in
 two cases:
 
 - **A delivery's return**: a delivery that would send the task back through `x-ofs.deliver.rework`
@@ -1651,7 +1651,7 @@ and the visit is recorded like the first (`atLimitGate: true`). So with `impleme
 both at their limits, one `again` at `implement` lets both run.
 
 The round is over when the task comes back to the limited stage, whose gate then opens again, or
-when it leaves the loop (1104). **In the loop** is a stage from which the blueprint's
+when it leaves the loop (1105). **In the loop** is a stage from which the blueprint's
 edges lead back to the limited stage without a gate that has to be answered on the way, and a stage
 nested in the limited one. Every other stage is outside, however often the task has been in it: its
 own limit holds as if no `again` had been given, and entering it ends the round. So with a `land`
@@ -2343,7 +2343,7 @@ Within a process, the `git worktree` commands of `prepare`, `ofs clean` and a pr
 clean checkout run one at a time in a repository. When git reports a worktree another
 process is still writing, or a lock another process holds, the command is tried again
 for about a second and then fails with git's message; any other error is reported at
-once (1214, 1215). In `prepare`, a lock that is still there then
+once (1215, 1216). In `prepare`, a lock that is still there then
 is waited for, or removed when it is dead ([Git locks](#git-locks)). A preparation that failed after git made
 the task's branch is continued on that branch by the next one.
 
@@ -2362,6 +2362,9 @@ removed it.
 - **Who may use it.** Every agent turn of a stage, also one that
   [may not change files](#turns-that-may-not-change-files), and every command stage. An edge, a gate
   and a judge turn may not. The permission rules are in [harness.md](harness.md#the-scratch-folder).
+- **Other tasks.** A stage's agents may read the scratch folders and the worktrees of the factory's
+  other tasks, and change nothing there with their file tools
+  ([harness.md](harness.md#the-files-of-other-tasks), 1068). The same first prompt says so.
 - **How it is found.** `OFS_SCRATCH` names it. `TMPDIR`, `TMP` and `TEMP` name it too.
   The first prompt a stage gives a conversation says where the folder is, how long it lasts and that
   nothing in it is delivered. Checks, `openIf` commands, `x-ofs.setup` and `x-ofs.finally` steps and

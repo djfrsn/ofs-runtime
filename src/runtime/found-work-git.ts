@@ -24,7 +24,7 @@ export interface TargetCommit {
 const TRAILER = /^([A-Za-z0-9-]+)[ \t]*:[ \t]*(t-[a-z0-9]{4,16})[ \t]*$/gm;
 /**
  * The tags read whatever a factory names, in lower case: the default, and `Task`, which the runtime
- * wrote before it. Commits made then, or by another machine, carry them (1127).
+ * wrote before it. Commits made then, or by another machine, carry them (1128).
  */
 const ALWAYS_READ = [DEFAULT_TASK_TAG, "task"];
 /** Any task id, as a word. */

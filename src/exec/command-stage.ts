@@ -169,7 +169,7 @@ const STAGE_TIMEOUT_ENV = "OFS_STAGE_TIMEOUT_SECONDS";
  * `OFS_TASK_BASE`, which it sets after the cleaned environment is built (`task-base.ts`), the
  * agent-session marker, which is what stops a command the runtime started inside an agent session
  * from answering its own gate (decision 222), `OFS_UNITS`, the units of the work pool the
- * command holds (1195), and `OFS_HOME`, the runtime's own home (`command-env.ts`).
+ * command holds (1196), and `OFS_HOME`, the runtime's own home (`command-env.ts`).
  * `ofs validate` refuses them by name.
  */
 export const RESERVED_ENV_NAMES: readonly string[] = [

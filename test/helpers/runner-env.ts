@@ -34,6 +34,7 @@ export const RUNNER_VARIABLES: readonly string[] = [
   "OFS_ITEM_BRANCH",
   "OFS_ITEM_KEY",
   "OFS_ITEM_TICKET",
+  "GIT_OPTIONAL_LOCKS",
 ];
 
 /** Removes them from `env`. */

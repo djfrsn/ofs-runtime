@@ -33,6 +33,19 @@ export function taskScratchPath(
 }
 
 /**
+ * The two folders that hold the files of every task of the factory `scratch` belongs to: the
+ * workspaces, and the scratch folders of tasks without worktrees. None for a scratch folder that is
+ * not where `taskScratchPath` puts one.
+ */
+export function factoryTaskFolders(scratch: string): string[] {
+  const above = dirname(scratch);
+  const holder = basename(scratch) === SCRATCH_FOLDER ? dirname(above) : above;
+  const factory = dirname(holder);
+  const folders = [join(factory, "workspaces"), join(factory, "scratch")];
+  return folders.includes(holder) ? folders : [];
+}
+
+/**
  * Makes the folder when it is not there (an agent may have removed it), and returns its path with the links above it resolved. The folder itself is not
  * resolved: a link in its place would make another folder the scratch folder.
  */
@@ -63,9 +76,21 @@ export function scratchEnv(scratch: string): ScratchVariables {
   };
 }
 
+/** Git's switch for the locks a command can do without, such as the one `git status` takes. */
+const OPTIONAL_LOCKS = "GIT_OPTIONAL_LOCKS";
+
+/**
+ * What an agent and a command stage are given so that `git status` in another task's worktree does
+ * not write its index, which could make that task's own git fail on `index.lock`. A value in the
+ * runtime's own environment (`parent`) is kept.
+ */
+export const readingGitEnv = (parent: NodeJS.ProcessEnv) => ({
+  [OPTIONAL_LOCKS]: parent[OPTIONAL_LOCKS] ?? "0",
+});
+
 /** What a stage's agent is told of the folder. */
 const scratchNote = (scratch: string): string =>
-  `The task has a scratch folder, \`${scratch}\` (\`${SCRATCH_ENV}\` in your commands): read and write anything there, such as a copy of the repository at another commit to build, test or measure, also when you may not change the task's files. Prefer it to \`/tmp\`, and use it when a path elsewhere is refused. It lasts until the task's workspace is removed, every stage of the task sees the same folder, and nothing in it is committed or delivered.`;
+  `The task has a scratch folder, \`${scratch}\` (\`${SCRATCH_ENV}\` in your commands): read and write anything there, such as a copy of the repository at another commit to build, test or measure, also when you may not change the task's files. Prefer it to \`/tmp\`, and use it when a path elsewhere is refused. It lasts until the task's workspace is removed, every stage of the task sees the same folder, and nothing in it is committed or delivered. The folders of the factory's other tasks, beside this task's own, may be read and are not to be changed.`;
 
 /**
  * A stage's prompt with the note, once per conversation: not when an earlier prompt of it already

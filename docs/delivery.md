@@ -450,9 +450,9 @@ digits and hyphens, and at least one of them; `ofs validate` refuses anything el
 (`x-ofs/invalid-task-tag`).
 
 - **The setting is in the factory's file**, not in the machine's config: the file travels with the
-  repository, so every machine that works on it writes and reads the same tag (1126).
+  repository, so every machine that works on it writes and reads the same tag (1127).
 - **`ofs-task:` and `Task:` are always read too**, whatever the setting and in any case. The runtime
-  wrote `Task:` before, and commits of other machines may carry either (1127).
+  wrote `Task:` before, and commits of other machines may carry either (1128).
 - **A task is found by the tag of the factory's files it ran under.** After the tag was changed, a
   task that failed before is still found by its old one.
 
@@ -883,7 +883,7 @@ allows one more round of the loop ([execution.md](execution.md#visits)). When th
 `x-ofs.atVisitLimit`, the runtime opens its `visit-limit` gate instead, on the delivering stage: it
 names the failed check, and its answers are `again` (one more round) and `stop`. None accepts, so
 there is no way around a failed check
-([execution.md](execution.md#the-gate-at-a-visit-limit), 1107).
+([execution.md](execution.md#the-gate-at-a-visit-limit), 1108).
 
 When the delivering stage syncs with its target ([below](#syncing-with-the-target-branch)), the
 starting commit is followed by the merge the runtime made in that visit: the checks expect the
@@ -1344,7 +1344,7 @@ Whoever follows this repository's own factory sees a changed page of the control
 short recording with captions, attached to the task. Like the early checks this is no setting of
 the runtime. It is two command stages of [`factory/`](../factory/factory.yaml) between the approval
 and `deliver`, and the scripts in `factory/walkthrough/`; no model is called
-(1179). To turn it off, write `deliver` for `pages_changed` in the two edges that name it.
+(1180). To turn it off, write `deliver` for `pages_changed` in the two edges that name it.
 
 1. **The steps.** The implementer of a change a person can see gives `walkthrough` in its outputs:
    two to eight steps as data, each with a caption and, where there is one, the criterion it
@@ -1362,7 +1362,7 @@ steps with the time each begins, the commit, and a still before and after the ch
 address that the task's base has too: the commit the branch was cut from, or the newest one of
 `main` that it has taken in since. A document is at most 2 MiB; the recording
 and the stills are held to 1,000,000 bytes, a third more as text, so that the recordings of six
-rounds fit in what a task may hold (1185).
+rounds fit in what a task may hold (1186).
 
 | Kind | Pictures | |
 | --- | --- | --- |
@@ -1370,10 +1370,10 @@ rounds fit in what a task may hold (1185).
 | `motion`, for a changed animation | 60 a second | and once more at a quarter of the speed |
 
 The page's clock stands still while a picture is taken, so a busy machine takes longer and misses
-none (1183). The document says how many the browser did not give.
+none (1184). The document says how many the browser did not give.
 
 **On the pull request** this factory publishes the recording and no other document of a task
-(1187): its delivering stage has `artifacts: { documents: [walkthrough.html] }` under
+(1188): its delivering stage has `artifacts: { documents: [walkthrough.html] }` under
 `x-ofs.deliver` ([Pull request artifacts](#pull-request-artifacts)). That gives the newest version of
 the recording to whoever can read the pull request, which on a public repository is everybody. It
 shows the made-up home of the tests and the workbench, never a factory of the machine. Taking the
@@ -1384,7 +1384,7 @@ document attached to the task, also those a person gave with `ofs run --attach`.
 browser writes the recording, in as much time as it lasts, and when that is too large the document
 shows a picture of each step. The document says which. Nothing is downloaded or installed for it.
 
-**When something is missing** the task goes on (1181). A step whose part is not on the
+**When something is missing** the task goes on (1182). A step whose part is not on the
 page within five seconds is marked in the document and the next one is played. Without a browser,
 or when the pages cannot be built, the document holds the captions and the reason. Without a
 walkthrough there is no document. The outputs of the stage name each in `missing`, with the

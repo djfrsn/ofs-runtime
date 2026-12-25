@@ -100,7 +100,7 @@ function testPlanSection(description: DeliveryDescription): string[] {
 /**
  * Who wrote the description and which task it belongs to. The last line is a trailer: a forge can
  * take the description as the message of the commit it squashes a pull request into, and the runner
- * finds the task by that line (`src/runtime/found-work-git.ts`, 1127).
+ * finds the task by that line (`src/runtime/found-work-git.ts`, 1128).
  */
 function footer(taskId: string, tag = DEFAULT_TASK_TAG): string {
   return `Written by the ofs runtime for task ${taskId}: the summary, the approach and the key functions are the delivering stage's own words; the test plan is the runtime's own record.\n\n${tag}: ${taskId}`;

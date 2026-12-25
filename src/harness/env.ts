@@ -75,7 +75,7 @@ export function buildAgentEnv(
   const remove = new Set<string>([
     ...options.strip,
     ...NESTED_SESSION_MARKERS,
-    // An agent holds no units of the work pool, whatever started the runtime (1195).
+    // An agent holds no units of the work pool, whatever started the runtime (1196).
     "OFS_UNITS",
   ]);
   // The pairs this build takes apart: the strip list names a half the parent holds, whichever

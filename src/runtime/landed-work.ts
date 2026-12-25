@@ -138,7 +138,7 @@ const placeText = ({ target }: Place, commit: string) =>
 /**
  * The first signal: a commit of a target whose message names the task, made after `namedAfter` and
  * not before the last commit of the task's branches. An older one says nothing of what the task
- * added since (1128).
+ * added since (1129).
  */
 async function namedIn(
   looks: readonly Look[],

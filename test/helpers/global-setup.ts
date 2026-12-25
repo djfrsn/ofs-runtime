@@ -3,9 +3,12 @@
  * fixtures and build the CLI on demand. The scripted ACP agent is bundled here, at once: a test starts
  * it for almost every turn, and most of a start is loading its packages. Teardown removes the
  * generated files.
+ *
+ * The run's folder is also the temporary folder of every worker and of the programs it starts, so
+ * what a test, passing or failing, leaves in the temporary folder goes with the run.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,13 +70,25 @@ export default function setup(project: TestProject): () => void {
   const path = process.env["PATH"];
   selectGit(path);
   process.env["OFS_FIXTURE_RUN"] = run;
+  // The three names `os.tmpdir()` and other programs read, here and in the workers, which inherit them.
+  const temp = ["TMPDIR", "TMP", "TEMP"].map(
+    (name) => [name, process.env[name]] as const,
+  );
+  for (const [name] of temp) process.env[name] = run;
   return () => {
-    rmSync(builds, { recursive: true, force: true });
-    const ready = join(run, "small.ready");
-    if (existsSync(ready))
-      rmSync(readFileSync(ready, "utf8"), { recursive: true, force: true });
-    rmSync(run, { recursive: true, force: true });
     if (path !== undefined) process.env["PATH"] = path;
     delete process.env["OFS_FIXTURE_RUN"];
+    for (const [name, value] of temp) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    rmSync(builds, { recursive: true, force: true });
+    // A program a test started may still be letting go of its folder.
+    rmSync(run, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 200,
+    });
   };
 }

@@ -249,7 +249,7 @@ export async function execAction(
     return;
   }
   // Under a command that holds units already (a check that calls `ofs exec`), and with weight
-  // 0, the command runs at once: it would otherwise wait for its own parent (1195).
+  // 0, the command runs at once: it would otherwise wait for its own parent (1196).
   if (!entersPool(weight) || (run.env[UNITS_ENV] ?? "") !== "") {
     const ended = await runToEnd(start(run.words, run.env, cwd));
     context.setExitCode(ended.code);

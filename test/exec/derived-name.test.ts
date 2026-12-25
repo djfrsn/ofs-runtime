@@ -1,6 +1,6 @@
 /**
  * The name a task gets from its request when nobody gave one (`src/exec/derived-name.ts`,
- * 1129): the rule as a table of cases, the requests this repository's own issue writers
+ * 1130): the rule as a table of cases, the requests this repository's own issue writers
  * make among them.
  */
 import { describe, expect, it } from "vitest";

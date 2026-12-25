@@ -8,13 +8,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import type { PreparedRepo, WorkspacePreparedPayload } from "../exec/events.js";
-
-/**
- * File in the task folder that records each worktree, its branch and the user's checkout, so a
- * resumed task reuses them. It also holds each base commit, but an agent can write the file: the
- * base that counts is the one in the task's log (decision 235), and the file must agree.
- */
-const WORKSPACE_MANIFEST = ".ofs-workspace.json";
+import { WORKSPACE_MANIFEST } from "../exec/home.js";
 
 export interface ManifestEntry {
   repo: string;

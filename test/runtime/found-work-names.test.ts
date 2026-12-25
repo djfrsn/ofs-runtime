@@ -1,4 +1,4 @@
-/** Which tasks a commit's message names (`found-work-git.ts`, docs/cli.md, 704, 1127). */
+/** Which tasks a commit's message names (`found-work-git.ts`, docs/cli.md, 704, 1128). */
 import { describe, expect, it } from "vitest";
 import { namedTasks } from "../../src/runtime/found-work-git.js";
 

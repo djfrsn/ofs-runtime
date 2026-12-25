@@ -1,8 +1,8 @@
 # The work pool: a machine-wide queue for heavy commands
 
 Status: parts 1 to 5 below are built unless a part says otherwise. The decisions are
-`1189` to `1203` in [`../decisions.md`](../decisions.md),
-and `1204` to `1206` in [`../decisions.md`](../decisions.md).
+`1190` to `1204` in [`../decisions.md`](../decisions.md),
+and `1205` to `1207` in [`../decisions.md`](../decisions.md).
 The measurements are in [`../work-pool.md`](../work-pool.md).
 
 ## The problem
@@ -68,7 +68,7 @@ the number of cores the machine reports. The measurement that chose it is in `..
 A weight over the pool's size is granted the whole pool, so a shrunken pool still runs it.
 
 **Who goes next.** Waiters are ordered by *their task's last grant* (the one longest ago first,
-a task never granted before all others; 1204), then by arrival. The first waiter in
+a task never granted before all others; 1205), then by arrival. The first waiter in
 that order goes as soon as its units are free. A later waiter may **pass** it when it fits in
 the free units, but only until the first waiter has waited 60 s; from then on the pool drains
 until it fits, and only a command that is expected to have ended before it could start, and takes
@@ -101,7 +101,7 @@ runner killed while it waits leaves nothing to retry and a wait never times a ch
 writes `work.waited` with the stage's step. While it lasts, the task's `waiting` field (so
 `ofs show`, `ofs tasks` and the control room's API) reads
 `for 12 work units to run check checkpoint (30 of 30 in use)`. The pool is read for it only
-when a task is running, so a read command on a quiet home loads none of it (1201); the
+when a task is running, so a read command on a quiet home loads none of it (1202); the
 record an agent reads over MCP does not carry it yet.
 
 ## 3. Where an agent uses it
@@ -195,7 +195,7 @@ is no queue. A command's weight should be the number of processes it keeps busy:
 repository the whole suite runs with `maxWorkers: 10` (`vitest.config.ts`), but its test files
 start processes of their own (the built CLI, git, a scripted agent), and the measured case in
 step 2 puts one whole check at about 30 busy processes. So the checkpoint and the delivery check
-declare weight 15 (1202): two side by side on a 30-core machine, where three was what
+declare weight 15 (1203): two side by side on a 30-core machine, where three was what
 broke, and the measurement raises it if a check takes more; and a focused `npx vitest run <files>` is weight 1 to about 4, which the pool
 learns. The factory's own checks are the pool's first user: they are what broke, and the runtime
 puts them through with nothing for an agent to remember.

@@ -199,7 +199,7 @@ machine and on a loaded CI runner, which a wall-clock limit is not (374).
   and the client that talks to an agent. An area that is not on a command's line fails the test,
   which names the command and the area (`ofs tasks loads harness/acp-client, which it did not
   before`). A new file of an area the command loads already changes nothing, so two changes that
-  each add a file do not meet in this test (1087).
+  each add a file do not meet in this test (1088).
 - The total of each is held loosely besides, as a share of the number of files `src/` has: half as
   many for a command that reads the machine's state, three quarters for `validate` and `resolve`,
   as many for `doctor`.
@@ -377,7 +377,7 @@ against its pin of 1,206 and was over it in 7 of them, while the median of all 2
 `gate-windows` took 2,338 to 3,582 s against 3,262 over 22 runs, was over in 6, and its median was
 2,876 s. Two commits that differ in two test files measured 1,114 and 1,294 s. Several issues and
 paid tasks came from a slow set of machines. So `ask` decides like this, for a suite's total and
-for each file alike (`quality/time-median.ts`, 1157):
+for each file alike (`quality/time-median.ts`, 1158):
 
 - **The median of ten runs of main** is held against the pin: the present run and the nine newest
   finished ones whose report can be read, among the last 30 runs. Asked after each run of the two
@@ -635,6 +635,30 @@ To count the launches of a run: `OFS_SPAWN_LOG=/tmp/spawns.tsv npx vitest run [p
 `node scripts/spawn-report.mjs /tmp/spawns.tsv` (launches per program and per test file; the log
 says whether `src/` or the test asked). `test/helpers/count-spawns.ts` sees the launches of the
 test process only, not what a launched program starts in turn.
+
+### What a run leaves behind
+
+Nothing in the machine's temporary folder, whether its tests pass or fail. Each run of the root suite
+and of the browser suite makes one folder there, `ofs-test-run-…`, and gives it to its workers as
+`TMPDIR`, `TMP` and `TEMP`. All that a test or a program it starts makes in the temporary folder is
+therefore in it, and the global teardown (`test/helpers/global-setup.ts`) removes it. Do not clean up
+in a listener for `exit`: a worker of Vitest never calls it. `test/helpers/leftovers.test.ts` runs a
+file that cleans up nothing, once passing and once failing, and looks. Two things are not covered: a
+run that is killed leaves its one folder, and `npx` keeps a `node-compile-cache` of its own there.
+
+Runs before 2026-12-25 left a folder for every test process, `ofs-repo-template-…` or
+`ofs-landings-…`, and a machine can hold a hundred thousand of them. No run removes those. Remove them
+yourself, which can take minutes:
+
+```sh
+find "${TMPDIR:-/tmp}" -maxdepth 1 -type d -mmin +120 \
+  \( -name 'ofs-repo-template-*' -o -name 'ofs-landings-*' -o -name 'ofs-test-run-*' \) \
+  -exec rm -rf {} +
+```
+
+It leaves the folders of the last two hours, which a run at work may still use. On Windows, in
+PowerShell, while no suite runs:
+`Get-ChildItem $env:TEMP -Directory | Where-Object Name -Match '^ofs-(repo-template|landings|test-run)-' | Remove-Item -Recurse -Force`.
 
 ### Launches are pinned
 

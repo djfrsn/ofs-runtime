@@ -1,5 +1,5 @@
 /**
- * Who goes next in the work pool (1204). Pure: every process that waits computes the
+ * Who goes next in the work pool (1205). Pure: every process that waits computes the
  * same answer from the same rows.
  *
  * Waiters are served in the order of their party's (a task's, or a shell command's) last grant,

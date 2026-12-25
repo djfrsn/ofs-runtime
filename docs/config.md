@@ -539,8 +539,10 @@ On top of those the runtime sets `OFS_TASK_ID` and `OFS_STAGE` for the command (
 also gets `OFS_TASK_BRANCH`, `OFS_OUTPUTS_FILE`, `OFS_VISIT_STARTED_AT`,
 `OFS_STAGE_TIMEOUT_SECONDS`, `OFS_SCRATCH`, a `TMPDIR`, `TMP` and `TEMP` that name
 [the task's scratch folder](execution.md#the-scratch-folder-of-a-task) in place of the machine's,
+`GIT_OPTIONAL_LOCKS` with the runtime's own value or else `0`
+([why](harness.md#the-files-of-other-tasks)),
 and its own `x-ofs.run.env`, which adds names and
-cannot replace those but the temporary folder, nor the marker below, decision 247; a `finally` step gets
+cannot replace those but the temporary folder and `GIT_OPTIONAL_LOCKS`, nor the marker below, decision 247; a `finally` step gets
 `OFS_TASK_ID`, `OFS_TASK_BRANCH`, `OFS_TASK_STATUS` and `OFS_TASK_REASON` instead, under the same
 rule, decision 279), and keeps
 `OFS_AGENT_SESSION` exactly as it has it, so a command started by a runtime that itself runs

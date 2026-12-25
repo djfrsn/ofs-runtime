@@ -477,7 +477,7 @@ blueprint:
     # success, and what is missing is in the outputs and in the document.
     # To turn it off, write `deliver` for `pages_changed` in the two edges that name it. Two stages,
     # so that a task that changes no page pays for one list of files and is not told that a
-    # document is missing (1180).
+    # document is missing (1181).
     pages_changed:
       worker: reporter
       description: >-
@@ -599,7 +599,7 @@ blueprint:
           # checks off, `true` saves that turn again.
           reuse: false
           # The recording of a changed page goes on the pull request, and no other document of the
-          # task: whoever can read the pull request can read it (1187). To stop
+          # task: whoever can read the pull request can read it (1188). To stop
           # publishing it, take these two lines out; the task keeps its recording either way.
           artifacts:
             documents: [walkthrough.html]

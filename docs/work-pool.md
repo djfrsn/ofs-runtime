@@ -88,7 +88,7 @@ machine is served by arrival, as if there were no turns.
 
 `ofs pool` says `turn after <task>` in the row of a waiter that a later command of that task goes
 before, or went before, for this reason and not for lack of room
-([`cli.md`](cli.md#the-work-pool)). There is no setting for the old order (1205).
+([`cli.md`](cli.md#the-work-pool)). There is no setting for the old order (1206).
 
 ## While a heavy command cannot start anyway
 
@@ -219,7 +219,7 @@ repository:
   tasks paid a whole further round of implement, review and deliver. The tasks had implemented
   side by side without trouble: it is the checks that have to take turns.
 - So `factory/factory.yaml` declares a weight of 15 for each whole check, the checkpoint's and the
-  landing's (1202; the delivery's quick check has 6, 849): two side by
+  landing's (1203; the delivery's quick check has 6, 849): two side by
   side on a 30-core machine, where three was what broke. The declaration is only a floor, so it is the smallest honest figure; once a check has run three
   times the pool charges what it measured when that is more. On a machine of 15 cores or fewer
   it is the whole pool.

@@ -7,7 +7,8 @@
  * with real objects, not a stand-in, and a test changes its own copy as it likes. The rule for
  * when a test builds a repository itself is in docs/quality.md.
  *
- * The folders live under the temp directory and go when the process ends.
+ * The folders live under the run's temporary folder and go with it (`global-setup.ts`): a listener
+ * for the end of the process is never called in a worker of Vitest.
  */
 import { execFileSync } from "node:child_process";
 import {
@@ -37,13 +38,9 @@ function git(dir: string, ...args: string[]): void {
 const built = new Map<string, string>();
 let holder: string | undefined;
 
-/** The folder the templates of this process live in; removed when the process ends. */
+/** The folder the templates of this process live in. */
 function templates(): string {
-  if (holder === undefined) {
-    const made = mkdtempSync(join(tmpdir(), "ofs-repo-template-"));
-    holder = made;
-    process.once("exit", () => rmSync(made, { recursive: true, force: true }));
-  }
+  holder ??= mkdtempSync(join(tmpdir(), "ofs-repo-template-"));
   return holder;
 }
 

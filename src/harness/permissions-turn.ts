@@ -115,7 +115,8 @@ function turnDenial(
  * that matches the read still wins.
  *
  * A stage's turn may also work in the task's scratch folder and the machine's temporary folder
- * (`permissions-scratch.ts`), and a refusal for where a request reaches names the first.
+ * (`permissions-scratch.ts`), and a refusal for where a request reaches names the first. It may read
+ * the files of the factory's other tasks (`permissions-tasks.ts`).
  */
 export function decideTurnPermission(
   policy: PermissionPolicy,

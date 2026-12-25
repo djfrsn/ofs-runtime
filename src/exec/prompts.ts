@@ -94,7 +94,7 @@ export function withWords(prompt: string, words: readonly GateWords[]): string {
 }
 
 /**
- * What every stage's turn is told about the machine's work pool (1194): two sentences,
+ * What every stage's turn is told about the machine's work pool (1195): two sentences,
  * and no tool's name, because a factory's test command is its own.
  */
 const WORK_POOL_NOTE =
