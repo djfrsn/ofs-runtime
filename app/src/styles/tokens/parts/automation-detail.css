@@ -15,8 +15,7 @@
   --ofs-pad-detail-card: 16px 18px;
   --ofs-text-detail-card-title:
     600 0.90625rem / 1.1725 var(--ofs-font-sans); /* 14.5px on 17px */
-  --ofs-size-boxed-switch: 36px;
-  --ofs-size-boxed-switch-gap: 10px;
+  --ofs-size-detail-note-gap: 10px;
   --ofs-pad-poll-number: 12px 16px;
   --ofs-text-poll-number-label:
     400 0.75rem / 1.25 var(--ofs-font-sans); /* 12px on 15px */

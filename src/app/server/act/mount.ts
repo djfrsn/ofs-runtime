@@ -23,6 +23,10 @@ import {
   DRAFT_PUBLISH_PATH,
   DraftBody,
 } from "../../act-draft.js";
+import {
+  AUTOMATION_RUN_PATH,
+  AutomationRunBody,
+} from "../../act-automation.js";
 import { LABEL_PATH, LabelBody } from "../../act-label.js";
 import { DismissBody, DISMISS_PATH } from "../../act-improve.js";
 import {
@@ -36,6 +40,7 @@ import type { Identity } from "../access.js";
 import type { AppEnv } from "../policy.js";
 import { actsOf, starterOf } from "../session.js";
 import { recordAnswer } from "./answer.js";
+import { runAutomationFor } from "./automation.js";
 import { mapFor } from "./checkout.js";
 import { ownPageOnly, boundedBodyOnly } from "./guard.js";
 import { checkDraftFor, publishDraftFor } from "./draft.js";
@@ -135,6 +140,9 @@ export function mountAct(
   );
   act(CHECKOUT_PATH, CheckoutBody, (identity, body) =>
     mapFor(env, actsOf(identity, false), body),
+  );
+  act(AUTOMATION_RUN_PATH, AutomationRunBody, (identity, body) =>
+    runAutomationFor(env, starterOf(identity, false), body),
   );
   // The act is named by the address, so a request is to one command and its body cannot say another.
   for (const kind of TASK_ACTS)

@@ -386,8 +386,9 @@ one task; there is no agent that lives across tasks, no memory across runs, no t
 | Element | Have | Kind |
 | --- | --- | --- |
 | Poll automations, history of polls, items seen | none | runtime: 0.2.7 |
-| Schedules, git hooks | none; not on the roadmap | new |
-| "Active on this machine", "Run now", "New automation" | none | act, after the runtime side |
+| Schedules, git hooks | a schedule starts a task ([execution.md](../execution.md#schedules-that-start-a-task)); git hooks none | hooks: new |
+| "Run now", "New automation" | "Run now" acts; the form is drawn off | act |
+| "Active on this machine" | dropped by the owner: an automation is on or off in its file | none |
 | Settings: runner, data directory, parallel runs | machine config; partly in `MachineView` | read; act to change |
 | Settings: agents and whether each is signed in | `ofs doctor` | read (a doctor endpoint) |
 | Settings: turn limits for this machine, message mode | config | read; act to change; message mode is 0.2.10 |
@@ -702,7 +703,7 @@ not the constraint; review rounds are.
 | 19 | **Checkpoints** on the gate form, the run and the blueprint | 0.3-a, 15 |
 | 20 | **Reply, blocked, interrupt, reopen** | 0.2.10, 0.2.11, 15 |
 | 21 | **Autonomy:** the assessment on a gate, the policy and its record | 0.2.12, 0.2.13 |
-| 22 | **Automations** | 0.2.7 for polls; schedules and hooks are unplanned |
+| 22 | **Automations** | 0.2.7 for polls; schedules and Run now are built, hooks are unplanned |
 | 23 | **Self-improvement in the design's full shape** | SI-3 to SI-8 |
 | 24 | **Settings** (machine, agents, limits, session) | 15; a doctor endpoint |
 | 25 | **Contributions.** The contributions endpoint, the renderer for plugin views in every slot, the extension store in the fixture home, and a synthetic fixture plugin | 14; the plugin host and its store (section 14) |

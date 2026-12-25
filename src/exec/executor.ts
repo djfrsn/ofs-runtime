@@ -795,7 +795,7 @@ export class Executor {
       effort?: TaskEffort;
       /** The acceptance criteria given with the request (`criteria.ts`). */
       criteria?: readonly TaskCriterion[];
-      /** The poll trigger that started the task: its automation and the item's key. */
+      /** The automation that started the task, and what for. */
       trigger?: TaskTrigger;
       /** The branch of a task for a claimed item (`claimedBranchName`); absent: the usual name. */
       branch?: string;

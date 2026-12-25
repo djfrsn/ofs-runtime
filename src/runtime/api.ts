@@ -174,10 +174,15 @@ export interface StartOptions extends RunHooks {
    */
   criteria?: readonly TaskCriterion[];
   /**
-   * The poll trigger that starts this task (`ofs start`, docs/execution.md): its automation and
-   * the item's key, recorded on `task.created`. Never given by a person or an agent.
+   * The automation that starts this task (`ofs start`, docs/execution.md), recorded on
+   * `task.created`. Never given by a person or an agent.
    */
   trigger?: TaskTrigger;
+  /**
+   * Called in the transaction that creates the task, with its id: what it writes is kept with the
+   * task or not at all, and when it throws there is no task. For the runner's schedules.
+   */
+  onCreated?: (taskId: string) => void;
   /**
    * The branch of a task for an item the poll claimed (`claimedBranchName`), in place of the
    * usual `ofs/<key>-<task id>`. Never given by a person or an agent.
@@ -430,7 +435,14 @@ async function startOn(
     options,
     factorySource,
   );
-  const task = prepared.executor.createTask(options.request, createOptions);
+  const task = prepared.store.transaction(() => {
+    const created = prepared.executor.createTask(
+      options.request,
+      createOptions,
+    );
+    options.onCreated?.(created.id);
+    return created;
+  });
   const summary = taskSummary(entry, task, prepared.store);
   const earlier = earlierWith(prepared.store, options.ticket);
   if (earlier !== undefined) options.onEarlier?.(earlier.text);

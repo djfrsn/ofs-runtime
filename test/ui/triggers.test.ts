@@ -139,7 +139,7 @@ describe("GET /api/factory/<id>/triggers (AC6)", () => {
       const missing = await http(port, `/api/factory/${id}/triggers/nope`);
       expect(missing.status).toBe(404);
       expect(missing.body).toContain(
-        "the automations with a poll trigger: inbox",
+        "nope is no automation; the automations: inbox",
       );
       const post = await http(port, `/api/factory/${id}/triggers`, {
         method: "POST",

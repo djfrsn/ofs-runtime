@@ -1,8 +1,10 @@
 /**
  * One poll of a poll trigger as the factory's poll log keeps it (docs/execution.md, "Poll
  * triggers"). The log is a table of the state store next to the event log; `src/exec/store.ts`
- * writes and reads it.
+ * writes and reads it. An automation without a poll that started its task, or could not, has a
+ * record there too (`ran: "task"`): the log is what an automation did, whatever fired it.
  */
+import type { Actor } from "./actor.js";
 
 /** A task a poll started, with the key of the item it came from. */
 interface PollStarted {
@@ -42,6 +44,13 @@ export interface PollRecord {
   automation: string;
   /** When the poll started, ISO 8601, on the runtime's clock. */
   at: string;
+  /**
+   * The automation has no poll: it was to start its one task, with its text as the request.
+   * `exitCode` is null and nothing is counted then. Absent in the record of a poll.
+   */
+  ran?: "task";
+  /** Who asked for it (`ofs triggers run`, **Run now**); absent when its schedule was due. */
+  asked?: Actor;
   /** `failed`: a non-zero exit, a timeout, or a line that is not a valid item; nothing started. */
   result: "ok" | "failed";
   /** Why a failed poll failed. */

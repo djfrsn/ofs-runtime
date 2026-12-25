@@ -50,7 +50,10 @@ export function startOf({
   startedBy,
 }: TaskFacts): TaskStartView | undefined {
   if (createdAt === undefined) return undefined;
-  if (trigger !== undefined) return { kind: "trigger", ...trigger };
+  if (trigger !== undefined)
+    return trigger.cause === "asked" && startedBy !== undefined
+      ? { kind: "trigger", ...trigger, by: startedBy }
+      : { kind: "trigger", ...trigger };
   return startedBy === undefined
     ? { kind: "manual" }
     : { kind: "manual", by: startedBy };

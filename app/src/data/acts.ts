@@ -72,6 +72,19 @@ export const sessionQuery = (ask: Ask) =>
     },
   });
 
+/**
+ * Whether whoever is at the page may start work there: true, why not, or undefined until the
+ * server has said. `cannot` is what is said of a server that answers who acts and not this.
+ */
+export const mayStart = (
+  session: Session | undefined,
+  cannot: string,
+): true | string | undefined => {
+  if (session === undefined) return undefined;
+  if (session.start === undefined) return cannot;
+  return session.start.may ? true : session.start.reason;
+};
+
 /** What the session may do at one gate. Every event of the gate's task makes it stale. */
 export const gateRightsQuery = (
   ask: Ask,

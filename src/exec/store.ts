@@ -31,6 +31,7 @@ import {
   type TaskStatusValue,
   type TextRef,
 } from "./events.js";
+import { AUTOMATION_TABLES, AutomationState } from "./automation-state.js";
 import {
   factoryPaths,
   type FactoryIdentity,
@@ -405,6 +406,8 @@ export interface RawEventRow {
 export class Store {
   readonly paths: FactoryPaths;
   readonly sessions: SessionTable;
+  /** The schedules and the requests to run an automation now (`automation-state.ts`). */
+  readonly automations: AutomationState;
   readonly now: () => number;
   /** True when opened with `openReadOnly`: every write method throws. */
   readonly readOnly: boolean;
@@ -425,6 +428,7 @@ export class Store {
     this.busyTimeoutMs = busyTimeoutMs;
     this.now = now;
     this.readOnly = readOnly;
+    this.automations = new AutomationState(db, () => this.assertWritable());
     this.sessions = {
       get: (key) => this.getSession(key),
       put: (record) => this.putSession(record),
@@ -457,6 +461,7 @@ export class Store {
       db.exec(LIVE_TURNS_TABLE);
       const seedRefusals = !store.hasPollTable("trigger_refusals");
       db.exec(POLL_TABLES);
+      db.exec(AUTOMATION_TABLES);
       if (seedRefusals) store.seedRefusals();
       store.checkIdentity(factory.name);
     } catch (error) {

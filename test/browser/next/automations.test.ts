@@ -1,9 +1,10 @@
 /**
  * The Automations page in a real browser: each state of it over the made-up server
  * (`/workbench/shell?state=automations/<id>`), in light and in dark, where axe finds nothing; what
- * opens in place; that nothing on it acts; and, over the fixture home, a poll that is recorded
+ * opens in place; that Run now is sent and what is said of it; and, over the fixture home, a poll that is recorded
  * while the page is open, which appears without a reload. Every test ends by checking that the
- * policy was not violated and that every request was a GET (`shell-support.ts`). Each state is also
+ * policy was not violated and that every request was a GET (`shell-support.ts`): the made-up server
+ * takes an act without a request. Each state is also
  * written as a picture to `test-output/ui-screenshots`, for a person to look at.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -21,8 +22,12 @@ const { on, served, factory } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
-  ["five", /Runner online · 2 of 5 active on this machine/],
-  ["no-runner", /Runner offline · none of 5 is polled until it runs/],
+  ["five", /Runner online · 3 of 5 fire by themselves/],
+  ["no-runner", /Runner offline · none of 5 fires until it runs/],
+  ["run-now", /Runner online/],
+  ["run-now-no-runner", /Runner offline/],
+  ["run-now-refused", /Runner online/],
+  ["read-only", /Runner online/],
   ["none", /This factory has no automation yet/],
   ["not-read", /The automations cannot be read/],
   ["long-names", /a-name-with-no-place-to-break/],
@@ -30,7 +35,10 @@ const STATES: [state: string, words: RegExp][] = [
   ["one-more", /8 of 288 polls kept/],
   ["one-never", /It has not polled yet/],
   ["one-failing", /3 or more failed in a row/],
-  ["one-schedule", /Nothing fires this automation/],
+  ["one-schedule", /4 of 4 starts kept/],
+  ["one-hook", /Nothing fires this automation by itself/],
+  ["one-asked", /runs at the runner's next look/],
+  ["one-asked-no-runner", /nothing starts until a runner is on/],
   ["one-no-runner", /Not polled: no runner/],
   ["one-long-names", /a-name-with-no-place-to-break/],
   ["one-unknown", /This factory has no automation no-such/],
@@ -97,22 +105,28 @@ describe("the page over the made-up server", () => {
       });
   });
 
-  it("nothing on the list acts: every control that would is off and says that it is not built yet", async () => {
-    await on(stateOf("five"), async (page) => {
-      const card = page.getByRole("region", {
-        name: "Issues labelled factory",
-      });
-      const run = card.getByRole("button", { name: /^Run now/ });
-      expect(await run.getAttribute("aria-disabled")).toBe("true");
-      await run.hover();
-      await expect
-        .poll(() => page.getByRole("tooltip").allInnerTexts())
-        .toContain("Not built yet");
-      const active = card.getByRole("switch");
-      expect(await active.isChecked()).toBe(true);
-      await active.click({ force: true });
-      expect(await active.isChecked()).toBe(true);
-    });
+  it("Run now says what becomes of the request, in light and in dark, with and without a runner", async () => {
+    for (const [state, name, said] of [
+      ["run-now", "Nightly scoring pass", /Nightly scoring pass runs soon/],
+      ["run-now-no-runner", "Nightly scoring pass", /No runner is on/],
+      ["run-now-refused", "stale-branches", /only a person runs/],
+    ] as const)
+      await on(stateOf(state), (page) =>
+        inEachScheme(page, async (colorScheme) => {
+          await page.setViewportSize({ width: 1332, height: 1500 });
+          const card = page.getByRole("region", { name });
+          await card.getByRole("button", { name: /^Run now/ }).click();
+          const toasts = page.getByRole("region", { name: "Notifications" });
+          await expect.poll(() => toasts.innerText()).toMatch(said);
+          await page.screenshot({
+            path: join(
+              SHOTS,
+              `next-automations-${state}-said-${colorScheme}.png`,
+            ),
+          });
+          expect(await axeFinds(page)).toEqual([]);
+        }),
+      );
   });
 
   it("the list leads to one automation and to the form, and each leads back", async () => {

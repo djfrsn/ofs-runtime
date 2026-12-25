@@ -6,6 +6,7 @@
  * events exactly as stored, and `task.created` carries the name and the key among them.
  */
 import { taskLabels } from "../../deliver/state.js";
+import type { TaskTrigger } from "../../exec/event-payloads.js";
 import { renderLogJsonl, renderLogText } from "../../exec/log.js";
 import { readTaskLog } from "../../runtime/read.js";
 import type { CliContext } from "../context.js";
@@ -15,6 +16,12 @@ import { taskIdOf } from "../task-ref.js";
 
 export interface LogFlags {
   json?: boolean;
+}
+
+/** What the automation started the task for: its schedule, somebody's request, or an item. */
+function startedFor({ key, by }: TaskTrigger): string {
+  if (by === "schedule") return `its schedule due ${key}`;
+  return by === "asked" ? `asked for ${key}` : `item ${JSON.stringify(key)}`;
 }
 
 export function logAction(
@@ -35,7 +42,7 @@ export function logAction(
     const trigger =
       created?.type === "task.created" ? created.payload.trigger : undefined;
     context.io.stdout(
-      `task ${log.taskId}${name === undefined ? "" : ` "${name}"`} in ${log.factory.name}${ticket === undefined ? "" : ` (ticket ${ticket})`}${trigger === undefined ? "" : ` (started by automation ${trigger.automation}, item ${JSON.stringify(trigger.key)})`}\n`,
+      `task ${log.taskId}${name === undefined ? "" : ` "${name}"`} in ${log.factory.name}${ticket === undefined ? "" : ` (ticket ${ticket})`}${trigger === undefined ? "" : ` (started by automation ${trigger.automation}, ${startedFor(trigger)})`}\n`,
     );
     context.io.stdout(renderLogText(events));
     return EXIT.ok;

@@ -5,9 +5,9 @@
  */
 
 /**
- * What fires the automation. `poll`: it has `x-ofs.poll`, the one kind `ofs start` fires. The
- * others are validated and never fired: `schedule` has a schedule trigger and no poll, `hook` a
- * trigger of another provider, `none` no trigger.
+ * What fires the automation. `poll`: it has `x-ofs.poll`, and starts a task for each new item.
+ * `schedule`: it has a schedule trigger and no poll, and starts one task at each time. The others
+ * run only when somebody asks: `hook` has a trigger of another provider, `none` no trigger.
  */
 export type AutomationKind = "poll" | "schedule" | "hook" | "none";
 
@@ -21,9 +21,20 @@ interface AutomationStartedView {
   status?: string;
 }
 
-/** One poll, as the poll log keeps it. Texts from outside are cut and name no folder. */
+/** Who asked for a run. */
+interface AutomationAskerView {
+  kind: string;
+  name: string;
+  via: string;
+}
+
+/** One poll, or one start of the task of an automation without one, as the poll log keeps it. Texts from outside are cut and name no folder. */
 export interface AutomationPollView {
   at: string;
+  /** `task`: no poll, but the start of the automation's one task. */
+  ran?: "task";
+  /** Who asked for it; absent when its schedule fired it. */
+  asked?: AutomationAskerView;
   result: "ok" | "failed";
   /** Why a failed poll failed. */
   reason?: string;
@@ -59,8 +70,10 @@ export interface AutomationView {
   kind: AutomationKind;
   /** `enabled: false` in its file switches it off. */
   enabled: boolean;
-  /** `ofs start` polls it: a poll trigger that is valid and not switched off. */
-  polled: boolean;
+  /** `ofs start` fires it by itself: it is on, and has a schedule the runtime reads. */
+  fires: boolean;
+  /** A request to run it now that no runner has taken yet. */
+  asked?: { at: string; by?: AutomationAskerView };
   /** The cron of each schedule trigger, as written; read in UTC. */
   schedule: string[];
   /** Its other triggers, as `provider event`. */
@@ -76,10 +89,11 @@ export interface AutomationView {
   timeoutSeconds?: number;
   /** The stage its tasks start at; absent: the blueprint's start. */
   stage?: string;
+  /** The last poll, or the last start of its task. */
   lastPoll?: AutomationPollView;
   /** The newest kept poll that started a task; absent when none of the kept polls did. */
   lastTask?: AutomationPollView;
-  /** When it is next due; absent when no `ofs start` process polls or it is not polled. */
+  /** When it is next due; absent when no `ofs start` process runs or nothing fires it. */
   nextDue?: string;
   failedInRow: number;
   failedInRowAtLeast: boolean;
@@ -88,7 +102,7 @@ export interface AutomationView {
 /** `GET /api/factory/<id>/automations`: every automation of the factory. */
 export interface AutomationsResponse {
   now: string;
-  /** Whether an `ofs start` process runs: only then is anything polled. */
+  /** Whether an `ofs start` process runs: only then does anything fire. */
   polling: boolean;
   factory: { id: string; name: string };
   /** The name this runtime claims items under; absent when it never asked for a claim. */

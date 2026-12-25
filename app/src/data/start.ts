@@ -1,20 +1,25 @@
 /** How a task was started, as every page says it: by a person, by an agent, or by an automation. */
 import { z } from "zod";
 
+const By = z
+  .object({ kind: z.string(), name: z.string(), via: z.string() })
+  .optional()
+  .catch(undefined);
+
 /** A kind this page does not know is read as none. */
 export const StartedBy = z
   .discriminatedUnion("kind", [
     z.object({
       kind: z.literal("manual"),
-      by: z
-        .object({ kind: z.string(), name: z.string(), via: z.string() })
-        .optional()
-        .catch(undefined),
+      by: By,
     }),
     z.object({
       kind: z.literal("trigger"),
       automation: z.string(),
+      /** The key of a poll's item; with `cause`, when it was due or asked for. */
       key: z.string(),
+      cause: z.enum(["schedule", "asked"]).optional().catch(undefined),
+      by: By,
     }),
   ])
   .optional()
@@ -41,22 +46,31 @@ export function startKey(start: Start): string {
   return AGENTS.has(start.by?.kind ?? "") ? "agent" : "manual";
 }
 
+/** `sam in the control room`. */
+const whoWords = (by: { readonly name: string; readonly via: string }) =>
+  `${by.name === "agent" ? "an agent" : by.name} ${viaWords(by.via)}`;
+
+/** Which automation started it, and what for. */
+function triggerWords(
+  start: Extract<NonNullable<Start>, { kind: "trigger" }>,
+): string {
+  const { automation, key, cause, by } = start;
+  if (cause === "schedule") return `Started by the schedule of ${automation}`;
+  if (cause === "asked")
+    return `Started by ${automation}, run now${by === undefined ? "" : ` by ${whoWords(by)}`}`;
+  return `Started by the poll trigger ${automation} for ${key}`;
+}
+
 /** In a word, with who it was and where for its title; nothing where the server does not say. */
 export function startWord(
   start: Start,
 ): { readonly text: string; readonly detail: string } | undefined {
   if (start === undefined) return undefined;
   if (start.kind === "trigger")
-    return {
-      text: start.automation,
-      detail: `Started by the poll trigger ${start.automation} for ${start.key}`,
-    };
+    return { text: start.automation, detail: triggerWords(start) };
   const { by } = start;
   return {
     text: startKey(start) === "agent" ? "Agent" : "Manual",
-    detail:
-      by === undefined
-        ? "Started by hand"
-        : `Started by ${by.name === "agent" ? "an agent" : by.name} ${viaWords(by.via)}`,
+    detail: by === undefined ? "Started by hand" : `Started by ${whoWords(by)}`,
   };
 }

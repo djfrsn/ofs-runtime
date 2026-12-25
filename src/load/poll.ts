@@ -1,8 +1,9 @@
 /**
- * Poll triggers as `ofs start` reads them (docs/execution.md, "Poll triggers"): an automation
- * with a schedule trigger and `x-ofs.poll` in its frontmatter. The rules `ofs validate` checks,
- * and the reader of the schedule, are in `rules/automations.ts`. An automation without
- * `x-ofs.poll`, or with `enabled: false`, is never fired.
+ * A factory's automations as `ofs start` reads them (docs/execution.md, "Poll triggers" and
+ * "Schedules that start a task"): a poll trigger has `x-ofs.poll` in its frontmatter; any other
+ * automation starts one task with its text as the request, at the times of its schedule or when
+ * somebody asks. The rules `ofs validate` checks, and the reader of the schedule, are in
+ * `rules/automations.ts`. One with `enabled: false` never starts by itself.
  */
 import type { Json, LoadedMarkdownFile } from "../model/types.js";
 import { isString } from "./json.js";
@@ -23,12 +24,30 @@ const DEFAULT_TIMEOUT_SECONDS = 120;
 /** Most tasks one poll starts when `maxItems` is not given. */
 const DEFAULT_MAX_ITEMS = 20;
 
-/** A poll trigger as `ofs start` runs it. */
-export interface PollTrigger {
+/** What `ofs start` reads of every automation. */
+interface Read {
   /** The automation's name: its directory under `automations/`. */
   automation: string;
-  /** The automation's own text (its Markdown body), the head of every request it starts. */
+  /** The automation's own text (its Markdown body): its request, or the head of each one a poll starts. */
   text: string;
+  /** False for `enabled: false`: it runs only when a person asks. */
+  enabled: boolean;
+  /** Its schedules: it is due when the first of them is. */
+  crons: Cron[];
+  /** The same schedules as the automation writes them (`schedule.cron`), for a person to read. */
+  schedule: string[];
+  /** The automation's target stage, where its tasks start (`stage`); absent: the blueprint's start. */
+  stage?: string;
+}
+
+/**
+ * An automation without a poll: it starts one task with its text as the request. `crons` is empty
+ * where nothing fires it by itself: it has no schedule, or one this runtime cannot read.
+ */
+export type TaskAutomation = Read;
+
+/** A poll trigger as `ofs start` runs it. */
+export interface PollTrigger extends Read {
   /** The command that lists the items. */
   run: string;
   /** The command that claims one item before its task starts; absent: nothing is claimed. */
@@ -39,12 +58,6 @@ export interface PollTrigger {
   maxItems: number;
   /** The tasks it starts go first, for a run slot and in the work pool. */
   urgent: boolean;
-  /** The schedules: the poll is due when the first of them is. */
-  crons: Cron[];
-  /** The same schedules as the automation writes them (`schedule.cron`), for a person to read. */
-  schedule: string[];
-  /** The automation's target stage, where its tasks start (`stage`); absent: the blueprint's start. */
-  stage?: string;
 }
 
 /** A positive whole number setting, or its default. */
@@ -54,57 +67,77 @@ function setting(value: Json | undefined, fallback: number): number {
     : fallback;
 }
 
-/** One automation as a poll trigger, or undefined when it is none (or disabled, or not valid). */
+/** What is read of every automation; `crons` holds none when one of them cannot be read. */
+function readOf(name: string, doc: LoadedMarkdownFile): Read {
+  const written = scheduleCrons(doc.data).map(([cron]) => cron);
+  const crons = written.flatMap((cron) => {
+    const read = parseCron(cron);
+    return "problem" in read ? [] : [read];
+  });
+  const read: Read = {
+    automation: name,
+    text: doc.body.trim(),
+    enabled: doc.data["enabled"] !== false,
+    crons: crons.length === written.length ? crons : [],
+    schedule: written,
+  };
+  const stage = doc.data["stage"];
+  if (isString(stage)) read.stage = stage;
+  return read;
+}
+
+/** One automation as a poll trigger, or undefined when it is none (or not valid). */
 function pollTrigger(
   name: string,
   doc: LoadedMarkdownFile,
 ): PollTrigger | undefined {
   const poll = pollOf(doc.data);
-  if (poll === undefined || doc.data["enabled"] === false) return undefined;
+  if (poll === undefined) return undefined;
   if (pollProblems(doc.data, doc.file).length > 0) return undefined;
-  const crons: Cron[] = [];
-  const schedule: string[] = [];
-  for (const [cron] of scheduleCrons(doc.data)) {
-    const read = parseCron(cron);
-    if ("problem" in read) continue;
-    crons.push(read);
-    schedule.push(cron);
-  }
   const trigger: PollTrigger = {
-    automation: name,
-    text: doc.body.trim(),
+    ...readOf(name, doc),
     run: String(poll["run"]),
     timeoutMs: setting(poll["timeoutSeconds"], DEFAULT_TIMEOUT_SECONDS) * 1000,
     maxItems: setting(poll["maxItems"], DEFAULT_MAX_ITEMS),
     urgent: poll["urgent"] === true,
-    crons,
-    schedule,
   };
   const claim = claimOf(poll);
   if (claim !== undefined) {
     trigger.claim = claim.run;
     trigger.leaseSeconds = claim.leaseSeconds;
   }
-  const stage = doc.data["stage"];
-  if (isString(stage)) trigger.stage = stage;
   return trigger;
 }
 
-/** The poll triggers of a factory's automations, by name. */
-export function pollTriggers(
+/** The automations of a factory, those switched off in their files too: what a person may run. */
+export interface Automations {
+  polls: PollTrigger[];
+  /** Every automation without `x-ofs.poll`. */
+  tasks: TaskAutomation[];
+}
+
+export function readAutomations(
   automations: Readonly<Record<string, LoadedMarkdownFile>>,
-): PollTrigger[] {
-  const out: PollTrigger[] = [];
+): Automations {
+  const out: Automations = { polls: [], tasks: [] };
   for (const [name, doc] of Object.entries(automations)) {
+    if (pollOf(doc.data) === undefined) {
+      out.tasks.push(readOf(name, doc));
+      continue;
+    }
     const trigger = pollTrigger(name, doc);
-    if (trigger !== undefined) out.push(trigger);
+    if (trigger !== undefined) out.polls.push(trigger);
   }
   return out;
 }
 
+/** Whether `ofs start` fires it by itself: it is on, and has a schedule this runtime reads. */
+export const firesItself = ({ enabled, crons }: Read): boolean =>
+  enabled && crons.length > 0;
+
 /** When the trigger is next due: the first of its schedules after `base`, in clock ms. */
 export function dueAfter(
-  trigger: PollTrigger,
+  trigger: Pick<Read, "crons">,
   base: number,
 ): number | undefined {
   let due: number | undefined;

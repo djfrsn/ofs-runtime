@@ -1,5 +1,6 @@
 import type { StartFlags } from "../actions/start.js";
 import type { StopFlags } from "../actions/stop.js";
+import type { TriggerRunFlags } from "../actions/trigger-run.js";
 import type { TriggersFlags } from "../actions/triggers.js";
 import type { CliCommand } from "../context.js";
 import { DEFAULT_UI_PORT } from "../../ui/server/port.js";
@@ -80,34 +81,65 @@ export const restartCommand: CliCommand = {
 };
 
 /**
- * `ofs triggers [--factory F] [--failed] [--json]`: each poll trigger `ofs start` runs (with
- * `--failed`, those whose last poll failed), with its schedule, its last poll and when it is next
- * due. `ofs triggers <automation> [--factory F] [--limit N]
- * [--json]`: that trigger's last polls, newest first. It reads only: it never polls, starts
- * nothing and writes no store. Declared here, beside the command that runs the triggers, so that
+ * `ofs triggers [--factory F] [--failed] [--json]`: each poll trigger and each schedule `ofs start`
+ * fires (with `--failed`, those that failed last), with its last run and when it is next due.
+ * `ofs triggers <automation> [--factory F] [--limit N] [--json]`: that automation's last runs,
+ * newest first. Both read only. `ofs triggers run <automation> [--factory F] [--json]` asks the
+ * runner to run one now. Declared here, beside the command that runs the triggers, so that
  * registering it loads no module of its own (`test/cli/startup.test.ts`; decision 435).
  */
 export const triggersCommand: CliCommand = {
   register(program, context) {
-    program
+    const triggers = program
       .command("triggers")
       .description(
-        "List the poll triggers with their last poll and next due time, or one trigger's polls (reads only)",
+        "List the polls and schedules the runner fires, each with its last run and next due time, or one automation's runs (reads only)",
       )
-      .argument("[automation]", "an automation with a poll trigger: its polls")
+      .argument(
+        "[automation]",
+        "an automation: its polls, or the starts of its task",
+      )
       .option(
         "--factory <name-or-dir>",
         "the factory (default: every registered factory)",
       )
-      .option("--limit <n>", "how many polls of the automation to show", "20")
+      .option("--limit <n>", "how many runs of the automation to show", "20")
       .option(
         "--failed",
-        "only the triggers whose last poll failed; exits with 1 when there is one",
+        "only the triggers whose last run failed; exits with 1 when there is one",
       )
       .option("--json", "print as JSON")
       .action(async (automation: string | undefined, opts: TriggersFlags) => {
         const { triggersAction } = await import("../actions/triggers.js");
         await triggersAction(context, automation, opts);
       });
+    triggers
+      .command("run")
+      .description(
+        "Run an automation now, on or off in its file: the runner polls once, or starts its one task",
+      )
+      .argument("<automation>", "the automation: its folder under automations/")
+      .option(
+        "--factory <name-or-dir>",
+        "the factory (default: the one of this directory, or the only one)",
+      )
+      .option("--json", "print as JSON")
+      // `ofs triggers` has these flags too and takes them wherever they stand, so both are read.
+      .action(
+        async (
+          automation: string,
+          _flags: TriggerRunFlags,
+          command: Command,
+        ) => {
+          const { triggerRunAction } = await import(
+            "../actions/trigger-run.js"
+          );
+          await triggerRunAction(
+            context,
+            automation,
+            command.optsWithGlobals<TriggerRunFlags>(),
+          );
+        },
+      );
   },
 };

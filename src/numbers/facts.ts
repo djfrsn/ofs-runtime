@@ -109,10 +109,15 @@ export interface TaskFacts {
   /** The friendly name of the task (`ofs run --name`, `ofs rename`), the newest; folded as the key is. */
   name?: string;
   /**
-   * The poll trigger that started the task, from `task.created`: its automation and the key of the
+   * The automation that started the task, from `task.created`: its name and the key of the
    * item. Absent for a task a person or an agent started. It is no number: folded as the key is.
    */
-  trigger?: { automation: string; key: string };
+  trigger?: {
+    automation: string;
+    key: string;
+    /** Of an automation without a poll: its schedule started the task, or somebody asked. */
+    cause?: "schedule" | "asked";
+  };
   /** Who started it, from `task.created`; absent in a log written before that was recorded. */
   startedBy?: { kind: string; name: string; via: string };
   createdAt?: string;
@@ -171,6 +176,12 @@ function foldTaskCreated(facts: TaskFacts, event: NumbersEvent): void {
   const automation = textOf(trigger["automation"]);
   if (automation !== undefined)
     facts.trigger = { automation, key: textOf(trigger["key"]) ?? "" };
+  const cause = textOf(trigger["by"]);
+  if (
+    facts.trigger !== undefined &&
+    (cause === "schedule" || cause === "asked")
+  )
+    facts.trigger.cause = cause;
   const actor = fieldsOf(payload["actor"]);
   const [kind, who, via] = [actor["kind"], actor["name"], actor["via"]].map(
     textOf,

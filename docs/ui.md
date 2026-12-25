@@ -340,7 +340,7 @@ range.
 
 ### The polls of a trigger
 
-`GET /api/factory/<id>/triggers` gives the factory's poll triggers as `ofs triggers --factory` prints
+`GET /api/factory/<id>/triggers` gives what the runner fires of the factory by itself (its poll triggers and its schedules) as `ofs triggers --factory` prints
 them ([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---failed---json)), and
 `GET /api/factory/<id>/triggers/<automation>` (`?limit=`, default 20) one trigger's polls newest
 first. Both read the poll log from the store opened read-only and never run a poll.
@@ -555,7 +555,7 @@ which of these it is, and keeps what it read last, marked with its age.
 
 The control room (`ofs ui`, `ofs start --serve`) answers a gate, starts a task, gives a person's commands for one task
 (cancel, retry, resolve and accept), dismisses a proposal of the improve loop, labels a sample of a
-scorer, publishes the draft of a scorer, registers a factory or a checkout, and starts and stops
+scorer, publishes the draft of a scorer, asks for an automation to run now, registers a factory or a checkout, and starts and stops
 the runner of the machine. Those are the
 things it changes, and what follows holds them. `--read-only` turns all of them off.
 
@@ -643,6 +643,14 @@ one, a factory that requires criteria and got none, a factory that cannot run) i
 its sentence, an unknown factory 404, each with the `ofs run --detach` command for the same task.
 `--stage`, `--risk`, `--effort` and `--onto` are not taken: a task that
 needs one is started from a terminal.
+
+**Running an automation now** is `POST /api/act/automation/run`, behind the same checks, for whoever
+may start a task. Its body is `factory` (the id) and `automation` (its name). It keeps the request
+through the function `ofs triggers run` calls ([`execution.md`](execution.md#running-an-automation-now));
+the server polls nothing and starts no task. The answer is `does` (`poll` or `task`), `at` (when the
+request that waits was made), `kept` (false when one waited already) and `runnerAlive`. An automation
+the factory does not have, and one that is off in its file when no person asks, are answered 422, an
+unknown factory 404, each with the command.
 
 **A person's commands for a task** are `POST /api/act/task/cancel`, `.../retry`, `.../resolve`,
 `.../confirm`, `.../refuse`, `.../accept`, `.../say` and `.../rename`, behind the same checks. The address names the command, and a body that names one is

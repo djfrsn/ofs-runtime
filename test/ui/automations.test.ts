@@ -90,22 +90,22 @@ async function open(files = FILES) {
 }
 
 describe("GET /api/factory/<id>/automations", () => {
-  it("lists every automation of the files with what fires it, and only a poll trigger that is on as polled", async () => {
+  it("lists every automation of the files with what fires it, and which of them the runner fires by itself", async () => {
     const { base, port, writer } = await open();
     writer.armTrigger("inbox", NOW - 60 * 60_000);
     writer.recordPoll(poll(5, { items: 2 }), KEEP);
     const answer = await json<AutomationsResponse>(port, base);
     expect(answer.polling).toBe(false);
     expect(answer.claimant).toBeUndefined();
-    expect(answer.automations.map((a) => [a.name, a.kind, a.polled])).toEqual([
+    expect(answer.automations.map((a) => [a.name, a.kind, a.fires])).toEqual([
       ["asleep", "poll", false],
       ["inbox", "poll", true],
-      ["nightly", "schedule", false],
+      ["nightly", "schedule", true],
       ["pushed", "hook", false],
     ]);
     const [asleep, inbox, nightly, pushed] = answer.automations;
     expect(asleep).toMatchObject({ enabled: false, schedule: ["*/5 * * * *"] });
-    expect(asleep?.run).toBeUndefined();
+    expect(asleep?.nextDue).toBeUndefined();
     expect(inbox).toMatchObject({
       title: "Items of the inbox",
       about: "Work on an item.",
@@ -122,6 +122,27 @@ describe("GET /api/factory/<id>/automations", () => {
     expect(inbox?.nextDue).toBeUndefined();
     expect(nightly).toMatchObject({ schedule: ["*/5 * * * *"], hooks: [] });
     expect(pushed).toMatchObject({ schedule: [], hooks: ["github push"] });
+  });
+
+  it("says when a schedule last started its task, who asked for it, and what waits for a runner", async () => {
+    const { base, port, writer } = await open();
+    const sam = { kind: "person", name: "sam", via: "control-room" } as const;
+    const record = poll(5, {
+      automation: "nightly",
+      ran: "task",
+      asked: sam,
+      started: [{ key: "2026-03-04T09:55:00.000Z", taskId: "t-one" }],
+    });
+    writer.recordPoll(record, KEEP);
+    writer.automations.ask("nightly", NOW - 1000, sam);
+    const one = await json<AutomationPollsResponse>(port, `${base}/nightly`);
+    expect(one.automation).toMatchObject({
+      fires: true,
+      asked: { at: "2026-03-04T09:59:59.000Z", by: sam },
+      lastPoll: { at: "2026-03-04T09:55:00.000Z", ran: "task", asked: sam },
+    });
+    expect(one.automation.run).toBeUndefined();
+    expect(one.polls).toHaveLength(1);
   });
 
   it("names the claimant once a claim was asked for, and reads it without writing", async () => {
@@ -181,7 +202,7 @@ describe("GET /api/factory/<id>/automations/<name>", () => {
       total: 6,
       limit: 2,
       day: { polls: 5, failed: 1 },
-      automation: { name: "inbox", polled: true },
+      automation: { name: "inbox", fires: true },
     });
     const all = await json<AutomationPollsResponse>(port, `${base}/inbox`);
     expect(all.limit).toBe(20);
@@ -190,9 +211,9 @@ describe("GET /api/factory/<id>/automations/<name>", () => {
 
   it("gives an automation that nothing fires with no poll", async () => {
     const { base, port } = await open();
-    const answer = await json<AutomationPollsResponse>(port, `${base}/nightly`);
+    const answer = await json<AutomationPollsResponse>(port, `${base}/pushed`);
     expect(answer).toMatchObject({
-      automation: { kind: "schedule", polled: false },
+      automation: { kind: "hook", fires: false },
       polls: [],
       total: 0,
       day: { polls: 0, failed: 0 },

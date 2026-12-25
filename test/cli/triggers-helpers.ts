@@ -101,7 +101,11 @@ export async function setup(
   const items = (...lines: string[]) =>
     writeFileSync(join(dir, "items.jsonl"), `${lines.join("\n")}\n`);
   const triggers = (...args: string[]) =>
-    cli(["triggers", ...args], { home, runtime: { now: clock } });
+    cli(["triggers", ...args], {
+      home,
+      // The machine's own clock too, which says whether the runner is alive.
+      runtime: { now: clock, timing: { now: clock } },
+    });
   /** An `ofs start` process holding this home, alive on the test's clock. */
   const running = () => {
     const machine = MachineState.open(homeEnv(home), { now: clock });

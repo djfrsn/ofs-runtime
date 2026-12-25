@@ -4,12 +4,16 @@
  * `ofs start --drain` on the runtime's clock, fixed and moved by hand (`triggers-helpers.ts`).
  */
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { factoryPaths } from "../../src/exec/home.js";
 import { Store } from "../../src/exec/store.js";
 import { item, setup } from "./triggers-helpers.js";
+
+/** An automation that starts one task at three; `first` is the head of its frontmatter. */
+const scheduled = (first: string) =>
+  `---\n${first}stage: report\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      cron: "0 3 * * *"\n---\nTidy up.\n`;
 
 describe("ofs triggers: the list", () => {
   it("names the automation, its schedule, its last poll with counts and its next due time (AC1)", async () => {
@@ -22,7 +26,7 @@ describe("ofs triggers: the list", () => {
     expect(r.out).toBe(
       "trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs; maxItems 2)  last poll: 2026-03-04T10:05:30.000Z  ok; 3 items, 3 new, 2 started, 1 held, 0 refused  next due: 2026-03-04T10:10:00.000Z\n",
     );
-    expect(r.out).not.toContain("not being polled");
+    expect(r.out).not.toContain("no trigger fires");
 
     const j = await t.triggers("--json");
     expect(j.code, j.err).toBe(0);
@@ -74,9 +78,56 @@ describe("ofs triggers: the list", () => {
     const t = await setup({ trigger: false });
     const r = await t.triggers();
     expect(r.code, r.err).toBe(0);
-    expect(r.out).toContain("trigger-factory: no poll triggers\n");
+    expect(r.out).toContain(
+      "trigger-factory: no poll triggers and no schedules\n",
+    );
     const j = JSON.parse((await t.triggers("--json")).out);
     expect(j.factories[0].triggers).toEqual([]);
+  });
+
+  it("lists a schedule that starts one task beside the polls, and none that its file switches off", async () => {
+    const t = await setup();
+    for (const [name, first] of [
+      ["nightly", ""],
+      ["asleep", "enabled: false\n"],
+    ] as const) {
+      mkdirSync(join(t.dir, "automations", name));
+      writeFileSync(
+        join(t.dir, "automations", name, "automation.md"),
+        scheduled(first),
+      );
+    }
+    t.running();
+    const r = await t.triggers();
+    expect(r.out.trimEnd().split("\n")).toEqual([
+      expect.stringContaining("trigger-factory/inbox  "),
+      "trigger-factory/nightly  schedule 0 3 * * *  (starts one task, stage report)  last start: never  next due: 2026-03-05T03:00:00.000Z",
+    ]);
+    const off = await t.triggers("asleep");
+    expect(off.out).toContain("no starts yet");
+    expect(off.out).toContain(
+      "next due: never by itself; run it now with: ofs triggers run",
+    );
+  });
+
+  it("keeps a request to run one now while a runner is on, and shows it on the trigger's line until it is taken", async () => {
+    const t = await setup();
+    t.running();
+    // The factory may stand on either side of the command's name.
+    const asked = await t.triggers(
+      "--factory",
+      "trigger-factory",
+      "run",
+      "inbox",
+    );
+    expect(asked.code, asked.err).toBe(0);
+    expect(asked.out).toContain("trigger-factory/inbox: one poll asked for ");
+    expect(asked.out).toContain("the runner takes it at its next look");
+    expect(asked.out).not.toContain("no runner is running");
+    expect((await t.triggers()).out).toMatch(
+      /asked for 2026-03-04T10:00:30\.000Z by .+, waiting for the runner {2}next due/,
+    );
+    expect(t.runs()).toBe(0);
   });
 
   it("says the triggers are not polled and gives no due time when no ofs start runs (AC4)", async () => {
@@ -86,7 +137,7 @@ describe("ofs triggers: the list", () => {
     const r = await t.triggers();
     expect(r.code, r.err).toBe(0);
     expect(r.err).toContain(
-      "no ofs start process is running: the triggers are not being polled",
+      "no ofs start process is running: no trigger fires",
     );
     expect(r.out).toMatch(
       /^trigger-factory\/inbox .* last poll: \S+ {2}ok; .* {2}next due: not polled \(no ofs start process is running\)\n$/,
@@ -117,7 +168,7 @@ describe("ofs triggers: one line per trigger (X-triggers-oneline)", () => {
       expect(line).toMatch(
         new RegExp(`${start}not polled \\(no ofs start process is running\\)$`),
       );
-    expect(stopped.err).toContain("the triggers are not being polled");
+    expect(stopped.err).toContain("no trigger fires");
 
     t.running();
     const r = await t.triggers();
@@ -176,7 +227,7 @@ describe("ofs triggers: one line per trigger (X-triggers-oneline)", () => {
       "trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs; maxItems 2)  last poll: never  next due: not polled (no ofs start process is running)\n",
     );
     expect(r.err).toBe(
-      "no ofs start process is running: the triggers are not being polled (start one with: ofs start)\n",
+      "no ofs start process is running: no trigger fires (start one with: ofs start)\n",
     );
   });
 });
@@ -238,13 +289,11 @@ describe("ofs triggers <automation>: the polls", () => {
     ]);
   });
 
-  it("fails with the automations that have a poll trigger for a name that is none (AC7)", async () => {
+  it("fails with the automations there are for a name that is none (AC7)", async () => {
     const t = await setup();
     const r = await t.triggers("nope");
     expect(r.code).toBe(2);
-    expect(r.err).toContain(
-      "nope is no automation with a poll trigger; the automations with a poll trigger: inbox",
-    );
+    expect(r.err).toContain("nope is no automation; the automations: inbox");
   });
 
   it("refuses a --limit that is not a whole number of at least 1", async () => {

@@ -7,7 +7,8 @@ import {
   type Cron,
   nextDue,
   parseCron,
-  pollTriggers,
+  firesItself,
+  readAutomations,
 } from "../../src/load/poll.js";
 import type { JsonObject } from "../../src/model/types.js";
 
@@ -95,6 +96,10 @@ function doc(name: string, data: JsonObject) {
   };
 }
 
+/** The poll triggers the runner fires by itself. */
+const polled = (automations: Parameters<typeof readAutomations>[0]) =>
+  readAutomations(automations).polls.filter(firesItself);
+
 describe("which automations are fired", () => {
   const schedule = {
     provider: "schedule",
@@ -102,8 +107,8 @@ describe("which automations are fired", () => {
     schedule: { cron: "@hourly" },
   };
 
-  it("fires only an enabled automation with x-ofs.poll and a schedule trigger", () => {
-    const triggers = pollTriggers({
+  it("polls only an enabled automation with x-ofs.poll and a schedule trigger", () => {
+    const triggers = polled({
       plain: doc("plain", { triggers: [schedule] }),
       hook: doc("hook", {
         triggers: [{ provider: "webhook", event: "received" }],
@@ -132,9 +137,37 @@ describe("which automations are fired", () => {
     });
   });
 
+  it("reads every other automation as one task, fired when it is on and its schedule is readable", () => {
+    const found = readAutomations({
+      nightly: doc("nightly", { stage: "implement", triggers: [schedule] }),
+      off: doc("off", { enabled: false, triggers: [schedule] }),
+      hook: doc("hook", {
+        triggers: [{ provider: "webhook", event: "received" }],
+      }),
+      // One schedule that cannot be read keeps the other from firing it too.
+      unread: doc("unread", {
+        triggers: [schedule, { ...schedule, schedule: { cron: "@every 1h" } }],
+      }),
+    });
+    expect(found.polls).toEqual([]);
+    expect(
+      found.tasks.map((task) => [task.automation, firesItself(task)]),
+    ).toEqual([
+      ["nightly", true],
+      ["off", false],
+      ["hook", false],
+      ["unread", false],
+    ]);
+    expect(found.tasks[0]).toMatchObject({
+      text: "nightly text.",
+      stage: "implement",
+      schedule: ["@hourly"],
+    });
+  });
+
   it("starts urgent tasks for `urgent: true` in x-ofs.poll, and for nothing else", () => {
     const urgentOf = (xOfs: JsonObject) =>
-      pollTriggers({
+      polled({
         a: doc("a", { triggers: [schedule], "x-ofs": xOfs }),
       }).map((trigger) => trigger.urgent);
     expect(urgentOf({ poll: { run: "list", urgent: true } })).toEqual([true]);

@@ -1,6 +1,5 @@
 import type { BenchSection, BenchState } from "../workbench/bench.tsx";
 import {
-  BoxedSwitch,
   FactRows,
   Limits,
   MonoChip,
@@ -48,15 +47,6 @@ const NUMBERS: readonly BenchState[] = [
         chip={{ text: "failed", tone: "fail" }}
         note={`failed: ${UNBROKEN}`}
       />
-    ),
-  },
-  {
-    name: "A switch in its box, on and off",
-    draw: () => (
-      <>
-        <BoxedSwitch label="Active on this machine" checked />{" "}
-        <BoxedSwitch label="Active on this machine" checked={false} />
-      </>
     ),
   },
   {
@@ -205,6 +195,38 @@ const ITEMS: readonly BenchState[] = [
             items: undefined,
             fresh: undefined,
             started: { text: LONG },
+          },
+        ]}
+      />
+    ),
+  },
+  {
+    name: "Starts of one task",
+    draw: () => (
+      <PollTable
+        label="Starts"
+        empty="It has not started a task yet"
+        starts
+        rows={[
+          {
+            id: "a",
+            time: "09:00",
+            exit: "started",
+            failed: false,
+            after: "asked for by sam",
+            items: undefined,
+            fresh: undefined,
+            started: { text: "Tidy the docs", to: "/storefront/tasks/t-91" },
+          },
+          {
+            id: "b",
+            time: "Dec 13 09:00",
+            exit: "failed",
+            failed: true,
+            after: LONG,
+            under: "Nothing started; it starts again at its next time",
+            items: undefined,
+            fresh: undefined,
           },
         ]}
       />

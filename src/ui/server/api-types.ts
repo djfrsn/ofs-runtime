@@ -74,13 +74,21 @@ export interface GateNoteView {
 }
 
 /**
- * How a task was started: by a poll trigger (docs/execution.md), with its automation and the key of
- * the item, or by somebody's `ofs run`, `start_task` or click: `by` says whose, a person's or an
+ * How a task was started: by an automation (docs/execution.md), with its name and what it was
+ * started for, or by somebody's `ofs run`, `start_task` or click: `by` says whose, a person's or an
  * agent's, and is absent for a log written before that was recorded.
  */
 export type TaskStartView =
   | { kind: "manual"; by?: { kind: string; name: string; via: string } }
-  | { kind: "trigger"; automation: string; key: string };
+  | {
+      kind: "trigger";
+      automation: string;
+      /** The key of the item; with `cause`, when its schedule was due or it was asked for. */
+      key: string;
+      /** Absent for a poll's item. `asked`: `by` asked for it now. */
+      cause?: "schedule" | "asked";
+      by?: { kind: string; name: string; via: string };
+    };
 
 export interface GateView {
   factory: FactoryRefView;
@@ -1090,16 +1098,26 @@ export interface PollView {
   held: string[];
   refused: Array<{ key: string; reason: string }>;
   output?: string;
+  /** `task`: no poll, but the start of the one task of an automation that has none. */
+  ran?: "task";
+  /** Who asked for it; absent when its schedule fired it. */
+  asked?: ActorView;
 }
 
-/** One poll trigger: what it is, its last poll and when it is next due. */
+/** One automation: what it does, the last time it ran and when it is next due. */
 export interface TriggerView {
   automation: string;
+  does: "poll" | "task";
+  /** `ofs start` fires it by itself: it is on and has a schedule. */
+  fires: boolean;
   schedule: string[];
-  run: string;
-  maxItems: number;
-  timeoutSeconds: number;
+  /** The command, its limits: a poll's only. */
+  run?: string;
+  maxItems?: number;
+  timeoutSeconds?: number;
   stage?: string;
+  /** A request to run it now that no runner has taken yet. */
+  asked?: { at: string; by?: ActorView };
   lastPoll?: PollView;
   /** Absent when no `ofs start` process polls. */
   nextDue?: string;
@@ -1109,10 +1127,10 @@ export interface TriggerView {
   failedInRowAtLeast: boolean;
 }
 
-/** `GET /api/factory/<id>/triggers`: the factory's poll triggers. */
+/** `GET /api/factory/<id>/triggers`: what the runner fires of the factory by itself. */
 export interface FactoryTriggersResponse {
   now: string;
-  /** Whether an `ofs start` process runs: only then are the triggers polled. */
+  /** Whether an `ofs start` process runs: only then does a trigger fire. */
   polling: boolean;
   factory: { id: string; name: string };
   triggers: TriggerView[];

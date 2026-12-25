@@ -1864,9 +1864,10 @@ x-ofs:
 An issue of the tracker is labelled ready. Make the change it asks for.
 ```
 
-**What is fired.** Only an automation with `x-ofs.poll` (and not `enabled: false`). Every other
-automation, and every webhook, is validated and never fired, as before. Only `ofs start` polls:
-`ofs run`, `ofs resume` and the MCP server never run a poll command.
+**What is polled.** An automation with `x-ofs.poll` (and not `enabled: false`). One with a schedule
+and no poll [starts one task](#schedules-that-start-a-task) instead; event triggers and webhooks are
+validated and never fired. Only `ofs start` polls: `ofs run`, `ofs resume` and the MCP server never
+run a poll command.
 
 **The schedule** is the `cron` of each schedule trigger, read in UTC: five fields (minute, hour,
 day of the month, month, day of the week) with numbers, `*`, lists, ranges and steps, or
@@ -1970,14 +1971,78 @@ poll poll-factory/issues: 2 items, 2 new; started t-k3m9qa (issue-1), t-x7cw2p (
 poll poll-factory/issues failed: the command exited with code 3; nothing started, polled again at its next due time
 ```
 
-**Seeing the triggers.** `ofs triggers` lists each poll trigger with its schedule, its last poll
-and when it is next due, and `ofs triggers <automation>` that trigger's last polls, newest first
+**Seeing the triggers.** `ofs triggers` lists each poll trigger, and each schedule that starts a
+task, with its schedule, its last run and when it is next due, and `ofs triggers <automation>` the
+last runs of one, newest first
 ([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---failed---json)); the control room shows
 the same on the factory's page ([ui.md](ui.md)). Both read the poll log and `trigger_armed`
 read-only and never poll. The next due time they give is the one the scheduler above computes:
 the first time of the schedule after the later of the last poll and when the trigger was armed
 (now, for a trigger `ofs start` has not seen yet). It holds only while an `ofs start` process
-runs; without one they say the triggers are not being polled, and give no due time.
+runs; without one they say that no trigger fires, and give no due time.
+
+## Schedules that start a task
+
+An automation with a schedule and no `x-ofs.poll` starts **one task** at each time of its schedule,
+with its text as the request and its `stage` as the entry stage (the blueprint's start without one):
+
+```yaml
+---
+stage: implement
+triggers:
+  - provider: schedule
+    event: cron_fired
+    schedule:
+      cron: "0 3 * * 1"
+---
+Update the dependencies and make the tests pass.
+```
+
+**It starts paid work without a person.** Only `ofs start` fires a schedule. To stop it:
+
+- `enabled: false` in the automation's file switches that automation off; the runner reads the files
+  again at most once a minute.
+- [`ofs stop`](cli.md) ends the runner, and with it every schedule and poll of the machine.
+- [`ofs cancel <task>`](cli.md) ends a task that was started.
+
+**Before you upgrade:** an earlier version loaded such an automation and never fired it. Now it
+fires. Look at the automations of each registered factory (`ofs triggers` lists those that fire by
+themselves) and write `enabled: false` in every one that should not start work.
+
+**When it is due.** The schedule is read in UTC, as a poll's. It is counted from when a runner first
+sees it as it is written, so a schedule that is new, edited or switched on again is first due at its
+next time and never for one that has passed. Times missed while no runner was on start one late task
+when a runner starts, not one each. The runner takes the time in the same transaction that creates
+the task, so a time starts at most one task, also when the runner is started again or two run. With a
+`cron` this runtime cannot read, none of the automation's schedules fires, and `ofs validate` warns
+(`automations/schedule-cron-unreadable`).
+
+**What starts.** The task is created `queued` through the same checks as `ofs run --detach` and runs
+within the limit of tasks at once. A start that is refused (the factory requires acceptance criteria,
+which an automation cannot give; the file has no text; the stage is not there) starts nothing, is
+recorded with its reason, and is tried again at the next time. A schedule does not look at whether
+its last task has ended. What the file says of a `worker`, a `model` or a `harness` is not applied.
+
+**What is recorded.** `trigger: { automation, key, by: "schedule" }` on the task's `task.created`,
+where `key` is the time that was due; the actor is the runtime. The start is also a record of the
+[poll log](#poll-triggers), with `ran: "task"`, kept as long as a poll's.
+
+### Running an automation now
+
+[`ofs triggers run <automation>`](cli.md#ofs-triggers-run-automation---factory-f---json), and **Run now** or **Poll now** on the control room's
+[Automations page](ui/automations.md), run any automation once: a poll polls, any other starts its one
+task. It works for one with `enabled: false` too, because a person asked.
+
+The request is kept in the factory's state (`trigger_asks`) and the runner takes it at its next look.
+Without a runner nothing starts until one is on, which the command and the page say. One request
+waits for each automation: asking again before it is taken changes nothing. A request cannot be taken
+back; the task it starts can be cancelled.
+
+Who asked is recorded: as the actor of the task's `task.created` (with
+`trigger: { automation, key, by: "asked" }`, where `key` is when it was asked for), and as `asked` in
+the poll log. The tasks of a poll that was asked for have the poll as their actor, as every poll's. An
+agent may ask, as it may start a task with `ofs run`, and is recorded as an agent; an automation that
+its file switches off it may not run.
 
 ## Work sources and the claim
 
