@@ -8,16 +8,16 @@ import {
   mostAlike,
   percentOf,
 } from "../../data/near-match.ts";
-import type { LinkRow } from "../../kit/link-list.tsx";
 import { type MatchItem, MatchRows } from "../../kit/match-rows.tsx";
 import { taskAddress } from "../../shell/address.ts";
+import type { NeedRow } from "./needs.ts";
 
 export interface MatchNeed extends MatchItem {
   /** It failed and was not cancelled. */
   readonly failed: boolean;
 }
 
-type Need = LinkRow | MatchNeed;
+type Need = NeedRow | MatchNeed;
 
 const isMatch = (need: Need): need is MatchNeed => "percent" in need;
 
@@ -43,14 +43,14 @@ const needOf = (task: LooksFinishedData): MatchNeed => {
  * as a task that looks finished, and not as a failed one too.
  */
 export const withMatches = (
-  needs: readonly LinkRow[],
+  needs: readonly NeedRow[],
   tasks: readonly LooksFinishedData[],
 ): readonly Need[] => [...needs, ...mostAlike(tasks).map(needOf)];
 
 /** The rows of the one kind and of the other. */
 export function partsOf(needs: readonly Need[]) {
   return {
-    rows: needs.filter((need): need is LinkRow => !isMatch(need)),
+    rows: needs.filter((need): need is NeedRow => !isMatch(need)),
     matches: needs.filter(isMatch),
   };
 }

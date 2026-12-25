@@ -41,6 +41,18 @@ const Card = Factory.extend({
     failed: z.number(),
     cancelled: z.number(),
   }),
+  /** The tasks as the Tasks page lists them, by state; those of two states of one tab by id. */
+  listed: z
+    .object({
+      waiting: z.array(z.string()),
+      answered: z.array(z.string()),
+      running: z.array(z.string()),
+      retrying: z.array(z.string()),
+      queued: z.number(),
+      held: z.number(),
+      failed: z.number(),
+    })
+    .optional(),
   openGates: z.number(),
   cost: z.object({ today: Cost, week: Cost }),
   // Absent where the server does not know, or is of a version that does not say.
