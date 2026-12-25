@@ -457,6 +457,7 @@ export class PollScheduler {
     const { trigger } = poll;
     const options: StartOptions = {
       request: requestOf(trigger, item),
+      item,
       detach: true,
       // A branch factory's tasks are created on the commit the poll ran on, not a newer one.
       chosen: { entry, at: poll.at },

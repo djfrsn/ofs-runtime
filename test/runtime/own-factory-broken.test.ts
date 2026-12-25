@@ -31,6 +31,7 @@ import {
   present,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -127,7 +128,7 @@ it("starts an implement visit with the reason when a landing is broken, and land
   const moved = git(remote, "rev-parse", "main");
 
   const answered = await cli(["answer", gateIdFrom(run.out), "ship"], opts);
-  expect(answered.out + answered.err).toContain(`task ${taskId} completed`);
+  expect(answered.out + answered.err).toMatch(saysOf(taskId, "completed"));
 
   const store = Store.open(
     { name: "ofs-runtime", root: factory },

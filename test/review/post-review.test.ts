@@ -18,7 +18,13 @@ import {
   requestOf,
   setupPostReview,
 } from "../helpers/post-review.js";
-import { cli, present, taskIdFrom, useTemp } from "../runtime/helpers.js";
+import {
+  cli,
+  present,
+  taskIdFrom,
+  useTemp,
+  saysOf,
+} from "../runtime/helpers.js";
 import { reviewResult } from "./helpers.js";
 
 const temp = useTemp();
@@ -61,7 +67,7 @@ describe("a review stage that posts its review", () => {
     const run = await cli(["run", "Add a greeting."], s.opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     const events = logOf(s.home, "post-changes", s.factory, taskId);
     // Nothing went wrong on the way: a failed posting would say why here.
     const failures = events.filter((e) => e.type === "review.post_failed");
@@ -218,7 +224,7 @@ describe("what a posted review leaves behind", () => {
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
     // The task finished on the review's own verdict: a failed posting is a failed copy.
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     const events = logOf(s.home, "post-failed", s.factory, taskId);
     expect(events.some((e) => e.type === "review.posted")).toBe(false);
     const failed = present(
@@ -255,7 +261,7 @@ describe("what a posted review leaves behind", () => {
     const run = await cli(["run", "Add a greeting."], s.opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     const ready = ghCallsOf(s.gh.calls()).filter(
       (c) => c.args[0] === "pr" && c.args[1] === "ready",
     );
@@ -283,7 +289,7 @@ describe("a factory that declares no posting", () => {
     const run = await cli(["run", "Add a greeting."], s.opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     expect(apiCalls(s.gh.calls())).toEqual([]);
     expect(
       ghCallsOf(s.gh.calls()).map((c) => c.args.slice(0, 2).join(" ")),

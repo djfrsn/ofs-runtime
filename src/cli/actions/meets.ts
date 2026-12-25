@@ -26,7 +26,7 @@ const listed = (files: readonly string[]) =>
 
 const short = (commit: string) => commit.slice(0, 12);
 
-const label = ({ name, ticket }: MeetsTask) => name ?? ticket;
+const label = ({ name, ticket }: MeetsTask) => ticket ?? name;
 
 /** What is said of a task in one repository, a line each. */
 function placeLines(

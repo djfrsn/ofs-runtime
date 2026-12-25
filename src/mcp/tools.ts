@@ -130,7 +130,7 @@ export const schemas = {
       .min(1)
       .optional()
       .describe(
-        "A friendly label for the task in a few words, one line of at most 100 characters. It is shown wherever the task is; without one, its ticket is shown there.",
+        "A friendly label for the task in a few words, one line of at most 100 characters. It is shown wherever the task is; without one, the runtime takes the first sentence of the request, cut to 80 characters.",
       ),
     ticket: z
       .string()

@@ -658,10 +658,30 @@ really runs at is in its `review.assigned` event, resolved when the visit starte
 `ofs show` and `ofs gates`, and is the field `name` of their `--json`, of the MCP records and of
 the control room's API. The header of `ofs log` and the line a run ends with show it too
 (`task t-k3m9qa "Fix login" completed`), and it is the field `name` of the `outcome` that
-`ofs run --json` prints. A task without one has no such field, and its ticket stands where a name
-would. A name is one line of plain text, at most 100 characters and not empty; anything else is a
+`ofs run --json` prints. A name is one line of plain text, at most 100 characters and not empty; anything else is a
 usage error (exit 2) before the task is created. It is only a label: it is in no branch, two tasks
 may have the same one, and a command finds a task by its id or its ticket key.
+
+**A task started without `--name`** gets its name from the request, by a rule and with no model:
+the request's first statement as plain text.
+
+- Lines that say nothing in words are passed over: blank ones, blocks of code between fences, HTML
+  tags and comments, rules, and lines that hold only addresses, code or pictures. The marks of a
+  heading, a list or a quotation at the start of a line are taken off, and so are those of bold,
+  italic, links and code.
+- The statement ends with its first sentence, or with its line; a line that goes on in lower case on
+  the next one is one line, unless it is a heading. The full stop or colon at its end is left out.
+- A sentence that says who asked (it begins with "asked for by", "asked by", "requested by",
+  "reported by" or "suggested by") is passed over; when it has a colon, what follows the colon is
+  taken.
+- It is at most 80 characters: a longer one is cut after a word and ends in `…`.
+
+So "`## The **login** fails`" gives `The login fails`. A request with nothing to take, such as an
+address alone or only code, leaves the task without a name: it has no field `name`, and its ticket
+stands where a name would. A task that a [poll trigger](execution.md#poll-triggers) starts is named
+after the title of its item when the listing gives one. `ofs log` says of a new task whether its
+name was given or derived, and has a line for each later `ofs rename`. A task started before names
+were derived keeps what it has.
 
 ```console
 $ ofs run "The login form refuses valid passwords" --name "Fix login" --ticket OFS-13
@@ -1253,7 +1273,8 @@ withdrew the note on gate ship (g-x7cw2p) of task t-k3m9qa in web-factory
 
 Tasks of the chosen factory; of every factory when neither `--factory` nor the current
 directory chooses one. The columns are the task id, its **name** with its **ticket key** in
-parentheses (the key alone when it has no name, empty when it has neither), the status, the factory,
+parentheses (the key alone when it has no name, empty when it has neither); a name is never cut, so a long one
+widens its row. Then come the status, the factory,
 the time it was created and the first line of the request; with `--json` they are the fields `name`
 and `ticket`. A held task has a `held: ...` line under it (see `ofs show`), a task with
 [a near match](#a-near-match) that waits for an answer a `near match: ...` line (field `nearMatch`),
@@ -1833,7 +1854,7 @@ task t-k3m9qa in web-factory is cancelled
 
 ### `ofs rename <task> "<name>"`
 
-Changes a task's friendly name, the label `ofs run --name` gives. It works for a task in any
+Changes a task's friendly name, whether `ofs run --name` gave it or it was derived from the request. It works for a task in any
 state, one that ended included. An empty name takes the name away, and the task is shown by its
 ticket or its request again.
 

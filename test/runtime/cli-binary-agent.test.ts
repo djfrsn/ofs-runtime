@@ -20,6 +20,7 @@ import {
   personEnv,
   present,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 
 const { entry: main, modules: shipped, prepare } = useBuiltCli("quick");
@@ -203,7 +204,7 @@ describe("ofs (built CLI, real ACP child process)", {
     expect(run.stderr).toBe("");
     expect(run.status).toBe(0);
     const taskId = taskIdOf(run.stdout);
-    expect(run.stdout).toContain(`task ${taskId} completed`);
+    expect(run.stdout).toMatch(saysOf(taskId, "completed"));
     expect(run.stdout).toContain(`git -C ${repo} log --oneline`);
     expect(gitIn(repo, "log", "--format=%s", `ofs/${taskId}`, "-1")).toBe(
       `ofs: implement (task ${taskId})`,
@@ -249,7 +250,7 @@ describe("ofs (built CLI, real ACP child process)", {
     const answered = await bin(["answer", gateId, "approve"], home, repo);
     expect(answered.stderr).toBe("");
     expect(answered.status).toBe(0);
-    expect(answered.stdout).toMatch(/task t-[a-z0-9]+ completed/);
+    expect(answered.stdout).toMatch(/task t-[a-z0-9]+ ".+" completed/);
   });
 
   it("a line of the home's env file is in the environment the agent's process starts with", async () => {
@@ -270,7 +271,7 @@ describe("ofs (built CLI, real ACP child process)", {
     const run = await bin(["run", "fail it"], home, repo);
     expect(run.stderr).toBe("");
     expect(run.status).toBe(1);
-    expect(run.stdout).toMatch(/task t-[a-z0-9]+ failed/);
+    expect(run.stdout).toMatch(/task t-[a-z0-9]+ "fail it" failed/);
   });
 
   it("a driver error exits 1 and says what state the task is in and what to do", async () => {

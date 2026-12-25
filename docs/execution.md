@@ -1885,6 +1885,7 @@ only the fields below are read from it. It prints one JSON object per line on st
 | --- | --- |
 | `key` | Required, a non-empty string of at most 256 characters: what the item is (an issue number, a pull request's URL). A key starts a task **once ever** for that automation of that factory. |
 | `request` | Required, a non-empty string. The task's request is the automation's own text (its body), a blank line, then this. |
+| `title` | Optional, a string: the item's title in its source. It is the task's name, unchanged, when it is one line of at most 256 characters and not blank. Otherwise the name is derived from `request` above, without the automation's text, as [`ofs run`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---name-n---ticket-k---onto-t---attach-file---detach---json) does. |
 | `ticket` | Optional: the task's ticket key, as with `ofs run --ticket`. |
 | `criteria` | Optional, a list of strings: the task's acceptance criteria, as with `start_task`'s `criteria`. |
 
@@ -1971,7 +1972,7 @@ runtime ([`examples/claim-factory`](../examples/claim-factory) holds the one for
 
 | What a source does | How |
 | --- | --- |
-| It **lists** its items | `x-ofs.poll.run` ([above](#poll-triggers)): `key`, `request`, `ticket`, `criteria`. An item's `ticket` is its task's ticket, and the request carries the item's link |
+| It **lists** its items | `x-ofs.poll.run` ([above](#poll-triggers)): `key`, `request`, `title`, `ticket`, `criteria`. An item's `ticket` is its task's ticket, and the request carries the item's link |
 | It **claims** one item for one runtime, and **renews** that claim | `x-ofs.poll.claim`, run with `OFS_CLAIM_ACTION=claim`. Optional |
 | It is **told the end** of the item's task, and releases the claim or writes the outcome back | The same command, run with `OFS_CLAIM_ACTION=end` |
 

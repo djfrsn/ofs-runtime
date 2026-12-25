@@ -20,6 +20,7 @@ import {
   writeFactory,
   parseJson,
   present,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -175,7 +176,7 @@ describe("git worktree workspaces", () => {
     ).toEqual([null]);
     expect(
       (await cli(["answer", gateIdFrom(run.out), "approve"], opts)).out,
-    ).toContain(`task ${taskId} completed`);
+    ).toMatch(saysOf(taskId, "completed"));
   });
 
   it("recreates a deleted task folder on its branch, and leaves the user’s other worktrees alone", async () => {

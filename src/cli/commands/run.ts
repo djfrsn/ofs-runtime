@@ -33,7 +33,7 @@ export const runCommand: CliCommand = {
       )
       .option(
         "--name <text>",
-        "a friendly label for the task, one line of at most 100 characters; it is shown wherever the task is (without one, its ticket is shown there)",
+        "a friendly label for the task, one line of at most 100 characters; it is shown wherever the task is (without one, the runtime takes one from the first sentence of the request)",
       )
       .option(
         "--ticket <key>",

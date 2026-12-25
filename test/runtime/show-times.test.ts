@@ -19,6 +19,7 @@ import {
   personEnv,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -185,7 +186,7 @@ async function finishedTask() {
   const reworked = await run(["answer", gateIdFrom(started.out), "rework"]);
   expect(reworked.code, reworked.err).toBe(0);
   const shipped = await run(["answer", gateIdFrom(reworked.out), "ship"]);
-  expect(shipped.out).toContain(`task ${taskId} completed`);
+  expect(shipped.out).toMatch(saysOf(taskId, "completed"));
   return { taskId, run, home, dir };
 }
 

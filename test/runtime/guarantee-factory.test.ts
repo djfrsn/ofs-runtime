@@ -28,6 +28,7 @@ import {
   present,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -103,7 +104,7 @@ async function run(...numbers: string[]) {
     driverFactory: drivers.factory,
   });
   const taskId = taskIdFrom(ran.out);
-  expect(ran.out + ran.err).toContain(`task ${taskId} completed`);
+  expect(ran.out + ran.err).toMatch(saysOf(taskId, "completed"));
   const turns = drivers.calls().filter((t) => t.kind === "stage");
   return { home, taskId, turns, base, repo };
 }

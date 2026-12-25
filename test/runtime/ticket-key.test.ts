@@ -24,6 +24,7 @@ import {
   sampleRules,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 import { KEY, scratchHome, startKeyed } from "./ticket-helpers.js";
 import { Verification } from "./verify-helpers.js";
@@ -69,12 +70,13 @@ describe("the key in every reader", () => {
     const withKey = await start(s, "the slice", KEY);
     const without = await start(s, "no slice of its own");
 
-    // `ofs tasks`: its own column, between the id and the status, empty for a task with no key.
+    // `ofs tasks`: behind the name in the column between the id and the status.
     const listed = await s.run(["tasks", "--factory", s.factory]);
     expect(listed.code, listed.err).toBe(0);
-    expect(listed.out).toContain(`${withKey}  ${KEY}`);
-    expect(listed.out).toMatch(new RegExp(`${without} +waiting_gate`));
-    expect(listed.out).not.toContain(`${without}  ${KEY}`);
+    expect(listed.out).toContain(`${withKey}  the slice (${KEY})  `);
+    expect(listed.out).toContain(
+      `${without}  no slice of its own  waiting_gate`,
+    );
 
     // `--json` carries it as `ticket`, and leaves it out for a task without one.
     const rows = parseJson(
@@ -96,10 +98,10 @@ describe("the key in every reader", () => {
     // `ofs log`: a header naming the task, the factory and the key.
     const log = await s.run(["log", withKey]);
     expect(log.out.split("\n")[0]).toBe(
-      `task ${withKey} in ${s.factory} (ticket ${KEY})`,
+      `task ${withKey} "the slice" in ${s.factory} (ticket ${KEY})`,
     );
     expect((await s.run(["log", without])).out.split("\n")[0]).toBe(
-      `task ${without} in ${s.factory}`,
+      `task ${without} "no slice of its own" in ${s.factory}`,
     );
     // `--json` stays the events exactly as stored: no header, and the key is in `task.created`.
     const jsonl = (await s.run(["log", withKey, "--json"])).out
@@ -113,8 +115,12 @@ describe("the key in every reader", () => {
 
     // `ofs inbox`: the key beside the task id.
     const inbox = await s.run(["inbox"]);
-    expect(inbox.out).toContain(`task ${withKey} (ticket ${KEY}) / stage`);
-    expect(inbox.out).toContain(`task ${without} / stage`);
+    expect(inbox.out).toContain(
+      `task ${withKey} "the slice" (ticket ${KEY}) / stage`,
+    );
+    expect(inbox.out).toContain(
+      `task ${without} "no slice of its own" / stage`,
+    );
     const gates = parseJson(
       z.array(OpenGate),
       (await s.run(["inbox", "--json"])).out,
@@ -174,7 +180,9 @@ describe("the key beside the id in what a run reports", () => {
     ]);
     expect(queued.code, queued.err).toBe(0);
     const taskId = taskIdFrom(queued.out);
-    expect(queued.out).toContain(`queued task ${taskId} (ticket ${KEY}) in`);
+    expect(queued.out).toContain(
+      `queued task ${taskId} "the slice" (ticket ${KEY}) in`,
+    );
 
     // Resumed: the run that stops at the gate, as JSON, carries the key in the outcome.
     const resumed = await s.run(["resume", taskId, "--json"]);
@@ -190,12 +198,12 @@ describe("the key beside the id in what a run reports", () => {
     const gateId = gateIdFrom((await s.run(["show", taskId])).out);
     const answered = await s.run(["answer", gateId, "approve"]);
     expect(answered.code, answered.err).toBe(0);
-    expect(answered.out).toContain(`task ${taskId} (ticket ${KEY}) completed`);
-    // A task without a key is still named by its id alone.
+    expect(answered.out).toMatch(saysOf(taskId, `(ticket ${KEY}) completed`));
+    // A task without a key is named by its id and its name.
     const plain = await start(s, "no slice of its own");
     const plainGate = gateIdFrom((await s.run(["show", plain])).out);
-    expect((await s.run(["answer", plainGate, "approve"])).out).toContain(
-      `task ${plain} completed`,
+    expect((await s.run(["answer", plainGate, "approve"])).out).toMatch(
+      saysOf(plain, "completed"),
     );
   });
 
@@ -231,7 +239,7 @@ describe("the key beside the id in what a run reports", () => {
     expect(broke.code).toBe(1);
     const failed = taskIdFrom(broke.out);
     const brokeName = `task ${failed} (ticket ${KEY})`;
-    expect(broke.out).toContain(`${brokeName} failed:`);
+    expect(broke.out).toMatch(saysOf(failed, `(ticket ${KEY}) failed:`));
     // Two tasks now carry the key, so these name the task by its id; the key is still printed.
     const resolved = await s.run(["resolve", failed, "--note", "done by hand"]);
     expect(resolved.code, resolved.err).toBe(0);
@@ -247,7 +255,9 @@ describe("the key beside the id in what a run reports", () => {
     const long = "0.2.5-2-rework-of-the-slice";
     const taskId = await start(s, "a slice with a long key", long);
     const listed = await s.run(["tasks", "--factory", s.factory]);
-    expect(listed.out).toContain(`${taskId}  ${long}  `);
+    expect(listed.out).toContain(
+      `${taskId}  a slice with a long key (${long})  `,
+    );
     expect(listed.out).not.toContain("…");
     // The key the column shows names the task.
     expect((await s.run(["show", long])).out).toContain(`task ${taskId} in`);
@@ -283,7 +293,7 @@ describe("naming a task by its ticket key", () => {
 
     expect((await s.run(["show", KEY])).out).toContain(`task ${taskId} in`);
     expect((await s.run(["log", KEY])).out.split("\n")[0]).toBe(
-      `task ${taskId} in ${s.factory} (ticket ${KEY})`,
+      `task ${taskId} "the slice" in ${s.factory} (ticket ${KEY})`,
     );
     expect(
       parseJson(Verification, (await s.run(["verify", KEY, "--json"])).out)

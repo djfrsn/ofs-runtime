@@ -24,6 +24,7 @@ import {
   present,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -134,7 +135,7 @@ describe("examples/document-factory", () => {
     const run = await cli(["run", "Add a gift message field."], opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     const events = logOf(home, factory, taskId);
 
     // --- the event ---------------------------------------------------------

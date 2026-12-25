@@ -27,6 +27,7 @@ import {
   present,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -290,7 +291,7 @@ describe("examples/deliver-factory", () => {
     const run = await cli(["run", "Add a greeting."], s.opts);
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    expect(run.out).toMatch(saysOf(taskId, "completed"));
     const branch = `ofs/${taskId}`;
     const head = expectOnlyBranchPushed(s, branch, before);
     expectGhOpenedOnce(s, branch, taskId);

@@ -303,7 +303,7 @@ describe("a new name, from the page", () => {
     async (how) => {
       const s = await task(`rename-${how}`, how);
       const r = await room(s.home);
-      expect(await nameOf(r, s)).toEqual([undefined, undefined]);
+      expect(await nameOf(r, s)).toEqual(["make a change", "make a change"]);
       const before = (await logOf(s.home, s.taskId)).length;
       const done = await taken(r, "rename", {
         task: s.taskId,

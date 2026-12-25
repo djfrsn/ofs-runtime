@@ -25,7 +25,7 @@ import {
   stackLog,
   type StackSetup,
 } from "../helpers/stack.js";
-import { present, taskIdFrom, useTemp } from "./helpers.js";
+import { present, taskIdFrom, useTemp, saysOf } from "./helpers.js";
 import { keptStart } from "./kept-start.js";
 
 // The tests run beside each other: most of their time is spent waiting for programs.
@@ -72,7 +72,7 @@ function stacksOn(number: number, stack?: string) {
  */
 function completedTask(out: string): string {
   return present(
-    /task (t-[a-z0-9]+) completed/.exec(out)?.[1],
+    /task (t-[a-z0-9]+) ".+" completed/.exec(out)?.[1],
     "the id of the completed task",
   );
 }
@@ -151,7 +151,7 @@ describe("a task on top of another task", BESIDE, () => {
   it("is prepared from the parent's branch and stacked on its pull request", async (context) => {
     const { s, first, parent } = await deliveredParent(context);
     expect(first.err).toBe("");
-    expect(first.out).toContain(`task ${parent} completed`);
+    expect(first.out).toMatch(saysOf(parent, "completed"));
     const parentBranch = `ofs/${parent}`;
     const parentTip = git(
       s.checkout,
@@ -168,7 +168,7 @@ describe("a task on top of another task", BESIDE, () => {
     );
     expect(second.err).toBe("");
     const child = completedTask(second.out);
-    expect(second.out).toContain(`task ${child} completed`);
+    expect(second.out).toMatch(saysOf(child, "completed"));
     const childBranch = `ofs/${child}`;
     expectBaseAndDiff(s, { child, childBranch, parentTip });
 
@@ -211,12 +211,12 @@ describe("a task on top of another task", BESIDE, () => {
     s.gh.script(stacksOn(12));
     const second = await runStack(s, ["run", "Two.", "--onto", a], "two.js");
     const b = completedTask(second.out);
-    expect(second.out).toContain(`task ${b} completed`);
+    expect(second.out).toMatch(saysOf(b, "completed"));
 
     s.gh.script(stacksOn(13));
     const third = await runStack(s, ["run", "Three.", "--onto", b], "three.js");
     const c = completedTask(third.out);
-    expect(third.out).toContain(`task ${c} completed`);
+    expect(third.out).toMatch(saysOf(c, "completed"));
 
     // The chain was read from the log and asked about with `gh pr view`: the parent, then its
     // own parent. The stack is the three pull requests, bottom to top.
@@ -257,7 +257,7 @@ describe("a delivery without a stack", BESIDE, () => {
       "two.js",
     );
     const child = completedTask(second.out);
-    expect(second.out).toContain(`task ${child} completed`);
+    expect(second.out).toMatch(saysOf(child, "completed"));
 
     const create = present(
       callsOf(s.gh.calls(), "pr", "create").at(-1),

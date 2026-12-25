@@ -20,6 +20,7 @@ import {
   makeRepo,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -113,7 +114,7 @@ describe("examples/wait-factory", () => {
         runtime: { now: clock.now, pollMs: 2 },
       });
       taskId = taskIdFrom(run.out);
-      expect(run.out).toContain(`task ${taskId} completed`);
+      expect(run.out).toMatch(saysOf(taskId, "completed"));
       // The foreground wait says what it waits for, with the time, on standard error.
       expect(run.err).toContain("waits for the next run of its command stage");
       expect(run.err).toMatch(/due at \d{4}-\d{2}-\d{2}T/);

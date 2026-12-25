@@ -15,7 +15,11 @@ import type { DocumentCandidate } from "../documents/attach.js";
 import { criteriaRefusal } from "../exec/criteria.js";
 import { effortProblem, type TaskEffort } from "../exec/effort.js";
 import { proposingStage } from "../load/xofs-read-only.js";
-import { taskNameProblem } from "../exec/task-name.js";
+import {
+  startName,
+  taskNameProblem,
+  type NamedItem,
+} from "../exec/task-name.js";
 import type { RiskTier, TaskCriterion, TaskTrigger } from "../exec/events.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { gateNoteView } from "../exec/gate-note.js";
@@ -152,8 +156,11 @@ export interface StartOptions extends RunHooks {
   /**
    * A friendly name for the task (`ofs run --name`, the `name` field of `start_task`), shown where
    * the task is. One that breaks a rule of `src/exec/task-name.ts` is refused before the task exists.
+   * Without one the task gets the title of its `item`, or a name derived from the request.
    */
   name?: string;
+  /** The poll's item this task is for, as far as it names the task. Never given by a person. */
+  item?: NamedItem;
   /**
    * The reasoning level this task asks for, per role (`ofs run --effort`, the `effort` field of
    * `start_task`). It replaces the `reasoningLevel` of that role for this task only; a level
@@ -386,13 +393,15 @@ function createOptionsOf(
   options: StartOptions,
   factorySource: FactorySourceRecord,
 ): CreateOptions {
-  const createOptions: CreateOptions = { factorySource };
+  const createOptions: CreateOptions = {
+    factorySource,
+    ...startName(options),
+  };
   createOptions.harness = chosenHarness(runtime);
   const entryStage = entryStageOf(prepared, options);
   if (entryStage !== undefined) createOptions.entryStage = entryStage;
   if (options.risk !== undefined) createOptions.risk = options.risk;
   if (options.ticket !== undefined) createOptions.ticket = options.ticket;
-  if (options.name !== undefined) createOptions.name = options.name.trim();
   if (options.effort !== undefined && Object.keys(options.effort).length > 0)
     createOptions.effort = options.effort;
   if (options.criteria !== undefined) createOptions.criteria = options.criteria;

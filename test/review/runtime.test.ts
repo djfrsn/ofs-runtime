@@ -14,6 +14,7 @@ import {
   gateIdFrom,
   taskIdFrom,
   useTemp,
+  saysOf,
 } from "../runtime/helpers.js";
 import {
   APPROVED,
@@ -69,7 +70,7 @@ describe("review stages on three machine configurations", () => {
       });
       expect(run.code, run.err).toBe(0);
       const taskId = taskIdFrom(run.out);
-      expect(run.out).toContain(`task ${taskId} completed`);
+      expect(run.out).toMatch(saysOf(taskId, "completed"));
 
       // The implementer ran on the machine's `worker` mapping.
       const implement = drivers

@@ -62,7 +62,7 @@
             "type": "array"
           },
           "name": {
-            "description": "A friendly label for the task in a few words, one line of at most 100 characters. It is shown wherever the task is; without one, its ticket is shown there.",
+            "description": "A friendly label for the task in a few words, one line of at most 100 characters. It is shown wherever the task is; without one, the runtime takes the first sentence of the request, cut to 80 characters.",
             "type": "string",
             "minLength": 1
           },

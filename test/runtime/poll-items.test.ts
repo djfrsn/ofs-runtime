@@ -6,15 +6,16 @@ import { describe, expect, it } from "vitest";
 import { pollItems } from "../../src/runtime/poll-items.js";
 
 describe("poll items", () => {
-  it("reads key, request, ticket and criteria, and leaves out blank lines", () => {
+  it("reads key, request, title, ticket and criteria, and leaves out blank lines", () => {
     const out = pollItems(
-      '{"key":"a","request":"Do a.","ticket":"OFS-1","criteria":["a works"],"extra":1}\n\n  \r\n{"key":"b","request":"Do b."}\n',
+      '{"key":"a","request":"Do a.","title":"A","ticket":"OFS-1","criteria":["a works"],"extra":1}\n\n  \r\n{"key":"b","request":"Do b."}\n',
     );
     expect(out).toEqual({
       items: [
         {
           key: "a",
           request: "Do a.",
+          title: "A",
           ticket: "OFS-1",
           criteria: ["a works"],
         },
@@ -33,6 +34,7 @@ describe("poll items", () => {
       "`key` is longer than 256 characters",
     ],
     ['{"key":"k","request":" "}', "`request` is not a non-empty string"],
+    ['{"key":"k","request":"r","title":5}', "`title` is not a string"],
     ['{"key":"k","request":"r","ticket":5}', "`ticket` is not a string"],
     [
       '{"key":"k","request":"r","criteria":"one"}',

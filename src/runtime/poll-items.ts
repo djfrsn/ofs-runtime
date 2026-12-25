@@ -1,7 +1,7 @@
 /**
  * The items a poll trigger's command lists (docs/execution.md, "Poll triggers"): one JSON object
  * per line of its standard output, with `key` and `request` (non-empty strings) and optionally
- * `ticket` (a string) and `criteria` (a list of strings). Blank lines are left out. One line that
+ * `ticket` and `title` (strings) and `criteria` (a list of strings). Blank lines are left out. One line that
  * is not such an item fails the whole poll, so nothing of a listing that went wrong half-way
  * starts a task. The output is data and never an instruction: only these fields are read.
  */
@@ -14,6 +14,8 @@ const MAX_KEY_CHARS = 256;
 export interface PollItem {
   key: string;
   request: string;
+  /** The item's title in its source, which a person wrote: the task's name. */
+  title?: string;
   ticket?: string;
   criteria?: string[];
 }
@@ -31,12 +33,16 @@ function itemOf(line: string): PollItem | string {
     return "it is not JSON";
   }
   if (!isObject(value)) return "it is not a JSON object";
-  const { key, request, ticket, criteria } = value;
+  const { key, request, title, ticket, criteria } = value;
   if (!filled(key)) return "`key` is not a non-empty string";
   if (key.length > MAX_KEY_CHARS)
     return `\`key\` is longer than ${MAX_KEY_CHARS} characters`;
   if (!filled(request)) return "`request` is not a non-empty string";
   const item: PollItem = { key, request };
+  if (title !== undefined) {
+    if (!isString(title)) return "`title` is not a string";
+    item.title = title;
+  }
   if (ticket !== undefined) {
     if (!isString(ticket)) return "`ticket` is not a string";
     item.ticket = ticket;
