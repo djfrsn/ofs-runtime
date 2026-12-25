@@ -9,6 +9,7 @@ import type {
   GateView,
   OverviewResponse,
 } from "../../../src/ui/server/api-types.ts";
+import type { HeadlinesResponse } from "../../../src/ui/server/api/headlines-types.ts";
 
 /** Factory ids end in eight hexadecimal digits, as the runtime makes them. */
 export const madeUpId = (name: string, at: number) =>
@@ -92,3 +93,78 @@ export const madeUpOverview = (
   queued: 3,
   ...other,
 });
+
+type MadeUpNumbers = Omit<HeadlinesResponse["factories"][number], "id">;
+
+const HOUR = 3_600_000;
+const DAYS = 30;
+
+/** The numbers of a factory that ships more from week to week, for less and in less time. */
+export const madeUpNumbers = (
+  shipped: number,
+  other: Partial<MadeUpNumbers> = {},
+): MadeUpNumbers => ({
+  shipped,
+  mergedCost: {
+    each: 3.67 + shipped / 20,
+    cost: { ...madeUpCost(3.67 * shipped, { notReported: 2 }) },
+  },
+  medianMs: 1.24 * HOUR,
+  completed: shipped + 4,
+  days: Array.from({ length: DAYS }, (_, day) => {
+    const wave = Math.sin(day * 1.7);
+    return {
+      shipped: Math.max(0, Math.round((shipped * (day + 4 + 3 * wave)) / 90)),
+      mergedCost: 5.2 - day * 0.05 + wave * 0.2,
+      medianMs: (1.9 - day * 0.022 + wave * 0.09) * HOUR,
+    };
+  }),
+  ...other,
+});
+
+/** One in which nothing completed, so nothing was merged. */
+export const nothingMerged = (): MadeUpNumbers =>
+  madeUpNumbers(0, {
+    mergedCost: { each: null, cost: madeUpCost(null) },
+    medianMs: null,
+    completed: 0,
+    days: Array.from({ length: DAYS }, () => ({
+      shipped: 0,
+      mergedCost: null,
+      medianMs: null,
+    })),
+  });
+
+/** `/api/headlines` for the factories of an overview; with `of`, each has those numbers. */
+export function madeUpHeadlines(
+  { now, factories, problems }: OverviewResponse,
+  of: (at: number) => MadeUpNumbers = (at) => madeUpNumbers(9 - at),
+): HeadlinesResponse {
+  const each = factories.map(({ id }, at) => ({ id, ...of(at) }));
+  const merged = each.reduce((sum, { shipped }) => sum + shipped, 0);
+  const [first] = each;
+  return {
+    now,
+    range: {
+      kind: "30d",
+      label: "Last 30 days",
+      from: minutesAgo(DAYS * 24 * 60),
+      to: now,
+    },
+    total:
+      first === undefined
+        ? null
+        : merged === 0
+          ? nothingMerged()
+          : madeUpNumbers(merged),
+    factories: each,
+    notRead: problems.length,
+    definitions: {
+      mergedCost: "What the turns of the merged tasks cost, for each of them.",
+      merged: "How many tasks were merged.",
+      ttcMedian: "Half of the completed tasks took less than this.",
+      headlineLine:
+        "A point for each day, over the seven days that end with it.",
+    },
+  };
+}

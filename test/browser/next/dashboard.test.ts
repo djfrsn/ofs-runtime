@@ -30,7 +30,8 @@ const STATES: [state: string, words: RegExp][] = [
   ["one-of-each", /Gate ship: Ship this change\?/],
   ["many-waiting", /50\s+waiting/],
   ["no-factory", /No factory is registered on this machine/],
-  ["one-factory", /Open factory/],
+  ["one-factory", /Your factory and its runner/],
+  ["one-factory-waits", /checkout-limits/],
   ["six-factories", /design-kit/],
   ["cannot-run", /Can't run on this machine yet · 2 things to fix/],
   ["files-do-not-validate", /Files don't validate · 2 errors/],
@@ -38,6 +39,10 @@ const STATES: [state: string, words: RegExp][] = [
   ["runner-not-running", /Runner not running/],
   ["long-names", /with-a-name-that-does-not-fit/],
   ["fields-absent", /Held tasks: not available/],
+  ["numbers-awaited", /Nothing waiting on you/],
+  ["one-merged-none", /none merged/],
+  ["none-merged", /none completed/],
+  ["numbers-not-available", /Nothing waiting on you/],
   ["retry", /search-index/],
   ["retry-delegate", /search-index/],
   ["retry-read-only", /search-index/],
@@ -66,15 +71,15 @@ describe("every state of the Dashboard", () => {
             .poll(() => page.locator("main").innerText(), { timeout: 10_000 })
             .toMatch(words);
           // A state that is loading keeps its read open, by design.
-          await settled(page, { reading: state.endsWith("loading") });
+          await settled(page, { reading: /loading$|awaited$/.test(state) });
           mkdirSync(SHOTS, { recursive: true });
           await page.screenshot({
             path: join(SHOTS, `next-dashboard-${state}-${colorScheme}.png`),
           });
           expect(await axeFinds(page)).toEqual([]);
-          // The window, the page area and the list are no wider than they are seen.
+          // The window, the page area, the top bar and the list are no wider than they are seen.
           const wider = await page.evaluate<number[]>(
-            "[document.documentElement, ...document.querySelectorAll('main, .ofs-rows')].map((e) => e.scrollWidth - e.clientWidth)",
+            "[document.documentElement, ...document.querySelectorAll('main, .shell-top, .ofs-rows')].map((e) => e.scrollWidth - e.clientWidth)",
           );
           expect(wider.filter((width) => width > 0)).toEqual([]);
         }),
@@ -201,12 +206,13 @@ describe("the design's sizes, in a window 1332 by 836", () => {
   const at1332 = (
     state: string,
     body: (find: (selector: string) => Promise<Box[]>) => Promise<void>,
+    heading = "Factories",
   ) =>
     on(`/workbench/shell?state=dashboard/${state}`, async (page) => {
       await page.setViewportSize({ width: 1332, height: 836 });
       await page
         .locator("main")
-        .getByRole("heading", { name: "Factories" })
+        .getByRole("heading", { name: heading, exact: true })
         .waitFor();
       await settled(page);
       await page.screenshot({
@@ -231,9 +237,23 @@ describe("the design's sizes, in a window 1332 by 836", () => {
       expect(runner.height).toBe(46);
       expect(needs.y - endOf(runner)).toBe(16);
       expect(healthy.y).toBeGreaterThan(endOf(needs));
-      expect(healthy.height).toBe(142);
+      // The last 45 are the line of its own numbers.
+      expect(healthy.height).toBe(187);
       expect(endOf(healthy)).toBeLessThanOrEqual(836);
     });
+  });
+
+  it("one factory: its card is 142 high, without a line of numbers", async () => {
+    await at1332(
+      "one-factory",
+      async (find) => {
+        const card = await firstOf(find('main section[data-look="thing"]'));
+        expect(card.height).toBe(142);
+        // The numbers in the bar leave it as high as that of any page.
+        expect((await firstOf(find(".shell-top"))).height).toBe(60);
+      },
+      "Factory",
+    );
   });
 
   it("the rows of the Inbox are 50 apart in a card 203 high, and their buttons 30 high at one end", async () => {
@@ -257,18 +277,18 @@ describe("the design's sizes, in a window 1332 by 836", () => {
       expect([upper.width, lower.width]).toEqual([995, 995]);
       expect(lower.x).toBe(upper.x);
       expect(lower.y - endOf(upper)).toBe(12);
-      expect(upper.height).toBe(156);
+      expect(upper.height).toBe(201);
       for (const { height, width } of await find(".ofs-banner"))
         expect([height, width]).toEqual([44, 957]);
     });
   });
 
-  it("the banner of files that do not validate is 32 high, in a card of 143", async () => {
+  it("the banner of files that do not validate is 32 high, in a card of 188", async () => {
     await at1332("files-do-not-validate", async (find) => {
       const card = await firstOf(
         find('main section[data-look="thing"]:has(.ofs-banner)'),
       );
-      expect(Math.round(card.height)).toBe(143);
+      expect(Math.round(card.height)).toBe(188);
       const banner = await firstOf(find(".ofs-banner"));
       expect([banner.height, banner.width]).toEqual([32, 957]);
       // It is first in the server's order, so it stands over the factory that can work.

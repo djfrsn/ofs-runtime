@@ -19,6 +19,9 @@ const PHONE = { width: 390, height: 844 };
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES = [
   "dashboard/one-of-each",
+  "dashboard/one-factory-waits",
+  "dashboard/none-merged",
+  "dashboard/numbers-not-available",
   "dashboard/long-names",
   "tasks/one-of-each",
   "tasks/long-names",

@@ -29,7 +29,14 @@ import { useOpenGroup } from "./groups.ts";
 import { useKnown } from "./known.ts";
 import { LiveProvider } from "./live-words.tsx";
 import { itemOf } from "./navigation.ts";
-import { namedBy, PageArea, placed, titleOf, useGivenCrumbs } from "./page.tsx";
+import {
+  namedBy,
+  PageArea,
+  placed,
+  titleOf,
+  useGivenCrumbs,
+  useGivenTop,
+} from "./page.tsx";
 import { useRail } from "./rail.ts";
 import { usePlaces } from "./scroll.ts";
 import {
@@ -107,6 +114,7 @@ function Frame(props: {
   const title = titleOf(shown);
   // The steps the page that is drawn gives for where the reader is; the last names the window.
   const [crumbs, setCrumbs] = useGivenCrumbs();
+  const [own, setTop] = useGivenTop();
   const home = factory?.id ?? all[0]?.id;
   const [opened, turnGroup] = useOpenGroup(openSession, viewed?.id, home);
 
@@ -160,6 +168,7 @@ function Frame(props: {
         failed={failed}
         version={frame?.version}
         live={live}
+        own={own}
       />
       <main
         id="page"
@@ -173,7 +182,12 @@ function Frame(props: {
       >
         <LiveProvider value={live}>
           <PageCrash at={address}>
-            <PageArea shown={shown} pages={pages} onCrumbs={setCrumbs} />
+            <PageArea
+              shown={shown}
+              pages={pages}
+              onCrumbs={setCrumbs}
+              onTop={setTop}
+            />
           </PageCrash>
         </LiveProvider>
       </main>

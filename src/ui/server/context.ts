@@ -2,6 +2,7 @@
  * What every route of the control room gets: the read-only home, the clock, and the per-factory
  * numbers and scores indexes.
  */
+import { setImmediate } from "node:timers/promises";
 import { factoryPaths, taskWorkspaceSpellings } from "../../exec/home.js";
 import { openAddress } from "../../proof/open.js";
 import type { RegisteredFactory } from "../../registry/config.js";
@@ -83,12 +84,22 @@ export class UiContext {
 
   /** The turns, pull requests and merges of a factory whose store is readable, refreshed likewise. */
   spend(entry: RegisteredFactory): SpendIndex {
-    let index = this.spendIndexes.get(entry.id);
-    if (!index) {
-      index = new SpendIndex(this.home.store(entry));
-      this.spendIndexes.set(entry.id, index);
-    }
+    const index = this.spendIndex(entry);
     index.refresh();
+    return index;
+  }
+
+  /** The same, where other requests are answered while a long log is read for the first time. */
+  async spendInSlices(entry: RegisteredFactory): Promise<SpendIndex> {
+    const index = this.spendIndex(entry);
+    await index.refreshInSlices(setImmediate);
+    return index;
+  }
+
+  private spendIndex(entry: RegisteredFactory): SpendIndex {
+    const index =
+      this.spendIndexes.get(entry.id) ?? new SpendIndex(this.home.store(entry));
+    this.spendIndexes.set(entry.id, index);
     return index;
   }
 

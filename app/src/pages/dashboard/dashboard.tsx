@@ -1,7 +1,8 @@
 /**
  * The Dashboard: whether anything runs, what needs a person in any factory, and how each factory is
- * doing. A failed task is retried from its row, and the runner started and stopped; where else a
- * person would act it shows the command, or a button that is off until the control room can do it.
+ * doing. Where one factory is registered it says nothing that tells several apart. A failed task is
+ * retried from its row, and the runner started and stopped; where else a person would act it shows
+ * the command, or a button that is off until the control room can do it.
  */
 import { FactorySummaryPlace } from "../../contributions/places.tsx";
 import { useQuery } from "@tanstack/react-query";
@@ -33,9 +34,14 @@ import {
 } from "./looks-finished.tsx";
 import { useNarrow } from "./narrow.ts";
 import { type NeedRow, needsOf } from "./needs.ts";
-import { type DashboardData, dashboardQuery } from "./reads.ts";
+import { FactoryNumbers } from "./numbers.tsx";
+import { type DashboardData, dashboardQuery, isSeveral } from "./reads.ts";
 import { RetryRow } from "./retry-row.tsx";
 import { type Hold, useStill } from "./still.ts";
+
+export { Top } from "./numbers.tsx";
+
+const numbersOf = (factory: string) => <FactoryNumbers factory={factory} />;
 
 const fixesOf = (factory: string) => <Fixes factory={factory} />;
 
@@ -192,6 +198,7 @@ const retryIn =
 
 function Inbox(props: {
   readonly loading: boolean;
+  readonly several: boolean;
   readonly data: DashboardData;
   readonly rows: readonly NeedRow[];
   readonly matches: readonly MatchNeed[];
@@ -200,7 +207,8 @@ function Inbox(props: {
   /** Told of a row whose button gave its command. */
   readonly onGiven: (row: string) => void;
 }) {
-  const { loading, data, rows, matches, waiting, hold, onGiven } = props;
+  const { loading, several, data, rows, matches, waiting, hold, onGiven } =
+    props;
   const narrow = useNarrow();
   return (
     <Section
@@ -216,7 +224,7 @@ function Inbox(props: {
           </div>
         </>
       }
-      action={<Facts look="note">across every factory</Facts>}
+      action={several && <Facts look="note">across every factory</Facts>}
     >
       <Awaited loading={loading} label="Loading the Inbox">
         <div {...hold}>
@@ -238,7 +246,26 @@ function Inbox(props: {
 }
 
 /** The line under the page's title. */
-export const about = "Every factory on this machine and the runner they share.";
+export function About() {
+  const { ask } = useServices();
+  const { data } = useQuery(dashboardQuery(ask));
+  return (
+    <Text
+      look="lead"
+      text={
+        data === undefined || isSeveral(data)
+          ? "Every factory and the runner they share."
+          : "Your factory and its runner."
+      }
+    />
+  );
+}
+
+/** What waits; where there is one factory no row says whose it is. */
+function waitsOf(data: DashboardData) {
+  const all = withMatches(needsOf(data), data.looksFinished);
+  return isSeveral(data) ? all : all.map((one) => ({ ...one, of: undefined }));
+}
 
 /** What stands beside the page's title. */
 export const Action = () => (
@@ -260,10 +287,9 @@ export function Page({ factory }: PageProps) {
   const { data: known, isError, dataUpdatedAt } = useQuery(dashboardQuery(ask));
   const loading = known === undefined;
   const data = known ?? PLACEHOLDER;
-  const all = useMemo(
-    () => withMatches(needsOf(data), data.looksFinished),
-    [data],
-  );
+  // Until the server has answered it is not known that there is one alone.
+  const several = loading || isSeveral(data);
+  const all = useMemo(() => waitsOf(data), [data]);
   const [given, setGiven] = useState<ReadonlySet<string>>(new Set());
   const { rows: needs, waiting, hold } = useStill(all, given);
   if (loading && isError)
@@ -287,17 +313,18 @@ export function Page({ factory }: PageProps) {
           <Runner data={data} />
         </Awaited>
         <Inbox
-          {...{ loading, data, waiting, hold }}
+          {...{ loading, several, data, waiting, hold }}
           {...partsOf(needs)}
           onGiven={(row) => setGiven((rows) => new Set([...rows, row]))}
         />
         <Section
-          title="Factories"
+          title={several ? "Factories" : "Factory"}
           // The sidebar has a part named Factories too: two parts of one page have two names.
-          name="Factory cards"
+          name={several ? "Factory cards" : "Factory card"}
           look="group"
           beside={
-            !loading && (
+            !loading &&
+            several && (
               <CountPill
                 count={data.factories.length + data.problems.length}
                 label="registered"
@@ -318,6 +345,7 @@ export function Page({ factory }: PageProps) {
               hold={hold}
               fixes={fixesOf}
               {...(!loading && { under: summaryOf })}
+              {...(!loading && several && { numbers: numbersOf })}
             />
           </Awaited>
         </Section>

@@ -1,0 +1,206 @@
+@import "./kit.css";
+@import "../styles/tokens/parts/trend-number.css";
+
+.ofs-trend-numbers {
+  display: flex;
+  min-width: 0;
+}
+
+.ofs-trend-number {
+  display: grid;
+  min-width: 0;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ofs-radius-xs);
+  background: none;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  font-variant-numeric: var(--ofs-numeric-in-place);
+  line-height: var(--ofs-line-single);
+  text-align: start;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.ofs-trend-number:is(:hover, [data-force="hover"] *) .ofs-trend-number-label {
+  color: var(--ofs-ink-900);
+}
+
+.ofs-trend-number-label[data-short] {
+  display: none;
+}
+
+.ofs-trend-number-body {
+  display: flex;
+  min-width: var(--ofs-size-trend-number-body);
+  min-height: var(--ofs-size-trend-number-row);
+  align-items: center;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-trend-number[data-count] .ofs-trend-number-body {
+  min-width: var(--ofs-size-trend-number-body-count);
+}
+
+.ofs-trend-number-value {
+  color: var(--ofs-ink-900);
+  font-size: var(--ofs-text-label-size);
+  font-weight: var(--ofs-text-card-title-weight);
+}
+
+.ofs-trend-number[data-none] .ofs-trend-number-value {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.ofs-trend-number .ofs-sparkline {
+  width: var(--ofs-size-trend-number-line);
+  height: var(--ofs-size-trend-number-line-high);
+  flex: none;
+}
+
+/* A hairline parts two numbers of a bar. */
+.ofs-trend-numbers[data-look="bar"] .ofs-trend-number {
+  padding: var(--ofs-pad-trend-number-bar);
+}
+
+.ofs-trend-numbers[data-look="bar"] .ofs-trend-number ~ .ofs-trend-number {
+  border-radius: 0;
+  box-shadow: calc(-1 * var(--ofs-border-width)) 0 0 var(--ofs-line-quiet);
+}
+
+/* A line of a card: the label stands before its number, and the range at the end of them all. */
+.ofs-trend-numbers[data-look="line"] {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ofs-gap-trend-number-card);
+}
+
+.ofs-trend-numbers[data-look="line"] .ofs-trend-number {
+  display: flex;
+  max-width: 100%;
+  min-height: var(--ofs-size-hit);
+  align-items: center;
+  margin: var(--ofs-size-trend-number-lift) 0;
+  gap: var(--ofs-space-2);
+}
+
+.ofs-trend-numbers[data-look="line"] .ofs-trend-number-body {
+  min-width: var(--ofs-size-trend-number-body-card);
+}
+
+.ofs-trend-numbers[data-look="line"]
+  .ofs-trend-number[data-count]
+  .ofs-trend-number-body {
+  min-width: var(--ofs-size-trend-number-body-card-count);
+}
+
+.ofs-trend-numbers[data-look="line"] .ofs-sparkline {
+  width: var(--ofs-size-trend-number-line-card);
+}
+
+.ofs-trend-numbers[data-look="line"] .ofs-trend-number-range {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.ofs-trend-numbers-range {
+  margin-inline-start: auto;
+  color: var(--ofs-ink-quiet);
+  font: var(--ofs-text-micro);
+  line-height: var(--ofs-line-single);
+}
+
+/* On a phone each number of a card has a row, its short label at the start and its line at the end. */
+@container style(--ofs-phone: 1) {
+  .ofs-trend-numbers[data-look="line"] {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .ofs-trend-numbers[data-look="line"] .ofs-trend-number,
+  .ofs-trend-numbers[data-look="line"] .ofs-trend-number-body {
+    justify-content: space-between;
+  }
+
+  .ofs-trend-numbers[data-look="line"]
+    .ofs-trend-number-label:not([data-short]) {
+    display: none;
+  }
+
+  .ofs-trend-numbers[data-look="line"] .ofs-trend-number-label[data-short] {
+    display: inline;
+  }
+
+  .ofs-trend-numbers[data-look="line"]
+    .ofs-trend-number[data-count]
+    .ofs-trend-number-body {
+    min-width: var(--ofs-size-trend-number-body-card);
+  }
+}
+
+/*
+ * A bar in a window too narrow for it beside anything takes the whole width, a third for each
+ * number. Under 900 the labels are the short ones, and the line stands under its number.
+ */
+@container style(--ofs-bar-two: 1) {
+  .ofs-trend-numbers[data-look="bar"] .ofs-trend-number {
+    flex: 1 1 0;
+  }
+
+  .ofs-trend-numbers[data-look="bar"] .ofs-trend-number:first-child {
+    padding-inline-start: 0;
+  }
+}
+
+@container style(--ofs-bar-narrow: 1) {
+  .ofs-trend-numbers[data-look="bar"] .ofs-trend-number {
+    align-content: start;
+    padding-inline: var(--ofs-space-2);
+  }
+
+  .ofs-trend-numbers[data-look="bar"]
+    .ofs-trend-number-label:not([data-short]) {
+    display: none;
+  }
+
+  .ofs-trend-numbers[data-look="bar"] .ofs-trend-number-label[data-short] {
+    display: inline;
+  }
+
+  .ofs-trend-numbers[data-look="bar"] .ofs-trend-number .ofs-trend-number-body {
+    display: grid;
+    min-width: 0;
+    grid-template-rows: repeat(2, var(--ofs-size-trend-number-row));
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ofs-trend-numbers[data-look="bar"] .ofs-trend-number-value {
+    grid-column: 1 / -1;
+  }
+
+  .ofs-trend-numbers[data-look="bar"] .ofs-sparkline {
+    width: 100%;
+  }
+
+  .ofs-trend-numbers[data-look="bar"] .ofs-trend-number-range {
+    grid-column: 2;
+  }
+
+  /* A word takes both lines where it must, and the range is left to the numbers beside it. */
+  .ofs-trend-numbers[data-look="bar"] .ofs-trend-number[data-none]
+    .ofs-trend-number-value {
+    grid-row: 1 / -1;
+    align-self: start;
+    white-space: normal;
+  }
+
+  .ofs-trend-numbers[data-look="bar"]
+    .ofs-trend-number[data-none]
+    .ofs-trend-number-range {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}

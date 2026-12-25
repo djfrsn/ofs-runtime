@@ -1,34 +1,11 @@
 /** How the Metrics page writes a value of each unit, and how far it is from the one before. */
-import { numberText } from "../../kit/format.ts";
+import { durationText, moneyOf, numberText } from "../../kit/format.ts";
 import type { Shift } from "../../kit/metric.tsx";
-import { moneyOf } from "./spend-words.ts";
 
 /** What a measure counts in: things, ms, a share of 1, so many for each task, or US dollars. */
 export type Unit = "count" | "duration" | "share" | "rate" | "money";
 
 const SECOND = 1000;
-const MINUTE = 60 * SECOND;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-
-const PARTS: readonly (readonly [number, string])[] = [
-  [DAY, "d"],
-  [HOUR, "h"],
-  [MINUTE, "m"],
-  [SECOND, "s"],
-];
-
-/** `51s`, `48m`, `3h 10m`, `2d 4h`: the two largest parts, the smaller left out at 0. */
-export function durationText(ms: number): string {
-  const first = PARTS.findIndex(([size]) => ms >= size);
-  if (first < 0) return "under 1s";
-  const [[size, word] = [SECOND, "s"], next] = PARTS.slice(first, first + 2);
-  const whole = Math.floor(ms / size);
-  const rest =
-    next === undefined ? 0 : Math.floor((ms - whole * size) / next[0]);
-  const head = `${numberText(whole)}${word}`;
-  return rest === 0 || next === undefined ? head : `${head} ${rest}${next[1]}`;
-}
 
 /** A share of 1 as a whole percentage: `64%`. */
 const percentOf = (share: number) => Math.round(share * 100);

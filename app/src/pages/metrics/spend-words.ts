@@ -5,7 +5,8 @@
  * runtime estimated is said beside it, marked `~`.
  */
 import type { Caveat } from "../../kit/metric.tsx";
-import { hoursText } from "../../kit/format.ts";
+import { boundedText } from "../../data/cost.ts";
+import { hoursText, moneyOf } from "../../kit/format.ts";
 import type { AgentTimeData, CostData } from "./spend-reads.ts";
 
 const CENTS = new Intl.NumberFormat("en-US", {
@@ -17,10 +18,6 @@ const COMPACT = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumFractionDigits: 1,
 });
-
-/** `$4.86`, and from a hundred dollars on `$505`: as the design writes an amount. */
-export const moneyOf = (usd: number) =>
-  `$${(Math.abs(usd) >= 100 ? WHOLE : CENTS).format(usd)}`;
 
 export const several = (count: number) => WHOLE.format(count);
 
@@ -34,23 +31,6 @@ const turnsOf = (count: number) =>
  */
 export const namesVersion = (model: string) =>
   /\d/.test(model.replace(/\[.*\]$/, ""));
-
-/** Whether the sum leaves a turn out: one whose cost was estimated, or not reported at all. */
-export const isLowerBound = (cost: CostData) =>
-  cost.estimated > 0 || cost.notReported > 0;
-
-/**
- * An amount that belongs to `cost`, with `≥` before it where the sum is a lower bound. For a
- * number that falls as the cost rises (pull requests for $1,000), `bound` is `≤`.
- */
-export function boundedText(
-  text: string | null,
-  cost: CostData,
-  bound: "≥" | "≤" = "≥",
-): string | null {
-  if (text === null) return null;
-  return isLowerBound(cost) ? `${bound} ${text}` : text;
-}
 
 /** The reported sum as it is written, `≥` before it where it is a lower bound; null for none. */
 export const reportedText = (cost: CostData) =>

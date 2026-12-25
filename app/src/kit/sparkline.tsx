@@ -48,29 +48,34 @@ function areaOf(values: readonly (number | null)[]): string {
 /**
  * A trend the size of a word. Its accessible name says the range and the last value. With
  * `series` it is one of several things and has that one's colour, a tint under the line and a dot
- * at its end, and is as high as a card's line of it; `dashed` as its line is in the chart.
+ * at its end, and is as high as a card's line of it; `dashed` as its line is in the chart. As
+ * `small` it stands right after the number it leads to: in the accent, with the dot and no tint.
  */
 export function Sparkline(props: {
   readonly values: readonly (number | null)[];
   readonly series?: number;
   readonly dashed?: boolean;
+  readonly small?: boolean;
+  /** The range in words, for values that are not read as they are (milliseconds). */
+  readonly label?: string | undefined;
 }) {
-  const { values, series, dashed = false } = props;
+  const { values, series, dashed = false, small = false } = props;
   return (
     <svg
       className="ofs-sparkline"
       viewBox="0 0 100 100"
       preserveAspectRatio="none"
       role="img"
-      aria-label={`Trend: ${rangeText(values)}`}
+      aria-label={`Trend: ${props.label ?? rangeText(values)}`}
       data-series={series}
       data-dashed={dashed || undefined}
+      data-small={small || undefined}
     >
       {series !== undefined && (
         <path className="ofs-sparkline-area" d={areaOf(values)} />
       )}
       <path className="ofs-sparkline-line" d={pathOf(values)} />
-      {series !== undefined && (
+      {(series !== undefined || small) && (
         <path className="ofs-sparkline-end" d={endOf(values)} />
       )}
     </svg>

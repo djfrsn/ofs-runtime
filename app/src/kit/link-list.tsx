@@ -33,8 +33,8 @@ export interface LinkRow {
     | undefined;
   /** Its pull request, which leads to the forge. */
   readonly pull?: ShownPull | undefined;
-  /** What it belongs to. */
-  readonly of: string;
+  /** What it belongs to; without it where every row belongs to the same. */
+  readonly of?: string | undefined;
   /** Since when; null where nobody recorded it. */
   readonly at: string | null;
   /** The label of its button, which is off, not built yet, unless the list is given one that works. */
@@ -69,10 +69,14 @@ const RowLink = (props: { readonly row: LinkRow; readonly now: string }) => {
           </>
         )}
         <span className="ofs-rows-where">
-          <span className="ofs-rows-of" title={of}>
-            {of}
-          </span>
-          <span className="ofs-rows-dot">·</span>
+          {of !== undefined && (
+            <>
+              <span className="ofs-rows-of" title={of}>
+                {of}
+              </span>
+              <span className="ofs-rows-dot">·</span>
+            </>
+          )}
           <Since at={at} now={props.now} />
         </span>
       </span>

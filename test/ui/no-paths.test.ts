@@ -206,6 +206,7 @@ describe("no answer names a folder of this machine", () => {
       "/api/overview",
       "/api/inbox",
       "/api/numbers",
+      "/api/headlines",
       "/api/measure",
     );
     const ofFactories = await inEach(factories(), ({ id }) => {

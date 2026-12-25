@@ -11,9 +11,12 @@ import {
   LONG_NAMES,
   MANY_WAITING,
   NO_FACTORY,
+  NONE_MERGED,
   NOTHING_WAITING,
   NOT_A_CHECKOUT,
   ONE_FACTORY,
+  ONE_FACTORY_WAITS,
+  ONE_MERGED_NONE,
   ONE_OF_EACH,
   RUNNER_NOT_RUNNING,
   SIX_FACTORIES,
@@ -26,6 +29,10 @@ export const BENCH: PageBench = new Map([
   ["many-waiting", { name: "Fifty waiting", overview: MANY_WAITING }],
   ["no-factory", { name: "No factory", overview: NO_FACTORY }],
   ["one-factory", { name: "One factory", overview: ONE_FACTORY }],
+  [
+    "one-factory-waits",
+    { name: "One factory, three wait", overview: ONE_FACTORY_WAITS },
+  ],
   ["six-factories", { name: "Six factories", overview: SIX_FACTORIES }],
   ["cannot-run", { name: "A factory that cannot run", overview: CANNOT_RUN }],
   [
@@ -65,6 +72,38 @@ export const BENCH: PageBench = new Map([
   [
     "fields-absent",
     { name: "A server that does not say everything", overview: FIELDS_ABSENT },
+  ],
+  [
+    "numbers-awaited",
+    {
+      name: "The numbers of 30 days are not here yet",
+      overview: NOTHING_WAITING,
+      awaited: ["/api/headlines"],
+    },
+  ],
+  [
+    "one-merged-none",
+    {
+      name: "A factory that merged nothing in 30 days",
+      overview: NOTHING_WAITING,
+      answers: new Map([["/api/headlines", ONE_MERGED_NONE]]),
+    },
+  ],
+  [
+    "none-merged",
+    {
+      name: "Nothing merged in 30 days",
+      overview: NOTHING_WAITING,
+      answers: new Map([["/api/headlines", NONE_MERGED]]),
+    },
+  ],
+  [
+    "numbers-not-available",
+    {
+      name: "A server that does not say the numbers of 30 days",
+      overview: NOTHING_WAITING,
+      answers: new Map([["/api/headlines", {}]]),
+    },
   ],
   ...MATCH_STATES,
   ...ACTING_STATES,

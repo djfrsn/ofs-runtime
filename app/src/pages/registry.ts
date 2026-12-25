@@ -29,8 +29,12 @@ export interface PageModule {
   readonly Page: ComponentType<PageProps>;
   /** One line under the title: what the page is about. */
   readonly about?: string;
+  /** That line where it depends on what the page reads: it draws the line, in place of `about`. */
+  readonly About?: ComponentType;
   /** What stands beside the title. */
   readonly Action?: ComponentType;
+  /** What the page has in the top bar, between where the reader is and the runner. */
+  readonly Top?: ComponentType;
   /**
    * Where the reader is on a page that has places of its own: the steps after the factory's, in
    * the top bar. Where it gives any, the frame draws no title, and the page draws its own. The

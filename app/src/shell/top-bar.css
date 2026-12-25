@@ -139,6 +139,42 @@
   font-weight: var(--ofs-text-nav-name-weight);
 }
 
+/* What the page has in the bar. It keeps its place when the word that the page is paused comes. */
+.shell-top-own {
+  flex: none;
+}
+
+/* Where there is no room for all of it, the word that the page is not live is the one that stays. */
+@container style(--ofs-bar-full: 1) {
+  .shell-live:not(:empty) ~ .shell-top-own ~ .shell-version {
+    display: none;
+  }
+
+  .shell-live:not(:empty)
+    ~ .shell-top-own
+    ~ .shell-runner
+    > .shell-runner-word {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
+/* In a narrower window what the page has takes a line of its own, under the rest and as wide. */
+@container style(--ofs-bar-two: 1) {
+  .shell-top:has(> .shell-top-own) {
+    height: auto;
+    flex-wrap: wrap;
+    padding-block: var(--ofs-pad-topbar-two);
+    row-gap: var(--ofs-space-3);
+  }
+
+  .shell-top-own {
+    min-width: 0;
+    flex: 1 0 100%;
+    order: 1;
+  }
+}
+
 /* Empty while the page is live: it takes no room then, and the gap before it is not there. */
 .shell-live {
   display: inline-flex;
@@ -238,12 +274,12 @@
     content: none;
   }
 
-  .shell-live:not(:empty) + .shell-runner > .shell-runner-word {
+  .shell-live:not(:empty) ~ .shell-runner > .shell-runner-word {
     position: absolute;
     clip-path: inset(50%);
   }
 
-  .shell-live:not(:empty) + .shell-runner {
+  .shell-live:not(:empty) ~ .shell-runner {
     justify-content: center;
     padding: 0;
     aspect-ratio: 1;

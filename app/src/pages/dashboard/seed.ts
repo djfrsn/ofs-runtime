@@ -10,9 +10,12 @@ import {
   madeUpCard,
   madeUpCost,
   madeUpGate,
+  madeUpHeadlines,
   madeUpId,
+  madeUpNumbers,
   madeUpOverview,
   minutesAgo,
+  nothingMerged,
 } from "../../data/made-up.ts";
 import { FAILED, FROM_THE_LOG, READY } from "../../data/made-up-pulls.ts";
 
@@ -154,6 +157,22 @@ export const MANY_WAITING = withCards(
 
 export const NO_FACTORY = withCards([]);
 export const ONE_FACTORY = withCards(cardsOf(1));
+
+/** One factory, and a row of each kind of its own in the Inbox. */
+export const ONE_FACTORY_WAITS = withCards(cardsOf(1), {
+  gates: [openGate(60)],
+  failed: [failedTask(30)],
+  held: [heldTask(6)],
+});
+
+/** Of three factories the last has merged nothing in 30 days. */
+export const ONE_MERGED_NONE = madeUpHeadlines(NOTHING_WAITING, (at) =>
+  at === 2 ? nothingMerged() : madeUpNumbers(9 - at),
+);
+
+/** No factory has. */
+export const NONE_MERGED = madeUpHeadlines(NOTHING_WAITING, nothingMerged);
+
 export const SIX_FACTORIES = withCards(cardsOf(6));
 
 const DAY = 24 * 60;

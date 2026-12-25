@@ -2,6 +2,8 @@
  * The Spend tab of Metrics, laid out as the design's board of it: what the agents' turns of the
  * range reported as their cost, for each day, by week and by model, with the scorers' turns apart.
  */
+import { boundedText } from "../../data/cost.ts";
+import { moneyOf } from "../../kit/format.ts";
 import { Grid } from "../../kit/layout.tsx";
 import { MetricNote, MetricPair } from "../../kit/metric.tsx";
 import { type AmountRow, AmountRows } from "../../kit/metric-money.tsx";
@@ -19,12 +21,10 @@ import {
 import type { SpendData } from "./spend-reads.ts";
 import {
   amountText,
-  boundedText,
   caveatOf,
   footnote,
   lengthOf,
   lookOf,
-  moneyOf,
   namesVersion,
   reportedText,
   several,

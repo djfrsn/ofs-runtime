@@ -116,6 +116,8 @@
 }
 
 .ofs-rows[data-narrow="true"] .ofs-rows-facts {
+  /* No wider than the row with the room before it, so what does not fit goes to the next line. */
+  box-sizing: border-box;
   flex-wrap: wrap;
   padding: 0 0 0 calc(var(--ofs-size-mark-place) + var(--ofs-space-3));
 }

@@ -3,7 +3,13 @@
  * (`pages/registry.ts`), or where else to find what will be here. It names no page itself.
  */
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useCallback, useLayoutEffect, useState } from "react";
+import {
+  type ComponentType,
+  type ReactNode,
+  useCallback,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { PluginPagePlace } from "../contributions/places.tsx";
 import { ButtonLink } from "../kit/button.tsx";
 import { Command } from "../kit/command.tsx";
@@ -81,13 +87,13 @@ const Titled = (props: {
   readonly page?: PageModule | undefined;
   readonly children: ReactNode;
 }) => {
-  const { title, page: { about = "", Action } = {}, children } = props;
+  const { title, page: { about = "", About, Action } = {}, children } = props;
   return (
     <Stack gap="large">
       <div className="shell-page-head">
         <div className="shell-page-head-words">
           <Heading level={1} look="page" text={title} />
-          <Text look="lead" text={about} />
+          {About === undefined ? <Text look="lead" text={about} /> : <About />}
         </div>
         {Action !== undefined && <Action />}
       </div>
@@ -146,6 +152,18 @@ export function useGivenCrumbs(): [readonly Crumb[], GiveCrumbs] {
   return [crumbs, give];
 }
 
+/** What a page has in the top bar; undefined for a page that has nothing there. */
+type GiveTop = (top: ComponentType | undefined) => void;
+
+/** What the page that is drawn has in the top bar, and where it gives it. */
+export function useGivenTop(): [ReactNode, GiveTop] {
+  const [Top, setTop] = useState<ComponentType>();
+  // A component is a function, which React would else call as the way to the next state.
+  const give = useCallback<GiveTop>((next) => setTop(() => next), []);
+  const own = Top !== undefined && <Top />;
+  return [own, give];
+}
+
 /** The name of the window: the last step of a page that gives steps, and else the page's name. */
 export const namedBy = (crumbs: readonly Crumb[], title: string) =>
   crumbs.at(-1)?.label ?? title;
@@ -161,11 +179,17 @@ function LoadedPage(props: {
   readonly module: PageModule;
   readonly at: PageProps;
   readonly give: GiveCrumbs;
+  readonly giveTop: GiveTop;
 }) {
-  const { title, entry, module, at, give } = props;
+  const { title, entry, module, at, give, giveTop } = props;
   const steps = (module.crumbs ?? NO_STEPS)(at);
   useLayoutEffect(() => give(steps));
   useLayoutEffect(() => () => give(NO_CRUMBS), [give]);
+  const { Top } = module;
+  useLayoutEffect(() => {
+    giveTop(Top);
+    return () => giveTop(undefined);
+  }, [giveTop, Top]);
   const page = (
     <module.Page
       factory={at.factory}
@@ -195,8 +219,9 @@ function BuiltPage(props: {
   readonly entry: PageEntry;
   readonly at: PageProps;
   readonly give: GiveCrumbs;
+  readonly giveTop: GiveTop;
 }) {
-  const { title, entry, at, give } = props;
+  const { title, entry, at, give, giveTop } = props;
   const { data, isError } = useQuery(moduleQuery(entry));
   useForgetTry(nameOf(entry), data !== undefined);
   if (data !== undefined)
@@ -207,6 +232,7 @@ function BuiltPage(props: {
         module={data}
         at={at}
         give={give}
+        giveTop={giveTop}
       />
     );
   return (
@@ -290,8 +316,10 @@ export function PageArea(props: {
   readonly pages: readonly PageEntry[];
   /** Takes the steps a built page gives for where the reader is; none when it gives none. */
   readonly onCrumbs: GiveCrumbs;
+  /** Takes what a built page has in the top bar. */
+  readonly onTop: GiveTop;
 }) {
-  const { shown, pages, onCrumbs } = props;
+  const { shown, pages, onCrumbs, onTop } = props;
   const title = titleOf(shown);
   const entry = entryOf(shown, pages);
   if (shown.kind === "page" && entry !== undefined)
@@ -302,6 +330,7 @@ export function PageArea(props: {
         entry={entry}
         at={shown}
         give={onCrumbs}
+        giveTop={onTop}
       />
     );
   return <Titled title={title}>{bodyOf(shown)}</Titled>;

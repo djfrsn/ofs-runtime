@@ -3,6 +3,7 @@
  * and a completed task cost, over the tasks that finished in the range. A merge is known where a
  * factory's landing stage recorded it; where none did, the numbers say so and none is made up.
  */
+import { boundedText, isLowerBound } from "../../data/cost.ts";
 import { shownPull } from "../../data/pulls.ts";
 import { Grid, Item } from "../../kit/layout.tsx";
 import { MetricNote } from "../../kit/metric.tsx";
@@ -31,10 +32,8 @@ import type { ExpensiveData, SpendData } from "./spend-reads.ts";
 import {
   agentTimeText,
   amountText,
-  boundedText,
   caveatOf,
   footnote,
-  isLowerBound,
   tickText,
   timeCaveatOf,
   tokensText,

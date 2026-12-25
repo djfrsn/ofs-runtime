@@ -6,7 +6,8 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { SPEND_DEFINITIONS } from "../../../../src/numbers/spend.ts";
-import { hoursText } from "../../kit/format.ts";
+import { boundedText } from "../../data/cost.ts";
+import { hoursText, moneyOf } from "../../kit/format.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { BENCH } from "./metrics.bench.ts";
@@ -14,10 +15,8 @@ import { workedText } from "./spend-parts.tsx";
 import {
   agentTimeText,
   amountText,
-  boundedText,
   caveatOf,
   footnote,
-  moneyOf,
   namesVersion,
   tickText,
   timeCaveatOf,

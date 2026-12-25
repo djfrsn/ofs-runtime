@@ -5,7 +5,10 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 
 The **Dashboard** is the first page of the control room. From top to bottom it has:
 
-- **Its title**, with a button **Add a factory** that shows the command to register one.
+- **In the top bar, three numbers of the last 30 days**, over every factory together
+  ([The numbers of 30 days](#the-numbers-of-30-days)).
+- **Its title**, with a line that says "Every factory and the runner they share." and a button **Add a
+  factory** that leads to the [first-run pages](../first-run.md).
 - **The runner**: whether one is alive (a green dot with a faint ring while it is), a pip for each slot
   (none over 8; blue when in use, an empty outline when free), how many slots are in use and how many
   tasks are queued. **Change** shows how to open the config file, where
@@ -80,11 +83,51 @@ The **Dashboard** is the first page of the control room. From top to bottom it h
   these cards two in a row at half the width; the owner decided against that.
 - **Factories that cannot be shown**: one row at the foot, which opens to say why for each.
 
+**Where one factory is registered** the page says nothing that tells several apart: the line under
+the title is "Your factory and its runner.", the heading over the card is **Factory** with no count,
+"across every factory" is not beside the Inbox, no row of the Inbox names the factory, and the card
+has no numbers of its own, since those in the top bar are its numbers. A second factory makes several
+as soon as it is registered, also when it cannot run or cannot be shown. Until the server has
+answered the page has the words for several.
+
+## The numbers of 30 days
+
+**Cost per merged PR**, **Shipped** (how many pull requests were merged) and **Median time to
+completion** stand in the top bar over every factory together, and with several factories at the end
+of each factory's card for that factory alone, also of one that something stops. They are the numbers
+of the [Metrics page](metrics.md) set to 30 days, with "≥" where that page has it, and come from the
+same functions. Beside each is a line with a point for every day: the number over the seven days that
+end with that day. Where there was nothing to measure the cost and the time have a gap, and Shipped
+is 0.
+
+Pointing at a number, the keyboard on it, or a press says what it counts, and why it is the least it
+can be where it has a "≥". Those in the top bar say too how many factories cannot be read and are not
+counted.
+
+| It says | When |
+| --- | --- |
+| `none merged`, and Shipped `0` | No pull request was merged in the 30 days |
+| `none completed` | No task completed in them |
+| `not recorded` | There were some, and no record says the cost or the time |
+| `not available` | The server's answer cannot be read, as from a server older than the page, or none of the factories can be read |
+
+One request, `GET /api/headlines`, brings all of them, after the page's own answer. Each has its place
+from the start, so nothing moves when they come. The server reads each factory's log once and after
+that only what is new. What the costs are made of it reads a slice at a time, with other requests
+answered in between.
+
+In a window under 1220 pixels wide the numbers stand on a second line of the top bar, a third of its
+width each. Under 900 their labels are "Cost per PR", "Shipped" and "Median time", and each line
+stands under its number. On a phone the numbers of a card have a row each, with the same labels. While
+the page is paused in a window under 1332 wide, the bar leaves out the version and the runner's word
+for it.
+
 At 1332 pixels wide the content is 995 wide and starts 34 from the sidebar, after the hairline at
 the sidebar's edge. The runner's card is 69
-high, the Inbox with three rows 203 and a row of it 50, a wide card 142, the card of a factory that
-cannot run 156 with a banner of 44 (its arrow has a place a hand can press), and the card of one whose
-files do not validate 143 with a banner of 32. The runner's card and the Inbox are 16 apart, and the
+high, the Inbox with three rows 203 and a row of it 50, a wide card 187, the card of a factory that
+cannot run 201 with a banner of 44 (its arrow has a place a hand can press), and the card of one whose
+files do not validate 188 with a banner of 32. The last 45 of each are the line of its numbers: the
+card of the only factory is 142. The runner's card and the Inbox are 16 apart, and the
 cards of the factories 12. Under 900 pixels what stands beside a task's name goes under it.
 
 Some of what the design has there cannot work yet. It is drawn where it belongs, switched off, with the

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { readChoices, withChoice } from "./choices.ts";
-import { dayText, durationText, shiftOf, written } from "./words.ts";
+import { durationText } from "../../kit/format.ts";
+import { dayText, shiftOf, written } from "./words.ts";
 
 test("a time is written in its two largest parts, the smaller left out at nothing", () => {
   expect(durationText(400)).toBe("under 1s");

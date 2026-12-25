@@ -2,4 +2,6 @@
 :root {
   --ofs-size-spark-area: 40px;
   --ofs-opacity-spark-area: 0.12;
+  --ofs-size-spark-dot-small: 4px;
+  --ofs-pad-spark-small: 3px;
 }

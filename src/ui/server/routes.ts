@@ -44,6 +44,7 @@ import { routes as taskCheckpointRoutes } from "./api/task-checkpoints.js";
 import { routes as factoryCheckpointRoutes } from "./api/factory-checkpoints.js";
 import { routes as fileChangeRoutes } from "./api/file-change.js";
 import { routes as stepsAheadRoutes } from "./api/steps-ahead.js";
+import { routes as headlineRoutes } from "./api/headlines.js";
 
 interface RouteRequest {
   ctx: UiContext;
@@ -109,6 +110,7 @@ const ROUTES: readonly Route[] = [
   ...factoryCheckpointRoutes,
   ...fileChangeRoutes,
   ...stepsAheadRoutes,
+  ...headlineRoutes,
 ];
 
 export function matchRoute(

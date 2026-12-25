@@ -1,4 +1,5 @@
 /** The top bar: where the reader is, whether the runner is alive, and the runtime's version. */
+import type { ReactNode } from "react";
 import type { LiveState } from "../data/live.ts";
 import type { OverviewData } from "../data/reads.ts";
 import { Popover } from "../kit/overlay.tsx";
@@ -91,7 +92,10 @@ export function TopBar(props: {
   readonly version: string | undefined;
   /** Whether the page hears of changes; undefined while it still connects. */
   readonly live: LiveState | undefined;
+  /** What the page has in the bar; false for a page that has nothing there. */
+  readonly own?: ReactNode;
 }) {
+  const { own = false } = props;
   const { factory, data, failed, version, live } = props;
   const { crumbs = [] } = props;
   const steps = crumbs.length > 0 ? crumbs : [{ label: props.page }];
@@ -117,6 +121,7 @@ export function TopBar(props: {
         </ol>
       </nav>
       <NotLive live={live} />
+      {own !== false && <div className="shell-top-own">{own}</div>}
       <RunnerState data={data} failed={failed} />
       {version !== undefined && (
         <span className="shell-version" title="The version of the runtime">

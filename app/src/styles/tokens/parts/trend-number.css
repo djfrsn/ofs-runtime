@@ -1,0 +1,20 @@
+/* The parts of kit/trend-number.css. The widths are kept while a number is not here yet. */
+:root {
+  --ofs-size-trend-number-line: 52px;
+  --ofs-size-trend-number-line-card: 48px;
+  --ofs-size-trend-number-line-high: 16px;
+  /* A value, its line, the range and what is between them. */
+  --ofs-size-trend-number-body: 9.5rem;
+  --ofs-size-trend-number-body-count: 8rem;
+  /* In a card the range is said once, at the end. */
+  --ofs-size-trend-number-body-card: 7.25rem;
+  --ofs-size-trend-number-body-card-count: 6rem;
+  --ofs-size-trend-number-row: 18px;
+  --ofs-pad-trend-number-bar: 0 16px;
+  /* What a hand presses is higher than the line it stands in, and reaches over and under it. */
+  --ofs-size-trend-number-lift: calc(
+    (var(--ofs-size-trend-number-row) - var(--ofs-size-hit)) /
+    2
+  );
+  --ofs-gap-trend-number-card: 10px 20px;
+}

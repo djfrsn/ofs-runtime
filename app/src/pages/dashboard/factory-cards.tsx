@@ -76,7 +76,21 @@ interface CardProps {
   readonly hold: Hold;
   readonly waiting: Waiting;
   readonly under?: ((factory: string) => ReactNode) | undefined;
+  readonly numbers?: ((factory: string) => ReactNode) | undefined;
 }
+
+/** The last line of a card: the factory's own numbers, where there are several factories. */
+const OwnNumbers = ({
+  card,
+  hold,
+  numbers,
+}: Pick<CardProps, "card" | "hold" | "numbers">) =>
+  numbers !== undefined && (
+    <>
+      <Divider quiet />
+      <div {...hold}>{numbers(card.id)}</div>
+    </>
+  );
 
 function CostLine({
   card,
@@ -108,7 +122,7 @@ function CostLine({
 
 /** What a card says of a factory that can work: its tasks by state, and their cost. */
 const Numbers = (props: Omit<CardProps, "title">) => {
-  const { card, hold, waiting, under } = props;
+  const { card, hold, waiting, under, numbers } = props;
   return (
     <div>
       <div {...hold}>
@@ -119,11 +133,13 @@ const Numbers = (props: Omit<CardProps, "title">) => {
       ))}
       <Divider quiet />
       <CostLine card={card} hold={hold} under={under} />
+      <OwnNumbers card={card} hold={hold} numbers={numbers} />
     </div>
   );
 };
 
-function WideCard({ card, title, hold, waiting, under }: CardProps) {
+function WideCard({ title, ...props }: CardProps) {
+  const { card, hold } = props;
   return (
     <Section
       title={title}
@@ -150,7 +166,7 @@ function WideCard({ card, title, hold, waiting, under }: CardProps) {
         </div>
       }
     >
-      <Numbers card={card} hold={hold} waiting={waiting} under={under} />
+      <Numbers {...props} />
     </Section>
   );
 }
@@ -186,7 +202,10 @@ function LastTask({ card, now }: { card: CardData; now: string }) {
 }
 
 function StoppedCard(
-  props: Omit<CardProps, "waiting"> & { now: string; fixes?: FixesOf },
+  props: Omit<CardProps, "waiting" | "under"> & {
+    now: string;
+    fixes?: FixesOf;
+  },
 ) {
   const { card, title, hold, now } = props;
   const { id, thingsToFix = 0, fileErrors = 0 } = card;
@@ -207,7 +226,12 @@ function StoppedCard(
           />
         </div>
       }
-      foot={<LastTask card={card} now={now} />}
+      foot={
+        <>
+          <LastTask card={card} now={now} />
+          <OwnNumbers card={card} hold={hold} numbers={props.numbers} />
+        </>
+      }
       {...(fileErrors > 0 ? { footLook: "sentence" as const } : {})}
     >
       <div {...hold}>
@@ -249,8 +273,10 @@ export function FactoryCards(props: {
   readonly fixes?: FixesOf;
   /** What stands under the numbers of a factory that can work: what plugins say of it. */
   readonly under?: (factory: string) => ReactNode;
+  /** The numbers of a factory alone, at the end of its card; not where there is only one. */
+  readonly numbers?: (factory: string) => ReactNode;
 }) {
-  const { data, hold, under } = props;
+  const { data, hold, under, numbers } = props;
   const { factories, problems, gates, held, now } = data;
   const all = [...factories, ...problems];
   /** Two checkouts of one factory have one name. */
@@ -280,6 +306,7 @@ export function FactoryCards(props: {
             hold={hold}
             now={now}
             fixes={props.fixes}
+            numbers={numbers}
           />
         ) : (
           <WideCard
@@ -289,6 +316,7 @@ export function FactoryCards(props: {
             hold={hold}
             waiting={waitingOf(card.id)}
             under={under}
+            numbers={numbers}
           />
         ),
       )}

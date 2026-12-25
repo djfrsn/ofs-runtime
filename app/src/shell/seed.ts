@@ -12,6 +12,7 @@ import type { OpenStream } from "../data/live.ts";
 import {
   madeUpCard,
   madeUpGate,
+  madeUpHeadlines,
   madeUpId,
   madeUpOverview,
   minutesAgo,
@@ -282,6 +283,14 @@ const statesOf = (seed: Seed) => ({
     })),
 });
 
+/** What it answers of the frame and of every factory's numbers; undefined for any other path. */
+function alwaysOf(seed: Seed, overview: OverviewResponse, path: string) {
+  if (path === "/api/headlines") return madeUpHeadlines(overview);
+  if (!seed.frame) return undefined;
+  if (path === "/api/frame") return frameOf(seed, overview);
+  return path === "/api/frame/factories" ? statesOf(seed) : undefined;
+}
+
 /** A stream that opens and fails as it is told. */
 class SeededStream extends EventTarget {
   /** Connecting, as an `EventSource` is while it retries by itself. */
@@ -388,15 +397,14 @@ export function seededServer(
     if (answer instanceof PlainText) return new Response(answer.text);
     if (answer !== undefined) return new Response(JSON.stringify(answer));
     const { pathname, search } = new URL(path, "http://seed.invalid");
+    if (seed.page?.awaited?.includes(pathname)) return new Promise(() => {});
     if (pathname === "/api/overview") {
       if (toOpen > 0) setTimeout(openGates, OPENS_AFTER_MS, toOpen);
       toOpen = 0;
       return new Response(JSON.stringify(overview));
     }
-    if (pathname === "/api/frame" && seed.frame)
-      return new Response(JSON.stringify(frameOf(seed, overview)));
-    if (pathname === "/api/frame/factories" && seed.frame)
-      return new Response(JSON.stringify(statesOf(seed)));
+    const always = alwaysOf(seed, overview, pathname);
+    if (always !== undefined) return new Response(JSON.stringify(always));
     if (pathname === "/api/frame/proposals") {
       // In the state of a page, as many as the page's own report lists.
       const listed = Report.safeParse(given(`/api/improve${search}`)).data;

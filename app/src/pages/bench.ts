@@ -19,6 +19,8 @@ export interface PageState {
   readonly overview?: OverviewResponse;
   /** The answers to what else the page asks for, by path and search. */
   readonly answers?: ReadonlyMap<string, object>;
+  /** The paths of what the server has not answered yet, while it has answered the rest. */
+  readonly awaited?: readonly string[];
   /** Whether the server answers at all; it does without this. */
   readonly server?: "not yet" | "no";
   /** What the server does with an act that is sent to it; it has no acting routes without this. */

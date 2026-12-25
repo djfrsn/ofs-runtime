@@ -1,11 +1,13 @@
 /** What the Spend and the Efficiency tabs share: what a card is drawn from, and a number on its card. */
 import type { ReactNode } from "react";
+import { boundedText } from "../../data/cost.ts";
 import { InPlace } from "../../kit/data-state.tsx";
+import { moneyOf } from "../../kit/format.ts";
 import { type Caveat, Kpi, MetricCard } from "../../kit/metric.tsx";
 import type { PlotWeek } from "../../kit/week-plot.tsx";
 import { tasksPlace } from "./parts.tsx";
 import type { CostData, SpendData } from "./spend-reads.ts";
-import { boundedText, moneyOf, several, weekName } from "./spend-words.ts";
+import { several, weekName } from "./spend-words.ts";
 import { shiftOf } from "./words.ts";
 
 /** What a card of the two tabs is drawn from. */

@@ -75,7 +75,8 @@ At the foot is the first letter and the name of who is here: the actor name the 
 would record for this machine (`OFS_ACTOR`, else the machine config, else the operating system's
 user). Collapsed, the sidebar is a rail with an icon for the Dashboard and one for each factory.
 
-**The top bar** says the factory and the page, or the page alone on the Dashboard and on All tasks; then whether a
+**The top bar** says the factory and the page, or the page alone on the Dashboard and on All tasks; on the Dashboard
+[three numbers of the last 30 days](ui/dashboard.md#the-numbers-of-30-days); then whether a
 runner is online, which opens what that means and the command that starts one; then the runtime's
 version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
 

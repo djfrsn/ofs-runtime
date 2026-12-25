@@ -250,6 +250,8 @@
   --ofs-pad-nav-count-gap: 5px;
   --ofs-pad-nav-foot: 12px 6px 2px;
   --ofs-pad-topbar: 20px;
+  /* The bar with a second line: the first stands where it does in a bar of one. */
+  --ofs-pad-topbar-two: 13px 10px;
   --ofs-pad-runner-pill: 0 12px;
   --ofs-pad-runner-gap: 7px;
   --ofs-pad-version: 4px 10px;
@@ -371,6 +373,29 @@
   --ofs-size-request-glyph: 18px;
   --ofs-size-request-drop: 20px;
   --ofs-size-icon-chip: 13px;
+}
+
+/*
+ * What the top bar has room for beside the numbers of a page, asked for as `--ofs-phone` is: under
+ * the first width not for all of it, under the second the numbers have a line of their own, and
+ * under the third each of them is narrow there.
+ */
+@media (width < 1332px) {
+  :root {
+    --ofs-bar-full: 1;
+  }
+}
+
+@media (width < 1220px) {
+  :root {
+    --ofs-bar-two: 1;
+  }
+}
+
+@media (width < 900px) {
+  :root {
+    --ofs-bar-narrow: 1;
+  }
 }
 
 /*

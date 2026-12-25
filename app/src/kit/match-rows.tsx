@@ -23,8 +23,8 @@ export interface MatchItem {
   readonly on: string;
   /** How much of the record is there, in whole percent. */
   readonly percent: number;
-  /** What it belongs to. */
-  readonly of: string;
+  /** What it belongs to; without it where everything belongs to the same. */
+  readonly of?: string | undefined;
   /** When it was found. */
   readonly at: string;
 }
@@ -87,7 +87,8 @@ const One = (props: { readonly item: MatchItem; readonly now: string }) => {
       facts={
         <>
           <code>{item.code}</code> on {item.on} has {item.percent}% of its lines
-          · {item.of} · <Since at={item.at} now={now} />
+          {item.of !== undefined && ` · ${item.of}`} ·{" "}
+          <Since at={item.at} now={now} />
         </>
       }
       action={<ButtonLink text="Check" to={item.to} />}
@@ -112,10 +113,12 @@ const Narrow = (props: { readonly item: MatchItem; readonly now: string }) => {
   );
 };
 
-/** What the several belong to: the name where it is one, or how many. */
+/** What the several belong to, before the rest: the name where it is one, or how many. */
 function ofWords(items: readonly MatchItem[]): string {
-  const names = [...new Set(items.map(({ of }) => of))];
-  return names.length === 1 ? (names[0] ?? "") : `${names.length} factories`;
+  const names = new Set(items.flatMap(({ of }) => of ?? []));
+  const [first] = names;
+  if (first === undefined) return "";
+  return names.size === 1 ? `${first} · ` : `${names.size} factories · `;
 }
 
 function Several(props: Shown & { readonly first: MatchItem }) {
@@ -136,7 +139,7 @@ function Several(props: Shown & { readonly first: MatchItem }) {
             {title}
           </button>
         }
-        facts={`${ofWords(items)} · most alike first`}
+        facts={`${ofWords(items)}most alike first`}
         action={<ButtonLink text="Check one by one" to={first.to} />}
       />
       {open && (

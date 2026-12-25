@@ -17,7 +17,14 @@ const MONEY = new Intl.NumberFormat("en-US", {
 /** `$1,204.50`: money, in dollars, always has its two decimals. */
 export const moneyText = (value: number) => `$${MONEY.format(value)}`;
 
-const MINUTE = 60_000;
+const WHOLE = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+/** `$4.86`, and from a hundred dollars on `$505`: money among measures, as the design writes it. */
+export const moneyOf = (usd: number) =>
+  `$${(Math.abs(usd) >= 100 ? WHOLE : MONEY).format(usd)}`;
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
@@ -39,6 +46,25 @@ export function agoText(at: string, now: string): string {
 export function hoursText(ms: number): string {
   if (ms < HOUR) return `${Math.max(1, Math.round(ms / MINUTE))}m`;
   return `${(Math.round((ms / HOUR) * 10) / 10).toFixed(1)}h`;
+}
+
+const PARTS: readonly (readonly [number, string])[] = [
+  [DAY, "d"],
+  [HOUR, "h"],
+  [MINUTE, "m"],
+  [SECOND, "s"],
+];
+
+/** `51s`, `48m`, `3h 10m`, `2d 4h`: the two largest parts, the smaller left out at 0. */
+export function durationText(ms: number): string {
+  const first = PARTS.findIndex(([size]) => ms >= size);
+  if (first < 0) return "under 1s";
+  const [[size, word] = [SECOND, "s"], next] = PARTS.slice(first, first + 2);
+  const whole = Math.floor(ms / size);
+  const rest =
+    next === undefined ? 0 : Math.floor((ms - whole * size) / next[0]);
+  const head = `${numberText(whole)}${word}`;
+  return rest === 0 || next === undefined ? head : `${head} ${rest}${next[1]}`;
 }
 
 const two = (part: number) => String(part).padStart(2, "0");

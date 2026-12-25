@@ -16,6 +16,7 @@
  * final status (`completed`, `failed` or `cancelled`). A task that failed and was retried counts
  * by whatever finished it in the end, and a task still running counts in no range at all.
  */
+import { completionTimes } from "./completion-times.js";
 import { byName, type NamedMeasure } from "./by-name.js";
 import { emptyCost, mergeCost } from "./cost.js";
 import { criteriaNumbers, type CriteriaNumbers } from "./criteria.js";
@@ -279,16 +280,9 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
   );
   const estimatedTasks = completedTasks.filter((t) => t.cost.estimated > 0);
 
-  const durations: number[] = [];
-  const timedIds: string[] = [];
-  for (const t of completedTasks) {
-    const end = terminalAt(t);
-    if (end === undefined || t.createdAt === undefined) continue;
-    const start = Date.parse(t.createdAt);
-    if (Number.isNaN(start)) continue;
-    durations.push(Math.max(0, end - start));
-    timedIds.push(t.taskId);
-  }
+  const times = completionTimes(completedTasks);
+  const durations = times.map(({ ms }) => ms);
+  const timedIds = times.map(({ taskId }) => taskId);
 
   const gateAnswers = totalOf(tasks, (t) => t.gateAnswers.total);
   const person = totalOf(tasks, (t) => t.gateAnswers.person);

@@ -29,6 +29,13 @@
   stroke-dasharray: var(--ofs-size-trend-dash);
 }
 
+/* Beside its number: room at the edges for the dot and the ends of the line. */
+.ofs-sparkline[data-small] {
+  box-sizing: border-box;
+  padding: var(--ofs-pad-spark-small);
+  stroke: var(--ofs-accent);
+}
+
 .ofs-sparkline-area {
   fill: var(--series);
   opacity: var(--ofs-opacity-spark-area);
@@ -37,4 +44,8 @@
 
 .ofs-sparkline-end {
   stroke-width: var(--ofs-size-spark-dot);
+}
+
+.ofs-sparkline[data-small] .ofs-sparkline-end {
+  stroke-width: var(--ofs-size-spark-dot-small);
 }

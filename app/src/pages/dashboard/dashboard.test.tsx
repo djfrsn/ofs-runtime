@@ -70,7 +70,8 @@ test.each([
   ["one-of-each", "Gate ship: Ship this change?"],
   ["many-waiting", "50 waiting"],
   ["no-factory", "No factory is registered on this machine"],
-  ["one-factory", "Factories1 registered"],
+  ["one-factory", "Your factory and its runner."],
+  ["one-factory-waits", "3 waiting"],
   ["six-factories", "design-kit"],
   ["cannot-run", "Can't run on this machine yet · 2 things to fix"],
   ["what-it-lacks", "No checkout of example-org/storefront"],
@@ -78,6 +79,10 @@ test.each([
   ["files-do-not-validate", "Files don't validate · 2 errors"],
   ["cannot-be-shown", "its state was written by a newer version"],
   ["runner-not-running", "Runner not running"],
+  ["numbers-awaited", "Nothing waiting on you"],
+  ["one-merged-none", "none merged"],
+  ["none-merged", "none completed"],
+  ["numbers-not-available", "not available"],
   ["looks-finished", "7c03e9a on main has 98% of its lines · storefront · 3d"],
   ["looks-finished-several", "9 waiting"],
   ["looks-finished-alone", "2 waiting"],
@@ -95,7 +100,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(19 + ACTING_STATES.length + RUNNER_STATES.length);
+  expect(BENCH.size).toBe(24 + ACTING_STATES.length + RUNNER_STATES.length);
 });
 
 test("the Inbox has each gate, failed and held task of every factory, newest first, each leading to its task", async () => {
@@ -202,8 +207,10 @@ test("a factory's card has its counts by state, its open gates, what it complete
   expect(within(card("release-train")).queryByText(note)).toBeNull();
 });
 
-test("a card has its repositories, and leads to its factory's pages", async () => {
+test("a card has its repositories, and leads to its factory's pages; the title to the first-run ones", async () => {
   await open("one-of-each");
+  const add = screen.getByRole("link", { name: "Add a factory" });
+  expect(add.getAttribute("href")).toBe("/setup");
   const docs = within(card("docs-site"));
   expect(docs.getByText("docs-theme")).toBeTruthy();
   const links = docs
@@ -282,7 +289,7 @@ test.each([
     "docs-site",
     /yet · 1 thing to fix/,
     /1 thing to fix/,
-    "ix54 tasks",
+    "^54 tasks",
   ],
   [
     "files-do-not-validate",
@@ -302,8 +309,9 @@ test.each([
     expect(new URL(href).pathname).toMatch(
       new RegExp(`^/${name}-0000000\\d/blueprint$`),
     );
-    // Under what stops it the card has one line, and neither the counts nor the cost.
-    expect(card(name).textContent).toMatch(new RegExp(`${last}$`));
+    // Under what stops it the card has one line and its numbers, and neither the counts nor the cost.
+    const said = card(name).querySelector(".kit-section-foot > :first-child");
+    expect(said?.textContent).toMatch(new RegExp(`${last}$`));
     expect(within(card(name)).queryAllByRole("listitem")).toEqual([]);
     expect(card(name).textContent).not.toContain("Cost today");
     expect(card(name).querySelector(".kit-tile")).not.toBeNull();
@@ -331,12 +339,8 @@ test("what an older server does not say is drawn as not available", async () => 
   // Neither how a task was started nor the stage it failed at: no chip, and the word alone.
   const facts = rows().map((row) => row.facts);
   expect(facts).toEqual([
-    [
-      "Waiting on you: Gate ship: Ship this change?",
-      "Implement",
-      "storefront·9m",
-    ],
-    ["Failed: the check unit-tests failed 3 times", "storefront·12m"],
+    ["Waiting on you: Gate ship: Ship this change?", "Implement", "9m"],
+    ["Failed: the check unit-tests failed 3 times", "12m"],
   ]);
 });
 
@@ -361,12 +365,6 @@ test.each([
     expect(start !== null).toBe(startable);
   },
 );
-
-test("Add a factory leads to the first-run pages", async () => {
-  await open("nothing-waiting");
-  const link = screen.getByRole("link", { name: "Add a factory" });
-  expect(link.getAttribute("href")).toBe("/setup");
-});
 
 const OPEN_CONFIG = '${EDITOR:-vi} "${OFS_HOME:-$HOME/.ofs}/config.yaml"';
 

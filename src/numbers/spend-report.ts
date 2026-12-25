@@ -8,7 +8,7 @@
  * task or merge is counted by the time the **task** ended, over every turn the task ever had.
  */
 import { agentTimeOf, type AgentTime } from "../model/agent-time.js";
-import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
+import { addTurnCost, emptyCost, mergeCost, type CostSum } from "./cost.js";
 import { reworkCount } from "./facts.js";
 import { inRange, startOfDay, type TimeRange } from "./range.js";
 import type { TaskSpend, TurnSpend } from "./spend.js";
@@ -28,7 +28,7 @@ export interface SpendTask {
 }
 
 /** Some tasks, what all their turns reported, and that for each of them. */
-interface TasksCost {
+export interface TasksCost {
   tasks: string[];
   cost: CostSum;
   /** `cost.usd` divided by the number of tasks; null without a task or without a reported cost. */
@@ -149,8 +149,22 @@ function ownSharesOf(
 const hasAmount = (cost: CostSum) =>
   cost.usd !== null || cost.estimatedUsd !== null;
 
-function tasksCost(tasks: readonly SpendTask[]): TasksCost {
-  const cost = costOfTurns(tasks.flatMap((task) => task.spend.turns));
+/** The sum of each task's turns, with how many it is of: a turn that was folded never changes its cost. */
+const taskCosts = new WeakMap<TaskSpend, { turns: number; cost: CostSum }>();
+
+/** What every turn of a task reported. Kept, so asking again adds up only a task that had a turn since. */
+function costOfTask(spend: TaskSpend): Readonly<CostSum> {
+  const { turns } = spend;
+  const kept = taskCosts.get(spend);
+  if (kept?.turns === turns.length) return kept.cost;
+  const cost = costOfTurns(turns);
+  taskCosts.set(spend, { turns: turns.length, cost });
+  return cost;
+}
+
+export function tasksCost(tasks: readonly SpendTask[]): TasksCost {
+  const cost = emptyCost();
+  for (const { spend } of tasks) mergeCost(cost, costOfTask(spend));
   return {
     tasks: tasks.map((task) => task.spend.taskId),
     cost,
@@ -178,7 +192,7 @@ function mergedCost(tasks: readonly SpendTask[]): MergedCost {
 const endedIn = (tasks: readonly SpendTask[], range: TimeRange) =>
   tasks.filter(({ ended }) => ended !== undefined && inRange(ended.at, range));
 
-const isMerged = (task: SpendTask) =>
+export const isMerged = (task: SpendTask) =>
   task.ended?.status === "completed" && task.spend.merged !== undefined;
 
 const turnsIn = (tasks: readonly SpendTask[], range: TimeRange) =>
