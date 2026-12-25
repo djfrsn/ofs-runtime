@@ -35,6 +35,8 @@ export const SECTIONS: DrawnSection[] = [
     states: [
       "Runner online",
       "Runner offline",
+      "Runner online: a task did something 3 minutes ago",
+      "Runner online: it runs no task",
       "Live",
       "Paused and retrying",
       "Never connected",

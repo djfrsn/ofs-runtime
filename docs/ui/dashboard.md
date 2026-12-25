@@ -158,12 +158,16 @@ Three things of the design are not there, or not as the design has them:
 ## Starting and stopping the runner
 
 **Start runner** and **Stop runner** are in the runner's card, in the top bar's **Local runner**
-(the popover of the runner's pill: its state, which process it is and since when, the queue, the
-parallel tasks, where its data is, and **Open settings**; the last activity of a runner is not
-recorded, and its row says so), in **Local runner** of the Factory settings,
+(the popover of the runner's pill: its state, which process it is and since when, the last activity,
+the queue, the parallel tasks, the name of the folder its data is in, and **Open settings**), in **Local runner** of the Factory settings,
 and **Start runner** on the page of a queued task while no runner is alive. They are one part,
 `app/src/shell/runner-acts.tsx`, and send `POST /api/act/runner/start`, `.../drain` and `.../stop`
 ([Acting from the page](../ui.md#acting-from-the-page)).
+
+**Last activity** is when the newest event of the tasks the runner works on was written, and the
+pointer is told the time itself. The calls of a turn are written when the turn ends, so during a long
+turn it is when the turn began. A runner that works on no task has no such row. **Data** is the name of
+the home's folder (`.ofs`) and never where the folder is.
 
 | The session | The buttons |
 | --- | --- |

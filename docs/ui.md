@@ -80,6 +80,10 @@ user). Collapsed, the sidebar is a rail with an icon for the Dashboard and one f
 runner is online, which opens what that means and the command that starts one; then the runtime's
 version. While the page does not hear of changes it says so there ("Paused since 10:42 · retrying").
 
+Until the record of a task has arrived, it goes there and in the window's title by what the lists that
+were read call it: its name if one of them has it, else its ticket, else the first line of its request.
+One that no list has goes by its id.
+
 **The window's title** begins with how many gates wait, in every factory together: "(3) Tasks ·
 storefront · ofs control room". It is the sum of what the heads of the groups say, `99+` over 99,
 and nothing when no gate waits. The [first-run pages](first-run.md), outside the frame, say it too;
@@ -865,10 +869,12 @@ and a session that is nobody are answered 403 with the command for a terminal (`
 
 The page reads `GET /api/runner` meanwhile (types in `src/ui/server/api/runner-types.ts`):
 `alive`, `pid` and `startedAt` of the process that holds the home, `stopping` (`after-steps` or
-`now`) once it was asked, `running` (the slots that process holds), `limit`, and `serves`: true when
+`now`) once it was asked, `running` (the slots that process holds), `lastActivity` (when the newest
+event of those tasks was written; absent without any), `limit`, `home` (the name of the home's
+folder), and `serves`: true when
 that runner is the one that serves this control room (`ofs start --serve`: the runner's own record,
-`control-room.json`, names this server's process). It reads `runtime.db` read-only and names no
-folder. **Stopping the runner that serves the page stops the page**: the server ends when that
+`control-room.json`, names this server's process). It reads `runtime.db` and the stores of those
+tasks read-only, and says nowhere where a folder is. **Stopping the runner that serves the page stops the page**: the server ends when that
 runner has exited. The page says so in the question it asks before it stops such a runner, and
 again in a note that stays when the server is gone; start both again with `ofs start --serve`. A
 start is refused while such a runner is stopping.

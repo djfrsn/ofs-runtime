@@ -17,6 +17,7 @@ import {
   followLive,
   type LiveState,
 } from "../data/live.ts";
+import { listedName } from "../data/listed-tasks.ts";
 import { markReading } from "../data/reading.ts";
 import { queryClient } from "../data/reads.ts";
 import { staleMarks } from "../data/stale.ts";
@@ -111,9 +112,13 @@ function Frame(props: {
   const area = useRef<HTMLElement>(null);
   // The page area says that it has the focus only to who asked for it there, by the skip link.
   const [skipped, setSkipped] = useState(false);
-  const title = titleOf(shown);
   // The steps the page that is drawn gives for where the reader is; the last names the window.
   const [crumbs, setCrumbs] = useGivenCrumbs();
+  const client = useQueryClient();
+  // The lists are looked through only until the page of the task says itself what it is called.
+  const title = titleOf(shown, (task) =>
+    crumbs.length > 0 ? undefined : listedName(client, task),
+  );
   const [own, setTop] = useGivenTop();
   const home = factory?.id ?? all[0]?.id;
   const [opened, turnGroup] = useOpenGroup(openSession, viewed?.id, home);
@@ -184,6 +189,7 @@ function Frame(props: {
           <PageCrash at={address}>
             <PageArea
               shown={shown}
+              title={title}
               pages={pages}
               onCrumbs={setCrumbs}
               onTop={setTop}

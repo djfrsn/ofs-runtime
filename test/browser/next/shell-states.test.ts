@@ -27,6 +27,8 @@ const { on } = servedShell();
 const STATES: [state: string, part: string, words: RegExp][] = [
   ["runner-alive", ".shell-top", /Runner online/],
   ["runner-not-alive", ".shell-top", /Runner offline/],
+  ["runner-works", ".shell-top", /Runner online/],
+  ["runner-rests", ".shell-top", /Runner online/],
   ["live", ".shell-top", /^storefront Tasks Runner online/],
   ["paused", ".shell-live", /^Paused since 10:42 · retrying$/],
   ["never-connected", ".shell-live", /^Never connected · retrying$/],

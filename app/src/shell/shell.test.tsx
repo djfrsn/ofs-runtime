@@ -96,6 +96,45 @@ test.each([
   );
 });
 
+/** The rows of the runner's popover: what each is called, what it says and what the pointer is told. */
+async function runnerRows(state: string) {
+  await open(state);
+  fireEvent.click(screen.getByRole("button", { name: /^Runner/ }));
+  await pass();
+  const rows = screen
+    .getByRole("dialog", { name: "Local runner" })
+    .querySelectorAll("dl > div");
+  return new Map(
+    [...rows].map((row) => {
+      const value = row.querySelector("dd");
+      return [
+        row.querySelector("dt")?.textContent,
+        [value?.textContent, value?.getAttribute("title")],
+      ];
+    }),
+  );
+}
+
+test("the runner's popover says when a task it works on last did something, and the name of the home's folder", async () => {
+  const rows = await runnerRows("runner-works");
+  expect(rows.get("Last activity")).toEqual(["3m ago", "2026-01-15 10:39:00"]);
+  expect(rows.get("Data")).toEqual([".ofs", ".ofs"]);
+});
+
+test("with no activity the popover has no row for it, and a server that names no home is said to name none", async () => {
+  const rests = await runnerRows("runner-rests");
+  expect([...rests.keys()]).toEqual([
+    "Process",
+    "Queue",
+    "Parallel tasks",
+    "Data",
+  ]);
+  cleanup();
+  const older = await runnerRows("runner-alive");
+  expect(older.has("Last activity")).toBe(false);
+  expect(older.get("Data")).toEqual(["–", "Not recorded"]);
+});
+
 test.each([
   ["live", ""],
   ["paused", "Paused since 10:42 · retrying"],

@@ -119,6 +119,7 @@ const TASK_SECTION: DrawnSection = {
     "A server that does not say everything",
     "No such task",
     "Loading",
+    "Loading: its name is known from a list",
     "Unavailable",
     "A message the server takes",
     "A message the server has not taken yet",

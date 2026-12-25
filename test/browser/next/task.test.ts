@@ -93,6 +93,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["fields-absent", /Not available: the factory's files cannot be read/],
   ["no-such-task", /There is no task t-none/],
   ["loading", /Loading the task/],
+  ["named-loading", /Loading the task/],
   ["unavailable", /The control room's server does not answer/],
 ];
 

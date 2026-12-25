@@ -27,6 +27,40 @@ const turn = (stage: string, usage: unknown, who: Partial<VisitEvent> = {}) =>
 const check = (stage: string, name: string, passed: boolean) =>
   ev("check.ran", { stage, payload: { name, passed } });
 
+/** When each visit ended, in the order the task made them. */
+const endsOf = (all: readonly VisitEvent[]) =>
+  stageVisits(all).map((v) => v.endedAt);
+
+describe("the visits of a stage that holds other stages", () => {
+  it("each ends after the visits inside it", () => {
+    const ended = (stage: string, visit: number) =>
+      ev("stage.ended", { stage, payload: { visit } });
+    const events = [
+      started("build", 1, "implementer"),
+      started("implement", 1, "implementer"),
+      ended("implement", 1),
+      ended("build", 1),
+      started("build", 2, "implementer"),
+      started("implement", 2, "implementer"),
+    ];
+    const [, , inner, outer] = events;
+    expect(endsOf(events)).toEqual([
+      outer?.time,
+      inner?.time,
+      undefined,
+      undefined,
+    ]);
+    // The first visit keeps its end when the second one ends.
+    const more = [...events, ended("implement", 2), ended("build", 2)];
+    expect(endsOf(more)).toEqual([
+      outer?.time,
+      inner?.time,
+      more[7]?.time,
+      more[6]?.time,
+    ]);
+  });
+});
+
 describe("stage visits", () => {
   it("one row per stage.started, in the order the task made them", () => {
     const visits = stageVisits([

@@ -33,6 +33,7 @@ const READER: Session = {
 const PID = 48213;
 const NONE: RunnerResponse = {
   now: RUNNER_NOT_RUNNING.now,
+  home: ".ofs",
   alive: false,
   running: 0,
   limit: 4,
@@ -40,6 +41,7 @@ const NONE: RunnerResponse = {
 };
 const ALIVE: RunnerResponse = {
   now: NOTHING_WAITING.now,
+  home: ".ofs",
   alive: true,
   pid: PID,
   startedAt: NOTHING_WAITING.now,

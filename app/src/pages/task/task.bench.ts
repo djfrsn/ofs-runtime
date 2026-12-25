@@ -216,6 +216,14 @@ export const BENCH: PageBench = new Map([
   ],
   ["no-such-task", { name: "No such task", at: "tasks/t-none" }],
   ["loading", { name: "Loading", at: "tasks/t-wait1", server: "not yet" }],
+  [
+    "named-loading",
+    {
+      name: "Loading: its name is known from a list",
+      at: "tasks/t-recent1",
+      awaited: ["/api/task/t-recent1"],
+    },
+  ],
   ["unavailable", { name: "Unavailable", at: "tasks/t-wait1", server: "no" }],
   ...MESSAGE_STATES,
   ...EVIDENCE_STATES,

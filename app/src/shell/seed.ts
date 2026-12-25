@@ -6,7 +6,9 @@
  * each is at `<page>/<state>`.
  */
 import { z } from "zod";
+import { RUNNER_PATH } from "../../../src/app/act.ts";
 import type { OverviewResponse } from "../../../src/ui/server/api-types.ts";
+import type { RunnerResponse } from "../../../src/ui/server/api/runner-types.ts";
 import type { Send } from "../data/acts.ts";
 import type { OpenStream } from "../data/live.ts";
 import {
@@ -50,6 +52,8 @@ interface Seed {
   readonly gates: number;
   readonly proposals: number;
   readonly runtimeAlive: boolean;
+  /** What the server says of the runner beside that; without it the server is an older one. */
+  readonly runner?: RunnerResponse;
   readonly stream: "live" | "paused" | "never";
   /** How many gates open just after the page has been drawn. */
   readonly opening: number;
@@ -96,6 +100,23 @@ const PROBLEMS: readonly SeedFactory[] = [
   { name: "scratch", branch: null },
 ];
 
+/** The clock of the made-up server, and that many minutes before it. */
+const NOW = new Date(2026, 0, 15, 10, 42);
+const before = (minutes: number) =>
+  new Date(NOW.getTime() - minutes * 60_000).toISOString();
+
+/** A runner that runs no task. */
+const RUNNER: RunnerResponse = {
+  now: NOW.toISOString(),
+  home: ".ofs",
+  alive: true,
+  pid: 48213,
+  startedAt: before(120),
+  running: 0,
+  limit: 4,
+  serves: false,
+};
+
 /** A state: its name, and how it differs from the plain one. */
 type Difference = Partial<Seed> & { readonly name: string };
 
@@ -103,6 +124,14 @@ type Difference = Partial<Seed> & { readonly name: string };
 export const SEEDS: ReadonlyMap<string, Difference> = new Map([
   ["runner-alive", { name: "Runner online" }],
   ["runner-not-alive", { name: "Runner offline", runtimeAlive: false }],
+  [
+    "runner-works",
+    {
+      name: "Runner online: a task did something 3 minutes ago",
+      runner: { ...RUNNER, running: 2, lastActivity: before(3) },
+    },
+  ],
+  ["runner-rests", { name: "Runner online: it runs no task", runner: RUNNER }],
   ["live", { name: "Live" }],
   ["paused", { name: "Paused and retrying", stream: "paused" }],
   ["never-connected", { name: "Never connected", stream: "never" }],
@@ -201,8 +230,7 @@ function differenceOf(
 
 const TASKS = ["checkout-limits", "search-index", "gift-message"];
 
-/** The clock of the made-up server, and how long before it each recent task changed, in minutes. */
-const NOW = new Date(2026, 0, 15, 10, 42);
+/** How long before the server's clock each recent task changed, in minutes. */
 const AGES = [12, 18, 60 * 5, 60 * 49];
 const STATUSES = ["waiting_gate", "running", "failed", "completed"];
 
@@ -285,6 +313,7 @@ const statesOf = (seed: Seed) => ({
 
 /** What it answers of the frame and of every factory's numbers; undefined for any other path. */
 function alwaysOf(seed: Seed, overview: OverviewResponse, path: string) {
+  if (path === RUNNER_PATH) return seed.runner;
   if (path === "/api/headlines") return madeUpHeadlines(overview);
   if (!seed.frame) return undefined;
   if (path === "/api/frame") return frameOf(seed, overview);

@@ -2,6 +2,8 @@
 export interface RunnerResponse {
   /** The server's clock when it answered. */
   now: string;
+  /** The name of the folder that is the runtime's home (`.ofs`), and never where it is. */
+  home: string;
   /** Whether a runner holds this home's lock and its heartbeat is fresh. */
   alive: boolean;
   /** Its process, and since when it runs; absent without a live one. */
@@ -14,6 +16,11 @@ export interface RunnerResponse {
   stopping?: "after-steps" | "now";
   /** The tasks it runs now: the run slots its process holds. */
   running: number;
+  /**
+   * When the newest event of those tasks was written; absent while it runs none. The calls of a turn
+   * are written when the turn ends, so during a long turn this is when the turn began.
+   */
+  lastActivity?: string;
   /** How many tasks may run at once (`limits.parallelRuns`); absent while the machine's config is invalid. */
   limit?: number;
   /**

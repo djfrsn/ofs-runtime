@@ -858,6 +858,16 @@ export class Store {
     return rows.map(rawRow);
   }
 
+  /** The newest event of one task, as stored; undefined for a task without any. */
+  lastRawTaskEvent(taskId: string): RawEventRow | undefined {
+    const row = this.db
+      .prepare(
+        "SELECT seq, task_id, type, body FROM events WHERE task_id = ? ORDER BY seq DESC LIMIT 1",
+      )
+      .get(taskId);
+    return row ? rawRow(row) : undefined;
+  }
+
   /** Events of the whole factory after `afterSeq`, optionally only of `types`, as stored. */
   rawEvents(
     options: {

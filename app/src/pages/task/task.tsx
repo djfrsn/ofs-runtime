@@ -4,10 +4,11 @@
  * A person acts from it (`act.tsx`, `reply.tsx`); a session that may not is shown the command to
  * copy, and what the control room cannot do yet is drawn where it will be, switched off.
  */
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { flushSync } from "react-dom";
 import { Command } from "../../kit/command.tsx";
+import { listedName } from "../../data/listed-tasks.ts";
 import { HeadCancel } from "./act.tsx";
 import { Content, Empty, Unavailable } from "../../kit/data-state.tsx";
 import { Link } from "../../kit/link.tsx";
@@ -303,7 +304,12 @@ function useCrumbs(props: PageProps) {
   const { factory, task: id = "" } = props;
   const { ask } = useServices();
   const { data } = useQuery(taskQuery(ask, factory, id));
-  const name = data?.task === undefined ? id : nameOf(data.task);
+  const client = useQueryClient();
+  // Until the record is here, by the name of the list it was opened from.
+  const name =
+    data?.task === undefined
+      ? (listedName(client, id) ?? id)
+      : nameOf(data.task);
   // A visit in depth is one step further, and the task's name is then the way back to the task.
   const visit = useVisitCrumb(props, data?.task ?? undefined);
   return [

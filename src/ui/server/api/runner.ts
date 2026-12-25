@@ -1,14 +1,22 @@
 /**
  *   GET /api/runner   the runner of this machine: whether one is alive, its process and since
- *                     when, what it was asked to stop by, how many tasks it runs, and whether it
- *                     is the one that serves this control room
+ *                     when, what it was asked to stop by, how many tasks it runs and when one of
+ *                     them last did something, whether it is the one that serves this control
+ *                     room, and the name of the home's folder
  *
- * Read from `runtime.db` opened read-only. It names no folder of this machine.
+ * Read from `runtime.db` and the stores of the tasks it runs, opened read-only. Of the home it gives
+ * the folder's own name alone, and no path of this machine.
  */
+import { basename } from "node:path";
+import type { RegisteredFactory } from "../../../registry/config.js";
 import { readControlRoomState } from "../../../runtime/control-room-state.js";
-import { readMachineStatus } from "../../../runtime/machine.js";
+import {
+  readMachineStatus,
+  type SlotHolder,
+} from "../../../runtime/machine.js";
 import { readStopAsked } from "../../../runtime/stop-asked.js";
 import type { UiContext } from "../context.js";
+import { readEventBody } from "../event-body.js";
 import type { Route } from "../routes.js";
 import type { RunnerResponse } from "./runner-types.js";
 
@@ -24,25 +32,48 @@ export function servedBy(runnerPid: number, env: NodeJS.ProcessEnv): boolean {
   return room.pid === process.pid || process.ppid === runnerPid;
 }
 
+/** When the newest event of the tasks in `slots` was written. A store that cannot be read has none. */
+function lastActivityOf(
+  { home }: UiContext,
+  slots: readonly SlotHolder[],
+  factories: readonly RegisteredFactory[],
+): string | undefined {
+  const times = slots.flatMap(({ factoryId, taskId }) => {
+    const entry = factories.find(({ id }) => id === factoryId);
+    const store = entry && home.tryStore(entry);
+    const row = store?.lastRawTaskEvent(taskId);
+    return (row && readEventBody(row.body)?.time) ?? [];
+  });
+  return times.toSorted().at(-1);
+}
+
 function runner(ctx: UiContext): RunnerResponse {
   const { env, now } = ctx.home;
   const { slots, runtimeProcess } = readMachineStatus(env, { now });
   const answer: RunnerResponse = {
     now: ctx.nowIso(),
+    home: basename(ctx.home.home),
     alive: runtimeProcess?.alive ?? false,
     running: 0,
     serves: false,
   };
+  let factories: readonly RegisteredFactory[] = [];
   try {
-    answer.limit = ctx.home.config().limits.parallelRuns;
+    const config = ctx.home.config();
+    answer.limit = config.limits.parallelRuns;
+    factories = config.factories;
   } catch {
-    // A config that is invalid has no limit to say; whether a runner is alive is still true.
+    // A config that is invalid has no limit to say, and no factory whose log could be read; whether
+    // a runner is alive is still true.
   }
   if (runtimeProcess?.alive !== true) return answer;
   const { pid } = runtimeProcess;
   answer.pid = pid;
   answer.startedAt = new Date(runtimeProcess.startedAt).toISOString();
-  answer.running = slots.filter((slot) => slot.pid === pid).length;
+  const held = slots.filter((slot) => slot.pid === pid);
+  answer.running = held.length;
+  const lastActivity = lastActivityOf(ctx, held, factories);
+  if (lastActivity !== undefined) answer.lastActivity = lastActivity;
   answer.serves = servedBy(pid, env);
   const asked = readStopAsked(env);
   if (asked !== undefined) answer.stopping = asked;

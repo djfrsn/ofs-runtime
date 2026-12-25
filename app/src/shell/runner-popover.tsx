@@ -1,11 +1,13 @@
 /**
  * What the top bar's runner shows when pressed, as the design's **Local runner**: its state, which
- * process it is, what waits for it, how many tasks run at once, where its data is, and the button
- * that starts or stops it. What the runtime does not record is said to be missing, not made up.
+ * process it is, when a task it runs last did something, what waits for it, how many tasks run at
+ * once, the folder its data is in, and the button that starts or stops it. What the runtime does not
+ * record is said to be missing, not made up.
  */
 import { useQuery } from "@tanstack/react-query";
 import type { OverviewData } from "../data/reads.ts";
-import { runnerQuery } from "../data/runner.ts";
+import { type RunnerData, runnerQuery } from "../data/runner.ts";
+import { agoText, timeText } from "../kit/format.ts";
 import { Row } from "../kit/layout.tsx";
 import { Link } from "../kit/link.tsx";
 import { StatusPill } from "../kit/pill.tsx";
@@ -24,27 +26,53 @@ function useSettingsAddress(data: OverviewData): string | undefined {
   return factory && pageAddress(factory.id, "settings");
 }
 
+interface Fact {
+  readonly label: string;
+  /** Empty for what is not recorded. */
+  readonly value: string;
+  /** What the pointer is told, where that is more than the value. */
+  readonly title?: string;
+  readonly code?: true;
+}
+
+/** When a task the runner works on last did something; no row where there is no such time. */
+function activityOf(runner: RunnerData | null | undefined): Fact[] {
+  if (runner?.lastActivity === undefined) return [];
+  const { lastActivity: at, now } = runner;
+  const ago = agoText(at, now);
+  return [
+    {
+      label: "Last activity",
+      value: /^\d+[a-z]$/.test(ago) ? `${ago} ago` : ago,
+      title: timeText(at),
+    },
+  ];
+}
+
 export function RunnerPopoverBody({ data }: { readonly data: OverviewData }) {
   const { ask } = useServices();
   const runner = useQuery(runnerQuery(ask)).data;
   const settings = useSettingsAddress(data);
   const { runtimeAlive: alive, slotsUsed, limit } = data.machine;
   const waiting = data.gates.length;
-  const rows: [label: string, value: string, code?: true][] = [
-    ["Process", runner?.alive === true ? processWords(runner) : "", true],
-    // The runtime records no last activity of a runner: the row says that it is missing.
-    ["Last activity", ""],
-    [
-      "Queue",
-      [
+  const rows: readonly Fact[] = [
+    {
+      label: "Process",
+      value: runner?.alive === true ? processWords(runner) : "",
+      code: true,
+    },
+    ...activityOf(runner),
+    {
+      label: "Queue",
+      value: [
         `${slotsUsed} running`,
         ...(data.queued === undefined ? [] : [`${data.queued} queued`]),
         `${waiting} waiting on you`,
       ].join(" · "),
-    ],
-    ["Parallel tasks", String(limit)],
-    // Never its folder: no answer of the server has it.
-    ["Data", "The runtime's home"],
+    },
+    { label: "Parallel tasks", value: String(limit) },
+    // The folder's name alone: no answer of the server says where it is.
+    { label: "Data", value: runner?.home ?? "", code: true },
   ];
   return (
     <div className="shell-runner-detail">
@@ -54,10 +82,10 @@ export function RunnerPopoverBody({ data }: { readonly data: OverviewData }) {
         mark="dot"
       />
       <dl className="shell-runner-rows">
-        {rows.map(([label, value, code]) => (
+        {rows.map(({ label, value, title = value, code }) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd data-code={code} title={value === "" ? "Not recorded" : value}>
+            <dd data-code={code} title={value === "" ? "Not recorded" : title}>
               {value === "" ? "–" : value}
             </dd>
           </div>

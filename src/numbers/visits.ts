@@ -156,6 +156,25 @@ function reviewerOf(payload: PayloadFields): VisitReviewer | undefined {
 }
 
 /**
+ * Ends the visit a `stage.ended` names. It need not be the last one: a stage that holds other
+ * stages ends after the visits inside it.
+ */
+function endVisit(
+  visits: readonly StageVisit[],
+  event: VisitEvent,
+  payload: PayloadFields,
+): void {
+  const visit = finiteOf(payload["visit"]);
+  const ended = visits.findLast(
+    (row) =>
+      row.stage === event.stage &&
+      row.endedAt === undefined &&
+      (visit === undefined || row.visit === visit),
+  );
+  if (ended !== undefined) ended.endedAt = event.time;
+}
+
+/**
  * Folds one event into `visits` (mutates and returns it). Events must come in log order; events
  * of other types, and events before the first `stage.started`, are skipped.
  */
@@ -170,11 +189,11 @@ export function foldStageVisit(
       visits.push(startedVisit(event.stage, event, payload));
     return visits;
   }
-  // Every other event belongs to the visit in progress; before the first one there is none.
+  // Every other event but an end belongs to the visit in progress; before the first there is none.
   if (current === undefined) return visits;
   switch (event.type) {
     case "stage.ended":
-      if (event.stage === current.stage) current.endedAt = event.time;
+      endVisit(visits, event, payload);
       break;
     case "turn.completed":
       if (payload["kind"] === "stage") foldStageTurn(current, event, payload);

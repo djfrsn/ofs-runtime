@@ -48,11 +48,18 @@ export type Shown =
   /** `home` is a factory the reader can go to. */
   | { readonly kind: "not-found"; readonly home: string | undefined };
 
-/** The name of what is shown: the page's heading, the end of the top bar, the window's title. */
-export function titleOf(shown: Shown): string {
+/**
+ * The name of what is shown: the page's heading, the end of the top bar, the window's title. A task
+ * goes by the name a list gave it, where `named` knows one.
+ */
+export function titleOf(
+  shown: Shown,
+  named: (task: string) => string | undefined,
+): string {
   switch (shown.kind) {
     case "page":
-      if (shown.task !== undefined) return `Task ${shown.task}`;
+      if (shown.task !== undefined)
+        return named(shown.task) ?? `Task ${shown.task}`;
       return OWN_PAGES.find(({ id }) => id === shown.page)?.label ?? shown.page;
     case "view":
       return shown.view.title;
@@ -313,14 +320,15 @@ function bodyOf(shown: Shown): ReactNode {
 
 export function PageArea(props: {
   readonly shown: Shown;
+  /** The name of what is shown (`titleOf`). */
+  readonly title: string;
   readonly pages: readonly PageEntry[];
   /** Takes the steps a built page gives for where the reader is; none when it gives none. */
   readonly onCrumbs: GiveCrumbs;
   /** Takes what a built page has in the top bar. */
   readonly onTop: GiveTop;
 }) {
-  const { shown, pages, onCrumbs, onTop } = props;
-  const title = titleOf(shown);
+  const { shown, title, pages, onCrumbs, onTop } = props;
   const entry = entryOf(shown, pages);
   if (shown.kind === "page" && entry !== undefined)
     return (
