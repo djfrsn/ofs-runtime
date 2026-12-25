@@ -1,16 +1,18 @@
 # Why
 
-Why this project exists, in the owner's words. [`principles.md`](principles.md) says what the
+Why this project exists, as the owner gave it. [`principles.md`](principles.md) says what the
 project is trying to be; this page says what it is for. A feature that serves none of these
 needs a reason of its own.
 
-The owner adds to this page from time to time. Each entry keeps what was said and the day it
-was said; "Where it shows" names the part of the project that carries it today, and is not the
-owner's wording.
+The owner adds to this page from time to time. Each entry says what he meant, in wording he
+allowed to be improved, with the day he said it. "Where it shows" names the part of the project
+that carries it today.
 
 ## Sovereignty
 
-You can mix models and move between vendors easily, because the harness is vendor agnostic.
+You choose the models, and no vendor holds your workflow. The harness is vendor agnostic: one
+factory can mix models from several vendors, and moving from one vendor to another changes a
+line of configuration, not the way you work.
 
 *The owner, 2026-12-25.*
 
@@ -22,7 +24,9 @@ enough").
 
 ## Analytics
 
-By owning the data the runtime produces, you can analyze your priors from one central source.
+The data the runtime produces is yours. Everything your factories have done is kept in one
+place you own, so you can study your own record: what worked, what it cost, where the time
+went, and which models and prompts did best on your kind of work.
 
 *The owner, 2026-12-25.*
 
@@ -32,8 +36,9 @@ scorers and the benchmarks are read from it ([`measure.md`](measure.md)).
 
 ## Flexible structure
 
-The factory is highly repeatable and stays flexible. You encode your workflow, change it at the
-drop of a hat, or keep many of them. That gives your outputs a consistent flavour.
+A factory is your workflow written down. It runs the same way every time, and you can change
+it at the drop of a hat, or keep as many factories as you have kinds of work. What comes out
+has a consistent flavour, because the same steps, checks and reviews made it.
 
 *The owner, 2026-12-25.*
 
