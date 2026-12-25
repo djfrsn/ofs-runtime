@@ -47,8 +47,10 @@ import type {
   BenchmarksData,
   ConfigurationData,
   RunData,
+  RunRowData,
   SuiteData,
 } from "./reads.ts";
+import { goesOn, standingOf } from "./run-state.ts";
 
 /** Hands the reader a file made in the page: no request is sent for it. */
 function download(name: string, content: string): void {
@@ -399,6 +401,39 @@ const Result = ({ run, suite }: RunProps) => (
   </>
 );
 
+/** A run that has nothing to read: one that goes on or was cancelled is no error. */
+function NoResult(props: {
+  readonly asked: string;
+  readonly row: RunRowData | undefined;
+  readonly problem: string | undefined;
+}) {
+  const { asked, row, problem } = props;
+  if (row !== undefined && goesOn(row))
+    return (
+      <Empty
+        what={`This run is ${standingOf(row).text.toLowerCase()}: its result is written when it ends.`}
+        next={`In a terminal, ofs bench show ${asked} says how far it is.`}
+      />
+    );
+  if (row?.state === "cancelled")
+    return (
+      <Empty
+        what="This run was cancelled and wrote no report."
+        next="The other runs are in the list."
+      />
+    );
+  if (problem === undefined)
+    return (
+      <Empty what="This run is not shown." next="Open it from the list." />
+    );
+  return (
+    <ErrorNotice
+      what={`Run ${asked} cannot be shown: ${problem}`}
+      next="The other runs are in the list. A report that cannot be read stays on disk as it is."
+    />
+  );
+}
+
 export function RunResult(props: {
   readonly factory: string;
   /** The suite the address names: where the way back leads. */
@@ -408,6 +443,8 @@ export function RunResult(props: {
 }) {
   const { factory, suite, asked, data } = props;
   const { run, runProblem } = data;
+  const row = data.runs.find(({ runId }) => runId === asked);
+  const standing = standingOf(row ?? {});
   return (
     <Stack gap="large">
       <ThingHead
@@ -423,9 +460,9 @@ export function RunResult(props: {
         {run !== undefined && (
           <Row gap="small">
             <StatusPill
-              state="ok"
-              word="Succeeded"
-              detail="The run wrote its report"
+              state={standing.state}
+              word={standing.text}
+              detail={standing.why}
             />
             <Facts look="small">
               <Fact label={countWords(run.tasks.length, "task")} />
@@ -437,20 +474,13 @@ export function RunResult(props: {
           </Row>
         )}
       </ThingHead>
-      {run !== undefined && (
+      {run === undefined ? (
+        <NoResult asked={asked} row={row} problem={runProblem} />
+      ) : (
         <Result
           run={run}
           suite={data.suites?.find(({ slug }) => slug === run.suite.slug)}
         />
-      )}
-      {run === undefined && runProblem !== undefined && (
-        <ErrorNotice
-          what={`Run ${asked} cannot be shown: ${runProblem}`}
-          next="The other runs are in the list. A report that cannot be read stays on disk as it is."
-        />
-      )}
-      {run === undefined && runProblem === undefined && (
-        <Empty what="This run is not shown." next="Open it from the list." />
       )}
     </Stack>
   );

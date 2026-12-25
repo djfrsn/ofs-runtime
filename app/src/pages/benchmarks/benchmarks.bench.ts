@@ -18,7 +18,9 @@ import {
   ONE_BROKEN,
   ONE_OF_ANOTHER_FACTORY,
   ONE_RUN,
+  ONE_RUNNING,
   ONE_WITH_GAPS,
+  QUEUED_RUNS,
   SEVEN,
   SHOP,
 } from "./seed.ts";
@@ -52,6 +54,7 @@ function plan(
 
 export const BENCH: PageBench = new Map([
   ["runs", state("Runs", LIST)],
+  ["queued-runs", state("Runs queued, going on and cancelled", QUEUED_RUNS)],
   [
     "second-suite",
     {
@@ -85,6 +88,10 @@ export const BENCH: PageBench = new Map([
   [
     "result-unreadable",
     state("A run whose report cannot be read", ONE_BROKEN, "b-x4hn8s"),
+  ],
+  [
+    "result-going-on",
+    state("A run that is going on", ONE_RUNNING, "b-r5going"),
   ],
   [
     "result-elsewhere",

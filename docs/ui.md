@@ -459,7 +459,10 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   reported with its run, never guessed at. Nothing outside the factory's folder is opened: a scorer
   slug or run id that could leave it is refused. The same reports give what earlier trials of a suite
   took (`GET /api/bench-estimate`), for the form that plans a run
-  ([`ui/benchmarks.md`](ui/benchmarks.md#planning-a-run)).
+  ([`ui/benchmarks.md`](ui/benchmarks.md#planning-a-run)). A queued run is read from the factory's
+  benchmark store, read-only: `GET /api/bench-run?run=<run-id>` has its plan, how it stands, each
+  trial with its state and time, the cost so far and an estimate of what is left
+  ([`measure.md`](measure.md#a-queued-run)).
 - **Reads a factory's files only to draw its blueprint and to check it**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response.
@@ -841,6 +844,17 @@ does a session that acts as nobody. The server calls the function the command ca
 not open is a 409, one that is not there a 404, each with the command
 (`ofs improve dismiss <id> [--reason …] --factory <id>`), which names no folder. Nothing else of
 such a proposal is acted on: the runtime merges none, so approving stays the reader's own merge.
+
+**A benchmark run** is started with `POST /api/act/bench/start`, put ahead of the tasks that wait with
+`.../now` and cancelled with `.../cancel`, behind the same checks (`src/app/act-bench.ts`). The body
+of a start is `factory` (the id) and `suite`, and what `ofs bench` takes: `name`, `configurations`,
+`tasks`, `trials`, `branch`, `now`; the other two take `run`. They are a person's only: a delegate, an
+agent's session and a session that is nobody get 403. The server writes the run down through the
+functions the command calls, which make the person-only check again, and runs no trial of it: that is
+`ofs start` ([`measure.md`](measure.md#a-queued-run)). The answer is the run's id, how it stands,
+whether it goes first, and `runnerAlive`. A run that is too small, or a factory, suite or branch that
+cannot be used, is a 422 with the reason; an unknown factory or run a 404; a run that is over a 409;
+each with the command. No page sends them yet.
 
 **A person's commands for the runner** are `POST /api/act/runner/start`, `.../drain` and
 `.../stop`, behind the same checks, with an empty body (`{}`). They are a person's only: a delegate

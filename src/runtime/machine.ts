@@ -23,7 +23,7 @@ import {
   freeSlot,
   leaveQueue,
   takeSlot,
-  URGENT_TABLES,
+  QUEUE_TABLES,
   type SlotRequest,
 } from "./slots.js";
 
@@ -173,7 +173,7 @@ export class MachineState {
         started_at INTEGER NOT NULL, heartbeat_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS stop_requests (owner TEXT PRIMARY KEY, how TEXT);
       CREATE TABLE IF NOT EXISTS stop_actors (owner TEXT PRIMARY KEY, actor TEXT NOT NULL);
-      ${URGENT_TABLES}
+      ${QUEUE_TABLES}
     `);
     return new MachineState(db, timing);
   }
@@ -224,7 +224,7 @@ export class MachineState {
 
   /**
    * Takes a slot if the task may have one (`slots.ts`). Stale slots are freed first. `asker` names
-   * who will ask again when there is none (`SlotAsker`): an urgent task then keeps its place.
+   * who will ask again when there is none (`SlotAsker`): the task then keeps its place.
    */
   tryAcquireSlot(
     request: SlotRequest,

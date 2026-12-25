@@ -57,6 +57,11 @@ const STATES: [page: string, state: string, words: RegExp][] = [
   ["scorers", "loading", /Loading the scorers/],
   ["scorers", "unavailable", /server does not answer/],
   ["benchmarks", "runs", /b-k3m9qa\s+Succeeded/],
+  [
+    "benchmarks",
+    "queued-runs",
+    /Queued[\s\S]*Running[\s\S]*Cancelling[\s\S]*Cancelled/,
+  ],
   ["benchmarks", "second-suite", /2 of 2 suites/],
   ["benchmarks", "no-run", /This suite has not been run yet/],
   ["benchmarks", "no-suite", /declares no benchmark suite, and none has run/],
@@ -72,6 +77,7 @@ const STATES: [page: string, state: string, words: RegExp][] = [
   ],
   ["benchmarks", "result-long-names", /Completed trials\s+36 \/ 36/],
   ["benchmarks", "result-unreadable", /Run b-x4hn8s cannot be shown/],
+  ["benchmarks", "result-going-on", /This run is running/],
   ["benchmarks", "result-elsewhere", /No benchmark run of this factory/],
   [
     "benchmarks",

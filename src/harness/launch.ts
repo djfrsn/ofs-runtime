@@ -7,6 +7,8 @@ export interface AdapterStart {
   cwd: string;
   /** The task's scratch folder, when the turn has one. */
   scratch?: string | undefined;
+  /** What the machine's config gives the adapter's environment. */
+  env?: Readonly<Record<string, string>> | undefined;
 }
 
 export type LaunchedAs = Pick<AdapterStart, "command" | "args">;
@@ -16,11 +18,11 @@ export type AdapterLaunch = (start: AdapterStart) => LaunchedAs;
 
 /** The command that starts the adapter: its own, or what `launch` makes of it. */
 export function launchOf(
-  adapter: LaunchedAs & { launch?: AdapterLaunch },
+  adapter: LaunchedAs & Pick<AdapterStart, "env"> & { launch?: AdapterLaunch },
   at: Pick<AdapterStart, "cwd" | "scratch">,
 ): LaunchedAs {
-  const { command, args, launch } = adapter;
+  const { command, args, env, launch } = adapter;
   return launch === undefined
     ? { command, args }
-    : launch({ command, args, ...at });
+    : launch({ command, args, env, ...at });
 }

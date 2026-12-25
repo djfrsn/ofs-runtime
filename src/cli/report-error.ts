@@ -10,6 +10,7 @@ import { GateAnswerError } from "../exec/gates.js";
 import { InterventionError } from "../exec/interventions.js";
 import { QaError } from "../exec/qa-ask.js";
 import { ImproveError } from "../improve/record-write.js";
+import { MeasureError } from "../measure/scorers.js";
 import { PluginError } from "../plugins/errors.js";
 import { MachineConfigError } from "../registry/config.js";
 import { WorkspaceError } from "../registry/manifest.js";
@@ -38,6 +39,7 @@ const USAGE_ERRORS = [
   RuntimeBusyError,
   WorkspaceError,
   ImproveError,
+  MeasureError,
   PluginError,
   QaError,
 ];

@@ -9,7 +9,6 @@ import type {
   ImproveDiffFlags,
 } from "../actions/improve-compare.js";
 import type { CliCommand } from "../context.js";
-import { lazyRuntimeMeasureDeps } from "../measure-deps.js";
 
 /**
  * `ofs improve [--report] [--factory F] [--pattern <id>] [--task <task>] [--since <time>] [--include-unvalidated] [--json]`,
@@ -118,7 +117,7 @@ export const improveCommand: CliCommand = {
     improve
       .command("compare")
       .description(
-        "Run the benchmark on the factory as it is and as a proposal would make it, from any folder; the reports are written beside the proposal's record (runs agents; a person runs it)",
+        "Queue the benchmark on the factory as it is and as a proposal would make it, from any folder; the reports are written beside the proposal's record (queued for ofs start; a person runs it)",
       )
       .argument(
         "<proposal-id>",
@@ -134,12 +133,7 @@ export const improveCommand: CliCommand = {
         const { improveCompareAction } = await import(
           "../actions/improve-compare.js"
         );
-        await improveCompareAction(
-          context,
-          lazyRuntimeMeasureDeps(context),
-          id,
-          opts,
-        );
+        await improveCompareAction(context, id, opts);
       });
 
     improve

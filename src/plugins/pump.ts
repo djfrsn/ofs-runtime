@@ -10,7 +10,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { ofsHome } from "../exec/home.js";
 import type { RegisteredFactory } from "../registry/config.js";
-import type { LogFollower } from "../runtime/start.js";
+import type { LogFollower } from "../runtime/log-follower.js";
 import type { PluginLimits } from "./connection.js";
 import type { DeliveryRule } from "./extension-store.js";
 

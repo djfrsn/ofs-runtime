@@ -29,6 +29,7 @@ import {
   type RunRowData,
   type SuiteData,
 } from "./reads.ts";
+import { standingOf } from "./run-state.ts";
 import { NEW, NewRun, PlanLink } from "./new-run.tsx";
 import { RunPopover } from "./run-popover.tsx";
 import { suiteName, useSuiteNames } from "./suite-names.ts";
@@ -98,11 +99,7 @@ const runRow = (factory: string, suite: string, row: RunRowData): RowsRow => ({
   to: placeOf(factory, "benchmarks", suite, row.runId),
   cells: {
     run: { text: row.runId, mono: true, strong: true },
-    // A run is listed once its report is written: one that runs or was stopped is not here.
-    status:
-      row.problem === undefined
-        ? { text: "Succeeded", state: "ok", why: "The run wrote its report" }
-        : { text: "Failed", state: "fail", why: row.problem },
+    status: standingOf(row),
     started: {
       text: row.startedAt === undefined ? undefined : dateWords(row.startedAt),
     },
@@ -187,7 +184,7 @@ function chosenOf(data: BenchmarksData, asked: string | undefined) {
 }
 
 const QUEUE =
-  "A benchmark is run from a terminal and listed here when it has ended. A cost is what the adapters reported: read it as a lower bound.";
+  "A benchmark is queued from a terminal and run by the runner. A cost is what the adapters reported: read it as a lower bound.";
 
 /** What a cell of an override is when none names it: the factory's own. */
 const part = (words: string) =>
@@ -217,8 +214,8 @@ function Runs(props: {
         rows={runs.map((row) => runRow(factory, suite, row))}
       />
       <Facts look="note">
-        Succeeded: the run wrote its report. Failed: its report cannot be read.
-        A run that is going on or was stopped is not listed.
+        Succeeded: the run wrote its report. Failed: a configuration measured
+        nothing, or the report cannot be read. Cancelled: what had run is kept.
       </Facts>
     </Stack>
   );

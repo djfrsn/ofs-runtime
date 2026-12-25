@@ -2147,20 +2147,39 @@ The task is named by its id or by a ticket key only one task of the factory carr
 `ofs score --task agreement`. A key several of the factory's tasks carry is a usage error (exit 2)
 that lists them, as it is everywhere else.
 
-### `ofs bench <suite> [--configuration <name> ...] [--task <slug> ...] [--trials N] [--json] [--out <file.md>] [--keep-workspaces] [--factory F]`
+### `ofs bench <suite> [--name <text>] [--configuration <name> ...] [--task <slug> ...] [--trials N] [--branch <name>] [--now] [--wait] [--json] [--factory F]`
 
-Runs a benchmark suite of the factory: every configuration on every task, each trial in a
-copy of its own of the task's pinned commits. The outcome comes from the task's check commands, run
-on the agent's change in a second copy; the judge's verdict is reported separately.
-`--keep-workspaces` leaves both copies in place. Prints a comparison of the configurations and
-stores it.
-Benchmark trials never appear in `ofs tasks` or `ofs gates`.
+Queues a benchmark run of a suite of the factory: every configuration on every task, each trial in
+a copy of its own of the task's pinned commits. It prints the run's id and an estimate by earlier
+trials, and ends; `ofs start` runs the trials in the places real tasks leave free, and goes on with
+them after a restart. The outcome of a trial comes from the task's check commands, run on the
+agent's change in a second copy; the judge's verdict is reported separately. Benchmark trials never
+appear in `ofs tasks` or `ofs gates`. See [`measure.md`](measure.md#a-queued-run).
+
+Human only: an agent's session is refused, and there is no `--as`. A run has at least 20 tasks and 3
+trials (`--trials` is 3 without the flag). A smaller one is refused, but for a **try-out**: one
+configuration and `--trials 1`, which compares nothing.
+
+- `--branch` reads the factory and its suites from the head of that branch; without it, from the
+  present commit. Changes that are in no commit are refused, and so is a factory in no git repository.
+- `--now` starts the run's trials before the tasks that wait. Running tasks are left alone.
+- `--wait` stays until the run is over, with a line on stderr for each trial that ended, and prints the
+  report (with `--json`, as JSON). It exits 1 unless the run succeeded. The run goes on without
+  the terminal.
 
 A configuration that could not run — the provider or the configuration refused every turn, so
-nothing was measured — is reported as not run with the reason, kept out of the pass rates, named
-on stderr, and makes the command exit 1. See [`measure.md`](measure.md).
+nothing was measured — is reported as not run with the reason, kept out of the pass rates, and makes
+the run `failed`.
 
-`ofs bench report <run-id> [--json] [--out <file.md>]` prints a stored report again.
+| Command | What it does |
+| --- | --- |
+| `ofs bench list [--json] [--factory F]` | The factory's queued runs, newest first, each with its state |
+| `ofs bench show <run-id> [--json] [--factory F]` | One run: its plan, its state, what it cost so far and an estimate of what is left. A configuration that never ran is named and "comes on top" |
+| `ofs bench report <run-id> [--json] [--out <file.md>] [--factory F]` | The report of a run that ended |
+| `ofs bench now <run-id>` | Starts the run's trials before the tasks that wait. Human only |
+| `ofs bench cancel <run-id>` | Running trials finish, no other starts, and the results stay, marked incomplete. Human only |
+
+A suite whose folder has the name of one of these commands is named by its `name`.
 
 ### `ofs bench reviewers [--config <name> ...] [--case <id> ...] [--case-dir <dir> ...] [--keys <dir>] [--repeat N] [--suite <dir>] [--repo <dir>] [--json] [--out <file.md>]`
 
@@ -2484,33 +2503,26 @@ directory.
 For a proposal of an older version, which holds the changed factory. A proposal that is a task holds a
 request, so there is nothing to compare: the command says so (exit 2).
 
-Runs the benchmark on the factory as it is and on the factory as the proposal would make it, on
-every suite the proposal's record names or on `--suite` alone. It works from any folder: the
-proposal is looked for in every registered factory, and the factory, the proposed factory (the
-worktree's folder, or the copy of a patch proposal) and the folder of the record are read from
-the record. An id that two registered factories have is an error that names both; `--factory`
+Queues two [benchmark runs](measure.md#a-queued-run) for every suite the proposal's record names, or for
+`--suite` alone: one of the factory at its present commit and one at the head of the proposal's
+branch. It waits for both; `ofs start` runs them. It works from any folder: the proposal is looked
+for in every registered factory, and the factory, the branch and the folder of the record are read
+from the record. An id that two registered factories have is an error that names both; `--factory`
 chooses. Each suite's two reports are written beside the record, as
 `bench-current-<suite>.md` and `bench-proposed-<suite>.md` in
-`$OFS_HOME/factories/<id>/improve/<proposal-id>`, and printed; the record itself is not changed.
+`$OFS_HOME/factories/<id>/improve/<proposal-id>`; the record itself is not changed.
 The reports of an earlier compare of that suite are removed first. When the run on the factory as
-it is does not complete, the proposed one is not run for that suite: there would be nothing to
+it is does not succeed, the run of the proposed one is cancelled: there would be nothing to
 compare it with.
 
-`ofs bench` selects a registered factory, so the proposed factory is registered for the run and
-unregistered when it ends, also when it fails. While it is registered, a file
-`compare-registered` in the folder of the record holds its id; the next `compare` of that
-proposal removes a registration a killed run left behind, and only one that file names. A
-proposed factory a person registered is used as it is and stays registered. It has the name of
-the current factory and is told apart by its path, under the proposal's record.
+The rules of `ofs bench` hold: a suite with fewer than 20 tasks is refused, and so is a proposal
+whose factory is in no git repository. When the terminal is closed the runs go on, and their reports
+are read with `ofs bench report`; they are then not written beside the record.
 
-A known limit: while a compare runs, and after a killed one until the next compare of that
-proposal, two registered factories have the same name. `--factory <name>` then names neither
-(the error lists both); use the id or the path, or wait for the run to end.
-
-It runs agents and spends the allowance, as `ofs bench` does. Human only: see
-[Who can answer a gate](#who-can-answer-a-gate). Exit 0 when every run completed, 1 when a
-configuration did not run, 2 on a usage error (no such proposal, a refused one, no such suite,
-a factory without a suite).
+It spends the allowance, as `ofs bench` does. Human only: see
+[Who can answer a gate](#who-can-answer-a-gate). Exit 0 when every run succeeded, 1 when one did
+not, 2 on a usage error (no such proposal, a refused one, no such suite, a factory without a suite,
+a suite that is too small).
 
 ```console
 $ ofs improve compare p-1a2b3c4d-1
@@ -2639,12 +2651,14 @@ in the log. A delegate may also accept a changed factory for a task, when you de
 `cancel`, `resolve <task>` and `say` a task, each when you give it that command
 ([below](#a-delegate-that-is-given-a-command-ofs-retry--cancel--resolve--say-task---as-delegate)).
 `accept --all`, `improve` (without `--report`), `improve dismiss`, `improve compare`,
-`complaints dismiss` and `complaints fix` have no delegate: they stay a person's.
+`complaints dismiss`, `complaints fix`, `bench <suite>`, `bench now` and `bench cancel` have no delegate:
+they stay a person's.
 
 ### A person: `ofs answer <gate> <choice>`
 
 `ofs answer`, `accept`, `cancel`, `retry`, `resolve <task>` and `say` without `--as`, and `improve`,
-`improve dismiss`, `improve compare`, `complaints dismiss` and `complaints fix`, refuse (exit 2):
+`improve dismiss`, `improve compare`, `complaints dismiss`, `complaints fix`, `bench <suite>`,
+`bench now` and `bench cancel`, refuse (exit 2):
 
 - inside an agent session the runtime started (`OFS_AGENT_SESSION` is set);
 - inside a coding agent's shell: when one of the variables those agents set for the commands

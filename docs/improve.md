@@ -486,12 +486,11 @@ such a change by hand.
 
 **`ofs improve compare <proposal-id>`** compares the current factory with such a proposal on each of the
 factory's benchmark suites ([measure.md](measure.md#benchmarks)). It works from any folder: the factory, the
-proposed factory and the folder of the record are read from the record. It runs `ofs bench` on both and
-writes each suite's reports beside the record, `bench-current-<suite>.md` and `bench-proposed-<suite>.md`.
-`ofs bench` selects a registered factory, so the proposed folder (the worktree's, or the copy) is
-registered for the run and unregistered after. Each run spends model credit; the runtime never starts one. A
-known limit: while the proposed folder is registered, two registered factories have one name, and
-`--factory <name>` is ambiguous until the run ends ([cli.md](cli.md)).
+proposal's branch and the folder of the record are read from the record ([cli.md](cli.md)). It queues a
+[benchmark run](measure.md#a-queued-run) of the factory's present commit and one of the branch's head, waits
+while `ofs start` runs them, and writes each suite's reports beside the record,
+`bench-current-<suite>.md` and `bench-proposed-<suite>.md`. A suite needs at least 20 tasks, and the factory
+must be in a git repository. Each run spends model credit; the runtime never starts one by itself.
 
 It refuses a proposal that is a task, and says why: such a proposal is a request, and the changed factory it
 would compare is on the branch of the task that makes the change.

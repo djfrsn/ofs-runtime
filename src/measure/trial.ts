@@ -1,4 +1,5 @@
-import { existsSync, renameSync, rmSync } from "node:fs";
+import { existsSync, renameSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentDriver, EffectiveFactory } from "../model/types.js";
 import type { Actor } from "../exec/actor.js";
@@ -21,7 +22,7 @@ import {
   type SetupTraces,
   type TrialChange,
 } from "./trial-change.js";
-import { driveRun, endTask } from "./trial-drive.js";
+import { driveRun, endTask, recordCut } from "./trial-drive.js";
 import { gradeChange, touchedExam, type ExamFile } from "./trial-exam.js";
 import {
   askedModels,
@@ -83,6 +84,10 @@ export interface TrialContext {
   stage?: string;
   /** Who runs the benchmark: on the trial's task and its score. The gate script is the runtime. */
   actor?: Actor | undefined;
+  /** The runner stops: the trial is cut before its next step. */
+  stop?: AbortSignal | undefined;
+  /** The runner quits at once: the trial is cut in its step. */
+  quit?: AbortSignal | undefined;
 }
 
 /** A trial that is under way. */
@@ -103,6 +108,10 @@ interface TrialRun {
 /** A trial of a configuration that could not be set up: it has no driver, and maybe no factory. */
 type UnstartedTrial = Omit<TrialContext, "driver" | "factory"> &
   Partial<Pick<TrialContext, "factory">>;
+
+/** The name of a trial's task in the benchmark store, by which a later runner finds what a crash left. */
+export const trialTaskName = (runId: string, index: number): string =>
+  `${runId} trial-${index}`;
 
 function newRecord(ctx: UnstartedTrial): TrialRecord {
   const { suite, task, exam, factoryDigest, factory, isolation } = ctx;
@@ -142,6 +151,14 @@ export function unstartedTrial(
 ): TrialRecord {
   const record = newRecord(ctx);
   notStarted(record, reason);
+  keepTrial(record, { workers: {}, turns: [] }, [], keptIn(ctx));
+  return record;
+}
+
+/** The record of a trial that a runner which is gone had under way: kept, and counted as not run. */
+export function cutTrial(ctx: UnstartedTrial, reason: string): TrialRecord {
+  const record = newRecord(ctx);
+  recordCut(record, reason);
   keepTrial(record, { workers: {}, turns: [] }, [], keptIn(ctx));
   return record;
 }
@@ -211,7 +228,7 @@ function notStarted(record: TrialRecord, reason: string, error = reason): void {
 async function clearUp({ ctx, dir, record }: TrialRun): Promise<void> {
   const { taskId } = record;
   if (!ctx.keepWorkspaces) {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
     if (taskId !== undefined) await removeScratch(ctx.store, taskId);
     return;
   }
@@ -229,13 +246,14 @@ async function runAndCheck(run: TrialRun): Promise<void> {
     store,
     driver: talk,
     workspaces: workspace,
-    waitForLimits: false,
   };
   if (ctx.env) options.env = ctx.env;
   if (ctx.commands) options.commands = ctx.commands;
   if (ctx.stage !== undefined) options.stopAfterStage = ctx.stage;
   const executor = new Executor(options);
-  const start: NonNullable<Parameters<Executor["createTask"]>[1]> = {};
+  const start: NonNullable<Parameters<Executor["createTask"]>[1]> = {
+    name: trialTaskName(ctx.runId, ctx.index),
+  };
   if (ctx.stage !== undefined) start.entryStage = ctx.stage;
   if (ctx.actor !== undefined) start.actor = ctx.actor;
   const created = executor.createTask(trialRequest(ctx.task), start);
@@ -315,6 +333,7 @@ async function recordOutcome(
   final: TaskRecord | undefined,
 ): Promise<void> {
   const { ctx, record } = run;
+  if (record.cut === true) return;
   const finished =
     final !== undefined &&
     (final.status === "completed" || final.status === "failed");

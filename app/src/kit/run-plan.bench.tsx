@@ -73,7 +73,7 @@ function Counted(props: { readonly from: number }) {
 const act = (
   <Off
     text="Queue benchmark run"
-    about="nothing of the runtime takes a queued benchmark yet"
+    about="the command below queues the run"
     look="primary"
     size="full"
   />

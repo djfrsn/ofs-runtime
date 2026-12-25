@@ -5,6 +5,7 @@
  */
 import type { ListedEventData } from "./depth-reads.ts";
 import { type EventRow, type Say, obj } from "./event-parts.ts";
+import { SAYS_BENCH } from "./event-words-bench.ts";
 import { SAYS_DOCUMENT } from "./event-words-document.ts";
 import { SAYS_FLOW } from "./event-words-flow.ts";
 import { SAYS_WORK } from "./event-words-work.ts";
@@ -18,7 +19,12 @@ export {
 } from "./event-parts.ts";
 
 const SAYS: ReadonlyMap<string, Say> = new Map(
-  Object.entries({ ...SAYS_FLOW, ...SAYS_WORK, ...SAYS_DOCUMENT }),
+  Object.entries({
+    ...SAYS_FLOW,
+    ...SAYS_WORK,
+    ...SAYS_DOCUMENT,
+    ...SAYS_BENCH,
+  }),
 );
 
 /** The kinds of event the page has words for. */

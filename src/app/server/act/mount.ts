@@ -27,6 +27,13 @@ import {
   AUTOMATION_RUN_PATH,
   AutomationRunBody,
 } from "../../act-automation.js";
+import {
+  BENCH_CANCEL_PATH,
+  BENCH_NOW_PATH,
+  BENCH_START_PATH,
+  BenchRunBody,
+  BenchStartBody,
+} from "../../act-bench.js";
 import { QA_PATH, QaBody } from "../../act-qa.js";
 import { LABEL_PATH, LabelBody } from "../../act-label.js";
 import { DismissBody, DISMISS_PATH } from "../../act-improve.js";
@@ -52,6 +59,7 @@ import type { AppEnv } from "../policy.js";
 import { actsOf, starterOf } from "../session.js";
 import { recordAnswer } from "./answer.js";
 import { runAutomationFor } from "./automation.js";
+import { cancelBenchFor, hurryBenchFor, startBenchFor } from "./bench.js";
 import { mapFor } from "./checkout.js";
 import { ownPageOnly, boundedBodyOnly } from "./guard.js";
 import { checkDraftFor, publishDraftFor } from "./draft.js";
@@ -147,6 +155,16 @@ export function mountAct(
   );
   act(DISMISS_PATH, DismissBody, (identity, body) =>
     dismissFor(env, actsOf(identity, false), body),
+  );
+  // A benchmark run: a person's acts alone, and the runner's to carry out.
+  act(BENCH_START_PATH, BenchStartBody, (identity, body) =>
+    startBenchFor(env, actsOf(identity, false), body),
+  );
+  act(BENCH_NOW_PATH, BenchRunBody, (identity, body) =>
+    hurryBenchFor(env, actsOf(identity, false), body),
+  );
+  act(BENCH_CANCEL_PATH, BenchRunBody, (identity, body) =>
+    cancelBenchFor(env, actsOf(identity, false), body),
   );
   // Setting a machine up (docs/first-run.md): a person's acts alone.
   act(REGISTER_PATH, RegisterBody, (identity, body) =>

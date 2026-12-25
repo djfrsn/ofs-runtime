@@ -12,7 +12,7 @@ import type {
   BenchEstimateCell,
   BenchEstimateResponse,
 } from "./bench-estimate-types.js";
-import { factoryDirs, runFiles } from "./measure.js";
+import { factoryDirs, runFiles } from "./bench-runs.js";
 
 interface Sums {
   trials: number;
@@ -28,7 +28,7 @@ function estimate(ctx: UiContext, url: URL): BenchEstimateResponse {
   const dir = factoryDirs(ctx).find((one) => one.ref.id === id);
   if (dir === undefined) throw new HttpError(404, "no such factory");
   if (suite === "") throw new HttpError(400, "name a suite: ?suite=<slug>");
-  const reports = runFiles([dir]).flatMap(({ report }) =>
+  const reports = runFiles(ctx, [dir]).flatMap(({ report }) =>
     report !== undefined && report.suite.slug === suite ? [report] : [],
   );
   const cells = new Map<string, Sums>();

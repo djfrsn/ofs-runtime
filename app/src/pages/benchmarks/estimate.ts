@@ -139,7 +139,10 @@ export function noteWords(estimated: Estimated, runs: number): string {
 const word = (text: string) =>
   /^[\w.:/@=-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`;
 
-/** The command that runs the plan: `ofs bench <suite>` with what narrows it. */
+/** The trials `ofs bench` gives each task under each configuration when none are named. */
+const COMMAND_TRIALS = 3;
+
+/** The command that queues the plan: `ofs bench <suite>` with what narrows it. */
 export function commandOf(
   factory: string,
   suite: string,
@@ -152,6 +155,7 @@ export function commandOf(
       words.push("--configuration", word(one));
   if (plan.tasks.length < all.tasks)
     for (const one of plan.tasks) words.push("--task", word(one));
-  if (plan.trials !== 1) words.push("--trials", String(plan.trials));
+  if (plan.trials !== COMMAND_TRIALS)
+    words.push("--trials", String(plan.trials));
   return words.join(" ");
 }

@@ -16,7 +16,9 @@ marked **Choice**.
 | `score.ts` | `scoreTask` |
 | `agreement.ts` | Human-label agreement, Cohen's kappa, the validation status |
 | `suite.ts` | Suites, tasks, configurations, the worker-target blueprint |
-| `trial.ts`, `benchmarks.ts` | One trial; `runBenchmark` |
+| `trial.ts`, `bench-work.ts` | One trial; what the trials of a run share, and the report at its end |
+| `bench-plan.ts`, `bench-run.ts`, `bench-estimate.ts` | How large a run must be; the state of a queued run from its events; what is left of it by earlier trials |
+| `benchmarks.ts` | `runBenchmark`: a suite in this process, one trial after another, for tests and fixtures |
 | `trial-workspace.ts`, `trial-git.ts` | A copy of the starting commits, each a repository of its own |
 | `trial-setup.ts` | The factory's setup in a copy |
 | `trial-request.ts` | What the agent is told; the repository's own pages among its tool calls |
@@ -26,7 +28,7 @@ marked **Choice**.
 | `trial-judge.ts` | The correctness judge |
 | `trial-talk.ts`, `trial-facts.ts`, `trial-keep.ts` | What a trial keeps: the conversation, how it was run, the files |
 | `no-work.ts` | A trial or a configuration that measured nothing because the provider refused |
-| `report.ts` | The report (JSON and Markdown) |
+| `report.ts`, `report-files.ts` | The report (JSON and Markdown), and its two files |
 | `paths.ts` | Where measurements live |
 | `deps.ts` | `MeasureDeps`, the seam between the CLI commands and the runtime assembly |
 
@@ -223,11 +225,67 @@ that the control room, which compares records only, says the same.
 
 ## Benchmarks
 
-`runBenchmark({ factory, suite, store, driverFor, judgeDriver?, checkouts, configurations?, tasks?, trials? })`,
-or `ofs bench <suite> [--configuration <name>...] [--task <slug>...] [--trials N] [--json] [--out <file.md>]`.
+A person queues a run with `ofs bench <suite>` ([cli.md](cli.md)) or through the control room's
+server, and `ofs start` runs it.
+
+### A queued run
+
+**The plan.** Queueing writes down what the run does: its name, the suite with the sha256 of its
+manifest, the tasks, the configurations, the trials, the commit the factory is read from and who
+asked. The run follows it, whatever changes in the files meanwhile: the factory and its suite are
+read at that commit. The commit is the present one, or the head of a branch the person names
+(`--branch`). So the factory must be in a git repository, and a folder with changes that are in no
+commit is refused. Not part of the plan is the machine: the models its config gives the roles, its
+adapters and its checkouts are read when a runner takes the run up.
+
+**Who and how large.** Only a person starts, hurries or cancels a run: it costs hours of agent
+time. An agent's session, a delegate and an automation are refused on every way in, and the MCP
+server has no tool for it. A run has at least **20 tasks and 3 trials**; a smaller one is refused
+with that reason, since it cannot tell a better configuration from chance. The exception is a
+**try-out**: one configuration and one trial for each task, of as many tasks as you like. It compares
+nothing and names no winner, and its record and report say "try-out".
+
+**Where trials run.** The runner starts trials side by side, in the run slots that real tasks leave
+free; the limit of the machine (`limits.parallelRuns`) and the factory's share count both. A trial
+takes a slot only when no real task waits for one it could have, so the next slot that comes free
+goes to the real task. A run that a person starts **now** (`--now`, `ofs bench now <run>`) asks
+before the tasks that wait. Nothing that runs is stopped for either. Runs are served in the order
+they were queued: while one waits for slots, a later one starts no trial, unless the first waits only
+for its own factory's share and the later one is of another factory. A later run that has nothing left
+to start still gets its report.
+
+**Compared alike.** The configurations of a run do the same task and trial number at the same time.
+The next group starts when there is a slot for each of its configurations. When none of the run's
+trials is running, or the run goes "now", it starts with the slots there are, and the rest of the
+group follows first.
+
+**A stop, a crash, a limit.** A trial is recorded when it ends. When the runner stops, a trial under
+way is cut before its next step; when it is killed, the next runner finds the trial without its end.
+Either way finished trials stay, and the cut one is kept as `not-run` with `cut: true`, counted as
+not run, and run again under a new number. A trial that had written its record before the crash
+counts as ended. When an agent is at its usage limit its trial is cut the same way and the run
+waits, as a task does: when the time has come one trial tries, and the others follow it. A run whose
+factory cannot be used is tried again after a minute. `ofs bench show` says why a run waits. A limit of
+the judge's agent cuts nothing: the trial keeps its checks and has no verdict.
+
+**Cancel.** `ofs bench cancel <run>`: running trials finish, nothing new starts, the results stay, and
+the report is marked incomplete with the number of trials that did not run. A run without a trial
+is over at once, without a report.
+
+**How it stands.** `queued`, `running`, `cancelling`, `cancelled`, `succeeded`, or `failed` when a
+configuration [measured nothing](#a-configuration-that-could-not-run). All of it is read from the
+run's [events](events.md#benchmark-runs), in the factory's benchmark store under the run's id. The
+control room's server gives it at `GET /api/bench-run?run=<run-id>`.
+
+**The estimate** of what is left is, for each configuration, the mean cost and time of its earlier
+trials on the suite, times its trials that are left. The time is agent time, not time on the clock.
+A configuration without an earlier trial that reported a cost has no number: it is named, and comes
+on top.
+
+### A trial
 
 For each configuration (one implicit `default` configuration when the suite declares none) x
-each task x N trials (default 1), one after another:
+each task x N trials (default 3):
 
 1. **The agent's copy.** From `startingRepoRefs`: for each ref a git repository of its own, in a
    folder named after it, with the pinned 40-hex commit checked out and on no branch. It is made
@@ -275,9 +333,9 @@ each task x N trials (default 1), one after another:
    driver, the verdict is "not run". It never changes the outcome and is always unvalidated.
 
 After the trial its two copies are deleted, and its
-[scratch folder](execution.md#the-scratch-folder-of-a-task) with them. With `--keep-workspaces`
-they stay in `$OFS_HOME/factories/<id>/bench/trials/<run-id>/trial-<n>/`, as `agent/`, `exam/` and
-`scratch/`.
+[scratch folder](execution.md#the-scratch-folder-of-a-task) with them. While it runs the copies are in
+`$OFS_HOME/factories/<id>/bench/trials/<run-id>/trial-<n>/`, as `agent/` and `exam/`, and the scratch
+folder is `$OFS_HOME/factories/<id>/bench/scratch/<task>`.
 
 `x-ofs` on a benchmark task (validated by the loader), every key optional:
 
@@ -323,7 +381,7 @@ are exactly as the setup left them. When the change touches a file of the exam, 
 version counts and the trial names the file (`exam.touched`).
 
 The exam's files are read before the first trial starts; a folder that is missing or empty, holds
-anything but plain files, or belongs to a task without checks stops the command there. Keep
+anything but plain files, or belongs to a task without checks refuses the run when it is queued. Keep
 nothing else of the exam in the repository or in the task's prompt: the prompt goes to the agent.
 
 ### What the agent is told
@@ -345,6 +403,18 @@ a format.
   `sandbox-exec` on macOS; the macOS one is tested as a profile and has not been run. What a worker
   needs from a hidden folder, such as a server of its `mcpServers` that is started from there, does
   not work in such a suite.
+- **Old conversations** are hidden by the same sandbox. The agents that made the original changes
+  left theirs in the person's home, so a trial's agents do not find what is in Claude Code's
+  `projects` and Codex's `sessions` and `archived_sessions`, but for the trial's own, which they
+  write and resume as ever. Claude Code keeps a folder for each working folder, and only the one of
+  the trial's copy is there. Codex keeps all of them together, so it is started with a `CODEX_HOME`
+  of its own in the trial's folder: links to everything in the person's, less the conversations and
+  the files that list them. A Codex whose sign-in is in the system's keyring, and not in
+  `auth.json`, may not find it there. A state folder so deep that Claude Code would shorten the name
+  it gives the copy (over 200 characters) makes the trial an error that did not run. Not hidden are
+  other notes these programs keep in the home (Claude Code's `history.jsonl` and `file-history`,
+  Codex's `history.jsonl` and databases at their own place), nor the conversations of OpenCode,
+  Antigravity and other programs.
 - **Without a working sandbox** (Windows, a Linux without `bwrap` or without user namespaces) no agent
   starts on any task of such a suite: its trials are errors that did not run, with the reason.
 - **A suite without hidden files has no sandbox**, and its workers use the factory's folder as before.
@@ -354,7 +424,7 @@ a format.
   record of a trial says which it was (`isolation`).
 - **What the sandbox leaves open.** Everything else is as in a real task: the network, the rest of
   the disk and the person's home. A copy of the repository or of the exam that the machine config
-  does not name is not hidden, and neither are conversations an agent program keeps in the home.
+  does not name is not hidden.
   A folder that the person's home itself lies in is not hidden; its git store is.
 - **The web** is as open as in a real task. A trial whose agent opened a page of a repository the
   task starts from (an address on its forge, a git remote, a `gh` or `glab` command that names it)
@@ -366,7 +436,7 @@ a format.
 
 Every trial has a conversation of its own: a new task, a session table no other run shares, and a
 folder no agent has worked in, so what an adapter keeps by folder (Claude Code's
-`~/.claude/projects/<folder>`) is not there yet. What an adapter still reads from the person's home:
+`~/.claude/projects/<folder>`) is empty. What an adapter still reads from the person's home:
 
 - **Claude Code:** its own sign-in, and the policy settings an organization manages on the machine,
   which no client can switch off. The person's settings, hooks, plugins and `CLAUDE.md` are off
@@ -380,7 +450,8 @@ folder no agent has worked in, so what an adapter keeps by folder (Claude Code's
   with or without the sandbox.
 
 The runtime does not give a trial another home. The sign-in is in the home, so an agent
-elsewhere would need a copy of it, and the runtime never copies or moves a sign-in. When a
+elsewhere would need a copy of it, and the runtime never copies or moves a sign-in (the
+`CODEX_HOME` of a trial with hidden files holds a link to it). When a
 comparison must be free of the person's instructions for such an agent, take them out for the run.
 
 ### The time limit
@@ -423,9 +494,8 @@ answers and the errors, and:
 **Grading a kept change again.** `gradeChange` (`trial-exam.ts`) needs only the patches, the
 starting commits and the suite, and runs no agent. No command does it yet.
 
-**A run that is stopped halfway** has kept the files of the trials that ended and has no report.
-The copies of the trial it was in stay in `bench/trials/<run-id>/` until somebody deletes them.
-Running the suite again is a new run with folders of its own; nothing is taken up.
+**A run that is stopped halfway** has kept the files of the trials that ended, and
+[goes on](#a-queued-run) with the next runner, which removes the copies a killed one left.
 
 ### A configuration that could not run
 
@@ -455,7 +525,7 @@ one of two things must hold:
    that reports a plain `end_turn` with an error line as prose: there is no signal of its own
    there, so speed is what separates a provider that answered at once from a model that worked
    and gave nothing. It is decided after the last trial of the configuration, from the trials
-   together: the live lines of `ofs bench` and the trial's own `bench.trial.ended` event can
+   together: the live lines of `ofs bench --wait` and the trial's own `bench.trial.ended` event can
    still say `fail` where the report says not run.
 
 Both are deliberately narrow, so a real failure stays a failure:
@@ -471,21 +541,22 @@ Both are deliberately narrow, so a real failure stays a failure:
   though the model answered. The 15 s bound is a guess about speed and nothing more; it does not
   apply to rule 1. The reason is always printed, so a reader can tell which happened.
 
-`ofs bench` exits **1** when a configuration did not run (no trial of it ran and at least one
-was an error), and names it on stderr; the report says it in the configuration table
+The run is `failed` when a configuration did not run (no trial of it ran and at least one
+was an error). `ofs bench --wait` then exits **1** and names it on stderr; the report says it in the configuration table
 (`not run`), in a line under the table and in `--json` (`summary[].notRunReason`).
 
 ### Isolation
 
 **Choice:** trials are tasks in a separate store area, `$OFS_HOME/factories/<id>/bench/`
 (its own `state.db` and blobs; `Store.open(factory, { area: 'bench' })`). They
-never appear in the factory's task list or gate inbox. Their logs hold the usual events plus
+never appear in the factory's task list or gate inbox. The run has a log of its own there. Their logs hold the usual events plus
 `bench.setup.ran`, `bench.check.ran`, the judge's `score.*` events and `bench.trial.ended`.
 
 ### The report
 
-Written to `$OFS_HOME/factories/<id>/bench/runs/<run-id>/report.json` and `report.md`, and
-printed. `ofs bench report <run-id>` prints it again.
+Written to `$OFS_HOME/factories/<id>/bench/runs/<run-id>/report.json` and `report.md` when
+the run ends. `ofs bench report <run-id>` prints it. The one of a queued run names the run and the
+commit of the factory, and says whether it is a try-out or incomplete.
 
 - Per configuration: the code pass rate (`pass / (pass + fail)`, with the denominator; trials
   without code checks are left out), the judge pass rate (marked unvalidated), the mean
@@ -501,8 +572,8 @@ printed. `ofs bench report <run-id>` prints it again.
 - The judge's own usage is one line under the tables, never in the configuration figures.
 
 The control room reads the same `report.json` and shows a run as a table of configuration by task,
-with a chart of cost against pass rate ([ui/benchmarks.md](ui/benchmarks.md)). It never runs a
-suite.
+with a chart of cost against pass rate ([ui/benchmarks.md](ui/benchmarks.md)). Its server writes
+down that a person starts or cancels a run ([ui.md](ui.md)), and never runs a trial.
 
 ## The fixture
 
@@ -521,27 +592,32 @@ is a factory (foreman and `implementer`) with the suite `fixture`: target worker
 `implementer`, configurations `haiku` (`claude-haiku-4-5`) and `sonnet` (the Claude adapter's
 `sonnet` alias), tasks pinned to the fixture's SHAs under `example/ofs-bench-fixture`,
 and a scorer `change-quality`. To run it, create the repository, map `example/ofs-bench-fixture`
-to it in the machine config's repository -> checkout map, and run the suite:
+to it in the machine config's repository -> checkout map, register the factory and, with
+`ofs start` running, run the suite. Its three tasks are too few for a comparison, so each
+configuration is a try-out of its own:
 
 ```sh
 node examples/bench/make-repo.mjs ~/bench/ofs-bench-fixture
-ofs bench fixture --factory examples/bench/factory
+ofs bench fixture --factory examples/bench/factory --configuration haiku --trials 1 --wait
 ```
 
 Model ids differ between accounts and change over time. If a configuration's model is not
 available, its trials are reported as not run with the adapter's or the provider's message (see
-"A configuration that could not run"), `ofs bench` exits 1, and the other configurations still
-run; edit the suite's `configurations` to models your agent offers.
+"A configuration that could not run"), and `ofs bench --wait` exits 1; edit the suite's `configurations` to models your agent offers.
 
 `test/measure/fixture.test.ts` checks that the script reproduces the pinned SHAs.
 
 ## CLI wiring
 
-`src/cli/commands/score.ts` and `bench.ts` depend only on the `MeasureDeps` interface
-(`src/measure/deps.ts`); their work is in `src/cli/actions/`, loaded when the command runs, and
+`src/cli/commands/score.ts` depends only on the `MeasureDeps` interface
+(`src/measure/deps.ts`); its work is in `src/cli/actions/`, loaded when the command runs, and
 the runtime's own deps are assembled then too (`src/cli/measure-deps.ts`, decision 371).
 `src/runtime/measure.ts` implements it from the machine config and the registry: the factory is chosen as every other command chooses it, the repository -> checkout
 map comes from `config.yaml`, and judges and trials get their own agent drivers with the
 factory's adapters and permission policy (a trial's with one rule more and, with hidden files, in
 [a sandbox](#what-the-agent-can-reach); `src/runtime/trial-apart.ts`). Tests pass their own `MeasureDeps` to
-`createScoreCommand(deps)` and `createBenchCommand(deps)`.
+`createScoreCommand(deps)`.
+
+`ofs bench` and the control room's server queue a run through `src/runtime/bench-queue.ts` and read
+it through `bench-read.ts`; `ofs start` runs it (`bench-runner.ts`, `bench-live.ts`) with the drivers
+`measure.ts` makes.

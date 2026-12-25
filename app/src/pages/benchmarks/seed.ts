@@ -287,6 +287,29 @@ const BROKEN: BenchRunRowView = {
     "the report file of this run cannot be read: Unexpected end of JSON input",
 };
 
+/** Runs that have no report to read, and are not failed for it: one of each state a queued run has. */
+const UNFINISHED: BenchRunRowView[] = [
+  { state: "queued" as const, runId: "b-q7queue", ran: false },
+  { state: "running" as const, runId: "b-r5going", ran: true },
+  { state: "cancelling" as const, runId: "b-c2ending", ran: true },
+  {
+    state: "cancelled" as const,
+    runId: "b-c9ended",
+    ran: true,
+    endedAt: minutesAgo(9),
+  },
+].map(({ ran, ...run }) => ({
+  factory: SHOP,
+  suite: "Checkout changes",
+  suiteSlug: "checkout",
+  configurations: 3,
+  tasks: 20,
+  trials: 180,
+  costUsd: ran ? 1.86 : null,
+  ...(ran && { startedAt: minutesAgo(50) }),
+  ...run,
+}));
+
 /** A run of another factory: the page of this one does not list it. */
 const ELSEWHERE = rowOf(runOf("b-elsewhere", PLAN, { factory: DOCS }));
 
@@ -310,6 +333,15 @@ export const ONE_BROKEN = answer({
   runProblem: {
     runId: BROKEN.runId,
     message: BROKEN.problem ?? "",
+  },
+});
+
+export const QUEUED_RUNS = answer({ runs: [...UNFINISHED, ...ROWS] });
+export const ONE_RUNNING = answer({
+  runs: [...UNFINISHED, ...ROWS],
+  runProblem: {
+    runId: "b-r5going",
+    message: "this run is running: its report is written when it ends",
   },
 });
 

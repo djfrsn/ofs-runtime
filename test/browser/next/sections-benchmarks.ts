@@ -89,6 +89,7 @@ const BENCHMARKS: Drawn = {
   surfaces: ["window"],
   states: [
     "Runs",
+    "Runs queued, going on and cancelled",
     "The second suite, never run",
     "No run",
     "No run and no suite",
@@ -100,6 +101,7 @@ const BENCHMARKS: Drawn = {
     "A result of seven configurations",
     "A result with long names",
     "A run whose report cannot be read",
+    "A run that is going on",
     "A run of another factory",
     "A new run, with what earlier trials took",
     "A new run, with part of it never run",

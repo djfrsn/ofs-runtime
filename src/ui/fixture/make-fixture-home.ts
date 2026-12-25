@@ -52,8 +52,10 @@ import { runCli } from "../../cli/program.js";
 import { EVENT_SCHEMA_VERSION } from "../../exec/events.js";
 import { factoryPaths } from "../../exec/home.js";
 import { rootRunId } from "../../exec/ids.js";
+import { openBenchStore, runBenchmark } from "../../measure/index.js";
 import type { RegisteredFactory } from "../../registry/config.js";
 import { registerFactory } from "../../registry/registry.js";
+import { runtimeMeasureDeps } from "../../runtime/measure.js";
 import { openRuntime, type RuntimeOptions } from "../../runtime/runtime.js";
 import { docsFactory, makeRepo, storefrontFactory } from "./files.js";
 import { makeImprove } from "./improve.js";
@@ -191,7 +193,36 @@ async function scoreAndBench(
   await cli(["score", run.taskOf("proofSecond"), "--factory", "docs-site"]);
   // A benchmark run (its trial tasks live in the factory's separate benchmark area).
   clock.at(0, 9, 30);
-  await cli(["bench", "smoke", "--factory", "docs-site"]);
+  await smallBenchmark(runtimeOptions);
+}
+
+/** Two tasks are too few for a run a person queues, so its trials run here, without a runner. */
+async function smallBenchmark(options: RuntimeOptions): Promise<void> {
+  const measured = await runtimeMeasureDeps(options).openFactory("docs-site");
+  const { factory, checkouts, commands, actor, env = {} } = measured;
+  const store = openBenchStore(factory, { env });
+  const judgeDriver = measured.createDriver({ kind: "judge" });
+  try {
+    await runBenchmark({
+      factory,
+      suite: "smoke",
+      store,
+      driverFor: ({ name }, hiddenFiles) =>
+        measured.createDriver({
+          kind: "trial",
+          configuration: name,
+          hiddenFiles,
+        }),
+      judgeDriver,
+      checkouts,
+      actor,
+      ...(commands && { commands }),
+    });
+  } finally {
+    await judgeDriver.close();
+    store.close();
+    await measured.close();
+  }
 }
 
 export async function makeFixtureHome(

@@ -1,13 +1,4 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs";
-import { join } from "node:path";
-import type { FactoryPaths } from "../exec/home.js";
-import { benchRunDir } from "./paths.js";
+import type { BenchPlan, BenchRunEnd } from "../exec/events/benchmark.js";
 import type { BenchTarget, WorkerOverride } from "./suite.js";
 import type { TrialFacts } from "./trial-facts.js";
 import type { FinalRepoState } from "./trial-workspace.js";
@@ -21,7 +12,8 @@ import type { FinalRepoState } from "./trial-workspace.js";
  * - `needs_human`: a gate opened that the task file has no scripted answer for.
  * - `error`: the trial could not be set up, the run broke (driver error, ...), or the agent
  *   measured nothing because the provider or the configuration refused (`ran` is false then).
- * - `not-run`: the combination was filtered out.
+ * - `not-run`: the combination was filtered out, the trial was cut (`cut`), or the run was cancelled
+ *   before it.
  */
 type TrialOutcome =
   | "pass"
@@ -87,6 +79,10 @@ export interface TrialRecord extends TrialFacts {
   reason?: string;
   /** False when nothing was measured (setup error, filtered, a configuration that could not run). */
   ran: boolean;
+  /** Stopped before its end, by the runner's or a usage limit's: the same trial was run again. */
+  cut?: true;
+  /** The agent whose usage limit cut the trial (`AgentDriver.limitKey`). */
+  limitedAgent?: string;
   /** What the agent's turns did, for a trial whose run finished (completed or failed). */
   work?: TrialWork;
   /** The trial's task id in the benchmark store. */
@@ -137,6 +133,17 @@ export interface ConfigurationSummary {
   cost: { usd: number; reported: number };
 }
 
+/** What the report says of the queued run it is of. */
+export interface BenchRunFacts {
+  name: string;
+  kind: BenchPlan["kind"];
+  /** The commit the factory was read from. */
+  factory: BenchPlan["factory"];
+  state: BenchRunEnd;
+  /** Trials of the plan that never ran to their end. */
+  missing: number;
+}
+
 export interface BenchReport {
   schemaVersion: 1;
   runId: string;
@@ -161,6 +168,8 @@ export interface BenchReport {
   }>;
   trials: TrialRecord[];
   summary: ConfigurationSummary[];
+  /** The queued run this is the report of. Absent when a caller ran the suite in its own process. */
+  run?: BenchRunFacts;
 }
 
 export function summarize(
@@ -431,11 +440,34 @@ function errorLines(trials: readonly TrialRecord[]): string[] {
   ];
 }
 
+/** What a reader has to know of the run before its figures: a try-out, or one that is incomplete. */
+function runLines({ run }: BenchReport): string[] {
+  if (run === undefined) return [];
+  const branch =
+    run.factory.branch === undefined ? "" : ` (branch ${run.factory.branch})`;
+  const lines = [
+    "",
+    `Run "${cell(run.name)}" of the factory at commit ${run.factory.commit.slice(0, 12)}${branch}.`,
+  ];
+  if (run.kind === "try-out")
+    lines.push(
+      "",
+      "**Try-out**: one configuration with one trial for each task. It compares nothing and names no winner.",
+    );
+  if (run.missing > 0)
+    lines.push(
+      "",
+      `**Incomplete**: the run was ${run.state}, and ${run.missing} trial(s) of its plan did not run.`,
+    );
+  return lines;
+}
+
 export function renderMarkdown(report: BenchReport): string {
   const lines: string[] = [
     `# Benchmark: ${report.suite.name}`,
     "",
     `Run \`${report.runId}\` of suite \`${report.suite.slug}\` (factory ${report.factory}), target ${targetText(report.suite.target)}, ${report.trialsPerTask} trial(s) per task, ${report.startedAt} to ${report.endedAt}.`,
+    ...runLines(report),
     "",
     "Outcomes come from the code checks of each task (exit codes). The judge column is an LLM verdict on the",
     `task's success criteria${report.judgeModel ? ` (model ${report.judgeModel})` : ""}; it is **unvalidated** and reported separately.`,
@@ -454,43 +486,4 @@ export function renderMarkdown(report: BenchReport): string {
     ...errorLines(report.trials),
   ];
   return lines.join("\n");
-}
-
-// ---------------------------------------------------------------------------
-// Files
-// ---------------------------------------------------------------------------
-
-function writeAtomic(file: string, text: string): void {
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, text);
-  renameSync(tmp, file);
-}
-
-/** Writes `report.json` and `report.md` to `factories/<id>/bench/runs/<run-id>/`. */
-/** The files of a written report. */
-export interface ReportFiles {
-  json: string;
-  markdown: string;
-}
-
-export function writeReport(
-  bench: FactoryPaths,
-  report: BenchReport,
-): ReportFiles {
-  const dir = benchRunDir(bench, report.runId);
-  mkdirSync(dir, { recursive: true });
-  const json = join(dir, "report.json");
-  const markdown = join(dir, "report.md");
-  writeAtomic(json, `${JSON.stringify(report, null, 2)}\n`);
-  writeAtomic(markdown, renderMarkdown(report));
-  return { json, markdown };
-}
-
-export function readReport(
-  bench: FactoryPaths,
-  runId: string,
-): BenchReport | undefined {
-  const file = join(benchRunDir(bench, runId), "report.json");
-  if (!existsSync(file)) return undefined;
-  return JSON.parse(readFileSync(file, "utf8")) as BenchReport;
 }

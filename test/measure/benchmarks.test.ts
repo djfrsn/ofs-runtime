@@ -318,7 +318,7 @@ describe("benchmark set-up", () => {
     extra: Partial<RunBenchmarkOptions> = {},
   ) => runFixtureSuite(repo.dir, factory, extra);
 
-  it("lets a trial whose agent is at its usage limit fail: nobody comes back to one that waits", async () => {
+  it("cuts a trial whose agent is at its usage limit, and counts it as not run", async () => {
     const factory = await loadBenchFactory();
     const limit = new AgentLimit("weekly limit", Date.now() + 3_600_000);
     const { report, bench } = await run(factory, {
@@ -331,10 +331,13 @@ describe("benchmark set-up", () => {
         }),
     });
     expect(trial(report, "sonnet", "fix-median")).toMatchObject({
-      outcome: "error",
-      reason: "You've hit your weekly limit",
+      outcome: "not-run",
+      ran: false,
+      cut: true,
+      reason: "claude-code reached its weekly limit",
     });
-    expect(bench.agentLimits.standing("claude-code")).toBeUndefined();
+    // The limit stands for every task and trial of the machine.
+    expect(bench.agentLimits.standing("claude-code")).toBeDefined();
   });
 
   it("rejects unknown configuration and task names before running anything", async () => {

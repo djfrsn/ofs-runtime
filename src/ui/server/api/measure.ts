@@ -15,13 +15,8 @@
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { factoryPaths, type FactoryPaths } from "../../../exec/home.js";
-import {
-  agreementFile,
-  benchPaths,
-  benchRunDir,
-  isBenchRunId,
-} from "../../../measure/paths.js";
+import type { FactoryPaths } from "../../../exec/home.js";
+import { agreementFile, isBenchRunId } from "../../../measure/paths.js";
 import {
   costAgainstPassRate,
   emptyScorerTally,
@@ -31,22 +26,17 @@ import {
   type CostPassRow,
   type ScorerTally,
 } from "../../../numbers/index.js";
-import type { RegisteredFactory } from "../../../registry/config.js";
 import type {
   AgreementView,
   BenchCellView,
   BenchConfigurationView,
-  BenchRunRowView,
   BenchRunView,
   BenchTrialView,
-  FactoryRefView,
   MeasureResponse,
   ScorerRowView,
 } from "../api-types.js";
 import {
   EMPTY_REPORT,
-  readBenchReport,
-  type BenchReport,
   type BenchReportOverride,
   type BenchReportSummary,
   type BenchReportTarget,
@@ -55,6 +45,14 @@ import {
 import type { UiContext } from "../context.js";
 import { measureFiles, type MeasureFiles } from "../measure-files.js";
 import { weeklyOf } from "../measure-index.js";
+import {
+  factoryDirs,
+  noReport,
+  runFiles,
+  runRow,
+  type FactoryDir,
+  type RunFile,
+} from "./bench-runs.js";
 import { tasksScored, titled } from "./measure-tasks.js";
 import { HttpError } from "../http.js";
 import type { Json } from "../../../model/types.js";
@@ -63,34 +61,6 @@ import type { Route } from "../routes.js";
 // ---------------------------------------------------------------------------
 // Reading what a factory keeps on disk
 // ---------------------------------------------------------------------------
-
-/** A factory whose state folder this runtime can name. */
-interface FactoryDir {
-  entry: RegisteredFactory;
-  ref: FactoryRefView;
-  /** `factories/<id>`: the scorers' agreement records. */
-  paths: FactoryPaths;
-  /** `factories/<id>/bench`: the benchmark runs. */
-  bench: FactoryPaths;
-}
-
-export function factoryDirs(ctx: UiContext): FactoryDir[] {
-  const out: FactoryDir[] = [];
-  for (const entry of ctx.home.registered()) {
-    const factory = { name: entry.name, root: entry.path };
-    const paths = factoryPaths(factory, ctx.home.env);
-    // The registry entry and the state folder disagree (the factory was renamed): the overview
-    // already names it, and guessing a folder here would read another factory's records.
-    if (paths.id !== entry.id) continue;
-    out.push({
-      entry,
-      ref: { id: entry.id, name: entry.name },
-      paths,
-      bench: benchPaths(factory, ctx.home.env),
-    });
-  }
-  return out;
-}
 
 /** A JSON file, or undefined when it is not there or holds nothing this version can parse. */
 function readJsonFile(file: string): Json | undefined {
@@ -212,100 +182,6 @@ function scorerRows(
 // ---------------------------------------------------------------------------
 // Benchmark runs
 // ---------------------------------------------------------------------------
-
-/** A run on disk: its report, or why it cannot be read. */
-interface RunFile {
-  dir: FactoryDir;
-  runId: string;
-  report?: BenchReport;
-  problem?: string;
-  startedAt?: string;
-}
-
-function readRunFile(dir: FactoryDir, runId: string): RunFile {
-  const file = join(benchRunDir(dir.bench, runId), "report.json");
-  let text: string;
-  try {
-    text = readFileSync(file, "utf8");
-  } catch {
-    // The reason an open failed names the file it tried, and no path of this machine ever goes
-    // into a response: the run folder is there, the report is not, and that is the whole of it.
-    return {
-      dir,
-      runId,
-      problem: "the report file of this run (report.json) cannot be opened",
-    };
-  }
-  let raw: Json;
-  try {
-    raw = JSON.parse(text);
-  } catch (error) {
-    // `JSON.parse` throws a SyntaxError, whose message says where the text stops being JSON.
-    const reason = error instanceof Error ? error.message : String(error);
-    return {
-      dir,
-      runId,
-      problem: `the report file of this run cannot be read: ${reason}`,
-    };
-  }
-  const report = readBenchReport(raw);
-  if (report === undefined) {
-    return {
-      dir,
-      runId,
-      problem: "the report file of this run is not a benchmark report",
-    };
-  }
-  const run: RunFile = { dir, runId, report };
-  if (report.startedAt !== undefined) run.startedAt = report.startedAt;
-  return run;
-}
-
-/** Every run under every factory's `bench/runs/`, newest first. */
-export function runFiles(dirs: readonly FactoryDir[]): RunFile[] {
-  const runs: RunFile[] = [];
-  for (const dir of dirs) {
-    let names: string[];
-    try {
-      names = readdirSync(join(dir.bench.dir, "runs"), { withFileTypes: true })
-        .filter((e) => e.isDirectory() && isBenchRunId(e.name))
-        .map((e) => e.name);
-    } catch {
-      continue;
-    }
-    for (const runId of names) runs.push(readRunFile(dir, runId));
-  }
-  return runs.toSorted(
-    (a, b) =>
-      (b.startedAt ?? "").localeCompare(a.startedAt ?? "") ||
-      b.runId.localeCompare(a.runId),
-  );
-}
-
-/** What the configurations of a run cost together; null when no trial of any reported a cost. */
-function reportedCost(report: BenchReport): number | null {
-  const reported = report.summary.filter(({ cost }) => cost.reported > 0);
-  if (reported.length === 0) return null;
-  return reported.reduce((sum, { cost }) => sum + (cost.usd ?? 0), 0);
-}
-
-function runRow(run: RunFile): BenchRunRowView {
-  const report = run.report ?? EMPTY_REPORT;
-  const row: BenchRunRowView = {
-    factory: run.dir.ref,
-    runId: run.runId,
-    suite: report.suite.name ?? report.suite.slug ?? "—",
-    configurations: report.configurations.length,
-    tasks: report.tasks.length,
-    trials: report.trials.length,
-  };
-  if (report.suite.slug !== undefined) row.suiteSlug = report.suite.slug;
-  if (run.startedAt !== undefined) row.startedAt = run.startedAt;
-  if (run.problem !== undefined) row.problem = run.problem;
-  if (report.endedAt !== undefined) row.endedAt = report.endedAt;
-  if (run.report !== undefined) row.costUsd = reportedCost(run.report);
-  return row;
-}
 
 /** What a configuration overrode, in the words the report's own Markdown uses. */
 function overridesText(overrides: readonly BenchReportOverride[]): string {
@@ -455,12 +331,12 @@ async function measure(ctx: UiContext, url: URL): Promise<MeasureResponse> {
     );
   const files = await askedOf(ctx, url);
   const dirs = factoryDirs(ctx);
-  const runs = runFiles(dirs);
+  const runs = runFiles(ctx, dirs);
   const response: MeasureResponse = {
     now: ctx.nowIso(),
     factories: ctx.home.registered().map((e) => ({ id: e.id, name: e.name })),
     scorers: scorerRows(ctx, dirs, files),
-    runs: runs.map(runRow),
+    runs: runs.map((run) => runRow(ctx, run)),
   };
   if (files?.files !== undefined) response.suites = files.files.suites;
   const scored = tasksScored(ctx, files?.id);
@@ -476,7 +352,7 @@ async function measure(ctx: UiContext, url: URL): Promise<MeasureResponse> {
     else if (found.report === undefined)
       response.runProblem = {
         runId: asked,
-        message: found.problem ?? "the report file of this run cannot be read",
+        message: found.problem ?? noReport(found),
       };
     else shown = found;
   } else {

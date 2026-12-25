@@ -1,18 +1,19 @@
 /**
  * What the agents of a benchmark trial are kept from: the later history in the checkouts of the
  * machine, and the runtime's own state, with what earlier trials kept, by the permission policy.
- * In a suite with hidden files a sandbox keeps them from both, and from the exam in the factory's
- * folder.
+ * In a suite with hidden files a sandbox keeps them from both, from the exam in the factory's
+ * folder, and from the conversations of earlier agents (`trial-conversations.ts`).
  */
 import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
-import { sep } from "node:path";
+import { dirname, sep } from "node:path";
 import { claudeAdapterEntry } from "../harness/adapters.js";
 import type { AdapterLaunch } from "../harness/launch.js";
 import { canonicalPath } from "../harness/permissions-paths.js";
 import { confined, sandboxProblem } from "../harness/sandbox.js";
 import { trialCopyOf } from "../measure/paths.js";
 import type { TrialIsolation } from "../measure/trial-facts.js";
+import { ownConversations } from "./trial-conversations.js";
 
 function gitLines(folder: string, args: readonly string[]): string[] {
   try {
@@ -68,6 +69,8 @@ interface TrialPlaces {
   trials: string;
   /** Folders that hold the exam or a later history. */
   secret: readonly string[];
+  /** The environment the agents get, less what an adapter's own adds. */
+  env: NodeJS.ProcessEnv;
 }
 
 /** Whether a trial's agents are confined on this machine. */
@@ -79,10 +82,12 @@ export function trialIsolation(env: NodeJS.ProcessEnv): TrialIsolation {
 /** Starts an agent of a trial where it finds its own copy and scratch folder and none of the rest. */
 export function trialLaunch(places: TrialPlaces): AdapterLaunch {
   return (start) => {
-    const work = [trialCopyOf(canonicalPath(places.trials), start.cwd)];
+    const copy = trialCopyOf(canonicalPath(places.trials), start.cwd);
+    const own = ownConversations(start, dirname(copy), places.env);
+    const work = [copy, ...own.work];
     if (start.scratch !== undefined) work.push(start.scratch);
-    const launched = confined(start, {
-      hide: [places.home, ...places.secret],
+    const launched = confined(own.start, {
+      hide: [places.home, ...places.secret, ...own.hide],
       work,
       read: [ownPackages(), process.execPath],
     });

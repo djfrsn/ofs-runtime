@@ -1,5 +1,5 @@
 /**
- * The runtime assembly `ofs score` and `ofs bench` run on, assembled when the command runs and
+ * The runtime assembly `ofs score` runs on, assembled when the command runs and
  * not when it is registered: registering a command imports nothing of its implementation
  * (decision 371). `openFactory` is the whole of `MeasureDeps`, so one method is enough to
  * keep `src/runtime/measure.ts` (and with it the agent driver and the registry) out of the

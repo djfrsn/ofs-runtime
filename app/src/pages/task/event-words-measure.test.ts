@@ -1,4 +1,4 @@
-/** The words of the events of a benchmark trial. */
+/** The words of the events of a benchmark run and its trials. */
 import { expect, test } from "vitest";
 import { said } from "./event-said.ts";
 
@@ -16,4 +16,38 @@ test("a setup step of a benchmark trial says in which copy it ran and how it end
   });
   expect(failed).toContain("Benchmark setup step install (exam copy) failed");
   expect(failed).toContain("no network");
+});
+
+test("a queued benchmark run says what it does, what became of its trials and how it ended", () => {
+  expect(
+    said("bench.run.queued", {
+      name: "Which model",
+      suite: { slug: "core" },
+      configurations: ["a", "b"],
+      tasks: ["one"],
+      trials: 3,
+      kind: "comparison",
+    }),
+  ).toContain(
+    "Benchmark run queued · Which model · core · 2 configurations · 1 task · 3 trials",
+  );
+  const cell = { configuration: "a", task: "one", trial: 2, index: 7 };
+  expect(said("bench.run.trial.started", cell)).toContain(
+    "Benchmark trial a / one #2 started",
+  );
+  expect(
+    said("bench.run.trial.ended", { ...cell, outcome: "pass", costUsd: 0.5 }),
+  ).toContain("Benchmark trial a / one #2: pass · $0.50");
+  expect(
+    said("bench.run.trial.ended", { ...cell, outcome: "not-run", cut: true }),
+  ).toContain("cut, counted as not run");
+  expect(said("bench.run.hurried", {})).toContain("ahead of the tasks");
+  expect(said("bench.run.waiting", { reason: "at its limit" })).toContain(
+    "Benchmark run waits · at its limit",
+  );
+  expect(said("bench.run.cancelled", {})).toContain("no further trial starts");
+  for (const state of ["succeeded", "failed", "cancelled"])
+    expect(said("bench.run.ended", { state })).toContain(
+      `Benchmark run ${state}`,
+    );
 });

@@ -20,6 +20,9 @@ const RunRow = z.object({
   configurations: z.number(),
   tasks: z.number(),
   trials: z.number(),
+  // How a queued run stands; absent for a run of a version that queued none.
+  state: z.string().optional(),
+  reason: z.string().optional(),
   problem: z.string().optional(),
   // Absent where the server is of a version that does not say.
   endedAt: z.string().optional(),

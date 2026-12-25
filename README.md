@@ -234,7 +234,8 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs resolve <task> --note "..."` | Records that a person finished a failed or cancelled task's work by hand. The status does not change. For a person, or a delegate they gave it to (`--as`). |
 | `ofs accept <task>`, `accept --all` | Let a task run under factory files that changed since it started. For a person; for one task also a delegate they gave it to (`--as`). |
 | `ofs evidence <task>` | Writes the task's evidence sheet: one HTML file with every criterion, its status and its proof. |
-| `ofs score <task>`, `ofs bench <suite>` | LLM-judge scorers and benchmarks that compare configurations. |
+| `ofs score <task>` | LLM-judge scorers on finished tasks. |
+| `ofs bench <suite>`, `bench list`, `show`, `now`, `cancel`, `report` | Queues a benchmark that compares configurations; `ofs start` runs it where tasks leave room. For a person. |
 | `ofs bench reviewers` | Plants known bugs in changes and counts how many each reviewer model catches. |
 | `ofs complaints [<group>]` | What agents said slowed them down, similar complaints as one group. Reads only. |
 | `ofs complaints fix <group>`, `dismiss <group>` | Starts one task that fixes a group, or puts it away until a new complaint comes in. For a person. |
@@ -450,7 +451,9 @@ Try it with [`examples/review-factory`](examples/review-factory), and the postin
   commit SHAs, each trial in a repository of its own that holds nothing later. The outcome comes
   from check commands, run on the agent's change in a fresh copy; the judge's opinion is reported
   separately. A configuration the provider refused (an unusable model id, for example) is reported
-  as not run with the reason instead of as failed tasks.
+  as not run with the reason instead of as failed tasks. A person queues a run of at least 20 tasks
+  and 3 trials (or a try-out of one configuration), and `ofs start` runs it side by side in the places
+  real tasks leave free, and goes on with it after a restart.
   [`examples/bench`](examples/bench) is a small reproducible fixture.
 
 Details: [`docs/measure.md`](docs/measure.md). A real comparison of four agent and model

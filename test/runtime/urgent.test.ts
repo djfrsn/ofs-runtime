@@ -132,6 +132,44 @@ const all = (taskId: string, label: string): WorkAsk => ({
   weight: "all",
 });
 
+describe("a run slot, for a trial of a benchmark", () => {
+  const trial = (id: string, extra: Partial<SlotRequest> = {}) =>
+    ask(id, { factoryId: "f-bench", last: true, ...extra });
+
+  it("is left for every task that waits, whichever process asks, and counts under the machine's limit", () => {
+    const { one, two } = machines();
+    const limit = 2;
+    const first = present(
+      one.asker.tryAcquire(trial("trial-1", { limit })),
+      "a slot",
+    );
+    const second = present(
+      one.asker.tryAcquire(trial("trial-2", { limit })),
+      "a slot",
+    );
+    // The two trials hold all there is, so a task waits.
+    expect(two.asker.tryAcquire(ask("t-real", { limit }))).toBeUndefined();
+    first.release();
+    expect(one.asker.tryAcquire(trial("trial-3", { limit }))).toBeUndefined();
+    const real = two.asker.tryAcquire(ask("t-real", { limit }));
+    expect(real).toBeDefined();
+    second.release();
+    expect(one.asker.tryAcquire(trial("trial-3", { limit }))).toBeDefined();
+  });
+
+  it("is taken before a task that waits when a person starts the run now", () => {
+    const { one, two } = machines();
+    const holder = present(one.asker.tryAcquire(ask("t-holder")), "a slot");
+    const real = ask("t-real");
+    const now = ask("trial-1", { factoryId: "f-bench", urgent: true });
+    expect(two.asker.tryAcquire(real)).toBeUndefined();
+    expect(one.asker.tryAcquire(now)).toBeUndefined();
+    holder.release();
+    expect(two.asker.tryAcquire(real)).toBeUndefined();
+    expect(one.asker.tryAcquire(now)).toBeDefined();
+  });
+});
+
 describe("the work pool, for a task that goes first", () => {
   const settings = { units: 2, size: "fixed", weights: "declared" } as const;
   /** Longer than the test's clock jumps, so a jump makes nobody's row stale. */

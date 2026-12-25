@@ -59,7 +59,7 @@ again up to its limit, and then ran the checks on an unchanged worktree. Those t
 nothing about the model and are reported here as not run. The runtime now reports them that way
 itself: a trial that made no tool call, returned no result block and changed nothing, whose
 turns carried the provider's error, is an error of the configuration that did not run, kept out
-of the pass rates, and `ofs bench` exits 1 (see [`measure.md`](measure.md), "A configuration
+of the pass rates, and the run fails (see [`measure.md`](measure.md), "A configuration
 that could not run"). `gpt-5.6-luna` through the same adapter is included instead, so that the
 Codex adapter is represented.
 
@@ -84,7 +84,9 @@ node examples/bench/make-repo.mjs ~/bench/ofs-bench-fixture
 ofs register examples/bench/factory --checkout example/ofs-bench-fixture=$HOME/bench/ofs-bench-fixture
 
 # 2. Run the configurations your agents can serve (model ids differ per account).
-ofs bench agents --factory examples/bench/factory --configuration claude-opus --configuration claude-sonnet
+#    Three tasks are a try-out of one configuration at a time; `ofs start` must be running.
+ofs bench agents --factory examples/bench/factory --configuration claude-opus --trials 1 --wait
+ofs bench agents --factory examples/bench/factory --configuration claude-sonnet --trials 1 --wait
 ```
 
 For the local model, start an OpenAI-compatible server on port 8000 and point OpenCode at
@@ -99,7 +101,7 @@ adapters:
       OPENCODE_CONFIG: /absolute/path/to/ofs-runtime/examples/bench/opencode.splash.json
 ```
 
-Then `ofs bench agents --factory examples/bench/factory --configuration qwen-local-opencode`.
+Then `ofs bench agents --factory examples/bench/factory --configuration qwen-local-opencode --trials 1 --wait`.
 Change the model name in both the JSON file and the suite to the one your server serves.
 
 ## Reviewer cases with an answer key

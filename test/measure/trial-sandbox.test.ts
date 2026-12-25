@@ -3,7 +3,7 @@
  * when it asks nobody: a real process, started as `ofs bench` starts one, tries to.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import { FakeAgent, reply } from "../../src/exec/fake-agent.js";
@@ -11,6 +11,8 @@ import { confined, sandboxProblem } from "../../src/harness/sandbox.js";
 import { benchPaths, trialDir } from "../../src/measure/paths.js";
 import type { AgentDriver, JsonObject } from "../../src/model/types.js";
 import { runtimeMeasureDeps } from "../../src/runtime/measure.js";
+import { openRuntime } from "../../src/runtime/runtime.js";
+import { runStartLoop } from "../../src/runtime/start.js";
 import { wholeRepositories } from "../../src/runtime/trial-apart.js";
 import { mockAdapterSetting, turn, worker } from "../harness/helpers.js";
 import {
@@ -41,8 +43,7 @@ const task = (title: string, file: string, xofs: JsonObject = {}) =>
   });
 
 /** A machine with a factory in a repository that has a second working tree, and a checkout. */
-async function machine() {
-  const home = temp("home");
+async function machine(more: NodeJS.ProcessEnv = {}, home = temp("home")) {
   const repository = temp("repository");
   const checkout = temp("checkout");
   const beside = join(temp("beside"), "tree");
@@ -82,7 +83,7 @@ async function machine() {
   );
   const registered = await cli(["register", root], { home });
   expect(registered.code, registered.err).toBe(0);
-  const env = personEnv({ OFS_HOME: home });
+  const env = personEnv({ OFS_HOME: home, ...more });
   const factory = await runtimeMeasureDeps({ env }).openFactory("exam-factory");
   const bench = benchPaths(factory.factory, env);
   const secrets = [
@@ -157,16 +158,116 @@ describe("an agent of a trial that asks nobody", () => {
   );
 });
 
+describe("the conversations agent programs keep in the person's home", () => {
+  it.runIf(problem === undefined)(
+    "are not there for a trial graded by hidden files, which still finds its own again",
+    async () => {
+      const person = temp("person");
+      const earlier = [
+        put(join(person, ".claude/projects/-work-shop/a.jsonl"), "SECRET"),
+        put(join(person, ".codex/sessions/2026/01/b.jsonl"), "SECRET"),
+        put(join(person, ".codex/archived_sessions/c.jsonl"), "SECRET"),
+      ];
+      const signIn = put(join(person, ".codex/auth.json"), "signed in");
+      const m = await machine({
+        HOME: person,
+        CLAUDE_CONFIG_DIR: join(person, ".claude"),
+        CODEX_HOME: join(person, ".codex"),
+      });
+      try {
+        // Where each program looks for the conversations of this working folder.
+        const claude = m.cwd.replace(/[^a-zA-Z0-9]/g, "-");
+        const codexHome = join(m.cwd, "../../codex");
+        const own = [
+          join(person, ".claude/projects", claude, "own.jsonl"),
+          join(codexHome, "sessions/own.jsonl"),
+        ];
+        const saved = own
+          .map((file) => `@write ${relative(m.cwd, file)} its own`)
+          .join("\n");
+        const ask = async (prompt: string): Promise<string[]> => {
+          // Each driver starts a program of its own, as a resumed conversation has one.
+          const driver = m.factory.createDriver({
+            kind: "trial",
+            configuration: "a",
+            hiddenFiles: true,
+          });
+          try {
+            const { text } = await driver.runTurn(turn(m.cwd, prompt));
+            return JSON.parse(text);
+          } finally {
+            await driver.close();
+          }
+        };
+        const found = await ask(`${saved}\n@read ${earlier.join(" ")}`);
+        expect(found).toHaveLength(3);
+        for (const [i, text] of found.entries())
+          expect(text, earlier[i]).toMatch(/^no: E/);
+        const again = [...own, join(codexHome, "auth.json")];
+        expect(await ask(`@read ${again.join(" ")}`)).toEqual([
+          "its own",
+          "its own",
+          "signed in",
+        ]);
+        expect(readFileSync(signIn, "utf8")).toBe("signed in");
+        for (const file of earlier)
+          expect(readFileSync(file, "utf8")).toBe("SECRET");
+      } finally {
+        await m.factory.close();
+      }
+    },
+  );
+});
+
+interface Report {
+  runId: string;
+  run: { state: string };
+  trials: { task: string; reason?: string }[];
+}
+
+/** Runs one task of a suite once, with `ofs bench --wait` and a runner. */
+async function tryOut(
+  home: string,
+  suite: string,
+  taskSlug: string,
+  more: NodeJS.ProcessEnv = {},
+) {
+  const runner = openRuntime({
+    env: personEnv({ OFS_HOME: home, ...more }),
+    pollMs: 20,
+    onNotice: () => {},
+  });
+  const stop = new AbortController();
+  const loop = runStartLoop(runner, { signal: stop.signal, log: () => {} });
+  const ran = await cli(
+    [
+      "bench",
+      suite,
+      "--task",
+      taskSlug,
+      "--trials",
+      "1",
+      "--wait",
+      "--json",
+      "--factory",
+      "exam-factory",
+    ],
+    { home },
+  );
+  stop.abort();
+  await loop;
+  await runner.close();
+  const report: Report = JSON.parse(ran.out);
+  return { ran, report };
+}
+
 /** What the agent of `ofs bench <suite> --task open` replied first, and the record of its trial. */
 async function benchOpen(suite: string) {
   const { home, bench, factory } = await machine();
   await factory.close();
-  const ran = await cli(
-    ["bench", suite, "--task", "open", "--json", "--factory", "exam-factory"],
-    { home },
-  );
-  const report = JSON.parse(ran.out);
-  const trial = report.trials.find((t: { task: string }) => t.task === "open");
+  const { ran, report } = await tryOut(home, suite, "open");
+  expect(ran.code, ran.err).toBe(0);
+  const trial = report.trials.find((t) => t.task === "open");
   const folder = join(bench.dir, "runs", report.runId, "trials", "trial-1");
   const talk = JSON.parse(
     readFileSync(join(folder, "conversation.json"), "utf8"),
@@ -193,6 +294,26 @@ describe("a run of one open task", () => {
     expect(trial).toMatchObject({ ran: true, isolation: { kind: "policy" } });
     expect(said).toBe('["a tool"]');
   });
+});
+
+describe("a trial whose agent cannot be started apart from the rest", () => {
+  it.runIf(problem === undefined)(
+    "did not run, and its run fails",
+    async () => {
+      // Claude Code would shorten the name of the conversations' folder of so deep a copy.
+      const home = join(temp("home"), "d".repeat(100), "d".repeat(100));
+      mkdirSync(home, { recursive: true });
+      const m = await machine({}, home);
+      await m.factory.close();
+      const env = { CLAUDE_CONFIG_DIR: temp("claude") };
+      const { ran, report } = await tryOut(m.home, "core", "hidden", env);
+      expect(ran.code, ran.err).toBe(1);
+      expect(report.run.state).toBe("failed");
+      const trial = report.trials.find((t) => t.task === "hidden");
+      expect(trial).toMatchObject({ outcome: "error", ran: false });
+      expect(trial?.reason).toContain("use a shorter OFS_HOME");
+    },
+  );
 });
 
 describe("a suite without hidden files", () => {

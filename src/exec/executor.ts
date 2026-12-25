@@ -303,11 +303,6 @@ export interface ExecutorOptions {
   factory: EffectiveFactory;
   store: Store;
   driver: AgentDriver;
-  /**
-   * `false`: a turn refused for a usage limit fails like any other. For a benchmark's trial, which
-   * nobody comes back to. Default: the task waits (docs/execution.md).
-   */
-  waitForLimits?: boolean;
   /** Default: a plain folder per task under `$OFS_HOME/factories/<id>/workspaces/`. */
   workspaces?: WorkspaceProvider;
   /** A runner holds a task's lease for this long without a heartbeat. Default 60 s. */
@@ -761,10 +756,7 @@ export class Executor {
     this.options = options;
     this.factory = options.factory;
     this.store = options.store;
-    this.driver =
-      options.waitForLimits === false
-        ? options.driver
-        : new LimitedDriver(options.driver, options.store);
+    this.driver = new LimitedDriver(options.driver, options.store);
     this.workspaces = options.workspaces ?? new DirectoryWorkspaces();
     this.graph = BlueprintIndex.of(options.factory);
     this.checkpoints = checkpointsOf(options.factory);

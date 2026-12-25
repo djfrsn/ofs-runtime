@@ -7,6 +7,7 @@
 import type { ChangeKind } from "../../exec/events/improvement.js";
 import type { ChangeState } from "../../improve/change-state.js";
 import type { AgentTime } from "../../model/agent-time.js";
+import type { BenchRunStatus } from "../../exec/events/benchmark.js";
 import type { WorkerTurns } from "../../numbers/index.js";
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
 import type {
@@ -1509,6 +1510,10 @@ export interface BenchRunRowView {
   configurations: number;
   tasks: number;
   trials: number;
+  /** How a queued run stands; absent for a run of a version that queued none. */
+  state?: BenchRunStatus;
+  /** Why a queued run ended as it did, when its log says. */
+  reason?: string;
   /** Set when the run's report file cannot be read: the run is listed, with the reason. */
   problem?: string;
   endedAt?: string;

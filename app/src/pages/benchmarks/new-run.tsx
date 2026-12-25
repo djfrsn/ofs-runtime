@@ -34,7 +34,7 @@ import {
 import type { SuiteData } from "./reads.ts";
 
 const ABOUT =
-  "Pick the tasks, configurations and trials. A benchmark runs one trial at a time, in clean worktrees, on this machine.";
+  "Pick the tasks, configurations and trials. A benchmark runs in clean worktrees, on this machine.";
 
 /** The most trials of a task under a configuration the form plans. */
 const MOST_TRIALS = 20;
@@ -126,7 +126,7 @@ function Summary(props: {
       >
         <Off
           text="Queue benchmark run"
-          about="nothing of the runtime takes a queued benchmark yet"
+          about="the command below queues the run"
           look="primary"
           size="full"
         />
@@ -135,7 +135,7 @@ function Summary(props: {
         <Stack gap="small">
           <Text
             look="note"
-            text="A run cannot be queued from the page yet. This command runs the plan as it stands, and the run is listed with the suite when it has ended."
+            text="A run cannot be queued from the page yet. This command queues the plan as it stands: a comparison has at least 20 tasks and 3 trials, and a smaller one is refused."
           />
           {estimated.trials === 0 ? (
             <Text look="note" text="Nothing is picked." />

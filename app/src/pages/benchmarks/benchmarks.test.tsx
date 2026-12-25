@@ -71,10 +71,30 @@ test("the runs of the suite are listed, each leading to its result", async () =>
   expect(
     screen.getByRole("link", { name: "b-k3m9qa" }).getAttribute("href"),
   ).toBe(`/${SHOP.id}/benchmarks/checkout/b-k3m9qa`);
-  expect(words()).toContain("A benchmark is run from a terminal");
+  expect(words()).toContain("A benchmark is queued from a terminal");
   expect(words()).toContain(
-    "Succeeded: the run wrote its report. Failed: its report cannot be read.",
+    "Succeeded: the run wrote its report. Failed: a configuration measured nothing, or the report cannot be read.",
   );
+});
+
+test("a run that waits, goes on or was cancelled is not shown as failed", async () => {
+  await open("queued-runs");
+  const rows = rowsOf("Benchmark runs").slice(0, 4);
+  expect(rows).toEqual([
+    expect.stringContaining("Queued"),
+    expect.stringContaining("Running"),
+    expect.stringContaining("Cancelling"),
+    expect.stringContaining("Cancelled"),
+  ]);
+  expect(rows.join("")).not.toContain("Failed");
+});
+
+test("a run that goes on says that its result comes, and is no error", async () => {
+  await open("result-going-on");
+  expect(words()).toContain(
+    "This run is running: its result is written when it ends.",
+  );
+  expect(words()).not.toContain("cannot be shown");
 });
 
 test("the suite is chosen above its tabs, which count what is under them", async () => {

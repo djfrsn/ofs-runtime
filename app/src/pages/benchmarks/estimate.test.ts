@@ -96,12 +96,12 @@ test("the formula counts in the board's words", () => {
 test("the command names only what narrows the suite, and quotes what a shell would split", () => {
   const all = { tasks: 2, configurations: 2 };
   expect(
-    commandOf("shop-1", "smoke", plan(["one", "two"], ["a", "b"]), all),
+    commandOf("shop-1", "smoke", plan(["one", "two"], ["a", "b"], 3), all),
   ).toBe("ofs bench smoke --factory shop-1");
-  expect(commandOf("shop-1", "smoke", plan(["one"], ["a", "b"], 3), all)).toBe(
-    "ofs bench smoke --factory shop-1 --task one --trials 3",
+  expect(commandOf("shop-1", "smoke", plan(["one"], ["a", "b"], 2), all)).toBe(
+    "ofs bench smoke --factory shop-1 --task one --trials 2",
   );
   expect(
-    commandOf("shop-1", "smoke", plan(["one", "two"], ["it's b"]), all),
+    commandOf("shop-1", "smoke", plan(["one", "two"], ["it's b"], 3), all),
   ).toBe("ofs bench smoke --factory shop-1 --configuration 'it'\\''s b'");
 });

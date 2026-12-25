@@ -2,10 +2,10 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
+import { rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { git } from "./trial-git.js";
 import type { TrialPart, TrialWorkspace } from "./trial-workspace.js";
@@ -107,7 +107,7 @@ async function reading<T>(
     await addFiles(part, at);
     return await use(at);
   } finally {
-    rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+    await rm(folder, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 

@@ -35,7 +35,7 @@ const MARKER = "ZEBRA-MARKER-7f3k";
 
 export function writeE2EFactory(
   dir: string,
-  options: { suite?: boolean } = {},
+  options: { suite?: boolean; suiteTasks?: number } = {},
 ): string {
   writeFactory(dir, {
     name: NAME,
@@ -52,14 +52,18 @@ export function writeE2EFactory(
     "---\nname: Quality\nworkers: [implementer]\nlabels:\n  - {value: good, score: 1}\n  - {value: bad, score: 0}\npassingScore: 0.5\nx-improve: true\n---\nIs the change good?\n",
   );
   if (options.suite !== false) {
+    const names = Array.from({ length: options.suiteTasks ?? 1 }, (_, i) =>
+      i === 0 ? "write-file" : `write-file-${i + 1}`,
+    );
     write(
       "benchmarks/core/suite.yaml",
-      "name: Core\nworker: implementer\ntasks: [write-file]\n",
+      `name: Core\nworker: implementer\ntasks: [${names.join(", ")}]\n`,
     );
-    write(
-      "benchmarks/core/tasks/write-file.yaml",
-      `title: Write the file\nprompt: Write change.txt.\nsuccessCriteria: change.txt exists.\nx-ofs:\n  checks:\n    - name: file\n      run: ${JSON.stringify(FILE_EXISTS)}\n`,
-    );
+    for (const name of names)
+      write(
+        `benchmarks/core/tasks/${name}.yaml`,
+        `title: Write the file\nprompt: Write change.txt.\nsuccessCriteria: change.txt exists.\nx-ofs:\n  checks:\n    - name: file\n      run: ${JSON.stringify(FILE_EXISTS)}\n`,
+      );
   }
   return dir;
 }
@@ -107,6 +111,7 @@ export interface Setup {
 interface SetupOptions {
   git?: boolean;
   suite?: boolean;
+  suiteTasks?: number;
 }
 
 /** A setup that is copied and not used itself. */
@@ -168,7 +173,7 @@ async function makeSetup(
   let repo: string | undefined;
   let factory: string;
   if (options.git !== false) {
-    const scenario = `improve-propose/${options.suite !== false}`;
+    const scenario = `improve-propose/${options.suite !== false}/${options.suiteTasks ?? 1}`;
     repo = copyGitFixture(temp("repo"), scenario, (seed) => {
       gitIn(seed, "init", "-q", "-b", "main");
       writeE2EFactory(join(seed, "factory"), options);

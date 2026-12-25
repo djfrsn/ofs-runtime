@@ -9,7 +9,7 @@ import { Command } from "commander";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createBenchReviewersCommand } from "../../src/cli/commands/bench-reviewers.js";
-import { createBenchCommand } from "../../src/cli/commands/bench.js";
+import { benchCommand } from "../../src/cli/commands/bench.js";
 import { FakeAgent, type FakeReply } from "../../src/exec/fake-agent.js";
 import { resolveAdapters } from "../../src/harness/adapters.js";
 import type { TurnRequest } from "../../src/model/types.js";
@@ -119,7 +119,7 @@ async function bench(args: string[], script: (t: TurnRequest) => FakeReply) {
     setExitCode: (c: number) => void (code = c),
     options: {},
   };
-  createBenchCommand().register(program, context);
+  benchCommand.register(program, context);
   const { adapters } = resolveAdapters(undefined);
   createBenchReviewersCommand({
     adapters: () => adapters,

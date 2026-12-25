@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { Command } from "commander";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { resolveAdapters } from "../../src/harness/adapters.js";
-import { createBenchCommand } from "../../src/cli/commands/bench.js";
+import { benchCommand } from "../../src/cli/commands/bench.js";
 import { createBenchReviewersCommand } from "../../src/cli/commands/bench-reviewers.js";
 import { FakeAgent, type FakeReply } from "../../src/exec/fake-agent.js";
 import type { TurnRequest } from "../../src/model/types.js";
@@ -315,7 +315,7 @@ async function run(
     setExitCode: (c: number) => void (code = c),
     options: {},
   };
-  createBenchCommand().register(program, ctx);
+  benchCommand.register(program, ctx);
   const { adapters } = resolveAdapters(undefined);
   createBenchReviewersCommand({
     adapters: () => adapters,

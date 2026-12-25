@@ -21,7 +21,9 @@ import {
 } from "../exec/store.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { taskFinallySteps } from "./finally.js";
+import { BenchRunner } from "./bench-runner.js";
 import { FoundWork } from "./found-work.js";
+import { NO_FOLLOWER, type LogFollower } from "./log-follower.js";
 import type { StopHow } from "./machine.js";
 import { RecentMap } from "./recent-map.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
@@ -267,21 +269,6 @@ async function endWork(
   return true;
 }
 
-/** Something the loop tells how far each factory's log has come, and never waits for. */
-export interface LogFollower {
-  /** How much of its work runs now; the loop is not drained while it is not 0. */
-  readonly busy: number;
-  look(factory: RegisteredFactory, lastSeq: number): void;
-  /** Ends what runs. */
-  end(): Promise<void>;
-}
-
-const NO_FOLLOWER: LogFollower = {
-  busy: 0,
-  look: () => undefined,
-  end: () => Promise.resolve(),
-};
-
 const followerOf = (
   options: StartLoopOptions,
   log: (line: string) => void,
@@ -361,7 +348,7 @@ export async function runStartLoop(
     askedBy: lock.held.stopActor,
     signal: options.signal,
     everyMs: runtime.pollMs,
-    onAsked: (how) => log(askedText(how, inFlight.size)),
+    onAsked: (how) => log(askedText(how, inFlight.size + bench.running)),
   });
 
   /** How long something broken is left alone: the delay, or for good under `--drain`. */
@@ -375,8 +362,11 @@ export async function runStartLoop(
   const polls = new PollScheduler(runtime, log, wakeLoop);
   const work = new FoundWork(runtime, log, wakeLoop, watch.stop);
   const deliveries = followerOf(options, log, wakeLoop);
+  const on = { ...watch, log, wake: wakeLoop, holdMs };
+  const bench = new BenchRunner(runtime, on);
+  const others = [polls, work, deliveries, bench];
   const idle = (pending: number) =>
-    inFlight.size + pending + polls.busy + work.busy + deliveries.busy === 0;
+    others.every(({ busy }) => busy === 0) && inFlight.size + pending === 0;
 
   const launch = (
     entry: RegisteredFactory,
@@ -459,7 +449,9 @@ export async function runStartLoop(
       }
       const { limits } = config;
       const { stop } = watch;
+      bench.first(config);
       const pending = giveSlots(ready, { asker, limits, stop, held, launch });
+      bench.rest(config);
       // After the slots, so that no run waits for it; a task that got none is titled all the same.
       for (const { entry, task } of ready) runtime.writeTitle(entry, task.id);
       // Drained: no run, no task that waits for a slot, and no poll that may queue one.
@@ -473,13 +465,14 @@ export async function runStartLoop(
     }
     // No slot is asked for any more, while the steps that run may take long to end.
     asker.end();
-    const ended = Promise.all([polls.settle(), work.settle()]).then(() =>
+    const settling = [polls, work, bench].map((other) => other.settle());
+    const ended = Promise.all(settling).then(() =>
       Promise.allSettled(inFlight.values()),
     );
     result.quit = await endWork(runtime, ended, watch.quit);
   } finally {
     asker.end();
-    await deliveries.end();
+    await Promise.all([deliveries.end(), bench.end()]);
     watch.end();
     lock.held.release();
   }

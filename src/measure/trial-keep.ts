@@ -1,8 +1,16 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
 import { describeError } from "../harness/errors.js";
 import { trialFolder } from "./paths.js";
 import type { TrialRecord } from "./report.js";
+import { writeAtomic } from "./report-files.js";
 import type { TrialTalk } from "./trial-talk.js";
 
 /**
@@ -77,8 +85,31 @@ export function keepRecord(record: TrialRecord, runDir: string): void {
   }
 }
 
+/** What is looked at before a record is used: that the trial it names had ended. */
+const Ended = z.looseObject({
+  configuration: z.string(),
+  task: z.string(),
+  trial: z.number(),
+  outcome: z.string(),
+  ran: z.boolean(),
+});
+const Kept = z.custom<TrialRecord>((value) => Ended.safeParse(value).success);
+
+/** The record the `index`th trial left when it ended; undefined for one that never did. */
+export function keptRecord(
+  runDir: string,
+  index: number,
+): TrialRecord | undefined {
+  try {
+    const file = join(runDir, trialFolder(index), "trial.json");
+    return Kept.safeParse(JSON.parse(readFileSync(file, "utf8"))).data;
+  } catch {
+    return undefined;
+  }
+}
+
 const writeRecord = (runDir: string, folder: string, record: TrialRecord) =>
-  writeFileSync(join(runDir, folder, "trial.json"), json(record));
+  writeAtomic(join(runDir, folder, "trial.json"), json(record));
 
 const json = (
   value: TrialRecord | (Conversation & { notRun: string | undefined }),

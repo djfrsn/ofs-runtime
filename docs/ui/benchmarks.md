@@ -7,12 +7,13 @@ The page of one factory at `/<factory>/benchmarks/<suite>` (without a suite, the
 the boards `Benchmarks` and `BenchResult`. The head has the suite, chosen from a menu over the
 title, its description, **Edit suite** (off) and **Run**, which leads to
 [the form that plans a run](#planning-a-run) (for a suite the factory's files do not declare it
-shows the command, `ofs bench <suite>`). Three tabs, each with its count: **Runs** lists the runs of the suite that ended:
+shows the command, `ofs bench <suite>`). Three tabs, each with its count: **Runs** lists the runs of the suite:
 name, status, start, tasks, configurations, time and cost; the row is the link. A run is listed
-once its report is written: **Succeeded** means that, **Failed** that the report cannot be read (it
-is listed with every suite, since it names none, and its tasks and configurations are a dash). A run
-that is going on or was cancelled is recorded nowhere, so the board's "Running" and "Cancelled"
-never appear. **Tasks** has each task of the suite, the commit it starts from and how many checks
+from the moment it is queued ([`measure.md`](../measure.md#a-queued-run)): **Queued**, **Running**,
+**Cancelling** or **Cancelled**; **Succeeded** when its report is written; **Failed** when a
+configuration measured nothing, or when the report cannot be read (one of an earlier version is then
+listed with every suite, since it names none, and its tasks and configurations are a dash). The
+address of a run that goes on says how it stands, and `ofs bench show` how far it is. **Tasks** has each task of the suite, the commit it starts from and how many checks
 prove it; **Config** has each configuration with the harness, model and worker it overrides. Each
 tab begins with a line that says where what it lists comes from.
 
@@ -58,18 +59,16 @@ page's own read and `GET /api/bench-estimate?factory=<id>&suite=<slug>`, and sen
   bound with how many pairs it leaves out; a time is given only when every pair ran before. Where
   there is nothing to go by it says **No estimate**. The runtime's price list says what a token
   costs, and nothing says how many a trial will use, so no figure is worked out from it.
-- **Queue benchmark run** is off, and under the card is the command that runs the plan as it
-  stands (`ofs bench <suite> --factory <id>`, with `--configuration`, `--task` and `--trials` for
-  what narrows it), to copy. **Cancel** leads back to the suite.
+- **Queue benchmark run** is off, and under the card is the command that queues the plan as it
+  stands (`ofs bench <suite> --factory <id>`, with `--configuration` and `--task` for what narrows
+  it, and `--trials` unless it is 3), to copy. The form lets a plan be smaller than a run may be; the
+  command then refuses it with the reason. **Cancel** leads back to the suite.
 
-Why the page queues nothing: a benchmark runs agents, the control room's server runs no step of a
-task ([`ui.md`](../ui.md#security-model)), and the runner, the one process that could take a
-queued benchmark between tasks, has no queue for one. The board's "Queues behind 1 interactive
-run" and its **Running** rows need that queue and a record of a run that has not ended
-(`456`).
+The page queues nothing yet. The server can (`POST /api/act/bench/start`,
+[`ui.md`](../ui.md#acting-from-the-page)), and the runner has the queue; the form that uses them is
+not built.
 
-Drawn switched off, with "Not built yet": **Run name** (a run is named `b-…` when it starts),
-**Factory commit** (a run reads the factory's files as they are on this machine), **Add
+Drawn switched off, with "Not built yet": **Run name** and **Factory commit** (`ofs bench` takes both, as `--name` and `--branch`), **Add
 configuration** and the board's harness, model and worker of a configuration (a configuration is
 declared in the suite's file), **Add a scorer**, and **Queue benchmark run**.
 
@@ -84,8 +83,8 @@ Where the page differs from its boards:
 - The mark "Highest quality" beside a configuration is not drawn: nothing is recommended.
 - Two heatmaps, not three: a run has its checks and one judge. A third is drawn when a run has
   another scorer, which none has yet.
-- The list of runs has every run, with no pager, and a line under it that says what Succeeded and
-  Failed mean.
+- The list of runs has every run, with no pager, and a line under it that says what Succeeded,
+  Failed and Cancelled mean.
 - The description under a suite's name is 13.5 px, where the board has 14, and "View all" 12 px for 13.
 - The colours of the heatmap's steps run the other way in the dark theme.
 - A trial "timed out" when one of its checks ran into its time limit: the runtime has no time limit
@@ -96,11 +95,11 @@ Both pages write a share as `81%`, money as `$2.40` (a lower bound as `≥ $41.2
 (`app/src/kit/board-words.ts`). The Tasks page and the Dashboard write them with the kit's own
 (`kit/format.ts`) and were not changed.
 
-No event says that a benchmark run ended, so the page is read again when a task of the factory
-changes, and on return to the window.
+The events of a benchmark run are in a store of their own, which the page's live stream does not
+follow, so the page is read again when a task of the factory changes, and on return to the window.
 
 `GET /api/measure` has, all optional: per scorer `weekly` (each week with `tasks`) and, with
 `?factory=<id>`, `config`, with the relative name of the scorer's `file` and its `rubric`, the text
 of that file; per verdict `title`; `tasksScored` by week; per run row `endedAt`, `costUsd`,
-`suiteSlug`; per trial `judgePassed` and `timedOut`; and with `?factory=<id>` `suites`, each with
+`suiteSlug`, and for a queued run `state` and `reason`; per trial `judgePassed` and `timedOut`; and with `?factory=<id>` `suites`, each with
 its tasks and its configurations, whose `parts` give each override apart.

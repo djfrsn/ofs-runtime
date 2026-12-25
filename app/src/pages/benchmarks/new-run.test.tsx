@@ -53,7 +53,9 @@ test("the form has the suite's tasks and configurations, all taken, and what ear
   expect(text()).toContain("on this machine~55m");
   expect(text()).toContain("Cost≥ $2.52 local estimate");
   expect(text()).toContain("Formula4 tasks × 3 configs × 1");
-  expect(command()).toBe("ofs bench checkout --factory storefront-00000001");
+  expect(command()).toBe(
+    "ofs bench checkout --factory storefront-00000001 --trials 1",
+  );
   expect(document.title).toContain("New run");
 });
 

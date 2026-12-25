@@ -7,6 +7,9 @@
  * that every process that asks for another task leaves it the slot it could take. While it holds
  * one it has a row in `urgent_slots`, by which the work pool knows its commands
  * (`work-pool.ts`): no command says so of itself.
+ *
+ * A trial of a benchmark goes last: it takes a slot only when no task waits for one it could take.
+ * So a task that waits, in whatever process, has a row too (`waiters`), which trials alone look at.
  */
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
@@ -15,8 +18,11 @@ import type { Store } from "../exec/store.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 
 /** Tables of their own, so a `runtime.db` an older version made needs no change. */
-export const URGENT_TABLES = `
+export const QUEUE_TABLES = `
   CREATE TABLE IF NOT EXISTS urgent_waiters (
+    asker TEXT NOT NULL, factory_id TEXT NOT NULL, task_id TEXT NOT NULL, pid INTEGER NOT NULL,
+    share INTEGER, heartbeat_at INTEGER NOT NULL, PRIMARY KEY (asker, factory_id, task_id));
+  CREATE TABLE IF NOT EXISTS waiters (
     asker TEXT NOT NULL, factory_id TEXT NOT NULL, task_id TEXT NOT NULL, pid INTEGER NOT NULL,
     share INTEGER, heartbeat_at INTEGER NOT NULL, PRIMARY KEY (asker, factory_id, task_id));
   CREATE TABLE IF NOT EXISTS urgent_slots (owner TEXT PRIMARY KEY, task_id TEXT NOT NULL);
@@ -30,6 +36,8 @@ export interface SlotRequest {
   share?: number;
   /** The task goes before every one that is not urgent. */
   urgent?: boolean;
+  /** A benchmark's trial, which leaves a slot for every task that waits. */
+  last?: boolean;
 }
 
 /** Whether the automation that started the task lets it go first, as its `task.created` says. */
@@ -54,33 +62,39 @@ export function slotRequestOf(
     limit: limits.parallelRuns,
     urgent: goesFirst(store, taskId),
   };
-  const share = limits.factories[entry.id] ?? limits.factories[entry.name];
+  const share = shareOf(entry, limits);
   if (share !== undefined) request.share = share;
   return request;
 }
 
-/** An urgent task that waits for a slot, with its factory's share. */
-type UrgentWaiter = Pick<SlotRequest, "factoryId" | "share">;
+/** How many of the machine's slots the factory may have; undefined: all of them. */
+export const shareOf = (
+  entry: RegisteredFactory,
+  limits: MachineConfig["limits"],
+): number | undefined =>
+  limits.factories[entry.id] ?? limits.factories[entry.name];
+
+/** A task that waits for a slot, with its factory's share. */
+type Waiter = Pick<SlotRequest, "factoryId" | "share">;
 
 /**
- * Whether the task of `ask` may take a slot now. `held` names the factory of each slot in use. An
- * ordinary task leaves a slot for each urgent one that waits and could take it: one whose
- * factory's share is used up could not, and holds nobody back.
+ * Whether the task of `ask` may take a slot now. `held` names the factory of each slot in use, and
+ * `waiting` the tasks that go before it. It leaves a slot for each of those that could take it: one
+ * whose factory's share is used up could not, and holds nobody back.
  */
 function mayTakeSlot(
   held: readonly string[],
-  waiting: readonly UrgentWaiter[],
+  waiting: readonly Waiter[],
   ask: SlotRequest,
 ): boolean {
   const usedBy = (factoryId: string): number =>
     held.filter((id) => id === factoryId).length;
   const kept = new Map<string, number>();
-  if (ask.urgent !== true)
-    for (const { factoryId, share } of waiting) {
-      const already = kept.get(factoryId) ?? 0;
-      if (share === undefined || usedBy(factoryId) + already < share)
-        kept.set(factoryId, already + 1);
-    }
+  for (const { factoryId, share } of waiting) {
+    const already = kept.get(factoryId) ?? 0;
+    if (share === undefined || usedBy(factoryId) + already < share)
+      kept.set(factoryId, already + 1);
+  }
   const all = [...kept.values()].reduce((sum, n) => sum + n, 0);
   if (held.length + all >= ask.limit) return false;
   const own = usedBy(ask.factoryId) + (kept.get(ask.factoryId) ?? 0);
@@ -134,15 +148,17 @@ function liveSlots(
   return live;
 }
 
-/** The urgent tasks that wait, each once; the rows of a process that is gone or silent go. */
-function urgentWaiters(
+/** Who waits: the urgent tasks, or the others. */
+type Queue = "urgent_waiters" | "waiters";
+
+/** The tasks of a queue, each once; the rows of a process that is gone or silent go. */
+function waitersIn(
   db: DatabaseSync,
+  queue: Queue,
   stale: Stale,
-): Map<string, UrgentWaiter> {
-  const out = new Map<string, UrgentWaiter>();
-  const rows = waiterRows.parse(
-    db.prepare("SELECT * FROM urgent_waiters").all(),
-  );
+): [string, Waiter][] {
+  const out = new Map<string, Waiter>();
+  const rows = waiterRows.parse(db.prepare(`SELECT * FROM ${queue}`).all());
   for (const row of rows) {
     const factoryId = row.factory_id;
     const taskId = row.task_id;
@@ -150,11 +166,23 @@ function urgentWaiters(
       leaveQueue(db, row.asker, { factoryId, taskId });
       continue;
     }
-    const waiter: UrgentWaiter = { factoryId };
+    const waiter: Waiter = { factoryId };
     if (row.share !== null) waiter.share = row.share;
     out.set(`${factoryId}/${taskId}`, waiter);
   }
-  return out;
+  return [...out];
+}
+
+/** The tasks that wait and go before the one of `request`. */
+function goingBefore(
+  db: DatabaseSync,
+  request: SlotRequest,
+  stale: Stale,
+): Map<string, Waiter> {
+  if (request.urgent === true) return new Map();
+  const urgent = waitersIn(db, "urgent_waiters", stale);
+  if (request.last !== true) return new Map(urgent);
+  return new Map([...waitersIn(db, "waiters", stale), ...urgent]);
 }
 
 /** One ask for a slot: `owner` names the slot if it is given, `asker` who waits if it is not. */
@@ -167,14 +195,15 @@ interface SlotAsk {
 }
 
 /**
- * Takes a slot when the task may have one and says whether it did. An urgent task that may not is
- * written down as waiting, with this ask as its heartbeat. Inside a transaction.
+ * Takes a slot when the task may have one and says whether it did. A task that may not is written
+ * down as waiting, with this ask as its heartbeat; a trial is not, since nobody leaves it one.
+ * Inside a transaction.
  */
 export function takeSlot(db: DatabaseSync, ask: SlotAsk): boolean {
   const { request, asker, now } = ask;
   const { factoryId, taskId } = request;
   const held = liveSlots(db, ask.stale);
-  const waiting = urgentWaiters(db, ask.stale);
+  const waiting = goingBefore(db, request, ask.stale);
   // One that another process runs by now keeps no slot from the others, whoever still asks for it.
   for (const slot of held) waiting.delete(`${slot.factoryId}/${slot.taskId}`);
   const free = mayTakeSlot(
@@ -183,9 +212,10 @@ export function takeSlot(db: DatabaseSync, ask: SlotAsk): boolean {
     request,
   );
   if (!free) {
-    if (request.urgent === true && asker !== undefined)
+    const queue = request.urgent === true ? "urgent_waiters" : "waiters";
+    if (request.last !== true && asker !== undefined)
       db.prepare(
-        "REPLACE INTO urgent_waiters (asker, factory_id, task_id, pid, share, heartbeat_at) VALUES (?, ?, ?, ?, ?, ?)",
+        `REPLACE INTO ${queue} (asker, factory_id, task_id, pid, share, heartbeat_at) VALUES (?, ?, ?, ?, ?, ?)`,
       ).run(asker, factoryId, taskId, process.pid, request.share ?? null, now);
     return false;
   }
@@ -207,9 +237,10 @@ export function leaveQueue(
   asker: string,
   { factoryId, taskId }: Pick<SlotRequest, "factoryId" | "taskId">,
 ): void {
-  db.prepare(
-    "DELETE FROM urgent_waiters WHERE asker = ? AND factory_id = ? AND task_id = ?",
-  ).run(asker, factoryId, taskId);
+  for (const queue of ["urgent_waiters", "waiters"] satisfies Queue[])
+    db.prepare(
+      `DELETE FROM ${queue} WHERE asker = ? AND factory_id = ? AND task_id = ?`,
+    ).run(asker, factoryId, taskId);
 }
 
 /** The slot `owner` is given back. Inside a transaction. */
@@ -301,8 +332,7 @@ export class SlotAsker {
     for (const [key, { request }] of this.waits) {
       if (keys.has(key)) continue;
       this.waits.delete(key);
-      if (request.urgent === true)
-        this.machine.leaveSlotQueue(this.id, request);
+      if (request.last !== true) this.machine.leaveSlotQueue(this.id, request);
     }
   }
 

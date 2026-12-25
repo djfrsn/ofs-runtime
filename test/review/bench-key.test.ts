@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Command } from "commander";
 import { describe, expect, it } from "vitest";
-import { createBenchCommand } from "../../src/cli/commands/bench.js";
+import { benchCommand } from "../../src/cli/commands/bench.js";
 import { createBenchReviewersCommand } from "../../src/cli/commands/bench-reviewers.js";
 import { FakeAgent } from "../../src/exec/fake-agent.js";
 import { resolveAdapters } from "../../src/harness/adapters.js";
@@ -159,7 +159,7 @@ async function command(...args: string[]) {
     setExitCode: (c: number) => void (code = c),
     options: {},
   };
-  createBenchCommand().register(program, context);
+  benchCommand.register(program, context);
   const { adapters } = resolveAdapters(undefined);
   createBenchReviewersCommand({
     adapters: () => adapters,

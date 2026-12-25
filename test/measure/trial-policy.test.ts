@@ -72,7 +72,7 @@ it("refuses a trial's agent the exam, the checkouts and what trials kept, and a 
     expect(run(trial, `cat ${exam}`)).toBe("deny");
     expect(run(trial, `git -C ${checkout} log --all`)).toBe("deny");
     expect(run(trial, `git fetch ${checkout}`)).toBe("deny");
-    // What the trial before it kept, and a copy that stayed (`--keep-workspaces`).
+    // What the trial before it kept, and a copy a killed runner left.
     expect(
       read(trial, join(bench.dir, "runs/b-abcd/trials/trial-1/exam.txt")),
     ).toBe("deny");

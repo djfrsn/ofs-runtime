@@ -187,7 +187,7 @@ prices:
 | `adapters` | none | Passed to `resolveAdapters`: override any field of a preset, or add an adapter (a new one must set `command`). |
 | `defaultHarness` | chosen from the environment | Harness type of the `model:` shorthand and of a role this file does not map. Wins over every variable; left out, see [Which agent the runtime uses](#which-agent-the-runtime-uses). |
 | `sources` | `[]` | Component sources (`{ git, ref?, path? }`, or `{ path }` with an absolute path) for the `extends` of every factory on this machine. They are looked in, in this order, after the factory's own `x-ofs.sources`; the first that holds the component is used ([`components.md`](components.md#sources)). |
-| `limits.parallelRuns` | `2` | Machine-wide limit on running tasks (see below). |
+| `limits.parallelRuns` | `2` | Machine-wide limit on running tasks and trials of [benchmark runs](measure.md#a-queued-run) together (see below). |
 | `limits.factories` | `{}` | Per-factory share of that limit, keyed by factory name or id. |
 | `limits.work.units` | one a core | The size of the machine's work pool: the work units that heavy commands of every factory share ([`work-pool.md`](work-pool.md)). A stage's check and a command stage's command take their declared `weight` of it (default 1), and so does any command run with `ofs exec`. A whole number, at least 1. |
 | `limits.work.weights` | `learn` | `learn`: once a command has run three times, it is charged the units it measured (processor time over wall time) when that is more than was declared; `all` and `0` are kept. `declared`: always what the factory or `--weight` says. Windows measures no processor time, so there it is always as declared. |

@@ -67,6 +67,7 @@ const HUMAN_ONLY = [
   "runtime/human.ts",
   "runtime/label.ts",
   "runtime/draft.ts",
+  "runtime/bench-queue.ts",
   "measure/label-write.ts",
   "exec/gates.ts",
   "exec/interventions.ts",
@@ -87,6 +88,9 @@ const RUNS_TASKS = [
 /** Starts a proposing task, or writes a proposal record: the Improve view reads, and nothing else. */
 const WRITES_PROPOSALS = ["improve/record-write.ts", "runtime/improve.ts"];
 
+/** The command that starts the control room. */
+const UI = join(SRC, "cli/commands/ui.ts");
+
 /** The acting folder of the new server, and whether a file is in it. */
 const ACT = join(SRC, "app/server/act");
 /** Whether a file is in it; `sep`, since Windows joins a path with a backslash. */
@@ -97,17 +101,15 @@ describe("import graph of the control room", () => {
     const entries = [
       ...files(join(SRC, "ui/server"), /\.ts$/),
       ...files(join(SRC, "app/server"), /\.ts$/).filter((f) => !inAct(f)),
-      join(SRC, "cli/commands/ui.ts"),
+      UI,
       // The process `ofs start --serve` runs the server in: the server, and nothing of the runner.
       join(SRC, "cli/actions/control-room.ts"),
       join(SRC, "cli/actions/serve.ts"),
     ];
     expect(entries.length).toBeGreaterThanOrEqual(8);
     const reached = reach(entries, { not: inAct });
-    // The command reaches the server of the control room, which it loads only when that is what is asked for.
-    expect(reach([join(SRC, "cli/commands/ui.ts")])).toContain(
-      "app/server/server.ts",
-    );
+    // The command loads the server of the control room only when that is what is asked for.
+    expect(reach([UI])).toContain("app/server/server.ts");
     // The walk follows imports for real: it reaches the read layer and the store.
     expect(reached).toContain("runtime/read.ts");
     expect(reached).toContain("exec/store.ts");
@@ -190,8 +192,13 @@ describe("import graph of the control room", () => {
       "registry/registry: RegistryError",
       "registry/registry: mapCheckout",
       "registry/registry: registerFactory",
+      "runtime/actor: personActor",
       "runtime/api: startTask",
       "runtime/ask-automation: askToRun",
+      // A benchmark run (`act/bench.ts`): written down here, and run by the runner.
+      "runtime/bench-queue: cancelBenchRun",
+      "runtime/bench-queue: hurryBenchRun",
+      "runtime/bench-queue: queueBenchRun",
       "runtime/delegate-accept: acceptFactoryChangeAsDelegate",
       // A delegate's commands for a task, each held to `delegates.<name>.commands`.
       "runtime/delegate-commands: answerNearMatchAsDelegate",

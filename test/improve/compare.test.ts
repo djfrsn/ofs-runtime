@@ -1,26 +1,27 @@
 /**
  * Evals of `ofs improve compare` and `ofs improve diff`, with the scripted fake agent (no model):
- * - compare runs the benchmark on the factory as it is and on the proposed one from any folder,
- *   writes both reports beside the proposal's record and leaves nothing registered;
- * - a registration an earlier compare left behind is removed, one a person made is kept;
+ * - compare queues the benchmark for the factory as it is and the proposed one from any folder, and
+ *   writes both reports beside the proposal's record;
  * - compare is a person's command; diff only reads and prints the change of a branch or a patch;
  * - an id is found across the registered factories, and one in two of them is an error.
  */
-import {
-  cpSync,
-  existsSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { COMPARE_REGISTRATION } from "../../src/cli/actions/improve-compare.js";
+import { describe, expect, it, vi } from "vitest";
 import { proposalFolder } from "../../src/improve/read.js";
 import type { ProposalRecord } from "../../src/improve/records.js";
-import { readConfig } from "../../src/registry/config.js";
+import { readConfig, updateConfig } from "../../src/registry/config.js";
+import { listBenchRuns } from "../../src/runtime/bench-read.js";
+import { openRuntime } from "../../src/runtime/runtime.js";
+import { runStartLoop } from "../../src/runtime/start.js";
 import { BESIDE } from "../helpers/beside.js";
-import { cli, fakeDrivers, personEnv, useTemp } from "../runtime/helpers.js";
+import {
+  cli,
+  closeBeforeRemoval,
+  fakeDrivers,
+  personEnv,
+  useTemp,
+} from "../runtime/helpers.js";
 import {
   NAME,
   setupIn,
@@ -42,7 +43,9 @@ interface Proposed {
 }
 
 /** A factory with an open proposal, and where its record is. */
-async function proposed(options: { git?: boolean } = {}): Promise<Proposed> {
+async function proposed(
+  options: { git?: boolean; suiteTasks?: number } = {},
+): Promise<Proposed> {
   const s = await setupIn(temp, options);
   const record = await writeOldProposal(s);
   const env = personEnv({ OFS_HOME: s.home });
@@ -66,17 +69,44 @@ const compare = (
     env,
   });
 
-const registeredPaths = (p: Proposed) =>
-  readConfig(p.env).factories.map((f) => f.path);
+/** A runner over the proposal's home; `stop` ends it. */
+async function runner(p: Proposed) {
+  await updateConfig(p.env, (config) => {
+    config.limits.parallelRuns = 12;
+  });
+  const runtime = openRuntime({
+    env: p.env,
+    driverFactory: fakeDrivers(WORK).factory,
+    pollMs: 10,
+    onNotice: () => {},
+  });
+  const stop = new AbortController();
+  const ended = runStartLoop(runtime, { signal: stop.signal, log: () => {} });
+  const close = async () => {
+    stop.abort();
+    await ended;
+    await runtime.close();
+  };
+  closeBeforeRemoval(close);
+  return close;
+}
+
+const runsOf = (p: Proposed) => {
+  const [entry] = readConfig(p.env).factories;
+  if (entry === undefined) throw new Error("no factory is registered");
+  return listBenchRuns(entry, p.env);
+};
 
 describe("ofs improve compare", BESIDE, () => {
-  it("runs the benchmark on both factories from any folder, writes both reports beside the record and leaves nothing registered", async () => {
-    const p = await proposed();
-    const before = registeredPaths(p);
+  it("queues the benchmark for the factory as it is and as proposed, from any folder, and writes both reports beside the record", async () => {
+    const p = await proposed({ suiteTasks: 20 });
+    const before = readConfig(p.env).factories;
+    const stop = await runner(p);
     const done = await compare(p);
+    await stop();
     expect(done.code, done.err).toBe(0);
     for (const name of ["bench-current-core.md", "bench-proposed-core.md"])
-      expect(readFileSync(join(p.folder, name), "utf8")).toContain("pass");
+      expect(readFileSync(join(p.folder, name), "utf8")).toContain("60/60");
     expect(done.err).toContain(`core: the factory as it is (${NAME})`);
     expect(done.err).toContain(
       `core: the factory as proposed (${p.record.id})`,
@@ -84,52 +114,47 @@ describe("ofs improve compare", BESIDE, () => {
     expect(done.err).toContain(
       `written: ${join(p.folder, "bench-proposed-core.md")}`,
     );
-    expect(registeredPaths(p)).toEqual(before);
-    expect(existsSync(join(p.folder, COMPARE_REGISTRATION))).toBe(false);
+    expect(runsOf(p).map(({ plan }) => plan.factory)).toEqual([
+      { commit: p.record.git?.commit, branch: p.record.git?.branch },
+      { commit: p.record.git?.base, branch: "main" },
+    ]);
+    expect(readConfig(p.env).factories).toEqual(before);
     // The record itself is as it was: the reports are files beside it.
     expect(readFileSync(join(p.folder, "proposal.json"), "utf8")).toBe(
       p.written,
     );
   });
 
-  it("removes the registration an earlier compare left behind, and only that", async () => {
-    const p = await proposed();
-    const before = registeredPaths(p);
-    const folder = p.record.git?.proposedFactory ?? "";
-    const left = await cli(["register", folder], { home: p.s.home });
-    expect(left.code, left.err).toBe(0);
-    const entry = readConfig(p.env).factories.find(
-      (f) => !before.includes(f.path),
-    );
-    writeFileSync(join(p.folder, COMPARE_REGISTRATION), `${entry?.id ?? ""}\n`);
-    const done = await compare(p);
-    expect(done.code, done.err).toBe(0);
-    expect(registeredPaths(p)).toEqual(before);
-  });
-
-  it("uses a registration a person made and keeps it", async () => {
-    const p = await proposed();
-    const folder = p.record.git?.proposedFactory ?? "";
-    expect((await cli(["register", folder], { home: p.s.home })).code).toBe(0);
-    const theirs = registeredPaths(p);
-    const done = await compare(p);
-    expect(done.code, done.err).toBe(0);
-    expect(registeredPaths(p)).toEqual(theirs);
-    expect(theirs).toHaveLength(2);
-  });
-
   it("does not run the proposed factory when the run on the factory as it is did not complete", async () => {
-    const p = await proposed();
-    const before = registeredPaths(p);
-    rmSync(join(p.s.factory, "benchmarks"), { recursive: true });
-    const done = await compare(p);
+    const p = await proposed({ suiteTasks: 20 });
+    const comparing = compare(p);
+    await vi.waitFor(() => expect(runsOf(p)).toHaveLength(2), {
+      timeout: 20_000,
+    });
+    const current = runsOf(p).at(-1);
+    await cli(["bench", "cancel", current?.runId ?? ""], { home: p.s.home });
+    const done = await comparing;
     expect(done.code).toBe(1);
     expect(done.err).toContain(
-      "core: the factory as it is did not complete, so the proposed one was not run",
+      "the factory as it is did not complete, so the run of the proposed one was cancelled",
     );
     expect(done.err).not.toContain("written:");
-    expect(existsSync(join(p.folder, "bench-proposed-core.md"))).toBe(false);
-    expect(registeredPaths(p)).toEqual(before);
+    expect(runsOf(p).map(({ status }) => status)).toEqual([
+      "cancelled",
+      "cancelled",
+    ]);
+  });
+
+  it("queues neither half when the suite is too small or the factory is in no git repository", async () => {
+    const small = await proposed();
+    const refused = await compare(small);
+    expect(refused.code).toBe(2);
+    expect(refused.err).toContain("at least 20 tasks and 3 trials");
+    expect(runsOf(small)).toEqual([]);
+    const plain = await proposed({ git: false });
+    const outside = await compare(plain);
+    expect(outside.code).toBe(2);
+    expect(outside.err).toContain("is in no git repository");
   });
 
   it("is a person's command, names its suites and says when there is nothing to compare", async () => {

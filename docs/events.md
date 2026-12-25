@@ -659,6 +659,28 @@ Written after a task's run, into that task's log (only the judge turns of
 Scripted gate answers of benchmark trials are ordinary `gate.answered` events with
 `by: benchmark-script` and `channel: benchmark`.
 
+### Benchmark runs
+
+Module: [`benchmark.ts`](../src/exec/events/benchmark.ts).
+
+The log of a [queued benchmark run](measure.md#a-queued-run), in the factory's benchmark store under
+the run's id (`b-…`) in place of a task's. There is no state row: every reader folds these events
+(`src/measure/bench-run.ts`). Each trial is also a task of that store, with a log of its own.
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `bench.run.queued` | `name`, `suite` (`{ slug, name, version }`, the version a sha256 of its manifest), `factory` (`{ commit, branch? }`), `configurations`, `tasks`, `trials`, `kind` (`comparison` or `try-out`) | a person queued the run: the plan it follows |
+| `bench.run.hurried` | none but `actor` | a person put its trials ahead of the tasks that wait |
+| `bench.run.cancelled` | none but `actor` | a person cancelled it: no further trial starts |
+| `bench.run.trial.started` | `configuration`, `task`, `trial`, `index` (names its files; never used twice) | the runner starts a trial |
+| `bench.run.trial.ended` | the same, `outcome`, `ran`, `cut?` (it was stopped before its end and is run again), `reason?`, `durationMs?`, `costUsd?` | a trial ended |
+| `bench.run.waiting` | `reason`, `agent?` and `configuration?` (the agent at its usage limit, and the configuration whose trial tries again) | the run cannot go on now, and tries again by itself |
+| `bench.run.ended` | `state` (`succeeded`, `failed` or `cancelled`), `reason?` | the run is over. Its report is written, except for a run cancelled before its first trial and for a cancelled one whose factory cannot be read any more |
+
+| Type | Whose [`actor`](#who-caused-an-event) |
+| --- | --- |
+| `bench.run.queued`, `bench.run.hurried`, `bench.run.cancelled` | the person, at a terminal or in the control room |
+
 ### Proof
 
 Module: [`proof.ts`](../src/exec/events/proof.ts).

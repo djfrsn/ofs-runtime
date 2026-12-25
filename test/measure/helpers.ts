@@ -224,16 +224,11 @@ const ReportJson = z.object({
   ),
 });
 
-/** A benchmark report printed or written as JSON. */
-export function parseReportJson(text: string): z.infer<typeof ReportJson> {
-  return ReportJson.parse(JSON.parse(text));
-}
-
 /** The summary rows of a written `report.json`. */
 export function readReportSummary(
   file: string,
 ): z.infer<typeof ReportJson>["summary"] {
-  return parseReportJson(readFileSync(file, "utf8")).summary;
+  return ReportJson.parse(JSON.parse(readFileSync(file, "utf8"))).summary;
 }
 
 /** The value, or a failed test when it is missing. */
