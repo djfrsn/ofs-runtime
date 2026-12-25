@@ -193,3 +193,6 @@ A broken guarantee opens one issue with the label `factory`, which starts a task
 factory: the sentence, what was measured, the limit, the seed and the command to run it again
 (`node quality/guarantees.ts ask`). While an issue for that guarantee is open, no other is
 opened. A guarantee that could not be measured opens none; it fails the run, as a broken one does.
+
+The budgets are also measured after each landing, on the machine of this repository's factory
+([`guarantees.md`](guarantees.md#this-repositorys-own-factory)).

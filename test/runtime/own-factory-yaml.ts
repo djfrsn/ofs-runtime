@@ -68,6 +68,18 @@ export function ownFactoryStages(): FactoryYamlDocument["blueprint"]["stages"] {
   return readFactoryYaml(join(FACTORY, "factory.yaml")).blueprint.stages;
 }
 
+const Edges = z.array(z.looseObject({ stage: z.string() }));
+
+/** The edges of a stage, as a list also when the file names one stage. */
+export function edgesOf(
+  doc: FactoryYamlDocument,
+  name: string,
+): z.infer<typeof Edges> {
+  const to = doc.blueprint.stages[name]?.to;
+  const one = z.string().safeParse(to);
+  return one.success ? [{ stage: one.data }] : Edges.parse(to);
+}
+
 /** The settings of the whole blueprint (`x-ofs`) in the same file. */
 export function ownFactorySettings(): FactoryYamlDocument["blueprint"]["x-ofs"] {
   return readFactoryYaml(join(FACTORY, "factory.yaml")).blueprint["x-ofs"];
@@ -108,7 +120,7 @@ git("update-ref", "refs/remotes/origin/HEAD", "HEAD");
  * A copy of `factory/` whose checks are stand-in commands and whose setup is empty. Everything else —
  * the stages, the edges, the `deliver` stage and the `ship` gate's `openIf` — is the file as this
  * repository holds it, but for the early checks: they are off unless `early` says `wait`, the
- * value the file has, and off is the one line its comment names (`own-factory-early.test.ts`).
+ * value the file has, and off is the two edges its comment names (`own-factory-early.test.ts`).
  */
 export function factoryCopy(
   dir: string,
@@ -158,9 +170,13 @@ export function factoryCopy(
   );
   expect(landing["LAND_CHECK"]).toContain("npm run check");
   landing["LAND_CHECK"] = 'node -e "process.exit(0)"';
-  const implement = present(doc.blueprint.stages["implement"], "implement");
-  expect(implement.to).toBe("early_checks");
-  if (early === "off") implement.to = "review";
+  for (const name of ["implement", "mended"]) {
+    const edges = edgesOf(doc, name);
+    const last = present(edges.at(-1), `the last edge of ${name}`);
+    expect(last.stage).toBe("early_checks");
+    if (early === "off") last.stage = "review";
+    present(doc.blueprint.stages[name], name).to = edges;
+  }
   // The setup installs the repository's dependencies; the copy has none to install.
   const whole = present(doc.blueprint["x-ofs"], "x-ofs of the blueprint");
   expect(whole.setup).toMatchObject([

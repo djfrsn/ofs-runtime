@@ -1178,3 +1178,15 @@ every task was built, tried by hand on this machine, and taken out before it lan
   `ofs exec --weight all`; [guarantees.md](guarantees.md#from-a-factory) says what that does not cover.
 - **What came of it:** `scripts/startup-time.mjs` gave the time of a command that failed as if it had
   run. It fails now.
+
+## Budgets are measured after a landing
+
+Since 2026-12-24 this factory has the automation `after-landing`
+([guarantees.md](guarantees.md#this-repositorys-own-factory)): it measures the four budgets on each
+commit that landed and starts a task for a broken one, beside the daily run on the forge. Its command
+was run by hand against this repository's commits in a scratch home, at load averages of 47 to 60. The
+look at `8b09449d`, just landed on `d5d6dff1`, took 55 seconds: 16 for the install and the build, 38
+for the measure. All four budgets were kept, so it listed nothing. The look after it, with nothing new,
+measured nothing and took under a second. A scratch home has a work pool of its own, so the measure
+was not alone on the machine there. The automation has not yet run on the home of this factory, and
+no task has come from it.
