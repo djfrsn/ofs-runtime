@@ -35,4 +35,13 @@
   --ofs-share-worker-31: 31%;
   --ofs-share-worker-46: 46%;
   --ofs-share-worker-100: 100%;
+  /*
+   * What a column of the workers asks for before a long word in it is cut, of the box the table is
+   * in. All of them fit the box together; the model's asks for less the narrower the box is.
+   */
+  --ofs-most-worker-9: 9cqi;
+  --ofs-most-worker-12: 12cqi;
+  --ofs-most-worker-19: 19cqi;
+  --ofs-most-worker-20: 20cqi;
+  --ofs-most-worker-model: clamp(12cqi, 50cqi - 290px, 26cqi);
 }

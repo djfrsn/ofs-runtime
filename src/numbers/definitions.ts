@@ -2,6 +2,7 @@
 import { CRITERIA_DEFINITIONS } from "./criteria.js";
 import { DECISION_DEFINITIONS } from "./decisions.js";
 import { HAND_DEFINITIONS } from "./hands.js";
+import { WORKER_TURNS_DEFINITIONS } from "./worker-turns.js";
 
 /**
  * One line per number, as `report.ts` and the files beside it compute it. The server sends these with the numbers, so
@@ -14,6 +15,7 @@ export const NUMBER_DEFINITIONS = {
   scope: "One registered factory, or every registered factory together.",
   split:
     "The worker, model or adapter of the task’s last stage turn (a judge’s turn does not count); a task whose log records none is in the group “not recorded”.",
+  ...WORKER_TURNS_DEFINITIONS,
   completed:
     "Tasks whose last terminal event in the range set the status completed.",
   failed: "Tasks whose last terminal event in the range set the status failed.",

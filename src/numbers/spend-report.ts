@@ -124,10 +124,10 @@ export interface SpendOptions {
 
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
-const divided = (sum: number | null, by: number): number | null =>
+export const divided = (sum: number | null, by: number): number | null =>
   sum === null || by === 0 ? null : round(sum / by);
 
-const costOfTurns = (turns: readonly TurnSpend[]): CostSum => {
+export const costOfTurns = (turns: readonly TurnSpend[]): CostSum => {
   const sum = emptyCost();
   for (const turn of turns) addTurnCost(sum, turn.usage);
   return sum;
@@ -195,7 +195,10 @@ const endedIn = (tasks: readonly SpendTask[], range: TimeRange) =>
 export const isMerged = (task: SpendTask) =>
   task.ended?.status === "completed" && task.spend.merged !== undefined;
 
-const turnsIn = (tasks: readonly SpendTask[], range: TimeRange) =>
+export const turnsIn = (
+  tasks: readonly Pick<SpendTask, "spend">[],
+  range: TimeRange,
+) =>
   tasks.flatMap((task) =>
     task.spend.turns
       .filter(({ at }) => inRange(at, range))
@@ -291,7 +294,7 @@ function weeksOf(
 }
 
 /** Sums by a key, most first; a key of `null` stands for turns or tasks that name none. */
-function groupedBy<T, K extends string | null>(
+export function groupedBy<T, K extends string | null>(
   items: readonly T[],
   keyOf: (item: T) => K,
 ): Map<K, T[]> {

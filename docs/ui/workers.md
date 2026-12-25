@@ -6,7 +6,7 @@ A page of the control room ([`ui.md`](../ui.md#the-page)), in
 The workers of one factory at `/<factory>/workers`, and one worker at
 `/<factory>/workers/<worker id>`, built to the owner's boards. Both only read. They ask what the
 Blueprint asks, the factory's map (`GET /api/factory/<id>`), and with it the numbers of thirty days
-split by worker (`GET /api/numbers?factory=&range=30d&split=worker`) and the factory's tasks
+split by worker, for each worker's own turns (`GET /api/numbers?factory=&range=30d&split=worker`) and the factory's tasks
 (`GET /api/tasks?factory=`). A worker's file comes from the file route
 ([Factory definition](definition.md#the-file-route)). No read was added to a store, and none is
 made per task.
@@ -20,17 +20,19 @@ each worker of the map, in the map's order:
 - **Worker**: a tile, the name as the link to its page, its description under it, and the mark
   **Custom** on a worker of this factory that extends a shared one.
 - **Model** and **Harness** (the adapter), as the factory's files name them, each after its
-  [mark](#marks).
+  [mark](#marks). The model's column grows with the longest name, as far as the table has the room; a
+  name that is still cut is whole in its title.
 - **Stages**: the stages of the blueprint it is the worker of, each in the stage's own colour and
   icon and each a link to that stage on the Blueprint; two are shown and the rest counted. A
   worker that drives the task says "Whole task"; one on no stage says so.
-- **Tasks (30d)** and **Cost / task**: the count of the tasks whose last stage turn ran on it and
-  that ended in the 30 days, however they ended, and the median cost of the completed ones that
-  reported a cost, from the numbers. The two are not of the same tasks, so the cost says what it
-  is of in its title: "Median, 38 of 41 tasks in 30 days"; where some turns of those tasks
-  reported no cost it is a lower bound and is written `≥ $0.42`; where none of the tasks was
-  completed with a cost it says "No data", and why. A worker no task ran on has "No data" in
-  both.
+- **Tasks (30d)** and **Cost / task**: the tasks the worker took at least one turn in during the 30
+  days, finished or not, and what its own turns in them reported, divided by those tasks. Both are
+  the `workerTurns` of the numbers ([`ui.md`](../ui.md#the-numbers-of-a-range)), not the groups of
+  the split, which put a whole task and all its cost under the worker of the last stage turn. The
+  title of the cost says what it is of: "Its own 311 turns in 165 tasks in 30 days". Where some of
+  the turns reported no cost it is a lower bound and is written `≥ $0.42`; where none did, it is the
+  runtime's estimate, `~$0.37`, or "Not reported" without one. Only a worker with no turn in the 30
+  days has "No data", in both.
 - **Quality**: off. Nothing records a quality per worker.
 
 Under the table two cards tell a stage of the Blueprint from a worker, as on the board.
@@ -55,9 +57,8 @@ Three views, named in the address (`?tab=definition`, `?tab=tasks`):
   the same for every worker; the card says so, since the runtime has no permissions per worker.
   *Shared instructions*: the body of the worker's file, drawn as Markdown with every safeguard
   the task page's Markdown has (text nodes only, links not followed). *Staffed on*: its stages,
-  each a link to the Blueprint. *Scorer results*: the median cost per task from the numbers, in the same words as the list
-  (a lower bound is marked `≥` and said under it; "No data" stands over "None of 6 tasks in 30
-  days was completed with a reported cost", never over "Median");
+  each a link to the Blueprint. *Scorer results*: the cost per task of the worker's own turns, in the same words as the list, with
+  what it is of under it;
   **Quality**, **Defects** and **View scorers** are off. *Recent tasks*: up to six tasks that
   stand at one of its stages, newest change first, each a link to the task.
 - **Definition**: the file as it is written, with line numbers, as on the Factory definition page.

@@ -15,8 +15,9 @@
  * task was sent back, for `facts.ts` and `spend.ts` alike; `agent-time.ts` reads how long a turn
  * took, for the two; `corrections.ts` reads the later corrections of the model a turn ran on;
  * `review-facts.ts` folds the reviews of a task, and `reviews.ts` says how well, how fast and at what
- * cost a factory's reviews work; `headlines.ts` gives three numbers of the last 30 days. A new
- * number goes in one of them, or in a file of its own re-exported here, never in the page.
+ * cost a factory's reviews work; `headlines.ts` gives three numbers of the last 30 days;
+ * `worker-turns.ts` says what each worker's own turns were and cost. A new number goes in one of
+ * them, or in a file of its own re-exported here, never in the page.
  */
 export * from "./facts.js";
 export * from "./cost.js";
@@ -37,6 +38,7 @@ export * from "./stats.js";
 export * from "./visits.js";
 export * from "./spend.js";
 export * from "./spend-report.js";
+export * from "./worker-turns.js";
 export * from "./review-definitions.js";
 export * from "./review-facts.js";
 export * from "./reviews.js";

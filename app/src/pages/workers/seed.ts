@@ -102,6 +102,8 @@ const WORKERS: MapWorkerView[] = [
   worker("planner", ["spec"], {
     description: "Writes the spec of a change",
     reasoningLevel: "high",
+    // As long as a model's name with its version and date is.
+    model: "made-up-large-4-5-20251001",
   }),
   worker("implementer", ["implement", "fix", "tests"], {
     description: "Makes the change and proves it",
@@ -186,37 +188,39 @@ function map(other: Partial<FactoryMapResponse> = {}): FactoryMapResponse {
   };
 }
 
-/** The numbers split by worker, as far as the page reads them. */
-const group = (
-  key: string,
+/** A worker's own turns, as far as the page reads them; what is not said is that none was. */
+const turnsOf = (
+  id: string,
   tasks: number,
-  median: number | null,
-  { costed = median === null ? 0 : tasks, turnsNotReported = 0 } = {},
-) => ({
-  key,
-  tasks,
+  turns: number,
   cost: {
-    median: {
-      value: median,
-      tasks: Array.from({ length: costed }, (_, at) => `t-${key}-${at}`),
-    },
-    // The first of its tasks is the one whose turns reported none.
-    turnsNotReported: {
-      value: turnsNotReported,
-      tasks: turnsNotReported === 0 ? [] : [`t-${key}-0`],
-    },
+    readonly each?: number;
+    readonly estimatedEach?: number;
+    readonly estimated?: number;
+    readonly notReported?: number;
   },
+) => ({
+  worker: id,
+  tasks: Array.from({ length: tasks }, (_, at) => `t-${id}-${at}`),
+  turns,
+  cost: {
+    estimated: cost.estimated ?? 0,
+    notReported: cost.notReported ?? 0,
+  },
+  each: cost.each ?? null,
+  estimatedEach: cost.estimatedEach ?? null,
 });
 
 const NUMBERS = {
-  groups: [
-    group("implementer", 128, 1.1),
-    // Some turns of its tasks reported no cost: the median is a lower bound.
-    group("reviewer", 96, 0.42, { turnsNotReported: 7 }),
-    // Three of its tasks failed: the median is of the others.
-    group("planner", 41, 0.37, { costed: 38 }),
-    // Tasks, and none completed with a cost: there is no median to show.
-    group("triage", 12, null),
+  workerTurns: [
+    turnsOf("foreman", 165, 902, { each: 0.04 }),
+    turnsOf("implementer", 165, 311, { each: 6.1 }),
+    // Some of its turns reported no cost: the figure is a lower bound.
+    turnsOf("reviewer", 154, 240, { each: 0.42, notReported: 7 }),
+    // Its harness reports no cost and the model has a price: there is an estimate only.
+    turnsOf("planner", 41, 41, { estimatedEach: 0.37, estimated: 41 }),
+    // It took turns, and none reported a cost.
+    turnsOf("triage", 12, 13, { notReported: 13 }),
   ],
 };
 
@@ -388,7 +392,7 @@ export const WORKERS_STATES = {
     { at: "workers/reviewer" },
   ),
   "worker-no-cost": state(
-    "A worker none of whose tasks was completed with a cost",
+    "A worker none of whose turns reported a cost",
     map(),
     { at: "workers/triage" },
   ),

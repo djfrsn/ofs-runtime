@@ -33,7 +33,6 @@ import {
   bodyOf,
   costOf,
   drivesTask,
-  groupOf,
   ruleText,
   sessionText,
   staffedBy,
@@ -41,6 +40,7 @@ import {
   stagesOf,
   taskRow,
   tasksAt,
+  turnsOf,
 } from "./words.ts";
 import { type FileState } from "./file.tsx";
 
@@ -178,7 +178,7 @@ export function Overview(props: {
   const { data: numbers } = useQuery(numbersQuery(ask, factory));
   const { data: tasks } = useQuery(tasksQuery(ask, factory));
   const staffed = staffedBy(worker, map);
-  const cost = costOf(groupOf(worker.id, numbers));
+  const cost = costOf(turnsOf(worker.id, numbers));
   const recent = tasksAt(stagesOf(worker), tasks).slice(0, RECENT);
   return (
     <Stack gap="medium">
@@ -231,7 +231,7 @@ export function Overview(props: {
                   {
                     label: "Cost",
                     value: cost.text ?? "No data",
-                    unit: cost.text === undefined ? undefined : "per task",
+                    unit: cost.unit,
                     note: cost.note,
                   },
                   { label: "Defects", note: "" },

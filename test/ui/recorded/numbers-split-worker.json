@@ -1,0 +1,954 @@
+{
+  "split": "worker",
+  "tasks": 4,
+  "total": {
+    "key": "",
+    "tasks": 4,
+    "completed": {
+      "value": 3,
+      "tasks": [
+        "task a",
+        "task b",
+        "task c"
+      ]
+    },
+    "failed": {
+      "value": 1,
+      "tasks": [
+        "task d"
+      ]
+    },
+    "failedResolved": {
+      "value": 0,
+      "tasks": []
+    },
+    "cancelled": {
+      "value": 0,
+      "tasks": []
+    },
+    "cost": {
+      "sum": {
+        "value": 5.55,
+        "tasks": [
+          "task a",
+          "task b",
+          "task c"
+        ]
+      },
+      "median": {
+        "value": 2.45,
+        "tasks": [
+          "task a",
+          "task b",
+          "task c"
+        ]
+      },
+      "estimated": {
+        "value": 0.2,
+        "tasks": [
+          "task c"
+        ]
+      },
+      "turnsEstimated": {
+        "value": 1,
+        "tasks": [
+          "task c"
+        ]
+      },
+      "tasksNotReported": {
+        "value": 0,
+        "tasks": []
+      },
+      "turnsNotReported": {
+        "value": 1,
+        "tasks": [
+          "task b"
+        ]
+      }
+    },
+    "interventions": {
+      "gateAnswers": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "gateAnswersPerson": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "gateAnswersNonInteractive": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "kickbacks": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "retries": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "cancels": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      }
+    },
+    "criteria": {
+      "given": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "inForce": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "changingAnswers": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "added": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "removed": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "changed": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      }
+    },
+    "decisions": {
+      "recorded": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "named": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      }
+    },
+    "hands": {
+      "count": {
+        "value": 0,
+        "tasks": []
+      },
+      "mean": 0
+    },
+    "handKinds": [],
+    "changesOfMind": {
+      "count": {
+        "value": 0,
+        "tasks": []
+      },
+      "mean": 0
+    },
+    "mindKinds": [],
+    "notes": {
+      "count": {
+        "value": 0,
+        "tasks": []
+      },
+      "mean": 0
+    },
+    "workBetweenInterrupts": {
+      "mean": {
+        "value": 4,
+        "tasks": [
+          "task d"
+        ]
+      },
+      "failed": {
+        "value": 1,
+        "tasks": [
+          "task d"
+        ]
+      },
+      "assisted": {
+        "value": 0,
+        "tasks": []
+      }
+    },
+    "clean": {
+      "share": {
+        "value": 0.75,
+        "tasks": [
+          "task a",
+          "task b",
+          "task c"
+        ]
+      },
+      "of": 4
+    },
+    "timeToCompletion": {
+      "median": {
+        "value": 7260000,
+        "tasks": [
+          "task a",
+          "task b",
+          "task c"
+        ]
+      },
+      "p90": {
+        "value": 10860000,
+        "tasks": [
+          "task a",
+          "task b",
+          "task c"
+        ]
+      }
+    },
+    "rework": {
+      "stages": [
+        {
+          "name": "import",
+          "value": 1,
+          "tasks": [
+            "task a"
+          ]
+        }
+      ],
+      "rejectedOutputs": {
+        "value": 0,
+        "tasks": []
+      },
+      "failedChecks": []
+    }
+  },
+  "groups": [
+    {
+      "key": "implementer",
+      "tasks": 2,
+      "completed": {
+        "value": 1,
+        "tasks": [
+          "task a"
+        ]
+      },
+      "failed": {
+        "value": 1,
+        "tasks": [
+          "task d"
+        ]
+      },
+      "failedResolved": {
+        "value": 0,
+        "tasks": []
+      },
+      "cancelled": {
+        "value": 0,
+        "tasks": []
+      },
+      "cost": {
+        "sum": {
+          "value": 2.45,
+          "tasks": [
+            "task a"
+          ]
+        },
+        "median": {
+          "value": 2.45,
+          "tasks": [
+            "task a"
+          ]
+        },
+        "estimated": {
+          "value": null,
+          "tasks": []
+        },
+        "turnsEstimated": {
+          "value": 0,
+          "tasks": []
+        },
+        "tasksNotReported": {
+          "value": 0,
+          "tasks": []
+        },
+        "turnsNotReported": {
+          "value": 0,
+          "tasks": []
+        }
+      },
+      "interventions": {
+        "gateAnswers": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "gateAnswersPerson": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "gateAnswersNonInteractive": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "kickbacks": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "retries": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "cancels": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        }
+      },
+      "criteria": {
+        "given": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "inForce": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "changingAnswers": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "added": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "removed": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "changed": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        }
+      },
+      "decisions": {
+        "recorded": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "named": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        }
+      },
+      "hands": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "handKinds": [],
+      "changesOfMind": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "mindKinds": [],
+      "notes": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "workBetweenInterrupts": {
+        "mean": {
+          "value": 2,
+          "tasks": [
+            "task d"
+          ]
+        },
+        "failed": {
+          "value": 1,
+          "tasks": [
+            "task d"
+          ]
+        },
+        "assisted": {
+          "value": 0,
+          "tasks": []
+        }
+      },
+      "clean": {
+        "share": {
+          "value": 0.5,
+          "tasks": [
+            "task a"
+          ]
+        },
+        "of": 2
+      },
+      "timeToCompletion": {
+        "median": {
+          "value": 10860000,
+          "tasks": [
+            "task a"
+          ]
+        },
+        "p90": {
+          "value": 10860000,
+          "tasks": [
+            "task a"
+          ]
+        }
+      },
+      "rework": {
+        "stages": [
+          {
+            "name": "import",
+            "value": 1,
+            "tasks": [
+              "task a"
+            ]
+          }
+        ],
+        "rejectedOutputs": {
+          "value": 0,
+          "tasks": []
+        },
+        "failedChecks": []
+      }
+    },
+    {
+      "key": "reporter",
+      "tasks": 1,
+      "completed": {
+        "value": 1,
+        "tasks": [
+          "task c"
+        ]
+      },
+      "failed": {
+        "value": 0,
+        "tasks": []
+      },
+      "failedResolved": {
+        "value": 0,
+        "tasks": []
+      },
+      "cancelled": {
+        "value": 0,
+        "tasks": []
+      },
+      "cost": {
+        "sum": {
+          "value": 0.1,
+          "tasks": [
+            "task c"
+          ]
+        },
+        "median": {
+          "value": 0.1,
+          "tasks": [
+            "task c"
+          ]
+        },
+        "estimated": {
+          "value": 0.2,
+          "tasks": [
+            "task c"
+          ]
+        },
+        "turnsEstimated": {
+          "value": 1,
+          "tasks": [
+            "task c"
+          ]
+        },
+        "tasksNotReported": {
+          "value": 0,
+          "tasks": []
+        },
+        "turnsNotReported": {
+          "value": 0,
+          "tasks": []
+        }
+      },
+      "interventions": {
+        "gateAnswers": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "gateAnswersPerson": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "gateAnswersNonInteractive": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "kickbacks": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "retries": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "cancels": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        }
+      },
+      "criteria": {
+        "given": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "inForce": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "changingAnswers": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "added": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "removed": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "changed": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        }
+      },
+      "decisions": {
+        "recorded": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "named": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        }
+      },
+      "hands": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "handKinds": [],
+      "changesOfMind": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "mindKinds": [],
+      "notes": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "workBetweenInterrupts": {
+        "mean": {
+          "value": null,
+          "tasks": []
+        },
+        "failed": {
+          "value": 0,
+          "tasks": []
+        },
+        "assisted": {
+          "value": 0,
+          "tasks": []
+        }
+      },
+      "clean": {
+        "share": {
+          "value": 1,
+          "tasks": [
+            "task c"
+          ]
+        },
+        "of": 1
+      },
+      "timeToCompletion": {
+        "median": {
+          "value": 7260000,
+          "tasks": [
+            "task c"
+          ]
+        },
+        "p90": {
+          "value": 7260000,
+          "tasks": [
+            "task c"
+          ]
+        }
+      },
+      "rework": {
+        "stages": [],
+        "rejectedOutputs": {
+          "value": 0,
+          "tasks": []
+        },
+        "failedChecks": []
+      }
+    },
+    {
+      "key": "reviewer",
+      "tasks": 1,
+      "completed": {
+        "value": 1,
+        "tasks": [
+          "task b"
+        ]
+      },
+      "failed": {
+        "value": 0,
+        "tasks": []
+      },
+      "failedResolved": {
+        "value": 0,
+        "tasks": []
+      },
+      "cancelled": {
+        "value": 0,
+        "tasks": []
+      },
+      "cost": {
+        "sum": {
+          "value": 3,
+          "tasks": [
+            "task b"
+          ]
+        },
+        "median": {
+          "value": 3,
+          "tasks": [
+            "task b"
+          ]
+        },
+        "estimated": {
+          "value": null,
+          "tasks": []
+        },
+        "turnsEstimated": {
+          "value": 0,
+          "tasks": []
+        },
+        "tasksNotReported": {
+          "value": 0,
+          "tasks": []
+        },
+        "turnsNotReported": {
+          "value": 1,
+          "tasks": [
+            "task b"
+          ]
+        }
+      },
+      "interventions": {
+        "gateAnswers": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "gateAnswersPerson": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "gateAnswersNonInteractive": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "kickbacks": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "retries": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "cancels": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        }
+      },
+      "criteria": {
+        "given": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "inForce": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "changingAnswers": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "added": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "removed": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "changed": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        }
+      },
+      "decisions": {
+        "recorded": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        },
+        "named": {
+          "count": {
+            "value": 0,
+            "tasks": []
+          },
+          "mean": 0
+        }
+      },
+      "hands": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "handKinds": [],
+      "changesOfMind": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "mindKinds": [],
+      "notes": {
+        "count": {
+          "value": 0,
+          "tasks": []
+        },
+        "mean": 0
+      },
+      "workBetweenInterrupts": {
+        "mean": {
+          "value": null,
+          "tasks": []
+        },
+        "failed": {
+          "value": 0,
+          "tasks": []
+        },
+        "assisted": {
+          "value": 0,
+          "tasks": []
+        }
+      },
+      "clean": {
+        "share": {
+          "value": 1,
+          "tasks": [
+            "task b"
+          ]
+        },
+        "of": 1
+      },
+      "timeToCompletion": {
+        "median": {
+          "value": 7260000,
+          "tasks": [
+            "task b"
+          ]
+        },
+        "p90": {
+          "value": 7260000,
+          "tasks": [
+            "task b"
+          ]
+        }
+      },
+      "rework": {
+        "stages": [],
+        "rejectedOutputs": {
+          "value": 0,
+          "tasks": []
+        },
+        "failedChecks": []
+      }
+    }
+  ]
+}

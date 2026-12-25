@@ -1,7 +1,8 @@
 /**
  * Per factory, what the spend report needs of every task (its turns, its pull request, its merge),
  * folded from the log and kept up to date by reading only the events appended since the last read.
- * Only the spend route and the headlines of the Dashboard use it, so the other views pay nothing.
+ * Only the spend route, the headlines of the Dashboard and the numbers split by worker use it, so
+ * the other views pay nothing.
  */
 import type { Store } from "../../exec/store.js";
 import {

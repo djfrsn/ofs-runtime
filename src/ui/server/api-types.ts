@@ -5,6 +5,7 @@
  */
 
 import type { AgentTime } from "../../model/agent-time.js";
+import type { WorkerTurns } from "../../numbers/index.js";
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
 import type {
   LooksFinishedView,
@@ -1302,6 +1303,11 @@ export interface NumbersResponse {
   total: NumbersGroupView;
   /** One per split value, most tasks first; empty when the split is `none`. */
   groups: NumbersGroupView[];
+  /**
+   * What each worker's own turns in the range were and cost, most tasks first. Only with the split
+   * `worker`, whose groups say another thing: whole tasks, by the worker of the last stage turn.
+   */
+  workerTurns?: WorkerTurns[];
   /** Permission denials by the class of the request, most first. */
   denials: DenialMeasureView[];
   /**

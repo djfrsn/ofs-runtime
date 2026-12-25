@@ -8,7 +8,7 @@
  *
  *   ?range=today|7d|30d|90d|all   (default 7d)
  *   ?factory=<id>             (default: every registered factory together)
- *   ?split=none|worker|model|adapter   (default none)
+ *   ?split=none|worker|model|adapter   (default none; `worker` adds what each worker's own turns were)
  *   ?worker=<name>            (default: the tasks of every worker)
  *   ?automation=<name>        (default: every task, however it was started)
  */
@@ -24,9 +24,11 @@ import {
   RANGE_KINDS,
   RANGE_LABEL,
   terminalAt,
+  workerTurns,
   type RangeKind,
   type SplitKind,
   type TaskNumbers,
+  type TaskSpend,
 } from "../../../numbers/index.js";
 import type { NumbersResponse } from "../api-types.js";
 import type { UiContext } from "../context.js";
@@ -187,7 +189,27 @@ function scopeOf(ctx: UiContext, factoryId: string | null): TaskNumbers[] {
   return scope;
 }
 
-function numbers(ctx: UiContext, url: URL): NumbersResponse {
+/**
+ * The turns of the scope's tasks, from the index the spend is read from. The first request that
+ * asks for them reads the whole log, with other requests answered in between.
+ */
+async function turnsOfScope(
+  ctx: UiContext,
+  factoryId: string | null,
+  keeps: Narrowed["keeps"],
+): Promise<TaskSpend[]> {
+  const scope: TaskSpend[] = [];
+  for (const entry of ctx.home.factories()) {
+    if (factoryId !== null && entry.id !== factoryId) continue;
+    const { tasks } = await ctx.spendInSlices(entry);
+    const known = ctx.numbers(entry).tasks;
+    for (const task of tasks.values())
+      if (keeps(known.get(task.taskId))) scope.push(task);
+  }
+  return scope;
+}
+
+async function numbers(ctx: UiContext, url: URL): Promise<NumbersResponse> {
   const kind = rangeParam(url);
   const split = splitParam(url);
   const factoryId = factoryParam(ctx, url);
@@ -215,6 +237,11 @@ function numbers(ctx: UiContext, url: URL): NumbersResponse {
     definitions: { ...NUMBER_DEFINITIONS },
     ...said,
   };
+  if (split === "worker")
+    response.workerTurns = workerTurns(
+      await turnsOfScope(ctx, factoryId, keeps),
+      range,
+    );
   const previous = previousOf(tasks, kind, now, ctx.offsetMinutes());
   if (previous !== undefined) response.previous = previous;
   const span = finishedSpan(tasks);

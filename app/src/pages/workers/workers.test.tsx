@@ -12,13 +12,7 @@ import { readAddress } from "../../shell/address.ts";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
 import { FACTORY } from "./seed.ts";
-import {
-  bodyOf,
-  costOf,
-  ruleText,
-  sessionText,
-  workerAddress,
-} from "./words.ts";
+import { bodyOf, ruleText, sessionText, workerAddress } from "./words.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -62,9 +56,9 @@ test("the list: every worker with its model, harness and stages, the numbers of 
     "made-up-small",
     "claude-code",
     "Whole task",
-    "No data",
+    "165",
     "–Quality of foreman: not built yet",
-    "No data",
+    "$0.04",
   ]);
   expect(rows[1]?.[0]).toBe(
     "triageCustomReads a request and says what it needs",
@@ -73,13 +67,13 @@ test("the list: every worker with its model, harness and stages, the numbers of 
     "Triage",
     "12",
     "–Quality of triage: not built yet",
-    "No data",
+    "Not reported",
   ]);
   expect(rows[3]?.slice(3)).toEqual([
     "ImplementFix+1 more: Tests",
-    "128",
+    "165",
     "–Quality of implementer: not built yet",
-    "$1.10",
+    "$6.10",
   ]);
   expect(rows[6]?.[3]).toBe("Not on a stage yet");
   const link = screen.getByRole("link", {
@@ -173,7 +167,7 @@ test("one worker: its set-up, the factory's policy, its instructions as text, wh
   );
   const figures = card("Scorer results");
   expect(figures.textContent).toContain(
-    "Cost$1.10per taskMedian, 128 tasks in 30 days",
+    "Cost$6.10per taskIts own 311 turns in 165 tasks in 30 days",
   );
   expect(figures.querySelectorAll('[aria-disabled="true"]')).toHaveLength(3);
   const recent = within(card("Recent tasks")).getAllByRole("listitem");
@@ -291,33 +285,32 @@ function cost(worker: string) {
   return [cell?.textContent, cell?.getAttribute("title")];
 }
 
-test("the cost of a worker's tasks says one true thing: no median without a cost, a lower bound where turns report none", async () => {
+test("the cost of a worker is of its own turns: a lower bound, an estimate or not reported where turns report none", async () => {
   await open("worker-no-cost");
-  // Twelve tasks ended and none was completed with a cost: no "Median" over "No data".
   const none = card("Scorer results").textContent;
   expect(none).toContain(
-    "CostNo dataNone of 12 tasks in 30 days was completed with a reported cost",
+    "CostNot reportedIts own 13 turns in 12 tasks in 30 days. None reported a cost",
   );
-  expect(none).not.toContain("Median");
+  expect(none).not.toContain("per task");
   cleanup();
   await open("worker-warned");
   expect(card("Scorer results").textContent).toContain(
-    "Cost≥ $0.42per taskMedian, 96 tasks in 30 days. A lower bound: some turns report no cost",
+    "Cost≥ $0.42per taskIts own 240 turns in 154 tasks in 30 days. At least this: 7 turns reported no cost",
   );
   cleanup();
   await open("list");
   expect(cost("triage")).toEqual([
-    "No data",
-    "None of 12 tasks in 30 days was completed with a reported cost",
+    "Not reported",
+    "Its own 13 turns in 12 tasks in 30 days. None reported a cost",
   ]);
   expect(cost("reviewer")).toEqual([
     "≥ $0.42",
-    "Median, 96 tasks in 30 days. A lower bound: some turns report no cost",
+    "Its own 240 turns in 154 tasks in 30 days. At least this: 7 turns reported no cost",
   ]);
-  // The median is of the tasks behind it, and says so where others ended without one.
   expect(cost("planner")).toEqual([
-    "$0.37",
-    "Median, 38 of 41 tasks in 30 days",
+    "~$0.37",
+    "Its own 41 turns in 41 tasks in 30 days. An estimate: none reported a cost",
   ]);
-  expect(costOf(undefined)).toEqual({ note: "No task in 30 days" });
+  // No turn of it in the 30 days: the only one of which there is no data.
+  expect(cost("release-notes")).toEqual(["No data", "No turn in 30 days"]);
 });

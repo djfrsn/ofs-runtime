@@ -14,13 +14,14 @@ import { describe, expect, it } from "vitest";
 import { SHOTS } from "../helpers.js";
 import { servedShell } from "./shell-support.js";
 import { inEachScheme, settled } from "./support.js";
+import { writeWorkersHome } from "./workers-support.js";
 
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
   "utf8",
 );
 
-const { on, factory } = servedShell();
+const { on, factory, served } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [state: string, words: RegExp][] = [
@@ -92,6 +93,16 @@ const boxesOf = (page: Page, selector: string) =>
     })`,
   );
 
+/** Of each model: its words, what is seen of them, and how much of the cell they pass. */
+const models = (page: Page) =>
+  page.evaluate<{ text: string; tip: string; more: number }[]>(
+    `[...document.querySelectorAll('.kit-plain-table td:nth-child(2)')].map((cell) => ({
+      text: cell.innerText,
+      tip: cell.querySelector('[title]').title,
+      more: cell.scrollWidth - cell.clientWidth,
+    }))`,
+  );
+
 describe("the sizes of the boards", () => {
   it("the list at 1440: rows of 48, the tile of 28, a head of 40 over them", async () => {
     await on(stateAt("list"), async (page) => {
@@ -106,6 +117,34 @@ describe("the sizes of the boards", () => {
       expect([tile?.width, tile?.height]).toEqual([28, 28]);
       const chips = await boxesOf(page, ".kit-worker-chip");
       expect(new Set(chips.map(({ height }) => height))).toEqual(new Set([24]));
+    });
+  });
+
+  it("the list at 1440: a model's name is whole, and one that does not fit is whole in its tooltip", async () => {
+    await on(stateAt("list"), async (page) => {
+      await page.setViewportSize({ width: 1440, height: 940 });
+      await page.locator(".kit-plain-table tbody tr").first().waitFor();
+      await settled(page);
+      const shown = await models(page);
+      expect(shown.map(({ text }) => text)).toContain(
+        "made-up-large-4-5-20251001",
+      );
+      expect(shown.map(({ more }) => more)).toEqual(shown.map(() => 0));
+      // The table is no wider than its box for it, and neither a heading nor a number is cut.
+      const wide = await page.evaluate<number[]>(
+        "[...document.querySelectorAll('.kit-plain-box, .kit-plain-table th, .kit-plain-table td[data-end]')].map((e) => e.scrollWidth - e.clientWidth)",
+      );
+      expect(wide.filter((width) => width > 0)).toEqual([]);
+    });
+    await on(stateAt("long-names"), async (page) => {
+      await page.setViewportSize({ width: 1440, height: 940 });
+      await page.locator(".kit-plain-table tbody tr").first().waitFor();
+      await settled(page);
+      const [long, ...others] = await models(page);
+      expect(long?.more).toBeGreaterThan(0);
+      expect(long?.tip).toBe(long?.text);
+      expect(long?.tip).toContain("with-a-name-that-does-not-fit");
+      expect(others.map(({ more }) => more)).toEqual(others.map(() => 0));
     });
   });
 
@@ -188,6 +227,25 @@ describe("one worker by the keyboard", () => {
 });
 
 describe("over the real server and the fixture home", () => {
+  it("counts the tasks each worker took a turn in, and what its own turns cost for each", async () => {
+    const id = await writeWorkersHome(served());
+    await on(`/${id}/workers`, async (page) => {
+      const shown = async (worker: string) => {
+        const cells = page
+          .getByRole("row")
+          .filter({ has: page.getByRole("link", { name: worker }) })
+          .getByRole("cell");
+        return [await cells.nth(4).innerText(), await cells.nth(6).innerText()];
+      };
+      // 7 + 1 + 1 + 3 = 12 over three tasks, 1.80 + 0.20 over two, and 3 × 0.20 over three.
+      await expect.poll(() => shown("implementer")).toEqual(["3", "$4.00"]);
+      expect(await shown("reviewer")).toEqual(["2", "$1.00"]);
+      expect(await shown("reporter")).toEqual(["3", "$0.20"]);
+      // It drives the tasks and no turn of it is recorded.
+      expect(await shown("foreman")).toEqual(["No data", "No data"]);
+    });
+  });
+
   it("lists the factory's workers, opens one, and names its tab in the address; its file is the listing's", async () => {
     await on(`/${factory("storefront")}/workers`, async (page) => {
       const main = page.locator("main");

@@ -1,7 +1,7 @@
 /**
  * What the Workers page reads. The workers are the map's (`/api/factory/<id>`), which the Blueprint
- * reads too: nothing is asked for twice in another form. What each worker did in 30 days is the
- * numbers' split by worker (`/api/numbers`), the tasks are the task list's (`/api/tasks`), and a
+ * reads too: nothing is asked for twice in another form. What each worker did in 30 days is its own
+ * turns, which the numbers split by worker have beside the split (`/api/numbers`), the tasks are the task list's (`/api/tasks`), and a
  * worker's file is the factory's own (`/api/factory/<id>/file`). A schema names only the fields
  * that are used here.
  */
@@ -65,24 +65,24 @@ const FactoryMap = z.object({
   diagnostics: z.array(Diagnostic),
 });
 
-const Measure = z.object({ value: z.number().nullable() });
-
 const Numbers = z.object({
-  groups: z.array(
+  /** The workers with a turn in the range. Not the groups of the split, which are of whole tasks. */
+  workerTurns: z.array(
     z.object({
-      /** The worker's id. */
-      key: z.string(),
-      /** Every task of it that ended in the range, however it ended. */
-      tasks: z.number(),
+      worker: z.string(),
+      /** The tasks it took a turn in, finished or not. */
+      tasks: z.array(z.string()),
+      turns: z.number(),
+      /** Of its own turns alone. */
       cost: z.object({
-        /** Of the completed tasks that reported a cost, which are the tasks behind it. */
-        median: Measure.extend({ tasks: z.array(z.string()) }),
-        /**
-         * Turns of the completed tasks that reported no cost, and the tasks they are of: where one
-         * of those is behind the median, the median is a lower bound.
-         */
-        turnsNotReported: Measure.extend({ tasks: z.array(z.string()) }),
+        /** Turns with a cost the runtime estimated, and with none at all: the sum is without both. */
+        estimated: z.number(),
+        notReported: z.number(),
       }),
+      /** What its turns reported, for each of the tasks; null when none reported a cost. */
+      each: z.number().nullable(),
+      /** What the runtime estimated for turns that reported none, for each of the tasks. */
+      estimatedEach: z.number().nullable(),
     }),
   ),
 });
@@ -155,7 +155,7 @@ export const mapQuery = (ask: Ask, factory: string) =>
     queryFn: () => read(ask, factoryPath(factory), FactoryMap),
   });
 
-/** What each worker did in the last 30 days: a task is its last stage turn's worker's. */
+/** What each worker did in the last 30 days: the tasks it took a turn in, and what its turns cost. */
 export const numbersQuery = (ask: Ask, factory: string) =>
   queryOptions({
     queryKey: ["workers", factory, "numbers"],

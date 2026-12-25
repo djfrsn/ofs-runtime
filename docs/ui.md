@@ -297,6 +297,8 @@ sends them with the numbers:
 
 | Number | Definition |
 | --- | --- |
+| A worker's own turns (`workerTurns`, with the split by worker) | What each worker did itself: the tasks in which a turn of the worker returned in the range, whether or not the task has finished, with the number of those turns and their time (durationMs, tool calls included). A task several workers took turns in counts for each of them. The turns of stages, edges and gates count; a judge’s turn is a scorer’s and does not. It is not the split by worker, which puts a whole task under the worker of its last stage turn. |
+| …what they cost | What the worker’s own turns in the range reported (usage.costUsd), and that sum divided by the tasks it took them in. A turn whose adapter reported no cost is never counted as zero, so the cost is a lower bound where there is one; a cost the runtime estimated is kept beside the sum and never added to it. A turn that was recorded with the whole total of its session counts with its own share. |
 | Completed | Tasks whose last terminal event in the range set the status completed. |
 | Failed | Tasks whose last terminal event in the range set the status failed. |
 | …resolved | Failed tasks in the range that are resolved and were not retried since: a person marked them as finished by hand (ofs resolve), or the runtime found their work in its target branch. They are counted as failed as well: the factory did not finish them. |
@@ -360,8 +362,9 @@ with its links resolved (`workspaceSpellings` in `src/exec/home.ts`), because an
 path either way. Neither view reads the shape of the path instead: a path that merely looks like a
 workspace, in another home, is outside this task's (decision 190).
 
-Every number but the permission denials follows the split; the denials are always of the whole
-range.
+Every number but the permission denials and a worker's own turns follows the split; the denials are
+always of the whole range. A worker's own turns (`src/numbers/worker-turns.ts`) are a list beside the
+groups, `workerTurns`, in the answer to `split=worker` alone. The [Workers](ui/workers.md) page shows them.
 
 ### The complaints of a factory
 

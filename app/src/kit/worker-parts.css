@@ -5,6 +5,7 @@
 .kit-plain-box {
   /* What is only spoken in a cell is placed in the box, so it is cut off with the cell. */
   position: relative;
+  container-type: inline-size;
   overflow-x: auto;
   padding: var(--ofs-pad-worker-table);
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
@@ -20,6 +21,34 @@
   color: var(--ofs-ink-900);
   font: var(--ofs-text-lead);
   table-layout: fixed;
+}
+
+/*
+ * The workers' columns have these shares until a model's name needs more: its column then grows to
+ * the name, as far as the box has the room, and the others give what they can spare.
+ */
+.kit-plain-table[data-widths="workers"] {
+  table-layout: auto;
+}
+
+.kit-plain-table[data-widths="workers"] td {
+  max-width: var(--ofs-most-worker-9);
+}
+
+.kit-plain-table[data-widths="workers"] td:nth-child(1) {
+  max-width: var(--ofs-most-worker-20);
+}
+
+.kit-plain-table[data-widths="workers"] td:nth-child(2) {
+  max-width: var(--ofs-most-worker-model);
+}
+
+.kit-plain-table[data-widths="workers"] td:is(:nth-child(3), :nth-child(7)) {
+  max-width: var(--ofs-most-worker-12);
+}
+
+.kit-plain-table[data-widths="workers"] td:nth-child(4) {
+  max-width: var(--ofs-most-worker-19);
 }
 
 .kit-plain-table[data-widths="workers"] th:nth-child(1) {

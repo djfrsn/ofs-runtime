@@ -34,7 +34,7 @@ import {
   costOf,
   countsOf,
   drivesTask,
-  groupOf,
+  turnsOf,
   workerAddress,
 } from "./words.ts";
 
@@ -82,8 +82,8 @@ function rowOf(
   numbers: NumbersData | undefined,
 ): PlainRow {
   const chips = chipsOf(worker, map);
-  const group = groupOf(worker.id, numbers);
-  const cost = costOf(group);
+  const own = turnsOf(worker.id, numbers);
+  const cost = costOf(own);
   return {
     id: worker.id,
     cells: [
@@ -111,10 +111,10 @@ function rowOf(
       ) : (
         <StageChips key="stages" stages={chips} none="Not on a stage yet" />
       ),
-      group === undefined ? (
+      own === undefined ? (
         <PlainQuiet key="tasks" text="No data" />
       ) : (
-        group.tasks
+        own.tasks.length
       ),
       <PlainOff key="quality" about={`Quality of ${worker.id}`} />,
       cost.text === undefined ? (
