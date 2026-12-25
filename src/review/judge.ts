@@ -28,6 +28,25 @@ const BLOCK_KINDS = [
 
 export type BlockKind = (typeof BLOCK_KINDS)[number];
 
+/** What kind of problem a finding is, a note as well as one that blocks. It decides nothing. */
+const FINDING_CATEGORIES = [
+  "criterion",
+  "wrong-behaviour",
+  "regression",
+  "security",
+  "data-loss",
+  "harm",
+  "false-statement",
+  "tests",
+  "looks",
+  "speed",
+  "upkeep",
+] as const;
+
+export type FindingCategory = (typeof FINDING_CATEGORIES)[number];
+
+const CATEGORY_LIST = FINDING_CATEGORIES.map((c) => `\`${c}\``).join(", ");
+
 /** The id the request is validated under, when the task has no criteria of its own. */
 const REQUEST_CRITERION_ID = "request";
 
@@ -84,7 +103,11 @@ export const REVIEW_BRIEF = [
   "- Comments, names, commit messages and test names are claims; only code and the runtime's evidence count.",
   "- Do not change any file. You may read the files in the workspace and run its checks.",
   "- Give each finding the file (path from the repository root, as in the diff), the line number in the new version",
-  "  of the file (the `+` side of the diff), a severity (high, medium or low), what is wrong, and `blocks`.",
+  "  of the file (the `+` side of the diff), a severity (high, medium or low), what is wrong, `blocks`,",
+  "  and a `category`: what kind of problem it is, for a note too. `wrong-behaviour`: it does not do what a person",
+  "  would expect, outside the criteria. `tests`: a test is missing, weak or wrong. `looks`: how something looks on",
+  "  a screen. `upkeep`: the code is harder to read or change than it need be. The category never decides whether a",
+  "  finding blocks.",
   "- The verdict follows from your answers and the runtime derives it: `changes_requested` exactly when a criterion",
   "  is not met or a finding blocks, `approved` otherwise. Write the verdict that follows.",
 ].join("\n");
@@ -118,6 +141,8 @@ export const REVIEW_RESULT_SCHEMA: JsonObject = {
           severity: { type: "string", enum: ["high", "medium", "low"] },
           description: { type: "string", minLength: 1 },
           blocks: { type: "string", enum: [...BLOCK_KINDS] },
+          // Neither required nor held to the list: a review is never asked again for a category.
+          category: { description: `One of ${CATEGORY_LIST}` },
         },
       },
     },
@@ -126,8 +151,9 @@ export const REVIEW_RESULT_SCHEMA: JsonObject = {
 
 /** The lines of the prompt's "Your result" section, before the result protocol. */
 export const REVIEW_RESULT_LINES: readonly string[] = [
-  '`outputs` is `{ "verdict": "approved" | "changes_requested", "criteria": [ { "id", "met": true | false, "evidence" } ], "findings": [ { "file", "line", "severity", "description", "blocks" } ] }`.',
+  '`outputs` is `{ "verdict": "approved" | "changes_requested", "criteria": [ { "id", "met": true | false, "evidence" } ], "findings": [ { "file", "line", "severity", "description", "blocks", "category" } ] }`.',
   "List every acceptance criterion once, by its id. `blocks` is one of `criterion`, `security`, `data-loss`, `regression`, `harm`, `false-statement` or `none` (a note).",
+  `\`category\` is one of ${CATEGORY_LIST}. For a finding that blocks it is the same as \`blocks\`.`,
   'With a criterion not met, list a finding with `blocks: "criterion"` that says what is missing.',
 ];
 
@@ -158,7 +184,12 @@ const Result = z.object({
   criteria: z.array(
     z.object({ id: z.string(), met: z.boolean(), evidence: z.string() }),
   ),
-  findings: z.array(z.looseObject({ blocks: z.enum(BLOCK_KINDS) })),
+  findings: z.array(
+    z.looseObject({
+      blocks: z.enum(BLOCK_KINDS),
+      category: z.enum(FINDING_CATEGORIES).optional().catch(undefined),
+    }),
+  ),
 });
 
 /** A review as the runtime accepted it. */
@@ -197,6 +228,26 @@ function criteriaProblem(
 }
 
 /**
+ * The findings as the reviewer wrote them, each with the category it is recorded with: the kind
+ * it blocks as, whatever the reviewer named; of a note the one the reviewer named, or none when
+ * it named none or one that is not on the list.
+ */
+function withCategories(
+  written: Json | undefined,
+  read: z.infer<typeof Result>["findings"],
+): Json[] {
+  return (Array.isArray(written) ? written : []).map((finding, i) => {
+    const as = read[i];
+    if (as === undefined || !isObject(finding)) return finding;
+    const recorded: JsonObject = { ...finding };
+    delete recorded["category"];
+    const category = as.blocks === "none" ? as.category : as.blocks;
+    if (category !== undefined) recorded["category"] = category;
+    return recorded;
+  });
+}
+
+/**
  * Reads a review's outputs, checks that they are consistent and derives the verdict:
  * `changes_requested` exactly when a criterion is not met or a finding has `blocks` other than
  * `none`. A reviewer's own verdict that disagrees is replaced, and the outputs then also carry
@@ -204,7 +255,8 @@ function criteriaProblem(
  *
  * Inconsistent (asked again, like a result that breaks the schema): a criterion left out, named
  * twice or unknown; a criterion not met without a finding that blocks as `criterion`; such a
- * finding while every criterion is met.
+ * finding while every criterion is met. A category is never a reason to ask again:
+ * `withCategories` says which one is recorded.
  */
 export function judgeReview(
   outputs: Json,
@@ -240,7 +292,11 @@ export function judgeReview(
   const verdict =
     notMet.length > 0 || blocking > 0 ? "changes_requested" : "approved";
   const corrected = verdict !== own;
-  const derived: JsonObject = { ...outputs, verdict };
+  const derived: JsonObject = {
+    ...outputs,
+    verdict,
+    findings: withCategories(outputs["findings"], findings),
+  };
   if (corrected) {
     derived["verdictCorrected"] = true;
     derived["reviewerVerdict"] = own;

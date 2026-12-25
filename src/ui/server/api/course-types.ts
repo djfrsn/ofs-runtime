@@ -67,6 +67,8 @@ export interface CourseFindingView {
   description: string;
   /** What it blocked as; `none` for a note; absent in a review that does not say. */
   blocks?: string;
+  /** What kind of problem it is; absent in an older review and where a note was given none. */
+  category?: string;
 }
 
 /** What a review stage did in one visit (docs/review.md). */

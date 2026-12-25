@@ -14,6 +14,7 @@ import {
   REVIEW_RESULT_LINES,
   withCriterionIds,
   type BlockKind,
+  type FindingCategory,
 } from "./judge.js";
 import type { RenderedDiff } from "./diff.js";
 import type { RepairDiff } from "./repair.js";
@@ -28,6 +29,8 @@ interface ReviewFinding {
   description: string;
   /** What the finding blocks as; `none` is a note. */
   blocks: BlockKind;
+  /** What kind of problem it is; a note may have none. */
+  category?: FindingCategory;
 }
 
 export interface ReviewResult {

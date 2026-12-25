@@ -26,6 +26,8 @@ const Finding = z.object({
   description: z.string(),
   /** Absent in a review made before findings said it (`judge.ts`): what the finding blocked as, `none` for a note. */
   blocks: z.string().optional(),
+  /** What kind of problem it is; absent in an older review and where a note was given none. */
+  category: z.string().optional().catch(undefined),
 });
 
 const Accepted = z.object({

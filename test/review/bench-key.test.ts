@@ -258,7 +258,7 @@ describe("a case with several planted defects", () => {
       defect("d1", [10, 20]),
       defect("d2", [40, 40], { criterion: 3 }),
     ]);
-    const missing = finding(99, "criterion");
+    const missing = finding(99, "criterion", { category: "criterion" });
     const only = await review(key, [missing], ["AC3"]);
     expect(only.score.defects.map((d) => [d.id, d.caught, d.blocked])).toEqual([
       ["d1", false, false],
@@ -270,6 +270,7 @@ describe("a case with several planted defects", () => {
     // With two criteria not met, the finding has to say which one it is about.
     const named = finding(98, "criterion", {
       description: "AC3: no third rule",
+      category: "criterion",
     });
     const two = await review(key, [missing, named], ["AC1", "AC3"]);
     expect(two.score.defects[1]?.findings).toEqual([named]);
@@ -310,8 +311,8 @@ describe("a clean case", () => {
   ];
 
   it("counts one false alarm and lists the findings, tempting ones under their entry", async () => {
-    const wrong = finding(30, "regression");
-    const lured = finding(6, "data-loss");
+    const wrong = finding(30, "regression", { category: "regression" });
+    const lured = finding(6, "data-loss", { category: "data-loss" });
     const note = finding(31, "none");
     const r = await review(keyOf([], TEMPTING), [wrong, lured, note]);
     expect(r.outcome).toBe("false-alarm");
@@ -420,7 +421,7 @@ describe("a plain-files case without a key", () => {
       costUsd: 0.001,
       costEstimated: false,
     };
-    // Recorded from the bench as it was before `--keys`.
+    // Recorded from the bench as it was before `--keys`, and `category` since findings have one.
     expect(report).toStrictEqual({
       startedAt: "1970-01-01T00:00:00.000Z",
       tolerance: 3,
@@ -465,6 +466,7 @@ describe("a plain-files case without a key", () => {
               severity: "high",
               description: "scripted at 5",
               blocks: "criterion",
+              category: "criterion",
             },
           ],
           turns: 1,

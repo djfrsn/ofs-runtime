@@ -252,6 +252,7 @@ export function reviewFindings(outputs: PayloadFields): CourseFindingView[] {
       description: textOf(fields["description"]) ?? "",
     };
     setIf(finding, "blocks", textOf(fields["blocks"]));
+    setIf(finding, "category", textOf(fields["category"]));
     out.push(finding);
   }
   return out;

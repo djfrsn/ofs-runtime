@@ -205,10 +205,12 @@ worker must have a role. The runtime then:
     "findings": [ { "file": "src/a.js", "line": 12, "severity": "high" | "medium" | "low",
                     "description": "...",
                     "blocks": "criterion" | "security" | "data-loss" | "regression" | "harm"
-                              | "false-statement" | "none" } ] }
+                              | "false-statement" | "none",
+                    "category": "tests" } ] }
   ```
 
-  `line` is a line of the new version of the file. The runtime then checks that the answers are
+  `line` is a line of the new version of the file. `category` says what kind of problem a finding
+  is and may be left out ([The kind of each finding](#the-kind-of-each-finding)). The runtime then checks that the answers are
   consistent and **derives the verdict** from them
   ([What a review decides](#what-a-review-decides)). The stage's edges decide what happens next,
   as for any stage.
@@ -403,6 +405,31 @@ a criterion not met without a finding that blocks as `criterion` (the finding sa
 missing, and is what the implementer and the pull request are shown); a finding that blocks as
 `criterion` while every criterion is answered as met.
 
+### The kind of each finding
+
+The brief asks for a `category` on every finding, a note too: what kind of problem it is, so that a
+reader of the log can say what a reviewer saw and let through.
+
+| Category | What the finding is about |
+| --- | --- |
+| `criterion` | An acceptance criterion that is not met |
+| `wrong-behaviour` | It does not do what a person would expect, outside the criteria |
+| `regression` | Behaviour that worked before the change and no longer does |
+| `security` | A security hole |
+| `data-loss` | Lost or corrupted data |
+| `harm` | A sequence in what the change adds that loses work, or skips a step and does not say so |
+| `false-statement` | A sentence, an event or a count that says something the code does not do |
+| `tests` | A test is missing, weak or wrong |
+| `looks` | How something looks on a screen |
+| `speed` | It is slower than it need be |
+| `upkeep` | The code is harder to read or change than it need be |
+
+**It decides nothing.** Only the answers per criterion and `blocks` make the verdict, and a review
+is never asked again for a category (D-category-1). A finding that blocks is recorded with the
+kind it blocks as, also when the reviewer named another category or none. A note without a
+category, or with one that is not on the list, is kept without one. Reviews made before this field
+existed have none, and are read as they are.
+
 ### Later reviews see the repair
 
 When earlier reviews of the change exist, the thing under review is the **repair**. The brief
@@ -570,7 +597,7 @@ gate?, approve?, problem?}` in its own run
 ([Criteria the factory proposes](#criteria-the-factory-proposes)).
 
 The review itself is the stage's `output.accepted`: `outputs` holds the derived `verdict`, the
-answer per criterion and the findings with what each blocks as, and `verdictCorrected` with
+answer per criterion and the findings with what each blocks as and its category, and `verdictCorrected` with
 `reviewerVerdict` when the reviewer's own verdict was another one.
 
 A factory that delivers can close the pull request's description with the outcome of its own

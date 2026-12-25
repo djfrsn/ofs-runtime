@@ -1257,3 +1257,23 @@ for the measure. All four budgets were kept, so it listed nothing. The look afte
 measured nothing and took under a second. A scratch home has a work pool of its own, so the measure
 was not alone on the machine there. The automation has not yet run on the home of this factory, and
 no task has come from it.
+
+## The kind of each finding: the reviewer judges as before
+
+On 2026-12-25 the brief began to ask for a `category` on each finding
+([review.md](review.md#the-kind-of-each-finding)). `ofs bench reviewers` ran the planted suite once
+with the brief before the change and once with the brief after it, on the same two reviewers:
+
+| Reviewer | Brief | Planted bugs caught | False alarms on 6 clean | Findings with a category | Blocking findings | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `gpt-6.3-astra` | before | 11 of 11 | 0 | 0 of 19 | 14 | 5 |
+| `gpt-6.3-astra` | after | 11 of 11 | 0 | 24 of 24 | 12 | 12 |
+| `claude-sonnet-5-6`, `xhigh` | before | 11 of 11 | 0 | 0 of 40 | 14 | 26 |
+| `claude-sonnet-5-6`, `xhigh` | after | 11 of 11 | 0 | 43 of 43 | 12 | 31 |
+
+**What differs:** every finding now has a category; the bugs caught and the false alarms are the same,
+case by case. Each reviewer listed two blocking findings fewer, all beside a planted bug that it still
+sent back, and more notes; one run does not say whether that is the brief or chance. The runtime sets
+the category of a finding that blocks, so the notes are what shows that the reviewers give one: all 12
+and all 31. Both reviewers catch every bug of this suite, so it would show a large loss of judgement
+and not a small one.
