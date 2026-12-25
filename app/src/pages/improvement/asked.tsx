@@ -24,7 +24,7 @@ import { AskedAnswer } from "./asked-answer.tsx";
 import { AskedHistory } from "./asked-history.tsx";
 import { eventAddress } from "./evidence.tsx";
 import { type AskedData, askedQuery } from "./reads.ts";
-import { evidenceText, kindOf, stateOf, titleOf } from "./words.ts";
+import { evidenceText, kindOf, many, stateOf, titleOf } from "./words.ts";
 
 function Found({ data }: { readonly data: AskedData }) {
   const finding = data.versions.at(-1)?.finding ?? "";
@@ -128,11 +128,17 @@ function ItsTask({ data }: { readonly data: AskedData }) {
 }
 
 function Problems({ data }: { readonly data: AskedData }) {
-  const { cases, factory, versions, proposal } = data;
-  if (cases.length === 0) return null;
+  const { cases, factory, versions, proposal, hiddenSignals } = data;
+  if (cases.length === 0 && hiddenSignals === 0) return null;
   // Only once something was found does a case show it or not.
   const found = versions.length > 0;
-  const more = (proposal.evidence?.signals ?? 0) - cases.length;
+  const more = (proposal.evidence?.signals ?? 0) - cases.length - hiddenSignals;
+  const foot = [
+    more > 0 ? `And ${more} more it was not given.` : "",
+    hiddenSignals > 0
+      ? `${many(hiddenSignals, "signal")} hidden: grades of a scorer that is not validated.`
+      : "",
+  ].filter((part) => part !== "");
   return (
     <Section
       title="Tasks with this problem"
@@ -144,13 +150,13 @@ function Problems({ data }: { readonly data: AskedData }) {
           text="What the agent was given. Open one to see it."
         />
       }
-      {...(more > 0 && {
-        foot: <Text look="note" text={`And ${more} more it was not given.`} />,
+      {...(foot.length > 0 && {
+        foot: <Text look="note" text={foot.join(" ")} />,
       })}
     >
       <EntryList
         label="The problems the proposal is made from"
-        empty=""
+        empty={hiddenSignals > 0 ? "None of its signals is shown" : ""}
         entries={cases.map(({ eventId, taskId, title, what, shows }) => ({
           id: eventId,
           title: title ?? `Task ${taskId}`,

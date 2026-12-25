@@ -16,6 +16,7 @@ import type { UiContext } from "../context.js";
 import { readEventBody } from "../event-body.js";
 import { HttpError, intParam } from "../http.js";
 import type { Route } from "../routes.js";
+import { taskVeil } from "../grade-veil.js";
 import { slimEvent } from "../slim.js";
 import { setIf } from "./lenient-fields.js";
 import { findTask } from "./task.js";
@@ -221,8 +222,11 @@ export function callOfEvent(
   return undefined;
 }
 
+type Veil = ReturnType<typeof taskVeil>;
+
 /** The rows from place `from` up to `to`; with `folded`, the calls of a turn are one row. */
 function unitsOf(
+  veil: Veil,
   pieces: readonly Piece[],
   from: number,
   to: number,
@@ -238,7 +242,7 @@ function unitsOf(
     if (first >= last) continue;
     if ("turn" in piece) units.push({ turn: piece.turn.view });
     else if ("row" in piece) {
-      const { seq, type, body } = piece.row;
+      const { seq, type, body } = veil.row(piece.row);
       units.push({
         event: { ...slimEvent(seq, type, body), kind: piece.kind },
       });
@@ -351,11 +355,11 @@ function turnWithin(
 
 function rangeOf(ctx: UiContext, taskId: string, n: string) {
   if (n === "all") {
-    const { store, task } = findTask(ctx, taskId);
-    return { store, task, after: 0, end: undefined };
+    const { entry, store, task } = findTask(ctx, taskId);
+    return { entry, store, task, after: 0, end: undefined };
   }
-  const { store, task, span, end } = findVisit(ctx, taskId, n);
-  return { store, task, after: span.seq - 1, end };
+  const { entry, store, task, span, end } = findVisit(ctx, taskId, n);
+  return { entry, store, task, after: span.seq - 1, end };
 }
 
 function activity(
@@ -364,7 +368,8 @@ function activity(
   n: string,
   url: URL,
 ): VisitActivityResponse {
-  const { store, task, after, end } = rangeOf(ctx, taskId, n);
+  const { entry, store, task, after, end } = rangeOf(ctx, taskId, n);
+  const veil = taskVeil(ctx, { entry, store }, task.id);
   const kinds = kindsOf(url);
   const listed = readPieces(store, task.id, after, end);
   const counts: VisitActivityResponse["counts"] = {
@@ -391,7 +396,7 @@ function activity(
       counts,
       total,
       live,
-      start: unitsOf(pieces, 0, total, false),
+      start: unitsOf(veil, pieces, 0, total, false),
       end: [],
     };
   const middle = countMiddle(pieces, from, to);
@@ -401,14 +406,14 @@ function activity(
     middle.turns -= 1;
   }
   if (url.searchParams.get("middle") === "1")
-    middle.units = unitsOf(pieces, from, to, true);
+    middle.units = unitsOf(veil, pieces, from, to, true);
   const answer: VisitActivityResponse = {
     counts,
     total,
     live,
-    start: unitsOf(pieces, 0, from, false),
+    start: unitsOf(veil, pieces, 0, from, false),
     middle,
-    end: unitsOf(pieces, to, total, false),
+    end: unitsOf(veil, pieces, to, total, false),
   };
   setIf(answer, "current", current?.view);
   return answer;

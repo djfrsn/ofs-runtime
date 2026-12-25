@@ -5,8 +5,10 @@ import { DRAFT_STATES } from "./draft-seed.ts";
 import {
   LABEL_REFUSED,
   LABELLED,
+  LABELLED_LAST,
   WALK,
   WALK_DONE,
+  WALK_LAST,
   WALK_LONG,
   WALK_NOTHING,
   WALK_TOO_FEW,
@@ -79,16 +81,9 @@ export const BENCH: PageBench = new Map([
     }),
   ],
   [
-    "label-agrees",
-    walkState("The label walk, a judge that agrees", WALK, {
-      act: {
-        status: 200,
-        says: {
-          ...LABELLED,
-          agrees: true,
-          judge: { ...LABELLED.judge, label: "solid", score: 1, passed: true },
-        },
-      },
+    "label-last",
+    walkState("The label walk, its last sample", WALK_LAST, {
+      act: { status: 200, says: LABELLED_LAST },
     }),
   ],
   [

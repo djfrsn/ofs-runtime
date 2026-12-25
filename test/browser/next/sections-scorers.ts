@@ -24,7 +24,7 @@ export const SECTIONS: DrawnSection[] = [
       "One scorer of a server that does not say everything",
       "A scorer the factory does not have",
       "The label walk",
-      "The label walk, a judge that agrees",
+      "The label walk, its last sample",
       "The label walk, a label not answered yet",
       "The label walk, a label the server refuses",
       "The label walk on a control room that only reads",
@@ -55,7 +55,7 @@ export const SECTIONS: DrawnSection[] = [
     once: "A sample and its question",
     states: [
       "A sample and its question",
-      "Answered, and the judge agrees",
+      "Answered, and more to label",
       "Labels with what they mean",
       "Long text",
       "How far: begun",

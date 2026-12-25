@@ -9,7 +9,7 @@ tasks, one trial each.
 - Suite: `examples/bench/factory/benchmarks/agents` (the three fixture tasks, pinned to commit
   SHAs). Each trial ran in a clean git worktree at the task's commit.
 - **Pass or fail comes from code**: each task's check commands (the task's tests plus hidden
-  cases the agent never sees). The LLM judge's verdict is a second opinion, marked unvalidated.
+  cases the agent never sees). The LLM judge gives a second opinion, which no report shows: it is not validated.
 - Date: 2026-12-17, on one Mac. Runs `b-tsqd4t` (first four configurations) and `b-sv4g65`
   (the fifth).
 - Runtime: commit `6d20580` (v0.1.0) plus the suite file.

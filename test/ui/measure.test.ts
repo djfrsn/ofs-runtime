@@ -72,7 +72,7 @@ const handWrittenTrial = (trialNo: number, judge: HandWrittenJudge) => ({
 });
 
 describe("GET /api/measure: the scorers", () => {
-  it("gives one row per scorer of each factory, with its state, its pass rate and its verdicts", async () => {
+  it("gives one row per scorer of each factory, with its counts, and the pass rate and the verdicts of a validated one", async () => {
     const m = await measure();
     expect(m.now).toBe("2026-03-08T15:00:00.000Z");
     expect(m.factories.map((f) => f.name)).toEqual([
@@ -87,47 +87,61 @@ describe("GET /api/measure: the scorers", () => {
     ]);
     const quality = scorerOf(m, "docs-quality");
     expect(quality?.name).toBe("Docs quality");
-    expect(quality?.verdicts).toBe(2);
-    expect(quality?.passed).toBe(2);
-    expect(quality?.passRate).toBe(1);
-    expect(quality?.last).toHaveLength(2);
-    expect(quality?.last[0]?.target).toBe("worker implementer");
-    expect(quality?.last[0]?.label).toBe("solid");
-    expect(quality?.last[0]?.reason).toMatch(/correct/);
-    expect(quality?.last.map((v) => v.taskId).toSorted()).toEqual(
+    expect(quality?.grades).toMatchObject({
+      verdicts: 2,
+      passed: 2,
+      passRate: 1,
+    });
+    expect(quality?.grades?.last).toHaveLength(2);
+    expect(quality?.grades?.last[0]?.target).toBe("worker implementer");
+    expect(quality?.grades?.last[0]?.label).toBe("solid");
+    expect(quality?.grades?.last[0]?.reason).toMatch(/correct/);
+    expect(quality?.grades?.last.map((v) => v.taskId).toSorted()).toEqual(
       [
         fixture.manifest.tasks["proof"],
         fixture.manifest.tasks["proofSecond"],
       ].toSorted(),
     );
     // Newest first.
-    expect((quality?.last[0]?.at ?? "") >= (quality?.last[1]?.at ?? "")).toBe(
-      true,
-    );
+    expect(
+      (quality?.grades?.last[0]?.at ?? "") >=
+        (quality?.grades?.last[1]?.at ?? ""),
+    ).toBe(true);
   });
 
   it("calls a scorer validated only with an agreement record that passes, and says why either way", async () => {
     const m = await measure();
     const quality = scorerOf(m, "docs-quality");
-    expect(quality?.validated).toBe(true);
-    expect(quality?.state).toMatch(/meets the thresholds/);
-    expect(quality?.agreement).toMatchObject({
-      n: 1,
-      agreement: 1,
-      minSamples: 1,
-      minAgreement: 0.5,
+    expect(quality).toMatchObject({
+      validated: true,
+      graded: 2,
+      agreement: {
+        n: 20,
+        failed: { n: 10, agreed: 9 },
+        passed: { n: 10, agreed: 10 },
+      },
     });
-    // Kappa is undefined for one pair: reported as null, never as a zero.
-    expect(quality?.agreement?.kappa).toBeNull();
+    expect(quality?.reason).toBeUndefined();
 
     const clarity = scorerOf(m, "clarity");
-    expect(clarity?.verdicts).toBe(2);
-    expect(clarity?.validated).toBe(false);
+    expect(clarity).toMatchObject({
+      validated: false,
+      graded: 2,
+      labelled: 0,
+      minSamples: 20,
+      cost: { judgeCalls: 2 },
+      reason: expect.stringContaining("no agreement record yet"),
+    });
     expect(clarity?.agreement).toBeUndefined();
-    expect(clarity?.state).toMatch(/no agreement record/);
-    expect(clarity?.state).toContain("ofs score agreement");
+    // What it said is not in the answer, under any name.
+    expect(clarity?.grades).toBeUndefined();
+    expect(JSON.stringify(clarity)).not.toMatch(
+      /"(label|passed|passRate|score)"|"clear"/,
+    );
   });
+});
 
+describe("GET /api/measure: what a file or a log claims of a scorer", () => {
   it("checks the record’s numbers against its thresholds again, whatever the file claims", async () => {
     const file = join(
       fixture.manifest.home,
@@ -140,32 +154,22 @@ describe("GET /api/measure: the scorers", () => {
     const parsed: Json = JSON.parse(readFileSync(file, "utf8"));
     const real = objectOf(parsed, file);
     try {
-      // The same rubric, but no pair behind it — and a file that claims to be validated anyway.
-      writeFileSync(
-        file,
-        JSON.stringify({
-          ...real,
-          n: 0,
-          agreement: null,
-          kappa: null,
-          validated: true,
-        }),
-      );
+      // The same rubric, but no label behind it, and a file that claims to be validated anyway.
+      const none = { n: 0, agreed: 0 };
+      const claim = { n: 0, failed: none, passed: none, validated: true };
+      writeFileSync(file, JSON.stringify({ ...real, ...claim }));
       const quality = scorerOf(await measure(), "docs-quality");
       expect(quality?.validated).toBe(false);
-      expect(quality?.state).toMatch(/does not meet the thresholds/);
-      expect(quality?.agreement).toMatchObject({ n: 0, agreement: null });
-      // A record with no thresholds in it cannot validate anything either.
-      writeFileSync(file, JSON.stringify({ ...real, thresholds: {} }));
-      expect(scorerOf(await measure(), "docs-quality")?.state).toMatch(
-        /names no thresholds/,
-      );
-      // Nor can one that does not say which rubric it was computed under.
+      expect(quality?.reason).toMatch(/10 more labels needed on tasks/);
+      expect(quality?.grades).toBeUndefined();
+      // A record from before the rule, or without the rubric it is on, cannot validate either.
       const { rubricDigest: _digest, ...noRubric } = real;
-      writeFileSync(file, JSON.stringify(noRubric));
-      expect(scorerOf(await measure(), "docs-quality")?.state).toMatch(
-        /record does not say which rubric/,
-      );
+      for (const other of [{ ...real, schemaVersion: 1 }, noRubric]) {
+        writeFileSync(file, JSON.stringify(other));
+        expect(scorerOf(await measure(), "docs-quality")?.reason).toMatch(
+          /from before agreement was counted on the tasks the judge failed/,
+        );
+      }
     } finally {
       writeFileSync(file, JSON.stringify(real));
     }
@@ -173,9 +177,9 @@ describe("GET /api/measure: the scorers", () => {
     expect(scorerOf(await measure(), "docs-quality")?.validated).toBe(true);
   });
 
-  it("a score that does not say which rubric it was made under leaves its scorer unvalidated", async () => {
+  it("a score that does not say which rubric it was made under is not shown, also of a validated scorer", async () => {
     // Appended as another tool might have written it: a verdict with no rubricDigest. The
-    // agreement record can no longer be tied to the scorer's latest score, so it validates nothing.
+    // agreement record cannot be tied to that score: it is counted as graded and not shown.
     const entry = ui.home.factories().find((f) => f.name === "docs-site");
     if (!entry) throw new Error("docs-site");
     const taskId = idOf(fixture.manifest.tasks, "proof");
@@ -209,11 +213,12 @@ describe("GET /api/measure: the scorers", () => {
       writer.close();
     }
     const quality = scorerOf(await measure(), "docs-quality");
-    expect(quality?.verdicts).toBe(3);
-    expect(quality?.validated).toBe(false);
-    expect(quality?.state).toMatch(/latest score does not say which rubric/);
-    // The verdict itself is still shown, and still marked unvalidated like every other.
-    expect(quality?.last[0]?.reason).toBe("No rubric recorded.");
+    expect(quality).toMatchObject({
+      validated: true,
+      graded: 2,
+      grades: { verdicts: 2 },
+    });
+    expect(JSON.stringify(quality)).not.toContain("No rubric recorded.");
   });
 });
 
@@ -247,13 +252,13 @@ describe("GET /api/measure: the benchmark runs", () => {
       outcome: "pass",
       ran: true,
       costUsd: 0.0177,
-      judge: "pass, unvalidated",
+      judge: "graded",
     });
     expect(cell("thrifty", "greeting")).toMatchObject({
       outcome: "fail",
       ran: true,
       costUsd: 0.0061,
-      judge: "fail, unvalidated",
+      judge: "graded",
     });
     // The cell the provider refused did not run, and says why.
     const notRun = cell("fast", "greeting");

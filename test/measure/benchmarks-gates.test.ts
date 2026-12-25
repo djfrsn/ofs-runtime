@@ -23,7 +23,7 @@ describe("benchmarks with gates and stage targets", () => {
       runStatus: "completed",
       gateAnswers: [{ stage: "plan", gate: "approve", answer: "yes" }],
     });
-    expect(scripted.judge).toMatchObject({ label: "fail", passed: false });
+    expect(scripted.judge).toMatchObject({ graded: true });
     const bench = openBenchStore(factory);
     const answered = bench
       .events(defined(scripted.taskId))

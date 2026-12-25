@@ -307,7 +307,8 @@ export async function factoryAutomations(
   out.triggers = triggers.map((t) => triggerView(t, store, polling, now));
   const paths = factoryPaths({ name: entry.name, root: entry.path }, home.env);
   for (const view of out.triggers) {
-    const waits = view.watch && watchWaits({ effective, paths }, view.watch);
+    const waits =
+      view.watch && watchWaits({ effective, paths, store }, view.watch);
     if (waits !== undefined) view.waiting = waits;
   }
   for (const { automation } of polls) {

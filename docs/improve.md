@@ -53,7 +53,7 @@ wrong, or a record a plugin gave ([below](#signals-of-plugins)). No model reads 
 | `permission-denied` | `permission.decided` with `decision: denied` | a command: its class ([below](#keys)); a tool call: `tool <name>, <inside the workspace \| outside the workspace \| no path>` | `target`: the command line, or the tool call's title, whole (it may hold paths) |
 | `task-failed` | `task.failed` | `step` | `reason` |
 | `error` | `error` | `during` | `message` |
-| `judge-failed` | `score.recorded` with `passed: false`, from a scorer with `x-improve: true`, **only when `validated` is true** | the scorer's `slug` | the label and reason |
+| `judge-failed` | `score.recorded` with `passed: false`, from a scorer with `x-improve: true`, **only while its scorer is validated** ([Judges](#judges)) | the scorer's `slug` | the label and reason |
 
 Each signal also has the event's `stage` (for events without one, the stage the task entered
 last; for a kickback or a loop, the stage that sent the work back) and `worker` (for a judge
@@ -138,9 +138,29 @@ still uses it.
 
 A scorer takes part only if its frontmatter declares `x-improve: true`. The open spec has no
 field for this, so it is a key of this runtime outside `x-ofs` (validated: it must be a
-boolean, `x-ofs/invalid-x-improve`). A failing score of an unvalidated scorer is left out; with
-`--include-unvalidated` it is included, in a pattern of its own labelled `[unvalidated judge]`.
-Validation is [measure.md](measure.md#unvalidated-until-validated).
+boolean, `x-ofs/invalid-x-improve`). A failing score counts only while its scorer is validated, for
+the rubric and the judge's model the score was made with
+([measure.md](measure.md#when-a-scorer-is-validated)); that is decided when the report is made, not
+by what the score recorded. Of a scorer that takes part and is not validated the report says why,
+how many tasks it graded, what that cost and how many labels are done.
+
+So the request of a task that proposes, and its `improvement.asked`, are written without a grade of a
+scorer that is not validated. A scorer can lose its trust afterwards. Its grades are then left out
+wherever the proposal is read, and the stored log keeps them:
+
+- its cases and the ids of its events, in `ofs improve list` and `show`, on its page, which says how
+  many are hidden, and in the task's events;
+- the lines of the request that hold a grade, with the ids of the failed tasks, in the task's events and
+  in the prompts of its turns; the same holds for a task that a [loop](#loops-that-start-tasks) started;
+- the lines that `task.from_proposal` carries.
+
+Where a task is shown or listed without its events (`ofs show`, `ofs tasks --json`, the MCP tools, the
+task's page), its request never has such a line, trusted or not: the log has it. An older proposal
+leaves its signals out in the same way.
+
+**Limits.** The name of the proposal's pattern, its counts, and what an agent or a person wrote are
+shown as they were recorded: the outputs of the stage that proposed, in its task's log, still hold the ids
+of the events it named. An agent that was given a grade while it was trusted still reads it.
 
 **Warp's `selfImprovement`.** Warp's own scorer files can carry a `selfImprovement` key. It is
 not in the open spec, so this runtime's validation keeps refusing it
@@ -171,7 +191,7 @@ x-ofs:
 `worker` and `maxTurns`, which older factories have there, do nothing any more: the stage that proposes
 names its worker and its limits. `ofs validate` warns (`x-ofs/unused-improve-setting`).
 
-**Roll-ups.** For each kind and stage (judges: validated and unvalidated apart) with more than one
+**Roll-ups.** For each kind and stage with more than one
 pattern, when all of them together reach the thresholds, the report adds one more candidate
 that holds them all: its key is the kind, the stage and `rollup: true` (so its id is stable),
 its label ends `[roll-up of N patterns]`, and it lists its members' ids and the largest five
@@ -186,7 +206,6 @@ signal used through a roll-up is used for its member pattern too, and the other 
   task is part of the key).
 - `--since <time>`: only signals at or after an ISO date or time (`2026-12-01`,
   `2026-12-01T09:00Z`) or a duration back from now (`90m`, `12h`, `7d`, `2w`).
-- `--include-unvalidated`: see [Judges](#judges).
 - `--json`: the report as JSON.
 
 A signal is not counted again once its proposal was rejected, found nothing in common, was marked done, or
@@ -437,9 +456,9 @@ grouped as in the report, without roll-ups: the same kind, stage, worker and det
 cannot be watched, and `judge-failed` counts what it counts in the report.
 
 **`grades`** counts the tasks the scorer failed: one for each task whose last verdict on a target, under
-the rubric the scorer has now, is a failure. With `at` only the verdicts on that stage count, and the
-scorer must grade it. It counts only while the scorer is
-[validated](measure.md#unvalidated-until-validated); until then the poll finds nothing and
+the rubric the scorer has now and by a model its agreement record has, is a failure. With `at` only the
+verdicts on that stage count, and the scorer must grade it. It counts only while the scorer is
+[validated](measure.md#when-a-scorer-is-validated); until then the poll finds nothing and
 `ofs triggers` says `starts nothing: the scorer <name> is not validated: <why>`. A task counted once
 for a task of the loop is not counted again, also when it is judged again.
 
@@ -569,7 +588,7 @@ what was found, the request, the problems, the history and the answer.
 `src/improve/read.ts` has what a control-room view needs, on a `StoreSource` (the read-only
 home works) and the environment that decides `$OFS_HOME`:
 
-- `improveReport(source, entry, env, { since?, task?, includeUnvalidated? })`: the report, with
+- `improveReport(source, entry, env, { since?, task?, root? })`: the report, with
   the open proposals per pattern;
 - `listChanges(source, entry)`: every proposal that is a task, with its versions, answers and state;
 - `listProposals(entry, env)`: every older proposal with its record and current state;
@@ -590,4 +609,4 @@ reach no write path.
 - No loop on a plugin's signals.
 - No replay: past tasks are never run again, and no benchmark runs automatically.
 - No comparison of a proposal that is a task on the benchmark (`ofs improve compare`).
-- No proposals from unvalidated scores by default.
+- No proposals from the scores of a scorer that is not validated.

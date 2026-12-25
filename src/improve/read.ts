@@ -9,7 +9,12 @@ import { factoryPaths, taskWorkspaceSpellings } from "../exec/home.js";
 import type { OfsEvent } from "../exec/events.js";
 import { loadFactory } from "../load/index.js";
 import type { RegisteredFactory } from "../registry/config.js";
+import type { Store } from "../exec/store.js";
+import type { EffectiveScorer } from "../measure/scorers.js";
+import { scorersIn } from "../measure/standing.js";
+import { GradeVeil } from "../measure/veil.js";
 import { viewedSourceFolder } from "../registry/git.js";
+import { hiddenJudges, type HiddenJudge } from "./hidden-grades.js";
 import type { StoreSource } from "../runtime/records.js";
 import {
   changeProposals,
@@ -47,6 +52,8 @@ interface ImproveConfig {
   settings: ImproveSettings;
   /** Slugs of the scorers that declare `x-improve: true`. */
   improveScorers: string[];
+  /** Every scorer of the files; undefined when they cannot be read. */
+  scorers: EffectiveScorer[] | undefined;
   /** Why the factory files could not be read (then the defaults apply and no judge counts). */
   problem?: string;
 }
@@ -61,6 +68,7 @@ async function readImproveConfig(
     return {
       settings: { ...DEFAULT_IMPROVE },
       improveScorers: [],
+      scorers: undefined,
       problem:
         root === undefined
           ? "the commit the factory's source branch names is not copied yet (a task or ofs register copies it)"
@@ -70,21 +78,33 @@ async function readImproveConfig(
     .filter(([, s]) => scorerOptsIn(s.data))
     .map(([slug]) => slug)
     .toSorted();
-  return { settings: improveSettings(loaded.factory.data), improveScorers };
+  return {
+    settings: improveSettings(loaded.factory.data),
+    improveScorers,
+    scorers: scorersIn(loaded),
+  };
+}
+
+interface SignalLog {
+  store?: Store;
+  events: SignalEvent[];
 }
 
 /** The events the signals read, of one factory's whole log, in order. Empty when the factory has no store yet. */
 function signalEvents(
   source: StoreSource,
   entry: RegisteredFactory,
-): SignalEvent[] {
-  let rows;
+): SignalLog {
+  const log: SignalLog = { events: [] };
   try {
-    rows = source.store(entry).rawEvents({ types: SIGNAL_EVENT_TYPES });
+    const store = source.store(entry);
+    const rows = store.rawEvents({ types: SIGNAL_EVENT_TYPES });
+    log.events = rows.map((r) => JSON.parse(r.body) as OfsEvent);
+    log.store = store;
   } catch {
-    return [];
+    // No store yet, or one that cannot be read: no signal.
   }
-  return rows.map((r) => JSON.parse(r.body) as OfsEvent);
+  return log;
 }
 
 export interface ReportRequest {
@@ -95,8 +115,6 @@ export interface ReportRequest {
    * typed is resolved to one before it reaches here (decision 403).
    */
   task?: string;
-  /** Count failing scores of scorers that are not validated, labelled. */
-  includeUnvalidated?: boolean;
   /**
    * The folder the factory's settings and scorers are read from: the source a proposal is made
    * from. Default: the folder a viewer reads (`viewedSourceFolder`, 417), never the working
@@ -108,7 +126,8 @@ export interface ReportRequest {
 export interface FactoryImproveReport extends ImproveReport {
   factory: { id: string; name: string; path: string };
   improveScorers: string[];
-  includeUnvalidated: boolean;
+  /** Those of them that are not validated: their failing scores are not counted. */
+  hiddenJudges: HiddenJudge[];
   /** Open proposals per pattern id. */
   openProposals: Record<string, string[]>;
   problem?: string;
@@ -153,10 +172,13 @@ export async function improveReport(
     request.root ?? viewedSourceFolder(entry, env),
   );
   const paths = factoryPaths({ name: entry.name, root: entry.path }, env);
-  const ofLog = extractSignals(signalEvents(source, entry), {
+  const { store, events } = signalEvents(source, entry);
+  const veil =
+    store === undefined ? undefined : new GradeVeil(store, config.scorers);
+  const ofLog = extractSignals(events, {
     improveScorers: new Set(config.improveScorers),
     workspaceOf: (taskId) => taskWorkspaceSpellings(paths, taskId),
-    includeUnvalidated: request.includeUnvalidated === true,
+    trusts: ({ slug, ...made }) => veil?.hides(slug, made) === undefined,
   });
   // Loaded here: a runner reaches this module and loads nothing of the plugin host without need.
   const { pluginSignals } = await import("./plugin-signals.js");
@@ -174,7 +196,8 @@ export async function improveReport(
     ...report,
     factory: { id: entry.id, name: entry.name, path: entry.path },
     improveScorers: config.improveScorers,
-    includeUnvalidated: request.includeUnvalidated === true,
+    hiddenJudges:
+      veil === undefined ? [] : hiddenJudges(veil, config.improveScorers),
     openProposals: openOn(report.patterns, proposals, changes),
   };
   if (config.problem !== undefined) out.problem = config.problem;

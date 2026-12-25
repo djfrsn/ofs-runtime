@@ -243,7 +243,8 @@ describe("scoring a task", () => {
     expect(results.every((r) => r.validated === false)).toBe(true);
     expect(results[0]?.validation).toEqual({
       validated: false,
-      reason: "no agreement record (run `ofs score agreement`)",
+      reason:
+        "no agreement record yet: label tasks it scored in the control room, or run `ofs score agreement`",
     });
     expect(results[1]?.reason).toBe(
       "no valid label after 2 judge turns: no ofs-result block found at the end of the reply",

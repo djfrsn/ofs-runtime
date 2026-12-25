@@ -30,6 +30,7 @@ import {
 import type { TaskCause } from "../exec/events/task.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { gateHolds } from "../exec/gate-check.js";
+import { listedRequest } from "../exec/given-grades.js";
 import { waitFields } from "../exec/retry.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
@@ -235,7 +236,7 @@ export function taskSummary(
   const out: TaskSummary = {
     factory: factoryRef(entry),
     id: task.id,
-    request: task.request,
+    request: listedRequest(task.request),
     status: task.status,
     createdAt: iso(task.createdAt),
     updatedAt: iso(task.updatedAt),

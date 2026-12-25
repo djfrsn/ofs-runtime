@@ -6,8 +6,13 @@ import type { Pattern } from "../../improve/patterns.js";
 import type { ChangeProposal } from "../../improve/change-proposals.js";
 import { findProposal } from "../../improve/find.js";
 import {
+  shownChanges,
+  withoutHiddenGrades,
+  type ShownChange,
+} from "../../improve/hidden-grades.js";
+import type { ScorerCost } from "../../measure/scorer-facts.js";
+import {
   improveReport,
-  listChanges,
   listProposals,
   type FactoryImproveReport,
   type ReportRequest,
@@ -45,7 +50,6 @@ export interface ImproveFlags {
   pattern?: string;
   task?: string;
   since?: string;
-  includeUnvalidated?: boolean;
   json?: boolean;
 }
 
@@ -104,6 +108,14 @@ function printCandidates(
   }
 }
 
+/** What the judge's calls cost together; a cost nobody reported is said so. */
+const costText = ({ usd, estimatedUsd }: ScorerCost): string =>
+  usd !== null
+    ? `$${usd.toFixed(4)}`
+    : estimatedUsd !== null
+      ? `~$${estimatedUsd.toFixed(4)} estimated`
+      : "not reported";
+
 function printReport(io: CliIO, r: FactoryImproveReport): void {
   io.stdout(`improve report: ${r.factory.name} (${r.factory.id})\n`);
   io.stdout(signalsLine(r));
@@ -118,8 +130,12 @@ function printReport(io: CliIO, r: FactoryImproveReport): void {
       ? r.improveScorers.join(", ")
       : "none (a scorer takes part with x-improve: true)";
   io.stdout(
-    `judges: ${judges}; ${r.includeUnvalidated ? "unvalidated scores included and labelled" : "only validated scores count (--include-unvalidated to include the others, labelled)"}\n`,
+    `judges: ${judges}; only the failing scores of a validated scorer count\n`,
   );
+  for (const { slug, reason, graded, labelled, needs, cost } of r.hiddenJudges)
+    io.stdout(
+      `  ${slug} is not validated: ${reason} (${graded} graded, cost ${costText(cost)}, ${labelled} of ${needs} labels done)\n`,
+    );
   for (const problem of [r.problem, r.pluginProblem])
     if (problem !== undefined) io.stdout(`note: ${problem}\n`);
   const candidates = r.patterns.filter((p) => p.candidate);
@@ -250,10 +266,14 @@ function versionText(p: ChangeProposal): string[] {
 }
 
 /** A proposal that is a task, with its answers and the task its approval started. */
-function changeText(p: ChangeProposal): string {
+function changeText(p: ShownChange): string {
+  const hidden =
+    p.hiddenSignals === 0
+      ? ""
+      : `, ${p.hiddenSignals} hidden: grades of a scorer that is not validated`;
   const out = [
     `proposal ${p.id}: ${p.state}, asked ${p.createdAt}`,
-    `  problem: ${p.asked.problem}, ${p.asked.evidence.length} signals`,
+    `  problem: ${p.asked.problem}, ${p.asked.evidence.length + p.hiddenSignals} signals${hidden}`,
     ...versionText(p),
   ];
   for (const { at, choice = "", text } of p.answers)
@@ -289,7 +309,6 @@ async function printImproveReport(
     const request: ReportRequest = {};
     if (s !== undefined) request.since = s;
     if (t !== undefined) request.task = t;
-    if (opts.includeUnvalidated) request.includeUnvalidated = true;
     const report = await improveReport(home, entry, env, request);
     if (opts.json) json(context.io, report);
     else printReport(context.io, report);
@@ -339,7 +358,6 @@ export async function improveAction(
     if (opts.pattern !== undefined) request.pattern = opts.pattern;
     if (s !== undefined) request.since = s;
     if (t !== undefined) request.task = t;
-    if (opts.includeUnvalidated) request.includeUnvalidated = true;
     if (!opts.json)
       request.onProgress = (line: string) => io.stdout(`${line}\n`);
     const outcome = await improveFactory(runtime, request, terminal);
@@ -368,9 +386,12 @@ export function improveListAction(
 ): Promise<void> {
   const { io } = context;
   return withReadHome(context, opts.factory, async (entry, home, env) => {
+    const store = home.storeOrNone(entry);
     const proposals = [
-      ...listProposals(entry, env),
-      ...listChanges(home, entry),
+      ...listProposals(entry, env).map((p) =>
+        withoutHiddenGrades(p, store, entry, env),
+      ),
+      ...shownChanges(store, entry, env),
     ].toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
     if (opts.json) json(io, proposals);
     else if (proposals.length === 0)
@@ -409,8 +430,9 @@ export function improveShowAction(
   const factory =
     opts.factory ?? factoryOf(id, context.options.env ?? process.env);
   return withReadHome(context, factory, async (entry, home, env) => {
+    const store = home.storeOrNone(entry);
     if (TASK_ID_PATTERN.test(id)) {
-      const change = listChanges(home, entry).find((p) => p.id === id);
+      const change = shownChanges(store, entry, env).find((p) => p.id === id);
       if (change === undefined)
         throw new ImproveError(
           `task ${id} is no proposal of ${entry.name} (see: ofs improve list)`,
@@ -420,7 +442,7 @@ export function improveShowAction(
       return EXIT.ok;
     }
     const { proposal } = findProposal(id, env, opts.factory);
-    if (opts.json) json(io, proposal);
+    if (opts.json) json(io, withoutHiddenGrades(proposal, store, entry, env));
     else io.stdout(proposalText(proposal));
     return EXIT.ok;
   });

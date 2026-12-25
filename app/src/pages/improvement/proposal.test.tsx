@@ -148,7 +148,10 @@ test("each signal names its task, what it is and what the log says, and leads to
   expect(signals.textContent).toContain(
     "check failedstage Implementworker implementertests: exit 1From the log: FAIL test/cart/delivery.test.ts",
   );
-  expect(signals.textContent).toContain("judge not validated");
+  expect(signals.textContent).toContain(
+    "1 signal hidden: grades of a scorer that is not validated.",
+  );
+  expect(signals.textContent).not.toContain("more signal");
 });
 
 test("a signal a plugin gave leads to its task, is in the plugin's words, and shows its evidence", async () => {

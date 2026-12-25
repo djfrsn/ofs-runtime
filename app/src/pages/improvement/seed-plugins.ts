@@ -81,6 +81,7 @@ const DETAIL: ImproveDetailResponse = {
     }),
   ],
   signalCount: 3,
+  hiddenSignals: 0,
   turns: 1,
   compare: [],
 };

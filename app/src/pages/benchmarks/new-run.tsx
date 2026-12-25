@@ -264,7 +264,7 @@ function Planned(props: {
       <Section title="Scorers" look="rows">
         <Words>
           <Text
-            text={`A trial is decided by its task's own checks and read by ${judge}, whose verdicts are unvalidated. The factory's scorers grade tasks, not trials.`}
+            text={`A trial is decided by its task's own checks and read by ${judge}, which is not validated: its grades are not shown. The factory's scorers grade tasks, not trials.`}
           />
           <Row>
             <Off

@@ -23,6 +23,7 @@ import {
   caseRow,
   countedText,
   inFlight,
+  judgesLeftOut,
   leftOut,
   meterOf,
   pluginsLeftOut,
@@ -225,6 +226,7 @@ function Next({ loading, data, hold }: Part & { readonly hold: Hold }) {
   const { shown, more } = useFirst(meters, FIRST_PATTERNS, "patterns");
   const foot = [
     leftOut(data),
+    judgesLeftOut(data),
     pluginsLeftOut(data),
     data.problem === undefined
       ? ""

@@ -84,13 +84,7 @@ describe("a scorer's weeks", () => {
       verdicts: 3,
       tasks: 2,
     });
-    const scored = scoredOf(
-      new Map([
-        ["first", first],
-        ["second", [mark("t-b"), mark("t-c")]],
-      ]),
-      today,
-    );
+    const scored = scoredOf([...first, mark("t-b"), mark("t-c")], today);
     expect(scored).toHaveLength(WEEKS);
     expect(scored.at(-1)).toEqual({
       from: "2026-03-02T00:00:00.000Z",
@@ -109,7 +103,10 @@ describe("a scorer's weeks", () => {
         (sum, week) => sum + week.verdicts,
         0,
       );
-      expect(counted).toBe(scorer.verdicts);
+      expect(counted).toBe(scorer.grades?.verdicts ?? 2);
+      // Weeks of a scorer that is not validated have neither passes nor a rate.
+      for (const week of scorer.weekly ?? [])
+        expect("passed" in week || "passRate" in week).toBe(scorer.validated);
     }
   });
 });
@@ -141,7 +138,7 @@ describe("GET /api/measure?factory=<id>", () => {
     expect(quality?.config?.file).toMatch(/^scorers\/[^/]+\/scorer\.md$/);
     expect(quality?.config?.rubric?.length).toBeGreaterThan(0);
     // What the row had, it still has.
-    expect(quality?.verdicts).toBe(2);
+    expect(quality?.grades?.verdicts).toBe(2);
     // The thresholds a scorer does not set are the defaults.
     const clarity = m.scorers.find((s) => s.slug === "clarity");
     expect(clarity?.config).toMatchObject({
@@ -212,14 +209,16 @@ describe("what the pages show of a task and of a trial", () => {
   it("a verdict of the factory asked for has the first line of its task's request", async () => {
     const m = await measure(`?factory=${docs()}`);
     const mine = m.scorers.filter((s) => s.factory.id === docs());
-    const verdicts = mine.flatMap((s) => s.last);
+    const verdicts = mine.flatMap((s) => s.grades?.last ?? []);
     expect(verdicts.length).toBeGreaterThan(0);
     for (const verdict of verdicts) expect(verdict.title).toMatch(/\S/);
     // Without `?factory=` no task is looked up.
     const plain = await measure();
-    expect(plain.scorers.flatMap((s) => s.last).some((v) => "title" in v)).toBe(
-      false,
-    );
+    expect(
+      plain.scorers
+        .flatMap((s) => s.grades?.last ?? [])
+        .some((v) => "title" in v),
+    ).toBe(false);
   });
 
   it("the weeks of the factory asked for say how many tasks were scored", async () => {
@@ -230,14 +229,12 @@ describe("what the pages show of a task and of a trial", () => {
     expect((await measure()).tasksScored).toBeUndefined();
   });
 
-  it("a trial says whether the judge passed it, and nothing when the judge gave no verdict", async () => {
+  it("a trial says that the judge graded it and never what it said", async () => {
     const { run } = await measure();
     const trials = (run?.cells ?? []).flatMap((cell) => cell.trials);
-    const judged = trials.filter((t) => t.judgePassed !== undefined);
+    const judged = trials.filter((t) => t.judge === "graded");
     expect(judged.length).toBe(run?.judge.verdicts);
-    for (const t of judged)
-      expect(t.judge).toBe(`${t.judgePassed ? "pass" : "fail"}, unvalidated`);
-    for (const t of trials.filter((one) => one.judgePassed === undefined))
+    for (const t of trials.filter((one) => !judged.includes(one)))
       expect(t.judge ?? "not run").toMatch(/^not run/);
   });
 });

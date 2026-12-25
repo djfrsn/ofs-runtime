@@ -5,7 +5,7 @@ import type { Labelled } from "../../../../src/app/act-label.ts";
 import type { LabelWalkResponse } from "../../../../src/ui/server/api/label-walk-types.ts";
 import { LONG } from "../../kit/samples.ts";
 import type { PageState } from "../bench.ts";
-import { walkPath } from "./label-reads.ts";
+import { type ComparedData, walkPath } from "./label-reads.ts";
 import { SHOP } from "./seed.ts";
 
 const WALK_SCORER = "pr-quality";
@@ -72,10 +72,9 @@ export const WALK: LabelWalkResponse = {
   scorer,
   samples: 31,
   labelled: 14,
-  judgeFailed: 6,
-  judgePassed: 8,
   of: 20,
   todo,
+  later: [],
   sample: {
     key: todo[0] ?? "",
     target: "implementer",
@@ -94,14 +93,16 @@ const { sample: _asked, ...rest } = WALK;
 export const WALK_DONE: LabelWalkResponse = {
   ...rest,
   labelled: 20,
-  judgeFailed: 10,
-  judgePassed: 10,
   todo: [],
+  later: ["t-made30/implementer"],
+  validated: true,
   agreement: {
     n: 20,
+    failed: { n: 10, agreed: 8 },
+    passed: { n: 10, agreed: 10 },
     agreement: 0.9,
     kappa: 0.71,
-    validated: true,
+    models: [{ model: "judge-large", n: 20 }],
     computedAt: "2026-03-01T10:00:00.000Z",
   },
 };
@@ -111,8 +112,6 @@ export const WALK_TOO_FEW: LabelWalkResponse = {
   ...rest,
   samples: 2,
   labelled: 2,
-  judgeFailed: 1,
-  judgePassed: 1,
   of: 2,
   todo: [],
 };
@@ -122,8 +121,6 @@ export const WALK_NOTHING: LabelWalkResponse = {
   ...rest,
   samples: 0,
   labelled: 0,
-  judgeFailed: 0,
-  judgePassed: 0,
   of: 0,
   todo: [],
 };
@@ -144,19 +141,63 @@ export const WALK_LONG: LabelWalkResponse = {
   },
 };
 
-/** What the made-up server says of a label it recorded: the judge chose another. */
+/** What the made-up server says of a label that is not the last: that it is recorded. */
 export const LABELLED: Labelled = {
   key: todo[0] ?? "",
   taskId: "t-made07",
-  judge: {
-    label: "weak",
-    score: 0,
-    passed: false,
-    reason:
-      "The reply says the tests pass and names no test of the new file; nothing shows recent.ts was run.",
-  },
-  agrees: false,
   labelled: 15,
+  left: 5,
+};
+
+/** The judge failed every second task; the person passed one of those. */
+const compared = (at: number): ComparedData => {
+  const taskId = `t-made${String(at).padStart(2, "0")}`;
+  const failed = at % 2 === 1;
+  const agrees = at !== 7;
+  return {
+    key: `${taskId}/implementer`,
+    taskId,
+    label: failed && agrees ? "weak" : "solid",
+    judge: failed
+      ? {
+          label: "weak",
+          score: 0,
+          passed: false,
+          reason:
+            "The reply says the tests pass and names no test of the new file; nothing shows recent.ts was run.",
+        }
+      : {
+          label: "solid",
+          score: 1,
+          passed: true,
+          reason:
+            "The change does what the request asks, and its checks cover it.",
+        },
+    agrees,
+  };
+};
+
+/** One sample is left. */
+export const WALK_LAST: LabelWalkResponse = {
+  ...WALK,
+  labelled: 19,
+  todo: todo.slice(0, 1),
+};
+
+/** The answer to the last label: what the judge said of every one. */
+export const LABELLED_LAST: Labelled = {
+  ...LABELLED,
+  labelled: 20,
+  left: 0,
+  verdicts: Array.from({ length: 20 }, (_, at) => compared(at + 1)),
+  agreement: {
+    n: 20,
+    failed: { n: 10, agreed: 9 },
+    passed: { n: 10, agreed: 10 },
+    agreement: 0.95,
+    kappa: 0.9,
+    validated: true,
+  },
 };
 
 export const LABEL_REFUSED = {

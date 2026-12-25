@@ -10,8 +10,8 @@ import {
   WalkLocked,
   WalkMeter,
   WalkQuestion,
-  WalkSaid,
   WalkSample,
+  WalkSaved,
 } from "./label-walk.tsx";
 import { Link } from "./link.tsx";
 import { LONG } from "./samples.ts";
@@ -46,7 +46,7 @@ const sample = (
 
 const before = (
   <>
-    <WalkLocked text="The judge's verdict and the link to this task show after you answer." />
+    <WalkLocked text="What the judge said shows after the last task of the walk, for all of them at once." />
     <WalkFoot
       action={<Button look="ghost">Skip</Button>}
       hint="Press 1, 2 or 3 to answer"
@@ -54,17 +54,14 @@ const before = (
   </>
 );
 
-const said = (agrees: boolean) => (
-  <WalkSaid
-    label="Coverage dropped"
-    score="score 0.38"
-    agrees={agrees}
-    reason="store.ts fell 3 points and the new recent.ts is at 64%, under the 80% the rubric asks for new files."
+const saved = (
+  <WalkSaved
+    text="5 more to label. What the judge said shows after the last one."
     saved="Saved as your label: sam · in this app."
   >
     <Button look="primary">Next task</Button>
     <Link text="Open the task" to={{ kind: "inside", path: "/" }} small />
-  </WalkSaid>
+  </WalkSaved>
 );
 
 /** Answers at a click or a key, so a person and a test see the choice. */
@@ -77,7 +74,7 @@ function Asked() {
       chosen={chosen}
       onChoose={chosen === null ? setChosen : undefined}
     >
-      {chosen === null ? before : said(chosen === "dropped")}
+      {chosen === null ? before : saved}
     </WalkQuestion>
   );
 }
@@ -89,14 +86,14 @@ const STATES: readonly BenchState[] = [
     draw: () => <Walk side={<Asked />}>{sample}</Walk>,
   },
   {
-    name: "Answered, and the judge agrees",
+    name: "Answered, and more to label",
     draw: () => (
       <WalkQuestion
         question="Did coverage drop on the files this task changed?"
         options={OPTIONS}
         chosen="dropped"
       >
-        {said(true)}
+        {saved}
       </WalkQuestion>
     ),
   },
@@ -144,11 +141,7 @@ const STATES: readonly BenchState[] = [
   },
   {
     name: "How far: begun",
-    draw: () => (
-      <WalkMeter done={14} total={20} state="validating">
-        Tasks the judge failed: 6 · passed: 8
-      </WalkMeter>
-    ),
+    draw: () => <WalkMeter done={14} total={20} state="validating" />,
   },
   {
     name: "How far: nothing yet",

@@ -111,7 +111,6 @@ const SIGNALS = [
     stage: "review",
     worker: "reviewer",
     detail: "tests-were-run: the answer names no test run",
-    unvalidated: true,
   }),
 ];
 
@@ -122,7 +121,9 @@ function detail(
     now: minutesAgo(0),
     change: { kind: "lines", files: [WORKER], cut: false },
     signals: SIGNALS,
-    signalCount: SIGNALS.length,
+    // One more is the grade of a scorer that is not validated.
+    signalCount: SIGNALS.length + 1,
+    hiddenSignals: 1,
     turns: 1,
     compare: [],
     ...other,
@@ -139,7 +140,7 @@ const DETAILS: [string, ImproveDetailResponse][] = [
     "p-3c3d3e3f-1",
     detail({
       change: { kind: "lines", files: [WORKER, SKILL], cut: true },
-      signalCount: 5,
+      signalCount: 6,
       turns: 2,
     }),
   ],

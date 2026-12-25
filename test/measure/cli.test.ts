@@ -177,7 +177,7 @@ describe("ofs score", () => {
     expect(scored).toMatchObject({ code: 0, stderr: "" });
     // The results are under the task they are of, named as every other reader names it.
     expect(scored.stdout).toBe(
-      `task ${task.id}:\nChange quality on worker implementer: solid (score 1, pass, passing score 0.75) [unvalidated]\n  reason: scripted\n  judge: claude-code/claude-haiku-4-5, the same model that did the work\n  the code was not read: the task has no repository\n`,
+      `task ${task.id}:\nChange quality on worker implementer: graded; the grade is hidden until the scorer is validated\n  not validated: no agreement record yet: label tasks it scored in the control room, or run \`ofs score agreement\`\n  1 task graded, cost not reported by 1 judge call, 0 of 20 labels done\n  judge: claude-code/claude-haiku-4-5, the same model that did the work\n  the code was not read: the task has no repository\n`,
     );
     expect(d.selectors).toEqual(["bench-fixture-factory"]);
     expect(d.purposes).toEqual(["judge"]);
@@ -218,9 +218,8 @@ describe("ofs score", () => {
     ]);
     expect(agreed.code).toBe(0);
     expect(agreed.stdout).toContain(
-      "Change quality: n=1, agreement 100%, Cohen's kappa n/a: unvalidated",
+      "Change quality: not validated: 19 more labels needed (1 of 20); 10 more labels needed on tasks the judge failed (0 of 10)\n  you agree on 0 of 0 tasks the judge failed (this decides) and on 1 of 1 it passed\n",
     );
-    expect(agreed.stdout).toContain("thresholds: n >= 20, agreement >= 80%");
 
     const unknown = await cli(d.deps, [
       "score",

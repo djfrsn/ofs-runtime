@@ -38,7 +38,7 @@ import {
   countsOf,
   durationWords,
   heatRows,
-  judgeShare,
+  gradedOf,
   timedOutOf,
   trialsCsv,
   trialsOf,
@@ -196,6 +196,7 @@ function configurationRow(
 ): RowsRow {
   const trials = trialsOf(run, one.name);
   const cost = averageCost(one);
+  const graded = gradedOf(trials);
   return {
     id: one.name,
     cells: {
@@ -207,8 +208,11 @@ function configurationRow(
         series: seriesOf(run, one.name),
       },
       correct: score(one.codePassRate, "No check decided a trial"),
-      judge: score(judgeShare(trials), "The judge gave no verdict"),
-      // No overall score is worked out of the two.
+      judge:
+        graded === 0
+          ? { text: undefined, why: "The judge graded no trial" }
+          : { text: `${graded} graded` },
+      // No overall score is worked out.
       overall: { text: undefined, why: NOT_BUILT },
       cost:
         cost === null
@@ -329,19 +333,6 @@ function ByScorer({ run }: { readonly run: RunData }) {
               />
             </Card>
           </Item>
-          {/* The judge is the one scorer of a run: a card for a second is drawn when there is one. */}
-          <Item>
-            <Card>
-              <Heatmap
-                title="Judge"
-                axis="Task"
-                as="decimal"
-                columns={columns}
-                rows={heatRows(run, judgeShare)}
-                empty="This run has no task or no configuration"
-              />
-            </Card>
-          </Item>
         </Grid>
         <HeatLegend
           {...(timedOut && {
@@ -350,7 +341,7 @@ function ByScorer({ run }: { readonly run: RunData }) {
         />
         <Text
           look="note"
-          text={`Task correctness is the share of trials the task's own checks passed; Judge, the share the judge${run.judgeModel === undefined ? "" : ` (${run.judgeModel})`} passed, whose verdicts are unvalidated. A dash: nothing decided the trials.`}
+          text={`Task correctness is the share of trials the task's own checks passed. A dash: nothing decided the trials. The judge${run.judgeModel === undefined ? "" : ` (${run.judgeModel})`} graded ${countWords(run.judge.verdicts, "trial")}; it is not validated, so its grades are not shown.`}
         />
       </Stack>
     </Group>

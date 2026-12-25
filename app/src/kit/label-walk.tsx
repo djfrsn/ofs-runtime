@@ -1,7 +1,7 @@
 /**
  * The parts of a label walk, as the design's board has it: how far the person is, one sample with
  * what the judge was shown, and beside it the question with the labels to choose among, each by a
- * key. What the judge said stands in the question's card only once the person has answered.
+ * key. After an answer the card says that it is kept, and nothing of what the judge said.
  */
 import { type ReactNode, useEffect, useId } from "react";
 import { Icon } from "./icon.tsx";
@@ -206,29 +206,17 @@ export const WalkFoot = (props: {
   </div>
 );
 
-/** After the answer: what the judge said of the same sample, and the way on. */
-export const WalkSaid = (props: {
-  readonly label: string;
-  /** `score 0.38`. */
-  readonly score: string;
-  readonly agrees: boolean;
-  readonly reason: string;
-  /** How the label was saved, under the verdict. */
+/** After an answer that is not the last: that it is kept, and when the verdicts show. */
+export const WalkSaved = (props: {
+  readonly text: string;
+  /** How the label was saved. */
   readonly saved: string;
   /** The way on: the next sample, the task. */
   readonly children: ReactNode;
 }) => (
   <>
     <div className="ofs-walk-said" role="status">
-      <div className="ofs-walk-said-over">The judge said</div>
-      <div className="ofs-walk-said-line">
-        {props.label}
-        <span className="ofs-walk-said-score">{props.score}</span>
-        <span className="ofs-walk-said-chip">
-          {props.agrees ? "You agree" : "You disagree"}
-        </span>
-      </div>
-      <p className="ofs-walk-said-reason">{props.reason}</p>
+      <div className="ofs-walk-said-over">{props.text}</div>
       <div className="ofs-walk-said-next">{props.children}</div>
     </div>
     <p className="ofs-walk-saved">{props.saved}</p>

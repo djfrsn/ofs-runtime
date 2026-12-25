@@ -109,6 +109,7 @@ const PAGE: DrawnSection = {
     "A proposal whose task waits at its gate",
     "A proposal whose change is merged",
     "Problems with nothing in common",
+    "A proposal whose grades are hidden now",
     "A person at a proposal",
     "A delegate at a proposal",
     "A proposal in a control room that only reads",

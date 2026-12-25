@@ -19,6 +19,7 @@ import type { UiContext } from "../context.js";
 import { readEventBody } from "../event-body.js";
 import { HttpError, intParam } from "../http.js";
 import type { Route } from "../routes.js";
+import { taskVeil } from "../grade-veil.js";
 import { slimEvent } from "../slim.js";
 import { setIf } from "./lenient-fields.js";
 import { findTask } from "./task.js";
@@ -130,7 +131,8 @@ function visitEvents(
   n: string,
   url: URL,
 ): VisitEventsResponse {
-  const { store, task, span, end } = findVisit(ctx, taskId, n);
+  const { entry, store, task, span, end } = findVisit(ctx, taskId, n);
+  const veil = taskVeil(ctx, { entry, store }, task.id);
   const kinds = kindsOf(url);
   // A page begins inside the visit's range, wherever `after` points.
   const after = Math.max(intParam(url, "after", 0), span.seq - 1);
@@ -142,7 +144,7 @@ function visitEvents(
     if (!kinds.has(kind)) continue;
     // One more event of these kinds lies in the range: the page is full and not the last.
     if (events.length === limit) return { events, next, done: false };
-    events.push({ ...slimEvent(row.seq, row.type, row.body), kind });
+    events.push({ ...slimEvent(row.seq, row.type, veil.row(row).body), kind });
     next = row.seq;
   }
   return { events, next, done: true };

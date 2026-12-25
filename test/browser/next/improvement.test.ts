@@ -52,6 +52,7 @@ const STATES: [state: string, words: RegExp][] = [
   ["asked-at-gate", /It waits for your answer at a gate\./],
   ["asked-merged", /its change is merged/],
   ["asked-nothing", /Each task failed for a reason of its own/],
+  ["asked-hidden", /3 signals hidden: grades of a scorer/],
   ["loading", /Loading the proposals/],
   ["unavailable", /The control room's server does not answer/],
   ["answer-person", /Rejecting dismisses the proposal, as you\./],

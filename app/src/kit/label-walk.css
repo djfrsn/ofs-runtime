@@ -268,7 +268,7 @@
   gap: var(--ofs-space-2) var(--ofs-space-3);
 }
 
-/* What the judge said, once the person has answered. */
+/* That the label is kept, once the person has answered. */
 .ofs-walk-said {
   padding: var(--ofs-space-3);
   border: var(--ofs-border-width) solid var(--ofs-line-hairline);
@@ -279,40 +279,6 @@
 .ofs-walk-said-over {
   color: var(--ofs-ink-quiet);
   font: var(--ofs-text-note);
-}
-
-.ofs-walk-said-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin-top: var(--ofs-size-under-gap);
-  color: var(--ofs-ink-900);
-  font: var(--ofs-text-body);
-  font-weight: var(--ofs-text-card-title-weight);
-  gap: var(--ofs-space-2);
-  overflow-wrap: anywhere;
-}
-
-.ofs-walk-said-score {
-  color: var(--ofs-ink-quiet);
-  font: var(--ofs-text-note);
-  font-variant-numeric: var(--ofs-numeric-in-place);
-}
-
-.ofs-walk-said-chip {
-  padding: var(--ofs-pad-walk-chip);
-  border-radius: var(--ofs-radius-sm);
-  background: var(--ofs-surface-active);
-  color: var(--ofs-ink-700);
-  font: var(--ofs-text-micro);
-  font-weight: var(--ofs-text-label-weight);
-}
-
-.ofs-walk-said-reason {
-  margin: var(--ofs-size-count-gap) 0 0;
-  color: var(--ofs-ink-700);
-  font: var(--ofs-text-secondary);
-  overflow-wrap: anywhere;
 }
 
 .ofs-walk-said-next {

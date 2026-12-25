@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { Button } from "../../kit/button.tsx";
-import { Checkbox, OptionCards } from "../../kit/choice.tsx";
+import { OptionCards } from "../../kit/choice.tsx";
 import { Command } from "../../kit/command.tsx";
 import { TextField } from "../../kit/field.tsx";
 import { Icon } from "../../kit/icon.tsx";
@@ -24,7 +24,6 @@ function Choosing({ data }: { readonly data: ImprovementData }) {
   );
   const [chosen, setChosen] = useState(candidates[0]?.id);
   const [task, setTask] = useState("");
-  const [unvalidated, setUnvalidated] = useState(false);
   const named = task.trim();
   const ready = TASK.test(named) && (named !== "" || chosen !== undefined);
   return (
@@ -44,11 +43,6 @@ function Choosing({ data }: { readonly data: ImprovementData }) {
       ) : (
         <Text text="No pattern is a candidate without a proposal. Name a task below to propose from its signals alone." />
       )}
-      <Checkbox
-        label="Count failing scores of scorers that are not validated"
-        checked={unvalidated}
-        onChange={(event) => setUnvalidated(event.currentTarget.checked)}
-      />
       <TextField
         label="Only this task (optional)"
         placeholder="A task id or a ticket key"
@@ -72,7 +66,6 @@ function Choosing({ data }: { readonly data: ImprovementData }) {
               factory: data.factory.name,
               pattern: chosen,
               task: named,
-              unvalidated,
             })}
           />
         </Stack>

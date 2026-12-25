@@ -61,6 +61,8 @@ export interface ImproveChangeResponse {
   versions: ImproveVersionView[];
   answers: ImproveAnswerView[];
   cases: ImproveCaseView[];
+  /** How many of its signals are in no case here: grades of a scorer that is not validated now. */
+  hiddenSignals: number;
   /** The gate that waits for the answer. */
   gateId?: string;
   /** The request as a person approved it, and whether they had changed it. */

@@ -1,6 +1,6 @@
 /**
  * `GET /api/measure`: what each factory's own records say about the quality of its work — the
- * verdicts of every scorer with the state of its agreement record, and the benchmark runs under
+ * counts and the cost of every scorer, the grades of a validated one, and the benchmark runs under
  * the factory's folder in `$OFS_HOME`.
  *
  *   ?run=<run-id>   the run to show (default: the newest whose report file reads)
@@ -13,27 +13,18 @@
  * run in the list, so one broken report never takes the view down. Every text in the answer comes
  * from a log or a file and is untrusted; the page shows all of it as text.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import type { FactoryPaths } from "../../../exec/home.js";
-import { agreementFile, isBenchRunId } from "../../../measure/paths.js";
+import { isBenchRunId } from "../../../measure/paths.js";
+import { failureWithoutAnswer } from "../../../measure/trust.js";
 import {
   costAgainstPassRate,
-  emptyScorerTally,
-  startOfDay,
-  readAgreementNumbers,
-  scorerState,
   type CostPassRow,
-  type ScorerTally,
 } from "../../../numbers/index.js";
 import type {
-  AgreementView,
   BenchCellView,
   BenchConfigurationView,
   BenchRunView,
   BenchTrialView,
   MeasureResponse,
-  ScorerRowView,
 } from "../api-types.js";
 import {
   EMPTY_REPORT,
@@ -43,141 +34,18 @@ import {
   type BenchReportTrial,
 } from "../bench-report.js";
 import type { UiContext } from "../context.js";
-import { measureFiles, type MeasureFiles } from "../measure-files.js";
-import { weeklyOf } from "../measure-index.js";
+import { measureFiles } from "../measure-files.js";
 import {
   factoryDirs,
   noReport,
   runFiles,
   runRow,
-  type FactoryDir,
   type RunFile,
 } from "./bench-runs.js";
-import { tasksScored, titled } from "./measure-tasks.js";
+import { scorerRows, type Asked } from "./measure-scorers.js";
+import { tasksScored } from "./measure-tasks.js";
 import { HttpError } from "../http.js";
-import type { Json } from "../../../model/types.js";
 import type { Route } from "../routes.js";
-
-// ---------------------------------------------------------------------------
-// Reading what a factory keeps on disk
-// ---------------------------------------------------------------------------
-
-/** A JSON file, or undefined when it is not there or holds nothing this version can parse. */
-function readJsonFile(file: string): Json | undefined {
-  if (!existsSync(file)) return undefined;
-  try {
-    const json: Json = JSON.parse(readFileSync(file, "utf8"));
-    return json;
-  } catch {
-    return undefined;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Scorers
-// ---------------------------------------------------------------------------
-
-/** Scorer slugs that have a folder under `factories/<id>/scorers/`, agreement record or not. */
-function scorerFolders(paths: FactoryPaths): string[] {
-  try {
-    return readdirSync(join(paths.dir, "scorers"), { withFileTypes: true })
-      .filter((e) => e.isDirectory())
-      .map((e) => e.name);
-  } catch {
-    return [];
-  }
-}
-
-function scorerRow(dir: FactoryDir, tally: ScorerTally): ScorerRowView {
-  // A slug comes from an event or a folder name: `agreementFile` refuses one that could leave the
-  // factory's own folder, and a refused one simply has no record.
-  let record;
-  try {
-    record = readAgreementNumbers(
-      readJsonFile(agreementFile(dir.paths, tally.slug)),
-    );
-  } catch {
-    record = undefined;
-  }
-  const state = scorerState(record, tally);
-  const row: ScorerRowView = {
-    factory: dir.ref,
-    slug: tally.slug,
-    name: tally.name,
-    validated: state.validated,
-    state: state.reason,
-    verdicts: tally.verdicts,
-    passed: tally.passed,
-    passRate: tally.passRate,
-    last: tally.last.map((v) => ({ ...v })),
-  };
-  if (record !== undefined) {
-    const agreement: AgreementView = {
-      n: record.n,
-      agreement: record.agreement,
-      kappa: record.kappa,
-      minSamples: record.minSamples,
-      minAgreement: record.minAgreement,
-    };
-    if (record.computedAt !== undefined)
-      agreement.computedAt = record.computedAt;
-    row.agreement = agreement;
-  }
-  return row;
-}
-
-/** The factory whose files were read for this answer, and what they say. */
-interface Asked {
-  id: string;
-  files: MeasureFiles | undefined;
-}
-
-/** Every scorer of a factory by name: with a verdict, with a folder, or declared in its files. */
-const slugsOf = (
-  dir: FactoryDir,
-  tallies: ReadonlyMap<string, ScorerTally>,
-  declared: ReadonlyMap<string, unknown> | undefined,
-) =>
-  [
-    ...new Set([
-      ...tallies.keys(),
-      ...scorerFolders(dir.paths),
-      ...(declared?.keys() ?? []),
-    ]),
-  ].toSorted();
-
-/**
- * One row per scorer of every factory: the ones with verdicts and the ones with a record only;
- * and, of the factory whose files were read, the ones its files declare, scored or not.
- */
-function scorerRows(
-  ctx: UiContext,
-  dirs: readonly FactoryDir[],
-  asked: Asked | undefined,
-): ScorerRowView[] {
-  const rows: ScorerRowView[] = [];
-  const today = startOfDay(ctx.now(), ctx.offsetMinutes());
-  for (const dir of dirs) {
-    // A factory registered but never run has no store and so no verdict; its folder may still hold
-    // an agreement record, which is a scorer worth a row.
-    const index = ctx.home.tryStore(dir.entry)
-      ? ctx.scores(dir.entry)
-      : undefined;
-    const tallies = index?.scorers ?? new Map<string, ScorerTally>();
-    const own = asked?.id === dir.entry.id;
-    const declared = own ? asked.files?.scorers : undefined;
-    const slugs = slugsOf(dir, tallies, declared);
-    for (const slug of slugs) {
-      const row = scorerRow(dir, tallies.get(slug) ?? emptyScorerTally(slug));
-      row.weekly = weeklyOf(index?.history.get(slug) ?? [], today);
-      const config = declared?.get(slug);
-      if (config !== undefined) row.config = config;
-      if (own) titled(ctx, dir.entry, row);
-      rows.push(row);
-    }
-  }
-  return rows;
-}
 
 // ---------------------------------------------------------------------------
 // Benchmark runs
@@ -201,9 +69,15 @@ function targetText(target: BenchReportTarget): string {
   return "the whole task (scopeMode: task)";
 }
 
+/** Whether the judge gave a verdict; a report of an earlier version has the verdict itself. */
+const judged = (judge: BenchReportTrial["judge"]) =>
+  judge.graded || judge.label !== undefined;
+
 function judgeText(judge: BenchReportTrial["judge"]): string | undefined {
-  if (judge.label !== undefined) return `${judge.label}, unvalidated`;
-  return judge.notRun !== undefined ? `not run (${judge.notRun})` : undefined;
+  if (judged(judge)) return "graded";
+  return judge.notRun !== undefined
+    ? `not run (${failureWithoutAnswer(judge.notRun)})`
+    : undefined;
 }
 
 function trialView(trial: BenchReportTrial): BenchTrialView {
@@ -217,8 +91,6 @@ function trialView(trial: BenchReportTrial): BenchTrialView {
   };
   if (trial.reason !== undefined) view.reason = trial.reason;
   if (judge !== undefined) view.judge = judge;
-  if (trial.judge.label !== undefined)
-    view.judgePassed = trial.judge.label === "pass";
   if (trial.checks.some((check) => check.timedOut)) view.timedOut = true;
   return view;
 }
@@ -271,7 +143,7 @@ function runDetail(run: RunFile): BenchRunView {
   // A verdict is a label the judge gave; whether its adapter reported what the turn cost is a
   // separate question, so the two are counted apart (decision 136). The cost is summed over every
   // judge turn that reported one, a turn that gave no valid label included: it was spent all the same.
-  const judged = trials.filter((t) => t.judge.label !== undefined);
+  const verdicts = trials.filter((t) => judged(t.judge)).length;
   const judgeCosts = trials
     .map((t) => t.judge.usage.costUsd)
     .filter((c) => c !== null);
@@ -296,7 +168,7 @@ function runDetail(run: RunFile): BenchRunView {
     tasks,
     cells,
     judge: {
-      verdicts: judged.length,
+      verdicts,
       costUsd:
         judgeCosts.length === 0 ? null : judgeCosts.reduce((a, b) => a + b, 0),
       costReported: judgeCosts.length,

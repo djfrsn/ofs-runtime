@@ -12,6 +12,7 @@ import {
 } from "../../../../src/app/act-label.ts";
 import { type Acting, sendAct } from "../../data/acts.ts";
 import type { Ask } from "../../data/reads.ts";
+import { Agreement } from "./reads.ts";
 
 const Sample = z.object({
   key: z.string(),
@@ -36,25 +37,21 @@ const Walk = z.object({
   }),
   samples: z.number(),
   labelled: z.number(),
-  judgeFailed: z.number(),
-  judgePassed: z.number(),
   of: z.number(),
   todo: z.array(z.string()),
+  /** Once the walk is over: samples outside it, any of which may be labelled too. */
+  later: z.array(z.string()),
   sample: Sample.optional(),
-  agreement: z
-    .object({
-      n: z.number(),
-      agreement: z.number().nullable(),
-      kappa: z.number().nullable(),
-      validated: z.boolean(),
-      computedAt: z.string(),
-    })
-    .optional(),
+  validated: z.boolean().optional(),
+  /** Why the scorer is not validated. */
+  reason: z.string().optional(),
+  agreement: Agreement.optional(),
 });
 
 export type WalkData = z.infer<typeof Walk>;
 export type SampleData = z.infer<typeof Sample>;
 export type LabelledData = z.infer<typeof Labelled>;
+export type ComparedData = NonNullable<LabelledData["verdicts"]>[number];
 
 export const walkPath = (factory: string, scorer: string, key?: string) =>
   `/api/label-walk?factory=${encodeURIComponent(factory)}&scorer=${encodeURIComponent(scorer)}${key === undefined ? "" : `&key=${encodeURIComponent(key)}`}`;
@@ -90,6 +87,6 @@ export const walkQuery = (
     retry: false,
   });
 
-/** Sends one label; the answer is the first place the judge's verdict is said. */
+/** Sends one label; the answer to the last one is the first place the judge's verdicts are said. */
 export const sendLabel = (acting: Acting, body: LabelBody) =>
   sendAct(acting, { path: LABEL_PATH, body, said: Labelled });

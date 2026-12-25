@@ -1,4 +1,5 @@
 /** The page's words, as pure functions of what the server said: the rows, and the lines over them. */
+import { costValue } from "../../kit/board-words.ts";
 import type { CaseKind, CaseRow, CaseState } from "../../kit/case-list.tsx";
 import type { Amount, Meter } from "../../kit/meter-list.tsx";
 import { pageAddress } from "../../shell/address.ts";
@@ -249,6 +250,18 @@ export const pluginsLeftOut = ({
 }: Pick<ImprovementData, "pluginProblem">) =>
   why === undefined ? "" : `${why.charAt(0).toUpperCase()}${why.slice(1)}.`;
 
+/** The scorers whose failing scores are not counted, each with what may be said of it, or nothing. */
+export function judgesLeftOut({
+  hiddenJudges = [],
+}: Pick<ImprovementData, "hiddenJudges">): string {
+  if (hiddenJudges.length === 0) return "";
+  const each = hiddenJudges.map(
+    ({ slug, graded, labelled, needs, cost }) =>
+      `${slug} (${many(graded, "task")} graded, cost ${costValue(cost) ?? "not reported"}, ${labelled} of ${needs} labels done)`,
+  );
+  return `Failing scores count once their scorer is validated. Not validated: ${each.join(", ")}.`;
+}
+
 /** A cost as the server writes it (`$0.0463`), in dollars; undefined for one it did not report. */
 const dollarsOf = (cost: string) =>
   /^(?:≥ )?\$\d+(?:\.\d+)?$/.test(cost)
@@ -282,14 +295,12 @@ export function startCommand(asked: {
   readonly factory: string;
   readonly pattern: string | undefined;
   readonly task: string;
-  readonly unvalidated: boolean;
 }): string {
   const task = asked.task.trim();
   const words = ["ofs", "improve"];
   if (task !== "") words.push("--task", shellWord(task));
   else if (asked.pattern !== undefined)
     words.push("--pattern", shellWord(asked.pattern));
-  if (asked.unvalidated) words.push("--include-unvalidated");
   words.push("--factory", shellWord(asked.factory));
   return words.join(" ");
 }

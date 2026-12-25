@@ -13,23 +13,26 @@ import { Panel } from "../../kit/panel.tsx";
 import { Grid, Item, Stack } from "../../kit/layout.tsx";
 import { Rows, type RowsColumn, type RowsRow } from "../../kit/rows.tsx";
 import { Tabs } from "../../kit/tabs.tsx";
-import { Link } from "../../kit/link.tsx";
 import { Hint } from "../../kit/text.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
 import { Trend as TrendChart } from "../../kit/trend.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import { Off } from "../../kit/off.tsx";
 import { placeOf, useNarrow } from "../../shell/places.ts";
-import { dateWords, dayWords, percentWords } from "../../kit/board-words.ts";
+import { costValue, dayWords, percentWords } from "../../kit/board-words.ts";
 import {
+  costNote,
   countedOf,
+  ofWords,
   ratesOf,
   samplingWords,
   scoredWords,
+  shareWords,
   underOf,
 } from "./figures.ts";
 import { Validation } from "./parts.tsx";
 import type { ScorerData, ScorersData, VerdictData } from "./reads.ts";
+import { ValidationCard } from "./validation-card.tsx";
 
 /** The verdict has no score, time or cost of its own yet: those columns hold a dash. */
 const VERDICTS: readonly RowsColumn[] = [
@@ -62,51 +65,77 @@ const verdictRow = (factory: string, verdict: VerdictData): RowsRow => ({
   },
 });
 
+/** How often a person is on the judge's side, on the tasks it failed: this decides. */
+function OnFailed({ scorer }: { readonly scorer: ScorerData }) {
+  const { agreement } = scorer;
+  return (
+    <ScoreKpi
+      label="Agreement"
+      info="How often you were on the judge's side of the passing score, on the tasks the judge failed. Agreement on tasks it passed decides nothing: nearly all work passes."
+      value={agreement === undefined ? null : shareWords(agreement.failed)}
+      note={
+        agreement === undefined
+          ? "No labels compared yet"
+          : `On tasks it failed · ${ofWords(agreement.failed)} · ${scorer.validated ? "validated" : "unvalidated"}`
+      }
+    />
+  );
+}
+
+/** Of a validated scorer its pass rate; of another only how many tasks it graded. */
+function Graded({ scorer }: { readonly scorer: ScorerData }) {
+  const counted = countedOf(scorer);
+  if (scorer.grades === undefined)
+    return (
+      <ScoreKpi
+        label="Tasks graded"
+        info="How many tasks this scorer graded, all time. What it said of them is hidden until it is validated."
+        value={scorer.graded.toLocaleString("en-US")}
+        note="Its grades are hidden until it is validated"
+      />
+    );
+  return (
+    <ScoreKpi
+      label="Pass rate"
+      info="The share of this scorer's verdicts of the last 12 weeks that passed."
+      value={counted.passRate === null ? null : percentWords(counted.passRate)}
+      note={scoredWords(counted)}
+    />
+  );
+}
+
 function Numbers({ scorer }: { readonly scorer: ScorerData }) {
   const narrow = useNarrow();
-  const { agreement } = scorer;
-  const counted = countedOf(scorer);
   return (
     <Grid columns={narrow ? 1 : 3}>
       <Item>
         <Card>
-          <ScoreKpi
-            label="Pass rate"
-            info="The share of this scorer's verdicts of the last 12 weeks that passed."
-            value={
-              counted.passRate === null ? null : percentWords(counted.passRate)
-            }
-            note={scoredWords(counted)}
-          />
+          <Graded scorer={scorer} />
         </Card>
       </Item>
       <Item>
         <Card>
           <ScoreKpi
             label="All-time scorer cost"
-            info="What the scorer's observer cost. Not counted yet."
-            value={null}
-            notBuilt
-            note={`${scorer.verdicts.toLocaleString("en-US")} ${scorer.verdicts === 1 ? "verdict" : "verdicts"} all time · its cost is not counted yet`}
+            info="What this scorer's judge calls cost, those that gave no verdict and those of a second judgement too."
+            value={costValue(scorer.cost)}
+            note={costNote(scorer.cost)}
           />
         </Card>
       </Item>
       <Item>
         <Card>
-          <ScoreKpi
-            label="Agreement"
-            info="How often the scorer chose the label a person chose for the same task."
-            value={
-              agreement?.agreement == null
-                ? null
-                : percentWords(agreement.agreement)
-            }
-            note={
-              agreement === undefined
-                ? "No labels yet"
-                : `With you on ${agreement.n} labelled · ${scorer.validated ? "validated" : "unvalidated"}`
-            }
-          />
+          {scorer.validated ? (
+            <OnFailed scorer={scorer} />
+          ) : (
+            <ScoreKpi
+              label="Labels done"
+              info="How many of the tasks it graded have your label, under its rubric as it is now."
+              value={String(scorer.labelled)}
+              unit={`of ${scorer.minSamples}`}
+              note="Those on tasks it failed decide"
+            />
+          )}
         </Card>
       </Item>
     </Grid>
@@ -116,6 +145,7 @@ function Numbers({ scorer }: { readonly scorer: ScorerData }) {
 function Trend({ scorer }: { readonly scorer: ScorerData }) {
   const [shown, setShown] = useState("rate");
   const weekly = scorer.weekly ?? [];
+  const hidden = scorer.grades === undefined;
   const counted = weekly.every((week) => week.tasks !== undefined);
   return (
     <Panel
@@ -147,96 +177,30 @@ function Trend({ scorer }: { readonly scorer: ScorerData }) {
           },
         })}
         empty={
-          scorer.weekly === undefined
-            ? "The server does not give the weeks"
-            : "No verdict in the last 12 weeks"
+          hidden
+            ? "Hidden until the scorer is validated"
+            : scorer.weekly === undefined
+              ? "The server does not give the weeks"
+              : "No verdict in the last 12 weeks"
         }
       />
     </Panel>
   );
 }
 
-/** The record has one agreement over every label: these three of the design are not worked out. */
-const NOT_SPLIT = [
-  [
-    "On tasks it failed",
-    "The record does not tell failed tasks from passed ones",
-  ],
-  [
-    "On tasks it passed",
-    "The record does not tell passed tasks from failed ones",
-  ],
-  ["Same label twice", "No verdict is asked for a second time"],
-] as const;
-
-function recordFacts(scorer: ScorerData): string[] {
-  const { agreement, config } = scorer;
-  if (agreement === undefined) return [];
-  const { n, kappa, minSamples, minAgreement, computedAt } = agreement;
-  return [
-    kappa === null ? "" : `Kappa ${kappa.toFixed(2)}`,
-    `${n} ${n === 1 ? "label" : "labels"}`,
-    minSamples === null || minAgreement === null
-      ? ""
-      : `Validated at ${minSamples} labels and ${percentWords(minAgreement)} agreement`,
-    config === undefined
-      ? ""
-      : `Bound to rubric ${config.rubricDigest.slice(0, 6)}${config.model === undefined ? "" : ` and the judge model ${config.model}`}; changing either makes it stale`,
-    computedAt === undefined ? "" : `Computed ${dateWords(computedAt)}`,
-  ].filter((fact) => fact !== "");
-}
-
-function ValidationCard(props: {
-  readonly factory: string;
-  readonly scorer: ScorerData;
-}) {
-  const { factory, scorer } = props;
-  const narrow = useNarrow();
-  const { agreement } = scorer;
-  return (
-    <Panel
-      title="Validation"
-      action={
-        <Facts look="note">
-          <Fact
-            state={scorer.validated ? "ok" : "warn"}
-            label={scorer.validated ? "validated" : "unvalidated"}
-          />
-          {agreement?.agreement != null && (
-            <Fact label={`${percentWords(agreement.agreement)} with you`} />
-          )}
-          <Link
-            text="Label its tasks"
-            to={{
-              kind: "inside",
-              path: placeOf(factory, "scorers", scorer.slug, "label"),
-            }}
-            small
-          />
-        </Facts>
+/** In the place of the scored tasks: that they were graded, and why nothing more is said. */
+const Hidden = ({ scorer }: { readonly scorer: ScorerData }) => (
+  <Panel title="Scored tasks">
+    <Hint
+      text={
+        scorer.graded === 0
+          ? "This scorer has scored no task yet"
+          : `${scorer.graded.toLocaleString("en-US")} ${scorer.graded === 1 ? "task" : "tasks"} graded. What it said of them is hidden until it is validated`
       }
-      under={`Whether ${scorer.slug} agrees with you, on the tasks you labelled yourself.`}
-      foot={
-        <>
-          {agreement === undefined ? (
-            <span>No agreement record yet</span>
-          ) : (
-            recordFacts(scorer).map((fact) => <span key={fact}>{fact}</span>)
-          )}
-          <span data-line>{scorer.state}</span>
-        </>
-      }
-    >
-      <Grid columns={narrow ? 1 : 3}>
-        {NOT_SPLIT.map(([label, why]) => (
-          <Item key={label}>
-            <ScoreKpi label={label} value={null} notBuilt small note={why} />
-          </Item>
-        ))}
-      </Grid>
-    </Panel>
-  );
-}
+      detail="A grade nobody has checked would lean on whoever reads it. The labels you give decide whether it can be trusted."
+    />
+  </Panel>
+);
 
 function Scored(props: {
   readonly factory: string;
@@ -244,7 +208,7 @@ function Scored(props: {
 }) {
   const { factory, scorer } = props;
   const [shown, setShown] = useState("all");
-  const { last } = scorer;
+  const last = scorer.grades?.last ?? [];
   const pass = last.filter((verdict) => verdict.passed);
   const fail = last.filter((verdict) => !verdict.passed);
   const verdicts = { all: last, pass, fail }[shown] ?? last;
@@ -254,7 +218,7 @@ function Scored(props: {
       close
       action={
         <Off
-          text={`View all ${scorer.verdicts.toLocaleString("en-US")} (all time)`}
+          text={`View all ${scorer.graded.toLocaleString("en-US")} (all time)`}
           about="lists every task this scorer scored"
           look="link"
         />
@@ -408,7 +372,11 @@ export function Detail(props: {
                 <Numbers scorer={scorer} />
                 <Trend scorer={scorer} />
                 <ValidationCard factory={factory} scorer={scorer} />
-                <Scored factory={factory} scorer={scorer} />
+                {scorer.grades === undefined ? (
+                  <Hidden scorer={scorer} />
+                ) : (
+                  <Scored factory={factory} scorer={scorer} />
+                )}
                 <Proposals scorer={scorer} />
               </Stack>
             ),

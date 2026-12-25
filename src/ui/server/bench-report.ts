@@ -29,7 +29,9 @@ const override = lenientObject(
   }),
 );
 
-const judge = lenientObject(z.object({ label: text, notRun: text, usage }));
+const judge = lenientObject(
+  z.object({ graded: flag, label: text, notRun: text, usage }),
+);
 
 const trial = lenientObject(
   z.object({

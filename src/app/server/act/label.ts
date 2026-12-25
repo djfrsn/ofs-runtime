@@ -1,9 +1,9 @@
 /**
  * Labels one sample of a scorer for the page: the body of `POST /api/act/label` is one label of
  * the person for one verdict of the judge, written through `labelSample`, which keeps it with who
- * gave it and the channel `control-room`, and writes the agreement record through the functions
- * `ofs score agreement` calls once there are enough. A person's act alone: a delegate's labels
- * would validate nothing. The answer is the first place the judge's verdict of the sample is said.
+ * gave it and the channel `control-room`, and writes the agreement record once the walk is over. A person's act alone: a delegate's labels
+ * would validate nothing. The answer to the last label of the walk is the first place the judge's
+ * verdicts are said.
  */
 import type { Acts } from "../../act.js";
 import type { LabelBody, Labelled } from "../../act-label.js";
@@ -11,6 +11,7 @@ import {
   NoSuchLabelError,
   NoSuchSampleError,
 } from "../../../measure/label-write.js";
+import { missingFor } from "../../../measure/trust.js";
 import { MeasureError } from "../../../measure/scorers.js";
 import { RegistryError } from "../../../registry/registry.js";
 import { HumanOnlyError } from "../../../runtime/human.js";
@@ -65,25 +66,33 @@ export async function labelFor(
     throw new ActRefused(403, personOnly(acts.name), command);
   const runtime = openRuntime({ env, onNotice: () => {} });
   try {
-    const { sample, n, agreement } = await labelSample(runtime, body, {
-      channel: "control-room",
-      interactive: false,
-      name: acts.name,
-    });
-    const said: Labelled = {
-      key: sample.key,
-      taskId: sample.taskId,
-      judge: sample.judge,
-      agrees: sample.judge.label === body.label,
-      labelled: n,
-    };
-    if (agreement !== undefined)
+    const { key, taskId, n, left, verdicts, agreement } = await labelSample(
+      runtime,
+      body,
+      { channel: "control-room", interactive: false, name: acts.name },
+    );
+    const said: Labelled = { key, taskId, labelled: n, left };
+    if (verdicts !== undefined)
+      said.verdicts = verdicts.map(({ sample, label, agrees }) => ({
+        key: sample.key,
+        taskId: sample.taskId,
+        label,
+        judge: sample.judge,
+        agrees,
+      }));
+    if (agreement !== undefined) {
+      const { failed, passed, kappa, validated } = agreement;
       said.agreement = {
         n: agreement.n,
+        failed,
+        passed,
         agreement: agreement.agreement,
-        kappa: agreement.kappa,
-        validated: agreement.validated,
+        kappa,
+        validated,
       };
+      const missing = missingFor(agreement, agreement.thresholds);
+      if (missing !== undefined) said.agreement.missing = missing;
+    }
     return said;
   } catch (error) {
     throw refusalOf(error, command, runtime.home);

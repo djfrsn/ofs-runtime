@@ -146,7 +146,7 @@ function Improvement({ factory }: Shown) {
       </Setting>
       <Setting
         label="Unvalidated scorers"
-        under="A scorer's failing scores count once it is validated; ofs improve --include-unvalidated counts the others, labelled."
+        under="A scorer's failing scores count once it is validated; nothing counts them before."
       >
         <SettingValue text="Not counted" />
       </Setting>

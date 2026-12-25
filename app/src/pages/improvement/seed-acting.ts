@@ -136,6 +136,7 @@ export const ACTING_STATES = {
     change: { kind: "gone" },
     signals: [],
     signalCount: 0,
+    hiddenSignals: 0,
     turns: 1,
     compare: [],
   }),

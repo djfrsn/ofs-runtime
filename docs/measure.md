@@ -14,7 +14,12 @@ marked **Choice**.
 | `judge-model.ts` | Which model judges for a scorer that names none |
 | `judge-reads.ts` | The version of what a scorer's judge reads, a part of the rubric digest |
 | `score.ts` | `scoreTask` |
-| `agreement.ts` | Human-label agreement, Cohen's kappa, the validation status |
+| `trust.ts` | The rule that validates a scorer, over counts alone |
+| `agreement.ts` | Human-label agreement, Cohen's kappa, the agreement record, the validation status |
+| `labels.ts`, `label-write.ts` | A person's labels, which samples a label walk asks for, and the write of both records |
+| `repeat.ts` | `ofs score repeat`: ten tasks judged a second time |
+| `standing.ts`, `scorer-facts.ts` | What may be said of a scorer at any time: its state, tasks graded, cost, labels done |
+| `veil.ts` | Takes the grades of a scorer that is not validated out of what a reader of the log gets |
 | `suite.ts` | Suites, tasks, configurations, the worker-target blueprint |
 | `trial.ts`, `bench-work.ts` | One trial; what the trials of a run share, and the report at its end |
 | `bench-plan.ts`, `bench-run.ts`, `bench-estimate.ts` | How large a run must be; the state of a queued run from its events; what is left of it by earlier trials |
@@ -28,7 +33,7 @@ marked **Choice**.
 | `trial-judge.ts` | The correctness judge |
 | `trial-talk.ts`, `trial-facts.ts`, `trial-keep.ts` | What a trial keeps: the conversation, how it was run, the files |
 | `no-work.ts` | A trial or a configuration that measured nothing because the provider refused |
-| `report.ts`, `report-files.ts` | The report (JSON and Markdown), and its two files |
+| `report.ts`, `report-files.ts`, `report-grades.ts` | The report (JSON and Markdown); its two files; reading one of an earlier version without its judge's grades |
 | `paths.ts` | Where measurements live |
 | `deps.ts` | `MeasureDeps`, the seam between the CLI commands and the runtime assembly |
 
@@ -70,8 +75,8 @@ score records which of the three the judge was (`independence`: `different-famil
 ```yaml
 x-ofs:
   validation:
-    minSamples: 20       # default 20
-    minAgreement: 0.8    # default 0.8
+    minSamples: 20       # labels needed; default 20
+    minAgreement: 0.8    # agreement needed on the tasks the judge failed; default 0.8
   maxAttempts: 2         # re-asks after an invalid label (default: the factory's maxAttempts, 3)
 ```
 
@@ -80,8 +85,8 @@ x-ofs:
 `scoreTask({ factory, store, taskId, driver, scorer?, ignoreSampling?, force? })`, or
 `ofs score <task> [--scorer <name>]`. The task is named by its id or by a ticket key only one task
 of the factory carries ([`cli.md`](cli.md#naming-a-task-by-its-ticket-key)); `--task <task>` names
-it instead of the argument, for the one key this command reads as its own subcommand
-(`agreement`).
+it instead of the argument, for a key this command reads as its own subcommand (`list`,
+`agreement`, `repeat`).
 
 - Only a task that has **completed or failed** is scored (**Choice:** a failed task can be
   judged too; a queued, running or waiting task cannot).
@@ -159,15 +164,47 @@ in neither, is judged on the rest: the judge is told that the code cannot be rea
 says why (`code: { given: false, reason }`), as `ofs score` does. Otherwise the score names the
 commits (`code: { given: true, commits }`).
 
-### Unvalidated until validated
+### When a scorer is validated
 
-An LLM judge is a measurement only after it agrees with human labels. Until then every score
-carries `validated: false`, and every report prints "unvalidated" next to it. The control room's
-**Scorers** page (`ofs ui`, [ui/scorers.md](ui/scorers.md)) shows the same thing: each scorer with the state its
-agreement record gives it, its pass rate and its last verdicts, each marked unvalidated until the
-record passes.
+An LLM judge is a measurement only after it agrees with a person. Nearly all finished work is
+good, so a judge that always answers "pass" agrees nearly always: what counts are the tasks it
+**failed**. A scorer is validated when all three hold:
 
-To validate a scorer:
+- a person gave at least `minSamples` labels;
+- at least 10 of them are on tasks the judge failed (**Choice:** a fixed number, no setting);
+- on at least `minAgreement` of those the person agrees.
+
+The person **agrees** when their label is on the same side of the passing score as the judge's.
+Agreement on the tasks the judge passed is computed and shown, and decides nothing. How often the
+person chose the very same label, and Cohen's kappa, are reported only.
+
+The status always has the count beside the word, and says what is missing
+(`6 more labels needed on tasks the judge failed (4 of 10)`):
+
+```console
+$ ofs score list
+pr-quality (PR quality): validated, you agree on 8 of 10 tasks the judge failed and on 10 of 10 it passed
+  the same label twice on 9 of 10 tasks
+  34 tasks graded, cost $0.8800, $0.0200 on average over 44 judge calls, 20 of 20 labels done
+```
+
+Trust is in one judge, and ends when that judge changes. The status then says which of these
+changed since the record was made:
+
+- the rubric or the labels, or what a judge reads (below);
+- the passing score;
+- **the model**. The record names each model that judged, with its count. A scorer that names its
+  model needs a record on that model alone. For one whose model the runtime picks for each task,
+  the scorer is not validated while its newest verdict is of a model the record does not have.
+
+A single grade made under another rubric, or by a model the record does not name, is a grade of a
+scorer that is not validated, also while the scorer is. A record from before this rule validates
+nothing, and the status says so; the labels of a walk are kept, so `ofs score agreement <scorer>`
+makes the record again from them. Those that only ever stood in a file are given again with
+`--labels`.
+
+To validate a scorer, label its tasks in [the control room](#labelling-one-sample-at-a-time), or
+at a terminal:
 
 1. Score at least `minSamples` tasks with it.
 2. Label the same tasks yourself, in a YAML or JSON file mapping task ids to labels. When a
@@ -181,19 +218,84 @@ To validate a scorer:
 
 3. Run `ofs score agreement <scorer> --labels <file>`.
 
-The command compares your labels with the judge's latest labels **made under the current
-rubric**, and stores `n`, the agreement rate, Cohen's kappa (null when undefined: no pairs,
-or chance agreement of 1), the thresholds, the pairs and the unmatched keys in
-`$OFS_HOME/factories/<id>/scorers/<slug>/agreement.json`. The scorer is validated when
-`n >= minSamples` and `agreement >= minAgreement`. A label the scorer does not define is an
-error. Kappa is reported, not used as a threshold.
+The command adds the file's labels to those there are, the file's winning where both have one, and
+compares all of them with the judge's latest labels **of the judge as it is now** (the current
+rubric, and the model the scorer names). It stores `n`, the counts on failed and on passed tasks,
+the models, the share of the very same label, Cohen's kappa (null when undefined: no pairs, or
+chance agreement of 1), the thresholds, the pairs and the unmatched keys in
+`$OFS_HOME/factories/<id>/scorers/<slug>/agreement.json`. A label the scorer does not define is an
+error, and then nothing is written. While the scorer is not validated the output has the counts
+and not the pairs, which name the judge's label of each task.
 
-#### Labelling one sample at a time
+**Later labels count.** A label given after the walk, in the control room or from a file, goes to
+the same record. A scorer whose agreement falls under the limit that way is not validated any more.
+
+### Hidden until validated
+
+A grade nobody has checked leans on whoever reads it, and most of all on the person who labels.
+While a scorer is not validated, its labels, scores, reasons and pass rate are in no output of the
+runtime: `ofs score`, `ofs log`, `ofs show`, `ofs improve`, the MCP tools, the published events and
+every answer of the control room's server. They are taken out before the answer is sent, not on
+the page. In their place are what may be known at any time: that the task was graded, why the
+grade is hidden, how many tasks the scorer graded, what that cost, and how many labels are done.
+
+```console
+$ ofs score t-k3m9qa
+t-k3m9qa:
+PR quality on worker implementer: graded; the grade is hidden until the scorer is validated
+  not validated: no agreement record yet
+  3 tasks graded, cost $0.0600, $0.0200 on average over 3 judge calls, 0 of 20 labels done
+```
+
+- The state is decided on each reading, from the scorer's file, its record and the log; not from
+  the `validated` an event or a record carries. A scorer that loses its trust has its grades
+  hidden again, the earlier ones too. A scorer the factory's files do not have, or files that
+  cannot be read, hide the grades as well.
+- **The event log stays complete.** What a reader gets is a copy of the event with `hidden` in
+  the place of the grade, and the judge's reply, which holds it, replaced by a notice.
+  Whoever opens the files in `$OFS_HOME` reads everything.
+- Whether a judge gave a valid label is not hidden: `score.failed` says so, without what the
+  judge answered.
+- A benchmark's built-in judge has no record and is never validated: a report says how many trials
+  it graded.
+- In self-improvement a failing score counts only while its scorer is validated
+  ([`improve.md`](improve.md#judges)).
+
+### The same label twice
+
+A judge that answers differently the second time has a rubric that does not tell it what to answer,
+and labels given to it are wasted. `ofs score repeat <scorer>` judges ten scored tasks a second
+time, the newest ones, each in a new conversation and by the model that judged it the first time,
+and records how often the label was the same:
+
+```console
+$ ofs score repeat pr-quality
+PR quality: 10 judge calls (more when an answer has to be asked for again). So far: cost $0.2400, $0.0200 on average over 12 judge calls
+the same label twice on 9 of 10 tasks
+```
+
+It says how many calls it makes and what the scorer's calls cost so far before it makes the first.
+Under 8 of 10 the scorer's status says that the rubric is unclear and should be changed before
+anybody labels. It is a measurement and stops nothing: it changes neither the scores nor whether
+the scorer is validated. Each call is written down as it is made (`score.repeated`), so a run that
+was stopped goes on where it was when the command is given again; after a whole one the command
+starts a new one. A judge that gives no valid label leaves the run open for that task, and the
+command exits 1. A scorer with fewer than ten scored tasks is refused before any call.
+
+### What a scorer costs
+
+`ofs score list` and the Scorers page give for each scorer the sum of its judge's calls and the
+average of one, in dollars: every call under any rubric, with those of a second judgement and those
+whose answer was refused. A call whose adapter reported no cost is counted apart, never as zero.
+
+### Labelling one sample at a time
 
 The control room's Scorers page has a **label walk** for each scorer
 ([`ui/scorers.md`](ui/scorers.md#the-label-walk)): it shows one scored sample with what the judge
-was shown except the change and the code, takes the person's label, and only then says what the judge said. Each label is written
-at once to `$OFS_HOME/factories/<id>/scorers/<slug>/labels.json`:
+was shown except the change and the code, and takes the person's label. What the judge said comes
+**after the last label of the walk**, for all of them at once: told after each, it would lean on
+the next answer. Each label is written at once to
+`$OFS_HOME/factories/<id>/scorers/<slug>/labels.json`:
 
 ```json
 {
@@ -207,14 +309,27 @@ at once to `$OFS_HOME/factories/<id>/scorers/<slug>/labels.json`:
 ```
 
 A key is always `<task>/<target>`; the target of a score of the whole task is `task`. The walk is
-the samples the validation needs (`minSamples`), half of them ones the judge failed and half ones
-it passed where there are that many, in an order that is fixed for the scorer and is not the order
-of time. A sample is the latest verdict of the scorer for that task and target under the current
-rubric. Once `minSamples` are labelled, each further label writes the agreement record from all
-of them, as `ofs score agreement` would from a file with the same labels; before that no record is
-written, so a scorer is not marked "not validated" for a walk that is half done. A changed rubric
-starts the labels again: a file for another digest reads as empty. Only a person labels
-(`labelSample` in `src/runtime/label.ts` refuses inside an agent's session), and there is no
+the samples the validation needs (`minSamples`, and at least twenty), half of them ones the judge
+failed and half ones it passed where there are that many, in an order that is fixed for the scorer
+and is not the order of time. A sample is the latest verdict of the judge as it is now for that
+task and target. When a full walk held fewer than ten failed tasks, failed ones scored since are
+asked for later, with as many passed ones, so that being asked again does not say what the judge
+said.
+
+With the last label the agreement record is written from all of them, as `ofs score agreement`
+would write it, and the answer to that label has the judge's verdicts. They are given once: a
+reload of the page does not say them again. Before that the walk says neither the scorer's state nor
+a count by verdict, since what moves with one label tells what the judge said, and no record is
+written. A scorer that is validated already is walked the same way, but its record is written with
+each label, so that any of them can end its trust. When the walk is over any other sample may be
+labelled too, and each such label writes the record again and is answered with the verdicts.
+
+A walk is not over while the scorer has fewer verdicts than `minSamples`: when every one has a label
+the walk waits, goes on with the tasks scored next, and says nothing of the verdicts until then.
+Else each task scored after that would be a walk of one, answered with its verdict at once.
+
+A changed rubric starts the labels again: a file for another digest reads as empty. Only a person
+labels (`labelSample` in `src/runtime/label.ts` refuses inside an agent's session), and there is no
 command for one label: at a terminal, `ofs score agreement --labels <file>` takes them all.
 
 The rubric digest is a sha256 of the Markdown body, the labels (value, score, description) and the
@@ -330,7 +445,9 @@ each task x N trials (default 3):
    task, its `successCriteria`, the check results, the diff against the starting commit, the
    returned result and the agent's last reply. Its model is the suite's
    `correctnessScorer.model`, else `scorerDefaults.model`; without one, or without a judge
-   driver, the verdict is "not run". It never changes the outcome and is always unvalidated.
+   driver, the verdict is "not run". It never changes the outcome and is never validated, so what
+   it said is in the benchmark store's log and in no report
+   ([above](#hidden-until-validated)).
 
 After the trial its two copies are deleted, and its
 [scratch folder](execution.md#the-scratch-folder-of-a-task) with them. While it runs the copies are in
@@ -475,7 +592,7 @@ broke, ran out of time or never started:
 | `exam.txt` | What the setup and the checks wrote in the second copy (the last million characters of each check), or why no check ran |
 | `trial.json` | The trial's record, as in `report.json`. Written when the trial ends, and again at the end of the run when the whole configuration turns out [not to have run](#a-configuration-that-could-not-run) |
 
-The record holds the outcome and its reason, the check results, the judge's verdict, the agent's
+The record holds the outcome and its reason, the check results, whether the judge graded it, the agent's
 turns, tokens and cost where the adapter reports them (the judge's are apart), the scripted gate
 answers and the errors, and:
 
@@ -506,7 +623,7 @@ again to the attempt bound, and the checks then run on a change that is empty. C
 as a failed attempt of the task would say "this model failed the tasks", which is not what
 happened. **Choice:** such a trial is an **error of the configuration that did not run**, not a
 `fail`: outcome `error` with `ran: false`, reported as `error, not run (<reason>)`, kept out of
-the code and judge pass rates and out of the duration, token and cost figures.
+the code pass rate and out of the duration, token and cost figures.
 
 The rule reads only what the adapter reports, never the prose of a reply. A trial **measured
 nothing** when, over all its agent turns, there was no tool call, no readable `ofs-result` block
@@ -559,10 +676,10 @@ the run ends. `ofs bench report <run-id>` prints it. The one of a queued run nam
 commit of the factory, and says whether it is a try-out or incomplete.
 
 - Per configuration: the code pass rate (`pass / (pass + fail)`, with the denominator; trials
-  without code checks are left out), the judge pass rate (marked unvalidated), the mean
+  without code checks are left out), how many trials the judge graded, the mean
   duration of the runs, tokens in / out and cost (summed over the trials that reported them;
   "not reported" otherwise; "(k of n trials)" when only some did), and the other outcomes.
-- Per task: one row per configuration and trial with outcome, checks, judge verdict,
+- Per task: one row per configuration and trial with outcome, checks, whether the judge graded it,
   duration, tokens and cost, the time of the setup, and notes: out of time, files of the exam the
   change touched, pages of the repository the agent opened.
 - Anything that did not run says so with the reason: `not run (filtered: ...)` for filtered

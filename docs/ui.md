@@ -275,9 +275,10 @@ computes a number of its own.
 | Run slots | Slots held in `runtime.db` by live processes, out of `limits.parallelRuns` of the machine config. |
 | Tasks at a stage (Blueprint) | Tasks whose status is `queued`, `running`, `waiting_gate` or `waiting_retry` (a command stage waiting to be run again, [`execution.md`](execution.md#running-a-command-again-later)) and whose latest `stage.started` names that stage. A task that has started no stage is at none. |
 | Entries into a stage (Blueprint) | `stage.started` events for that stage, over every task of the factory. The ten most recent are kept with their task and visit number. |
-| Scorer pass rate (Scorers) | `score.recorded` events of that scorer with `passed` true, over all of them. A scorer with no verdict in the log has no pass rate: "not reported", never 0%. |
-| Scorer state (Scorers) | Validated only when the agreement record's `n` and `agreement` meet the thresholds it stores (the same test `meetsThresholds` makes, not the record's own `validated` flag) and its `rubricDigest` is the one the scorer's latest `score.recorded` names. A record or a latest score that names no rubric validates nothing, nor does a record made when judges read something else (`judgeReads`, [measure.md](measure.md#unvalidated-until-validated)); a scorer with no score at all is judged on its record alone. Anything else is unvalidated, with the reason. |
-| Judge verdicts and cost (Benchmarks) | Verdicts are the judge labels of the run's trials; the cost is summed over the judge turns whose adapter reported one, which need not be the same trials. A verdict whose turn reported no cost is still a verdict, and a judge turn that gave no label still counts what it spent. |
+| Scorer pass rate (Scorers) | Of a validated scorer alone: the `score.recorded` events its agreement record covers (its rubric, a model the record names) with `passed` true, over all of them. A scorer that is not validated has no pass rate in the answer, and one with no such verdict none either, never 0%. |
+| Scorer cost (Scorers) | The cost of every turn of that scorer's judge, whatever came of it, together and on average over the calls that have a cost. A call without one is counted apart. |
+| Scorer state (Scorers) | `scorerValidation` (`src/measure/agreement.ts`), as `ofs score` applies it: the counts of the agreement record against the thresholds in the scorer's file, not the record's own `validated` flag, and only while the rubric, the passing score, what judges read and the judge's model are those of the record ([measure.md](measure.md#when-a-scorer-is-validated)). Anything else is unvalidated, with the reason. So is every scorer of a factory whose files cannot be read, and one they do not have. |
+| Judge verdicts and cost (Benchmarks) | Verdicts are how many of the run's trials the judge graded, not how; the cost is summed over the judge turns whose adapter reported one, which need not be the same trials. A verdict whose turn reported no cost is still a verdict, and a judge turn that gave no label still counts what it spent. |
 | Cost against pass rate (Benchmarks) | One point per configuration of the shown run: the cost summed over the trials that reported one, against `pass / (pass + fail)`. A configuration that reported no cost, or that no code check decided, is listed under the chart instead of drawn at zero. |
 
 ### The numbers of a range
@@ -833,14 +834,14 @@ the change ([`execution.md`](execution.md#the-factory-a-task-runs-under)).
 Only a person labels: a delegate and a session that is nobody are answered 403, since the labels
 are what says whether a judge agrees with a person. It goes through `labelSample`
 (`src/runtime/label.ts`), which writes the label with the person's name, `channel:
-"control-room"` and the time into the scorer's `labels.json`, and, once the scorer's `minSamples`
-are labelled, writes the agreement record through the function `ofs score agreement` calls
-([`measure.md`](measure.md#labelling-one-sample-at-a-time)). The answer is the first place the
-judge's verdict of that sample is said: its label, score and reason, whether the two agree, how
-many are labelled and the record if one was written. The read beside it,
+"control-room"` and the time into the scorer's `labels.json`, and, with the last label of the walk
+(with each label, of a scorer that is validated), writes the agreement record through the function `ofs score agreement` calls
+([`measure.md`](measure.md#labelling-one-sample-at-a-time)). The answer says how many are labelled
+and how many are left. The answer to the last label, and it alone, has the judge's verdict of every labelled sample (its label, score and reason, and
+whether the two agree) and the record. The read beside it,
 `GET /api/label-walk?factory=<id>&scorer=<slug>[&key=<sample>]`, gives the scorer's labels, how far
 the walk is, the samples that wait and one of them with what the judge was shown except the change and the code, and never the
-verdict of a sample the person has not labelled. A sample that is not there is 404, a label the
+verdict of any sample; the scorer's state and its record's counts only once the walk is over. A sample that is not there is 404, a label the
 scorer does not define 422; the command of a refusal is `ofs score agreement`, which takes the
 same labels from a file.
 

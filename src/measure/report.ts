@@ -8,7 +8,7 @@ import type { FinalRepoState } from "./trial-workspace.js";
 /**
  * - `pass` / `fail`: the task's code checks (exit codes) decided. Also a `fail`: a trial stopped at
  *   its time limit, and one whose change the factory's setup does not succeed on.
- * - `judge-only`: the task has no code checks; only the (unvalidated) judge verdict exists.
+ * - `judge-only`: the task has no code checks; only the judge's verdict exists, which is not shown.
  * - `needs_human`: a gate opened that the task file has no scripted answer for.
  * - `error`: the trial could not be set up, the run broke (driver error, ...), or the agent
  *   measured nothing because the provider or the configuration refused (`ran` is false then).
@@ -35,10 +35,11 @@ export interface CheckResult {
 }
 
 export interface JudgeResult {
-  /** `pass` / `fail`, or absent when the judge did not run. */
-  label?: "pass" | "fail";
-  passed?: boolean;
-  reason?: string;
+  /**
+   * True when it gave a verdict; absent when it did not run or gave none. What it said is in the
+   * benchmark store's log alone: this judge is never validated, so no report shows its grade.
+   */
+  graded?: true;
   model?: string;
   /** Always false: the built-in correctness judge has no agreement record. */
   validated: false;
@@ -119,13 +120,8 @@ export interface ConfigurationSummary {
   notRunReason?: string;
   /** pass / (pass + fail), so without the trials that never started. Null when there is neither. */
   codePassRate: number | null;
-  /** Judge verdicts: passed of judged. Unvalidated. */
-  judge: {
-    passed: number;
-    judged: number;
-    rate: number | null;
-    validated: false;
-  };
+  /** Trials the judge gave a verdict on. The verdicts are of an unvalidated judge: not shown. */
+  judge: { judged: number; validated: false };
   /** Over trials that ran. Null when none ran. */
   meanDurationMs: number | null;
   /** Sums over the trials that reported them; `reported` counts those trials. */
@@ -182,8 +178,7 @@ export function summarize(
       mine.filter((t) => t.outcome === o).length;
     const pass = count("pass");
     const fail = count("fail");
-    const judged = mine.filter((t) => t.judge.label !== undefined);
-    const judgePassed = judged.filter((t) => t.judge.passed).length;
+    const judged = mine.filter((t) => t.judge.graded === true);
     const ran = mine.filter((t) => t.ran);
     const durations = ran
       .map((t) => t.durationMs)
@@ -213,12 +208,7 @@ export function summarize(
     };
     const figures = {
       codePassRate: pass + fail === 0 ? null : pass / (pass + fail),
-      judge: {
-        passed: judgePassed,
-        judged: judged.length,
-        rate: judged.length === 0 ? null : judgePassed / judged.length,
-        validated: false,
-      },
+      judge: { judged: judged.length, validated: false },
       meanDurationMs:
         durations.length === 0
           ? null
@@ -321,7 +311,7 @@ function checksText(t: TrialRecord): string {
 }
 
 function judgeText(t: TrialRecord): string {
-  if (t.judge.label !== undefined) return `${t.judge.label}, unvalidated`;
+  if (t.judge.graded === true) return "graded, hidden";
   return t.judge.notRun !== undefined ? `not run (${t.judge.notRun})` : "-";
 }
 
@@ -347,8 +337,7 @@ function configurationRow(s: ConfigurationSummary): string {
     s.notRunReason !== undefined
       ? "not run"
       : ratio(s.pass, s.pass + s.fail, s.codePassRate);
-  const judge = `${ratio(s.judge.passed, s.judge.judged, s.judge.rate)}${s.judge.judged > 0 ? " unvalidated" : ""}`;
-  return `| ${cell(s.configuration)} | ${cell(overridesText(s.overrides))} | ${code} | ${judge} | ${seconds(s.meanDurationMs)} | ${tokens(s)} | ${cost(s)} | ${other || "-"} |`;
+  return `| ${cell(s.configuration)} | ${cell(overridesText(s.overrides))} | ${code} | ${s.judge.judged} | ${seconds(s.meanDurationMs)} | ${tokens(s)} | ${cost(s)} | ${other || "-"} |`;
 }
 
 /** One line per configuration that did not run, after a blank line; none when every one ran. */
@@ -469,12 +458,12 @@ export function renderMarkdown(report: BenchReport): string {
     `Run \`${report.runId}\` of suite \`${report.suite.slug}\` (factory ${report.factory}), target ${targetText(report.suite.target)}, ${report.trialsPerTask} trial(s) per task, ${report.startedAt} to ${report.endedAt}.`,
     ...runLines(report),
     "",
-    "Outcomes come from the code checks of each task (exit codes). The judge column is an LLM verdict on the",
-    `task's success criteria${report.judgeModel ? ` (model ${report.judgeModel})` : ""}; it is **unvalidated** and reported separately.`,
+    "Outcomes come from the code checks of each task (exit codes). An LLM judge also grades each trial against",
+    `the task's success criteria${report.judgeModel ? ` (model ${report.judgeModel})` : ""}; it is not validated, so its grades are not shown.`,
     "",
     "## Configurations",
     "",
-    "| Configuration | Overrides | Code pass rate | Judge pass rate (unvalidated) | Mean duration | Tokens in / out | Cost (USD) | Other outcomes |",
+    "| Configuration | Overrides | Code pass rate | Graded by the judge | Mean duration | Tokens in / out | Cost (USD) | Other outcomes |",
     "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ...report.summary.map(configurationRow),
     ...notRunLines(report.summary),

@@ -220,7 +220,7 @@ function Applies(
           spellCheck={false}
           onChange={(event) => change({ model: event.target.value })}
         />
-        <Notice text="New scorers start unvalidated. Label its tasks to validate it; until then its scores show on the Scorers page as a judge's alone." />
+        <Notice text="New scorers start unvalidated. Label its tasks to validate it; until then its scores are kept and shown nowhere." />
       </Stack>
     </Section>
   );

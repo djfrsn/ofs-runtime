@@ -1,4 +1,4 @@
-/** The words of the events of the work itself: sessions and turns, checks and commands, delivery, scores, review and proof. */
+/** The words of the events of the work itself: sessions and turns, checks and commands, delivery, review and proof. */
 import { modelName } from "../../kit/model-name.ts";
 import { moneyText } from "../../kit/format.ts";
 import {
@@ -364,32 +364,6 @@ export const SAYS_WORK = {
       "Did not publish ",
       { code: str(p["name"]) ?? "" },
       ...quiet(str(p["cause"]), str(p["reason"])),
-    ),
-  "score.recorded": (p) =>
-    plain(
-      "eye",
-      `Score ${str(p["scorer"]) ?? ""}: ${str(p["label"]) ?? ""}`,
-      ...quiet(
-        num(p["score"]) === undefined ? undefined : String(num(p["score"])),
-        p["passed"] === true
-          ? "pass"
-          : p["passed"] === false
-            ? "fail"
-            : undefined,
-        str(p["reason"]),
-      ),
-    ),
-  "score.rejected": (p) =>
-    failed(
-      "cross",
-      { fail: "Judge answer rejected" },
-      ...quiet(str(p["scorer"]), `attempt ${num(p["attempt"]) ?? 1}`),
-    ),
-  "score.failed": (p) =>
-    failed(
-      "cross",
-      { fail: "No score" },
-      ...quiet(str(p["scorer"]), str(p["reason"])),
     ),
   "risk.computed": (p) =>
     plain(

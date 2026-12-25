@@ -26,6 +26,7 @@ import {
   recordJudgement,
   runJudge,
 } from "./judge.js";
+import type { JudgeNamed } from "./trust.js";
 import {
   effectiveScorers,
   findScorer,
@@ -78,7 +79,7 @@ export interface ScoreResult {
   judge?: { adapter: string; model: string; independence: ReviewIndependence };
   /** Whether the judge was given the change and the code; absent when a score does not say. */
   code?: ScoredCode;
-  /** Recorded with the score: false until the scorer has an agreement record that passes. */
+  /** False until the scorer has an agreement record that passes and is on the model that judged. */
   validated: boolean;
   validation: ValidationStatus;
 }
@@ -118,13 +119,15 @@ export async function scoreTask(
   const results: ScoreResult[] = [];
   for (const scorer of scorers) {
     const events = store.events(taskId);
-    const validation = scorerValidation(store.paths, scorer);
+    // Who judged decides too: a verdict of a model the labels are not on is not validated.
+    const standing = (judge?: JudgeNamed) => {
+      const validation = scorerValidation(store.paths, scorer, judge);
+      return { validated: validation.validated, validation };
+    };
     const base = {
       scorer: scorer.name,
       slug: scorer.slug,
       passingScore: scorer.passingScore,
-      validated: validation.validated,
-      validation,
     };
     for (const target of targetsOf(scorer)) {
       if (!targetApplies(factory, events, target)) continue;
@@ -136,6 +139,7 @@ export async function scoreTask(
       ) {
         results.push({
           ...base,
+          ...standing(),
           target,
           status: "not-sampled",
           reason: `samplingRate ${scorer.samplingRate}% leaves this task out`,
@@ -144,17 +148,41 @@ export async function scoreTask(
       }
       const p = earlierScore(events, scorer, target);
       if (p !== undefined && !options.force) {
-        results.push({ ...base, ...asScored(p), target });
+        results.push({ ...base, ...asScored(p), ...standing(p), target });
         continue;
       }
-      results.push(
-        await judgeTarget({
-          options,
-          scorer,
-          target,
-          harnessType,
-          base,
+      const chosen = judgeOf(options, scorer, target, harnessType);
+      const { validated, validation } = standing(chosen);
+      const { outcome, code } = await judgeTarget({
+        options,
+        scorer,
+        target,
+        chosen,
+        written: ({ graded, code: scored }) => ({
+          recorded: {
+            ...graded,
+            passingScore: scorer.passingScore,
+            validated,
+            independence: chosen.independence,
+            code: scored,
+          },
         }),
+      });
+      const result = { ...base, validated, validation, target };
+      const { adapter, model, independence } = chosen;
+      results.push(
+        outcome.ok
+          ? {
+              ...result,
+              status: "scored",
+              label: outcome.graded.label,
+              score: outcome.graded.score,
+              passed: outcome.graded.passed,
+              reason: outcome.graded.reason,
+              judge: { adapter, model, independence },
+              code,
+            }
+          : { ...result, status: "failed", reason: outcome.reason },
       );
     }
   }
@@ -163,7 +191,7 @@ export async function scoreTask(
 
 /** What an earlier score says, as a result. */
 function asScored(e: EventOf<"score.recorded">) {
-  const { label, score, passed, reason, validated } = e.payload;
+  const { label, score, passed, reason } = e.payload;
   const { independence, code } = e.payload;
   const { adapter, model } = e;
   const status = "already-scored" as const;
@@ -171,7 +199,7 @@ function asScored(e: EventOf<"score.recorded">) {
   if (independence && adapter !== undefined && model !== undefined)
     out.judge = { adapter, model, independence };
   if (code !== undefined) out.code = code;
-  return { status, label, score, passed, reason, validated, ...out };
+  return { status, label, score, passed, reason, ...out };
 }
 
 /** The latest score of this scorer and target under the scorer's current rubric. */
@@ -213,16 +241,42 @@ function judgeOf(
   });
 }
 
-interface Judging {
-  options: ScoreTaskOptions;
-  scorer: EffectiveScorer;
-  target: ScoreTarget;
-  harnessType: string;
-  base: Omit<ScoreResult, "target" | "status">;
+/** A label of the judge with what it means for the scorer. */
+interface Graded {
+  label: string;
+  score: number;
+  passed: boolean;
+  reason: string;
+  rubricDigest: string;
 }
 
-/** Judges one target with a copy of the task's code, which is removed whatever the judge does. */
-async function judgeTarget(input: Judging): Promise<ScoreResult> {
+interface Judging {
+  options: Pick<
+    ScoreTaskOptions,
+    "factory" | "store" | "taskId" | "driver" | "checkouts" | "actor"
+  >;
+  scorer: EffectiveScorer;
+  target: ScoreTarget;
+  chosen: Omit<ChosenJudge, "independence">;
+  /** What the log gets for a label: a score, or a second judgement. */
+  written: (given: {
+    graded: Graded;
+    code: ScoredCode;
+  }) => Pick<Parameters<typeof recordJudgement>[1], "recorded" | "repeated">;
+  /** The run of `ofs score repeat` it belongs to. */
+  run?: string;
+}
+
+interface Judged {
+  outcome: { ok: true; graded: Graded } | { ok: false; reason: string };
+  code: ScoredCode;
+}
+
+/**
+ * Judges one target in a new conversation and writes it down. The copy of the task's code the
+ * judge gets is removed whatever the judge does.
+ */
+export async function judgeTarget(input: Judging): Promise<Judged> {
   const { store, taskId, checkouts = {} } = input.options;
   const events = store.events(taskId);
   const code = await openCode(
@@ -236,16 +290,12 @@ async function judgeTarget(input: Judging): Promise<ScoreResult> {
   }
 }
 
-async function judgeWith(
-  input: Judging,
-  code: JudgeCode,
-): Promise<ScoreResult> {
-  const { options, scorer, target, base } = input;
+async function judgeWith(input: Judging, code: JudgeCode): Promise<Judged> {
+  const { options, scorer, target, chosen, run } = input;
   const { store, taskId } = options;
   const task = store.getTask(taskId);
   if (!task) throw new MeasureError(`no task ${taskId}`);
-  const chosen = judgeOf(options, scorer, target, input.harnessType);
-  const { adapter, model, independence, reasoningLevel } = chosen;
+  const { adapter, model, reasoningLevel } = chosen;
   const workerInput: JudgeWorkerInput = {
     id: `scorer:${scorer.slug}`,
     model,
@@ -273,7 +323,7 @@ async function judgeWith(
   };
   const id = { scorer: scorer.name, slug: scorer.slug };
   const { actor } = options;
-  const judged = { taskId, sessionKey, context, id, target, actor };
+  const judged = { taskId, sessionKey, context, id, target, actor, run };
   const outcome = await runJudge({
     driver: options.driver,
     worker,
@@ -295,39 +345,24 @@ async function judgeWith(
   });
   if (!outcome.ok) {
     recordJudgement(store, { ...judged, outcome });
-    return { ...base, target, status: "failed", reason: outcome.reason };
+    const { reason } = outcome;
+    return { outcome: { ok: false, reason }, code: code.scored };
   }
-  const score = labelScore(scorer, outcome.verdict.label);
+  const { label, reason } = outcome.verdict;
+  const score = labelScore(scorer, label);
   // The judge accepts only the scorer's own labels.
   if (score === undefined)
     throw new MeasureError(
-      `the judge returned ${outcome.verdict.label}, which scorer ${scorer.name} does not define`,
+      `the judge returned ${label}, which scorer ${scorer.name} does not define`,
     );
-  const passed = score >= scorer.passingScore;
-  recordJudgement(store, {
-    ...judged,
-    outcome,
-    recorded: {
-      label: outcome.verdict.label,
-      score,
-      passingScore: scorer.passingScore,
-      passed,
-      reason: outcome.verdict.reason,
-      validated: base.validated,
-      rubricDigest: scorer.rubricDigest,
-      independence,
-      code: code.scored,
-    },
-  });
-  return {
-    ...base,
-    target,
-    status: "scored",
-    label: outcome.verdict.label,
+  const graded: Graded = {
+    label,
     score,
-    passed,
-    reason: outcome.verdict.reason,
-    judge: { adapter, model, independence },
-    code: code.scored,
+    passed: score >= scorer.passingScore,
+    reason,
+    rubricDigest: scorer.rubricDigest,
   };
+  const written = input.written({ graded, code: code.scored });
+  recordJudgement(store, { ...judged, outcome, ...written });
+  return { outcome: { ok: true, graded }, code: code.scored };
 }

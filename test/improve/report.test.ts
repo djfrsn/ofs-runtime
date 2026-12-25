@@ -1,6 +1,6 @@
 /**
  * Eval: fixture logs give the exact signals, patterns and counts; the threshold; `--task`;
- * `--since`; used signals; unvalidated scores left out, and labelled when included.
+ * `--since`; used signals; scores of a scorer that is not trusted left out.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -416,9 +416,6 @@ describe("signals from a fixture log", () => {
       excerpt: 'label "bad": no tests',
     });
     expect(
-      signals.find((s) => s.kind === "judge-failed")?.unvalidated,
-    ).toBeUndefined();
-    expect(
       signals.filter((s) => s.kind === "check-failed").map((s) => s.excerpt),
     ).toEqual([
       "`npm test` exit 1\nFAIL",
@@ -427,33 +424,25 @@ describe("signals from a fixture log", () => {
     ]);
   });
 
-  it("an unvalidated score is left out, and included with a label on request", () => {
-    const without = extractSignals(fixtureLog(), OPTS).filter(
-      (s) => s.kind === "judge-failed",
-    );
-    expect(without).toHaveLength(1);
-    const withIt = extractSignals(fixtureLog(), {
+  it("a failing score counts while its scorer is trusted, whatever was recorded with it", () => {
+    const judges = (options: Parameters<typeof extractSignals>[1]) =>
+      extractSignals(fixtureLog(), options).filter(
+        (s) => s.kind === "judge-failed",
+      );
+    // Nobody to ask: only the one that was recorded as validated.
+    expect(judges(OPTS)).toHaveLength(1);
+    const asked: unknown[] = [];
+    const trusted = judges({
       ...OPTS,
-      includeUnvalidated: true,
-    }).filter((s) => s.kind === "judge-failed");
-    expect(withIt.map((s) => s.unvalidated ?? false)).toEqual([false, true]);
-    const report = buildReport(
-      extractSignals(fixtureLog(), { ...OPTS, includeUnvalidated: true }),
-      { settings: { minSignals: 1, minTasks: 1 } },
-    );
-    const judges = report.patterns.filter((p) => p.key.kind === "judge-failed");
-    // Validated and unvalidated verdicts never share a pattern; the unvalidated one says so.
-    expect(judges.map((p) => p.label).toSorted()).toEqual([
-      "judge failed the run: quality (stage implement, worker implementer)",
-      "judge failed the run: quality (stage implement, worker implementer) [unvalidated judge]",
-    ]);
+      trusts: (score) => asked.push(score) > 0,
+    });
+    expect(trusted).toHaveLength(2);
+    expect(asked[0]).toMatchObject({ slug: "quality" });
+    expect(judges({ ...OPTS, trusts: () => false })).toEqual([]);
     // A scorer without x-improve never counts.
-    expect(
-      extractSignals(fixtureLog(), {
-        improveScorers: new Set(),
-        includeUnvalidated: true,
-      }).some((s) => s.kind === "judge-failed"),
-    ).toBe(false);
+    expect(judges({ improveScorers: new Set(), trusts: () => true })).toEqual(
+      [],
+    );
   });
 
   it("normalises reasons and commands for grouping", () => {

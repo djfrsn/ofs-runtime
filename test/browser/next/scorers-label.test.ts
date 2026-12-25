@@ -1,7 +1,7 @@
 /**
  * The label walk by keys, in a real browser on the real server over a copy of the fixture home:
- * a person labels every sample of a scorer, the verdict comes after each label, the labels and the
- * agreement record are written, and a server that only reads takes none.
+ * a person labels every sample of a scorer, the verdicts come after the last label of the walk, the
+ * labels and the agreement record are written, and a server that only reads takes none.
  */
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -90,7 +90,7 @@ describe("the label walk, by keys", () => {
     expect(existsSync(kept("docs-quality", "labels.json"))).toBe(false);
   });
 
-  it("a person labels both samples of a scorer by keys and sees each verdict after; too few for a record", async () => {
+  it("a person labels both samples of a scorer by keys; two of the twenty it needs are no whole walk, so no verdict shows", async () => {
     await onWalk("clarity", false, async (page, { changing, errors }) => {
       await page.getByRole("radio").first().waitFor();
       expect(await main(page)).toContain("0 of 20 labelled");
@@ -98,18 +98,19 @@ describe("the label walk, by keys", () => {
       expect(await main(page)).not.toContain("The judge said");
       await shot(page, "asked");
       await page.keyboard.press("1");
-      await page.getByText("The judge said").waitFor();
-      expect(await main(page)).toMatch(/You (dis)?agree/);
-      expect(await main(page)).toContain(
-        "Saved as your label: sam · in this app.",
-      );
+      await page.getByText("Saved as your label: sam · in this app.").waitFor();
+      expect(await main(page)).toContain("1 more to label.");
+      expect(await main(page)).not.toMatch(/You (dis)?agree/);
       await shot(page, "answered");
       // The way on has the focus: Enter goes to the next sample.
       await page.keyboard.press("Enter");
       await page.getByText("Task 2 of 2").waitFor();
-      expect(await main(page)).not.toContain("The judge said");
+      expect(await main(page)).not.toMatch(/You (dis)?agree/);
       await page.keyboard.press("2");
-      await page.getByText("The judge said").waitFor();
+      await page
+        .getByText("What the judge said shows once 20 have one.")
+        .waitFor();
+      expect(await main(page)).not.toMatch(/You (dis)?agree/);
       await page.keyboard.press("Enter");
       await page.getByText(/2 of the 20 its validation needs/).waitFor();
       await shot(page, "too-few");
@@ -147,15 +148,24 @@ describe("the label walk, by keys", () => {
   it("the label that completes a walk writes the agreement record, and the page says what it says", async () => {
     await onWalk("docs-quality", false, async (page, { errors }) => {
       await page.getByRole("radio").first().waitFor();
-      expect(await main(page)).toContain("0 of 1 labelled");
+      // The scorer is validated, and all the same nothing shows before the last label.
+      expect(await main(page)).toContain("0 of 2 labelled");
       await page.getByRole("radio", { name: /solid/ }).click();
-      await page.getByText("The judge said").waitFor();
+      await page.getByText("1 more to label.").waitFor();
+      expect(await main(page)).not.toMatch(/You (dis)?agree/);
+      await page.getByRole("button", { name: "Next task" }).click();
+      await page.getByText("Task 2 of 2").waitFor();
+      await page.getByRole("radio", { name: /solid/ }).click();
+      const said = page.getByRole("table", { name: "The judge's verdicts" });
+      await said.waitFor();
+      expect(await said.getByText(/^You (dis)?agree$/).count()).toBe(2);
+      await shot(page, "over");
       await page.getByRole("button", { name: "Done" }).click();
       await page
-        .getByText("The one sample of the walk has your label.")
+        .getByText("The walk is over: 2 samples have your label.")
         .waitFor();
       expect(await main(page)).toMatch(
-        /The judge agrees with you on (no|\d+%) of 1 labelled/,
+        /You are on the judge's side for \d of \d tasks it failed and \d of \d it passed/,
       );
       await shot(page, "done");
       expect(errors).toEqual([]);
@@ -163,6 +173,6 @@ describe("the label walk, by keys", () => {
     const record = JSON.parse(
       readFileSync(kept("docs-quality", "agreement.json"), "utf8"),
     );
-    expect(record.n).toBe(1);
+    expect(record.n).toBe(2);
   });
 });

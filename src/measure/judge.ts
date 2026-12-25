@@ -250,9 +250,13 @@ export function noteJudgeSession(
   };
 }
 
+/** What `recordJudgement` itself writes into the event of a judgement that gave a label. */
+type Written = "scorer" | "slug" | "target" | "attempts" | "actor";
+
 /**
  * Writes a judgement into the task's log: the judge's turns (transcript rows and `turn.completed`),
- * one `score.rejected` per refused answer, then `score.recorded` or `score.failed`. One transaction.
+ * one `score.rejected` per refused answer, then `score.recorded`, `score.repeated` or
+ * `score.failed`. One transaction.
  */
 export function recordJudgement(
   store: Store,
@@ -264,10 +268,11 @@ export function recordJudgement(
     id: { scorer: string; slug: string };
     target: ScoreTarget;
     outcome: JudgeOutcome;
-    recorded?: Omit<
-      PayloadMap["score.recorded"],
-      "scorer" | "slug" | "target" | "attempts" | "actor"
-    >;
+    recorded?: Omit<PayloadMap["score.recorded"], Written>;
+    /** In the place of `recorded`, for a judge asked a second time (`ofs score repeat`). */
+    repeated?: Omit<PayloadMap["score.repeated"], Written>;
+    /** The run of `ofs score repeat` the judgement belongs to, for one that gives no label. */
+    run?: string | undefined;
     /** Who asked for the score (`ofs score`, `ofs bench`). */
     actor: Actor | undefined;
   },
@@ -329,6 +334,15 @@ export function recordJudgement(
       };
       noteActor(scored, input.actor);
       events.push(newEvent("score.recorded", scored));
+    } else if (outcome.ok && input.repeated) {
+      const again: PayloadMap["score.repeated"] = {
+        ...input.id,
+        target: input.target,
+        attempts: outcome.turns.length,
+        ...input.repeated,
+      };
+      noteActor(again, input.actor);
+      events.push(newEvent("score.repeated", again));
     } else if (!outcome.ok) {
       const failed: PayloadMap["score.failed"] = {
         ...input.id,
@@ -336,6 +350,7 @@ export function recordJudgement(
         attempts: outcome.turns.length,
         reason: outcome.reason,
       };
+      if (input.run !== undefined) failed.run = input.run;
       noteActor(failed, input.actor);
       events.push(newEvent("score.failed", failed));
     }

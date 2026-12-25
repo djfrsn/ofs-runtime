@@ -1,12 +1,18 @@
 import type { Command } from "commander";
-import type { ScoreAgreementFlags, ScoreFlags } from "../actions/score.js";
+import type {
+  ScoreAgreementFlags,
+  ScoreFlags,
+  ScoreListFlags,
+} from "../actions/score.js";
 import type { MeasureDeps } from "../../measure/deps.js";
 import type { CliCommand } from "../context.js";
 import { lazyRuntimeMeasureDeps } from "../measure-deps.js";
 
 /**
  * `ofs score <task> [--scorer <name>]`: scores a finished task with the factory's scorers.
- * `ofs score agreement <scorer> --labels <file>`: compares human labels with the judge's.
+ * `ofs score list`: every scorer, whether it is validated and why, its cost and its labels.
+ * `ofs score agreement <scorer> [--labels <file>]`: compares human labels with the judge's.
+ * `ofs score repeat <scorer>`: judges ten scored tasks a second time.
  *
  * Without `deps` the command is not wired to a runtime assembly and says so when it runs
  * (`notWiredMeasureDeps`); the CLI registers `scoreCommand`, which is wired.
@@ -17,15 +23,15 @@ export function createScoreCommand(deps?: MeasureDeps): CliCommand {
       const score = program
         .command("score")
         .description(
-          "Score a finished task with the factory's scorers (LLM judges; unvalidated until `ofs score agreement` validates them)",
+          "Score a finished task with the factory's scorers (LLM judges; the grades of a scorer are hidden until your labels validate it)",
         )
         .argument(
           "[task]",
-          "task id, e.g. t-k3m9qa, or a ticket key only one task of the factory carries (--task for a key this command reads as a subcommand, such as agreement)",
+          "task id, e.g. t-k3m9qa, or a ticket key only one task of the factory carries (--task for a key this command reads as a subcommand: list, agreement or repeat)",
         )
         .option(
           "--task <task>",
-          "the task to score, instead of the argument: the way to name a task whose ticket key is a subcommand of this command (agreement)",
+          "the task to score, instead of the argument: the way to name a task whose ticket key is a subcommand of this command (list, agreement or repeat)",
         )
         .option(
           "--scorer <name>",
@@ -55,9 +61,9 @@ export function createScoreCommand(deps?: MeasureDeps): CliCommand {
           "Compare human labels with the judge's labels and record whether the scorer is validated",
         )
         .argument("<scorer>", "scorer slug or name")
-        .requiredOption(
+        .option(
           "--labels <file>",
-          "YAML or JSON mapping of task ids (or <task>/<target>) to labels, written by a human",
+          "YAML or JSON mapping of task ids (or <task>/<target>) to labels, written by a human, added to the labels there are (default: compare those there are again)",
         )
         .option(
           "--factory <name-or-dir>",
@@ -69,6 +75,41 @@ export function createScoreCommand(deps?: MeasureDeps): CliCommand {
           const opts = command.optsWithGlobals<ScoreAgreementFlags>();
           const { scoreAgreementAction } = await import("../actions/score.js");
           await scoreAgreementAction(context, deps, selector, opts);
+        });
+
+      score
+        .command("list")
+        .description(
+          "List the factory's scorers: validated or not and why, how often you agree with each, what its judge cost, how many labels are done",
+        )
+        .option(
+          "--factory <name-or-dir>",
+          "the factory (default: the factory of the current directory)",
+        )
+        .option("--json", "print the scorers as JSON")
+        .action(async (_own: unknown, command: Command) => {
+          const opts = command.optsWithGlobals<ScoreListFlags>();
+          const { scoreListAction } = await import("../actions/score-list.js");
+          await scoreListAction(context, deps, opts);
+        });
+
+      score
+        .command("repeat")
+        .description(
+          "Judge ten scored tasks a second time, each in a new conversation, and record how often the label is the same (it calls the judge ten times)",
+        )
+        .argument("<scorer>", "scorer slug or name")
+        .option(
+          "--factory <name-or-dir>",
+          "the factory (default: the factory of the current directory)",
+        )
+        .option("--json", "print the outcome as JSON")
+        .action(async (selector: string, _own: unknown, command: Command) => {
+          const opts = command.optsWithGlobals<ScoreListFlags>();
+          const { scoreRepeatAction } = await import(
+            "../actions/score-list.js"
+          );
+          await scoreRepeatAction(context, deps, selector, opts);
         });
     },
   };

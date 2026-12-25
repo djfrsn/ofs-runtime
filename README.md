@@ -444,9 +444,9 @@ Try it with [`examples/review-factory`](examples/review-factory), and the postin
 
 ## Scorers and benchmarks
 
-- **Scorers** (`ofs score`) run an LLM judge on a finished task. Every score is marked
-  `unvalidated` until you have compared the judge with labels a person wrote
-  (`ofs score agreement`).
+- **Scorers** (`ofs score`) run an LLM judge on a finished task. A scorer's grades are recorded and
+  hidden until a person's labels agree with it on the tasks it failed (`ofs score agreement`, or
+  the label walk of the control room).
 - **Benchmarks** (`ofs bench`) run each configuration (for example two models) on tasks pinned to
   commit SHAs, each trial in a repository of its own that holds nothing later. The outcome comes
   from check commands, run on the agent's change in a fresh copy; the judge's opinion is reported
@@ -531,7 +531,8 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   holds the answer; a gate row written by hand opens the gate again. An event appended to the
   log by such a process is not detected, and a task position written past a gate is only
   reported.
-- **Scorers are unvalidated** until you validate them; treat their numbers as a hint.
+- **A scorer shows no grade** until you validate it: at least 20 labels of yours by default, 10 of
+  them on tasks its judge failed. One that has failed fewer tasks cannot be validated yet.
 - **Proof commands run as you.** They are written by an agent, shown to you at the plan gate and
   checked against the deny list, then run by the runtime outside the agent's permission policy.
   Read the plan before you approve it. Screenshot and video proofs need your own browser script;

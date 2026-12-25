@@ -37,5 +37,6 @@ export function signalLine(s: Signal): string {
   ]
     .filter(Boolean)
     .join(", ");
-  return `- ${s.eventId} (${where}, ${s.time}): ${s.kind}${s.detail !== undefined ? ` ${s.detail}` : ""}${s.unvalidated ? " [unvalidated judge]" : ""}`;
+  // A grade is found again by this form (`src/exec/given-grades.ts`).
+  return `- ${s.eventId} (${where}, ${s.time}): ${s.kind}${s.detail !== undefined ? ` ${s.detail}` : ""}`;
 }

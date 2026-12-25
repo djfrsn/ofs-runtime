@@ -228,15 +228,18 @@ test("the result of a run: its facts, each configuration and each task under it"
   expect(words()).toContain("Total cost≥ $7.56");
   expect(words()).toContain("Target evaluatedworker implementer");
   const configurations = rowsOf("Configurations");
-  expect(configurations[0]).toBe("high-quality0.920.67–Not built yet$0.31");
+  expect(configurations[0]).toBe(
+    "high-quality0.9212 graded–Not built yet$0.31",
+  );
   // The first configuration is open: its trials, and how many ran into a time limit.
   expect(configurations[1]).toContain("Trials 12 / 12");
   expect(configurations[1]).toContain("Timed out 1");
   const correct = table("Task correctness");
   expect(within(correct).getAllByRole("row")).toHaveLength(5);
   expect(correct.textContent).toContain("1.00");
-  expect(table("Judge").textContent).toContain("0.67");
-  expect(words()).toContain("whose verdicts are unvalidated");
+  expect(words()).toContain(
+    "The judge (judge-large) graded 36 trials; it is not validated, so its grades are not shown.",
+  );
   expect(correct.textContent).toContain("*");
   expect(words()).toContain(
     "At least one trial had a check that ran into its time limit.",

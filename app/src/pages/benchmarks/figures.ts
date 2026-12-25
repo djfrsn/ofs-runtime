@@ -18,23 +18,20 @@ export function passShare(trials: readonly TrialData[]): number | null {
   return pass + fail === 0 ? null : pass / (pass + fail);
 }
 
-/** The share of trials the judge passed, of those it gave a verdict on; null when it gave none. */
-export function judgeShare(trials: readonly TrialData[]): number | null {
-  const judged = trials.filter((trial) => trial.judgePassed !== undefined);
-  const passed = judged.filter((trial) => trial.judgePassed === true).length;
-  return judged.length === 0 ? null : passed / judged.length;
-}
+/** How many trials the judge graded. What it said is not sent: it is not validated. */
+export const gradedOf = (trials: readonly TrialData[]) =>
+  trials.filter(({ judge }) => judge === "graded").length;
 
-type Share = (trials: readonly TrialData[]) => number | null;
-
-/** A row for each task, a column for each configuration: a share of the cell's trials. */
-export function heatRows(run: RunData, share: Share = passShare): HeatRow[] {
+/** A row for each task, a column for each configuration: the share of the cell's trials that passed. */
+export function heatRows(run: RunData): HeatRow[] {
   const trialsAt = (name: string, slug: string) =>
     run.cells.find((cell) => cell.configuration === name && cell.task === slug)
       ?.trials ?? [];
   return run.tasks.map(({ slug }) => ({
     label: slug,
-    values: run.configurations.map(({ name }) => share(trialsAt(name, slug))),
+    values: run.configurations.map(({ name }) =>
+      passShare(trialsAt(name, slug)),
+    ),
     // A trial whose check ran into its time limit: the number of its cell has the mark of that.
     marked: run.configurations.map(({ name }) =>
       trialsAt(name, slug).some((trial) => trial.timedOut === true),

@@ -71,8 +71,6 @@ export interface ImproveSignalView {
   excerpt?: string;
   /** The evidence of a signal a plugin gave, as the plugin gave it. */
   link?: Place;
-  /** True for the verdict of a scorer that is not validated. */
-  unvalidated?: boolean;
 }
 
 /** The two reports `ofs improve compare` wrote for one suite, each with when it was written. */
@@ -91,6 +89,8 @@ export interface ImproveDetailResponse {
   signals: ImproveSignalView[];
   /** How many signals the record holds in all. */
   signalCount: number;
+  /** How many of them are grades of a scorer that is not validated now, which are not sent. */
+  hiddenSignals: number;
   /** How many turns the proposal's session took; the last is the accepted one unless it was refused. */
   turns: number;
   /** One entry for each benchmark suite the record names. */

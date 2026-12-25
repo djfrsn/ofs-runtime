@@ -24,6 +24,8 @@ export interface SignalEvent {
   type: string;
   stage?: string;
   worker?: string;
+  adapter?: string;
+  model?: string;
   payload?: unknown;
 }
 
@@ -58,7 +60,7 @@ export type LogSignalKind =
   | "task-failed"
   /** `error`: the driver or workspace provider threw. */
   | "error"
-  /** `score.recorded` with `passed: false` from a scorer with `x-improve: true`. */
+  /** `score.recorded` with `passed: false` from a validated scorer with `x-improve: true`. */
   | "judge-failed";
 
 /**
@@ -120,15 +122,24 @@ export interface Signal {
    * loop, the `edge.chosen` and the sending stage's `output.accepted`.
    */
   related?: string[];
-  /** A judge's failing score whose scorer is not validated (only with `includeUnvalidated`). */
-  unvalidated?: boolean;
+}
+
+/** What a score was made with. */
+interface ScoreSource {
+  slug: string;
+  rubricDigest?: string | undefined;
+  adapter?: string | undefined;
+  model?: string | undefined;
 }
 
 export interface SignalOptions {
   /** Slugs of the scorers that declare `x-improve: true`. Scores of other scorers are ignored. */
   improveScorers: ReadonlySet<string>;
-  /** Count failing scores of scorers that are not validated, labelled `unvalidated`. Default false. */
-  includeUnvalidated?: boolean;
+  /**
+   * Whether a score may count: its scorer is validated now, for the rubric and the model the score
+   * was made with. Without it, one that was recorded as validated counts.
+   */
+  trusts?: (score: ScoreSource) => boolean;
   /**
    * The workspace folder of a task (`$OFS_HOME/factories/<id>/workspaces/<task>`), each spelling
    * of it (as written and with symlinks resolved), to say whether a denied tool call was aimed

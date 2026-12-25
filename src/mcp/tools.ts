@@ -21,13 +21,13 @@ import {
   listFactories,
   listOpenGates,
   listTasks,
-  readTaskLog,
   startTask,
   type StartOptions,
   type StartResult,
 } from "../runtime/api.js";
 import { pidAlive } from "../runtime/machine.js";
 import type { Runtime } from "../runtime/runtime.js";
+import { shownTaskLog } from "../runtime/shown-log.js";
 import {
   ensureRuntimeProcess,
   type AutoStartOptions,
@@ -469,7 +469,7 @@ export function getTaskLogTool(
   args: Args<"get_task_log">,
 ): TaskLogResult {
   // `task` may be a ticket key: the result names the task the key resolved to (403).
-  const log = readTaskLog(ctx.runtime, args.task);
+  const log = shownTaskLog(ctx.runtime, args.task);
   const { factory, events } = log;
   const tail = args.tail ?? 40;
   const lines = renderLogText(events)

@@ -28,6 +28,7 @@ import {
 import type { Pattern } from "../../../improve/patterns.js";
 import { PROPOSAL_ID, type ProposalView } from "../../../improve/records.js";
 import { scrubPaths } from "../../../model/commands.js";
+import { withoutHiddenGrades } from "../../../improve/hidden-grades.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import type {
   ImproveEventRefView,
@@ -199,6 +200,7 @@ async function improve(ctx: UiContext, url: URL): Promise<ImproveResponse> {
     signals: report.signals,
     excluded: report.excluded,
     patterns: report.patterns.map((p) => patternView(p, report, entry.name)),
+    hiddenJudges: report.hiddenJudges,
     proposals: [
       ...listProposals(entry, ctx.home.env).map(rowOf),
       ...listChanges(ctx.home, entry).map((p) => changeRow(ctx, entry, p)),
@@ -275,7 +277,10 @@ function proposalAt(ctx: UiContext, url: URL, id: string) {
   if (!PROPOSAL_ID.test(id)) throw new HttpError(404, "not a proposal id");
   const record = listProposals(entry, ctx.home.env).find((p) => p.id === id);
   if (!record) throw new HttpError(404, "no such proposal");
-  return { entry, record };
+  // `shown` is without the grades of a scorer that is not validated now.
+  const store = ctx.home.tryStore(entry);
+  const shown = withoutHiddenGrades(record, store, entry, ctx.home.env);
+  return { entry, record, shown };
 }
 
 function improveProposal(
@@ -283,7 +288,7 @@ function improveProposal(
   url: URL,
   id: string,
 ): ImproveProposalResponse {
-  const { entry, record } = proposalAt(ctx, url, id);
+  const { entry, record, shown } = proposalAt(ctx, url, id);
   const row = rowOf(record);
   const fields = readProposalRecord(record);
   const folder = proposalFolder(entry, ctx.home.env, id);
@@ -299,7 +304,7 @@ function improveProposal(
     session: fields.session,
     changes: fields.changes,
     files: fields.files,
-    events: eventsOf(fields),
+    events: eventsOf(readProposalRecord(shown)),
     bench,
     recordFolder: inside(ofsHome(ctx.home.env), folder) ?? basename(folder),
     refusals: fields.turns.flatMap((t) =>
@@ -347,8 +352,8 @@ export const routes: Route[] = [
   {
     pattern: /^\/api\/improve\/proposal\/(?<id>[^/]+)\/detail$/,
     handle: ({ ctx, url, params }) => {
-      const { entry, record } = proposalAt(ctx, url, params["id"] ?? "");
-      return improveDetail(ctx, entry, record);
+      const { entry, record, shown } = proposalAt(ctx, url, params["id"] ?? "");
+      return improveDetail(ctx, entry, record, shown);
     },
   },
 ];

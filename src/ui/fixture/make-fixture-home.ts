@@ -52,7 +52,11 @@ import { runCli } from "../../cli/program.js";
 import { EVENT_SCHEMA_VERSION } from "../../exec/events.js";
 import { factoryPaths } from "../../exec/home.js";
 import { rootRunId } from "../../exec/ids.js";
+import { Store } from "../../exec/store.js";
+import { computeAgreement, writeAgreement } from "../../measure/agreement.js";
 import { openBenchStore, runBenchmark } from "../../measure/index.js";
+import { labelSamples } from "../../measure/labels.js";
+import { registeredScorers } from "../../measure/veil.js";
 import type { RegisteredFactory } from "../../registry/config.js";
 import { registerFactory } from "../../registry/registry.js";
 import { runtimeMeasureDeps } from "../../runtime/measure.js";
@@ -156,9 +160,45 @@ async function setUpHome(
   return { shop, docs, release };
 }
 
+/**
+ * The agreement record of docs-quality as twenty labels would have made it: with its one scored
+ * task no person could give them. The counts are made up; the rubric and the model are the judge's.
+ */
+function trustDocsQuality(
+  env: NodeJS.ProcessEnv,
+  entry: RegisteredFactory,
+): void {
+  const scorer = registeredScorers(entry, env)?.find(
+    ({ slug }) => slug === "docs-quality",
+  );
+  if (scorer === undefined) throw new Error("docs-site has no docs-quality");
+  const store = Store.open({ name: entry.name, root: entry.path }, { env });
+  try {
+    const [sample] = labelSamples(store, scorer);
+    if (sample === undefined) throw new Error("docs-quality scored nothing");
+    writeAgreement(store.paths, {
+      ...computeAgreement({
+        store,
+        scorer,
+        human: { [sample.key]: sample.judge.label },
+        now: () => Date.parse(sample.at),
+      }),
+      n: 20,
+      failed: { n: 10, agreed: 9 },
+      passed: { n: 10, agreed: 10 },
+      models: [{ model: sample.model, n: 20 }],
+      agreement: 0.9,
+      kappa: 0.84,
+      validated: true,
+    });
+  } finally {
+    store.close();
+  }
+}
+
 /** Scores: docs-quality (validated after a person's labels agree) and clarity (never validated), and a benchmark run. */
 async function scoreAndBench(
-  root: string,
+  entry: RegisteredFactory,
   env: NodeJS.ProcessEnv,
   runtimeOptions: RuntimeOptions,
   run: FixtureRun,
@@ -178,17 +218,7 @@ async function scoreAndBench(
   };
   clock.at(-1, 18);
   await cli(["score", run.taskOf("proof"), "--factory", "docs-site"]);
-  const labels = join(root, "labels.yaml");
-  writeFileSync(labels, stringify({ [run.taskOf("proof")]: "solid" }));
-  await cli([
-    "score",
-    "agreement",
-    "docs-quality",
-    "--labels",
-    labels,
-    "--factory",
-    "docs-site",
-  ]);
+  trustDocsQuality(env, entry);
   clock.at(0, 9);
   await cli(["score", run.taskOf("proofSecond"), "--factory", "docs-site"]);
   // A benchmark run (its trial tasks live in the factory's separate benchmark area).
@@ -327,7 +357,7 @@ async function populateHome(
   const docsSite = async () => {
     const clock = new Clock();
     const run = await tell(docsStory, options(clock), script, clock);
-    await scoreAndBench(root, env, options(clock), run);
+    await scoreAndBench(docs, env, options(clock), run);
     return { run, improve: await improveLoop(env, clock, docs, run) };
   };
   const stories = [storefront(), docsSite()] as const;

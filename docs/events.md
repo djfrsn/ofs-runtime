@@ -646,15 +646,26 @@ Written after a task's run, into that task's log (only the judge turns of
 | `turn.started` with `kind: judge` | as above | right before a judge turn is asked, on its own, as for every other turn |
 | `turn.completed` with `kind: judge` | as above (`sessionKey` is unique per judgement) | a judge turn returned. Envelope: `worker` is `scorer:<slug>` (or `scorer:correctness`), `runId` is `<task>/score` (or `<task>/judge` in a benchmark trial) |
 | `score.rejected` | `scorer` (name), `slug`, `target` (`{ kind: worker / stage / task, name? }`), `attempt`, `reason` | the judge gave no `ofs-result` block or a label the scorer does not define; it is asked again |
-| `score.recorded` | `scorer`, `slug`, `target`, `label`, `score`, `passingScore`, `passed`, `reason`, `validated`, `rubricDigest`, `attempts` | a verdict. `validated` is false until the scorer has an agreement record for this `rubricDigest` that meets its thresholds. A scorer's score also has `independence` (the judge's model against the one that did the work: `different-family`, `different-model` or `same-model-new-session`) and `code` (`given: true` with the `commits` the judge was given, or `given: false` with a `reason`); a benchmark trial's and an older one have neither. The built-in benchmark judge uses slug `correctness` and digest `built-in` |
-| `score.failed` | `scorer`, `slug`, `target`, `attempts`, `reason` | no valid label within the bound |
+| `score.recorded` | `scorer`, `slug`, `target`, `label`, `score`, `passingScore`, `passed`, `reason`, `validated`, `rubricDigest`, `attempts` | a verdict. `validated` says whether the scorer was validated for this `rubricDigest` and this judge's model at that time; a reader decides it anew. A scorer's score also has `independence` (the judge's model against the one that did the work: `different-family`, `different-model` or `same-model-new-session`) and `code` (`given: true` with the `commits` the judge was given, or `given: false` with a `reason`); a benchmark trial's and an older one have neither. The built-in benchmark judge uses slug `correctness` and digest `built-in` |
+| `score.repeated` | `scorer`, `slug`, `target`, `run`, `of`, `first` (the id of the `score.recorded` it is compared with), `same`, `label`, `score`, `passed`, `reason`, `rubricDigest`, `attempts` | `ofs score repeat` had a scored task judged a second time. `same` is whether the label is that of `first`; `of` is how many calls make the `run` whole. It is no score |
+| `score.failed` | `scorer`, `slug`, `target`, `attempts`, `reason`, `run?` (of `ofs score repeat`) | no valid label within the bound |
 | `bench.setup.ran` | `copy` (`agent`: before the agent starts; `exam`: where its change is graded), `step`, `command`, `result`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, a blob), `reason?` | a step of the factory's `x-ofs.setup` ran in a copy of a benchmark trial (benchmark store only) |
 | `bench.check.ran` | `name`, `command`, `passed`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, a blob) | a benchmark task's outcome check ran on the agent's change in a fresh copy (benchmark store only) |
 | `bench.trial.ended` | `runId`, `suite`, `configuration`, `task`, `trial`, `outcome`, `reason?`, `examTouched?` (files of the exam the change touched), `ownPages?` (pages of the task's repositories the agent opened) | a benchmark trial ended (benchmark store only) |
 
+While a scorer is not validated, a reader's copy of its `score.*` events has a `hidden` field
+(`why`, `graded`, `labelled`, `needs`, `cost`) and none of `label`, `score`, `passed` and `reason`
+(a `score.failed` and a `score.rejected` keep a `reason` without the judge's words), and the `reply`
+of its judge's `turn.completed` is replaced by a notice. The stored event has no such field and is
+complete ([measure.md](measure.md#hidden-until-validated)). A task that was started with such grades
+([improve.md](improve.md#judges)) is read without them too: in the `request` of its `task.created`, the
+`prompt` of its `turn.completed`, the `cases` and `evidence` of `improvement.asked`, the `cases` of
+`improvement.proposed` and the `log` of `task.from_proposal`.
+
 | Type | Whose [`actor`](#who-caused-an-event) |
 | --- | --- |
 | `score.recorded`, `score.failed` | who ran `ofs score` or `ofs bench` |
+| `score.repeated` | who ran `ofs score repeat` |
 
 Scripted gate answers of benchmark trials are ordinary `gate.answered` events with
 `by: benchmark-script` and `channel: benchmark`.

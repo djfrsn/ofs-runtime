@@ -10,7 +10,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seededServer } from "../../shell/seed.ts";
 import { Shell } from "../../shell/shell.tsx";
-import { keysHint } from "./label.tsx";
+import { keysHint, leftWords } from "./label.tsx";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -45,6 +45,15 @@ test("the keys it names are the keys there are", () => {
   expect(keysHint(0)).toBe("");
 });
 
+test("a label that does not end the walk says when the judge's verdicts come", () => {
+  expect(leftWords(3, 20)).toBe(
+    "3 more to label. What the judge said shows after the last one.",
+  );
+  expect(leftWords(0, 20)).toBe(
+    "Every task it scored has your label. What the judge said shows once 20 have one.",
+  );
+});
+
 test("a sample is shown with what the judge read and without its verdict, and says how far the walk is", async () => {
   await open("label");
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
@@ -52,7 +61,8 @@ test("a sample is shown with what the judge read and without its verdict, and sa
   );
   const text = main().textContent ?? "";
   expect(text).toContain("14 of 20 labelled");
-  expect(text).toContain("Of those, the judge failed 6 and passed 8");
+  // How many the judge failed so far would say what it said of the last one.
+  expect(text).not.toContain("the judge failed");
   expect(text).toContain("Task 15 of 20");
   expect(text).toContain("What the judge was shown");
   expect(text).toContain("Is the change correct, in scope and verified?");
@@ -67,15 +77,17 @@ test("a sample is shown with what the judge read and without its verdict, and sa
   expect(document.title).toContain("Label");
 });
 
-test("a key answers, the judge's verdict comes only then, and the label is sent once", async () => {
+test("a key answers, the judge's verdict does not come yet, and the label is sent once", async () => {
   const server = await open("label");
   fireEvent.keyDown(document.body, { key: "1" });
   await pass();
   expect(chosen()).toEqual(["1solidCorrect, in scope, verified."]);
   const text = main().textContent ?? "";
-  expect(text).toContain("The judge said");
-  expect(text).toContain("weak");
-  expect(text).toContain("You disagree");
+  expect(text).not.toContain("The judge said");
+  expect(text).not.toMatch(/You (dis)?agree/);
+  expect(text).toContain(
+    "5 more to label. What the judge said shows after the last one.",
+  );
   expect(text).toContain("Saved as your label: sam · in this app.");
   // A second key changes nothing: the answer is in.
   fireEvent.keyDown(document.body, { key: "2" });
@@ -97,13 +109,33 @@ test("a key answers, the judge's verdict comes only then, and the label is sent 
   ).toHaveProperty("pathname", "/storefront-00000001/tasks/t-made07");
 });
 
-test("a click answers too, and a judge that agrees says so", async () => {
-  await open("label-agrees");
+test("the last label gives back what the judge said of every task, with its reasons, until the person is done", async () => {
+  await open("label-last");
+  expect(main().textContent).toContain("Task 20 of 20");
   const [first] = labels();
   if (first === undefined) throw new Error("no label");
   fireEvent.click(first);
   await pass();
-  expect(main().textContent).toContain("You agree");
+  const said = within(main()).getByRole("region", {
+    name: "What the judge said",
+  });
+  expect(said.textContent).toContain(
+    "You are on the judge's side for 9 of 10 tasks it failed and 10 of 10 it passed, kappa 0.90. The scorer is validated.",
+  );
+  expect(within(said).getAllByText(/^You agree$/)).toHaveLength(19);
+  expect(within(said).getAllByText(/^You disagree$/)).toHaveLength(1);
+  // Every reason is there without a press.
+  expect(
+    within(said).getAllByText(/nothing shows recent\.ts was run/),
+  ).toHaveLength(10);
+  expect(
+    within(said).getAllByRole("link", { name: "Open the task" }),
+  ).toHaveLength(20);
+  fireEvent.click(within(said).getByRole("button", { name: "Done" }));
+  await pass();
+  expect(
+    within(main()).queryByRole("region", { name: "What the judge said" }),
+  ).toBeNull();
 });
 
 test("a key pressed while writing somewhere is no answer", async () => {
@@ -145,11 +177,15 @@ test("with every sample labelled it says what the record says", async () => {
   const text = main().textContent ?? "";
   expect(text).toContain("20 of 20 labelled");
   expect(text).toContain("validated");
-  expect(text).toContain("All 20 samples of the walk have your label.");
+  expect(text).toContain("The walk is over: 20 samples have your label.");
   expect(text).toContain(
-    "The judge agrees with you on 90% of 20 labelled, kappa 0.71.",
+    "You are on the judge's side for 8 of 10 tasks it failed and 10 of 10 it passed, kappa 0.71. The scorer is validated.",
   );
   expect(within(main()).queryAllByRole("radio")).toEqual([]);
+  // A later label is added to the same record.
+  expect(
+    within(main()).getByRole("button", { name: "Label one more" }),
+  ).toBeDefined();
 });
 
 test("with fewer verdicts than the validation needs, and with none, it says what to run", async () => {

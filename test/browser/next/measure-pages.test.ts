@@ -18,22 +18,26 @@ const { on } = servedShell();
 
 /** Written out here and not read from the app, so a state that is lost there is missed here. */
 const STATES: [page: string, state: string, words: RegExp][] = [
-  ["scorers", "three", /Overall pass rate[\s\S]{0,40}84\s*%/],
+  ["scorers", "three", /Overall pass rate[\s\S]{0,40}78\s*%/],
   ["scorers", "none", /This factory has no scorer yet/],
-  ["scorers", "never-scored", /No scorer has a verdict yet/],
-  ["scorers", "many", /scored tasks; 8 scorers/],
-  ["scorers", "long-names", /scored tasks; 2 scorers/],
+  ["scorers", "never-scored", /No validated scorer has a verdict/],
+  ["scorers", "many", /Over 8 validated of 8 scorers/],
+  ["scorers", "long-names", /Over 1 validated of 2 scorers/],
   ["scorers", "fields-absent", /The server does not count the tasks/],
   ["scorers", "one", /Kappa 0\.71/],
-  ["scorers", "one-not-validated", /With you on 12 labelled · unvalidated/],
-  ["scorers", "one-no-record", /No agreement record yet/],
-  ["scorers", "one-never-scored", /0 tasks scored in 12 weeks/],
+  ["scorers", "one-not-validated", /5 of 10 agree with you/],
+  ["scorers", "one-no-record", /no agreement record yet/],
+  [
+    "scorers",
+    "one-never-scored",
+    /Tasks graded\s+0\s[\s\S]*This scorer has scored no task yet/,
+  ],
   ["scorers", "one-long-names", /Scored tasks/],
-  ["scorers", "one-fields-absent", /338 verdicts, all time/],
+  ["scorers", "one-fields-absent", /313 tasks scored, all time/],
   ["scorers", "one-unknown", /This factory has no scorer no-such-scorer/],
   ["scorers", "label", /14 of 20 labelled[\s\S]*Task 15 of 20/],
   ["scorers", "label-read-only", /started with --read-only/],
-  ["scorers", "label-done", /All 20 samples of the walk have your label/],
+  ["scorers", "label-done", /The walk is over: 20 samples have your label/],
   ["scorers", "label-too-few", /2 of the 20 its validation needs/],
   ["scorers", "label-nothing", /no verdict under its current rubric/],
   ["scorers", "label-long", /Task 15 of 20/],
@@ -228,8 +232,8 @@ it("what is not built yet is off, reached by keyboard, and says so", async () =>
         .getByRole("button", { name: "Pass rate", exact: true })
         .getAttribute("aria-pressed"),
     ).toBe("true");
-    const stat = page.getByRole("group", { name: "All-time scorer cost" });
-    expect(await stat.getAttribute("aria-disabled")).toBe("true");
+    const flagged = page.getByRole("button", { name: "Flagged" });
+    expect(await flagged.getAttribute("aria-disabled")).toBe("true");
     // The filter of the scored tasks is pressed, and shows the tasks that failed only.
     await page.getByRole("button", { name: /^Fail/ }).click();
     const table = page.getByRole("table", { name: "Scored tasks" });
@@ -263,7 +267,7 @@ it("Export CSV hands out a file of the trials shown, made in the page", async ()
     // Thirty-six trials, and the file ends with a line break.
     expect(lines).toHaveLength(38);
     expect(lines[1]).toBe(
-      'b-p7wd2c,checkout,high-quality,push-opt-in,1,pass,true,,412000,0.31,"pass, unvalidated",',
+      "b-p7wd2c,checkout,high-quality,push-opt-in,1,pass,true,,412000,0.31,graded,",
     );
     // A trial that did not run has no time and no cost: empty cells, not zeros.
     expect(lines).toContain(

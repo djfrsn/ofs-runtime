@@ -228,27 +228,26 @@ describe.concurrent("two looks at the same evidence", () => {
 
 describe.concurrent("a loop on the grades of a scorer", () => {
   const SCORER =
-    "---\nname: Quality\nstages: [implement]\nlabels:\n  - {value: good, score: 1}\n  - {value: bad, score: 0}\npassingScore: 0.5\n---\nIs the change good?\n";
+    "---\nname: Quality\nstages: [implement]\nlabels:\n  - {value: good, score: 1}\n  - {value: bad, score: 0}\npassingScore: 0.5\nx-improve: true\n---\nIs the change good?\n";
+  type Label = "good" | "bad";
 
-  it("starts nothing before the scorer is validated, and says why (AC6)", async () => {
+  /** A factory whose loop has this `watch`, and what writes grades and the record of its scorer. */
+  async function graded(watch: string) {
     const t = await loopFactory(temp, {
       files: { "scorers/quality/scorer.md": SCORER },
-      automations: {
-        graded: loopFile(
-          "    watch: { grades: quality, at: implement, min: 2, tasks: 2 }\n",
-        ),
-      },
+      automations: { graded: loopFile(`    watch: ${watch}\n`) },
     });
     const runtime = openRuntime({ env: t.env, now: t.now });
     const { effective, store } = await runtime.prepare(t.factory);
     const scorer = present(effectiveScorers(effective)[0], "the scorer");
     const { paths } = store;
     await runtime.close();
-    const judged = (...labels: Array<"good" | "bad">) =>
+    const judgedBy = (model: string, ...labels: Label[]) =>
       t.wrote(
         () =>
           labels.map((label) => ({
             type: "score.recorded" as const,
+            context: { model },
             payload: {
               scorer: "Quality",
               slug: "quality",
@@ -265,33 +264,55 @@ describe.concurrent("a loop on the grades of a scorer", () => {
           })),
         "completed",
       );
+    /** A record on `judge-large`, whose person agrees on that many of ten failed tasks. */
+    const labelled = (agreed: number) =>
+      writeAgreement(paths, {
+        schemaVersion: 2,
+        scorer: "Quality",
+        slug: "quality",
+        rubricDigest: scorer.rubricDigest,
+        judgeReads: JUDGE_READS,
+        passingScore: scorer.passingScore,
+        models: [{ model: "judge-large", n: 20 }],
+        n: 20,
+        failed: { n: 10, agreed },
+        passed: { n: 10, agreed: 10 },
+        agreement: 1,
+        kappa: 1,
+        thresholds: scorer.validation,
+        validated: true,
+        computedAt: "2026-03-04T10:00:00.000Z",
+        pairs: [],
+        unmatched: [],
+      });
+    const judged = (...labels: Label[]) => judgedBy("judge-large", ...labels);
+    const listed = async () => (await t.command("triggers")).out;
+    return { t, judged, judgedBy, labelled, listed };
+  }
+
+  it("starts nothing before the scorer is validated, and says why (AC6)", async () => {
+    const { t, judged, labelled, listed } = await graded(
+      "{ grades: quality, at: implement, min: 2, tasks: 2 }",
+    );
     const one = await judged("bad");
     const two = await judged("good", "bad");
     // Judged again and passed: no failure.
     const passed = await judged("bad", "good");
     await t.look();
     expect(t.started()).toEqual([]);
-    const listed = await t.command("triggers");
-    expect(listed.out).toContain(
+    expect(await listed()).toContain(
       "starts nothing: the scorer quality is not validated: no agreement record",
     );
+    // Eighteen of twenty agree, and too few of those on tasks the judge failed.
+    labelled(7);
+    await t.look();
+    expect(t.started()).toEqual([]);
+    expect(await listed()).toContain(
+      "is not validated: you agree on 7 of 10 tasks the judge failed",
+    );
 
-    writeAgreement(paths, {
-      schemaVersion: 1,
-      scorer: "Quality",
-      slug: "quality",
-      rubricDigest: scorer.rubricDigest,
-      judgeReads: JUDGE_READS,
-      n: 20,
-      agreement: 1,
-      kappa: 1,
-      thresholds: scorer.validation,
-      validated: true,
-      computedAt: "2026-03-04T10:00:00.000Z",
-      pairs: [],
-      unmatched: [],
-    });
-    expect((await t.command("triggers")).out).not.toContain("starts nothing");
+    labelled(10);
+    expect(await listed()).not.toContain("starts nothing");
     await t.look();
     const [task, ...more] = t.started();
     expect(more).toEqual([]);
@@ -301,6 +322,39 @@ describe.concurrent("a loop on the grades of a scorer", () => {
     await t.look();
     expect(t.started()).toHaveLength(1);
   });
+
+  it.each([
+    "{ grades: quality, at: implement, min: 2, tasks: 2 }",
+    "{ problems: judge-failed, at: implement, min: 2, tasks: 2 }",
+  ])(
+    "counts no grade of a model the record does not have: %s",
+    async (watch) => {
+      const { t, judged, judgedBy, labelled, listed } = await graded(watch);
+      labelled(10);
+      const other = await judgedBy("judge-small", "bad");
+      const one = await judged("bad");
+      await t.look();
+      expect(t.started()).toEqual([]);
+      const two = await judged("bad");
+      await t.look();
+      const [task, ...more] = t.started();
+      expect(more).toEqual([]);
+      expect(task?.request).toContain(one.taskId);
+      expect(task?.request).toContain(two.taskId);
+      expect(task?.request).not.toContain(other.taskId);
+
+      // Its newest verdict is another model's: the scorer is not validated any more.
+      await judged("bad");
+      await judged("bad");
+      await judgedBy("judge-small", "good");
+      await t.look();
+      expect(t.started()).toHaveLength(1);
+      if (watch.includes("grades"))
+        expect(await listed()).toContain(
+          "starts nothing: the scorer quality is not validated: the judge's model changed",
+        );
+    },
+  );
 });
 
 describe.concurrent("an automation that says which loop it is", () => {

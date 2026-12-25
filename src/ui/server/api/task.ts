@@ -48,6 +48,7 @@ import { sendBlob, sendPage } from "./blobs.js";
 import { readEventBody } from "../event-body.js";
 import type { Json } from "../../../model/types.js";
 import { slimEvent, valueAt } from "../slim.js";
+import { taskVeil } from "../grade-veil.js";
 import { taskRow } from "./tasks.js";
 
 const TASK_ID = /^t-[a-z0-9]{4,16}$/;
@@ -143,7 +144,7 @@ async function taskDetailView(
   const view: TaskDetailView = {
     ...taskRow(ctx, entry, task),
     ...stepInDetail(store, task),
-    request: task.request,
+    request: detail.request,
     position: detail.position,
     workspace: detail.workspace,
     repositories: detail.repositories.map((r) => {
@@ -255,14 +256,14 @@ function eventsPage(
   taskId: string,
   url: URL,
 ): EventsPageResponse {
-  findTask(ctx, taskId);
+  const veil = taskVeil(ctx, findTask(ctx, taskId), taskId);
   const after = intParam(url, "after", 0);
   const limit = Math.max(1, intParam(url, "limit", 500, MAX_EVENTS_PAGE));
   const { rows, total } = readTaskEventsPage(ctx.home, taskId, {
     afterSeq: after,
     limit,
   });
-  const events = rows.map((r) => slimEvent(r.seq, r.type, r.body));
+  const events = rows.map((r) => slimEvent(r.seq, r.type, veil.row(r).body));
   const last = rows[rows.length - 1];
   return {
     events,
@@ -273,12 +274,12 @@ function eventsPage(
 }
 
 function rawEvent(ctx: UiContext, taskId: string, eventId: string) {
-  const { store } = findTask(ctx, taskId);
+  const { entry, store } = findTask(ctx, taskId);
   if (!EVENT_ID.test(eventId)) throw new HttpError(400, "not an event id");
   const row = store.rawEvent(eventId);
   if (!row || row.taskId !== taskId)
     throw new HttpError(404, "no such event in this task");
-  return { store, row };
+  return { store, row: taskVeil(ctx, { entry, store }, taskId).row(row) };
 }
 
 export const routes: Route[] = [
@@ -299,7 +300,7 @@ export const routes: Route[] = [
         params["task"] ?? "",
         params["event"] ?? "",
       );
-      // The stored text, parsed only to send it as JSON (an unreadable body is sent as a string).
+      // The stored text, without a hidden grade, parsed only to send it as JSON (an unreadable body is sent as a string).
       try {
         const event: Json = JSON.parse(row.body);
         return { seq: row.seq, event };

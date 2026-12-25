@@ -1,20 +1,41 @@
 import type { BenchCell } from "./events/benchmark.js";
 import type { OfsEvent } from "./events.js";
+import type { HiddenGrade } from "./events/measure.js";
 
 /** The lines of `ofs log` for scores and benchmarks. */
 
 const targetText = (t: { kind: string; name?: string }): string =>
   t.name !== undefined ? `${t.kind} ${t.name}` : t.kind;
 
-/** Scores and benchmarks. */
-export function describeMeasureEvent(e: OfsEvent): string | undefined {
+/** What is said in the place of a grade: why it is not shown, and what may be known of the scorer. */
+const hiddenText = (h: HiddenGrade): string =>
+  `the grade is hidden: ${h.why} (${h.graded} graded, ${h.cost}, ${h.labelled} of ${h.needs} labels done)`;
+
+/** Scores. */
+function describeScoreEvent(e: OfsEvent): string | undefined {
   switch (e.type) {
     case "score.rejected":
       return `score ${e.payload.scorer} on ${targetText(e.payload.target)}: judge answer rejected (attempt ${e.payload.attempt}): ${e.payload.reason}`;
     case "score.recorded":
+      if (e.payload.hidden !== undefined)
+        return `score ${e.payload.scorer} on ${targetText(e.payload.target)}: graded; ${hiddenText(e.payload.hidden)}`;
       return `score ${e.payload.scorer} on ${targetText(e.payload.target)}: ${e.payload.label} (${e.payload.score}, ${e.payload.passed ? "pass" : "fail"}${e.payload.validated ? "" : ", unvalidated"})`;
+    case "score.repeated": {
+      const same = e.payload.same ? "the same label" : "another label";
+      const said =
+        e.payload.hidden === undefined ? ` (${e.payload.label})` : "";
+      return `score ${e.payload.scorer} on ${targetText(e.payload.target)} judged a second time: ${same}${said}`;
+    }
     case "score.failed":
       return `score ${e.payload.scorer} on ${targetText(e.payload.target)} failed: ${e.payload.reason}`;
+    default:
+      return undefined;
+  }
+}
+
+/** Scores and benchmarks. */
+export function describeMeasureEvent(e: OfsEvent): string | undefined {
+  switch (e.type) {
     case "bench.setup.ran":
       return `benchmark setup step ${e.payload.step} (${e.payload.copy} copy): ${e.payload.result}`;
     case "bench.check.ran":
@@ -22,7 +43,7 @@ export function describeMeasureEvent(e: OfsEvent): string | undefined {
     case "bench.trial.ended":
       return `benchmark trial ${e.payload.configuration}/${e.payload.task}#${e.payload.trial}: ${e.payload.outcome}${e.payload.reason ? ` (${e.payload.reason})` : ""}`;
     default:
-      return describeBenchRunEvent(e);
+      return describeScoreEvent(e) ?? describeBenchRunEvent(e);
   }
 }
 

@@ -19,7 +19,7 @@ import type { ProposalView } from "../../../improve/records.js";
 import { scrubPaths } from "../../../model/commands.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import { titleOf, type UiContext } from "../context.js";
-import { flag, lenientList, lenientObject, optionalText } from "../lenient.js";
+import { lenientList, lenientObject, optionalText } from "../lenient.js";
 import type {
   ImproveChangeView,
   ImproveCompareView,
@@ -53,7 +53,6 @@ const Detail = lenientObject(
               excerpt: optionalText,
               target: optionalText,
               plugin: optionalText,
-              unvalidated: flag,
             }),
           ),
         ),
@@ -131,10 +130,13 @@ export async function improveDetail(
   ctx: UiContext,
   entry: RegisteredFactory,
   record: ProposalView,
+  /** The same record without the grades that are hidden now. */
+  shown: ProposalView,
 ): Promise<ImproveDetailResponse> {
   const fields = Detail.parse(record);
+  const visible = Detail.parse(shown).pattern.signals;
   const titleOfTask = titles(ctx, entry);
-  const signals = fields.pattern.signals
+  const signals = visible
     .slice(0, MAX_SIGNALS)
     .map((signal): ImproveSignalView => {
       const view: ImproveSignalView = {
@@ -150,7 +152,6 @@ export async function improveDetail(
       if (signal.detail !== undefined) view.detail = scrubPaths(signal.detail);
       if (signal.excerpt !== undefined)
         view.excerpt = scrubPaths(signal.excerpt);
-      if (signal.unvalidated) view.unvalidated = true;
       // The target of a signal of the log is what was denied, which can name a folder of this
       // machine: only a plugin's is an address.
       if (signal.plugin !== undefined && signal.target !== undefined) {
@@ -164,6 +165,7 @@ export async function improveDetail(
     change: await changeOf(record),
     signals,
     signalCount: fields.pattern.signals.length,
+    hiddenSignals: fields.pattern.signals.length - visible.length,
     turns: fields.turns.length,
     compare: compareOf(
       proposalFolder(entry, ctx.home.env, record.id),

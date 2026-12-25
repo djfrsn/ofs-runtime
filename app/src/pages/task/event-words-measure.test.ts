@@ -1,6 +1,49 @@
-/** The words of the events of a benchmark run and its trials. */
+/** The words of the events of scores, and of a benchmark run and its trials. */
 import { expect, test } from "vitest";
 import { said } from "./event-said.ts";
+
+test("a grade the server hides says that it was given, why it is not shown, and what may be known", () => {
+  const hidden = said("score.recorded", {
+    scorer: "Clarity",
+    hidden: {
+      why: "no agreement record yet",
+      graded: 7,
+      cost: "cost $0.2800, $0.0400 on average over 7 judge calls",
+      labelled: 3,
+      needs: 20,
+    },
+  });
+  for (const part of [
+    "Graded by Clarity; the grade is hidden",
+    "no agreement record yet",
+    "7 graded",
+    "cost $0.2800",
+    "3 of 20 labels done",
+  ])
+    expect(hidden).toContain(part);
+  expect(
+    said("score.recorded", {
+      scorer: "Quality",
+      label: "solid",
+      score: 1,
+      passed: true,
+      reason: "It does what was asked.",
+    }),
+  ).toContain("Score Quality: solid");
+});
+
+test("a second judgement says whether the label was the same, and the label only when it is shown", () => {
+  expect(said("score.repeated", { scorer: "Clarity", same: true })).toContain(
+    "Clarity judged a second time: the same label",
+  );
+  const other = said("score.repeated", {
+    scorer: "Quality",
+    same: false,
+    label: "weak",
+  });
+  expect(other).toContain("another label");
+  expect(other).toContain("weak");
+});
 
 test("a setup step of a benchmark trial says in which copy it ran and how it ended", () => {
   const step = { step: "install", copy: "agent", durationMs: 2000 };

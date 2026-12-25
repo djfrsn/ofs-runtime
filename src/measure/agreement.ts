@@ -13,16 +13,20 @@ import { describeError } from "../harness/errors.js";
 import type { Store } from "../exec/store.js";
 import { JUDGE_READS } from "./judge-reads.js";
 import { agreementFile } from "./paths.js";
+import { labelSamples, targetKey, type LabelSample } from "./labels.js";
 import {
+  labelScore,
   MeasureError,
   type EffectiveScorer,
   type ValidationThresholds,
 } from "./scorers.js";
+import { judgeModelName, missingFor, type JudgeNamed } from "./trust.js";
+import type { LabelCounts, SideCount } from "./scorer-facts.js";
 
 /**
  * Validation of a scorer: an LLM judge counts as a measurement only after it agrees with human
- * labels. `ofs score agreement` compares human labels with the judge's labels for the same tasks
- * and stores the result next to the factory's state.
+ * labels on the tasks it failed (`trust.ts` has the rule). The record is computed here from the
+ * labels and the judge's verdicts, and stored next to the factory's state.
  */
 
 interface AgreementPair {
@@ -30,18 +34,26 @@ interface AgreementPair {
   key: string;
   human: string;
   judge: string;
+  /** The judge's model. */
+  model: string;
+  judgePassed: boolean;
+  /** Whether both labels are on the same side of the passing score. */
+  agrees: boolean;
 }
 
-export interface AgreementRecord {
-  schemaVersion: 1;
+export interface AgreementRecord extends LabelCounts {
+  schemaVersion: 2;
   scorer: string;
   slug: string;
   /** The rubric the judge labels were made under. Editing the rubric or labels invalidates the record. */
   rubricDigest: string;
   /** What the judge read (`judge-reads.ts`); absent in a record from before it read the change. */
   judgeReads?: number;
-  n: number;
-  /** Share of pairs where the judge chose the human's label, in [0, 1]. Null when n is 0. */
+  /** What a label's score had to reach to pass: it says which side a label is on. */
+  passingScore: number;
+  /** The models that judged, each with how many of the pairs. */
+  models: Array<{ model: string; n: number }>;
+  /** Share of pairs where the judge chose the very label of the human, in [0, 1]. It decides nothing. Null when n is 0. */
   agreement: number | null;
   /** Cohen's kappa. Null when it is undefined (n is 0, or chance agreement is 1). */
   kappa: number | null;
@@ -49,12 +61,13 @@ export interface AgreementRecord {
   validated: boolean;
   computedAt: string;
   pairs: AgreementPair[];
-  /** Keys of the labels file with no judge label under the current rubric. */
+  /** Keys of the labels with no verdict of the judge as it is now. */
   unmatched: string[];
 }
 
 export type ValidationStatus =
   | { validated: true; record: AgreementRecord }
+  /** `record` is there when it is on the judge as it is now, and does not meet the rule. */
   | { validated: false; reason: string; record?: AgreementRecord };
 
 /** A labels file: a mapping of keys to values; each value must be a non-empty label. */
@@ -105,27 +118,28 @@ export function cohensKappa(
   return (observed - expected) / (1 - expected);
 }
 
-/**
- * The judge's latest label per `<task>/<target>` for this scorer, counting only scores made under
- * the scorer's current rubric.
- */
-function judgeLabels(
-  store: Store,
-  scorer: EffectiveScorer,
-): Map<string, Map<string, string>> {
-  const byTask = new Map<string, Map<string, string>>();
-  for (const e of store.allEvents()) {
-    if (
-      e.type !== "score.recorded" ||
-      e.payload.slug !== scorer.slug ||
-      e.payload.rubricDigest !== scorer.rubricDigest
-    )
-      continue;
-    const targets = byTask.get(e.taskId) ?? new Map<string, string>();
-    targets.set(e.payload.target.name ?? "task", e.payload.label);
-    byTask.set(e.taskId, targets);
+/** The judge's verdicts by task, then by target. */
+function byTask(samples: readonly LabelSample[]) {
+  const out = new Map<string, Map<string, LabelSample>>();
+  for (const sample of samples) {
+    const targets = out.get(sample.taskId) ?? new Map<string, LabelSample>();
+    targets.set(targetKey(sample.target), sample);
+    out.set(sample.taskId, targets);
   }
-  return byTask;
+  return out;
+}
+
+const countOf = (pairs: readonly AgreementPair[]): SideCount => ({
+  n: pairs.length,
+  agreed: pairs.filter(({ agrees }) => agrees).length,
+});
+
+/** How many of the pairs each model judged, in the order they are first met. */
+function modelsOf(pairs: readonly AgreementPair[]) {
+  const counts = new Map<string, number>();
+  for (const { model } of pairs)
+    counts.set(model, (counts.get(model) ?? 0) + 1);
+  return [...counts].map(([model, n]) => ({ model, n }));
 }
 
 export function computeAgreement(input: {
@@ -144,7 +158,7 @@ export function computeAgreement(input: {
       `labels not defined by scorer ${scorer.name}: ${unknown.map(([k, l]) => `${k}: ${l}`).join(", ")} (labels: ${values.join(", ")})`,
     );
   }
-  const judged = judgeLabels(input.store, scorer);
+  const judged = byTask(labelSamples(input.store, scorer));
   const pairs: AgreementPair[] = [];
   const unmatched: string[] = [];
   // Code unit order, as `sort()` without a comparator.
@@ -155,47 +169,62 @@ export function computeAgreement(input: {
     const slash = key.indexOf("/");
     const task = slash >= 0 ? key.slice(0, slash) : key;
     const targets = judged.get(task);
-    let judge: string | undefined;
+    let sample: LabelSample | undefined;
     if (slash >= 0) {
-      judge = targets?.get(key.slice(slash + 1));
+      sample = targets?.get(key.slice(slash + 1));
     } else if (targets && targets.size > 1) {
       throw new MeasureError(
         `task ${task} has ${targets.size} scores of ${scorer.name} (${[...targets.keys()].join(", ")}); label them as ${task}/<target>`,
       );
     } else if (targets) {
-      judge = [...targets.values()][0];
+      sample = [...targets.values()][0];
     }
-    if (judge === undefined) unmatched.push(key);
-    else pairs.push({ key, human: label, judge });
+    if (sample === undefined) unmatched.push(key);
+    else
+      pairs.push({
+        key,
+        human: label,
+        judge: sample.judge.label,
+        model: sample.model,
+        judgePassed: sample.judge.passed,
+        agrees: sameSide(scorer, label, sample),
+      });
   }
   const n = pairs.length;
-  const agreement =
-    n === 0 ? null : pairs.filter((p) => p.human === p.judge).length / n;
   const thresholds = scorer.validation;
+  const counts: LabelCounts = {
+    n,
+    failed: countOf(pairs.filter((p) => !p.judgePassed)),
+    passed: countOf(pairs.filter((p) => p.judgePassed)),
+  };
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     scorer: scorer.name,
     slug: scorer.slug,
     rubricDigest: scorer.rubricDigest,
     judgeReads: JUDGE_READS,
-    n,
-    agreement,
+    passingScore: scorer.passingScore,
+    models: modelsOf(pairs),
+    ...counts,
+    agreement:
+      n === 0 ? null : pairs.filter((p) => p.human === p.judge).length / n,
     kappa: cohensKappa(pairs, values),
     thresholds,
-    validated: meetsThresholds(n, agreement, thresholds),
+    validated: missingFor(counts, thresholds) === undefined,
     computedAt: new Date((input.now ?? Date.now)()).toISOString(),
     pairs,
     unmatched,
   };
 }
 
-function meetsThresholds(
-  n: number,
-  agreement: number | null,
-  t: ValidationThresholds,
-): boolean {
-  return agreement !== null && n >= t.minSamples && agreement >= t.minAgreement;
-}
+/** Whether a person's label is on the judge's side of the passing score. */
+export const sameSide = (
+  scorer: Pick<EffectiveScorer, "labels" | "passingScore">,
+  label: string,
+  { judge }: Pick<LabelSample, "judge">,
+): boolean =>
+  (labelScore(scorer, label) ?? Number.NaN) >= scorer.passingScore ===
+  judge.passed;
 
 export function writeAgreement(
   paths: FactoryPaths,
@@ -209,54 +238,125 @@ export function writeAgreement(
   return file;
 }
 
+const Side = z.object({ n: z.number(), agreed: z.number() });
+
+/** A stored record, as far as the rule needs it; another tool may have written the file. */
+const Stored = z.object({
+  schemaVersion: z.literal(2),
+  scorer: z.string(),
+  slug: z.string(),
+  rubricDigest: z.string(),
+  judgeReads: z.number().optional(),
+  passingScore: z.number(),
+  models: z.array(z.object({ model: z.string(), n: z.number() })),
+  n: z.number(),
+  failed: Side,
+  passed: Side,
+  agreement: z.number().nullable(),
+  kappa: z.number().nullable(),
+  thresholds: z.object({ minSamples: z.number(), minAgreement: z.number() }),
+  validated: z.boolean(),
+  computedAt: z.string(),
+  pairs: z.array(
+    z.object({
+      key: z.string(),
+      human: z.string(),
+      judge: z.string(),
+      model: z.string(),
+      judgePassed: z.boolean(),
+      agrees: z.boolean(),
+    }),
+  ),
+  unmatched: z.array(z.string()),
+});
+
+/** The stored record; `none` without a file, `old` for one from before the rule or unreadable. */
 function readAgreement(
   paths: FactoryPaths,
   slug: string,
-): AgreementRecord | undefined {
-  const file = agreementFile(paths, slug);
-  if (!existsSync(file)) return undefined;
+): AgreementRecord | "none" | "old" {
+  let file: string;
   try {
-    return JSON.parse(readFileSync(file, "utf8")) as AgreementRecord;
+    file = agreementFile(paths, slug);
   } catch {
-    return undefined;
+    // A slug that is no folder's name has no record.
+    return "none";
+  }
+  if (!existsSync(file)) return "none";
+  try {
+    const stored = Stored.safeParse(JSON.parse(readFileSync(file, "utf8")));
+    if (!stored.success) return "old";
+    const { judgeReads, ...record } = stored.data;
+    return judgeReads === undefined ? record : { ...record, judgeReads };
+  } catch {
+    return "old";
   }
 }
 
-/** Whether the scorer's judge is validated now: a record for the current rubric that meets the thresholds. */
+/** What of the judge changed since the record was made; undefined when nothing did. */
+function changedSince(
+  record: AgreementRecord,
+  scorer: EffectiveScorer,
+  latest: JudgeNamed | undefined,
+): string | undefined {
+  if (record.judgeReads !== JUDGE_READS)
+    return "what the judge reads changed since the agreement record";
+  if (record.rubricDigest !== scorer.rubricDigest)
+    return "the rubric or labels changed since the agreement record";
+  if (record.passingScore !== scorer.passingScore)
+    return "the passing score changed since the agreement record";
+  const known = record.models.map(({ model }) => model);
+  // A named model must be the only one of the record: its labels are then all on that model.
+  const now =
+    scorer.model ?? (latest === undefined ? undefined : judgeModelName(latest));
+  const same =
+    scorer.model === undefined
+      ? latest === undefined || (now !== undefined && known.includes(now))
+      : known.every((model) => model === scorer.model);
+  return same || known.length === 0
+    ? undefined
+    : `the judge's model changed since the agreement record (now ${now ?? "not recorded"}; the labels are on ${known.join(", ")})`;
+}
+
+/**
+ * Whether the scorer is validated now: a record for the judge as it is that meets the rule. The
+ * record's own `validated` decides nothing. `latest` is who gave the scorer's newest verdict, for
+ * a scorer whose model the runtime picks for each task.
+ */
 export function scorerValidation(
   paths: FactoryPaths,
   scorer: EffectiveScorer,
+  latest?: JudgeNamed,
 ): ValidationStatus {
   const record = readAgreement(paths, scorer.slug);
-  if (!record)
+  if (record === "none")
     return {
       validated: false,
-      reason: "no agreement record (run `ofs score agreement`)",
+      reason:
+        "no agreement record yet: label tasks it scored in the control room, or run `ofs score agreement`",
     };
-  if (record.judgeReads !== JUDGE_READS) {
+  if (record === "old")
     return {
       validated: false,
-      reason: "what the judge reads changed since the agreement record",
-      record,
+      reason:
+        "the agreement record is from before agreement was counted on the tasks the judge failed: run `ofs score agreement` again",
     };
-  }
-  if (record.rubricDigest !== scorer.rubricDigest) {
-    return {
-      validated: false,
-      reason: "the rubric or labels changed since the agreement record",
-      record,
-    };
-  }
-  if (!meetsThresholds(record.n, record.agreement, scorer.validation)) {
-    const pct =
-      record.agreement === null
-        ? "n/a"
-        : `${(record.agreement * 100).toFixed(0)}%`;
-    return {
-      validated: false,
-      reason: `agreement ${pct} on n=${record.n} is below the thresholds (n >= ${scorer.validation.minSamples}, agreement >= ${(scorer.validation.minAgreement * 100).toFixed(0)}%)`,
-      record,
-    };
-  }
-  return { validated: true, record };
+  const changed = changedSince(record, scorer, latest);
+  if (changed !== undefined) return { validated: false, reason: changed };
+  const reason = missingFor(record, scorer.validation);
+  return reason === undefined
+    ? { validated: true, record }
+    : { validated: false, reason, record };
+}
+
+/** Whether a record that validates its scorer covers a verdict: the same rubric, a model it knows. */
+export function covers(
+  record: AgreementRecord,
+  verdict: JudgeNamed & { rubricDigest?: string | undefined },
+): boolean {
+  const model = judgeModelName(verdict);
+  return (
+    verdict.rubricDigest === record.rubricDigest &&
+    record.models.some((known) => known.model === model)
+  );
 }

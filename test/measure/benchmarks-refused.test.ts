@@ -56,12 +56,7 @@ describe("a configuration the provider refused", () => {
       codePassRate: null,
     });
     expect(haiku?.notRunReason).toContain("model_not_found");
-    expect(haiku?.judge).toEqual({
-      passed: 0,
-      judged: 0,
-      rate: null,
-      validated: false,
-    });
+    expect(haiku?.judge).toEqual({ judged: 0, validated: false });
     for (const t of report.trials.filter((x) => x.configuration === "haiku")) {
       expect(t).toMatchObject({
         outcome: "error",
@@ -145,7 +140,7 @@ describe("a configuration the provider refused", () => {
     const first = trial(report, "haiku", "fix-median");
     expect(first.checks.map((c) => c.passed)).toEqual([false, false]);
     expect(first.judge.notRun).toBe("the trial did not run");
-    expect(first.judge.label).toBeUndefined();
+    expect(first.judge.graded).toBeUndefined();
   });
 });
 

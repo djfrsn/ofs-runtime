@@ -1,10 +1,18 @@
 /**
  * What the Scorers page works out of what it read: nothing the server's numbers do not hold. The
  * numbers are of the weeks the server gives (twelve); from a server that gives none, of all time.
+ * A scorer that is not validated has no grades here: the server gives none.
  */
 import type { TrendSeries } from "../../kit/trend.tsx";
-import { dayWords } from "../../kit/board-words.ts";
+import {
+  dayWords,
+  moneyWords,
+  percentWords,
+  smallMoney,
+} from "../../kit/board-words.ts";
 import type {
+  AgreementData,
+  CostData,
   ScorerData,
   ScorersData,
   VerdictData,
@@ -15,7 +23,7 @@ import { stageName } from "../../kit/stage-words.ts";
 export interface Counted {
   readonly verdicts: number;
   readonly passed: number;
-  /** Null when there is no verdict: that is not a rate of zero. */
+  /** Null when there is no verdict, or none is shown: that is not a rate of zero. */
   readonly passRate: number | null;
   /** The tasks the verdicts are of; undefined when the server does not count them. */
   readonly tasks: number | undefined;
@@ -23,24 +31,32 @@ export interface Counted {
   readonly over: string;
 }
 
-const sum = (weeks: readonly WeekData[], of: "verdicts" | "passed") =>
-  weeks.reduce((total, week) => total + week[of], 0);
+const sum = (weeks: readonly WeekData[], of: "verdicts" | "passed" | "tasks") =>
+  weeks.reduce((total, week) => total + (week[of] ?? 0), 0);
+
+const NO_GRADES = { verdicts: 0, passed: 0, passRate: null };
 
 /** The scorer's numbers over the weeks the server gives. */
 export function countedOf(scorer: ScorerData): Counted {
-  const { weekly } = scorer;
+  const { weekly, grades } = scorer;
   if (weekly === undefined) {
-    const { verdicts, passed, passRate } = scorer;
-    return { verdicts, passed, passRate, tasks: undefined, over: "all time" };
+    const { verdicts, passed, passRate } = grades ?? NO_GRADES;
+    return {
+      verdicts,
+      passed,
+      passRate,
+      tasks: scorer.graded,
+      over: "all time",
+    };
   }
   const verdicts = sum(weekly, "verdicts");
   const passed = sum(weekly, "passed");
   return {
     verdicts,
     passed,
-    passRate: verdicts === 0 ? null : passed / verdicts,
+    passRate: grades === undefined || verdicts === 0 ? null : passed / verdicts,
     tasks: weekly.every((week) => week.tasks !== undefined)
-      ? weekly.reduce((total, week) => total + (week.tasks ?? 0), 0)
+      ? sum(weekly, "tasks")
       : undefined,
     over: `${weekly.length} weeks`,
   };
@@ -57,7 +73,7 @@ export function scoredWords({ tasks, verdicts, over }: Counted): string {
 }
 
 export interface Totals {
-  /** Over every verdict of every scorer; null when there is none. */
+  /** Over every verdict of the validated scorers; null when there is none. */
   readonly passRate: number | null;
   readonly verdicts: number;
   /** The scorer with the lowest pass rate, of those with a verdict, and that rate. */
@@ -65,7 +81,7 @@ export interface Totals {
     | { readonly scorer: ScorerData; readonly rate: number }
     | undefined;
   readonly validated: number;
-  /** Not validated, with an agreement record: a person has begun to label. */
+  /** Not validated, with a label: a person has begun to label. */
   readonly labelled: number;
   readonly scorers: number;
   /** What the numbers are of: `12 weeks`, or `all time` from a server that gives no weeks. */
@@ -73,7 +89,9 @@ export interface Totals {
 }
 
 export function totalsOf({ scorers }: ScorersData): Totals {
-  const counted = scorers.map((scorer) => ({ scorer, ...countedOf(scorer) }));
+  const counted = scorers
+    .filter(({ grades }) => grades !== undefined)
+    .map((scorer) => ({ scorer, ...countedOf(scorer) }));
   const verdicts = counted.reduce((total, one) => total + one.verdicts, 0);
   const passed = counted.reduce((total, one) => total + one.passed, 0);
   const [lowest] = counted
@@ -87,17 +105,19 @@ export function totalsOf({ scorers }: ScorersData): Totals {
     lowest,
     validated: scorers.filter((scorer) => scorer.validated).length,
     labelled: scorers.filter(
-      (scorer) => !scorer.validated && scorer.agreement !== undefined,
+      (scorer) => !scorer.validated && scorer.labelled > 0,
     ).length,
     scorers: scorers.length,
-    over: counted.find(({ over }) => over !== "all time")?.over ?? "all time",
+    over:
+      scorers.map((one) => countedOf(one).over).find((o) => o !== "all time") ??
+      "all time",
   };
 }
 
 /** The pass rate of a scorer week by week, in percent; a week without a verdict is a gap. */
 export const ratesOf = (weekly: readonly WeekData[]) =>
   weekly.map(({ passRate }) =>
-    passRate === null ? null : Math.round(passRate * 100),
+    passRate == null ? null : Math.round(passRate * 100),
   );
 
 /** The weeks of a trend, named, and a line for each scorer over them. */
@@ -123,6 +143,7 @@ export function weeklyTrend(scorers: readonly ScorerData[]): WeeklyTrend {
   };
 }
 
+type SideData = AgreementData["failed"];
 type Target = NonNullable<ScorerData["config"]>["target"];
 
 /** What a scorer scores, in words: `worker implementer`, `stages plan, review`, `the whole task`. */
@@ -151,13 +172,44 @@ export function samplingWords(
   return `${share} of tasks ${kind === "stages" ? "at" : "by"} ${at}`;
 }
 
-/** `Unvalidated · 14 of 20 labelled`, as far as its record says. */
-export function unvalidatedWords({ agreement }: ScorerData): string {
-  if (agreement === undefined) return "Unvalidated";
-  const needs = agreement.minSamples;
-  return needs === null
-    ? `Unvalidated · ${agreement.n} labelled`
-    : `Unvalidated · ${agreement.n} of ${needs} labelled`;
+/** `8 of 10`. */
+export const ofWords = ({ n, agreed }: SideData) => `${agreed} of ${n}`;
+
+/** `80%`: how often a person is on the judge's side; null without a label. */
+export const shareWords = ({ n, agreed }: SideData) =>
+  n === 0 ? null : percentWords(agreed / n);
+
+/** `Validated · 8 of 10 on failed tasks`: the count that decided it. */
+export const validatedWords = ({ agreement }: ScorerData): string =>
+  agreement === undefined
+    ? "Validated"
+    : `Validated · ${ofWords(agreement.failed)} on failed tasks`;
+
+/** `Unvalidated · 14 of 20 labelled`; with the labels it needs, only how many there are. */
+export const unvalidatedWords = ({
+  labelled,
+  minSamples,
+}: ScorerData): string =>
+  labelled < minSamples
+    ? `Unvalidated · ${labelled} of ${minSamples} labelled`
+    : `Unvalidated · ${labelled} labelled`;
+
+/** `about $0.04 a call, 338 judge calls`, and how many of them reported no cost. */
+export function costNote(cost: CostData): string {
+  const { judgeCalls, average, usd, estimatedUsd, notReported } = cost;
+  if (judgeCalls === 0) return "No judge call yet";
+  const calls = `${judgeCalls.toLocaleString("en-US")} judge ${judgeCalls === 1 ? "call" : "calls"}`;
+  return [
+    average === null
+      ? calls
+      : `about ${smallMoney(average.usd)} a call${average.estimated ? ", estimated" : ""}, ${calls}`,
+    usd !== null && estimatedUsd !== null
+      ? `~${moneyWords(estimatedUsd)} more estimated`
+      : "",
+    notReported === 0 ? "" : `${notReported} reported no cost`,
+  ]
+    .filter((part) => part !== "")
+    .join(" · ");
 }
 
 /** The line under a scored task's title: the worker or the stage the verdict is of, else the task's id. */

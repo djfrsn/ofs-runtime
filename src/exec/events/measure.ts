@@ -9,6 +9,22 @@ import type {
   TextRef,
 } from "../event-payloads.js";
 
+/**
+ * What stands in a score's event in the place of its grade while the scorer is not validated.
+ * Only a reader's copy of the event has it (`src/measure/veil.ts`); the stored event is complete.
+ */
+export interface HiddenGrade {
+  /** Why the scorer is not validated, or why its validation does not cover this grade. */
+  why: string;
+  /** How many tasks the scorer graded. */
+  graded: number;
+  /** How many labels a person gave, and how many its validation needs. */
+  labelled: number;
+  needs: number;
+  /** What its judge calls cost, in words. */
+  cost: string;
+}
+
 export interface MeasurePayloadMap {
   // --- measure: scorers and benchmarks (written after a task's run; never change task state) ---
   /** The judge answered with a label the scorer does not define, or no valid result; it is asked again. */
@@ -18,8 +34,12 @@ export interface MeasurePayloadMap {
     target: ScoreTarget;
     attempt: number;
     reason: string;
+    hidden?: HiddenGrade;
   };
-  /** A scorer's verdict. `validated` is false until the scorer has a passing agreement record for this rubric. */
+  /**
+   * A scorer's verdict. `validated` is false until the scorer has a passing agreement record for
+   * this rubric and this model of the judge.
+   */
   "score.recorded": {
     scorer: string;
     slug: string;
@@ -41,6 +61,33 @@ export interface MeasurePayloadMap {
     /** Judge turns it took (1 + re-asks). */
     attempts: number;
     actor?: Actor;
+    /** In a reader's copy alone, which then has no `label`, `score`, `passed` and `reason`. */
+    hidden?: HiddenGrade;
+  };
+  /**
+   * The judge was asked a second time about a task it had scored (`ofs score repeat`), in a new
+   * conversation. It measures the judge and is no score: the `score.recorded` before it stands.
+   */
+  "score.repeated": {
+    scorer: string;
+    slug: string;
+    target: ScoreTarget;
+    /** The run this call belongs to, and how many calls make a run whole. */
+    run: string;
+    of: number;
+    /** The id of the `score.recorded` it is compared with. */
+    first: string;
+    /** Whether the judge gave the same label as the first time. */
+    same: boolean;
+    label: string;
+    score: number;
+    passed: boolean;
+    reason: string;
+    rubricDigest: string;
+    attempts: number;
+    actor?: Actor;
+    /** As in `score.recorded`; `same` stays. */
+    hidden?: HiddenGrade;
   };
   /** The judge gave no valid label within the bound; no score. */
   "score.failed": {
@@ -49,7 +96,10 @@ export interface MeasurePayloadMap {
     target: ScoreTarget;
     attempts: number;
     reason: string;
+    /** The run of `ofs score repeat` the call belonged to; absent for a score. */
+    run?: string;
     actor?: Actor;
+    hidden?: HiddenGrade;
   };
   /** A step of the factory's `x-ofs.setup`, run in one of the two copies of a benchmark trial. */
   "bench.setup.ran": {

@@ -35,7 +35,6 @@ function entryOf(signal: SignalData, factory: string): Entry {
     { text: kindText(kind) },
     stage !== undefined && { text: `stage ${stageName(stage)}`, known: stage },
     worker !== undefined && { text: `worker ${worker}` },
-    signal.unvalidated === true && { text: "judge not validated" },
   ].filter((fact) => fact !== false);
   return {
     id: eventId,
@@ -84,9 +83,16 @@ export function Signals(props: {
       kind: "",
       time: "",
     }));
-  if (signals.length === 0) return null;
+  const hidden = detail?.hiddenSignals ?? 0;
+  if (signals.length === 0 && hidden === 0) return null;
   const count = detail?.signalCount ?? signals.length;
-  const more = count - signals.length;
+  const more = count - signals.length - hidden;
+  const foot = [
+    more > 0 ? `And ${many(more, "more signal")}.` : "",
+    hidden > 0
+      ? `${many(hidden, "signal")} hidden: grades of a scorer that is not validated.`
+      : "",
+  ].filter((part) => part !== "");
   return (
     <Section
       title="Signals"
@@ -103,13 +109,13 @@ export function Signals(props: {
           }
         />
       }
-      {...(more > 0 && {
-        foot: <Text look="note" text={`And ${many(more, "more signal")}.`} />,
+      {...(foot.length > 0 && {
+        foot: <Text look="note" text={foot.join(" ")} />,
       })}
     >
       <EntryList
         label="The signals behind the proposal"
-        empty=""
+        empty={hidden > 0 ? "None of its signals is shown" : ""}
         entries={signals.map((signal) =>
           signal.kind === ""
             ? {

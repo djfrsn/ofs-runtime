@@ -1,19 +1,29 @@
 /** The work of `ofs score`; `src/cli/commands/score.ts` declares the command. */
 import type { ReviewIndependence } from "../../exec/events.js";
+import type { Store } from "../../exec/store.js";
 import {
-  computeAgreement,
+  effectiveScorers,
   findScorer,
   notWiredMeasureDeps,
   readHumanLabels,
   scoreTask,
   targetLabel,
-  writeAgreement,
   type AgreementRecord,
   type MeasureDeps,
   type MeasureFactory,
   type ScoreResult,
   type ScoreTaskOptions,
 } from "../../measure/index.js";
+import { recordLabels } from "../../measure/label-write.js";
+import { agreementFile } from "../../measure/paths.js";
+import { agreementFacts, costFacts } from "../../measure/standing.js";
+import {
+  FAILED_NEEDED,
+  failureWithoutAnswer,
+  missingFor,
+  ofWords,
+} from "../../measure/trust.js";
+import { GradeVeil } from "../../measure/veil.js";
 import { LookupError, storedTicket, taskNamed } from "../../runtime/records.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
@@ -29,9 +39,15 @@ export interface ScoreFlags {
   json?: boolean;
 }
 
+/** The flags of `ofs score list` and `ofs score repeat`. */
+export interface ScoreListFlags {
+  factory?: string;
+  json?: boolean;
+}
+
 /** The flags of `ofs score agreement`, as `optsWithGlobals` hands them over. */
 export interface ScoreAgreementFlags {
-  labels: string;
+  labels?: string;
   factory?: string;
   json?: boolean;
 }
@@ -56,12 +72,53 @@ function judgeLines({ judge, code }: ScoreResult): string {
   return lines.map((line) => `\n  ${line}`).join("");
 }
 
+/**
+ * The result as it may be printed. The grade of a scorer that is not validated is left out; in its
+ * place are the tasks it graded, their cost and the labels done.
+ */
+function printable(result: ScoreResult, veil: GradeVeil) {
+  if (result.validated || result.status === "not-sampled") return result;
+  const {
+    label: _label,
+    score: _score,
+    passed: _passed,
+    reason,
+    validation,
+    ...rest
+  } = result;
+  const why = validation.validated ? "" : validation.reason;
+  const { graded, labelled, needs } = veil.inPlace(result.slug, why);
+  return {
+    ...rest,
+    // Why there is no grade is said; what the judge answered in its place is not. A field that is
+    // undefined is not printed.
+    reason:
+      result.status === "failed"
+        ? failureWithoutAnswer(reason ?? "")
+        : undefined,
+    // Without the record, which names the judge's label of every task a person labelled.
+    validation: { validated: false, reason: why },
+    hidden: {
+      graded,
+      labelled,
+      needs,
+      cost: costFacts(veil.tally(result.slug).cost),
+    },
+  };
+}
+
+/** What is said of a scorer in the place of a grade. */
+function hiddenLines(r: ScoreResult, veil: GradeVeil): string {
+  const why = r.validation.validated ? "" : r.validation.reason;
+  const { graded, labelled, needs, cost } = veil.inPlace(r.slug, why);
+  return `\n  not validated: ${why}\n  ${graded} ${graded === 1 ? "task" : "tasks"} graded, ${cost}, ${labelled} of ${needs} labels done`;
+}
+
 const pct = (v: number | null): string =>
   v === null ? "n/a" : `${Math.round(v * 100)}%`;
 
-function scoreLine(r: ScoreResult): string {
+function scoreLine(r: ScoreResult, veil: GradeVeil): string {
   const head = `${r.scorer} on ${targetLabel(r.target)}`;
-  const marker = r.validated ? "validated" : "unvalidated";
   switch (r.status) {
     case "scored":
     case "already-scored": {
@@ -69,20 +126,28 @@ function scoreLine(r: ScoreResult): string {
         r.status === "already-scored"
           ? " (already scored under this rubric; --force to score again)"
           : "";
-      return `${head}: ${r.label} (score ${r.score}, ${r.passed ? "pass" : "fail"}, passing score ${r.passingScore}) [${marker}]${again}${r.reason ? `\n  reason: ${r.reason}` : ""}${judgeLines(r)}`;
+      if (!r.validated)
+        return `${head}: graded; the grade is hidden until the scorer is validated${again}${hiddenLines(r, veil)}${judgeLines(r)}`;
+      return `${head}: ${r.label} (score ${r.score}, ${r.passed ? "pass" : "fail"}, passing score ${r.passingScore}) [validated]${again}${r.reason ? `\n  reason: ${r.reason}` : ""}${judgeLines(r)}`;
     }
     case "not-sampled":
       return `${head}: not sampled (${r.reason ?? ""})`;
     case "failed":
-      return `${head}: no score: ${r.reason ?? ""}`;
+      return `${head}: no score: ${r.validated ? (r.reason ?? "") : failureWithoutAnswer(r.reason ?? "")}`;
   }
 }
 
 function agreementText(r: AgreementRecord, file: string): string {
+  const missing = missingFor(r, r.thresholds);
+  const standing =
+    missing === undefined ? "validated" : `not validated: ${missing}`;
   const kappa = r.kappa === null ? "n/a" : r.kappa.toFixed(2);
   const lines = [
-    `${r.scorer}: n=${r.n}, agreement ${pct(r.agreement)}, Cohen's kappa ${kappa}: ${r.validated ? "validated" : "unvalidated"}`,
-    `  thresholds: n >= ${r.thresholds.minSamples}, agreement >= ${pct(r.thresholds.minAgreement)} (x-ofs.validation on the scorer)`,
+    `${r.scorer}: ${standing}`,
+    `  you agree on ${ofWords(r.failed)} tasks the judge failed (this decides) and on ${ofWords(r.passed)} it passed`,
+    `  the very same label on ${pct(r.agreement)} of ${r.n}, Cohen's kappa ${kappa} (reported only)`,
+    `  judged by ${r.models.length === 0 ? "no model yet" : r.models.map(({ model, n }) => `${model} (${n})`).join(", ")}`,
+    `  needed: ${r.thresholds.minSamples} labels, ${FAILED_NEEDED} of them on tasks the judge failed, and agreement on ${pct(r.thresholds.minAgreement)} of these (x-ofs.validation on the scorer)`,
   ];
   if (r.unmatched.length > 0)
     lines.push(
@@ -92,7 +157,7 @@ function agreementText(r: AgreementRecord, file: string): string {
   return lines.join("\n");
 }
 
-async function withFactory(
+export async function withFactory(
   io: CliIO,
   setExitCode: (code: number) => void,
   deps: MeasureDeps,
@@ -116,7 +181,7 @@ async function withFactory(
 /**
  * Scores a finished task with the factory's scorers (LLM judges). The task is the argument, or
  * `--task` when it is given: a ticket key this command reads as a subcommand of its own
- * (`agreement`) can only be passed as a flag.
+ * (`list`, `agreement`, `repeat`) can only be passed as a flag.
  */
 export async function scoreAction(
   context: CliContext,
@@ -166,12 +231,20 @@ export async function scoreAction(
         if (f.defaultHarnessType !== undefined)
           scoring.defaultHarnessType = f.defaultHarnessType;
         const results = await scoreTask(scoring);
-        if (opts.json) io.stdout(`${JSON.stringify(results, null, 2)}\n`);
+        const veil = veilOf(f.store, f.factory);
+        if (opts.json)
+          io.stdout(
+            `${JSON.stringify(
+              results.map((r) => printable(r, veil)),
+              null,
+              2,
+            )}\n`,
+          );
         else if (results.length === 0)
           io.stdout(`no scorer applies to ${label}\n`);
         else {
           io.stdout(`${label}:\n`);
-          for (const r of results) io.stdout(`${scoreLine(r)}\n`);
+          for (const r of results) io.stdout(`${scoreLine(r, veil)}\n`);
         }
         setExitCode(results.some((r) => r.status === "failed") ? 1 : 0);
       } finally {
@@ -181,7 +254,13 @@ export async function scoreAction(
   );
 }
 
-/** Compares human labels with the judge's and records whether the scorer is validated. */
+const veilOf = (store: Store, factory: MeasureFactory["factory"]) =>
+  new GradeVeil(store, effectiveScorers(factory));
+
+/**
+ * Adds the labels of a file to those there are, compares all with the judge's, and records whether
+ * the scorer is validated.
+ */
 export async function scoreAgreementAction(
   context: CliContext,
   deps: MeasureDeps | undefined,
@@ -196,15 +275,30 @@ export async function scoreAgreementAction(
     opts.factory,
     async (f) => {
       const scorer = findScorer(f.factory, selector);
-      const record = computeAgreement({
+      const record = recordLabels({
         store: f.store,
         scorer,
-        human: readHumanLabels(opts.labels),
+        human: opts.labels === undefined ? {} : readHumanLabels(opts.labels),
+        actor: f.actor,
+        channel: "cli",
       });
-      const file = writeAgreement(f.store.paths, record);
+      const file = agreementFile(f.store.paths, record.slug);
+      const { validated, thresholds, unmatched } = record;
+      // The pairs name the judge's label of every task: only a validated scorer's are printed.
+      const said = validated
+        ? record
+        : {
+            scorer: record.scorer,
+            slug: record.slug,
+            validated,
+            reason: missingFor(record, thresholds),
+            ...agreementFacts(record),
+            thresholds,
+            unmatched,
+          };
       io.stdout(
         opts.json
-          ? `${JSON.stringify(record, null, 2)}\n`
+          ? `${JSON.stringify(said, null, 2)}\n`
           : `${agreementText(record, file)}\n`,
       );
       setExitCode(0);

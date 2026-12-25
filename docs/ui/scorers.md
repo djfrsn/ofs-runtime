@@ -12,27 +12,39 @@ and say that. From top to bottom:
 
 - The head: the title, what the page is, and **New scorer**, which leads to [the form](#a-new-scorer).
 - The filters with their funnel, and the range, drawn off.
-- Four numbers, each with an "i" that says what it counts: **Overall pass rate**, **Tasks
-  evaluated**, **Lowest pass rate** with its scorer, and **Validated**, how many of the scorers are.
-- **Pass rate by scorer**: a line for each scorer by week, a chip with a box for each that takes its
+- Four numbers, each with an "i" that says what it counts: **Overall pass rate** and **Lowest pass
+  rate** with its scorer, both over the validated scorers alone, **Tasks evaluated**, and
+  **Validated**, how many of the scorers are.
+- **Pass rate by scorer**: a line for each validated scorer by week, a chip with a box for each that takes its
   line away, the scale from the ten under the lowest value to 100%, each line's name at its end in
   its colour, and under the pointer (or the arrow keys) "Week of" with every line's value. The
   numbers are also a table that is not drawn, for a screen reader.
 - **Built-in**, **Custom** and **Judges**. Every scorer of the runtime is a file of the factory, so
   all are under Custom, their lines dashed. A scorer's card is one link: its name, its pass rate,
-  what it scores, its weeks as a small line with the area under it, how many tasks it scored, and
-  under a line whether it is validated and how much it samples. The other two groups each say that
-  nothing is there yet.
+  what it scores, its weeks as a small line with the area under it, how many tasks it scored and
+  what its judge cost, and under a line whether it is validated, with the count beside the word, and
+  how much it samples. Without the pass rate and the line, and with a sentence that says so, while
+  the scorer is not validated. The other two groups each say that nothing is there yet.
 - A card at the foot: where the definitions live, with a button that is off.
 
 `/<factory>/scorers/<slug>` is one scorer, and the path in the top bar ends with its name. Its head
 has the way back, the name, whether it is validated and what it scores; then **Details** and
-**Config**. Details has three numbers (pass rate, all-time cost, off, and agreement); **Trend**, the
-pass rate by week (**Daily cost** is off); **Validation**, with the agreement record as it is;
+**Config**. Details has three numbers: the pass rate, the all-time cost with the average of a judge
+call, and the agreement on the tasks the judge failed, with its count ("8 of 10"). **Trend** is the
+pass rate by week (**Daily cost** is off). **Validation** has the agreement on the tasks the judge
+failed first, on those it passed beside it, and **Same label twice**, how often the judge gave the
+same label a second time, or the command that asks; under them kappa, the labels, the rubric and
+the judge's models the record is bound to, and why the scorer is not validated. Then come
 **Scored tasks**, the last verdicts, narrowed by **Pass** and **Fail** with their counts, each task
 by the first line of its request over the worker the verdict is of, leading to the task; and
 **Proposals from its failed tasks**, which is not built. Config has the text of the scorer's file
 as it is written, named by its path in the factory.
+
+**While a scorer is not validated** the server sends no grade of it
+([`measure.md`](../measure.md#hidden-until-validated)), so the page has none to show: the three
+numbers are how many tasks it graded, what that cost and how many labels are done, the trend says
+that it is hidden, and in the place of the scored tasks stands how many there are and why they are
+not listed.
 
 ## The label walk
 
@@ -42,9 +54,9 @@ built to the board `LabelWalk`. It reads `GET /api/label-walk` and sends `POST /
 which samples make a walk is in [`measure.md`](../measure.md#labelling-one-sample-at-a-time).
 
 - The head: the way back, "Label" and the scorer's name, and why the person answers first. Under
-  it how many of the walk are labelled with a bar, the state the scorer is in (`validating` until
-  there is an agreement record, then `validated` or `unvalidated`), and how many of the labelled
-  ones the judge failed and passed.
+  it how many of the walk are labelled with a bar, and the state the scorer is in: `validating` until
+  the walk is over, whatever the scorer was before, then `validated` or `unvalidated`, and how many
+  of the labelled tasks the judge failed and passed.
 - The sample: which of the walk it is, the first line of the task's request, the checks the judge
   was told of with their results, and under **Everything the judge read** the whole evidence as
   text. The board's table of files with their coverage is of one made-up scorer; the page shows
@@ -52,21 +64,29 @@ which samples make a walk is in [`measure.md`](../measure.md#labelling-one-sampl
   ([`measure.md`](../measure.md#what-the-judge-reads)).
 - The question: the scorer's description as the question, and its labels, each with what the
   scorer's file says it means and the key that chooses it. The digits 1 to 9 answer from anywhere
-  on the page but a field; a click does too. Until the answer, a note says that the verdict and
-  the link to the task come after it, and **Skip** leads to the next sample that waits.
-- After the answer: **The judge said**, its label, score and reason, whether you agree, **Next
-  task** (which has the focus, so Enter goes on) and **Open the task**, and under it how the label
-  was saved, with the name of who the control room acts as.
-- When nothing waits: that every sample has a label and what the agreement record says; or that
-  the scorer has fewer verdicts than its validation needs, or none, with the command that scores
-  a task.
+  on the page but a field; a click does too. Until the answer, a note says that what the judge
+  said shows after the last task of the walk, and **Skip** leads to the next sample that waits.
+- After an answer that is not the last: how many are left to label and that the judge's verdicts
+  come after the last one, **Next task** (which has the focus, so Enter goes on) and **Open the
+  task**, and under it how the label was saved, with the name of who the control room acts as.
+  Nothing says what the judge said, or whether you agree. When every task it scored has a label and
+  validation needs more, it says how many must have one before the verdicts show.
+- After the last answer: **What the judge said**, a table of every labelled task with your label,
+  the judge's label and score and whether you agree, each open on the judge's reason, under what
+  the agreement record says now. **Done** closes it; the server gives it once, so it is not there
+  after a reload.
+- When nothing waits: that the walk is over and what the agreement record says, with **Label one
+  more** where the scorer has other samples; or that the scorer has fewer verdicts than its
+  validation needs, or none, with the command that scores a task.
+
+The walk of a scorer that is validated already is the same: nothing before the last answer.
 
 A label is sent at the key press and is not taken back on the page; the walk goes on from the
 labels the server holds, so it resumes in any window. A control room that acts as a delegate or as
 nobody shows the sample with its labels switched off, the reason, and `ofs score agreement` to
-copy. Two things differ from the board, both so that the page does not say a verdict early: the
-counts by verdict are of the labelled samples only, without "of 10", and the page does not say
-which half of the walk the sample at hand is from.
+copy. Two things differ from the board, both so that the page does not say a verdict early: there
+are no counts by verdict while a sample waits, and the page does not say which half of the walk the
+sample at hand is from.
 
 Drawn switched off, with "Not built yet":
 
@@ -74,8 +94,7 @@ Drawn switched off, with "Not built yet":
 | --- | --- | --- |
 | **Repo**, **Automation**, **Worker**, the range | Over the numbers | The read has one factory, no filter and twelve weeks |
 | **Open scorers/ in editor**, **Open in editor** | The foot of the list; a scorer; its file | The page opens nothing on the reader's machine |
-| **All-time scorer cost**, **Daily cost** | A scorer | The cost of an observer's turns is not summed by scorer |
-| **On tasks it failed**, **On tasks it passed**, **Same label twice** | Validation | The record has one agreement over every label, and no verdict is asked for twice |
+| **Daily cost** | A scorer | The server sums a scorer's cost over all time, not by day |
 | **Flagged** | Scored tasks | No verdict says how sure its judge was |
 | **View all** | Scored tasks | The server gives the last ten verdicts |
 | **Proposals from its failed tasks** | A scorer | A proposal does not say which scorer's verdicts it came from |

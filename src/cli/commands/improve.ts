@@ -11,7 +11,7 @@ import type {
 import type { CliCommand } from "../context.js";
 
 /**
- * `ofs improve [--report] [--factory F] [--pattern <id>] [--task <task>] [--since <time>] [--include-unvalidated] [--json]`,
+ * `ofs improve [--report] [--factory F] [--pattern <id>] [--task <task>] [--since <time>] [--json]`,
  * `ofs improve list [--factory F] [--json]`, `ofs improve show <proposal-id> [--factory F] [--json]`,
  * `ofs improve dismiss <proposal-id> [--reason "..."] [--factory F] [--json]`.
  * `ofs improve compare <proposal-id> [--suite <slug>] [--factory F]`, `ofs improve diff <proposal-id> [--factory F]`.
@@ -42,10 +42,6 @@ export const improveCommand: CliCommand = {
       .option(
         "--since <time>",
         "only signals since this time (ISO date or time, or 90m, 12h, 7d, 2w)",
-      )
-      .option(
-        "--include-unvalidated",
-        "count failing scores of unvalidated scorers too (labelled)",
       )
       .option("--json", "print the result as JSON")
       .action(async (opts: ImproveFlags) => {

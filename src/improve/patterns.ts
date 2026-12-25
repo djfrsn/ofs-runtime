@@ -12,8 +12,6 @@ export interface PatternKey {
   stage?: string;
   worker?: string;
   detail?: string;
-  /** Failing scores of a scorer that is not validated (only with `--include-unvalidated`). */
-  unvalidated?: boolean;
   /** Set for the patterns of `--task`: the signals of that one task. */
   task?: string;
   /** A roll-up: every pattern of this kind in this stage together. */
@@ -79,7 +77,6 @@ function canonicalKey(key: PatternKey): string {
     "stage",
     "worker",
     "detail",
-    "unvalidated",
     "task",
     "rollup",
   ]);
@@ -107,7 +104,6 @@ function patternLabel(key: PatternKey): string {
     key.worker !== undefined ? `worker ${key.worker}` : undefined,
   ].filter(Boolean);
   if (where.length > 0) label += ` (${where.join(", ")})`;
-  if (key.unvalidated) label += " [unvalidated judge]";
   if (key.task !== undefined) label += ` [task ${key.task}]`;
   return label;
 }
@@ -118,7 +114,6 @@ function keyOf(signal: Signal, task?: string): PatternKey {
   if (signal.worker !== undefined) key.worker = signal.worker;
   // A key never holds a path of this machine (the signal's `target` keeps the whole text).
   if (signal.detail !== undefined) key.detail = scrubPaths(signal.detail);
-  if (signal.unvalidated) key.unvalidated = true;
   if (task !== undefined) key.task = task;
   return key;
 }
@@ -217,7 +212,7 @@ export function buildReport(
 }
 
 /**
- * Roll-ups: for each kind and stage (and judge validation) with more than one pattern, when all
+ * Roll-ups: for each kind and stage with more than one pattern, when all
  * of them together reach the thresholds, one more candidate that holds them all. A command
  * denied 15 times as 13 different commands is one problem of the stage's permissions.
  */
@@ -228,11 +223,7 @@ function rollups(
   const groups = new Map<string, Pattern[]>();
   for (const p of patterns) {
     if (p.rollup) continue;
-    const k = JSON.stringify([
-      p.key.kind,
-      p.key.stage ?? null,
-      p.key.unvalidated === true,
-    ]);
+    const k = JSON.stringify([p.key.kind, p.key.stage ?? null]);
     const list = groups.get(k) ?? [];
     list.push(p);
     groups.set(k, list);
@@ -243,7 +234,6 @@ function rollups(
     if (first === undefined || members.length < 2) continue;
     const key: PatternKey = { kind: first.key.kind, rollup: true };
     if (first.key.stage !== undefined) key.stage = first.key.stage;
-    if (first.key.unvalidated) key.unvalidated = true;
     const signals = members
       .flatMap((m) => m.signals)
       .toSorted((a, b) => a.seq - b.seq);

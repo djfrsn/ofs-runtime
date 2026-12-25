@@ -82,6 +82,21 @@ const Improvement = z.object({
   }),
   patterns: z.array(Pattern),
   proposals: z.array(Row),
+  /** Scorers that are not validated: their failing scores are not counted. */
+  hiddenJudges: z
+    .array(
+      z.object({
+        slug: z.string(),
+        graded: z.number(),
+        labelled: z.number(),
+        needs: z.number(),
+        cost: z.object({
+          usd: z.number().nullable(),
+          estimatedUsd: z.number().nullable(),
+        }),
+      }),
+    )
+    .optional(),
   problem: z.string().optional(),
   pluginProblem: z.string().optional(),
   unreadable: z.object({ message: z.string() }).optional(),
@@ -162,6 +177,8 @@ const Asked = z.object({
       shows: z.boolean(),
     }),
   ),
+  /** Of its signals, the grades of a scorer that is not validated: the server leaves them out. */
+  hiddenSignals: z.number().default(0),
   gateId: z.string().optional(),
   approved: z.object({ request: z.string(), changed: z.boolean() }).optional(),
   change: Task.extend({ gateId: z.string().optional() }).optional(),
@@ -207,7 +224,6 @@ const Signal = z.object({
   detail: z.string().optional(),
   time: z.string(),
   excerpt: z.string().optional(),
-  unvalidated: z.boolean().optional(),
   link: z
     .discriminatedUnion("kind", [
       z.object({ kind: z.literal("outside"), url: z.string() }),
@@ -222,6 +238,8 @@ const Detail = z.object({
   change: Change,
   signals: z.array(Signal),
   signalCount: z.number(),
+  /** Of those, the grades of a scorer that is not validated: the server leaves them out. */
+  hiddenSignals: z.number().default(0),
   turns: z.number(),
   compare: z.array(
     z.object({

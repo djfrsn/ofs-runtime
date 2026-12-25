@@ -19,28 +19,44 @@ export const LabelBody = z.strictObject({
 });
 export type LabelBody = z.infer<typeof LabelBody>;
 
-/** What the server says of a label it recorded: now, and only now, what the judge said. */
-export const Labelled = z.object({
+const Side = z.object({ n: z.number(), agreed: z.number() });
+
+/** What the judge said of one sample the person labelled, beside their label. */
+const Compared = z.object({
   key: z.string(),
   /** The task of the sample, for the way to it. */
   taskId: z.string(),
+  label: z.string(),
   judge: z.object({
     label: z.string(),
     score: z.number(),
     passed: z.boolean(),
     reason: z.string(),
   }),
-  /** Whether the judge chose the label the person chose. */
+  /** Whether both labels are on the same side of the passing score. */
   agrees: z.boolean(),
-  /** How many samples have a label of the person now. */
+});
+
+/** What the server says of a label it recorded: what the judge said only after the last one. */
+export const Labelled = z.object({
+  key: z.string(),
+  taskId: z.string(),
+  /** How many samples have a label of the person now, and how many of the walk wait for one. */
   labelled: z.number(),
-  /** There once the scorer has as many labels as its validation needs: the record as written. */
+  left: z.number(),
+  /** There once the walk is over: the judge's verdict on every sample that has a label. */
+  verdicts: z.array(Compared).optional(),
+  /** There with the verdicts: the agreement record as written. */
   agreement: z
     .object({
       n: z.number(),
+      failed: Side,
+      passed: Side,
       agreement: z.number().nullable(),
       kappa: z.number().nullable(),
       validated: z.boolean(),
+      /** What is missing for it to be validated. */
+      missing: z.string().optional(),
     })
     .optional(),
 });

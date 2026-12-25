@@ -37,14 +37,14 @@ export function spansOf(store: Store, taskId: string): VisitSpan[] {
 
 /** Visit `n` of a task: 400 when `n` is no number of a visit, 404 when the task has no such visit. */
 export function findVisit(ctx: UiContext, taskId: string, n: string) {
-  const { store, task } = findTask(ctx, taskId);
+  const { entry, store, task } = findTask(ctx, taskId);
   if (!VISIT_NUMBER.test(n))
     throw new HttpError(400, "a visit is named by its number, from 1");
   const spans = spansOf(store, task.id);
   const span = spans[Number(n) - 1];
   if (span === undefined)
     throw new HttpError(404, "the task has no such visit");
-  return { store, task, spans, span, end: endOfVisit(spans, span.n) };
+  return { entry, store, task, spans, span, end: endOfVisit(spans, span.n) };
 }
 
 /**

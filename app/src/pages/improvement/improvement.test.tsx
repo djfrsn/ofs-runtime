@@ -15,6 +15,7 @@ import { FACTORY } from "./seed.ts";
 import {
   caseRow,
   countedText,
+  judgesLeftOut,
   kindText,
   leftOut,
   meterOf,
@@ -94,6 +95,7 @@ test.each([
   ["asked-at-gate", "It waits for your answer at a gate."],
   ["asked-merged", "its change is merged"],
   ["asked-nothing", "Each task failed for a reason of its own"],
+  ["asked-hidden", "3 signals hidden: grades of a scorer"],
   ["loading", "Loading the proposals"],
   ["unavailable", "The control room's server does not answer"],
   ["answer-person", "Rejecting dismisses the proposal, as you."],
@@ -128,7 +130,7 @@ test.each([
 });
 
 test("no state of the workbench is missing from the test above", () => {
-  expect(BENCH.size).toBe(48);
+  expect(BENCH.size).toBe(49);
 });
 
 test("the page draws its own title, and the top bar says where it is", async () => {
@@ -238,14 +240,12 @@ test("Run now gives the command for what is chosen, and starts nothing", async (
   expect(dialog.textContent).toContain(
     "ofs improve --pattern p-5e6f7a8b --factory storefront",
   );
-  fireEvent.click(within(dialog).getByRole("checkbox"));
-  expect(dialog.textContent).toContain(
-    "ofs improve --pattern p-5e6f7a8b --include-unvalidated --factory storefront",
-  );
+  // No way to count the grades of a scorer that is not validated.
+  expect(within(dialog).queryByRole("checkbox")).toBeNull();
   const task = within(dialog).getByRole("textbox");
   fireEvent.change(task, { target: { value: "X-checkout" } });
   expect(dialog.textContent).toContain(
-    "ofs improve --task X-checkout --include-unvalidated --factory storefront",
+    "ofs improve --task X-checkout --factory storefront",
   );
   fireEvent.change(task, { target: { value: "two words" } });
   expect(dialog.textContent).not.toContain("ofs improve");
@@ -253,6 +253,14 @@ test("Run now gives the command for what is chosen, and starts nothing", async (
   expect(
     off(within(dialog).getByRole("button", { name: /^Start the proposal/ })),
   ).toBe("true");
+});
+
+test("a scorer that is not validated is named with its counts and its cost, and none of its grades", async () => {
+  await open("to-review");
+  expect(card("Next proposals").textContent).toContain(
+    "Failing scores count once their scorer is validated. Not validated: triage-clarity (34 tasks graded, cost ≥ $1.48, 14 of 20 labels done).",
+  );
+  expect(judgesLeftOut({})).toBe("");
 });
 
 test("without a candidate Run now still opens, for a task named by hand", async () => {
@@ -357,7 +365,6 @@ test("the command that starts a proposal, with each word safe for a shell", () =
     factory: "my shop",
     pattern: "p-1",
     task: "",
-    unvalidated: false,
   };
   expect(startCommand(chosen)).toBe(
     "ofs improve --pattern p-1 --factory 'my shop'",

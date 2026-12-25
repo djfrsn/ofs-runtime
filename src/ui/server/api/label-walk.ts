@@ -1,22 +1,24 @@
 /**
  * `GET /api/label-walk?factory=<id>&scorer=<slug>[&key=<task>/<target>]`: the label walk of one
  * scorer, as a read. It says which samples a person is still asked to label and gives one of them
- * with what the judge was shown, and never what the judge said of a sample that has no label of
- * the person yet: that is the answer of the act (`src/app/server/act/label.ts`).
+ * with what the judge was shown, and never what the judge said of any sample: that is the answer of
+ * the act to the last label of the walk (`src/app/server/act/label.ts`).
  */
 import { scorerValidation } from "../../../measure/agreement.js";
 import { buildEvidence } from "../../../measure/evidence.js";
 import {
   labelSamples,
+  latestJudge,
   readLabels,
   targetKey,
-  walkOf,
+  walkState,
   type LabelSample,
 } from "../../../measure/labels.js";
 import {
   effectiveScorers,
   type EffectiveScorer,
 } from "../../../measure/scorers.js";
+import { agreementFacts } from "../../../measure/standing.js";
 import type { Store } from "../../../exec/store.js";
 import type { EffectiveFactory } from "../../../model/types.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
@@ -83,7 +85,8 @@ function scorerView(scorer: EffectiveScorer): LabelWalkResponse["scorer"] {
   return view;
 }
 
-async function labelWalk(ctx: UiContext, url: URL): Promise<LabelWalkResponse> {
+/** The factory and the scorer the address names, or why there is nothing to label. */
+async function askedScorer(ctx: UiContext, url: URL) {
   const id = url.searchParams.get("factory");
   const entry = ctx.home.registered().find((one) => one.id === id);
   if (entry === undefined) throw new HttpError(404, "no such factory");
@@ -102,41 +105,46 @@ async function labelWalk(ctx: UiContext, url: URL): Promise<LabelWalkResponse> {
   }
   const scorer = scorers.find((one) => one.slug === slug);
   if (scorer === undefined) throw new HttpError(404, "no such scorer");
+  return { entry, factory, scorer };
+}
+
+async function labelWalk(ctx: UiContext, url: URL): Promise<LabelWalkResponse> {
+  const { entry, factory, scorer } = await askedScorer(ctx, url);
   const store = ctx.home.tryStore(entry);
   const samples = store === undefined ? [] : labelSamples(store, scorer);
   const paths = store?.paths;
   const labels = paths === undefined ? {} : readLabels(paths, scorer).labels;
-  const known = new Map(samples.map((sample) => [sample.key, sample]));
-  const done = Object.keys(labels).flatMap((key) => known.get(key) ?? []);
-  const walk = walkOf(scorer, samples, new Set(done.map(({ key }) => key)));
-  const todo = walk.filter(({ key }) => !(key in labels));
+  const { walk, done, todo, later, over } = walkState(scorer, samples, {
+    labels,
+  });
   const response: LabelWalkResponse = {
     factory: { id: entry.id, name: entry.name },
     scorer: scorerView(scorer),
     samples: samples.length,
     labelled: done.length,
-    judgeFailed: done.filter(({ judge }) => !judge.passed).length,
-    judgePassed: done.filter(({ judge }) => judge.passed).length,
-    of: Math.max(walk.length, done.length),
+    of: walk.length,
     todo: todo.map(({ key }) => key),
+    later: over ? later.map(({ key }) => key) : [],
   };
   const asked = url.searchParams.get("key");
-  // Only a sample that waits for its label is given: one that has it is read on the scorer's page.
-  const next = todo.find(({ key }) => key === asked) ?? todo[0];
+  // Only a sample that waits for its label is given. One outside the walk is, when it is asked for
+  // by name and the walk is over.
+  const next =
+    todo.find(({ key }) => key === asked) ??
+    todo[0] ??
+    (over ? later.find(({ key }) => key === asked) : undefined);
   if (next !== undefined && store !== undefined) {
     const view = sampleView(ctx, entry, factory, store, next);
     if (view !== undefined) response.sample = view;
   }
-  if (paths !== undefined) {
-    const { record } = scorerValidation(paths, scorer);
-    if (record !== undefined && record.rubricDigest === scorer.rubricDigest)
-      response.agreement = {
-        n: record.n,
-        agreement: record.agreement,
-        kappa: record.kappa,
-        validated: record.validated,
-        computedAt: record.computedAt,
-      };
+  // Before the walk is over neither the state nor the counts are said: one that moved with the last
+  // label would say what the judge said of it.
+  if (paths !== undefined && over) {
+    const status = scorerValidation(paths, scorer, latestJudge(samples));
+    response.validated = status.validated;
+    if (!status.validated) response.reason = status.reason;
+    if (status.record !== undefined)
+      response.agreement = agreementFacts(status.record);
   }
   return response;
 }

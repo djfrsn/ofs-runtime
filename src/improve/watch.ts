@@ -21,6 +21,7 @@ import type {
   Signal,
   SignalEvent,
   SignalKind,
+  SignalOptions,
 } from "./signals.js";
 
 /** An item as a poll takes one, with the events that are its evidence. */
@@ -58,14 +59,17 @@ const LOG_DETAIL: ReadonlySet<SignalKind> = new Set<LogSignalKind>([
   "permission-denied",
 ]);
 
+/** Whether a grade counts: its scorer is validated for the rubric and the model it was made with. */
+export type GradesTrusted = NonNullable<SignalOptions["trusts"]>;
+
 /**
- * The tasks a scorer failed, one signal each: the last verdict on each target under the rubric the
- * scorer has now counts, so a task judged again and passed is none. A task that `used` names an
- * event of has been counted, whatever is judged of it later.
+ * The tasks a scorer failed, one signal each: the last verdict on each target that `trusts` lets
+ * count, so a task judged again and passed is none. A task that `used` names an event of has been
+ * counted, whatever is judged of it later.
  */
 export function gradeSignals(
   events: readonly SignalEvent[],
-  scorer: { slug: string; rubricDigest: string; at: string | undefined },
+  scorer: { slug: string; at: string | undefined; trusts: GradesTrusted },
   used: ReadonlySet<string>,
 ): Signal[] {
   const last = new Map<string, Signal | undefined>();
@@ -73,8 +77,13 @@ export function gradeSignals(
   for (const e of events.toSorted((a, b) => a.seq - b.seq)) {
     if (used.has(e.id)) counted.add(e.taskId);
     const p = fieldsOf(e.payload);
-    if (p["slug"] !== scorer.slug || p["rubricDigest"] !== scorer.rubricDigest)
-      continue;
+    const made = {
+      slug: scorer.slug,
+      rubricDigest: textOf(p["rubricDigest"]),
+      adapter: e.adapter,
+      model: e.model,
+    };
+    if (p["slug"] !== scorer.slug || !scorer.trusts(made)) continue;
     const target = fieldsOf(p["target"]);
     const name = textOf(target["name"]);
     if (

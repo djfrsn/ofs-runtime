@@ -306,12 +306,18 @@ function foldPermissionDecided(w: Walk, { e, p, base }: At): void {
   w.out.push(base("permission-denied", { detail, target: command ?? title }));
 }
 
-function foldScoreRecorded(w: Walk, { p, base }: At): void {
+function foldScoreRecorded(w: Walk, { e, p, base }: At): void {
   if (p["passed"] !== false) return;
   const slug = textOf(p["slug"]);
   if (slug === undefined || !w.options.improveScorers.has(slug)) return;
-  const validated = p["validated"] === true;
-  if (!validated && w.options.includeUnvalidated !== true) return;
+  const trusted =
+    w.options.trusts?.({
+      slug,
+      rubricDigest: textOf(p["rubricDigest"]),
+      adapter: e.adapter,
+      model: e.model,
+    }) ?? p["validated"] === true;
+  if (!trusted) return;
   const target = p["target"];
   const kind = textOf(fieldsOf(target)["kind"]);
   const name = textOf(fieldsOf(target)["name"]);
@@ -330,7 +336,6 @@ function foldScoreRecorded(w: Walk, { p, base }: At): void {
           .filter(Boolean)
           .join(": "),
       ),
-      unvalidated: validated ? undefined : true,
     }),
   );
 }

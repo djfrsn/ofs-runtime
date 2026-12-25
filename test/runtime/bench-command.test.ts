@@ -1,5 +1,5 @@
 /** `ofs bench` (docs/cli.md): how large a run must be, who may start one, its estimate and its report. */
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { benchHome } from "./bench-kit.js";
@@ -92,6 +92,48 @@ describe("the command of a run", () => {
     ]);
     expect(JSON.parse(json.out).runId).toBe(runId);
     expect(readFileSync(file, "utf8")).toBe(text.out);
+  });
+
+  it("says that the judge graded a trial and nothing of what it said, also of a report that holds it", async () => {
+    const bench = await benchHome(temp, { tasks: 1 });
+    appendFileSync(
+      join(bench.factory, "benchmarks/core/suite.yaml"),
+      "correctnessScorer:\n  model: a-judge\n",
+    );
+    bench.commit("a judge");
+    bench.auto.on = true;
+    const runId = await bench.queue(
+      "--configuration",
+      "small",
+      "--trials",
+      "1",
+    );
+    await bench.start({ drain: true }).ended;
+    const said = async () => {
+      const report = await bench.cli(["bench", "report", runId]);
+      const json = await bench.cli(["bench", "report", runId, "--json"]);
+      const show = await bench.cli(["bench", "show", runId, "--json"]);
+      expect(report.out).toContain("graded, hidden");
+      return { report: JSON.parse(json.out), all: json.out + show.out };
+    };
+    const now = await said();
+    expect(now.report.trials[0].judge).toMatchObject({ graded: true });
+    expect(now.all).not.toMatch(/"label"|scripted/);
+
+    // As an earlier version wrote it.
+    const file = bench.runFile(runId, "report.json") ?? "";
+    const { report } = now;
+    const { graded: _graded, ...judge } = report.trials[0].judge;
+    report.trials[0].judge = {
+      ...judge,
+      label: "pass",
+      passed: true,
+      reason: "scripted",
+    };
+    writeFileSync(file, JSON.stringify(report));
+    const old = await said();
+    expect(old.report.trials[0].judge.graded).toBe(true);
+    expect(old.all).not.toMatch(/"label"|scripted/);
   });
 
   it("with --wait exits 1 and names a configuration that measured nothing", async () => {

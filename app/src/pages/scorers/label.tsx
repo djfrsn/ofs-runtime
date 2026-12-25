@@ -1,8 +1,8 @@
 /**
  * The label walk of one scorer, at `/<factory>/scorers/<slug>/label`, as the design's board has it:
  * one sample at a time with what the judge was shown, the labels the scorer defines, each chosen by
- * a key, and the judge's verdict only after the person's own. Each label is sent at once, so the
- * walk goes on where it was left, here or in another window.
+ * a key, and the judge's verdicts all together after the last label. Each label is sent at once, so
+ * the walk goes on where it was left, here or in another window.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -16,17 +16,17 @@ import {
   WalkLocked,
   WalkMeter,
   WalkQuestion,
-  WalkSaid,
   WalkSample,
+  WalkSaved,
 } from "../../kit/label-walk.tsx";
-import { Stack } from "../../kit/layout.tsx";
+import { Row, Stack } from "../../kit/layout.tsx";
 import { Link } from "../../kit/link.tsx";
 import { Notice } from "../../kit/notice.tsx";
 import { ThingHead } from "../../kit/thing-head.tsx";
-import { percentWords, scoreWords } from "../../kit/board-words.ts";
 import { taskAddress } from "../../shell/address.ts";
 import { placeOf } from "../../shell/places.ts";
 import { useServices } from "../../shell/services.ts";
+import { AllSaid, recordWords } from "./label-over.tsx";
 import {
   type LabelledData,
   NoWalk,
@@ -37,10 +37,10 @@ import {
 } from "./label-reads.ts";
 
 const ABOUT =
-  "You answer first. The judge's verdict shows after, so it can't lean on your answer. Your labels decide whether this scorer can be trusted.";
+  "You answer first. What the judge said shows after the last task, so it can't lean on your answers. Your labels decide whether this scorer can be trusted.";
 
 const LOCKED =
-  "The judge's verdict and the link to this task show after you answer.";
+  "What the judge said shows after the last task of the walk, for all of them at once.";
 
 /** `Press 1 to answer`, `Press 1 or 2 to answer`, `Press 1, 2 or 3 to answer`; nine keys at most. */
 export function keysHint(labels: number): string {
@@ -57,11 +57,11 @@ const agreementCommand = (factory: string, slug: string) =>
   `ofs score agreement ${slug} --factory ${factory} --labels <a file with your labels>`;
 
 /** The state the scorer is in while it is labelled. */
-const stateOf = ({ agreement }: WalkData) =>
-  agreement === undefined
-    ? "validating"
-    : agreement.validated
-      ? "validated"
+const stateOf = ({ agreement, validated }: WalkData) =>
+  validated === true
+    ? "validated"
+    : agreement === undefined
+      ? "validating"
       : "unvalidated";
 
 const Head = (props: { readonly factory: string; readonly slug: string }) => (
@@ -73,26 +73,26 @@ const Head = (props: { readonly factory: string; readonly slug: string }) => (
   />
 );
 
-/** What the record says, once there is one for the scorer's rubric. */
-function recordWords(walk: WalkData): string {
-  const { agreement, scorer } = walk;
-  if (agreement === undefined) return "";
-  const share =
-    agreement.agreement === null ? "no" : percentWords(agreement.agreement);
-  const kappa =
-    agreement.kappa === null ? "" : `, kappa ${agreement.kappa.toFixed(2)}`;
-  return `The judge agrees with you on ${share} of ${agreement.n} labelled${kappa}. It is ${agreement.validated ? "validated" : "not validated"}: that takes ${scorer.minSamples} labels and ${percentWords(scorer.minAgreement)} agreement.`;
-}
-
 /** Nothing is left to label: why, and what the record says. */
-function Done(props: { readonly factory: string; readonly walk: WalkData }) {
-  const { factory, walk } = props;
+function Done(props: {
+  readonly factory: string;
+  readonly walk: WalkData;
+  /** Asks for a sample outside the walk; undefined where the page may not label. */
+  readonly onLater: ((key: string) => void) | undefined;
+}) {
+  const { factory, walk, onLater } = props;
   const { scorer, samples, labelled } = walk;
+  const [later] = walk.later;
   const back = (
-    <Link
-      text={`Back to ${scorer.slug}`}
-      to={{ kind: "inside", path: placeOf(factory, "scorers", scorer.slug) }}
-    />
+    <Row gap="small">
+      {later !== undefined && onLater !== undefined && (
+        <Button onClick={() => onLater(later)}>Label one more</Button>
+      )}
+      <Link
+        text={`Back to ${scorer.slug}`}
+        to={{ kind: "inside", path: placeOf(factory, "scorers", scorer.slug) }}
+      />
+    </Row>
   );
   if (samples === 0)
     return (
@@ -123,13 +123,68 @@ function Done(props: { readonly factory: string; readonly walk: WalkData }) {
       what={
         labelled === 1
           ? "The one sample of the walk has your label."
-          : `All ${labelled} samples of the walk have your label.`
+          : `The walk is over: ${labelled} samples have your label.`
       }
       next={recordWords(walk)}
       action={back}
     />
   );
 }
+
+/** After a label that does not end the walk: also the last there is, when validation needs more. */
+export const leftWords = (left: number, needs: number) =>
+  left === 0
+    ? `Every task it scored has your label. What the judge said shows once ${needs} have one.`
+    : `${left} more to label. What the judge said shows after the last one.`;
+
+/** Under the question while no label is recorded: what stays hidden, why a label cannot be given or was not taken, and the way past the sample. */
+function Waiting(props: {
+  readonly command: string;
+  readonly refused: string | undefined;
+  readonly failure: ActRefused | undefined;
+  readonly labels: number;
+  readonly onSkip: (() => void) | undefined;
+}) {
+  const { command, refused, failure, onSkip } = props;
+  return (
+    <>
+      <WalkLocked text={LOCKED} />
+      {refused !== undefined && (
+        <Stack gap="small">
+          <Notice text={refused} />
+          <Command look="quiet" command={command} />
+        </Stack>
+      )}
+      {failure !== undefined && (
+        <Stack gap="small">
+          <Notice text={failure.message} />
+          {failure.command !== undefined && (
+            <Command look="quiet" command={failure.command} />
+          )}
+        </Stack>
+      )}
+      <WalkFoot
+        action={
+          <Button
+            look="ghost"
+            dense
+            disabled={onSkip === undefined}
+            onClick={onSkip}
+          >
+            Skip
+          </Button>
+        }
+        hint={refused === undefined ? keysHint(props.labels) : ""}
+      />
+    </>
+  );
+}
+
+/** What the page says of a label the server did not take. */
+const failureOf = (error: Error | null): ActRefused | undefined =>
+  error === null || error instanceof ActRefused
+    ? (error ?? undefined)
+    : new ActRefused("The label could not be sent.");
 
 /** One sample and its question. Remounted for each sample, so its answer is its own. */
 function Asked(props: {
@@ -141,8 +196,10 @@ function Asked(props: {
   readonly name: string;
   readonly onSkip: (() => void) | undefined;
   readonly onNext: () => void;
+  /** The last label is in, and its answer says what the judge said of every one. */
+  readonly onOver: (over: LabelledData) => void;
 }) {
-  const { factory, walk, sample, refused, onSkip } = props;
+  const { factory, walk, sample, refused, onSkip, onOver } = props;
   const { ask, send } = useServices();
   const client = useQueryClient();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -152,21 +209,31 @@ function Asked(props: {
         { ask, send, client },
         { factory, scorer: walk.scorer.slug, key: sample.key, label },
       ),
+    onSuccess: (answer) => {
+      if (answer.left === 0 && answer.verdicts !== undefined) onOver(answer);
+    },
     onError: () => setChosen(null),
   });
   const said: LabelledData | undefined = labelling.data;
+  const saved = `Saved as your label: ${props.name} · in this app.`;
   const may = refused === undefined && chosen === null;
   const { labels } = walk.scorer;
   const choose = (label: string) => {
     setChosen(label);
     labelling.mutate(label);
   };
-  const failure =
-    labelling.error === null
-      ? undefined
-      : labelling.error instanceof ActRefused
-        ? labelling.error
-        : new ActRefused("The label could not be sent.");
+  const onward = said !== undefined && (
+    <>
+      <Button look="primary" dense autoFocus onClick={props.onNext}>
+        {said.left > 0 ? "Next task" : "Done"}
+      </Button>
+      <Link
+        text="Open the task"
+        to={{ kind: "inside", path: taskAddress(factory, said.taskId) }}
+        small
+      />
+    </>
+  );
   return (
     <Walk
       side={
@@ -181,65 +248,30 @@ function Asked(props: {
           onChoose={may ? choose : undefined}
         >
           {said === undefined ? (
-            <>
-              <WalkLocked text={LOCKED} />
-              {refused !== undefined && (
-                <Stack gap="small">
-                  <Notice text={refused} />
-                  <Command
-                    look="quiet"
-                    command={agreementCommand(factory, walk.scorer.slug)}
-                  />
-                </Stack>
-              )}
-              {failure !== undefined && (
-                <Stack gap="small">
-                  <Notice text={failure.message} />
-                  {failure.command !== undefined && (
-                    <Command look="quiet" command={failure.command} />
-                  )}
-                </Stack>
-              )}
-              <WalkFoot
-                action={
-                  <Button
-                    look="ghost"
-                    dense
-                    disabled={onSkip === undefined || chosen !== null}
-                    onClick={onSkip}
-                  >
-                    Skip
-                  </Button>
-                }
-                hint={refused === undefined ? keysHint(labels.length) : ""}
-              />
-            </>
+            <Waiting
+              command={agreementCommand(factory, walk.scorer.slug)}
+              refused={refused}
+              failure={failureOf(labelling.error)}
+              labels={labels.length}
+              onSkip={chosen === null ? onSkip : undefined}
+            />
           ) : (
-            <WalkSaid
-              label={said.judge.label}
-              score={`score ${scoreWords(said.judge.score)}`}
-              agrees={said.agrees}
-              reason={said.judge.reason}
-              saved={`Saved as your label: ${props.name} · in this app.`}
+            <WalkSaved
+              text={leftWords(said.left, walk.scorer.minSamples)}
+              saved={saved}
             >
-              <Button look="primary" dense autoFocus onClick={props.onNext}>
-                {walk.todo.length > 1 ? "Next task" : "Done"}
-              </Button>
-              <Link
-                text="Open the task"
-                to={{
-                  kind: "inside",
-                  path: taskAddress(factory, said.taskId),
-                }}
-                small
-              />
-            </WalkSaid>
+              {onward}
+            </WalkSaved>
           )}
         </WalkQuestion>
       }
     >
       <WalkSample
-        title={`Task ${Math.min(walk.labelled + 1, walk.of)} of ${walk.of}`}
+        title={
+          walk.todo.length === 0
+            ? "One more task"
+            : `Task ${walk.of - walk.todo.length + 1} of ${walk.of}`
+        }
         request={sample.title}
         checks={sample.checks}
         evidence={sample.evidence}
@@ -253,37 +285,54 @@ function Shown(props: {
   readonly walk: WalkData;
   readonly refused: string | undefined;
   readonly name: string;
+  readonly onAsk: (key: string) => void;
   readonly onSkip: (key: string) => void;
   readonly onNext: () => void;
+  /** The answer to the last label, until the person is done with it. */
+  readonly over: LabelledData | undefined;
+  readonly onOver: (over: LabelledData | undefined) => void;
 }) {
-  const { factory, walk } = props;
-  const { sample } = walk;
+  const { factory, walk, over, onOver, refused } = props;
+  const { sample, agreement } = walk;
   return (
     <Stack gap="large">
       <Stack>
         <Head factory={factory} slug={walk.scorer.slug} />
         <WalkMeter
           done={walk.labelled}
-          total={Math.max(walk.scorer.minSamples, walk.labelled)}
+          total={Math.max(walk.scorer.minSamples, walk.of, walk.labelled)}
           state={stateOf(walk)}
         >
-          {`Of those, the judge failed ${walk.judgeFailed} and passed ${walk.judgePassed}`}
+          {agreement === undefined
+            ? undefined
+            : `Tasks the judge failed: ${agreement.failed.n} · passed: ${agreement.passed.n}`}
         </WalkMeter>
       </Stack>
-      {sample === undefined ? (
-        <Done factory={factory} walk={walk} />
+      {over !== undefined ? (
+        <AllSaid
+          factory={factory}
+          over={over}
+          onDone={() => onOver(undefined)}
+        />
+      ) : sample === undefined ? (
+        <Done
+          factory={factory}
+          walk={walk}
+          onLater={refused === undefined ? props.onAsk : undefined}
+        />
       ) : (
         <Asked
           key={sample.key}
           factory={factory}
           walk={walk}
           sample={sample}
-          refused={props.refused}
+          refused={refused}
           name={props.name}
           onSkip={
             walk.todo.length > 1 ? () => props.onSkip(sample.key) : undefined
           }
           onNext={props.onNext}
+          onOver={onOver}
         />
       )}
     </Stack>
@@ -301,10 +350,9 @@ const PLACEHOLDER: WalkData = {
   },
   samples: 1,
   labelled: 0,
-  judgeFailed: 0,
-  judgePassed: 0,
   of: 20,
   todo: ["sample"],
+  later: [],
   sample: {
     key: "sample",
     target: "task",
@@ -313,6 +361,8 @@ const PLACEHOLDER: WalkData = {
     checks: [],
   },
 };
+
+const nothing = () => {};
 
 export function LabelWalk(props: {
   readonly factory: string;
@@ -323,6 +373,7 @@ export function LabelWalk(props: {
   const client = useQueryClient();
   // The sample that is asked for; undefined asks for the first that waits.
   const [key, setKey] = useState<string | undefined>(undefined);
+  const [over, setOver] = useState<LabelledData | undefined>(undefined);
   const session = useQuery(sessionQuery(ask));
   const query = useQuery(walkQuery(ask, factory, slug, key));
   const { data: walk, error } = query;
@@ -361,8 +412,11 @@ export function LabelWalk(props: {
           walk={{ ...PLACEHOLDER, scorer: { ...PLACEHOLDER.scorer, slug } }}
           refused={undefined}
           name=""
-          onSkip={() => {}}
-          onNext={() => {}}
+          onAsk={nothing}
+          onSkip={nothing}
+          onNext={nothing}
+          over={undefined}
+          onOver={nothing}
         />
       </Content>
     );
@@ -372,18 +426,25 @@ export function LabelWalk(props: {
     const at = walk.todo.indexOf(from);
     return walk.todo.slice(at + 1).find(other) ?? walk.todo.find(other);
   };
+  /** The label changed what waits and what the scorer's page says of its record. */
+  const goOn = () => {
+    void client.invalidateQueries({ queryKey: ["label-walk", factory] });
+    void client.invalidateQueries({ queryKey: ["measure", factory] });
+    setKey(undefined);
+  };
   return (
     <Shown
       factory={factory}
       walk={walk}
       refused={refused}
       name={acts?.kind === "person" ? acts.name : ""}
+      onAsk={setKey}
       onSkip={(from) => setKey(after(from))}
-      onNext={() => {
-        // The label changed what waits and what the scorer's page says of its record.
-        void client.invalidateQueries({ queryKey: ["label-walk", factory] });
-        void client.invalidateQueries({ queryKey: ["measure", factory] });
-        setKey(undefined);
+      onNext={goOn}
+      over={over}
+      onOver={(answer) => {
+        setOver(answer);
+        goOn();
       }}
     />
   );

@@ -1506,9 +1506,9 @@ error: 2 tasks of web-factory (3f9a1c2e) carry the ticket key "0.2.5-1", so it n
 Two commands need a word about it. **`ofs resolve`** carries two things in one argument (decision
 336), and a key is not a shape a factory folder can be told from, so `--note` — required for a
 task and meaningless for a factory — is what says the argument is a task:
-`ofs resolve 0.2.5-2 --note "finished by hand"`. **`ofs score`** has a subcommand called
-`agreement`, which the argument parser reads first, so that one key names its task through the
-flag instead: `ofs score --task agreement`.
+`ofs resolve 0.2.5-2 --note "finished by hand"`. **`ofs score`** has subcommands called `list`,
+`agreement` and `repeat`, which the argument parser reads first, so those three keys name their
+task through the flag instead: `ofs score --task agreement`.
 
 ### `ofs show <task> [--json] [--times] [--wide]`
 
@@ -1829,9 +1829,10 @@ A header naming the task, its **name** when it has one, its factory, its **ticke
 carries one, and the automation that started it when one did
 (`task t-k3m9qa "Fix login" in web-factory (ticket 0.2.5-2) (started by automation issues, item "issue-12")`),
 then the task's event log: one line per event with time and sequence number. With `--json` there
-is no header: its lines are one JSON event per line exactly as stored, and the name, the key and the
+is no header: its lines are one JSON event per line as stored, and the name, the key and the
 trigger (`trigger: { automation, key }`) are in the `task.created` event among them. See
-[`events.md`](events.md).
+[`events.md`](events.md). In both forms the grade of a scorer that is not validated is left out and
+the line says so ([`measure.md`](measure.md#hidden-until-validated)); the stored log has it.
 
 Each agent turn's line names, after the reply, the adapter and model it ran on and the
 **reasoning effort** its agent reported, with who decided it:
@@ -2133,19 +2134,50 @@ to stderr. It exits when the client closes its stdin.
 ### `ofs score [task] [--task <task>] [--scorer <name>] [--factory F] [--ignore-sampling] [--force] [--json]`
 
 Runs the factory's scorers (LLM judges) on a finished task and records each result in the event
-log. Every score is marked `unvalidated` until the scorer has an agreement record. Under
+log. The grade of a scorer that is not validated is recorded and not printed, with `--json` too: in
+its place stand why, how many tasks the scorer graded, what that cost and how many labels are done
+([`measure.md`](measure.md#hidden-until-validated)). Under
 each it says which model judged and whether that is another company's than the one that did the
 work, another model of the same company or the same model, and, when the judge could not be given
 the code, why. See [`measure.md`](measure.md#what-the-judge-reads).
 
-`ofs score agreement <scorer> --labels <file>` compares the judge's labels with labels a person
-wrote (a YAML or JSON file mapping task ids to labels) and stores the agreement rate.
-
 The task is named by its id or by a ticket key only one task of the factory carries
 ([above](#naming-a-task-by-its-ticket-key)). A key this command reads as a subcommand of its own —
-`agreement` — is passed as **`--task`**, which names the task instead of the argument:
-`ofs score --task agreement`. A key several of the factory's tasks carry is a usage error (exit 2)
-that lists them, as it is everywhere else.
+`list`, `agreement` or `repeat` — is passed as **`--task`**, which names the task instead of the
+argument: `ofs score --task agreement`. A key several of the factory's tasks carry is a usage error
+(exit 2) that lists them, as it is everywhere else.
+
+### `ofs score list [--factory F] [--json]`
+
+Every scorer of the factory: whether it is validated, with how often you agree on the tasks it
+failed and passed, or what is missing; how often its judge gave the same label twice, once that was
+asked; how many tasks it graded, what its judge's calls cost together and on average, and how many
+labels are done. It calls no model and changes nothing. The rule is in
+[`measure.md`](measure.md#when-a-scorer-is-validated).
+
+```console
+$ ofs score list
+pr-quality (PR quality): not validated: you agree on 5 of 10 tasks the judge failed, and 80% is needed
+  you agree on 5 of 10 tasks the judge failed and on 10 of 10 it passed
+  20 tasks graded, cost $0.4000, $0.0200 on average over 20 judge calls, 20 of 20 labels done
+```
+
+### `ofs score agreement <scorer> [--labels <file>] [--factory F] [--json]`
+
+Adds the labels a person wrote (a YAML or JSON file mapping task ids to labels) to those the scorer
+has, compares all of them with the judge's, and records whether the scorer is validated. Without
+`--labels` it compares the labels there are again. While the scorer is not validated it prints the
+counts and not what the judge said of a task. Exit 0 also when the scorer is not validated; 1 when
+the file cannot be read or has a label the scorer does not define, and then nothing is recorded.
+
+### `ofs score repeat <scorer> [--factory F] [--json]`
+
+Judges ten scored tasks a second time, each in a new conversation, and records how often the label
+was the same ([`measure.md`](measure.md#the-same-label-twice)). It calls the judge ten times, more
+when an answer has to be asked for again, and says so first with what the scorer's calls cost so
+far (on stderr with `--json`); it does not ask whether to go on. Stopped before its end, the
+same command makes the calls that are left. Exit 1 when the scorer has fewer than ten scored tasks,
+and then no call is made, or when a call gave no label.
 
 ### `ofs bench <suite> [--name <text>] [--configuration <name> ...] [--task <slug> ...] [--trials N] [--branch <name>] [--now] [--wait] [--json] [--factory F]`
 
@@ -2410,7 +2442,7 @@ $ ofs plugin records --factory work --limit 1
 11 more not shown; show all with: --limit 12
 ```
 
-### `ofs improve --report [--factory F] [--task <id>] [--since <time>] [--include-unvalidated] [--json]`
+### `ofs improve --report [--factory F] [--task <id>] [--since <time>] [--json]`
 
 The improve report of a factory ([`improve.md`](improve.md)): the signals in its event log
 (people sending work back, retries and cancels, failed checks, refused outputs, rework,
@@ -2419,8 +2451,9 @@ denied permissions, failures, and failing scores of validated scorers that decla
 ([`plugins.md`](plugins.md#signals)), grouped into patterns with a stable id, a count, the number of tasks and
 the task ids, and which patterns are candidates for a proposal (`x-ofs.improve.minSignals`
 signals from `minTasks` tasks, default 3 from 2). `--task` makes every pattern of one task a
-candidate; `--since` takes an ISO date or time or `90m`, `12h`, `7d`, `2w`;
-`--include-unvalidated` counts failing scores of unvalidated scorers too, labelled. When the
+candidate; `--since` takes an ISO date or time or `90m`, `12h`, `7d`, `2w`.
+A scorer that takes part and is not validated is named with why, how many tasks it graded, the cost
+and the labels done, and its failing scores are not counted. When the
 patterns of one kind in one stage reach the thresholds only together, a roll-up candidate holds
 them all and lists the largest with their counts. A loop (a reviewer sending work back) is one
 pattern keyed by the edge, and no pattern id or label holds a path of the machine. Signals
@@ -2433,7 +2466,7 @@ $ ofs improve --report
 improve report: web-factory (web-factory-3f9a1c2e)
 signals: 9 counted
 a pattern is a candidate with at least 3 signals from 2 tasks (x-ofs.improve)
-judges: none (a scorer takes part with x-improve: true); only validated scores count (--include-unvalidated to include the others, labelled)
+judges: none (a scorer takes part with x-improve: true); only the failing scores of a validated scorer count
 
 candidates:
   p-5e6f7a8b  6 signals, 4 tasks  permission denied, every kind together (stage implement) [roll-up of 3 patterns]
@@ -2450,7 +2483,7 @@ other patterns:
 propose a change (a person, in their own terminal; starts a task): ofs improve --pattern p-5e6f7a8b
 ```
 
-### `ofs improve [--factory F] [--pattern <id>] [--task <id>] [--since <time>] [--include-unvalidated] [--json]`
+### `ofs improve [--factory F] [--pattern <id>] [--task <id>] [--since <time>] [--json]`
 
 Starts the task that proposes one change for one candidate: the first without an open proposal, or
 `--pattern`. The task starts at the factory's stage with `x-ofs.proposeChange`

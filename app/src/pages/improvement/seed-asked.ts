@@ -97,6 +97,7 @@ function asked(
         shows: false,
       },
     ],
+    hiddenSignals: 0,
     ...other,
   };
 }
@@ -178,6 +179,13 @@ const NOTHING = asked("t-n0th1n", "nothing", {
     },
   ],
 });
+/** Made from the grades of a scorer that has lost its trust since. */
+const HIDDEN = asked("t-h1dd3n", "waiting", {
+  gateId: GATE,
+  problem: "judge failed the run: pr-quality",
+  cases: [],
+  hiddenSignals: 3,
+});
 const ALL = [
   WAITING,
   MACHINE,
@@ -222,7 +230,10 @@ function at(
     ...base,
     answers: new Map<string, object>([
       ...(base.answers ?? []),
-      ...ALL.map((one): [string, object] => [askedPath(one.proposal.id), one]),
+      ...[...ALL, of].map((one): [string, object] => [
+        askedPath(one.proposal.id),
+        one,
+      ]),
       [SESSION_PATH, session],
       [`${GATE_RIGHTS_PATH}/${GATE}`, rights],
     ]),
@@ -283,4 +294,5 @@ export const ASKED_STATES = {
   "asked-at-gate": at("A proposal whose task waits at its gate", AT_GATE),
   "asked-merged": at("A proposal whose change is merged", MERGED),
   "asked-nothing": at("Problems with nothing in common", NOTHING),
+  "asked-hidden": at("A proposal whose grades are hidden now", HIDDEN),
 } satisfies Record<string, PageState>;

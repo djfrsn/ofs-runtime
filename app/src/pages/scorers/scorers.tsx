@@ -23,7 +23,7 @@ import { Trend } from "../../kit/trend.tsx";
 import { useServices } from "../../shell/services.ts";
 import { Off } from "../../kit/off.tsx";
 import { placeOf, useNarrow } from "../../shell/places.ts";
-import { percentWords } from "../../kit/board-words.ts";
+import { costValue, percentWords } from "../../kit/board-words.ts";
 import type { Crumb, PageProps } from "../registry.ts";
 import { Detail } from "./detail.tsx";
 import { LabelWalk } from "./label.tsx";
@@ -41,6 +41,14 @@ import { type ScorerData, type ScorersData, scorersQuery } from "./reads.ts";
 
 const TITLE = "Scorers";
 
+const NO_COST = {
+  judgeCalls: 0,
+  usd: null,
+  estimatedUsd: null,
+  notReported: 0,
+  average: null,
+};
+
 /** Laid out and not shown while the real ones load, so that each part holds a place. */
 const PLACEHOLDER: ScorersData = {
   now: "",
@@ -51,11 +59,12 @@ const PLACEHOLDER: ScorersData = {
     slug,
     name: slug,
     validated: false,
-    state: "state",
-    verdicts: 0,
-    passed: 0,
-    passRate: null,
-    last: [],
+    minSamples: 0,
+    minAgreement: 0,
+    labelled: 0,
+    graded: 0,
+    cost: NO_COST,
+    rubricUnclear: false,
   })),
 };
 
@@ -112,12 +121,12 @@ function Totals({ data }: { readonly data: ScorersData }) {
         <Card>
           <ScoreKpi
             label="Overall pass rate"
-            info={`The share of all verdicts ${time} that passed, over every scorer.`}
+            info={`The share of the verdicts ${time} that passed, over the validated scorers.`}
             value={passRate === null ? null : percentWords(passRate)}
             note={
-              scored === undefined
-                ? `Across ${of}`
-                : `Across ${scored.toLocaleString("en-US")} scored ${scored === 1 ? "task" : "tasks"}; ${of}`
+              validated === 0
+                ? "No validated scorer yet"
+                : `Over ${validated} validated of ${of}`
             }
           />
         </Card>
@@ -140,12 +149,12 @@ function Totals({ data }: { readonly data: ScorersData }) {
         <Card>
           <ScoreKpi
             label="Lowest pass rate"
-            info="The scorer that passed the smallest share of what it scored."
+            info="The validated scorer that passed the smallest share of what it scored."
             value={lowest === undefined ? null : percentWords(lowest.rate)}
             note={
               lowest === undefined
-                ? "No scorer has a verdict yet"
-                : `${lowest.scorer.slug} · ${lowest.scorer.validated ? "validated" : "unvalidated"}`
+                ? "No validated scorer has a verdict"
+                : `${lowest.scorer.slug} · validated`
             }
           />
         </Card>
@@ -154,7 +163,7 @@ function Totals({ data }: { readonly data: ScorersData }) {
         <Card>
           <ScoreKpi
             label="Validated"
-            info="A scorer is validated when its verdicts agree with a person's labels often enough."
+            info="A scorer is validated when a person agrees often enough with its verdicts on the tasks it failed."
             value={String(validated)}
             unit={`of ${scorers}`}
             note={
@@ -178,7 +187,8 @@ function ScorerCard(props: {
   const { factory, scorer, series } = props;
   const { slug, weekly, config } = scorer;
   const counted = countedOf(scorer);
-  const drawn = weekly?.some((week) => week.verdicts > 0) === true;
+  const hidden = scorer.grades === undefined;
+  const drawn = !hidden && weekly?.some((week) => week.verdicts > 0) === true;
   return (
     <LinkCard
       to={placeOf(factory, "scorers", slug)}
@@ -198,13 +208,17 @@ function ScorerCard(props: {
       ) : (
         <CardNote
           text={
-            weekly === undefined
-              ? "The server does not give the weeks"
-              : "No verdict in the last 12 weeks"
+            hidden && scorer.graded > 0
+              ? "Its grades are hidden until it is validated"
+              : weekly === undefined
+                ? "The server does not give the weeks"
+                : "No verdict in the last 12 weeks"
           }
         />
       )}
-      <CardNote text={scoredWords(counted)} />
+      <CardNote
+        text={`${scoredWords(counted)} · ${costValue(scorer.cost) ?? "no cost reported"}`}
+      />
     </LinkCard>
   );
 }
@@ -220,9 +234,11 @@ function PassRates({ data }: { readonly data: ScorersData }) {
         series={series}
         several
         empty={
-          data.scorers.some(({ weekly }) => weekly !== undefined)
-            ? "No scorer gave a verdict in the last 12 weeks"
-            : "The server does not give the weeks"
+          data.scorers.every(({ grades }) => grades === undefined)
+            ? "No scorer is validated yet, so no grade is shown"
+            : data.scorers.some(({ weekly }) => weekly !== undefined)
+              ? "No validated scorer gave a verdict in the last 12 weeks"
+              : "The server does not give the weeks"
         }
       />
     </Panel>

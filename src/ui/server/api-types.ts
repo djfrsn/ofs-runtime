@@ -7,6 +7,7 @@
 import type { ChangeKind } from "../../exec/events/improvement.js";
 import type { ChangeState } from "../../improve/change-state.js";
 import type { AgentTime } from "../../model/agent-time.js";
+import type { ScorerCost, ScorerFacts } from "../../measure/scorer-facts.js";
 import type { BenchRunStatus } from "../../exec/events/benchmark.js";
 import type { WorkerTurns } from "../../numbers/index.js";
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
@@ -1363,26 +1364,15 @@ export interface ScoreVerdictView {
   title?: string;
 }
 
-/** The agreement record of a scorer (`scorers/<slug>/agreement.json`), as it reads. */
-export interface AgreementView {
-  n: number;
-  /** Share of pairs where the judge chose the person's label; null when the record has none. */
-  agreement: number | null;
-  /** Cohen's kappa; null when it is undefined. Reported, never used as a threshold. */
-  kappa: number | null;
-  minSamples: number | null;
-  minAgreement: number | null;
-  computedAt?: string;
-}
-
 /** Seven days of a scorer's verdicts. */
 export interface ScorerWeekView {
   /** When the seven days begin: a midnight of this machine. */
   from: string;
   verdicts: number;
-  passed: number;
+  /** Absent, as the rate is, for a scorer whose grades are hidden. */
+  passed?: number;
   /** `passed / verdicts`; null in a week without a verdict, which is not a rate of zero. */
-  passRate: number | null;
+  passRate?: number | null;
   /** How many tasks the verdicts are of: one task scored twice counts once. */
   tasks?: number;
 }
@@ -1418,24 +1408,24 @@ export interface ScorerConfigView {
   rubric?: string;
 }
 
-/** One scorer of one factory: its state, its pass rate, and its latest verdicts. */
-export interface ScorerRowView {
-  factory: FactoryRefView;
-  slug: string;
-  /** The scorer's name as its latest verdict recorded it; the slug until one does. */
-  name: string;
-  /** True only with an agreement record that passes under the rubric the verdicts were made with. */
-  validated: boolean;
-  /** Why it is validated or not, in words. */
-  state: string;
-  /** Absent when the scorer has no agreement record at all. */
-  agreement?: AgreementView;
+/** The grades of a validated scorer: those its agreement record covers, no other. */
+export interface ScorerGradesView {
   verdicts: number;
   passed: number;
-  /** `passed / verdicts`; null when the log holds no verdict of this scorer. */
+  /** `passed / verdicts`; null without a verdict. */
   passRate: number | null;
   /** The most recent verdicts, newest first, at most ten. */
   last: ScoreVerdictView[];
+}
+
+/**
+ * One scorer of one factory: whether it is validated and why, its counts and its cost. A scorer
+ * that is not validated has no `grades`: the server leaves out what its judge said.
+ */
+export interface ScorerRowView extends ScorerFacts {
+  factory: FactoryRefView;
+  /** There only when it is validated. */
+  grades?: ScorerGradesView;
   /** The last twelve weeks, oldest first, the last one ending with today. */
   weekly?: ScorerWeekView[];
   /** From the scorer's file; only for the factory `?factory=` names, when its files can be read. */
@@ -1456,10 +1446,11 @@ export interface BenchTrialView {
   durationMs: number | null;
   /** Null when the adapter reported no cost: the page shows "not reported", never zero. */
   costUsd: number | null;
-  /** The judge's verdict, always unvalidated; absent when it did not run. */
+  /**
+   * Whether the judge graded the trial, or why it did not run; never what it said, because this
+   * judge is not validated.
+   */
   judge?: string;
-  /** Whether that verdict is `pass`; absent when the judge gave none. */
-  judgePassed?: boolean;
   /** True when a check of the trial ran into its time limit; absent otherwise. */
   timedOut?: boolean;
 }
@@ -1677,6 +1668,16 @@ export interface ImproveProposalRowView {
   };
 }
 
+/** What may be said of a scorer whose grades are hidden. */
+export interface HiddenJudgeView {
+  slug: string;
+  reason: string;
+  graded: number;
+  labelled: number;
+  needs: number;
+  cost: ScorerCost;
+}
+
 export interface ImproveResponse {
   now: string;
   /** Every registered factory, readable or not, for the factory control. */
@@ -1695,6 +1696,8 @@ export interface ImproveResponse {
   patterns: ImprovePatternView[];
   /** The factory's proposals, newest first. */
   proposals: ImproveProposalRowView[];
+  /** Scorers that take part and are not validated: their failing scores are not counted. */
+  hiddenJudges?: HiddenJudgeView[];
   /** Why the factory's own files could not be read (the default thresholds then apply). */
   problem?: string;
   /** Why the signals of plugins were left out of the count, as a sentence without its stop. */

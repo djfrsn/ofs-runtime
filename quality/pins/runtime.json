@@ -21,9 +21,6 @@
     "src/load/schemas.ts": {
       "type assertion": 2
     },
-    "src/measure/agreement.ts": {
-      "type assertion": 1
-    },
     "src/proof/checkout.ts": {
       "type assertion": 2
     },
@@ -119,9 +116,6 @@
     },
     "src/mcp/server.ts": {
       "unicorn(prefer-add-event-listener)": 1
-    },
-    "src/measure/agreement.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/measure/scorers.ts": {
       "anti-slop(no-runtime-typeof)": 5

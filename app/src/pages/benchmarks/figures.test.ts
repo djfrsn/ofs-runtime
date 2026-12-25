@@ -3,8 +3,8 @@ import { expect, test } from "vitest";
 import {
   countsOf,
   durationWords,
+  gradedOf,
   heatRows,
-  judgeShare,
   passShare,
   secondsBetween,
   timedOutOf,
@@ -197,21 +197,12 @@ test("why a report cannot be read is what the server said", () => {
   );
 });
 
-test("the judge's share counts only the trials it gave a verdict on", () => {
-  const judged = (judgePassed?: boolean) =>
-    trial(1, "pass", judgePassed === undefined ? {} : { judgePassed });
-  expect(judgeShare([judged(true), judged(false), judged()])).toBe(0.5);
-  expect(judgeShare([judged()])).toBeNull();
-  const cells = [
-    {
-      configuration: "careful",
-      task: "export",
-      trials: [judged(true), judged(true)],
-    },
-  ];
-  expect(heatRows(run({ cells }), judgeShare)).toEqual([
-    { label: "export", values: [1, null], marked: [false, false] },
-  ]);
+test("of the judge only the trials it graded are counted", () => {
+  const judged = (judge?: string) =>
+    trial(1, "pass", judge === undefined ? {} : { judge });
+  expect(
+    gradedOf([judged("graded"), judged("not run (timed out)"), judged()]),
+  ).toBe(1);
 });
 
 test("a trial whose check ran into its time limit marks its cell and its line of the file", () => {

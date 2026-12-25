@@ -14,10 +14,13 @@ export const SHOP = { id: madeUpId("storefront", 0), name: "storefront" };
 
 const DAY = 24 * 60;
 
+/** A week with its grades, as a validated scorer has it. */
+type FullWeek = Required<ScorerWeekView>;
+
 /** Twelve weeks that end with the made-up day, each with these verdicts: passed of how many. */
 const weeksOf = (
   counts: readonly (readonly [passed: number, verdicts: number])[],
-): ScorerWeekView[] =>
+): FullWeek[] =>
   counts.map(([passed, verdicts], week) => ({
     from: minutesAgo((counts.length - week) * 7 * DAY),
     verdicts,
@@ -73,7 +76,7 @@ const FALLING = weeksOf([
   [15, 18],
 ]);
 
-const sum = (weeks: readonly ScorerWeekView[], of: "verdicts" | "passed") =>
+const sum = (weeks: readonly FullWeek[], of: "verdicts" | "passed" | "tasks") =>
   weeks.reduce((total, week) => total + week[of], 0);
 
 const TITLES = [
@@ -145,56 +148,89 @@ const config = (other: Partial<ScorerConfigView> = {}): ScorerConfigView => ({
   ...other,
 });
 
+/** As the server answers: the grades are there only when it is validated. */
 const scorer = (
   slug: string,
   name: string,
-  weekly: ScorerWeekView[],
+  weekly: FullWeek[],
   other: Partial<ScorerRowView> = {},
 ): ScorerRowView => {
   const verdicts = sum(weekly, "verdicts");
   const passed = sum(weekly, "passed");
-  return {
+  const counts = {
     factory: SHOP,
     slug,
     name,
-    validated: false,
-    state:
-      "no agreement record yet: label the same tasks yourself, then run ofs score agreement <scorer> --labels <file>",
-    verdicts,
-    passed,
-    passRate: verdicts === 0 ? null : passed / verdicts,
-    last: TEN,
-    weekly,
+    minSamples: 20,
+    minAgreement: 0.8,
+    labelled: 0,
+    graded: sum(weekly, "tasks"),
+    cost: {
+      judgeCalls: verdicts,
+      usd: verdicts === 0 ? null : verdicts * 0.041,
+      estimatedUsd: null,
+      notReported: 0,
+      average: verdicts === 0 ? null : { usd: 0.041, estimated: false },
+    },
+    rubricUnclear: false,
     config: config(),
+  };
+  if (other.validated !== true)
+    return {
+      ...counts,
+      validated: false,
+      reason:
+        "no agreement record yet: label the tasks it graded in the control room",
+      weekly: weekly.map(({ from, verdicts: given, tasks }) => ({
+        from,
+        verdicts: given,
+        tasks,
+      })),
+      ...other,
+    };
+  return {
+    ...counts,
+    validated: true,
+    grades: {
+      verdicts,
+      passed,
+      passRate: verdicts === 0 ? null : passed / verdicts,
+      last: TEN,
+    },
+    weekly,
     ...other,
   };
 };
 
 const PR_QUALITY = scorer("pr-quality", "PR quality", RISING, {
   validated: true,
-  state:
-    "validated: 24 labelled pairs, 88% agreement, which meets the thresholds (20 pairs, 80%)",
+  labelled: 24,
   agreement: {
     n: 24,
-    agreement: 0.875,
+    failed: { n: 10, agreed: 8 },
+    passed: { n: 14, agreed: 13 },
+    agreement: 0.83,
     kappa: 0.71,
-    minSamples: 20,
-    minAgreement: 0.8,
+    models: [{ model: "judge-large", n: 24 }],
     computedAt: minutesAgo(3 * DAY),
   },
+  sameTwice: { same: 9, n: 10, of: 10 },
 });
 
 const TESTS_RUN = scorer("tests-run", "Tests run", LEVEL, {
-  state:
-    "not validated: 12 labelled pairs, 75% agreement, which does not meet the thresholds (20 pairs, 80%)",
+  reason: "you agree on 5 of 10 tasks the judge failed, and 80% is needed",
+  labelled: 20,
   agreement: {
-    n: 12,
-    agreement: 0.75,
+    n: 20,
+    failed: { n: 10, agreed: 5 },
+    passed: { n: 10, agreed: 10 },
+    agreement: 0.7,
     kappa: null,
-    minSamples: 20,
-    minAgreement: 0.8,
+    models: [{ model: "judge-large", n: 20 }],
     computedAt: minutesAgo(9 * DAY),
   },
+  sameTwice: { same: 6, n: 10, of: 10 },
+  rubricUnclear: true,
   config: config({
     description: "Whether the change ran the tests it should have.",
     target: { kind: "stages", names: ["implement", "review"] },
@@ -203,6 +239,7 @@ const TESTS_RUN = scorer("tests-run", "Tests run", LEVEL, {
 });
 
 const TRIAGE_CLARITY = scorer("triage-clarity", "Triage clarity", FALLING, {
+  labelled: 14,
   config: config({
     description: "Whether the triage note says what is asked and what is not.",
     target: { kind: "task", names: [] },
@@ -225,10 +262,7 @@ const answer = (
   runs: [],
   suites: [],
   tasksScored: weeksOf(
-    RISING.map(() => [
-      0,
-      scorers.some(({ verdicts }) => verdicts > 0) ? 31 : 0,
-    ]),
+    RISING.map(() => [0, scorers.some(({ graded }) => graded > 0) ? 31 : 0]),
   ).map(({ from, verdicts }) => ({ from, tasks: verdicts })),
   ...other,
 });
@@ -239,9 +273,7 @@ export const NONE = answer([]);
 
 /** Declared in the factory's files and never run: no verdict, no week, no record. */
 export const NEVER_SCORED = answer([
-  scorer("pr-quality", "PR quality", weeksOf(RISING.map(() => [0, 0])), {
-    last: [],
-  }),
+  scorer("pr-quality", "PR quality", weeksOf(RISING.map(() => [0, 0]))),
 ]);
 
 const LONG_SLUG = `scorer-${UNBROKEN}`;
@@ -252,14 +284,19 @@ export const LONG_NAMES = answer([
     `Scorer with a name that does not fit ${UNBROKEN}`,
     RISING,
     {
-      state: `not validated: ${UNBROKEN}`,
-      last: [
-        verdict(1, {
-          label: UNBROKEN,
-          target: `worker ${UNBROKEN}`,
-          reason: UNBROKEN,
-        }),
-      ],
+      validated: true,
+      grades: {
+        verdicts: 1,
+        passed: 1,
+        passRate: 1,
+        last: [
+          verdict(1, {
+            label: UNBROKEN,
+            target: `worker ${UNBROKEN}`,
+            reason: UNBROKEN,
+          }),
+        ],
+      },
       config: config({
         description: UNBROKEN,
         target: { kind: "workers", names: [UNBROKEN] },
@@ -276,10 +313,16 @@ export const LONG_SLUG_ASKED = LONG_SLUG;
 const bare = ({
   weekly: _weekly,
   config: _config,
+  grades,
   ...row
 }: ScorerRowView): ScorerRowView => ({
   ...row,
-  last: row.last.map(({ title: _title, ...one }) => one),
+  ...(grades !== undefined && {
+    grades: {
+      ...grades,
+      last: grades.last.map(({ title: _title, ...one }) => one),
+    },
+  }),
 });
 
 export const FIELDS_ABSENT: MeasureResponse = {
@@ -289,13 +332,14 @@ export const FIELDS_ABSENT: MeasureResponse = {
   runs: [],
 };
 
-/** Eight scorers: more than a chart draws, and three rows of cards. */
+/** Eight validated scorers: more than a chart draws, and three rows of cards. */
 export const MANY = answer(
   Array.from({ length: 8 }, (_, at) =>
     scorer(
       `scorer-${at + 1}`,
       `Scorer ${at + 1}`,
       [RISING, LEVEL, FALLING][at % 3] ?? LEVEL,
+      { validated: true, labelled: 20 },
     ),
   ),
 );

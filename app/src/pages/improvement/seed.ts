@@ -147,6 +147,22 @@ export function report(other: Partial<ImproveResponse> = {}): ImproveResponse {
     excluded: { used: 3, beforeSince: 0, otherTasks: 0 },
     patterns: [ROLLUP, PROPOSED, UNDER],
     proposals: [OPEN, SECOND, MERGED, DISMISSED, REFUSED],
+    hiddenJudges: [
+      {
+        slug: "triage-clarity",
+        reason: "6 more labels needed (14 of 20)",
+        graded: 34,
+        labelled: 14,
+        needs: 20,
+        cost: {
+          judgeCalls: 36,
+          usd: 1.48,
+          estimatedUsd: null,
+          notReported: 0,
+          average: { usd: 0.041, estimated: false },
+        },
+      },
+    ],
     ...other,
   };
 }

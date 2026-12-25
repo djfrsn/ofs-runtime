@@ -14,6 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { reply } from "../../src/exec/fake-agent.js";
@@ -85,7 +86,17 @@ describe("what the judge of a scorer is given", () => {
 
     const second = (await score(task)).judge.prompt;
     // The verdicts are in the log, so they are left out and not merely absent.
-    const log = JSON.stringify(await logOf(task.home, task.taskId));
+    // What the judge said is hidden in what `ofs log` prints, so the stored log is read.
+    const [id] = readdirSync(join(task.home, "factories"));
+    const db = new DatabaseSync(
+      join(task.home, "factories", present(id, "a factory"), "state.db"),
+      { readOnly: true },
+    );
+    const log = JSON.stringify(db.prepare("SELECT body FROM events").all());
+    db.close();
+    expect(JSON.stringify(await logOf(task.home, task.taskId))).not.toContain(
+      "JUDGE-REASON",
+    );
     for (const verdict of [
       "REVIEW-WORDS",
       "SHIP-QUESTION",

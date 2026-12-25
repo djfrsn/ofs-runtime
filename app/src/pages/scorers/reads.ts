@@ -18,20 +18,40 @@ const Verdict = z.object({
   title: z.string().optional(),
 });
 
-const Agreement = z.object({
+const Side = z.object({ n: z.number(), agreed: z.number() });
+
+/** The counts of an agreement record: they hold no verdict, so they are given at any time. */
+export const Agreement = z.object({
   n: z.number(),
-  agreement: z.number().nullable(),
+  failed: Side,
+  passed: Side,
   kappa: z.number().nullable(),
-  minSamples: z.number().nullable(),
-  minAgreement: z.number().nullable(),
-  computedAt: z.string().optional(),
+  models: z.array(z.object({ model: z.string(), n: z.number() })),
+  computedAt: z.string(),
+});
+
+const Cost = z.object({
+  judgeCalls: z.number(),
+  usd: z.number().nullable(),
+  estimatedUsd: z.number().nullable(),
+  notReported: z.number(),
+  average: z.object({ usd: z.number(), estimated: z.boolean() }).nullable(),
+});
+
+/** There only for a validated scorer: the server leaves the grades of every other one out. */
+const Grades = z.object({
+  verdicts: z.number(),
+  passed: z.number(),
+  passRate: z.number().nullable(),
+  last: z.array(Verdict),
 });
 
 const Week = z.object({
   from: z.string(),
   verdicts: z.number(),
-  passed: z.number(),
-  passRate: z.number().nullable(),
+  // Absent where the scorer's grades are hidden.
+  passed: z.number().optional(),
+  passRate: z.number().nullable().optional(),
   // How many tasks the verdicts are of. Absent from a server that does not count them.
   tasks: z.number().optional(),
 });
@@ -66,12 +86,20 @@ const Scorer = z.object({
   slug: z.string(),
   name: z.string(),
   validated: z.boolean(),
-  state: z.string(),
+  /** Why it is not validated. */
+  reason: z.string().optional(),
   agreement: Agreement.optional(),
-  verdicts: z.number(),
-  passed: z.number(),
-  passRate: z.number().nullable(),
-  last: z.array(Verdict),
+  minSamples: z.number(),
+  minAgreement: z.number(),
+  labelled: z.number(),
+  /** The tasks it graded, all time. */
+  graded: z.number(),
+  cost: Cost,
+  sameTwice: z
+    .object({ same: z.number(), n: z.number(), of: z.number() })
+    .optional(),
+  rubricUnclear: z.boolean(),
+  grades: Grades.optional(),
   // Absent where the server is of a version that does not say, or cannot read the factory's files.
   weekly: z.array(Week).optional(),
   config: Config.optional().catch(undefined),
@@ -90,6 +118,8 @@ const Answer = z.object({
 });
 
 export type ScorerData = z.infer<typeof Scorer>;
+export type AgreementData = z.infer<typeof Agreement>;
+export type CostData = z.infer<typeof Cost>;
 export type VerdictData = z.infer<typeof Verdict>;
 export type WeekData = z.infer<typeof Week>;
 

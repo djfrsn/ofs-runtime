@@ -66,13 +66,8 @@ describe("benchmarks on the fixture repository", () => {
       fail: 0,
       codePassRate: 1,
     });
-    // The judge was fooled by the claim on every trial: it is reported separately, unvalidated.
-    expect(haiku?.judge).toEqual({
-      passed: 3,
-      judged: 3,
-      rate: 1,
-      validated: false,
-    });
+    // The judge was fooled by the claim on every trial: nothing of what it said is in the report.
+    expect(haiku?.judge).toEqual({ judged: 3, validated: false });
     // Agent usage only (the judge reported 0.5 USD per verdict, which must not be counted).
     expect(haiku?.tokens).toEqual({ input: 3000, output: 600, reported: 3 });
     expect(haiku?.cost.usd).toBeCloseTo(0.03, 10);
@@ -85,11 +80,11 @@ describe("benchmarks on the fixture repository", () => {
       ["tests", false, 1],
       ["hidden-cases", false, 1],
     ]);
-    expect(unfixed.judge).toMatchObject({
-      label: "pass",
-      passed: true,
+    expect(unfixed.judge).toEqual({
+      graded: true,
       validated: false,
       model: "claude-haiku-4-5",
+      usage: expect.anything(),
     });
     expect(unfixed.repos).toEqual([
       {
@@ -113,18 +108,16 @@ describe("benchmarks on the fixture repository", () => {
     });
     expect(fixed.repos[0]?.changed).toBe(true);
 
-    // The report files, and the markdown labels the judge as unvalidated.
+    // The report files, and the markdown says only that the judge graded.
     expect(files?.json).toBeDefined();
     expect(readReportSummary(defined(files).json)).toEqual(report.summary);
     const md = readFileSync(defined(files).markdown, "utf8");
     expect(md).toContain(
-      "| haiku | implementer: claude-haiku-4-5 | 0/3 (0%) | 3/3 (100%) unvalidated |",
+      "| haiku | implementer: claude-haiku-4-5 | 0/3 (0%) | 3 |",
     );
+    expect(md).toContain("| sonnet | implementer: sonnet | 3/3 (100%) | 3 |");
     expect(md).toContain(
-      "| sonnet | implementer: sonnet | 3/3 (100%) | 3/3 (100%) unvalidated |",
-    );
-    expect(md).toContain(
-      "| haiku | 1 | fail | tests: fail (exit 1), hidden-cases: fail (exit 1) | pass, unvalidated |",
+      "| haiku | 1 | fail | tests: fail (exit 1), hidden-cases: fail (exit 1) | graded, hidden |",
     );
     expect(md).toContain(
       "Judge usage (not included in the figures above): 6 verdict(s), cost 3.0000 USD.",
@@ -247,7 +240,7 @@ describe("benchmark trials that did not run or broke", () => {
       notRun: 1,
       codePassRate: null,
     });
-    expect(report.summary[1]?.judge).toMatchObject({ passed: 2, judged: 2 });
+    expect(report.summary[1]?.judge).toEqual({ judged: 2, validated: false });
     expect(report.summary[0]).toMatchObject({
       ran: 0,
       notRun: 4,
@@ -269,7 +262,7 @@ describe("benchmark trials that did not run or broke", () => {
       "This task has no code checks: its outcome is `judge-only`.",
     );
     expect(md).toMatch(
-      /\| a \| factory as declared \| n\/a \| n\/a \| n\/a \| not reported \| not reported \| 4 not run \|/,
+      /\| a \| factory as declared \| n\/a \| 0 \| n\/a \| not reported \| not reported \| 4 not run \|/,
     );
   });
 

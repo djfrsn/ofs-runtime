@@ -73,9 +73,7 @@ const trial = (
   ran: true,
   durationMs: ms + at * 7000,
   costUsd: cost,
-  // The judge is harder to please than the checks on the last trial of a cell.
-  judge: passed && at < 2 ? "pass, unvalidated" : "fail, unvalidated",
-  judgePassed: passed && at < 2,
+  judge: "graded",
   ...(!passed && { reason: "the check unit-tests failed" }),
   // The last trial of a cell that failed ran into the time limit of its check.
   ...(!passed && at === 2 && { timedOut: true }),

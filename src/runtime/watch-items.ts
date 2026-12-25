@@ -14,13 +14,16 @@ import {
 } from "../improve/signals.js";
 import {
   gradeSignals,
+  type GradesTrusted,
   type WatchItem,
   watchedItems,
 } from "../improve/watch.js";
 import type { Watch } from "../load/rules/watch.js";
 import { findScorer } from "../measure/scorers.js";
+import { scorersIn } from "../measure/standing.js";
+import { GradeVeil } from "../measure/veil.js";
 import { evidenceUsed } from "./loop-tasks.js";
-import { watchWaits, type WatchedFactory } from "./watch-waits.js";
+import type { WatchedFactory } from "./watch-waits.js";
 
 const DAY_MS = 86_400_000;
 
@@ -30,7 +33,7 @@ interface Watched extends WatchedFactory {
 }
 
 /**
- * The items of the watch: none while it waits. Signals count from `days` back; those of a group
+ * The items of the watch: none of a scorer that is not validated. Signals count from `days` back; those of a group
  * the last poll held (`waiting`) from no later than they did then, so that what waits for a task
  * to end does not grow too old meanwhile.
  */
@@ -41,7 +44,6 @@ export function watchItems(
   waiting: PollRecord["waiting"] = {},
 ): WatchItem[] {
   const { effective, paths, store } = watched;
-  if (watchWaits(watched, watch) !== undefined) return [];
   const used = evidenceUsed(store, automation);
   const oldest = store.now() - watch.days * DAY_MS;
   const since = (group: string) =>
@@ -52,11 +54,15 @@ export function watchItems(
     const task = store.getTask(taskId);
     return task !== undefined && TERMINAL_STATUSES.includes(task.status);
   };
+  // A grade that is shown nowhere starts no task and is in no request.
+  const veil = new GradeVeil(store, scorersIn(effective.loaded));
+  const trusts: GradesTrusted = ({ slug, ...made }) =>
+    veil.hides(slug, made) === undefined;
   if (watch.grades !== undefined) {
-    const { slug, rubricDigest } = findScorer(effective, watch.grades);
+    const { slug } = findScorer(effective, watch.grades);
     const signals = gradeSignals(
       read(["score.recorded"]),
-      { slug, rubricDigest, at: watch.at },
+      { slug, at: watch.at, trusts },
       used,
     );
     return watchedItems({ watch, signals, finished, used, since });
@@ -67,6 +73,7 @@ export function watchItems(
       scorers.filter(([, s]) => scorerOptsIn(s.data)).map(([slug]) => slug),
     ),
     workspaceOf: (taskId) => taskWorkspaceSpellings(paths, taskId),
+    trusts,
   }).filter(({ kind }) => kind === watch.problems);
   return watchedItems({ watch, signals, finished, used, since });
 }

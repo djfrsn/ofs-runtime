@@ -44,6 +44,7 @@ function scorerOf(id: string, slug: string, times: number): ScorerRowView {
       verdicts,
       passed,
       passRate: passed / verdicts,
+      tasks: verdicts,
     };
   });
   const verdicts = weekly.reduce((sum, week) => sum + week.verdicts, 0);
@@ -52,19 +53,32 @@ function scorerOf(id: string, slug: string, times: number): ScorerRowView {
     factory: { id, name: "storefront" },
     slug,
     name: slug,
-    validated: false,
-    state: "no agreement record yet",
-    verdicts,
-    passed,
-    passRate: passed / verdicts,
-    last: Array.from({ length: 10 }, (_, at) => ({
-      taskId: `t-scored${at}`,
-      target: "worker implementer",
-      label: times === 1 ? "solid" : "wrong",
-      passed: times === 1,
-      reason: "As the rubric says.",
-      at: new Date(Date.UTC(2026, 2, 1, at)).toISOString(),
-    })),
+    validated: true,
+    minSamples: 20,
+    minAgreement: 0.8,
+    labelled: 20,
+    graded: verdicts,
+    cost: {
+      judgeCalls: verdicts,
+      usd: verdicts * 0.04,
+      estimatedUsd: null,
+      notReported: 0,
+      average: { usd: 0.04, estimated: false },
+    },
+    rubricUnclear: false,
+    grades: {
+      verdicts,
+      passed,
+      passRate: passed / verdicts,
+      last: Array.from({ length: 10 }, (_, at) => ({
+        taskId: `t-scored${at}`,
+        target: "worker implementer",
+        label: times === 1 ? "solid" : "wrong",
+        passed: times === 1,
+        reason: "As the rubric says.",
+        at: new Date(Date.UTC(2026, 2, 1, at)).toISOString(),
+      })),
+    },
     weekly,
   };
 }

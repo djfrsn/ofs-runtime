@@ -204,7 +204,7 @@ export async function runTrial(ctx: TrialContext): Promise<TrialRecord> {
     record.outcome = "error";
     record.reason = message;
     record.errors.push(message);
-    if (record.judge.label === undefined)
+    if (record.judge.graded !== true)
       record.judge.notRun ??= "the trial ended with an error";
   } finally {
     await clearUp(run);

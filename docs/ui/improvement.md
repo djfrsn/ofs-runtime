@@ -11,8 +11,8 @@ proposal, `GET /api/improve/change/<task>` or, for an older one, `GET /api/impro
 `/detail`. A person can answer a proposal, and dismiss an older one. The page draws its own head: its title,
 what the loop does, and under that a line of what is so of it (a person starts each proposal; how many
 signals were counted in the log, and how many plugins gave). Beside the title are **New loop**, which leads to
-[its form](#a-new-loop), **Settings**, which is off, and **Run now**, which opens a dialog: the patterns that are candidates without a proposal, a checkbox
-for `--include-unvalidated`, a field for one task (`--task`), and the command that starts a proposal as
+[its form](#a-new-loop), **Settings**, which is off, and **Run now**, which opens a dialog: the patterns that
+are candidates without a proposal, a field for one task (`--task`), and the command that starts a proposal as
 chosen (`ofs improve --pattern <id> --factory <name>`). The dialog starts nothing itself.
 
 In the wide column:
@@ -32,8 +32,9 @@ Beside them:
 - **Next proposals**: each pattern of the log with where it was seen, its kind, a bar of its
   signals against the threshold, the tasks against theirs, and what follows from it (a candidate
   that Run now starts; nothing to start because a proposal waits; under the threshold). Over the
-  rows is the rule that makes a pattern a candidate, under them what was not counted and why,
-  also when the signals of plugins cannot be read. A pattern of a plugin's signals names the plugin
+  rows is the rule that makes a pattern a candidate, under them what was not counted and why:
+  the scorers that are not validated, each with its tasks graded, cost and labels done, and the
+  signals of plugins when they cannot be read. A pattern of a plugin's signals names the plugin
   where another names its stage. Five are shown, and a button shows all.
 - **What the loop costs**: what this factory's proposals cost to make, added up, without the tasks that make
   the changes; a proposal without a cost makes the sum a lower bound, and the row says so. Reading the log costs
@@ -51,7 +52,8 @@ leads to the task that proposes. In the wide column:
   under it when the person changed it. For something to do on this machine the card is **What to do**, and
   says that the factory cannot check it.
 - **Tasks with this problem**: the problems the agent was given, each a link to its event in the timeline of
-  its task, with a mark on those it says do not show the finding.
+  its task, with a mark on those it says do not show the finding. The grades of a scorer that is not
+  validated now are left out, and the foot says how many ([`improve.md`](../improve.md#judges)).
 
 Beside them:
 
@@ -90,7 +92,8 @@ and what it is made from. In the wide column:
   factory validates. The record holds no result of these two for a change that was kept: the
   runtime keeps a change only when both passed, so a kept change says so. **Merges cleanly** is off.
 - **Signals**: each event with the title of its task, when, its kind, stage and worker, what the
-  event says, and the excerpt of the log the record kept; a judge that is not validated is marked.
+  event says, and the excerpt of the log the record kept. The grades of a scorer that is not validated now are left
+  out, and the foot says how many ([`improve.md`](../improve.md#judges)).
   Each leads to its event in the timeline of its task. A signal a plugin gave
   ([`improve.md`](../improve.md#signals-of-plugins)) is no event: it leads to its task, its words are
   marked as from the plugin, by the plugin's id, and the link it gave as evidence stands under them.

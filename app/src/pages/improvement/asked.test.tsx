@@ -213,6 +213,17 @@ test("the history of a rejected proposal has its versions, the note and the reas
   expect(history()[0]).toContain("The check already does this");
 });
 
+test("grades that are hidden now are counted and not listed", async () => {
+  await open("asked-hidden");
+  const problems = card("Tasks with this problem");
+  expect(within(problems).queryByRole("link")).toBeNull();
+  expect(problems.textContent).toContain("None of its signals is shown");
+  expect(problems.textContent).toContain(
+    "3 signals hidden: grades of a scorer that is not validated.",
+  );
+  expect(problems.textContent).not.toContain("more it was not given");
+});
+
 test.each([
   ["asked-proposing", "The agent still reads the tasks below."],
   ["asked-sent-back", "The agent is at work on your note."],

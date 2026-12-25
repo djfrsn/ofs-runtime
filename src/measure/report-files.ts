@@ -9,6 +9,7 @@ import { join } from "node:path";
 import type { FactoryPaths } from "../exec/home.js";
 import { benchRunDir } from "./paths.js";
 import { renderMarkdown, type BenchReport } from "./report.js";
+import { withoutGrades } from "./report-grades.js";
 
 /** A benchmark run's report on disk: `report.json` and `report.md` in the run's folder. */
 
@@ -47,5 +48,5 @@ export function readReport(
   if (!existsSync(file)) return undefined;
   // Only `writeReport` writes this file, whole or not at all.
   const report: BenchReport = JSON.parse(readFileSync(file, "utf8"));
-  return report;
+  return withoutGrades(report);
 }

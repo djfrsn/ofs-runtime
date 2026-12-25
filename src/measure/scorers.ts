@@ -70,6 +70,9 @@ export interface EffectiveScorer {
   file: string;
 }
 
+/** What scorers are read from; a reader that starts nothing has the files alone. */
+export type ScorerFiles = Pick<EffectiveFactory, "loaded" | "ext">;
+
 function xofs(data: JsonObject): JsonObject {
   const value = data["x-ofs"];
   return isObject(value) ? value : {};
@@ -91,7 +94,7 @@ function textDigest(rubric: string, labels: ScorerLabel[]): string {
   return sha256(canonical);
 }
 
-function factoryMaxAttempts(factory: EffectiveFactory): number {
+function factoryMaxAttempts(factory: ScorerFiles): number {
   const x = factory.ext["x-ofs"];
   const defaults = isObject(x) && isObject(x["defaults"]) ? x["defaults"] : {};
   return typeof defaults["maxAttempts"] === "number"
@@ -99,14 +102,14 @@ function factoryMaxAttempts(factory: EffectiveFactory): number {
     : DEFAULT_MAX_ATTEMPTS;
 }
 
-function scorerDefaults(factory: EffectiveFactory): JsonObject {
+function scorerDefaults(factory: ScorerFiles): JsonObject {
   const d: Json | undefined = factory.loaded.factory.data["scorerDefaults"];
   return isObject(d) ? d : {};
 }
 
 /** The model of the scorer chain: the scorer's own `model`, else `scorerDefaults.model` (`null` inherits). */
 export function scorerModel(
-  factory: EffectiveFactory,
+  factory: ScorerFiles,
   own: Json | undefined,
 ): string | undefined {
   if (isString(own) && own.trim() !== "") return own;
@@ -149,7 +152,7 @@ function validationThresholds(x: JsonObject): ValidationThresholds {
 }
 
 function buildScorer(
-  factory: EffectiveFactory,
+  factory: ScorerFiles,
   slug: string,
   file: LoadedMarkdownFile,
 ): EffectiveScorer {
@@ -193,7 +196,7 @@ function buildScorer(
 }
 
 /** Every scorer of the factory, in slug order. */
-export function effectiveScorers(factory: EffectiveFactory): EffectiveScorer[] {
+export function effectiveScorers(factory: ScorerFiles): EffectiveScorer[] {
   // Code unit order of the slugs, as `sort()` without a comparator.
   return Object.entries(factory.loaded.scorers)
     .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -202,7 +205,7 @@ export function effectiveScorers(factory: EffectiveFactory): EffectiveScorer[] {
 
 /** A scorer by slug or by name. */
 export function findScorer(
-  factory: EffectiveFactory,
+  factory: ScorerFiles,
   selector: string,
 ): EffectiveScorer {
   const all = effectiveScorers(factory);

@@ -1,6 +1,6 @@
 /**
  * A person labels one sample of a scorer: one verdict of its judge, answered by the person before
- * they see it (docs/measure.md, "Labelling one sample at a time"). It acts for the human, as
+ * they see any (docs/measure.md, "Labelling one sample at a time"). It acts for the human, as
  * answering a gate does, and refuses inside an agent's session by the same guard: a judge is
  * validated against a person's labels, and an agent's would validate nothing.
  */
@@ -22,8 +22,9 @@ export interface SampleLabel {
 }
 
 /**
- * Records the label and gives back what the judge said of the same sample. Once the scorer has as
- * many labelled samples as its validation needs, the agreement record is written too.
+ * Records the label. With the last label of the walk the agreement record is written, and what the
+ * judge said of every labelled sample is given back. Before it nothing is given back, and the
+ * record is written only of a scorer that is validated, whose trust any label may end.
  */
 export async function labelSample(
   runtime: Runtime,

@@ -119,7 +119,6 @@ function requestOf(
           `${entry.name} (${entry.id})`,
         ).id;
   }
-  if (options.includeUnvalidated) request.includeUnvalidated = true;
   return request;
 }
 

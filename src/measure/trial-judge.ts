@@ -16,6 +16,7 @@ import {
 import type { JudgeResult, TrialRecord } from "./report.js";
 import { judgeWorker, type ScorerLabel } from "./scorers.js";
 import type { BenchSuite, BenchTask } from "./suite.js";
+import { failureWithoutAnswer } from "./trust.js";
 
 /** The correctness judge of a benchmark trial: did the change meet the task's success criteria? */
 
@@ -56,7 +57,7 @@ function lastReply(store: Store, taskId: string): string {
   return turns[turns.length - 1]?.text ?? "";
 }
 
-/** The built-in correctness judge of one trial that did work: never validated, reported apart from the checks. */
+/** The built-in correctness judge of one trial that did work: never validated, so what it said is in the log alone. */
 export async function judgeCorrectness(
   ctx: CorrectnessContext,
   /** The agent's change, as a diff. */
@@ -160,14 +161,12 @@ export async function judgeCorrectness(
   out.usage = judgeUsage(outcome);
   if (!outcome.ok) {
     recordJudgement(ctx.store, { ...judged, outcome });
-    out.notRun = outcome.reason;
+    out.notRun = failureWithoutAnswer(outcome.reason);
     return out;
   }
   // The judge accepts only the values of CORRECTNESS_LABELS.
   const label = outcome.verdict.label === "pass" ? "pass" : "fail";
-  out.label = label;
-  out.passed = label === "pass";
-  out.reason = outcome.verdict.reason;
+  out.graded = true;
   recordJudgement(ctx.store, {
     ...judged,
     outcome,
@@ -175,8 +174,8 @@ export async function judgeCorrectness(
       label,
       score: label === "pass" ? 1 : 0,
       passingScore: 1,
-      passed: out.passed,
-      reason: out.reason,
+      passed: label === "pass",
+      reason: outcome.verdict.reason,
       validated: false,
       rubricDigest: "built-in",
     },

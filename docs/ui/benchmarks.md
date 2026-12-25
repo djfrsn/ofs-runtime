@@ -31,12 +31,14 @@ known), and the path in the top bar ends with the suite and the run. From top to
   numbers beside it, on a grid whose scales come from the numbers. At most six are drawn; the rest
   are named under it, and all are in a table that is not drawn.
 - **Configurations**: each with the [mark](workers.md#marks) of the agent it ran, or of the model
-  where it names no agent; the share of trials the checks passed, the share the judge passed, the overall
+  where it names no agent; the share of trials the checks passed, how many the judge graded, the overall
   score (a dash) and the average cost of a trial. A row opens to its trials, how many timed out and
   what it overrides; **Open trials** in it is off. The first is open.
-- **By scorer**: a heatmap of task by configuration for the checks and one for the judge, whose
-  verdicts are unvalidated; a cell with `*` had a trial whose check ran into its time limit. Under
-  them the five steps of the scale and what `*` means.
+- **By scorer**: a heatmap of task by configuration for the checks; a cell with `*` had a trial
+  whose check ran into its time limit. Under it the five steps of the scale, what `*` means, and how
+  many trials the judge graded. The judge is not validated, so the server does not send its grades
+  ([`measure.md`](../measure.md#hidden-until-validated)) and the board's heatmap of them is not
+  there.
 
 **Export CSV** hands out the trials of the run as a file made in the browser (`<run>.csv`), with a
 column `timed_out`; a cell of text that starts with `=`, `+`, `-` or `@` and is no number is written

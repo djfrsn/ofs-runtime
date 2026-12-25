@@ -8,6 +8,8 @@ import {
   type ChangeProposal,
   type ProposalAnswer,
 } from "../../../improve/change-proposals.js";
+import { shownChange } from "../../../improve/hidden-grades.js";
+import { GradeVeil, registeredScorers } from "../../../measure/veil.js";
 import type { TaskRecord } from "../../../exec/store.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import type { CostView, ImproveProposalRowView } from "../api-types.js";
@@ -106,7 +108,16 @@ export function improveChange(
 ): ImproveChangeResponse {
   const store = ctx.home.tryStore(entry);
   const proposal = store === undefined ? undefined : changeProposal(store, id);
-  if (proposal === undefined) throw new HttpError(404, "no such proposal");
+  if (store === undefined || proposal === undefined)
+    throw new HttpError(404, "no such proposal");
+  const shown = shownChange(
+    proposal,
+    new GradeVeil(
+      store,
+      registeredScorers(entry, ctx.home.env),
+      () => ctx.scores(entry).scorers,
+    ),
+  );
   const { asked, approved, change, gateId } = proposal;
   const response: ImproveChangeResponse = {
     now: ctx.nowIso(),
@@ -119,7 +130,8 @@ export function improveChange(
     task: taskView(ctx, entry, proposal.task),
     versions: proposal.versions.map(({ cases: _cases, visit: _, ...v }) => v),
     answers: proposal.answers.map(answerView),
-    cases: casesOf(ctx, entry, proposal),
+    cases: casesOf(ctx, entry, shown),
+    hiddenSignals: shown.hiddenSignals,
   };
   if (gateId !== undefined) response.gateId = gateId;
   if (approved !== undefined)

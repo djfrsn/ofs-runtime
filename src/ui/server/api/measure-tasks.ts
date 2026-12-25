@@ -2,7 +2,7 @@
 import type { RegisteredFactory } from "../../../registry/config.js";
 import type { ScorerRowView } from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
-import { scoredOf } from "../measure-index.js";
+import { markOf, scoredOf } from "../measure-index.js";
 import { startOfDay } from "../../../numbers/index.js";
 
 /** Gives each verdict shown the first line of its task's request, where the task is on record. */
@@ -13,7 +13,7 @@ export function titled(
 ): void {
   const store = ctx.home.tryStore(entry);
   if (!store) return;
-  for (const verdict of row.last) {
+  for (const verdict of row.grades?.last ?? []) {
     const request = store.getTask(verdict.taskId)?.request;
     if (request !== undefined) verdict.title = titleOf(request);
   }
@@ -24,5 +24,8 @@ export function tasksScored(ctx: UiContext, asked: string | undefined) {
   const entry = ctx.home.registered().find((one) => one.id === asked);
   if (entry === undefined || !ctx.home.tryStore(entry)) return undefined;
   const today = startOfDay(ctx.now(), ctx.offsetMinutes());
-  return scoredOf(ctx.scores(entry).history, today);
+  const marks = [...ctx.scores(entry).scorers.values()].flatMap(({ given }) =>
+    given.map(({ verdict }) => markOf(verdict)),
+  );
+  return scoredOf(marks, today);
 }

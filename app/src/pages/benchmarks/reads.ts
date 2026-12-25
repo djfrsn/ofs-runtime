@@ -69,9 +69,8 @@ const Trial = z.object({
   reason: z.string().optional(),
   durationMs: z.number().nullable(),
   costUsd: z.number().nullable(),
+  // `graded`, or why the judge did not run: what it said is not sent.
   judge: z.string().optional(),
-  // Whether the judge passed it; absent when it gave no verdict.
-  judgePassed: z.boolean().optional(),
   // True when a check of the trial ran into its time limit.
   timedOut: z.boolean().optional(),
 });
