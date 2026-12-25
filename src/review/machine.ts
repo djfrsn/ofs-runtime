@@ -18,6 +18,7 @@ import {
   type MachineConfig,
 } from "../registry/config.js";
 import { attendedDiagnostics } from "./attended.js";
+import { escalationDiagnostics } from "./escalation.js";
 import { applyRoles, machineRoles, workerRoleAdapters } from "./roles.js";
 
 /** `roles/unmapped` and `roles/unknown-adapter` errors of a factory on a machine. */
@@ -37,6 +38,8 @@ export function roleDiagnostics(
  *   Without one the factory files are validated alone (as in CI); `ofs register` and every run
  *   still check the roles, and `ofs doctor` and the delivery itself check the identities
  *   (docs/delivery.md).
+ * - `roles/no-escalation`, by the same rule: a warning for a factory with a rule for high risk whose
+ *   reviewer has no `escalation` here (`escalation.ts`). `ofs doctor` gives it without a config too.
  * - `harness/permissions-not-enforced` for every worker that can run on an adapter which never
  *   asks. This one needs no config file: the presets are part of this runtime, so a worker on
  *   `codex` is silent wherever the factory is validated. A config is still read when there is
@@ -66,6 +69,7 @@ export function validateOnMachine(
       ? [
           ...mapped.diagnostics,
           ...identityDiagnostics(effective, config.identities, configPath(env)),
+          ...escalationDiagnostics(effective, config),
         ]
       : []),
     ...permissionDiagnostics(mapped.effective, adapters, { alsoRunsOn }),

@@ -1,7 +1,7 @@
 /**
  * Per factory, what the numbers of its reviews need of every task, folded from the log and kept up
- * to date by reading only the events appended since the last read. The reviews route and
- * `ofs reviews` read it, so the other views pay nothing for it.
+ * to date by reading only the events appended since the last read. The reviews route,
+ * the numbers of one factory and `ofs reviews` read it, so the other views pay nothing for it.
  */
 import type { Store } from "../../exec/store.js";
 import {

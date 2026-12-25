@@ -17,6 +17,7 @@ import {
 import { registerFactory } from "../../src/registry/registry.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
+import type { NumbersResponse } from "../../src/ui/server/api-types.js";
 import { finding, GIFT, ReviewLog, TOTALS } from "../numbers/review-log.js";
 import { registered, reviewResult, reviewRules } from "../review/helpers.js";
 import { ANTHROPIC_ONLY } from "../review/machines.js";
@@ -45,6 +46,13 @@ claude-opus-5-5  3 (2)            1.5/1.5        1
 gpt-5.6-luna     1 (1)            1/1            0
 risk medium      3 (2)            1.5/1.5        1
 risk high        1 (1)            1/1            0
+
+high risk                reviews (tasks)
+on the escalation        0
+no escalation to run on  1 (1)
+
+tasks made high by each rule, and what it matched
+rule 2: 1 – 30 or more changed lines, src/pay/**
 
 time of one review  first              later
 all reviews         10.0m/10.0m/12.0m  5.0m/5.0m/6.0m
@@ -139,6 +147,12 @@ async function shop(...logs: ReviewLog[]) {
 const reviews = (home: string, ...flags: string[]) =>
   cli(["reviews", "--factory", "shop", ...flags], { home });
 
+/** A task with one review at high risk. */
+const high = (escalated: boolean, ...reasons: string[]) =>
+  new ReviewLog()
+    .work("implement")
+    .review("approved", { minutes: 1, tier: "high", escalated, reasons });
+
 /** What the control room answers for a path. */
 async function read(home: string, path: string) {
   const readHome = new ReadHome({ env: personEnv({ OFS_HOME: home }) });
@@ -183,11 +197,44 @@ describe("ofs reviews", () => {
     expect(answer.status).toBe(200);
     expect(JSON.parse(answer.body)).toEqual(report);
 
+    // What the Metrics page draws is the same object, narrowed as the page's other numbers are.
+    const page = `/api/numbers?range=all&factory=${factory}`;
+    const numbersOf = async (path: string): Promise<NumbersResponse> =>
+      JSON.parse((await read(home, path)).body);
+    expect(report.highRisk.escalationMissing.tasks).toEqual([tasks[0]]);
+    expect((await numbersOf(page)).highRisk).toEqual(report.highRisk);
+    const narrowed = await numbersOf(`${page}&worker=nobody`);
+    expect(narrowed.highRisk?.reviews.count).toBe(0);
+
     const since = await reviews(home, "--json", "--since", "2026-03-03");
     const part = reportOf(since.out);
     expect(part.total.reviews.tasks).toEqual([tasks[1]]);
     const ranged = await read(home, `${at}?since=2026-03-03`);
     expect(JSON.parse(ranged.body)).toEqual(part);
+  });
+
+  it("says how many reviews at high risk ran on the escalation, and each rule's tasks, most first", async () => {
+    const lines = "rule 1 (high) matched: 700 changed lines >= 400";
+    const paths = "rule 2 (high) matched: src/pay/a.ts matches src/pay/**";
+    const { home } = await shop(
+      high(true, lines, paths),
+      high(false, paths),
+      high(false, "declared tier high raises the tier from low"),
+    );
+    const run = await reviews(home);
+    expect(run.code, run.err).toBe(0);
+    expect(run.out).toContain(`
+high risk                reviews (tasks)
+on the escalation        1 (1)
+no escalation to run on  2 (2)
+
+tasks made high by each rule, and what it matched
+rule 2: 2 – src/pay/**
+rule 1: 1 – 400 or more changed lines
+no rule: 1
+`);
+    const { home: calm } = await shop(TOTALS);
+    expect((await reviews(calm)).out).toContain("\nno review at high risk\n");
   });
 
   it("says that there is no review, in a range and in a factory that never ran", async () => {

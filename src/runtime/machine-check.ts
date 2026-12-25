@@ -11,6 +11,7 @@ import { factoryPermissionPolicy } from "../harness/factory-policy.js";
 import type { Diagnostic, EffectiveFactory } from "../model/types.js";
 import type { MachineConfig } from "../registry/config.js";
 import { attendedDiagnostics } from "../review/attended.js";
+import { escalationDiagnostics } from "../review/escalation.js";
 import {
   applyRoles,
   machineRoles,
@@ -54,6 +55,7 @@ export function checkOnMachine(
       { validated, roles: mappings, adapters, env },
       roles.effective,
     ),
+    ...escalationDiagnostics(validated, config),
   ];
   return {
     adapters,

@@ -2,6 +2,7 @@
 import { CRITERIA_DEFINITIONS } from "./criteria.js";
 import { DECISION_DEFINITIONS } from "./decisions.js";
 import { HAND_DEFINITIONS } from "./hands.js";
+import { REVIEW_DEFINITIONS } from "./review-definitions.js";
 import { WORKER_TURNS_DEFINITIONS } from "./worker-turns.js";
 
 /**
@@ -60,6 +61,8 @@ export const NUMBER_DEFINITIONS = {
   rejectedOutputs:
     "output.rejected events: a stage result the runtime sent back, because it did not match the output schema or because a check failed.",
   failedChecks: "check.ran events with passed false, by check name.",
+  highRisk: REVIEW_DEFINITIONS.highRisk,
+  highRules: REVIEW_DEFINITIONS.highRules,
   denials:
     "permission.decided events with the decision denied, by the class of the request: the first simple command of the line (wrappers and assignments skipped, a shell keyword as “shell <keyword>”), or, when the request named no command, the tool and whether its target was inside or outside the task’s workspace. No group holds a path of this machine; each row holds the reasons for the refusals and up to three of the requests as they were asked.",
 } as const satisfies Record<string, string>;

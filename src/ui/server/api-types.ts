@@ -10,7 +10,7 @@ import type { TaskAuthor, TaskState } from "../../measure/task-state-types.js";
 import type { AgentTime } from "../../model/agent-time.js";
 import type { ScorerCost, ScorerFacts } from "../../measure/scorer-facts.js";
 import type { BenchRunStatus } from "../../exec/events/benchmark.js";
-import type { WorkerTurns } from "../../numbers/index.js";
+import type { HighRisk, WorkerTurns } from "../../numbers/index.js";
 import type { StageIcon, StageTint } from "../../app/stage-looks.js";
 import type {
   LooksFinishedView,
@@ -1333,6 +1333,11 @@ export interface NumbersResponse {
   workerTurns?: WorkerTurns[];
   /** Permission denials by the class of the request, most first. */
   denials: DenialMeasureView[];
+  /**
+   * The reviews at high risk with a verdict in the range, as `ofs reviews` counts them: also those
+   * of a task that has not finished. Only with `?factory=`; absent from an older server.
+   */
+  highRisk?: HighRisk;
   /**
    * One point for each UTC day the range touches, oldest first, over every task in the range
    * whatever the split; all time starts on the day the first task ended. Absent from an older

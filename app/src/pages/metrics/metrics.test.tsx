@@ -136,6 +136,8 @@ test("the cards are the board's, in its order", async () => {
     "Time to completion",
     "Rework by stage",
     "Failed checks by name",
+    "Reviews at high risk",
+    "What made tasks high risk",
     "Permission denials",
     "Tasks by adapter",
   ]);
@@ -197,6 +199,38 @@ test("the bars and the rows that open have the server's counts, each a link to t
       expanded: true,
     }),
   ).toEqual([]);
+});
+
+const rowsOf = (name: string) =>
+  within(card(name))
+    .getAllByRole("listitem")
+    .map((row) => row.textContent);
+
+test("the reviews at high risk: what they ran on, and the rules behind them, most first", async () => {
+  await open("ninety-days");
+  expect(rowsOf("Reviews at high risk")).toEqual([
+    "on the escalation12",
+    "no escalation to run on62",
+  ]);
+  expect(rowsOf("What made tasks high risk")).toEqual([
+    "rule 2: payments/**, **/package.json41",
+    "rule 1: 400 or more changed lines18",
+    "no rule3",
+  ]);
+  expect(
+    within(card("What made tasks high risk"))
+      .getByRole("link", { name: "41" })
+      .getAttribute("href"),
+  ).toContain("/tasks?ids=");
+});
+
+test.each([
+  ["one-task", "No review was at high risk."],
+  ["fields-absent", "Not recorded"],
+])("the cards of high risk in the state %s say %j", async (state, words) => {
+  await open(state);
+  for (const name of ["Reviews at high risk", "What made tasks high risk"])
+    expect(card(name).textContent).toContain(words);
 });
 
 test("what the numbers read cannot fill is there, off, and says so", async () => {

@@ -407,7 +407,9 @@ A factory's own diagnostics are printed under it, one line each: the warnings of
 is fine, and the errors **and** warnings of one that cannot run here. Among them `roles/partial`,
 which names the workers that run on the factory's own adapter and model instead of a role
 mapping of this machine ([`review.md`](review.md)) — a factory that cannot run for another
-reason reports that mix too.
+reason reports that mix too. `roles/no-escalation` says that the factory has a rule for high risk and
+this machine no stronger reviewer for it, with the role and what to add
+([`review.md`](review.md#a-machine-without-an-escalation)).
 
 Last comes the sign-in check, one `sign-in <adapter>` line per adapter that a registered
 factory's workers or this machine's role mapping would use. Each opens one session the way
@@ -2667,6 +2669,13 @@ gpt-5.6-luna     1 (1)            1/1            0
 risk medium      3 (2)            1.5/1.5        1
 risk high        1 (1)            1/1            0
 
+high risk                reviews (tasks)
+on the escalation        0
+no escalation to run on  1 (1)
+
+tasks made high by each rule, and what it matched
+rule 2: 1 – 30 or more changed lines, src/pay/**
+
 time of one review  first              later
 all reviews         10.0m/10.0m/12.0m  5.0m/5.0m/6.0m
 claude-opus-5-5     10.0m/10.0m/12.0m  4.0m/4.0m/4.0m
@@ -2703,13 +2712,16 @@ These numbers cannot tell a wrong finding from a right one, nor see what a revie
 | Findings | The findings of the reviews, by severity and by category, and how many of them blocked. The category is the finding's own, else what it blocked as, else “no category”. A finding of an older log that does not say whether it blocked is counted, and is in no number of blocking ones; where no other is known to have blocked, that number has no value. |
 | Found late | Findings that blocked, in a later review of a task, and that no earlier review of the task listed with the same file, line and severity (all the log holds of a finding's identity). One that may be such a finding, because the log does not say whether it blocked or in which file it is, is left out; where no other was found late, the number has no value. |
 | Models and tiers | Every number is given for all reviews, for each reviewer (the adapter and the model its turns ran on, else the one assigned) and for each risk tier. A task reviewed by two models counts its reviews with the model that ran each. |
+| High risk | The reviews at high risk: how many ran on an escalation of the reviewer's role, and how many had none to run on, because no entry of the role named one that could be used. Each counts by the time of its verdict, as every review does, whether or not its task has finished. |
+| Tasks made high by each rule | The factory's rules for high risk that matched the changes of those reviews, by their number in the factory's list when the review started, each with the conditions that were met. The count is of tasks, each once for a rule however often it was reviewed; a task that two rules matched counts for both. “No rule” is the tasks at high risk that no rule made so: the risk was declared, a stage set it, or it is the factory's default. |
 
 A review written by an older version has no `criteria`, and its findings no `blocks` or `category`.
 It is read, and left out only of the numbers that need what it lacks.
 
 **`--json`** prints every number, times in milliseconds and shares from 0 to 1, each with the ids of
-the tasks behind it: `total`, `models` and `tiers` with the same fields, and `definitions`, the texts
-above. A mean or a median over nothing is null, never 0. How many findings blocked, and how many
+the tasks behind it: `total`, `models` and `tiers` with the same fields, `highRisk` (`reviews`,
+`escalated`, `escalationMissing`, `rules` with the `rule`'s number and what it `matched`, and
+`noRule`), and `definitions`, the texts above. A mean or a median over nothing is null, never 0. How many findings blocked, and how many
 were found late, stand with their own tasks and with `notRecorded`, the findings of which the log
 does not say it; the count is null, not 0, when it is known of none and there are such. `GET /api/factory/<id>/reviews` of the
 control room answers the same object, and takes `?since=` in the same forms.

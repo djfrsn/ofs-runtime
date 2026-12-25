@@ -227,7 +227,7 @@ function body(card: Exclude<Card, SplitCard>, shown: Shown): ReactNode {
     return (
       <BarRows
         label={card.title}
-        rows={card.read(data).map(({ name, value, tasks }) => ({
+        rows={(card.read(data) ?? []).map(({ name, value, tasks }) => ({
           id: name,
           name: card.of === "stages" ? stageName(name) : name,
           known: name,
@@ -236,7 +236,7 @@ function body(card: Exclude<Card, SplitCard>, shown: Shown): ReactNode {
         }))}
         {...(card.tone !== undefined && { tone: card.tone })}
         {...(card.names !== undefined && { names: card.names })}
-        empty={card.empty}
+        empty={card.read(data) === undefined ? "Not recorded" : card.empty}
       />
     );
   return (

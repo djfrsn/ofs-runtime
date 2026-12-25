@@ -11,6 +11,7 @@ import {
   type NumbersEvent,
   type ReviewsReport,
 } from "../../src/numbers/index.js";
+import { computeRisk } from "../../src/review/risk.js";
 import {
   finding,
   GIFT,
@@ -152,6 +153,84 @@ describe("the reviews of a factory", () => {
       .review("approved", { minutes: 5 });
     expect(total(running).time.first.count).toBe(1);
     expect(total(running).time.perTask.count).toBe(0);
+  });
+});
+
+/** The reasons the runtime writes for a change of these files under these rules. */
+const reasonsOf = (...files: string[]) =>
+  computeRisk({
+    config: {
+      default: "low",
+      rules: [
+        { tier: "medium", minDiffLines: 1 },
+        { tier: "high", paths: ["src/pay/**", "package.json"] },
+        { tier: "high", minDiffLines: 30, testFilesChanged: false },
+      ],
+      testFiles: ["test/**"],
+    },
+    diff: {
+      available: true,
+      files: files.map((path) => ({ path, added: 10, removed: 0 })),
+    },
+    model: [],
+  }).reasons;
+
+const high = (log: ReviewLog, reasons: string[], escalated = false) =>
+  log.work("implement").review("changes_requested", {
+    minutes: 1,
+    tier: "high",
+    reasons,
+    escalated,
+  });
+
+describe("the reviews at high risk", () => {
+  const pay = reasonsOf("src/pay/a.ts");
+
+  it("counts those on an escalation, those without one, and the tasks of each rule once, most first", () => {
+    const twice = high(high(new ReviewLog(), pay), reasonsOf("package.json"));
+    const { highRisk } = report({
+      "t-twice": twice,
+      "t-large": high(
+        new ReviewLog(),
+        reasonsOf("src/pay/a.ts", "src/b.ts", "src/c.ts"),
+        true,
+      ),
+      "t-said": high(new ReviewLog(), [
+        "declared tier high raises the tier from low",
+      ]),
+      "t-calm": approved(),
+    });
+    expect(highRisk).toEqual({
+      reviews: { count: 4, tasks: ["t-large", "t-said", "t-twice"] },
+      escalated: { count: 1, tasks: ["t-large"] },
+      escalationMissing: { count: 3, tasks: ["t-said", "t-twice"] },
+      rules: [
+        {
+          rule: 2,
+          matched: ["src/pay/**", "package.json"],
+          count: 2,
+          tasks: ["t-large", "t-twice"],
+        },
+        {
+          rule: 3,
+          matched: ["30 or more changed lines", "no test file changed"],
+          count: 1,
+          tasks: ["t-large"],
+        },
+      ],
+      noRule: { count: 1, tasks: ["t-said"] },
+    });
+  });
+
+  it("counts none outside the range", () => {
+    const log = high(new ReviewLog(), pay);
+    expect(report({ "t-1": log }, START + DAY).highRisk).toEqual({
+      reviews: none,
+      escalated: none,
+      escalationMissing: none,
+      rules: [],
+      noRule: none,
+    });
   });
 });
 

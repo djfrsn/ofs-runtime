@@ -31,6 +31,10 @@ export const REVIEW_DEFINITIONS = {
     "Findings that blocked, in a later review of a task, and that no earlier review of the task listed with the same file, line and severity (all the log holds of a finding's identity). One that may be such a finding, because the log does not say whether it blocked or in which file it is, is left out; where no other was found late, the number has no value.",
   groups:
     "Every number is given for all reviews, for each reviewer (the adapter and the model its turns ran on, else the one assigned) and for each risk tier. A task reviewed by two models counts its reviews with the model that ran each.",
+  highRisk:
+    "The reviews at high risk: how many ran on an escalation of the reviewer's role, and how many had none to run on, because no entry of the role named one that could be used. Each counts by the time of its verdict, as every review does, whether or not its task has finished.",
+  highRules:
+    "The factory's rules for high risk that matched the changes of those reviews, by their number in the factory's list when the review started, each with the conditions that were met. The count is of tasks, each once for a rule however often it was reviewed; a task that two rules matched counts for both. “No rule” is the tasks at high risk that no rule made so: the risk was declared, a stage set it, or it is the factory's default.",
   limits:
     "These numbers cannot tell a wrong finding from a right one, nor see what a review missed: that needs the record of a check after the merge.",
 } as const satisfies Record<string, string>;

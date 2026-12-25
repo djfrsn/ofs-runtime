@@ -28,6 +28,10 @@ interface ReviewSpec {
   model?: string;
   adapter?: string;
   tier?: string;
+  /** What gave it that tier, as `risk.computed` says it. */
+  reasons?: string[];
+  /** Whether a review at high risk had an escalation to run on. */
+  escalated?: boolean;
   usage?: JsonObject;
   stage?: string;
 }
@@ -79,10 +83,17 @@ export class ReviewLog {
   /** Enters the review stage, up to where its agent works. */
   startReview(spec: Partial<ReviewSpec> = {}): this {
     const { stage = "review", tier = "medium" } = spec;
-    const { adapter = "claude-code", model = OPUS } = spec;
+    const { adapter = "claude-code", model = OPUS, reasons = [] } = spec;
+    const { escalated = false } = spec;
     return this.enter(stage)
-      .add("risk.computed", stage, { visit: 1, tier })
-      .add("review.assigned", stage, { visit: 1, adapter, model });
+      .add("risk.computed", stage, { visit: 1, tier, reasons })
+      .add("review.assigned", stage, {
+        visit: 1,
+        adapter,
+        model,
+        escalated,
+        escalationMissing: tier === "high" && !escalated,
+      });
   }
 
   review(verdict: "approved" | "changes_requested", spec: ReviewSpec): this {
@@ -177,6 +188,10 @@ export const GIFT = new ReviewLog()
   .review("approved", {
     minutes: 6,
     tier: "high",
+    reasons: [
+      "rule 1 (medium) matched: 40 changed lines >= 20",
+      "rule 2 (high) matched: src/pay/card.ts matches src/pay/**; 40 changed lines >= 30",
+    ],
     adapter: "codex",
     model: LUNA,
     usage: { estimatedCostUsd: 0.2 },

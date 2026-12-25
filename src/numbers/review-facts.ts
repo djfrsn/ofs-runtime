@@ -13,6 +13,7 @@ import {
   type NumbersEvent,
   type TaskFacts,
 } from "./facts.js";
+import { highRuleOf, type HighRuleMatch } from "../review/high-rule.js";
 import { fieldsOf, finiteOf, textOf, type PayloadFields } from "./payload.js";
 import {
   emptyTaskSpend,
@@ -63,6 +64,10 @@ export interface TaskReview {
   /** What the log says before the turns ran; a turn's own model wins over it (`reviewerOf`). */
   assigned: Reviewer;
   tier?: string;
+  /** The factory's rules for high risk that matched the change. */
+  highRules: HighRuleMatch[];
+  /** At high risk: it ran on an `escalation`, or there was none; absent where the log says neither. */
+  escalation?: "used" | "missing";
   /** The turns of the stage in this visit, as `spend.ts` folded them (corrections included). */
   turns: TurnSpend[];
   verdict?: { at: number; approved: boolean };
@@ -95,7 +100,7 @@ export interface TaskReviews {
   waits: ReviewWait[];
   returns: ReviewReturn[];
   /** The visit the task is in or was in last; it is a review once `assigned` is known. */
-  visit?: { stage: string; startedAt: number; tier?: string };
+  visit?: Pick<TaskReview, "stage" | "startedAt" | "tier" | "highRules">;
   /** The review in progress. */
   current?: TaskReview;
   /** The last review, until the next one starts. */
@@ -151,6 +156,9 @@ function foldAssigned(
     if (value !== undefined) assigned[key] = value;
   }
   t.current = { ...visit, assigned, turns: [], round: 0, findings: [] };
+  if (payload["escalated"] === true) t.current.escalation = "used";
+  else if (payload["escalationMissing"] === true)
+    t.current.escalation = "missing";
   delete t.asked;
   if (asked?.verdict?.approved !== false || asked.endedAt === undefined) return;
   t.waits.push({
@@ -265,19 +273,22 @@ const FOLDS = new Map<string, Fold>([
     "stage.started",
     (t, { stage }, _payload, at) => {
       delete t.current;
-      if (stage !== undefined) t.visit = { stage, startedAt: at };
+      if (stage !== undefined)
+        t.visit = { stage, startedAt: at, highRules: [] };
     },
   ],
   [
     "risk.computed",
     (t, { stage }, payload) => {
+      if (t.visit === undefined || t.visit.stage !== stage) return;
       const tier = text(payload["tier"]);
-      if (
-        tier !== undefined &&
-        t.visit !== undefined &&
-        t.visit.stage === stage
-      )
-        t.visit.tier = tier;
+      if (tier !== undefined) t.visit.tier = tier;
+      const reasons = Array.isArray(payload["reasons"])
+        ? payload["reasons"]
+        : [];
+      t.visit.highRules = reasons.flatMap(
+        (reason) => highRuleOf(textOf(reason) ?? "") ?? [],
+      );
     },
   ],
   ["review.assigned", foldAssigned],

@@ -29,6 +29,10 @@ has severity `error`.
      machine chose ([config.md](config.md#which-agent-the-runtime-uses)), so `roles/unmapped`
      is not raised for a machine any more. `roles/partial` — roles on some workers but not on all —
      comes from the files instead, so step 5 reports it with or without a machine config.
+   - **No stronger reviewer**, when that file exists too: `roles/no-escalation`, a warning, for each
+     role that reviews and has no `escalation` here, in a factory with a rule for high risk. It says
+     what to add. `ofs doctor` gives it as well, also without a config file
+     ([review.md](review.md#a-machine-without-an-escalation)).
    - **Identities**, when that file exists too: every identity a delivering stage names
      (`x-ofs.deliver.as`) must be declared under `identities` in the machine config. That
      diagnostic (`identity/unmapped`) is an error; `ofs doctor` reports it as well, and a delivery

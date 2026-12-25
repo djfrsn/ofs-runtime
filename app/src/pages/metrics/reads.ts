@@ -77,6 +77,19 @@ const Day = z.object({
   cleanWeek: z.number().nullable().optional(),
 });
 
+const TaskCount = z.object({ count: z.number(), tasks: z.array(z.string()) });
+
+/** The reviews at high risk: what they ran on, and the factory's rules that made tasks high. */
+const HighRisk = z.object({
+  escalated: TaskCount,
+  escalationMissing: TaskCount,
+  reviews: TaskCount,
+  rules: z.array(
+    TaskCount.extend({ rule: z.number(), matched: z.array(z.string()) }),
+  ),
+  noRule: TaskCount,
+});
+
 const Numbers = z.object({
   /** The server's clock when it answered. */
   now: z.string(),
@@ -102,6 +115,8 @@ const Numbers = z.object({
   total: Group,
   groups: z.array(Group),
   denials: z.array(Named),
+  /** Absent from an older server. */
+  highRisk: HighRisk.optional(),
   /** A point for each day of the range. Absent from an older server. */
   days: z.array(Day).optional(),
   /** What each number means, by its id, in the server's words. */

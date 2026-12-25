@@ -9,6 +9,7 @@
  * and what is told per task by the time the task finished.
  */
 import { addTurnCost, emptyCost, mergeCost, type CostSum } from "./cost.js";
+import { highRiskOf, type HighRisk } from "./high-risk.js";
 import { inRange, type TimeRange } from "./range.js";
 import { NOT_RECORDED } from "./report.js";
 import { REVIEW_DEFINITIONS } from "./review-definitions.js";
@@ -19,13 +20,8 @@ import {
   type TaskReviews,
 } from "./review-facts.js";
 import { median, percentile } from "./stats.js";
+import { countOf, type Of, type TaskCount } from "./task-count.js";
 import { terminalAt } from "./task-numbers.js";
-
-/** How often something happened, and the tasks it happened in, sorted. */
-export interface TaskCount {
-  count: number;
-  tasks: string[];
-}
 
 /** Some values and the tasks they are of; null, never zero, where there is no value. */
 export interface Spread extends TaskCount {
@@ -92,21 +88,11 @@ export interface ReviewsReport {
   models: (ReviewNumbers & { adapter: string; model: string })[];
   /** By the risk tier of the review: low, medium, high, then any other. */
   tiers: (ReviewNumbers & { tier: string })[];
+  highRisk: HighRisk;
   definitions: Record<string, string>;
 }
 
-/** A value with the task it is of. */
-interface Of<T> {
-  task: string;
-  value: T;
-}
-
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
-
-const countOf = (items: readonly Of<unknown>[]): TaskCount => ({
-  count: items.length,
-  tasks: [...new Set(items.map(({ task }) => task))].toSorted(),
-});
 
 function spreadOf(items: readonly Of<number>[]): Spread {
   const values = items.map(({ value }) => value);
@@ -393,6 +379,7 @@ export function reviewsReport(
         ...numbers,
       })),
     ),
+    highRisk: highRiskOf(tasks, range),
     definitions: { ...REVIEW_DEFINITIONS },
   };
 }

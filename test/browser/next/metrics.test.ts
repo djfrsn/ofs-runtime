@@ -141,9 +141,9 @@ describe("the board's sizes, in a window 1440 wide", () => {
         [0, 810, 1103, 120],
       ]);
       const cards = await boxesOf(page, "main .ofs-metric-card");
-      expect(cards.length).toBe(6);
+      expect(cards.length).toBe(8);
       // Two to a row, of one height and 16 apart, and the last two over the whole width.
-      for (const at of [0, 2]) {
+      for (const at of [0, 2, 4]) {
         const [left, right] = [cards[at], cards[at + 1]];
         if (!left || !right) throw new Error("the cards come in pairs");
         expect(left.y).toBe(right.y);
@@ -151,7 +151,7 @@ describe("the board's sizes, in a window 1440 wide", () => {
         expect(Math.round(right.x - left.x - left.width)).toBe(16);
         expect(left.x).toBe(first.x);
       }
-      expect(cards.slice(4).map(({ width }) => Math.round(width))).toEqual([
+      expect(cards.slice(6).map(({ width }) => Math.round(width))).toEqual([
         1103, 1103,
       ]);
       const [title] = await boxesOf(page, "main .ofs-metric-title");

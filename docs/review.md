@@ -594,6 +594,30 @@ The tier is the highest of three sources:
 3. **Model**: an earlier stage's outputs hold `"x-risk": "high"`. A model can raise the tier
    but never lower it: a lower value is ignored, and `risk.computed` says so in its `reasons`.
 
+### A machine without an escalation
+
+A factory's rule for high risk asks for a stronger reviewer, and only the machine can name one. When
+no entry of the reviewing role has an `escalation`, `ofs doctor`, and `ofs validate` on a machine with
+a config file, warn with `roles/no-escalation`, name the role and say what to add:
+
+```yaml
+roles:
+  reviewer:
+    adapter: claude-code
+    model: sonnet
+    escalation: { model: <a stronger model> }
+```
+
+It is a warning: the factory runs, and its reviews at high risk run on the standard model. There is
+none for a factory whose `rules` have no `tier: high`, nor when the role itself or one of its
+`candidates` has an `escalation`.
+
+How often it mattered is in the log. [`ofs reviews`](cli.md#ofs-reviews---factory-f---since-time---json)
+and the control room's [Metrics page](ui/metrics.md) say how many reviews at high risk ran on the
+escalation, how many had none to run on, and which rules made how many tasks high, most first. A task
+counts once for a rule. A rule is known by its number in the factory's list, as the log has it, so
+after the list is reordered a number can stand for two rules; what each matched is shown beside it.
+
 ## Example mappings
 
 Model ids here are examples. They differ per account and change over time; use the ids your
@@ -625,7 +649,7 @@ roles:
 ```
 
 Independence: `different-model`. With no escalation model, a high-risk change is reviewed by
-gpt-5.6-luna with `escalationMissing: true`. (Escalating to gpt-6.1-sol would give
+gpt-5.6-luna with `escalationMissing: true`, and `ofs doctor` warns of it. (Escalating to gpt-6.1-sol would give
 `same-model-new-session`, because it is the author's model.) This machine needs no Claude
 sign-in: with the `foreman` role mapped too, no turn of the factory goes to `claude-code`.
 

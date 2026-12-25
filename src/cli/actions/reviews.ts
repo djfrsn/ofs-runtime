@@ -3,6 +3,7 @@ import {
   isEmptyReport,
   reviewsReport,
   type FindingCount,
+  type HighRisk,
   type ReviewCost,
   type ReviewNumbers,
   type ReviewsReport,
@@ -164,6 +165,25 @@ function findingLines({ name, numbers }: Row): string[] {
   ];
 }
 
+/** The reviews at high risk: what they ran on, and the rules that made their tasks high. */
+function highRiskText(high: HighRisk): string {
+  if (high.reviews.count === 0) return "no review at high risk";
+  const { rules, noRule } = high;
+  return [
+    table([
+      ["high risk", "reviews (tasks)"],
+      ["on the escalation", countText(high.escalated)],
+      ["no escalation to run on", countText(high.escalationMissing)],
+    ]),
+    "",
+    "tasks made high by each rule, and what it matched",
+    ...rules.flatMap(({ rule, count, matched }) =>
+      wrapped(`rule ${rule}: ${count} –`, matched.map(oneLine)),
+    ),
+    ...(noRule.count > 0 ? [`no rule: ${noRule.count}`] : []),
+  ].join("\n");
+}
+
 const time = (n: Spread) => spreadText(n, timeText, true);
 
 function reportText(report: ReviewsReport): string {
@@ -184,6 +204,7 @@ function reportText(report: ReviewsReport): string {
       "rounds a task": (n) => spreadText(n.roundsPerTask, plainText),
       "approved in the first": (n) => String(n.approvedFirst.count),
     }),
+    highRiskText(report.highRisk),
     tableOf(rows, "time of one review", {
       first: (n) => time(n.time.first),
       later: (n) => time(n.time.later),

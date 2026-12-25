@@ -57,7 +57,12 @@ stands a tab for each group of measures of a plugin that is enabled for the fact
   that was visited more than once.
 - **Failed checks by name**: a bar for each check, counted once for each task, and **Tasks by stage**, a
   link to the Tasks page with the tasks that failed a check, those of one stage together.
-  **Permission denials**: each kind of refused request with its count and its tasks, and behind a row
+- **Reviews at high risk**: how many ran on the escalation and how many had none to run on. **What made
+  tasks high risk**: a bar for each of the factory's rules, most tasks first, with what it matched, and
+  one for the tasks that no rule made high. They are the numbers of
+  [`ofs reviews`](../cli.md#ofs-reviews---factory-f---since-time---json): they count reviews by their
+  verdict, so also those of a task that has not finished.
+- **Permission denials**: each kind of refused request with its count and its tasks, and behind a row
   that opens the reasons of the refusals, each with how many it refused, and up to three of the
   requests as they were asked, a shell command in the colours of its words. No row is open at
   first.
@@ -65,7 +70,7 @@ stands a tab for each group of measures of a plugin that is enabled for the fact
   (None), chosen from the keys beside the heading, with a small bar of how each group's tasks ended. An
   adapter has its [mark](workers.md#marks) before its name; "not recorded" has none.
 
-A range in which nothing finished shows no number: it says so, how many tasks have finished in the
+A range in which nothing finished shows no number, those of high risk neither: it says so, how many tasks have finished in the
 factory in all, and offers the next wider range that has one as a button. A factory in which nothing
 has finished shows the command that starts a task, and one whose state cannot be read says why.
 
@@ -83,6 +88,7 @@ older server:
 | `hands`, `changesOfMind`, `notes` (of `total`, of each group and of `previous.total`) | How often the factory needed a person, how often a person steered, and the notes: each a count with its tasks, and its mean for each task that ended |
 | `workBetweenInterrupts` (`mean`, `failed`, `assisted`; in the same places) | The tasks that ended for each interrupt, and the two kinds of interrupt it divides by. `mean` is null when there was none |
 | `handKinds`, `mindKinds` (in the same places) | The same acts by kind, most first, each a count with its tasks: `limit`, `retried`, `resolved`, `take`, `push`, `merge`, `rerun`, `config`, `worktree`; and `rework`, `cancelled`, `message` |
+| `highRisk` | The reviews at high risk with a verdict in the range, as `ofs reviews --json` has them, narrowed by `worker` and `automation`. Only for one factory, and not for the period before |
 | `previous.days` | The points of the period before, as `days` |
 | `days` | One point for each UTC day the range touches: `day`, `tasks`, `completed`, `failed`, `cancelled`, `withHand`, `hands`, `changesOfMind`, `clean`, `cleanWeek` and `workBetweenInterrupts`; `clean` and the last are null on a day no task ended. `cleanWeek` is the share over that day and the six before it, those before the range included, and null when no task ended in them. Of the whole range, whatever the split, and narrowed by `worker` and `automation` |
 

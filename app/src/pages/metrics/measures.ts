@@ -9,7 +9,12 @@
  * declared by the plugin, and drawn by `plugin-tab.tsx`.
  */
 import type { PluginData } from "../../contributions/reads.ts";
-import type { GroupData, MeasureData, NamedData } from "./reads.ts";
+import type {
+  GroupData,
+  MeasureData,
+  NamedData,
+  NumbersData,
+} from "./reads.ts";
 import type { Unit } from "./words.ts";
 
 export interface Measure {
@@ -27,6 +32,7 @@ export interface Measure {
 interface Period {
   readonly total: GroupData;
   readonly denials: readonly NamedData[];
+  readonly highRisk?: NumbersData["highRisk"];
 }
 
 /** A link at the foot of a card: the tasks behind it, listed in an order of their own. */
@@ -66,7 +72,8 @@ export type Card =
   | (Titled & {
       readonly kind: "bars";
       readonly under: string;
-      readonly read: (period: Period) => readonly NamedData[];
+      /** Undefined where the server does not say it. */
+      readonly read: (period: Period) => readonly NamedData[] | undefined;
       /** The count of a row: the server's value, or how many tasks are behind it. */
       readonly count: "value" | "tasks";
       /** The names of the rows are stages: each is said as a person reads it. */
@@ -173,6 +180,30 @@ const TIME_P90 = measure(
   (g) => g.timeToCompletion.p90,
 );
 
+type HighRiskData = NonNullable<NumbersData["highRisk"]>;
+
+const counted = (
+  name: string,
+  { count, tasks }: HighRiskData["reviews"],
+): NamedData => ({ name, value: count, tasks });
+
+/** What the reviews at high risk ran on; nothing where there was none. */
+const ranOn = ({ reviews, escalated, escalationMissing }: HighRiskData) =>
+  reviews.count === 0
+    ? []
+    : [
+        counted("on the escalation", escalated),
+        counted("no escalation to run on", escalationMissing),
+      ];
+
+/** The rules that made tasks high, each with what it matched, and the tasks that none did. */
+const highRules = ({ rules, noRule }: HighRiskData) => [
+  ...rules.map((one) =>
+    counted(`rule ${one.rule}: ${one.matched.join(", ")}`, one),
+  ),
+  ...(noRule.count === 0 ? [] : [counted("no rule", noRule)]),
+];
+
 /** What the server's definitions call the numbers of the tab's first section. */
 const AUTONOMY = [
   "clean",
@@ -246,6 +277,32 @@ const RELIABILITY: readonly (readonly Card[])[] = [
         read: (g) => together(g.rework.failedChecks),
       },
       empty: "No check failed.",
+    },
+  ],
+  [
+    {
+      kind: "bars",
+      id: "highRisk",
+      title: "Reviews at high risk",
+      span: 12,
+      under: "Whether a stronger reviewer was there to take them",
+      read: ({ highRisk }) => highRisk && ranOn(highRisk),
+      count: "value",
+      names: "wide",
+      foot: "Every review with a verdict in the range, also of a task that has not finished.",
+      empty: "No review was at high risk.",
+    },
+    {
+      kind: "bars",
+      id: "highRules",
+      title: "What made tasks high risk",
+      span: 12,
+      under: "Tasks of these reviews, each counted once for a rule",
+      read: ({ highRisk }) => highRisk && highRules(highRisk),
+      count: "value",
+      names: "wide",
+      foot: "The rules by their number in the factory's file, with what they matched.",
+      empty: "No review was at high risk.",
     },
   ],
   [

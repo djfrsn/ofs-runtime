@@ -14,6 +14,7 @@
  */
 import {
   finishedCount,
+  highRiskOf,
   inRange,
   isRangeKind,
   isSplitKind,
@@ -25,10 +26,12 @@ import {
   RANGE_LABEL,
   terminalAt,
   workerTurns,
+  type HighRisk,
   type RangeKind,
   type SplitKind,
   type TaskNumbers,
   type TaskSpend,
+  type TimeRange,
 } from "../../../numbers/index.js";
 import type { NumbersResponse } from "../api-types.js";
 import type { UiContext } from "../context.js";
@@ -209,6 +212,23 @@ async function turnsOfScope(
   return scope;
 }
 
+/** The factory's reviews at high risk, of the tasks that are kept; none where no log can be read. */
+function highRiskIn(
+  ctx: UiContext,
+  factoryId: string,
+  range: TimeRange,
+  keeps: Narrowed["keeps"],
+): HighRisk {
+  const entry = ctx.home.factories().find(({ id }) => id === factoryId);
+  if (entry === undefined) return highRiskOf([], range);
+  const known = ctx.numbers(entry).tasks;
+  const reviewed = [...ctx.reviews(entry).tasks.values()];
+  return highRiskOf(
+    reviewed.filter(({ taskId }) => keeps(known.get(taskId))),
+    range,
+  );
+}
+
 async function numbers(ctx: UiContext, url: URL): Promise<NumbersResponse> {
   const kind = rangeParam(url);
   const split = splitParam(url);
@@ -252,6 +272,7 @@ async function numbers(ctx: UiContext, url: URL): Promise<NumbersResponse> {
   }
   if (factoryId !== null) {
     response.factory = factoryId;
+    response.highRisk = highRiskIn(ctx, factoryId, range, keeps);
     // A factory whose store cannot be read has no numbers for a reason the page must say, rather
     // than an empty range. A factory with no store *yet* (`missing`) is simply one nothing has
     // run in, which the empty range already says in the right words.

@@ -136,6 +136,31 @@ const DENIALS: NumbersResponse["denials"] = [
   },
 ];
 
+const tasksOf = (tasks: number, from = 0) => ({
+  count: tasks,
+  tasks: of(tasks, tasks, from).tasks,
+});
+
+/** Reviews at high risk of 57 tasks: a few ran on the escalation, and two rules made most high. */
+const HIGH_RISK: NonNullable<NumbersResponse["highRisk"]> = {
+  reviews: { count: 74, tasks: tasksOf(57).tasks },
+  escalated: tasksOf(12),
+  escalationMissing: { count: 62, tasks: tasksOf(45, 12).tasks },
+  rules: [
+    { rule: 2, matched: ["payments/**", "**/package.json"], ...tasksOf(41) },
+    { rule: 1, matched: ["400 or more changed lines"], ...tasksOf(18, 36) },
+  ],
+  noRule: tasksOf(3, 54),
+};
+
+const NO_HIGH_RISK: typeof HIGH_RISK = {
+  reviews: tasksOf(0),
+  escalated: tasksOf(0),
+  escalationMissing: tasksOf(0),
+  rules: [],
+  noRule: tasksOf(0),
+};
+
 const DEFINITIONS = {
   range:
     "A task counts in a range by the time of its last terminal event: the event that set its final status of completed, failed or cancelled.",
@@ -224,6 +249,7 @@ export function numbers(
     total,
     groups: [...GROUPS[split]],
     denials: DENIALS,
+    highRisk: HIGH_RISK,
     days: daysOf(NOW, length, inDays(other.total ?? total)),
     definitions: DEFINITIONS,
     workers: WORKERS,
@@ -376,6 +402,7 @@ export const ONE_TASK = answersOf((range, split) => {
     total,
     groups: split === "none" ? [] : [{ ...total, key: "implementer" }],
     denials: [],
+    highRisk: NO_HIGH_RISK,
     ...(DAYS[range] > 0 && {
       previous: {
         from: day(2 * DAYS[range] - 1),
@@ -414,6 +441,10 @@ export const LONG_NAMES = answersOf((range, split) => {
       { ...long, name: LONG, examples: [UNBROKEN, LONG] },
       ...base.denials,
     ],
+    highRisk: {
+      ...HIGH_RISK,
+      rules: [{ rule: 1, matched: [UNBROKEN, LONG], ...tasksOf(57) }],
+    },
   };
 });
 
@@ -425,6 +456,7 @@ export const FIELDS_ABSENT = answersOf((range, split) => {
     workers: ___,
     automations: _automations,
     days: ____,
+    highRisk: _highRisk,
     total,
     ...rest
   } = numbers(range, split);
