@@ -3,6 +3,7 @@
  * `one-harness-gaps.test.ts`): a machine made to look like one that has given agents only, and
  * the sample factory run on it from the request to its end.
  */
+import { execFile } from "node:child_process";
 import {
   accessSync,
   constants,
@@ -11,12 +12,14 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { afterAll, beforeAll, expect, vi } from "vitest";
 import { z } from "zod";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
@@ -27,7 +30,6 @@ import {
   cli,
   fakeDrivers,
   gateIdFrom,
-  gitIn,
   parseJson,
   taskIdFrom,
   useTemp,
@@ -47,7 +49,7 @@ afterAll(() => {
 });
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-export const SAMPLE = join(ROOT, "examples", "sample-factory");
+const SAMPLE = join(ROOT, "examples", "sample-factory");
 const DEMO_APP = join(ROOT, "examples", "demo-app");
 
 /** The harness of the default machine config. */
@@ -184,6 +186,29 @@ export function demoApp(): string {
   return copyRepo(join(temp("repo"), "ofs-demo-app"), files);
 }
 
+let sample: string | undefined;
+
+/**
+ * The sample factory in a small git repository of its own, made once for the file, whose tests only
+ * read it. Registered where it is, each command that records the state of the factory's working tree
+ * would ask git about the whole of this repository.
+ */
+export function sampleFactory(): string {
+  if (sample !== undefined) return sample;
+  const files: Record<string, string> = {};
+  for (const name of readdirSync(SAMPLE, { recursive: true, encoding: "utf8" }))
+    if (statSync(join(SAMPLE, name)).isFile())
+      files[name] = readFileSync(join(SAMPLE, name), "utf8");
+  sample = copyRepo(join(temp("sample"), "sample-factory"), files);
+  return sample;
+}
+
+/** What a git command prints in `dir`; the tests beside this one go on while it runs. */
+async function gitSays(dir: string, ...args: string[]): Promise<string> {
+  const { stdout } = await promisify(execFile)("git", args, { cwd: dir });
+  return stdout.trim();
+}
+
 /** The turns of the sample factory, from the request to the report. */
 const SAMPLE_RULES: FakeRule[] = [
   // The foreman reads the request and takes the edge to `plan`.
@@ -315,7 +340,12 @@ export async function runSample(
     return run.out;
   };
 
-  await ok(["register", SAMPLE, "--checkout", `example/demo-app=${repo}`]);
+  await ok([
+    "register",
+    sampleFactory(),
+    "--checkout",
+    `example/demo-app=${repo}`,
+  ]);
   const checks = await expectReady(opts, agents, why);
   const request = "Add a function farewell(name) to greet.js, with a test.";
   const task = taskIdFrom(await ok(["run", request, "--detach"], repo));
@@ -328,8 +358,12 @@ export async function runSample(
 
   // The result is delivered where the sample factory delivers: commits on the task's branch of
   // the checkout. Nothing was pushed and no pull request was asked for.
-  expect(gitIn(repo, "show", `ofs/${task}:farewell.js`)).toContain("Goodbye");
-  expect(gitIn(repo, "remote")).toBe("");
+  const [written, remotes] = await Promise.all([
+    gitSays(repo, "show", `ofs/${task}:farewell.js`),
+    gitSays(repo, "remote"),
+  ]);
+  expect(written).toContain("Goodbye");
+  expect(remotes).toBe("");
   const events = (await ok(["log", task, "--json"]))
     .trim()
     .split("\n")

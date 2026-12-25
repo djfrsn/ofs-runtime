@@ -526,6 +526,8 @@ set the speed. So:
   `describe.concurrent`, and `useTemp("file")`, which removes the folders when all have ended. Each
   test then has a home, a repository and an agent of its own, and none touches the process
   (`process.env`, a stubbed global, a spy on a class, a signal); one that does stays outside.
+  An `ofs start` inside the test's process is ended by `interrupt` (`test/runtime/serve-helpers.ts`),
+  which reaches that command's own signal listener and no other.
   One that uses `expect.poll` takes `expect` from its context (`async ({ expect }) => …`): the
   imported one fails when a test beside it has just ended.
   With `describe(name, BESIDE, …)` (`test/helpers/beside.ts`) they run beside each other only on
@@ -536,8 +538,9 @@ set the speed. So:
   programs, or split in two, so that another worker or runner can take a part.
 - A test that starts the built CLI takes it from `useBuiltCli` (`test/helpers/built-cli.ts`). At
   least one test of each behaviour runs `modules`, the entry as it ships. The others may run
-  `quick`: the same sources in few files, which start sooner, and a look every 20 ms in place of
-  500. The scripted agent (`test/harness/fixtures/mock-agent.ts`) is made one file per run too.
+  `quick`: the same sources in one file, which starts sooner, and a look every 20 ms in place of
+  500. What a test only needs to be there first (a factory registered, a task queued) `prepare`
+  does with the same file inside the test's process. The scripted agent (`test/harness/fixtures/mock-agent.ts`) is made one file per run too.
 - A file with hundreds of cases on one factory takes its copies from a `FixturePool`
   (`test/helpers/fixture.ts`): what a case changed is put back, and the pool fails a case that
   changed a file it did not ask the fixture for.

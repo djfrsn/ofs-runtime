@@ -7,12 +7,14 @@ import {
   rmSync,
   readFileSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { build } from "esbuild";
 import { buildOnce, BUILD_TIMEOUT } from "./build-once.js";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, inject } from "vitest";
+import type { runCli } from "../../src/cli/program.js";
 
 type Variant = "modules" | "bundle" | "quick";
 
@@ -41,31 +43,29 @@ function mainOf(root: string, variant: Variant): string {
 
 /**
  * The CLI for the tests that start it often: the same sources and the same `runCli` as `main.js`,
- * in few files, since most of a start is reading some hundred modules. A process looks for a request
- * to stop, a free slot and new work every 20 ms in place of 500. The path of each module stays the
- * one it has in `dist`, so what is found beside a module (the schemas, a server's entry) is found.
+ * in one file, since most of a start is finding and reading some hundred modules, and with Node's
+ * compile cache, filled here once. A process looks for a request to stop, a free slot and new work
+ * every 20 ms in place of 500. The path of each module stays the one it has in `dist`, so what is
+ * found beside a module (the schemas, a server's entry) is found.
  */
 async function buildQuick(root: string): Promise<void> {
   const modules = join(root, "modules", "dist");
   const src = join(REPO, "src");
   await build({
     stdin: {
-      contents: `import { runCli } from "./program.ts";
-process.exitCode = await runCli(process.argv.slice(2), undefined, {
-  runtime: { pollMs: 20 },
-  serve: { entry: process.argv[1] },
-});`,
+      contents: 'export { runCli } from "./program.ts";',
       resolveDir: join(src, "cli"),
       sourcefile: "quick.ts",
     },
     bundle: true,
-    splitting: true,
+    // The names stay: an error says the name of its class.
+    minifySyntax: true,
+    minifyWhitespace: true,
     format: "esm",
     platform: "node",
     target: "node24",
     packages: "bundle",
-    outdir: join(root, "quick"),
-    outExtension: { ".js": ".mjs" },
+    outfile: join(root, "quick", "cli.mjs"),
     // What a package in CommonJS asks Node for.
     banner: {
       js: 'import { createRequire as ofsRequire } from "node:module"; const require = ofsRequire(import.meta.url);',
@@ -93,9 +93,53 @@ process.exitCode = await runCli(process.argv.slice(2), undefined, {
       },
     ],
   });
+  const cache = join(root, "quick", "compile-cache");
+  writeFileSync(
+    quickOf(root),
+    `import { enableCompileCache } from "node:module";
+enableCompileCache(${JSON.stringify(cache)});
+const { runCli } = await import("./cli.mjs");
+process.exitCode = await runCli(process.argv.slice(2), undefined, {
+  runtime: { pollMs: 20 },
+  serve: { entry: process.argv[1] },
+});
+`,
+  );
+  // A process writes the cache as it ends, so the first tests, which start several at once, would
+  // each compile the whole file. A runner of an empty home that ends at once fills it for them.
+  execFileSync(process.execPath, [quickOf(root), "start", "--drain"], {
+    env: { ...process.env, OFS_HOME: join(root, "quick", "home") },
+    stdio: "pipe",
+    timeout: BUILD_TIMEOUT,
+  });
 }
 
-const quickOf = (root: string) => join(root, "quick", "stdin.mjs");
+const quickOf = (root: string) => join(root, "quick", "main.mjs");
+
+/**
+ * Runs commands of the quick build in this process, to prepare what a test then starts processes
+ * on. A command's modules are read when it first runs, some hundred of them one by one from the
+ * sources; the build is one file.
+ */
+async function prepareWith(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  commands: readonly string[][],
+): Promise<{ code: number; out: string; err: string }> {
+  const quick: { runCli: typeof runCli } = await import(
+    pathToFileURL(join(root, "quick", "cli.mjs")).href
+  );
+  const ran = { code: 0, out: "", err: "" };
+  const io = {
+    stdout: (text: string) => void (ran.out += text),
+    stderr: (text: string) => void (ran.err += text),
+  };
+  for (const args of commands) {
+    ran.code = await quick.runCli(args, io, { env, interactive: true });
+    if (ran.code !== 0) break;
+  }
+  return ran;
+}
 
 async function buildCli(root: string, variant: Variant): Promise<void> {
   const modules = join(root, "modules");
@@ -146,5 +190,8 @@ export function useBuiltCli(variant: Variant, timeout = BUILD_TIMEOUT) {
   return {
     entry: () => mainOf(root, variant),
     modules: () => mainOf(root, "modules"),
+    /** Runs commands of the `quick` variant in this process, up to the first that fails: its code, and what all printed. */
+    prepare: (env: NodeJS.ProcessEnv, ...commands: string[][]) =>
+      prepareWith(root, env, commands),
   };
 }

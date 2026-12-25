@@ -12,16 +12,16 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { readControlRoomState } from "../../src/runtime/control-room-state.js";
 import { alive } from "../harness/helpers.js";
+import { BESIDE } from "../helpers/beside.js";
 import { http } from "../ui/helpers.js";
 import { cli, parseJson, personEnv, present } from "./helpers.js";
 import {
   builtEntry,
   forget,
-  heldAgent,
   interrupt,
   listening,
+  runners,
   queued,
-  start,
   type Started,
   temp,
 } from "./serve-helpers.js";
@@ -70,115 +70,128 @@ const waits = (started: Started): number[] =>
     (m) => Number(m[1]),
   );
 
-describe("ofs start --serve: the server is a process the runner supervises", () => {
-  it("a server killed in the middle of a request leaves the runner and its task alone, and is back", async () => {
-    const { home, task } = await queued();
-    const agent = heldAgent();
-    const started = start(["--serve", "--port", "0"], home, {
-      driverFactory: agent.factory,
-    });
-    const port = await started.port();
-    await agent.asked;
-    const pid = await serverPid(home);
-    expect(pid).not.toBe(process.pid);
+describe(
+  "ofs start --serve: the server is a process the runner supervises",
+  BESIDE,
+  () => {
+    it("a server killed in the middle of a request leaves the runner and its task alone, and is back", async ({
+      onTestFinished,
+    }) => {
+      const { heldAgent, start } = runners(onTestFinished);
+      const { home, task } = await queued();
+      const agent = heldAgent();
+      const started = start(["--serve", "--port", "0"], home, {
+        driverFactory: agent.factory,
+      });
+      const port = await started.port();
+      await agent.asked;
+      const pid = await serverPid(home);
+      expect(pid).not.toBe(process.pid);
 
-    // A request that is being answered: the event stream, open.
-    // The cut shows as the answer's end or as an error of either side (Windows: a reset on the
-    // request); before any answer, an error is the test's failure.
-    const cut = new Promise<void>((streamCut, reject) => {
-      let answering = false;
-      get({ host: "127.0.0.1", port, path: "/api/live" }, (res) => {
-        answering = true;
-        res.resume();
-        res.once("data", () => process.kill(pid, "SIGKILL"));
-        res.once("close", () => streamCut());
-        res.once("error", () => streamCut());
-      }).on("error", (error) => (answering ? streamCut() : reject(error)));
-    });
-    await cut;
-    await started.said(
-      new RegExp(
-        `control room stopped \\(${KILLED}\\); the runner goes on, and starts it again in 20 ms \\(restart 1\\)`,
-      ),
-    );
-    await started.said(/control room: \S+ \(back after restart 1\)/);
-    const again = await serverPid(home);
-    expect(again).not.toBe(pid);
-    // On the same port, and it shows the task the runner still holds in its turn.
-    const tasks = await http(port, "/api/tasks");
-    expect(tasks.status).toBe(200);
-    expect(tasks.body).toContain(task);
-    expect(started.out).not.toContain("stopped with an error");
-    expect(await doctor(home)).toMatchObject({
-      status: "ok",
-      detail: expect.stringMatching(
-        new RegExp(`started again 1 time; last stopped \\S+: ${KILLED}$`),
-      ),
+      // A request that is being answered: the event stream, open.
+      // The cut shows as the answer's end or as an error of either side (Windows: a reset on the
+      // request); before any answer, an error is the test's failure.
+      const cut = new Promise<void>((streamCut, reject) => {
+        let answering = false;
+        get({ host: "127.0.0.1", port, path: "/api/live" }, (res) => {
+          answering = true;
+          res.resume();
+          res.once("data", () => process.kill(pid, "SIGKILL"));
+          res.once("close", () => streamCut());
+          res.once("error", () => streamCut());
+        }).on("error", (error) => (answering ? streamCut() : reject(error)));
+      });
+      await cut;
+      await started.said(
+        new RegExp(
+          `control room stopped \\(${KILLED}\\); the runner goes on, and starts it again in 20 ms \\(restart 1\\)`,
+        ),
+      );
+      await started.said(/control room: \S+ \(back after restart 1\)/);
+      const again = await serverPid(home);
+      expect(again).not.toBe(pid);
+      // On the same port, and it shows the task the runner still holds in its turn.
+      const tasks = await http(port, "/api/tasks");
+      expect(tasks.status).toBe(200);
+      expect(tasks.body).toContain(task);
+      expect(started.out).not.toContain("stopped with an error");
+      expect(await doctor(home)).toMatchObject({
+        status: "ok",
+        detail: expect.stringMatching(
+          new RegExp(`started again 1 time; last stopped \\S+: ${KILLED}$`),
+        ),
+      });
+
+      agent.release();
+      await started.said(new RegExp(`${task} waiting_gate`));
+      expect(await interrupt(started)).toBe(0);
+      expect(started.out).toMatch(
+        /runner stopped: 1 run, 0 with errors\ncontrol room stopped \(the runner started it again 1 time\)\n$/,
+      );
     });
 
-    agent.release();
-    await started.said(new RegExp(`${task} waiting_gate`));
-    expect(await interrupt(started)).toBe(0);
-    expect(started.out).toMatch(
-      /runner stopped: 1 run, 0 with errors\ncontrol room stopped \(the runner started it again 1 time\)\n$/,
-    );
-  });
-
-  it("a server that fails every time it starts is tried again with longer waits, while the runner works", async () => {
-    const { home, task } = await queued();
-    // The built CLI, behind a switch the test holds: while `broken` exists, it fails at once.
-    const broken = join(temp("switch"), "broken");
-    const entry = join(temp("entry"), "main.mjs");
-    writeFileSync(
-      entry,
-      `import { existsSync } from "node:fs";
+    it("a server that fails every time it starts is tried again with longer waits, while the runner works", async ({
+      onTestFinished,
+    }) => {
+      const { heldAgent, start } = runners(onTestFinished);
+      const { home, task } = await queued();
+      // The built CLI, behind a switch the test holds: while `broken` exists, it fails at once.
+      const broken = join(temp("switch"), "broken");
+      const entry = join(temp("entry"), "main.mjs");
+      writeFileSync(
+        entry,
+        `import { existsSync } from "node:fs";
 if (existsSync(${JSON.stringify(broken)})) {
   console.error("error: the test broke the server");
   process.exit(1);
 }
 await import(${JSON.stringify(pathToFileURL(builtEntry()).href)});
 `,
-    );
-    const agent = heldAgent();
-    const started = start(["--serve", "--port", "0"], home, {
-      driverFactory: agent.factory,
-      entry,
+      );
+      const agent = heldAgent();
+      const started = start(["--serve", "--port", "0"], home, {
+        driverFactory: agent.factory,
+        entry,
+      });
+      const port = await started.port();
+      await agent.asked;
+
+      writeFileSync(broken, "");
+      process.kill(await serverPid(home), "SIGKILL");
+      await started.said(/\(restart 4\)/);
+      // 20 ms, doubled after every failure, and never more than the longest wait.
+      expect(waits(started).slice(0, 4)).toEqual([20, 40, 80, 80]);
+      expect(started.out).toContain(
+        "control room stopped (the test broke the server); the runner goes on",
+      );
+      expect(await listening(port)).toBe(false);
+      const down = present(await doctor(home), "the doctor's line");
+      expect(down.status).toBe("warn");
+      expect(down.detail).toMatch(
+        /^not serving at \S+: the runner \(pid \d+\) is starting it again and its tasks go on; started again \d+ times; last stopped \S+: the test broke the server$/,
+      );
+
+      // The runner has not noticed: its task runs to its gate with the server down.
+      agent.release();
+      await started.said(new RegExp(`${task} waiting_gate`));
+      expect(await listening(port)).toBe(false);
+
+      // It never gave up: once the server can start, it is back on its port.
+      rmSync(broken);
+      await serverPid(home);
+      expect((await http(port, "/api/tasks")).body).toContain(task);
+      expect((await doctor(home))?.status).toBe("ok");
+      expect(await interrupt(started)).toBe(0);
+      expect(started.out).toContain("runner stopped: 1 run, 0 with errors");
     });
-    const port = await started.port();
-    await agent.asked;
+  },
+);
 
-    writeFileSync(broken, "");
-    process.kill(await serverPid(home), "SIGKILL");
-    await started.said(/\(restart 4\)/);
-    // 20 ms, doubled after every failure, and never more than the longest wait.
-    expect(waits(started).slice(0, 4)).toEqual([20, 40, 80, 80]);
-    expect(started.out).toContain(
-      "control room stopped (the test broke the server); the runner goes on",
-    );
-    expect(await listening(port)).toBe(false);
-    const down = present(await doctor(home), "the doctor's line");
-    expect(down.status).toBe("warn");
-    expect(down.detail).toMatch(
-      /^not serving at \S+: the runner \(pid \d+\) is starting it again and its tasks go on; started again \d+ times; last stopped \S+: the test broke the server$/,
-    );
-
-    // The runner has not noticed: its task runs to its gate with the server down.
-    agent.release();
-    await started.said(new RegExp(`${task} waiting_gate`));
-    expect(await listening(port)).toBe(false);
-
-    // It never gave up: once the server can start, it is back on its port.
-    rmSync(broken);
-    await serverPid(home);
-    expect((await http(port, "/api/tasks")).body).toContain(task);
-    expect((await doctor(home))?.status).toBe("ok");
-    expect(await interrupt(started)).toBe(0);
-    expect(started.out).toContain("runner stopped: 1 run, 0 with errors");
-  });
-});
-
-describe("ofs start --serve: the server's process at the edges", () => {
-  it("a home where the server's state cannot be written costs the doctor its line, not the runner its server", async () => {
+describe("ofs start --serve: the server's process at the edges", BESIDE, () => {
+  it("a home where the server's state cannot be written costs the doctor its line, not the runner its server", async ({
+    onTestFinished,
+  }) => {
+    const { start } = runners(onTestFinished);
     const home = temp("home");
     const started = start(["--serve", "--port", "0"], home);
     const port = await started.port();
@@ -209,7 +222,10 @@ describe("ofs start --serve: the server's process at the edges", () => {
     );
   });
 
-  it("ofs restart --serve serves again on the same port: it waits for the old server's process to be gone", async () => {
+  it("ofs restart --serve serves again on the same port: it waits for the old server's process to be gone", async ({
+    onTestFinished,
+  }) => {
+    const { start } = runners(onTestFinished);
     const home = temp("home");
     const old = start(["--serve", "--port", "0"], home);
     const port = await old.port();
@@ -227,7 +243,10 @@ describe("ofs start --serve: the server's process at the edges", () => {
     expect(await interrupt(next)).toBe(0);
   });
 
-  it("the server's process ends when the runner stops, and nothing is left of it", async () => {
+  it("the server's process ends when the runner stops, and nothing is left of it", async ({
+    onTestFinished,
+  }) => {
+    const { start } = runners(onTestFinished);
     const home = temp("home");
     const started = start(["--serve", "--port", "0"], home);
     const port = await started.port();

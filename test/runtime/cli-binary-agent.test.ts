@@ -22,7 +22,7 @@ import {
   useTemp,
 } from "./helpers.js";
 
-const { entry: main, modules: shipped } = useBuiltCli("quick");
+const { entry: main, modules: shipped, prepare } = useBuiltCli("quick");
 const temp = useTemp("file");
 
 interface Ran {
@@ -167,10 +167,12 @@ async function setup(
     join(temp("repo"), "agent"),
     "git@github.com:acme-test/agent.git",
   );
-  const registered = await cli(
-    ["register", factory, "--checkout", `acme-test/agent=${repo}`],
-    { home, cwd: repo },
-  );
+  const registered = await prepare(personEnv({ OFS_HOME: home }), [
+    "register",
+    factory,
+    "--checkout",
+    `acme-test/agent=${repo}`,
+  ]);
   expect(registered.err).toBe("");
   expect(registered.code).toBe(0);
   return { home, repo };

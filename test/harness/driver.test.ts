@@ -1,58 +1,29 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+/**
+ * `AcpAgentDriver` on the scripted agent, a real process. The tests that need nothing but an agent
+ * share one driver, and so its one process, as the sessions of a workspace do in a run: each has a
+ * session key of its own. A test of a process's end, or of another adapter or option, has a driver
+ * of its own.
+ */
+import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { AdapterConfig } from "../../src/harness/adapters.js";
-import {
-  AcpAgentDriver,
-  type AcpAgentDriverOptions,
-} from "../../src/harness/driver.js";
 import { HarnessError } from "../../src/harness/errors.js";
 import type { HarnessEvent } from "../../src/harness/events.js";
 import { MemorySessionTable } from "../../src/harness/session-table.js";
-import { alive, mockAdapter, tempDir, turn, worker } from "./helpers.js";
+import { BESIDE } from "../helpers/beside.js";
+import {
+  events,
+  listeners,
+  makeDriver,
+  newKey,
+  shared,
+  sharedTable,
+  state,
+  work,
+} from "./driver-kit.js";
+import { alive, mockAdapter, turn, worker } from "./helpers.js";
 
 /** The mock agent's answer to `@env`: the names of its environment variables. */
 const envNamesSchema = z.array(z.string());
-
-const PARENT_ENV = {
-  PATH: process.env["PATH"] ?? "",
-  HOME: process.env["HOME"] ?? "",
-  ANTHROPIC_API_KEY: "test-not-a-key",
-  ANTHROPIC_AUTH_TOKEN: "test-not-a-token",
-  OPENAI_API_KEY: "test-not-a-key",
-  ANTHROPIC_BASE_URL: "http://127.0.0.1:9",
-  CLAUDE_CODE_USE_BEDROCK: "1",
-  CLAUDECODE: "1",
-  CLAUDE_CODE_ENTRYPOINT: "cli",
-  CLAUDE_CODE_SESSION_ID: "parent-session",
-};
-
-let work: ReturnType<typeof tempDir>;
-let state: ReturnType<typeof tempDir>;
-const drivers: AcpAgentDriver[] = [];
-
-beforeEach(() => {
-  work = tempDir("work");
-  state = tempDir("state");
-});
-
-afterEach(async () => {
-  await Promise.all(drivers.splice(0).map((d) => d.close()));
-  work.cleanup();
-  state.cleanup();
-});
-
-function makeDriver(
-  adapter: AdapterConfig = mockAdapter(state.dir),
-  options: Partial<AcpAgentDriverOptions> = {},
-): AcpAgentDriver {
-  const driver = new AcpAgentDriver({
-    adapters: { mock: adapter },
-    env: PARENT_ENV,
-    ...options,
-  });
-  drivers.push(driver);
-  return driver;
-}
 
 async function rejection(promise: Promise<unknown>): Promise<HarnessError> {
   try {
@@ -64,12 +35,12 @@ async function rejection(promise: Promise<unknown>): Promise<HarnessError> {
   throw new Error("expected the turn to fail");
 }
 
-describe("AcpAgentDriver sessions", () => {
+describe("AcpAgentDriver sessions", BESIDE, () => {
   it("opens a new session with the system prompt and replay context, then reuses it", async () => {
-    const table = new MemorySessionTable();
-    const driver = makeDriver(undefined, { sessions: table });
-    const first = await driver.runTurn(
+    const sessionKey = newKey();
+    const first = await shared.runTurn(
       turn(work.dir, "first turn\n@echo", {
+        sessionKey,
         replayContext: "earlier: chose plan B",
       }),
     );
@@ -80,31 +51,31 @@ describe("AcpAgentDriver sessions", () => {
     expect(first.text).toContain("earlier: chose plan B");
     expect(first.text).toContain("first turn");
     expect(first.stopReason).toBe("end_turn");
-    expect(table.get("task-1:coder")).toMatchObject({
+    expect(sharedTable.get(sessionKey)).toMatchObject({
       adapter: "mock",
       turns: 1,
     });
 
-    const second = await driver.runTurn(turn(work.dir, "second turn\n@echo"));
+    const second = await shared.runTurn(
+      turn(work.dir, "second turn\n@echo", { sessionKey }),
+    );
     expect(second.resumed).toBe(true);
     expect(second.text).toBe("PROMPT:second turn\n@echo");
-    expect(table.get("task-1:coder")?.turns).toBe(2);
+    expect(sharedTable.get(sessionKey)?.turns).toBe(2);
   });
 
-  it("resumes through session/load after the driver is closed", async () => {
-    const table = new MemorySessionTable();
-    const events: HarnessEvent[] = [];
-    const first = makeDriver(undefined, { sessions: table });
-    await first.runTurn(turn(work.dir, "remember the word cobalt\n@echo"));
-    const sessionId = table.get("task-1:coder")?.sessionId;
+  it("resumes through session/load after the driver is closed", async (test) => {
+    const sessionKey = newKey();
+    const first = makeDriver(test, undefined, { sessions: sharedTable });
+    await first.runTurn(
+      turn(work.dir, "remember the word cobalt\n@echo", { sessionKey }),
+    );
+    const sessionId = sharedTable.get(sessionKey)?.sessionId;
     await first.close();
 
-    const second = makeDriver(undefined, {
-      sessions: table,
-      onEvent: (e) => events.push(e),
-    });
-    const result = await second.runTurn(
+    const result = await shared.runTurn(
       turn(work.dir, "what was the word?\n@history", {
+        sessionKey,
         replayContext: "should not be used",
       }),
     );
@@ -114,13 +85,13 @@ describe("AcpAgentDriver sessions", () => {
     ]);
     // History replayed by session/load is not part of the turn's text.
     expect(result.text).not.toContain("replayed answer");
-    expect(table.get("task-1:coder")).toMatchObject({ sessionId, turns: 2 });
+    expect(sharedTable.get(sessionKey)).toMatchObject({ sessionId, turns: 2 });
     expect(events).toContainEqual(
       expect.objectContaining({ type: "session", action: "load", sessionId }),
     );
   });
 
-  it("falls back to a new session with replayContext when the agent cannot load", async () => {
+  it("falls back to a new session with replayContext when the agent cannot load", async (test) => {
     const table = new MemorySessionTable();
     const noLoad = mockAdapter(
       state.dir,
@@ -132,12 +103,12 @@ describe("AcpAgentDriver sessions", () => {
       },
       { MOCK_LOAD: "0" },
     );
-    const first = makeDriver(noLoad, { sessions: table });
+    const first = makeDriver(test, noLoad, { sessions: table });
     await first.runTurn(turn(work.dir, "turn one\n@echo"));
     const oldId = table.get("task-1:coder")?.sessionId;
     await first.close();
 
-    const second = makeDriver(noLoad, { sessions: table });
+    const second = makeDriver(test, noLoad, { sessions: table });
     const result = await second.runTurn(
       turn(work.dir, "turn two\n@echo", { replayContext: "turn one happened" }),
     );
@@ -149,21 +120,19 @@ describe("AcpAgentDriver sessions", () => {
   });
 
   it("falls back to a new session when the recorded session cannot be loaded", async () => {
-    const table = new MemorySessionTable();
-    table.put({
-      sessionKey: "task-1:coder",
+    const sessionKey = newKey();
+    sharedTable.put({
+      sessionKey,
       adapter: "mock",
       sessionId: "gone",
       cwd: work.dir,
       turns: 3,
     });
-    const events: HarnessEvent[] = [];
-    const driver = makeDriver(undefined, {
-      sessions: table,
-      onEvent: (e) => events.push(e),
-    });
-    const result = await driver.runTurn(
-      turn(work.dir, "hello\n@echo", { replayContext: "three turns so far" }),
+    const result = await shared.runTurn(
+      turn(work.dir, "hello\n@echo", {
+        sessionKey,
+        replayContext: "three turns so far",
+      }),
     );
     expect(result.resumed).toBe(false);
     expect(result.text).toContain("three turns so far");
@@ -173,21 +142,23 @@ describe("AcpAgentDriver sessions", () => {
   });
 
   it("keeps one agent process per adapter and workspace", async () => {
-    const driver = makeDriver();
-    const a = await driver.runTurn(turn(work.dir, "@pid", { sessionKey: "a" }));
-    const b = await driver.runTurn(turn(work.dir, "@pid", { sessionKey: "b" }));
+    const a = await shared.runTurn(
+      turn(work.dir, "@pid", { sessionKey: newKey() }),
+    );
+    const b = await shared.runTurn(
+      turn(work.dir, "@pid", { sessionKey: newKey() }),
+    );
     expect(a.text).toBe(b.text);
     expect(a.resumed).toBe(false);
     expect(b.resumed).toBe(false);
   });
 });
 
-describe("AcpAgentDriver permissions", () => {
+describe("AcpAgentDriver permissions", BESIDE, () => {
   it("answers permission requests from the policy and records them", async () => {
-    const events: HarnessEvent[] = [];
-    const driver = makeDriver(undefined, { onEvent: (e) => events.push(e) });
-    const allowed = await driver.runTurn(
-      turn(work.dir, "@tool execute npm test"),
+    const sessionKey = newKey();
+    const allowed = await shared.runTurn(
+      turn(work.dir, "@tool execute npm test", { sessionKey }),
     );
     expect(allowed.text).toBe("ALLOWED");
     expect(allowed.toolCalls).toEqual([
@@ -199,8 +170,8 @@ describe("AcpAgentDriver permissions", () => {
       }),
     ]);
 
-    const pushed = await driver.runTurn(
-      turn(work.dir, "@tool execute git push origin main"),
+    const pushed = await shared.runTurn(
+      turn(work.dir, "@tool execute git push origin main", { sessionKey }),
     );
     expect(pushed.text).toBe("DENIED(no)");
     expect(pushed.toolCalls[0]).toMatchObject({
@@ -209,30 +180,32 @@ describe("AcpAgentDriver permissions", () => {
       permission: "denied",
     });
 
-    const outside = await driver.runTurn(
-      turn(work.dir, "@tool edit /etc/hosts"),
+    const outside = await shared.runTurn(
+      turn(work.dir, "@tool edit /etc/hosts", { sessionKey }),
     );
     expect(outside.toolCalls[0]).toMatchObject({
       kind: "edit",
       permission: "denied",
     });
 
-    const inside = await driver.runTurn(
-      turn(work.dir, "@tool edit src/index.ts"),
+    const inside = await shared.runTurn(
+      turn(work.dir, "@tool edit src/index.ts", { sessionKey }),
     );
     expect(inside.toolCalls[0]).toMatchObject({
       kind: "edit",
       permission: "allowed",
     });
 
-    const permissionEvents = events.filter((e) => e.type === "permission");
+    const permissionEvents = events.filter(
+      (e) => e.type === "permission" && e.sessionKey === sessionKey,
+    );
     expect(
       permissionEvents.map((e) => (e.type === "permission" ? e.decision : "")),
     ).toEqual(["allowed", "denied", "denied", "allowed"]);
   });
 
-  it("uses a custom policy", async () => {
-    const driver = makeDriver(undefined, {
+  it("uses a custom policy", async (test) => {
+    const driver = makeDriver(test, undefined, {
       policy: {
         default: "deny",
         rules: [
@@ -252,10 +225,11 @@ describe("AcpAgentDriver permissions", () => {
   });
 });
 
-describe("AcpAgentDriver environment", () => {
+describe("AcpAgentDriver environment", BESIDE, () => {
   it("strips billing keys and nested-session markers, keeps routing, marks the agent session", async () => {
-    const driver = makeDriver();
-    const result = await driver.runTurn(turn(work.dir, "@env"));
+    const result = await shared.runTurn(
+      turn(work.dir, "@env", { sessionKey: newKey() }),
+    );
     const names = envNamesSchema.parse(JSON.parse(result.text));
     expect(names).not.toContain("ANTHROPIC_API_KEY");
     expect(names).not.toContain("ANTHROPIC_AUTH_TOKEN");
@@ -269,8 +243,8 @@ describe("AcpAgentDriver environment", () => {
     expect(names).toContain("OFS_AGENT_SESSION");
   });
 
-  it("keeps billing keys and the gateway route when the adapter opts out of stripping", async () => {
-    const driver = makeDriver(mockAdapter(state.dir, { stripEnv: [] }));
+  it("keeps billing keys and the gateway route when the adapter opts out of stripping", async (test) => {
+    const driver = makeDriver(test, mockAdapter(state.dir, { stripEnv: [] }));
     const names = envNamesSchema.parse(
       JSON.parse((await driver.runTurn(turn(work.dir, "@env"))).text),
     );
@@ -283,12 +257,11 @@ describe("AcpAgentDriver environment", () => {
   });
 });
 
-describe("AcpAgentDriver session settings", () => {
+describe("AcpAgentDriver session settings", BESIDE, () => {
   it("selects mode, model and reasoning level through config options", async () => {
-    const driver = makeDriver();
     const w = worker({}, { model: "mock-large", reasoningLevel: "HIGH" });
-    const result = await driver.runTurn(
-      turn(work.dir, "@config", { worker: w }),
+    const result = await shared.runTurn(
+      turn(work.dir, "@config", { sessionKey: newKey(), worker: w }),
     );
     expect(JSON.parse(result.text)).toEqual({
       mode: "ask",
@@ -301,10 +274,10 @@ describe("AcpAgentDriver session settings", () => {
   });
 
   it("fails clearly on a model the agent does not offer", async () => {
-    const driver = makeDriver();
     const error = await rejection(
-      driver.runTurn(
+      shared.runTurn(
         turn(work.dir, "@config", {
+          sessionKey: newKey(),
           worker: worker({}, { model: "mock-huge" }),
         }),
       ),
@@ -313,12 +286,12 @@ describe("AcpAgentDriver session settings", () => {
     expect(error.message).toContain("mock-small, mock-large");
   });
 
-  it("sends the system prompt through _meta for meta adapters, with MCP servers", async () => {
+  it("sends the system prompt through _meta for meta adapters, with MCP servers", async (test) => {
     const adapter = mockAdapter(state.dir, {
       systemPrompt: "meta",
       sessionMeta: { claudeCode: { options: { settingSources: [] } } },
     });
-    const driver = makeDriver(adapter);
+    const driver = makeDriver(test, adapter);
     const w = worker({
       mcpServers: {
         docs: { url: "https://mcp.example.invalid/mcp" },
@@ -342,9 +315,9 @@ describe("AcpAgentDriver session settings", () => {
   });
 
   it("reports usage per turn", async () => {
-    const driver = makeDriver();
-    const one = await driver.runTurn(turn(work.dir, "@echo"));
-    const two = await driver.runTurn(turn(work.dir, "@echo"));
+    const sessionKey = newKey();
+    const one = await shared.runTurn(turn(work.dir, "@echo", { sessionKey }));
+    const two = await shared.runTurn(turn(work.dir, "@echo", { sessionKey }));
     expect(one.usage).toEqual({
       inputTokens: 10,
       outputTokens: 5,
@@ -356,23 +329,15 @@ describe("AcpAgentDriver session settings", () => {
   });
 
   it("estimates a turn whose model has a price, and leaves one whose model has none", async () => {
-    const driver = makeDriver(undefined, {
-      prices: {
-        models: {
-          "gpt-5.6-luna": { input: 0.2, cachedInput: 0.02, output: 1.2 },
-        },
-        // The mock reports its own name for the model, as Claude Code does (docs/harness.md).
-        aliases: { mock: { "mock-large": "gpt-5.6-luna" } },
-      },
-    });
     const tokens = {
       inputTokens: 1900,
       outputTokens: 20,
       cachedReadTokens: 800,
       cachedWriteTokens: 100,
     };
-    const priced = await driver.runTurn(
+    const priced = await shared.runTurn(
       turn(work.dir, "@tokens-only", {
+        sessionKey: newKey(),
         worker: worker({}, { model: "mock-large" }),
       }),
     );
@@ -390,9 +355,9 @@ describe("AcpAgentDriver session settings", () => {
       },
     });
     // The same tokens on a model no price names: the split is kept, and nothing is estimated.
-    const unpriced = await driver.runTurn(
+    const unpriced = await shared.runTurn(
       turn(work.dir, "@tokens-only", {
-        sessionKey: "task-1:other",
+        sessionKey: newKey(),
         worker: worker({}, { model: "mock-small" }),
       }),
     );
@@ -400,15 +365,15 @@ describe("AcpAgentDriver session settings", () => {
   });
 });
 
-describe("AcpAgentDriver failures", () => {
-  it("kills an agent that ignores cancellation", async () => {
+describe("AcpAgentDriver failures", BESIDE, () => {
+  it("kills an agent that ignores cancellation", async (test) => {
     const table = new MemorySessionTable();
-    const driver = makeDriver(undefined, {
-      turnLimits: { stallMs: 300 },
-      cancelGraceMs: 200,
+    const driver = makeDriver(test, undefined, {
+      turnLimits: { stallMs: 50 },
+      cancelGraceMs: 50,
       sessions: table,
     });
-    // Only the hanging turn runs against the 0.3 s stall limit: the two that must answer would
+    // Only the hanging turn runs against the stall limit of 50 ms: the two that must answer would
     // race it, and the second starts a process first.
     const unhurried = { limits: { stallMs: 60_000 } };
     const pid = Number(
@@ -423,25 +388,32 @@ describe("AcpAgentDriver failures", () => {
     expect(next.resumed).toBe(true);
   });
 
-  it("cancels a turn on AbortSignal", async () => {
+  it("cancels a turn on AbortSignal", async ({ onTestFinished }) => {
     const controller = new AbortController();
-    const driver = makeDriver(undefined, {
-      onEvent: (event) => {
-        if (event.type === "text" && event.text === "ready") controller.abort();
-      },
-    });
+    const sessionKey = newKey();
+    const abortWhenReady = (event: HarnessEvent) => {
+      if (event.sessionKey !== sessionKey || event.type !== "text") return;
+      if (event.text === "ready") controller.abort();
+    };
+    listeners.add(abortWhenReady);
+    onTestFinished(() => void listeners.delete(abortWhenReady));
     const error = await rejection(
-      driver.runTurn(
-        turn(work.dir, "@sleep ready", { signal: controller.signal }),
+      shared.runTurn(
+        turn(work.dir, "@sleep ready", {
+          sessionKey,
+          signal: controller.signal,
+        }),
       ),
     );
     expect(error.code).toBe("cancelled");
     // The mock acknowledged cancellation and the same live session can take another turn.
-    expect((await driver.runTurn(turn(work.dir, "@echo"))).resumed).toBe(true);
+    expect(
+      (await shared.runTurn(turn(work.dir, "@echo", { sessionKey }))).resumed,
+    ).toBe(true);
   });
 
-  it("reports an agent crash", async () => {
-    const driver = makeDriver();
+  it("reports an agent crash", async (test) => {
+    const driver = makeDriver(test);
     const error = await rejection(driver.runTurn(turn(work.dir, "@crash")));
     expect(error.code).toBe("agent-exited");
     expect(error.message).toContain("exit code 3");
@@ -449,8 +421,9 @@ describe("AcpAgentDriver failures", () => {
     expect(next.text).toContain("PROMPT:");
   });
 
-  it("reports a capability mismatch at session start", async () => {
+  it("reports a capability mismatch at session start", async (test) => {
     const driver = makeDriver(
+      test,
       mockAdapter(state.dir, {}, { MOCK_HTTP_MCP: "0" }),
     );
     const error = await rejection(driver.runTurn(turn(work.dir, "@echo")));
@@ -458,22 +431,24 @@ describe("AcpAgentDriver failures", () => {
     expect(error.message).toContain("mcpCapabilities.http");
   });
 
-  it("reports a missing sign-in from session/new and from the turn text", async () => {
+  it("reports a missing sign-in from session/new and from the turn text", async (test) => {
     const required = makeDriver(
+      test,
       mockAdapter(state.dir, {}, { MOCK_AUTH: "required" }),
     );
     const error = await rejection(required.runTurn(turn(work.dir, "@echo")));
     expect(error.code).toBe("auth-required");
     expect(error.message).toContain("Sign in to that agent yourself");
 
-    const text = makeDriver();
-    expect((await rejection(text.runTurn(turn(work.dir, "@auth")))).code).toBe(
-      "auth-required",
+    const text = shared.runTurn(
+      turn(work.dir, "@auth", { sessionKey: newKey() }),
     );
+    expect((await rejection(text)).code).toBe("auth-required");
   });
 
-  it("reports an adapter that cannot be started", async () => {
+  it("reports an adapter that cannot be started", async (test) => {
     const driver = makeDriver(
+      test,
       mockAdapter(state.dir, { command: "ofs-no-such-agent-binary", args: [] }),
     );
     const error = await rejection(driver.runTurn(turn(work.dir, "@echo")));
@@ -481,17 +456,19 @@ describe("AcpAgentDriver failures", () => {
   });
 
   it("reports an unknown harness type", async () => {
-    const driver = makeDriver();
     const error = await rejection(
-      driver.runTurn(
-        turn(work.dir, "@echo", { worker: worker({}, { type: "nope" }) }),
+      shared.runTurn(
+        turn(work.dir, "@echo", {
+          sessionKey: newKey(),
+          worker: worker({}, { type: "nope" }),
+        }),
       ),
     );
     expect(error.code).toBe("capability-mismatch");
   });
 
-  it("stops every agent process on close", async () => {
-    const driver = makeDriver();
+  it("stops every agent process on close", async (test) => {
+    const driver = makeDriver(test);
     const pid = Number((await driver.runTurn(turn(work.dir, "@pid"))).text);
     expect(alive(pid)).toBe(true);
     await driver.close();
