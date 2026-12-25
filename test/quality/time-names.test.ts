@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { git } from "../helpers/delivery.js";
-import { fakeGh, type GhReply } from "../helpers/fake-gh.js";
+import type { GhReply } from "../helpers/fake-gh.js";
+import { shellGh } from "../helpers/fake-gh-shell.js";
 import { useTemp } from "../runtime/helpers.js";
 
 const temp = useTemp();
@@ -52,7 +53,7 @@ function run(suite: string, root: string, instead: readonly GhReply[] = []) {
   const text = JSON.stringify({ testResults });
   writeFileSync(report, text);
   const listed = RUNS.map((of) => `${JSON.stringify(of)}\n`).join("");
-  const gh = fakeGh(dir, [
+  const gh = shellGh(dir, [
     ...instead,
     { match: ["api", "--paginate"], stdout: "" },
     { match: ["api"], stdout: listed },

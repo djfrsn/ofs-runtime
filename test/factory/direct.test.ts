@@ -10,12 +10,12 @@ import { join } from "node:path";
 import { describe, expect } from "vitest";
 import { REASON_LIMIT, RULES } from "../../factory/land/direct.mjs";
 import { BESIDE } from "../helpers/beside.js";
-import { fakeGh } from "../helpers/fake-gh.js";
+import { shellGh } from "../helpers/fake-gh-shell.js";
 import { CHECK, git, it, type Landing, refuseUpdates } from "./direct-repos.js";
 import { PR_URL, QUEUE_SCRIPT } from "./queue-forge.js";
 
 /** A `PATH` without `gh`, as a machine with git alone has it. */
-const noGh = (at: Landing) => fakeGh(at.dir, [], { found: false }).env;
+const noGh = (at: Landing) => shellGh(at.dir, [], { found: false }).env;
 
 describe("a direct landing with git alone", BESIDE, () => {
   it("puts the branch on the base as one squash commit, with no gh on the PATH", async ({
@@ -321,7 +321,7 @@ describe("a direct landing with a pull request", BESIDE, () => {
   it("names the commit as the forge's squash would and closes the pull request with it", async ({
     at,
   }) => {
-    const gh = fakeGh(at.dir, [
+    const gh = shellGh(at.dir, [
       view("OPEN"),
       { match: ["pr", "close", PR_URL] },
     ]);
@@ -361,7 +361,7 @@ describe("a direct landing with a pull request", BESIDE, () => {
     at,
   }) => {
     const before = at.tip();
-    const gh = fakeGh(at.dir, [
+    const gh = shellGh(at.dir, [
       { match: ["pr", "view", PR_URL], exitCode: 1, stderr: "HTTP 502" },
     ]);
     const a = at.task("task-a", { "a.txt": "a\n" });
@@ -377,7 +377,7 @@ describe("a direct landing with a pull request", BESIDE, () => {
   it("still says merged when the forge does not close the pull request", async ({
     at,
   }) => {
-    const gh = fakeGh(at.dir, [
+    const gh = shellGh(at.dir, [
       view("OPEN"),
       { match: ["pr", "close", PR_URL], exitCode: 1, stderr: "HTTP 502" },
     ]);
@@ -395,7 +395,7 @@ describe("a direct landing with a pull request", BESIDE, () => {
     const before = at.tip();
     const a = at.task("task-a", { "a.txt": "a\n" });
     const merged = await at.run(a, {
-      ...fakeGh(at.dir, [view("MERGED")]).env,
+      ...shellGh(at.dir, [view("MERGED")]).env,
       PULL_REQUEST: PR_URL,
     });
     expect(merged.outputs).toEqual({
@@ -403,7 +403,7 @@ describe("a direct landing with a pull request", BESIDE, () => {
       commit: "d".repeat(40),
     });
     const closed = await at.run(a, {
-      ...fakeGh(at.dir, [view("CLOSED")]).env,
+      ...shellGh(at.dir, [view("CLOSED")]).env,
       PULL_REQUEST: PR_URL,
     });
     expect(closed.code).toBe(1);

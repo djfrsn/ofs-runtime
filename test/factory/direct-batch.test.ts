@@ -9,8 +9,8 @@ import { dirname, join } from "node:path";
 import { describe, expect } from "vitest";
 import { batchFailed } from "../../factory/land/direct.mjs";
 import { BESIDE } from "../helpers/beside.js";
-import { fakeGh } from "../helpers/fake-gh.js";
 import { refOf } from "../helpers/repo-again.js";
+import { shellGh } from "../helpers/fake-gh-shell.js";
 import {
   AB,
   ABC,
@@ -96,7 +96,7 @@ describe("several changes that wait for the slot", BESIDE, () => {
         mergeCommit: null,
       }),
     });
-    const gh = fakeGh(t.dir, [
+    const gh = shellGh(t.dir, [
       pull("a", 1),
       pull("b", 2),
       { match: ["pr", "close"] },
@@ -315,7 +315,7 @@ describe("what a landing says at its end", BESIDE, () => {
     const a = t.at.task("t-a", { "a.txt": "a\n" });
     const url = "https://forge.test/o/r/pull/1";
     const pull = { number: 1, title: "A", body: "", state: "OPEN" };
-    const gh = fakeGh(t.dir, [
+    const gh = shellGh(t.dir, [
       { match: ["pr", "view"], stdout: JSON.stringify(pull) },
       { match: ["pr", "close"] },
     ]);
