@@ -76,8 +76,38 @@ async function headOf(path: string): Promise<string> {
   );
 }
 
-/** What `commitAll` came to: `staged` holds the paths of the commit it made, if it made one. */
-type CommitTry = GitResult & { staged?: string[] };
+/** What a commit changes against the one before it: its paths and its lines. */
+interface Staged {
+  paths: string[];
+  /** Lines added and removed, a binary file counting none. */
+  added: number;
+  removed: number;
+}
+
+/** What `commitAll` came to: `staged` says what is in the commit it made, if it made one. */
+type CommitTry = GitResult & { staged?: Staged };
+
+/**
+ * What is staged in the worktree at `path`, from one command: `git diff --numstat -z` gives
+ * `added, removed, path` for each file, and for a renamed one its two names after an empty path.
+ */
+async function stagedIn(path: string): Promise<Staged> {
+  const args = ["--cached", "--numstat", "-z", "-M"];
+  const plain = ["--no-ext-diff", "--no-textconv"];
+  const fields = (await gitOk(path, ["diff", ...args, ...plain])).split("\0");
+  const staged: Staged = { paths: [], added: 0, removed: 0 };
+  for (let at = 0; at < fields.length; at += 1) {
+    const row = /^(\d+|-)\t(\d+|-)\t([^]*)$/.exec(fields[at] ?? "");
+    if (row === null) continue;
+    const renamed = row[3] === "";
+    if (renamed) at += 2;
+    staged.paths.push((renamed ? fields[at] : row[3]) ?? "");
+    // A binary file has `-` for both.
+    staged.added += Number(row[1]) || 0;
+    staged.removed += Number(row[2]) || 0;
+  }
+  return staged;
+}
 
 const NOTHING_TO_COMMIT: CommitTry = { code: 0, stdout: "", stderr: "" };
 
@@ -97,10 +127,8 @@ async function commitAll(path: string, message: string): Promise<CommitTry> {
   if (status.trim() === "" && !merging) return NOTHING_TO_COMMIT;
   const added = await git(path, ["add", "-A"], undefined, UNTRANSLATED);
   if (added.code !== 0) return added;
-  const staged = (await gitOk(path, ["diff", "--cached", "--name-only", "-z"]))
-    .split("\0")
-    .filter((p) => p !== "");
-  if (staged.length === 0 && (!merging || (await mergeConcluded(path))))
+  const staged = await stagedIn(path);
+  if (staged.paths.length === 0 && (!merging || (await mergeConcluded(path))))
     return NOTHING_TO_COMMIT;
   const identity: string[] = [];
   if (!(await hasIdentity(path)))
@@ -365,8 +393,10 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
         repository: entry.repo,
         dir: entry.dir,
         commit,
-        paths: staged.slice(0, MAX_PATHS),
-        pathCount: staged.length,
+        paths: staged.paths.slice(0, MAX_PATHS),
+        pathCount: staged.paths.length,
+        added: staged.added,
+        removed: staged.removed,
       });
     }
     return out;

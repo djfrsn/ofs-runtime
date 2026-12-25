@@ -32,9 +32,10 @@ const SHA = /^[0-9a-f]{40,64}$/;
 async function gitLine(
   cwd: string,
   args: string[],
+  env?: Readonly<Record<string, string>>,
 ): Promise<{ ok: boolean; line: string }> {
   const { git } = await import("../registry/git.js");
-  const result = await git(cwd, args, 15_000);
+  const result = await git(cwd, args, 15_000, env);
   const line = result.stdout.trim().split("\n").at(-1) ?? "";
   return { ok: result.code === 0, line: line.trim() };
 }
@@ -52,23 +53,24 @@ async function gitLine(
  * task, a parent's history before the task merged the target, a target older than the base) is
  * the recorded base. No merge base at all, and a task that never synced, give the recorded base.
  * Both inputs come from the task's log; the head is the worktree's unless a commit is named.
+ * `env` is set for git on top of its usual environment.
  */
 export async function ownChangeBase(
   cwd: string,
   recorded: string,
   synced: string | undefined,
   head = "HEAD",
+  env?: Readonly<Record<string, string>>,
 ): Promise<string> {
   if (synced === undefined || synced === recorded) return recorded;
-  const parted = await gitLine(cwd, ["merge-base", synced, head]);
+  const parted = await gitLine(cwd, ["merge-base", synced, head], env);
   if (!parted.ok || !SHA.test(parted.line) || parted.line === recorded)
     return recorded;
-  const older = await gitLine(cwd, [
-    "merge-base",
-    "--is-ancestor",
-    parted.line,
-    recorded,
-  ]);
+  const older = await gitLine(
+    cwd,
+    ["merge-base", "--is-ancestor", parted.line, recorded],
+    env,
+  );
   return older.ok ? recorded : parted.line;
 }
 

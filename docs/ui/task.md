@@ -292,7 +292,6 @@ made up for it:
 - **More of a step-in than its record says.** The commits of a push as such, with their titles, how the checks
   of a rerun ended, where a merge went, what a setting was before and after, and who a delegate acted
   for when it recorded a take or a note: the log has the words that were left, and none of these.
-- **Commits and changed lines.** The task's answer has neither.
 
 Owed to the design, and not built yet:
 
@@ -540,9 +539,95 @@ What it shows comes from one of two places, and it says which under the rows:
   commit that took in the target branch lists that branch's files with its own, a commit of more
   than 50 files lists 50 ("53+ files"), and no lines are said.
 
-What the log does not hold is never made up: a commit has no subject here, and the lines of a change
-are said to be missing under the rows. Drawn switched off with "Not built yet": the mark before a file, which will
-open its lines.
+What the log does not hold is never made up: where a row has no lines, that is said under the rows.
+Drawn switched off with "Not built yet": the mark before a file, which will open its lines.
+
+The answers of the server have more than the page draws yet: a title and a size for each commit,
+the lines of a file, and [the steps ahead](#the-steps-ahead).
+
+### A commit's title and size
+
+`GET /api/task/<id>/commits` gives each commit a `title` and a `size`.
+
+- **The title** is the first statement of the `summary` the stage ended that visit with, cut by the
+  rule that makes a task's name of its request. A commit has its subject as its title when its
+  visit gave no summary, or was committed before the stage ended, because its agent asked for a
+  gate.
+- **The size** is the lines the commit added and removed, a binary file counting none. The runtime
+  records it, and the subject, with the commit. For a commit from before it did, the size is `null`:
+  not known. Nothing is worked out afterwards, and such a commit without a summary has no title.
+
+### The lines of a changed file
+
+`GET /api/task/<id>/file-change?repository=<name>&path=<path>` answers what the task changed in one
+file. Its `state` says what the answer holds:
+
+- **`lines`**: the places that changed, each with the three lines around it, the name of the
+  function it is in where git gives one (`in`), and its lines: `added`, `removed` or `same`, with the
+  number before and after the change. A file that was only renamed has no place. At most 400 lines are
+  in one answer. `rest` then says how many `lines` and `places` come after them, and the value of `from`
+  to ask for them with (`&from=400`); a place that goes on from the part before is marked `continues`. Of a
+  line over 2,000 characters the first 2,000 are sent, and `more` counts the others.
+- **`binary`**: its size in `bytes`, `before` and `after`, `null` where it was not there. No text.
+- **`too-large`**: the change is over the limit of one read, 16 MB of text or 15 seconds. It has its counts and
+  no lines.
+- **`gone`**: the lines cannot be read, and `why` says so in a sentence, as when the task's commits
+  are not on this machine any more, or when listing all the files the task changed is itself over
+  that limit. It is an answer (200) and no error.
+
+But for `gone`, the answer says what became of the file (`change`: `changed`, `added`, `removed` or
+`renamed`, with the old name in `from`), the lines `added` and `removed` in the whole change, and the two
+commits it is between, `base` and `head`. They are the ones the page's counts are of:
+
+- `head` is the commit the forge was last read for, when the page has its counts from the pull request;
+  when the task did not push that commit, the last one it pushed. Otherwise it is the newest commit of the task.
+- `base` is the commit the task began from, or, once the runtime synced the branch with its
+  target (`deliver.synced`), the newest commit of that target the branch holds. That is how the forge and a review measure the change.
+
+The commits are looked for in the task's worktree, and then in the checkout this machine has for
+the repository.
+
+The read runs nothing a repository brings. git compares two commits, never the files on the disk, with no external
+diff program and no text conversion, and may fetch nothing. The repository and the path of a request are only
+compared with the names in the task's log and in git's list of the files that changed. Any other
+name is a 404 that says only that the task changed no such file.
+
+## The steps ahead
+
+`GET /api/task/<id>/steps-ahead` answers the stages a task goes through from where it is when
+nothing goes wrong, in order: `at`, the stage it is in or has just left; `steps`, each with its
+`stage` and the stages it is nested in (`within`); and `ends`, how the list ends. They are read from the
+copy of the blueprint the task runs under, so a change to the factory's files does not change them.
+
+"Nothing goes wrong" is read from a blueprint so. After each stage its edges are taken as the
+runtime takes them: the first whose condition holds, else the one without a condition. What a condition reads
+
+- is **known** when the log holds it and the stage it is of does not run again before the choice;
+- is known **for a task that goes well** when the runtime itself gives the value its meaning: a review
+  approves (`verdict` is `approved`), a delivery has something to deliver, and a gate does not get an answer that
+  its stage declares as one that cancels or sends back (`cancel`, `rework`);
+- is **not known** otherwise.
+
+When more than one way is left, the ways of something going wrong are put aside:
+
+- an edge the blueprint marks as taken because the target branch moved (`targetMoved`);
+- a way back to a stage the task came through;
+- a detour, from which every way on comes back to the same choice.
+
+When one way is left, it is the next step. Otherwise the list ends there. So a stage that is reached
+only after a failure, a blocked task or a rework is not in the list, unless the task is on its way to it
+already. There is one exception to the way back: after a stage that is itself off the usual way, such as a repair, going back may
+be the good end, so the choice is left open.
+
+`ends.kind` is one of:
+
+- `end`: the last step is the last of the task.
+- `choice`: the blueprint does not settle where the task goes after the stage `after` (left out before
+  the first stage), and `between` names the ways. An edge list without conditions, which a worker
+  chooses from, ends the list so, and so does a way that goes round.
+- `person`: the task is at the limit of a stage's visits, and a person decides.
+- `ended`: the task has ended, and `steps` is empty.
+- `unread`: the runtime holds no blueprint of the task that this version can read.
 
 ## A file in the editor
 

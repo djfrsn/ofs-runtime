@@ -144,3 +144,15 @@ export function checkoutFor(
   }
   return plain ?? forged;
 }
+
+/** The checkout this machine maps for a repository the log names, when it maps one. */
+export function mappedCheckout(
+  checkouts: Record<string, string>,
+  repo: { readonly repository: string },
+): string | undefined {
+  const key = parseCheckoutKey(repo.repository);
+  if (key === undefined) return undefined;
+  const ref: RepoRef = { owner: key.owner, name: key.name };
+  if (key.forge !== undefined) ref.codeForge = key.forge;
+  return checkoutFor(checkouts, ref);
+}

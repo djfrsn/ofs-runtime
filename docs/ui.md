@@ -460,7 +460,9 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   `git merge-base` that says whether a proposal's commit is in the repository's current branch,
   and, for the page of one proposal (`GET /api/improve/proposal/<id>/detail`), the `git diff` of
   its base and its commit, run plain (no external diff program, no text conversion, no colour)
-  and cut at 2,000 lines. The older answer about a proposal still runs none and shows the command. A proposal record holds paths of this
+  and cut at 2,000 lines. For [the lines a task changed in a file](ui/task.md#the-lines-of-a-changed-file)
+  it runs `git diff-tree` between two commits of the task's log, as plainly, with fetching switched
+  off and a limit in time and size. The older answer about a proposal still runs none and shows the command. A proposal record holds paths of this
   machine (the repository, the worktree, the patch file, the commands of its benchmark); the
   answers hold none of them: the repository and the patch file go by their names, the commands
   name the proposal alone (`ofs improve diff`, `ofs improve compare`), and the folder of the

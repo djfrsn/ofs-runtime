@@ -72,7 +72,7 @@ export function sameWorkSince(
 }
 
 /** What the conditions of an edge list read of a task. */
-interface EdgeFacts {
+export interface EdgeFacts {
   outputs: StageOutputs;
   gates: GateChoices;
   /** The earlier visit since which the work has not changed (`sameWorkSince`). */
@@ -130,10 +130,26 @@ function read(condition: EdgeCondition, from: string, facts: EdgeFacts): Seen {
 }
 
 /** Whether the value the stage holds satisfies the condition (strict, no conversion). */
-function holds(condition: EdgeCondition, value: Json | undefined): boolean {
+export function holds(
+  condition: EdgeCondition,
+  value: Json | undefined,
+): boolean {
   if (value === undefined) return false;
   if (condition.in !== undefined) return condition.in.includes(value);
   return condition.equals === value;
+}
+
+/** Whether the condition of an edge that leaves `from` holds by the facts, unchanged work included. */
+export function conditionHolds(
+  condition: EdgeCondition,
+  from: string,
+  facts: EdgeFacts,
+): boolean {
+  if (!holds(condition, read(condition, from, facts).value)) return false;
+  return (
+    !condition.workUnchanged ||
+    facts.sameWork(from, condition.output) !== undefined
+  );
 }
 
 /** The condition as the event holds it: a long value by digest and length. */

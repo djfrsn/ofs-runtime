@@ -1,10 +1,14 @@
 /**
  * The commits the runtime made for a task, as its own log has them: `GET /api/task/<id>/commits`.
- * A commit is its id, the stage and the visit it was made in, and the files it changed. What the
- * log does not hold is not said: it has no subject of a commit and no count of lines. A commit has
- * an address on its forge once the log holds a later push of its repository to github.com.
+ * A commit is its id, the stage and the visit it was made in, the files it changed, its size and
+ * a title. The runtime's own messages are all alike, so the title is made of the summary the stage
+ * ended that visit with, by the rule that names a task. What the log does not hold is not said: a
+ * commit from before its size was recorded has none. A commit has an address on its forge once
+ * the log holds a later push of its repository to github.com.
  */
-import type { OfsEvent } from "../../../exec/events.js";
+import { derivedName } from "../../../exec/derived-name.js";
+import type { EventOf, OfsEvent } from "../../../exec/events.js";
+import { fieldsOf, finiteOf, textOf } from "../../../numbers/payload.js";
 import type {
   CommitView,
   TaskCommitsResponse,
@@ -52,19 +56,54 @@ function addressOf(repository: string, commit: string): string | undefined {
   return `https://github.com/${name}/commit/${commit}`;
 }
 
+/** The event types `taskCommits` reads. */
+const EVENT_TYPES = [
+  "stage.started",
+  "output.accepted",
+  "workspace.committed",
+  "deliver.pushed",
+] as const;
+
+/** A commit with its size and its title; `summary` is what its visit was accepted with. */
+function titled(
+  event: EventOf<"workspace.committed">,
+  commit: CommitView,
+  summary: string | undefined,
+): TaskCommitView {
+  const { added, removed, subject } = fieldsOf(event.payload);
+  const size = { added: finiteOf(added), removed: finiteOf(removed) };
+  const view: TaskCommitView = {
+    ...commit,
+    size:
+      size.added === undefined || size.removed === undefined
+        ? null
+        : { added: size.added, removed: size.removed },
+  };
+  const title = derivedName(summary ?? "") ?? textOf(subject);
+  if (title !== undefined) view.title = title;
+  return view;
+}
+
 /**
  * The task's commits, each with its address where the log holds a push of its repository after it:
  * a push takes the branch with every commit made before it, and one made since is not there yet.
  */
-function pushedCommits(events: readonly OfsEvent[]): TaskCommitView[] {
+function taskCommits(events: readonly OfsEvent[]): TaskCommitView[] {
   const out: TaskCommitView[] = [];
   let waiting: TaskCommitView[] = [];
+  // What the visit under way was accepted with. A commit made in the middle of a visit, when an
+  // agent asked for a gate, comes before that and has no summary.
+  let summary: string | undefined;
   for (const event of events) {
+    if (event.type === "stage.started") summary = undefined;
+    if (event.type === "output.accepted")
+      summary = textOf(fieldsOf(event.payload.outputs)["summary"]);
     if (event.type === "workspace.committed") {
       const [commit] = commitsOf([event]);
       if (commit === undefined) continue;
-      out.push(commit);
-      waiting.push(commit);
+      const view = titled(event, commit, summary);
+      out.push(view);
+      waiting.push(view);
       continue;
     }
     if (event.type !== "deliver.pushed") continue;
@@ -89,12 +128,8 @@ export const routes: Route[] = [
     pattern: /^\/api\/task\/(?<task>[^/]+)\/commits$/,
     handle: ({ ctx, params }): TaskCommitsResponse => {
       const { store, task } = findTask(ctx, params["task"] ?? "");
-      // The log is read by type: a long task costs no more than its commits and its pushes.
-      const events = store.eventsOf(task.id, [
-        "workspace.committed",
-        "deliver.pushed",
-      ]);
-      return { commits: pushedCommits(events) };
+      // The log is read by type: a long task costs no more than these events.
+      return { commits: taskCommits(store.eventsOf(task.id, EVENT_TYPES)) };
     },
   },
 ];

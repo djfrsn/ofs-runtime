@@ -240,6 +240,16 @@ export interface CommitView {
 /** A commit of a task, with its address on its forge once the log says it was pushed there. */
 export interface TaskCommitView extends CommitView {
   url?: string;
+  /**
+   * One line that says what it is: the first statement of the summary its visit was accepted with,
+   * else the commit's subject. Absent where the log holds neither.
+   */
+  title?: string;
+  /**
+   * Lines added and removed against the commit before it, a binary file counting none. Null: not
+   * known, for a commit made before the log recorded it. The server always says one of the two.
+   */
+  size?: { added: number; removed: number } | null;
 }
 
 /** What `GET /api/task/<id>/commits` says: every commit the runtime made for the task, oldest first. */

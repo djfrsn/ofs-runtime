@@ -73,6 +73,9 @@ export interface WorkspaceCommit {
   commit: string;
   paths: string[];
   pathCount: number;
+  /** Lines added and removed against the commit before it, a binary file counting none. */
+  added: number;
+  removed: number;
 }
 
 /**

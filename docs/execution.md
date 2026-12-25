@@ -710,7 +710,8 @@ git worktree provider runs `git add -A` and commits in each worktree of the task
 that has changes, with the message `ofs: <stage> (task <id>)`, hooks off and no
 signing, as the checkout's git identity or, when it has none, as
 `ofs-runtime <ofs-runtime@localhost>` for that commit only. Each commit is a
-`workspace.committed` event; `stage.ended.headCommit` is then the new commit. A
+`workspace.committed` event, with its paths, its size in lines and its subject;
+`stage.ended.headCommit` is then the new commit. A
 worktree without changes gets no commit (an agent that committed its own work
 leaves nothing to commit). **Choice:** the commit is made before the step is
 stored; after a crash in between, the stage's checks run again and find nothing

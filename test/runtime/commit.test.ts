@@ -107,6 +107,9 @@ describe("the runtime commits the work of a stage", () => {
       dir: "one",
       paths: ["change.txt"],
       pathCount: 1,
+      added: 1,
+      removed: 0,
+      subject: `ofs: implement (task ${taskId})`,
     });
     const commit = z.string().parse(committed.payload["commit"]);
     expect(

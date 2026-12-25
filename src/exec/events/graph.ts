@@ -56,6 +56,14 @@ export interface GraphPayloadMap {
     /** Changed paths, at most 50; `pathCount` is the full number. */
     paths: string[];
     pathCount: number;
+    /**
+     * Lines added and removed against the commit before it, a binary file counting none. Absent
+     * in the log of a version that did not record them, as `subject` is.
+     */
+    added?: number;
+    removed?: number;
+    /** The first line of the commit's message. */
+    subject?: string;
   };
   /**
    * The runtime removes a lock file a killed git left. Appended by itself, right before the file

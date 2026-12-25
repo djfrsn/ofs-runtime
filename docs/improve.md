@@ -491,9 +491,12 @@ home works) and the environment that decides `$OFS_HOME`:
 - `improveReport(source, entry, env, { since?, task?, includeUnvalidated? })`: the report, with
   the open proposals per pattern;
 - `listProposals(entry, env)`: every proposal with its record and current state;
-- `proposalDiff(proposal, { plain? })` and `parseDiff(text, maxLines?)` in `src/improve/diff.ts`:
-  the diff `ofs improve diff` prints (the patch file, or `git diff` of the base and the commit),
-  and the same as files, hunks and numbered lines.
+- `proposalDiff(proposal, { plain? })` and `parseDiff(text, maxLines?, { skip?, only? })` in
+  `src/improve/diff.ts`: the diff `ofs improve diff` prints (the patch file, or `git diff` of the
+  base and the commit), and the same as files, hunks and numbered lines: at most `maxLines` of
+  them after the first `skip`, of the file `only` when one is named, with how much is left. The
+  control room reads [the lines a task changed in a file](ui/task.md#the-lines-of-a-changed-file)
+  with it too.
 
 Neither writes anything; an import-graph test (`test/improve/imports.test.ts`) checks they
 reach no write path.

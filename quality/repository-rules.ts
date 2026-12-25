@@ -45,6 +45,7 @@ export const REPOSITORY_RULES = {
   "test/ui/blueprint-layout.test.ts": "every factory here can be drawn",
   "test/ui/event-words.test.ts": "every kind in src/exec/events has words",
   "test/ui/imports.test.ts": "what the control room may import",
+  "test/ui/steps-walk.test.ts": "the steps ahead in every factory here",
 } satisfies Record<string, string>;
 
 /** Tests that look like one to `looksLikeARule` and are not, each with the reason. */

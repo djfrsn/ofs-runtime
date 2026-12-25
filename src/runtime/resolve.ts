@@ -15,7 +15,6 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { PreparedRepo } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { InterventionError, type Who } from "../exec/interventions.js";
 import {
@@ -27,9 +26,8 @@ import {
 } from "../exec/resolve-task.js";
 import type { Store } from "../exec/store.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
-import type { RepoRef } from "../model/types.js";
 import { git } from "../registry/git.js";
-import { checkoutFor, parseCheckoutKey } from "../registry/remote.js";
+import { mappedCheckout } from "../registry/remote.js";
 import { assertHuman, whoOf, type HumanActor } from "./human.js";
 import { locateTask, taskSummary, type TaskSummary } from "./records.js";
 import type { Runtime } from "./runtime.js";
@@ -69,18 +67,6 @@ function placesOf(
     );
     return dir === undefined ? [] : [{ repository: repo.repository, dir }];
   });
-}
-
-/** The checkout this machine maps for a repository the log names, when it maps one. */
-export function mappedCheckout(
-  checkouts: Record<string, string>,
-  repo: PreparedRepo,
-): string | undefined {
-  const key = parseCheckoutKey(repo.repository);
-  if (key === undefined) return undefined;
-  const ref: RepoRef = { owner: key.owner, name: key.name };
-  if (key.forge !== undefined) ref.codeForge = key.forge;
-  return checkoutFor(checkouts, ref);
 }
 
 /** The commit found, with the repository it was found in. */

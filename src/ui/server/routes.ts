@@ -42,6 +42,8 @@ import { routes as reviewPageRoutes } from "./api/review-page.js";
 import { routes as editorRoutes } from "./api/editor.js";
 import { routes as taskCheckpointRoutes } from "./api/task-checkpoints.js";
 import { routes as factoryCheckpointRoutes } from "./api/factory-checkpoints.js";
+import { routes as fileChangeRoutes } from "./api/file-change.js";
+import { routes as stepsAheadRoutes } from "./api/steps-ahead.js";
 
 interface RouteRequest {
   ctx: UiContext;
@@ -105,6 +107,8 @@ const ROUTES: readonly Route[] = [
   ...editorRoutes,
   ...taskCheckpointRoutes,
   ...factoryCheckpointRoutes,
+  ...fileChangeRoutes,
+  ...stepsAheadRoutes,
 ];
 
 export function matchRoute(

@@ -4258,16 +4258,17 @@ export class Executor {
     ctx: EventContext,
   ): Promise<NewEvent[]> {
     if (!this.workspaces.commit || this.defaults().commit === "off") return [];
+    const subject = `ofs: ${stage.name} (task ${rs.task.id})`;
     const commits = await this.workspaces.commit({
       paths: this.store.paths,
       repositories: this.factory.repositories,
       taskId: rs.task.id,
       request: rs.task.request,
       locks: rs.locks,
-      message: `ofs: ${stage.name} (task ${rs.task.id})`,
+      message: subject,
     });
     return commits.map((c) =>
-      newEvent("workspace.committed", { visit, ...c }, ctx),
+      newEvent("workspace.committed", { visit, ...c, subject }, ctx),
     );
   }
 

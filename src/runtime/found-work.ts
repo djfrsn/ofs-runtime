@@ -43,6 +43,7 @@ import { recordNearMatch, resolveFoundTask } from "../exec/resolve-task.js";
 import type { Store, TaskRecord } from "../exec/store.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
+import { mappedCheckout } from "../registry/remote.js";
 import {
   foundIn,
   hasCommits,
@@ -52,7 +53,6 @@ import {
   type Tested,
   type TipPlace,
 } from "./landed-work.js";
-import { mappedCheckout } from "./resolve.js";
 import type { Runtime } from "./runtime.js";
 import { filesOf, namedBase, type Target, targetIn } from "./target-branch.js";
 import { FETCH_ENV, FETCH_TIMEOUT_MS, TargetFetch } from "./target-fetch.js";

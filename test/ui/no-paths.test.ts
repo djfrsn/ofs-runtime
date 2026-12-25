@@ -11,6 +11,7 @@ import type { LabelWalkResponse } from "../../src/ui/server/api/label-walk-types
 import type {
   ImproveProposalResponse,
   ImproveResponse,
+  TaskCommitsResponse,
   TaskResponse,
 } from "../../src/ui/server/api-types.js";
 import type { TaskCourseResponse } from "../../src/ui/server/api/course-types.js";
@@ -273,10 +274,19 @@ describe("no answer names a folder of this machine", () => {
         `${at}/messages`,
         `${at}/blocked`,
         `${at}/commits`,
+        `${at}/steps-ahead`,
         `${at}/evidence`,
         `${at}/verify`,
         `${at}/editor`,
       );
+      // A file the task changed, or the sentence that its commits are not here.
+      const { answer } = await look<TaskCommitsResponse>(`${at}/commits`);
+      for (const { repository, paths } of answer.commits.slice(-1)) {
+        const query = new URLSearchParams({ repository, path: paths[0] ?? "" });
+        const change = `${at}/file-change?${query}`;
+        if ((await http(port, change)).status !== 404)
+          parts.push(...(await pathsIn(change)));
+      }
       const pulls = await pathsOfPulls(`${at}/pull-requests`);
       const course = await look<TaskCourseResponse>(`${at}/course`);
       const inVisits = await inEach(course.answer.visits, async ({ n }) => {

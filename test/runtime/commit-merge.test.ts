@@ -3,7 +3,7 @@
  * the target branch"): a conflict resolved to the branch's own side changes no path, and the merge
  * must still be committed, or the branch would not hold what it merged.
  */
-import { writeFileSync } from "node:fs";
+import { appendFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { factoryPaths } from "../../src/exec/home.js";
@@ -58,5 +58,40 @@ describe("the commit of a stage", () => {
     expect(gitIn(dir, "rev-parse", "HEAD^2")).toBe(side);
     // Nothing left to conclude: a second commit makes none.
     expect(await provider.commit({ ...ask, message: "again" })).toEqual([]);
+  });
+});
+
+describe("what is said of a commit", () => {
+  it("is its paths by their new names and its lines, a binary file counting none", async () => {
+    const repo = makeRepo(
+      join(temp("size"), "size"),
+      "git@github.com:acme-test/size.git",
+    );
+    const lines = Array.from({ length: 20 }, (_, i) => `line ${i}\n`).join("");
+    writeFileSync(join(repo, "old name.txt"), lines);
+    gitIn(repo, "add", ".");
+    gitIn(repo, "commit", "-q", "-m", "a file");
+    const home = temp("size-home");
+    const provider = new GitWorktreeWorkspaces({ checkoutFor: () => repo });
+    const ask = {
+      paths: factoryPaths(
+        { name: "size-factory", root: "/size-factory" },
+        { OFS_HOME: home },
+      ),
+      repositories: [{ owner: "acme-test", name: "size" }],
+      taskId: "t-size01",
+      request: "x",
+    };
+    const { cwd } = await provider.prepare(ask);
+    renameSync(join(cwd, "old name.txt"), join(cwd, "new é.txt"));
+    appendFileSync(join(cwd, "new é.txt"), "one more\n");
+    writeFileSync(join(cwd, "pixels.bin"), Buffer.alloc(64));
+    const [commit] = await provider.commit({ ...ask, message: "ofs: draw" });
+    expect(commit).toMatchObject({
+      paths: ["new é.txt", "pixels.bin"],
+      pathCount: 2,
+      added: 1,
+      removed: 0,
+    });
   });
 });

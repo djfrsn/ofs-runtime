@@ -3,6 +3,7 @@
  * stage, its visit and its files, oldest first, and nothing the log does not hold.
  */
 import { describe, expect, it } from "vitest";
+import { derivedName } from "../../src/exec/derived-name.js";
 import type { NewEvent } from "../../src/exec/events.js";
 import type { TaskCommitsResponse } from "../../src/ui/server/api-types.js";
 import { http } from "./helpers.js";
@@ -13,7 +14,13 @@ const pullHome = usePullHome();
 const committed = (
   commit: string,
   paths: string[],
-  other: { pathCount?: number; repository?: string } = {},
+  other: {
+    pathCount?: number;
+    repository?: string;
+    added?: number;
+    removed?: number;
+    subject?: string;
+  } = {},
 ): NewEvent => ({
   type: "workspace.committed",
   payload: {
@@ -25,6 +32,12 @@ const committed = (
     pathCount: paths.length,
     ...other,
   },
+});
+
+/** What the stage said of its visit. */
+const accepted = (summary: string): NewEvent => ({
+  type: "output.accepted",
+  payload: { visit: 1, attempt: 1, outputs: { summary } },
 });
 
 /** A push of the task's branch, to github.com unless `other` says else. */
@@ -71,6 +84,7 @@ describe("the commits of a task", () => {
         at: "2026-12-24T10:00:00.000Z",
         paths: ["src/search/index.ts", "test/search.test.ts"],
         pathCount: 2,
+        size: null,
       },
       {
         repository: "example-org/storefront",
@@ -80,6 +94,7 @@ describe("the commits of a task", () => {
         at: "2026-12-24T10:00:00.000Z",
         paths: ["docs/search.md"],
         pathCount: 63,
+        size: null,
       },
     ]);
     // The folder of the worktree is of this machine, and the forge is not asked.
@@ -127,6 +142,46 @@ describe("the commits of a task", () => {
     const { commits } = await commitsOf(home.port, home.task);
     expect(commits).toHaveLength(1);
     expect(commits[0]).not.toHaveProperty("url");
+  });
+
+  it("have the size the log holds, and a title each: what the stage said of that visit, else the subject", async () => {
+    const started: NewEvent = {
+      type: "stage.started",
+      payload: {
+        visit: 1,
+        kind: "leaf",
+        mode: "inline",
+        headCommit: null,
+        baseCommit: null,
+      },
+    };
+    const subject = "ofs: deliver (task t-1)";
+    const long = `Search ${"every night ".repeat(20)}`;
+    const home = await pullHome(
+      [],
+      [
+        started,
+        accepted("The index is built at night. It took two tables.\n\nMore."),
+        committed(FIRST, ["a.ts"], { added: 12, removed: 0, subject }),
+        started,
+        // Committed when the agent asked something: the stage has said nothing of it yet.
+        committed(SECOND, ["b.ts"], { added: 3, removed: 4, subject }),
+        accepted(long),
+        committed(OUTSIDE, ["c.ts"], { added: 0, removed: 9, subject }),
+      ],
+    );
+    const { commits } = await commitsOf(home.port, home.task);
+    expect(commits.map(({ size }) => size)).toEqual([
+      { added: 12, removed: 0 },
+      { added: 3, removed: 4 },
+      { added: 0, removed: 9 },
+    ]);
+    expect(commits.map(({ title }) => title)).toEqual([
+      "The index is built at night",
+      subject,
+      derivedName(long),
+    ]);
+    expect(commits[2]?.title?.length).toBeLessThan(long.length);
   });
 
   it("are none for a task that has committed nothing", async () => {
