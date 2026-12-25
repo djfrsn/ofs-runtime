@@ -37,8 +37,11 @@ describe("over the fixture home", () => {
     await on(`/${shop}/tasks`, async (page) => {
       const task = await taskWithView(page, shop);
       // The row of the list says it in a word, with the plugin in its title.
-      const chip = page.locator(`a[href$="/tasks/${task}"] .kit-chip`).last();
-      await chip.waitFor();
+      // The row is drawn before the plugins have answered, with a chip that says how the task
+      // started: wait for a plugin's chip, not for any.
+      const chips = page.locator(`a[href$="/tasks/${task}"] .kit-chip`);
+      await chips.and(page.locator('[title^="From "]')).first().waitFor();
+      const chip = chips.last();
       expect(await chip.getAttribute("title")).toMatch(/^From example\.checks/);
       await page.goto(new URL(`/${shop}/tasks/${task}`, page.url()).href);
       const main = page.locator("main");
