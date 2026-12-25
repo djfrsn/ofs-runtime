@@ -389,8 +389,8 @@ folder of routes ([Acting from the page](#acting-from-the-page)) unless it was s
   are the same 404. A file over 256 KiB or one that is not UTF-8 text is refused, and the page
   draws the text as text.
 - **Reads the improve loop through its own read functions** (`improveReport`, `listProposals` in
-  `src/improve/read.ts`): the event log, the factory's `x-ofs.improve` (parsed, not resolved) and
-  the proposal records under `$OFS_HOME`. It reaches no module that starts a proposal session or
+  `src/improve/read.ts`): the event log, the plugins' signals, the factory's `x-ofs.improve` (parsed,
+  not resolved) and the proposal records under `$OFS_HOME`. It reaches no module that starts a proposal session or
   writes a record (the import test checks this). The git commands it runs are read-only: the
   `git merge-base` that says whether a proposal's commit is in the repository's current branch,
   and, for the page of one proposal (`GET /api/improve/proposal/<id>/detail`), the `git diff` of

@@ -283,6 +283,46 @@ describe("what happens after a look", () => {
   });
 });
 
+describe("a signal for ofs improve", () => {
+  it("AC5: is given once for a pull request that stayed abandoned, without a request more", async () => {
+    const { github, host } = setup(at("06", "09:00"));
+    await host.deliver(eachOutcome(github));
+    await host.runAll();
+    const signal = {
+      record: "signal",
+      id: "signal/github.com/acme/shop#3",
+      task: "t-3",
+      time: at("03", "10:00"),
+      kind: "pull-request",
+      reason: "abandoned",
+      text: "acme/shop#3 was closed and had not landed a day later",
+      link: { kind: "outside", url: "https://github.com/acme/shop/pull/3" },
+    };
+    expect(host.signals()).toEqual([signal]);
+    github.asked.length = 0;
+    host.now += DAY;
+    // The look of the next day has nothing new to say, and asks for the two lists alone.
+    expect(await host.run()).toBe(0);
+    expect(github.asked).toHaveLength(2);
+    expect(host.signals()).toEqual([signal]);
+  });
+
+  it("AC5: is not given for one whose commit lands soon after it was closed", async () => {
+    const { github, host } = setup(at("03", "10:15"));
+    await host.deliver(
+      eachOutcome(github).filter(({ task }) => task.id === "t-3"),
+    );
+    await host.run();
+    expect(host.value("abandoned", "t-3")?.value).toBe(1);
+    expect(host.signals()).toEqual([]);
+    github.commit(at("03", "10:20"), sha(3), "Add gifts (#3)");
+    host.now += 3 * DAY;
+    await host.runAll();
+    expect(host.value("shipped", "t-3")?.value).toBe(1);
+    expect(host.signals()).toEqual([]);
+  });
+});
+
 /** Many pull requests, each merged half an hour after it was opened, the odd ones reviewed. */
 function many(github: MadeUpGitHub, count: number) {
   const from = Date.parse(at("02", "00:00"));

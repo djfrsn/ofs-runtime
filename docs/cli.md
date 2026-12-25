@@ -2117,7 +2117,8 @@ Each record is one line: its time, the plugin's id, the task's id, the kind, the
 and, when it has one, the link. A [view](plugins.md#what-a-plugin-may-answer) a plugin supplied is a
 line too: its time, the plugin's id, the task's id or `-`, then `view <id> on a <attach>` and its
 title. So is the value of a [measure](plugins.md#measures): `measure <id>` and the value, or
-`not known yet:` and why. In a terminal the text is cut to what the width leaves it, but never
+`not known yet:` and why. A [signal](plugins.md#signals) is `signal <kind>`, its reason, its text and
+its link. In a terminal the text is cut to what the width leaves it, but never
 to less than 20 cells (a wide character takes two); the link is not cut. When the output is not a terminal nothing is cut.
 Text, kind and link are the plugin's words: white space in the text becomes single spaces, and every
 other control or format character is shown as `�`, so none reaches the terminal.
@@ -2143,7 +2144,8 @@ $ ofs plugin records --factory work --limit 1
 The improve report of a factory ([`improve.md`](improve.md)): the signals in its event log
 (people sending work back, retries and cancels, failed checks, refused outputs, rework,
 denied permissions, failures, and failing scores of validated scorers that declare
-`x-improve: true`), grouped into patterns with a stable id, a count, the number of tasks and
+`x-improve: true`) and those the enabled plugins gave
+([`plugins.md`](plugins.md#signals)), grouped into patterns with a stable id, a count, the number of tasks and
 the task ids, and which patterns are candidates for a proposal (`x-ofs.improve.minSignals`
 signals from `minTasks` tasks, default 3 from 2). `--task` makes every pattern of one task a
 candidate; `--since` takes an ISO date or time or `90m`, `12h`, `7d`, `2w`;

@@ -11,6 +11,14 @@ export const many = (count: number, one: string, more = `${one}s`) =>
 export const evidenceText = (signals: number, tasks: number) =>
   `${many(signals, "signal")} in ${many(tasks, "task")}`;
 
+/** What kind of signal it is, in words; a plugin's is `<plugin id>/<its kind>` (docs/improve.md). */
+export function kindText(kind: string): string {
+  const [plugin, own] = kind.split("/");
+  return own === undefined
+    ? kind.replaceAll("-", " ")
+    : `${own.replaceAll("-", " ")}, from the plugin ${plugin}`;
+}
+
 /** The states the runtime gives a proposal today, each with its mark, its word and what it means. */
 const STATES = {
   open: {

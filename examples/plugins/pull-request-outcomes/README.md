@@ -1,9 +1,9 @@
 # Pull request outcomes
 
 Says what became of the pull requests a factory opened, after the runtime let go of them: shipped,
-abandoned, reviewed for the first time, reverted. It adds the tab **Productivity** to Metrics and rows
-to a task's timeline. It is the worked example of a plugin that reads another system on a schedule:
-events, a job, a setting, a credential, its own records and measures, with the plugin SDK and nothing
+abandoned, reviewed for the first time, reverted. It adds the tab **Productivity** to Metrics, rows
+to a task's timeline and signals to `ofs improve`. It is the worked example of a plugin that reads another system on a schedule:
+events, a job, a setting, a credential, its own records, measures and signals, with the plugin SDK and nothing
 else ([`docs/plugins.md`](../../../docs/plugins.md)).
 
 In a checkout of this repository, after `npm install`:
@@ -55,6 +55,20 @@ The three counts are also the parts of each day's bar. **Open to first review** 
 the first review, and stands there once and not twice. A task that opened several pull requests, in
 several repositories for example, has one value and so one day for all of them: that is what the
 interface has ([below](#what-the-interface-lacks)).
+
+## Its signal
+
+A pull request that was abandoned, and has not landed a day after it was closed, is a signal for
+`ofs improve`: kind `pull-request`, reason `abandoned`, at the time it was closed. When enough tasks have
+one, it is a pattern of the factory's improvement report
+([`docs/improve.md`](../../../docs/improve.md#signals-of-plugins)).
+
+- **After a day**, because a landing that pushes by itself may close a pull request before its commit
+  is on the target branch, and a signal cannot be taken back. One that lands later than that keeps its
+  signal, which is still true: it says that it had not landed after a day.
+- **It asks GitHub nothing.** The first look of each UTC day goes through the pull requests the plugin
+  follows, by its own records. One that was closed more than four weeks before it was first read is not
+  followed, and gives none.
 
 ## One look
 
@@ -121,7 +135,7 @@ Found while this was built. Nothing here reaches past the interface for it;
 - **A record that is not shown.** What the plugin must remember of a pull request is an observation,
   so "was opened" is a row on the timeline too. The time of a request is kept as the time of a
   value that is not known yet, for the same reason.
-- **Taking a record back.** A pull request that was abandoned and is opened again gets the row "was
+- **Taking a record back.** A signal waits a day for this reason. A pull request that was abandoned and is opened again gets the row "was
   opened again", where the right thing is no row.
 - **Being run again soon.** A job that has more to do waits its whole interval.
 - **Saying why a job failed.** A job that throws ends the plugin, and what a plugin that holds a

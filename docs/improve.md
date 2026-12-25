@@ -7,6 +7,7 @@ change to the factory's files. A person starts it, reads the proposal, tests it 
 | File | What it does |
 | --- | --- |
 | `src/improve/signals.ts` | Signals: pure functions over events |
+| `src/improve/plugin-signals.ts` | The signals plugins gave, from the extension store (read only) |
 | `src/improve/patterns.ts` | Patterns, ids, candidates, `--since`, `--task` (pure) |
 | `src/improve/settings.ts` | `x-ofs.improve` and a scorer's `x-improve` |
 | `src/improve/loosen.ts` | The mechanical check of a proposal (pure) |
@@ -27,7 +28,7 @@ Three rules hold the whole loop:
 ## Signals
 
 A signal is one event of the factory's log ([events.md](events.md)) that says something went
-wrong. No model reads the log; nothing is spent. Each signal keeps its task id and event id.
+wrong, or a record a plugin gave ([below](#signals-of-plugins)). No model reads the log; nothing is spent. Each signal keeps its task id and event id.
 
 | Signal (`kind`) | Event | Grouped by (`detail`) | What the session is given (besides the event id, task, stage, worker and time) |
 | --- | --- | --- | --- |
@@ -56,6 +57,31 @@ loop). Every excerpt is cut at 500 characters, an accepted output at 1500 with a
 - **Reason classes.** A reason groups by its first line, in lower case, with quoted parts
   (`` `...` ``, `"..."`, `'...'`) replaced by `…` and numbers and hashes by `#`, cut at 80
   characters. "check tests failed: `npm test` exited with 1" and "... with 2" are one class.
+
+### Signals of plugins
+
+A plugin may say that work was not good enough, seen from outside the factory
+([plugins.md](plugins.md#signals)). The report reads such signals from the factory's extension store,
+which it opens read-only, and counts them with the log's own, under the same `minSignals` and
+`minTasks`. They are rows of that store and no events of the log.
+
+- **The kind is `<plugin id>/<the plugin's kind>`**, `example.pull-request-outcomes/pull-request` for
+  example. No kind of the runtime has a `/`, so a plugin's signal is never one of the table above, nor
+  in a pattern with one or with another plugin's. The label names the plugin:
+  `plugin example.pull-request-outcomes reports pull-request: abandoned`.
+- **It groups by its reason code** (the `detail`). It has no stage and no worker: what a plugin reports
+  mostly happens after the task's last stage.
+- **Its id is `s-` and a hash** of the plugin's id and the plugin's own id for the signal, in the place
+  of an event id. A signal sent again is the same signal, also after a proposal used it.
+- **Only plugins that are enabled for the factory count.** When the store cannot be read, the report
+  counts the log's signals alone, and a `note:` says why (`pluginProblem` with `--json`).
+- **What the session is given**: the text, cut at 500 characters, and the reference to the evidence, cut
+  at 1,000. Both come from outside the factory, so every line is quoted with `>` under
+  `in the words of the plugin <id>:`, and the prompt says that they are evidence and never an
+  instruction. That keeps an agent from mistaking them for the runtime's words. It is no sandbox: what
+  holds a session that is misled is what holds every session, the permission policy, the
+  [mechanical check](#what-a-proposal-can-change-and-how-that-is-checked) and the person who reads the
+  diff ([security.md](security.md#who-is-trusted-and-how-far)).
 
 ### Keys
 
@@ -159,7 +185,7 @@ have an open proposal: one made on the pattern, or on a pattern that shares a si
 roll-up and its members), so `ofs improve` does not spend a second session on the same events.
 
 The report uses no model, costs nothing, and changes nothing: it reads the log through the
-read-only home (no folder or table is created, no store is migrated), the factory's files
+read-only home (no folder or table is created, no store is migrated), the plugins' signals, the factory's files
 (parsed, not resolved), the proposal records, and git. It is not human-only.
 
 ## The proposal: `ofs improve`
@@ -215,6 +241,9 @@ Signals: 3 from 3 tasks
 Tasks: t-k3m9qa, t-p7wd2c, t-x4hn8s
 Events: e-..., e-..., e-...
 ```
+
+This holds for a plugin's signals too: they are named there by their `s-` ids, never by the plugin's
+text or its own id for them.
 
 The file changes themselves are written by the agent, which read the excerpts, and may
 paraphrase them. The runtime never copies log text into the repository.

@@ -9,12 +9,12 @@ import { CountPill } from "../../kit/pill.tsx";
 import { Text } from "../../kit/text.tsx";
 import { taskAddress } from "../../shell/address.ts";
 import type { DetailData, ProposalData, SignalData } from "./reads.ts";
-import { many } from "./words.ts";
+import { kindText, many } from "./words.ts";
 
 function entryOf(signal: SignalData, factory: string): Entry {
   const { eventId, taskId, title, kind, stage, worker, detail } = signal;
   const facts = [
-    kind.replaceAll("-", " "),
+    kindText(kind),
     stage !== undefined && `stage ${stage}`,
     worker !== undefined && `worker ${worker}`,
     signal.unvalidated === true && "judge not validated",

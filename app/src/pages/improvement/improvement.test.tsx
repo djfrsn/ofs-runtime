@@ -14,6 +14,7 @@ import { BENCH } from "./improvement.bench.ts";
 import { FACTORY } from "./seed.ts";
 import {
   caseRow,
+  kindText,
   leftOut,
   meterOf,
   nameOf,
@@ -56,6 +57,13 @@ const rowsOf = (list: string) =>
       ),
       end: row.querySelector(".kit-case-end")?.textContent,
     }));
+
+test("a kind of signal is in words, and a plugin's names the plugin", () => {
+  expect(kindText("check-failed")).toBe("check failed");
+  expect(kindText("example.pull-requests/pull-request")).toBe(
+    "pull request, from the plugin example.pull-requests",
+  );
+});
 
 test.each([
   ["to-review", "Tell the implementer to run the tests before it finishes."],

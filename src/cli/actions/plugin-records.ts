@@ -67,8 +67,12 @@ function recordLine(
     const says = value === undefined ? `not known yet: ${unknown}` : value;
     return `${plain([time, plugin, task, `measure ${measure}`, says].join("  "))}\n`;
   }
-  const { time, task, kind, status, link } = record;
-  const before = plain([time, plugin, task, kind, status].join("  "));
+  const { time, task, kind, link } = record;
+  const what =
+    record.record === "signal"
+      ? [`signal ${kind}`, record.reason]
+      : [kind, record.status];
+  const before = plain([time, plugin, task, ...what].join("  "));
   const text = plain(record.text.replace(/\s+/g, " ").trim());
   const address = link?.kind === "outside" ? link.url : link?.path;
   const after = address === undefined ? "" : `  ${plain(address)}`;
