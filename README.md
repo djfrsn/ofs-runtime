@@ -555,6 +555,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |
 | [`docs/plugins.md`](docs/plugins.md) | Plugins: writing, installing, enabling and checking one, the protocol, and what is not built yet |
 | [`docs/dogfood.md`](docs/dogfood.md) | The record of this repository changed through its own factory: tasks, costs, interventions, frictions |
+| [`docs/why.md`](docs/why.md) | Why the project exists, in the owner's words: sovereignty, analytics, flexible structure |
 | [`docs/principles.md`](docs/principles.md) | What the project is trying to be, in three parts, and what every feature is designed and reviewed against |
 | [`docs/security.md`](docs/security.md) | The level of security the project needs, as a threat model: what is protected, from whom, how far, and what is left open on purpose |
 | [`docs/quality.md`](docs/quality.md) | The quality gate: what `npm run check` rejects, and the pins that may only fall |
