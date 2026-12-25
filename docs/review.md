@@ -752,7 +752,7 @@ that; for the same reason the id of a harder case does not say whether it is cle
 ### Replaying a recorded review
 
 A review a task really made can be run again, against any reviewer configuration, from plain
-files — no fixture repository and no SHAs:
+files in a directory. It needs no suite and no fixture repository:
 
 | File | What |
 | --- | --- |
@@ -761,17 +761,30 @@ files — no fixture repository and no SHAs:
 | `criteria.txt` | The acceptance criteria, in the format of `ofs run --criteria` |
 | `repair.diff` | What changed since the previous review |
 | `earlier.json` | The earlier reviews of the change, oldest first: an array of review results as the task's `output.accepted` events hold them, or `{ "maxVisits": n, "reviews": [...] }` |
+| `checkout.txt` | A repository's path on the first line (relative to the case's directory, or absolute) and a commit of it on the second: the reviewer works in a worktree of that commit |
 
 ```console
 $ ofs bench reviewers --case-dir rounds/t-k3m9qa-review-3 --config sonnet --repeat 3
 ```
 
 The directory's name is the case's id. The prompt is the one a review stage would build from the
-same parts. The reviewer works in an empty directory, so it sees the change in the prompt only
-and cannot read the rest of the repository or run its checks; a replayed case has no expected
-outcome (`replayed`), and counts as neither planted nor clean in the catch rates. Without
-`maxVisits` the review is never told that it is the last one the task may make
-(decision 422).
+same parts. The files are written by hand: no command makes such a directory from a task's log,
+and nothing checks that they are the ones the task's review saw. Without `maxVisits` the review
+is never told that it is the last one the task may make (decision 422).
+
+**Where the reviewer works.** Without `checkout.txt`, in an empty directory: it sees the change in
+the prompt only and cannot read the rest of the repository or run its checks. With it, every
+review of the case gets a detached worktree of that commit, made before the review and removed
+after it, so the reviewer can read the code as a stage's reviewer can. The commit is the one the
+file names, usually the commit the review judged; the repository must be on this machine and hold
+it. When the worktree cannot be made, the review is reported as an error.
+
+**What is scored.** A replayed case has no expected outcome (`replayed`) and counts as neither
+planted nor clean in the catch rates. With `--keys <dir>` a case that has an answer key,
+`<dir>/<case>/key.json`, is scored against it
+([`benchmarks.md`](benchmarks.md#reviewer-cases-with-an-answer-key)). A key in the case's
+directory, or in the repository `checkout.txt` names, is refused: the reviewer must not be able
+to read it.
 
 A suite names its fixture generator in `cases.yaml` as `repository.generator`, a path relative
 to the suite directory. The benchmark runs that script with Node to build the repository, so a
